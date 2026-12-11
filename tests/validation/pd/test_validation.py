@@ -140,7 +140,7 @@ async def test_pd_admission_skips_compatibility_for_all_modes(monkeypatch, mode)
         if mode in (PDModeEnum.SGLANG_MOONCAKE, PDModeEnum.SGLANG_NIXL)
         else BackendEnum.VLLM
     )
-    dynamo = mode == PDModeEnum.DYNAMO_NIXL
+    dynamo = mode in (PDModeEnum.DYNAMO_NIXL, PDModeEnum.DYNAMO_NIXL_LMCACHE)
     if dynamo:
         backend = BackendEnum.DYNAMO
     model = ModelCreate(
@@ -150,7 +150,15 @@ async def test_pd_admission_skips_compatibility_for_all_modes(monkeypatch, mode)
         backend=backend,
         env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"},
         roles=[
-            RoleSpec(name="prefill", backend_parameters=["--max-model-len=8192"]),
+            RoleSpec(
+                name="prefill",
+                backend_parameters=["--max-model-len=8192"],
+                image_name=(
+                    "registry.example.test/dynamo-lmcache:1.7.1"
+                    if mode == PDModeEnum.DYNAMO_NIXL_LMCACHE
+                    else None
+                ),
+            ),
             RoleSpec(
                 name="decode",
                 backend_parameters=["--max-model-len=4096"],

@@ -50,6 +50,7 @@ from gpustack.schemas.inference_backend import (
     SGLANG_ROUTER_PROGRAMS,
     is_sglang_router_family,
 )
+from gpustack.utils.dynamo import DYNAMO_PD_MODES
 from gpustack.schemas.models import (
     BackendEnum,
     ModelSpecBase,
@@ -1762,10 +1763,7 @@ async def load_pd_deployment_resolution(
     """Resolve against a cluster and owner that the caller has authorized."""
     if deployment.disaggregation is None:
         return resolve_pd_deployment(deployment, set(), {}, {})
-    if (
-        deployment.disaggregation.mode == PDModeEnum.DYNAMO_NIXL
-        and cluster_id is not None
-    ):
+    if deployment.disaggregation.mode in DYNAMO_PD_MODES and cluster_id is not None:
         cluster = await Cluster.one_by_id(session, cluster_id)
         if cluster and cluster.provider != ClusterProvider.Docker:
             return _failed_resolution(
@@ -1952,7 +1950,7 @@ def _mode_vendors(mode: PDMode) -> Set[str]:
 
 def _fits_backend(mode: PDMode, backend: Optional[str]) -> bool:
     if backend == BackendEnum.DYNAMO:
-        return mode.name == PDModeEnum.DYNAMO_NIXL.value
+        return mode.name in DYNAMO_PD_MODES
     if not mode.backends or not backend:
         return True
     return backend in mode.backends

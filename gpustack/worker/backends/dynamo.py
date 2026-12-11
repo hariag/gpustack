@@ -13,6 +13,7 @@ from gpustack.utils.command import find_last_parameter
 from gpustack.utils.dynamo import (
     DYNAMO_ENDPOINTS_ENV,
     DYNAMO_GPU_MEMORY_UTILIZATION,
+    DYNAMO_LMCACHE_MODE,
     DYNAMO_PREFIX_ENV,
 )
 from gpustack.worker.backends.custom import CustomServer
@@ -110,9 +111,21 @@ class DynamoServer(CustomServer):
             raise ValueError("Dynamo requires a Prefill, Decode, or Frontend role.")
         if not self._model_path:
             raise ValueError("Dynamo requires a resolved model path.")
+        engine_entry = ["-m", "dynamo.vllm"]
+        mode = getattr(self._model.disaggregation, "mode", None)
+        if instance.role == RoleNameEnum.PREFILL and mode == DYNAMO_LMCACHE_MODE:
+            # A missing CUDA extension otherwise falls back to torch and may
+            # report ready, then fail on the first HND cache operation.
+            probe = (
+                "import os, sys, torch, lmcache.cuda_ops; "
+                "from lmcache.integration.vllm.vllm_v1_adapter "
+                "import LMCacheConnectorV1Impl; "
+                "os.execv(sys.executable, [sys.executable, '-m', 'dynamo.vllm', "
+                "*sys.argv[1:]])"
+            )
+            engine_entry = ["-c", probe]
         managed = [
-            "-m",
-            "dynamo.vllm",
+            *engine_entry,
             "--model",
             str(self._model_path),
             "--served-model-name",

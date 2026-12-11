@@ -35,6 +35,7 @@ from gpustack.server.pd.mode_catalog import (
 # something else can fill in the modes it does not care about.
 _SHIPPED_BACKENDS = {
     PDModeEnum.DYNAMO_NIXL.value: [BackendEnum.DYNAMO.value],
+    PDModeEnum.DYNAMO_NIXL_LMCACHE.value: [BackendEnum.DYNAMO.value],
     PDModeEnum.VLLM_NIXL.value: [BackendEnum.VLLM.value],
     PDModeEnum.VLLM_MOONCAKE.value: [BackendEnum.VLLM.value],
     PDModeEnum.VLLM_ASCEND_MOONCAKE.value: [BackendEnum.VLLM.value],
@@ -283,23 +284,22 @@ def test_every_built_in_recipe_names_its_transport():
             )
 
 
-def test_transport_is_unique_per_engine_accelerator_pair():
-    """The picker labels rows by transport alone, and it hides recipes that do
-    not fit the chosen engine and accelerator. So two recipes in one cell with
-    the same transport would render as two identical, indistinguishable rows.
-
-    Holds today because SGLang-on-NVIDIA is the only cell with two candidates
-    and they use different transports — this is the guard that keeps a third
-    recipe from breaking it silently."""
+def test_picker_rows_are_unambiguous_per_engine_accelerator_pair():
+    """Ordinary rows render their transport; the LMCache recipe adds its tier."""
     from collections import defaultdict
 
     cells = defaultdict(list)
     for mode in get_pd_modes():
         if not mode.transport:
             continue
+        label = (
+            "NIXL + LMCache"
+            if mode.name == PDModeEnum.DYNAMO_NIXL_LMCACHE
+            else mode.transport
+        )
         for backend in mode.backends:
             for vendor in mode.gpu_filters.vendor if mode.gpu_filters else []:
-                cells[(backend, vendor, mode.transport)].append(mode.name)
+                cells[(backend, vendor, label)].append(mode.name)
     for cell, names in cells.items():
         assert len(names) == 1, f"{cell} is claimed by {names}"
 
@@ -1189,7 +1189,7 @@ def test_every_shipped_router_classifies_its_invocation():
         # catalog actually exercises both sides.
         owned = set(router.platform_owned_flags)
         tunable = {arg.flag for arg in router.tunable_args}
-        if mode.name == PDModeEnum.DYNAMO_NIXL.value:
+        if mode.name in (PDModeEnum.DYNAMO_NIXL, PDModeEnum.DYNAMO_NIXL_LMCACHE):
             assert not owned, "Dynamo uses service discovery, not CLI peers"
         else:
             assert owned, f"{mode.name}: derived refusal list is empty"

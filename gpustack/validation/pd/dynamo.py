@@ -4,7 +4,6 @@ from gpustack.api.exceptions import BadRequestException
 from gpustack.schemas.models import (
     BackendEnum,
     ModelSpecBase,
-    PDModeEnum,
     get_backend,
     is_gguf_model,
     role_effective_model,
@@ -13,8 +12,11 @@ from gpustack.utils.command import flatten_to_argv
 from gpustack.utils.dynamo import (
     DYNAMO_ENGINE_PARAMETERS,
     DYNAMO_FRONTEND,
+    DYNAMO_LMCACHE_MODE,
     DYNAMO_MANAGED_ENV,
     DYNAMO_MANAGED_ENV_PREFIXES,
+    DYNAMO_PD_MODES,
+    DYNAMO_STOCK_VLLM_IMAGE,
     DYNAMO_VERSION,
 )
 from gpustack.validation.pd.effective import argument_groups
@@ -71,12 +73,12 @@ def validate_dynamo_deployment(model: ModelSpecBase) -> None:
         role.backend in (BackendEnum.DYNAMO, DYNAMO_FRONTEND) for role in roles
     )
     spec = model.disaggregation
-    managed = spec is not None and spec.mode == PDModeEnum.DYNAMO_NIXL
+    managed = spec is not None and spec.mode in DYNAMO_PD_MODES
     if not uses_dynamo and not managed:
         return
     if not managed or get_backend(model) != BackendEnum.DYNAMO:
         raise BadRequestException(
-            message="Dynamo requires the Dynamo + NIXL P/D recipe."
+            message="Dynamo requires a managed Dynamo + NIXL P/D recipe."
         )
     if (
         spec.topology == "epd"
@@ -97,6 +99,20 @@ def validate_dynamo_deployment(model: ModelSpecBase) -> None:
         )
     for role in roles:
         effective = _validate_member(model, role)
+        if spec.mode == DYNAMO_LMCACHE_MODE and role.name == "prefill":
+            image = role.image_name
+            if (
+                not image
+                or image == DYNAMO_STOCK_VLLM_IMAGE
+                or image.startswith("nvcr.io/nvidia/ai-dynamo/vllm-runtime@")
+            ):
+                raise BadRequestException(
+                    message=(
+                        "Dynamo + NIXL + LMCache requires a compatible derived "
+                        "vLLM image on the Prefill role. The stock Dynamo 1.7.1 "
+                        "image is not compatible."
+                    )
+                )
         if role.name == "router":
             if role.backend not in (None, DYNAMO_FRONTEND) or role.backend_version:
                 raise BadRequestException(

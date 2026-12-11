@@ -48,6 +48,12 @@ from gpustack.schemas.inference_backend import (
     is_custom_backend,
 )
 from gpustack.utils import network
+from gpustack.utils.dynamo import (
+    DYNAMO_MAX_SYSTEM_PORT,
+    DYNAMO_PD_MODES,
+    DYNAMO_SERVICE_PORT_RANGE_ENV,
+    dynamo_service_port_range,
+)
 from gpustack.utils.sglang_port_layout import (
     SGLANG_CONNECTING_BAND,
     sglang_port_layout,
@@ -222,7 +228,7 @@ def _instance_server_class(
 
         model = read_model_for_instance(clientset, instance, use_cache=False)
         mode = pd_mode_for_model(model)
-        if mode and mode.name == "dynamo-nixl":
+        if mode and mode.name in DYNAMO_PD_MODES:
             from gpustack.worker.backends.dynamo import DynamoServer
 
             return DynamoServer
@@ -5133,6 +5139,17 @@ class ServeManager(ContainerLogPersister):
         backend: BackendEnum,
         unavailable_ports: PortReservationSnapshot,
     ) -> None:
+        port_range = self._config.service_port_range
+        mode = getattr(getattr(model, "disaggregation", None), "mode", None)
+        if backend == BackendEnum.DYNAMO or mode in DYNAMO_PD_MODES:
+            port_range = dynamo_service_port_range(
+                port_range, os.getenv(DYNAMO_SERVICE_PORT_RANGE_ENV, "")
+            )
+            if mi.port and mi.port > DYNAMO_MAX_SYSTEM_PORT:
+                raise RuntimeError(
+                    "Dynamo 1.7.1 needs a service port at most 32767. "
+                    "Recreate this stopped model instance to allocate a valid port."
+                )
         if mi.port:
             # Published ports stay stable across restarts, but cannot be
             # reused if another workload also claims them.
@@ -5151,9 +5168,7 @@ class ServeManager(ContainerLogPersister):
             self._register_assigned_ports(mi)
             return
 
-        self._select_ports(
-            mi, model, backend, unavailable_ports, self._config.service_port_range
-        )
+        self._select_ports(mi, model, backend, unavailable_ports, port_range)
         self._register_assigned_ports(mi)
 
     def _wait_for_port_cleanup(
@@ -6192,7 +6207,7 @@ def _pd_component_readiness(
 
         mode = pd_mode_for_model(model)
         if mode and mode.router:
-            if role == "router" and mode.name == "dynamo-nixl":
+            if role == "router" and mode.name in DYNAMO_PD_MODES:
                 from gpustack.worker.backends.dynamo import frontend_has_model
 
                 return frontend_has_model(

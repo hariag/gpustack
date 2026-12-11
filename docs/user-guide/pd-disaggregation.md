@@ -45,9 +45,44 @@ carry inference requests or KV data.
   and NIXL side channels off public networks. A discovery namespace separates
   registrations, but is not a security boundary. Use a separate trusted
   environment for untrusted workloads. This recipe does not provision etcd.
+- Dynamo 1.7.1 requires its HTTP system port to be at most 32767. A
+  Worker range that starts above that limit uses a separate Dynamo range
+  (32000–32767 by default). Set the Worker process variable
+  `GPUSTACK_DYNAMO_SERVICE_PORT_RANGE` to use a different low range. Leave
+  enough free ports for all three roles; permit peer access only on the
+  trusted Worker network. Other backends keep their normal Worker range.
 - Verify peer connectivity on the Worker service port range and the private
   network used by Dynamo and NIXL. For a local-path model, make the same
   checkpoint available on both GPU Workers.
+
+### Optional: LMCache on Prefill
+
+Choose **Dynamo + NIXL + LMCache** for the same P/D topology when you want
+reusable prompt KV in local CPU memory. Prefill uses Dynamo's PdConnector
+with LMCacheConnectorV1 plus a NIXL producer; Decode still consumes KV over
+NIXL. The stock 1.7.1 vLLM image cannot load its bundled LMCache CUDA
+extension ([upstream issue](https://github.com/ai-dynamo/dynamo/issues/18735)).
+Build the pinned Python 3.12 amd64 Prefill runtime from the GPUStack checkout:
+
+```bash
+docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t dynamo-lmcache:1.7.1 .
+```
+
+Make that image available on eligible Workers, then set it as the **Prefill**
+role image before resolving the plan. Use a trusted registry and immutable
+digest for multi-Worker deployments. The runtime imports its CUDA extension
+and vLLM compatibility adapter before starting, rather than silently falling back. Do
+not enable or expose the standalone LMCache frontend with this pinned wheel.
+This recipe
+uses a 1 GiB, in-process CPU cache per Prefill replica. It does not provision
+a shared LMCache server, durable storage, or a cross-tenant cache. The plain
+NIXL recipe stays the default and does not enable LMCache.
+
+For a cache test, prime a long reusable prefix, evict or clear its GPU prefix
+cache without restarting the Prefill process, then repeat it. Verify an
+increase in Prefill's LMCache retrieved-hit token counter and the expected
+NIXL transfer on Decode. A vLLM prefix-cache hit alone is not evidence of
+a CPU-cache read.
 
 ### First deployment and smoke test
 

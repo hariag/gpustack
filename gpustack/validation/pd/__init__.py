@@ -116,14 +116,15 @@ def _validate_legacy_pd_options(
     model: ModelSpecBase, *, stored: Optional[Model] = None
 ) -> None:
     from gpustack.schemas.inference_backend import is_built_in_pd_router
-    from gpustack.schemas.models import PDModeEnum, find_role
+    from gpustack.schemas.models import find_role
+    from gpustack.utils.dynamo import DYNAMO_PD_MODES
     from gpustack.utils.pd_router_launch import is_native_vllm_router_selection
 
     disaggregation = model.disaggregation
     if disaggregation is None:
         return
     for name, selected in (
-        ("Dynamo", disaggregation.mode == PDModeEnum.DYNAMO_NIXL),
+        ("Dynamo", disaggregation.mode in DYNAMO_PD_MODES),
         ("E/P/D", disaggregation.topology == "epd"),
         ("Enabling PD recipe features", bool(disaggregation.features)),
     ):

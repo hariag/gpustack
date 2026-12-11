@@ -732,6 +732,7 @@ class PDModeEnum(str, Enum):
 
     VLLM_NIXL = "vllm-nixl"
     DYNAMO_NIXL = "dynamo-nixl"
+    DYNAMO_NIXL_LMCACHE = "dynamo-nixl-lmcache"
     VLLM_MOONCAKE = "vllm-mooncake"
     SGLANG_MOONCAKE = "sglang-mooncake"
     SGLANG_NIXL = "sglang-nixl"

@@ -15,7 +15,11 @@ from gpustack.server.pd.mode_resolver import (
     resolve_pd_deployment,
     resolve_pd_mode,
 )
-from gpustack.utils.dynamo import DYNAMO_ENDPOINTS_ENV, DYNAMO_PREFIX_ENV
+from gpustack.utils.dynamo import (
+    DYNAMO_ENDPOINTS_ENV,
+    DYNAMO_PREFIX_ENV,
+    dynamo_service_port_range,
+)
 from gpustack.validation.pd import _validate_legacy_pd_options
 from gpustack.validation.pd.roles import validate_roles
 from gpustack.worker.backends.dynamo import (
@@ -92,6 +96,8 @@ def test_catalog_and_plan_bind_all_three_roles():
         {"backend": "vLLM"},
         {"roles": [{"name": "prefill"}, {"name": "decode"}]},
         {"env": {"ETCD_ENDPOINTS": "http://untrusted.test:2379"}},
+        {"env": {"LMCACHE_REMOTE_URL": "redis://untrusted.test:6379"}},
+        {"env": {"GPUSTACK_DYNAMO_SERVICE_PORT_RANGE": "30001-30100"}},
         {"backend_parameters": ["--namespace other"]},
         {"backend_parameters": ["--tensor-parallel-size=2"]},
         {"backend_version": "1.3.0"},
@@ -103,9 +109,14 @@ def test_admission_refuses_misrouted_or_unexecutable_drafts(overrides):
         validate_roles(_draft(**overrides))
 
 
-def test_bound_role_render_and_worker_command(etcd):
-    draft = _draft()
+@pytest.mark.parametrize("mode", ("dynamo-nixl", "dynamo-nixl-lmcache"))
+def test_bound_role_render_and_worker_command(etcd, mode):
+    roles = [{"name": name} for name in ("prefill", "decode", "router")]
+    if mode.endswith("lmcache"):
+        roles[0]["image_name"] = "registry.example.test/dynamo-lmcache:1.7.1"
+    draft = _draft(disaggregation={"mode": mode}, roles=roles)
     result = _resolve(draft)
+    assert resolution_can_commit(result), result.reasons
     spec = draft.model_dump(mode="json")
     record = ModelPublic.model_validate(
         {
@@ -162,9 +173,11 @@ def test_bound_role_render_and_worker_command(etcd):
         launcher._pd_arguments = Mock(return_value=injection.args)
         launcher._flatten_backend_param = lambda: ["--max-num-seqs", "16"]
         args, injected = launcher._build_command_args(["python3"])
-        assert args[:6] == [
-            "-m",
-            "dynamo.vllm",
+        if role == "prefill" and mode.endswith("lmcache"):
+            assert args[0] == "-c" and "import LMCacheConnectorV1Impl" in args[1]
+        else:
+            assert args[:2] == ["-m", "dynamo.vllm"]
+        assert args[2:6] == [
             "--model",
             draft.local_path,
             "--served-model-name",
@@ -172,8 +185,30 @@ def test_bound_role_render_and_worker_command(etcd):
         ]
         assert args[args.index("--disaggregation-mode") + 1] == role
         connector = json.loads(args[args.index("--kv-transfer-config") + 1])
-        assert connector["kv_connector"] == "NixlConnector"
-        assert connector["kv_role"] == "kv_both"
+        if mode.endswith("lmcache"):
+            assert "--disable-hybrid-kv-cache-manager" in args
+            assert connector["kv_load_failure_policy"] == "fail"
+            if role == "prefill":
+                assert connector["kv_connector"] == "PdConnector"
+                assert (
+                    connector["kv_connector_module_path"] == "dynamo.vllm.pd_connector"
+                )
+                assert [
+                    (c["kv_connector"], c["kv_role"])
+                    for c in connector["kv_connector_extra_config"]["connectors"]
+                ] == [
+                    ("LMCacheConnectorV1", "kv_both"),
+                    ("NixlConnector", "kv_producer"),
+                ]
+                assert injection.env["LMCACHE_MAX_LOCAL_CPU_SIZE"] == "1"
+            else:
+                assert connector["kv_connector"] == "NixlConnector"
+                assert connector["kv_role"] == "kv_consumer"
+                assert not any(k.startswith("LMCACHE_") for k in injection.env)
+        else:
+            assert connector["kv_connector"] == "NixlConnector"
+            assert connector["kv_role"] == "kv_both"
+            assert "--disable-hybrid-kv-cache-manager" not in args
         assert args[args.index("--namespace") + 1] == discovery_namespace(
             "site-a", 17, "group-a"
         )
@@ -204,3 +239,19 @@ def test_frontend_requires_the_exact_registered_model(monkeypatch):
     http.assert_called_with(
         "http://192.0.2.20:30100/v1/models", timeout=1, allow_redirects=False
     )
+
+
+def test_dynamo_uses_valid_system_port_range_without_affecting_other_backends():
+    assert dynamo_service_port_range("40000-40063") == "32000-32767"
+    assert dynamo_service_port_range("32510-32610") == "32510-32610"
+    assert dynamo_service_port_range("32510-33700") == "32510-32767"
+    assert dynamo_service_port_range("40000-40063", "29500-29600") == "29500-29600"
+    with pytest.raises(ValueError, match="32767"):
+        dynamo_service_port_range("40000-40063", "33000-33100")
+
+
+def test_lmcache_rejects_stock_prefill_runtime():
+    model = _draft(disaggregation={"mode": "dynamo-nixl-lmcache"})
+    with pytest.raises(BadRequestException) as err:
+        validate_roles(model)
+    assert "compatible derived" in err.value.message
