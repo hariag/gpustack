@@ -169,10 +169,6 @@ request; an HTTP success or a listing in `/v1/models` alone is not proof of
 KV transfer. Stop the deployment to verify its three workloads are removed.
 The separately provisioned etcd is not deleted by GPUStack.
 
-This recipe targets vLLM text P/D over NIXL on Docker. It does not configure
-aggregated execution, E/P/D, additional KV-cache providers, GPU slicing,
-multi-GPU parallelism within a replica, or the Kubernetes operator.
-
 ## When it helps, and when it does not
 
 Three questions decide it:

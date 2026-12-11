@@ -160,16 +160,21 @@ def _draft(
     )
 
 
-def test_catalog_has_exact_17_flat_recipes_across_6_modes():
+def test_catalog_has_exact_20_flat_recipes_across_9_modes():
     catalog = load_pd_mode_catalog(reload=True)
-    assert len(catalog.modes) == 6
+    assert len(catalog.modes) == 9
     identities = [
         (mode, recipe.topology, recipe.router)
         for mode, recipes in catalog.recipes.items()
         for recipe in recipes
     ]
-    assert len(identities) == 17
-    assert len(set(identities)) == 17
+    assert len(identities) == 20
+    assert len(set(identities)) == 20
+    assert {item for item in identities if item[0].startswith('dynamo-')} == {
+        (PDModeEnum.DYNAMO_NIXL.value, 'pd', 'Dynamo Frontend'),
+        (PDModeEnum.DYNAMO_NIXL_LMCACHE.value, 'pd', 'Dynamo Frontend'),
+        (PDModeEnum.DYNAMO_SGLANG_NIXL.value, 'pd', 'Dynamo Frontend'),
+    }
 
 
 def test_deprecated_recipe_excluded_from_auto_selection():

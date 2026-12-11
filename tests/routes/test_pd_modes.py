@@ -64,14 +64,18 @@ async def test_list_serves_the_connection_state_the_ui_never_asks_for():
 async def test_list_search_and_pagination():
     matched = await list_pd_modes(params=params(), search="  SGLang ")
     assert {item.name for item in matched.items} == {
+        PDModeEnum.DYNAMO_SGLANG_NIXL.value,
         PDModeEnum.SGLANG_MOONCAKE.value,
         PDModeEnum.SGLANG_NIXL.value,
     }
+    assert matched.pagination.total == 3
 
     first_page = await list_pd_modes(params=params(page=1, perPage=2), search=None)
     assert len(first_page.items) == 2
     assert first_page.pagination.total == len(load_pd_modes())
-    assert first_page.pagination.totalPage == 3
+    assert first_page.pagination.totalPage == 5
+    last_page = await list_pd_modes(params=params(page=5, perPage=2), search=None)
+    assert len(last_page.items) == 1
 
     unpaged = await list_pd_modes(params=params(page=0, perPage=0), search=None)
     assert len(unpaged.items) == len(load_pd_modes())
