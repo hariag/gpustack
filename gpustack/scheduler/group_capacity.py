@@ -303,6 +303,7 @@ class GroupCapacity:
                         p.ram_claim,
                         p.cpu_millicores,
                         backend_family=p.backend_family,
+                        role=role,
                     )
                 ),
                 workers=[worker],
@@ -557,6 +558,7 @@ class GroupCapacity:
                     p.ram_claim,
                     p.cpu_millicores,
                     backend_family=p.backend_family,
+                    role=role,
                 )
             ),
             workers=usable,
@@ -1180,6 +1182,7 @@ class GroupCapacity:
         cpu_millicores=None,
         *,
         backend_family: Optional[str] = None,
+        role: Optional[str] = None,
     ):
         # Imported here rather than at module scope: `scheduler` imports a wide
         # slice of the policy stack, and this module is imported by a route.
@@ -1190,6 +1193,7 @@ class GroupCapacity:
             model,
             instances,
             cpu_only=cpu_only,
+            role=role,
             ram_claim=ram_claim,
             cpu_millicores=cpu_millicores,
             resource_view=self._resource_view.with_model_instances(instances),
@@ -1339,6 +1343,7 @@ class GroupCapacity:
                         p.ram_claim,
                         p.cpu_millicores,
                         backend_family=p.backend_family,
+                        role=role,
                     )
                 ),
                 workers=span,

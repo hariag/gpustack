@@ -18,22 +18,29 @@ there are three roles to keep alive instead of one, and a group is only as
 available as its least available role. Disaggregation is worth it when the two
 phases genuinely conflict, and not otherwise.
 
-## Dynamo with vLLM and NIXL
+## Dynamo with vLLM or SGLang
 
-Choose **Dynamo** as the inference backend, enable **Disaggregation**, and select
-**Dynamo + NIXL**. The deployment has one CPU-only **Dynamo Frontend** and
-separate Prefill and Decode replicas, each on one whole NVIDIA GPU. The
-Frontend is the only client entry point. etcd provides discovery; it does not
-carry inference requests or KV data.
+| Inference backend | P/D recipe | Model Library example |
+| --- | --- | --- |
+| **Dynamo** (vLLM) | **NIXL**, or **NIXL + LMCache** | **Qwen3-0.6B** → **Dynamo P/D** |
+| **Dynamo SGLang** | **NIXL** | **Qwen3-0.6B-Dynamo-SGLang** |
+
+Selecting either backend enables P/D. The Model Library presets are available
+for both Hugging Face and ModelScope and use the standard signed deployment
+preview. Both recipes have one CPU-only **Dynamo Frontend** and separate Prefill
+and Decode replicas, each on one whole NVIDIA GPU. The Frontend is the only
+client entry point. etcd provides discovery; it does not carry inference
+requests or KV data. Use the ordinary **SGLang** backend when Dynamo is not
+needed.
 
 ### Docker Worker setup
 
 - Use a GPUStack Docker cluster and NVIDIA drivers compatible with
   [Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility).
   The vLLM image uses CUDA 13.0 and requires the 580 driver branch or newer.
-- Make `nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.7.1` and
-  `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` reachable from eligible
-  Workers, directly or through an administrator-configured registry mirror.
+- Make `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` and the matching
+  engine image (`vllm-runtime:1.7.1` or `sglang-runtime:1.7.1` from the same
+  registry and repository prefix) reachable from eligible Workers.
 - Set `GPUSTACK_DYNAMO_ETCD_ENDPOINTS` in the **Worker process environment** of
   every eligible Worker (for example, `http://etcd.internal:2379`). Set
   `GPUSTACK_DYNAMO_NAMESPACE_PREFIX` to the same installation-specific
@@ -53,9 +60,13 @@ carry inference requests or KV data.
   trusted Worker network. Other backends keep their normal Worker range.
 - Verify peer connectivity on the Worker service port range and the private
   network used by Dynamo and NIXL. For a local-path model, make the same
-  checkpoint available on both GPU Workers.
+  checkpoint available on both GPU Workers. SGLang additionally uses the
+  allocated Prefill bootstrap port advertised to Decode through Dynamo.
+  A preview can detect Workers reporting invalid local Dynamo settings; it
+  does not certify peer reachability, image contents, GPU driver compatibility,
+  or matching etcd deployments across Workers.
 
-### Optional: LMCache on Prefill
+### Optional: LMCache on vLLM Prefill
 
 Choose **Dynamo + NIXL + LMCache** for the same P/D topology when you want
 reusable prompt KV in local CPU memory. Prefill uses Dynamo's PdConnector
@@ -74,7 +85,8 @@ digest for multi-Worker deployments. The runtime imports its CUDA extension
 and vLLM compatibility adapter before starting, rather than silently falling back. Do
 not enable or expose the standalone LMCache frontend with this pinned wheel.
 This recipe
-uses a 1 GiB, in-process CPU cache per Prefill replica. It does not provision
+adds 1 GiB of reserved host RAM per Prefill replica for the in-process cache.
+It does not provision
 a shared LMCache server, durable storage, or a cross-tenant cache. The plain
 NIXL recipe stays the default and does not enable LMCache.
 
@@ -83,6 +95,41 @@ cache without restarting the Prefill process, then repeat it. Verify an
 increase in Prefill's LMCache retrieved-hit token counter and the expected
 NIXL transfer on Decode. A vLLM prefix-cache hit alone is not evidence of
 a CPU-cache read.
+
+### Monitoring
+
+GPUStack keeps native metrics from the Dynamo Frontend and both engine roles,
+labelled by deployment and role. Selected engine gauges and transfer metrics
+also use GPUStack metric names. Router attempts and individual engine events
+are not client completions, so do not add them to gateway request or token
+totals. Use the vLLM LMCache metrics to verify local CPU-cache reads, not
+Dynamo router overlap estimates. The Router request-rate card maps HTTP
+requests accepted by Dynamo Frontend, not the router's internal admission
+attempts.
+
+For a source installation outside the packaged GPUStack container, provide a
+Prometheus URL to the server, enable the server and Worker exporters, and
+configure the collectors to scrape both. Use `--metrics-listen-address` to
+bind each exporter to a trusted interface; for a single host, use loopback.
+A native GPUStack ingress (gateway disabled) aggregates latency only from
+successful completed responses, and TTFT only after a streaming output event.
+Higress installations keep using their gateway metrics.
+
+For **Request Traces**, configure the server's OTLP endpoint and Tempo query URL.
+With authenticated Worker trace ingest and compatible stock images, the Dynamo
+Frontend propagates context and the Python engines can export engine spans.
+The native Dynamo Rust exporter does not supply GPUStack resource identity.
+The derived LMCache image does not opt into engine instrumentation automatically;
+an ingress trace does not prove it contains a Prefill or Decode timing span.
+
+### Current support boundary
+
+These recipes are for text P/D on Docker with whole NVIDIA GPUs, one GPU per
+engine replica. The SGLang recipe uses SGLang's own NIXL bootstrap mechanism.
+It does not run the vLLM LMCache connector. Aggregated Dynamo, E/P/D, Dynamo
+Operator-managed Kubernetes, and TensorRT-LLM are not provided by these
+GPUStack recipes. The exact upstream SGLang reference is the
+[Dynamo 1.7.1 SGLang P/D example](https://github.com/ai-dynamo/dynamo/blob/v1.7.1/examples/backends/sglang/launch/disagg.sh).
 
 ### First deployment and smoke test
 

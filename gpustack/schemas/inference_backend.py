@@ -27,7 +27,12 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from gpustack.server.cache import delete_cache_by_key, evaluation_defaults_revision
 from gpustack.mixins import BaseModelMixin
 from gpustack.schemas.source import SourceTypeEnum
-from gpustack.utils.dynamo import DYNAMO_FRONTEND, DYNAMO_VERSION
+from gpustack.utils.dynamo import (
+    DYNAMO_BACKENDS,
+    DYNAMO_FRONTEND,
+    DYNAMO_SGLANG_IMAGE,
+    DYNAMO_VERSION,
+)
 from gpustack.utils.template import deployment_variables, render
 from .common import pydantic_column_type, PaginatedList
 from .models import BackendEnum, BackendSourceEnum, Model
@@ -519,6 +524,30 @@ def get_built_in_backend() -> List[InferenceBackend]:
                 },
             ),
         ),
+        InferenceBackend(
+            backend_name=BackendEnum.DYNAMO_SGLANG.value,
+            is_built_in=True,
+            description="NVIDIA Dynamo with SGLang (Prefill/Decode on NVIDIA GPUs).",
+            default_version=DYNAMO_VERSION,
+            default_entrypoint="python3",
+            default_run_command=(
+                '-m dynamo.sglang --model-path "{{model_path}}" '
+                '--served-model-name "{{model_name}}"'
+            ),
+            health_check_path="/health",
+            common_parameters=[
+                "--context-length",
+                "--max-running-requests",
+                "--mem-fraction-static",
+            ],
+            version_configs=VersionConfigDict(
+                root={
+                    DYNAMO_VERSION: VersionConfig(
+                        image_name=DYNAMO_SGLANG_IMAGE, custom_framework="cuda"
+                    ),
+                },
+            ),
+        ),
     ]
 
 
@@ -529,8 +558,7 @@ def built_in_backend_names_by_service() -> Dict[str, str]:
     return {
         backend.backend_name.lower(): backend.backend_name
         for backend in get_built_in_backend()
-        if backend.backend_name
-        not in (BackendEnum.CUSTOM.value, BackendEnum.DYNAMO.value)
+        if backend.backend_name not in DYNAMO_BACKENDS | {BackendEnum.CUSTOM.value}
     }
 
 

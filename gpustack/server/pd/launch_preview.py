@@ -24,6 +24,12 @@ from gpustack.schemas.models import (
     is_omni_model,
 )
 from gpustack.schemas.pd_mode_resolution import PDDeploymentPlan, PDResolvedRole
+from gpustack.utils.dynamo import (
+    DYNAMO_BACKENDS,
+    DYNAMO_SGLANG_MODE,
+    dynamo_engine_entry,
+    dynamo_memory_tuning,
+)
 from gpustack.utils.command import (
     find_bool_parameter,
     find_parameter,
@@ -492,6 +498,34 @@ def _connector_preview_args(
     return ["--kv-transfer-config", json.dumps(pruned, separators=(",", ":"))]
 
 
+def _build_dynamo_engine_preview(
+    role_name: str,
+    resolved: PDResolvedRole,
+    plan: PDDeploymentPlan,
+    deployment: ModelSpecBase,
+    variables: Dict[str, Any],
+) -> List[str]:
+    backend_args = flatten_to_argv(resolved.backend_parameters or [])
+    flags = _normalized_flag_set(backend_args)
+    recipe_args = _clean_argument_groups(
+        flatten_to_argv(resolved.required_args or []), variables, exclude_flags=flags
+    )
+    recipe_args.extend(_connector_preview_args(plan, role_name, variables, flags))
+    flag, fraction = dynamo_memory_tuning(plan.mode)
+    default_args = [f"--{flag}", str(fraction)] if f"--{flag}" not in flags else []
+    return [
+        "python3",
+        *dynamo_engine_entry(plan.mode, role_name),
+        "--model-path" if plan.mode == DYNAMO_SGLANG_MODE else "--model",
+        deployment.local_path or deployment.readable_source,
+        "--served-model-name",
+        deployment.name,
+        *recipe_args,
+        *default_args,
+        *_clean_argument_groups(backend_args, variables),
+    ]
+
+
 def _build_engine_preview(
     role_name: str,
     resolved: PDResolvedRole,
@@ -500,6 +534,10 @@ def _build_engine_preview(
     variables: Dict[str, Any],
     model_config: Any,
 ) -> List[str]:
+    if resolved.backend in DYNAMO_BACKENDS:
+        return _build_dynamo_engine_preview(
+            role_name, resolved, plan, deployment, variables
+        )
     backend = resolved.backend
     suppressed = suppressed_parameters(find_role(deployment, role_name))
 

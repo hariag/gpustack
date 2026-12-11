@@ -1379,6 +1379,55 @@ runtime_mapping:
       smg_worker_selection: gpustack:smg_worker_selections
       smg_worker_requests_active: gpustack:smg_worker_requests_active
 
+  # Map physical engine/cache signals only. Router attempts and P/D engine
+  # completion events are not client requests and stay backend-native.
+  Dynamo:
+    "*":
+      dynamo_frontend_requests_started: gpustack:pd_router_requests
+      dynamo_frontend_request_duration_seconds: gpustack:pd_router_request_duration_seconds
+      vllm:num_requests_running: gpustack:num_requests_running
+      vllm:num_requests_waiting: gpustack:num_requests_waiting
+      vllm:prompt_tokens: gpustack:prompt_tokens
+      vllm:generation_tokens: gpustack:generation_tokens
+      vllm:time_to_first_token_seconds: gpustack:time_to_first_token_seconds
+      vllm:request_time_per_output_token_seconds: gpustack:time_per_output_token_seconds
+      vllm:request_prefill_time_seconds: gpustack:request_prefill_time_seconds
+      vllm:request_decode_time_seconds: gpustack:request_decode_time_seconds
+      vllm:kv_cache_usage_perc: gpustack:kv_cache_usage_ratio
+      vllm:nixl_bytes_transferred: gpustack:pd_kv_transfer_bytes
+      vllm:nixl_xfer_time_seconds: gpustack:pd_kv_transfer_seconds
+      vllm:nixl_num_failed_transfers: gpustack:pd_kv_transfer_failed
+
+  Dynamo SGLang:
+    "*":
+      dynamo_frontend_requests_started: gpustack:pd_router_requests
+      dynamo_frontend_request_duration_seconds: gpustack:pd_router_request_duration_seconds
+      sglang:num_running_reqs: gpustack:num_requests_running
+      sglang:num_queue_reqs: gpustack:num_requests_waiting
+      sglang:prompt_tokens: gpustack:prompt_tokens
+      sglang:generation_tokens: gpustack:generation_tokens
+      sglang:time_to_first_token_seconds: gpustack:time_to_first_token_seconds
+      sglang:request_time_per_output_token_seconds: gpustack:time_per_output_token_seconds
+      sglang:token_usage: gpustack:kv_cache_usage_ratio
+      sglang:kv_transfer_bootstrap_ms:
+        name: gpustack:pd_kv_transfer_seconds
+        scale: 0.001
+      sglang:kv_transfer_total_mb:
+        name: gpustack:pd_kv_transfer_bytes
+        scale: 1048576
+      sglang:kv_transfer_latency_ms:
+        name: gpustack:pd_kv_transfer_latency_seconds
+        scale: 0.001
+      sglang:kv_transfer_alloc_ms:
+        name: gpustack:pd_kv_transfer_alloc_seconds
+        scale: 0.001
+      sglang:num_prefill_bootstrap_queue_reqs: gpustack:pd_prefill_bootstrap_queue_requests
+      sglang:num_prefill_inflight_queue_reqs: gpustack:pd_prefill_inflight_queue_requests
+      sglang:num_decode_prealloc_queue_reqs: gpustack:pd_decode_prealloc_queue_requests
+      sglang:num_decode_transfer_queue_reqs: gpustack:pd_decode_transfer_queue_requests
+      sglang:num_bootstrap_failed_reqs: gpustack:pd_bootstrap_failed
+      sglang:num_transfer_failed_reqs: gpustack:pd_kv_transfer_failed
+
   vLLM:
     "*": # Reference exporter: v0.33.0rc3
       vllm:num_requests_running: gpustack:num_requests_running

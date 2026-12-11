@@ -50,7 +50,12 @@ from gpustack.schemas.inference_backend import (
     SGLANG_ROUTER_PROGRAMS,
     is_sglang_router_family,
 )
-from gpustack.utils.dynamo import DYNAMO_PD_MODES
+from gpustack.utils.dynamo import (
+    DYNAMO_BACKENDS,
+    DYNAMO_MODE_BACKENDS,
+    DYNAMO_PD_MODES,
+    dynamo_worker_config_available,
+)
 from gpustack.schemas.models import (
     BackendEnum,
     ModelSpecBase,
@@ -1364,7 +1369,28 @@ def _check_execution_workers(
             pool = _workers_for_role(deployment, role, pool)
         artifact = resolved.artifact
         platform = artifact.platform if artifact else None
-        if any(worker_matches_artifact_platform(worker, platform) for worker in pool):
+        matching = [
+            worker
+            for worker in pool
+            if worker_matches_artifact_platform(worker, platform)
+        ]
+        if matching:
+            if plan.mode not in DYNAMO_PD_MODES or any(
+                dynamo_worker_config_available(worker) for worker in matching
+            ):
+                continue
+            if result.status == 'satisfied':
+                result.status = 'needs_confirmation'
+            result.reasons.append(
+                PDResolutionReason(
+                    code='dynamo_discovery_unconfigured',
+                    role=name,
+                    message=(
+                        "Eligible Workers report invalid Dynamo discovery settings. "
+                        "Configure private etcd endpoints, namespace and service ports."
+                    ),
+                )
+            )
             continue
         if result.status == 'satisfied':
             result.status = 'needs_confirmation'
@@ -1949,8 +1975,8 @@ def _mode_vendors(mode: PDMode) -> Set[str]:
 
 
 def _fits_backend(mode: PDMode, backend: Optional[str]) -> bool:
-    if backend == BackendEnum.DYNAMO:
-        return mode.name in DYNAMO_PD_MODES
+    if backend in DYNAMO_BACKENDS:
+        return DYNAMO_MODE_BACKENDS.get(mode.name) == backend
     if not mode.backends or not backend:
         return True
     return backend in mode.backends
@@ -2078,7 +2104,7 @@ def resolve_pd_mode(
                 f"{', '.join(sorted(search_vendors))}."
                 + (
                     " Dynamo requires NVIDIA CUDA Workers."
-                    if backend == BackendEnum.DYNAMO
+                    if backend in DYNAMO_BACKENDS
                     else " Use pd mode 'custom' to supply the connection parameters yourself."
                 )
             ),

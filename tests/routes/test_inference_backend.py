@@ -638,6 +638,7 @@ async def test_kv_conductor_is_not_exposed_as_standalone_backend(monkeypatch):
         'VoxBox',
         'Custom',
         'Dynamo',
+        'Dynamo SGLang',
     }
     rows = [row for row in builtins if row.backend_name != 'Custom']
     for index, row in enumerate(rows, start=1):
@@ -703,7 +704,13 @@ async def test_init_built_in_backends_does_not_seed_builtin_pd_routers(
     await InferenceBackendController()._init_built_in_backends(MagicMock())
 
     created_names = [call.args[1].backend_name for call in create.await_args_list]
-    assert set(created_names) == {'SGLang', 'MindIE', 'VoxBox', 'Dynamo'}
+    assert set(created_names) == {
+        'SGLang',
+        'MindIE',
+        'VoxBox',
+        'Dynamo',
+        'Dynamo SGLang',
+    }
     assert set(created_names).isdisjoint(
         {
             'vLLM Router',

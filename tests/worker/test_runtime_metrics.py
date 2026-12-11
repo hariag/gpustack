@@ -1645,3 +1645,44 @@ def test_hybrid_late_metrics_cannot_relabel_replaced_shared_api(change):
     }
     aggregator.aggregate()
     assert not aggregator._cache['raw'].get('vllm:num_requests_running')
+
+
+@pytest.mark.parametrize(
+    "runtime,series,unified_name",
+    [
+        ("Dynamo", "vllm:nixl_num_failed_transfers", "gpustack:pd_kv_transfer_failed"),
+        ("Dynamo SGLang", "sglang:num_running_reqs", "gpustack:num_requests_running"),
+    ],
+)
+def test_dynamo_engine_metrics_are_not_counted_twice_on_router(
+    runtime, series, unified_name
+):
+    aggregator = RuntimeMetricsAggregator(cache={}, worker_id_getter=lambda: 1)
+    sample_name = series + "_total" if runtime == "Dynamo" else series
+    sample_type = "counter" if runtime == "Dynamo" else "gauge"
+    metrics = {
+        series: _family(series, sample_type, [_sample(sample_name, 2)]),
+        "dynamo_router_requests": _family(
+            "dynamo_router_requests",
+            "counter",
+            [_sample("dynamo_router_requests_total", 7)],
+        ),
+    }
+    unified, raw = {}, {}
+    for role in ("router", "decode"):
+        aggregator._process_endpoint_metrics(
+            metrics,
+            {"role": role},
+            runtime,
+            "1.7.1",
+            unified,
+            raw,
+            get_builtin_metrics_config(),
+        )
+    assert [s.labels["exposition_scope"] for s in raw[series].samples] == [
+        "router",
+        "engine",
+    ]
+    assert [s.labels["role"] for s in unified[unified_name].samples] == ["decode"]
+    assert not any("router_requests" in key for key in unified)
+    assert "dynamo_router_requests" in raw

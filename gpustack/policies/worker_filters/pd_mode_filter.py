@@ -94,3 +94,18 @@ class PDModeRuntimeFilter:
                 f"pd mode {self._model.disaggregation.mode}."
             ]
         return candidates, messages
+
+
+class DynamoDiscoveryFilter:
+    """Exclude Workers that report invalid Dynamo startup settings."""
+
+    async def filter(self, workers: List[Worker]) -> Tuple[List[Worker], List[str]]:
+        from gpustack.utils.dynamo import dynamo_worker_config_available
+
+        candidates = [w for w in workers if dynamo_worker_config_available(w)]
+        if len(candidates) == len(workers):
+            return candidates, []
+        return candidates, [
+            f"Matched {len(candidates)}/{len(workers)} Workers with usable "
+            "Dynamo discovery settings. Check etcd endpoints, namespace and service ports."
+        ]

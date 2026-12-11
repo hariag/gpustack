@@ -131,3 +131,22 @@ def test_stop_confirmation_capability_survives_worker_report(initial):
         else WorkerStatusStored.model_validate(fields)
     )
     assert payload.status.supports_router_cpu_recovery
+
+
+@pytest.mark.parametrize(
+    "port_override,configured", [("", True), ("40000-40010", False)]
+)
+def test_discovery_status_validates_settings_without_exporting_them(
+    monkeypatch, port_override, configured
+):
+    monkeypatch.setenv(
+        "GPUSTACK_DYNAMO_ETCD_ENDPOINTS", "http://private-etcd.test:2379"
+    )
+    monkeypatch.setenv("GPUSTACK_DYNAMO_NAMESPACE_PREFIX", "dynamo-test")
+    monkeypatch.setenv("GPUSTACK_DYNAMO_SERVICE_PORT_RANGE", port_override)
+    collector = _collector()
+    collector._cfg.service_port_range = "40000-40100"
+    report = collector.collect()
+    assert report.status.dynamo_discovery_configured is configured
+    assert "private-etcd.test" not in report.model_dump_json()
+    assert "dynamo-test" not in report.model_dump_json()

@@ -44,3 +44,21 @@ def test_qwen3_vllm_presets_use_qwen3_reasoning_parser(model_sets, model_name):
     assert specs
     for spec in specs:
         assert find_parameter(spec.backend_parameters, ["reasoning-parser"]) == "qwen3"
+
+
+def test_dynamo_catalog_presets_keep_the_ordinary_vllm_default(model_sets):
+    ordinary = model_sets["Qwen3-0.6B"].specs
+    assert any(s.backend == "vLLM" and s.mode == "standard" for s in ordinary)
+    vllm = next(s for s in ordinary if s.mode == "dynamo-pd")
+    sgl = model_sets["Qwen3-0.6B-Dynamo-SGLang"].specs[0]
+    for spec in (vllm, sgl):
+        assert spec.gpu_filters.vendor == ["nvidia"]
+        assert spec.categories == ["llm"]
+        assert spec.disaggregation.topology == "pd"
+        assert [r.name for r in spec.roles] == ["prefill", "decode", "router"]
+        assert all(r.replicas == 1 for r in spec.roles)
+        assert spec.backend_version == "1.7.1"
+        assert spec.huggingface_repo_id or spec.model_scope_model_id
+    assert sgl.backend == "Dynamo SGLang"
+    assert sgl.disaggregation.mode == "dynamo-sglang-nixl"
+    assert vllm.disaggregation.mode == "dynamo-nixl"

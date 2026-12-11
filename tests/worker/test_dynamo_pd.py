@@ -255,3 +255,166 @@ def test_lmcache_rejects_stock_prefill_runtime():
     with pytest.raises(BadRequestException) as err:
         validate_roles(model)
     assert "compatible derived" in err.value.message
+
+
+def test_sglang_binds_own_runtime_and_port_bands(etcd):
+    from gpustack.server.pd.launch_preview import populate_pd_launch_previews
+    from gpustack.utils.dynamo import DYNAMO_SGLANG_IMAGE
+
+    draft = _draft(
+        backend="Dynamo SGLang",
+        disaggregation={"mode": "dynamo-sglang-nixl"},
+        roles=[
+            {"name": "prefill", "backend_parameters": ["--context-length=8192"]},
+            {"name": "decode", "backend_parameters": ["--mem-fraction-static", "0.72"]},
+            {"name": "router", "backend": "Dynamo Frontend"},
+        ],
+    )
+    validate_roles(draft)
+    result = _resolve(draft)
+    assert resolution_can_commit(result), result.reasons
+    assert resolve_pd_mode("Dynamo SGLang", {"nvidia"}).mode == "dynamo-sglang-nixl"
+    assert resolve_pd_mode("Dynamo SGLang", {"amd"}).mode is None
+    assert result.plan.roles["router"].backend == "Dynamo Frontend"
+    populate_pd_launch_previews(result.plan, draft)
+    for role, port in (("prefill", 30100), ("decode", 30120)):
+        plan_role = result.plan.roles[role]
+        assert plan_role.pull_reference == DYNAMO_SGLANG_IMAGE
+        assert plan_role.launch_preview[:4] == [
+            "python3",
+            "-m",
+            "dynamo.sglang",
+            "--model-path",
+        ]
+        spec = draft.model_dump(mode="json")
+        record = ModelPublic.model_validate(
+            {
+                **spec,
+                "id": 17,
+                "created_at": "2026-12-01T00:00:00Z",
+                "updated_at": "2026-12-01T00:00:00Z",
+            }
+        )
+        model = project_pd_execution_model(
+            record, PDExecutionConfig(revision=1, spec=spec, plan=result.plan)
+        )
+        bands = {
+            band: port + i
+            for i, band in enumerate(
+                ("sgl_bootstrap", "sgl_nccl", "sgl_engine", "dynamo_rpc", "kv_events"),
+                1,
+            )
+        }
+        instance = SimpleNamespace(
+            role=role,
+            model_id=17,
+            model_name=draft.name,
+            group_id="group-sg",
+            port=port,
+            named_ports={
+                band: SimpleNamespace(base=base, count=1)
+                for band, base in bands.items()
+            },
+        )
+        env = render_pd_injection(
+            model, instance, {"worker_ip": "192.0.2.20", "port": port}
+        )
+        launcher = object.__new__(DynamoServer)
+        launcher._model_instance = instance
+        launcher._model_path = draft.local_path
+        launcher._model = role_effective_model(model, role)
+        launcher._pd_arguments = Mock(return_value=env.args)
+        from gpustack.utils.command import flatten_to_argv
+
+        launcher._flatten_backend_param = lambda: flatten_to_argv(
+            plan_role.backend_parameters
+        )
+        args, _ = launcher._build_command_args(["python3"])
+
+        def value(flag):
+            return args[args.index(flag) + 1]
+
+        assert args[:3] == ["-m", "dynamo.sglang", "--model-path"]
+        assert value("--disaggregation-mode") == role
+        assert value("--disaggregation-transfer-backend") == "nixl"
+        assert value("--disaggregation-bootstrap-port") == str(bands["sgl_bootstrap"])
+        assert value("--nccl-port") == str(bands["sgl_nccl"])
+        assert value("--port") == str(bands["sgl_engine"])
+        assert env.env["DYN_SYSTEM_PORT"] == str(port)
+        assert env.env["SGLANG_HOST_IP"] == "192.0.2.20"
+        assert value("--mem-fraction-static") == (
+            "0.8" if role == "prefill" else "0.72"
+        )
+        event = json.loads(value("--kv-events-config"))
+        assert event["endpoint"] == f'tcp://*:{bands["kv_events"]}'
+        assert "--kv-transfer-config" not in args
+        assert not any(k.startswith("LMCACHE_") for k in env.env)
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "--gpu-memory-utilization=0",
+        "--gpu-memory-utilization=nan",
+        "--max-model-len",
+        "--max-model-len=invalid",
+        "--enforce-eager=true",
+        "--max-num-seqs 1 junk",
+    ],
+)
+def test_invalid_dynamo_tuning_does_not_make_it_to_a_worker(argument):
+    draft = _draft(
+        roles=[
+            {"name": "prefill", "backend_parameters": [argument]},
+            {"name": "decode"},
+            {"name": "router"},
+        ]
+    )
+    with pytest.raises(BadRequestException):
+        validate_roles(draft)
+
+
+@pytest.mark.asyncio
+async def test_worker_filter_blocks_invalid_discovery_but_not_older_reports():
+    from gpustack.policies.worker_filters.pd_mode_filter import DynamoDiscoveryFilter
+
+    workers = [
+        SimpleNamespace(status=SimpleNamespace(dynamo_discovery_configured=value))
+        for value in (True, False, None)
+    ]
+    result, messages = await DynamoDiscoveryFilter().filter(workers)
+    assert result == [workers[0], workers[2]]
+    assert "Dynamo discovery" in messages[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mode,role,expected",
+    [
+        ("dynamo-nixl-lmcache", "prefill", 3),
+        ("dynamo-nixl-lmcache", "decode", 2),
+        ("dynamo-nixl", "prefill", 2),
+    ],
+)
+async def test_placement_charges_cpu_cache_only_on_lmcache_prefill(
+    config, monkeypatch, mode, role, expected
+):
+    import gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector as fit
+    from gpustack.policies.resource_view import ResourceView
+
+    draft = _draft(disaggregation={"mode": mode})
+    monkeypatch.setattr(fit, "estimate_model_vram", lambda *_: _estimated_vram())
+
+    selector = fit.CustomBackendResourceFitSelector(
+        config,
+        role_effective_model(draft, role),
+        [],
+        role=role,
+        resource_view=ResourceView(()),
+    )
+    await selector.select_candidates([])
+    assert selector._ram_claim == expected * 1024**3
+
+
+async def _estimated_vram():
+    return 512 * 1024**2

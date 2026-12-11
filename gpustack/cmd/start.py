@@ -216,6 +216,12 @@ def start_cmd_options(parser_server: argparse.ArgumentParser):
         default=get_gpustack_env("METRICS_PORT"),
     )
     server_group.add_argument(
+        "--metrics-listen-address",
+        type=str,
+        help="IP address to bind server and Worker metrics exporters to.",
+        default=get_gpustack_env("METRICS_LISTEN_ADDRESS"),
+    )
+    server_group.add_argument(
         "--database-url",
         type=str,
         help="URL of the database. Example: postgresql://user:password@hostname:port/db_name.",
@@ -1012,6 +1018,7 @@ def set_server_options(args, config_data: dict):
             set_config_option(args, config_data, option)
     options = [
         "metrics_port",
+        "metrics_listen_address",
         "database_port",
         "disable_metrics",
         "database_url",

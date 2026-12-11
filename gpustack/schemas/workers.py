@@ -310,6 +310,9 @@ class WorkerStatus(SystemInfo):
     pd_execution_features: List[str] = Field(default_factory=list)
     """Optional features supported by the Worker's stored PD plan runtime."""
 
+    dynamo_discovery_configured: Optional[bool] = None
+    """Local discovery and service port settings passed syntax validation."""
+
     gpu_devices: Optional[GPUDevicesStatus] = Field(
         sa_column=Column(JSON), default=None
     )

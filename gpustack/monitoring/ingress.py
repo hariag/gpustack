@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 
+from gpustack.exporter.native_inference import NATIVE_E2E, NATIVE_TTFT
 from gpustack.schemas.model_metrics import (
     MetricDimensions,
     MetricSeries,
@@ -83,6 +84,7 @@ async def collect_ingress_metric(
     window_seconds,
     rate_window_seconds,
     statistics,
+    native=False,
 ):
     """Pair native sums and counts before calculating a weighted Avg in seconds.
 
@@ -90,6 +92,13 @@ async def collect_ingress_metric(
     service-level series; the gateway does not measure P/D role-local timings.
     """
     selector = gateway_selector(model_id, instance_ids)
+    families, scale = (definition.family, definition.denominator), definition.scale
+    if native:
+        # The native API emits durations once per successful response and uses
+        # globally unique, server-assigned model IDs, not client model strings.
+        family = NATIVE_TTFT if definition.key == 'ingress_ttft' else NATIVE_E2E
+        families, scale = (family + '_sum', family + '_count'), 1.0
+        selector = '{model_id=' + json.dumps(str(model_id)) + '}'
     config = get_query_config()
 
     def query(family, summary=False):
@@ -103,19 +112,13 @@ async def collect_ingress_metric(
             window_seconds=window_seconds if summary else rate_window_seconds,
         )
 
-    requests = [
-        read(query(family, True))
-        for family in (definition.family, definition.denominator)
-    ]
+    requests = [read(query(family, True)) for family in families]
     if 'avg' in statistics:
-        requests.extend(
-            read(query(family), ranged=True)
-            for family in (definition.family, definition.denominator)
-        )
+        requests.extend(read(query(family), ranged=True) for family in families)
     values = await asyncio.gather(*requests)
     sums, counts = (_samples(rows) for rows in values[:2])
-    value, count = _average(sums.get(None, {}), counts.get(None, {}), definition.scale)
-    dimensions = MetricDimensions(source_name='gateway')
+    value, count = _average(sums.get(None, {}), counts.get(None, {}), scale)
+    dimensions = MetricDimensions(source_name='native' if native else 'gateway')
     metric = ModelMetric(
         kind='histogram',
         unit='seconds',
@@ -135,9 +138,7 @@ async def collect_ingress_metric(
         points = [
             (
                 t,
-                _average(
-                    trend_sums.get(t, {}), trend_counts.get(t, {}), definition.scale
-                )[0],
+                _average(trend_sums.get(t, {}), trend_counts.get(t, {}), scale)[0],
             )
             for t in timestamps
         ]

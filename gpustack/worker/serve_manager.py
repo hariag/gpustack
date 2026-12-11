@@ -49,6 +49,7 @@ from gpustack.schemas.inference_backend import (
 )
 from gpustack.utils import network
 from gpustack.utils.dynamo import (
+    DYNAMO_BACKENDS,
     DYNAMO_MAX_SYSTEM_PORT,
     DYNAMO_PD_MODES,
     DYNAMO_SERVICE_PORT_RANGE_ENV,
@@ -219,7 +220,7 @@ _SERVER_CLASS_MAPPING = {
 def _instance_server_class(
     clientset: ClientSet, instance: ModelInstance, backend: BackendEnum
 ):
-    if backend == BackendEnum.DYNAMO:
+    if backend in DYNAMO_BACKENDS:
         from gpustack.worker.backends.dynamo import DynamoServer
 
         return DynamoServer
@@ -5141,7 +5142,7 @@ class ServeManager(ContainerLogPersister):
     ) -> None:
         port_range = self._config.service_port_range
         mode = getattr(getattr(model, "disaggregation", None), "mode", None)
-        if backend == BackendEnum.DYNAMO or mode in DYNAMO_PD_MODES:
+        if backend in DYNAMO_BACKENDS or mode in DYNAMO_PD_MODES:
             port_range = dynamo_service_port_range(
                 port_range, os.getenv(DYNAMO_SERVICE_PORT_RANGE_ENV, "")
             )
@@ -6291,7 +6292,7 @@ def is_ready(
             # Older versions do not support health check, consider it always ready.
             return True
     elif (
-        backend in (BackendEnum.VLLM, BackendEnum.SGLANG, BackendEnum.DYNAMO)
+        backend in DYNAMO_BACKENDS | {BackendEnum.VLLM, BackendEnum.SGLANG}
         and not health_check_path
     ):
         health_check_path = "/health"

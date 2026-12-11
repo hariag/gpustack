@@ -1688,6 +1688,7 @@ modes:
       vendor: nvidia
     preferred: true
     kv_lease: null
+    transfer_metrics: { connector: nixl, read_from_role: decode }
     roles:
       prefill: &dynamo_base_prefill
         args:
@@ -1761,6 +1762,7 @@ modes:
       vendor: nvidia
     preferred: false
     kv_lease: null
+    transfer_metrics: { connector: nixl, read_from_role: decode }
     roles:
       prefill:
         <<: *dynamo_base_prefill
@@ -1796,6 +1798,80 @@ modes:
           kv_connector: NixlConnector
           kv_role: kv_consumer
           kv_load_failure_policy: fail
+    router: *dynamo_base_router
+
+  - name: dynamo-sglang-nixl
+    recipes:
+      - topology: pd
+        router: Dynamo Frontend
+        default: true
+        build: base
+        note: SGLang exchanges KV over NIXL through a per-Prefill bootstrap address.
+    display_name: Dynamo SGLang + NIXL
+    description: >-
+      Dynamo 1.7.1 with dedicated SGLang Prefill and Decode engines, NIXL
+      transfer, and an accelerator-free Dynamo Frontend.
+    transport: NIXL
+    backends: [Dynamo SGLang]
+    backend_versions: "==1.7.1"
+    gpu_filters:
+      vendor: nvidia
+    preferred: true
+    transfer_metrics: { connector: sglang-nixl, read_from_role: decode }
+    roles:
+      prefill: &dynamo_sglang_role
+        args:
+          - --disaggregation-mode
+          - prefill
+          - --disaggregation-transfer-backend
+          - nixl
+          - --disaggregation-bootstrap-port
+          - "{{ports.sgl_bootstrap}}"
+          - --nccl-port
+          - "{{ports.sgl_nccl}}"
+          - --host
+          - "{{worker_ip}}"
+          - --port
+          - "{{ports.sgl_engine}}"
+          - --page-size
+          - "16"
+          - --enable-metrics
+          - --disable-piecewise-cuda-graph
+          - --kv-events-config
+          - '{"publisher":"zmq","topic":"kv-events","endpoint":"tcp://*:{{ports.kv_events}}"}'
+        ports:
+          - { name: sgl_bootstrap, count: 1, inject_to: args }
+          - { name: sgl_nccl, count: 1, inject_to: args }
+          - { name: sgl_engine, count: 1, inject_to: args }
+          - { name: dynamo_rpc, count: 1, inject_to: env }
+          - { name: kv_events, count: 1, inject_to: args }
+        env:
+          DYN_SYSTEM_HOST: "{{worker_ip}}"
+          DYN_SYSTEM_PORT: "{{port}}"
+          DYN_TCP_RPC_PORT: "{{ports.dynamo_rpc}}"
+          SGLANG_HOST_IP: "{{worker_ip}}"
+          PYTHONHASHSEED: "0"
+      decode:
+        <<: *dynamo_sglang_role
+        args:
+          - --disaggregation-mode
+          - decode
+          - --disaggregation-transfer-backend
+          - nixl
+          - --disaggregation-bootstrap-port
+          - "{{ports.sgl_bootstrap}}"
+          - --nccl-port
+          - "{{ports.sgl_nccl}}"
+          - --host
+          - "{{worker_ip}}"
+          - --port
+          - "{{ports.sgl_engine}}"
+          - --page-size
+          - "16"
+          - --enable-metrics
+          - --disable-piecewise-cuda-graph
+          - --kv-events-config
+          - '{"publisher":"zmq","topic":"kv-events","endpoint":"tcp://*:{{ports.kv_events}}"}'
     router: *dynamo_base_router
 
   - name: custom

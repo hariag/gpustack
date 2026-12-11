@@ -1,3 +1,4 @@
+import os
 import socket
 import logging
 from typing import Callable, List
@@ -17,6 +18,13 @@ from gpustack.schemas.workers import (
     SystemReserved,
     GPUDevicesStatus,
     SystemInfo,
+)
+from gpustack.utils.dynamo import (
+    DYNAMO_ENDPOINTS_ENV,
+    DYNAMO_PREFIX_ENV,
+    DYNAMO_SERVICE_PORT_RANGE_ENV,
+    dynamo_discovery_settings,
+    dynamo_service_port_range,
 )
 from gpustack.utils.profiling import time_decorator
 from gpustack.worker.topology_facts import facts_from_devices
@@ -120,6 +128,7 @@ class WorkerStatusCollector:
         self._inject_computed_filesystem_usage(status)
         self._inject_topology_facts(status)
         self._inject_kv_transfer_ifname(status)
+        status.dynamo_discovery_configured = self._dynamo_discovery_configured()
         status.supports_router_cpu_recovery = True
         status.pd_execution_versions = [PD_EXECUTION_SCHEMA_VERSION]
         status.pd_execution_features = [
@@ -145,6 +154,19 @@ class WorkerStatusCollector:
             worker_uuid=self._worker_uuid_getter(),
             proxy_mode=self._cfg.proxy_mode,
         )
+
+    def _dynamo_discovery_configured(self) -> bool:
+        try:
+            dynamo_discovery_settings(
+                os.getenv(DYNAMO_ENDPOINTS_ENV, ""), os.getenv(DYNAMO_PREFIX_ENV, "")
+            )
+            dynamo_service_port_range(
+                self._cfg.service_port_range,
+                os.getenv(DYNAMO_SERVICE_PORT_RANGE_ENV, ""),
+            )
+        except ValueError:
+            return False
+        return True
 
     def _inject_topology_facts(self, status: WorkerStatus):
         """Where this worker is, as its devices report it.

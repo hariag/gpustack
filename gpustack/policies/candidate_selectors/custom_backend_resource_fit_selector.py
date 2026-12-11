@@ -23,7 +23,6 @@ from gpustack.policies.utils import (
     get_ram_claim_from_model_env,
 )
 from gpustack.schemas.models import (
-    BackendEnum,
     ModelInstance,
     ROUTER_DEFAULT_MEMORY,
     ComputedResourceClaim,
@@ -32,7 +31,11 @@ from gpustack.schemas.models import (
 from gpustack.schemas.workers import Worker
 from gpustack.config import Config
 from gpustack.utils.command import find_last_parameter
-from gpustack.utils.dynamo import DYNAMO_GPU_MEMORY_UTILIZATION
+from gpustack.utils.dynamo import (
+    DYNAMO_BACKENDS,
+    dynamo_cache_memory,
+    dynamo_memory_tuning,
+)
 from gpustack.utils.unit import byte_to_gib
 
 logger = logging.getLogger(__name__)
@@ -90,6 +93,7 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
         families_by_owner: Optional[ScopedBackendFamilies] = None,
         resource_view: ResourceView,
         cpu_millicores: Optional[int] = None,
+        role: Optional[str] = None,
     ):
         super().__init__(
             cfg,
@@ -116,7 +120,15 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
         # GPU paths must not be tried, because a candidate found on one would
         # be a router holding a card it will never use.
         self._cpu_only = cpu_only
-        self._dynamo = model.backend == BackendEnum.DYNAMO
+        self._dynamo = model.backend in DYNAMO_BACKENDS
+        self._dynamo_mode = getattr(
+            getattr(model, "disaggregation", None), "mode", None
+        )
+        self._cache_memory = (
+            dynamo_cache_memory(self._dynamo_mode, role)
+            if self._dynamo and not cpu_only
+            else 0
+        )
 
         # The accelerator-free role's declared memory, resolved by the caller
         # because `resources` is a role-OWN field and this selector is handed a
@@ -177,7 +189,7 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
             self._declared_arguments(), list(_WHOLE_CARD_FRACTION_PARAMETERS)
         )
         if raw is None:
-            return DYNAMO_GPU_MEMORY_UTILIZATION if self._dynamo else None
+            return dynamo_memory_tuning(self._dynamo_mode)[1] if self._dynamo else None
         try:
             fraction = float(raw)
         except (TypeError, ValueError):
@@ -273,6 +285,7 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
         )
         if declared_ram is not None:
             self._ram_claim = declared_ram
+        self._ram_claim += self._cache_memory
 
         logger.info(
             f"Calculated resource claim for model {self._model.readable_source}, "
