@@ -533,6 +533,9 @@ class RuntimeMetricsAggregator:
         Build base labels for each metric.
         """
         labels = {
+            # Match the Server-side source inventory using the cluster identity
+            # already checked against the Worker during endpoint discovery.
+            "cluster_id": str(mi.cluster_id) if mi.cluster_id is not None else "",
             "worker_id": str(context.source.worker_id if context else mi.worker_id),
             "worker_name": context.worker_name if context else mi.worker_name or "",
             "model_id": str(m.id) if m else "",

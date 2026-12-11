@@ -288,6 +288,7 @@ class _FakeModelInstance:
         self.id = instance_id
         self.name = f"test-instance-{instance_id}"
         self.model_id = model_id
+        self.cluster_id = 4
         self.role = None
         self.worker_id = 77
         self.worker_name = "test-worker"
@@ -382,6 +383,32 @@ def test_aggregate_fills_cache_for_an_active_instance():
         _WAITING_METRIC,
         'gpustack:runtime_metrics_scrape_status',
     }
+
+
+def test_runtime_metrics_use_the_inventory_cluster_on_samples_and_scrape_status():
+    cache = {}
+    instance, model = _FakeModelInstance(), _FakeModel()
+    instance.role = "prefill"
+    aggregator = _cache_aggregator(cache, lambda: _active_endpoints(instance, model))
+    source = GaugeMetricFamily(_SOURCE_WAITING_METRIC, "test", labels=["cluster_id"])
+    source.add_metric(["stale-backend-cluster"], 5.0)
+    aggregator._metrics_client.fetch_metrics_from_endpoints = lambda endpoints: {
+        endpoint: {_SOURCE_WAITING_METRIC: source} for endpoint in endpoints
+    }
+
+    aggregator.aggregate()
+
+    for sample in (
+        cache["raw"][_SOURCE_WAITING_METRIC].samples[0],
+        cache["unified"][_WAITING_METRIC].samples[0],
+    ):
+        assert sample.labels["cluster_id"] == "4"
+        assert sample.labels["native_cluster_id"] == "stale-backend-cluster"
+        assert sample.labels["model_instance_id"] == str(instance.id)
+        assert sample.labels["role"] == "prefill"
+    status = cache["unified"]["gpustack:runtime_metrics_scrape_status"].samples[0]
+    assert status.labels["cluster_id"] == "4"
+    assert status.labels["status"] == "success"
 
 
 def test_aggregate_clears_cache_when_the_last_instance_is_removed():
