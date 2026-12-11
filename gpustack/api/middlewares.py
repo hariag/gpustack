@@ -89,36 +89,18 @@ class InferenceAccessMiddleware:
         self.collect_metrics = collect_metrics
         self.emit_request_id = emit_request_id
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] != "POST":
-            await self.app(scope, receive, send)
-            return
-        path = get_route_path(scope)
-        if path not in self.paths:
-            await self.app(scope, receive, send)
-            return
-
-        request_id = str(uuid4())
-        state = scope.setdefault("state", {})
-        if self.emit_request_id:
-            headers = MutableHeaders(scope=scope)
-            # Public callers cannot choose the platform trace or sampling decision.
-            for name in ("traceparent", "tracestate"):
-                del headers[name]
-            headers["X-Request-Id"] = request_id
-            del headers[GPUSTACK_REQUEST_ID_HEADER]
-            state["inference_request_id"] = request_id
-        access = {"request_id": request_id, "method": "POST", "path": path}
-        if self.log_access:
-            state["inference_access"] = access
-        start = time.monotonic()
-
+    def _inference_response_sender(
+        self,
+        send: Send,
+        request_id: str,
+        state: dict,
+        access: dict,
+        start: float,
+        *,
+        measure: bool,
+    ) -> Send:
         is_sse = False
         first_output = None
-        measure = self.collect_metrics and path in (
-            "/v1/chat/completions",
-            "/v1/completions",
-        )
 
         async def send_with_request_id(message: Message) -> None:
             nonlocal is_sse, first_output
@@ -153,6 +135,41 @@ class InferenceAccessMiddleware:
                     time.monotonic() - start,
                     first_output,
                 )
+
+        return send_with_request_id
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] != "POST":
+            await self.app(scope, receive, send)
+            return
+        path = get_route_path(scope)
+        if path not in self.paths:
+            await self.app(scope, receive, send)
+            return
+
+        request_id = str(uuid4())
+        state = scope.setdefault("state", {})
+        if self.emit_request_id:
+            headers = MutableHeaders(scope=scope)
+            # Public callers cannot choose the platform trace or sampling decision.
+            for name in ("traceparent", "tracestate"):
+                del headers[name]
+            headers["X-Request-Id"] = request_id
+            del headers[GPUSTACK_REQUEST_ID_HEADER]
+            state["inference_request_id"] = request_id
+        access = {"request_id": request_id, "method": "POST", "path": path}
+        if self.log_access:
+            state["inference_access"] = access
+        start = time.monotonic()
+        send_with_request_id = self._inference_response_sender(
+            send,
+            request_id,
+            state,
+            access,
+            start,
+            measure=self.collect_metrics
+            and path in ("/v1/chat/completions", "/v1/completions"),
+        )
 
         async def record_access(scope: Scope, receive: Receive, send: Send) -> None:
             try:

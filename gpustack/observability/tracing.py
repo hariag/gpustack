@@ -158,7 +158,9 @@ def inject_trace_context(
         value = headers.get("traceparent")
         if value:
             parent, _, flags = value.rpartition("-")
-            headers["traceparent"] = f"{parent}-{int(flags, 16) & trace.TraceFlags.SAMPLED:02x}"
+            headers["traceparent"] = (
+                f"{parent}-{int(flags, 16) & trace.TraceFlags.SAMPLED:02x}"
+            )
 
 
 def set_span_error(span: trace.Span, error_type: str) -> None:

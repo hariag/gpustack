@@ -57,7 +57,6 @@ from gpustack.utils.dynamo import (
     dynamo_worker_config_available,
 )
 from gpustack.schemas.models import (
-    BackendEnum,
     ModelSpecBase,
     PDCommitContext,
     PDModeEnum,

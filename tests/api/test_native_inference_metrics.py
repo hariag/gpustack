@@ -73,6 +73,7 @@ async def test_native_http_metrics_are_recorded_once_after_terminal_delivery(
         await send({"type": "http.response.body", "body": b"", "more_body": False})
 
     async def send(message):
+        assert not measurement
         sent.append(message)
 
     await middlewares.InferenceAccessMiddleware(
