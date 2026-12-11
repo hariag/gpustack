@@ -23,6 +23,7 @@ from gpustack.policies.utils import (
     get_ram_claim_from_model_env,
 )
 from gpustack.schemas.models import (
+    BackendEnum,
     ModelInstance,
     ROUTER_DEFAULT_MEMORY,
     ComputedResourceClaim,
@@ -31,6 +32,7 @@ from gpustack.schemas.models import (
 from gpustack.schemas.workers import Worker
 from gpustack.config import Config
 from gpustack.utils.command import find_last_parameter
+from gpustack.utils.dynamo import DYNAMO_GPU_MEMORY_UTILIZATION
 from gpustack.utils.unit import byte_to_gib
 
 logger = logging.getLogger(__name__)
@@ -114,6 +116,7 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
         # GPU paths must not be tried, because a candidate found on one would
         # be a router holding a card it will never use.
         self._cpu_only = cpu_only
+        self._dynamo = model.backend == BackendEnum.DYNAMO
 
         # The accelerator-free role's declared memory, resolved by the caller
         # because `resources` is a role-OWN field and this selector is handed a
@@ -174,7 +177,7 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
             self._declared_arguments(), list(_WHOLE_CARD_FRACTION_PARAMETERS)
         )
         if raw is None:
-            return None
+            return DYNAMO_GPU_MEMORY_UTILIZATION if self._dynamo else None
         try:
             fraction = float(raw)
         except (TypeError, ValueError):
@@ -297,12 +300,11 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
             candidate_functions = [
                 self.find_manual_gpu_selection_candidates,
                 self.find_single_worker_single_gpu_candidates,
-                self.find_single_worker_multi_gpu_candidates,
             ]
-
-            # Add CPU-only candidates if supported
-            if self._model.cpu_offloading:
-                candidate_functions.append(self._find_cpu_only_candidates)
+            if not self._dynamo:
+                candidate_functions.append(self.find_single_worker_multi_gpu_candidates)
+                if self._model.cpu_offloading:
+                    candidate_functions.append(self._find_cpu_only_candidates)
 
         for candidate_func in candidate_functions:
             if self.should_skip_candidate_func(candidate_func):
@@ -344,7 +346,10 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
                 vram=self._vram_claim,
             )
             return self._find_manual_gpu_selection_candidates(
-                workers, {"*": 0}, request, self._event_collector
+                workers,
+                {"*": (self._whole_card_fraction or 0) if self._dynamo else 0},
+                request,
+                self._event_collector,
             )
 
         # Multi-worker scenarios are not supported for custom backends

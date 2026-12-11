@@ -27,6 +27,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from gpustack.server.cache import delete_cache_by_key, evaluation_defaults_revision
 from gpustack.mixins import BaseModelMixin
 from gpustack.schemas.source import SourceTypeEnum
+from gpustack.utils.dynamo import DYNAMO_FRONTEND, DYNAMO_VERSION
 from gpustack.utils.template import deployment_variables, render
 from .common import pydantic_column_type, PaginatedList
 from .models import BackendEnum, BackendSourceEnum, Model
@@ -44,6 +45,7 @@ SGLANG_ROUTER_FAMILY = 'SGLang Router'
 SGLANG_ROUTER_PROGRAMS = ('sgl-router', 'SGLang Model Gateway')
 
 _BUILT_IN_PD_ROUTERS = {
+    DYNAMO_FRONTEND: 'CPU ingress and KV-aware router for Dynamo vLLM P/D.',
     'vLLM Router': 'Official standalone vLLM Router for compatible P/D and E/P/D recipes.',
     'sgl-router': 'Native SGLang Router from a compatible SGLang Runner.',
     'SGLang Model Gateway': 'SGLang Model Gateway from a compatible SGLang Runner.',
@@ -491,6 +493,32 @@ def get_built_in_backend() -> List[InferenceBackend]:
         ),
         InferenceBackend(backend_name=BackendEnum.VOX_BOX.value, is_built_in=True),
         InferenceBackend(backend_name=BackendEnum.CUSTOM.value, is_built_in=True),
+        InferenceBackend(
+            backend_name=BackendEnum.DYNAMO.value,
+            is_built_in=True,
+            description="NVIDIA Dynamo with vLLM (Prefill/Decode on NVIDIA GPUs).",
+            default_version=DYNAMO_VERSION,
+            default_entrypoint="python3",
+            default_run_command=(
+                '-m dynamo.vllm --model "{{model_path}}" '
+                '--served-model-name "{{model_name}}"'
+            ),
+            health_check_path="/health",
+            common_parameters=[
+                "--max-model-len",
+                "--max-num-seqs",
+                "--gpu-memory-utilization",
+                "--enforce-eager",
+            ],
+            version_configs=VersionConfigDict(
+                root={
+                    DYNAMO_VERSION: VersionConfig(
+                        image_name=f"nvcr.io/nvidia/ai-dynamo/vllm-runtime:{DYNAMO_VERSION}",
+                        custom_framework="cuda",
+                    ),
+                },
+            ),
+        ),
     ]
 
 
@@ -501,7 +529,8 @@ def built_in_backend_names_by_service() -> Dict[str, str]:
     return {
         backend.backend_name.lower(): backend.backend_name
         for backend in get_built_in_backend()
-        if backend.backend_name != BackendEnum.CUSTOM.value
+        if backend.backend_name
+        not in (BackendEnum.CUSTOM.value, BackendEnum.DYNAMO.value)
     }
 
 

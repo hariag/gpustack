@@ -252,6 +252,7 @@ def _validate_recipe(recipe: PDRecipe, mode: PDMode) -> None:
         'SGLang Model Gateway',
         'sgl-router',
         'MindIE-Motor',
+        'Dynamo Frontend',
         'Custom',
     }:
         raise ValueError(f'unknown Router {recipe.router!r}')

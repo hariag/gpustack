@@ -111,6 +111,7 @@ class BackendEnum(str, Enum):
     VOX_BOX = "VoxBox"
     ASCEND_MINDIE = "MindIE"
     SGLANG = "SGLang"
+    DYNAMO = "Dynamo"
     CUSTOM = "Custom"
 
 
@@ -730,6 +731,7 @@ class PDModeEnum(str, Enum):
     """
 
     VLLM_NIXL = "vllm-nixl"
+    DYNAMO_NIXL = "dynamo-nixl"
     VLLM_MOONCAKE = "vllm-mooncake"
     SGLANG_MOONCAKE = "sglang-mooncake"
     SGLANG_NIXL = "sglang-nixl"
@@ -762,6 +764,7 @@ class PDModeEnum(str, Enum):
 PD_BACKENDS: List[str] = [
     BackendEnum.VLLM.value,
     BackendEnum.SGLANG.value,
+    BackendEnum.DYNAMO.value,
     # A user-supplied engine image, which is how a BYO engine runs PD here.
     BackendEnum.CUSTOM.value,
 ]

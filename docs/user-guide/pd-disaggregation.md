@@ -18,6 +18,57 @@ there are three roles to keep alive instead of one, and a group is only as
 available as its least available role. Disaggregation is worth it when the two
 phases genuinely conflict, and not otherwise.
 
+## Dynamo with vLLM and NIXL
+
+Choose **Dynamo** as the inference backend, enable **Disaggregation**, and select
+**Dynamo + NIXL**. The deployment has one CPU-only **Dynamo Frontend** and
+separate Prefill and Decode replicas, each on one whole NVIDIA GPU. The
+Frontend is the only client entry point. etcd provides discovery; it does not
+carry inference requests or KV data.
+
+### Docker Worker setup
+
+- Use a GPUStack Docker cluster and NVIDIA drivers compatible with
+  [Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility).
+  The vLLM image uses CUDA 13.0 and requires the 580 driver branch or newer.
+- Make `nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.7.1` and
+  `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` reachable from eligible
+  Workers, directly or through an administrator-configured registry mirror.
+- Set `GPUSTACK_DYNAMO_ETCD_ENDPOINTS` in the **Worker process environment** of
+  every eligible Worker (for example, `http://etcd.internal:2379`). Set
+  `GPUSTACK_DYNAMO_NAMESPACE_PREFIX` to the same installation-specific
+  lowercase identifier on those Workers (for example, `dev-lab`). It must
+  start with a letter and contain at most 24 letters, digits, or hyphens.
+  Do not put these settings in a model's Environment field.
+- Use a dedicated private etcd deployment. Limit access to trusted Worker
+  networks; keep etcd, the Dynamo TCP request/response and ZMQ event endpoints,
+  and NIXL side channels off public networks. A discovery namespace separates
+  registrations, but is not a security boundary. Use a separate trusted
+  environment for untrusted workloads. This recipe does not provision etcd.
+- Verify peer connectivity on the Worker service port range and the private
+  network used by Dynamo and NIXL. For a local-path model, make the same
+  checkpoint available on both GPU Workers.
+
+### First deployment and smoke test
+
+Use a small text model such as Qwen3-0.6B and a 1 Prefill / 1 Decode ratio.
+Open the deployment preview and confirm the resolved plan before saving.
+Allow all three roles to reach Running. From the GPUStack Playground or the
+authenticated gateway, send a non-streaming request and a streaming request to
+`/v1/chat/completions` using the deployment name. For the streaming request,
+include `stream_options: {"include_usage": true}` and check for non-empty
+generated output, a usage record, and the final SSE `[DONE]` marker.
+
+Confirm the Frontend has no GPU allocation and both GPU roles have one card.
+For actual P/D evidence, check Decode-side NIXL counters during a cold-prompt
+request; an HTTP success or a listing in `/v1/models` alone is not proof of
+KV transfer. Stop the deployment to verify its three workloads are removed.
+The separately provisioned etcd is not deleted by GPUStack.
+
+This recipe targets vLLM text P/D over NIXL on Docker. It does not configure
+aggregated execution, E/P/D, additional KV-cache providers, GPU slicing,
+multi-GPU parallelism within a replica, or the Kubernetes operator.
+
 ## When it helps, and when it does not
 
 Three questions decide it:

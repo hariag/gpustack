@@ -44,12 +44,14 @@ from gpustack.scheduler.pd_artifact_platform import (
     worker_matches_artifact_platform,
     worker_matches_kv_conductor,
 )
+from gpustack.schemas.clusters import Cluster, ClusterProvider
 from gpustack.schemas.inference_backend import (
     InferenceBackend,
     SGLANG_ROUTER_PROGRAMS,
     is_sglang_router_family,
 )
 from gpustack.schemas.models import (
+    BackendEnum,
     ModelSpecBase,
     PDCommitContext,
     PDModeEnum,
@@ -1760,6 +1762,16 @@ async def load_pd_deployment_resolution(
     """Resolve against a cluster and owner that the caller has authorized."""
     if deployment.disaggregation is None:
         return resolve_pd_deployment(deployment, set(), {}, {})
+    if (
+        deployment.disaggregation.mode == PDModeEnum.DYNAMO_NIXL
+        and cluster_id is not None
+    ):
+        cluster = await Cluster.one_by_id(session, cluster_id)
+        if cluster and cluster.provider != ClusterProvider.Docker:
+            return _failed_resolution(
+                "dynamo_docker_required",
+                "Dynamo P/D requires a Docker cluster with NVIDIA Workers.",
+            )
     workers, catalog, backends, overrides, role_catalog = (
         await _load_resolution_workers_and_catalogs(
             session,
@@ -1824,11 +1836,14 @@ async def load_pd_deployment_resolution(
         )
         if worker_matches_kv_conductor(deployment, worker)
     ]
-    resolve_options: Dict[str, Any] = {}
-    if resolution_context is not None and resolution_context.catalog is not None:
-        resolve_options['catalog'] = resolution_context.catalog
-    if resolution_context is not None and resolution_context.catalog_digest is not None:
-        resolve_options['catalog_digest'] = resolution_context.catalog_digest
+    resolve_options = (
+        {
+            'catalog': resolution_context.catalog,
+            'catalog_digest': resolution_context.catalog_digest,
+        }
+        if resolution_context is not None
+        else {}
+    )
     result = resolve_pd_deployment(
         deployment,
         vendors,
@@ -1936,6 +1951,8 @@ def _mode_vendors(mode: PDMode) -> Set[str]:
 
 
 def _fits_backend(mode: PDMode, backend: Optional[str]) -> bool:
+    if backend == BackendEnum.DYNAMO:
+        return mode.name == PDModeEnum.DYNAMO_NIXL.value
     if not mode.backends or not backend:
         return True
     return backend in mode.backends
@@ -2060,8 +2077,12 @@ def resolve_pd_mode(
             candidate_vendors=[],
             unresolved_reason=(
                 f"No built-in recipe covers {backend or 'this engine'} on "
-                f"{', '.join(sorted(search_vendors))}. Use pd mode 'custom' "
-                f"to supply the connection parameters yourself."
+                f"{', '.join(sorted(search_vendors))}."
+                + (
+                    " Dynamo requires NVIDIA CUDA Workers."
+                    if backend == BackendEnum.DYNAMO
+                    else " Use pd mode 'custom' to supply the connection parameters yourself."
+                )
             ),
             unresolved_code=PDModeUnresolvedCode.NO_BUILT_IN_RECIPE,
             unresolved_params={

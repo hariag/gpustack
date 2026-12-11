@@ -140,6 +140,9 @@ async def test_pd_admission_skips_compatibility_for_all_modes(monkeypatch, mode)
         if mode in (PDModeEnum.SGLANG_MOONCAKE, PDModeEnum.SGLANG_NIXL)
         else BackendEnum.VLLM
     )
+    dynamo = mode == PDModeEnum.DYNAMO_NIXL
+    if dynamo:
+        backend = BackendEnum.DYNAMO
     model = ModelCreate(
         name="pd",
         source=SourceEnum.HUGGING_FACE,
@@ -153,11 +156,12 @@ async def test_pd_admission_skips_compatibility_for_all_modes(monkeypatch, mode)
                 backend_parameters=["--max-model-len=4096"],
                 env={"GPUSTACK_SKIP_MODEL_EVALUATION": "0"},
             ),
+            *([RoleSpec(name="router")] if dynamo else []),
         ],
         disaggregation=DisaggregationSpec(mode=mode),
     )
 
-    await validate_pd_config(None, model, cluster_id=1)
+    await validate_pd_config(None, model, cluster_id=1, plan_verified=dynamo)
 
     resolve_config.assert_not_awaited()
     probe_vendors.assert_not_awaited()

@@ -34,6 +34,7 @@ from gpustack.server.pd.mode_catalog import (
 # What the shipped catalog declares, restated here only so a test that is about
 # something else can fill in the modes it does not care about.
 _SHIPPED_BACKENDS = {
+    PDModeEnum.DYNAMO_NIXL.value: [BackendEnum.DYNAMO.value],
     PDModeEnum.VLLM_NIXL.value: [BackendEnum.VLLM.value],
     PDModeEnum.VLLM_MOONCAKE.value: [BackendEnum.VLLM.value],
     PDModeEnum.VLLM_ASCEND_MOONCAKE.value: [BackendEnum.VLLM.value],
@@ -1188,7 +1189,10 @@ def test_every_shipped_router_classifies_its_invocation():
         # catalog actually exercises both sides.
         owned = set(router.platform_owned_flags)
         tunable = {arg.flag for arg in router.tunable_args}
-        assert owned, f"{mode.name}: derived refusal list is empty"
+        if mode.name == PDModeEnum.DYNAMO_NIXL.value:
+            assert not owned, "Dynamo uses service discovery, not CLI peers"
+        else:
+            assert owned, f"{mode.name}: derived refusal list is empty"
         assert not (owned & tunable), f"{mode.name}: {owned & tunable} on both sides"
 
 

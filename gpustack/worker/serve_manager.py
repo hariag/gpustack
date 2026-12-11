@@ -213,11 +213,19 @@ _SERVER_CLASS_MAPPING = {
 def _instance_server_class(
     clientset: ClientSet, instance: ModelInstance, backend: BackendEnum
 ):
+    if backend == BackendEnum.DYNAMO:
+        from gpustack.worker.backends.dynamo import DynamoServer
+
+        return DynamoServer
     if instance.pd_revision_id is not None and instance.role == "router":
         from gpustack.server.pd.mode_catalog import pd_mode_for_model
 
         model = read_model_for_instance(clientset, instance, use_cache=False)
         mode = pd_mode_for_model(model)
+        if mode and mode.name == "dynamo-nixl":
+            from gpustack.worker.backends.dynamo import DynamoServer
+
+            return DynamoServer
         if mode and mode.router and mode.router.adapter == "motor_v1":
             from gpustack.worker.backends.motor import MotorServer
 
@@ -6184,6 +6192,12 @@ def _pd_component_readiness(
 
         mode = pd_mode_for_model(model)
         if mode and mode.router:
+            if role == "router" and mode.name == "dynamo-nixl":
+                from gpustack.worker.backends.dynamo import frontend_has_model
+
+                return frontend_has_model(
+                    mi.worker_ip, mi.port, mi.model_name, timeout=timeout or 1
+                )
             if role == "router" and mode.router.adapter == "motor_v1":
                 return _motor_process_ready(mi, timeout=timeout or 1)
             if role == "prefill" and mode.router.vllm_kv_events:
@@ -6261,7 +6275,10 @@ def is_ready(
         else:
             # Older versions do not support health check, consider it always ready.
             return True
-    elif backend in (BackendEnum.VLLM, BackendEnum.SGLANG) and not health_check_path:
+    elif (
+        backend in (BackendEnum.VLLM, BackendEnum.SGLANG, BackendEnum.DYNAMO)
+        and not health_check_path
+    ):
         health_check_path = "/health"
     elif is_built_in and backend != BackendEnum.CUSTOM and not health_check_path:
         # VoxBox uses the OpenAI model list as its default health endpoint.

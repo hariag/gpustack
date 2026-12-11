@@ -637,6 +637,7 @@ async def test_kv_conductor_is_not_exposed_as_standalone_backend(monkeypatch):
         'MindIE',
         'VoxBox',
         'Custom',
+        'Dynamo',
     }
     rows = [row for row in builtins if row.backend_name != 'Custom']
     for index, row in enumerate(rows, start=1):
@@ -657,10 +658,19 @@ async def test_kv_conductor_is_not_exposed_as_standalone_backend(monkeypatch):
 
     management = await ib_route.merge_runner_versions_to_db(MagicMock())
     deployment = (await ib_route.list_backend_configs(MagicMock(), None)).items
+    dynamo = next(row for row in deployment if row.backend_name == 'Dynamo')
+    assert dynamo.is_built_in and dynamo.default_version == '1.7.1'
+    assert [item.version for item in dynamo.versions] == ['1.7.1']
     for view in (management, deployment):
         assert all(row.backend_name != 'KV Conductor' for row in view)
         assert {row.backend_name for row in view}.isdisjoint(
-            {'vLLM Router', 'sgl-router', 'SGLang Model Gateway', 'MindIE-Motor'}
+            {
+                'vLLM Router',
+                'sgl-router',
+                'SGLang Model Gateway',
+                'MindIE-Motor',
+                'Dynamo Frontend',
+            }
         )
 
 
@@ -693,9 +703,15 @@ async def test_init_built_in_backends_does_not_seed_builtin_pd_routers(
     await InferenceBackendController()._init_built_in_backends(MagicMock())
 
     created_names = [call.args[1].backend_name for call in create.await_args_list]
-    assert set(created_names) == {'SGLang', 'MindIE', 'VoxBox'}
+    assert set(created_names) == {'SGLang', 'MindIE', 'VoxBox', 'Dynamo'}
     assert set(created_names).isdisjoint(
-        {'vLLM Router', 'sgl-router', 'SGLang Model Gateway', 'MindIE-Motor'}
+        {
+            'vLLM Router',
+            'sgl-router',
+            'SGLang Model Gateway',
+            'MindIE-Motor',
+            'Dynamo Frontend',
+        }
     )
     update.assert_not_awaited()
 

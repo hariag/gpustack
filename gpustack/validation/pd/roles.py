@@ -47,6 +47,7 @@ from gpustack.utils.vllm_topology import (
     vllm_lb_mode,
 )
 from gpustack.validation.pd.common import model_field, effective_model_spec
+from gpustack.validation.pd.dynamo import validate_dynamo_deployment
 
 
 def validate_roles(  # noqa: C901
@@ -75,6 +76,9 @@ def validate_roles(  # noqa: C901
         raise BadRequestException(
             message="A built-in Router can only be used in the Router role."
         )
+
+    effective = effective_model_spec(model_in, stored)
+    validate_dynamo_deployment(effective)
 
     if not roles:
         if disaggregation is not None:
@@ -106,7 +110,6 @@ def validate_roles(  # noqa: C901
         and mode.router
         and mode.router.protocol != PDRouterProtocolEnum.USER_PROVIDED
     )
-    effective = effective_model_spec(model_in, stored)
     from gpustack.utils.pd_router_launch import resolve_router_launch
 
     launch = resolve_router_launch(effective)

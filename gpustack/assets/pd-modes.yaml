@@ -1670,6 +1670,79 @@ modes:
           - --enable-igw
       health_path: /health
 
+  - name: dynamo-nixl
+    recipes:
+      - topology: pd
+        router: Dynamo Frontend
+        default: true
+        build: base
+        note: Requires a dedicated, private etcd service reachable by all Docker Workers.
+    display_name: Dynamo + NIXL
+    description: >-
+      Dynamo vLLM Prefill and Decode over NIXL, with an accelerator-free Dynamo
+      Frontend and etcd discovery. Requires NVIDIA CUDA Workers.
+    transport: NIXL
+    backends: [Dynamo]
+    backend_versions: "==1.7.1"
+    gpu_filters:
+      vendor: nvidia
+    preferred: true
+    kv_lease: null
+    roles:
+      prefill:
+        args:
+          - --disaggregation-mode
+          - prefill
+          - --kv-events-config
+          - '{"publisher":"zmq","topic":"kv-events","endpoint":"tcp://*:{{ports.kv_events}}","enable_kv_cache_events":true}'
+        ports:
+          - { name: kv_side_channel, count: 1, inject_to: env }
+          - { name: dynamo_rpc, count: 1, inject_to: env }
+          - { name: kv_events, count: 1, inject_to: args }
+        connector: &dynamo_nixl_connector
+          kv_connector: NixlConnector
+          kv_role: kv_both
+          kv_load_failure_policy: fail
+        env: &dynamo_nixl_env
+          VLLM_NIXL_SIDE_CHANNEL_HOST: "{{worker_ip}}"
+          VLLM_NIXL_SIDE_CHANNEL_PORT: "{{ports.kv_side_channel}}"
+          DYN_SYSTEM_HOST: "{{worker_ip}}"
+          DYN_SYSTEM_PORT: "{{port}}"
+          DYN_TCP_RPC_PORT: "{{ports.dynamo_rpc}}"
+          PYTHONHASHSEED: "0"
+      decode:
+        args:
+          - --disaggregation-mode
+          - decode
+          - --kv-events-config
+          - '{"publisher":"zmq","topic":"kv-events","endpoint":"tcp://*:{{ports.kv_events}}","enable_kv_cache_events":true}'
+        ports:
+          - { name: kv_side_channel, count: 1, inject_to: env }
+          - { name: dynamo_rpc, count: 1, inject_to: env }
+          - { name: kv_events, count: 1, inject_to: args }
+        connector: *dynamo_nixl_connector
+        env: *dynamo_nixl_env
+    router:
+      membership_update: manual
+      protocol: two_hop
+      image: nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1
+      entrypoint: [python3, -m, dynamo.frontend]
+      connection_args:
+        - --http-host
+        - "{{worker_ip}}"
+        - --http-port
+        - "{{port}}"
+        - --router-mode
+        - kv
+        - --router-kv-events
+      # Workers register themselves in etcd, not on the command line.
+      peers:
+        style: repeated_flag
+      capabilities:
+        models_endpoint: true
+        metrics: true
+      health_path: /health
+
   - name: custom
     recipes:
       - topology: pd
