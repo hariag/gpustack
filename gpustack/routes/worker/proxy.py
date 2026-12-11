@@ -289,7 +289,10 @@ async def proxy(path: str, request: Request):  # noqa: C901
         headers = dict(request.headers)
         headers.pop("host", None)
         span = current_inference_span()
-        inject_trace_context(headers, span)
+        endpoint = getattr(request.state, "model_instance_endpoint", None)
+        inject_trace_context(
+            headers, span, trace_context_v1=getattr(endpoint, "trace_context_v1", False)
+        )
         target_instance_id = getattr(request.state, "x_target_instance_id", None)
         request_id = request.headers.get("x-request-id") or None
         if request_id:
@@ -300,7 +303,6 @@ async def proxy(path: str, request: Request):  # noqa: C901
         }
         if span.is_recording() and target_instance_id:
             span.set_attribute("gpustack.model_instance_id", int(target_instance_id))
-            endpoint = getattr(request.state, "model_instance_endpoint", None)
             if endpoint is not None:
                 span.set_attribute("gpustack.model_id", endpoint.model_id)
                 if endpoint.instance_name:

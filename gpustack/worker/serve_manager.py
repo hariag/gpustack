@@ -50,9 +50,11 @@ from gpustack.schemas.inference_backend import (
 from gpustack.utils import network
 from gpustack.utils.dynamo import (
     DYNAMO_BACKENDS,
+    DYNAMO_FRONTEND,
     DYNAMO_MAX_SYSTEM_PORT,
     DYNAMO_PD_MODES,
     DYNAMO_SERVICE_PORT_RANGE_ENV,
+    DYNAMO_VERSION,
     dynamo_service_port_range,
 )
 from gpustack.utils.sglang_port_layout import (
@@ -6142,7 +6144,14 @@ class ServeManager(ContainerLogPersister):
                     return None
                 if observed != endpoint:
                     return None
-        return replace(endpoint, instance_name=instance.name)
+        return replace(
+            endpoint,
+            instance_name=instance.name,
+            trace_context_v1=(
+                instance.backend == DYNAMO_FRONTEND
+                and (instance.backend_version or DYNAMO_VERSION) == "1.7.1"
+            ),
+        )
 
 
 def _motor_process_ready(instance: ModelInstance, *, timeout: int) -> bool:

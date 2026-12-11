@@ -143,13 +143,22 @@ def trace_log_fields() -> dict:
     }
 
 
-def inject_trace_context(headers: dict, span: trace.Span) -> None:
+def inject_trace_context(
+    headers: dict, span: trace.Span, *, trace_context_v1: bool = False
+) -> None:
     if not span.is_recording():
         return
     for key in list(headers):
         if key.lower() in ("traceparent", "tracestate", "connection"):
             del headers[key]
     _TRACE_CONTEXT.inject(headers, context=trace.set_span_in_context(span))
+    if trace_context_v1:
+        # Dynamo 1.7.1 does not continue a trace with the Level 2 random-ID
+        # bit set. Keep IDs and the sampling decision intact on that hop.
+        value = headers.get("traceparent")
+        if value:
+            parent, _, flags = value.rpartition("-")
+            headers["traceparent"] = f"{parent}-{int(flags, 16) & trace.TraceFlags.SAMPLED:02x}"
 
 
 def set_span_error(span: trace.Span, error_type: str) -> None:
