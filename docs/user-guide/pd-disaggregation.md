@@ -107,6 +107,22 @@ Dynamo router overlap estimates. The Router request-rate card maps HTTP
 requests accepted by Dynamo Frontend, not the router's internal admission
 attempts.
 
+For KV-aware routing, test with at least two eligible Prefill workers. Warm
+different long prefixes on the two workers, then send new requests sharing
+each prefix without pinning the worker. Use request-correlated selection logs
+to verify both directions. A one-worker deployment can demonstrate cache
+reuse but cannot verify worker choice.
+
+For Dynamo, GPUStack's cache cards read Prefill only: vLLM's hit and query
+token counters (local and, when available, external separately) or SGLang's
+reported per-source prefix-cache ratio. An absent counter or no lookup
+traffic is not a measured zero. Use same-window counter deltas under an
+isolated, completed single-output workload. Dynamo Frontend's native
+routing telemetry distinguishes its estimate from worker-reported reuse;
+filter to the Prefill phase rather than combining both P/D attempts. Verify
+LMCache CPU hits separately with native Prefill retrieval metrics. Decode's
+same-request NIXL bytes do not prove a cache hit across requests.
+
 For a source installation outside the packaged GPUStack container, provide a
 Prometheus URL to the server, enable the server and Worker exporters, and
 configure the collectors to scrape both. Use `--metrics-listen-address` to

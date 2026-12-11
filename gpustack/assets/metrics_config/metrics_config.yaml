@@ -1394,6 +1394,10 @@ runtime_mapping:
       vllm:request_prefill_time_seconds: gpustack:request_prefill_time_seconds
       vllm:request_decode_time_seconds: gpustack:request_decode_time_seconds
       vllm:kv_cache_usage_perc: gpustack:kv_cache_usage_ratio
+      vllm:prefix_cache_hits: gpustack:prefix_cache_hits
+      vllm:prefix_cache_queries: gpustack:prefix_cache_queries
+      vllm:external_prefix_cache_hits: gpustack:external_prefix_cache_hits
+      vllm:external_prefix_cache_queries: gpustack:external_prefix_cache_queries
       vllm:nixl_bytes_transferred: gpustack:pd_kv_transfer_bytes
       vllm:nixl_xfer_time_seconds: gpustack:pd_kv_transfer_seconds
       vllm:nixl_num_failed_transfers: gpustack:pd_kv_transfer_failed
@@ -1409,6 +1413,7 @@ runtime_mapping:
       sglang:time_to_first_token_seconds: gpustack:time_to_first_token_seconds
       sglang:request_time_per_output_token_seconds: gpustack:time_per_output_token_seconds
       sglang:token_usage: gpustack:kv_cache_usage_ratio
+      sglang:cache_hit_rate: gpustack:prefix_cache_hit_rate
       sglang:kv_transfer_bootstrap_ms:
         name: gpustack:pd_kv_transfer_seconds
         scale: 0.001

@@ -220,13 +220,14 @@ metrics:
     query_profile: counter
     section: llm
     backend_overrides:
-      sglang:
+      sglang: &sglang_prefix_cache_ratio
         family: gpustack:prefix_cache_hit_rate
         kind: gauge
         measurement_scope: reported_source_cache_ratio
         denominator: null
         per_source: true
         query_profile: gauge
+      dynamo sglang: *sglang_prefix_cache_ratio
       mindie:
         family: gpustack:prefix_cache_hit_rate
         kind: gauge

@@ -1679,6 +1679,19 @@ def test_hybrid_late_metrics_cannot_relabel_replaced_shared_api(change):
     [
         ("Dynamo", "vllm:nixl_num_failed_transfers", "gpustack:pd_kv_transfer_failed"),
         ("Dynamo SGLang", "sglang:num_running_reqs", "gpustack:num_requests_running"),
+        ("Dynamo", "vllm:prefix_cache_hits", "gpustack:prefix_cache_hits"),
+        ("Dynamo", "vllm:prefix_cache_queries", "gpustack:prefix_cache_queries"),
+        (
+            "Dynamo",
+            "vllm:external_prefix_cache_hits",
+            "gpustack:external_prefix_cache_hits",
+        ),
+        (
+            "Dynamo",
+            "vllm:external_prefix_cache_queries",
+            "gpustack:external_prefix_cache_queries",
+        ),
+        ("Dynamo SGLang", "sglang:cache_hit_rate", "gpustack:prefix_cache_hit_rate"),
     ],
 )
 def test_dynamo_engine_metrics_are_not_counted_twice_on_router(

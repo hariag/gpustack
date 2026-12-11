@@ -312,6 +312,18 @@ def _roles(
         ):
             return (), 'not_applicable', 'role_not_applicable'
         selected = {fixed}
+    # A Dynamo Decode KV lookup can be satisfied by Prefill's handoff for
+    # this same request. It is not evidence of reusable prompt-prefix cache.
+    if (
+        pd
+        and backend in ('dynamo', 'dynamo sglang')
+        and definition.key
+        in (
+            'prefix_cache_hit_rate',
+            'external_cache_hit_rate',
+        )
+    ):
+        selected = {'prefill'}
     if pd and definition.key == 'ttft' and backend in ('sglang', 'dynamo sglang'):
         selected = {'decode'}
     if pd and definition.key in _PD_TRANSFER_KEYS:
