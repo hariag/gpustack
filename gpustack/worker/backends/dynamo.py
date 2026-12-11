@@ -15,14 +15,17 @@ from gpustack.schemas.models import ModelInstanceDeploymentMetadata, RoleNameEnu
 from gpustack.utils.command import find_last_parameter
 from gpustack.utils.dynamo import (
     DYNAMO_ENDPOINTS_ENV,
+    DYNAMO_LMCACHE_MODE,
     DYNAMO_PREFIX_ENV,
     DYNAMO_SGLANG_IMAGE,
     DYNAMO_SGLANG_MODE,
     DYNAMO_STOCK_VLLM_IMAGE,
+    DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV,
     DYNAMO_VERSION,
     dynamo_discovery_settings,
     dynamo_engine_entry,
     dynamo_memory_tuning,
+    is_trusted_dynamo_lmcache_trace_image,
 )
 from gpustack.worker.backends.custom import CustomServer
 
@@ -105,7 +108,9 @@ class DynamoServer(CustomServer):
             expected_image = DYNAMO_SGLANG_IMAGE if sglang else DYNAMO_STOCK_VLLM_IMAGE
         else:
             return []
-        if image != expected_image:
+        if image != expected_image and not self._trusted_lmcache_prefill(
+            image, mode, instance.role
+        ):
             return []
         options = {arg.partition("=")[0] for arg in command_args}
         if options & {"--config", "--otlp-traces-endpoint", "--enable-trace"}:
@@ -128,6 +133,16 @@ class DynamoServer(CustomServer):
             arguments.append("--enable-trace")
         return arguments
 
+    @staticmethod
+    def _trusted_lmcache_prefill(image: str, mode: Optional[str], role: str) -> bool:
+        return (
+            mode == DYNAMO_LMCACHE_MODE
+            and role == RoleNameEnum.PREFILL
+            and is_trusted_dynamo_lmcache_trace_image(
+                image, os.environ.get(DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV, "")
+            )
+        )
+
     def _get_configured_env(self, is_distributed: bool = False) -> Dict[str, str]:
         env = super()._get_configured_env(is_distributed=is_distributed)
         endpoints, _ = discovery_settings()
@@ -135,6 +150,7 @@ class DynamoServer(CustomServer):
         # values needed by the Dynamo control plane.
         env.pop(DYNAMO_ENDPOINTS_ENV, None)
         env.pop(DYNAMO_PREFIX_ENV, None)
+        env.pop(DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV, None)
         env.update(
             ETCD_ENDPOINTS=endpoints,
             DYN_DISCOVERY_BACKEND="etcd",

@@ -45,6 +45,7 @@ def dynamo_service_port_range(worker_range: str, override: str = "") -> str:
 DYNAMO_GPU_MEMORY_UTILIZATION = 0.90
 DYNAMO_ENDPOINTS_ENV = "GPUSTACK_DYNAMO_ETCD_ENDPOINTS"
 DYNAMO_PREFIX_ENV = "GPUSTACK_DYNAMO_NAMESPACE_PREFIX"
+DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV = "GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE"
 DYNAMO_MANAGED_ENV_PREFIXES = (
     "ETCD_",
     "DYN_",
@@ -72,6 +73,20 @@ DYNAMO_ENGINE_PARAMETERS = frozenset(
         "--seed",
     }
 )
+
+
+def is_trusted_dynamo_lmcache_trace_image(image: str, configured: str) -> bool:
+    """Accept only an exact repository digest chosen by the Worker administrator."""
+    # Tags, short IDs, and bare config digests do not bind a registry manifest.
+    # Use the exact string from the role image, with no wildcard or alias.
+    configured = configured.strip()
+    return image == configured and bool(
+        re.fullmatch(
+            r"[a-z0-9][a-z0-9.-]*(?::[0-9]+)?"
+            r"(?:/[a-z0-9][a-z0-9_.-]*)+@sha256:[0-9a-f]{64}",
+            configured,
+        )
+    )
 
 
 def dynamo_cache_memory(mode: Optional[str], role: Optional[str]) -> int:

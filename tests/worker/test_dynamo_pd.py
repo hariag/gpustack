@@ -98,6 +98,13 @@ def test_catalog_and_plan_bind_all_three_roles():
         {"env": {"ETCD_ENDPOINTS": "http://untrusted.test:2379"}},
         {"env": {"LMCACHE_REMOTE_URL": "redis://untrusted.test:6379"}},
         {"env": {"GPUSTACK_DYNAMO_SERVICE_PORT_RANGE": "30001-30100"}},
+        {
+            "env": {
+                "GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE": (
+                    "registry.example.test/dynamo/running@sha256:" + "a" * 64
+                )
+            }
+        },
         {"backend_parameters": ["--namespace other"]},
         {"backend_parameters": ["--tensor-parallel-size=2"]},
         {"backend_version": "1.3.0"},
@@ -326,13 +333,13 @@ def test_sglang_binds_own_runtime_and_port_bands(etcd):
         launcher._pd_arguments = Mock(return_value=env.args)
         from gpustack.utils.command import flatten_to_argv
 
-        launcher._flatten_backend_param = lambda: flatten_to_argv(
-            plan_role.backend_parameters
+        launcher._flatten_backend_param = Mock(
+            return_value=flatten_to_argv(plan_role.backend_parameters)
         )
         args, _ = launcher._build_command_args(["python3"])
 
-        def value(flag):
-            return args[args.index(flag) + 1]
+        def value(flag, argv=args):
+            return argv[argv.index(flag) + 1]
 
         assert args[:3] == ["-m", "dynamo.sglang", "--model-path"]
         assert value("--disaggregation-mode") == role

@@ -13,9 +13,11 @@ from gpustack.observability.trace_proxy import (
     authorize_local_traces,
 )
 from gpustack.utils.dynamo import (
+    DYNAMO_LMCACHE_MODE,
     DYNAMO_SGLANG_IMAGE,
     DYNAMO_SGLANG_MODE,
     DYNAMO_STOCK_VLLM_IMAGE,
+    DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV,
     DYNAMO_VERSION,
 )
 from gpustack.worker.backends.dynamo import DynamoServer
@@ -114,3 +116,63 @@ def test_unmanaged_configurations_get_no_credentials_or_flags(
     original = env.copy()
     assert launcher._managed_trace_arguments(command_args, env) == []
     assert env == original
+
+
+PIN = "registry.example.test/team/dynamo-lmcache@sha256:" + "a" * 64
+
+
+@pytest.mark.parametrize(
+    "role,mode,image,owner_pin,model_env,eligible",
+    [
+        ("prefill", DYNAMO_LMCACHE_MODE, PIN, PIN, {}, True),
+        ("prefill", DYNAMO_LMCACHE_MODE, PIN, "", {}, False),
+        ("decode", DYNAMO_LMCACHE_MODE, PIN, PIN, {}, False),
+        ("prefill", "dynamo-nixl", PIN, PIN, {}, False),
+        (
+            "prefill",
+            DYNAMO_LMCACHE_MODE,
+            PIN.replace("a" * 64, "b" * 64),
+            PIN,
+            {},
+            False,
+        ),
+        (
+            "prefill",
+            DYNAMO_LMCACHE_MODE,
+            "admin/derived:1",
+            "admin/derived:1",
+            {},
+            False,
+        ),
+        (
+            "prefill",
+            DYNAMO_LMCACHE_MODE,
+            PIN,
+            "",
+            {DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV: PIN},
+            False,
+        ),
+        (
+            "prefill",
+            DYNAMO_LMCACHE_MODE,
+            PIN,
+            PIN,
+            {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://untrusted.test:4317"},
+            False,
+        ),
+    ],
+)
+def test_lmcache_trace_requires_exact_worker_owned_digest(
+    monkeypatch, role, mode, image, owner_pin, model_env, eligible
+):
+    monkeypatch.setenv(DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV, owner_pin)
+    launcher = _launcher(role, mode, image)
+    env = dict(model_env)
+    arguments = launcher._managed_trace_arguments([], env)
+    if not eligible:
+        assert arguments == []
+        assert env == model_env
+        return
+    assert arguments == ["--otlp-traces-endpoint", PROXY]
+    assert env["OTEL_SERVICE_NAME"] == "vllm.prefill"
+    assert "test-only-fake-worker-credential" not in env[TRACE_HEADERS_ENV]

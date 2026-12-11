@@ -135,8 +135,14 @@ For **Request Traces**, configure the server's OTLP endpoint and Tempo query URL
 With authenticated Worker trace ingest and compatible stock images, the Dynamo
 Frontend propagates context and the Python engines can export engine spans.
 The native Dynamo Rust exporter does not supply GPUStack resource identity.
-The derived LMCache image does not opt into engine instrumentation automatically;
-an ingress trace does not prove it contains a Prefill or Decode timing span.
+Derived LMCache Prefill images are not trusted by default. A Worker
+administrator can set GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE to one
+verified, registry-qualified image manifest digest, and reference the
+identical digest on the LMCache Prefill role. A tag, a local image ID, a
+model-provided override, and a different digest are not accepted. Verify
+the derived image's provenance before trusting it and use an independently
+scoped test deployment to validate the full trace. An ingress trace does
+not prove it contains a Prefill or Decode timing span.
 
 ### Current support boundary
 
