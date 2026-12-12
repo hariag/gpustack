@@ -33,7 +33,10 @@ from pydantic import (
 )
 
 from gpustack.api.exceptions import ServiceUnavailableException
-from gpustack.observability.tracing import PUBLIC_INFERENCE_PATHS
+from gpustack.observability.tracing import (
+    DYNAMO_V1_TRACE_BRIDGE,
+    PUBLIC_INFERENCE_PATHS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -423,6 +426,107 @@ def _independent_native_entry(
     return True
 
 
+def _dynamo_bridge_worker(
+    entry: _Span,
+    branch: List[_Span],
+    spans: List[_Span],
+    model_id: int,
+) -> Optional[_Span]:
+    request_id = entry.request_id
+    if (
+        entry.service != "gpustack.server"
+        or entry.parent_id is not None
+        or entry.target[0] != model_id
+        or entry.path is None
+        or not request_id
+        or any(
+            span.service in _PLATFORM
+            and (
+                span.target[0] not in (None, model_id)
+                or span.request_id not in (None, request_id)
+            )
+            for span in spans
+        )
+    ):
+        return None
+    workers = [
+        span
+        for span in branch
+        if span.service == "gpustack.worker"
+        and span.target[0] == model_id
+        and span.request_id == request_id
+        and span.path == entry.path
+        and span.attrs.get(DYNAMO_V1_TRACE_BRIDGE) is True
+    ]
+    return workers[0] if len(workers) == 1 else None
+
+
+def _dynamo_engine_binding(span: _Span, model_id: int) -> Optional[Tuple[str, int]]:
+    engine_model, engine_instance = span.native_target
+    match = _PD_ENGINE_SERVICE.fullmatch(span.service)
+    if (
+        engine_model != model_id
+        or engine_instance is None
+        or not match
+        or match[1] != _engine_phase(span)
+    ):
+        return None
+    return span.service, engine_instance
+
+
+def _detached_dynamo_root(
+    span: _Span,
+    by_id: Dict[str, _Span],
+    eligible: Dict[str, Tuple[str, int]],
+) -> Optional[str]:
+    binding = eligible[span.id]
+    visited = {span.id}
+    while span.parent_id:
+        parent = by_id.get(span.parent_id)
+        if parent is None:
+            return span.id
+        if parent.id in visited or eligible.get(parent.id) != binding:
+            return None
+        visited.add(parent.id)
+        span = parent
+    return None
+
+
+def _dynamo_engine_branches(
+    entry: _Span,
+    branch: List[_Span],
+    spans: List[_Span],
+    by_id: Dict[str, _Span],
+    model_id: int,
+) -> List[_Span]:
+    # Dynamo 1.7.1 does not export intermediate native spans through the
+    # Worker proxy. Keep genuine engine spans with missing parents only for
+    # the one verified, server-generated request in this trace. Never invent
+    # a parent or accept an engine branch linked to another known operation.
+    worker = _dynamo_bridge_worker(entry, branch, spans, model_id)
+    if worker is None:
+        return []
+    connected = {span.id for span in branch}
+    eligible = {
+        span.id: binding
+        for span in spans
+        if span.id not in connected
+        and worker.start <= span.start <= worker.start + worker.duration
+        and (binding := _dynamo_engine_binding(span, model_id))
+    }
+    groups = defaultdict(list)
+    for span_id in eligible:
+        span = by_id[span_id]
+        if root := _detached_dynamo_root(span, by_id, eligible):
+            groups[root].append(span)
+    return [
+        span
+        for group in groups.values()
+        if any(span.native_source == "engine" for span in group)
+        for span in group
+    ]
+
+
 def _requests(
     spans: List[_Span], model_id: int
 ) -> List[Tuple[_Span, List[_Span], List[_Span]]]:
@@ -438,6 +542,12 @@ def _requests(
         (entry, anchors, _request_branch(entry, anchors, children, model_id, set()))
         for entry, anchors in entries.values()
     ]
+    if len(requests) == 1:
+        entry, _, branch = requests[0]
+        extras = _dynamo_engine_branches(entry, branch, spans, by_id, model_id)
+        if extras:
+            branch.extend(extras)
+            branch.sort(key=lambda span: (span.start, span.id))
     covered = {span.id for _, _, branch in requests for span in branch}
     for entry in spans:
         if (

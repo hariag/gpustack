@@ -255,7 +255,9 @@ def test_motor_process_readiness_uses_the_management_port(monkeypatch):
     from gpustack.worker import serve_manager
 
     model = SimpleNamespace(
-        _frozen_pd_mode=SimpleNamespace(router=SimpleNamespace(adapter="motor_v1"))
+        _frozen_pd_mode=SimpleNamespace(
+            name="vllm-ascend-mooncake", router=SimpleNamespace(adapter="motor_v1")
+        )
     )
     router = SimpleNamespace(
         role="router",

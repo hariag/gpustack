@@ -19,6 +19,7 @@ from gpustack.utils.pd_router_command import router_peer_url_host
 from gpustack.utils.motor_kv_conductor import KV_CONDUCTOR_ROLE, kv_conductor_host
 from gpustack.worker.kv_conductor_metrics import add_kv_conductor_metric
 from gpustack.worker.motor_router_metrics import add_motor_router_metric
+from gpustack.utils.dynamo import DYNAMO_BACKENDS
 from gpustack.utils.metrics import (
     get_builtin_metrics_config,
     get_runtime_metrics_config,
@@ -285,8 +286,8 @@ class RuntimeMetricsAggregator:
             if mi.api_detected_backend_version is not None:
                 versions[mi.id] = mi.api_detected_backend_version
                 continue
-            if mi.role == "router":
-                # PD routers expose metrics but do not serve engine version APIs.
+            if mi.role == "router" or context.runtime in DYNAMO_BACKENDS:
+                # Dynamo system ports and PD routers do not serve an engine version API.
                 versions[mi.id] = mi.backend_version
                 continue
             key = (
@@ -532,6 +533,9 @@ class RuntimeMetricsAggregator:
         Build base labels for each metric.
         """
         labels = {
+            # Match the Server-side source inventory using the cluster identity
+            # already checked against the Worker during endpoint discovery.
+            "cluster_id": str(mi.cluster_id) if mi.cluster_id is not None else "",
             "worker_id": str(context.source.worker_id if context else mi.worker_id),
             "worker_name": context.worker_name if context else mi.worker_name or "",
             "model_id": str(m.id) if m else "",
@@ -691,6 +695,13 @@ class RuntimeMetricsAggregator:
     def _sample_scope(self, sample, base_labels, runtime):
         labels = dict(base_labels)
         kind = labels.get("source_kind")
+        if runtime in DYNAMO_BACKENDS:
+            is_router = labels.get("role") == "router"
+            labels["exposition_scope"] = "router" if is_router else "engine"
+            is_frontend_sample = sample.name.startswith("dynamo_frontend_")
+            # Only the HTTP frontend owns frontend metrics. Its accepted
+            # requests must not be inferred from two-hop admission attempts.
+            return labels, is_router == is_frontend_sample
         if kind in ("sglang_smg", "motor_router"):
             labels["exposition_scope"] = "router"
             labels.pop("gpu_indexes", None)
@@ -744,7 +755,7 @@ class RuntimeMetricsAggregator:
             return True
         # check runtime metrics config
         runtime_cfg = get_runtime_metrics_config(metrics_config, runtime)
-        if not runtime_cfg:
+        if not runtime_cfg and runtime not in DYNAMO_BACKENDS:
             return True
 
         # check runtime-specific metrics flags

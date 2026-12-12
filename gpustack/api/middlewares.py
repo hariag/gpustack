@@ -57,6 +57,7 @@ from gpustack.server.metrics_collector import (
     ModelUsageMetrics,
     accumulate_gateway_metrics,
 )
+from gpustack.exporter.native_inference import has_output_token, observe
 from gpustack.api.types.openai_ext import CreateEmbeddingResponseExt, CompletionExt
 
 logger = logging.getLogger(__name__)
@@ -73,10 +74,69 @@ _VLLM_PD_RESPONSE_ID = re.compile(
 class InferenceAccessMiddleware:
     """Assign a request ID before authentication and optionally log responses."""
 
-    def __init__(self, app: ASGIApp, paths: Set[str], *, log_access: bool = False):
+    def __init__(
+        self,
+        app: ASGIApp,
+        paths: Set[str],
+        *,
+        log_access: bool = False,
+        collect_metrics: bool = False,
+        emit_request_id: bool = True,
+    ):
         self.app = app
         self.paths = paths
         self.log_access = log_access
+        self.collect_metrics = collect_metrics
+        self.emit_request_id = emit_request_id
+
+    def _inference_response_sender(
+        self,
+        send: Send,
+        request_id: str,
+        state: dict,
+        access: dict,
+        start: float,
+        *,
+        measure: bool,
+    ) -> Send:
+        is_sse = False
+        first_output = None
+
+        async def send_with_request_id(message: Message) -> None:
+            nonlocal is_sse, first_output
+            if message["type"] == "http.response.start":
+                access["response_code"] = message["status"]
+                response_headers = MutableHeaders(scope=message)
+                if self.emit_request_id:
+                    response_headers[GPUSTACK_REQUEST_ID_HEADER] = request_id
+                is_sse = response_headers.get("content-type", "").startswith(
+                    "text/event-stream"
+                )
+            if (
+                measure
+                and is_sse
+                and first_output is None
+                and (
+                    message["type"] == "http.response.body"
+                    and has_output_token(message.get("body", b""))
+                )
+            ):
+                first_output = time.monotonic() - start
+            await send(message)
+            if (
+                measure
+                and message["type"] == "http.response.body"
+                and not message.get("more_body")
+                and 200 <= access.get("response_code", 0) < 300
+                and (not is_sse or state.get("stream_done"))
+            ):
+                observe(
+                    getattr(state.get("model"), "id", None),
+                    time.monotonic() - start,
+                    first_output,
+                )
+
+        return send_with_request_id
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["method"] != "POST":
@@ -88,24 +148,28 @@ class InferenceAccessMiddleware:
             return
 
         request_id = str(uuid4())
-        headers = MutableHeaders(scope=scope)
-        # Public callers cannot choose the platform trace or sampling decision.
-        for name in ("traceparent", "tracestate"):
-            del headers[name]
-        headers["X-Request-Id"] = request_id
-        del headers[GPUSTACK_REQUEST_ID_HEADER]
-        access = {"request_id": request_id, "method": "POST", "path": path}
         state = scope.setdefault("state", {})
-        state["inference_request_id"] = request_id
+        if self.emit_request_id:
+            headers = MutableHeaders(scope=scope)
+            # Public callers cannot choose the platform trace or sampling decision.
+            for name in ("traceparent", "tracestate"):
+                del headers[name]
+            headers["X-Request-Id"] = request_id
+            del headers[GPUSTACK_REQUEST_ID_HEADER]
+            state["inference_request_id"] = request_id
+        access = {"request_id": request_id, "method": "POST", "path": path}
         if self.log_access:
             state["inference_access"] = access
         start = time.monotonic()
-
-        async def send_with_request_id(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                access["response_code"] = message["status"]
-                MutableHeaders(scope=message)[GPUSTACK_REQUEST_ID_HEADER] = request_id
-            await send(message)
+        send_with_request_id = self._inference_response_sender(
+            send,
+            request_id,
+            state,
+            access,
+            start,
+            measure=self.collect_metrics
+            and path in ("/v1/chat/completions", "/v1/completions"),
+        )
 
         async def record_access(scope: Scope, receive: Receive, send: Send) -> None:
             try:

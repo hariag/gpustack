@@ -146,6 +146,7 @@ class Config(WorkerConfig, BaseSettings):
         huggingface_token: User Access Token to authenticate to the Hugging Face Hub.
 
         metrics_port: Port to expose metrics on.
+        metrics_listen_address: IP address for server and Worker metrics exporters.
         disable_metrics: Disable server metrics.
         ssl_keyfile: Path to the SSL key file.
         ssl_certfile: Path to the SSL certificate file.
@@ -269,6 +270,7 @@ class Config(WorkerConfig, BaseSettings):
     # and CLI invocations. Will be removed in a future release.
     force_auth_localhost: Optional[bool] = None
     metrics_port: int = 10161
+    metrics_listen_address: str = "0.0.0.0"
     disable_metrics: bool = False
     disable_update_check: bool = False
     disable_openapi_docs: bool = False
@@ -545,6 +547,11 @@ class Config(WorkerConfig, BaseSettings):
         self._derive_auth_cache_key = hmac.new(
             self.jwt_secret_key.encode(), b"gateway-auth-cache", hashlib.sha256
         ).hexdigest()
+
+    @field_validator("metrics_listen_address")
+    @classmethod
+    def _validate_metrics_listen_address(cls, value: str) -> str:
+        return str(ipaddress.ip_address(value))
 
     @field_validator("trace_otlp_endpoint", "trace_advertise_endpoint")
     @classmethod

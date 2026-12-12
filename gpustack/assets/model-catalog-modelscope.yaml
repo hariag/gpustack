@@ -57,6 +57,60 @@ model_sets:
       backend_parameters:
         - --reasoning-parser=qwen3
         - --max-model-len=8192
+    - mode: dynamo-pd
+      quantization: BF16
+      gpu_filters:
+        vendor: nvidia
+      source: model_scope
+      model_scope_model_id: Qwen/Qwen3-0.6B
+      categories: [llm]
+      backend: Dynamo
+      backend_version: "1.7.1"
+      disaggregation:
+        mode: dynamo-nixl
+        topology: pd
+        vendor: nvidia
+      roles:
+        - name: prefill
+          replicas: 1
+          backend_parameters: [--max-model-len=8192]
+        - name: decode
+          replicas: 1
+          backend_parameters: [--max-model-len=8192]
+        - name: router
+          replicas: 1
+          backend: Dynamo Frontend
+- name: Qwen3-0.6B-Dynamo-SGLang
+  description: Deploy Qwen3-0.6B with NVIDIA Dynamo and SGLang, using one Prefill GPU, one Decode GPU, and NIXL KV transfer. Requires a GPUStack Docker cluster with NVIDIA Workers and private etcd.
+  home: https://docs.nvidia.com/dynamo/v1.7.1/recipes/cli-templates/sg-lang
+  icon: /static/catalog_icons/qwen.png
+  size: 0.6
+  categories: [llm]
+  licenses: [apache-2.0]
+  specs:
+    - mode: dynamo-sglang-pd
+      quantization: BF16
+      gpu_filters:
+        vendor: nvidia
+      source: model_scope
+      model_scope_model_id: Qwen/Qwen3-0.6B
+      categories: [llm]
+      backend: Dynamo SGLang
+      backend_version: "1.7.1"
+      disaggregation:
+        mode: dynamo-sglang-nixl
+        topology: pd
+        vendor: nvidia
+      roles:
+        - name: prefill
+          replicas: 1
+          backend_parameters: [--context-length=8192]
+        - name: decode
+          replicas: 1
+          backend_parameters: [--context-length=8192]
+        - name: router
+          replicas: 1
+          backend: Dynamo Frontend
 - name: Qwen3-8B
   description: Qwen3 is a family of large language models in Qwen series, offering a comprehensive suite of dense and mixture-of-experts (MoE) models. Built upon extensive training, Qwen3 delivers groundbreaking advancements in reasoning, instruction-following, agent capabilities, and multilingual support.
   home: https://qwenlm.github.io

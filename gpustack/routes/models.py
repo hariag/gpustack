@@ -185,6 +185,7 @@ from gpustack.server.lora_model_routes import (
     create_lora_model_routes,
     is_lora_list_stale,
 )
+from gpustack.utils.dynamo import DYNAMO_PD_MODES
 from gpustack.validation.pd import validate_pd_config
 from gpustack.validation.pd.placement import roles_that_must_span
 from gpustack.validation.pd.roles import validate_pd_cache_provider
@@ -1975,6 +1976,11 @@ async def _persist_model_create(
     caller can batch several models into one transaction.
     """
     model_in_dict = model_in.model_dump(exclude={"enable_model_route"})
+    # A frozen Dynamo plan skips scheduler-side metadata evaluation. A fresh
+    # text deployment still needs a category on both its model and its route
+    # for the filtered OpenAI model list used by the Playground.
+    if plan and plan.mode in DYNAMO_PD_MODES and not model_in_dict["categories"]:
+        model_in_dict["categories"] = [CategoryEnum.LLM]
 
     # Stamp tenant scope. ModelBase has owner_principal_id defaulted to
     # PLATFORM_PRINCIPAL_ID, so `model_dump()` always emits the key —
@@ -3540,6 +3546,21 @@ async def _apply_model_update(
     )
 
     model_in.model_fields_set.discard("pd_plan_commit")
+    disaggregation = (
+        model_in.disaggregation
+        if "disaggregation" in model_in.model_fields_set
+        else model.disaggregation
+    )
+    if (
+        plan_verified
+        and getattr(disaggregation, "mode", None) in DYNAMO_PD_MODES
+        and not (
+            model_in.categories
+            if "categories" in model_in.model_fields_set
+            else model.categories
+        )
+    ):
+        model_in.categories = [CategoryEnum.LLM]
     await ModelService(session).update(model, model_in, auto_commit=False)
     # Same contract as the create path: an update is the one write that can
     # change the deployment's category or serving backend after creation,

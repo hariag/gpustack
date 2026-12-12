@@ -10,6 +10,40 @@ Prefill/decode (PD) ayrıştırması, dağıtımı ayrı çalışan rollere ayı
 
 Bunun bir maliyeti de vardır: işlenen istek ağdan geçer, bir yerine üç rolün çalışır tutulması gerekir ve grubun kullanılabilirliği en az kullanılabilir rolüyle sınırlıdır. Ayrıştırma ancak iki aşamanın ihtiyaçları gerçekten çatışıyorsa yararlıdır.
 
+## vLLM veya SGLang ile Dynamo { #dynamo-with-vllm-or-sglang }
+
+vLLM için **Qwen3-0.6B → Dynamo P/D** şablonunu ve **NIXL** ya da **NIXL + LMCache** tarifini seçin. SGLang için **Qwen3-0.6B-Dynamo-SGLang** şablonu **NIXL** kullanır. Hugging Face ve ModelScope şablonlarının ikisi de imzalı dağıtım önizlemesini kullanır. İstemcinin tek giriş noktası GPU kullanmayan **Dynamo Frontend**'dir. Her Prefill ve Decode replikası bir NVIDIA GPU kullanır. etcd yalnızca keşif içindir; istem trafiği veya KV verisi taşımaz.
+
+### Docker Worker kurulumu { #docker-worker-setup }
+
+Docker kümesi kurun ve sürücüyü [Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility) ile karşılaştırın. vLLM imajı CUDA 13.0 kullanır ve 580 veya üzeri sürücü gerektirir. Worker'lar `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` ile aynı depo ön ekindeki `vllm-runtime:1.7.1` veya `sglang-runtime:1.7.1` imajına erişebilmelidir.
+
+Model ortamı yerine Worker süreçlerinde `GPUSTACK_DYNAMO_ETCD_ENDPOINTS` (ör. `http://etcd.internal:2379`) ve ortak bir `GPUSTACK_DYNAMO_NAMESPACE_PREFIX` (ör. `dev-lab`: harfle başlayıp en çok 24 küçük Latin harfi, rakam veya kısa çizgi) belirtin. Ayrı ve özel bir etcd kurun. etcd, Dynamo RPC, ZMQ ve NIXL erişimini güvenilir ağla sınırlayın; ad alanı bir güvenlik sınırı değildir. Dynamo HTTP sistem portu 32767'yi aşamaz. Worker aralığı daha yüksekse varsayılan 32000–32767 kullanılır, `GPUSTACK_DYNAMO_SERVICE_PORT_RANGE` ile değiştirilebilir. Tüm Worker'larda aynı model sürümünü kullanın ve SGLang Decode'un Prefill başlangıç portuna eriştiğini doğrulayın.
+
+### İsteğe bağlı: vLLM Prefill üzerinde LMCache { #optional-lmcache-on-vllm-prefill }
+
+LMCacheConnectorV1, KV verisini Prefill tarafında CPU belleğinden yeniden kullanır. Decode NIXL ile veri almaya devam eder. Standart vLLM imajı LMCache CUDA uzantısını yükleyemez ([Dynamo projesindeki sorun](https://github.com/ai-dynamo/dynamo/issues/18735)). GPUStack kaynak deposundan sabitlenmiş Python 3.12 amd64 imajını oluşturun:
+
+```bash
+docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t dynamo-lmcache:1.7.1 .
+```
+
+İmajı güvenilir bir kayıt deposuna koyup Prefill rolünde değişmez özetle belirtin. Her Prefill için 1 GiB ana bellek ayrılır. Bu tarif bağımsız LMCache ön yüzünü, ortak önbellek sunucusunu veya kalıcı depolamayı etkinleştirmez. Uzun ön eki ısıtın, Prefill'i yeniden başlatmadan GPU önbelleğini boşaltın ve sorguyu tekrarlayın. LMCache'ten okunan token sayısı ve Decode NIXL aktarımını ayrı ayrı doğrulayın.
+
+### İzleme { #monitoring }
+
+Frontend ve motor ölçümleri rol ve dağıtım bilgisiyle etiketlenir. En az iki Prefill'e farklı sıcak ön ekler verin; sonraki çağrılarda Worker'ı sabitlemeden seçim günlüklerini kontrol edin. İsabeti yalnızca aynı zaman penceresindeki Prefill ölçümlerinden hesaplayın. Yönlendirici tahmini veya Decode aktarımı gerçek önbellek isabeti değildir; eksik ölçüm sıfır sayılmaz. Kaynak kurulumunda Prometheus'un sunucu ve Worker dışa aktarıcılarını toplamasını sağlayın, dinlemeyi `--metrics-listen-address` ile sınırlayın.
+
+İstek izleri için sunucunun OTLP uç noktasını ve Tempo sorgu URL'sini ayarlayın. Türetilmiş LMCache imajlarına varsayılan olarak güvenilmez. Doğrulanmış kayıt deposu ve manifest özetini GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE ayarında ve Prefill rolünde aynı tam başvuruyla kullanın. Etiket, yerel imaj kimliği ve modeldeki geçersiz kılma kabul edilmez. GPUStack girişi, gerçek Prefill ve Decode adımlarının tek iz kimliğinde görüldüğünü doğrulayın.
+
+### Destek kapsamı { #current-support-boundary }
+
+Docker üzerinde metin P/D ve motor replikası başına bir tam GPU desteklenir. SGLang kendi NIXL başlangıç mekanizmasını kullanır; vLLM LMCache bağlayıcısını kullanmaz. Birleşik Dynamo, E/P/D, Kubernetes Dynamo Operator ve TensorRT-LLM desteklenmez. Bkz. [Dynamo 1.7.1 SGLang P/D örneği](https://github.com/ai-dynamo/dynamo/blob/v1.7.1/examples/backends/sglang/launch/disagg.sh).
+
+### İlk dağıtım ve temel doğrulama { #first-deployment-and-smoke-test }
+
+Qwen3-0.6B ile 1 Prefill / 1 Decode kurun. Önizlemeyi onaylayıp tüm rollerin çalışmasını bekleyin. Kimlik doğrulamalı girişten `/v1/chat/completions` adresine normal ve akışlı istek gönderin. Akış için `stream_options: {"include_usage": true}` verin ve metin, kullanım kaydı ve son `[DONE]` işaretini kontrol edin. Soğuk istekte Decode NIXL aktarımını ölçün; HTTP başarısı veya `/v1/models` kaydı aktarımı kanıtlamaz. Durdurduktan sonra deney iş yüklerinin kapandığını doğrulayın. Ayrı etcd silinmez.
+
 ## Ne zaman yardımcı olur ve ne zaman olmaz { #when-it-helps-and-when-it-does-not }
 
 Üç soru buna karar verir:

@@ -566,6 +566,7 @@ class ModelInstanceEndpoint:
     component: Optional[str] = None
     attempt: Optional[int] = None
     instance_name: Optional[str] = field(default=None, compare=False)
+    trace_context_v1: bool = field(default=False, compare=False)
 
     @property
     def registry_name(self) -> str:

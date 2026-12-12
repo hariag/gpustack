@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 import aiohttp
 
 from gpustack.api.exceptions import BadRequestException
+from gpustack.config.config import get_global_config
+from gpustack.schemas.config import GatewayModeEnum
 
 from gpustack.schemas.model_metrics import (
     MetricCoverage,
@@ -263,7 +265,7 @@ def _transfer_selection(definition, model):
 
 def _unsupported_pd_metric(definition, backend, motor_present):
     key = definition.key
-    if key in _SGLANG_PD_KEYS and backend != 'sglang':
+    if key in _SGLANG_PD_KEYS and backend not in ('sglang', 'dynamo sglang'):
         return True
     if key == 'router_health' and backend != 'sglang' and not motor_present:
         return True
@@ -283,7 +285,7 @@ def _unsupported_pd_metric(definition, backend, motor_present):
         )
     ):
         return True
-    return backend == 'sglang' and key in (
+    return backend in ('sglang', 'dynamo sglang') and key in (
         'prefill',
         'decode',
         'external_cache_hit_rate',
@@ -310,7 +312,19 @@ def _roles(
         ):
             return (), 'not_applicable', 'role_not_applicable'
         selected = {fixed}
-    if pd and definition.key == 'ttft' and backend == 'sglang':
+    # A Dynamo Decode KV lookup can be satisfied by Prefill's handoff for
+    # this same request. It is not evidence of reusable prompt-prefix cache.
+    if (
+        pd
+        and backend in ('dynamo', 'dynamo sglang')
+        and definition.key
+        in (
+            'prefix_cache_hit_rate',
+            'external_cache_hit_rate',
+        )
+    ):
+        selected = {'prefill'}
+    if pd and definition.key == 'ttft' and backend in ('sglang', 'dynamo sglang'):
         selected = {'decode'}
     if pd and definition.key in _PD_TRANSFER_KEYS:
         selected, status, reason = _transfer_selection(definition, model)
@@ -1345,6 +1359,7 @@ class _Collection:
                     window_seconds=self.window,
                     rate_window_seconds=self.rate_window,
                     statistics=self.statistics,
+                    native=getattr(self, "native_ingress", False),
                 )
                 for field in ('status', 'reason', 'series', 'summaries'):
                     setattr(metric, field, getattr(observed, field))
@@ -1517,6 +1532,11 @@ async def collect_model_metrics(
             query_interval,
             summary_only,
             motor_upstream_ids,
+        )
+        collection.native_ingress = (
+            ingress_context == "deployment"
+            and getattr(get_global_config(), "gateway_mode", None)
+            == GatewayModeEnum.disabled
         )
         for definition in definitions:
             roles, status, reason = _observation_roles(

@@ -288,6 +288,7 @@ class _FakeModelInstance:
         self.id = instance_id
         self.name = f"test-instance-{instance_id}"
         self.model_id = model_id
+        self.cluster_id = 4
         self.role = None
         self.worker_id = 77
         self.worker_name = "test-worker"
@@ -382,6 +383,32 @@ def test_aggregate_fills_cache_for_an_active_instance():
         _WAITING_METRIC,
         'gpustack:runtime_metrics_scrape_status',
     }
+
+
+def test_runtime_metrics_use_the_inventory_cluster_on_samples_and_scrape_status():
+    cache = {}
+    instance, model = _FakeModelInstance(), _FakeModel()
+    instance.role = "prefill"
+    aggregator = _cache_aggregator(cache, lambda: _active_endpoints(instance, model))
+    source = GaugeMetricFamily(_SOURCE_WAITING_METRIC, "test", labels=["cluster_id"])
+    source.add_metric(["stale-backend-cluster"], 5.0)
+    aggregator._metrics_client.fetch_metrics_from_endpoints = lambda endpoints: {
+        endpoint: {_SOURCE_WAITING_METRIC: source} for endpoint in endpoints
+    }
+
+    aggregator.aggregate()
+
+    for sample in (
+        cache["raw"][_SOURCE_WAITING_METRIC].samples[0],
+        cache["unified"][_WAITING_METRIC].samples[0],
+    ):
+        assert sample.labels["cluster_id"] == "4"
+        assert sample.labels["native_cluster_id"] == "stale-backend-cluster"
+        assert sample.labels["model_instance_id"] == str(instance.id)
+        assert sample.labels["role"] == "prefill"
+    status = cache["unified"]["gpustack:runtime_metrics_scrape_status"].samples[0]
+    assert status.labels["cluster_id"] == "4"
+    assert status.labels["status"] == "success"
 
 
 def test_aggregate_clears_cache_when_the_last_instance_is_removed():
@@ -1645,3 +1672,57 @@ def test_hybrid_late_metrics_cannot_relabel_replaced_shared_api(change):
     }
     aggregator.aggregate()
     assert not aggregator._cache['raw'].get('vllm:num_requests_running')
+
+
+@pytest.mark.parametrize(
+    "runtime,series,unified_name",
+    [
+        ("Dynamo", "vllm:nixl_num_failed_transfers", "gpustack:pd_kv_transfer_failed"),
+        ("Dynamo SGLang", "sglang:num_running_reqs", "gpustack:num_requests_running"),
+        ("Dynamo", "vllm:prefix_cache_hits", "gpustack:prefix_cache_hits"),
+        ("Dynamo", "vllm:prefix_cache_queries", "gpustack:prefix_cache_queries"),
+        (
+            "Dynamo",
+            "vllm:external_prefix_cache_hits",
+            "gpustack:external_prefix_cache_hits",
+        ),
+        (
+            "Dynamo",
+            "vllm:external_prefix_cache_queries",
+            "gpustack:external_prefix_cache_queries",
+        ),
+        ("Dynamo SGLang", "sglang:cache_hit_rate", "gpustack:prefix_cache_hit_rate"),
+    ],
+)
+def test_dynamo_engine_metrics_are_not_counted_twice_on_router(
+    runtime, series, unified_name
+):
+    aggregator = RuntimeMetricsAggregator(cache={}, worker_id_getter=lambda: 1)
+    sample_name = series + "_total" if runtime == "Dynamo" else series
+    sample_type = "counter" if runtime == "Dynamo" else "gauge"
+    metrics = {
+        series: _family(series, sample_type, [_sample(sample_name, 2)]),
+        "dynamo_router_requests": _family(
+            "dynamo_router_requests",
+            "counter",
+            [_sample("dynamo_router_requests_total", 7)],
+        ),
+    }
+    unified, raw = {}, {}
+    for role in ("router", "decode"):
+        aggregator._process_endpoint_metrics(
+            metrics,
+            {"role": role},
+            runtime,
+            "1.7.1",
+            unified,
+            raw,
+            get_builtin_metrics_config(),
+        )
+    assert [s.labels["exposition_scope"] for s in raw[series].samples] == [
+        "router",
+        "engine",
+    ]
+    assert [s.labels["role"] for s in unified[unified_name].samples] == ["decode"]
+    assert not any("router_requests" in key for key in unified)
+    assert "dynamo_router_requests" in raw

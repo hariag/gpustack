@@ -1,54 +1,41 @@
-"""Dynamo vLLM P/D on the standard host-network workload path."""
+"""Dynamo vLLM and SGLang P/D on the standard host-network workload path."""
 
 import hashlib
 import os
-import re
 from typing import Dict, List, Optional, Tuple
-from urllib.parse import urlsplit
 
 import requests
 
-from gpustack.schemas.models import RoleNameEnum
+from gpustack.observability.tracing import (
+    allows_managed_engine_tracing,
+    set_engine_trace_instance,
+    set_engine_trace_service_name,
+)
+from gpustack.schemas.models import ModelInstanceDeploymentMetadata, RoleNameEnum
 from gpustack.utils.command import find_last_parameter
 from gpustack.utils.dynamo import (
     DYNAMO_ENDPOINTS_ENV,
-    DYNAMO_GPU_MEMORY_UTILIZATION,
     DYNAMO_LMCACHE_MODE,
     DYNAMO_PREFIX_ENV,
+    DYNAMO_SGLANG_IMAGE,
+    DYNAMO_SGLANG_MODE,
+    DYNAMO_STOCK_VLLM_IMAGE,
+    DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV,
+    DYNAMO_VERSION,
+    dynamo_discovery_settings,
+    dynamo_engine_entry,
+    dynamo_memory_tuning,
+    is_trusted_dynamo_lmcache_trace_image,
 )
 from gpustack.worker.backends.custom import CustomServer
 
 
 def discovery_settings() -> Tuple[str, str]:
     """Return platform-managed coordinates; never take them from a deployment."""
-    endpoints = os.environ.get(DYNAMO_ENDPOINTS_ENV, "")
-    prefix = os.environ.get(DYNAMO_PREFIX_ENV, "")
-    try:
-        urls = [urlsplit(value.strip()) for value in endpoints.split(",")]
-        valid = all(
-            url.scheme in ("http", "https")
-            and url.hostname
-            and url.port
-            and url.username is None
-            and url.password is None
-            and url.path in ("", "/")
-            and not url.query
-            and not url.fragment
-            for url in urls
-        )
-    except ValueError:
-        valid = False
-    if not valid:
-        raise ValueError(
-            f"Configure {DYNAMO_ENDPOINTS_ENV} on each Dynamo Worker "
-            "with private etcd HTTP(S) endpoints including explicit ports."
-        )
-    if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", prefix):
-        raise ValueError(
-            f"Configure {DYNAMO_PREFIX_ENV} on each Dynamo Worker "
-            "with an installation-specific lowercase prefix (1–24 characters)."
-        )
-    return ",".join(value.strip() for value in endpoints.split(",")), prefix
+    return dynamo_discovery_settings(
+        os.environ.get(DYNAMO_ENDPOINTS_ENV, ""),
+        os.environ.get(DYNAMO_PREFIX_ENV, ""),
+    )
 
 
 def discovery_namespace(prefix: str, model_id: int, group_id: str) -> str:
@@ -77,6 +64,85 @@ def frontend_has_model(worker_ip: str, port: int, name: str, timeout: int) -> bo
 
 
 class DynamoServer(CustomServer):
+    def _create_workload(
+        self,
+        deployment_metadata: ModelInstanceDeploymentMetadata,
+        command: Optional[List[str]],
+        command_args: List[str],
+        env: Dict[str, str],
+    ):
+        return super()._create_workload(
+            deployment_metadata,
+            command,
+            command_args + self._managed_trace_arguments(command_args, env),
+            env,
+        )
+
+    def _managed_trace_arguments(
+        self, command_args: List[str], env: Dict[str, str]
+    ) -> List[str]:
+        endpoint = self._config._local_trace_proxy_endpoint
+        if not endpoint or not endpoint.startswith("127.0.0.1:"):
+            return []
+        if self._engine_trace_endpoint() != endpoint:
+            return []
+        if env.get("PYPI_PACKAGES_INSTALL") or not allows_managed_engine_tracing(env):
+            return []
+        if env.get("OTEL_EXPORT_ENABLED", "").strip().lower() in {
+            "1",
+            "true",
+            "on",
+            "yes",
+        }:
+            return []
+        instance = self._model_instance
+        mode = getattr(self._model.disaggregation, "mode", None)
+        sglang = mode == DYNAMO_SGLANG_MODE
+        image, _ = self._resolve_image()
+        frontend = instance.role == RoleNameEnum.ROUTER
+        if frontend:
+            expected_image = (
+                f"nvcr.io/nvidia/ai-dynamo/dynamo-frontend:{DYNAMO_VERSION}"
+            )
+        elif instance.role in (RoleNameEnum.PREFILL, RoleNameEnum.DECODE):
+            expected_image = DYNAMO_SGLANG_IMAGE if sglang else DYNAMO_STOCK_VLLM_IMAGE
+        else:
+            return []
+        if image != expected_image and not self._trusted_lmcache_prefill(
+            image, mode, instance.role
+        ):
+            return []
+        options = {arg.partition("=")[0] for arg in command_args}
+        if options & {"--config", "--otlp-traces-endpoint", "--enable-trace"}:
+            return []
+        # Dynamo creates/propagates W3C context with local JSONL instrumentation
+        # even without the native Rust exporter. That exporter lacks the
+        # resource identity required by the Worker trace proxy in this release.
+        env["DYN_LOGGING_JSONL"] = "1"
+        env.setdefault("DYN_LOGGING_CONSOLE_FORMAT", "readable")
+        if frontend:
+            return []
+        self._set_engine_trace_headers(env)
+        backend = "sglang" if sglang else "vllm"
+        set_engine_trace_service_name(env, backend, instance.role)
+        set_engine_trace_instance(
+            env, instance.id, instance.name, instance.model_id, instance.role
+        )
+        arguments = ["--otlp-traces-endpoint", endpoint]
+        if sglang:
+            arguments.append("--enable-trace")
+        return arguments
+
+    @staticmethod
+    def _trusted_lmcache_prefill(image: str, mode: Optional[str], role: str) -> bool:
+        return (
+            mode == DYNAMO_LMCACHE_MODE
+            and role == RoleNameEnum.PREFILL
+            and is_trusted_dynamo_lmcache_trace_image(
+                image, os.environ.get(DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV, "")
+            )
+        )
+
     def _get_configured_env(self, is_distributed: bool = False) -> Dict[str, str]:
         env = super()._get_configured_env(is_distributed=is_distributed)
         endpoints, _ = discovery_settings()
@@ -84,6 +150,7 @@ class DynamoServer(CustomServer):
         # values needed by the Dynamo control plane.
         env.pop(DYNAMO_ENDPOINTS_ENV, None)
         env.pop(DYNAMO_PREFIX_ENV, None)
+        env.pop(DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV, None)
         env.update(
             ETCD_ENDPOINTS=endpoints,
             DYN_DISCOVERY_BACKEND="etcd",
@@ -111,22 +178,11 @@ class DynamoServer(CustomServer):
             raise ValueError("Dynamo requires a Prefill, Decode, or Frontend role.")
         if not self._model_path:
             raise ValueError("Dynamo requires a resolved model path.")
-        engine_entry = ["-m", "dynamo.vllm"]
         mode = getattr(self._model.disaggregation, "mode", None)
-        if instance.role == RoleNameEnum.PREFILL and mode == DYNAMO_LMCACHE_MODE:
-            # A missing CUDA extension otherwise falls back to torch and may
-            # report ready, then fail on the first HND cache operation.
-            probe = (
-                "import os, sys, torch, lmcache.cuda_ops; "
-                "from lmcache.integration.vllm.vllm_v1_adapter "
-                "import LMCacheConnectorV1Impl; "
-                "os.execv(sys.executable, [sys.executable, '-m', 'dynamo.vllm', "
-                "*sys.argv[1:]])"
-            )
-            engine_entry = ["-c", probe]
+        engine_entry = dynamo_engine_entry(mode, instance.role)
         managed = [
             *engine_entry,
-            "--model",
+            "--model-path" if mode == DYNAMO_SGLANG_MODE else "--model",
             str(self._model_path),
             "--served-model-name",
             instance.model_name,
@@ -134,11 +190,7 @@ class DynamoServer(CustomServer):
             *self._pd_arguments(),
         ]
         parameters = self._flatten_backend_param()
-        if (
-            find_last_parameter(parameters, ["gpu-memory-utilization"], tokenized=True)
-            is None
-        ):
-            managed.extend(
-                ["--gpu-memory-utilization", str(DYNAMO_GPU_MEMORY_UTILIZATION)]
-            )
+        flag, fraction = dynamo_memory_tuning(mode)
+        if find_last_parameter(parameters, [flag], tokenized=True) is None:
+            managed.extend([f"--{flag}", str(fraction)])
         return managed + parameters, managed

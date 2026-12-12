@@ -7,11 +7,38 @@ from fastapi import FastAPI
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from opentelemetry.trace import SpanKind, StatusCode, get_current_span
+from opentelemetry.trace import (
+    NonRecordingSpan,
+    SpanContext,
+    SpanKind,
+    StatusCode,
+    TraceFlags,
+    get_current_span,
+)
 
 from gpustack.api.responses import StreamingResponseWithStatusCode
 from gpustack.observability import tracing
 from gpustack.routes.openai import _stream_response
+
+
+@pytest.mark.parametrize("flags,sampled", [(0x03, "01"), (0x02, "00"), (0x01, "01")])
+def test_trace_context_v1_keeps_parent_and_sampling(flags, sampled):
+    context = SpanContext(
+        trace_id=0x123, span_id=0x456, is_remote=False, trace_flags=TraceFlags(flags)
+    )
+
+    class RecordingSpan(NonRecordingSpan):
+        def is_recording(self):
+            return True
+
+    span = RecordingSpan(context)
+    normal = {}
+    adjusted = {"Traceparent": "discard", "connection": "traceparent"}
+    tracing.inject_trace_context(normal, span)
+    tracing.inject_trace_context(adjusted, span, trace_context_v1=True)
+    parent = f"00-{context.trace_id:032x}-{context.span_id:016x}"
+    assert normal == {"traceparent": f"{parent}-{flags:02x}"}
+    assert adjusted == {"traceparent": f"{parent}-{sampled}"}
 
 
 @pytest.mark.asyncio

@@ -6,6 +6,40 @@ Prefill/Decode（PD）分離では、デプロイを別々に実行するロー�
 
 実際のコストもあります。リクエストの途中でネットワークをまたぎ、維持するロールは 1 つから 3 つに増え、グループの可用性は最も可用性の低いロールに制約されます。分離が有益なのは、2 つのフェーズの要求が実際に競合する場合です。
 
+## Dynamo と vLLM または SGLang { #dynamo-with-vllm-or-sglang }
+
+モデルライブラリで **Qwen3-0.6B → Dynamo P/D** を選ぶと、vLLM の **NIXL** または **NIXL + LMCache** を使用できます。**Qwen3-0.6B-Dynamo-SGLang** は SGLang の **NIXL** を使用します。Hugging Face と ModelScope のどちらでも、署名付きのプレビューを確認してからデプロイします。クライアントは GPU を使わない **Dynamo Frontend** に接続し、各 Prefill／Decode レプリカは NVIDIA GPU を 1 枚使用します。etcd は検出専用で、リクエストや KV は通過しません。
+
+### Docker Worker の設定 { #docker-worker-setup }
+
+Docker クラスターを用意し、[Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility) の対応ドライバーを確認します。CUDA 13.0 を使う vLLM イメージには 580 系以降が必要です。Worker から `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` と、同じレジストリの `vllm-runtime:1.7.1` または `sglang-runtime:1.7.1` を取得できるようにします。
+
+各 Worker プロセスに `GPUSTACK_DYNAMO_ETCD_ENDPOINTS`（例：`http://etcd.internal:2379`）と共通の `GPUSTACK_DYNAMO_NAMESPACE_PREFIX`（例：`dev-lab`、英字で始まり、小文字の英字、数字、ハイフンの合計 24 文字以内）を設定します。モデルの環境欄には入れません。専用の非公開 etcd を用意し、etcd、RPC、ZMQ、NIXL のアクセス先を信頼できるネットワーク内に限定します。名前空間そのものはセキュリティ境界ではありません。Dynamo の HTTP システムポートは 32767 以下です。Worker の通常範囲がこれを超えるときは既定で 32000–32767 を使い、`GPUSTACK_DYNAMO_SERVICE_PORT_RANGE` で変更できます。各 Worker に同じモデルを置き、Decode から SGLang の Prefill ブートストラップポートに接続できることも確認してください。
+
+### オプション：vLLM Prefill での LMCache { #optional-lmcache-on-vllm-prefill }
+
+LMCacheConnectorV1 は Prefill の CPU メモリで KV を再利用します。Decode への転送には NIXL を使います。標準 vLLM イメージでは LMCache の CUDA 拡張を読み込めないため（[上流の問題](https://github.com/ai-dynamo/dynamo/issues/18735)）、GPUStack のチェックアウトで固定された Python 3.12 amd64 ランタイムをビルドします。
+
+```bash
+docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t dynamo-lmcache:1.7.1 .
+```
+
+信頼できるレジストリに配置し、Prefill ロールには不変のダイジェストを指定します。Prefill ごとにホストメモリ 1 GiB を予約します。LMCache の単独フロントエンドや共有・永続キャッシュを有効にするレシピではありません。長いプレフィックスを保存し、Prefill を再起動せず GPU キャッシュを除いた後、LMCache の取得トークンと Decode の NIXL 転送を個別に確認します。
+
+### 監視 { #monitoring }
+
+Frontend とエンジンのメトリクスはデプロイとロールで識別されます。異なるプレフィックスを 2 台以上の Prefill に保存し、ルーティングを固定せずに再送して選択結果をログで確認します。Prefill の同じ時間窓で実測ヒットを比較し、ルーターの予測や Decode の NIXL 転送と混同しないでください。欠損値はゼロとして扱いません。ソース構成では Prometheus にサーバーと Worker のエクスポーターを登録し、`--metrics-listen-address` で待受範囲を制限します。
+
+トレースにはサーバーの OTLP エンドポイントと Tempo クエリ URL を設定します。派生 LMCache イメージは既定では信頼されません。管理者が検証したレジストリ付きマニフェストダイジェストを GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE と Prefill ロールに同じ完全参照で設定してください。タグ、ローカル ID、モデル側の指定は信頼されません。GPUStack の入口、実際の Prefill と Decode が同じトレース ID にあることを実リクエストで確認します。
+
+### サポート範囲 { #current-support-boundary }
+
+Docker 上のテキスト P/D が対象で、各エンジンレプリカは GPU 1 枚を使用します。SGLang は独自の NIXL ブートストラップを用い、vLLM 用の LMCache は使いません。集約 Dynamo、E/P/D、Kubernetes 上の Dynamo Operator、TensorRT-LLM は対象外です。[Dynamo 1.7.1 の SGLang P/D 例](https://github.com/ai-dynamo/dynamo/blob/v1.7.1/examples/backends/sglang/launch/disagg.sh)を参照してください。
+
+### 初回デプロイとスモークテスト { #first-deployment-and-smoke-test }
+
+Qwen3-0.6B を 1 Prefill / 1 Decode で開始し、プレビューを確認して全ロールの実行を待ちます。認証済みの入口から `/v1/chat/completions` に通常とストリーミングの両方を送ります。後者では `stream_options: {"include_usage": true}` を含め、出力、使用量、最後の `[DONE]` を確認します。コールドリクエストで Decode の NIXL 転送を確認します。HTTP 成功や `/v1/models` の表示だけでは証拠になりません。停止後に実験のワークロードが終了したことを確認します。別途用意した etcd は削除されません。
+
 ## 有効な場合と有効でない場合 { #when-it-helps-and-when-it-does-not }
 
 判断には、次の 3 点を確認します。

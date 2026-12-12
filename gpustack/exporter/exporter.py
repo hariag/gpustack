@@ -69,6 +69,7 @@ class MetricExporter(Collector):
     def __init__(self, cfg: Config):
         self._cache_metrics = ([], 0.0)
         self._port = cfg.metrics_port
+        self._host = cfg.metrics_listen_address
 
     def collect(self):
         metrics, collected_at = self._cache_metrics
@@ -536,7 +537,7 @@ class MetricExporter(Collector):
 
             config = uvicorn.Config(
                 app,
-                host="0.0.0.0",
+                host=self._host,
                 port=self._port,
                 access_log=False,
                 log_level="error",

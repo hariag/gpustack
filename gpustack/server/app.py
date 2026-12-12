@@ -138,7 +138,7 @@ def create_app(cfg: Config) -> FastAPI:
                 else []
             ),
         )
-    if inference_access_enabled:
+    if inference_access_enabled or (native_inference and not cfg.disable_metrics):
         app.add_middleware(
             middlewares.InferenceAccessMiddleware,
             paths={
@@ -147,6 +147,8 @@ def create_app(cfg: Config) -> FastAPI:
                 if "POST" in route.methods
             },
             log_access=log_access,
+            collect_metrics=not cfg.disable_metrics,
+            emit_request_id=inference_access_enabled,
         )
     app.include_router(api_router)
     _load_extension_plugins(app, cfg)

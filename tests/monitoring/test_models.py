@@ -1440,6 +1440,40 @@ async def test_mindie_uses_its_mapped_cache_ratio_gauge_without_counter_fallback
     assert metric.summaries[0].value == 25
 
 
+@pytest.mark.parametrize(
+    'backend,kind,query_family,expected',
+    [
+        ('Dynamo', 'counter', 'gpustack:prefix_cache_hits_total', 50),
+        ('Dynamo SGLang', 'gauge', 'gpustack:prefix_cache_hit_rate', 25),
+    ],
+)
+@pytest.mark.asyncio
+async def test_dynamo_prefix_cache_ratio_is_prefill_only(
+    monkeypatch, backend, kind, query_family, expected
+):
+    module = _collector()
+
+    def instant(query):
+        if query_family + '{' in query:
+            return [_entry(5 if kind == 'counter' else 0.25, role='prefill')]
+        if 'gpustack:prefix_cache_queries_total{' in query:
+            return [_entry(10, role='prefill')]
+        return []
+
+    requests = _prometheus(monkeypatch, module, instant)
+    result = await module.collect_model_metrics(
+        _model(backend, pd=True),
+        [_instance(12, 'prefill'), _instance(13, 'decode'), _instance(14, 'router')],
+        window_seconds=3600,
+        client=object(),
+    )
+    metric = result.metrics['prefix_cache_hit_rate']
+    assert metric.kind == kind and metric.unit == 'percent'
+    assert metric.summaries[0].value == expected
+    cache_queries = [q for _, q in requests if 'prefix_cache' in q]
+    assert cache_queries and all('role=~"prefill"' in q for q in cache_queries)
+
+
 @pytest.mark.asyncio
 async def test_incompatible_prefill_buckets_do_not_hide_decode_quantiles(monkeypatch):
     module = _collector()

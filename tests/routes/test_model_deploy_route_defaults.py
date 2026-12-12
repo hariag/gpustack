@@ -38,7 +38,12 @@ def _model_in(
 
 
 async def _run_create(
-    monkeypatch, replicas: int, name: str = "qwen", enable_model_route: bool = True
+    monkeypatch,
+    replicas: int,
+    name: str = "qwen",
+    enable_model_route: bool = True,
+    mode: str | None = None,
+    categories: list[str] | None = None,
 ):
     recorders = {"least-load": _Recorder(), "session-affinity": _Recorder()}
     created = {}
@@ -93,9 +98,24 @@ async def _run_create(
     )
     monkeypatch.setattr("gpustack.routes.plugins.get_route_plugin", fake_get_plugin)
 
-    await models_routes.create_model(
-        session=session, ctx=ctx, model_in=_model_in(replicas, name, enable_model_route)
-    )
+    model_in = _model_in(replicas, name, enable_model_route)
+    if categories is not None:
+        model_in.categories = categories
+    if mode is not None:
+        model_in.pd_plan_commit = SimpleNamespace()
+        plan = SimpleNamespace(mode=mode, model_dump=lambda **kwargs: {"mode": mode})
+        monkeypatch.setattr(models_routes, "prepare_pd_plan_probe", AsyncMock())
+        monkeypatch.setattr(models_routes, "pd_commit_context", AsyncMock())
+        monkeypatch.setattr(
+            models_routes, "confirm_pd_plan", AsyncMock(return_value=plan)
+        )
+        monkeypatch.setattr(
+            models_routes,
+            "append_revision",
+            AsyncMock(return_value=SimpleNamespace(id=17)),
+        )
+        monkeypatch.setattr(models_routes.ModelService, "update", AsyncMock())
+    await models_routes.create_model(session=session, ctx=ctx, model_in=model_in)
     return created, recorders
 
 
@@ -166,3 +186,22 @@ async def test_numeric_deployment_name_is_allowed_without_auto_route(monkeypatch
     assert "route" not in created
     assert "target" not in created
     assert all(r.hook_calls == [] for r in recorders.values())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mode", ["dynamo-nixl", "dynamo-nixl-lmcache", "dynamo-sglang-nixl"]
+)
+async def test_first_dynamo_create_with_route_is_a_chat_model(monkeypatch, mode):
+    created, _ = await _run_create(monkeypatch, replicas=1, mode=mode)
+    assert created["model"].categories == ["llm"]
+    assert created["route"].categories == ["llm"]
+    assert created["route"].created_model_id == created["model"].id
+
+
+@pytest.mark.asyncio
+async def test_explicit_model_category_is_not_overwritten(monkeypatch):
+    created, _ = await _run_create(
+        monkeypatch, replicas=1, mode="dynamo-nixl", categories=["embedding"]
+    )
+    assert created["model"].categories == created["route"].categories == ["embedding"]

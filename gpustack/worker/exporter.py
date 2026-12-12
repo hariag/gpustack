@@ -650,7 +650,7 @@ class MetricExporter(Collector):
 
             config = uvicorn.Config(
                 app,
-                host="0.0.0.0",
+                host=self._config.metrics_listen_address,
                 port=self._port,
                 access_log=False,
                 log_level="error",

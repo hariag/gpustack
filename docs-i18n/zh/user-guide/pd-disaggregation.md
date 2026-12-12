@@ -10,6 +10,40 @@ translation_status: translated
 
 它也带来实际成本：请求在处理过程中需要跨网络传输，需要维持的角色从一个增加为三个，组的可用性取决于其中可用性最低的角色。只有两个阶段的需求确实冲突时，分离才值得采用。
 
+## Dynamo 与 vLLM 或 SGLang { #dynamo-with-vllm-or-sglang }
+
+在模型库中，选择 **Qwen3-0.6B → Dynamo P/D** 可使用 vLLM 的 **NIXL** 或 **NIXL + LMCache**；选择 **Qwen3-0.6B-Dynamo-SGLang** 可使用 SGLang 的 **NIXL**。Hugging Face 和 ModelScope 均有预设。部署前确认签名预览。客户端只访问不占 GPU 的 **Dynamo Frontend**，每个 Prefill 或 Decode 副本占一张完整 NVIDIA GPU。etcd 仅负责发现，不传输请求或 KV。无需 Dynamo 时可选择普通 SGLang 后端。
+
+### Docker Worker 配置 { #docker-worker-setup }
+
+使用 Docker 集群，并按 [Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility) 检查驱动。vLLM 镜像使用 CUDA 13.0，需要 580 系列或更新驱动。使 Worker 能拉取 `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` 与同前缀的 `vllm-runtime:1.7.1` 或 `sglang-runtime:1.7.1`。
+
+在各 Worker 进程环境中设置 `GPUSTACK_DYNAMO_ETCD_ENDPOINTS`（例如 `http://etcd.internal:2379`）和一致的 `GPUSTACK_DYNAMO_NAMESPACE_PREFIX`（例如 `dev-lab`，字母开头，最多 24 个小写字母、数字或连字符），不要写到模型环境中。自行部署专用私有 etcd，将 etcd、Dynamo RPC、ZMQ 和 NIXL 端口限制在可信网络中；命名空间不能替代安全隔离。Dynamo HTTP 系统端口最高 32767。常规端口范围超出限制时默认另用 32000–32767，可由 Worker 环境变量 `GPUSTACK_DYNAMO_SERVICE_PORT_RANGE` 调整。本地模型在各推理 Worker 使用同一快照；另确认 SGLang Prefill bootstrap 端口可从 Decode 到达。预览不能证明连通性、镜像或驱动兼容。
+
+### 可选：vLLM Prefill 使用 LMCache { #optional-lmcache-on-vllm-prefill }
+
+vLLM 可用 LMCacheConnectorV1 在 Prefill CPU 内存中复用提示词 KV，Decode 仍走 NIXL。官方 vLLM 镜像中的 LMCache CUDA 扩展不可用（[上游问题](https://github.com/ai-dynamo/dynamo/issues/18735)）。在 GPUStack 源码目录构建固定的 Python 3.12 amd64 运行时：
+
+```bash
+docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t dynamo-lmcache:1.7.1 .
+```
+
+通过可信镜像库把派生镜像分发给 Worker，以不可变摘要配置 Prefill 角色。此方案每个 Prefill 预留 1 GiB 主机内存，不配置独立 LMCache 前端、共享缓存服务器或持久存储。测试先预热长前缀，再在不重启 Prefill 的情况下清空 GPU 前缀缓存。核对 LMCache 实际读回的 token 与 Decode NIXL 传输，不将 GPU 前缀命中计作 CPU 读回。
+
+### 监控 { #monitoring }
+
+GPUStack 按部署和角色收集 Frontend 及引擎指标。多 Prefill 测试让两台 Worker 分别预热不同的前缀，再不指定目标发送热请求，用关联日志确认所选 Worker。只按 Prefill 同一请求窗口计算 KV 命中，区分 Router 预估、引擎实报和 LMCache 读回，不能把 Decode 传输记为跨请求命中；缺指标或无查询不计为零。源码部署时配置 Prometheus 并启用 Server 和 Worker 导出器，使用 `--metrics-listen-address` 限制监听范围。
+
+追踪使用 Server 的 OTLP 端点和 Tempo 查询 URL。对派生 LMCache，Worker 管理员仅能在 GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE 中指定经过验证的完整镜像 manifest 摘要，并在 Prefill 角色使用相同引用。tag、本地镜像 ID、模型环境或其他摘要均不受信。用真实请求核对同一个 trace 同时包含 GPUStack 入口及实际 Prefill、Decode span。
+
+### 支持范围 { #current-support-boundary }
+
+支持 Docker 上以整卡运行的文本 P/D。SGLang 使用自己的 NIXL bootstrap，不使用 vLLM LMCache。不支持聚合 Dynamo、E/P/D、Dynamo Operator Kubernetes 或 TensorRT-LLM。参见 [Dynamo 1.7.1 SGLang P/D 示例](https://github.com/ai-dynamo/dynamo/blob/v1.7.1/examples/backends/sglang/launch/disagg.sh)。
+
+### 初次部署和冒烟测试 { #first-deployment-and-smoke-test }
+
+以 Qwen3-0.6B 的 1 Prefill / 1 Decode 开始，确认预览并等待三类角色运行。通过试验场或认证入口，在 `/v1/chat/completions` 验证普通和流式推理；流式发送 `stream_options: {"include_usage": true}`，要求非空生成、用量及最终 `[DONE]`。冷请求实测 Decode NIXL 计数；HTTP 成功或出现在 `/v1/models` 都不能证明传输。停止后核对工作负载退出；独立部署的 etcd 不会被删除。
+
 ## 何时有效，何时无效 { #when-it-helps-and-when-it-does-not }
 
 以下三个问题决定是否适用：

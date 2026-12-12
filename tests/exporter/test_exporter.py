@@ -22,6 +22,21 @@ from gpustack.schemas.models import ModelInstanceStateEnum, PDModeEnum
 from gpustack.schemas.workers import WorkerStateEnum
 
 
+def _make_exporter(port):
+    return MetricExporter(
+        SimpleNamespace(metrics_port=port, metrics_listen_address="127.0.0.1")
+    )
+
+
+def test_exporter_uses_configured_listen_address(config):
+    cfg = config.model_copy(
+        update={"metrics_port": 10161, "metrics_listen_address": "::1"}
+    )
+    exporter = MetricExporter(cfg)
+    assert exporter._port == 10161
+    assert exporter._host == "::1"
+
+
 def _fake_catalog(*providers):
     """Stand in for the catalog read, which hits a table these tests have no
     session for."""
@@ -81,7 +96,7 @@ def _cluster_with_model(model):
     ],
 )
 async def test_model_instance_restart_metrics_are_collected(state):
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10161))
+    exporter = _make_exporter(10161)
     latest_restart_time = datetime(2026, 4, 17, 8, 30, tzinfo=timezone.utc)
 
     instance = SimpleNamespace(
@@ -147,7 +162,7 @@ async def test_model_instance_restart_metrics_are_collected(state):
 
 @pytest.mark.asyncio
 async def test_model_info_metric_includes_category_label():
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10161))
+    exporter = _make_exporter(10161)
     model = SimpleNamespace(
         id=10,
         name="embedding",
@@ -189,7 +204,7 @@ async def test_model_info_metric_includes_category_label():
 
 @pytest.mark.asyncio
 async def test_model_info_metric_uses_unknown_for_uncategorized_models():
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10161))
+    exporter = _make_exporter(10161)
     model = SimpleNamespace(
         id=10,
         name="qwen",
@@ -226,7 +241,7 @@ async def test_model_info_metric_uses_unknown_for_uncategorized_models():
 async def test_model_info_metric_uses_unknown_when_backend_unset(backend):
     from prometheus_client import CollectorRegistry, generate_latest
 
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10161))
+    exporter = _make_exporter(10161)
     model = SimpleNamespace(
         id=10,
         name="no-backend",
@@ -279,7 +294,7 @@ async def test_generate_metrics_cache_survives_transient_db_error(monkeypatch):
     asyncio.gather and take the whole process down (the #5839 restart). The
     loop should keep the last cache and retry on the next tick.
     """
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10162))
+    exporter = _make_exporter(10162)
     previous_snapshot = ([], 100)
     exporter._cache_metrics = previous_snapshot
 
@@ -318,7 +333,7 @@ async def test_cache_service_attached_model_relation_metric():
     dangling-service models yield none."""
     from gpustack.schemas.models import ExtendedKVCacheConfig, KVCacheModeEnum
 
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10163))
+    exporter = _make_exporter(10163)
 
     def _model(mid, name, kv_cache):
         return SimpleNamespace(
@@ -774,7 +789,7 @@ def _pd_model(mode, **overrides):
 async def test_pd_mode_info_carries_the_role_that_counts_kv_transfers(
     mode, expected_role
 ):
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10161))
+    exporter = _make_exporter(10161)
 
     with (
         patch(
@@ -803,7 +818,7 @@ async def test_aggregated_models_publish_no_pd_mode_series():
     """The dashboard's model list is PD-only, and a series here would put an
     aggregated deployment in front of panels that have nothing to say about
     it."""
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10161))
+    exporter = _make_exporter(10161)
     model = _pd_model(PDModeEnum.VLLM_NIXL, disaggregation=None)
 
     with (
@@ -885,9 +900,8 @@ async def test_pd_cache_metrics_follow_role_references(
             ],
         ),
     ):
-        metrics = await MetricExporter(
-            SimpleNamespace(metrics_port=10163)
-        )._collect_metrics(session=SimpleNamespace())
+        exporter = _make_exporter(10163)
+        metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
     relations = next(
         m for m in metrics if m.name == "gpustack:cache_service_attached_model"
@@ -931,7 +945,7 @@ async def _runtime_info(instance, **model_overrides):
     model = _pd_model(
         None, disaggregation=None, instances=[instance], **model_overrides
     )
-    exporter = MetricExporter(SimpleNamespace(metrics_port=10161))
+    exporter = _make_exporter(10161)
     cluster = _cluster_with_model(model)
     cluster.cluster_workers = [
         SimpleNamespace(id=i, name=name, state='ready', labels={})

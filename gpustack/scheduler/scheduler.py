@@ -63,7 +63,10 @@ from gpustack.policies.worker_filters.backend_framework_filter import (
 from gpustack.policies.worker_filters.label_matching_filter import LabelMatchingFilter
 from gpustack.policies.worker_filters.gpu_matching_filter import GPUMatchingFilter
 from gpustack.policies.worker_filters.local_path_filter import LocalPathFilter
-from gpustack.policies.worker_filters.pd_mode_filter import PDModeRuntimeFilter
+from gpustack.policies.worker_filters.pd_mode_filter import (
+    DynamoDiscoveryFilter,
+    PDModeRuntimeFilter,
+)
 from gpustack.policies.worker_filters.cluster_filter import ClusterFilter
 from gpustack.policies.worker_filters.gather_floor_filter import GatherFloorFilter
 from gpustack.scheduler.model_registry import detect_model_type
@@ -1309,6 +1312,7 @@ def build_candidate_selector(
     managed_sglang: bool = False,
     families_by_owner: Optional[ScopedBackendFamilies] = None,
     cpu_millicores: Optional[int] = None,
+    role: Optional[str] = None,
 ) -> ScheduleCandidatesSelector:
     """Which resource-fit selector answers "does one more member fit here".
 
@@ -1419,6 +1423,7 @@ def build_candidate_selector(
         resource_view=resource_view,
         backend_family=family,
         families_by_owner=families_by_owner,
+        role=role,
     )
 
 
@@ -1670,6 +1675,10 @@ def placement_worker_filters(
         LabelMatchingFilter(model, backend_family=family),
         StatusFilter(model, require_managed_worker),
     ]
+    from gpustack.utils.dynamo import DYNAMO_PD_MODES
+
+    if getattr(getattr(model, "disaggregation", None), "mode", None) in DYNAMO_PD_MODES:
+        common.append(DynamoDiscoveryFilter())
     if role == RoleNameEnum.KV_CONDUCTOR:
         return [ClusterFilter(model), *common]
     router = find_role(model, role) if role == RoleNameEnum.ROUTER else None
@@ -1846,6 +1855,7 @@ async def find_candidate(
             model,
             model_instances,
             cpu_only=cpu_only,
+            role=role,
             ram_claim=role_resources.memory if role_resources is not None else None,
             cpu_millicores=(
                 cores_to_millicores(role_resources.cpu)
