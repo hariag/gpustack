@@ -1,6 +1,6 @@
 # GPUStack × New API：推理计量和计费集成方案
 
-**评审版｜仅设计，批准前不写业务代码、不配置生产、不合并、不收费。** 适用 `hariag/gpustack` 的 `design/new-api-billing-integration` 分支。文中源码结论来自固定提交，十一轮设计复核不是集成实测。
+**评审版｜仅设计，批准前不写业务代码、不配置生产、不合并、不收费。** 适用 `hariag/gpustack` 的 `design/new-api-billing-integration` 分支。文中源码结论来自固定提交，十二轮设计复核不是集成实测。
 
 ## 1. 推荐决议与职责
 
@@ -35,8 +35,10 @@
 |用量和额度|[文本计费](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/service/text_quota.go#L285-L385) 区分 OpenAI 内含缓存和 Claude 分项、TTL 写缓存、音图/工具附加及输出；按模型/组、必要附加比率算 decimal，受取整、最低配额与边界约束；固定价以模型价×QuotaPerUnit×组倍率为底。[`QuotaPerUnit`](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/common/constants.go#L15-L24) 默认 500000，记录原始整数和生效配置，UI 展示汇率不是客户币种金额。|
 |预扣|[入口](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/service/billing.go#L20-L56) 建会话/补预扣；[资金选择及回退](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/service/billing_session.go#L389-L487) 可按钱包/订阅使用，token quota 分开。亦有适用于部分钱包路径的 [信任旁路](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/service/billing_session.go#L329-L361)。预估不等于最坏上界、余额不等于组织预算。|
 |差额、退款、日志|[Settle / Refund](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/service/billing_session.go#L47-L151)：差额实际−预扣，先资金后 token；资金已经提交时 token 失败可只记日志，退款部分异步。锁是当前会话，不是分布式持久幂等。[文本路径](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/service/text_quota.go#L400-L468) 可仅记录结算错误。 [请求 ID 生成](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/middleware/request-id.go#L10-L17)、[日志索引](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/model/log.go#L64-L91) 与[消费日志可关闭](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/model/log.go#L340-L350) 说明 HTTP 200、日志、ID 不足以证明一笔准确扣减。|
-|SSE 与故障|[OpenAI 适配器](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/relay/channel/openai/relay-openai.go#L147-L198) 需要终止证据，支持倒数第二条完整累计 usage，缺失可从文本估算。故障不必然零扣；确切 0、缺席、估算与完成独立。stock 试点异常额度另核，商业模式禁止估算扣款。|
+|普通/SSE 与故障|[普通响应](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/relay/channel/openai/relay-openai.go#L308-L335) 在 `prompt_tokens == 0` 时可用估算替换返回的 usage；这是数值检查，不是字段存在性检查。[SSE 适配器](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/relay/channel/openai/relay-openai.go#L147-L198) 支持取倒数第二帧的完整累计值，缺失时可从文本估算；[下游结束逻辑](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/relay/channel/openai/helper.go#L193-L204) 可补发普通形态的 usage 帧，并由 New API 发出 `[DONE]`。因此下游 `200 + usage + [DONE]` 不能独立证明上游权威用量或终止。异常是否经过 quota 结算仍以实际 S1 回执为准。|
 |异步与部分成功|[提交路径](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/controller/relay.go#L833-L883) 可先写 task 再结算；结算失败可返回错误但任务已持久，响应已写另有分支。[退款/差额](https://github.com/QuantumNous/new-api/blob/04dfcbb7128982d78b63a2ecb15f6d20c7305f44/service/task_billing.go#L264-L381) 先调资金再写 task quota；回写失败有重放风险。这些是 P2 另设门的理由，不是声称线上已重复扣。|
+
+固定 GPUStack [非图像 SSE 写入点](https://github.com/hariag/gpustack/blob/f0dc6d25cdec28a5cacd01f6563e99a4f91a8687/gpustack/api/middlewares.py#L715-L756) 在遇到[合格的 usage 帧](https://github.com/hariag/gpustack/blob/f0dc6d25cdec28a5cacd01f6563e99a4f91a8687/gpustack/api/middlewares.py#L858-L870)时即可调用计量，不等流读到 `[DONE]`。携带 usage 的 finish 帧和后续空 choices 的累计帧可两次进入计量函数；源码不能证明数据库最终有几行，也不能把既有表的 `completed` 当客户交付完成证明。
 
 ## 3. 架构和组织绑定
 
@@ -64,11 +66,16 @@
 |专用账务服务（S2）|reserve/settle/release 内部版本化命令，可信服务身份|org+operation、请求 hash、费率版本、上界与有效期限、收据 hash。命令和结果持久化；同 hash 重放同收据，不同 hash 隔离冲突。|
 |对账 / GPUStack UI|只读投影和独立认证的证据摄入，不给浏览器资金写权限|event id/source offset/receipt hash、版本、消费与所有组织、配额和货币分别报、晚到和死信。原始日志只给审计，不作为唯一事实。|
 
-流中出现累计 usage 更新时，只有经协议版本识别的最终快照才入证；拒绝把重复累计快照加总。通用算法不得覆盖适配器专属语义。
+### 权威用量回执（B01/B07）
+
+- **采集点**：使用 New API 归一化/补算之前、受控的上游观察点，或明确版本化的 GPUStack / engine 终态事件。后者不是现成的 `model_usage_details`，也不是任意内部指标。只信准入清单内的服务与协议版本；由受认证内部链路写入。须验证观察点没有经过无法区分的补算：只看到兼容响应而不能排除补算时，即使它位于 New API 上游，也不能认定权威。接入前验证来源语义；无法通过时 S2 不开该路由。
+- **最少字段**：固定 org、operation ID、出站 attempt 和上游响应 ID，记录模型/路由与 adapter/parser/schema 版本、各计费字段的存在性、原始归类（可信原始值、估算、缺失、非法）、累计或增量语义、最终快照序号、真正的上游终止类型/结果与时间。携带规范化计量字段的 digest 并绑定上述身份；digest 只辅助完整性与防重，不能证明来源。证据不存 prompt、输出正文或凭据；只存脱敏关联和审计所需字段。
+- **判定**：普通请求需对应完整且成功的原始上游响应；SSE 按已验收协议锁定一次最终累计快照与所属 attempt，不能等同于“最后出现的数字”。同值重复不相加，终态冲突、缺少计费字段/终止证据或来源不明进入待核。字段明确为 0 不是缺失；只有协议已验证的、没有隐式估算的明确 0 可按零确认。不能用另一个计量表的数字相等或客户侧 `[DONE]` 替代来源证据。
+- **分开记录**：上游终止与客户交付是两个独立状态。服务端完整发出最后一帧仅是服务端交付证据，不冒充客户端已收到；有可关联客户端回执时另记。若上游已证真但客户断开/交付未知，首期 S2 转人工核对，不自动收取，也不把上游用量清零或因该断线重发。上游缺终态则保留未知证据，不产生自动终结费用。S0 只分类；S1 逐笔核实实际 wallet/订阅、key quota 与退款，不推定一定扣或一定不扣；S2 只允许由符合条件的证据生成一笔客户结算。
 
 **S2 拟议唯一账本，非 stock RC。** 配置版本化价表 (org/public scope, deployment 或 route ID, model_revision, capability, usage_schema, currency, effective_from_utc, approval_ref)。同步请求冻结入场时刻适用价；未配置的模型拒绝，组织价优先，同粒度区间不重叠；新版本只作用未来请求，失败补差/退款另加平衡分录。不使用 UI 汇率或二进制浮点金额。先单币种，定点十进制或整数 nano currency、高精度中间积、按约定业务粒度一次舍入，法币 minor unit 在汇总时转换；建议 HALF_UP 待财务确认。价版本、币种、计算口径、原始用量与审计引用不可变；旧 quota 展示未授权换算不成为法币。
 
-OpenAI 可收费首期内含型 prompt_total = fresh + cache_read，fresh=prompt_total−cache_read；保证不双扣、0≤cache_read≤prompt_total，明确零与缺失不同。Claude 分项、缓存写 TTL、图像/音频/推理子项及工具费须另立语义，不套此减法。黄金例 **提案价格**：prompt 1500 内含缓存读 400，output 160；fresh/cache/output 为 2/0.5/8 USD 每百万，(1100×2+400×0.5+160×8)/1e6=USD 0.00368；内部 3,680,000 nano USD。在 500000 quota/USD 的假设下对应 1840 quota，预留 2000 则释放 160；同键重放不再消费，改体 409。账单和供应商成本不混合。缺尾/非权威用量不能构成商业扣减；HTTP 200、完整交付、权威 usage、账本结果做四个独立状态；保留数据质量，不能把空字段变成 0 元。
+OpenAI 可收费首期内含型 prompt_total = fresh + cache_read，fresh=prompt_total−cache_read；保证不双扣、0≤cache_read≤prompt_total，明确零与缺失不同。Claude 分项、缓存写 TTL、图像/音频/推理子项及工具费须另立语义，不套此减法。黄金例 **提案价格**：prompt 1500 内含缓存读 400，output 160；fresh/cache/output 为 2/0.5/8 USD 每百万，(1100×2+400×0.5+160×8)/1e6=USD 0.00368；内部 3,680,000 nano USD。在 500000 quota/USD 的假设下对应 1840 quota，预留 2000 则释放 160；同键重放不再消费，改体 409。账单和供应商成本不混合。HTTP 状态、上游终止、计量权威性、客户交付与账本结果分别记录。缺失、估算或未证终止不能触发 S2 自动结算；保留数据质量，不能把空字段变成 0 元。
 
 **硬预算限定 S2。** 持久 DB 中条件更新/行锁，同事务验证 settled+held+本次 conservative upper bound ≤ 组织/账户限额，持久写授权+operation+hold+outbox，提交前不允许上游调用。按最坏 cache miss 与强制输出 cap、可信 tokenizer 或安全上界；无法界定上界的模型拒绝收费。Redis 仅作缓存和速率层；授权后价格与上限锁定。状态 ADMITTED → DISPATCHING → OBSERVED → SETTLED；确认未执行 RELEASED；晚到、丢 ack、部分输出、超过预留或证据冲突 → REVIEW_REQUIRED，生产不自动超扣，也不凭 hold TTL 把可能已消费的预算释放。真实出账时在同一事务对称分录、更新 hold 与 outbox；唯一业务来源+hash 防重复；财务人工冲正保留原始账证。失败命令不改余额，分布式失败无盲目重发。供应商超出成本与客户不违规收费分别记载。支付、充值资产、税基、账期和发票由后续财务/合规审批，不在本方案默认开启。
 
@@ -103,17 +110,27 @@ OpenAI 可收费首期内含型 prompt_total = fresh + cache_read，fresh=prompt
 
 |ID|实际执行方式和通过标准|
 |---|---|
-|B01｜普通/SSE|6 组×50 案例，真实 GPUStack 入口，冷暖/明确 0/单请求 Prefill+Decode；既有 SDK 回执、两网关证据、实际扣减逐笔可对账。A10 Dynamo 功能实测不是此账务或压力验证。|
+|B01｜普通/SSE|6 组×50 案例，真实 GPUStack 入口，冷暖/明确 0/单请求 Prefill+Decode；既有 SDK 回执、上游原始终态、两网关证据逐笔关联。S1 核对实际 quota；S2 核对唯一客户结算。A10 Dynamo 功能实测不是此账务或压力验证。|
 |B02｜幂等|100 并发相同键/内容＋进程重启再发：至多 1 次推理和 1 个应扣操作，重复 hold/分录 0；改 payload 409；跨 org 不碰撞。|
 |B03｜硬预算|100 并发近零余额，真实准备采用的 DB、缓存断连与主进程重启；独立 DB 读回 settled+held≤limit，负余额、超限及拒绝后的上游尝试都为 0。S1 不宣传此保证。|
 |B04｜原子性|预扣提交前后、发送前后、响应落地前后、结算成功但回执丢失逐点 fault injection ≥20 次；真实账证重读，未知隔离、不盲重发、不双扣。|
 |B05｜组织范围|两真实测试组织+同名模型与共享资源：验证被授权/拒绝旅程、撤权、租户切换、消费方/所有者、admin All、非收费/收费的原入口与 Worker 旁路。零越权、零绕发、只用授权测试账户。|
 |B06｜费率|同一操作在费率切换前入场后完成，对比新请求、重放、并发改价；旧版本结果不变，重复价规则拒绝，审计与原始账差 0 内部最小单位。|
-|B07｜终止|明确 0、missing、estimated、倒数第二完整帧、重复累计快照、失去尾帧、客户取消、代理 200；只权威口径入商业账，异常留操作、不补造 usage。|
+|B07｜终止|分别检验字段存在性、原始上游终止和独立交付结果；执行下列固定反例。无来源证明、可疑终态或计数冲突保持待核。|
 |B08｜重放与失败|缓存刷新、日志断点、归档回读、late events、不可确定上游结果；保留断点，扣费无重复，15 分钟 pending 告警；24 小时未决有审批的处理状态才可放量。|
 |B09｜异步后续门|首期禁止。开通需验证 POST 重发/GET 无扣、上游成功丢响应、取消交叉、task 更新失败、重复退款，客户账户至少二次读取，不能由静态代码或 mock 宣告。|
 |B10｜性能与恢复|实机 120 分钟 steady，ramp 与稳态分开，记录 TTFT/TPOT、RPS、残缺流、429 与 5xx；拟目标 p95 接入额外开销≤max(50ms,10%)，5xx 退化≤0.1pp；2 轮恢复演练。此为提案不是生产数据。|
 |B11｜准入|商用 canary 前至少 7 天影子对账，跨租户泄露、双扣、未授权和超预算为 0；费率/请求/账证全部可独立复核，财务、安全、QA、法务批准。|
+
+**B01/B07 固定样本**：每例保留同一 operation 对应的 upstream attempt 数、上游终止、计量分类、交付状态和对应阶段账证；S0 所有余额无变化。S2 是另审后的门槛，以下非已跑结果。
+
+|样本|必须观察到的判定|
+|---|---|
+|同一金样做普通与 SSE：原始 `prompt=1500`、`cache_read=400`、`output=160`，原始上游成功终止且服务端完整交付|两种协议分别只有一次客户结算，每个 operation 为 0.00368 USD；重新摄入相同回执不再结算。|
+|上游正常结束但未提供 usage，New API 下游回 200 并补出普通 usage 或 SSE usage 和 `[DONE]`|分类为估算或缺失，不是明确零；S2 不生成任何自动费用条目；S1 单独查余额、key quota 和退款的实际前后读回，不硬编码为零。|
+|同一 attempt 的 finish 帧带 1500/400/160，末尾空 choices 帧重复同一累计值，随后原始上游终止|保留两次观察但只采一次最终快照，与首个金样金额相同而非翻倍；同一 attempt 出现两个都宣称是终态但数值冲突的回执，负对照应留待核。|
+|usage 后断流，A：观察到真实上游终态但客户断开；B：上游终止未获证，即使代理可以生成自己的尾标记|A 的上游用量仍权威，交付独立标断开/未知；B 保留未证终止，不认代理终态；两例默认不自动扣款、不重做推理。|
+|明确 `cache_read=0` 与同口径但 cache 字段缺失分别回放；再测原始 `prompt_tokens=0` 被 New API 改写的普通响应|确证的零按零参与既定公式；缺失进入待核，除非该协议版本另有已验收的等价缺省语义。普通路径以未归一化证据判断原始零，不从兼容响应回推。|
 
 ## 7. 评审事项
 
@@ -128,7 +145,7 @@ OpenAI 可收费首期内含型 prompt_total = fresh + cache_read，fresh=prompt
 
 阶段开关默认关闭，S0 不改变现有流量凭据，也不因本方案恢复 AIOS Ground。
 
-## 8. 十一轮设计复核记录
+## 8. 十二轮设计复核记录
 
 1｜版本：分开 RC、非 RC 历史基准与 main，新增镜像 digest 复核
 
@@ -151,5 +168,7 @@ OpenAI 可收费首期内含型 prompt_total = fresh + cache_read，fresh=prompt
 10｜交付：核对设计/代码/上线三个边界和最安全开关默认值
 
 11｜独立验收收口：重新核对 rc.52 的钱包信任门槛与上游重试循环，固化可执行 PoC 顺序；把 S1 可验证的配额试点和 S2 必须通过的硬预算分开，补齐仓库落点与 0 次重试的跨层实测门槛。
+
+12｜权威用量证据：核对普通回包、适配器 SSE 补算和 GPUStack 流中写入时序；落定终态回执采集点、字段存在性、累计快照去重、断流归类与各阶段的固定验收样本。
 
 自审材料为源码、合同反例与人工推演。实际 GPUStack/New API 账务运行、故障注入、权限验证、压力及法律签核均未完成，见第 6 节门槛。
