@@ -175,16 +175,16 @@ class _Progress:
     text_chars: int = 0
     done: bool = False
 
-    def accept(self, data: bytes, model: str):
+    def accept(self, data: bytes, model: str) -> Optional[str]:
         if self.done:
             raise _InvalidTerminal("post-terminal event")
         if data == b"":
-            return
+            return None
         if data == b"[DONE]":
             if self.usage is None or self.finish_reason is None:
                 raise _InvalidTerminal("DONE is not token or completion proof")
             self.done = True
-            return
+            return None
         obj = _parse_chunk(data, model)
         if self.upstream_id is None:
             self.upstream_id = obj["id"]
@@ -195,7 +195,7 @@ class _Progress:
             if self.finish_reason is None or self.usage is not None:
                 raise _InvalidTerminal("unexpected/duplicate usage terminal")
             self.usage = _read_usage(obj.get("usage"))
-            return
+            return None
         if self.finish_reason is not None or obj.get("usage") is not None:
             raise _InvalidTerminal("duplicate finish or non-final usage")
         delta, reason = _single_choice(choices)
@@ -217,6 +217,7 @@ class _Progress:
             if not self.assistant_seen or not self.nonblank_text:
                 raise _InvalidTerminal("no nonempty assistant answer")
             self.finish_reason = reason
+        return text
 
 
 def validate_workspace_stream_terminal(
@@ -237,9 +238,8 @@ def validate_workspace_stream_terminal(
         reply.content_type,
         b"",
     )
-    if (
-        reply.source is not StreamSource.RAW_BOUND_DIRECT_WORKER
-        or not _matches_attempt(attempt, meta)
+    if reply.source is not StreamSource.RAW_BOUND_DIRECT_WORKER or not _matches_attempt(
+        attempt, meta
     ):
         return StreamCompletion(PilotTerminalStatus.UNCORRELATED)
     if reply.complete_transport is not True:
