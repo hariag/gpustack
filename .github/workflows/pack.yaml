@@ -52,6 +52,8 @@ env:
 
 jobs:
   metadata:
+    # Keep fork PR checks; publishing to gpustack/gpustack belongs to upstream only.
+    if: ${{ github.repository == 'gpustack/gpustack' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-22.04
     outputs:
       tags: ${{ steps.metadata.outputs.tags }}
