@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
 from fastapi.responses import RedirectResponse, StreamingResponse
 from gpustack_runtime.detector import ManufacturerEnum
+from sqlalchemy import String, and_, case, cast, func
 from sqlalchemy.orm import selectinload
 from sqlmodel import or_, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -38,7 +39,7 @@ from gpustack.api.exceptions import (
     InvalidException,
     NotFoundException,
 )
-from gpustack.schemas.common import Pagination
+from gpustack.schemas.common import PaginatedList, Pagination
 from gpustack.schemas.model_metrics import (
     KVConductorStatus,
     MetricRole,
@@ -317,6 +318,113 @@ async def get_models(
                 row.pd_revision_status = statuses.get(model.id)
             rows.append(row)
         return ModelsPublic(items=rows, pagination=result.pagination)
+
+
+class WorkspaceDeploymentSummary(BaseModel):
+    """Allowlisted inventory fields; deliberately does not inherit ModelBase."""
+
+    id: int
+    name: str
+    owner_principal_id: int
+    backend: Optional[BackendEnum]
+    desired_replicas: Optional[int]
+    ready_replicas: Optional[int]
+
+
+@router.get(
+    "/workspace-summary",
+    response_model=PaginatedList[WorkspaceDeploymentSummary],
+)
+async def get_workspace_deployment_summary(
+    request: Request,
+    session: SessionDep,
+    ctx: TenantContextDep,
+    page: Annotated[int, Query(ge=1, le=1000)] = 1,
+    per_page: Annotated[int, Query(alias="perPage", ge=1, le=50)] = 50,
+):
+    """Read only deployment inventory for one explicitly selected real Org."""
+    owner = ctx.current_principal_id
+    if (
+        ctx.user.kind != PrincipalType.USER
+        or owner is None
+        or owner <= 0
+        or ctx.current_is_personal_scope
+        or request.headers.getlist("x-organization-id") != [str(owner)]
+    ):
+        raise ForbiddenException(message="Explicit organization context required")
+    ctx.assert_org_role(OrgRole.OWNER)
+    # Do not reuse ModelListParams: that would admit watch and open-ended
+    # queries. Reject unknown or repeated arguments instead of silently
+    # enabling another read path.
+    keys = [key for key, _ in request.query_params.multi_items()]
+    if set(keys) - {"page", "perPage"} or len(keys) != len(set(keys)):
+        raise InvalidException(message="Only page and perPage are supported")
+
+    # Keep the equality explicit even if shared list rules grow more
+    # permissive in future. Grants are not ownership of these deployments.
+    conditions = (
+        Model.owner_principal_id == owner,
+        Model.deleted_at.is_(None),
+        *tenant_list_conditions(ctx, Model),
+    )
+    # On role-aware deployments ready_replicas counts all RUNNING instances,
+    # including routers/draining members. That is not comparable to the
+    # stored desired replica target. Do not leak role config or label it
+    # readiness: select NULL counts for those shapes (including migrations).
+    simple_replicas = and_(
+        or_(Model.roles.is_(None), cast(Model.roles, String).in_(("null", "[]"))),
+        or_(
+            Model.disaggregation.is_(None),
+            cast(Model.disaggregation, String) == "null",
+        ),
+        or_(
+            Model.pd_revision_state.is_(None),
+            cast(Model.pd_revision_state, String) == "null",
+        ),
+    )
+    backend_indicator = case(
+        (or_(Model.backend.is_(None), Model.backend == ""), None),
+        *(
+            (func.lower(Model.backend) == backend.value.lower(), backend.value)
+            for backend in BackendEnum
+        ),
+        else_=BackendEnum.CUSTOM.value,
+    ).label("backend")
+    stmt = (
+        select(
+            Model.id,
+            Model.name,
+            Model.owner_principal_id,
+            backend_indicator,
+            case((simple_replicas, Model.replicas)).label("desired_replicas"),
+            case((simple_replicas, Model.ready_replicas)).label("ready_replicas"),
+        )
+        .where(*conditions)
+        .order_by(Model.id)
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+    )
+    rows = (await session.exec(stmt)).all()
+    total = (await session.exec(select(func.count(Model.id)).where(*conditions))).one()
+    return PaginatedList[WorkspaceDeploymentSummary](
+        items=[
+            WorkspaceDeploymentSummary(
+                id=model_id,
+                name=name,
+                owner_principal_id=owner_id,
+                backend=backend,
+                desired_replicas=desired,
+                ready_replicas=ready,
+            )
+            for model_id, name, owner_id, backend, desired, ready in rows
+        ],
+        pagination=Pagination(
+            page=page,
+            perPage=per_page,
+            total=total,
+            totalPage=(total + per_page - 1) // per_page,
+        ),
+    )
 
 
 @router.get("/adapters", response_model=Dict[str, Any])
