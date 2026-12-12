@@ -143,6 +143,9 @@ def trace_log_fields() -> dict:
     }
 
 
+DYNAMO_V1_TRACE_BRIDGE = "gpustack.dynamo.trace_context_v1"
+
+
 def inject_trace_context(
     headers: dict, span: trace.Span, *, trace_context_v1: bool = False
 ) -> None:
@@ -157,6 +160,7 @@ def inject_trace_context(
         # bit set. Keep IDs and the sampling decision intact on that hop.
         value = headers.get("traceparent")
         if value:
+            span.set_attribute(DYNAMO_V1_TRACE_BRIDGE, True)
             parent, _, flags = value.rpartition("-")
             headers["traceparent"] = (
                 f"{parent}-{int(flags, 16) & trace.TraceFlags.SAMPLED:02x}"
