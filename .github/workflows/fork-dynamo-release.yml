@@ -1,0 +1,147 @@
+name: Fork Dynamo 1.7.1 release
+on:
+  push:
+    branches: [release/dynamo_1.7.1]
+    paths:
+      - '.github/workflows/fork-dynamo-release.yml'
+permissions:
+  contents: read
+concurrency:
+  group: publish-hariag-gpustack-dynamo-171
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'hariag/gpustack' && github.ref == 'refs/heads/release/dynamo_1.7.1'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 65
+    env:
+      BACKEND_MAIN_SHA: 'f0dc6d25cdec28a5cacd01f6563e99a4f91a8687'
+      UI_MAIN_SHA: '09d7f7995a89ee509361770cf35ee7129f590fd9'
+      DOCKER_REPOSITORY: docker.io/hariag/gpustack
+      RELEASE_TAG: dynamo_1.7.1
+    steps:
+      - name: Check out release verification scripts
+        uses: actions/checkout@v4
+        with:
+          path: release-hooks
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check out the merged backend
+        uses: actions/checkout@v4
+        with:
+          path: backend
+          ref: ${{ env.BACKEND_MAIN_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the merged fork UI
+        uses: actions/checkout@v4
+        with:
+          repository: hariag/gpustack-ui
+          path: ui
+          ref: ${{ env.UI_MAIN_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify both exact main revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C backend rev-parse HEAD)" = "$BACKEND_MAIN_SHA"
+          test "$(git -C ui rev-parse HEAD)" = "$UI_MAIN_SHA"
+          test "$(git -C backend ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')" = "$BACKEND_MAIN_SHA"
+          test "$(git -C ui ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')" = "$UI_MAIN_SHA"
+      - name: Maximize hosted runner build space
+        uses: gpustack/.github/.github/actions/maximize-docker-build-space@973158d30169de08b996d6f93ff4f226559852fd
+        with:
+          deep-clean: true
+          root-reserve-mb: 20480
+      - name: Configure the Docker builder
+        uses: docker/setup-buildx-action@v3
+      - name: Set up UI's locked pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ui/package.json
+      - name: Set up verified Node version
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Build image with verified fork UI, without login or publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          proof="$GITHUB_WORKSPACE/release-hooks/scripts/fork-release"
+          test -r "$proof/fork-release-build.sh"
+          mkdir -p "$RUNNER_TEMP/fork-proof"
+          export GPUSTACK_UI_SRC="$GITHUB_WORKSPACE/ui"
+          export UI_ASSET_RECEIPT="$RUNNER_TEMP/fork-proof/ui-assets.json"
+          cd "$GITHUB_WORKSPACE/backend"
+          bash "$proof/fork-release-build.sh"
+      - name: Serve and verify actual image UI without external network credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$DOCKER_REPOSITORY:$RELEASE_TAG"
+          name="gpustack-dynamo-release-smoke-${GITHUB_RUN_ID}"
+          trap 'docker rm -fv "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" --ulimit nofile=65536:65536 \
+            -p 127.0.0.1::30080 "$tag" \
+            --disable-worker --gateway-mode disabled --disable-builtin-observability \
+            --api-port 30080 --port 30080 >/dev/null
+          endpoint="http://$(docker port "$name" 30080/tcp | grep -m1 '^127\.0\.0\.1:')"
+          for n in $(seq 1 90); do
+            if curl -fsS --max-time 4 "$endpoint/" -o /dev/null 2>/dev/null; then break; fi
+            sleep 2
+          done
+          python3 "$GITHUB_WORKSPACE/release-hooks/scripts/fork-release/ui-asset-proof.py" \
+            http "$RUNNER_TEMP/fork-proof/ui-assets.json" "$endpoint" | tee "$RUNNER_TEMP/fork-proof/served-ui.json"
+      - name: Publish only the authorized tag and pull by canonical digest
+        shell: bash
+        env:
+          HARIAG_REGISTRY_TOKEN: ${{ secrets.HARIAG_DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${HARIAG_REGISTRY_TOKEN:?No Docker Hub token configured for this fork}"
+          export DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/dynamo-docker-auth.XXXXXX")"
+          trap 'docker logout docker.io >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$HARIAG_REGISTRY_TOKEN" | docker login -u hariag --password-stdin docker.io
+          unset HARIAG_REGISTRY_TOKEN
+          tag="$DOCKER_REPOSITORY:$RELEASE_TAG"
+          here="$(docker image inspect "$tag" --format '{{.Id}}')"
+          if found="$(docker buildx imagetools inspect "$tag" 2>&1)"; then
+            # An existing tag is never overwritten automatically. A retried
+            # run can attest the identical already-published image by digest.
+            published="$(awk '/^Digest:/ { print $2; exit }' <<< "$found")"
+            [[ "$published" =~ ^sha256:[0-9a-f]{64}$ ]]
+            docker pull --platform linux/amd64 "$DOCKER_REPOSITORY@$published"
+            test "$(docker image inspect "$DOCKER_REPOSITORY@$published" --format '{{.Id}}')" = "$here"
+          else
+            grep -Eiq 'manifest unknown|manifest[[:space:]]+not found|: not found$' <<< "$found" || {
+              echo 'Cannot safely decide whether the release tag already exists.' >&2
+              exit 1
+            }
+            docker push "$tag"
+            result="$(docker buildx imagetools inspect "$tag")"
+            published="$(awk '/^Digest:/ { print $2; exit }' <<< "$result")"
+            [[ "$published" =~ ^sha256:[0-9a-f]{64}$ ]]
+            docker pull --platform linux/amd64 "$DOCKER_REPOSITORY@$published"
+            test "$(docker image inspect "$DOCKER_REPOSITORY@$published" --format '{{.Id}}')" = "$here"
+          fi
+          docker buildx imagetools inspect "$DOCKER_REPOSITORY@$published" \
+            | tee "$RUNNER_TEMP/fork-proof/registry-inspect.txt"
+          docker buildx imagetools inspect --raw "$DOCKER_REPOSITORY@$published" \
+            > "$RUNNER_TEMP/fork-proof/registry-manifest.json"
+          docker image inspect "$DOCKER_REPOSITORY@$published" --format '{{json .Config.Labels}}' \
+            > "$RUNNER_TEMP/fork-proof/labels.json"
+          printf 'backend=%s\nui=%s\ntag=%s\nmanifest=%s\nconfig=%s\n' \
+            "$BACKEND_MAIN_SHA" "$UI_MAIN_SHA" "$tag" "$published" "$here" \
+            | tee "$RUNNER_TEMP/fork-proof/published.txt"
+          cat "$RUNNER_TEMP/fork-proof/published.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve non-secret release evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-dynamo-release-proof
+          path: ${{ runner.temp }}/fork-proof
+          if-no-files-found: ignore
+          retention-days: 7
