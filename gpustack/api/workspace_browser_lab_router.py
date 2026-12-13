@@ -1,5 +1,6 @@
 """Unregistered same-origin browser lab router. Never include in production."""
 
+import asyncio
 import json
 import re
 from dataclasses import dataclass
@@ -66,6 +67,7 @@ class LabSettings:
 
 class _Reject(Exception):
     def __init__(self, status: int):
+        super().__init__(status)
         self.status = status
 
 
@@ -261,6 +263,29 @@ def create_workspace_browser_lab_router(
     Transport must be trusted and bound to the supplied attempt and destination;
     this module never performs HTTP, redirect, legacy fallback or usage writes.
     """
+    return _create_workspace_browser_router(
+        prefix=_PREFIX,
+        open_session=open_session,
+        transport=transport,
+        settings=settings,
+        stream_transport=stream_transport,
+    )
+
+
+# These endpoints share the same closed-over, operator-controlled policy and
+# authorization function; none accepts an alternate policy from a request.
+def _create_workspace_browser_router(  # noqa: C901
+    *,
+    prefix,
+    open_session,
+    transport=None,
+    settings=None,
+    stream_transport=None,
+    admission_seconds=None,
+    body_seconds=None,
+    stream_seconds=None,
+) -> APIRouter:
+    """Shared execution, with service registration and transport supplied separately."""
     config = (
         _validated_settings(settings)
         if settings is not None and settings.enabled is True
@@ -271,7 +296,7 @@ def create_workspace_browser_lab_router(
         and settings.streaming_enabled is True
         and stream_transport is not None
     )
-    router = APIRouter(prefix=_PREFIX, include_in_schema=False, redirect_slashes=False)
+    router = APIRouter(prefix=prefix, include_in_schema=False, redirect_slashes=False)
 
     async def authorize(session, scope, item, route=None):
         # Published-name resolution happens before dispatch only. The exit
@@ -337,7 +362,13 @@ def create_workspace_browser_lab_router(
         # Validate cookie and org before parsing any client model selector.
         async with open_session() as session:
             scope = await _fresh_scope(request, cookie, session)
-        model, prompt = await _read_chat(request)
+        try:
+            async with asyncio.timeout(body_seconds) as deadline:
+                model, prompt = await _read_chat(request)
+            if deadline.expired():
+                raise TimeoutError
+        except TimeoutError:
+            raise _Reject(408) from None
         item = roster.get((scope.current_principal_id, model))
         if item is None:
             raise _Reject(404)
@@ -401,6 +432,9 @@ def create_workspace_browser_lab_router(
                 return False
 
         async def project(emit):
+            timing = (
+                {} if stream_seconds is None else {"timeout_seconds": stream_seconds}
+            )
             return await project_workspace_worker_stream(
                 attempt,
                 currently_authorized=authorized,
@@ -408,6 +442,7 @@ def create_workspace_browser_lab_router(
                 send_visible=emit,
                 enabled=True,
                 profile=StreamProfile.OPENAI_CHAT_FINAL_USAGE_V1,
+                **timing,
             )
 
         return WorkspaceBrowserStreamResponse(
@@ -420,22 +455,25 @@ def create_workspace_browser_lab_router(
                 raise _Reject(404)
             origin, scheme, host, roster = config
             cookie = _browser_and_session(request, origin, scheme, host)
-            body = await endpoint(request, cookie, roster)
+            async with asyncio.timeout(admission_seconds) as deadline:
+                body = await endpoint(request, cookie, roster)
+            if deadline.expired():
+                raise TimeoutError
             if isinstance(body, Response):
                 return body
             return JSONResponse(body, headers=_NO_STORE)
         except (_Reject, GPUHTTPException) as exc:
             status = exc.status if isinstance(exc, _Reject) else exc.status_code
-            if status not in (400, 401, 403, 404, 413, 415, 503):
+            if status not in (400, 401, 403, 404, 408, 413, 415, 503):
                 status = 503
             return JSONResponse(
-                {"error": "Workspace lab request denied"},
+                {"error": "Workspace request denied"},
                 status_code=status,
                 headers=_NO_STORE,
             )
         except Exception:
             return JSONResponse(
-                {"error": "Workspace lab request failed"},
+                {"error": "Workspace request failed"},
                 status_code=503,
                 headers=_NO_STORE,
             )
@@ -444,9 +482,11 @@ def create_workspace_browser_lab_router(
     async def models_endpoint(request: Request):
         return await respond(request, listing)
 
-    @router.post("/chat")
-    async def chat_endpoint(request: Request):
-        return await respond(request, chat)
+    if transport is not None:
+
+        @router.post("/chat")
+        async def chat_endpoint(request: Request):
+            return await respond(request, chat)
 
     if stream_enabled:
 
