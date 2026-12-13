@@ -8,18 +8,24 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import APIRouter, Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from gpustack.api.auth import SESSION_COOKIE_NAME, authenticate_request
 from gpustack.api.exceptions import HTTPException as GPUHTTPException
+from gpustack.api.workspace_browser_stream_response import (
+    WorkspaceBrowserStreamResponse,
+)
 from gpustack.api.workspace_inference import (
     authorize_canonical_workspace_route,
     resolve_authenticated_workspace,
 )
 from gpustack.api.workspace_route_lookup import resolve_published_workspace_route
 from gpustack.api.workspace_target_lookup import select_workspace_local_target
+from gpustack.api.workspace_sse_capture import BoundWorkerSSE
+from gpustack.api.workspace_sse_terminal import StreamProfile
+from gpustack.api.workspace_stream_projection import project_workspace_worker_stream
 from gpustack.api.workspace_terminal_receipt import (
     ObservedWorkerReply,
     PilotAttempt,
@@ -55,6 +61,7 @@ class LabSettings:
     enabled: bool = False
     trusted_origin: Optional[str] = None
     models: Tuple[LabModel, ...] = ()
+    streaming_enabled: bool = False
 
 
 class _Reject(Exception):
@@ -244,6 +251,9 @@ def create_workspace_browser_lab_router(
     open_session: Callable[[], AsyncContextManager[AsyncSession]],
     transport: Callable[[PilotAttempt, str], Awaitable[ObservedWorkerReply]],
     settings: Optional[LabSettings] = None,
+    stream_transport: Optional[
+        Callable[[PilotAttempt, str], AsyncContextManager[BoundWorkerSSE]]
+    ] = None,
 ) -> APIRouter:
     """Build only for a separate, explicitly opt-in test app.
 
@@ -255,6 +265,11 @@ def create_workspace_browser_lab_router(
         _validated_settings(settings)
         if settings is not None and settings.enabled is True
         else None
+    )
+    stream_enabled = (
+        config is not None
+        and settings.streaming_enabled is True
+        and stream_transport is not None
     )
     router = APIRouter(prefix=_PREFIX, include_in_schema=False, redirect_slashes=False)
 
@@ -318,7 +333,7 @@ def create_workspace_browser_lab_router(
                     items.append({"id": item.published_id, "label": item.label})
         return {"organization_id": scope.current_principal_id, "items": items}
 
-    async def chat(request, cookie, roster):
+    async def admit_chat(request, cookie, roster):
         # Validate cookie and org before parsing any client model selector.
         async with open_session() as session:
             scope = await _fresh_scope(request, cookie, session)
@@ -332,6 +347,12 @@ def create_workspace_browser_lab_router(
                 raise _Reject(403)
             vetted = await authorize(session, current, item)
         attempt = PilotAttempt(uuid4(), uuid4(), vetted, item.engine_model)
+        return scope, model, prompt, item, vetted, attempt
+
+    async def chat(request, cookie, roster):
+        scope, model, prompt, item, vetted, attempt = await admit_chat(
+            request, cookie, roster
+        )
         observation = await transport(attempt, prompt)
         terminal = validate_workspace_terminal(attempt, observation, enabled=True)
         if terminal.status is not PilotTerminalStatus.WORKER_COMPLETED:
@@ -356,6 +377,43 @@ def create_workspace_browser_lab_router(
             },
         }
 
+    async def stream_chat(request, cookie, roster):
+        if not stream_enabled or stream_transport is None:
+            raise _Reject(404)
+        scope, model, prompt, item, vetted, attempt = await admit_chat(
+            request, cookie, roster
+        )
+        original_route = vetted.active_target.decision.route
+
+        async def authorized(candidate):
+            if candidate is not attempt:
+                return False
+            try:
+                async with open_session() as session:
+                    current = await _fresh_scope(request, cookie, session)
+                    if current != scope:
+                        return False
+                    current_target = await authorize(
+                        session, current, item, original_route
+                    )
+                    return _identity(current_target) == _identity(vetted)
+            except (_Reject, GPUHTTPException):
+                return False
+
+        async def project(emit):
+            return await project_workspace_worker_stream(
+                attempt,
+                currently_authorized=authorized,
+                open_bound=lambda candidate: stream_transport(candidate, prompt),
+                send_visible=emit,
+                enabled=True,
+                profile=StreamProfile.OPENAI_CHAT_FINAL_USAGE_V1,
+            )
+
+        return WorkspaceBrowserStreamResponse(
+            organization_id=scope.current_principal_id, model_id=model, produce=project
+        )
+
     async def respond(request, endpoint):
         try:
             if config is None:
@@ -363,6 +421,8 @@ def create_workspace_browser_lab_router(
             origin, scheme, host, roster = config
             cookie = _browser_and_session(request, origin, scheme, host)
             body = await endpoint(request, cookie, roster)
+            if isinstance(body, Response):
+                return body
             return JSONResponse(body, headers=_NO_STORE)
         except (_Reject, GPUHTTPException) as exc:
             status = exc.status if isinstance(exc, _Reject) else exc.status_code
@@ -387,5 +447,11 @@ def create_workspace_browser_lab_router(
     @router.post("/chat")
     async def chat_endpoint(request: Request):
         return await respond(request, chat)
+
+    if stream_enabled:
+
+        @router.post("/chat-stream")
+        async def stream_endpoint(request: Request):
+            return await respond(request, stream_chat)
 
     return router
