@@ -41,6 +41,17 @@ def _bounded_count(value: object) -> bool:
     return type(value) is int and 0 < value <= 1_000_000
 
 
+def _delivery_status(disclosed: bool, result) -> WorkspaceStreamStatus:
+    if disclosed:
+        return WorkspaceStreamStatus.FINISHED
+    if result is not None and result.status in (
+        WorkspaceStreamStatus.WITHHELD,
+        WorkspaceStreamStatus.NOT_ADMITTED,
+    ):
+        return WorkspaceStreamStatus.WITHHELD
+    return WorkspaceStreamStatus.INCOMPLETE
+
+
 class WorkspaceBrowserStreamResponse(Response):
     """Write each authorized delta directly; publish completion only once.
 
@@ -50,7 +61,14 @@ class WorkspaceBrowserStreamResponse(Response):
     """
 
     def __init__(
-        self, *, organization_id: int, model_id: str, produce: Producer
+        self,
+        *,
+        organization_id: int,
+        model_id: str,
+        produce: Producer,
+        on_delivery: Optional[
+            Callable[[WorkspaceStreamStatus], Awaitable[None]]
+        ] = None,
     ) -> None:
         if (
             type(organization_id) is not int
@@ -65,6 +83,7 @@ class WorkspaceBrowserStreamResponse(Response):
         self.organization_id = organization_id
         self.model_id = model_id
         self.produce = produce
+        self.on_delivery = on_delivery
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         async def listen() -> None:
@@ -72,8 +91,14 @@ class WorkspaceBrowserStreamResponse(Response):
             while (await receive())["type"] != "http.disconnect":
                 pass
 
+        delivery: Optional[WorkspaceStreamStatus] = None
+
+        def accepted(status: WorkspaceStreamStatus) -> None:
+            nonlocal delivery
+            delivery = status
+
         watcher = asyncio.create_task(listen())
-        writer = asyncio.create_task(self._write(send, watcher))
+        writer = asyncio.create_task(self._write(send, watcher, accepted))
         try:
             done, _ = await asyncio.wait(
                 (watcher, writer), return_when=asyncio.FIRST_COMPLETED
@@ -92,8 +117,22 @@ class WorkspaceBrowserStreamResponse(Response):
                 if not task.done():
                     task.cancel()
             await asyncio.gather(watcher, writer, return_exceptions=True)
+            if delivery is not None and self.on_delivery is not None:
+                # Once send returned, an immediately reported disconnect can
+                # end the writer but must not cancel the separate observation.
+                try:
+                    await self.on_delivery(delivery)
+                except Exception:
+                    # No row means unknown. Never retract an accepted body or
+                    # authorize a replacement dispatch on a journal failure.
+                    pass
 
-    async def _write(self, send: Send, watcher: asyncio.Task) -> None:
+    async def _write(
+        self,
+        send: Send,
+        watcher: asyncio.Task,
+        accepted: Callable[[WorkspaceStreamStatus], None],
+    ) -> None:
         started = False
         broken = False
         invalid = False
@@ -185,6 +224,7 @@ class WorkspaceBrowserStreamResponse(Response):
                 }
             )
             await direct({"type": "http.response.body", "body": body})
+            accepted(_delivery_status(False, result))
             return
 
         final = b""
@@ -213,3 +253,4 @@ class WorkspaceBrowserStreamResponse(Response):
             )
         except OSError:
             return
+        accepted(_delivery_status(bool(final), result))

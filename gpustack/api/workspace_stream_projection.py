@@ -99,6 +99,9 @@ async def project_workspace_worker_stream(
     currently_authorized: Callable[[PilotAttempt], Awaitable[bool]],
     open_bound: Callable[[PilotAttempt], AsyncContextManager[BoundWorkerSSE]],
     send_visible: Callable[[WorkspaceStreamEvent], Awaitable[None]],
+    observe_verified_engine: Optional[
+        Callable[[StreamCompletionReceipt], Awaitable[None]]
+    ] = None,
     enabled: bool = False,
     profile: Optional[StreamProfile] = None,
     timeout_seconds: float = _MAX_SECONDS,
@@ -189,28 +192,30 @@ async def project_workspace_worker_stream(
             check_live()
             if not validated_eof:
                 return incomplete
+            receipt = StreamCompletionReceipt(
+                attempt.operation_key,
+                attempt.attempt_id,
+                attempt.target,
+                progress.upstream_id,
+                attempt.expected_engine_model,
+                progress.finish_reason,
+                progress.usage,
+                digest.hexdigest(),
+                profile,
+                StreamSource.RAW_BOUND_DIRECT_WORKER,
+            )
+            # This observer is internal: normal raw EOF and transport closure
+            # prove a worker observation, not authorization to disclose it.
+            if observe_verified_engine is not None:
+                await observe_verified_engine(receipt)
             if not await authorized():
                 return WorkspaceStreamResult(WorkspaceStreamStatus.WITHHELD)
-            await send_visible(WorkspaceFinished(progress.usage))
+            await send_visible(WorkspaceFinished(receipt.usage))
             if asyncio.current_task().cancelling():
                 raise asyncio.CancelledError
             # Closure and authorization already preceded the terminal send;
             # don't retract a completion after the send has accepted it.
-            return WorkspaceStreamResult(
-                WorkspaceStreamStatus.FINISHED,
-                StreamCompletionReceipt(
-                    attempt.operation_key,
-                    attempt.attempt_id,
-                    attempt.target,
-                    progress.upstream_id,
-                    attempt.expected_engine_model,
-                    progress.finish_reason,
-                    progress.usage,
-                    digest.hexdigest(),
-                    profile,
-                    StreamSource.RAW_BOUND_DIRECT_WORKER,
-                ),
-            )
+            return WorkspaceStreamResult(WorkspaceStreamStatus.FINISHED, receipt)
     except Exception:
         # Never expose connector errors or raw bytes. CancelledError escapes.
         return incomplete
