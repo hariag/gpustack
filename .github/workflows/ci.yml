@@ -21,7 +21,8 @@ permissions:
 
 jobs:
   linux-build:
-    timeout-minutes: 20
+    # Leave wheel packaging headroom on the fork without changing release jobs.
+    timeout-minutes: ${{ github.repository == 'hariag/gpustack' && !startsWith(github.ref, 'refs/tags/') && 35 || 20 }}
     runs-on: ubuntu-latest
 
     strategy:
