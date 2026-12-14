@@ -5,6 +5,8 @@ Bundles the pre-release schema changes for v2.4.0:
 1. ``inference_backends.backend_family``: the engine family a backend
    belongs to, used to match placement constraints against selector families.
    ``benchmarks.env``: the environment a benchmark run carries.
+   ``workers.gpu_device_configs``: per-GPU control-plane labels and
+   maintenance settings keyed by GPU UUID with slot fallback.
 
 2. ``image_count`` / ``image_pixel_count`` on ``model_usages``,
    ``model_usage_details`` and ``model_usage_details_archive``: image
@@ -72,6 +74,12 @@ Bundles the pre-release schema changes for v2.4.0:
    dependencies pin names that dependency instead of repeating the version.
    Downgrade discards the consolidated state with the columns it lives in;
    v2.3 has no reader for it.
+
+8. ``model_route_targets.groups``: the names of the route-level LB groups
+   a target belongs to (JSON array of strings; NULL and [] both mean "in
+   no group"). The group definitions themselves ride
+   ``ModelRoute.meta["lb"]`` and need no column. Same storage shape as
+   ``fallback_status_codes``.
 
 Revision ID: b6e37a509d24
 Revises: f8c4a291bd65
@@ -294,6 +302,10 @@ def upgrade() -> None:
         op.add_column('inference_backends', sa.Column('backend_family', sa.String(255), nullable=True))
     if table_exists('benchmarks') and not column_exists('benchmarks', 'env'):
         op.add_column('benchmarks', sa.Column('env', sa.JSON(), nullable=True))
+    if table_exists('workers') and not column_exists('workers', 'gpu_device_configs'):
+        op.add_column(
+            'workers', sa.Column('gpu_device_configs', sa.JSON(), nullable=True)
+        )
 
     _upgrade_image_usage_columns()
     _upgrade_usage_details_status_code()
@@ -301,6 +313,8 @@ def upgrade() -> None:
     _upgrade_usage_details_request_method()
     _upgrade_usage_details_tags()
     _upgrade_usage_details_indexes()
+
+    _upgrade_lb_target_groups()
 
     _upgrade_versioned_deployment_columns()
     _consolidate_runner_artifacts()
@@ -312,6 +326,7 @@ def downgrade() -> None:
     _drop_router_source_tables()
     _downgrade_versioned_deployment_columns()
 
+    _downgrade_lb_target_groups()
     _downgrade_usage_details_indexes()
     _downgrade_usage_details_tags()
     _downgrade_usage_details_request_method()
@@ -319,6 +334,8 @@ def downgrade() -> None:
     _downgrade_usage_details_status_code()
     _downgrade_image_usage_columns()
 
+    if table_exists('workers') and column_exists('workers', 'gpu_device_configs'):
+        op.drop_column('workers', 'gpu_device_configs')
     if table_exists('benchmarks') and column_exists('benchmarks', 'env'):
         op.drop_column('benchmarks', 'env')
     if table_exists('inference_backends') and column_exists('inference_backends', 'backend_family'):
@@ -514,6 +531,23 @@ def _downgrade_versioned_deployment_columns() -> None:
     for table, name, _ in reversed(_VERSIONED_DEPLOYMENT_COLUMNS):
         if table_exists(table) and column_exists(table, name):
             op.drop_column(table, name)
+
+
+def _upgrade_lb_target_groups() -> None:
+    if table_exists('model_route_targets') and not column_exists(
+        'model_route_targets', 'groups'
+    ):
+        op.add_column(
+            'model_route_targets',
+            sa.Column('groups', sa.JSON(), nullable=True),
+        )
+
+
+def _downgrade_lb_target_groups() -> None:
+    if table_exists('model_route_targets') and column_exists(
+        'model_route_targets', 'groups'
+    ):
+        op.drop_column('model_route_targets', 'groups')
 
 
 def _batches(connection, query, identifier):

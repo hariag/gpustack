@@ -268,11 +268,12 @@ def v24_migration_config(url=None):
     return config
 
 
-def test_v24_dashboard_repair_is_a_linear_child_of_the_bundle():
+def test_v24_repairs_are_linear_children_of_the_bundle():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(v24_migration_config())
-    assert scripts.get_heads() == ["e4bb013a720b"]
+    assert scripts.get_heads() == ["ad0c2852d173"]
+    assert scripts.get_revision("ad0c2852d173").down_revision == "e4bb013a720b"
     assert scripts.get_revision("e4bb013a720b").down_revision == "b6e37a509d24"
     assert scripts.get_revision("b6e37a509d24").down_revision == "f8c4a291bd65"
 
@@ -310,12 +311,14 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
     expected = {
         ("inference_backends", "backend_family"): "VARCHAR(255)",
         ("benchmarks", "env"): "JSON",
+        ("workers", "gpu_device_configs"): "JSON",
         ("models", "pd_revision_state"): "JSON",
         ("model_instances", "pd_revision_id"): "INTEGER",
         ("model_revisions", "plan"): "JSON",
         ("runner_override_entries", "artifact"): "JSON",
         ("model_instances", "adapter_state"): "JSON",
         ("benchmarks", "dataset_image"): "JSON",
+        ("model_route_targets", "groups"): "JSON",
     }
     usage_columns = {
         (table, column)
@@ -345,7 +348,10 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
         table, column = call.args
         assert column.nullable
         ddl = CreateColumn(column).compile(dialect=dialect)
-        assert str(ddl) == f"{column.name} {expected[table, column.name]}"
+        # A name that is reserved on the dialect (``groups`` on MySQL) is
+        # quoted; the DDL must still name exactly the expected column.
+        quoted = dialect.identifier_preparer.quote(column.name)
+        assert str(ddl) == f"{quoted} {expected[table, column.name]}"
 
     migration.downgrade()
     migration.downgrade()
@@ -398,7 +404,7 @@ def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path
                 connection.execute(
                     sa.text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-                == "e4bb013a720b"
+                == "ad0c2852d173"
             )
             inspector = sa.inspect(connection)
             assert "router_image_sources" in inspector.get_table_names()
