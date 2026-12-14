@@ -22,11 +22,17 @@ from gpustack.api.workspace_sse_capture import BoundWorkerSSE
 from gpustack.api.workspace_terminal_receipt import PilotAttempt
 from gpustack.config.config import Config
 from gpustack.security import JWTManager
+from gpustack.server.workspace_submission_recovery import WorkspaceSubmissionReview
 
 PREFIX = "/v2/workspace-playground"
 _ROUTES = {
     PREFIX + "/models": "GET",
     PREFIX + "/chat-stream": "POST",
+}
+_RECOVERY_ROUTES = {
+    **_ROUTES,
+    PREFIX + "/submissions": "POST",
+    PREFIX + "/submission-status": "GET",
 }
 _NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 _MAX_HEADERS = 32 * 1024
@@ -71,6 +77,7 @@ class WorkspaceIngressSettings:
     trusted_origin: Optional[str] = None
     models: Tuple[LabModel, ...] = ()
     budgets: WorkspaceIngressBudgets = WorkspaceIngressBudgets()
+    submission_recovery: bool = False
 
 
 _DEFAULT_SETTINGS = WorkspaceIngressSettings()
@@ -82,6 +89,7 @@ class WorkspaceIngressRuntime:
     jwt_manager: JWTManager
     open_session: Callable[[], AsyncContextManager[AsyncSession]]
     stream_transport: Callable[[PilotAttempt, str], AsyncContextManager[BoundWorkerSSE]]
+    submission_review: Optional[WorkspaceSubmissionReview] = None
 
 
 @asynccontextmanager
@@ -111,9 +119,10 @@ async def _bounded_transport(transport, attempt, prompt, budgets):
 
 
 class _ExactWorkspaceIngress:
-    def __init__(self, app, budgets):
+    def __init__(self, app, budgets, routes):
         self.app = app
         self.budgets = budgets
+        self.routes = routes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send):
         if scope["type"] == "lifespan":
@@ -129,7 +138,7 @@ class _ExactWorkspaceIngress:
             runtime is None
             or scope["scheme"] != "https"
             or scope.get("root_path")
-            or _ROUTES.get(path) != scope["method"]
+            or self.routes.get(path) != scope["method"]
             or scope.get("raw_path") != path.encode("utf-8")
             or scope.get("query_string", b"")
         ):
@@ -164,6 +173,59 @@ class _ExactWorkspaceIngress:
             await response(scope, receive, send)
 
 
+def _validate_runtime(runtime, recovery):
+    if (
+        not isinstance(runtime, WorkspaceIngressRuntime)
+        or not isinstance(runtime.server_config, Config)
+        or not isinstance(runtime.jwt_manager, JWTManager)
+        or not callable(runtime.open_session)
+        or not callable(runtime.stream_transport)
+    ):
+        raise ValueError("workspace private runtime unavailable")
+    if recovery and not (
+        isinstance(runtime.submission_review, WorkspaceSubmissionReview)
+        and runtime.submission_review.available
+    ):
+        raise ValueError("workspace submission recovery unavailable")
+
+
+def _workspace_lifespan(enabled, recovery, open_runtime):
+    @asynccontextmanager
+    async def lifespan(app):
+        if not enabled:
+            yield
+            return
+        # Do not start a separate OSS service that would bypass auth hooks
+        # installed on the ordinary or enterprise application.
+        if entry_points(group="gpustack.plugins"):
+            raise ValueError("workspace ingress does not support extensions")
+        async with AsyncExitStack() as stack:
+            async with asyncio.timeout(_STARTUP_SECONDS) as deadline:
+                runtime = await stack.enter_async_context(open_runtime())
+            if deadline.expired():
+                raise ValueError("workspace private runtime unavailable")
+            _validate_runtime(runtime, recovery)
+            app.state.server_config = runtime.server_config
+            app.state.jwt_manager = runtime.jwt_manager
+            app.state.workspace_runtime = runtime
+            try:
+                yield
+            finally:
+                # Withdraw before tearing down resources or awaiting cleanup.
+                app.state.workspace_runtime = None
+                app.state.jwt_manager = None
+                app.state.server_config = None
+
+    return lifespan
+
+
+def _running_runtime(app):
+    runtime = app.state.workspace_runtime
+    if runtime is None:
+        raise RuntimeError("workspace private runtime stopped")
+    return runtime
+
+
 def create_workspace_ingress(
     settings: WorkspaceIngressSettings = _DEFAULT_SETTINGS,
     *,
@@ -180,6 +242,9 @@ def create_workspace_ingress(
     budgets = settings.budgets
     budgets.validate()
     enabled = settings.enabled is True
+    recovery = settings.submission_recovery is True
+    if recovery and not enabled:
+        raise ValueError("submission recovery requires enabled workspace ingress")
     if enabled:
         if (
             not settings.trusted_origin
@@ -189,40 +254,8 @@ def create_workspace_ingress(
         if not callable(open_runtime):
             raise ValueError("workspace ingress requires a private runtime")
 
-    @asynccontextmanager
-    async def lifespan(app):
-        if not enabled:
-            yield
-            return
-        # Do not start a separate OSS service that would bypass auth hooks
-        # installed on the ordinary or enterprise application.
-        if entry_points(group="gpustack.plugins"):
-            raise ValueError("workspace ingress does not support extensions")
-        async with AsyncExitStack() as stack:
-            async with asyncio.timeout(_STARTUP_SECONDS) as deadline:
-                runtime = await stack.enter_async_context(open_runtime())
-            if (
-                deadline.expired()
-                or not isinstance(runtime, WorkspaceIngressRuntime)
-                or not isinstance(runtime.server_config, Config)
-                or not isinstance(runtime.jwt_manager, JWTManager)
-                or not callable(runtime.open_session)
-                or not callable(runtime.stream_transport)
-            ):
-                raise ValueError("workspace private runtime unavailable")
-            app.state.server_config = runtime.server_config
-            app.state.jwt_manager = runtime.jwt_manager
-            app.state.workspace_runtime = runtime
-            try:
-                yield
-            finally:
-                # Withdraw before tearing down resources or awaiting cleanup.
-                app.state.workspace_runtime = None
-                app.state.jwt_manager = None
-                app.state.server_config = None
-
     app = FastAPI(
-        lifespan=lifespan,
+        lifespan=_workspace_lifespan(enabled, recovery, open_runtime),
         redirect_slashes=False,
         docs_url=None,
         redoc_url=None,
@@ -234,21 +267,20 @@ def create_workspace_ingress(
 
         @asynccontextmanager
         async def session():
-            runtime = app.state.workspace_runtime
-            if runtime is None:
-                raise RuntimeError("workspace private runtime stopped")
+            runtime = _running_runtime(app)
             async with runtime.open_session() as opened:
                 yield opened
 
         @asynccontextmanager
         async def stream(attempt, prompt):
-            runtime = app.state.workspace_runtime
-            if runtime is None:
-                raise RuntimeError("workspace private runtime stopped")
+            runtime = _running_runtime(app)
             async with _bounded_transport(
                 runtime.stream_transport, attempt, prompt, budgets
             ) as bound:
                 yield bound
+
+        def submission_review():
+            return _running_runtime(app).submission_review
 
         app.include_router(
             _create_workspace_browser_router(
@@ -264,7 +296,10 @@ def create_workspace_ingress(
                 admission_seconds=budgets.admission,
                 body_seconds=budgets.body,
                 stream_seconds=budgets.stream,
+                open_submission_review=submission_review if recovery else None,
             )
         )
 
-    return _ExactWorkspaceIngress(app, budgets)
+    return _ExactWorkspaceIngress(
+        app, budgets, _RECOVERY_ROUTES if recovery else _ROUTES
+    )

@@ -20,6 +20,7 @@ from gpustack.api.workspace_worker_binding import (
 from gpustack.config.config import Config
 from gpustack.security import JWTManager
 from gpustack.server import workspace_ingress as service
+from gpustack.server.workspace_submission_recovery import WorkspaceSubmissionReview
 from gpustack.server.workspace_ingress import (
     PREFIX,
     WorkspaceIngressBudgets,
@@ -64,6 +65,8 @@ def test_default_off_during_lifespan_does_not_open_runtime():
         for method, path in (
             ("GET", PREFIX + "/models"),
             ("POST", PREFIX + "/chat-stream"),
+            ("POST", PREFIX + "/submissions"),
+            ("GET", PREFIX + "/submission-status"),
             ("POST", "/v2/workspace-playground-lab/chat-stream"),
             ("POST", "/v1/chat/completions"),
             ("GET", "/openapi.json"),
@@ -172,6 +175,8 @@ def test_exact_route_lifetime_and_shutdown_remove_admission():
             ("POST", url),
             ("OPTIONS", PREFIX + "/chat-stream"),
             ("POST", PREFIX + "/chat"),
+            ("POST", PREFIX + "/submissions"),
+            ("GET", PREFIX + "/submission-status"),
             ("POST", "/v2/workspace-playground-lab/chat-stream"),
             ("POST", "/v1/chat/completions"),
         ):
@@ -191,6 +196,106 @@ def test_exact_route_lifetime_and_shutdown_remove_admission():
         )
     assert outer.get(url).status_code == 404
     assert events == ["start", "stop"]
+
+
+def test_recovery_cannot_fall_back_to_unjournaled_mode():
+    @asynccontextmanager
+    async def runtime():
+        yield WorkspaceIngressRuntime(
+            Config.model_construct(),
+            JWTManager(
+                "isolated-test-signing-only", expires_delta=timedelta(seconds=60)
+            ),
+            _forbidden,
+            _forbidden,
+        )
+
+    with pytest.raises(ValueError, match="requires enabled"):
+        create_workspace_ingress(WorkspaceIngressSettings(submission_recovery=True))
+    settings = WorkspaceIngressSettings(True, BASE, (MODEL,), submission_recovery=True)
+    with pytest.raises(ValueError, match="recovery unavailable"):
+        with TestClient(create_workspace_ingress(settings, open_runtime=runtime)):
+            pytest.fail("recovery was accidentally enabled without its journal")
+
+    @asynccontextmanager
+    async def session():
+        yield None
+
+    @asynccontextmanager
+    async def old_runtime():
+        yield WorkspaceIngressRuntime(
+            Config.model_construct(),
+            JWTManager(
+                "isolated-test-signing-only", expires_delta=timedelta(seconds=60)
+            ),
+            session,
+            _forbidden,
+        )
+
+    with patch.object(core, "_fresh_scope", return_value=SimpleNamespace()):
+        with TestClient(
+            create_workspace_ingress(_settings(), open_runtime=old_runtime),
+            base_url=BASE,
+        ) as client:
+            res = client.post(
+                PREFIX + "/chat-stream",
+                headers={**HEADERS, core.SUBMISSION_HEADER: "opaque-test-ref"},
+                json={"model": MODEL.published_id, "prompt": "test"},
+            )
+            assert res.status_code == 409 and res.headers["cache-control"] == "no-store"
+
+
+def test_recovery_exact_https_allowlist_rejects_aliases_and_missing_credentials():
+    # This test targets the outer ingress only. Real cookie, catalog, worker
+    # and journal are separate acceptance in the two-process fixture.
+    with patch.object(WorkspaceSubmissionReview, "available", True):
+        review = WorkspaceSubmissionReview(object())
+        settings = WorkspaceIngressSettings(
+            True, BASE, (MODEL,), submission_recovery=True
+        )
+
+        @asynccontextmanager
+        async def runtime():
+            yield WorkspaceIngressRuntime(
+                Config.model_construct(),
+                JWTManager(
+                    "isolated-test-signing-only", expires_delta=timedelta(seconds=60)
+                ),
+                _forbidden,
+                _forbidden,
+                review,
+            )
+
+        with TestClient(
+            create_workspace_ingress(settings, open_runtime=runtime),
+            base_url=BASE,
+            follow_redirects=False,
+        ) as client:
+            for method, path in (
+                ("GET", PREFIX + "/submissions"),
+                ("POST", PREFIX + "/submission-status"),
+                ("POST", PREFIX + "/submissions/"),
+                ("POST", PREFIX + "/%73ubmissions"),
+                ("GET", PREFIX + "/submission-status?operation=fixture"),
+                (
+                    "GET",
+                    "http://workspace.example.invalid" + PREFIX + "/submission-status",
+                ),
+            ):
+                res = client.request(method, path, headers=HEADERS)
+                assert res.status_code == 404 and "location" not in res.headers
+                assert res.headers["cache-control"] == "no-store"
+            headers = {key: value for key, value in HEADERS.items() if key != "Cookie"}
+            for method, path in (
+                ("POST", "/submissions"),
+                ("GET", "/submission-status"),
+                ("POST", "/chat-stream"),
+            ):
+                res = client.request(method, PREFIX + path, headers=headers)
+                assert (
+                    res.status_code == 401
+                    and res.headers["cache-control"] == "no-store"
+                )
 
 
 def test_body_and_scope_admission_have_separate_deadlines():

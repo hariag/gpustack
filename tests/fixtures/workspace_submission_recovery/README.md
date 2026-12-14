@@ -15,9 +15,13 @@ Copy both Python files to a fresh test directory along with
 `docs/design/workspace-usage-journal-pilot.sql` as `journal.sql` and
 `docs/design/workspace-submission-recovery-pilot.sql` as `submission.sql`.
 Invoke `python3 restart.py` within that isolated container. Do not replace
-the source with a default GPUStack installation: its adapter is not registered.
+the source with a default GPUStack installation. The fixture explicitly uses
+the private ingress factory with an isolated journal and synthetic identities.
 The fixture records independent SQL row counts and observed native engine jobs,
 kills only child test processes at defined barriers, and stops the temporary
 worker and PostgreSQL on exit. The runner/host must remove its disposable
 container. The expected final test marker is
-`PRIVATE_TWO_PROCESS_REAL_QWEN_PASS`. This is not a deploy or a browser test.
+`FORMAL_HTTPS_TWO_PROCESS_REAL_QWEN_RECOVERY_PASS`. This is not a deploy or a
+browser test. Before passing, the fixture also validates the build flags,
+legacy refusal, exact allowed paths, abandoned-reference expiry, status without
+target selection, and the cross-process prepare cap.

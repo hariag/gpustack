@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import AsyncContextManager, Awaitable, Callable, Optional, Tuple
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request
 from starlette.responses import JSONResponse, Response
@@ -19,6 +19,7 @@ from gpustack.api.workspace_browser_stream_response import (
     WorkspaceBrowserStreamResponse,
 )
 from gpustack.api.workspace_inference import (
+    CanonicalRoute,
     authorize_canonical_workspace_route,
     resolve_authenticated_workspace,
 )
@@ -39,12 +40,18 @@ from gpustack.api.workspace_worker_binding import (
 )
 from gpustack.schemas.model_usage import OperationEnum
 from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
+from gpustack.server.workspace_usage_bridge import WorkspaceUsageNotAdmitted
+from gpustack.server.workspace_usage_journal import JournalConflict
 
 _PREFIX = "/v2/workspace-playground-lab"
 _MAX_BODY = 16 * 1024
 _MAX_PROMPT = 4096
 _MAX_MODELS = 16
 _NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+SUBMISSION_HEADER = "x-workspace-submission-id"
+_SUBMISSION_UUID = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+)
 _JWT = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 
 
@@ -100,6 +107,10 @@ def _browser_and_session(request, origin, scheme, host):
         raise _Reject(400)
     if int(org_scope) > 2**31 - 1:
         raise _Reject(400)
+    return _session_cookie(request)
+
+
+def _session_cookie(request):
     raw = _header(request, "cookie")
     if not raw or len(raw) > 8192:
         raise _Reject(401)
@@ -122,7 +133,7 @@ def _unique_pairs(items):
     return obj
 
 
-async def _read_chat(request):
+async def _read_body(request):
     mime = _header(request, "content-type")
     if mime not in ("application/json", "application/json; charset=utf-8"):
         raise _Reject(415)
@@ -140,22 +151,38 @@ async def _read_chat(request):
         body.extend(chunk)
     if length is not None and int(length) != len(body):
         raise _Reject(400)
+    return body
+
+
+async def _read_object(request, fields):
+    body = await _read_body(request)
     try:
         obj = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_pairs)
-        if not isinstance(obj, dict) or set(obj) != {"model", "prompt"}:
+        if type(obj) is not dict or obj.keys() != fields:
             raise ValueError
-        model, prompt = obj["model"], obj["prompt"]
-        if not isinstance(model, str) or not 0 < len(model) <= 255:
-            raise ValueError
-        if not isinstance(prompt, str) or not 0 < len(prompt.strip()) <= _MAX_PROMPT:
-            raise ValueError
-        if len(prompt) > _MAX_PROMPT:
+        model = obj["model"]
+        if type(model) is not str or not 0 < len(model) <= 255:
             raise ValueError
         model.encode("utf-8", errors="strict")
-        prompt.encode("utf-8", errors="strict")
+        if "prompt" in fields:
+            prompt = obj["prompt"]
+            if (
+                type(prompt) is not str
+                or not 0 < len(prompt) <= _MAX_PROMPT
+                or not prompt.strip()
+            ):
+                raise ValueError
+            prompt.encode("utf-8", errors="strict")
     except (ValueError, RecursionError):
         raise _Reject(400) from None
-    return model, prompt
+    return obj
+
+
+def _submission_key(request):
+    raw = _header(request, SUBMISSION_HEADER)
+    if raw is None or _SUBMISSION_UUID.fullmatch(raw) is None:
+        raise _Reject(400)
+    return UUID(raw)
 
 
 async def _fresh_scope(request, cookie, session):
@@ -284,6 +311,7 @@ def _create_workspace_browser_router(  # noqa: C901
     admission_seconds=None,
     body_seconds=None,
     stream_seconds=None,
+    open_submission_review=None,
 ) -> APIRouter:
     """Shared execution, with service registration and transport supplied separately."""
     config = (
@@ -298,19 +326,22 @@ def _create_workspace_browser_router(  # noqa: C901
     )
     router = APIRouter(prefix=prefix, include_in_schema=False, redirect_slashes=False)
 
-    async def authorize(session, scope, item, route=None):
-        # Published-name resolution happens before dispatch only. The exit
-        # checkpoint uses the original exact ID and separately rechecks name.
+    async def canonical(session, scope, item, route=None):
+        # Status shares exact authorization, but does not consult capacity,
+        # placement or worker readiness.
         if route is None:
             route = await resolve_published_workspace_route(session, item.published_id)
         if route is None:
             raise _Reject(404)
-        decision = await authorize_canonical_workspace_route(
+        return await authorize_canonical_workspace_route(
             workspace=scope,
             route=route,
             session=session,
             published_name=item.published_id,
         )
+
+    async def authorize(session, scope, item, route=None):
+        decision = await canonical(session, scope, item, route)
         active = await select_workspace_local_target(session, decision)
         vetted = (
             None
@@ -358,17 +389,26 @@ def _create_workspace_browser_router(  # noqa: C901
                     items.append({"id": item.published_id, "label": item.label})
         return {"organization_id": scope.current_principal_id, "items": items}
 
+    async def read_object(request, fields):
+        try:
+            async with asyncio.timeout(body_seconds) as deadline:
+                value = await _read_object(request, fields)
+            if deadline.expired():
+                raise TimeoutError
+            return value
+        except TimeoutError:
+            raise _Reject(408) from None
+
     async def admit_chat(request, cookie, roster):
         # Validate cookie and org before parsing any client model selector.
         async with open_session() as session:
             scope = await _fresh_scope(request, cookie, session)
-        try:
-            async with asyncio.timeout(body_seconds) as deadline:
-                model, prompt = await _read_chat(request)
-            if deadline.expired():
-                raise TimeoutError
-        except TimeoutError:
-            raise _Reject(408) from None
+        # A recovery client routed to a service without the journal must
+        # not quietly start inference outside the durable admission flow.
+        if _header(request, SUBMISSION_HEADER) is not None:
+            raise _Reject(409)
+        body = await read_object(request, {"model", "prompt"})
+        model, prompt = body["model"], body["prompt"]
         item = roster.get((scope.current_principal_id, model))
         if item is None:
             raise _Reject(404)
@@ -449,6 +489,116 @@ def _create_workspace_browser_router(  # noqa: C901
             organization_id=scope.current_principal_id, model_id=model, produce=project
         )
 
+    async def submission_entry(request, cookie, roster, operation):
+        review = open_submission_review()
+        async with open_session() as session:
+            initial = await _fresh_scope(request, cookie, session)
+
+        def scoped(workspace):
+            return review.scope_for(workspace.actor_id, workspace.current_principal_id)
+
+        async def current_scope():
+            async with open_session() as session:
+                return scoped(await _fresh_scope(request, cookie, session))
+
+        async def currently_visible(expected):
+            async with open_session() as session:
+                scope = await _fresh_scope(request, cookie, session)
+                if scoped(scope) != expected.scope or scope != initial:
+                    return False
+                item = roster.get((scope.current_principal_id, expected.model_id))
+                if item is None:
+                    return False
+                try:
+                    await canonical(
+                        session,
+                        scope,
+                        item,
+                        CanonicalRoute(expected.route, expected.route_owner),
+                    )
+                except (_Reject, GPUHTTPException):
+                    return False
+                return True
+
+        guards = {"current_scope": current_scope, "visible": currently_visible}
+        if operation == "prepare":
+            if _header(request, SUBMISSION_HEADER) is not None:
+                raise _Reject(400)
+            body = await read_object(request, {"model"})
+            item = roster.get((initial.current_principal_id, body["model"]))
+            if item is None:
+                raise _Reject(404)
+            async with open_session() as session:
+                latest = await _fresh_scope(request, cookie, session)
+                if latest != initial:
+                    raise _Reject(403)
+                decision = await canonical(session, latest, item)
+            binding = review.route_for(
+                scoped(initial), decision.route, item.published_id
+            )
+            key = await review.prepare(binding, **guards)
+            return {"ref": str(key)}
+
+        key = _submission_key(request)
+        if operation == "status":
+            if (
+                _header(request, "content-length") not in (None, "0")
+                or _header(request, "transfer-encoding") is not None
+            ):
+                raise _Reject(400)
+            try:
+                status = await review.status(key, **guards)
+            except WorkspaceUsageNotAdmitted:
+                # Missing, expired and unauthorized references are
+                # indistinguishable to an otherwise authenticated caller.
+                raise _Reject(404) from None
+            return {"status": status.value}
+
+        binding = await review.route_for_dispatch(key, **guards)
+        body = await read_object(request, {"model", "prompt"})
+        if body["model"] != binding.model_id or binding.scope != scoped(initial):
+            raise _Reject(409)
+        item = roster.get((initial.current_principal_id, binding.model_id))
+        if item is None:
+            raise _Reject(404)
+        route = CanonicalRoute(binding.route, binding.route_owner)
+        async with open_session() as session:
+            latest = await _fresh_scope(request, cookie, session)
+            if latest != initial:
+                raise _Reject(403)
+            vetted = await authorize(session, latest, item, route)
+
+        async def checked(attempt):
+            if attempt.target is not vetted:
+                return False
+            try:
+                async with open_session() as session:
+                    scope = await _fresh_scope(request, cookie, session)
+                    if scope != initial:
+                        return False
+                    target = await authorize(session, scope, item, route)
+                    return _identity(target) == _identity(vetted)
+            except (_Reject, GPUHTTPException):
+                return False
+
+        return await review.prepare_response(
+            key,
+            **guards,
+            vetted=vetted,
+            model_id=binding.model_id,
+            engine_model=item.engine_model,
+            prompt=body["prompt"],
+            currently_authorized=checked,
+            stream_transport=stream_transport,
+            timeout_seconds=stream_seconds,
+        )
+
+    def submission(operation):
+        async def endpoint(request, cookie, roster):
+            return await submission_entry(request, cookie, roster, operation)
+
+        return endpoint
+
     async def respond(request, endpoint):
         try:
             if config is None:
@@ -464,11 +614,17 @@ def _create_workspace_browser_router(  # noqa: C901
             return JSONResponse(body, headers=_NO_STORE)
         except (_Reject, GPUHTTPException) as exc:
             status = exc.status if isinstance(exc, _Reject) else exc.status_code
-            if status not in (400, 401, 403, 404, 408, 413, 415, 503):
+            if status not in (400, 401, 403, 404, 408, 409, 413, 415, 503):
                 status = 503
             return JSONResponse(
                 {"error": "Workspace request denied"},
                 status_code=status,
+                headers=_NO_STORE,
+            )
+        except (WorkspaceUsageNotAdmitted, JournalConflict):
+            return JSONResponse(
+                {"error": "Workspace submission unavailable"},
+                status_code=409,
                 headers=_NO_STORE,
             )
         except Exception:
@@ -488,7 +644,21 @@ def _create_workspace_browser_router(  # noqa: C901
         async def chat_endpoint(request: Request):
             return await respond(request, chat)
 
-    if stream_enabled:
+    if stream_enabled and open_submission_review is not None:
+
+        @router.post("/submissions")
+        async def prepare_endpoint(request: Request):
+            return await respond(request, submission("prepare"))
+
+        @router.get("/submission-status")
+        async def status_endpoint(request: Request):
+            return await respond(request, submission("status"))
+
+        @router.post("/chat-stream")
+        async def recovered_stream_endpoint(request: Request):
+            return await respond(request, submission("execute"))
+
+    elif stream_enabled:
 
         @router.post("/chat-stream")
         async def stream_endpoint(request: Request):

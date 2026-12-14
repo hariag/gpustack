@@ -5,6 +5,7 @@ The embedding must provide the real current session and canonical authorization.
 """
 
 import re
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import Enum
 from uuid import UUID, uuid4
@@ -170,13 +171,30 @@ class WorkspaceSubmissionReview:
         self._bridge = bridge
         self._enabled = enabled is True
 
-    def _require_open(self):
-        if not (
+    @property
+    def available(self):
+        return (
             self._enabled
             and self._bridge._enabled
             and isinstance(self._bridge._journal, WorkspaceSubmissionJournal)
-        ):
+        )
+
+    def _require_open(self):
+        if not self.available:
             raise _deny()
+
+    def scope_for(self, actor, consumer):
+        self._require_open()
+        return SubmissionScope(self._bridge._realm, actor, consumer)
+
+    def route_for(self, scope, route, model_id):
+        self._require_open()
+        return SubmissionRoute(
+            scope, route.id, route.owner_principal_id, model_id, self._bridge._contract
+        )
+
+    async def route_for_dispatch(self, key, *, current_scope, visible):
+        return (await self._snapshot(key, current_scope, visible, dispatch=True)).route
 
     async def _scope(self, current_scope):
         scope = await current_scope()
@@ -258,12 +276,21 @@ class WorkspaceSubmissionReview:
             await self._check_route(route, route.scope, current_scope, visible)
             return True
 
+        @asynccontextmanager
+        async def open_before_expiry(candidate, content):
+            # A slow reserve or a stalled downstream must not extend the
+            # start window. An already-open stream keeps its own deadline.
+            if bridge._clock() >= expiry:
+                raise _deny()
+            async with stream_transport(candidate, content) as bound:
+                yield bound
+
         return await bridge.prepare_response(
             grant=grant,
             attempt=attempt,
             model_id=model_id,
             prompt=prompt,
             currently_authorized=checked,
-            stream_transport=stream_transport,
+            stream_transport=open_before_expiry,
             timeout_seconds=timeout_seconds,
         )
