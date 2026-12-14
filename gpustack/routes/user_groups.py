@@ -11,7 +11,7 @@ User membership in a Group lives in ``principal_memberships`` too
 """
 
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Annotated, Dict, List, Optional
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -23,7 +23,7 @@ from gpustack.api.exceptions import (
     InvalidException,
     NotFoundException,
 )
-from gpustack.api.tenant import require_platform_admin
+from gpustack.api.tenant import TenantContext, require_platform_admin
 from gpustack.schemas.principals import (
     Principal,
     PrincipalMembership,
@@ -42,7 +42,14 @@ from gpustack.schemas.user_groups import (
 from gpustack.schemas.users import User
 from gpustack.server.deps import SessionDep, TenantContextDep
 
+from gpustack.server.organization_owner_gate import (
+    prepare_group_membership_write,
+    require_owner_after_group_removal,
+)
+from gpustack.server.organization_ownership import OwnerRemoval
+
 router = APIRouter()
+PlatformAdminDep = Annotated[TenantContext, Depends(require_platform_admin)]
 
 
 class GroupMembershipCreate(BaseModel):
@@ -229,10 +236,14 @@ async def update_group(session: SessionDep, group_id: int, body: UserGroupUpdate
 
 @router.delete(
     "/groups/{group_id}",
-    dependencies=[Depends(require_platform_admin)],
 )
-async def delete_group(session: SessionDep, group_id: int):
+async def delete_group(session: SessionDep, group_id: int, ctx: PlatformAdminDep):
+    review = await prepare_group_membership_write(session, ctx)
     group = await _load_group(session, group_id)
+    if review:
+        await require_owner_after_group_removal(
+            session, OwnerRemoval(group_id=group_id)
+        )
     try:
         await group.delete(session)
     except Exception as e:
@@ -284,12 +295,12 @@ async def list_group_members(session: SessionDep, ctx: TenantContextDep, group_i
 @router.post(
     "/groups/{group_id}/members",
     response_model=List[UserGroupMembershipPublic],
-    dependencies=[Depends(require_platform_admin)],
 )
 async def add_group_members(
     session: SessionDep,
     group_id: int,
     body: GroupMembershipCreate,
+    ctx: PlatformAdminDep,
 ):
     """Add one or more users to a group in a single request.
 
@@ -297,6 +308,7 @@ async def add_group_members(
     raise and write nothing. Otherwise all rows insert in a single
     transaction.
     """
+    await prepare_group_membership_write(session, ctx)
     await _load_group(session, group_id)
 
     if not body.user_ids:
@@ -380,13 +392,14 @@ async def add_group_members(
 
 @router.delete(
     "/groups/{group_id}/members/{user_id}",
-    dependencies=[Depends(require_platform_admin)],
 )
 async def remove_group_member(
     session: SessionDep,
     group_id: int,
     user_id: int,
+    ctx: PlatformAdminDep,
 ):
+    review = await prepare_group_membership_write(session, ctx)
     await _load_group(session, group_id)
 
     user = await _resolve_user(session, user_id)
@@ -401,6 +414,10 @@ async def remove_group_member(
     link = (await session.exec(stmt)).first()
     if not link:
         raise NotFoundException(message="Group membership not found")
+    if review:
+        await require_owner_after_group_removal(
+            session, OwnerRemoval(group_membership_id=link.id)
+        )
 
     try:
         await link.delete(session, soft=True)

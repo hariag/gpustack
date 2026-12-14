@@ -41,6 +41,10 @@ from gpustack.schemas.principals import (
 )
 from gpustack.server.deps import SessionDep, TenantContextDep
 from gpustack.server.services import delete_accessible_model_cache
+from gpustack.server.organization_owner_gate import (
+    prepare_organization_membership_write,
+    require_owner_after_membership_removal,
+)
 
 router = APIRouter()
 
@@ -279,9 +283,16 @@ async def add_org_members(
     transaction. Soft-deleted rows are resurrected so the membership
     timeline stays on a single row.
     """
+    guarded = await prepare_organization_membership_write(
+        session,
+        ctx,
+        org_id,
+        already_authorized=_can_manage(ctx, org_id),
+        denial="Insufficient permission to add member",
+    )
     org = await _load_org(session, org_id)
 
-    if not _can_manage(ctx, org_id):
+    if not guarded and not _can_manage(ctx, org_id):
         raise ForbiddenException(message="Insufficient permission to add member")
 
     if not body.principal_ids:
@@ -378,6 +389,13 @@ async def update_org_member(
     principal_id: int,
     body: MembershipUpdate,
 ):
+    guarded = await prepare_organization_membership_write(
+        session,
+        ctx,
+        org_id,
+        already_authorized=_can_manage(ctx, org_id),
+        denial="Insufficient permission to change role",
+    )
     await _load_org(session, org_id)
     p = await _resolve_member_principal(session, principal_id)
     if not p:
@@ -387,11 +405,13 @@ async def update_org_member(
     if not membership:
         raise NotFoundException(message="Membership not found")
 
-    if not _can_manage(ctx, org_id):
+    if not guarded and not _can_manage(ctx, org_id):
         raise ForbiddenException(message="Insufficient permission to change role")
 
     if membership.role == OrgRole.OWNER and body.role != OrgRole.OWNER:
-        if not await _has_other_owner(
+        if guarded:
+            await require_owner_after_membership_removal(session, org_id, membership.id)
+        elif not await _has_other_owner(
             session, org_id, exclude_member_principal_id=principal_id
         ):
             raise ConflictException(
@@ -417,6 +437,13 @@ async def remove_org_member(
     org_id: int,
     principal_id: int,
 ):
+    guarded = await prepare_organization_membership_write(
+        session,
+        ctx,
+        org_id,
+        already_authorized=_can_manage(ctx, org_id),
+        denial="Insufficient permission to remove member",
+    )
     await _load_org(session, org_id)
     p = await _resolve_member_principal(session, principal_id)
     if not p:
@@ -426,11 +453,13 @@ async def remove_org_member(
     if not membership:
         raise NotFoundException(message="Membership not found")
 
-    if not _can_manage(ctx, org_id):
+    if not guarded and not _can_manage(ctx, org_id):
         raise ForbiddenException(message="Insufficient permission to remove member")
 
     if membership.role == OrgRole.OWNER:
-        if not await _has_other_owner(
+        if guarded:
+            await require_owner_after_membership_removal(session, org_id, membership.id)
+        elif not await _has_other_owner(
             session, org_id, exclude_member_principal_id=principal_id
         ):
             raise ConflictException(

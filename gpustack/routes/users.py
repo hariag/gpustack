@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import Annotated, List
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import aliased
 from sqlmodel import select
 
+from gpustack.api.auth import get_admin_user
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     ForbiddenException,
@@ -36,6 +37,10 @@ from gpustack.schemas.users import (
     UsersPublic,
     UserSelfUpdate,
 )
+from gpustack.server.organization_owner_gate import (
+    prepare_local_user_write,
+    require_recovery_after_local_user_change,
+)
 from gpustack.server.passwords import (
     clear_password,
     is_password_change_required,
@@ -45,6 +50,7 @@ from gpustack.server.passwords import (
 from gpustack.server.services import UserService
 
 router = APIRouter()
+AdminActorForOwnerReview = Annotated[User | None, Depends(get_admin_user)]
 
 
 async def _to_user_public(session, user: User) -> UserPublic:
@@ -219,13 +225,20 @@ async def create_user(session: SessionDep, user_in: UserCreate):
 
 
 @router.put("/{id}", response_model=UserPublic)
-async def update_user(session: SessionDep, id: int, user_in: UserUpdate):
-    user = await User.one_by_id(session, id)
-    if not user:
+async def update_user(
+    session: SessionDep,
+    id: int,
+    user_in: UserUpdate,
+    admin: AdminActorForOwnerReview = None,
+):
+    review = await prepare_local_user_write(session, admin)
+    user = await _user_for_local_write(session, id, review=review)
+    if user is None:
         raise NotFoundException(message="User not found")
 
     if (
-        user.is_active
+        not review
+        and user.is_active
         and user_in.is_active is False
         and await is_only_admin_user(session, user)
     ):
@@ -257,6 +270,16 @@ async def update_user(session: SessionDep, id: int, user_in: UserUpdate):
     if is_switching and new_source == AuthProviderEnum.Local and not user_in.password:
         raise InvalidException(
             message=("Password is required when switching a user's source to Local.")
+        )
+
+    if review:
+        removes_existing_access = user_in.is_active is False or is_switching
+        demotes = "is_admin" in user_in.model_fields_set and user_in.is_admin is False
+        await require_recovery_after_local_user_change(
+            session,
+            user,
+            removes_existing_access=removes_existing_access,
+            removes_admin_authority=removes_existing_access or demotes,
         )
 
     try:
@@ -320,14 +343,18 @@ async def update_user(session: SessionDep, id: int, user_in: UserUpdate):
 
 @router.patch("/{id}/activation", response_model=UserPublic)
 async def update_user_activation(
-    session: SessionDep, id: int, activation_data: UserActivationUpdate
+    session: SessionDep,
+    id: int,
+    activation_data: UserActivationUpdate,
+    admin: AdminActorForOwnerReview = None,
 ):
     """
     Activate or deactivate a user account.
     Only administrators can perform this action.
     """
-    user = await User.one_by_id(session, id)
-    if not user:
+    review = await prepare_local_user_write(session, admin)
+    user = await _user_for_local_write(session, id, review=review)
+    if user is None:
         raise NotFoundException(message="User not found")
 
     changed = user.is_active != activation_data.is_active
@@ -335,11 +362,20 @@ async def update_user_activation(
         return await _to_user_public(session, user)
 
     if (
-        user.is_active
+        not review
+        and user.is_active
         and activation_data.is_active is False
         and await is_only_admin_user(session, user)
     ):
         raise ConflictException(message="Cannot deactivate the only admin user")
+
+    if review:
+        await require_recovery_after_local_user_change(
+            session,
+            user,
+            removes_existing_access=not activation_data.is_active,
+            removes_admin_authority=not activation_data.is_active,
+        )
 
     try:
         await UserService(session).update(
@@ -354,13 +390,24 @@ async def update_user_activation(
 
 
 @router.delete("/{id}")
-async def delete_user(session: SessionDep, id: int):
+async def delete_user(
+    session: SessionDep, id: int, admin: AdminActorForOwnerReview = None
+):
+    review = await prepare_local_user_write(session, admin)
     user_service = UserService(session)
-    user = await user_service.get_by_id(id)
-    if not user:
+    user = (
+        await _user_for_local_write(session, id, review=True)
+        if review
+        else await user_service.get_by_id(id)
+    )
+    if user is None:
         raise NotFoundException(message="User not found")
 
-    if await is_only_admin_user(session, user):
+    if review:
+        await require_recovery_after_local_user_change(
+            session, user, removes_existing_access=True, removes_admin_authority=True
+        )
+    elif await is_only_admin_user(session, user):
         raise ConflictException(message="Cannot delete the only admin user")
 
     # After identity consolidation the user IS its own principal, so
@@ -371,6 +418,15 @@ async def delete_user(session: SessionDep, id: int):
         await user_service.delete(user)
     except Exception as e:
         raise InternalServerErrorException(message=f"Failed to delete user: {e}")
+
+
+async def _user_for_local_write(session: SessionDep, user_id: int, *, review: bool):
+    if not review:
+        return await User.one_by_id(session, user_id)
+    user = await User.one_by_id(session, user_id, refresh=True)
+    if user is None or user.kind != PrincipalType.USER or user.deleted_at is not None:
+        return None
+    return user
 
 
 async def is_only_admin_user(session: SessionDep, user: User) -> bool:
