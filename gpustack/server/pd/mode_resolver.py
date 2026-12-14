@@ -57,6 +57,7 @@ from gpustack.utils.dynamo import (
     dynamo_worker_config_available,
 )
 from gpustack.schemas.models import (
+    Model,
     ModelSpecBase,
     PDCommitContext,
     PDModeEnum,
@@ -1011,6 +1012,7 @@ def resolve_pd_deployment(  # noqa: C901
     conductor_platforms: Optional[Set[str]] = None,
     catalog: Any = None,
     catalog_digest: Optional[str] = None,
+    stored: Optional[Model] = None,
     _compute_available_features: bool = True,
     _populate_previews: bool = True,
 ) -> PDDeploymentResolution:
@@ -1056,7 +1058,7 @@ def resolve_pd_deployment(  # noqa: C901
             'multiple_vendors', 'Select one accelerator vendor for the group.'
         )
     try:
-        validate_roles(deployment)
+        validate_roles(deployment, stored=stored)
     except (BadRequestException, ValueError) as exc:
         detail = getattr(exc, 'message', str(exc))
         return _failed_resolution('invalid_roles', detail, params={'detail': detail})
@@ -1167,6 +1169,7 @@ def resolve_pd_deployment(  # noqa: C901
                 conductor_platforms=conductor_platforms,
                 catalog=catalog,
                 catalog_digest=digest,
+                stored=stored,
                 _compute_available_features=False,
                 _populate_previews=False,
             )
@@ -1780,6 +1783,7 @@ async def load_pd_deployment_resolution(
     *,
     owner_principal_id: int,
     cluster_id: Optional[int],
+    stored: Optional[Model] = None,
     probe: Optional[PDModelProbe] = None,
     resolution_context: Optional[PDResolutionContext] = None,
     skip_remote_probes: bool = False,
@@ -1787,7 +1791,7 @@ async def load_pd_deployment_resolution(
 ) -> PDDeploymentResolution:
     """Resolve against a cluster and owner that the caller has authorized."""
     if deployment.disaggregation is None:
-        return resolve_pd_deployment(deployment, set(), {}, {})
+        return resolve_pd_deployment(deployment, set(), {}, {}, stored=stored)
     if deployment.disaggregation.mode in DYNAMO_PD_MODES and cluster_id is not None:
         cluster = await Cluster.one_by_id(session, cluster_id)
         if cluster and cluster.provider != ClusterProvider.Docker:
@@ -1876,6 +1880,7 @@ async def load_pd_deployment_resolution(
         role_catalog=role_catalog,
         router_platforms=_cpu_role_platforms(router_workers) if workers else None,
         conductor_platforms=_cpu_role_platforms(conductor_workers) if workers else None,
+        stored=stored,
         _compute_available_features=compute_available_features,
         **resolve_options,
     )
