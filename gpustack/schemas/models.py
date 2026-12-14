@@ -132,8 +132,12 @@ class SpeculativeAlgorithmEnum(str, Enum):
 
 
 class GPUSelector(BaseModel):
+    """Selects specific worker GPUs for manual scheduling."""
+
     # format of each element: "worker_name:device:gpu_index", example: "worker1:cuda:0"
     gpu_ids: Optional[List[str]] = None
+    # Number of GPUs allocated per replica from ``gpu_ids``. Requires ``gpu_ids``
+    # unless paired with ``gpu_type_selector``.
     gpus_per_replica: Optional[int] = None
 
 
@@ -2048,10 +2052,8 @@ class ModelInstanceComponent(BaseModel):
                 self.image is not None or self.router_version is not None
             ):
                 raise ValueError("Hybrid components cannot carry Engine image evidence")
-            if (self.image is None) != (self.router_version is None):
-                raise ValueError(
-                    "Engine image and router version must be recorded together"
-                )
+            if self.router_version is not None and self.image is None:
+                raise ValueError("Engine router version requires an Engine image")
             if self.image is not None and not self.image.strip():
                 raise ValueError("Engine image must be nonempty")
             if (

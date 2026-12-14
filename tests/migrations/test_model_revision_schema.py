@@ -268,11 +268,12 @@ def v24_migration_config(url=None):
     return config
 
 
-def test_v24_uses_one_revision_after_monitoring():
+def test_v24_dashboard_repair_is_a_linear_child_of_the_bundle():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(v24_migration_config())
-    assert scripts.get_heads() == ["b6e37a509d24"]
+    assert scripts.get_heads() == ["e4bb013a720b"]
+    assert scripts.get_revision("e4bb013a720b").down_revision == "b6e37a509d24"
     assert scripts.get_revision("b6e37a509d24").down_revision == "f8c4a291bd65"
 
 
@@ -324,6 +325,13 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
             "model_usage_details_archive",
         )
         for column in ("image_count", "image_pixel_count")
+    } | {
+        ("model_usages", "cluster_id"),
+        *(
+            (table, column)
+            for table in ("model_usage_details", "model_usage_details_archive")
+            for column in ("consumer_name", "consumer_principal_kind", "request_count")
+        ),
     }
     assert columns == existing_columns | set(expected) | usage_columns
 
@@ -390,7 +398,7 @@ def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path
                 connection.execute(
                     sa.text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-                == "b6e37a509d24"
+                == "e4bb013a720b"
             )
             inspector = sa.inspect(connection)
             assert "router_image_sources" in inspector.get_table_names()
