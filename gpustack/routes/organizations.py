@@ -5,14 +5,17 @@ This file is the CRUD adapter that maps the legacy Organization shape
 on/off the unified principals table.
 """
 
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from gpustack.server.db import async_session
 
+from gpustack.api.auth import get_admin_user
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     ConflictException,
@@ -30,15 +33,20 @@ from gpustack.schemas.organizations import (
     validate_org_input,
 )
 from gpustack.schemas.principals import (
+    AuthProviderEnum,
     OrgRole,
     Principal,
+    PrincipalMembership,
     PrincipalType,
     platform_principal_id,
 )
+from gpustack.schemas.user_passwords import UserPassword
 from gpustack.server.deps import SessionDep, TenantContextDep
+from gpustack.server.organization_owner_gate import prepare_platform_identity_write
 
 router = APIRouter()
 directory_router = APIRouter()
+AdminActorForOwnerReview = Annotated[Principal | None, Depends(get_admin_user)]
 
 
 def _to_public(p: Principal) -> OrganizationPublic:
@@ -47,7 +55,7 @@ def _to_public(p: Principal) -> OrganizationPublic:
 
 @router.get("", response_model=OrganizationsPublic)
 async def get_organizations(
-    params: OrganizationListParams = Depends(),
+    params: Annotated[OrganizationListParams, Depends()],
     search: Optional[str] = None,
 ):
     fuzzy_fields = {}
@@ -84,7 +92,15 @@ async def get_organization(session: SessionDep, id: int):
 
 
 @router.post("", response_model=OrganizationPublic)
-async def create_organization(session: SessionDep, org_in: OrganizationCreate):
+async def create_organization(
+    session: SessionDep,
+    org_in: OrganizationCreate,
+    admin: AdminActorForOwnerReview = None,
+):
+    guarded = await prepare_platform_identity_write(session, admin)
+    if not guarded and org_in.initial_owner_user_id is not None:
+        raise InvalidException(message="Initial Owner is not available")
+
     # Block reserved display-names ("Personal" / "Global") and name
     # patterns ("user-N") on the input side. Validation lives in the
     # route, not the schema, so the same model can serialize
@@ -112,13 +128,17 @@ async def create_organization(session: SessionDep, org_in: OrganizationCreate):
             message=f"Organization with name '{org_in.name}' already exists."
         )
 
-    try:
-        to_create = Principal(
-            kind=PrincipalType.ORG,
-            name=org_in.name,
-            display_name=org_in.display_name,
-            description=org_in.description,
+    to_create = Principal(
+        kind=PrincipalType.ORG,
+        name=org_in.name,
+        display_name=org_in.display_name,
+        description=org_in.description,
+    )
+    if guarded:
+        return await _create_owned_organization(
+            session, to_create, org_in.initial_owner_user_id
         )
+    try:
         created = await Principal.create(session, to_create)
         return _to_public(created)
     except Exception as e:
@@ -127,8 +147,70 @@ async def create_organization(session: SessionDep, org_in: OrganizationCreate):
         )
 
 
+async def _create_owned_organization(
+    session: AsyncSession,
+    organization: Principal,
+    owner_id: int | None,
+) -> OrganizationPublic:
+    if owner_id is None:
+        raise InvalidException(message="Select an initial active local Owner")
+
+    # Project the recovery credential's presence, never its hash. A provisioned
+    # SSO row alone does not prove the provider will let its owner sign in.
+    owner = (
+        await session.exec(
+            select(Principal.id)
+            .join(UserPassword, UserPassword.owner_principal_id == Principal.id)
+            .where(
+                Principal.id == owner_id,
+                Principal.kind == PrincipalType.USER,
+                Principal.is_active.is_(True),
+                Principal.deleted_at.is_(None),
+                Principal.source == AuthProviderEnum.Local.value,
+                UserPassword.deleted_at.is_(None),
+            )
+        )
+    ).first()
+    if owner is None:
+        raise InvalidException(message="Select an initial active local Owner")
+
+    try:
+        created = await Principal.create(session, organization, auto_commit=False)
+        session.add(
+            PrincipalMembership(
+                parent_principal_id=created.id,
+                member_principal_id=owner,
+                role=OrgRole.OWNER,
+            )
+        )
+        await session.flush()
+        response = _to_public(created)
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise AlreadyExistsException(
+                message="Organization or initial membership already exists"
+            ) from exc
+        raise InternalServerErrorException(
+            message="Could not create organization and initial Owner"
+        ) from exc
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise InternalServerErrorException(
+            message="Could not create organization and initial Owner"
+        ) from exc
+    return response
+
+
 @router.put("/{id}", response_model=OrganizationPublic)
-async def update_organization(session: SessionDep, id: int, org_in: OrganizationUpdate):
+async def update_organization(
+    session: SessionDep,
+    id: int,
+    org_in: OrganizationUpdate,
+    admin: AdminActorForOwnerReview = None,
+):
+    await prepare_platform_identity_write(session, admin)
     org = await Principal.one_by_id(session, id)
     if not org or org.deleted_at is not None or org.kind != PrincipalType.ORG:
         raise NotFoundException(message="Organization not found")
@@ -148,7 +230,10 @@ async def update_organization(session: SessionDep, id: int, org_in: Organization
 
 
 @router.delete("/{id}")
-async def delete_organization(session: SessionDep, id: int):
+async def delete_organization(
+    session: SessionDep, id: int, admin: AdminActorForOwnerReview = None
+):
+    guarded = await prepare_platform_identity_write(session, admin)
     org = await Principal.one_by_id(session, id)
     if not org or org.deleted_at is not None or org.kind != PrincipalType.ORG:
         raise NotFoundException(message="Organization not found")
@@ -156,6 +241,10 @@ async def delete_organization(session: SessionDep, id: int):
         raise ConflictException(
             message="The built-in platform organization cannot be deleted"
         )
+
+    if guarded:
+        # Tenant resource writers do not all share the identity writer gate.
+        raise ConflictException(message="Organization deletion is not enabled")
 
     # Block delete when any tenant-owned resource still references this org.
     # FK CASCADE would silently destroy users' resources; surfacing the

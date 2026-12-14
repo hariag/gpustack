@@ -9,6 +9,7 @@ import re
 from datetime import datetime
 from typing import ClassVar, List, Optional
 
+from pydantic import Field as PydanticField
 from sqlmodel import Field, SQLModel
 
 from gpustack.schemas.common import ListParams, PaginatedList
@@ -17,7 +18,6 @@ from gpustack.schemas.principals import (
     PrincipalType,
     platform_principal_id,
 )
-
 
 # ``PLATFORM_ORGANIZATION_ID`` used to be a module-level alias here.
 # Removed because the platform principal id is no longer a stable
@@ -89,6 +89,12 @@ class OrganizationUpdate(SQLModel):
 
 class OrganizationCreate(OrganizationUpdate):
     name: str = Field(nullable=False)
+    initial_owner_user_id: Optional[int] = PydanticField(
+        default=None,
+        strict=True,
+        gt=0,
+        description="Initial local Owner; available only in the isolated review.",
+    )
 
 
 class OrganizationListParams(ListParams):

@@ -127,8 +127,8 @@ async def require_owner_after_group_removal(
         )
 
 
-async def prepare_local_user_write(session: AsyncSession, admin) -> bool:
-    """Recheck the existing admin authorization after the shared gate."""
+async def prepare_platform_identity_write(session: AsyncSession, admin) -> bool:
+    """Recheck the existing admin authorization under the shared writer gate."""
     if session.info.get(OWNER_LIFECYCLE_REVIEW_KEY) is not True:
         return False
     denial = "Platform admin permission required"
@@ -139,6 +139,10 @@ async def prepare_local_user_write(session: AsyncSession, admin) -> bool:
     if not await actor_is_active_platform_admin(session, actor_id=actor_id):
         raise ForbiddenException(message=denial)
     return True
+
+
+async def prepare_local_user_write(session: AsyncSession, admin) -> bool:
+    return await prepare_platform_identity_write(session, admin)
 
 
 async def require_recovery_after_local_user_change(
@@ -155,7 +159,10 @@ async def require_recovery_after_local_user_change(
     if removes_admin_authority and user.is_admin:
         if not await has_other_active_platform_admin(session, affected_user=user.id):
             raise ConflictException(
-                message="Assign another active platform administrator before changing this account."
+                message=(
+                    "Assign another active platform administrator "
+                    "before changing this account."
+                )
             )
     if removes_existing_access:
         lost = await organizations_losing_all_owners(
