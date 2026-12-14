@@ -161,7 +161,16 @@ class WorkspaceUsageBridge:
             raise WorkspaceUsageNotAdmitted("isolated workspace issuer unavailable")
         attempt = PilotAttempt(uuid4(), uuid4(), vetted, engine_model)
         intent = self._intent(attempt, model_id, prompt)
-        expiry = int(self._clock()) + lifetime
+        return self._grant_for_intent(intent, int(self._clock()) + lifetime)
+
+    def _grant_for_intent(self, intent, expiry):
+        now = int(self._clock())
+        if (
+            not self._enabled
+            or type(expiry) is not int
+            or not now < expiry <= now + 300
+        ):
+            raise WorkspaceUsageNotAdmitted("isolated workspace grant expired")
         return IssuedWorkspaceOperation(
             intent.operation_key, expiry, self._sign_grant(intent, expiry)
         )
