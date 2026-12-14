@@ -72,6 +72,9 @@ from gpustack.server.cache import (
     delete_cache_by_key,
     locked_cached,
 )
+from gpustack.server.organization_owner_gate import (
+    prepare_authoritative_provider_group_sync,
+)
 from gpustack.server.cache_services import resolve_instance_cache_config_safe
 from gpustack.server.cache_service_resources import cache_ram_by_worker
 from gpustack.server.worker_allocated_cache import (
@@ -416,6 +419,10 @@ async def sync_user_group_memberships(
         raise InternalServerErrorException(
             message="sync_user_group_memberships is not for Local provider"
         )
+
+    await prepare_authoritative_provider_group_sync(
+        session, user_principal_id, provider
+    )
 
     # De-dupe + drop blanks. Caller (auth ``_coerce_group_claim``)
     # already trims and drops empty entries; we defensively re-check

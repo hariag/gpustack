@@ -12,8 +12,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from gpustack.api.exceptions import InternalServerErrorException
+from gpustack.api.exceptions import ConflictException, InternalServerErrorException
 from gpustack.routes.auth import _coerce_group_claim
+from gpustack.server import organization_owner_gate
 from gpustack.schemas.principals import (
     Principal,
     PrincipalMembership,
@@ -21,7 +22,6 @@ from gpustack.schemas.principals import (
 )
 from gpustack.schemas.users import AuthProviderEnum
 from gpustack.server.services import sync_user_group_memberships
-
 
 # ---- _coerce_group_claim ---------------------------------------------------
 
@@ -364,3 +364,46 @@ async def test_sync_dedupes_input_names():
         if isinstance(c.args[0], PrincipalMembership)
     ]
     assert len(inserted) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", [AuthProviderEnum.OIDC, AuthProviderEnum.SAML])
+async def test_provider_sync_review_takes_gate_before_reading_claim_edges(
+    monkeypatch, provider
+):
+    session = _session([[]])
+    session.info = {organization_owner_gate.OWNER_LIFECYCLE_REVIEW_KEY: True}
+    order = []
+
+    async def lock(db):
+        assert db is session
+        order.append("lock")
+        session.exec.assert_not_awaited()
+
+    async def reread(statement):
+        assert order == ["lock"]
+        order.append("current_identity")
+        return MagicMock(scalar_one_or_none=MagicMock(return_value=100))
+
+    monkeypatch.setattr(organization_owner_gate, "_acquire_review_writer_gate", lock)
+    session.execute = AsyncMock(side_effect=reread)
+    await sync_user_group_memberships(session, 100, provider, [])
+    assert order == ["lock", "current_identity"]
+    session.exec.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_provider_sync_review_rejects_changed_identity_before_edges(monkeypatch):
+    session = _session([])
+    session.info = {organization_owner_gate.OWNER_LIFECYCLE_REVIEW_KEY: True}
+    lock = AsyncMock()
+    monkeypatch.setattr(organization_owner_gate, "_acquire_review_writer_gate", lock)
+    session.execute = AsyncMock(
+        return_value=MagicMock(scalar_one_or_none=MagicMock(return_value=None))
+    )
+
+    with pytest.raises(ConflictException):
+        await sync_user_group_memberships(session, 100, AuthProviderEnum.OIDC, [])
+    lock.assert_awaited_once_with(session)
+    session.exec.assert_not_awaited()
+    session.add.assert_not_called()

@@ -5,7 +5,7 @@ The runtime does not set it; other Owner graph writers must join the same
 gate before exposing an operator setting.
 """
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -14,6 +14,7 @@ from gpustack.api.exceptions import (
     ForbiddenException,
     ServiceUnavailableException,
 )
+from gpustack.schemas.principals import AuthProviderEnum, Principal, PrincipalType
 from gpustack.server.organization_ownership import (
     OwnerRemoval,
     actor_can_still_manage_org,
@@ -124,6 +125,35 @@ async def require_owner_after_group_removal(
     if lost:
         raise ConflictException(
             message="Assign another active owner before changing this group or its membership."
+        )
+
+
+async def prepare_authoritative_provider_group_sync(
+    session: AsyncSession, user_id: int, provider: AuthProviderEnum
+) -> None:
+    """Join the review gate without applying a local last-Owner veto.
+
+    The callback has already validated its provider response. Recheck that
+    its principal still belongs to that provider after a queued local write.
+    Authoritative removals must commit even if the org then needs recovery.
+    """
+    if session.info.get(OWNER_LIFECYCLE_REVIEW_KEY) is not True:
+        return
+    await _acquire_review_writer_gate(session)
+    user = Principal.__table__
+    current_id = (
+        await session.execute(
+            select(user.c.id).where(
+                user.c.id == user_id,
+                user.c.kind == PrincipalType.USER,
+                user.c.source == provider,
+                user.c.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if current_id is None:
+        raise ConflictException(
+            message="The authentication source changed. Please sign in again."
         )
 
 
