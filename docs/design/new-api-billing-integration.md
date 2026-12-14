@@ -184,3 +184,13 @@ OpenAI 可收费首期内含型 prompt_total = fresh + cache_read，fresh=prompt
 13｜S1 配置切换：从固定价预扣、终态公式和配置写入复核流中额度单位漂移；增加禁止热改、排空与换单元、钱包与 key 分别读回的门槛，保持 S2 定价冻结独立。
 
 自审材料为源码、合同反例与人工推演。实际 GPUStack/New API 账务运行、故障注入、权限验证、压力及法律签核均未完成，见第 6 节门槛。
+
+## 9. 主分支同步后的补充复核：仪表盘不是账证（第 14 轮）
+
+复核基线：后端 [`74d246df`](https://github.com/hariag/gpustack/commit/74d246df35246945f49d59473c3b0d220183be87)、前端 [`f5e74199`](https://github.com/hariag/gpustack-ui/commit/f5e741996b5c201e7ab7fd0f3a5eb6a4a44ea7ae)。这是新增仪表盘的兼容性复核，不改前文锁定的 New API 研究基线，不批准 S0 执行，不移动主分支。
+
+- [`/v2/dashboard/overview`](https://github.com/hariag/gpustack/blob/74d246df35246945f49d59473c3b0d220183be87/gpustack/routes/dashboard_overview.py#L15-L29) 按授权消费范围返回用量汇总。[响应合同](https://github.com/hariag/gpustack/blob/74d246df35246945f49d59473c3b0d220183be87/gpustack/schemas/dashboard_overview.py#L81-L111) 有周期、时区、生成时间、排名与用量，不含逐笔计费 operation、权威终态回执、入场费率或账本分录。组织所有而非买方的资源归属也不能替代消费方账务绑定。只用于运营展示和异常线索，不用于授权、结算、冲正或账单导出。
+- [用量汇总](https://github.com/hariag/gpustack/blob/74d246df35246945f49d59473c3b0d220183be87/gpustack/server/dashboard_usage.py#L223-L305) 混用按日汇总和边界明细；历史未标集群的用量不能从图表重建逐笔归属。[累计未归集群计数](https://github.com/hariag/gpustack/blob/74d246df35246945f49d59473c3b0d220183be87/gpustack/server/dashboard_usage.py#L381-L430) 不是当前周期缺失率。集群图表为 0 或刷新后波动时，不自动解释成零使用、零成本或账差，不从全局汇总减去集群汇总来补扣。
+- **补进 B01/B05/B08 的只读对账用例（待批准，未执行）**：在两个组织、一个共享模型和两个集群，用可核对的固定 operation 回执注入正常、跨日迟到、历史无集群、重复累计帧四类记录；显示侧记录时区、窗口、生成时间和未归集群，不把图表窗口当结算窗口；以可信接入、上游与账证逐笔独立统计。切换组织时验证仪表盘和账务投影各自重新鉴权，403 不回退扩大范围；图表缺项只触发核对，不改变余额、结算数或分录。计费投影只展示明确的计量质量、结算状态和来源。
+
+本次只更新评审文档，仍待评审同意；未改业务代码、生产配置、数据库或任何计费开关。
