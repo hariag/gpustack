@@ -173,3 +173,36 @@ async def test_admin_in_org_act_as_lands_key_in_that_org(monkeypatch):
     )
 
     assert captured["owner_principal_id"] == 99
+
+
+@pytest.mark.parametrize(
+    ("sort_by", "expected"),
+    [
+        (None, [("created_at", "desc"), ("id", "desc")]),
+        (",,", [("created_at", "desc"), ("id", "desc")]),
+        ("name,-updated_at", [("name", "asc"), ("updated_at", "desc"), ("id", "desc")]),
+    ],
+)
+@pytest.mark.asyncio
+async def test_api_key_page_order_uses_a_stable_primary_key_tie_break(
+    monkeypatch, sort_by, expected
+):
+    query = AsyncMock(
+        return_value=ApiKeysPublic(
+            items=[],
+            pagination=Pagination(page=2, perPage=50, total=51, totalPage=2),
+        )
+    )
+    monkeypatch.setattr(ApiKey, "paginated_by_query", query)
+    monkeypatch.setattr(api_keys, "async_session", lambda: _NoopSession())
+
+    await api_keys.get_api_keys(
+        ctx=_ctx(org_role=OrgRole.OWNER),
+        params=ApiKeyListParams(page=2, perPage=50, sort_by=sort_by),
+        user_id=None,
+    )
+
+    args = query.await_args.kwargs
+    assert args["fields"] == {"owner_principal_id": 10}
+    assert (args["page"], args["per_page"]) == (2, 50)
+    assert args["order_by"] == expected

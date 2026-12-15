@@ -149,6 +149,8 @@ async def get_api_keys(
             media_type="text/event-stream",
         )
 
+    # Timestamps and client-sort fields can tie between adjacent pages.
+    order_by = [*(params.order_by or [("created_at", "desc")]), ("id", "desc")]
     async with async_session() as session:
         result = await ApiKey.paginated_by_query(
             session=session,
@@ -157,7 +159,7 @@ async def get_api_keys(
             extra_conditions=extra_conditions,
             page=params.page,
             per_page=params.perPage,
-            order_by=params.order_by,
+            order_by=order_by,
             options=[selectinload(ApiKey.user)],
         )
 
