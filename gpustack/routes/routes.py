@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from gpustack.routes import (
     api_keys,
     artifact_storage,
+    assistant,
     auth,
     cache_providers,
     cacerts,
@@ -35,7 +36,9 @@ from gpustack.routes import (
     probes,
     proxy,
     request_traces,
+    skills,
     source_probe,
+    system_diagnostics,
     update,
     user_groups,
     users,
@@ -387,6 +390,7 @@ worker_client_router.add_api_route(
 # Tenant-aware routers: any logged-in user can hit them; the handlers
 # filter by TenantContext (owner_principal_id / cluster visibility).
 tenant_routers = model_routers + [
+    {"router": assistant.router, "prefix": "/assistant", "tags": ["Assistant"]},
     {"router": resource_monitoring.router, "tags": ["Resource Monitoring"]},
     {
         "router": model_revisions.router,
@@ -486,6 +490,12 @@ tenant_routers = model_routers + [
 
 # Platform-only routers — admin can manage globally; non-admin gets 403.
 admin_routers = [
+    {
+        "router": system_diagnostics.router,
+        "prefix": "/system",
+        "tags": ["System Diagnostics"],
+        "include_in_schema": _EXTENDED_API_IN_SCHEMA,
+    },
     {
         'router': artifact_storage.router,
         'prefix': '/artifact-storage',
@@ -663,6 +673,8 @@ api_router.include_router(
     benchmark_proxy_router,
     prefix=f"{versioned_prefix}/benchmark-proxy",
 )
+# Only bundled public skill documentation is served here, with no cluster or tenant data.
+api_router.include_router(skills.router, include_in_schema=False)
 
 api_router.include_router(management_router)
 api_router.include_router(inference_router)
