@@ -92,6 +92,63 @@ async def prepare_organization_membership_write(
     return True
 
 
+async def prepare_organization_key_creation(session: AsyncSession, ctx) -> None:
+    """Recheck organization-scoped issuance inside the review writer gate.
+
+    Keep personal, platform-wide and internal-key flows unchanged. The gate
+    is held until the API-key insert commits; no eligibility result is cached.
+    """
+    if session.info.get(OWNER_LIFECYCLE_REVIEW_KEY) is not True:
+        return
+    actor_id = ctx.user.id
+    org_id = ctx.current_principal_id
+    if ctx.user.kind != PrincipalType.USER or org_id is None or actor_id == org_id:
+        return
+
+    from gpustack.api.tenant import _resolve_effective_org_role
+
+    was_platform_admin = ctx.is_platform_admin
+    had_membership = ctx.org_role is not None
+    denial = "Organization scope is no longer available for key creation"
+
+    await _acquire_review_writer_gate(session)
+    isolation = await session.execute(text("SHOW transaction_isolation"))
+    if isolation.scalar_one() != "read committed":
+        raise ServiceUnavailableException(
+            message="Organization key creation requires a fresh database snapshot."
+        )
+
+    actor = Principal.__table__
+    actor_admin = (
+        await session.execute(
+            select(actor.c.is_admin).where(
+                actor.c.id == actor_id,
+                actor.c.kind == PrincipalType.USER,
+                actor.c.is_active.is_(True),
+                actor.c.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if actor_admin is None:
+        raise ForbiddenException(message=denial)
+
+    target = await session.execute(
+        select(actor.c.id).where(
+            actor.c.id == org_id,
+            actor.c.kind == PrincipalType.ORG,
+            actor.c.is_active.is_(True),
+            actor.c.deleted_at.is_(None),
+        )
+    )
+    if target.scalar_one_or_none() is None:
+        raise ForbiddenException(message=denial)
+    if was_platform_admin and actor_admin:
+        return
+    if had_membership and await _resolve_effective_org_role(session, actor_id, org_id):
+        return
+    raise ForbiddenException(message=denial)
+
+
 async def require_owner_after_membership_removal(
     session: AsyncSession, org_id: int, membership_id: int
 ) -> None:

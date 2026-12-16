@@ -22,6 +22,7 @@ from gpustack.security import (
 )
 from gpustack.server.db import async_session
 from gpustack.server.deps import SessionDep, TenantContextDep
+from gpustack.server.organization_owner_gate import prepare_organization_key_creation
 from gpustack.schemas.api_keys import (
     ApiKey,
     ApiKeyCreate,
@@ -174,6 +175,9 @@ async def create_api_key(
     session: SessionDep, ctx: TenantContextDep, key_in: ApiKeyCreate
 ):
     user = ctx.user
+    # The review gate expires ORM identities. Retain only already-resolved scalars.
+    user_id, user_name = user.id, user.name
+    await prepare_organization_key_creation(session, ctx)
     # Admin "All" mode (no Org context) creates an untenant-pinned key:
     # ``owner_principal_id`` stays NULL so ``_resolve_requested_principal_id``
     # falls through to user-based resolution on each request and admin
@@ -184,7 +188,7 @@ async def create_api_key(
     # the key to that principal.
     target_org_id = ctx.current_principal_id
     fields = {
-        "user_id": user.id,
+        "user_id": user_id,
         "owner_principal_id": target_org_id,
         "name": key_in.name,
     }
@@ -221,7 +225,7 @@ async def create_api_key(
         api_key = ApiKey(
             name=key_in.name,
             description=key_in.description,
-            user_id=user.id,
+            user_id=user_id,
             owner_principal_id=target_org_id,
             access_key=access_key,
             hashed_secret_key=get_secret_hash(secret_key),
@@ -249,7 +253,7 @@ async def create_api_key(
         if key_in.custom
         else f"{API_KEY_PREFIX}_{access_key}_{secret_key}"
     )
-    return _api_key_to_public(api_key, value=value, user_name=user.name)
+    return _api_key_to_public(api_key, value=value, user_name=user_name)
 
 
 def _api_key_in_scope(api_key: ApiKey, ctx) -> bool:
