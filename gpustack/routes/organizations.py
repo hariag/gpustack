@@ -5,10 +5,12 @@ This file is the CRUD adapter that maps the legacy Organization shape
 on/off the unified principals table.
 """
 
+from math import ceil
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -24,7 +26,10 @@ from gpustack.api.exceptions import (
     InvalidException,
     NotFoundException,
 )
+from gpustack.schemas.common import Pagination
 from gpustack.schemas.organizations import (
+    InitialOrganizationOwnerPublic,
+    InitialOrganizationOwnersPublic,
     OrganizationCreate,
     OrganizationListParams,
     OrganizationPublic,
@@ -42,7 +47,10 @@ from gpustack.schemas.principals import (
 )
 from gpustack.schemas.user_passwords import UserPassword
 from gpustack.server.deps import SessionDep, TenantContextDep
-from gpustack.server.organization_owner_gate import prepare_platform_identity_write
+from gpustack.server.organization_owner_gate import (
+    OWNER_LIFECYCLE_REVIEW_KEY,
+    prepare_platform_identity_write,
+)
 
 router = APIRouter()
 directory_router = APIRouter()
@@ -81,6 +89,74 @@ async def get_organizations(
         )
         page.items = [_to_public(p) for p in page.items]
     return page
+
+
+def _eligible_initial_owners():
+    """Keep admin picker eligibility and the guarded write predicate identical."""
+    credential_exists = (
+        select(UserPassword.owner_principal_id)
+        .where(
+            UserPassword.owner_principal_id == Principal.id,
+            UserPassword.deleted_at.is_(None),
+        )
+        .exists()
+    )
+    return (
+        Principal.kind == PrincipalType.USER,
+        Principal.is_active.is_(True),
+        Principal.deleted_at.is_(None),
+        Principal.source == AuthProviderEnum.Local.value,
+        func.trim(Principal.name) != "",
+        credential_exists,
+    )
+
+
+@router.get("/initial-owner-directory", response_model=InitialOrganizationOwnersPublic)
+async def list_initial_organization_owners(
+    session: SessionDep,
+    admin: AdminActorForOwnerReview,
+    page: Annotated[int, Query(ge=1)] = 1,
+    perPage: Annotated[int, Query(ge=1, le=100)] = 30,
+    search: Annotated[Optional[str], Query(max_length=150)] = None,
+):
+    if session.info.get(OWNER_LIFECYCLE_REVIEW_KEY) is not True:
+        raise NotFoundException(message="Initial Owner selection is not enabled")
+    if (
+        admin is None
+        or admin.kind != PrincipalType.USER
+        or not admin.is_admin
+        or admin.id is None
+    ):
+        raise ForbiddenException(message="Platform admin permission required")
+
+    filters = _eligible_initial_owners()
+    if search and (needle := search.strip()):
+        filters += (
+            or_(
+                Principal.name.icontains(needle, autoescape=True),
+                Principal.display_name.icontains(needle, autoescape=True),
+            ),
+        )
+
+    total = (await session.exec(select(func.count(Principal.id)).where(*filters))).one()
+    rows = (
+        await session.exec(
+            select(Principal.id, Principal.name, Principal.display_name)
+            .where(*filters)
+            .order_by(func.lower(Principal.name), Principal.id)
+            .offset((page - 1) * perPage)
+            .limit(perPage)
+        )
+    ).all()
+    return InitialOrganizationOwnersPublic(
+        items=[
+            InitialOrganizationOwnerPublic(id=id_, username=name, full_name=display)
+            for id_, name, display in rows
+        ],
+        pagination=Pagination(
+            page=page, perPage=perPage, total=total, totalPage=ceil(total / perPage)
+        ),
+    )
 
 
 @router.get("/{id}", response_model=OrganizationPublic)
@@ -159,15 +235,8 @@ async def _create_owned_organization(
     # SSO row alone does not prove the provider will let its owner sign in.
     owner = (
         await session.exec(
-            select(Principal.id)
-            .join(UserPassword, UserPassword.owner_principal_id == Principal.id)
-            .where(
-                Principal.id == owner_id,
-                Principal.kind == PrincipalType.USER,
-                Principal.is_active.is_(True),
-                Principal.deleted_at.is_(None),
-                Principal.source == AuthProviderEnum.Local.value,
-                UserPassword.deleted_at.is_(None),
+            select(Principal.id).where(
+                Principal.id == owner_id, *_eligible_initial_owners()
             )
         )
     ).first()

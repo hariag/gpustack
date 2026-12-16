@@ -97,6 +97,17 @@ class OrganizationCreate(OrganizationUpdate):
     )
 
 
+class InitialOrganizationOwnerPublic(SQLModel):
+    """Minimal identity shown when a platform administrator creates an org."""
+
+    id: int
+    username: str
+    full_name: Optional[str] = None
+
+
+InitialOrganizationOwnersPublic = PaginatedList[InitialOrganizationOwnerPublic]
+
+
 class OrganizationListParams(ListParams):
     sortable_fields: ClassVar[List[str]] = [
         "display_name",
