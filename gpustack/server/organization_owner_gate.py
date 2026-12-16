@@ -5,7 +5,7 @@ The runtime does not set it; other Owner graph writers must join the same
 gate before exposing an operator setting.
 """
 
-from sqlalchemy import select, text
+from sqlalchemy import Integer, bindparam, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -14,7 +14,13 @@ from gpustack.api.exceptions import (
     ForbiddenException,
     ServiceUnavailableException,
 )
-from gpustack.schemas.principals import AuthProviderEnum, Principal, PrincipalType
+from gpustack.schemas.principals import (
+    AuthProviderEnum,
+    OrgRole,
+    Principal,
+    PrincipalMembership,
+    PrincipalType,
+)
 from gpustack.server.organization_ownership import (
     OwnerRemoval,
     actor_can_still_manage_org,
@@ -25,6 +31,41 @@ from gpustack.server.organization_ownership import (
 )
 
 OWNER_LIFECYCLE_REVIEW_KEY = "gpustack_owner_lifecycle_review"
+
+_GROUP_KEY_SURVIVOR_QUERY = """
+WITH affected(user_id, org_id) AS (
+    SELECT gu.member_principal_id, og.parent_principal_id
+    FROM principal_memberships gu
+    JOIN principal_memberships og ON og.member_principal_id = gu.parent_principal_id
+    JOIN principals g ON g.id = gu.parent_principal_id
+    JOIN principals o ON o.id = og.parent_principal_id
+    WHERE gu.parent_principal_id = :group_id
+      AND (:membership_id IS NULL OR gu.id = :membership_id)
+      AND gu.deleted_at IS NULL AND og.deleted_at IS NULL
+      AND g.kind = :group_kind AND g.deleted_at IS NULL
+      AND o.kind = :org_kind AND o.deleted_at IS NULL
+)
+SELECT EXISTS (
+    SELECT 1 FROM affected a JOIN api_keys k
+      ON k.user_id = a.user_id AND k.owner_principal_id = a.org_id
+    WHERE k.deleted_at IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM principal_memberships m
+        WHERE m.parent_principal_id = a.org_id AND m.member_principal_id = a.user_id
+          AND m.deleted_at IS NULL AND m.role IN (:owner_role, :member_role)
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM principal_memberships og
+        JOIN principal_memberships gu ON gu.parent_principal_id = og.member_principal_id
+        JOIN principals g ON g.id = gu.parent_principal_id
+        WHERE og.parent_principal_id = a.org_id AND gu.member_principal_id = a.user_id
+          AND gu.deleted_at IS NULL AND og.deleted_at IS NULL AND g.deleted_at IS NULL
+          AND g.kind = :group_kind AND og.role IN (:owner_role, :member_role)
+          AND (gu.parent_principal_id <> :group_id OR
+            (:membership_id IS NOT NULL AND gu.id <> :membership_id))
+      )
+)
+"""
 
 
 async def _acquire_review_writer_gate(session: AsyncSession) -> None:
@@ -182,6 +223,30 @@ async def require_owner_after_group_removal(
     if lost:
         raise ConflictException(
             message="Assign another active owner before changing this group or its membership."
+        )
+
+
+async def require_no_stranded_keys_after_group_removal(
+    session: AsyncSession, *, group_id: int, membership_id: int | None = None
+) -> None:
+    # The caller holds the same writer gate across this check and its delete.
+    # Like direct org removal, require explicit cleanup of any non-deleted key.
+    role_type = PrincipalMembership.__table__.c.role.type
+    kind_type = Principal.__table__.c.kind.type
+    stmt = text(_GROUP_KEY_SURVIVOR_QUERY).bindparams(
+        bindparam("group_id", type_=Integer()),
+        bindparam("membership_id", type_=Integer()),
+        bindparam("group_kind", value=PrincipalType.GROUP, type_=kind_type),
+        bindparam("org_kind", value=PrincipalType.ORG, type_=kind_type),
+        bindparam("owner_role", value=OrgRole.OWNER, type_=role_type),
+        bindparam("member_role", value=OrgRole.MEMBER, type_=role_type),
+    )
+    blocked = await session.execute(
+        stmt, {"group_id": group_id, "membership_id": membership_id}
+    )
+    if blocked.scalar_one():
+        raise ConflictException(
+            message="Revoke the affected organization API keys before removing this membership."
         )
 
 

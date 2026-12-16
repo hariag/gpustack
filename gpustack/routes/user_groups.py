@@ -44,6 +44,7 @@ from gpustack.server.deps import SessionDep, TenantContextDep
 
 from gpustack.server.organization_owner_gate import (
     prepare_group_membership_write,
+    require_no_stranded_keys_after_group_removal,
     require_owner_after_group_removal,
 )
 from gpustack.server.organization_ownership import OwnerRemoval
@@ -244,6 +245,7 @@ async def delete_group(session: SessionDep, group_id: int, ctx: PlatformAdminDep
         await require_owner_after_group_removal(
             session, OwnerRemoval(group_id=group_id)
         )
+        await require_no_stranded_keys_after_group_removal(session, group_id=group_id)
     try:
         await group.delete(session)
     except Exception as e:
@@ -417,6 +419,9 @@ async def remove_group_member(
     if review:
         await require_owner_after_group_removal(
             session, OwnerRemoval(group_membership_id=link.id)
+        )
+        await require_no_stranded_keys_after_group_removal(
+            session, group_id=group_id, membership_id=link.id
         )
 
     try:
