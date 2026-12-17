@@ -39,6 +39,27 @@ before running `pytest hack/deeplink/test_gpustack_profile.py` from the
 GPUStack checkout. This does not build an OCI image or test an actual
 gateway, GPU engine, KV transfer or LMCache.
 
+## vLLM KV-event loopback lab
+
+`kv_lab.py --config <private-config.json> --mode aware --count 8` compares
+against `--mode rr` on the same Prefill and Decode processes with an independent
+cache salt per run. The default `subscriber_mode` is `connect`, for a
+pre-established operator-owned local tunnel. With the verified vLLM 0.33
+publisher configured to **connect** to an explicit `tcp://127.0.0.1:<port>`,
+set `"subscriber_mode": "bind"` on each of the two Prefill entries. Only
+numeric loopback endpoints are accepted in either direction. Use distinct
+ports and process-epoch topics, and run on an isolated host. Never bind a
+publisher or subscriber on a wildcard address just to make a lab connect.
+
+The private renderer must expose the same model's canonical request tokens.
+For the verified vLLM 0.33 all-in-one service, enable the documented
+`--enable-scale-out` option only on the dedicated loopback lab renderer;
+leave production endpoints unchanged. The lab rejects lost, stale, and
+out-of-scope cache evidence. Separately capture placement, cache-token and
+Decode transfer metrics and subtract direct seed requests from hit-rate
+denominators. This mode is a lab input, not a GPUStack service profile,
+authentication boundary, production configuration, or published backend.
+
 ## Remaining gates
 
 1. GPUStack: render this sidecar from the reconciled deployment and

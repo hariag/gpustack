@@ -1,4 +1,4 @@
-"""Lab-only synthetic DeepLink runner: no listening service is started."""
+"""Lab-only synthetic DeepLink runner; optional subscriber binding is loopback only."""
 
 import argparse
 import asyncio
@@ -36,8 +36,7 @@ def _loopback_http(url: str) -> str:
 
 
 def _loopback_zmq(url: str) -> str:
-    # The subscriber only connects to a pre-established, operator-owned
-    # local forwarding port, never to a remote unauthenticated publisher.
+    # Only a literal loopback TCP address is eligible, regardless of direction.
     if not url.startswith("tcp://"):
         raise ValueError("Lab PUB requires an explicit loopback TCP tunnel")
     return "tcp://" + _loopback_http("http://" + url[6:])[7:]
@@ -48,14 +47,18 @@ class Source:
     worker_url: str
     tunnel: str
     epoch_topic: str
+    subscriber_mode: str = "connect"
 
 
 def _source(item: dict) -> Source:
     topic = item["epoch_topic"]
     if not isinstance(topic, str) or not _TOPIC.fullmatch(topic):
         raise ValueError("Use a distinct publisher topic with a unique process epoch")
+    mode = item.get("subscriber_mode", "connect")
+    if mode not in ("connect", "bind"):
+        raise ValueError("subscriber_mode must be connect or bind")
     return Source(
-        _loopback_http(item["worker_url"]), _loopback_zmq(item["tunnel"]), topic
+        _loopback_http(item["worker_url"]), _loopback_zmq(item["tunnel"]), topic, mode
     )
 
 
@@ -124,7 +127,13 @@ async def consume_events(
     poller.register(socket, zmq.POLLIN)
     poller.register(monitor, zmq.POLLIN)
     try:
-        socket.connect(source.tunnel)
+        tunnel = _loopback_zmq(source.tunnel)
+        if source.subscriber_mode == "connect":
+            socket.connect(tunnel)
+        elif source.subscriber_mode == "bind":
+            socket.bind(tunnel)
+        else:
+            raise ValueError("subscriber_mode must be connect or bind")
         while True:
             ready = dict(await poller.poll(timeout=100))
             if monitor in ready:
