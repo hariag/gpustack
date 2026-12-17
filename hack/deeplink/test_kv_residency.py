@@ -162,6 +162,41 @@ class KVResidencyTest(unittest.TestCase):
         self.assertFalse(self.index.apply_frame("p1-1", (8).to_bytes(8, "big"), b"\xc1"))
         self.assertEqual(self.index.score(SCOPE, IDS), 0)
 
+    def test_vllm_v030_full_attention_real_shaped_msgpack(self):
+        index = PrefillKVResidency(SCOPE, block_size=16)
+        index.begin("c500-p2")
+        canonical = list(range(989))
+        stored = event(
+            [value.to_bytes(32, "big") for value in range(1, 62)],
+            tokens=canonical[:976],
+            block_size=16,
+            kv_cache_spec_kind="full_attention",
+            kv_cache_spec_sliding_window=None,
+            extra_keys=[[SCOPE.cache_salt], *([None] * 60)],
+        )
+        payload = msgpack.packb(batch(stored), use_bin_type=True)
+        self.assertTrue(index.apply_frame("c500-p2", (1).to_bytes(8, "big"), payload))
+        self.assertEqual(index.score(SCOPE, canonical), 976)
+        self.assertEqual(index.score(SCOPE, canonical[:975]), 960)
+
+    def test_v030_does_not_generalize_to_unsupported_layouts(self):
+        cases = [
+            {"kv_cache_spec_kind": name} for name in (
+                "mla_attention", "sliding_window", "sliding_window_mla",
+                "chunked_local_attention", "sink_full_attention", "mamba",
+                "unknown",
+            )
+        ] + [
+            {"kv_cache_spec_kind": "full_attention", "kv_cache_spec_sliding_window": 128},
+            {"kv_cache_spec_kind": "full_attention", "group_idx": 1},
+            {"kv_cache_spec_kind": "full_attention", "lora_id": 7},
+            {"kv_cache_spec_kind": "full_attention", "extra_keys": [["foreign-salt"], None]},
+        ]
+        for seq, changes in enumerate(cases):
+            with self.subTest(changes=changes):
+                self.assertTrue(self.index.apply("p1-1", seq, batch(event(**changes))))
+                self.assertEqual(self.index.score(SCOPE, IDS), 0)
+
     def test_bytes_hash_and_default_rank(self):
         self.assertTrue(self.index.apply(
             "p1-1", 0, [1.0, [event([b"a" * 32, b"b" * 32])]]

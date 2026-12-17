@@ -215,7 +215,7 @@ class PrefillKVResidency:
             return True
         if (event.get("group_idx") not in (None, 0)
                 or event.get("kv_cache_spec_sliding_window") is not None
-                or event.get("kv_cache_spec_kind") not in (None, "FullAttentionSpec")
+                or event.get("kv_cache_spec_kind") not in (None, "FullAttentionSpec", "full_attention")
                 or event.get("lora_id") is not None
                 or event.get("lora_name") is not None):
             return True
