@@ -174,6 +174,10 @@ jobs:
                   "username": "pair-browser-admin", "password": os.environ["FIXTURE_LOGIN_PASSWORD"]
               })
               assert login.ok, f"isolated native login failed ({login.status})"
+              api_seed = ctx.request.get(BASE + METRICS, headers=A)
+              assert api_seed.status == 200, f"native fixture metrics preflight returned {api_seed.status}"
+              assert api_seed.json().get("available") is True, "synthetic source returned no usable native series"
+              print("PAIR_NATIVE_AUTH_AND_METRICS_PREFLIGHT_OK", flush=True)
               def loopback(route):
                   if urlsplit(route.request.url).netloc == "127.0.0.1:18760":
                       route.continue_()
@@ -183,8 +187,23 @@ jobs:
               page = ctx.new_page()
               page.bring_to_front()
               page.add_init_script("window.__isolatedPairPageInstance = Math.random().toString();")
-              with page.expect_response(lambda r: expected_response(r, METRICS, 200), timeout=30000) as initial:
-                  page.goto(BASE + "/#/resources/clusters/detail?id=5001&tab=monitoring", wait_until="domcontentloaded")
+              evidence = []
+              def observe(response):
+                  url = urlsplit(response.url)
+                  if url.netloc == "127.0.0.1:18760" and url.path.startswith("/v2/"):
+                      evidence.append((url.path, response.status))
+              page.on("response", observe)
+              try:
+                  # The app itself redirects a new online admin's initial
+                  # route to Workers once. Visit that normal landing first
+                  # to let it complete its initial identity/navigation logic.
+                  with page.expect_response(lambda r: expected_response(r, "/v2/workers", 200), timeout=25000):
+                      page.goto(BASE + "/#/resources/workers", wait_until="domcontentloaded")
+                  with page.expect_response(lambda r: expected_response(r, METRICS, 200), timeout=35000) as initial:
+                      page.evaluate("location.hash = '/resources/clusters/detail?id=5001&tab=monitoring'")
+              except Exception:
+                  print("PAIR_BROWSER_NAVIGATION_DIAGNOSTIC", urlsplit(page.url).fragment.split("?")[0], evidence[-25:], flush=True)
+                  raise
               payload = initial.value.json()
               assert payload["cluster_id"] == 5001 and payload["available"] is True
               assert payload["worker_count"] == 1 and payload["gpu_count"] == 0
