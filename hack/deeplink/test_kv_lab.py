@@ -1,6 +1,7 @@
 """Lab side-channel verification with actual ZMTP over TCP, no GPU claims."""
 
 import asyncio
+import socket
 from time import time
 
 import httpx
@@ -13,6 +14,7 @@ from kv_lab import (
     Source,
     _loopback_http,
     _loopback_zmq,
+    _source,
     accept_lab_frames,
     consume_events,
 )
@@ -181,6 +183,61 @@ def test_native_zmtp_pub_socket(fault):
             server.close()
             await server.wait_closed()
             publisher.close()
+            ctx.term()
+
+    asyncio.run(scenario())
+
+
+def test_connect_is_default_and_bind_requires_a_literal_loopback():
+    config = {
+        "worker_url": "http://127.0.0.1:8750",
+        "tunnel": "tcp://127.0.0.1:15557",
+        "epoch_topic": TOPIC,
+    }
+    assert _source(config).subscriber_mode == "connect"
+    assert _source({**config, "subscriber_mode": "bind"}).subscriber_mode == "bind"
+    with pytest.raises(ValueError, match="subscriber_mode"):
+        _source({**config, "subscriber_mode": "listen"})
+    with pytest.raises(ValueError):
+        _source({**config, "subscriber_mode": "bind", "tunnel": "tcp://0.0.0.0:15557"})
+
+
+def test_real_connecting_publisher_drives_loopback_bound_subscriber():
+    async def scenario():
+        ctx = zmq.asyncio.Context()
+        publisher = ctx.socket(zmq.XPUB)
+        publisher.linger = 0
+        with socket.socket() as temporary:
+            temporary.bind(("127.0.0.1", 0))
+            port = temporary.getsockname()[1]
+        url = f"tcp://127.0.0.1:{port}"
+        source = Source("http://127.0.0.1:8750", url, TOPIC, "bind")
+        index = PrefillKVResidency(SCOPE, block_size=2)
+        started = asyncio.Event()
+        task = asyncio.create_task(consume_events(ctx, source, index, started))
+        topic = TOPIC.encode()
+        try:
+            publisher.connect(url)
+            await asyncio.wait_for(started.wait(), 3)
+            assert await asyncio.wait_for(publisher.recv(), 3) == b"\x01" + topic
+            await publisher.send_multipart(
+                [topic, (10).to_bytes(8, "big"), payload(time())]
+            )
+            deadline = asyncio.get_running_loop().time() + 3
+            while (
+                not index.score(SCOPE, TOKENS)
+                and asyncio.get_running_loop().time() < deadline
+            ):
+                await asyncio.sleep(0.02)
+            assert index.score(SCOPE, TOKENS) == 2
+            publisher.close()
+            await asyncio.wait_for(task, 3)
+            assert index.score(SCOPE, TOKENS) == 0
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            if not publisher.closed:
+                publisher.close()
             ctx.term()
 
     asyncio.run(scenario())
