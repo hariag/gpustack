@@ -19,6 +19,26 @@ The positional deployment inputs are supplied as arguments:
   never from request payloads. The router is currently scoped to one
   model, one deployment, one process and IP-based worker addresses.
 
+## Staged GPUStack launch contract
+
+`staged_router_profile(image)` accepts a digest-pinned CPU router image and
+uses the existing GPUStack launch schema. It declares repeated Prefill and
+Decode arguments, `/health`, and restart-on-membership rather than a mutable
+router API. A changed Worker address or engine restart identity invalidates
+its snapshot. The image supports both explicit executable override and
+the inherited GPUStack wrapper, with no GPU or model mount required by
+the sidecar itself.
+
+The staged profile is not registered in the product catalog. The launch
+tests exercise GPUStack command generation and recovery, and optionally
+start the real sidecar against mock HTTP engines before and after a
+Prefill replacement. Set `DEEPLINK_ROUTER_TEST_PYTHON` to the isolated
+interpreter with `requirements.txt` installed and
+`DEEPLINK_ROUTER_TEST_SOURCE` to the extracted, pinned DLRouter source
+before running `pytest hack/deeplink/test_gpustack_profile.py` from the
+GPUStack checkout. This does not build an OCI image or test an actual
+gateway, GPU engine, KV transfer or LMCache.
+
 ## Remaining gates
 
 1. GPUStack: render this sidecar from the reconciled deployment and
