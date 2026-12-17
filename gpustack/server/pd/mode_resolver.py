@@ -1023,6 +1023,12 @@ def resolve_pd_deployment(  # noqa: C901
         return _failed_resolution(
             'pd_required', 'Select a PD transport before resolving a deployment.'
         )
+    if requested.deeplink_staged_profile is not None:
+        from gpustack.schemas.deeplink import DEEPLINK_STAGED_REJECTION
+
+        return _failed_resolution(
+            "deeplink_staged_unverified", DEEPLINK_STAGED_REJECTION
+        )
     if role_catalog is None:
         from gpustack.schemas.role_images import embedded_role_images
 
