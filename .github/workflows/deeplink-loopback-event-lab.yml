@@ -34,4 +34,4 @@ jobs:
         run: |
           set -euo pipefail
           export PYTHONPATH="$PWD/hack/deeplink:$RUNNER_TEMP/dlrouter-src"
-          "$RUNNER_TEMP/deeplink-venv/bin/python" -m pytest -q             hack/deeplink/test_kv_lab.py hack/deeplink/test_kv_residency.py             hack/deeplink/test_kv_routing_http.py hack/deeplink/test_router.py
+          "$RUNNER_TEMP/deeplink-venv/bin/python" -m pytest -q -c /dev/null --confcutdir=hack/deeplink             hack/deeplink/test_kv_lab.py hack/deeplink/test_kv_residency.py             hack/deeplink/test_kv_routing_http.py hack/deeplink/test_router.py
