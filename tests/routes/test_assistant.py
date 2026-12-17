@@ -3433,6 +3433,9 @@ def test_all_providers_share_a_bounded_tool_schema(assistant_deployment):
             "sglang-mooncake",
             "sglang-nixl",
             "vllm-ascend-mooncake",
+            "dynamo-nixl",
+            "dynamo-nixl-lmcache",
+            "dynamo-sglang-nixl",
             "custom",
         }
         strategy = config["gather"]["properties"]["strategy"]
@@ -5139,6 +5142,71 @@ def test_plan_managed_pd_resolves_recipe_and_gather(
     else:
         for role in ("prefill", "decode"):
             assert roles[role]["gpu_selector"]["gpus_per_replica"] == int(gpu_count)
+
+
+@pytest.mark.parametrize(
+    "pd_mode,backend,vendor,eligible",
+    [
+        ("dynamo-nixl", "Dynamo", "nvidia", True),
+        ("dynamo-nixl-lmcache", "Dynamo", "nvidia", True),
+        ("dynamo-sglang-nixl", "Dynamo SGLang", "nvidia", True),
+        ("dynamo-sglang-nixl", "Dynamo", "nvidia", False),
+        ("dynamo-nixl", "Dynamo", "ascend", False),
+    ],
+)
+def test_plan_dynamo_pd_respects_catalog_eligibility(
+    assistant_api, monkeypatch, pd_mode, backend, vendor, eligible
+):
+    _, state = assistant_api
+    state.managed_clusters = {1}
+    # Fixture the accelerator inventory, not the catalog route or recipe decision.
+    monkeypatch.setattr(pd_modes, "cluster_vendors", AsyncMock(return_value={vendor}))
+    plan_call = _tool(
+        "plan_deployment",
+        mode="pd",
+        model_query="Qwen/Qwen3-0.6B",
+        backend=backend,
+        backend_version="1.7.1",
+        pd_mode=pd_mode,
+        prefill_replicas=2,
+        decode_replicas=1,
+    )
+    calls = [plan_call]
+    if eligible:
+        calls.append(_tool("propose_deployment", plan_id="plan_1"))
+    response, (planned, *proposals) = _chat_tools(
+        assistant_api,
+        *calls,
+        chat={
+            "mode": "deploy",
+            "messages": [{"role": "user", "content": "Plan a Dynamo PD deployment."}],
+        },
+    )
+    (plan,) = planned["plans"]
+    if not eligible:
+        assert planned["status"] == "incompatible", planned
+        assert plan["preflight_errors"]
+        assert not response["actions"]
+        state.evaluate.assert_not_awaited()
+        return
+    assert planned["status"] == "ready", planned
+    assert plan["pd_mode"] == pd_mode
+    assert plan["roles_summary"] == {"prefill": 2, "decode": 1, "router": 1}
+    (proposal,) = proposals
+    assert proposal["requires_confirmation"]
+    (action,) = response["actions"]
+    payload = action["payload"]
+    assert payload["backend"] == backend
+    assert payload["backend_version"] == "1.7.1"
+    assert payload["disaggregation"]["mode"] == pd_mode
+    assert payload["disaggregation"]["vendor"] == vendor
+    evaluated = state.evaluate.await_args.kwargs["model_specs"][0]
+    assert evaluated.disaggregation.mode == pd_mode
+    assert evaluated.backend_version == "1.7.1"
+    assert not any(
+        method == "POST" and path == "/v2/models"
+        for method, path, _ in state.api_requests
+    )
 
 
 @pytest.mark.parametrize(
