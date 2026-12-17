@@ -1,0 +1,148 @@
+name: Organization PostgreSQL fixture
+on:
+  push:
+    branches: [review/organization-postgres-fixture-20261217]
+    paths: [.github/workflows/org-postgres-fixture.yml]
+permissions:
+  contents: read
+jobs:
+  postgres-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: org_gate_fixture
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture-only
+        ports: ['5432/tcp']
+        options: >-
+          --health-cmd "pg_isready -U fixture -d org_gate_fixture"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install sqlalchemy==2.0.51 asyncpg==0.31.0
+      - name: Check actual PostgreSQL transaction order with disposable data
+        env:
+          TEST_PG_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          python - <<'PY'
+          import asyncio
+          import ast
+          import os
+          from enum import Enum
+          from pathlib import Path
+          from types import SimpleNamespace
+          from sqlalchemy import Enum as SQLEnum, Integer, bindparam, func, select, text
+          from sqlalchemy.exc import DBAPIError
+          from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+          
+          class ConflictException(Exception):
+              def __init__(self, *, message):
+                  super().__init__(message)
+          
+          class ServiceUnavailableException(ConflictException):
+              pass
+          
+          def exact(path, names):
+              tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+              def name(n):
+                  if isinstance(n, (ast.ClassDef, ast.AsyncFunctionDef)):
+                      return n.name
+                  if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name):
+                      return n.targets[0].id
+              found = {name(n): n for n in tree.body if name(n) in names}
+              assert set(found) == set(names), (path, set(names) - set(found))
+              exec(compile(ast.Module([found[k] for k in names], []), path, "exec"), globals())
+          
+          def field_type(path, cls, field):
+              tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+              node = next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name == cls)
+              stmt = next(n for n in node.body if isinstance(n,ast.AnnAssign) and n.target.id == field)
+              column = next(kw.value for kw in stmt.value.keywords if kw.arg == "sa_column")
+              return eval(compile(ast.Expression(column.args[0]), path, "eval"), globals())
+          
+          principals = "gpustack/schemas/principals.py"
+          exact(principals, ["PrincipalType", "OrgRole"])
+          Principal = SimpleNamespace(__table__=SimpleNamespace(c=SimpleNamespace(
+              kind=SimpleNamespace(type=field_type(principals,"PrincipalBase","kind")))))
+          PrincipalMembership = SimpleNamespace(__table__=SimpleNamespace(c=SimpleNamespace(
+              role=SimpleNamespace(type=field_type(principals,"PrincipalMembershipBase","role")))))
+          exact("gpustack/server/organization_ownership.py", [
+              "_LOCK_NAMESPACE", "_LOCK_OWNER_GRAPH", "lock_postgres_ownership_graph"])
+          exact("gpustack/server/organization_owner_gate.py", [
+              "_GROUP_KEY_SURVIVOR_QUERY", "_acquire_review_writer_gate",
+              "require_no_stranded_keys_after_group_removal"])
+          
+          async def main():
+              port = int(os.environ["TEST_PG_PORT"])
+              assert 0 < port < 65536
+              engine = create_async_engine(
+                  f"postgresql+asyncpg://fixture:fixture-only@127.0.0.1:{port}/org_gate_fixture",
+                  isolation_level="READ COMMITTED")
+              async def sql(s, q):
+                  return await s.execute(text(q))
+              try:
+                  async with engine.begin() as db:
+                      assert (await sql(db,"SELECT current_database()")).scalar_one() == "org_gate_fixture"
+                      for q in (
+                          "CREATE TABLE principals(id int PRIMARY KEY, kind text, deleted_at timestamptz)",
+                          "CREATE TABLE principal_memberships(id int PRIMARY KEY, parent_principal_id int, member_principal_id int, role text, deleted_at timestamptz)",
+                          "CREATE TABLE api_keys(id int PRIMARY KEY, user_id int, owner_principal_id int, deleted_at timestamptz)",
+                          "INSERT INTO principals VALUES(1,'USER',NULL),(10,'GROUP',NULL),(30,'ORG',NULL),(40,'ORG',NULL)",
+                          "INSERT INTO principal_memberships VALUES(1,10,1,NULL,NULL),(2,30,10,'MEMBER',NULL),(3,40,1,'MEMBER',NULL)",
+                          "INSERT INTO api_keys VALUES(1,1,30,NULL),(2,1,40,NULL)",
+                      ):
+                          await sql(db,q)
+                  async with AsyncSession(engine) as first, AsyncSession(engine) as second:
+                      await sql(first,"SET LOCAL lock_timeout TO '890ms'")
+                      await _acquire_review_writer_gate(first)
+                      assert (await sql(first,"SHOW lock_timeout")).scalar_one() == "890ms"
+                      first_pid = (await sql(first,"SELECT pg_backend_pid()")).scalar_one()
+                      second_pid = (await sql(second,"SELECT pg_backend_pid()")).scalar_one()
+                      assert first_pid != second_pid
+                      try:
+                          await require_no_stranded_keys_after_group_removal(first, group_id=10, membership_id=1)
+                      except ConflictException:
+                          pass
+                      else:
+                          raise AssertionError("existing organizational key should require explicit cleanup")
+                      await sql(first,"UPDATE api_keys SET deleted_at=now() WHERE id=1")
+                      async def next_writer():
+                          await _acquire_review_writer_gate(second)
+                          await require_no_stranded_keys_after_group_removal(second, group_id=10)
+                      waiter = asyncio.create_task(next_writer())
+                      try:
+                          async with engine.connect() as observer:
+                              for _ in range(80):
+                                  waiting = await observer.execute(text(
+                                      "SELECT :holder = ANY(pg_blocking_pids(:waiter))"),
+                                      {"holder": first_pid, "waiter": second_pid})
+                                  if waiting.scalar_one():
+                                      break
+                                  await asyncio.sleep(0.01)
+                              else:
+                                  raise AssertionError("writers did not serialize on the transaction lock")
+                          await first.commit()
+                          await asyncio.wait_for(waiter, 3)
+                          await sql(second,"UPDATE principal_memberships SET deleted_at=now() WHERE id=1")
+                          await second.commit()
+                      finally:
+                          if not waiter.done():
+                              waiter.cancel()
+                              await asyncio.gather(waiter, return_exceptions=True)
+                  async with engine.connect() as db:
+                      assert (await sql(db,"SELECT count(*) FROM principal_memberships WHERE id=1 AND deleted_at IS NULL")).scalar_one() == 0
+                      assert (await sql(db,"SELECT id FROM api_keys WHERE deleted_at IS NULL")).scalars().all() == [2]
+                  print("PASS: PostgreSQL advisory transaction order, explicit key cleanup, and unrelated scope unchanged")
+              finally:
+                  await engine.dispose()
+          
+          asyncio.run(main())
+          PY
