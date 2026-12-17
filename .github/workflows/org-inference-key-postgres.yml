@@ -23,14 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: df5a8d4c71d2f80bd269b5dccedb49fef915e1be
+          ref: 67d8e59cda42c5917051e01bf2e6d20186c332a9
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install the pinned GPUStack checkout
         run: |
-          test "$(git rev-parse HEAD)" = "df5a8d4c71d2f80bd269b5dccedb49fef915e1be"
+          test "$(git rev-parse HEAD)" = "67d8e59cda42c5917051e01bf2e6d20186c332a9"
           DEPS_ONLY=true bash hack/install.sh
       - name: Verify current membership from independent committed fixtures
         env:
@@ -93,6 +93,62 @@ jobs:
                   await change("UPDATE principals SET deleted_at=NULL WHERE id=20")
                   await change("UPDATE principals SET is_active=FALSE WHERE id=1")
                   assert not await allow(102, 20)
+              from contextlib import asynccontextmanager
+              from types import SimpleNamespace
+              from unittest.mock import patch
+              from fastapi import FastAPI, Request
+              from fastapi.responses import JSONResponse
+              from httpx import ASGITransport, AsyncClient
+              from gpustack.api.exceptions import NotFoundException
+              from gpustack.routes import openai
+              from gpustack.schemas.principals import PrincipalType
+
+              # Authenticated fixture identity, injected only by this local
+              # app; no auth headers, production host or routing configured.
+              actor = SimpleNamespace(id=1, kind=PrincipalType.USER)
+              existing_key = SimpleNamespace(id=101, owner_principal_id=10)
+              reached_model_policy = []
+              app = FastAPI()
+
+              @asynccontextmanager
+              async def fixture_session():
+                  async with AsyncSession(db) as session:
+                      yield session
+
+              class StopAtModelPolicy:
+                  def __init__(self, session):
+                      pass
+
+                  async def model_allowed_for_user(self, **kwargs):
+                      reached_model_policy.append(kwargs["model_name"])
+                      return False
+
+              @app.post("/v1/chat/completions")
+              async def probe(request: Request):
+                  request.state.api_key = existing_key
+                  try:
+                      return await openai.proxy_request_by_model(request, actor)
+                  except NotFoundException:
+                      return JSONResponse({"denied": True}, status_code=404)
+
+              async with db.begin() as con:
+                  await con.execute(text("UPDATE principals SET is_active=TRUE WHERE id=1"))
+                  await con.execute(text("UPDATE api_keys SET deleted_at=NULL WHERE id=101"))
+              with patch.object(openai, "async_session", fixture_session), patch.object(openai, "UserService", StopAtModelPolicy):
+                  async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid") as client:
+                      async def invoke():
+                          return await client.post("/v1/chat/completions", json={"model":"fixture", "messages":[]})
+                      app.state.review_org_key_admission = True
+                      assert (await invoke()).status_code == 404
+                      assert reached_model_policy == ["fixture"]
+                      async with db.begin() as con:
+                          await con.execute(text("UPDATE principal_memberships SET deleted_at=now() WHERE id=6"))
+                      assert (await invoke()).status_code == 404
+                      assert reached_model_policy == ["fixture"], "denied request must stop before model policy"
+                      app.state.review_org_key_admission = False
+                      assert (await invoke()).status_code == 404
+                      assert reached_model_policy == ["fixture", "fixture"], "default-off must keep original policy path"
+              print("ORG_KEY_DIRECT_REVIEW_ORDER_OK", flush=True)
               await db.dispose()
               print("ORG_KEY_LIVE_PG_POLICY_OK", flush=True)
           
