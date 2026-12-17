@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6828ff821448f1e86f7b82a48d67f5b076106756
+          ref: 200fc2bef384a68d72d7987859898be6fe46c02b
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "6828ff821448f1e86f7b82a48d67f5b076106756"
+          test "$(git rev-parse HEAD)" = "200fc2bef384a68d72d7987859898be6fe46c02b"
           DEPS_ONLY=true bash hack/install.sh
       - name: Install pinned fixture dependencies and verify upstream source
         shell: bash
