@@ -1,0 +1,37 @@
+name: DeepLink loopback event lab
+on:
+  push:
+    branches: ["ci/deeplink-loopback-event-lab-20261218"]
+    paths: [".github/workflows/deeplink-loopback-event-lab.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'hariag/gpustack' && github.ref == 'refs/heads/ci/deeplink-loopback-event-lab-20261218'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned fixture dependencies and verify upstream source
+        shell: bash
+        run: |
+          set -euo pipefail
+          venv="$RUNNER_TEMP/deeplink-venv"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --disable-pip-version-check -r hack/deeplink/requirements.txt pytest==9.0.2
+          "$venv/bin/python" -m pip check
+          curl --fail --silent --show-error --location --max-time 60 --proto '=https' --proto-redir '=https' 'https://codeload.github.com/DeepLink-org/DLRouter/tar.gz/4f902a862efd9aa02e0d7b284c935082e3861021' -o "$RUNNER_TEMP/dlrouter-gpucheck.tgz"
+          echo "1efded73fa157b25cb23a8828d18b778d641c8c8ea5d602bdde5da83ed5709f5  $RUNNER_TEMP/dlrouter-gpucheck.tgz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/dlrouter-src"
+          tar --extract --gzip --file "$RUNNER_TEMP/dlrouter-gpucheck.tgz" --directory "$RUNNER_TEMP/dlrouter-src" --strip-components=1
+      - name: Verify release-neutral event lab and socket cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/hack/deeplink:$RUNNER_TEMP/dlrouter-src"
+          "$RUNNER_TEMP/deeplink-venv/bin/python" -m pytest -q             hack/deeplink/test_kv_lab.py hack/deeplink/test_kv_residency.py             hack/deeplink/test_kv_routing_http.py hack/deeplink/test_router.py
