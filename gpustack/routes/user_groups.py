@@ -48,6 +48,7 @@ from gpustack.server.organization_owner_gate import (
     require_owner_after_group_removal,
 )
 from gpustack.server.organization_ownership import OwnerRemoval
+from gpustack.server.services import delete_accessible_model_cache
 
 router = APIRouter()
 PlatformAdminDep = Annotated[TenantContext, Depends(require_platform_admin)]
@@ -241,15 +242,33 @@ async def update_group(session: SessionDep, group_id: int, body: UserGroupUpdate
 async def delete_group(session: SessionDep, group_id: int, ctx: PlatformAdminDep):
     review = await prepare_group_membership_write(session, ctx)
     group = await _load_group(session, group_id)
+    affected_user_ids: tuple[int, ...] = ()
     if review:
         await require_owner_after_group_removal(
             session, OwnerRemoval(group_id=group_id)
         )
         await require_no_stranded_keys_after_group_removal(session, group_id=group_id)
+        # Take a scalar snapshot under the writer gate, before the group
+        # and its links disappear. Never invalidate before the delete commits.
+        members = (
+            select(PrincipalMembership.member_principal_id)
+            .join(Principal, Principal.id == PrincipalMembership.member_principal_id)
+            .where(
+                PrincipalMembership.parent_principal_id == group_id,
+                PrincipalMembership.deleted_at.is_(None),
+                Principal.kind == PrincipalType.USER,
+                Principal.deleted_at.is_(None),
+            )
+            .distinct()
+        )
+        affected_user_ids = tuple((await session.exec(members)).all())
+
     try:
         await group.delete(session)
     except Exception as e:
         raise InvalidException(message=f"Failed to delete group: {e}")
+    if affected_user_ids:
+        await delete_accessible_model_cache(*affected_user_ids)
 
 
 # ---- group members ---------------------------------------------------------
@@ -429,3 +448,5 @@ async def remove_group_member(
     except Exception as e:
         await session.rollback()
         raise InvalidException(message=f"Failed to remove group member: {e}")
+    if review:
+        await delete_accessible_model_cache(user_id)
