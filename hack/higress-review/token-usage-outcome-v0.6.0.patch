@@ -1,0 +1,199 @@
+diff --git a/extensions/gpustack-token-usage/image_usage_host_test.go b/extensions/gpustack-token-usage/image_usage_host_test.go
+index 470a8f5..4ca3c75 100644
+--- a/extensions/gpustack-token-usage/image_usage_host_test.go
++++ b/extensions/gpustack-token-usage/image_usage_host_test.go
+@@ -23,10 +23,11 @@ var imageHostConfig = json.RawMessage(`{
+ }`)
+ 
+ type imageExchange struct {
+-	path        string
+-	contentType string
+-	body        []byte
+-	status      string
++	path           string
++	contentType    string
++	body           []byte
++	status         string
++	responseDetail string // defaults to via_upstream
+ 	// respHeaders are added to :status; a content-type is set by default.
+ 	respHeaders [][2]string
+ 	// chunks of the response body; nil for a header-only response.
+@@ -58,7 +59,11 @@ func runImageExchangeWithBody(t *testing.T, x imageExchange) (gjson.Result, []by
+ 	if err := host.SetProperty([]string{"upstream", "address"}, []byte("10.0.0.1:80")); err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if err := host.SetProperty([]string{"response", "code_details"}, []byte("via_upstream")); err != nil {
++	responseDetail := x.responseDetail
++	if responseDetail == "" {
++		responseDetail = "via_upstream"
++	}
++	if err := host.SetProperty([]string{"response", "code_details"}, []byte(responseDetail)); err != nil {
+ 		t.Fatal(err)
+ 	}
+ 
+diff --git a/extensions/gpustack-token-usage/main.go b/extensions/gpustack-token-usage/main.go
+index c7f9ae4..48c8f74 100644
+--- a/extensions/gpustack-token-usage/main.go
++++ b/extensions/gpustack-token-usage/main.go
+@@ -226,6 +226,9 @@ const (
+ 	// disconnect before the first byte), which is what makes the field
+ 	// absent rather than 0 on the wire.
+ 	ResponseStatusCodeKey = "gpustack_response_status_code"
++	// A protocol error can arrive after upstream HTTP 200 headers. Retain
++	// the wire status, but don't treat the terminal error frame as success.
++	ResponseProtocolErrorKey = "gpustack_response_protocol_error"
+ 
+ 	// ImageMeteringKey is set for a tracked request to an image endpoint
+ 	// (ImageOnPathSuffix); its report carries image_count /
+@@ -1421,6 +1424,7 @@ func handleNonStreamingResponseBody(ctx wrapper.HttpContext, data []byte, endOfS
+ 		proxywasm.LogWarnf("handleNonStreamingResponseBody: cannot decode response body (content-encoding=%q): %v; usage not recorded", encoding, err)
+ 		return
+ 	}
++	observeResponseProtocolError(ctx, body)
+ 	captureUpstreamResponseID(ctx, body)
+ 	if ctx.GetBoolContext(EstimateOutputKey, false) {
+ 		// One complete body: extract the generated text in one go (capped by
+@@ -1438,6 +1442,18 @@ func handleNonStreamingResponseBody(ctx wrapper.HttpContext, data []byte, endOfS
+ 	}
+ }
+ 
++// observeResponseProtocolError notes explicit errors without mutating the
++// client's body. It is distinct from normal EOF and from an HTTP failure
++// before the provider sent any headers.
++func observeResponseProtocolError(ctx wrapper.HttpContext, payload []byte) {
++	eventType := gjson.GetBytes(payload, "type").String()
++	problem := gjson.GetBytes(payload, "error")
++	if eventType == "error" || eventType == "response.failed" ||
++		problem.IsObject() || (problem.Type == gjson.String && problem.Str != "") {
++		ctx.SetContext(ResponseProtocolErrorKey, true)
++	}
++}
++
+ // captureUpstreamResponseID records the model's own id for this response, the
+ // first time one appears.
+ //
+@@ -1859,6 +1875,7 @@ func rewriteCompleteSSEEvents(ctx wrapper.HttpContext, combined []byte, maxBuffe
+ 		countOutputDeltaChunk(ctx, payload)
+ 		accumulateOutputText(ctx, payload)
+ 		captureAnthropicMessageStart(ctx, payload)
++		observeResponseProtocolError(ctx, payload)
+ 		captureUpstreamResponseID(ctx, payload)
+ 
+ 		// Usage lives at top-level "usage" (OpenAI Chat Completions, Anthropic
+@@ -2257,13 +2274,18 @@ func reportMetrics(ctx wrapper.HttpContext, config PluginConfig) {
+ 	startedAt, _ := ctx.GetContext(MetricsStartedAtKey).(int64)
+ 	chunkCount, _ := ctx.GetContext(OutputChunkCountKey).(int64)
+ 	contentBytes, _ := ctx.GetContext(RequestContentBytesKey).(int64)
+-	// Completed reflects whether the response reached its normal terminus,
+-	// independently of whether any tokens were emitted. This decouples
+-	// non-LLM endpoints (TTS/image — token fields legitimately 0) from
+-	// interrupted LLM streams (token fields also 0 but request did not
+-	// finish). Set by onStreamingResponseBody when endOfStream=true and by
+-	// the response-headers fast path on 2xx upstream status.
+-	completed := ctx.GetBoolContext(ResponseCompletedKey, false)
++	// EOF also occurs on the body of an Envoy-generated error. Require an
++	// actual successful upstream status and no explicit protocol error.
++	// Keep measured values and the attempt even when completion is false.
++	eligibleForEstimates := is2xx(ctx) && !ctx.GetBoolContext(ResponseProtocolErrorKey, false)
++	completed := eligibleForEstimates && ctx.GetBoolContext(ResponseCompletedKey, false)
++	if !eligibleForEstimates {
++		// Older GPUStack receivers infer tokens from these hints on an
++		// incomplete report. Missing headers or an explicit rejection do
++		// not establish provider work. Preserve missing upstream status
++		// and real measured token fields; don't turn bytes into usage.
++		contentBytes, chunkCount = 0, 0
++	}
+ 	metrics := ModelUsageMetrics{
+ 		Model:               model,
+ 		InputToken:          resolveInputToken(usage),
+@@ -2290,7 +2312,9 @@ func reportMetrics(ctx wrapper.HttpContext, config PluginConfig) {
+ 		ModelRouteID:        modelRouteID,
+ 		ProviderID:          providerID,
+ 	}
+-	metrics.EstimatedInputToken, metrics.EstimatedOutputToken = reportedEstimates(ctx, config)
++	if eligibleForEstimates {
++		metrics.EstimatedInputToken, metrics.EstimatedOutputToken = reportedEstimates(ctx, config)
++	}
+ 	if ctx.GetBoolContext(ImageMeteringKey, false) {
+ 		count, pixels := reportedImageUsage(ctx, completed)
+ 		metrics.ImageCount, metrics.ImagePixelCount = &count, &pixels
+diff --git a/extensions/gpustack-token-usage/outcome_host_test.go b/extensions/gpustack-token-usage/outcome_host_test.go
+new file mode 100644
+index 0000000..64cef85
+--- /dev/null
++++ b/extensions/gpustack-token-usage/outcome_host_test.go
+@@ -0,0 +1,74 @@
++package main
++
++import "testing"
++
++func TestUsageOutcomeDistinguishesTransportFailureFromZeroTokenSuccess(t *testing.T) {
++	body := []byte(`{"model":"m","messages":[{"role":"user","content":"recognizable nonempty text to exercise estimates"}]}`)
++	cases := []struct {
++		name, responseDetail, status, response string
++		wantStatus                             int64
++		wantCompleted                          bool
++	}{
++		{"successful upstream zero-token response", "via_upstream", "200",
++			`{"id":"zero","usage":{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}}`, 200, true},
++		{"actual upstream 503", "via_upstream", "503", `{"error":{"message":"unavailable"}}`, 503, false},
++		{"Envoy local 503 after connection reset", "upstream_reset_before_response_started{connection_termination}",
++			"503", "upstream connection terminated", 0, false},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			report := runImageExchange(t, imageExchange{
++				path: "/v1/chat/completions", contentType: "application/json",
++				body: body, status: tc.status, responseDetail: tc.responseDetail,
++				respHeaders: jsonType(), chunks: [][]byte{[]byte(tc.response)},
++			})
++			if report.Get("completed").Bool() != tc.wantCompleted {
++				t.Fatalf("completed does not reflect terminal outcome: %s", report.Raw)
++			}
++			if status := report.Get("status_code"); status.Int() != tc.wantStatus || status.Exists() != (tc.wantStatus != 0) {
++				t.Errorf("status_code does not distinguish local from upstream response: %s", report.Raw)
++			}
++			if report.Get("request_count").Int() != 1 || report.Get("input_token").Int() != 0 || report.Get("output_token").Int() != 0 {
++				t.Errorf("attempt or measured token semantics changed: %s", report.Raw)
++			}
++			if !tc.wantCompleted {
++				assertNoEstimateHints(t, report.Get("request_content_bytes").Int(), report.Get("output_chunk_count").Int(), report.Get("estimated_input_token").Exists(), report.Get("estimated_output_token").Exists())
++			}
++		})
++	}
++}
++
++func assertNoEstimateHints(t *testing.T, bytes, chunks int64, input, output bool) {
++	t.Helper()
++	if bytes != 0 || chunks != 0 || input || output {
++		t.Fatalf("failed response still exposed token estimates: bytes=%d chunks=%d estimated_input=%v estimated_output=%v", bytes, chunks, input, output)
++	}
++}
++
++func TestUsageOutcomeHTTP200WithDeepLinkSSETerminalError(t *testing.T) {
++	report := runImageExchange(t, imageExchange{
++		path: "/v1/chat/completions", contentType: "application/json", status: "200",
++		body:        []byte(`{"model":"m","stream":true,"messages":[{"role":"user","content":"recognizable text"}]}`),
++		respHeaders: sseType(), chunks: [][]byte{
++			[]byte("data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n"),
++			[]byte("data: {\"error\":{\"message\":\"Inference stream interrupted\"}}\n"),
++			[]byte("\n"),
++		},
++	})
++	if report.Get("status_code").Int() != 200 || report.Get("completed").Bool() {
++		t.Fatalf("upstream 200 headers must not hide an SSE terminal error: %s", report.Raw)
++	}
++	assertNoEstimateHints(t, report.Get("request_content_bytes").Int(), report.Get("output_chunk_count").Int(), report.Get("estimated_input_token").Exists(), report.Get("estimated_output_token").Exists())
++}
++
++func TestInterruptedUpstreamHTTP200KeepsPartialEvidence(t *testing.T) {
++	report := runImageExchange(t, imageExchange{
++		path: "/v1/chat/completions", contentType: "application/json", status: "200", abandon: true,
++		body:        []byte(`{"model":"m","stream":true,"messages":[{"role":"user","content":"recognizable partial prompt text"}]}`),
++		respHeaders: sseType(), chunks: [][]byte{[]byte("data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n")},
++	})
++	if report.Get("status_code").Int() != 200 || report.Get("completed").Bool() ||
++		report.Get("request_content_bytes").Int() <= 0 || report.Get("output_chunk_count").Int() <= 0 {
++		t.Fatalf("genuine interrupted upstream 2xx loses partial evidence: %s", report.Raw)
++	}
++}

@@ -1,0 +1,7 @@
+# Token usage outcome review patch
+
+This is an opt-in lab patch for the **separate** GPUStack Higress plugins source at commit `a5c39da0d832fd5263cc28099ec22d7ce24fb657` (package v0.6.0, token-usage 1.5.2). It does not alter this GPUStack tree's runtime or bundled dependencies. Do not install it in a live deployment or backfill previous usage records from this patch.
+
+Apply the patch in the plugins checkout from its root. For the native test suite, use Go 1.24.4 and run `GOWORK=off go test -mod=readonly ./...` from `extensions/gpustack-token-usage`. Build the test module only with `GOWORK=off GOOS=wasip1 GOARCH=wasm go build -mod=readonly -buildmode=c-shared -o plugin.wasm .`, then record its SHA-256. It must be verified behind an isolated gateway before any packaging decision.
+
+The original plugin misreports local reset/error body EOF as completion; explicit SSE terminal errors under already-sent 200 have the same problem. The patch requires observed upstream 2xx and no explicit protocol error for completion; preserves upstream status, attempts and measured tokens; suppresses byte/chunk and local estimation only when the reply never provided qualifying upstream evidence or explicitly rejected the operation. Normal zero-token 2xx stays complete, while a genuine 2xx downstream cancellation retains partial hints without becoming complete. Unknown provider cost is not inferred here.
