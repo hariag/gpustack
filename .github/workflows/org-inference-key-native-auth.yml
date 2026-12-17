@@ -51,6 +51,7 @@ jobs:
           from sqlmodel.ext.asyncio.session import AsyncSession
           
           from gpustack.api.exceptions import register_handlers
+          from gpustack.logging import setup_logging
           from gpustack.routes import openai
           from gpustack.routes.routes import inference_router
           from gpustack.schemas.api_keys import ApiKey, PermissionScope
@@ -77,6 +78,7 @@ jobs:
           
           
           async def main():
+              setup_logging(debug=False)
               port = int(os.environ["TEST_PG_PORT"])
               db = create_async_engine(
                   f"postgresql+asyncpg://fixture:fixture-only@127.0.0.1:{port}/org_inference_fixture"
