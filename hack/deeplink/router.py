@@ -8,6 +8,7 @@ import argparse
 import asyncio
 import ipaddress
 import logging
+import re
 from contextlib import asynccontextmanager, suppress
 from urllib.parse import urlsplit
 
@@ -66,6 +67,51 @@ class RequiredTransferAdapter(VLLMKVTransferAdapter):
         return context
 
 
+_VLLM_EVENT_END = re.compile(rb"\r?\n\r?\n")
+_MAX_VLLM_EVENT_BYTES = 8 * 1024 * 1024
+
+
+def _vllm_done_event(frame: bytes) -> bool:
+    if b"[DONE]" not in frame:
+        return False
+    data = []
+    event = b""
+    for line in frame.split(b"\n"):
+        field, _, value = line.removesuffix(b"\r").partition(b":")
+        value = value.removeprefix(b" ")
+        if field == b"data":
+            data.append(value)
+            if len(data) > 1:
+                return False
+        elif field == b"event":
+            event = value
+    return event in (b"", b"message") and data == [b"[DONE]"]
+
+
+async def _complete_vllm_events(chunks):
+    """Forward complete OpenAI SSE frames without treating clean EOF as success."""
+    pending = bytearray()
+    async for chunk in chunks:
+        # A separator is at most four bytes (CRLF + CRLF).
+        search_from = max(0, len(pending) - 3)
+        pending.extend(chunk)
+        consumed = 0
+        for boundary in _VLLM_EVENT_END.finditer(pending, search_from):
+            if boundary.end() - consumed > _MAX_VLLM_EVENT_BYTES:
+                raise RuntimeError("Worker event exceeded the stream limit")
+            terminal = _vllm_done_event(bytes(pending[consumed : boundary.start()]))
+            yield bytes(pending[consumed : boundary.end()])
+            if terminal:
+                return
+            consumed = boundary.end()
+        del pending[:consumed]
+        if len(pending) > _MAX_VLLM_EVENT_BYTES:
+            raise RuntimeError("Worker event exceeded the stream limit")
+    # Never flush a partial frame: a synthesized error separator must not
+    # accidentally turn an unfinished worker [DONE] into a success event.
+    raise RuntimeError("Worker stream ended before its terminal event")
+
+
 class ManagedVLLMBackend(VLLMBackend):
     def _build_two_stage_executor(self):
         executor = super()._build_two_stage_executor()
@@ -100,8 +146,8 @@ class ManagedVLLMBackend(VLLMBackend):
             ) as response:
                 if response.content_type != "text/event-stream":
                     raise RuntimeError("Worker did not return an event stream")
-                async for chunk in response.content.iter_any():
-                    yield chunk
+                async for frame in _complete_vllm_events(response.content.iter_any()):
+                    yield frame
         except (aiohttp.ClientError, TimeoutError, RuntimeError):
             # Downstream headers have already been sent. Signal failure using
             # an SSE error, never a fake completion or injected success marker.

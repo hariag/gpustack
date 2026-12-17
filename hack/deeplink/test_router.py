@@ -1,13 +1,17 @@
 """Fixture-level checks with the real DLRouter and real local HTTP sockets."""
 
+import asyncio
 import json
 from contextlib import ExitStack, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from time import monotonic, sleep
 
 import pytest
 from fastapi.testclient import TestClient
-from router import create_app, endpoint
+
+import router
+from router import _complete_vllm_events, create_app, endpoint
 
 
 @contextmanager
@@ -38,7 +42,10 @@ def engine(role):
                 }
             if data.get("stream"):
                 self.reply(
-                    b'data: {"id":"stream"}\n\ndata: [DONE]\n\n', "text/event-stream"
+                    state.get(
+                        "stream_body", b'data: {"id":"stream"}\n\ndata: [DONE]\n\n'
+                    ),
+                    "text/event-stream",
                 )
             else:
                 self.reply(json.dumps(result).encode())
@@ -179,3 +186,100 @@ def test_pd_stream_error_is_not_successful_completion():
         assert len(decodes) == 1
         assert b'data: {"error"' in reply.content
         assert b"[DONE]" not in reply.content
+
+
+def test_stream_clean_eof_emits_error_after_complete_frames():
+    prefix = b'data: {"id":"stream"}\n\n'
+    with (
+        engine("P") as (p, _, _),
+        engine("D") as (d, decodes, state),
+        TestClient(create_app("m", prefill=[p], decode=[d])) as client,
+    ):
+        state["stream_body"] = prefix
+        reply = client.post("/v1/chat/completions", json={"model": "m", "stream": True})
+        assert reply.status_code == 200
+        assert len(decodes) == 1
+        assert reply.content.startswith(prefix)
+        assert b'data: {"error"' in reply.content
+        assert b"[DONE]" not in reply.content
+
+
+def test_unterminated_done_is_not_forwarded_before_error():
+    prefix = b'data: {"id":"stream"}\n\n'
+    with (
+        engine("H") as (h, _, state),
+        TestClient(create_app("m", hybrid=[h])) as client,
+    ):
+        state["stream_body"] = prefix + b"data: [DONE]\n"
+        reply = client.post("/v1/completions", json={"model": "m", "stream": True})
+        assert reply.status_code == 200
+        assert reply.content.startswith(prefix)
+        assert b'data: {"error"' in reply.content
+        assert b"[DONE]" not in reply.content
+
+
+@pytest.mark.parametrize("separator", [b"\n", b"\r\n"])
+def test_complete_stream_handles_marker_and_separator_split_at_every_byte(separator):
+
+    partial = b'data: {"id":"stream"}' + separator * 2
+    # Neither a marker within a multi-data frame nor a named error counts.
+    multiline = b"data: [DONE]" + separator + b"data: additional" + separator * 2
+    named_error = b"event: error" + separator + b"data: [DONE]" + separator * 2
+    done = b"data: [DONE]" + separator * 2
+    payload = partial + multiline + named_error + done
+
+    async def fragments():
+        for byte in payload:
+            yield bytes([byte])
+        raise AssertionError("read past the terminal frame")
+
+    async def run():
+        return [part async for part in _complete_vllm_events(fragments())]
+
+    assert asyncio.run(run()) == [partial, multiline, named_error, done]
+
+
+def test_incomplete_event_limit_is_fail_closed(monkeypatch):
+
+    monkeypatch.setattr(router, "_MAX_VLLM_EVENT_BYTES", 32)
+
+    async def fragments():
+        yield b"data: " + b"x" * 25
+        yield b"y" * 8
+
+    async def run():
+        return [part async for part in router._complete_vllm_events(fragments())]
+
+    with pytest.raises(RuntimeError, match="event exceeded"):
+        asyncio.run(run())
+
+
+def test_client_cancellation_is_not_converted_to_success_or_an_sse_event():
+
+    async def fragments():
+        yield b'data: {"id":"stream"}\n\n'
+        raise asyncio.CancelledError()
+
+    async def run():
+        events = _complete_vllm_events(fragments())
+        assert await anext(events) == b'data: {"id":"stream"}\n\n'
+        with pytest.raises(asyncio.CancelledError):
+            await anext(events)
+
+    asyncio.run(run())
+
+
+def test_running_sidecar_fails_closed_after_last_decode_disappears():
+    with (
+        engine("P") as (p, prefills, _),
+        engine("D") as (d, decodes, health),
+        TestClient(create_app("m", prefill=[p], decode=[d])) as client,
+    ):
+        assert client.post("/v1/completions", json={"model": "m"}).json() == {"id": "D"}
+        health["model"] = "unrelated"
+        deadline = monotonic() + 6
+        while client.get("/health").status_code == 200 and monotonic() < deadline:
+            sleep(0.05)
+        assert client.get("/health").status_code == 503
+        assert client.post("/v1/completions", json={"model": "m"}).status_code == 503
+        assert len(prefills) == len(decodes) == 1
