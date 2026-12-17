@@ -219,7 +219,7 @@ def test_gpu_stack_rendered_command_drives_real_sidecar_after_prefill_move(
     import socket
     from contextlib import contextmanager
     from time import monotonic, sleep
-    from urllib.error import URLError
+    from urllib.error import HTTPError, URLError
     from urllib.request import Request, urlopen
 
     python = os.environ.get("DEEPLINK_ROUTER_TEST_PYTHON")
@@ -308,7 +308,39 @@ def test_gpu_stack_rendered_command_drives_real_sidecar_after_prefill_move(
             urlopen(request, timeout=3) as reply,
         ):
             assert json.load(reply) == {"id": "D"}
-        with run(new, decode) as request, urlopen(request, timeout=3) as reply:
-            assert json.load(reply) == {"id": "D"}
-        assert len(old_calls) == len(new_calls) == 1
-        assert len(decodes) == 2
+        with run(new, decode) as request:
+            with urlopen(request, timeout=3) as reply:
+                assert json.load(reply) == {"id": "D"}
+
+            def require_health(expected):
+                health_url = request.full_url.rsplit("/v1/", 1)[0] + "/health"
+                deadline = monotonic() + 12
+                actual = None
+                while monotonic() < deadline:
+                    try:
+                        with urlopen(health_url, timeout=1) as response:
+                            actual = response.status
+                    except HTTPError as error:
+                        actual = error.code
+                        error.close()
+                    if actual == expected:
+                        return
+                    sleep(0.1)
+                pytest.fail(f"Router health: expected {expected}, got {actual}")
+
+            # A running Decode serving the wrong model must be excluded.
+            decode_health["model"] = "unrelated"
+            require_health(503)
+            with pytest.raises(HTTPError) as rejected:
+                urlopen(request, timeout=3)
+            with rejected.value as error:
+                assert error.code == 503
+            assert len(old_calls) == len(new_calls) == 1
+            assert len(decodes) == 2
+
+            decode_health["model"] = VALUES["model_name"]
+            require_health(200)
+            with urlopen(request, timeout=3) as reply:
+                assert json.load(reply) == {"id": "D"}
+        assert len(old_calls) == 1 and len(new_calls) == 2
+        assert len(decodes) == 3
