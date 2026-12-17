@@ -48,9 +48,8 @@ The positional deployment inputs are supplied as arguments:
    and reload after a local-device miss, then compose with PD and
    confirm the transport still runs. Allocate and isolate storage by
    appropriate tenant/model scope; disable this option until the exact
-   tuple passes. [Upstream MACA tracking](https://github.com/LMCache/LMCache/issues/3856)
-   is context, not C500 acceptance for GPUStack or evidence of combined PD
-   and LMCache.
+   tuple passes. Use the verified upstream evidence below to pick the
+   first test tuple; do not turn it into an enabled capability.
 5. Product parity: UI only advertises verified capability tuples. Run
    through model deploy → Playground/API → metrics and trace → delete,
    proving GPU allocation/return, exactly-once intake at the gateway,
@@ -60,3 +59,32 @@ The positional deployment inputs are supplied as arguments:
 The fixture tests run real pinned DLRouter orchestration against local
 HTTP workers. No test in this directory runs a C500 kernel, transfers
 GPU memory, consumes a KV event publisher or accesses LMCache.
+
+## MetaX candidate and independent acceptance
+
+- [llm-d's C500X recipe](https://github.com/llm-d/llm-d/blob/13a04ccf05e5b5b999b697a7bdcc09c77d158036/guides/pd-disaggregation/README.md#metax)
+  uses NIXL's TCP side channel and MACA transports
+  (`UCX_TLS=maca_ipc,maca_copy,tcp`). Keep
+  `kv_load_failure_policy=fail` on the verified engine path. NVIDIA
+  transports from the old trial and RDMA are not prerequisites.
+- [MetaX's successor LMCache report](https://github.com/LMCache/LMCache/issues/4833)
+  records a C500X/MACA/vLLM 0.26.0 combination working with NIXL 1P2D,
+  CPU/disk offload and multi-process scenarios. Its older “pending
+  merge” text is superseded: the MACA self-compile
+  [#4606](https://github.com/LMCache/LMCache/pull/4606) and later
+  detection/Triton fix [#4907](https://github.com/LMCache/LMCache/pull/4907)
+  are both merged. The latter's commit
+  `21a5db10f1fc280fc7a5d59ce2660697669a0e1d` includes the former.
+  Match the actual MACA SDK, vendor torch build and C++ ABI before
+  building a private wheel with `BUILD_WITH_MACA=1`. Check that
+  `lmcache.cuda_ops` loads and exposes the native KV-transfer entry
+  points, rather than trusting a successful package import. If testing
+  multi-process LMCache on this tuple, apply the reported
+  `MACA_MPS_MODE=1` prerequisite and bound the registration wait.
+- Record four results separately: real Decode transfer bytes; real
+  Prefill KV residency and routing outcome; LMCache retrieval after an
+  engine-local miss; all three together through GPUStack. Any
+  incompatibility or no observed bytes/hit means that capability remains
+  off. The upstream runs neither use this pinned DLRouter sidecar nor
+  certify the hardware in the target lab. Do not reuse the vLLM fixtures
+  as evidence for DeepLink's separate LMDeploy bridge.
