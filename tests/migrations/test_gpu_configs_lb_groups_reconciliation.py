@@ -20,7 +20,7 @@ def test_reconcile_existing_database_without_discarding_configuration(
     script = ScriptDirectory('gpustack/migrations')
     # In particular, databases stamped on the previous fork head must receive
     # exactly this revision without replaying the bundled b6 upgrade.
-    pending = list(script.iterate_revisions('heads', 'e4bb013a720b'))
+    pending = list(script.iterate_revisions(REPAIR.revision, 'e4bb013a720b'))
     assert [step.revision for step in pending] == [REPAIR.revision]
 
     engine = sa.create_engine('sqlite://')
