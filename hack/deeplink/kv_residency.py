@@ -6,11 +6,11 @@ deployment, validate the per-worker topic, and serialize calls to this index.
 A score is a routing hint, not an engine hit measurement.
 """
 
+import hmac
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from hashlib import sha256
-import hmac
 from secrets import token_bytes
 from struct import pack
 from time import monotonic, time
@@ -56,8 +56,14 @@ class PrefillKVResidency:
         stale_after: float = 30,
     ) -> None:
         if (
-            not all((scope.tenant, scope.model_generation, scope.renderer_fingerprint,
-                     scope.cache_salt))
+            not all(
+                (
+                    scope.tenant,
+                    scope.model_generation,
+                    scope.renderer_fingerprint,
+                    scope.cache_salt,
+                )
+            )
             or not 0 < block_size <= 4096
             or rank < 0
             or max_blocks <= 0
@@ -103,7 +109,12 @@ class PrefillKVResidency:
         return hmac.digest(self._key, pack(f"!{self._block_size}I", *tokens), sha256)
 
     def apply_frame(
-        self, epoch: str, seq_frame: bytes, payload: bytes, *, max_wire_age: float | None = None
+        self,
+        epoch: str,
+        seq_frame: bytes,
+        payload: bytes,
+        *,
+        max_wire_age: float | None = None,
     ) -> bool:
         """Apply the final two frames of an authenticated vLLM PUB/replay message."""
         if not self._valid or epoch != self._epoch:
@@ -168,11 +179,17 @@ class PrefillKVResidency:
             or type(batch[0]) not in (int, float)
             or type(batch[1]) is not list
             or len(batch[1]) > 1024
-            or sum(len(event.get("token_ids", [])) for event in batch[1]
-                   if type(event) is dict and type(event.get("token_ids")) is list)
+            or sum(
+                len(event.get("token_ids", []))
+                for event in batch[1]
+                if type(event) is dict and type(event.get("token_ids")) is list
+            )
             > _MAX_TOKENS
-            or (len(batch) == 3 and batch[2] is not None
-                and (type(batch[2]) is not int or batch[2] != self._rank))
+            or (
+                len(batch) == 3
+                and batch[2] is not None
+                and (type(batch[2]) is not int or batch[2] != self._rank)
+            )
             or (self._rank != 0 and (len(batch) == 2 or batch[2] is None))
         ):
             self.invalidate()
@@ -211,26 +228,46 @@ class PrefillKVResidency:
             for value in hashes:
                 self._forget(value)
             return True
+        return self._store_event(event, hashes, medium)
+
+    def _store_event(self, event: dict, hashes: list[Hash], medium: str | None) -> bool:
         if medium != "GPU" or event.get("locality") not in (None, "LOCAL"):
             return True
-        if (event.get("group_idx") not in (None, 0)
-                or event.get("kv_cache_spec_sliding_window") is not None
-                or event.get("kv_cache_spec_kind") not in (None, "FullAttentionSpec", "full_attention")
-                or event.get("lora_id") is not None
-                or event.get("lora_name") is not None):
+        if (
+            event.get("group_idx") not in (None, 0)
+            or event.get("kv_cache_spec_sliding_window") is not None
+            or event.get("kv_cache_spec_kind")
+            not in (None, "FullAttentionSpec", "full_attention")
+            or event.get("lora_id") is not None
+            or event.get("lora_name") is not None
+        ):
             return True
         size = event.get("block_size")
         tokens = event.get("token_ids")
         parent = event.get("parent_block_hash")
         extra = event.get("extra_keys")
         if (
-            type(size) is not int or size != self._block_size
-            or type(tokens) is not list or not _tokens_ok(tokens)
+            type(size) is not int
+            or size != self._block_size
+            or type(tokens) is not list
+            or not _tokens_ok(tokens)
             or len(tokens) != len(hashes) * self._block_size
             or (parent is not None and not _is_hash(parent))
-            or (extra is not None and (type(extra) is not list or len(extra) != len(hashes)))
+            or (
+                extra is not None
+                and (type(extra) is not list or len(extra) != len(hashes))
+            )
         ):
             return False
+        return self._store_blocks(hashes, parent, tokens, extra)
+
+    def _store_blocks(
+        self,
+        hashes: list[Hash],
+        parent: Hash | None,
+        tokens: list[int],
+        extra: list | None,
+    ) -> bool:
         for i, value in enumerate(hashes):
             keys = extra[i] if extra is not None else None
             if parent is None:
@@ -245,11 +282,12 @@ class PrefillKVResidency:
             if parent is not None and parent not in self._by_hash:
                 return True
             lo = i * self._block_size
-            edge = (parent, self._digest(tokens[lo:lo + self._block_size]))
+            edge = (parent, self._digest(tokens[lo : lo + self._block_size]))
             other_hash = self._by_edge.get(edge)
             other_edge = self._by_hash.get(value)
-            if ((other_hash is not None and other_hash != value)
-                    or (other_edge is not None and other_edge != edge)):
+            if (other_hash is not None and other_hash != value) or (
+                other_edge is not None and other_edge != edge
+            ):
                 return False
             self._by_edge[edge] = value
             self._by_hash[value] = edge
@@ -272,7 +310,9 @@ class PrefillKVResidency:
         size = self._block_size
         # vLLM needs at least one token to produce logits even on a full hit.
         for lo in range(0, max(len(canonical_ids) - size, 0), size):
-            parent = self._by_edge.get((parent, self._digest(canonical_ids[lo:lo + size])))
+            parent = self._by_edge.get(
+                (parent, self._digest(canonical_ids[lo : lo + size]))
+            )
             if parent is None:
                 return lo
         return max((len(canonical_ids) - 1) // size, 0) * size

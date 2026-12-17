@@ -24,16 +24,18 @@ def warm_feed():
         0,
         [
             1.0,
-            [{
-                "type": "BlockStored",
-                "block_hashes": [11, 22],
-                "parent_block_hash": None,
-                "token_ids": list(IDS[:4]),
-                "block_size": 2,
-                "medium": "GPU",
-                "group_idx": 0,
-                "extra_keys": [[SCOPE.cache_salt], None],
-            }],
+            [
+                {
+                    "type": "BlockStored",
+                    "block_hashes": [11, 22],
+                    "parent_block_hash": None,
+                    "token_ids": list(IDS[:4]),
+                    "block_size": 2,
+                    "medium": "GPU",
+                    "group_idx": 0,
+                    "extra_keys": [[SCOPE.cache_salt], None],
+                }
+            ],
             0,
         ],
     )
@@ -52,7 +54,7 @@ def test_prefill_only_affinity_and_default_rr_are_distinct():
         p2, calls2, _ = stack.enter_context(engine("P"))
         d1, dcalls1, _ = stack.enter_context(engine("D"))
         d2, dcalls2, _ = stack.enter_context(engine("D"))
-        conf = dict(prefill=[p1, p2], decode=[d1, d2])
+        conf = {"prefill": [p1, p2], "decode": [d1, d2]}
         with TestClient(create_app("m", **conf)) as client:
             for _ in range(4):
                 assert client.post(PATH, json=PROMPT).json() == {"id": "D"}
@@ -92,11 +94,18 @@ def test_missing_invalid_stale_or_unsupported_hints_fall_back():
         d, _, _ = stack.enter_context(engine("D"))
         with patch("kv_residency.monotonic", return_value=10):
             policy = PrefillRouting(SCOPE, renderer, {p2: warm_feed()})
-        with TestClient(create_app("m", prefill=[p1, p2], decode=[d],
-                                   prefill_routing=policy)) as client:
+        with TestClient(
+            create_app("m", prefill=[p1, p2], decode=[d], prefill_routing=policy)
+        ) as client:
             for prompt in ("no evidence", "wrong renderer"):
-                assert client.post(PATH, json={**PROMPT, "prompt": prompt}).status_code == 200
-            assert client.post(PATH, json={**PROMPT, "cache_salt": "caller"}).status_code == 200
+                assert (
+                    client.post(PATH, json={**PROMPT, "prompt": prompt}).status_code
+                    == 200
+                )
+            assert (
+                client.post(PATH, json={**PROMPT, "cache_salt": "caller"}).status_code
+                == 200
+            )
             with patch("kv_residency.monotonic", return_value=40):
                 assert client.post(PATH, json=PROMPT).status_code == 200
         assert len(calls1) == len(calls2) == 2
@@ -115,10 +124,13 @@ def test_timeout_keeps_request_and_cancellation_is_reaped():
                 await stop.wait()
                 released.set()
 
-        policy = PrefillRouting(SCOPE, noncooperative, {}, render_timeout=0.01,
-                                max_pending_renders=1)
+        policy = PrefillRouting(
+            SCOPE, noncooperative, {}, render_timeout=0.01, max_pending_renders=1
+        )
         try:
-            request, canonical = await asyncio.wait_for(policy.prepare(PATH, PROMPT), 0.2)
+            request, canonical = await asyncio.wait_for(
+                policy.prepare(PATH, PROMPT), 0.2
+            )
             assert request is PROMPT and canonical is None
             request, canonical = await policy.prepare(PATH, PROMPT)
             assert request is PROMPT and canonical is None
@@ -138,7 +150,8 @@ def test_warm_prefill_failure_still_never_dispatches_decode():
         d, decode, _ = stack.enter_context(engine("D"))
         state["transfer"] = False
         policy = PrefillRouting(SCOPE, render, {p2: warm_feed()})
-        with TestClient(create_app("m", prefill=[p1, p2], decode=[d],
-                                   prefill_routing=policy)) as client:
+        with TestClient(
+            create_app("m", prefill=[p1, p2], decode=[d], prefill_routing=policy)
+        ) as client:
             assert client.post(PATH, json=PROMPT).status_code == 502
         assert len(warm) == 1 and not cold and not decode

@@ -7,6 +7,7 @@ an internal canonical renderer and authenticated, per-Prefill residency feeds.
 
 import asyncio
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Protocol
@@ -31,8 +32,10 @@ class CanonicalRenderer(Protocol):
 
 
 def _eligible(path: str, data: dict) -> bool:
-    if any(type(data[key]) not in (str, bool, int, float, type(None))
-           for key in data.keys() & _COMMON):
+    if any(
+        type(data[key]) not in (str, bool, int, float, type(None))
+        for key in data.keys() & _COMMON
+    ):
         return False
     if path == "/v1/completions":
         prompt = data.get("prompt")
@@ -103,17 +106,21 @@ class PrefillRouting:
         self._pending.add(task)
         task.add_done_callback(self._render_finished)
         try:
-            done, _ = await asyncio.wait({task}, timeout=self._timeout)
-            if not done or task.cancelled():
-                return None
-            return task.result()
-        except Exception:
+            # Isolate failures in the optional renderer; caller cancellation
+            # is a BaseException and must not be swallowed here.
+            with suppress(Exception):
+                done, _ = await asyncio.wait({task}, timeout=self._timeout)
+                if not done or task.cancelled():
+                    return None
+                return task.result()
             return None
         finally:
             if not task.done():
                 task.cancel()
 
-    async def prepare(self, path: str, data: dict) -> tuple[dict, CanonicalPrompt | None]:
+    async def prepare(
+        self, path: str, data: dict
+    ) -> tuple[dict, CanonicalPrompt | None]:
         """Only render authorized basic text; never consume client route metadata."""
         if not _eligible(path, data):
             return data, None
@@ -122,7 +129,9 @@ class PrefillRouting:
         # admission guarantees no user-controlled nested fields besides messages.
         render_payload = request.copy()
         if "messages" in request:
-            render_payload["messages"] = [message.copy() for message in request["messages"]]
+            render_payload["messages"] = [
+                message.copy() for message in request["messages"]
+            ]
         result = await self._render(path, render_payload)
         if (
             type(result) is not CanonicalPrompt

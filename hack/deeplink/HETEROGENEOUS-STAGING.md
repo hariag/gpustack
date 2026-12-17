@@ -34,3 +34,24 @@ is added. Existing homogeneous PD deployments are unchanged.
    prefix hits against round-robin. Independently verify LMCache store/retrieve
    counters, then validate its combination with NIXL. Do not infer either
    result from same-host C500 PD or standalone LMCache.
+
+## Internal artifact review helper
+
+`gpustack.server.pd.deeplink_artifacts.review_role_artifacts` is a pure
+review projection, not called by routes, the scheduler or the worker.
+The allowlist is empty by default and contains no actual C500 registry entry.
+A lab-reported OCI config ID cannot be substituted for a registry-verified
+child-manifest reference. Plain and LMCache-composed reviews are separate,
+each tied to the digest of the full role profile. The Decode image must have
+a reviewed correction: an immutable derived image or an immutable managed
+overlay. The review also binds effective loaded library bytes and, for
+composed Prefill, the layout-adapter digest.
+
+For caller-supplied facts, the helper checks matching compatibility digests,
+a five-minute observation window, current worker generation and disjoint
+workers. Future caller code must authenticate facts, obtain the current
+generation from the authoritative worker store, and verify successful
+cross-host inference receipts independently. Fixture facts are not evidence.
+The only output is a review projection using native `PDImageArtifact` with
+a digest-pinned pull reference, plus overlay and worker identity metadata; it
+does not create a deployment plan, set a feature flag or issue a token.
