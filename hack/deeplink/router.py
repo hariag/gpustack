@@ -355,7 +355,7 @@ def create_app(
     async def inference(request: Request):
         try:
             data = await request.json()
-        except (ValueError, UnicodeError):
+        except ValueError:
             return _error("Invalid JSON request", 400)
         if not isinstance(data, dict) or not isinstance(
             data.get("stream", False), bool

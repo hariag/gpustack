@@ -338,7 +338,6 @@ def main() -> None:
         TypeError,
         ValueError,
         httpx.HTTPError,
-        TimeoutError,
         RuntimeError,
     ) as exc:
         # Report categories only; no prompts, tokens, cache salts or service bodies.
