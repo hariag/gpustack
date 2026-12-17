@@ -1,0 +1,224 @@
+name: Isolated GPUStack paired browser review
+on:
+  push:
+    branches: ['review/upstream-pair-20261218']
+    paths: ['.github/workflows/review-upstream-pair-browser-20261218.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: pair_browser
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture-only
+        ports: ['5432/tcp']
+        options: >-
+          --health-cmd "pg_isready -U fixture -d pair_browser"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b541c11a19f5823a4f841ad72d658cb56b68c72b
+          path: backend
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: hariag/gpustack-ui
+          ref: 2e3a2ee89a6fab35396b8a29a13273a6991ff6a3
+          path: ui
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '9.3.0'
+          run_install: false
+      - name: Verify exact final drafts and build the paired frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C backend rev-parse HEAD HEAD^{tree} | paste -sd ' ')" = "b541c11a19f5823a4f841ad72d658cb56b68c72b 60283e218f126d74419e0ce538c0b2c6557aecd0"
+          test "$(git -C ui rev-parse HEAD HEAD^{tree} | paste -sd ' ')" = "2e3a2ee89a6fab35396b8a29a13273a6991ff6a3 843915e6189da99c1c34e0ef3b78a7952bb63e49"
+          cd ui
+          CI=true pnpm install --frozen-lockfile
+          pnpm build
+          test -f dist/index.html
+      - name: Install native backend dependencies and pinned Chromium controller
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd backend
+          DEPS_ONLY=true bash hack/install.sh
+          mkdir -p gpustack/ui/{css,js,static}
+          cp -a ../ui/dist/. gpustack/ui/
+          python -m venv "$RUNNER_TEMP/pair-browser-venv"
+          "$RUNNER_TEMP/pair-browser-venv/bin/pip" install "playwright==1.56.0"
+          "$RUNNER_TEMP/pair-browser-venv/bin/playwright" install chromium
+      - name: Exercise native authenticated app and same-page chart clearance
+        env:
+          FIXTURE_PG_PORT: ${{ job.services.postgres.ports[5432] }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export FIXTURE_LOGIN_PASSWORD="$(python -c 'from secrets import token_hex; print(token_hex(24))')"
+          echo "::add-mask::$FIXTURE_LOGIN_PASSWORD"
+          export FIXTURE_DATA_DIR="$RUNNER_TEMP/pair-only"
+          mkdir -p "$FIXTURE_DATA_DIR"
+          cat > "$RUNNER_TEMP/pair_server.py" <<'PY'
+          import asyncio
+          import os
+          from pathlib import Path
+          from secrets import token_hex
+          from alembic import command
+          from alembic.config import Config as AlembicConfig
+          from aiohttp import web
+          import uvicorn
+          import gpustack
+          from gpustack.config.config import Config, set_global_config
+          from gpustack.logging import setup_logging
+          from gpustack.schemas.clusters import Cluster, ClusterStateEnum
+          from gpustack.schemas.principals import Principal, PrincipalType, init_platform_principal_id, init_authenticated_principal_id
+          from gpustack.schemas.workers import Worker, WorkerStateEnum
+          from gpustack.server.app import create_app
+          from gpustack.server.db import async_session
+          from gpustack.server.init_db import init_db
+          from gpustack.server.passwords import set_password
+          
+          A, B, CLUSTER, WORKER = 4201, 4202, 5001, 6001
+          URL = f"postgresql://fixture:fixture-only@127.0.0.1:{int(os.environ['FIXTURE_PG_PORT'])}/pair_browser"
+          PORT, PROM_PORT = 18760, 18761
+          
+          async def metric_fixture(request):
+              params = request.query if request.method == "GET" else await request.post()
+              q = params.get("query", "")
+              end = float(params.get("end", "0"))
+              end = end or float(params.get("time", "0"))
+              matches = all(item in q for item in (f'worker_id="{WORKER}"', 'worker_uuid="pair-browser-worker"', f'owner_principal_id="{A}"'))
+              is_range = request.path.endswith("/query_range")
+              rows = []
+              if matches and "worker_host_cpu_utilization_percent" in q and end > 0:
+                  val = "41" if q.startswith("max(") else "37"
+                  rows = [{"metric": {}, "values": [[end - 60, val], [end, val]]}] if is_range else [{"metric": {}, "value": [end, val]}]
+              return web.json_response({"status": "success", "data": {"resultType": "matrix" if is_range else "vector", "result": rows}})
+          
+          async def main():
+              await init_db(URL)
+              async with async_session() as s:
+                  user = Principal(id=4101, name="pair-browser-admin", kind=PrincipalType.USER, is_admin=True)
+                  s.add_all([user, Principal(id=A, name="pair-browser-a", kind=PrincipalType.ORG),
+                             Principal(id=B, name="pair-browser-b", kind=PrincipalType.ORG)])
+                  await s.flush()
+                  await set_password(s, user.id, os.environ["FIXTURE_LOGIN_PASSWORD"], auto_commit=False)
+                  s.add(Cluster(id=CLUSTER, name="pair-browser-cluster-a", owner_principal_id=A, state=ClusterStateEnum.READY))
+                  await s.flush()
+                  s.add(Worker(id=WORKER, cluster_id=CLUSTER, owner_principal_id=A, name="pair-browser-worker",
+                               hostname="pair-browser-worker", ip="192.0.2.1", ifname="eth0", port=10150,
+                               worker_uuid="pair-browser-worker", status=None, state=WorkerStateEnum.READY))
+                  await s.commit()
+                  await init_platform_principal_id(s)
+                  await init_authenticated_principal_id(s)
+              source = web.Application()
+              source.router.add_route("*", "/api/v1/{query}", metric_fixture)
+              fixture_runner = web.AppRunner(source)
+              await fixture_runner.setup()
+              await web.TCPSite(fixture_runner, "127.0.0.1", PROM_PORT).start()
+              cfg = set_global_config(Config(
+                  data_dir=os.environ["FIXTURE_DATA_DIR"], database_url=URL, api_port=PORT,
+                  gateway_mode="disabled", enable_worker=False, disable_metrics=True,
+                  disable_builtin_observability=True, disable_update_check=True, disable_tracing=True,
+                  disable_openapi_docs=True, disable_usage_ingest=True,
+                  prometheus_url=f"http://127.0.0.1:{PROM_PORT}", jwt_secret_key=token_hex(32),
+              ))
+              app = create_app(cfg)
+              print("PAIR_NATIVE_BROWSER_FIXTURE_DB_AND_APP_READY", flush=True)
+              try:
+                  await uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, access_log=False)).serve()
+              finally:
+                  await fixture_runner.cleanup()
+          
+          if __name__ == "__main__":
+              setup_logging(debug=False)
+              migration = AlembicConfig()
+              migration.set_main_option("script_location", str(Path(gpustack.__file__).parent / "migrations"))
+              migration.set_main_option("sqlalchemy.url", URL)
+              command.upgrade(migration, "head")
+              asyncio.run(main())
+          PY
+          cat > "$RUNNER_TEMP/pair_browser.py" <<'PY'
+          import os
+          from urllib.parse import urlsplit
+          from playwright.sync_api import sync_playwright, expect
+          
+          BASE = "http://127.0.0.1:18760"
+          DETAIL = "/v2/clusters/5001"
+          METRICS = DETAIL + "/metrics"
+          A = {"X-Organization-Id": "4201", "Accept-Language": "en-US"}
+          B = {"X-Organization-Id": "4202", "Accept-Language": "en-US"}
+          
+          def expected_response(r, path, status):
+              return urlsplit(r.url).path == path and r.status == status
+          
+          with sync_playwright() as driver:
+              chrome = driver.chromium.launch(headless=True)
+              ctx = chrome.new_context(extra_http_headers=A, locale="en-US")
+              login = ctx.request.post(BASE + "/auth/login", form={
+                  "username": "pair-browser-admin", "password": os.environ["FIXTURE_LOGIN_PASSWORD"]
+              })
+              assert login.ok, f"isolated native login failed ({login.status})"
+              def loopback(route):
+                  if urlsplit(route.request.url).netloc == "127.0.0.1:18760":
+                      route.continue_()
+                  else:
+                      route.abort()
+              ctx.route("**/*", loopback)
+              page = ctx.new_page()
+              page.bring_to_front()
+              page.add_init_script("window.__isolatedPairPageInstance = Math.random().toString();")
+              with page.expect_response(lambda r: expected_response(r, METRICS, 200), timeout=30000) as initial:
+                  page.goto(BASE + "/#/resources/clusters/detail?id=5001&tab=monitoring", wait_until="domcontentloaded")
+              payload = initial.value.json()
+              assert payload["cluster_id"] == 5001 and payload["available"] is True
+              assert payload["worker_count"] == 1 and payload["gpu_count"] == 0
+              cpu = payload["metrics"]["host_cpu"]
+              assert cpu["status"] == "available" and any(x["value"] == 37 for x in cpu["summaries"])
+              panel = page.locator("[data-model-monitor-layout]")
+              expect(page.get_by_role("heading", name="pair-browser-cluster-a")).to_be_visible(timeout=15000)
+              expect(panel.locator("canvas").first).to_be_visible(timeout=15000)
+              instance = page.evaluate("window.__isolatedPairPageInstance")
+              assert page.evaluate("!document.hidden")
+              # Vanilla fork delegates tenant controls to host extensions. Set this
+              # legitimate scope header via the test browser context without patching
+              # the product or replacing any HTTP response; keep the same page instance.
+              ctx.set_extra_http_headers(B)
+              denied = ctx.request.get(BASE + METRICS, headers=B)
+              assert denied.status == 404 and "host_cpu" not in denied.text()
+              denied.dispose()
+              page.wait_for_event("response", predicate=lambda r: expected_response(r, DETAIL, 404), timeout=85000)
+              assert page.evaluate("window.__isolatedPairPageInstance") == instance
+              expect(panel).to_have_count(0, timeout=10000)
+              expect(page.get_by_role("heading", name="pair-browser-cluster-a")).to_have_count(0, timeout=10000)
+              print("PAIR_BROWSER_REAL_NATIVE_404_CLEARED_CHARTS", flush=True)
+              ctx.close()
+              chrome.close()
+          PY
+          cd backend
+          export PYTHONPATH="$PWD"
+          uv run --no-sync python "$RUNNER_TEMP/pair_server.py" > "$RUNNER_TEMP/pair-server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; tail -60 "$RUNNER_TEMP/pair-server.log"' EXIT
+          for retry in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:18760/ >/dev/null; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then exit 1; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18760/ >/dev/null
+          timeout 150 "$RUNNER_TEMP/pair-browser-venv/bin/python" "$RUNNER_TEMP/pair_browser.py"
