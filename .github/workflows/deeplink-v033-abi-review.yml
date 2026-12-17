@@ -1,0 +1,74 @@
+name: DeepLink vLLM 0.33 offline ABI review
+on:
+  push:
+    branches: ["review/deeplink-v033-abi-20261218"]
+    paths: [".github/workflows/deeplink-v033-abi-review.yml"]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b1fd02867a590e43449090ee6c3db6be2aaf9243
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check fail-closed offline compatibility cases
+        run: |
+          test "$(git rev-parse HEAD)" = "b1fd02867a590e43449090ee6c3db6be2aaf9243"
+          PYTHONPATH=hack/deeplink python - <<'PY'
+          from dataclasses import replace
+          from datetime import datetime, timedelta, UTC
+          from v033_abi_review import RoleObservation, WireABI, review_directional_signature
+
+          now = datetime(2026, 12, 18, 4, 20, tzinfo=UTC)
+          def digest(ch):
+              return "sha256:" + ch * 64
+
+          abi = WireABI("0.33.0", "NixlConnector", 15, "1.5.0", "LBNHC",
+                        "TRITON_ATTN", "float16", "float16", 1, 16, 8, 128,
+                        digest("1"), digest("2"), False)
+          p = RoleObservation("prefill", "BW150", 1, 2, now,
+                              digest("3"), digest("4"), digest("5"), abi)
+          d = RoleObservation("decode", "RTX PRO 6000D", 2, 5, now,
+                              digest("6"), digest("7"), digest("8"), abi)
+          gens = {1: 2, 2: 5}
+          def check(prefill, decode):
+              return review_directional_signature(
+                  prefill, decode, active_generations=gens, now=now)
+          valid = check(p, d)
+          assert valid.startswith("sha256:") and len(valid) == 71
+          assert check(p, replace(d, effective_build_digest=digest("9"))) == valid
+          assert check(replace(p, abi=replace(abi, block_size=32)),
+                       replace(d, abi=replace(abi, block_size=32))) != valid
+
+          bad = [
+            (d, p), (p, replace(d, device="C500")), (p, replace(d, generation=4)),
+            (p, replace(d, worker_id=1, generation=2)),
+            (p, replace(d, measured_at=now - timedelta(seconds=301))),
+            (p, replace(d, measured_at=now + timedelta(seconds=1))),
+            (p, replace(d, measured_at=now.replace(tzinfo=None))),
+            (p, replace(d, oci_manifest_digest="image:latest")),
+            (p, replace(d, loaded_transport_digest="")),
+          ]
+          for key, value in {
+              "vllm": "0.30.0", "connector": "Mooncake", "protocol": 11,
+              "nixl": "1.3.0", "layout": "LBHNC", "attention": "FLASH_ATTN",
+              "block_size": 32, "kv_heads": 4, "head_size": 64,
+              "model_digest": digest("f"), "tokenizer_digest": digest("e"),
+              "dtype": "bfloat16", "kv_dtype": "fp8", "tensor_parallel": True,
+              "hybrid_manager": True,
+          }.items():
+              bad.append((p, replace(d, abi=replace(abi, **{key: value}))))
+          for index, (pf, de) in enumerate(bad):
+              try:
+                  check(pf, de)
+              except ValueError:
+                  continue
+              raise AssertionError(f"unsafe compatibility case #{index} accepted")
+          print(f"DEEPLINK_V033_OFFLINE_ABI_OK {len(bad)} rejected; no hardware evidence")
+          PY
