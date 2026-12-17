@@ -59,6 +59,7 @@ from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector 
 )
 from gpustack.policies.omni_profiles import (
     declared_omni_arguments,
+    parse_explicit_omni_parallelism,
     should_skip_auto_omni_tp,
 )
 from gpustack.policies.utils import (
@@ -1401,16 +1402,16 @@ def build_candidate_selector(
             backend_family=family,
             families_by_owner=families_by_owner,
         )
+    if family == BackendEnum.VLLM and is_omni_model(model, backend_family=family):
+        return VLLMOmniResourceFitSelector(
+            config,
+            model,
+            model_instances,
+            resource_view=resource_view,
+            backend_family=family,
+            families_by_owner=families_by_owner,
+        )
     if model.backend and family == BackendEnum.VLLM:
-        if is_omni_model(model, backend_family=family):
-            return VLLMOmniResourceFitSelector(
-                config,
-                model,
-                model_instances,
-                resource_view=resource_view,
-                backend_family=family,
-                families_by_owner=families_by_owner,
-            )
         return VLLMResourceFitSelector(
             config,
             model,
@@ -2550,7 +2551,23 @@ def model_gpus_per_replica(
             return max(1, len(selector.gpu_ids) // replicas)
         return None
     if not should_skip_gpu_count_check(model, backend_family=family):
-        width = _backend_world_size(model, family)
+        if is_vllm_omni:
+            width, _, _ = parse_explicit_omni_parallelism(
+                declared_omni_arguments(model)
+            )
+            if (
+                width
+                and width > 0
+                and selector
+                and selector.gpu_ids
+                and (model.replicas or 1) == 1
+            ):
+                # Cap inferred width to the selected pool for single-replica
+                # manual selection so pre-validation admits it and the selector
+                # can emit an overcommit=True warning instead of blocking.
+                width = min(width, len(selector.gpu_ids))
+        else:
+            width = _backend_world_size(model, family)
         if width and width > 0:
             return width
     if selector and selector.gpu_ids:
