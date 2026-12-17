@@ -1,11 +1,10 @@
 """Focused tests for the experimental vLLM KV residency hint."""
 
-from dataclasses import replace
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
 import msgpack
-
 from kv_residency import KVScope, PrefillKVResidency, choose_prefill
 
 SCOPE = KVScope("tenant-a", "model-r1", "render-r1", "server-bound-salt")
@@ -39,9 +38,7 @@ class KVResidencyTest(unittest.TestCase):
 
     def test_positive_longest_prefix(self):
         self.assertTrue(self.index.apply("p1-1", 10, batch(event())))
-        self.assertTrue(
-            self.index.apply("p1-1", 11, batch(event([33], 22, [30, 31])))
-        )
+        self.assertTrue(self.index.apply("p1-1", 11, batch(event([33], 22, [30, 31]))))
         self.assertEqual(self.index.score(SCOPE, IDS), 6)
         self.assertEqual(self.index.score(SCOPE, [10, 11, 20, 21, 30, 12, 99]), 4)
         self.assertEqual(self.index.score(SCOPE, IDS[:6]), 4)
@@ -76,7 +73,9 @@ class KVResidencyTest(unittest.TestCase):
 
     def test_gapped_and_duplicate_sequences(self):
         self.assertTrue(self.index.apply("p1-1", 1, batch(event())))
-        self.assertFalse(self.index.apply("p1-1", 1, batch({"type": "AllBlocksCleared"})))
+        self.assertFalse(
+            self.index.apply("p1-1", 1, batch({"type": "AllBlocksCleared"}))
+        )
         self.assertEqual(self.index.score(SCOPE, IDS), 4)
         self.assertFalse(self.index.apply("p1-1", 3, batch(event())))
         self.assertFalse(self.index.apply("p1-1", 2, batch(event())))
@@ -97,9 +96,16 @@ class KVResidencyTest(unittest.TestCase):
 
     def test_mixed_scope_never_scores(self):
         self.index.apply("p1-1", 0, batch(event()))
-        for field in ("tenant", "model_generation", "renderer_fingerprint", "cache_salt"):
+        for field in (
+            "tenant",
+            "model_generation",
+            "renderer_fingerprint",
+            "cache_salt",
+        ):
             with self.subTest(field=field):
-                self.assertEqual(self.index.score(replace(SCOPE, **{field: "other"}), IDS), 0)
+                self.assertEqual(
+                    self.index.score(replace(SCOPE, **{field: "other"}), IDS), 0
+                )
 
     def test_unsupported_scope_or_tier_advertises_no_hits(self):
         cases = [
@@ -120,19 +126,28 @@ class KVResidencyTest(unittest.TestCase):
 
     def test_removal_clear_and_parent_chain(self):
         self.index.apply("p1-1", 1, batch(event()))
-        self.index.apply("p1-1", 2, batch({"type": "BlockRemoved", "medium": "CPU",
-                                             "block_hashes": [11]}))
+        self.index.apply(
+            "p1-1",
+            2,
+            batch({"type": "BlockRemoved", "medium": "CPU", "block_hashes": [11]}),
+        )
         self.assertEqual(self.index.score(SCOPE, IDS), 4)
-        self.index.apply("p1-1", 3, batch({"type": "BlockRemoved", "medium": "GPU",
-                                             "block_hashes": [11]}))
+        self.index.apply(
+            "p1-1",
+            3,
+            batch({"type": "BlockRemoved", "medium": "GPU", "block_hashes": [11]}),
+        )
         self.assertEqual(self.index.score(SCOPE, IDS), 0)
         self.index.apply("p1-1", 4, batch(event(), {"type": "AllBlocksCleared"}))
         self.assertEqual(self.index.score(SCOPE, IDS), 0)
 
     def test_unregistered_parent_cannot_create_hit(self):
         self.index.apply("p1-1", 1, batch(event([22], 11, [20, 21])))
-        self.index.apply("p1-1", 2, batch(event([11], tokens=[10, 11],
-                                               extra_keys=[[SCOPE.cache_salt]])))
+        self.index.apply(
+            "p1-1",
+            2,
+            batch(event([11], tokens=[10, 11], extra_keys=[[SCOPE.cache_salt]])),
+        )
         self.assertEqual(self.index.score(SCOPE, IDS), 2)
 
     def test_bound_prevents_dangling_prefix_scores(self):
@@ -151,7 +166,9 @@ class KVResidencyTest(unittest.TestCase):
 
     def test_hash_collision_or_impossible_lineage_invalidates(self):
         self.index.apply("p1-1", 1, batch(event()))
-        self.assertFalse(self.index.apply("p1-1", 2, batch(event(tokens=[99, 11, 20, 21]))))
+        self.assertFalse(
+            self.index.apply("p1-1", 2, batch(event(tokens=[99, 11, 20, 21])))
+        )
         self.assertEqual(self.index.score(SCOPE, IDS), 0)
 
     def test_msgpack_pub_frame_shape_and_invalid_payload(self):
@@ -159,7 +176,9 @@ class KVResidencyTest(unittest.TestCase):
         payload = msgpack.packb(batch(event()), use_bin_type=True)
         self.assertTrue(self.index.apply_frame("p1-1", seq, payload))
         self.assertEqual(self.index.score(SCOPE, IDS), 4)
-        self.assertFalse(self.index.apply_frame("p1-1", (8).to_bytes(8, "big"), b"\xc1"))
+        self.assertFalse(
+            self.index.apply_frame("p1-1", (8).to_bytes(8, "big"), b"\xc1")
+        )
         self.assertEqual(self.index.score(SCOPE, IDS), 0)
 
     def test_vllm_v030_full_attention_real_shaped_msgpack(self):
@@ -181,16 +200,27 @@ class KVResidencyTest(unittest.TestCase):
 
     def test_v030_does_not_generalize_to_unsupported_layouts(self):
         cases = [
-            {"kv_cache_spec_kind": name} for name in (
-                "mla_attention", "sliding_window", "sliding_window_mla",
-                "chunked_local_attention", "sink_full_attention", "mamba",
+            {"kv_cache_spec_kind": name}
+            for name in (
+                "mla_attention",
+                "sliding_window",
+                "sliding_window_mla",
+                "chunked_local_attention",
+                "sink_full_attention",
+                "mamba",
                 "unknown",
             )
         ] + [
-            {"kv_cache_spec_kind": "full_attention", "kv_cache_spec_sliding_window": 128},
+            {
+                "kv_cache_spec_kind": "full_attention",
+                "kv_cache_spec_sliding_window": 128,
+            },
             {"kv_cache_spec_kind": "full_attention", "group_idx": 1},
             {"kv_cache_spec_kind": "full_attention", "lora_id": 7},
-            {"kv_cache_spec_kind": "full_attention", "extra_keys": [["foreign-salt"], None]},
+            {
+                "kv_cache_spec_kind": "full_attention",
+                "extra_keys": [["foreign-salt"], None],
+            },
         ]
         for seq, changes in enumerate(cases):
             with self.subTest(changes=changes):
@@ -198,9 +228,9 @@ class KVResidencyTest(unittest.TestCase):
                 self.assertEqual(self.index.score(SCOPE, IDS), 0)
 
     def test_bytes_hash_and_default_rank(self):
-        self.assertTrue(self.index.apply(
-            "p1-1", 0, [1.0, [event([b"a" * 32, b"b" * 32])]]
-        ))
+        self.assertTrue(
+            self.index.apply("p1-1", 0, [1.0, [event([b"a" * 32, b"b" * 32])]])
+        )
         self.assertEqual(self.index.score(SCOPE, IDS), 4)
 
 

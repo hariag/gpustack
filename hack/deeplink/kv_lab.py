@@ -16,11 +16,10 @@ import httpx
 import zmq
 import zmq.asyncio
 from dlrouter.constants import EngineRole
-from zmq.utils.monitor import parse_monitor_message
-
 from kv_residency import KVScope, PrefillKVResidency, _tokens_ok
 from kv_routing import CanonicalPrompt, PrefillRouting
 from router import create_app, endpoint
+from zmq.utils.monitor import parse_monitor_message
 
 _CHAT = "/v1/chat/completions"
 _TOPIC = re.compile(r"[A-Za-z0-9._-]{8,100}\Z")
@@ -70,13 +69,18 @@ class LoopbackRenderer:
         if path != _CHAT:
             return None
         async with self._client.stream(
-            "POST", self._url, json=payload, headers={"Accept-Encoding": "identity"},
+            "POST",
+            self._url,
+            json=payload,
+            headers={"Accept-Encoding": "identity"},
             follow_redirects=False,
         ) as response:
             if (
                 response.status_code != 200
                 or response.headers.get("content-encoding", "identity") != "identity"
-                or not response.headers.get("content-type", "").startswith("application/json")
+                or not response.headers.get("content-type", "").startswith(
+                    "application/json"
+                )
             ):
                 return None
             raw = bytearray()
@@ -97,7 +101,9 @@ def accept_lab_frames(
     if len(frames) != 3 or frames[0] != source.epoch_topic.encode("ascii"):
         index.invalidate()
         return False
-    return index.apply_frame(source.epoch_topic, frames[1], frames[2], max_wire_age=_WIRE_AGE)
+    return index.apply_frame(
+        source.epoch_topic, frames[1], frames[2], max_wire_age=_WIRE_AGE
+    )
 
 
 async def consume_events(
@@ -145,7 +151,9 @@ async def consume_events(
         socket.close(linger=0)
 
 
-async def _wait_feed(index: PrefillKVResidency, scope: KVScope, ids: tuple[int, ...]) -> bool:
+async def _wait_feed(
+    index: PrefillKVResidency, scope: KVScope, ids: tuple[int, ...]
+) -> bool:
     deadline = asyncio.get_running_loop().time() + 5
     while asyncio.get_running_loop().time() < deadline:
         if index.score(scope, ids) > 0:
@@ -157,9 +165,14 @@ async def _wait_feed(index: PrefillKVResidency, scope: KVScope, ids: tuple[int, 
 def _payload(model: str, salt: str | None = None) -> dict:
     data = {
         "model": model,
-        "messages": [{"role": "user", "content":
-                      "A synthetic cache experiment. " + "Amber blue stone cloud. " * 194
-                      + "Answer with the word done."}],
+        "messages": [
+            {
+                "role": "user",
+                "content": "A synthetic cache experiment. "
+                + "Amber blue stone cloud. " * 194
+                + "Answer with the word done.",
+            }
+        ],
         "max_tokens": 8,
         "temperature": 0,
     }
@@ -175,13 +188,19 @@ async def run(config: dict, mode: str, count: int) -> dict:
     if (
         len(sources) != 2
         or not 1 <= len(decode) <= 4
-        or any(len({getattr(s, key) for s in sources}) != 2
-               for key in ("worker_url", "tunnel", "epoch_topic"))
+        or any(
+            len({getattr(s, key) for s in sources}) != 2
+            for key in ("worker_url", "tunnel", "epoch_topic")
+        )
         or len({*decode, *(item.worker_url for item in sources)}) != len(decode) + 2
     ):
-        raise ValueError("Lab requires two distinct Prefills and one to four distinct Decodes")
+        raise ValueError(
+            "Lab requires two distinct Prefills and one to four distinct Decodes"
+        )
     scope = KVScope(
-        "synthetic-lab", config["model_generation"], config["renderer_fingerprint"],
+        "synthetic-lab",
+        config["model_generation"],
+        config["renderer_fingerprint"],
         token_hex(24),
     )
     warm = sources[1].worker_url
@@ -189,8 +208,12 @@ async def run(config: dict, mode: str, count: int) -> dict:
         s.worker_url: PrefillKVResidency(scope, block_size=config["block_size"])
         for s in sources
     }
-    labels = dict(zip([*(s.worker_url for s in sources), *decode],
-                      ["P1", "P2", *(f"D{i + 1}" for i in range(len(decode)))]))
+    labels = dict(
+        zip(
+            [*(s.worker_url for s in sources), *decode],
+            ["P1", "P2", *(f"D{i + 1}" for i in range(len(decode)))],
+        )
+    )
     placements = Counter()
     preferences = Counter()
 
@@ -204,15 +227,26 @@ async def run(config: dict, mode: str, count: int) -> dict:
         client = await stack.enter_async_context(
             httpx.AsyncClient(timeout=10, trust_env=False, follow_redirects=False)
         )
-        renderer = LoopbackRenderer(client, config["renderer_url"], scope.renderer_fingerprint)
-        policy = PrefillRouting(scope, renderer, feeds, render_timeout=0.20) if mode == "aware" else None
+        renderer = LoopbackRenderer(
+            client, config["renderer_url"], scope.renderer_fingerprint
+        )
+        policy = (
+            PrefillRouting(scope, renderer, feeds, render_timeout=0.20)
+            if mode == "aware"
+            else None
+        )
         app = create_app(
-            model, prefill=[s.worker_url for s in sources], decode=decode,
-            prefill_routing=policy, route_observer=observe,
+            model,
+            prefill=[s.worker_url for s in sources],
+            decode=decode,
+            prefill_routing=policy,
+            route_observer=observe,
         )
         await stack.enter_async_context(app.router.lifespan_context(app))
         sidecar = await stack.enter_async_context(
-            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://lab")
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://lab"
+            )
         )
         tasks = []
         context = None
@@ -221,22 +255,36 @@ async def run(config: dict, mode: str, count: int) -> dict:
                 context = zmq.asyncio.Context()
                 ready = [asyncio.Event() for _ in sources]
                 for source, event in zip(sources, ready, strict=True):
-                    tasks.append(asyncio.create_task(
-                        consume_events(context, source, feeds[source.worker_url], event)
-                    ))
-                await asyncio.wait_for(asyncio.gather(*(event.wait() for event in ready)), 5)
+                    tasks.append(
+                        asyncio.create_task(
+                            consume_events(
+                                context, source, feeds[source.worker_url], event
+                            )
+                        )
+                    )
+                await asyncio.wait_for(
+                    asyncio.gather(*(event.wait() for event in ready)), 5
+                )
                 # PUB/SUB subscriptions propagate after the ZMTP handshake.
                 await asyncio.sleep(0.2)
             seed = _payload(model, scope.cache_salt)
-            seed_response = await client.post(warm + _CHAT, json={**seed, "max_tokens": 1})
+            seed_response = await client.post(
+                warm + _CHAT, json={**seed, "max_tokens": 1}
+            )
             if seed_response.status_code != 200:
                 raise RuntimeError("Synthetic seed failed")
             if policy is not None:
                 canonical = await asyncio.wait_for(renderer(_CHAT, seed), 2)
-                if canonical is None or not await _wait_feed(feeds[warm], scope, canonical.token_ids):
-                    raise RuntimeError("Exact renderer IDs did not match the warm Prefill's live GPU events")
+                if canonical is None or not await _wait_feed(
+                    feeds[warm], scope, canonical.token_ids
+                ):
+                    raise RuntimeError(
+                        "Exact renderer IDs did not match the warm Prefill's live GPU events"
+                    )
                 if feeds[sources[0].worker_url].score(scope, canonical.token_ids):
-                    raise RuntimeError("Warm prefix was already present on the control Prefill")
+                    raise RuntimeError(
+                        "Warm prefix was already present on the control Prefill"
+                    )
             failures = 0
             for _ in range(count):
                 payload = _payload(model, scope.cache_salt if policy is None else None)
@@ -253,9 +301,12 @@ async def run(config: dict, mode: str, count: int) -> dict:
                 "successful_responses": count - failures,
                 "worker_placements": dict(placements),
                 "authoritative_prefill_preferences": dict(preferences),
-                "expectations_met": failures == 0 and (
-                    preferences.get("P2", 0) == count if mode == "aware" else
-                    not preferences and abs(placements["P1"] - placements["P2"]) <= 1
+                "expectations_met": failures == 0
+                and (
+                    preferences.get("P2", 0) == count
+                    if mode == "aware"
+                    else not preferences
+                    and abs(placements["P1"] - placements["P2"]) <= 1
                 ),
             }
         finally:
@@ -281,7 +332,15 @@ def main() -> None:
             raise ValueError("Configuration file too large")
         config = json.loads(contents)
         result = asyncio.run(run(config, args.mode, args.count))
-    except (KeyError, OSError, TypeError, ValueError, httpx.HTTPError, TimeoutError, RuntimeError) as exc:
+    except (
+        KeyError,
+        OSError,
+        TypeError,
+        ValueError,
+        httpx.HTTPError,
+        TimeoutError,
+        RuntimeError,
+    ) as exc:
         # Report categories only; no prompts, tokens, cache salts or service bodies.
         parser.exit(2, f"Lab verification aborted: {type(exc).__name__}\n")
     print(json.dumps(result, sort_keys=True))

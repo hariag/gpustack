@@ -23,9 +23,7 @@ from dlrouter.core.proxy_engine import ProxyEngine
 from dlrouter.models.node import NodeStatus
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-
 from kv_routing import CanonicalPrompt, PrefillRouting
-
 
 _canonical_prompt: ContextVar[CanonicalPrompt | None] = ContextVar(
     "deeplink_canonical_prompt", default=None
@@ -177,15 +175,18 @@ class RoleBalancedNodeManager(NodeManager):
     """One independent round-robin cursor per role, per isolated deployment."""
 
     def __init__(
-        self, backend, split: bool, prefill_routing: PrefillRouting | None = None,
+        self,
+        backend,
+        split: bool,
+        prefill_routing: PrefillRouting | None = None,
         route_observer=None,
     ):
         super().__init__(
             backend=backend,
             routing_strategy=RoutingStrategy.ROUND_ROBIN,
-            serving_strategy=ServingStrategy.DISTSERVE
-            if split
-            else ServingStrategy.HYBRID,
+            serving_strategy=(
+                ServingStrategy.DISTSERVE if split else ServingStrategy.HYBRID
+            ),
             cache_status=False,
         )
         self._cursors = dict.fromkeys(EngineRole, 0)
@@ -223,10 +224,7 @@ def _error(message: str, status: int) -> JSONResponse:
     )
 
 
-def create_app(
-    model, *, hybrid=(), prefill=(), decode=(), prefill_routing: PrefillRouting | None = None,
-    route_observer=None,
-):
+def _validated_peers(model, hybrid, prefill, decode, prefill_routing):
     if not isinstance(model, str) or not model.strip():
         raise ValueError("A served model name is required")
     if not (
@@ -248,28 +246,14 @@ def create_app(
     if prefill_routing is not None and (
         not prefill
         or not prefill_routing.worker_urls
-        or not prefill_routing.worker_urls <= {
-            url for url, role in peers.items() if role == EngineRole.PREFILL
-        }
+        or not prefill_routing.worker_urls
+        <= {url for url, role in peers.items() if role == EngineRole.PREFILL}
     ):
         raise ValueError("KV residency feeds must belong to this Prefill group")
+    return peers
 
-    # Use the real upstream vLLM two-hop executor; do not turn a P/D failure
-    # into a hybrid request. Don't use the upstream mutable admin API or its
-    # prompt-prefix logging/validation handlers.
-    backend = ManagedVLLMBackend.create()
-    manager = RoleBalancedNodeManager(
-        backend, split=bool(prefill), prefill_routing=prefill_routing,
-        route_observer=route_observer,
-    )
-    proxy = ProxyEngine(manager)
 
-    # DLRouter transports can include backend bodies in exceptions. The
-    # private sidecar logs only lifecycle/access metadata, not those bodies.
-    upstream_log = logging.getLogger("dlrouter")
-    upstream_log.handlers[:] = [logging.NullHandler()]
-    upstream_log.propagate = False
-
+def _worker_lifespan(backend, manager, model, peers, prefill_routing):
     async def probe(client, target, role):
         try:
             reply = await client.get(f"{target}/v1/models")
@@ -314,6 +298,38 @@ def create_app(
         finally:
             await backend.close()
 
+    return lifespan
+
+
+def create_app(
+    model,
+    *,
+    hybrid=(),
+    prefill=(),
+    decode=(),
+    prefill_routing: PrefillRouting | None = None,
+    route_observer=None,
+):
+    peers = _validated_peers(model, hybrid, prefill, decode, prefill_routing)
+
+    # Use the real upstream vLLM two-hop executor; do not turn a P/D failure
+    # into a hybrid request. Don't use the upstream mutable admin API or its
+    # prompt-prefix logging/validation handlers.
+    backend = ManagedVLLMBackend.create()
+    manager = RoleBalancedNodeManager(
+        backend,
+        split=bool(prefill),
+        prefill_routing=prefill_routing,
+        route_observer=route_observer,
+    )
+    proxy = ProxyEngine(manager)
+
+    # DLRouter transports can include backend bodies in exceptions. The
+    # private sidecar logs only lifecycle/access metadata, not those bodies.
+    upstream_log = logging.getLogger("dlrouter")
+    upstream_log.handlers[:] = [logging.NullHandler()]
+    upstream_log.propagate = False
+    lifespan = _worker_lifespan(backend, manager, model, peers, prefill_routing)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     def ready():
