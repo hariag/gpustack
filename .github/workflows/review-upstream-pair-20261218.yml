@@ -1,0 +1,99 @@
+name: Isolated GPUStack upstream backend pair
+on:
+  push:
+    branches: ['review/upstream-pair-20261218']
+    paths: ['.github/workflows/review-upstream-pair-20261218.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reconstruct the pinned stacked backend merge
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/backend"
+          git init -q "$repo"
+          cd "$repo"
+          git fetch --no-tags --depth=135 https://github.com/hariag/gpustack.git refs/pull/21/head:refs/remotes/review/draft refs/pull/20/head:refs/remotes/review/stack-base
+          git fetch --no-tags --depth=135 https://github.com/gpustack/gpustack.git refs/heads/main:refs/remotes/review/upstream
+          draft="$(git rev-parse refs/remotes/review/draft)"
+          upstream="$(git rev-parse refs/remotes/review/upstream)"
+          stack="$(git rev-parse refs/remotes/review/stack-base)"
+          test "$draft" = db630f38a415752c23e9696d82c9e2d23f4b07b4
+          test "$upstream" = 0665b03608895802f6356cce625f00e622bc9001
+          test "$stack" = e0d7f155a3a587553f2f541ba66f8233b18b132b
+          git merge-base --is-ancestor "$stack" "$draft"
+          tree="$(git merge-tree --write-tree "$draft" "$upstream")"
+          test "$tree" = 60283e218f126d74419e0ce538c0b2c6557aecd0
+          git diff --check "$draft" "$tree"
+          git diff --exit-code "$draft" "$tree" -- .github/ pyproject.toml uv.lock hack/
+          commit="$(printf '%s\n' 'Sync pinned upstream cluster monitoring into the existing backend review' | git -c user.name=dot -c user.email=dot@users.noreply.github.com commit-tree "$tree" -p "$draft" -p "$upstream")"
+          git update-ref refs/heads/review-paired-tree "$commit"
+          git checkout -q review-paired-tree
+          printf 'PAIR_BACKEND_SOURCE %s %s %s %s\n' "$commit" "$tree" "$draft" "$upstream"
+      - name: Install exact locked dependencies and run focused tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/backend"
+          DEPS_ONLY=true bash hack/install.sh
+          uv sync --locked
+          uv run --no-sync pytest -q tests/monitoring/test_cluster_metrics.py tests/server/test_cluster_load.py tests/routes/test_inference_backend.py
+      - name: Run the complete backend unit suite
+        env:
+          PYTEST_WORKERS: '4'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/backend"
+          make test
+      - name: Run existing lint and stacked PR guardrails
+        env:
+          BASE_REF: e0d7f155a3a587553f2f541ba66f8233b18b132b
+          COMMITTED_ONLY: 'true'
+          REQUIRE_RELEASE_TAG: 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/backend"
+          make lint
+          upstream=https://github.com/gpustack/gpustack.git
+          tag="$(git ls-remote --tags --refs "$upstream" |
+            awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ {sub(/^refs\/tags\//, "", $2); print $2}' |
+            sort -V | tail -n 1)"
+          test -n "$tag"
+          git fetch --no-tags "$upstream" "refs/tags/$tag:refs/tags/$tag"
+          printf 'PAIR_BACKEND_RELEASE_BASELINE %s %s\n' "$tag" "$(git rev-parse "$tag")"
+          make guardrails
+      - name: Build the package without publishing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/backend"
+          SKIP_PREPARE_DEPENDENCIES=true make build
+          test -n "$(find dist -maxdepth 1 -name '*.whl' -print -quit)"
+          git diff --exit-code
+      - name: Preserve verified Git objects without updating the draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/backend"
+          mkdir "$RUNNER_TEMP/result"
+          git bundle create "$RUNNER_TEMP/result/pair-backend.bundle" refs/heads/review-paired-tree ^refs/remotes/review/draft ^refs/remotes/review/upstream
+          git bundle verify "$RUNNER_TEMP/result/pair-backend.bundle"
+          git show -s --format='%H %T %P' > "$RUNNER_TEMP/result/git-proof.txt"
+          cd "$RUNNER_TEMP/result"
+          sha256sum pair-backend.bundle >> git-proof.txt
+          echo PAIR_BACKEND_TREE_BUILD_AND_TESTS_OK
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpu-pair-backend-pinned-git-bundle
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: error
+          retention-days: 7
