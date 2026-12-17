@@ -55,3 +55,28 @@ cross-host inference receipts independently. Fixture facts are not evidence.
 The only output is a review projection using native `PDImageArtifact` with
 a digest-pinned pull reference, plus overlay and worker identity metadata; it
 does not create a deployment plan, set a feature flag or issue a token.
+
+## Internal per-role launch preview
+
+`preview_reviewed_deeplink_launch` first calls the read-only artifact reviewer
+with the exact current-generation role observations and approval records.
+Without both corrected and current matches it yields no preview. It projects
+two native `PDResolvedRole` values, following the vLLM worker's explicit
+`["vllm", "serve"]` entrypoint convention, with exact reviewed digest-pinned
+pull references and separate overlay/worker binding metadata. The plain
+variant renders NIXL READ with CPU buffers on both roles. The composed
+variant disables HMA and native prefix caching on both roles and enables
+LMCache CPU offload only on Prefill. No user CLI/env overrides are accepted
+and no handshake check or fail-on-KV-load policy is bypassed.
+
+The result is for internal 1P1D review only. It deliberately leaves model
+path, ports, worker address and network device as unresolved managed slots.
+The engine's effective KV layout and HMA still require observed verification,
+not merely argv inspection. The helper is not wired to any API, preview
+token, scheduler, worker launch, gateway, or public recipe. It does not
+implement multi-Prefill event routing, mounted overlay verification,
+readiness, isolation or rollback. To connect it later, authenticate and
+scope a server-owned worker receipt, confirm matching immutable artifacts
+and underlying model files, bind managed network and artifact slots to the
+same worker generation, and independently verify end-to-end request bytes
+and correctness before lifting the existing admission refusal.
