@@ -1,0 +1,47 @@
+name: DeepLink native launch lifecycle lab
+on:
+  push:
+    branches: ["ci/deeplink-native-lifecycle-20261218"]
+    paths: [".github/workflows/deeplink-native-lifecycle.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'hariag/gpustack' && github.ref == 'refs/heads/ci/deeplink-native-lifecycle-20261218'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a5c015ce1f2ab8059586dd070f08e77cbbed00d6
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies for the immutable GPUStack candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a5c015ce1f2ab8059586dd070f08e77cbbed00d6"
+          DEPS_ONLY=true bash hack/install.sh
+      - name: Install pinned fixture dependencies and verify upstream source
+        shell: bash
+        run: |
+          set -euo pipefail
+          venv="$RUNNER_TEMP/deeplink-venv"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --disable-pip-version-check -r hack/deeplink/requirements.txt pytest==9.0.2
+          "$venv/bin/python" -m pip check
+          curl --fail --silent --show-error --location --max-time 60 --proto '=https' --proto-redir '=https' 'https://codeload.github.com/DeepLink-org/DLRouter/tar.gz/4f902a862efd9aa02e0d7b284c935082e3861021' -o "$RUNNER_TEMP/dlrouter-gpucheck.tgz"
+          echo "1efded73fa157b25cb23a8828d18b778d641c8c8ea5d602bdde5da83ed5709f5  $RUNNER_TEMP/dlrouter-gpucheck.tgz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/dlrouter-src"
+          tar --extract --gzip --file "$RUNNER_TEMP/dlrouter-gpucheck.tgz" --directory "$RUNNER_TEMP/dlrouter-src" --strip-components=1
+      - name: Test artifact rejection, public default and live loopback sidecar replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/hack/deeplink:$PWD"
+          export DEEPLINK_ROUTER_TEST_PYTHON="$RUNNER_TEMP/deeplink-venv/bin/python"
+          export DEEPLINK_ROUTER_TEST_SOURCE="$RUNNER_TEMP/dlrouter-src"
+          uv run python -m pytest --no-header -v -rs -o addopts='' hack/deeplink/test_gpustack_profile.py hack/deeplink/test_role_artifacts.py hack/deeplink/test_public_admission.py | tee "$RUNNER_TEMP/deeplink-native-tests.log"
+          grep -E 'test_gpu_stack_rendered_command_drives_real_sidecar_after_prefill_move[[:space:]]+PASSED' "$RUNNER_TEMP/deeplink-native-tests.log"
