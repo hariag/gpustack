@@ -13,7 +13,7 @@ from hashlib import sha256
 import hmac
 from secrets import token_bytes
 from struct import pack
-from time import monotonic
+from time import monotonic, time
 
 import msgpack
 
@@ -102,7 +102,9 @@ class PrefillKVResidency:
     def _digest(self, tokens: Sequence[int]) -> bytes:
         return hmac.digest(self._key, pack(f"!{self._block_size}I", *tokens), sha256)
 
-    def apply_frame(self, epoch: str, seq_frame: bytes, payload: bytes) -> bool:
+    def apply_frame(
+        self, epoch: str, seq_frame: bytes, payload: bytes, *, max_wire_age: float | None = None
+    ) -> bool:
         """Apply the final two frames of an authenticated vLLM PUB/replay message."""
         if not self._valid or epoch != self._epoch:
             return False
@@ -126,6 +128,14 @@ class PrefillKVResidency:
                 max_ext_len=0,
             )
         except (ValueError, TypeError, msgpack.UnpackException):
+            self.invalidate()
+            return False
+        if max_wire_age is not None and (
+            type(batch) is not list
+            or not batch
+            or type(batch[0]) not in (int, float)
+            or not -max_wire_age <= time() - batch[0] <= max_wire_age
+        ):
             self.invalidate()
             return False
         return self.apply(epoch, int.from_bytes(seq_frame, "big"), batch)

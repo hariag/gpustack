@@ -177,7 +177,8 @@ class RoleBalancedNodeManager(NodeManager):
     """One independent round-robin cursor per role, per isolated deployment."""
 
     def __init__(
-        self, backend, split: bool, prefill_routing: PrefillRouting | None = None
+        self, backend, split: bool, prefill_routing: PrefillRouting | None = None,
+        route_observer=None,
     ):
         super().__init__(
             backend=backend,
@@ -189,6 +190,7 @@ class RoleBalancedNodeManager(NodeManager):
         )
         self._cursors = dict.fromkeys(EngineRole, 0)
         self._prefill_routing = prefill_routing
+        self._route_observer = route_observer
 
     def get_node_url(self, model_name, role=EngineRole.HYBRID, request_key=None):
         with self._lock:
@@ -204,9 +206,13 @@ class RoleBalancedNodeManager(NodeManager):
                 if canonical is not None:
                     preferred = self._prefill_routing.choose(canonical, nodes)
                     if preferred is not None:
+                        if self._route_observer is not None:
+                            self._route_observer(role, preferred, True)
                         return preferred
             index = self._cursors[role] % len(nodes)
             self._cursors[role] = index + 1
+            if self._route_observer is not None:
+                self._route_observer(role, nodes[index], False)
             return nodes[index]
 
 
@@ -218,7 +224,8 @@ def _error(message: str, status: int) -> JSONResponse:
 
 
 def create_app(
-    model, *, hybrid=(), prefill=(), decode=(), prefill_routing: PrefillRouting | None = None
+    model, *, hybrid=(), prefill=(), decode=(), prefill_routing: PrefillRouting | None = None,
+    route_observer=None,
 ):
     if not isinstance(model, str) or not model.strip():
         raise ValueError("A served model name is required")
@@ -252,7 +259,8 @@ def create_app(
     # prompt-prefix logging/validation handlers.
     backend = ManagedVLLMBackend.create()
     manager = RoleBalancedNodeManager(
-        backend, split=bool(prefill), prefill_routing=prefill_routing
+        backend, split=bool(prefill), prefill_routing=prefill_routing,
+        route_observer=route_observer,
     )
     proxy = ProxyEngine(manager)
 
