@@ -47,13 +47,14 @@ jobs:
           uv run --no-sync pytest -q tests/monitoring/test_cluster_metrics.py tests/server/test_cluster_load.py tests/routes/test_inference_backend.py
       - name: Run the complete backend unit suite
         env:
-          PYTEST_WORKERS: '4'
+          PYTEST_XDIST_AUTO_NUM_WORKERS: '4'
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/backend"
           make test
       - name: Run existing lint and stacked PR guardrails
+        if: ${{ !cancelled() }}
         env:
           BASE_REF: e0d7f155a3a587553f2f541ba66f8233b18b132b
           COMMITTED_ONLY: 'true'
@@ -72,6 +73,7 @@ jobs:
           printf 'PAIR_BACKEND_RELEASE_BASELINE %s %s\n' "$tag" "$(git rev-parse "$tag")"
           make guardrails
       - name: Build the package without publishing it
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
