@@ -1,0 +1,170 @@
+name: Organization key native authentication on PostgreSQL
+on:
+  push:
+    branches: ["review/organization-inference-key-check-20261218"]
+    paths: [".github/workflows/org-inference-key-native-auth.yml"]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: org_inference_fixture
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture-only
+        ports: ['5432/tcp']
+        options: >-
+          --health-cmd "pg_isready -U fixture -d org_inference_fixture"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 67d8e59cda42c5917051e01bf2e6d20186c332a9
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the pinned GPUStack checkout
+        run: |
+          test "$(git rev-parse HEAD)" = "67d8e59cda42c5917051e01bf2e6d20186c332a9"
+          DEPS_ONLY=true bash hack/install.sh
+      - name: Authenticate scoped fixture keys before consulting model policy
+        env:
+          TEST_PG_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          uv run python - <<'PY'
+          import asyncio
+          import os
+          from datetime import UTC, datetime
+          from types import SimpleNamespace
+          from unittest.mock import patch
+          
+          from fastapi import FastAPI
+          from httpx import ASGITransport, AsyncClient
+          from sqlalchemy import update
+          from sqlalchemy.ext.asyncio import create_async_engine
+          from sqlmodel import SQLModel
+          from sqlmodel.ext.asyncio.session import AsyncSession
+          
+          from gpustack.api.exceptions import register_handlers
+          from gpustack.routes import openai
+          from gpustack.routes.routes import inference_router
+          from gpustack.schemas.api_keys import ApiKey, PermissionScope
+          from gpustack.schemas.principals import OrgRole, Principal, PrincipalMembership, PrincipalType
+          from gpustack.security import (
+              API_KEY_PREFIX, generate_access_key, generate_secret_key, get_secret_hash,
+              new_secret_key_digest,
+          )
+          from gpustack.server import db as app_db
+          
+          
+          def issue(name, owner, scope=PermissionScope.INFERENCE):
+              access = generate_access_key()
+              secret = generate_secret_key()
+              key = ApiKey(
+                  name=name, user_id=41, owner_principal_id=owner,
+                  access_key=access, hashed_secret_key=get_secret_hash(secret),
+                  secret_key_digest=new_secret_key_digest(
+                      secret_key=secret, is_custom=False, access_key=access,
+                  ),
+                  scope=[scope],
+              )
+              return key, f"{API_KEY_PREFIX}_{access}_{secret}"
+          
+          
+          async def main():
+              port = int(os.environ["TEST_PG_PORT"])
+              db = create_async_engine(
+                  f"postgresql+asyncpg://fixture:fixture-only@127.0.0.1:{port}/org_inference_fixture"
+              )
+              try:
+                  async with db.begin() as connection:
+                      await connection.run_sync(
+                          lambda con: SQLModel.metadata.create_all(
+                              con, tables=[Principal.__table__, PrincipalMembership.__table__, ApiKey.__table__]
+                          )
+                      )
+                  a, token_a = issue("key-a", 42)
+                  b, token_b = issue("key-b", 43)
+                  personal, token_personal = issue("key-personal", 41)
+                  management, token_management = issue("key-management", 42, PermissionScope.MANAGEMENT)
+                  async with AsyncSession(db) as session:
+                      session.add_all([
+                          Principal(id=41, kind=PrincipalType.USER, name="fixture-user"),
+                          Principal(id=42, kind=PrincipalType.ORG, name="fixture-org-a"),
+                          Principal(id=43, kind=PrincipalType.ORG, name="fixture-org-b"),
+                          Principal(id=44, kind=PrincipalType.GROUP, name="fixture-group"),
+                      ])
+                      await session.flush()
+                      session.add_all([
+                          PrincipalMembership(id=51, parent_principal_id=42, member_principal_id=44, role=OrgRole.MEMBER),
+                          PrincipalMembership(id=52, parent_principal_id=44, member_principal_id=41, role=None),
+                          PrincipalMembership(id=53, parent_principal_id=43, member_principal_id=41, role=OrgRole.OWNER),
+                          a, b, personal, management,
+                      ])
+                      await session.commit()
+          
+                  app = FastAPI()
+                  app.state.server_config = SimpleNamespace()
+                  app.include_router(inference_router)
+                  register_handlers(app)
+                  reached = []
+          
+                  class ObserveThenStop:
+                      def __init__(self, session):
+                          pass
+          
+                      async def model_allowed_for_user(self, *, model_name, user_id, api_key):
+                          reached.append((model_name, user_id, api_key.owner_principal_id))
+                          return False
+          
+                  with patch.object(app_db, "engine", db), patch.object(openai, "UserService", ObserveThenStop):
+                      async with AsyncClient(
+                          transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                      ) as client:
+                          async def check(token, status):
+                              headers = {"Authorization": f"Bearer {token}"} if token is not None else {}
+                              response = await client.post(
+                                  "/v1/chat/completions", headers=headers,
+                                  json={"model": "fixture", "messages": []},
+                              )
+                              assert response.status_code == status, (response.status_code, status)
+          
+                          app.state.review_org_key_admission = True
+                          await check(None, 401)
+                          await check("fixture-unrecognized-key", 401)
+                          await check(token_management, 403)
+                          assert reached == []
+                          for token in (token_a, token_b, token_personal):
+                              await check(token, 404)
+                          assert reached == [("fixture", 41, owner) for owner in (42, 43, 41)]
+          
+                          # Use a separate committed connection. Reuse the same legit
+                          # API key afterwards, so this measures live role revocation.
+                          async with AsyncSession(db) as writer:
+                              await writer.execute(
+                                  update(PrincipalMembership).where(PrincipalMembership.id == 52)
+                                  .values(deleted_at=datetime.now(UTC))
+                              )
+                              await writer.commit()
+          
+                          await check(token_a, 404)
+                          assert len(reached) == 3
+                          await check(token_b, 404)
+                          await check(token_personal, 404)
+                          assert [owner for _, _, owner in reached] == [42, 43, 41, 43, 41]
+          
+                          app.state.review_org_key_admission = False
+                          await check(token_a, 404)
+                          assert [owner for _, _, owner in reached] == [42, 43, 41, 43, 41, 42]
+                  print("ORG_KEY_NATIVE_AUTH_PG_OK", flush=True)
+              finally:
+                  await db.dispose()
+          
+          
+          asyncio.run(main())
+          PY
