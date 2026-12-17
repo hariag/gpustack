@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import UTC, datetime
 import random
 import asyncio
 from contextlib import aclosing
@@ -15,6 +16,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.datastructures import UploadFile
 from gpustack_runtime.envs import to_bool
 
+from gpustack.api.organization_key_admission import (
+    has_live_organization_key_membership,
+)
+from gpustack.schemas.principals import PrincipalType
 from gpustack.api.exceptions import (
     BadRequestException,
     NotFoundException,
@@ -235,6 +240,21 @@ async def proxy_request_by_model(
     await _capture_image_request_params(request, endpoint, body_json)
 
     async with async_session() as session:
+        if getattr(request.app.state, "review_org_key_admission", False) is True:
+            key = getattr(request.state, "api_key", None)
+            owner_id = getattr(key, "owner_principal_id", None)
+            if user.kind == PrincipalType.USER and owner_id not in (None, user.id):
+                if not await has_live_organization_key_membership(
+                    session,
+                    key_id=getattr(key, "id", None),
+                    authenticated_user_id=user.id,
+                    organization_id=owner_id,
+                    now=datetime.now(UTC),
+                ):
+                    raise NotFoundException(
+                        message="Model not found",
+                        is_openai_exception=True,
+                    )
         # The per-user access list is a USER question, and one caller is not a
         # user: the benchmark proxy is entered with a worker token, by a load
         # generator this server told a worker to start. Its own prefix carries
