@@ -234,7 +234,8 @@ def test_gpu_stack_rendered_command_drives_real_sidecar_after_prefill_move(
     libexec.mkdir(parents=True)
     entry = bindir / "deeplink-router"
     shutil.copy(Path(__file__).with_name("docker-entrypoint.sh"), entry)
-    shutil.copy(Path(__file__).with_name("router.py"), libexec / "router.py")
+    for module in ("router.py", "kv_residency.py", "kv_routing.py"):
+        shutil.copy(Path(__file__).with_name(module), libexec / module)
     interpreter = bindir / "python"
     interpreter.write_text(f'#!/bin/sh\nexec {shlex.quote(python)} "$@"\n')
     interpreter.chmod(0o755)
