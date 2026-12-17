@@ -209,6 +209,27 @@ def test_entrypoint_accepts_direct_and_gpu_stack_wrapper_without_reparsing(
     assert refused.returncode == 64
 
 
+def _require_router_health(request, expected):
+    from time import monotonic, sleep
+    from urllib.error import HTTPError
+    from urllib.request import urlopen
+
+    health_url = request.full_url.rsplit("/v1/", 1)[0] + "/health"
+    deadline = monotonic() + 12
+    actual = None
+    while monotonic() < deadline:
+        try:
+            with urlopen(health_url, timeout=1) as response:
+                actual = response.status
+        except HTTPError as error:
+            actual = error.code
+            error.close()
+        if actual == expected:
+            return
+        sleep(0.1)
+    pytest.fail(f"Router health: expected {expected}, got {actual}")
+
+
 def test_gpu_stack_rendered_command_drives_real_sidecar_after_prefill_move(
     tmp_path, monkeypatch
 ):
@@ -312,25 +333,9 @@ def test_gpu_stack_rendered_command_drives_real_sidecar_after_prefill_move(
             with urlopen(request, timeout=3) as reply:
                 assert json.load(reply) == {"id": "D"}
 
-            def require_health(expected):
-                health_url = request.full_url.rsplit("/v1/", 1)[0] + "/health"
-                deadline = monotonic() + 12
-                actual = None
-                while monotonic() < deadline:
-                    try:
-                        with urlopen(health_url, timeout=1) as response:
-                            actual = response.status
-                    except HTTPError as error:
-                        actual = error.code
-                        error.close()
-                    if actual == expected:
-                        return
-                    sleep(0.1)
-                pytest.fail(f"Router health: expected {expected}, got {actual}")
-
             # A running Decode serving the wrong model must be excluded.
             decode_health["model"] = "unrelated"
-            require_health(503)
+            _require_router_health(request, 503)
             with pytest.raises(HTTPError) as rejected:
                 urlopen(request, timeout=3)
             with rejected.value as error:
@@ -339,7 +344,7 @@ def test_gpu_stack_rendered_command_drives_real_sidecar_after_prefill_move(
             assert len(decodes) == 2
 
             decode_health["model"] = VALUES["model_name"]
-            require_health(200)
+            _require_router_health(request, 200)
             with urlopen(request, timeout=3) as reply:
                 assert json.load(reply) == {"id": "D"}
         assert len(old_calls) == 1 and len(new_calls) == 2
