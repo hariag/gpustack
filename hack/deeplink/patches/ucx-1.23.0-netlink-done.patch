@@ -1,0 +1,23 @@
+--- a/src/ucs/sys/netlink.c
++++ b/src/ucs/sys/netlink.c
+@@ -164,9 +164,18 @@
+         }
+ 
+         status   = ucs_netlink_parse_msg(recv_msg, recv_msg_len, parse_cb, arg);
+-        msg_done = ucs_netlink_is_msg_done((const struct nlmsghdr *)recv_msg);
++        /* NLMSG_DONE can share the last datagram with route entries. */
++        msg_done = 0;
++        for (const struct nlmsghdr *entry = (const struct nlmsghdr *)recv_msg;
++             NLMSG_OK(entry, recv_msg_len);
++             entry = NLMSG_NEXT(entry, recv_msg_len)) {
++            if (ucs_netlink_is_msg_done(entry)) {
++                msg_done = 1;
++                break;
++            }
++        }
+         ucs_free(recv_msg);
+-    } while ((nlmsg_flags & NLM_F_DUMP) && !msg_done);
++    } while ((nlmsg_flags & NLM_F_DUMP) && (status == UCS_OK) && !msg_done);
+ 
+ out:
+     ucs_close_fd(&netlink_fd);
