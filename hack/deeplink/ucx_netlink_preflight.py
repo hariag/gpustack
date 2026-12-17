@@ -78,7 +78,9 @@ def probe() -> Result:
     deadline = time.monotonic() + 2.0
     payload = _ROUTE.pack(socket.AF_INET6, 0, 0, 0, 0, 0, 0, 0, 0)
     try:
-        with socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, socket.NETLINK_ROUTE) as s:
+        with socket.socket(
+            socket.AF_NETLINK, socket.SOCK_RAW, socket.NETLINK_ROUTE
+        ) as s:
             s.settimeout(2.0)
             s.bind((0, 0))
             header = _HEADER.pack(

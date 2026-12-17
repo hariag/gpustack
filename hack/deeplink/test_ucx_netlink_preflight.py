@@ -47,7 +47,9 @@ class RouteDumpTest(unittest.TestCase):
         ]
         for data in specimens:
             with self.subTest(data=data):
-                self.assertEqual(preflight.RouteDump(12).consume(data).status, "unknown")
+                self.assertEqual(
+                    preflight.RouteDump(12).consume(data).status, "unknown"
+                )
 
     def test_truncated_not_clean(self):
         result = preflight.RouteDump(12).consume(route() + done(), truncated=True)
