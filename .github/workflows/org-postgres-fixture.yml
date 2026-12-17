@@ -92,8 +92,10 @@ jobs:
                   async with engine.begin() as db:
                       assert (await sql(db,"SELECT current_database()")).scalar_one() == "org_gate_fixture"
                       for q in (
-                          "CREATE TABLE principals(id int PRIMARY KEY, kind text, deleted_at timestamptz)",
-                          "CREATE TABLE principal_memberships(id int PRIMARY KEY, parent_principal_id int, member_principal_id int, role text, deleted_at timestamptz)",
+                          "CREATE TYPE principaltype AS ENUM ('USER','ORG','GROUP','SYSTEM')",
+                          "CREATE TYPE orgrole AS ENUM ('OWNER','MEMBER')",
+                          "CREATE TABLE principals(id int PRIMARY KEY, kind principaltype, deleted_at timestamptz)",
+                          "CREATE TABLE principal_memberships(id int PRIMARY KEY, parent_principal_id int, member_principal_id int, role orgrole, deleted_at timestamptz)",
                           "CREATE TABLE api_keys(id int PRIMARY KEY, user_id int, owner_principal_id int, deleted_at timestamptz)",
                           "INSERT INTO principals VALUES(1,'USER',NULL),(10,'GROUP',NULL),(30,'ORG',NULL),(40,'ORG',NULL)",
                           "INSERT INTO principal_memberships VALUES(1,10,1,NULL,NULL),(2,30,10,'MEMBER',NULL),(3,40,1,'MEMBER',NULL)",
