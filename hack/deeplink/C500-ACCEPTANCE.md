@@ -26,3 +26,22 @@ The second run explicitly enabled the UCX protocol selector and also changed iso
 ## What remains open
 
 This is a tiny same-host compatibility experiment, not a throughput/SLO benchmark or proof of direct GPU-to-GPU transport versus a staged transport. It does not validate cross-node PD, a cache-event-aware routing policy, combined PD + LMCache, SGLang, production failover under sustained load, or the full GPUStack catalog, gateway, Playground, Prometheus or Tempo path. Do not advertise those combinations on the basis of these checks.
+
+## 2026-12-17: physical C500 → RTX PRO 6000D comparison
+
+**Scope.** Two C500/MACA prefill workers and a single 6000D/CUDA decode worker on different hosts. Qwen3-0.6B, identical local weights and tokenizer, vLLM 0.30.0, FP16, FLASH_ATTN, LBHNC, 16-token blocks, TP=1, NIXL READ, CPU-buffered UCX TCP. This is not direct GPU memory RDMA, a production performance benchmark, or a GPUStack-managed deployment.
+
+| Experiment | Verified result |
+|---|---|
+| NVIDIA single-engine independent reference | Four deterministic requests: short JSON, short SSE, two long prompts. |
+| Cross-host PD | Four exact output matches against reference. Decode recorded 3,670,016 / 3,670,016 / 60,555,264 / 60,555,264 bytes (122.5 MiB total); no transfer or notification failure-counter increase. Native compatibility hash validation passed for both Prefill peers. |
+| Round-robin, 8 synthetic warmed-prefix requests | P1/P2 = 4/4; D1 = 8, results 8/8. Actual prefill counters, excluding the warm seed: 6,832 hits / 7,912 queried tokens (86.35%). |
+| KV-aware, same workload with a fresh scope and P2-only warm seed | P1/P2 = 0/8; D1 = 8, results 8/8. Eight authoritative live residency preferences; actual prefill counters 7,808/7,912 (98.69%, +12.34 percentage points). These are controlled synthetic warm-prefix results, not a general cache hit rate. |
+
+A cold long request took 70.229 seconds end-to-end; the other long request took 2.933 seconds. Do not infer a latency or throughput improvement from these examples. The scoped router consumed events from only the two trusted synthetic pub feeds and used the exact engine renderer. The vendor emitted the enum `full_attention`; the narrow local compatibility shim recognizes it only as the explicit full-attention spelling, while maintaining scope, salt, layout, event-sequence and freshness checks. The lab used private IPC and loopback forwarders, not a LAN PUB listener.
+
+**Network initialization diagnosis.** On 6KD's kernel 5.15.0-208, a direct route-dump read showed the final IPv6 routes and `NLMSG_DONE` joined in one datagram. The pinned NIXL/UCX combination blocked while waiting for another datagram. This is consistent with [OpenUCX #12070](https://github.com/openucx/ucx/issues/12070). The [official UCX 1.23.0 release](https://github.com/openucx/ucx/releases/tag/v1.23.0) still reproduced this on the host. A container-only, checksum-pinned 1.23.0 runtime plus a minimal local UCS fix to check all valid headers in one route datagram resolved the agent and decoder startup; the proof used the same pinned vLLM image, verified only one effective UCP library, and did not alter host networking or turn off IPv6. Exact fix need not be applied to a UCX library independently verified to contain the upstream correction.
+
+**Do not advertise native support yet.** The GPUStack profile is default-off and fail-closed. The bench used detached, operator-pinned workers, not a server-verified deployment. Keep immutable image/artifact verification, per-role scheduling, deployment-generation attestation, telemetry, and release validation as separate gates. No SGLang, production failover, shared LMCache, GPU-direct/RDMA, or multi-tenant deployment has been accepted here.
+
+**Composed LMCache correctness control (work in progress).** A deliberately inconsistent HMA configuration was rejected by the stock NIXL compatibility hash. Aligning HMA off for this full-attention-only model then passed the cold request. The old LMCache layout helper silently fell back to NHD on this vLLM runtime: a warm request retrieved 512 tokens and transferred KV, yet returned empty content. That configuration failed acceptance. A staged compatibility adapter resolving the actual vLLM layout is under test; neither metrics nor HTTP codes alone establish successful warm reuse.
