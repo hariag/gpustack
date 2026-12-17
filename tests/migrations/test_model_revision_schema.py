@@ -272,7 +272,8 @@ def test_v24_repairs_are_linear_children_of_the_bundle():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(v24_migration_config())
-    assert scripts.get_heads() == ["ad0c2852d173"]
+    assert scripts.get_heads() == ["d3a42ec7b6f1"]
+    assert scripts.get_revision("d3a42ec7b6f1").down_revision == "ad0c2852d173"
     assert scripts.get_revision("ad0c2852d173").down_revision == "e4bb013a720b"
     assert scripts.get_revision("e4bb013a720b").down_revision == "b6e37a509d24"
     assert scripts.get_revision("b6e37a509d24").down_revision == "f8c4a291bd65"
@@ -404,7 +405,7 @@ def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path
                 connection.execute(
                     sa.text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-                == "ad0c2852d173"
+                == "d3a42ec7b6f1"
             )
             inspector = sa.inspect(connection)
             assert "router_image_sources" in inspector.get_table_names()
