@@ -1,0 +1,100 @@
+name: Organization key membership on PostgreSQL
+on:
+  push:
+    branches: ["review/organization-inference-key-check-20261218"]
+    paths: [".github/workflows/org-inference-key-postgres.yml"]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: org_inference_fixture
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture-only
+        ports: ['5432/tcp']
+        options: >-
+          --health-cmd "pg_isready -U fixture -d org_inference_fixture"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: df5a8d4c71d2f80bd269b5dccedb49fef915e1be
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the pinned GPUStack checkout
+        run: |
+          test "$(git rev-parse HEAD)" = "df5a8d4c71d2f80bd269b5dccedb49fef915e1be"
+          DEPS_ONLY=true bash hack/install.sh
+      - name: Verify current membership from independent committed fixtures
+        env:
+          TEST_PG_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          uv run python - <<'PY'
+          import asyncio
+          import os
+          from datetime import UTC, datetime
+          from sqlalchemy import text
+          from sqlalchemy.ext.asyncio import create_async_engine
+          from sqlmodel.ext.asyncio.session import AsyncSession
+          import gpustack.server.db
+          import gpustack.server.services
+          from gpustack.api.organization_key_admission import has_live_organization_key_membership
+          
+          async def main():
+              port = int(os.environ["TEST_PG_PORT"])
+              db = create_async_engine(f"postgresql+asyncpg://fixture:fixture-only@127.0.0.1:{port}/org_inference_fixture")
+              statements = (
+                  "CREATE TYPE principaltype AS ENUM ('USER','ORG','GROUP','SYSTEM')",
+                  "CREATE TYPE orgrole AS ENUM ('OWNER','MEMBER')",
+                  "CREATE TABLE principals (id INTEGER PRIMARY KEY, kind principaltype NOT NULL, is_active BOOLEAN NOT NULL DEFAULT TRUE, deleted_at TIMESTAMPTZ)",
+                  "CREATE TABLE principal_memberships (id INTEGER PRIMARY KEY, parent_principal_id INTEGER NOT NULL, member_principal_id INTEGER NOT NULL, role orgrole, deleted_at TIMESTAMPTZ)",
+                  "CREATE TABLE api_keys (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, owner_principal_id INTEGER, deleted_at TIMESTAMPTZ, expires_at TIMESTAMPTZ)",
+                  "INSERT INTO principals (id,kind) VALUES (1,'USER'),(2,'USER'),(10,'ORG'),(20,'ORG'),(30,'GROUP'),(31,'GROUP')",
+                  "INSERT INTO principal_memberships (id,parent_principal_id,member_principal_id,role) VALUES (1,10,30,'MEMBER'),(2,30,1,NULL),(3,20,1,'OWNER'),(4,10,31,'MEMBER'),(5,31,1,NULL)",
+                  "INSERT INTO api_keys (id,user_id,owner_principal_id) VALUES (101,1,10),(102,1,20),(103,1,NULL),(104,1,1)",
+              )
+              async with db.begin() as con:
+                  for sql in statements:
+                      await con.execute(text(sql))
+              now = datetime(2026, 12, 18, 3, tzinfo=UTC)
+              async with AsyncSession(db) as reader, db.connect() as writer:
+                  async def change(sql):
+                      await writer.execute(text(sql))
+                      await writer.commit()
+                  async def allow(key=101, org=10, user=1):
+                      return await has_live_organization_key_membership(
+                          reader, key_id=key, authenticated_user_id=user,
+                          organization_id=org, now=now,
+                      )
+                  assert await allow() and await allow(102, 20)
+                  assert not await allow(user=2)
+                  assert not await allow(org=20)
+                  assert not await allow(103) and not await allow(104, 1)
+                  await change("UPDATE principal_memberships SET deleted_at=now() WHERE id=2")
+                  assert await allow(), "second group must retain access"
+                  await change("UPDATE principals SET deleted_at=now() WHERE id=31")
+                  assert not await allow(), "removed last active group must deny"
+                  assert await allow(102, 20), "unrelated direct membership stays"
+                  await change("INSERT INTO principal_memberships (id,parent_principal_id,member_principal_id,role) VALUES (6,10,1,'OWNER')")
+                  assert await allow(), "new direct membership restores eligibility"
+                  await change("UPDATE api_keys SET expires_at='2026-12-18T03:00:00Z' WHERE id=101")
+                  assert not await allow(), "expiry boundary must deny"
+                  await change("UPDATE api_keys SET expires_at=NULL,deleted_at=now() WHERE id=101")
+                  assert not await allow()
+                  await change("UPDATE principals SET deleted_at=now() WHERE id=20")
+                  assert not await allow(102, 20)
+                  await change("UPDATE principals SET deleted_at=NULL WHERE id=20")
+                  await change("UPDATE principals SET is_active=FALSE WHERE id=1")
+                  assert not await allow(102, 20)
+              await db.dispose()
+              print("ORG_KEY_LIVE_PG_POLICY_OK", flush=True)
+          
+          asyncio.run(main())
+          PY
