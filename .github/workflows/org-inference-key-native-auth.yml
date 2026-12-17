@@ -61,6 +61,7 @@ jobs:
               new_secret_key_digest,
           )
           from gpustack.server import db as app_db
+          from gpustack.server.init_db import create_db_and_tables
           
           
           def issue(name, owner, scope=PermissionScope.INFERENCE):
@@ -84,10 +85,11 @@ jobs:
                   f"postgresql+asyncpg://fixture:fixture-only@127.0.0.1:{port}/org_inference_fixture"
               )
               try:
+                  await create_db_and_tables(db)
                   async with db.begin() as connection:
                       await connection.run_sync(
                           lambda con: SQLModel.metadata.create_all(
-                              con, tables=[Principal.__table__, PrincipalMembership.__table__, ApiKey.__table__]
+                              con, tables=[PrincipalMembership.__table__]
                           )
                       )
                   a, token_a = issue("key-a", 42)
