@@ -184,3 +184,6 @@ charts/gpustack-chart/Chart.lock
 # avoid ignoring var in rootfs
 !/pack/rootfs/var
 !/pack/rootfs/var/**
+
+# Deterministically rebuilt fork review wheel, never commit binaries.
+/pack/.hariag-higress-wheel/

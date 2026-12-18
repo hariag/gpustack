@@ -1,0 +1,15 @@
+# This deliberately tests only the overlay and rootfs, not the full GPUStack image.
+ARG PYTHON_FIXTURE_IMAGE
+FROM ${PYTHON_FIXTURE_IMAGE}
+RUN apt-get update -qq && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+COPY ["hack/higress-pack-review/install_oci.py", "hack/higress-pack-review/inputs.lock.json", "hack/higress-pack-review/oci.lock.json", "/review/"]
+COPY gpustack/gateway/embedded_config.py /fixture/gpustack/gateway/embedded_config.py
+COPY gpustack/usage_ingest.py /fixture/gpustack/usage_ingest.py
+COPY --chmod=755 pack/rootfs/etc/s6-overlay/s6-rc.d/gateway/run /etc/s6-overlay/s6-rc.d/gateway/run
+COPY pack/rootfs/etc/s6-overlay/scripts/base.sh /etc/s6-overlay/scripts/base.sh
+RUN --network=none --mount=type=bind,source=pack/.hariag-higress-wheel,target=/review-wheels \
+    python3 -m pip --isolated --disable-pip-version-check install --no-cache-dir --no-index --no-deps \
+      /review-wheels/gpustack_higress_plugins-0.6.0-py3-none-any.whl \
+    && python3 /review/install_oci.py --wheel-dir /review-wheels --fixture-python-root /fixture \
+      --receipt /usr/share/gpustack/hariag-higress-review.json

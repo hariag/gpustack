@@ -1,0 +1,121 @@
+name: Review verified local GPUStack OCI overlay
+on:
+  push:
+    branches: ['review/oci-higress-readiness-20261218']
+    paths: ['.github/workflows/review-oci-higress-readiness-20261218.yml']
+permissions:
+  contents: read
+jobs:
+  isolated-oci:
+    if: github.repository == 'hariag/gpustack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.4'
+          cache: false
+      - name: Verify exact readiness ancestry and portable locks
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 1cab93c7bf0c5f617c2e915fd0159f03d6a7bc35 HEAD
+          git diff --exit-code 1cab93c7bf0c5f617c2e915fd0159f03d6a7bc35 HEAD -- uv.lock pyproject.toml
+          git diff --check HEAD^ HEAD
+          python -m unittest discover -s hack/higress-pack-review -v
+      - name: Stage immutable public inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=hack/higress-pack-review/inputs.lock.json
+          read_lock() {
+            python -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$p" "$1"
+          }
+          source="$RUNNER_TEMP/higress"
+          mkdir -p "$RUNNER_TEMP/inputs" "$RUNNER_TEMP/gomodcache"
+          base="$(read_lock upstream_commit)"
+          git init -q "$source"
+          git -C "$source" fetch --no-tags --depth=1 "$(read_lock upstream_repository)" "$base:refs/staging/official"
+          git -C "$source" checkout -q --detach refs/staging/official
+          test "$(git -C "$source" rev-parse HEAD^{tree})" = "$(read_lock upstream_tree)"
+          url="$(read_lock stock_wheel_url)"
+          stock="$RUNNER_TEMP/inputs/${url##*/}"
+          curl --fail --silent --show-error --location --max-time 90 --retry 2 --proto '=https' -o "$stock" "$url"
+          printf '%s  %s\n' "$(read_lock stock_wheel_sha256)" "$stock" | sha256sum -c -
+          printf '%s\n' "$stock" > "$RUNNER_TEMP/stock.path"
+          (
+            cd "$source/extensions/gpustack-token-usage"
+            export GOTOOLCHAIN=local GOWORK=off GOMODCACHE="$RUNNER_TEMP/gomodcache"
+            CGO_ENABLED=0 go list -mod=readonly -deps -test ./... >/dev/null
+            GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go list -mod=readonly -deps ./... >/dev/null
+          )
+          git -C "$source" diff --exit-code
+          # go mod verify reads the wider module graph. Prime it online in a
+          # disposable worktree; do not take its extra go.sum rows into build.
+          warm="$RUNNER_TEMP/higress-graph-warm"
+          git -C "$source" worktree add --detach "$warm" "$base"
+          (
+            cd "$warm/extensions/gpustack-token-usage"
+            GOTOOLCHAIN=local GOWORK=off GOMODCACHE="$RUNNER_TEMP/gomodcache" go mod download all
+          )
+          git -C "$warm" diff --numstat |
+            awk '$2 != 0 || $3 != "extensions/gpustack-token-usage/go.sum" {bad=1} END {exit bad}'
+          git -C "$source" diff --exit-code
+      - name: Rebuild and verify exact wheel twice offline from pinned public source
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=pack/.hariag-higress-wheel
+          python hack/higress-pack-review/derive_wheel.py "$(cat "$RUNNER_TEMP/stock.path")" "$out" \
+            --rebuild "$RUNNER_TEMP/higress" --offline-cache "$RUNNER_TEMP/gomodcache"
+          cp "$(cat "$RUNNER_TEMP/stock.path")" "$out/"
+          git diff --exit-code
+      - name: Build a local OCI fixture and verify the installed receipt and S6 gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          img="gpustack-oci-review-fixture:${GITHUB_SHA:0:12}"
+          docker build --platform linux/amd64 --tag "$img" \
+            --build-arg PYTHON_FIXTURE_IMAGE=python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1 \
+            -f hack/higress-pack-review/Dockerfile.oci-review-fixture .
+          docker run --rm -i --network none "$img" python3 - <<'PY'
+          import json
+          import subprocess
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+          from importlib.metadata import version
+          from pathlib import Path
+          from threading import Thread
+
+          receipt = json.loads(Path("/usr/share/gpustack/hariag-higress-review.json").read_text())
+          assert receipt["fixture_only"] and not receipt["release_ready"]
+          assert version("gpustack-higress-plugins") == "0.6.0+hariag.2"
+          assert receipt["manifest_sha256"] == "d1cabdf0b25f3e023a786d9dd6bd78abadeabf74c40c4004d5b34358e60a66e2"
+          assert not list(Path("/").glob("review-wheels/*.whl"))
+
+          class Handler(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(405 if self.path == "/v2/usage/gateway-metrics" else 404)
+                  self.end_headers()
+
+          with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+              worker = Thread(target=server.serve_forever)
+              worker.start()
+              try:
+                  subprocess.run(
+                      ["bash", "-c", 'source /etc/s6-overlay/scripts/base.sh; '
+                       'waitForLocalHTTPStatus ingest "$1" /v2/usage/gateway-metrics 405 "$((SECONDS+5))"',
+                       "review", str(server.server_address[1])],
+                      check=True, timeout=8,
+                  )
+              finally:
+                  server.shutdown()
+                  worker.join()
+          print("OCI_INSTALLED_RECEIPT_AND_S6_GATE_OK", receipt["active_wasm_sha256"])
+          PY

@@ -552,6 +552,8 @@ EOF
 ## Install GPUStack
 
 ARG UI_DOWNLOAD=true
+# Explicit fork-only gate. Default installs exactly the PyPI dependency.
+ARG GPUSTACK_HARIAG_HIGRESS_REVIEW=false
 
 # Helm is a build dependency, not a runtime one: hack/install.sh packages the
 # GPUStack chart into the UI's static tree, which the server then serves to a
@@ -579,6 +581,17 @@ RUN --mount=type=cache,target=/root/.cache \
     # Install GPUStack.
     uv pip install --no-build-isolation --extra-index-url https://download.pytorch.org/whl/cpu/ \
         /workspace/gpustack/dist/*.whl
+
+    case "${GPUSTACK_HARIAG_HIGRESS_REVIEW}" in
+        false) ;;
+        true)
+            python3 /workspace/gpustack/hack/higress-pack-review/install_oci.py \
+                --wheel-dir /workspace/gpustack/pack/.hariag-higress-wheel \
+                --portable-source /workspace/gpustack \
+                --receipt /usr/share/gpustack/hariag-higress-review.json
+            ;;
+        *) echo "GPUSTACK_HARIAG_HIGRESS_REVIEW accepts only true or false" >&2; exit 1 ;;
+    esac
 
     # Download tools
     gpustack download-tools

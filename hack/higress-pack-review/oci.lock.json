@@ -1,0 +1,14 @@
+{
+  "ready_runtime_commit": "1cab93c7bf0c5f617c2e915fd0159f03d6a7bc35",
+  "portable_lock_sha256": "0c215432e29189d7dd7e68ee8ff9b41775d7a8e3d78685235b83b35f2a4fa500",
+  "portable_pyproject_sha256": "100fbf03d45a93039472134e6a144be642cfd66bc36394f96710d612a5e9dd80",
+  "stock_manifest_sha256": "c2a92436f88aa24869ea95d44f5b96dda61eaf4edf478a5b23f1cd5ac57e9efa",
+  "review_manifest_sha256": "d1cabdf0b25f3e023a786d9dd6bd78abadeabf74c40c4004d5b34358e60a66e2",
+  "stock_wasm_sha256": "d3d73a72a4c4a576ce24ed2283acab2fc157cff58f136d5e2efd9e4192bb004e",
+  "runtime_files": {
+    "gpustack/gateway/embedded_config.py": "a451a2bf5e17cf33b7e7d98bbf8ebf1665c9dbb60de146e9a0f6f82aec095834",
+    "gpustack/usage_ingest.py": "15771703866e663d0e24ac41100ea8475018a1aafec16815daedac13cbf833ed",
+    "/etc/s6-overlay/s6-rc.d/gateway/run": "5d14a9eed6104ccc3df9ca8aeb4e5dec236e17c06203b27d19def15c7cfc8938",
+    "/etc/s6-overlay/scripts/base.sh": "76010c8ed04061bb59befc039f957aeb59009a3b1bed4ad5ab79e43a15d72dd1"
+  }
+}
