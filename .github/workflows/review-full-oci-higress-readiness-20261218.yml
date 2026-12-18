@@ -1,4 +1,4 @@
-name: Review full local GPUStack OCI build
+name: Review full local GPUStack OCI cold accounting
 on:
   push:
     branches: ['review/full-oci-higress-readiness-20261218']
@@ -7,7 +7,11 @@ permissions:
   contents: read
 jobs:
   full-local-build:
-    if: github.repository == 'hariag/gpustack'
+    if: >-
+      github.repository == 'hariag/gpustack' &&
+      github.ref == 'refs/heads/review/full-oci-higress-readiness-20261218' &&
+      github.event.before == '17aff0984a46582526212a2ce0b42b34f0c47fe1' &&
+      github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -46,6 +50,44 @@ jobs:
             echo "Full backend OCI requires at least 22 GiB free for this attempt" >&2
             exit 1
           fi
+      - name: Validate exact sanitized cold replay before building
+        shell: bash
+        run: |
+          set -euo pipefail
+          old=17aff0984a46582526212a2ce0b42b34f0c47fe1
+          stage="$RUNNER_TEMP/oci-cold-review"
+          install -m 700 -d "$stage"
+          # Fetch the reviewed wrapper commit as data; keep the build source detached.
+          test "$(git remote get-url origin)" = "https://github.com/hariag/gpustack"
+          git fetch --no-tags --depth=2 --filter=blob:none origin "$GITHUB_SHA"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P FETCH_HEAD)" = "$old"
+          diff -u <(printf '%s\n' \
+            '.github/workflows/review-full-oci-higress-readiness-20261218.yml' \
+            'hack/review-oci-cold/harness.tar.gz.b64') <(git diff --name-only "$old" FETCH_HEAD)
+          git show "FETCH_HEAD:hack/review-oci-cold/harness.tar.gz.b64" |
+            base64 --decode > "$stage/portable.tar.gz"
+          printf '%s  %s\n' 4219938f5712fec816c59b3c65d351d38a62375b9c90187a19cc838cd8f5ab97 \
+            "$stage/portable.tar.gz" | sha256sum -c -
+          python - "$stage" <<'PY'
+          from pathlib import Path
+          import sys, tarfile
+          dst = Path(sys.argv[1])
+          names = {"README.md", "exact-oci.lock.json", "fixture.tar.gz",
+                   "replay-in-image.py", "run-cold.sh", "test-fixture-only.py"}
+          with tarfile.open(dst / "portable.tar.gz", "r:gz") as archive:
+              members = archive.getmembers()
+              assert len(members) == len(names) and {m.name for m in members} == names
+              assert all(m.isfile() and 0 < m.size <= 32_768 for m in members)
+              for member in members:
+                  asset = dst / member.name
+                  asset.write_bytes(archive.extractfile(member).read())
+                  asset.chmod(0o700 if member.name == "run-cold.sh" else 0o600)
+          PY
+          "$stage/run-cold.sh" --verify-only
+          python -I -B "$stage/test-fixture-only.py" -q
+          test "$(git rev-parse HEAD)" = "$REVIEW_SOURCE"
+          test -z "$(git status --porcelain)"
       - name: Stage immutable public inputs
         shell: bash
         run: |
@@ -109,6 +151,7 @@ jobs:
             --build-arg GPUSTACK_HARIAG_HIGRESS_REVIEW=true \
             --build-arg UI_DOWNLOAD=false --build-arg "GIT_COMMIT=$REVIEW_SOURCE" .
           docker image inspect --format='FULL_OCI_LOCAL_IMAGE_ID {{.Id}} {{.Size}} {{.Architecture}}' "$img"
+          docker image inspect --format='{{.Id}}' "$img" > "$RUNNER_TEMP/oci-cold-review/built-image.id"
           test -z "$(git status --porcelain)"
       - name: Inspect installed package and exact entrypoint/readiness without mounting code
         shell: bash
@@ -171,3 +214,90 @@ jobs:
           print("FULL_OCI_SOCKET_GATE_OK")
           print("FULL_OCI_VERIFIED_RECEIPT", json.dumps(receipt, sort_keys=True))
           PY
+      - name: Verify actual cold accounting from this same freshly loaded image
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage="$RUNNER_TEMP/oci-cold-review"
+          img="gpustack-full-review:local-${REVIEW_SOURCE:0:12}"
+          image_id="$(docker image inspect --format '{{.Id}}' "$img")"
+          test "$image_id" = "$(cat "$stage/built-image.id")"
+          image_source="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image_id")"
+          test "$image_source" = "$REVIEW_SOURCE"
+          export OCI_COLD_RUN_KEY="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # The driver emits only fixture checkpoints. No raw Docker logs,
+          # image, volume, credentials or artifact uploads cross the runner.
+          if ! (ulimit -f 64; "$stage/run-cold.sh" "$image_id") > "$stage/result.log" 2>&1; then
+            echo "Isolated same-image cold accounting did not pass." >&2
+            grep -E '^(OCI_COLD_(FIXTURE_VERIFIED_ONLY|RECEIPT_OK|CLEANUP_FAILED)|FIXTURE_(IDENTITY|LOGIN)|PROVIDER_CREATE|OUTCOME_POST_DEPLOY_ROUTE_READY)( |$)' "$stage/result.log" || true
+            exit 1
+          fi
+          python - "$stage" "$image_id" <<'PY'
+          from pathlib import Path
+          import json, os, re, sys, uuid
+          stage = Path(sys.argv[1])
+          image = sys.argv[2]
+          assert re.fullmatch(r"sha256:[0-9a-f]{64}", image)
+          log = stage / "result.log"
+          assert 0 < log.stat().st_size <= 65_536
+          lines = log.read_text().splitlines()
+          def one(prefix):
+              assert sum(line.startswith(prefix) for line in lines) == 1, prefix
+              return next(line.removeprefix(prefix) for line in lines if line.startswith(prefix))
+          for marker in ["OCI_COLD_ACCOUNTING_5_OF_5", "OCI_COLD_CLEANUP_OK"]:
+              assert one(marker) == "", marker
+          wasm = "60658260b278d6c411db84f0124222cfbf783613f3e8acd92659cb49d75f6d95"
+          assert one("OCI_COLD_RECEIPT_OK ") == "0.6.0+hariag.2 " + wasm
+          times = json.loads(one("OCI_COLD_TIMELINE "))
+          order = ["usage_405_ns", "usage_405_before_envoy_http_ns", "envoy_admin_first_http_ns",
+                   "xds_active_ns", "first_five_driver_launch_ns", "first_inference_post_ns"]
+          assert set(times) == set(order) and all(type(times[k]) is int and times[k] > 0 for k in order)
+          assert times["usage_405_before_envoy_http_ns"] < times["envoy_admin_first_http_ns"]
+          assert [times[k] for k in order] == sorted(times.values())
+          got = json.loads(one("OCI_COLD_ORACLE "))
+          expected = {"normal_ok": ["200",True,200,13,5], "zero_ok": ["200",True,200,0,0],
+                      "upstream_503": ["503",False,500,0,0], "local_reset": ["503",False,500,0,0],
+                      "sse_error": ["200",False,200,0,0]}
+          assert set(got) == set(expected)
+          ids = set()
+          for label, row in got.items():
+              assert row["oracle"] == expected[label]
+              assert str(uuid.UUID(row["request_id"])) == row["request_id"]
+              ids.add(row["request_id"])
+          assert len(ids) == 5
+          receipt = {
+              "scope": "ephemeral backend-only Linux/amd64 isolated OCI review",
+              "backend_source": os.environ["REVIEW_SOURCE"], "tree": os.environ["REVIEW_TREE"],
+              "wrapper": os.environ["GITHUB_SHA"], "image_id": image,
+              "active_wasm_sha256": wasm, "plugin_distribution": "0.6.0+hariag.2",
+              "harness_sha256": "4219938f5712fec816c59b3c65d351d38a62375b9c90187a19cc838cd8f5ab97",
+              "fixture_sha256": "5f073eec06fa65ae0b9fc9709ac62bdfaca45f81db2ee51026aeae56cba6d6b4",
+              "relative_boot_ms": {k: round((times[k] - times[order[0]]) / 1e6, 2) for k in order},
+              "cases": {label: row["oracle"] for label,row in got.items()},
+              "all_synthetic_request_ids_distinct": True, "cleanup": True, "release_ready": False,
+          }
+          encoded = json.dumps(receipt, sort_keys=True, separators=(",", ":"))
+          assert len(encoded) <= 4096
+          (stage / "receipt.json").write_text(encoded + "\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write("### Same-image cold accounting: 5/5 synthetic cases\n\n```json\n" + encoded + "\n```\n")
+          print("OCI_COLD_BOUNDED_RECEIPT", encoded)
+          PY
+      - name: Reap only this job's disposable OCI fixtures on failure or cancellation
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          [[ "$key" =~ ^[0-9]+-[0-9]+$ ]]
+          label="io.hariag.oci-cold.run=$key"
+          ids="$(docker ps -aq --no-trunc --filter "label=$label")"
+          while IFS= read -r id; do
+            [[ -n "$id" ]] || continue
+            [[ "$id" =~ ^[0-9a-f]{64}$ ]]
+            observed="$(docker inspect --format '{{.Name}} {{.HostConfig.NetworkMode}} {{index .Config.Labels "io.hariag.oci-cold.run"}}' "$id")"
+            [[ "$observed" =~ ^/gpustack-local-cold-review-[0-9a-f]{16}\ none\ $key$ ]]
+            docker rm -fv "$id" >/dev/null
+          done <<< "$ids"
+          test -z "$(docker ps -aq --filter "label=$label")"
