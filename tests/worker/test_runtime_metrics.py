@@ -1726,3 +1726,25 @@ def test_dynamo_engine_metrics_are_not_counted_twice_on_router(
     assert [s.labels["role"] for s in unified[unified_name].samples] == ["decode"]
     assert not any("router_requests" in key for key in unified)
     assert "dynamo_router_requests" in raw
+
+
+def test_worker_identity_forced_refresh_works_when_monotonic_is_below_ttl(monkeypatch):
+    """Resetting the worker-identity cache before verification must force a
+    fresh GET even on freshly booted containers where monotonic() < 30s."""
+    import gpustack.worker.runtime_metrics_aggregator as rma
+
+    monkeypatch.setattr(rma, "monotonic", lambda: 5.0)
+    instance = _managed_instance(_hybrid_tasks())
+    aggregator, client = _source_aggregator(instance, worker_id=1)
+
+    aggregator._list_worker_models(1)
+    assert client.workers.get.call_count == 1
+
+    # Within TTL, cached identity is reused.
+    aggregator._list_worker_models(1)
+    assert client.workers.get.call_count == 1
+
+    # Forcing refresh (as post-scrape verification does) must re-fetch even at t=5s.
+    aggregator._worker_fetched_at = None
+    aggregator._list_worker_models(1)
+    assert client.workers.get.call_count == 2

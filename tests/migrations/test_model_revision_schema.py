@@ -272,7 +272,8 @@ def test_v24_repairs_are_linear_children_of_the_bundle():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(v24_migration_config())
-    assert scripts.get_heads() == ["d3a42ec7b6f1"]
+    assert scripts.get_heads() == ["ea10c824d712"]
+    assert scripts.get_revision("ea10c824d712").down_revision == "d3a42ec7b6f1"
     assert scripts.get_revision("d3a42ec7b6f1").down_revision == "ad0c2852d173"
     assert scripts.get_revision("ad0c2852d173").down_revision == "e4bb013a720b"
     assert scripts.get_revision("e4bb013a720b").down_revision == "b6e37a509d24"
@@ -309,6 +310,7 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
     # usage tables also get their image counters there, NOT NULL with a
     # server default; they are tracked so the set arithmetic stays honest
     # but are covered by test_image_usage_columns_migration.
+    hash_type = "VARCHAR(255)" if dialect.name == "mysql" else "VARCHAR"
     expected = {
         ("inference_backends", "backend_family"): "VARCHAR(255)",
         ("benchmarks", "env"): "JSON",
@@ -320,6 +322,12 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
         ("model_instances", "adapter_state"): "JSON",
         ("benchmarks", "dataset_image"): "JSON",
         ("model_route_targets", "groups"): "JSON",
+        ("catalog_sources", "recipe_content"): (
+            "LONGTEXT" if dialect.name == "mysql" else "TEXT"
+        ),
+        ("catalog_sources", "recipe_content_hash"): hash_type,
+        ("catalog_sources", "recipe_remote_hash"): hash_type,
+        ("catalog_model_entries", "payload_hash"): hash_type,
     }
     usage_columns = {
         (table, column)
@@ -405,7 +413,7 @@ def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path
                 connection.execute(
                     sa.text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-                == "d3a42ec7b6f1"
+                == "ea10c824d712"
             )
             inspector = sa.inspect(connection)
             assert "router_image_sources" in inspector.get_table_names()
