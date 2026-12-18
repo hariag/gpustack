@@ -1,0 +1,150 @@
+name: Review upstream sync with compatibility exclusions
+on:
+  push:
+    branches: ['review/upstream-conservative-20261218']
+    paths: ['.github/workflows/review-upstream-conservative-20261218.yml']
+permissions:
+  contents: read
+jobs:
+  contract:
+    if: github.repository == 'hariag/gpustack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: review_ci
+          POSTGRES_PASSWORD: review_only_local
+          POSTGRES_DB: postgres
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U review_ci -d postgres"
+          --health-interval 5s --health-timeout 4s --health-retries 20
+    env:
+      REVIEW_FORK_MAIN: 7cf2b17d9751f9059321dae827b88ae8808a1c28
+      REVIEW_PGPORT: ${{ job.services.postgres.ports[5432] }}
+      REVIEW_PG_USER: review_ci
+      REVIEW_PG_PASSWORD: review_only_local
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '75606d9217a4e417d608b504e47781ae9d39ae2b'
+          fetch-depth: 240
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact candidate ancestry, stock gateway boundary and lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '75606d9217a4e417d608b504e47781ae9d39ae2b'
+          test "$(git rev-parse HEAD^{tree})" = 'fd8d97d1e139206c4d7793ae065961c8347776c5'
+          test "$(git show -s --format=%P HEAD)" = "$REVIEW_FORK_MAIN 7753f3173547e04abc86c2eb6d94e5bc6c8a52c4"
+          git diff --exit-code "$REVIEW_FORK_MAIN" HEAD -- \
+            pyproject.toml uv.lock gpustack/gateway/ai_proxy_types.py \
+            gpustack/gateway/client/networking_istio_io_v1alpha3_api.py \
+            gpustack/gateway/utils.py gpustack/routes/plugins/lb/config.py \
+            gpustack/routes/plugins/lb/reconciler.py \
+            tests/gateway/test_ai_proxy_model_grouping.py \
+            tests/server/test_route_ai_proxy_grouping.py \
+            tests/gateway/test_fallback_envoyfilter.py tests/routes/plugins/lb/test_lb.py
+          test -z "$(git status --porcelain)"
+          printf 'CONSERVATIVE_SYNC_SOURCE %s %s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})"
+      - name: Install exact fork locks
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEPS_ONLY=true bash hack/install.sh
+          uv sync --locked
+          uv run --no-sync python - <<'PY'
+          from importlib.metadata import version
+          assert version("gpustack-higress-plugins") == "0.5.9"
+          assert version("gpustack-runtime") == "0.2.11.post1"
+          assert version("gpustack-runner") == "0.1.34.post2"
+          print("FORK_RUNTIME_LOCK_VERIFIED")
+          PY
+      - name: Test gateway, legacy traces, organization requests, recipes and worker runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run --no-sync pytest -q \
+            tests/gateway/test_ai_proxy_model_grouping.py \
+            tests/server/test_route_ai_proxy_grouping.py \
+            tests/gateway/test_fallback_envoyfilter.py tests/routes/plugins/lb/test_lb.py \
+            tests/api/test_tenant.py tests/routes/test_tenant_watch_visibility.py \
+            tests/routes/test_request_traces.py tests/server/test_custom_recipes.py \
+            tests/server/test_recipes.py tests/migrations/test_deployment_recipe_reconciliation.py \
+            tests/worker/test_runtime_metrics.py tests/worker/backends/test_vgpu_resources.py
+      - name: Apply forward migration to ephemeral fresh and actual fork-schema PostgreSQL databases
+        shell: bash
+        run: |
+          set -euo pipefail
+          venv="$PWD/.venv"
+          old="$RUNNER_TEMP/legacy-fork"
+          git worktree add --detach "$old" "$REVIEW_FORK_MAIN"
+          pg="postgresql+psycopg2://$REVIEW_PG_USER:$REVIEW_PG_PASSWORD@127.0.0.1:$REVIEW_PGPORT"
+          export REVIEW_PG_ROOT="$pg"
+          "$venv/bin/python" - <<'PY'
+          import os
+          import psycopg2
+          c = psycopg2.connect(
+              host="127.0.0.1", port=int(os.environ["REVIEW_PGPORT"]), dbname="postgres",
+              user=os.environ["REVIEW_PG_USER"], password=os.environ["REVIEW_PG_PASSWORD"],
+          )
+          c.autocommit = True
+          with c.cursor() as cur:
+              for name in ("review_fresh", "review_legacy"):
+                  cur.execute("CREATE DATABASE " + name)
+          c.close()
+          PY
+          (
+            cd "$old"
+            PYTHONPATH="$old" DATABASE_URL="$pg/review_legacy" "$venv/bin/alembic" upgrade head
+          )
+          "$venv/bin/python" - <<'PY'
+          import os
+          import sqlalchemy as sa
+          e = sa.create_engine(os.environ["REVIEW_PG_ROOT"] + "/review_legacy")
+          with e.connect() as c:
+              assert c.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "d3a42ec7b6f1"
+              assert not sa.inspect(c).has_table("custom_recipes")
+          print("LEGACY_FORK_FULL_SCHEMA_BASELINE_VERIFIED")
+          PY
+          for db in review_fresh review_legacy; do
+            DATABASE_URL="$pg/$db" "$venv/bin/alembic" upgrade head
+          done
+          "$venv/bin/python" - <<'PY'
+          import os
+          import sqlalchemy as sa
+          for db in ("review_fresh", "review_legacy"):
+              engine = sa.create_engine(os.environ["REVIEW_PG_ROOT"] + "/" + db)
+              with engine.begin() as c:
+                  assert c.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "ea10c824d712"
+                  inspector = sa.inspect(c)
+                  cols = lambda name: {col["name"]: col for col in inspector.get_columns(name)}
+                  assert {"recipe_content", "recipe_content_hash", "recipe_remote_hash"} <= cols("catalog_sources").keys()
+                  assert "payload_hash" in cols("catalog_model_entries")
+                  assert {"name", "scope_key", "recipe", "owner_principal_id"} <= cols("custom_recipes").keys()
+                  assert any(fk["referred_table"] == "principals" for fk in inspector.get_foreign_keys("custom_recipes"))
+                  assert any(u["column_names"] == ["scope_key"] for u in inspector.get_unique_constraints("custom_recipes"))
+                  assert all(cols("runner_override_entries")[k]["nullable"] for k in (
+                      "backend_version", "original_backend_version", "backend_variant",
+                  ))
+                  c.exec_driver_sql(
+                      "INSERT INTO custom_recipes (scope_key, name, revision, recipe, created_at, updated_at) "
+                      "VALUES ('validation', 'recipe', 1, '{}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                  )
+                  assert c.exec_driver_sql("SELECT scope_key FROM custom_recipes").scalar_one() == "validation"
+              print("CONSERVATIVE_PG_SCHEMA_VERIFIED", db)
+          PY
+      - name: Run complete backend suite and lint (no package publication)
+        env:
+          PYTEST_XDIST_AUTO_NUM_WORKERS: '4'
+        shell: bash
+        run: |
+          set -euo pipefail
+          make test
+          make lint
