@@ -24,7 +24,8 @@ jobs:
           stack=e0d7f155a3a587553f2f541ba66f8233b18b132b
           u1=105db3ef18d722f341504337f8f1cfa5f8216be3
           u2=4d5c9f554a8ba3f122777a1963d720d9d5f9f42f
-          upstream=f8aafb8fdd1eb4828028836c8d5320b015aef7d0
+          u3=f8aafb8fdd1eb4828028836c8d5320b015aef7d0
+          upstream=66a9c78e01ecb3e3dcd7f2730f6172e6896146a5
           git fetch --no-tags --depth=160 https://github.com/hariag/gpustack.git "$draft:refs/remotes/review/draft" "$stack:refs/remotes/review/stack-base"
           git fetch --no-tags --depth=160 https://github.com/gpustack/gpustack.git "$upstream:refs/remotes/review/upstream"
           test "$(git rev-parse refs/remotes/review/draft)" = "$draft"
@@ -32,13 +33,15 @@ jobs:
           test "$(git rev-parse refs/remotes/review/stack-base)" = "$stack"
           git merge-base --is-ancestor "$stack" "$draft"
           git merge-base --is-ancestor "$u1" "$u2"
-          git merge-base --is-ancestor "$u2" "$upstream"
+          git merge-base --is-ancestor "$u2" "$u3"
+          git merge-base --is-ancestor "$u3" "$upstream"
           f=tests/worker/test_runtime_metrics.py
           rc=0
           git merge-tree --write-tree --name-only --no-messages "$draft" "$u1" > "$RUNNER_TEMP/pair-conflicts.txt" || rc=$?
           test "$rc" = 1
           auto="$(head -1 "$RUNNER_TEMP/pair-conflicts.txt")"
           test "$(tail -n +2 "$RUNNER_TEMP/pair-conflicts.txt")" = "$f"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/gpustack-rebuild.index"
           git read-tree "$auto"
           blob="$({ git show "$draft:$f"; git show "$u1:$f" | tail -22; } | git hash-object -w --stdin)"
           test "$blob" = 369a4a78060896c4ba9741e25196f84241aeb0ad
@@ -52,16 +55,24 @@ jobs:
           t2="$(git merge-tree --write-tree "$c1" "$u2")"
           test "$t2" = a883babd04811e66b46cc059bd5d905b0950c1ec
           c2="$(commit_tree "$t2" "$c1" "$u2")"
-          tree="$(git merge-tree --write-tree "$c2" "$upstream")"
-          test "$tree" = 152b7ad989d754dc7f16fd96cdc8181ddbc8733d
+          t3="$(git merge-tree --write-tree "$c2" "$u3")"
+          test "$t3" = 152b7ad989d754dc7f16fd96cdc8181ddbc8733d
+          c3="$(commit_tree "$t3" "$c2" "$u3")"
+          tree="$(git merge-tree --write-tree "$c3" "$upstream")"
+          test "$tree" = ef52a526d7d7fde493357cc53106e66175e7d0b0
+          test "$(git diff --name-only "$t3" "$tree")" = tests/server/test_cache.py
           git diff --check "$draft" "$tree"
           git diff --exit-code "$draft" "$tree" -- .github/ Makefile hack/install.sh hack/prepare_dependencies.sh
           test "$(git rev-parse "$tree:pyproject.toml")" = f96e866c0c5274f00f411c644ea196518b32ae3c
           test "$(git rev-parse "$tree:uv.lock")" = a540d7885988cc2a5da1bd15846ba2c5a71acbbf
           test "$(git rev-parse "$tree:hack/import_recipes.py")" = fe887e45e9e1469291ebe2d855fa9a9ce29536da
-          commit="$(commit_tree "$tree" "$c2" "$upstream")"
+          commit="$(commit_tree "$tree" "$c3" "$upstream")"
           git update-ref refs/heads/review-paired-tree "$commit"
+          unset GIT_INDEX_FILE
           git checkout -q review-paired-tree
+          test -f pyproject.toml
+          test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
+          test -z "$(git status --porcelain)"
           printf 'PAIR_BACKEND_SOURCE %s %s %s %s %s %s\n' "$commit" "$tree" "$draft" "$u1" "$u2" "$upstream"
       - name: Install exact locked dependencies and run focused tests
         shell: bash
@@ -70,7 +81,7 @@ jobs:
           cd "$RUNNER_TEMP/backend"
           DEPS_ONLY=true bash hack/install.sh
           uv sync --locked
-          uv run --no-sync pytest -q tests/monitoring/test_cluster_metrics.py tests/server/test_cluster_load.py tests/routes/test_inference_backend.py tests/scheduler/test_model_registry.py tests/worker/test_runtime_metrics.py tests/routes/test_openai_proxy_worker_errors.py
+          uv run --no-sync pytest -q tests/monitoring/test_cluster_metrics.py tests/server/test_cluster_load.py tests/routes/test_inference_backend.py tests/scheduler/test_model_registry.py tests/worker/test_runtime_metrics.py tests/routes/test_openai_proxy_worker_errors.py tests/server/test_cache.py
       - name: Run the complete backend unit suite
         env:
           PYTEST_XDIST_AUTO_NUM_WORKERS: '4'
@@ -80,7 +91,6 @@ jobs:
           cd "$RUNNER_TEMP/backend"
           make test
       - name: Run existing lint and stacked PR guardrails
-        if: ${{ !cancelled() }}
         env:
           BASE_REF: e0d7f155a3a587553f2f541ba66f8233b18b132b
           COMMITTED_ONLY: 'true'
@@ -99,7 +109,6 @@ jobs:
           printf 'PAIR_BACKEND_RELEASE_BASELINE %s %s\n' "$tag" "$(git rev-parse "$tag")"
           make guardrails
       - name: Build the package without publishing it
-        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
