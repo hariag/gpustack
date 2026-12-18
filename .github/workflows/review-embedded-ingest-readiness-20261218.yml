@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 8
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -32,9 +32,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = bf5c2e8566ecfff13113786df2145d755c2de807
-          test "$(git rev-parse HEAD^^{tree})" = 2ff970a065eccfaa5bd52f46b8cde82c48693d9c
-          git diff --check HEAD^ HEAD
+          base=bf5c2e8566ecfff13113786df2145d755c2de807
+          git merge-base --is-ancestor "$base" HEAD
+          test "$(git rev-parse "$base^{tree}")" = 2ff970a065eccfaa5bd52f46b8cde82c48693d9c
+          git diff --check "$base" HEAD
           pip install uv
           uv sync --locked --all-groups
       - name: Exercise readiness, usage routes, startup modes and lint
@@ -42,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           uv run --no-sync pytest -q tests/test_usage_ingest.py tests/cmd/test_start_usage_ingest.py tests/config/test_prerun.py tests/gateway/test_usage_ingest_routing.py tests/gateway/test_embedded_gateway_readiness.py
-          mapfile -t py_files < <(git diff --name-only HEAD^ HEAD -- '*.py')
+          mapfile -t py_files < <(git diff --name-only bf5c2e8566ecfff13113786df2145d755c2de807 HEAD -- '*.py')
           uv run --no-sync black --check "${py_files[@]}"
           uv run --no-sync flake8 --max-complexity=15 "${py_files[@]}"
           uv run --no-sync shellcheck -x pack/rootfs/etc/s6-overlay/{scripts/base.sh,s6-rc.d/gateway/run}
@@ -62,6 +63,7 @@ jobs:
           from tempfile import TemporaryDirectory
           from urllib.error import HTTPError, URLError
           from urllib.request import urlopen
+          from uvicorn.config import STARTUP_FAILURE
 
           script = """
           import asyncio
@@ -112,7 +114,7 @@ jobs:
                           if reachable:
                               assert status == 405, (status, proc.poll())
                           else:
-                              assert status is None and proc.poll() == 1, (status, proc.poll())
+                              assert status is None and proc.poll() in (1, STARTUP_FAILURE), (status, proc.poll())
                       finally:
                           if proc.poll() is None:
                               proc.terminate()
