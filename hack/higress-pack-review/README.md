@@ -26,8 +26,11 @@ using `GOWORK=off GOTOOLCHAIN=local GOMODCACHE=...`: from the untouched
 source's `extensions/gpustack-token-usage`, run `CGO_ENABLED=0 go list
 -mod=readonly -deps -test ./...` and `GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go
 list -mod=readonly -deps ./...`. These are the separate online cache-fill
-steps; the upstream Git checkout must stay clean. Do not download the entire
-Go module graph with `go mod download all`, which adds unrelated sums. Then:
+steps. Warm the broader `go mod verify` graph with `go mod download all` in
+one **separate disposable worktree** at the same source commit; accept only
+added rows to that worktree's `extensions/gpustack-token-usage/go.sum`, never
+use its edited source or sum during compilation. The upstream input checkout
+remains pristine, and portable module verification and build are offline. Then:
 
 ```sh
 python -m unittest discover -s hack/higress-pack-review -v

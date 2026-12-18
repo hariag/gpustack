@@ -52,6 +52,17 @@ jobs:
             GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go list -mod=readonly -deps ./... >/dev/null
           )
           git -C "$source" diff --exit-code
+          # go mod verify reads the wider module graph. Prime it online in a
+          # disposable worktree; do not take its extra go.sum rows into build.
+          warm="$RUNNER_TEMP/higress-graph-warm"
+          git -C "$source" worktree add --detach "$warm" "$base"
+          (
+            cd "$warm/extensions/gpustack-token-usage"
+            GOTOOLCHAIN=local GOWORK=off GOMODCACHE="$RUNNER_TEMP/gomodcache" go mod download all
+          )
+          git -C "$warm" diff --numstat |
+            awk '$2 != 0 || $3 != "extensions/gpustack-token-usage/go.sum" {bad=1} END {exit bad}'
+          git -C "$source" diff --exit-code
       - name: Build twice offline, compare digests and inspect a local install
         shell: bash
         run: |

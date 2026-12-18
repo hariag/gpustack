@@ -172,7 +172,15 @@ def rebuild(source, work, cache, patch, lock, native_tests):
     )
     require(command(["go", "version"], env=env).split()[2] == lock["go_version"],
             "wrong Go toolchain")
+    sum_file = plugin / "go.sum"
+    original_sums = sum_file.read_bytes()
     subprocess.run(["go", "mod", "verify"], cwd=plugin, env=env, check=True)
+    expanded_sums = sum_file.read_bytes()
+    if expanded_sums != original_sums:
+        require(set(original_sums.splitlines()) <= set(expanded_sums.splitlines()),
+                "module graph verification changed pinned sums")
+        # Verifier may add graph-only .mod sums; build from the exact input.
+        sum_file.write_bytes(original_sums)
     if native_tests:
         subprocess.run(["go", "test", "-mod=readonly", "./..."],
                        cwd=plugin, env=env, check=True)
