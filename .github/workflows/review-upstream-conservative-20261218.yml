@@ -24,7 +24,6 @@ jobs:
           --health-interval 5s --health-timeout 4s --health-retries 20
     env:
       REVIEW_FORK_MAIN: 7cf2b17d9751f9059321dae827b88ae8808a1c28
-      REVIEW_PGPORT: ${{ job.services.postgres.ports[5432] }}
       REVIEW_PG_USER: review_ci
       REVIEW_PG_PASSWORD: review_only_local
     steps:
@@ -79,6 +78,8 @@ jobs:
             tests/server/test_recipes.py tests/migrations/test_deployment_recipe_reconciliation.py \
             tests/worker/test_runtime_metrics.py tests/worker/backends/test_vgpu_resources.py
       - name: Apply forward migration to ephemeral fresh and actual fork-schema PostgreSQL databases
+        env:
+          REVIEW_PGPORT: ${{ job.services.postgres.ports[5432] }}
         shell: bash
         run: |
           set -euo pipefail
