@@ -10,7 +10,7 @@ jobs:
     if: >-
       github.repository == 'hariag/gpustack' &&
       github.ref == 'refs/heads/review/full-oci-higress-readiness-20261218' &&
-      github.event.before == '17aff0984a46582526212a2ce0b42b34f0c47fe1' &&
+      github.event.before == '2de3e2195898904bab163aa1e6bcbb6a45835558' &&
       github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          old=17aff0984a46582526212a2ce0b42b34f0c47fe1
+          old=2de3e2195898904bab163aa1e6bcbb6a45835558
           stage="$RUNNER_TEMP/oci-cold-review"
           install -m 700 -d "$stage"
           # Fetch the reviewed wrapper commit as data; keep the build source detached.
@@ -67,14 +67,15 @@ jobs:
             'hack/review-oci-cold/harness.tar.gz.b64') <(git diff --name-only "$old" FETCH_HEAD)
           git show "FETCH_HEAD:hack/review-oci-cold/harness.tar.gz.b64" |
             base64 --decode > "$stage/portable.tar.gz"
-          printf '%s  %s\n' 4219938f5712fec816c59b3c65d351d38a62375b9c90187a19cc838cd8f5ab97 \
+          printf '%s  %s\n' 9d06abf2674f2b6d5d8d598f864e4b4813fb713173bff60eaabdc4a8b2b98bfa \
             "$stage/portable.tar.gz" | sha256sum -c -
           python - "$stage" <<'PY'
           from pathlib import Path
           import sys, tarfile
           dst = Path(sys.argv[1])
           names = {"README.md", "exact-oci.lock.json", "fixture.tar.gz",
-                   "replay-in-image.py", "run-cold.sh", "test-fixture-only.py"}
+                   "replay-in-image.py", "run-cold.sh", "test-fixture-only.py",
+                   "test-observability.py"}
           with tarfile.open(dst / "portable.tar.gz", "r:gz") as archive:
               members = archive.getmembers()
               assert len(members) == len(names) and {m.name for m in members} == names
@@ -231,6 +232,65 @@ jobs:
           if ! (ulimit -f 64; "$stage/run-cold.sh" "$image_id") > "$stage/result.log" 2>&1; then
             echo "Isolated same-image cold accounting did not pass." >&2
             grep -E '^(OCI_COLD_(FIXTURE_VERIFIED_ONLY|RECEIPT_OK|CLEANUP_FAILED)|FIXTURE_(IDENTITY|LOGIN)|PROVIDER_CREATE|OUTCOME_POST_DEPLOY_ROUTE_READY)( |$)' "$stage/result.log" || true
+            # Permit new diagnostic output only as bounded typed JSON with known symbols.
+            # Never forward arbitrary exception text, HTTP bodies, or Docker logs.
+            python - "$stage/result.log" <<'PY'
+          from pathlib import Path
+          import json, sys
+          prefixes = {"OCI_COLD_STAGE", "OCI_COLD_READINESS_SNAPSHOT", "OCI_COLD_DOCKER_CLASS"}
+          stage_values = set(("exact_image api_ready_wait bootstrap_password_file bootstrap_login "
+              "bootstrap_password_rotate register_route xds_wait first_five oracle_readback boot_chronology "
+              "unknown unavailable assertion timeout probe_or_stage_failed").split())
+          codes = set(("prerun_started prerun_error s6_failed api_started db_migration_started "
+              "db_migration_complete postgres_ready uvicorn_started usage_started usage_gate_waiting "
+              "usage_gate_timeout api_gate_timeout envoy_started network_unreachable connection_refused "
+              "bind_failed permission_error bootstrap_validation_error app_startup_error startup_exception").split())
+          keys = set(("stage failure_kind snapshot ports_open_at_failure s6 http_at_failure generated_files "
+              "s6_gate_evidence_before_failure api_wait_last_http_status api usage postgres higress_api "
+              "pilot envoy_admin envoy_http apiserver controller usage-ingest gateway selected up ready "
+              "log_codes api_ready api_health usage_report_nonwriting gateway_config postgres_config "
+              "usage_405_ns usage_405_before_envoy_http_ns envoy_admin_first_http_ns").split())
+          def safe(value, depth=0):
+              if depth > 4:
+                  return False
+              if type(value) is bool:
+                  return True
+              if type(value) is int:
+                  return 0 <= value <= 599
+              if type(value) is str:
+                  return value in (codes | stage_values)
+              if type(value) is list:
+                  return len(value) <= len(codes) and all(type(x) is str and x in codes for x in value)
+              if type(value) is dict:
+                  return set(value) <= keys and all(safe(x, depth+1) for x in value.values())
+              return False
+          lines = Path(sys.argv[1]).open("rb").read(65_536).splitlines()
+          accepted = 0
+          for raw in lines:
+              prefix, _, payload = raw.partition(b" ")
+              if prefix.decode("ascii", "ignore") not in prefixes or len(payload) > 4096:
+                  continue
+              try:
+                  tag = prefix.decode("ascii", "strict")
+                  doc = json.loads(payload)
+              except (UnicodeError, ValueError, RecursionError):
+                  continue
+              if type(doc) is not dict or not safe(doc):
+                  continue
+              if tag == "OCI_COLD_STAGE" and set(doc) != {"stage"}:
+                  continue
+              if tag == "OCI_COLD_DOCKER_CLASS":
+                  if set(doc) != {"log_codes"} or type(doc["log_codes"]) is not list:
+                      continue
+              else:
+                  stage = doc.get("stage")
+                  if type(stage) is not str or stage not in stage_values:
+                      continue
+              print(tag, json.dumps(doc, sort_keys=True, separators=(",", ":")))
+              accepted += 1
+              if accepted >= 14:
+                  break
+          PY
             exit 1
           fi
           python - "$stage" "$image_id" <<'PY'
@@ -271,7 +331,7 @@ jobs:
               "backend_source": os.environ["REVIEW_SOURCE"], "tree": os.environ["REVIEW_TREE"],
               "wrapper": os.environ["GITHUB_SHA"], "image_id": image,
               "active_wasm_sha256": wasm, "plugin_distribution": "0.6.0+hariag.2",
-              "harness_sha256": "4219938f5712fec816c59b3c65d351d38a62375b9c90187a19cc838cd8f5ab97",
+              "harness_sha256": "9d06abf2674f2b6d5d8d598f864e4b4813fb713173bff60eaabdc4a8b2b98bfa",
               "fixture_sha256": "5f073eec06fa65ae0b9fc9709ac62bdfaca45f81db2ee51026aeae56cba6d6b4",
               "relative_boot_ms": {k: round((times[k] - times[order[0]]) / 1e6, 2) for k in order},
               "cases": {label: row["oracle"] for label,row in got.items()},
