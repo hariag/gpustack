@@ -1,0 +1,82 @@
+name: Review offline Higress wheel derivation
+on:
+  push:
+    branches: ['review/higress-wheel-pack-20261218']
+    paths:
+      - '.github/workflows/review-higress-wheel-pack-20261218.yml'
+      - 'hack/higress-pack-review/**'
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.repository == 'hariag/gpustack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.4'
+          cache: false
+      - name: Exercise deterministic packaging and rejection cases
+        run: python -m unittest discover -s hack/higress-pack-review -v
+      - name: Stage immutable public inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=hack/higress-pack-review/inputs.lock.json
+          read_lock() {
+            python -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$p" "$1"
+          }
+          source="$RUNNER_TEMP/higress"
+          mkdir -p "$RUNNER_TEMP/inputs" "$RUNNER_TEMP/gomodcache"
+          base="$(read_lock upstream_commit)"
+          git init -q "$source"
+          git -C "$source" fetch --no-tags --depth=1 "$(read_lock upstream_repository)" "$base:refs/staging/official"
+          git -C "$source" checkout -q --detach refs/staging/official
+          test "$(git -C "$source" rev-parse HEAD^{tree})" = "$(read_lock upstream_tree)"
+          url="$(read_lock stock_wheel_url)"
+          stock="$RUNNER_TEMP/inputs/${url##*/}"
+          curl --fail --silent --show-error --location --max-time 90 --retry 2 --proto '=https' -o "$stock" "$url"
+          printf '%s  %s\n' "$(read_lock stock_wheel_sha256)" "$stock" | sha256sum -c -
+          printf '%s\n' "$stock" > "$RUNNER_TEMP/stock.path"
+          (
+            cd "$source/extensions/gpustack-token-usage"
+            GOTOOLCHAIN=local GOWORK=off GOMODCACHE="$RUNNER_TEMP/gomodcache" go mod download all
+          )
+          git -C "$source" diff --exit-code
+      - name: Build twice offline, compare digests and inspect a local install
+        shell: bash
+        run: |
+          set -euo pipefail
+          path=hack/higress-pack-review
+          out="$RUNNER_TEMP/wheel-review"
+          python "$path/derive_wheel.py" "$(cat "$RUNNER_TEMP/stock.path")" "$out" \
+            --rebuild "$RUNNER_TEMP/higress" --offline-cache "$RUNNER_TEMP/gomodcache"
+          python -m pip install --disable-pip-version-check --no-index --no-deps \
+            --target "$RUNNER_TEMP/local-install" "$out/"*.whl
+          python - "$RUNNER_TEMP/local-install" "$out/review-provenance.json" <<'PY'
+          import hashlib
+          import json
+          import sys
+          from importlib.metadata import distributions
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          r = json.loads(Path(sys.argv[2]).read_text())
+          d = next(distributions(path=[str(p)]))
+          assert d.version == r["wheel_version"]
+          m = json.loads((p / "gpustack_higress_plugins/manifest.json").read_text())
+          paths = p / "gpustack_higress_plugins/plugins/gpustack-token-usage"
+          latest = m["plugins"]["gpustack-token-usage"]["latest"]
+          assert latest == r["module_version"]
+          assert hashlib.sha256((paths / latest / "plugin.wasm").read_bytes()).hexdigest() == r["wasm_sha256"]
+          assert (paths / "1.5.2/plugin.wasm").is_file()
+          assert not r["release_ready"]
+          print("HIGRESS_REVIEW_WHEEL_OFFLINE_INSTALL_OK", d.version, latest)
+          PY
+          git diff --exit-code
