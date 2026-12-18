@@ -67,6 +67,19 @@ jobs:
         run: |
           make lint
 
+      - name: Fetch the official release baseline on the fork
+        if: github.repository == 'hariag/gpustack'
+        run: |
+          if git tag --list 'v*.*.*' | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            exit 0
+          fi
+          upstream=https://github.com/gpustack/gpustack.git
+          tag=$(git -c http.https://github.com/.extraheader= ls-remote --tags --refs "$upstream" |
+            awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ {sub(/^refs\/tags\//, "", $2); print $2}' |
+            sort -V | tail -n 1)
+          test -n "$tag"
+          git -c http.https://github.com/.extraheader= fetch --no-tags "$upstream" "refs/tags/$tag:refs/tags/$tag"
+
       - name: Run PR guardrails
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha }}

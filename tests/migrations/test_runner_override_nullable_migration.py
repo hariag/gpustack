@@ -175,3 +175,46 @@ def test_alembic_upgrade_from_v23_to_main_relaxes_runner_overrides(tmp_path, via
         cols = {col['name']: col for col in sa.inspect(connection).get_columns(TABLE)}
         for col_name in COLUMNS:
             assert cols[col_name]['nullable'] is True
+
+
+def test_upgrade_from_already_stamped_bundle_repairs_runner_overrides(tmp_path):
+    engine = sa.create_engine(f'sqlite:///{tmp_path / "stamped_bundle.db"}')
+    with engine.begin() as connection:
+        _create_runner_override_table(connection)
+        connection.execute(
+            sa.text(
+                f'INSERT INTO {TABLE} VALUES '
+                "(1, 'corex', 'v1', 'original-v1', 'custom', 'vllm', "
+                "'0.8.3', 'linux/amd64', 'fixture:old')"
+            )
+        )
+
+    config = _migration_config(str(engine.url))
+    command.stamp(config, 'b6e37a509d24')
+    command.upgrade(config, 'd3a42ec7b6f1')
+
+    with engine.begin() as connection:
+        revision_query = sa.text('SELECT version_num FROM alembic_version')
+        revision_id = connection.scalar(revision_query)
+        assert revision_id == 'd3a42ec7b6f1'
+        cols = {col['name']: col for col in sa.inspect(connection).get_columns(TABLE)}
+        assert all(cols[name]['nullable'] for name in COLUMNS)
+        assert not cols['backend']['nullable']
+        connection.execute(
+            sa.text(
+                f'INSERT INTO {TABLE} VALUES '
+                "(2, 'corex', NULL, NULL, NULL, 'vllm', "
+                "'0.8.3', 'linux/amd64', 'fixture:new')"
+            )
+        )
+
+    command.downgrade(config, 'ad0c2852d173')
+    command.upgrade(config, 'd3a42ec7b6f1')
+    with engine.connect() as connection:
+        rows = connection.execute(
+            sa.text(
+                f'SELECT backend_version, original_backend_version, backend_variant '
+                f'FROM {TABLE} ORDER BY id'
+            )
+        ).all()
+        assert rows == [('v1', 'original-v1', 'custom'), (None, None, None)]
