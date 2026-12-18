@@ -6,12 +6,14 @@ from typing import AsyncIterator
 
 import uvicorn
 from fastapi import FastAPI
+from sqlalchemy import text
 
 from gpustack.api import exceptions
 from gpustack.config.config import Config
 from gpustack.routes.gateway_metrics import router as gateway_metrics_router
 from gpustack.routes.probes import router as probes_router
 from gpustack.schemas.config import GatewayModeEnum
+from gpustack.server import db
 from gpustack.server.init_db import connect_db
 from gpustack.server.metrics_collector import (
     FLUSH_INTERVAL_SECONDS,
@@ -28,6 +30,7 @@ logger = logging.getLogger(__name__)
 # inside s6's S6_SERVICES_GRACETIME (3s in the container image), or the
 # supervisor kills the process mid-flush and the drain buys nothing.
 _SHUTDOWN_BUDGET_SECONDS = 2.5
+_DATABASE_STARTUP_BUDGET_SECONDS = 30
 
 
 async def _flush_until_stopped(stop: asyncio.Event) -> None:
@@ -54,6 +57,14 @@ async def _flush_until_stopped(stop: asyncio.Event) -> None:
             logger.exception("Error in gateway metrics flush loop")
 
 
+async def _connect_usage_database(db_url: str) -> None:
+    await connect_db(db_url)
+    # Engine creation is lazy on some dialects. Check an actual connection
+    # before uvicorn binds the report listener; the API owns schema migration.
+    async with db.engine.connect() as connection:
+        await connection.execute(text("SELECT 1"))
+
+
 def create_usage_ingest_app(cfg: Config) -> FastAPI:
     """The usage-report endpoint and nothing else.
 
@@ -67,7 +78,10 @@ def create_usage_ingest_app(cfg: Config) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # The server migrated the schema; this process only connects. Running
         # init_db here would drop and recreate shared views under a live API.
-        await connect_db(cfg.get_database_url())
+        await asyncio.wait_for(
+            _connect_usage_database(cfg.get_database_url()),
+            timeout=_DATABASE_STARTUP_BUDGET_SECONDS,
+        )
         stop = asyncio.Event()
         flusher = asyncio.create_task(_flush_until_stopped(stop))
         try:

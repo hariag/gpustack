@@ -3,6 +3,7 @@ import logging
 import os
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -14,11 +15,24 @@ from gpustack.gateway.client.networking_istio_io_v1alpha3_api import (
     configure_higress_access_log_context,
     get_ingress_tracing_envoyfilter,
 )
+from gpustack.schemas.config import GatewayModeEnum
 from gpustack.utils.atomic_file import write_text_atomically
 
 logger = logging.getLogger(__name__)
 
 _HIGRESS_TRACING_FILTER = "gpustack-otel-tracing"
+
+
+def _local_usage_ingest_port(cfg: Config) -> Optional[int]:
+    """Return the port only when the configured registry targets our sibling."""
+    if cfg.gateway_mode != GatewayModeEnum.embedded or not cfg.usage_ingest_enabled():
+        return None
+    endpoint = urlsplit("//" + cfg.usage_ingest_endpoint())
+    if endpoint.hostname != "127.0.0.1":
+        return None
+    if (endpoint.port or cfg.usage_ingest_port) != cfg.usage_ingest_port:
+        return None
+    return cfg.usage_ingest_port
 
 
 def prepare_gateway_config(cfg: Config, config_path: Path) -> None:
@@ -38,10 +52,11 @@ def prepare_gateway_config(cfg: Config, config_path: Path) -> None:
         f.write(f"GATEWAY_HTTPS_PORT={cfg.tls_port}\n")
         f.write(f"GATEWAY_CONCURRENCY={cfg.gateway_concurrency}\n")
         f.write(f"GPUSTACK_API_PORT={cfg.get_api_port()}\n")
+        local_ingest_port = _local_usage_ingest_port(cfg)
+        f.write(f"LOCAL_USAGE_INGEST_READY_PORT={local_ingest_port or ''}\n")
         f.write(f"EMBEDDED_KUBECONFIG_PATH={higress_embedded_kubeconfig}\n")
     with open(higress_embedded_kubeconfig, "w") as f:
-        f.write(
-            f"""apiVersion: v1
+        f.write(f"""apiVersion: v1
 kind: Config
 clusters:
   - name: higress
@@ -57,8 +72,7 @@ contexts:
       cluster: higress
       user: higress-admin
 current-context: higress
-"""
-        )
+""")
 
 
 def _set_higress_access_log_context(

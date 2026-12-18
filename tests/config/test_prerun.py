@@ -1138,3 +1138,36 @@ def test_usage_ingest_stops_before_bundled_postgres_only_when_both_run(
     prerun.prepare_s6_overlay(services, [], s6_base)
 
     assert marker.exists() is expected
+
+
+@pytest.mark.parametrize(
+    ("mode", "role", "disabled", "address", "expected"),
+    [
+        ("embedded", Config.ServerRole.SERVER, False, None, "31581"),
+        ("embedded", Config.ServerRole.BOTH, False, None, "31581"),
+        ("embedded", Config.ServerRole.WORKER, False, None, ""),
+        ("embedded", Config.ServerRole.SERVER, True, None, ""),
+        ("embedded", Config.ServerRole.SERVER, False, "127.0.0.1:31581", "31581"),
+        ("embedded", Config.ServerRole.SERVER, False, "127.0.0.1", "31581"),
+        ("embedded", Config.ServerRole.SERVER, False, "127.0.0.1:31582", ""),
+        ("embedded", Config.ServerRole.SERVER, False, "ingest.example:31581", ""),
+        ("external", Config.ServerRole.SERVER, False, "ingest.example:31581", ""),
+        ("disabled", Config.ServerRole.SERVER, False, None, ""),
+    ],
+)
+def test_embedded_gateway_exports_only_the_local_ingest_gate(
+    embedded_gateway, tmp_path, monkeypatch, mode, role, disabled, address, expected
+):
+    cfg, _, _, prepare = embedded_gateway
+    monkeypatch.setattr(Config, "server_role", lambda self: role)
+    candidate = cfg.model_copy(
+        update={
+            "gateway_mode": mode,
+            "usage_ingest_port": 31581,
+            "usage_ingest_address": address,
+            "disable_usage_ingest": disabled,
+        }
+    )
+    prepare(candidate)
+    config = (tmp_path / "gateway.env").read_text().splitlines()
+    assert f"LOCAL_USAGE_INGEST_READY_PORT={expected}" in config

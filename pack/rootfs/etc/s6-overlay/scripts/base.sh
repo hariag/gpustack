@@ -21,6 +21,26 @@ function readinessCheck() {
     done
 }
 
+# The caller supplies an absolute Bash SECONDS deadline shared by all gates.
+function waitForLocalHTTPStatus() {
+    local name="$1" port="$2" path="$3" expected="$4" deadline="$5"
+    local status remaining attempt_timeout
+    while (( SECONDS < deadline )); do
+        remaining=$((deadline - SECONDS))
+        attempt_timeout=$((remaining < 2 ? remaining : 2))
+        if status=$(curl --disable --noproxy '*' --silent --output /dev/null \
+            --max-time "$attempt_timeout" --write-out '%{http_code}' \
+            "http://127.0.0.1:${port}${path}") && [[ "$status" == "$expected" ]]; then
+            return 0
+        fi
+        if (( SECONDS < deadline )); then
+            sleep 1
+        fi
+    done
+    echo "[ERROR] Timed out waiting for $name on 127.0.0.1:$port (expected HTTP $expected)." >&2
+    return 1
+}
+
 function createDir() {
     mkdir -p "$1"
     chmod 755 "$1"

@@ -18,7 +18,7 @@ _REPORT = {"model": "qwen3-4b", "input_token": 10, "output_token": 5}
 def ingest(config, monkeypatch):
     connect_db = AsyncMock()
     flush = AsyncMock()
-    monkeypatch.setattr("gpustack.usage_ingest.connect_db", connect_db)
+    monkeypatch.setattr("gpustack.usage_ingest._connect_usage_database", connect_db)
     monkeypatch.setattr("gpustack.usage_ingest.flush_gateway_metrics", flush)
     app = create_usage_ingest_app(config)
 
@@ -62,7 +62,7 @@ async def test_shutdown_lets_an_in_flight_flush_finish(config, monkeypatch):
     loop must wait for that write rather than cancel it, or the drained batch
     is lost before the final flush runs."""
     monkeypatch.setattr("gpustack.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
-    monkeypatch.setattr("gpustack.usage_ingest.connect_db", AsyncMock())
+    monkeypatch.setattr("gpustack.usage_ingest._connect_usage_database", AsyncMock())
     writing = asyncio.Event()
     release = asyncio.Event()
     calls = []
@@ -88,7 +88,7 @@ async def test_shutdown_lets_an_in_flight_flush_finish(config, monkeypatch):
 async def test_shutdown_reports_reports_it_could_not_write(config, monkeypatch, caplog):
     """A shutdown flush that fails cannot retry; the count of what was not
     written is the only trace of it, so it has to be in the log."""
-    monkeypatch.setattr("gpustack.usage_ingest.connect_db", AsyncMock())
+    monkeypatch.setattr("gpustack.usage_ingest._connect_usage_database", AsyncMock())
     monkeypatch.setattr("gpustack.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
 
     async def failing_flush():
@@ -120,7 +120,7 @@ async def test_shutdown_does_not_wait_forever_for_a_wedged_flush(
 ):
     """A flush stuck on a dead peer must not stall s6's stop sequence until
     the supervisor kills the process; shutdown gives up after a bound."""
-    monkeypatch.setattr("gpustack.usage_ingest.connect_db", AsyncMock())
+    monkeypatch.setattr("gpustack.usage_ingest._connect_usage_database", AsyncMock())
     monkeypatch.setattr("gpustack.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
     monkeypatch.setattr("gpustack.usage_ingest._SHUTDOWN_BUDGET_SECONDS", 0.2)
     writing = asyncio.Event()
@@ -179,3 +179,38 @@ async def test_usage_ingest_app_mounts_only_the_report_and_probe_routes(ingest):
     async with ingest.client() as client:
         assert (await client.get("/healthz")).status_code == 200
         assert (await client.get("/v2/models")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_ingest_probe_is_read_only_and_matches_the_report_route(
+    ingest, monkeypatch
+):
+    accumulate = AsyncMock()
+    monkeypatch.setattr(gateway_metrics, "accumulate_gateway_metrics", accumulate)
+    async with ingest.client() as client:
+        assert (await client.get("/readyz")).status_code == 200
+        response = await client.get("/v2/usage/gateway-metrics")
+        assert response.status_code == 405 and response.headers["allow"] == "POST"
+    accumulate.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_ingest_lifespan_requires_a_database_round_trip(config, monkeypatch):
+    connect = AsyncMock()
+    execute = AsyncMock(side_effect=RuntimeError("database unavailable"))
+
+    @asynccontextmanager
+    async def open_connection():
+        yield SimpleNamespace(execute=execute)
+
+    monkeypatch.setattr("gpustack.usage_ingest.connect_db", connect)
+    monkeypatch.setattr(
+        "gpustack.usage_ingest.db.engine", SimpleNamespace(connect=open_connection)
+    )
+    app = create_usage_ingest_app(config)
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        async with app.router.lifespan_context(app):
+            pytest.fail("ingest must not finish startup on a failed DB probe")
+    connect.assert_awaited_once_with(config.get_database_url())
+    execute.assert_awaited_once()
+    assert str(execute.await_args.args[0]) == "SELECT 1"

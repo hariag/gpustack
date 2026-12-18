@@ -1,0 +1,121 @@
+name: Review embedded usage-ingest readiness
+on:
+  push:
+    branches: ['review/embedded-ingest-readiness-20261218']
+    paths: ['.github/workflows/review-embedded-ingest-readiness-20261218.yml']
+permissions:
+  contents: read
+jobs:
+  readiness:
+    if: github.repository == 'hariag/gpustack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ingest_review
+          POSTGRES_USER: ingest_review
+          POSTGRES_PASSWORD: disposable-local-ci
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 1s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify base and install locked analysis dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = bf5c2e8566ecfff13113786df2145d755c2de807
+          test "$(git rev-parse HEAD^^{tree})" = 2ff970a065eccfaa5bd52f46b8cde82c48693d9c
+          git diff --check HEAD^ HEAD
+          pip install uv
+          uv sync --locked --all-groups
+      - name: Exercise readiness, usage routes, startup modes and lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run --no-sync pytest -q tests/test_usage_ingest.py tests/cmd/test_start_usage_ingest.py tests/config/test_prerun.py tests/gateway/test_usage_ingest_routing.py tests/gateway/test_embedded_gateway_readiness.py
+          mapfile -t py_files < <(git diff --name-only HEAD^ HEAD -- '*.py')
+          uv run --no-sync black --check "${py_files[@]}"
+          uv run --no-sync flake8 --max-complexity=15 "${py_files[@]}"
+          uv run --no-sync shellcheck -x pack/rootfs/etc/s6-overlay/{scripts/base.sh,s6-rc.d/gateway/run}
+      - name: Probe real uvicorn lifespan with reachable and refused PostgreSQL
+        shell: bash
+        env:
+          LOCAL_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          set -euo pipefail
+          uv run --no-sync python - <<'PY'
+          import os
+          import socket
+          import subprocess
+          import sys
+          import time
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from urllib.error import HTTPError, URLError
+          from urllib.request import urlopen
+
+          script = """
+          import asyncio
+          import os
+          from gpustack.config.config import Config
+          from gpustack.usage_ingest import serve_usage_ingest
+
+          cfg = Config(
+              data_dir=os.environ["REVIEW_DATA"],
+              gateway_mode="embedded",
+              usage_ingest_port=int(os.environ["REVIEW_HTTP_PORT"]),
+              database_url=os.environ["REVIEW_DATABASE"],
+          )
+          asyncio.run(serve_usage_ingest(cfg))
+          """
+
+          def occupy_loopback_port():
+              sock = socket.socket()
+              sock.bind(("127.0.0.1", 0))
+              return sock
+
+          with TemporaryDirectory() as directory, occupy_loopback_port() as unreachable:
+              for reachable in (False, True):
+                  with occupy_loopback_port() as pick:
+                      port = pick.getsockname()[1]
+                  db_port = int(os.environ["LOCAL_POSTGRES_PORT"]) if reachable else unreachable.getsockname()[1]
+                  env = dict(os.environ)
+                  env["REVIEW_DATA"] = str(Path(directory) / str(reachable))
+                  env["REVIEW_HTTP_PORT"] = str(port)
+                  env["REVIEW_DATABASE"] = f"postgresql://ingest_review:disposable-local-ci@127.0.0.1:{db_port}/ingest_review"
+                  with subprocess.Popen(
+                      [sys.executable, "-c", script], env=env,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                  ) as proc:
+                      status = None
+                      try:
+                          end = time.monotonic() + 25
+                          while proc.poll() is None and time.monotonic() < end:
+                              try:
+                                  with urlopen(f"http://127.0.0.1:{port}/v2/usage/gateway-metrics", timeout=1) as response:
+                                      status = response.status
+                              except HTTPError as err:
+                                  status = err.code
+                              except URLError:
+                                  time.sleep(0.1)
+                              if status is not None:
+                                  break
+                          if reachable:
+                              assert status == 405, (status, proc.poll())
+                          else:
+                              assert status is None and proc.poll() == 1, (status, proc.poll())
+                      finally:
+                          if proc.poll() is None:
+                              proc.terminate()
+                              proc.wait(timeout=8)
+              print("REAL_POSTGRES_LIFESPAN_PROBE_OK")
+          PY
