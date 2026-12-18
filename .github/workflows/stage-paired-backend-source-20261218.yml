@@ -1,0 +1,80 @@
+name: Stage exact paired GPUStack backend source
+on:
+  push:
+    branches: ['review/upstream-pair-20261218']
+    paths: ['.github/workflows/stage-paired-backend-source-20261218.yml']
+permissions:
+  contents: read
+jobs:
+  stage:
+    if: github.repository == 'hariag/gpustack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Archive and verify the pinned public source
+        shell: bash
+        run: |
+          set -euo pipefail
+          backend=bf5c2e8566ecfff13113786df2145d755c2de807
+          tree=2ff970a065eccfaa5bd52f46b8cde82c48693d9c
+          ui=9ed69166b179b4482c3fe71c4f62be7128e47e13
+          ui_tree=b2aa61437867baa5f1afdb9699c47e077efd9a27
+          repo="$RUNNER_TEMP/paired-backend"
+          out="$RUNNER_TEMP/staged-source"
+          mkdir "$out"
+          git init -q "$repo"
+          git -C "$repo" fetch --no-tags --depth=1 https://github.com/hariag/gpustack.git "$backend:refs/staging/backend"
+          test "$(git -C "$repo" rev-parse refs/staging/backend)" = "$backend"
+          test "$(git -C "$repo" rev-parse "$backend^{tree}")" = "$tree"
+          git -C "$repo" archive --format=tar "$backend" | gzip -n -9 > "$out/backend-source.tar.gz"
+          gzip -t "$out/backend-source.tar.gz"
+          python3 - "$repo" "$out/backend-source.tar.gz" "$backend" <<'PY'
+          import hashlib
+          import subprocess
+          import sys
+          import tarfile
+          from pathlib import PurePosixPath
+
+          repo, archive, commit = sys.argv[1:]
+          raw = subprocess.check_output(["git", "-C", repo, "ls-tree", "-rz", commit])
+          expected = {}
+          for record in raw.split(b"\0"):
+              if not record:
+                  continue
+              prefix, name = record.split(b"\t", 1)
+              mode, typ, sha = prefix.decode("ascii").split()
+              assert typ == "blob" and mode in ("100644", "100755")
+              expected[name.decode("utf-8")] = (int(mode[-3:], 8), sha)
+          found = set()
+          with tarfile.open(archive, "r:gz") as handle:
+              for member in handle:
+                  name = PurePosixPath(member.name)
+                  assert not name.is_absolute() and ".." not in name.parts
+                  if member.isdir():
+                      continue
+                  assert member.isfile(), member.name
+                  assert member.name in expected and member.name not in found
+                  mode, sha = expected[member.name]
+                  data = handle.extractfile(member).read()
+                  actual = hashlib.sha1(("blob %d\0" % len(data)).encode() + data).hexdigest()
+                  assert (member.mode & 0o111) == (mode & 0o111) and actual == sha, member.name
+                  found.add(member.name)
+          assert found == set(expected)
+          print("PAIRED_SOURCE_BLOBS_VERIFIED", len(found))
+          PY
+          (
+            cd "$out"
+            sha256sum backend-source.tar.gz > SHA256SUMS
+            sha256sum -c SHA256SUMS
+            printf 'BACKEND_COMMIT=%s\nBACKEND_TREE=%s\nUI_COMMIT=%s\nUI_TREE=%s\n' "$backend" "$tree" "$ui" "$ui_tree" > SOURCES
+            cat SOURCES SHA256SUMS
+            wc -c backend-source.tar.gz
+          )
+      - name: Upload expiring source archive only
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpustack-paired-source-2ff970a
+          path: ${{ runner.temp }}/staged-source/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
