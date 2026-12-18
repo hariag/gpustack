@@ -195,40 +195,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stock_wheel", type=Path)
     parser.add_argument("output_dir", type=Path)
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--reviewed-wasm", type=Path)
-    group.add_argument("--rebuild", type=Path, metavar="OFFICIAL_GIT_CHECKOUT")
-    parser.add_argument("--offline-cache", type=Path)
+    parser.add_argument("--rebuild", type=Path, required=True, metavar="OFFICIAL_GIT_CHECKOUT")
+    parser.add_argument("--offline-cache", type=Path, required=True)
     a = parser.parse_args()
     lock = json.loads(LOCK.read_text())
     stock = checked_file(a.stock_wheel, lock["stock_wheel_sha256"])
     checked_file(PATCH, lock["patch_sha256"])
-    expected_wasm = expected_wheel = None
-    if a.reviewed_wasm:
-        require(a.offline_cache is None, "--offline-cache only applies to rebuild")
-        wasm = checked_file(a.reviewed_wasm, lock["live_reference_wasm_sha256"])
-        source = "previous-live-Wasm/repack-only"
-    else:
-        require(a.offline_cache is not None and a.offline_cache.is_dir(),
-                "--offline-cache must point to a prefetched Go module cache")
-        cache = a.offline_cache.resolve()
-        with tempfile.TemporaryDirectory(prefix="higress-review-a-") as one:
-            wasm = rebuild(a.rebuild.resolve(), Path(one), cache, PATCH, lock, True)
-        with tempfile.TemporaryDirectory(prefix="higress-review-b-") as two:
-            second = rebuild(a.rebuild.resolve(), Path(two), cache, PATCH, lock, False)
-        require(wasm == second, "clean-path rebuild is not reproducible")
-        source = "two-offline-source-builds"
-        if lock["deterministic_review_wasm_sha256"]:
-            expected_wasm = lock["deterministic_review_wasm_sha256"]
-            expected_wheel = lock["deterministic_review_wheel_sha256"]
-    require(expected_wasm is None or digest(wasm) == expected_wasm, "locked Wasm differs")
+    require(a.offline_cache.is_dir(), "--offline-cache must point to a prefetched Go module cache")
+    cache = a.offline_cache.resolve()
+    with tempfile.TemporaryDirectory(prefix="higress-review-a-") as one:
+        wasm = rebuild(a.rebuild.resolve(), Path(one), cache, PATCH, lock, True)
+    with tempfile.TemporaryDirectory(prefix="higress-review-b-") as two:
+        second = rebuild(a.rebuild.resolve(), Path(two), cache, PATCH, lock, False)
+    require(wasm == second, "clean-path rebuild is not reproducible")
+    expected_wasm = lock["deterministic_review_wasm_sha256"]
+    expected_wheel = lock["deterministic_review_wheel_sha256"]
+    require(expected_wasm is not None and digest(wasm) == expected_wasm, "locked Wasm differs")
     wheel = derive(stock, wasm, lock)
     require(wheel == derive(stock, wasm, lock), "wheel derivation is not reproducible")
     require(expected_wheel is None or digest(wheel) == expected_wheel, "locked wheel differs")
     a.output_dir.mkdir(parents=True, exist_ok=True)
     name = f"{NAME}-{lock['review_version']}-py3-none-any.whl"
     receipt = {
-        "source": source,
+        "source": "two-offline-source-builds",
         "wasm_sha256": digest(wasm),
         "wheel_sha256": digest(wheel),
         "input_wheel_sha256": lock["stock_wheel_sha256"],

@@ -9,7 +9,7 @@ corrected wheel's hash.
 
 The lock pins original source commit **and** tree, vetted usage patch SHA-256,
 official wheel URL and SHA-256, Go version and build flags, separate review build
-identity `0.6.0+hariag.1`, and the Wasm hash actually observed in the earlier
+identity `0.6.0+hariag.2`, and the Wasm hash actually observed in the earlier
 Envoy/PostgreSQL trial. The official wheel supplies every unrelated plugin and
 Python member. The changed module gets a new immutable URL, with the original
 module still available at its original URL. The wheel's version, manifest, module
@@ -42,17 +42,18 @@ The derivation archives only the exact Git object, checks and applies the patch,
 runs native Go tests with remote module/VCS/toolchain fallback disabled,
 compiles twice from separate fresh paths and independent compiler caches, and
 requires byte-identical Wasm and wheel. The run receipt records both hashes.
-Alternatively `--reviewed-wasm /staged/plugin.wasm` accepts **only** the previous
-live trial's Wasm SHA-256; this proves repackaging of that payload, not a fresh
-source rebuild. The normalized Go flags in this review can produce a different
-hash from that live trial. An unset deterministic digest records a discovery
-run only; if hashes differ, a fresh isolated runtime acceptance must use the
-new digest. Do not overwrite/reuse the same module URL for different bytes.
+The normalized Go flags produced a different hash from the earlier live
+trial. The selected Wasm is pinned by SHA-256 and receives unique module URL
+`1.5.3-hariag.1` to avoid aliasing the old trial; a fresh isolated runtime
+acceptance must use exactly that new URL and digest. The initial discovery
+wheel hash is retained only as provenance, not for installing this wheel.
 
 The dedicated ephemeral validation workflow stages only pinned public inputs
 and installs the derived wheel solely under its temporary runner directory.
-It has no publisher, no secrets, no uploaded wheel, and no connection to a
-production environment.
+It has no publisher, no secrets, and no connection to a production
+environment. For exact 227 acceptance only, it can upload the wheel and its
+verification manifest as a one-day Actions artifact; never pin production to
+that expiring artifact.
 
 ## Required before integration or shipping
 
@@ -68,7 +69,7 @@ production environment.
   standard version specifier `==0.6.0` includes a local build suffix; a resolver
   still needs the selected wheel as an explicit input.
 - On 227 run the **actual resulting image** without a bind-mounted module.
-  Verify Envoy's loaded 1.5.3 digest, paired browser/API, and request-ID joins
+  Verify Envoy's loaded 1.5.3-hariag.1 digest, paired browser/API, and request-ID joins
   to PostgreSQL for successful measured/zero usage, upstream 503, gateway
   local 503/reset, and SSE terminal failure. No phantom completions/tokens.
   Do not relabel a stock wheel/image build green as this check.

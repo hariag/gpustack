@@ -93,3 +93,15 @@ jobs:
           print("HIGRESS_REVIEW_WHEEL_OFFLINE_INSTALL_OK", d.version, latest)
           PY
           git diff --exit-code
+          (cd "$out" && sha256sum ./*.whl review-provenance.json > SHA256SUMS)
+      - name: Upload one-day acceptance wheel and verification manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: higress-wheel-60658260-for-227-review
+          path: |
+            ${{ runner.temp }}/wheel-review/gpustack_higress_plugins-0.6.0+hariag.2-py3-none-any.whl
+            ${{ runner.temp }}/wheel-review/review-provenance.json
+            ${{ runner.temp }}/wheel-review/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

@@ -6,8 +6,8 @@
   "stock_wheel_sha256": "e07a165eb2007f47b6d0047b987e56d6dd062ec7203d4efabdc0cba7f2ea5d0d",
   "stock_version": "0.6.0",
   "stock_module": "1.5.2",
-  "review_version": "0.6.0+hariag.1",
-  "review_module": "1.5.3",
+  "review_version": "0.6.0+hariag.2",
+  "review_module": "1.5.3-hariag.1",
   "patch_sha256": "c1a28c34b3c3e5c4a27e6939a8d74ae30c607f9a280f859f616cedf63da428f5",
   "patch_reference": "https://github.com/hariag/gpustack/blob/16d0c50e49f2120f66412b2a280c822285803bf4/hack/higress-review/token-usage-outcome-v0.6.0.patch",
   "live_reference_wasm_sha256": "c4feed564ae71b9565db16077afb22be368a6519c2f241d9a57845a56e06fc2e",
@@ -20,6 +20,8 @@
     "-ldflags=-buildid="
   ],
   "source_date_epoch": 1797490060,
-  "deterministic_review_wasm_sha256": null,
-  "deterministic_review_wheel_sha256": null
+  "deterministic_review_wasm_sha256": "60658260b278d6c411db84f0124222cfbf783613f3e8acd92659cb49d75f6d95",
+  "deterministic_review_wheel_sha256": null,
+  "prior_discovery_wheel_sha256": "6282dd62ba440528bf3b6b0f55960230957c03c5c6f02b630633f57ed988e54f",
+  "prior_discovery_workflow": "https://github.com/hariag/gpustack/actions/runs/50286976753"
 }

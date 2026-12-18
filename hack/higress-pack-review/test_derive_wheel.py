@@ -10,7 +10,7 @@ from derive_wheel import NAME, PLUGIN, derive, digest, read_wheel, records
 
 WASM = b"\0asm\x01\0\0\0fixed"
 STOCK_MODULE = f"{NAME}/plugins/{PLUGIN}/1.5.2/plugin.wasm"
-NEW_MODULE = f"{NAME}/plugins/{PLUGIN}/1.5.3/plugin.wasm"
+NEW_MODULE = f"{NAME}/plugins/{PLUGIN}/1.5.3-hariag.1/plugin.wasm"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -58,11 +58,11 @@ class ReviewWheelTests(unittest.TestCase):
         other = f"{NAME}/plugins/other/4.0.0/plugin.wasm"
         self.assertEqual(files[other], read_wheel(stock)[other])
         manifest = json.loads(files[f"{NAME}/manifest.json"][0])
-        self.assertEqual(manifest["version"], "0.6.0+hariag.1")
-        self.assertEqual(manifest["plugins"][PLUGIN]["versions"], ["1.5.3", "1.5.2"])
-        self.assertEqual(manifest["plugins"][PLUGIN]["latest"], "1.5.3")
-        info = f"{NAME}-0.6.0+hariag.1.dist-info"
-        self.assertIn(b"Version: 0.6.0+hariag.1\n", files[info + "/METADATA"][0])
+        self.assertEqual(manifest["version"], "0.6.0+hariag.2")
+        self.assertEqual(manifest["plugins"][PLUGIN]["versions"], ["1.5.3-hariag.1", "1.5.2"])
+        self.assertEqual(manifest["plugins"][PLUGIN]["latest"], "1.5.3-hariag.1")
+        info = f"{NAME}-0.6.0+hariag.2.dist-info"
+        self.assertIn(b"Version: 0.6.0+hariag.2\n", files[info + "/METADATA"][0])
         self.assertIn(b"Requires-Dist: uvicorn>=0.32.1\n\nreadme\n",
                       files[info + "/METADATA"][0])
         self.assertEqual(files[info + "/RECORD"][0], records(files, info + "/RECORD"))
