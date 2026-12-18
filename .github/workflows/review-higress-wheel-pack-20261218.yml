@@ -47,7 +47,9 @@ jobs:
           printf '%s\n' "$stock" > "$RUNNER_TEMP/stock.path"
           (
             cd "$source/extensions/gpustack-token-usage"
-            GOTOOLCHAIN=local GOWORK=off GOMODCACHE="$RUNNER_TEMP/gomodcache" go mod download all
+            export GOTOOLCHAIN=local GOWORK=off GOMODCACHE="$RUNNER_TEMP/gomodcache"
+            CGO_ENABLED=0 go list -mod=readonly -deps -test ./... >/dev/null
+            GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go list -mod=readonly -deps ./... >/dev/null
           )
           git -C "$source" diff --exit-code
       - name: Build twice offline, compare digests and inspect a local install

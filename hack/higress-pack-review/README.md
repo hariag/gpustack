@@ -22,9 +22,12 @@ only for the upstream metadata format, never as the trust check.
 
 Use Python 3.12, Go 1.24.4, a local Git repository with the exact commit/tree, the
 lock-matching original wheel, and an isolated Go module cache. Stage the cache
-with `GOWORK=off GOTOOLCHAIN=local GOMODCACHE=... go mod download all` from the
-untouched source's `extensions/gpustack-token-usage`; this is the separate
-online fetch step. Then:
+using `GOWORK=off GOTOOLCHAIN=local GOMODCACHE=...`: from the untouched
+source's `extensions/gpustack-token-usage`, run `CGO_ENABLED=0 go list
+-mod=readonly -deps -test ./...` and `GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go
+list -mod=readonly -deps ./...`. These are the separate online cache-fill
+steps; the upstream Git checkout must stay clean. Do not download the entire
+Go module graph with `go mod download all`, which adds unrelated sums. Then:
 
 ```sh
 python -m unittest discover -s hack/higress-pack-review -v
