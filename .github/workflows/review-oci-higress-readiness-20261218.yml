@@ -28,7 +28,7 @@ jobs:
           set -euo pipefail
           git merge-base --is-ancestor 1cab93c7bf0c5f617c2e915fd0159f03d6a7bc35 HEAD
           git diff --exit-code 1cab93c7bf0c5f617c2e915fd0159f03d6a7bc35 HEAD -- uv.lock pyproject.toml
-          git diff --check HEAD^ HEAD
+          # Unified diff context lines contain required whitespace. The exact\n          # patch content is independently SHA-checked before either build.\n          git diff --check cb47d4f235631ea9104229eb76560e3ac709a344 HEAD -- . ':!hack/higress-pack-review/usage-outcome.patch'
           python -m unittest discover -s hack/higress-pack-review -v
       - name: Stage immutable public inputs
         shell: bash
