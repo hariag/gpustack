@@ -20,23 +20,49 @@ jobs:
           repo="$RUNNER_TEMP/backend"
           git init -q "$repo"
           cd "$repo"
-          git fetch --no-tags --depth=135 https://github.com/hariag/gpustack.git refs/pull/21/head:refs/remotes/review/draft refs/pull/20/head:refs/remotes/review/stack-base
-          git fetch --no-tags --depth=135 https://github.com/gpustack/gpustack.git refs/heads/main:refs/remotes/review/upstream
-          draft="$(git rev-parse refs/remotes/review/draft)"
-          upstream="$(git rev-parse refs/remotes/review/upstream)"
-          stack="$(git rev-parse refs/remotes/review/stack-base)"
-          test "$draft" = db630f38a415752c23e9696d82c9e2d23f4b07b4
-          test "$upstream" = 0665b03608895802f6356cce625f00e622bc9001
-          test "$stack" = e0d7f155a3a587553f2f541ba66f8233b18b132b
+          draft=b541c11a19f5823a4f841ad72d658cb56b68c72b
+          stack=e0d7f155a3a587553f2f541ba66f8233b18b132b
+          u1=105db3ef18d722f341504337f8f1cfa5f8216be3
+          u2=4d5c9f554a8ba3f122777a1963d720d9d5f9f42f
+          upstream=f8aafb8fdd1eb4828028836c8d5320b015aef7d0
+          git fetch --no-tags --depth=160 https://github.com/hariag/gpustack.git "$draft:refs/remotes/review/draft" "$stack:refs/remotes/review/stack-base"
+          git fetch --no-tags --depth=160 https://github.com/gpustack/gpustack.git "$upstream:refs/remotes/review/upstream"
+          test "$(git rev-parse refs/remotes/review/draft)" = "$draft"
+          test "$(git rev-parse refs/remotes/review/upstream)" = "$upstream"
+          test "$(git rev-parse refs/remotes/review/stack-base)" = "$stack"
           git merge-base --is-ancestor "$stack" "$draft"
-          tree="$(git merge-tree --write-tree "$draft" "$upstream")"
-          test "$tree" = 60283e218f126d74419e0ce538c0b2c6557aecd0
+          git merge-base --is-ancestor "$u1" "$u2"
+          git merge-base --is-ancestor "$u2" "$upstream"
+          f=tests/worker/test_runtime_metrics.py
+          rc=0
+          git merge-tree --write-tree --name-only --no-messages "$draft" "$u1" > "$RUNNER_TEMP/pair-conflicts.txt" || rc=$?
+          test "$rc" = 1
+          auto="$(head -1 "$RUNNER_TEMP/pair-conflicts.txt")"
+          test "$(tail -n +2 "$RUNNER_TEMP/pair-conflicts.txt")" = "$f"
+          git read-tree "$auto"
+          blob="$({ git show "$draft:$f"; git show "$u1:$f" | tail -22; } | git hash-object -w --stdin)"
+          test "$blob" = 369a4a78060896c4ba9741e25196f84241aeb0ad
+          git update-index --cacheinfo "100644,$blob,$f"
+          t1="$(git write-tree)"
+          test "$t1" = 1637daaa51af2a9ee3e8d60e01e016eb47ae6741
+          commit_tree() {
+            printf '%s\n' 'Review pinned GPUStack upstream integration' | git -c user.name=dot -c user.email=dot@users.noreply.github.com commit-tree "$1" -p "$2" -p "$3"
+          }
+          c1="$(commit_tree "$t1" "$draft" "$u1")"
+          t2="$(git merge-tree --write-tree "$c1" "$u2")"
+          test "$t2" = a883babd04811e66b46cc059bd5d905b0950c1ec
+          c2="$(commit_tree "$t2" "$c1" "$u2")"
+          tree="$(git merge-tree --write-tree "$c2" "$upstream")"
+          test "$tree" = 152b7ad989d754dc7f16fd96cdc8181ddbc8733d
           git diff --check "$draft" "$tree"
-          git diff --exit-code "$draft" "$tree" -- .github/ pyproject.toml uv.lock hack/
-          commit="$(printf '%s\n' 'Sync pinned upstream cluster monitoring into the existing backend review' | git -c user.name=dot -c user.email=dot@users.noreply.github.com commit-tree "$tree" -p "$draft" -p "$upstream")"
+          git diff --exit-code "$draft" "$tree" -- .github/ Makefile hack/install.sh hack/prepare_dependencies.sh
+          test "$(git rev-parse "$tree:pyproject.toml")" = f96e866c0c5274f00f411c644ea196518b32ae3c
+          test "$(git rev-parse "$tree:uv.lock")" = a540d7885988cc2a5da1bd15846ba2c5a71acbbf
+          test "$(git rev-parse "$tree:hack/import_recipes.py")" = fe887e45e9e1469291ebe2d855fa9a9ce29536da
+          commit="$(commit_tree "$tree" "$c2" "$upstream")"
           git update-ref refs/heads/review-paired-tree "$commit"
           git checkout -q review-paired-tree
-          printf 'PAIR_BACKEND_SOURCE %s %s %s %s\n' "$commit" "$tree" "$draft" "$upstream"
+          printf 'PAIR_BACKEND_SOURCE %s %s %s %s %s %s\n' "$commit" "$tree" "$draft" "$u1" "$u2" "$upstream"
       - name: Install exact locked dependencies and run focused tests
         shell: bash
         run: |
@@ -44,7 +70,7 @@ jobs:
           cd "$RUNNER_TEMP/backend"
           DEPS_ONLY=true bash hack/install.sh
           uv sync --locked
-          uv run --no-sync pytest -q tests/monitoring/test_cluster_metrics.py tests/server/test_cluster_load.py tests/routes/test_inference_backend.py
+          uv run --no-sync pytest -q tests/monitoring/test_cluster_metrics.py tests/server/test_cluster_load.py tests/routes/test_inference_backend.py tests/scheduler/test_model_registry.py tests/worker/test_runtime_metrics.py tests/routes/test_openai_proxy_worker_errors.py
       - name: Run the complete backend unit suite
         env:
           PYTEST_XDIST_AUTO_NUM_WORKERS: '4'
