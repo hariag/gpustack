@@ -2654,14 +2654,20 @@ def test_deployment_stream_uses_the_authorized_worker_proxy(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("spec", ["2.3", "2.4"])
+@pytest.mark.parametrize("delay_first", [False, True], ids=["immediate", "keepalive"])
 async def test_sse_yields_before_completion_and_closes_upstream_on_disconnect(
-    monkeypatch, spec
+    monkeypatch, spec, delay_first
 ):
+    first_ready = asyncio.Event()
+    sent = asyncio.Event()
+    if not delay_first:
+        first_ready.set()
     started = asyncio.Event()
     cancelled = asyncio.Event()
 
     class PendingReply(httpx2.AsyncByteStream):
         async def __aiter__(self):
+            await first_ready.wait()
             yield f"data: {json.dumps(_delta(content='First'))}\n\n".encode()
             started.set()
             await asyncio.Future()
@@ -2689,7 +2695,19 @@ async def test_sse_yields_before_completion_and_closes_upstream_on_disconnect(
     monkeypatch.setattr(
         assistant_routes, "_chat_target", AsyncMock(return_value=(target, "fixture"))
     )
-    request = Request({"type": "http", "app": FastAPI(), "headers": []})
+
+    async def receive():
+        await sent.wait()
+        await started.wait()
+        return {"type": "http.disconnect"}
+
+    scope = {
+        "type": "http",
+        "app": FastAPI(),
+        "headers": [],
+        "asgi": {"spec_version": spec},
+    }
+    request = Request(scope, receive=receive)
     ctx = tenant.TenantContext(
         user=Principal(id=5, name="assistant-tester", kind=PrincipalType.USER),
         is_platform_admin=False,
@@ -2701,28 +2719,31 @@ async def test_sse_yields_before_completion_and_closes_upstream_on_disconnect(
         ctx,
         AssistantChatRequest.model_validate({**_CHAT, "mode": "troubleshoot"}),
     )
-    sent = asyncio.Event()
-
-    async def receive():
-        await sent.wait()
-        await started.wait()
-        return {"type": "http.disconnect"}
+    bodies = []
 
     async def send(message):
-        if message["type"] == "http.response.body":
-            assert b"First" in message["body"]
-            sent.set()
-            if spec == "2.4":
-                await started.wait()
-                raise OSError("Client disconnected")
+        if message["type"] != "http.response.body":
+            return
+        body = message["body"]
+        bodies.append(body)
+        if body == b": keep-alive\n\n":
+            # Keep the provider blocked until the route sends its first comment.
+            first_ready.set()
+            return
+        assert body.startswith(b"data: ")
+        assert json.loads(body[6:]) == {"type": "text", "data": "First"}
+        sent.set()
+        if spec == "2.4":
+            await started.wait()
+            raise OSError("Client disconnected")
 
     disconnect = pytest.raises(ClientDisconnect) if spec == "2.4" else nullcontext()
-    async with asyncio.timeout(2):
+    async with asyncio.timeout(8):
         with disconnect:
-            await response(
-                {"type": "http", "asgi": {"spec_version": spec}}, receive, send
-            )
+            await response(scope, receive, send)
     assert sent.is_set()
+    if delay_first:
+        assert bodies[0] == b": keep-alive\n\n"
     assert cancelled.is_set()
     assert upstream.is_closed
 
