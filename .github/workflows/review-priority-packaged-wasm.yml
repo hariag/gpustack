@@ -1,0 +1,153 @@
+name: Priority packaged Wasm check
+on:
+  push:
+    branches: [review/priority-packaged-wasm-20261219]
+    paths: [.github/workflows/review-priority-packaged-wasm.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
+        with:
+          go-version: '1.24.4'
+          cache: false
+      - name: Check the untouched wheel binary using the official Wasm host
+        shell: bash
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+        run: |
+          set -euo pipefail
+          test -n "$RUNNER_TEMP"
+          d="$(mktemp -d "$RUNNER_TEMP/priority.XXXXXX")"
+          cd "$d"
+          cat > go.mod <<'GP_FIXTURE_0'
+          module example.com/gpustack/packaged-priority-test
+          
+          go 1.24.1
+          toolchain go1.24.4
+          
+          require (
+          	github.com/higress-group/proxy-wasm-go-sdk v0.0.0-20251103120604-77e9cce339d2
+          	github.com/higress-group/wasm-go v1.0.10-0.20260120033417-1c84f010156d
+          	github.com/stretchr/testify v1.9.0
+          )
+          GP_FIXTURE_0
+          cat > go.sum <<'GP_FIXTURE_1'
+          github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
+          github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+          github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
+          github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
+          github.com/higress-group/proxy-wasm-go-sdk v0.0.0-20251103120604-77e9cce339d2 h1:NY33OrWCJJ+DFiLc+lsBY4Ywor2Ik61ssk6qkGF8Ypo=
+          github.com/higress-group/proxy-wasm-go-sdk v0.0.0-20251103120604-77e9cce339d2/go.mod h1:tRI2LfMudSkKHhyv1uex3BWzcice2s/l8Ah8axporfA=
+          github.com/higress-group/wasm-go v1.0.10-0.20260120033417-1c84f010156d h1:LgYbzEBtg0+LEqoebQeMVgAB6H5SgqG+KN+gBhNfKbM=
+          github.com/higress-group/wasm-go v1.0.10-0.20260120033417-1c84f010156d/go.mod h1:uKVYICbRaxTlKqdm8E0dpjbysxM8uCPb9LV26hF3Km8=
+          github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
+          github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
+          github.com/stretchr/testify v1.9.0 h1:HtqpIVDClZ4nwg75+f6Lvsy/wHu+3BoSGCbBAcpTsTg=
+          github.com/stretchr/testify v1.9.0/go.mod h1:r2ic/lqez/lEtzL7wO/rwa5dbSLXVDPFyf8C91i36aY=
+          github.com/tetratelabs/wazero v1.7.2 h1:1+z5nXJNwMLPAWaTePFi49SSTL0IMx/i3Fg8Yc25GDc=
+          github.com/tetratelabs/wazero v1.7.2/go.mod h1:ytl6Zuh20R/eROuyDaGPkp82O9C/DJfXAwJfQ3X6/7Y=
+          github.com/tidwall/gjson v1.14.2/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=
+          github.com/tidwall/gjson v1.18.0 h1:FIDeeyB800efLX89e5a8Y0BNH+LOngJyGrIWxG2FKQY=
+          github.com/tidwall/gjson v1.18.0/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=
+          github.com/tidwall/match v1.1.1 h1:+Ho715JplO36QYgwN9PGYNhgZvoUSc9X2c80KVTi+GA=
+          github.com/tidwall/match v1.1.1/go.mod h1:eRSPERbgtNPcGhD8UCthc6PmLEQXEWd3PRB5JTxsfmM=
+          github.com/tidwall/pretty v1.2.0/go.mod h1:ITEVvHYasfjBbM0u2Pg8T2nJnzm8xPwvNhhsoaGGjNU=
+          github.com/tidwall/pretty v1.2.1 h1:qjsOFOWWQl+N3RsoF5/ssm1pHmJJwhjlSbZ51I6wMl4=
+          github.com/tidwall/pretty v1.2.1/go.mod h1:ITEVvHYasfjBbM0u2Pg8T2nJnzm8xPwvNhhsoaGGjNU=
+          github.com/tidwall/resp v0.1.1 h1:Ly20wkhqKTmDUPlyM1S7pWo5kk0tDu8OoC/vFArXmwE=
+          github.com/tidwall/resp v0.1.1/go.mod h1:3/FrruOBAxPTPtundW0VXgmsQ4ZBA0Aw714lVYgwFa0=
+          github.com/tidwall/sjson v1.2.5 h1:kLy8mja+1c9jlljvWTlSazM7cKDRfJuR/bOJhcY5NcY=
+          github.com/tidwall/sjson v1.2.5/go.mod h1:Fvgq9kS/6ociJEDnK0Fk1cpYF4FIW6ZF7LAe+6jwd28=
+          gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
+          gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
+          gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+          gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+          GP_FIXTURE_1
+          cat > priority_test.go <<'GP_FIXTURE_2'
+          package packaged_test
+          
+          import (
+          	"crypto/sha256"
+          	"encoding/json"
+          	"fmt"
+          	"os"
+          	"strings"
+          	"testing"
+          
+          	"github.com/higress-group/proxy-wasm-go-sdk/proxywasm/types"
+          	wasmhost "github.com/higress-group/wasm-go/pkg/test"
+          	"github.com/stretchr/testify/require"
+          )
+          
+          func header(headers [][2]string, name string) string {
+          	for _, h := range headers {
+          		if strings.EqualFold(h[0], name) {
+          			return h[1]
+          		}
+          	}
+          	return ""
+          }
+          
+          func TestPackagedAiProxyPriority(t *testing.T) {
+          	path := os.Getenv("PACKAGED_AI_PROXY_WASM")
+          	binary, err := os.ReadFile(path)
+          	require.NoError(t, err)
+          	t.Logf("packaged Wasm SHA256 %x", sha256.Sum256(binary))
+          	require.Equal(t, os.Getenv("PACKAGED_AI_PROXY_SHA256"), fmt.Sprintf("%x", sha256.Sum256(binary)))
+          	raw, err := os.ReadFile("configs.json")
+          	require.NoError(t, err)
+          	var configs map[string]json.RawMessage
+          	require.NoError(t, json.Unmarshal(raw, &configs))
+          
+          	wasmhost.RunWasmTestWithPath(t, path, func(t *testing.T) {
+          		for _, tc := range []struct { name string; priority int; header string }{
+          			{"off", 7, ""},
+          			{"vllm_auto", -20, "-20"},
+          			{"unresolved_auto", 7, ""},
+          			{"sglang_inverted", -20, "-20"},
+          			{"sglang_default", 20, ""},
+          		} {
+          			t.Run(tc.name, func(t *testing.T) {
+          				require.Contains(t, configs, tc.name)
+          				h, status := wasmhost.NewTestHost(configs[tc.name])
+          				defer h.Reset()
+          				require.Equal(t, types.OnPluginStartStatusOK, status)
+          
+          				h.CallOnHttpRequestHeaders([][2]string{
+          					{":authority", "fixture.test"},
+          					{":path", "/v1/chat/completions"},
+          					{":method", "POST"},
+          					{"Content-Type", "application/json"},
+          					{"x-gpustack-request-priority", "20"},
+          				})
+          				require.Equal(t, types.ActionContinue, h.CallOnHttpRequestBody(
+          					[]byte(`{"model":"fixture-model","messages":[{"role":"user","content":"hi"}],"priority":7}`)))
+          				var body struct { Priority *int `json:"priority"` }
+          				require.NoError(t, json.Unmarshal(h.GetRequestBody(), &body))
+          				require.NotNil(t, body.Priority)
+          				require.Equal(t, tc.priority, *body.Priority)
+          				require.Equal(t, tc.header, header(h.GetRequestHeaders(), "x-vllm-priority"))
+          				require.Empty(t, header(h.GetRequestHeaders(), "x-gpustack-request-priority"))
+          				t.Logf("packaged payload body priority %d, worker priority header %q", *body.Priority, tc.header)
+          			})
+          		}
+          	})
+          }
+          GP_FIXTURE_2
+          cat > configs.json <<'GP_FIXTURE_3'
+          {"off": {"providers": [{"upstreamProtocols": ["openai"], "engine": "vllm", "id": "gpustack-model-7", "apiTokens": ["synthetic-local-test-token"], "requestPriority": "off", "failover": {"enabled": false}, "retryOnFailure": {"enabled": false}, "type": "gpustack-model"}], "activeProviderId": "gpustack-model-7"}, "vllm_auto": {"providers": [{"upstreamProtocols": ["openai"], "engine": "vllm", "id": "gpustack-model-7", "apiTokens": ["synthetic-local-test-token"], "requestPriority": "svf", "failover": {"enabled": false}, "retryOnFailure": {"enabled": false}, "type": "gpustack-model"}], "activeProviderId": "gpustack-model-7"}, "unresolved_auto": {"providers": [{"upstreamProtocols": ["openai"], "engine": "vllm", "id": "gpustack-model-7", "apiTokens": ["synthetic-local-test-token"], "requestPriority": "off", "failover": {"enabled": false}, "retryOnFailure": {"enabled": false}, "type": "gpustack-model"}], "activeProviderId": "gpustack-model-7"}, "sglang_inverted": {"providers": [{"upstreamProtocols": ["openai"], "engine": "sglang", "id": "gpustack-model-7", "apiTokens": ["synthetic-local-test-token"], "requestPriority": "svf", "failover": {"enabled": false}, "retryOnFailure": {"enabled": false}, "type": "gpustack-model"}], "activeProviderId": "gpustack-model-7"}, "sglang_default": {"providers": [{"upstreamProtocols": ["openai"], "engine": "sglang", "id": "gpustack-model-7", "apiTokens": ["synthetic-local-test-token"], "requestPriority": "lvf", "failover": {"enabled": false}, "retryOnFailure": {"enabled": false}, "type": "gpustack-model"}], "activeProviderId": "gpustack-model-7"}}
+          GP_FIXTURE_3
+          curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 95 \
+            https://files.pythonhosted.org/packages/25/28/497c6d38d5b9b05ac3b8bf720f487d91bb31af3646e63190ff3248c8e5e0/gpustack_higress_plugins-0.6.0-py3-none-any.whl \
+            -o plugin.whl
+          echo 'e07a165eb2007f47b6d0047b987e56d6dd062ec7203d4efabdc0cba7f2ea5d0d  plugin.whl' | sha256sum -c -
+          unzip -p plugin.whl gpustack_higress_plugins/plugins/gpustack-ai-proxy/2.0.3-patched7/plugin.wasm > plugin.wasm
+          echo 'fe48f5073e6bc655e02d74d84a0b7a75cb872aa7cf669b413dc273083e703ead  plugin.wasm' | sha256sum -c -
+          export PACKAGED_AI_PROXY_WASM="$PWD/plugin.wasm" PACKAGED_AI_PROXY_SHA256=fe48f5073e6bc655e02d74d84a0b7a75cb872aa7cf669b413dc273083e703ead
+          go test -mod=mod -timeout=75s -count=1 -v .
