@@ -1,13 +1,8 @@
-"""The request-priority schema of the v2.4.0 bundle revision.
+"""Cross-dialect DDL contract of the forward request-priority revision.
 
-The priority as a class: a nullable ``request_priority_class_id`` on
-``principals`` and on ``api_keys`` -- NULL means "nothing configured", which
-differs from 0 -- and a ``request_priority_policy`` on ``principals`` that
-is never NULL, so every user reads as having a policy from the moment the
-column lands. The plain ``request_priority`` number an earlier build of the
-release stored is not added here any more; where such a build left it, the
-former grant table is folded onto it and the server's startup sync converts
-and drops it.
+Numeric and table-based legacy grants require explicit reconciliation.
+Reversal requires a verified restore. The companion SQLite suite exercises
+real Alembic operations; the mock here only captures emitted schema objects.
 """
 
 import importlib.util
@@ -33,10 +28,12 @@ _COLUMNS = (
 @pytest.fixture
 def migration(monkeypatch):
     revisions = Path(__file__).resolve().parents[2] / "gpustack/migrations/versions"
-    (path,) = revisions.glob("*_v2_4_0_database_changes.py")
+    (path,) = revisions.glob("*f7915ed4d2a6*.py")
     spec = importlib.util.spec_from_file_location("request_priority_migration", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    assert module.revision == "f7915ed4d2a6"
+    assert module.down_revision == "ea10c824d712"
     monkeypatch.setattr(module, "op", MagicMock())
     # A database that knows its tables, has never held the grant and knows
     # none of the columns. What is under test is the two columns and the
@@ -48,31 +45,6 @@ def migration(monkeypatch):
     # Indexes are asked about only on a table that already exists; the
     # default is that they are there, so that path adds nothing.
     monkeypatch.setattr(module, "index_exists", lambda table, index: True)
-    # The rest of the bundle, each with its own test: stubbed so that what
-    # they add to the mock is not taken for the grant's.
-    for step in (
-        "_upgrade_image_usage_columns",
-        "_downgrade_image_usage_columns",
-        "_upgrade_usage_details_status_code",
-        "_downgrade_usage_details_status_code",
-        "_upgrade_usage_details_request_path",
-        "_downgrade_usage_details_request_path",
-        "_upgrade_usage_details_request_method",
-        "_downgrade_usage_details_request_method",
-        "_upgrade_usage_details_tags",
-        "_downgrade_usage_details_tags",
-        "_upgrade_usage_details_indexes",
-        "_downgrade_usage_details_indexes",
-        "_upgrade_versioned_deployment_columns",
-        "_downgrade_versioned_deployment_columns",
-        "_consolidate_runner_artifacts",
-        "_consolidate_motor_state",
-        "_create_router_source_tables",
-        "_drop_router_source_tables",
-        "_upgrade_dashboard_usage",
-        "_downgrade_dashboard_usage",
-    ):
-        monkeypatch.setattr(module, step, lambda: None)
     return module
 
 
@@ -106,8 +78,8 @@ def test_the_columns_match_their_models_on_every_dialect(migration, dialect):
         )
 
 
-def test_no_table_is_created(migration):
-    """A grant is a column on its key, not a row of its own."""
+def test_existing_class_table_is_not_recreated(migration):
+    """The existing classes are reused; no legacy grant table is created."""
     migration.upgrade()
 
     migration.op.create_table.assert_not_called()
@@ -125,21 +97,25 @@ def test_a_second_run_adds_neither_column(migration):
     assert _priority_columns_added(migration) == []
 
 
-def test_a_grant_left_by_an_earlier_build_is_folded_onto_its_key(migration):
-    """Databases of this release, before the grant became a column, hold it
-    in a table of its own: its live rows are carried over and the table goes."""
+def test_a_legacy_grant_table_requires_reconciliation_before_ddl(migration):
     migration.table_exists = lambda table: True
 
-    migration.upgrade()
+    with pytest.raises(RuntimeError, match="require an explicit reconciliation"):
+        migration.upgrade()
 
-    (statement,) = [call.args[0] for call in migration.op.execute.call_args_list]
-    # Revoked grants were soft-deleted rows, so only live ones are carried.
-    assert "g.deleted_at IS NULL" in statement
-    assert "g.api_key_id = api_keys.id" in statement
-    # Aggregated: two live rows for one key made a scalar subquery abort on
-    # PostgreSQL, and the fold carries the least urgent of them.
-    assert "SELECT MIN(g.priority)" in statement
-    migration.op.drop_table.assert_called_once_with(FORMER_GRANT_TABLE)
+    assert migration.op.mock_calls == []
+
+
+@pytest.mark.parametrize("missing", ["principals", "api_keys", "models"])
+def test_required_old_tables_must_exist_before_ddl(migration, missing):
+    migration.table_exists = lambda table: table not in (missing, FORMER_GRANT_TABLE)
+
+    with pytest.raises(
+        RuntimeError, match="required pre-priority schema is incomplete"
+    ):
+        migration.upgrade()
+
+    assert migration.op.mock_calls == []
 
 
 def test_the_former_number_columns_are_not_added(migration):
@@ -159,62 +135,19 @@ def test_nothing_is_folded_or_dropped_without_the_former_table(migration):
     migration.op.drop_table.assert_not_called()
 
 
-def test_the_downgrade_removes_the_class_columns_and_keeps_the_numbers(
-    migration,
+@pytest.mark.parametrize("has_classes", [True, False])
+def test_downgrade_requires_restore_without_executing_schema_operations(
+    migration, has_classes
 ):
     migration.column_exists = lambda table, column: True
-
-    migration.downgrade()
-
-    dropped = {call.args for call in migration.op.drop_column.call_args_list}
-    assert {(table, model_column.name) for table, model_column in _COLUMNS} <= dropped
-    # The plain number columns stay: a build of this release reads them, and
-    # each grant is written back as its number before its class goes.
-    assert ("principals", "request_priority") not in dropped
-    assert ("api_keys", "request_priority") not in dropped
-    statements = [call.args[0] for call in migration.op.execute.call_args_list]
-    assert any(
-        "UPDATE principals SET request_priority = (" in s
-        and "c.id = principals.request_priority_class_id" in s
-        for s in statements
+    migration.table_exists = (
+        lambda table: table != "request_priority_classes" or has_classes
     )
 
+    with pytest.raises(RuntimeError, match="restore a verified snapshot"):
+        migration.downgrade()
 
-def test_the_downgrade_needs_the_classes_table_to_write_back(migration):
-    """The caller columns and the classes table land in one upgrade but not
-    in one transaction: an interrupted upgrade can leave the columns naming
-    classes that were never stored. The downgrade then drops the columns
-    without reading a table that is not there -- the ids resolve to nothing,
-    so there is no grant worth writing back."""
-    migration.column_exists = lambda table, column: True
-    migration.table_exists = lambda table: table != "request_priority_classes"
-
-    migration.downgrade()
-
-    statements = [call.args[0] for call in migration.op.execute.call_args_list]
-    assert not any("request_priority_classes" in str(s) for s in statements)
-    dropped = {call.args for call in migration.op.drop_column.call_args_list}
-    assert {
-        ("principals", "request_priority_class_id"),
-        ("api_keys", "request_priority_class_id"),
-    } <= dropped
-
-
-def test_the_downgrade_adds_the_number_column_the_startup_sync_dropped(
-    migration,
-):
-    migration.column_exists = lambda table, column: column != "request_priority"
-
-    migration.downgrade()
-
-    added = {
-        (call.args[0], call.args[1].name)
-        for call in migration.op.add_column.call_args_list
-    }
-    assert {
-        ("principals", "request_priority"),
-        ("api_keys", "request_priority"),
-    } <= added
+    assert migration.op.mock_calls == []
 
 
 def test_the_mode_column_is_a_four_valued_enum_defaulting_to_off(migration):
@@ -235,8 +168,8 @@ def test_the_mode_column_is_a_four_valued_enum_defaulting_to_off(migration):
     assert column.type.name == "requestprioritymodeenum"
 
 
-def test_a_second_run_adds_the_mode_column_neither(migration):
-    migration.column_exists = lambda table, column: True
+def test_a_second_run_does_not_add_the_mode_column(migration):
+    migration.column_exists = lambda table, column: column != "request_priority"
 
     migration.upgrade()
 
@@ -286,19 +219,6 @@ def test_the_enum_type_is_created_only_where_it_is_a_type(
     assert create.call_count == (1 if has_a_type else 0)
     if has_a_type:
         assert create.call_args.kwargs["checkfirst"] is True
-
-
-def test_the_downgrade_drops_the_mode_column_and_its_type(migration, monkeypatch):
-    migration.column_exists = lambda table, column: True
-    drop = MagicMock()
-    monkeypatch.setattr(migration.sa.Enum, "drop", drop)
-    migration.op.get_bind.return_value.dialect.name = "postgresql"
-
-    migration.downgrade()
-
-    dropped = {call.args for call in _mode_batch(migration).drop_column.call_args_list}
-    assert ("request_priority_mode",) in dropped
-    assert drop.call_count == 1
 
 
 def test_the_classes_table_is_created_with_its_columns_and_lookups(migration):
