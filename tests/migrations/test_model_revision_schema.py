@@ -272,7 +272,9 @@ def test_v24_repairs_are_linear_children_of_the_bundle():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(v24_migration_config())
-    assert scripts.get_heads() == ["ea10c824d712"]
+    (head,) = scripts.get_heads()
+    lineage = {rev.revision for rev in scripts.iterate_revisions(head, "ea10c824d712")}
+    assert {"f7915ed4d2a6", "1ec753a9b406", "506b048e3491", "a8269a50f211"} <= lineage
     assert scripts.get_revision("ea10c824d712").down_revision == "d3a42ec7b6f1"
     assert scripts.get_revision("d3a42ec7b6f1").down_revision == "ad0c2852d173"
     assert scripts.get_revision("ad0c2852d173").down_revision == "e4bb013a720b"
@@ -316,9 +318,6 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
         ("benchmarks", "env"): "JSON",
         ("workers", "gpu_device_configs"): "JSON",
         ("models", "pd_revision_state"): "JSON",
-        ("models", "scheduler_validation"): "VARCHAR(6)",
-        ("models", "volume_mounts"): "JSON",
-        ("model_instances", "scheduler_validation_result"): "JSON",
         ("model_instances", "pd_revision_id"): "INTEGER",
         ("model_revisions", "plan"): "JSON",
         ("runner_override_entries", "artifact"): "JSON",
@@ -331,11 +330,6 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
         ("catalog_sources", "recipe_content_hash"): hash_type,
         ("catalog_sources", "recipe_remote_hash"): hash_type,
         ("catalog_model_entries", "payload_hash"): hash_type,
-        # The former grant table exists in this scenario, so its fold carries
-        # the grants onto the key's number column, which it adds when missing.
-        ("api_keys", "request_priority"): "INTEGER",
-        ("principals", "request_priority_class_id"): "INTEGER",
-        ("api_keys", "request_priority_class_id"): "INTEGER",
     }
     usage_columns = {
         (table, column)
@@ -353,25 +347,7 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
             for column in ("consumer_name", "consumer_principal_kind", "request_count")
         ),
     }
-    # Never NULL, so it is not among the nullable columns; see below. Every
-    # existing row gets the default the moment the column lands, which is what
-    # lets the server read a policy off any user without a special case.
-    policy_column = ("principals", "request_priority_policy")
-    # The default mark on a class, on a database that already holds the
-    # table: NOT NULL with a default, like the policy. Covered on its own in
-    # test_request_priority_migration.
-    default_column = ("request_priority_classes", "is_default")
-    assert columns == existing_columns | set(expected) | usage_columns | {
-        policy_column,
-        default_column,
-    }
-    (policy_call,) = [
-        call
-        for call in op.add_column.call_args_list
-        if call.args[1].name == "request_priority_policy"
-    ]
-    assert policy_call.args[1].nullable is False
-    assert str(policy_call.args[1].server_default.arg) == "DECREASE_ONLY"
+    assert columns == existing_columns | set(expected) | usage_columns
 
     nullable = [
         call
@@ -390,20 +366,8 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
 
     migration.downgrade()
     migration.downgrade()
-    # The default mark goes with the classes table, which the downgrade drops
-    # whole rather than column by column; its pair stays in this bookkeeping.
-    # The plain number columns stay or are added back: each grant is written
-    # onto one as its value before the column naming its class is dropped.
-    assert columns == existing_columns | {
-        default_column,
-        ("principals", "request_priority"),
-        ("api_keys", "request_priority"),
-    }
-    dropped = {call.args for call in op.drop_column.call_args_list}
-    assert dropped == (
-        {(table, column) for (table, column) in expected}
-        - {("api_keys", "request_priority")}
-    ) | set(usage_columns) | {policy_column}
+    assert columns == existing_columns
+    assert op.drop_column.call_count == len(expected) + len(usage_columns)
 
 
 def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path):
@@ -431,7 +395,7 @@ def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path
                 ],
             )
         command.stamp(config, "f8c4a291bd65")
-        command.upgrade(config, "head")
+        command.upgrade(config, "ea10c824d712")
 
         with engine.begin() as connection:
             models = sa.Table("models", sa.MetaData(), autoload_with=connection)
@@ -465,7 +429,7 @@ def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path
                 for ix in inspector.get_indexes("router_override_entries")
             )
 
-        command.upgrade(config, "head")
+        command.upgrade(config, "ea10c824d712")
         with engine.connect() as connection:
             assert connection.execute(states).scalars().all() == [
                 current_state,
@@ -517,7 +481,7 @@ def test_v24_router_source_tables_create_missing_indexes_when_tables_preexist(tm
         # The bundle runs from the previous release's head: the tables are
         # already there, and it must only add what they lack.
         command.stamp(config, "f8c4a291bd65")
-        command.upgrade(config, "head")
+        command.upgrade(config, "ea10c824d712")
 
         with engine.connect() as connection:
             inspector = sa.inspect(connection)
@@ -538,5 +502,60 @@ def test_v24_router_source_tables_create_missing_indexes_when_tables_preexist(tm
             inspector = sa.inspect(connection)
             assert "router_image_sources" not in inspector.get_table_names()
             assert "router_override_entries" not in inspector.get_table_names()
+    finally:
+        engine.dispose()
+
+
+def test_scheduler_validation_forward_preserves_persisted_state(tmp_path):
+    from alembic import command
+
+    parent, revision = "1ec753a9b406", "506b048e3491"
+    url = f"sqlite:///{tmp_path / 'scheduler-validation.db'}"
+    config = v24_migration_config(url)
+    engine = sa.create_engine(url)
+    try:
+        with engine.begin() as connection:
+            for name in ("models", "model_instances"):
+                connection.exec_driver_sql(
+                    f"CREATE TABLE {name} (id INTEGER PRIMARY KEY)"
+                )
+                connection.exec_driver_sql(f"INSERT INTO {name} (id) VALUES (1)")
+        command.stamp(config, parent)
+        command.upgrade(config, revision)
+        with engine.begin() as connection:
+            model = sa.Table("models", sa.MetaData(), autoload_with=connection)
+            instance = sa.Table(
+                "model_instances", sa.MetaData(), autoload_with=connection
+            )
+            mode = model.c.scheduler_validation
+            result = instance.c.scheduler_validation_result
+            assert (
+                mode.nullable
+                and isinstance(mode.type, sa.String)
+                and mode.type.length == 6
+            )
+            assert result.nullable and isinstance(result.type, sa.JSON)
+            assert connection.execute(sa.select(model.c.id, mode)).one() == (1, None)
+            assert connection.execute(sa.select(instance.c.id, result)).one() == (
+                1,
+                None,
+            )
+            connection.execute(
+                model.update()
+                .where(model.c.id == 1)
+                .values(scheduler_validation="warn")
+            )
+            connection.execute(
+                instance.update()
+                .where(instance.c.id == 1)
+                .values(scheduler_validation_result={"accepted": False})
+            )
+        command.downgrade(config, parent)
+        command.upgrade(config, revision)
+        with engine.connect() as connection:
+            assert connection.execute(sa.select(mode)).scalar_one() == "warn"
+            assert connection.execute(sa.select(result)).scalar_one() == {
+                "accepted": False
+            }
     finally:
         engine.dispose()
