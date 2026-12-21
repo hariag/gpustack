@@ -1,10 +1,4 @@
-"""The v2.4.0 bundle adding `models.request_priority_mode`.
-
-Run against a real database rather than a mock: the column is an enum, which
-on PostgreSQL and openGauss is a type created before the column and on SQLite
-a CHECK constraint, and the whole revision runs so the step is seen to sit
-among the others without disturbing them.
-"""
+"""Request-priority behavior at the forward revision, on real SQLite DDL."""
 
 import importlib.util
 from pathlib import Path
@@ -14,52 +8,38 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+import gpustack.schemas
+
 # Match by revision id rather than file name so timestamp renames do not break the test.
 _PATH = next(
     (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
-        "*b6e37a509d24*.py"
+        "*f7915ed4d2a6*.py"
     )
 )
-_spec = importlib.util.spec_from_file_location("v2_4_0_database_changes", _PATH)
+_spec = importlib.util.spec_from_file_location("request_priority_forward", _PATH)
 migration = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(migration)
 
 
 @pytest.fixture
-def db(tmp_path, monkeypatch):
-    """A `models` table with one pre-existing deployment, wired to alembic's `op`."""
-    path = tmp_path / "gpustack.db"
-    engine = sa.create_engine(f"sqlite:///{path}")
-    with engine.begin() as conn:
-        conn.execute(sa.text("CREATE TABLE models (id INTEGER PRIMARY KEY, name TEXT)"))
-        conn.execute(sa.text("INSERT INTO models (id, name) VALUES (1, 'llama')"))
-
-    connection = engine.connect()
-    ctx = MigrationContext.configure(connection)
-    monkeypatch.setattr(migration, "op", Operations(ctx))
-    # What exists is read back from the database this fixture owns: alembic's
-    # helpers go through the module-level proxy, which is not active outside
-    # a migration run.
-    monkeypatch.setattr(
-        migration,
-        "table_exists",
-        lambda name: name in sa.inspect(connection).get_table_names(),
-    )
-    monkeypatch.setattr(
-        migration,
-        "index_exists",
-        lambda table, name: any(
-            index["name"] == name for index in sa.inspect(connection).get_indexes(table)
-        ),
-    )
-    monkeypatch.setattr(
-        migration,
-        "column_exists",
-        lambda table, column: column
-        in {c["name"] for c in sa.inspect(connection).get_columns(table)},
-    )
-    yield connection
-    connection.close()
+def db(tmp_path):
+    """Minimal pre-priority tables; use actual Alembic inspector and operations."""
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'gpustack.db'}")
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE TABLE models (id INTEGER PRIMARY KEY, name TEXT)"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE principals (id INTEGER PRIMARY KEY, kind TEXT)"
+        )
+        connection.exec_driver_sql("CREATE TABLE api_keys (id INTEGER PRIMARY KEY)")
+        connection.exec_driver_sql("INSERT INTO models (id, name) VALUES (1, 'llama')")
+    try:
+        with engine.connect() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                yield connection
+    finally:
+        engine.dispose()
 
 
 def _mode_column(connection):
@@ -111,18 +91,13 @@ def test_upgrade_twice_adds_the_mode_once(db):
     assert names.count("request_priority_mode") == 1
 
 
-def test_downgrade_drops_the_mode_and_is_idempotent(db):
-    connection = db
+def test_downgrade_requires_a_verified_restore_without_dropping_schema(db):
     migration.upgrade()
-    connection.commit()
-
-    migration.downgrade()
-    connection.commit()
-    names = [column["name"] for column in sa.inspect(connection).get_columns("models")]
-    assert "request_priority_mode" not in names
-
-    migration.downgrade()
-    connection.commit()
+    db.commit()
+    with pytest.raises(RuntimeError, match="restore a verified snapshot"):
+        migration.downgrade()
+    assert _modes(db) == [("OFF",)]
+    assert "request_priority_classes" in sa.inspect(db).get_table_names()
 
 
 def _unique_indexes(connection):
@@ -151,43 +126,17 @@ def test_upgrade_creates_the_classes_table_with_a_unique_name_and_value(db):
     assert indexes["ix_request_priority_classes_value"] == (["value"], True)
 
 
-def test_the_classes_table_is_dropped_on_downgrade(db):
-    connection = db
-    migration.upgrade()
-    connection.commit()
-
-    migration.downgrade()
-    connection.commit()
-    assert "request_priority_classes" not in sa.inspect(connection).get_table_names()
-
-
-def _principals_without_numbers(connection):
-    connection.execute(
-        sa.text(
-            "CREATE TABLE principals (id INTEGER PRIMARY KEY, kind TEXT, "
-            "request_priority_class_id INTEGER)"
-        )
-    )
-
-
 def test_settle_names_the_default_for_classless_upgraded_users(db):
     """A database upgraded from before the feature carries no number to
     convert and its users no class: this revision, run once, settles them on
     the baseline anchor rather than leaving it to a startup heuristic that a
     later clearing would look identical to."""
     connection = db
-    _principals_without_numbers(connection)
-    migration.upgrade()
-    connection.commit()
-    connection.execute(
-        sa.text(
-            "INSERT INTO principals (id, kind, request_priority_class_id) "
-            "VALUES (1, 'USER', NULL), (2, 'USER', NULL), (3, 'ORG', NULL)"
-        )
+    connection.exec_driver_sql(
+        "INSERT INTO principals (id, kind) VALUES (1, 'USER'), (2, 'USER'), (3, 'ORG')"
     )
     connection.commit()
-
-    migration._settle_request_priority_users()
+    migration.upgrade()
     connection.commit()
 
     baseline_id = connection.execute(
@@ -228,11 +177,10 @@ def test_settle_uses_a_legacy_normal_row_as_the_anchor(db):
             "VALUES (1, 'normal', 0, 1, 1, '', '')"
         )
     )
-    _principals_without_numbers(connection)
     connection.execute(sa.text("INSERT INTO principals (id, kind) VALUES (1, 'USER')"))
     connection.commit()
 
-    migration._settle_request_priority_users()
+    migration.upgrade()
     connection.commit()
 
     # No duplicate value-0 row was inserted.
@@ -246,32 +194,49 @@ def test_settle_uses_a_legacy_normal_row_as_the_anchor(db):
     assert settled == 1
 
 
-def test_settle_leaves_a_number_bearing_database_to_the_conversion(db):
-    """Where an earlier build of this release left the number, the startup
-    conversion -- not this blanket settle -- places each user's class from
-    that number. Settling here would overwrite a legacy grant with the
-    baseline, so the presence of the number column holds the pass off."""
-    connection = db
-    connection.execute(
-        sa.text(
-            "CREATE TABLE principals (id INTEGER PRIMARY KEY, kind TEXT, "
-            "request_priority INTEGER, request_priority_class_id INTEGER)"
+@pytest.mark.parametrize("kind", ["principal_number", "key_number", "grant_table"])
+def test_legacy_priority_layout_requires_reconciliation_before_mutation(db, kind):
+    if kind == "grant_table":
+        db.exec_driver_sql(
+            "CREATE TABLE api_key_request_priorities (id INTEGER PRIMARY KEY, value INTEGER)"
         )
-    )
+        db.exec_driver_sql("INSERT INTO api_key_request_priorities VALUES (1, 40)")
+        query = "SELECT value FROM api_key_request_priorities"
+    else:
+        table = "principals" if kind == "principal_number" else "api_keys"
+        db.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN request_priority INTEGER")
+        db.exec_driver_sql(f"INSERT INTO {table} (id, request_priority) VALUES (1, 40)")
+        query = f"SELECT request_priority FROM {table}"
+    db.commit()
+    with pytest.raises(RuntimeError, match="require an explicit reconciliation"):
+        migration.upgrade()
+    assert db.exec_driver_sql(query).scalar_one() == 40
+    inspector = sa.inspect(db)
+    assert not inspector.has_table("request_priority_classes")
+    assert {c["name"] for c in inspector.get_columns("models")} == {"id", "name"}
+    for table in ("principals", "api_keys"):
+        assert "request_priority_class_id" not in {
+            c["name"] for c in inspector.get_columns(table)
+        }
+
+
+def test_repeat_does_not_restore_an_explicitly_cleared_class(db):
+    db.exec_driver_sql("INSERT INTO principals (id, kind) VALUES (1, 'USER')")
     migration.upgrade()
-    connection.commit()
-    connection.execute(
-        sa.text(
-            "INSERT INTO principals (id, kind, request_priority) "
-            "VALUES (1, 'USER', 40)"
-        )
+    db.commit()
+    assert (
+        db.exec_driver_sql(
+            "SELECT request_priority_class_id FROM principals"
+        ).scalar_one()
+        is not None
     )
-    connection.commit()
-
-    migration._settle_request_priority_users()
-    connection.commit()
-
-    got = connection.execute(
-        sa.text("SELECT request_priority_class_id FROM principals WHERE id = 1")
-    ).scalar()
-    assert got is None
+    db.exec_driver_sql("UPDATE principals SET request_priority_class_id = NULL")
+    db.commit()
+    migration.upgrade()
+    db.commit()
+    assert (
+        db.exec_driver_sql(
+            "SELECT request_priority_class_id FROM principals"
+        ).scalar_one()
+        is None
+    )
