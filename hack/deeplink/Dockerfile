@@ -11,7 +11,7 @@ COPY --from=source /wheels/ /wheels/
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt /wheels/dlrouter-0.1.0-py3-none-any.whl \
     && pip check
-COPY router.py kv_residency.py kv_routing.py /usr/local/libexec/deeplink/
+COPY --chmod=0644 router.py kv_residency.py kv_routing.py /usr/local/libexec/deeplink/
 COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/deeplink-router
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/deeplink-router"]
