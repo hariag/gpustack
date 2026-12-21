@@ -1,4 +1,4 @@
-"""The v2.4.0 bundle moves LoRA child routes into their deployment's Org."""
+"""The forward LoRA migration moves LoRA child routes into their deployment's Org."""
 
 import importlib.util
 from pathlib import Path
@@ -11,10 +11,10 @@ from alembic.operations import Operations
 # Match by revision id rather than file name so timestamp renames do not break the test.
 _PATH = next(
     (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
-        "*b6e37a509d24*.py"
+        "*a8269a50f211*.py"
     )
 )
-_spec = importlib.util.spec_from_file_location("v2_4_0_database_changes", _PATH)
+_spec = importlib.util.spec_from_file_location("reconcile_lora_route_owners", _PATH)
 migration = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(migration)
 
@@ -102,26 +102,6 @@ def connection(tmp_path, monkeypatch):
     monkeypatch.setattr(
         migration, "op", Operations(MigrationContext.configure(connection))
     )
-    # alembic's helpers go through the module-level proxy, which is not
-    # active outside a migration run, so existence is read back directly.
-    monkeypatch.setattr(
-        migration,
-        "table_exists",
-        lambda name: name in sa.inspect(connection).get_table_names(),
-    )
-    monkeypatch.setattr(
-        migration,
-        "index_exists",
-        lambda table, name: any(
-            index["name"] == name for index in sa.inspect(connection).get_indexes(table)
-        ),
-    )
-    monkeypatch.setattr(
-        migration,
-        "column_exists",
-        lambda table, column: column
-        in {c["name"] for c in sa.inspect(connection).get_columns(table)},
-    )
     yield connection
     connection.close()
 
@@ -147,3 +127,32 @@ def test_upgrade_twice_is_idempotent(connection):
     connection.commit()
 
     assert _owners(connection) == _EXPECTED_OWNERS
+
+
+def test_downgrade_keeps_corrected_ownership(connection):
+    migration.upgrade()
+    connection.commit()
+    migration.downgrade()
+    connection.commit()
+
+    assert _owners(connection) == _EXPECTED_OWNERS
+
+
+def test_upgrade_does_not_widen_api_key_model_allowlists(connection):
+    connection.exec_driver_sql(
+        "CREATE TABLE api_keys (id INTEGER PRIMARY KEY, allowed_model_names TEXT)"
+    )
+    original = '["qwen3:adapter1", "other/model"]'
+    connection.exec_driver_sql(
+        "INSERT INTO api_keys (id, allowed_model_names) VALUES (?, ?)", (1, original)
+    )
+    migration.upgrade()
+    connection.commit()
+
+    assert _owners(connection)[11] == ORG_A
+    assert (
+        connection.exec_driver_sql(
+            "SELECT allowed_model_names FROM api_keys WHERE id = 1"
+        ).scalar_one()
+        == original
+    )

@@ -217,7 +217,9 @@ def test_scheduler_invalid_secondary_field_leaves_primary_unchanged(
     _scheduler_tables(connection, instance_col=", scheduler_validation_result TEXT")
     with (
         Operations.context(MigrationContext.configure(connection)),
-        pytest.raises(RuntimeError, match="model_instances.scheduler_validation_result"),
+        pytest.raises(
+            RuntimeError, match="model_instances.scheduler_validation_result"
+        ),
     ):
         scheduler_migration.upgrade()
 

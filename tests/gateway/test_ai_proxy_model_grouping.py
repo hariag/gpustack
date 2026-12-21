@@ -1649,7 +1649,12 @@ def test_a_trailing_placeholder_cannot_be_assumed_away_from_a_read_flag():
 
 def test_plain_provider_declares_only_openai_and_native_keeps_capabilities():
     plain = ai_proxy_model_provider_config("plain")
-    native = ai_proxy_model_provider_config("native", native_anthropic_api=True, engine="vllm", request_priority_target="vllm")
+    native = ai_proxy_model_provider_config(
+        "native",
+        native_anthropic_api=True,
+        engine="vllm",
+        request_priority_target="vllm",
+    )
     assert plain["upstreamProtocols"] == ["openai"]
     assert "capabilities" not in plain
     assert native["upstreamProtocols"] == ["openai", "anthropic"]

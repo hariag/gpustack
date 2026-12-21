@@ -160,7 +160,9 @@ def test_editor_schema_accepts_standalone_profiles_and_checks_hardware(profile):
 
 
 @pytest.mark.parametrize("canonical_last", [False, True])
-def test_catalog_recipe_title_keeps_canonical_checkpoint_card(tmp_path, monkeypatch, canonical_last):
+def test_catalog_recipe_title_keeps_canonical_checkpoint_card(
+    tmp_path, monkeypatch, canonical_last
+):
     repo = "Org/Model-1B"
     canonical = {
         "name": "Model-1B",
