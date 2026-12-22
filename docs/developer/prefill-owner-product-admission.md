@@ -314,3 +314,59 @@ may enter Decode; do not silently replay a guarded attempt. Confirm
 no double metering and clean release before stopping the model, broker
 and isolated resources. This candidate neither runs those model tests
 nor claims production-ready KV-aware routing.
+
+## Explicit Worker-to-engine management bridge
+
+The Worker may call `register_worker_engine` as part of its trusted
+deployment lifecycle, only if the private owner runtime was previously
+installed. This refreshes assigned Prefill model instance with
+`use_cache=False` and matches the exact owner/Worker/model/group/spec,
+PID and restart before probing the settled frontend binding (including
+the owner generation and rank count). The explicit vLLM frontend hook
+`install_managed_frontend` builds the managed engine using the pinned
+bootstrap, then exposes the bound engine through the deployment-private
+Unix socket. No default Worker/engine starts or request authorization
+rules change.
+
+Run both services as the same dedicated non-root deployment UID, with
+only those managed containers mounting a fresh, mode-0700 local directory.
+The Unix path is only an address: both ends check kernel `SO_PEERCRED`
+and the exact structured deployment binding; mount and UID isolation are
+part of the trust boundary. Caller IDs, environment values, shared files,
+localhost TCP ports and request-body claims are not authorities. The
+directory must not be exposed to another workload sharing that UID.
+Cross-node placement and user-namespace UID mismatch are unsupported in
+this control bridge; the existing authorized Worker transport routes
+cross-host requests to each owning Worker, not to a remote Unix socket.
+
+The engine bridge keeps its own bounded lifecycle and forwards the
+original all-rank device results only after local native validation.
+The Worker validates them again. A socket timeout or EOF is not a miss
+or positive release. Normal shutdown unregisters the launch and drains
+native cleanup before closing the contained engine and removes only the
+socket inode originally created by that launch. An abrupt engine failure
+leaves cleanup unconfirmed; existing workload supervisor must retire the
+failed deployment, not reuse the old mount/epoch. No uncertain request
+may take a hidden default retry. Restart creates a new private directory
+and owner epoch, not a reused endpoint.
+
+Two **separate runc containers with distinct isolated network namespaces**
+used the actual existing Worker HTTP management authentication, fresh
+registration/engine probe, real Unix stream, both runtime state machines,
+valid same native receipt, stale launch rejection, and true cross-container
+cancel plus explicit acknowledgement. Both containers and only their
+designated socket were gone after shutdown. Log SHA-256
+`47d8e7e87f1836617bc2b057d1035d9c0d55351bb625efacd637c354d302127c`.
+This used the installed CPU management image and a controlled engine
+fixture; no real model or GPU cache was used. The earlier official vLLM
+pre-device spawn proof is distinct. Reproduce with
+`bash hack/deeplink/reproduce-managed-engine-bridge.sh sha256:<cached-CPU-management-image>`.
+
+A live standard-API trial still requires the opted-in Worker deployment
+to call both hooks for the real pinned engine frontend and register the
+actual P/D transport transaction. Use three separately authorized idle
+cards and the already installed vLLM/model snapshot; do not pull or
+duplicate model/image files. Only then exercise the normal signed org
+API, real two-hot/one-cold/cancel/restart scenarios and downstream KV
+metrics. This candidate is disabled unless explicitly installed and has
+not run the live model through the product ingress.
