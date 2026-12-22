@@ -293,13 +293,13 @@ async def _attribute_unavailable_route(
         span.set_attribute("gpustack.model_id", model_ids[0])
 
 
-async def _capture_workspace_review_identity(
+async def _claim_workspace_review_identity(
     request: Request,
     user: User,
     session: AsyncSession,
     model_name: str,
     endpoint: str,
-) -> None:
+):
     review_policy = getattr(request.app.state, "native_workspace_review_policy", None)
     if (
         review_policy is not None
@@ -323,12 +323,8 @@ async def _capture_workspace_review_identity(
         )
         if identity is not None:
             request.state.native_workspace_route_identity = identity
-            # Identity is not a permit or usage. No forwarding until the
-            # actual Worker proves the bound and the journal is integrated.
-            raise ServiceUnavailableException(
-                message="Workspace review worker is not available",
-                is_openai_exception=True,
-            )
+            return identity
+    return None
 
 
 async def proxy_request_by_model(
@@ -347,11 +343,31 @@ async def proxy_request_by_model(
     model_name, stream, body_json, form_data = await parse_request_body(request)
     await _capture_image_request_params(request, endpoint, body_json)
 
-    async with async_session() as session:
-        await _capture_workspace_review_identity(
-            request, user, session, model_name, endpoint
-        )
+    if getattr(request.app.state, "native_workspace_review_policy", None) is not None:
+        async with async_session() as session:
+            identity = await _claim_workspace_review_identity(
+                request, user, session, model_name, endpoint
+            )
+        if identity is not None:
+            from gpustack.server.workspace_native_execution import (
+                NativeWorkspaceExecution,
+            )
 
+            executor = getattr(request.app.state, "native_workspace_execution", None)
+            if type(executor) is not NativeWorkspaceExecution:
+                raise ServiceUnavailableException(
+                    message="Workspace review worker is not available",
+                    is_openai_exception=True,
+                )
+            from gpustack.api.workspace_usage_commit import note_native_usage_commit
+
+            response, detail_id = await executor.execute(
+                identity, body_json, stream=stream
+            )
+            note_native_usage_commit(request, identity, detail_id, response.body)
+            return response
+
+    async with async_session() as session:
         # The per-user access list is a USER question, and one caller is not a
         # user: the benchmark proxy is entered with a worker token, by a load
         # generator this server told a worker to start. Its own prefix carries

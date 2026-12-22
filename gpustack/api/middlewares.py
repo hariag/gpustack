@@ -458,13 +458,20 @@ class _ModelUsageResponder:
         response_body = b"".join(self._body_chunks)
         self._clear_buffered_state()
         content_type = Headers(raw=start_message.get("headers", ())).get("content-type")
-        await _record_non_streaming_usage(
-            self._request,
-            response_body,
-            content_type,
-            self._response_class,
-            self._operation,
-        )
+        from gpustack.api.workspace_usage_commit import has_native_usage_commit
+
+        if not (
+            self._operation is OperationEnum.CHAT_COMPLETION
+            and send_body
+            and has_native_usage_commit(self._request, response_body)
+        ):
+            await _record_non_streaming_usage(
+                self._request,
+                response_body,
+                content_type,
+                self._response_class,
+                self._operation,
+            )
         await self._send(start_message)
         if send_body:
             await self._send(
