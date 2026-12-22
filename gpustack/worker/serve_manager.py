@@ -1034,6 +1034,13 @@ class ServeManager(ContainerLogPersister):
                         self._managed_stopping.setdefault(key, False)
                     return False
                 existing = observed[plan.name]
+                protected_publisher = getattr(self, '_protected_registered_publisher', None)
+                protected_plan = (
+                    protected_publisher is not None
+                    and protected_publisher.claims(plan.name)
+                )
+                if protected_plan and existing:
+                    raise RuntimeError("Protected managed workload already exists")
                 if existing:
                     if len(existing) != 1 or existing[0].state not in (
                         WorkloadStatusStateEnum.RUNNING,
@@ -1057,8 +1064,13 @@ class ServeManager(ContainerLogPersister):
                     **(plan.labels or {}),
                     **self._registered_workload_labels(mi, item),
                 }
-                create_workload(plan)
-                if item.component is not None:
+                if protected_plan:
+                    protected_publisher.publish(
+                        self, latest, item, plan, existing=existing,
+                    )
+                else:
+                    create_workload(plan)
+                if item.component is not None or protected_plan:
                     latest = self._clientset.model_instances.get(
                         id=mi.id, use_cache=False
                     )

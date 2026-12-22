@@ -27,6 +27,7 @@ def create_verified(
     components: tuple[Component, ...],
     *,
     after_init: Callable[[Any], None],
+    before_start: Callable[[], None] | None = None,
 ) -> tuple[Any, ...]:
     """Plan from trusted Worker state only; init is awaited before model starts.
 
@@ -56,9 +57,23 @@ def create_verified(
         for spec, obj, cid in owned:
             obj.reload()
             spec.policy.verify_created(obj.attrs, container_id=cid)
+            labels = spec.create_options.get("labels")
+            if labels is not None and any(
+                (obj.attrs.get("Config", {}).get("Labels") or {}).get(k) != v
+                for k, v in labels.items()
+            ):
+                raise ProtectedLaunchError("protected container labels failed readback")
         for spec, obj, cid in owned:
             obj.reload()
             spec.policy.verify_created(obj.attrs, container_id=cid)
+            labels = spec.create_options.get("labels")
+            if labels is not None and any(
+                (obj.attrs.get("Config", {}).get("Labels") or {}).get(k) != v
+                for k, v in labels.items()
+            ):
+                raise ProtectedLaunchError("protected container labels failed readback")
+            if before_start is not None:
+                before_start()
             obj.start()
             if spec.phase == "init":
                 after_init(obj)
