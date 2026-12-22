@@ -1,0 +1,7 @@
+# Disposable staged role artifact only. Pass a reviewed immutable BASE_IMAGE
+# (repository@sha256:...) and its matching BASE_MANIFEST_DIGEST at build time.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ARG BASE_MANIFEST_DIGEST
+LABEL org.opencontainers.image.base.digest=${BASE_MANIFEST_DIGEST}
+COPY worker_model_entry.py /opt/deeplink/role.py
