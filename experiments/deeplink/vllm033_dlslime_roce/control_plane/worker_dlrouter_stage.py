@@ -5,6 +5,7 @@ endpoint discovery remain in GPUStack's normal trusted Worker/Server path.
 """
 import asyncio
 from dataclasses import asdict, dataclass
+import logging
 import re
 from time import monotonic, time_ns
 
@@ -12,6 +13,8 @@ from dlrouter.backends.pd.selection import PDPair
 from dlrouter.backends.vllm.dlslime_stage import StageOffer, StageReceipt
 
 from session_ledger import Bound, Role, canonical, require
+
+_LOG=logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -117,9 +120,15 @@ class SameWorkerStageCoordinator:
             pair_receipt=canonical({"wire":asdict(wire),"request":asdict(request),
                 "source":asdict(self._p.runtime),"sink":asdict(self._d.runtime)})
             item.phase="staged"
+            _LOG.info("STAGED_DLSLIME_BOTH_RECEIPTS request_sha256=%s peer_receipt_sha256=%s "
+                      "payload_sha256=%s bytes=%d tokens=%d",
+                      canonical({"attempt":wire.attempt,"request_id":request.request_id}),
+                      pair_receipt,wire.payload_sha256,wire.nbytes,request.tokens)
             return (StageReceipt(pair.prefill_url,pair_receipt,wire.attempt,wire.payload_sha256,wire.nbytes),
                     StageReceipt(pair.decode_url,pair_receipt,wire.attempt,wire.payload_sha256,wire.nbytes))
-        except BaseException:
+        except BaseException as exc:
+            _LOG.warning("STAGED_DLSLIME_DENIED request_sha256=%s error_type=%s",
+                         canonical({"attempt":offer.attempt,"request_id":request.request_id}),type(exc).__name__)
             self._finish(offer.attempt)
             raise
 

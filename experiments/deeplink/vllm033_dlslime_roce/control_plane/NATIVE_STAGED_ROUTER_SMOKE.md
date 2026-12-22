@@ -1,0 +1,7 @@
+# Actual DLRouter HTTP and official DLSlime loopback, CPU experiment
+
+Run `run_native_router_full_cpu_smoke.py` with the reviewed fork and its dependencies, and set the three `SMOKE_DLSLIME_*` variables to the verified local Python interpreter, extracted official wheel, and any reviewed private libraries. Set a 60-second external timeout. The two test model endpoints only listen on OS-selected localhost ports. This does not run a model or allocate a GPU. It compares real API staging behavior, real TCP data delivery, and exact cleanup.
+
+Observed with the exact fork: DLRouter accepted an authorized nonstreaming token-ID request, Worker supervisor verified the two official TCP process receipts for 5,505,024 bytes, and only then forwarded to the Decode CPU fixture. The second synthetic source file was deliberately different from its declared checksum: actual router returned 502, never called Decode on that request, and left no files or endpoints. Full experiment log SHA-256 `ffcc7474f6316b85305ae60a4c506ab5342b6a0813e468b9abb7bb0f31fcbe1a`.
+
+The independent real-model observer `probe_native_staged_router.py` expects an already running approved private pair; it does not start or change a service. It checks standalone Decode and routed output equality plus exact metrics (48 external/1 local/0 cache hits) for 49 prompt tokens. Its 50-token out-of-profile negative measures refusal before Decode, not corruption of a real model packet. A hardware/production result requires separate actual evidence.
