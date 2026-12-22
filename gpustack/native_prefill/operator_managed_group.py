@@ -1,6 +1,7 @@
 """Worker-owned managed group bridge; policy, runtime and retirement share one owner."""
 
 from dataclasses import dataclass
+import ipaddress
 import re
 from threading import RLock
 from uuid import uuid4
@@ -131,6 +132,52 @@ class ManagedOperatorGroup:
             )
             return owned
 
+    def private_host(self, launch, name):
+        """Resolve an exact live protected role, not an address from the request."""
+        with self._mutex:
+            entry = self._members.get(name)
+            if (
+                self._retired or self._failed or not self._network or not entry
+                or entry[0] != (launch.actor.instance_id, launch.actor.restart_count)
+                or entry[1] != launch.role or entry[4] != launch.uuid
+                or GroupIdentity.from_launch(launch) != self.identity
+            ):
+                raise ValueError("protected network has no current owned member")
+            network = self._networks.get(self._network.id)
+            network.reload()
+            allowed = {cid for member in self._members.values() for cid in member[3]}
+            self._network.verify(network.attrs, allowed)
+            cid, = entry[3]
+            container = self._containers.get(cid)
+            container.reload()
+            attrs = container.attrs
+            self._network.verify_attachment(
+                attrs, container_id=cid, expected_role=launch.role,
+                allowed_roles={"prefill", "decode", "router"},
+            )
+            if (
+                (attrs.get("State") or {}).get("Running") is not True
+                or attrs.get("Image") != launch.facts.config_digest
+            ):
+                raise ValueError("protected endpoint is not the running approved model")
+            endpoint = attrs["NetworkSettings"]["Networks"][self._network.name]
+            ips = ipaddress.ip_address(endpoint["IPAddress"])
+            bridge = (network.attrs.get("IPAM") or {}).get("Config") or ()
+            candidates = [
+                (ipaddress.ip_network(spec["Subnet"]), ipaddress.ip_address(spec["Gateway"]))
+                for spec in bridge if spec.get("Subnet") and spec.get("Gateway")
+            ]
+            peers = (network.attrs.get("Containers") or {}).get(cid, {})
+            if (
+                not isinstance(ips, ipaddress.IPv4Address) or not ips.is_private
+                or ips.is_loopback or ips.is_link_local
+                or not any(ips in net and ips != gateway for net, gateway in candidates)
+                or peers.get("EndpointID") != endpoint.get("EndpointID")
+                or ipaddress.ip_interface(peers.get("IPv4Address", "")).ip != ips
+            ):
+                raise ValueError("protected endpoint does not match its internal bridge IPAM")
+            return str(ips)
+
     def confirm_member_retired(self, *, name, instance_id, restart_count):
         """Use only after the ordinary Worker runtime stop readback is empty."""
         with self._mutex:
@@ -205,6 +252,34 @@ class OperatorRegisteredDispatcher:
             launch=launch, local_item=item, components=tuple(components),
             authority=self._authority, runtime_labels=runtime_labels, after_init=after_init,
         )
+
+    def private_host(self, current, *, name, port, dp_rank):
+        """Verify the same native authority, workload endpoint, and local bridge."""
+        with self._lock:
+            entry = self._registered.get(name)
+        if not entry or dp_rank != 0:
+            raise ValueError("protected route has no registered local rank")
+        group, launch, _ = entry
+        manifest = current.distributed_servers
+        candidates = [
+            item for item in (manifest.workloads or ()) if item.name == name
+            and item.worker_id == launch.actor.worker_id
+            and item.state == "running" and len(item.dp_rank_placements) == 1
+            and item.dp_rank_placements[0].node_rank == 0
+            and item.dp_rank_placements[0].dp_rank == 0
+            and item.dp_rank_placements[0].api_port == port
+        ] if manifest else []
+        if (
+            len(candidates) != 1 or current.owner_principal_id != launch.scope.principal_id
+            or current.worker_id != launch.actor.worker_id or current.role != launch.role
+            or current.pid != launch.actor.pid or (current.restart_count or 0) != launch.actor.restart_count
+            or current.id != launch.actor.instance_id or current.model_id != launch.model_id
+            or current.pd_revision_id != launch.revision_id or current.spec_digest != launch.spec_digest
+            or current.group_id != launch.group_id or current.draining_since is not None
+        ):
+            raise ValueError("protected readiness destination does not match active Worker rank")
+        self._authority.revalidate(launch, for_readiness=True)
+        return group.private_host(launch, name)
 
     def confirm_retired(self, mi):
         with self._lock:

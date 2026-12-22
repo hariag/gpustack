@@ -3628,6 +3628,14 @@ class ServeManager(ContainerLogPersister):
         return diagnostic, processed
 
     @partial(_model_lifecycle, blocking=False)
+    def resolve_protected_inference_endpoint(self, endpoint):
+        """Use the existing authenticated proxy target; no user address input."""
+        factory = getattr(self, "_operator_managed_factory", None)
+        if factory is None or endpoint is None:
+            return None
+        current = self._clientset.model_instances.get(id=endpoint.instance_id, use_cache=False)
+        return factory.resolve_private_role(self, current, serving=True, endpoint=endpoint)
+
     def _sync_managed_rank_health(
         self, mi: ModelInstance, *, startup_only: bool = False
     ) -> None:
@@ -3662,7 +3670,9 @@ class ServeManager(ContainerLogPersister):
             ):
                 self._clear_rank_health(mi.id, mi.restart_count or 0)
                 return
-            model = self._get_model(current)
+            factory = getattr(self, "_operator_managed_factory", None)
+            protected = factory.resolve_private_role(self, current, serving=False) if factory else None
+            model = protected[0] if protected else self._get_model(current)
             if self._has_sglang_components(current) or self._has_hybrid_components(
                 current
             ):
@@ -3706,6 +3716,11 @@ class ServeManager(ContainerLogPersister):
                 self._schedule_managed_stop(current)
                 return
             if targets:
+                if protected:
+                    self._schedule_rank_health(
+                        current, model, targets, protected[1], "/health", protected=True,
+                    )
+                    return
                 worker = self._clientset.workers.get(id=self._worker_id)
                 path = (
                     (model.env or {}).get('GPUSTACK_MODEL_HEALTH_CHECK_PATH')
@@ -3720,7 +3735,7 @@ class ServeManager(ContainerLogPersister):
         except Exception as exc:
             logger.warning('Cannot check managed rank health for %s: %s', mi.id, exc)
 
-    def _schedule_rank_health(self, mi, model, targets, worker_ip, path):
+    def _schedule_rank_health(self, mi, model, targets, worker_ip, path, *, protected=False):
         with self._rank_health_lock:
             # Invalidated running requests still occupy a slot until they end;
             # generation churn must not create an unbounded executor queue.
@@ -3800,6 +3815,7 @@ class ServeManager(ContainerLogPersister):
                         'get' if key[5] == 'component' else key[5],
                         timeout,
                         backend_family=self._get_engine_family(mi, model),
+                        **({"protected": True} if protected else {}),
                     )
                 self._rank_health_futures[key] = check.future
                 self._rank_health_last_dispatch[mi.id] = time.monotonic()
@@ -6806,10 +6822,18 @@ def is_inference_ready(
 
 
 def _probe_rank_health(
-    mi, model, path, kind, timeout, *, backend_family: Optional[str] = None
+    mi, model, path, kind, timeout, *, backend_family: Optional[str] = None, protected: bool = False
 ) -> Tuple[bool, str]:
     """A direct rank probe; HTTP 200 does not prove generation can progress."""
     try:
+        if protected:
+            if kind != "get" or path != "/health":
+                return False, "protected readiness only permits the engine health route"
+            with requests.Session() as session:
+                session.trust_env = False
+                with session.get(f"http://{mi.worker_ip}:{mi.port}/health",
+                                 timeout=timeout, allow_redirects=False) as response:
+                    return response.status_code == 200, f"HTTP {response.status_code}"
         if kind == 'inference':
             healthy = is_inference_ready(
                 mi,

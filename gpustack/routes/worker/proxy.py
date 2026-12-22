@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from secrets import compare_digest
 import aiohttp
 from typing import (
     Any,
@@ -325,15 +326,53 @@ async def proxy(path: str, request: Request):  # noqa: C901
         logger.debug(
             f"Proxying request to worker at port {target_service_port} for path: {path}"
         )
-        url = (
-            f"http://{format_url_host(worker_ip_getter())}:{target_service_port}/{path}"
-        )
+        endpoint = getattr(request.state, "model_instance_endpoint", None)
+        manager = getattr(request.app.state, "serve_manager", None)
+        protected = None
+        if getattr(manager, "_operator_managed_factory", None) is not None:
+            if endpoint is None:
+                raise ServiceUnavailableException(message="Worker route has no registered endpoint")
+            try:
+                # This route only runs after the existing Worker proxy auth.
+                protected = await asyncio.to_thread(
+                    manager.resolve_protected_inference_endpoint, endpoint,
+                )
+            except Exception:
+                raise ServiceUnavailableException(message="Protected Worker endpoint is unavailable") from None
+        if protected:
+            # A registration token can enroll a Worker but is not authority
+            # to address a private running role. This refines the route's
+            # established worker_proxy_auth without altering ordinary routes.
+            auth = await bearer_auth(request)
+            token = auth.credentials if auth else await api_key_header_auth(request)
+            live = getattr(request.app.state, "token", None)
+            config = getattr(request.app.state, "config", None)
+            if (
+                not isinstance(token, str) or not isinstance(live, str) or not live
+                or compare_digest(live, getattr(config, "token", None) or "")
+                or not compare_digest(token, live)
+            ):
+                raise HTTPException(status_code=403, detail="Protected Worker proxy authority required")
+            allowed = (
+                request.method == "POST" and f"/{path}" in PUBLIC_INFERENCE_PATHS
+                or request.method in {"GET", "HEAD"} and path in {"health", "v1/models"}
+            )
+            if not allowed:
+                raise HTTPException(status_code=404, detail="Protected route not found")
+            target_host, target_service_port = protected
+        else:
+            target_host = worker_ip_getter()
+        url = f"http://{format_url_host(target_host)}:{target_service_port}/{path}"
         if request.url.query:
             url = f"{url}?{request.url.query}"
         headers = dict(request.headers)
         headers.pop("host", None)
+        if protected:
+            # Existing internal credentials prove admission only at this hop.
+            forbidden = {"authorization", "proxy-authorization", "x-api-key",
+                         router_header_key.lower(), "cookie"}
+            headers = {k: v for k, v in headers.items() if k.lower() not in forbidden}
         span = current_inference_span()
-        endpoint = getattr(request.state, "model_instance_endpoint", None)
         inject_trace_context(
             headers, span, trace_context_v1=getattr(endpoint, "trace_context_v1", False)
         )
@@ -371,7 +410,7 @@ async def proxy(path: str, request: Request):  # noqa: C901
             content = await request.body()
             body_consumed.set()
 
-        use_proxy_env = use_proxy_env_for_url(url)
+        use_proxy_env = False if protected else use_proxy_env_for_url(url)
         http_client: aiohttp.ClientSession = (
             request.app.state.http_client
             if use_proxy_env
@@ -391,6 +430,7 @@ async def proxy(path: str, request: Request):  # noqa: C901
                 headers=headers,
                 data=content,
                 timeout=timeout,
+                **({"allow_redirects": False} if protected else {}),
             )
 
             streaming = _is_event_stream(resp.headers.get("content-type"))
@@ -471,13 +511,17 @@ async def proxy(path: str, request: Request):  # noqa: C901
             resp.close()
             raise
 
+    except ServiceUnavailableException:
+        raise
     except GatewayTimeoutException:
         # Already carries the right status code and message; keep the catch-all
         # below from downgrading a detected stall to a 503.
         raise
     except asyncio.TimeoutError as e:
-        error_message = f"Request to {url} timed out"
-        if str(e):
+        error_message = (
+            "Protected engine request timed out" if protected else f"Request to {url} timed out"
+        )
+        if str(e) and not protected:
             error_message += f": {e}"
         raise GatewayTimeoutException(
             message=error_message,
@@ -487,7 +531,7 @@ async def proxy(path: str, request: Request):  # noqa: C901
         raise
     except Exception as e:
         error_message = "An unexpected error occurred"
-        if str(e):
+        if str(e) and not protected:
             error_message += f": {e}"
         raise ServiceUnavailableException(
             message=error_message,

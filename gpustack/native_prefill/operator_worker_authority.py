@@ -30,7 +30,7 @@ class OperatorLaunch:
     facts: EngineFacts
 
 
-def _actor(instance):
+def _actor(instance, *, allow_running=False):
     # Require the actual Worker GET model, not a model request dictionary.
     if not isinstance(instance, ModelInstancePublic):
         raise ValueError("missing authenticated model instance")
@@ -38,7 +38,8 @@ def _actor(instance):
     managed = instance.distributed_servers
     if (
         actor is None or actor.pid <= 0 or actor.worker_id <= 0
-        or instance.state != "starting" or instance.draining_since is not None
+        or instance.state not in ({"starting", "running"} if allow_running else {"starting"})
+        or instance.draining_since is not None
         or not isinstance(instance.pd_revision_id, int) or instance.pd_revision_id <= 0
         or not instance.group_id or not instance.spec_digest
         or instance.role not in {"prefill", "decode"}
@@ -50,8 +51,8 @@ def _actor(instance):
     return actor
 
 
-def _bind(registry, member, worker, execution, now):
-    actor = _actor(member)
+def _bind(registry, member, worker, execution, now, *, allow_running=False):
+    actor = _actor(member, allow_running=allow_running)
     if not isinstance(worker, WorkerPublic) or not isinstance(execution, PDExecutionConfig):
         raise ValueError("missing authenticated Worker execution")
     scope = AuthorizedScope(member.owner_principal_id, member.cluster_id)
@@ -109,7 +110,8 @@ class OperatorWorkerAuthority:
         self._client = clientset
         self._clock = clock
 
-    def bind(self, *, instance_id: int, actor: ModelInstanceLaunchIdentity) -> OperatorLaunch:
+    def bind(self, *, instance_id: int, actor: ModelInstanceLaunchIdentity,
+             allow_running: bool = False) -> OperatorLaunch:
         if not self._policy or not isinstance(actor, ModelInstanceLaunchIdentity):
             raise ValueError("operator protected execution is disabled")
         if actor.instance_id != instance_id or instance_id <= 0:
@@ -120,12 +122,13 @@ class OperatorWorkerAuthority:
                 id=instance_id, use_cache=False, check_configuration=True
             )
         member = current()
-        if _actor(member) != actor:
+        if _actor(member, allow_running=allow_running) != actor:
             raise ValueError("operator Worker actor changed before execution")
         worker = self._client.workers.get(id=actor.worker_id, use_cache=False)
         execution = self._client.model_instances.get_pd_execution_config(id=instance_id)
-        bound = _bind(registry, member, worker, execution, int(self._clock()))
-        if _bind(registry, current(), worker, execution, int(self._clock())) != bound:
+        bound = _bind(registry, member, worker, execution, int(self._clock()), allow_running=allow_running)
+        if _bind(registry, current(), worker, execution, int(self._clock()),
+                 allow_running=allow_running) != bound:
             raise ValueError("operator Worker actor changed while reading execution")
         return bound
 
@@ -149,6 +152,7 @@ class OperatorWorkerAuthority:
         ):
             raise ValueError("operator workload not in the current local managed manifest")
 
-    def revalidate(self, bound: OperatorLaunch) -> None:
-        if bound != self.bind(instance_id=bound.actor.instance_id, actor=bound.actor):
+    def revalidate(self, bound: OperatorLaunch, *, for_readiness=False) -> None:
+        if bound != self.bind(instance_id=bound.actor.instance_id, actor=bound.actor,
+                              allow_running=for_readiness):
             raise ValueError("operator launch pin/role/revision/epoch changed before start")

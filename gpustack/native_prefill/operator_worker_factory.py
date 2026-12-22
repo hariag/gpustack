@@ -170,6 +170,47 @@ class OperatorWorkerFactory:
             self._preparing[ticket.instance_id] = ticket
         return ticket
 
+    def resolve_private_role(self, manager, current, *, serving, endpoint=None):
+        """Return a local pin for a marked role; ordinary deployments return None."""
+        if current.pd_revision_id is None or current.role not in {"prefill", "decode"}:
+            return None
+        clientset = manager._clientset
+        config = clientset.model_instances.get_pd_execution_config(id=current.id)
+        role = config.plan.roles.get(current.role)
+        if not role or not operator_artifact_requires_worker_claim(role.artifact):
+            return None
+        manifest = current.distributed_servers
+        own = [
+            item for item in (manifest.workloads or ())
+            if item.worker_id == manager._worker_id and len(item.dp_rank_placements) == 1
+        ] if manifest else []
+        if (
+            len(own) != 1 or current.worker_id != manager._worker_id
+            or current.state not in ({"running"} if serving else {"starting", "running"})
+            or current.draining_since is not None
+        ):
+            raise ValueError("protected role has no live local managed endpoint")
+        item, = own
+        rank, = item.dp_rank_placements
+        if endpoint is not None and (
+            endpoint.model_id != current.model_id or endpoint.instance_id != current.id
+            or endpoint.worker_id != current.worker_id
+            or endpoint.restart_count is None
+            or endpoint.restart_count != (current.restart_count or 0)
+            or endpoint.dp_rank != rank.dp_rank or endpoint.port != rank.api_port
+            or not rank.ready
+        ):
+            raise ValueError("protected route is not the authenticated active Worker endpoint")
+        host = self.dispatcher.private_host(
+            current, name=item.name, port=rank.api_port, dp_rank=rank.dp_rank,
+        )
+        if serving:
+            return host, rank.api_port
+        from gpustack.worker.pd_execution import project_pd_execution_model
+
+        model = clientset.models.get(id=current.model_id, use_cache=False)
+        return project_pd_execution_model(model, config), host
+
     def forget_retired_preparation(self, *, instance_id, restart):
         """Only the native Worker runtime retirement completion calls this."""
         with self._lock:

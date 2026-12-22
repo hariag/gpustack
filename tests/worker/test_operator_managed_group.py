@@ -8,6 +8,7 @@ import pytest
 
 from gpustack.native_prefill import operator_managed_group as impl
 from gpustack.native_prefill.operator_worker_authority import OperatorLaunch
+from gpustack.native_prefill.private_network import OwnedPrivateNetwork
 from gpustack.native_prefill.protected_docker import Component
 from gpustack.native_prefill.protected_profile import ProtectedProfile
 from gpustack.schemas.models import ModelInstanceLaunchIdentity
@@ -171,3 +172,40 @@ def test_runtime_adapter_uses_verified_registered_labels():
         impl.OperatorDockerRuntime().bind_registered_plan(
             manager, object(), item, plan, launch=launch, components=parts,
         )
+
+
+def test_private_http_address_is_owned_endpoint_and_not_host_route():
+    launch, item, components = _member("prefill", 11)
+    ipconfig = {"Subnet":"172.30.11.0/24", "Gateway":"172.30.11.1"}
+    cid = "5"*64
+    endpoint = {"NetworkID":"4"*64,"EndpointID":"ep-private","IPAddress":"172.30.11.9"}
+    group = impl.ManagedOperatorGroup(
+        impl.GroupIdentity.from_launch(launch), None, None, None,
+    )
+    scope = impl.NetworkScope(3, 7, "test-nonce", launch.revision_id, launch.actor.worker_id)
+    group._network = OwnedPrivateNetwork("4"*64,"group-owned",scope)
+    labels = {"gpustack.ai/protected-network-owner":scope.label(),
+              "gpustack.ai/protected-network-owner-role":launch.role}
+    network = SimpleNamespace(reload=lambda:None, attrs={
+        "Id":"4"*64,"Name":"group-owned","Driver":"bridge","Scope":"local","Internal":True,
+        "Ingress":False,"EnableIPv6":False,"Attachable":False,"Labels":labels,
+        "Containers":{cid:{"EndpointID":"ep-private","IPv4Address":"172.30.11.9/24"}},
+        "IPAM":{"Config":[ipconfig]},
+    })
+    container = SimpleNamespace(reload=lambda:None, attrs={
+        "Id":cid,"State":{"Running":True},"Image":CONFIG,"Config":{"Labels":labels},
+        "HostConfig":{"NetworkMode":"group-owned","Runtime":"runc","Privileged":False},
+        "NetworkSettings":{"Networks":{"group-owned":endpoint}},
+    })
+    group._networks=SimpleNamespace(get=lambda _:network)
+    group._containers=SimpleNamespace(get=lambda _:container)
+    group._members[item.name] = ((11,1),launch.role,(cid,),(cid,),launch.uuid)
+    assert group.private_host(launch,item.name)=="172.30.11.9"
+    for address in ("", "127.0.0.1", "172.30.11.1", "172.30.11.10", "172.18.0.2"):
+        endpoint["IPAddress"]=address
+        with pytest.raises(ValueError):
+            group.private_host(launch,item.name)
+    endpoint["IPAddress"]="172.30.11.9"
+    container.attrs["State"]["Running"]=False
+    with pytest.raises(ValueError, match="not the running"):
+        group.private_host(launch,item.name)
