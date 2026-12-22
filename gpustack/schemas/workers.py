@@ -3,6 +3,7 @@ from enum import Enum
 from typing import ClassVar, Dict, Optional, Any, TYPE_CHECKING
 from typing_extensions import Annotated, deprecated
 from pydantic import (
+    AwareDatetime,
     ConfigDict,
     BaseModel,
     PositiveInt,
@@ -24,6 +25,7 @@ from sqlmodel import (
 from sqlalchemy import String
 from gpustack import envs
 from gpustack.mixins import BaseModelMixin
+from gpustack.schemas.deeplink_inventory import NativeBW150Inventory
 from gpustack.schemas.common import (
     ListParams,
     PaginatedList,
@@ -131,6 +133,8 @@ class GPUDeviceInfo(BaseModel):
     """
     UUID is a unique identifier assigned to each GPU device.
     """
+    pci_bdf: Optional[str] = Field(default=None)
+    """Physical PCI location reported by the native detector, when available."""
     driver_version: Optional[str] = Field(default=None)
     """
     Driver version of the GPU device, e.g. for NVIDIA GPUs.
@@ -337,6 +341,12 @@ class WorkerStatus(SystemInfo):
     gpu_devices: Optional[GPUDevicesStatus] = Field(
         sa_column=Column(JSON), default=None
     )
+    native_inventory_received_at: Optional[AwareDatetime] = None
+    """Server-stamped status receipt time; heartbeats never update this field."""
+
+    native_bw150_inventory: Optional[NativeBW150Inventory] = None
+    """Review-only native BW150 inventory; does not grant deployment admission."""
+
     supports_router_cpu_recovery: bool = False
     """Whether the Worker can confirm a Router has stopped before reassignment."""
     rpc_servers: Optional[Dict[int, RPCServer]] = Field(

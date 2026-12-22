@@ -60,8 +60,8 @@ def fixtures():
     for i, role in enumerate(("prefill", "decode")):
         identity = BW150DeviceIdentity(
             worker_uuid="fixture-registered-worker",
-            gpu_uuid=f"GPU-{i+1:x}",
-            pci_bdf=f"0000:{i+1:02x}:00.0",
+            gpu_uuid=f"GPU-{i + 1:x}",
+            pci_bdf=f"0000:{i + 1:02x}:00.0",
             gpu_index=i,
         )
         review = ReviewedRoleArtifact(

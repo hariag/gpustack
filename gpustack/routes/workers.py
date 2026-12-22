@@ -924,6 +924,7 @@ async def _registration_instances(session, worker):
 
 @router.post("", response_model=WorkerRegistrationPublic)
 async def create_worker(user: CurrentUserDep, worker_in: WorkerCreate):
+    _clear_native_inventory_on_registration(worker_in)
     cluster_id = _resolve_create_worker_cluster_id(user, worker_in)
     async with create_worker_semaphore:
         # End discovery before locking the Worker so MySQL repeatable reads
@@ -1102,11 +1103,23 @@ async def delete_worker(
         logger.error(f"Failed to release tunnel claims for worker {worker_uuid}: {e}")
 
 
+def _clear_native_inventory_on_registration(worker_in: WorkerCreate) -> None:
+    # Cluster registration is not a native inventory status report.
+    if worker_in.status is not None:
+        worker_in.status = worker_in.status.model_copy(
+            update={
+                "native_bw150_inventory": None,
+                "native_inventory_received_at": None,
+            }
+        )
+
+
 async def create_worker_status(user: CurrentUserDep, input: WorkerStatusStored):
     if user.worker is None:
         raise ForbiddenException(message="Failed to find related worker")
 
-    heartbeat_time = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    received_at = datetime.datetime.now(datetime.timezone.utc)
+    heartbeat_time = received_at.replace(microsecond=0)
     # Buffer the typed attribute values for the set fields (mirroring
     # ActiveRecordMixin.update) rather than model_dump()'d dicts. flush_worker_status
     # assigns each buffered value onto the worker via setattr; assigning a plain dict
@@ -1122,6 +1135,32 @@ async def create_worker_status(user: CurrentUserDep, input: WorkerStatusStored):
         for key in input.model_fields_set
         if key != "worker_uuid"
     }
+    status = input_dict.get("status")
+    if status is not None:
+        inventory = status.native_bw150_inventory
+        worker_uuid = getattr(user.worker, "worker_uuid", None)
+        if inventory is not None:
+            age = received_at - inventory.collected_at
+            if not worker_uuid or not datetime.timedelta(
+                seconds=-30
+            ) <= age <= datetime.timedelta(minutes=5):
+                inventory = None
+            else:
+                # Device data remains a worker assertion; the receipt and
+                # identity are server-owned, never supplied by the request.
+                inventory = inventory.model_copy(
+                    update={
+                        "worker_id": user.worker.id,
+                        "worker_uuid": worker_uuid,
+                        "server_received_at": received_at,
+                    }
+                )
+        input_dict["status"] = status.model_copy(
+            update={
+                "native_bw150_inventory": inventory,
+                "native_inventory_received_at": received_at,
+            }
+        )
     input_dict["heartbeat_time"] = heartbeat_time
 
     # Add worker status to buffer for batch update

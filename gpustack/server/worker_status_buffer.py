@@ -5,7 +5,7 @@ from typing import Dict, Set
 
 from sqlalchemy import update
 
-from gpustack.schemas.workers import Worker
+from gpustack.schemas.workers import Worker, WorkerStatus
 from gpustack.server.db import async_session
 from gpustack.server.services import WorkerService
 
@@ -55,6 +55,20 @@ async def flush_heartbeats():
         logger.error(f"Error flushing heartbeats to DB: {e}")
 
 
+def _stale_native_inventory_status(
+    incoming: WorkerStatus | None, current: WorkerStatus | None
+) -> bool:
+    # Guard only status packets involving native BW150 evidence. A stale
+    # packet must not revive inventory removed by a newer status report.
+    if incoming is None or current is None:
+        return False
+    if not (incoming.native_bw150_inventory or current.native_bw150_inventory):
+        return False
+    new_time = incoming.native_inventory_received_at
+    old_time = current.native_inventory_received_at
+    return new_time is not None and old_time is not None and new_time < old_time
+
+
 async def flush_worker_status():
     """
     Flush worker status updates to the database periodically.
@@ -78,6 +92,10 @@ async def flush_worker_status():
             workers = [worker for worker in workers if worker.deleted_at is None]
             for worker in workers:
                 for key, value in to_update_worker_status.get(worker.id, {}).items():
+                    if key == "status" and _stale_native_inventory_status(
+                        value, worker.status
+                    ):
+                        continue
                     setattr(worker, key, value)
                 worker.compute_state()
 
