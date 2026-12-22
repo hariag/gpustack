@@ -6,6 +6,7 @@ import secrets
 import socket
 import uuid
 from enum import Enum
+from pathlib import Path
 from typing import Any, List, Literal, Optional, Dict
 from urllib.parse import urlparse
 
@@ -463,6 +464,7 @@ class Config(WorkerConfig, BaseSettings):
     # Review only: opt-in atomic organization bootstrap (PostgreSQL).
     organization_initial_owner_review: bool = False
     organization_token_quota_review: bool = False
+    organization_gpu_epoch_review_manifest: Optional[Path] = None
 
     server_id: Optional[str] = None
 

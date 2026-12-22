@@ -351,6 +351,11 @@ class Server:
         # none supplied). Must run before the event bus goes online so any
         # early publishes are routed correctly.
         await self._init_coordinator(app)
+        if (
+            getattr(self._config, "organization_gpu_epoch_review_manifest", None) is not None
+            and type(self._coordinator) is not LocalCoordinator
+        ):
+            raise RuntimeError("Worker epoch review does not support distributed coordination")
 
         # Preload change-detection cache after the coordinator is up.
         # Required in distributed mode so the first cross-instance event

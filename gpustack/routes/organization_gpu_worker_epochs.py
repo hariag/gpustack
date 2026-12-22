@@ -24,7 +24,9 @@ class EpochProof(BaseModel):
     challenge: Annotated[str, Field(min_length=1, max_length=64)]
 
 
-def review_worker_epoch_router(*, single_server=False, enrolled_workers=None):
+def review_worker_epoch_router(
+    *, single_server=False, enrolled_workers=None, authority_available=None
+):
     """Only for an explicit isolated single-Server control-plane trial.
 
     The normal registration route and Worker binary are not changed here.
@@ -37,6 +39,8 @@ def review_worker_epoch_router(*, single_server=False, enrolled_workers=None):
     router = APIRouter(include_in_schema=False)
 
     async def scoped_worker(user, session):
+        if authority_available is not None and not await authority_available():
+            raise NotFoundException(message="Worker epoch authority unavailable")
         if (
             user.kind != PrincipalType.SYSTEM
             or user.worker is None

@@ -23,6 +23,11 @@ from gpustack.routes import ui
 from gpustack.routes.routes import api_router, inference_router
 from gpustack.schemas.config import GatewayModeEnum
 from gpustack.server.assistant_mcp import AssistantMCP
+from gpustack.server.organization_gpu_epoch_policy import (
+    EpochServerAuthority,
+    hold_optional_epoch_authority,
+    load_epoch_enrollment,
+)
 from gpustack.server.worker_tunnel import start_worker_tunnel_release_watcher
 from gpustack.server.db import async_session
 from gpustack.schemas.workers import Worker
@@ -64,6 +69,13 @@ def create_app(cfg: Config) -> FastAPI:
     )
     inference_access_enabled = native_inference_access or gateway_inference_tracing
     assistant_mcp = AssistantMCP(cfg)
+    epoch_authority = epoch_enrollment = None
+    manifest = getattr(cfg, "organization_gpu_epoch_review_manifest", None)
+    if manifest is not None:
+        if not native_inference or cfg.server_role() != Config.ServerRole.SERVER:
+            raise ValueError("Worker epoch review requires a dedicated native Server")
+        epoch_enrollment = load_epoch_enrollment(manifest)
+        epoch_authority = EpochServerAuthority()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -103,6 +115,7 @@ def create_app(cfg: Config) -> FastAPI:
             )
             try:
                 async with (
+                    hold_optional_epoch_authority(epoch_authority),
                     assistant_mcp.run(),
                     inference_tracing(
                         cfg.effective_trace_otlp_endpoint,
@@ -188,6 +201,16 @@ def create_app(cfg: Config) -> FastAPI:
         from gpustack.routes.organization_token_quotas import router as quota_router
 
         app.include_router(quota_router, prefix="/v2/organization-token-quotas")
+    if epoch_authority is not None:
+        from gpustack.routes.organization_gpu_worker_epochs import review_worker_epoch_router
+
+        app.include_router(
+            review_worker_epoch_router(
+                single_server=True, enrolled_workers=epoch_enrollment,
+                authority_available=epoch_authority.available,
+            ),
+            prefix="/v2/review-only/worker-epoch",
+        )
     _load_extension_plugins(app, cfg)
     if not native_inference:
         # Starlette's last-added middleware is outermost. Added after the
