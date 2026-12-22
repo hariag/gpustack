@@ -73,6 +73,7 @@ from gpustack.worker.deeplink_bw150_worker import (
     ACTIVE_STATES as BW150_NATIVE_ACTIVE_STATES,
     advance_native_bw150_lifecycle,
     native_model_for_worker,
+    same_native_attempt,
 )
 from gpustack.worker.backends.base import PD_CONFIGURATION_CHANGED_MESSAGE
 from gpustack.worker.backends.ascend_mindie import AscendMindIEServer
@@ -175,6 +176,9 @@ from gpustack.utils.inference_backend import backend_family_for_launch
 logger = logging.getLogger(__name__)
 
 _MANAGED_LOG_FLUSH_TIMEOUT = 5.0
+# A native role cannot have a runtime workload while its materialized file is
+# being resolved. Cap that pre-create phase using the authoritative row time.
+_NATIVE_BW150_PRECREATE_TIMEOUT_SECONDS = 600.0
 
 # Last-resort message for a workload that stopped serving without saying why.
 _WORKLOAD_FAILED_MESSAGE = "Inference server exited or unhealthy."
@@ -2603,16 +2607,43 @@ class ServeManager(ContainerLogPersister):
                 if (
                     not workload
                     and is_main_worker
-                    and model_instance.state == ModelInstanceStateEnum.STARTING
-                    and model_instance.id not in self._starting_model_instances
+                    and model_instance.state in BW150_NATIVE_ACTIVE_STATES
+                    and model_instance.draining_since is None
                 ):
                     native_model = native_model_for_worker(
                         self._clientset, model_instance
                     )
                     if native_model is not None:
-                        self._advance_native_bw150_workload(
-                            model_instance, native_model
+                        # INITIALIZING/DOWNLOADING do not have a workload by
+                        # design. STARTING can still be hashing the reviewed
+                        # model tree; the periodic health pass must not race
+                        # that same assigned attempt into ERROR.
+                        if self._native_bw150_precreate_is_fresh(model_instance):
+                            if (
+                                model_instance.state == ModelInstanceStateEnum.STARTING
+                                and model_instance.id not in self._starting_model_instances
+                            ):
+                                self._advance_native_bw150_workload(
+                                    model_instance, native_model
+                                )
+                            continue
+
+                        # A stale watch/list row must never fail a superseding
+                        # assignment or a role that has already published health.
+                        current = self._clientset.model_instances.get(
+                            id=model_instance.id, use_cache=False
                         )
+                        if (
+                            same_native_attempt(model_instance, current, self._worker_id)
+                            and not self._native_bw150_precreate_is_fresh(current)
+                            and not get_workload(model_instance.name)
+                        ):
+                            self._report_model_instance(
+                                model_instance,
+                                fence_assignment=True,
+                                state=ModelInstanceStateEnum.ERROR,
+                                state_message="Reviewed native BW150 preparation or start timed out.",
+                            )
                         continue
 
                 if workload and workload.state in [
@@ -4140,6 +4171,16 @@ class ServeManager(ContainerLogPersister):
                 return
             self._start_model_instance(mi)
             logger.trace(f"CREATED event: started created model instance {mi.name}.")
+
+    @staticmethod
+    def _native_bw150_precreate_is_fresh(instance: ModelInstance) -> bool:
+        updated = instance.updated_at
+        if updated is None:
+            return False
+        if updated.tzinfo is None:
+            updated = updated.replace(tzinfo=timezone.utc)
+        elapsed = (datetime.now(timezone.utc) - updated).total_seconds()
+        return -30 <= elapsed < _NATIVE_BW150_PRECREATE_TIMEOUT_SECONDS
 
     @_model_lifecycle
     def _advance_native_bw150_workload(self, mi: ModelInstance, model: Model) -> None:

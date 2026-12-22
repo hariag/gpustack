@@ -5903,3 +5903,70 @@ async def test_blocked_smg_recovery_preserves_engine_observation(
     )
     assert engine.state == ('failed' if observed_failure else 'running')
     assert s.instance.restart_count == 3
+
+
+@pytest.mark.parametrize("manager", [1], indirect=True)
+@pytest.mark.parametrize(
+    "phase,native,in_flight,age,current_generation,expected",
+    [
+        ("initializing", True, False, 1, 0, "wait"),
+        ("downloading", True, False, 1, 0, "wait"),
+        ("starting", True, True, 1, 0, "wait"),
+        ("starting", True, False, 1, 0, "advance"),
+        ("downloading", True, False, 605, 0, "timeout"),
+        ("starting", True, True, 605, 0, "timeout"),
+        ("downloading", True, False, 605, 1, "wait"),
+        ("running", True, False, 1, 0, "error"),
+        ("initializing", False, False, 1, 0, "error"),
+    ],
+)
+def test_native_missing_workload_precreate_is_bounded(
+    manager, phase, native, in_flight, age, current_generation, expected
+):
+    from gpustack.schemas.models import ModelInstancePublic
+
+    serve, client = manager
+    mi = _instance().model_copy(
+        update={
+            "backend": BackendEnum.VLLM,
+            "role": "prefill",
+            "group_id": "1-reviewed",
+            "pd_revision_id": 11,
+            "distributed_servers": None,
+            "state": getattr(ModelInstanceStateEnum, phase.upper()),
+            "created_at": datetime.now(timezone.utc) - timedelta(seconds=610),
+            "updated_at": datetime.now(timezone.utc) - timedelta(seconds=age),
+            "restart_count": 0,
+        }
+    )
+    public = ModelInstancePublic.model_validate(mi.model_dump())
+    observed = ModelInstancePublic.model_validate_json(public.model_dump_json())
+    client.model_instances.list.return_value = SimpleNamespace(items=[observed])
+    client.model_instances.get.return_value = observed.model_copy(
+        update={"restart_count": current_generation}
+    )
+    if in_flight:
+        serve._starting_model_instances.add(observed.id)
+    with (
+        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch(
+            "gpustack.worker.serve_manager.native_model_for_worker",
+            return_value=client.models.get.return_value if native else None,
+        ),
+        patch.object(serve, "_advance_native_bw150_workload") as advance,
+        patch.object(serve, "_report_model_instance") as report,
+    ):
+        serve.sync_model_instances_state()
+    if expected == "advance":
+        advance.assert_called_once()
+    else:
+        advance.assert_not_called()
+    if expected in ("timeout", "error"):
+        report.assert_called_once()
+        fields = report.call_args.kwargs
+        assert fields["state"] == ModelInstanceStateEnum.ERROR
+        assert "timed out" in fields["state_message"] if expected == "timeout" else \
+            fields["state_message"] == "Inference server exited or unhealthy."
+        assert fields.get("fence_assignment", False) == (expected == "timeout")
+    else:
+        report.assert_not_called()
