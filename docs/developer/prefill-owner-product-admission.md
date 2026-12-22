@@ -441,3 +441,32 @@ mainline optional Assistant SDK (`anthropic`) for the full Server import.
 The native route and standard Worker CPU checks above do not replace
 that service boundary. Resolve the normal isolated full service and
 all placement verification first; do not use a stub Server on live GPUs.
+
+## Full native CPU topology preflight
+
+With the independently frozen dependencies, fresh PostgreSQL and official
+GPUStack Server wheel (1763f990 tree; SHA-256
+`2b90f26b7b779817a6e5de894dc4cfbf748be3051af251bac06c13a79425b252`),
+the official API created two real test Organizations and an ordinary
+non-admin member. The authorized Org's Docker cluster and Worker
+registration credential were obtained through the normal HTTP API. The
+foreign organization returned HTTP 403. The ordinary Worker reported
+READY with zero GPU devices and zero scheduled model instances.
+The independent Worker was reclaimed, Server process exited, and
+PostgreSQL stopped cleanly. This test used Docker runc with no network
+other than loopback, no GPU/RDMA nodes, no Docker socket and no model
+launch. Result SHA-256:
+`9a168794505355f8195147bcb55373c0f37fd1aae866de9e3f07c8440bdc2588`.
+No permanent credentials or database are reused. The dependency gap
+noted above is resolved by the approved frozen environment in this test.
+The normal worker startup uses a cached exact gguf-parser v0.31.1
+verified with official release digest, not a patched version check.
+
+Use `bash hack/deeplink/reproduce-native-owner-organizations.sh <existing-management-image> <frozen-venv-root> <exact-wheel-dir> <official-offline-tool-dir>`.
+The remaining GPU gate is security, not this organizational preflight:
+the stock accelerator-bearing Custom ContainerExecution uses privileged
+mode and the normal WorkloadPlan host network. Do not deploy a GPU role
+under this default. A separate trusted protected profile must bind the
+actual approved GPU identity/assignment and prove exact one-device
+non-privileged Docker settings before normal start. No accelerator was
+reserved or run during preflight.
