@@ -1,7 +1,12 @@
-# Disposable staged role artifact only. Pass a reviewed immutable BASE_IMAGE
-# (repository@sha256:...) and its matching BASE_MANIFEST_DIGEST at build time.
+# Disposable staged role artifact only. BASE_IMAGE must be a locally inspected
+# alias of the exact reviewed parent in an offline isolated builder.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 ARG BASE_MANIFEST_DIGEST
-LABEL org.opencontainers.image.base.digest=${BASE_MANIFEST_DIGEST}
+ARG APPROVED_PARENT_CONFIG
+ARG ROLE_PROGRAM_DIGEST
+LABEL org.opencontainers.image.base.digest=${BASE_MANIFEST_DIGEST} \
+      org.gpustack.experimental.dlslime.parent.config=${APPROVED_PARENT_CONFIG} \
+      org.gpustack.experimental.dlslime.role.program=${ROLE_PROGRAM_DIGEST} \
+      org.gpustack.experimental.dlslime.profile=bw150-lab-v1
 COPY worker_model_entry.py /opt/deeplink/role.py
