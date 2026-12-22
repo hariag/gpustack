@@ -1,0 +1,88 @@
+name: Paired OCI evidence only
+on:
+  push:
+    branches:
+      - review/paired-oci-artifact-20261222
+permissions:
+  contents: read
+concurrency:
+  group: paired-oci-evidence-20261222
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'hariag/gpustack'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f649848fc20d58312186d45a78e4ff2638d38d62
+          path: backend
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: hariag/gpustack-ui
+          ref: ae6606cfcdfb4ecb082ed139f0492f8ddf431df5
+          path: frontend
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.3.0
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Verify immutable pair and build UI
+        working-directory: frontend
+        env:
+          LOCK: 'true'
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = ae6606cfcdfb4ecb082ed139f0492f8ddf431df5
+          test "$(git -C ../backend rev-parse HEAD)" = f649848fc20d58312186d45a78e4ff2638d38d62
+          scripts/deps
+          scripts/build
+          test -s dist/index.html
+          mkdir -p ../backend/gpustack/ui
+          cp -a dist/. ../backend/gpustack/ui/
+          mkdir -p "$RUNNER_TEMP/paired-evidence"
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/paired-evidence/ui.sha"
+          printf '%s\n' 'backend=f649848fc20d58312186d45a78e4ff2638d38d62' 'frontend=ae6606cfcdfb4ecb082ed139f0492f8ddf431df5' 'UI_DOWNLOAD=false' 'platform=linux/amd64' > "$RUNNER_TEMP/paired-evidence/source.txt"
+          df -h
+      - uses: docker/setup-buildx-action@v3
+      - name: Build exact pair into offline OCI archive only
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/pack/Dockerfile
+          platforms: linux/amd64
+          push: false
+          provenance: false
+          sbom: false
+          labels: |
+            org.opencontainers.image.revision=f649848fc20d58312186d45a78e4ff2638d38d62
+            org.opencontainers.image.source=https://github.com/hariag/gpustack
+            org.gpustack.ui.revision=ae6606cfcdfb4ecb082ed139f0492f8ddf431df5
+          tags: local/gpustack-paired-f649848:verified-source
+          build-args: |
+            PYTHON_VERSION=3.11
+            GIT_COMMIT=f649848fc20d58312186d45a78e4ff2638d38d62
+            UI_DOWNLOAD=false
+          outputs: type=oci,dest=${{ runner.temp }}/paired-evidence/pair.oci.tar,compression=gzip
+      - name: Record archive integrity and deployment size
+        working-directory: ${{ runner.temp }}/paired-evidence
+        run: |
+          set -euxo pipefail
+          test -s pair.oci.tar
+          stat -c '%s' pair.oci.tar > archive-bytes.txt
+          sha256sum pair.oci.tar > archive.sha256
+          tar -xOf pair.oci.tar index.json > oci-index.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-oci-f649848-ae6606c
+          path: ${{ runner.temp }}/paired-evidence/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
