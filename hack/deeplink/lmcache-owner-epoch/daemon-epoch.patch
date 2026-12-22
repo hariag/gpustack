@@ -1,0 +1,29 @@
+--- a/lmcache/v1/multiprocess/modules/lookup.py
++++ b/lmcache/v1/multiprocess/modules/lookup.py
+@@ -218,6 +218,12 @@
+             key: Cache key with request_id embedded.
+             tp_size: Legacy wire field; ignored (kept for payload arity).
+         """
++        from os import environ
++        nonce = (key.request_configs or {}).get("dot.owner_epoch")
++        if nonce is not None and nonce != environ.get("DOT_DAEMON_EPOCH"):
++            logger.warning("DOT_DAEMON_LOOKUP_EPOCH_REJECT %s", key.request_id)
++            self._register_empty_prefetch_job(key, early_exit_reason="owner_epoch")
++            return
+         model_name, world_size = key.model_name, key.world_size
+         self._ctx.event_bus.publish(
+             Event(
+--- a/lmcache/v1/multiprocess/modules/lmcache_driven_transfer.py
++++ b/lmcache/v1/multiprocess/modules/lmcache_driven_transfer.py
+@@ -1095,6 +1095,11 @@
+             the unfull chunk only when the range has no full chunk (the
+             engine's prefix cache already holds part of the unfull chunk).
+         """
++        from os import environ
++        nonce = (key.request_configs or {}).get("dot.owner_epoch")
++        if nonce is not None and nonce != environ.get("DOT_DAEMON_EPOCH"):
++            logger.warning("DOT_DAEMON_RETRIEVE_EPOCH_REJECT %s", key.request_id)
++            return b"", False
+         waiter = self._host_event_waiter
+         if waiter is not None and not waiter.in_run():
+             return waiter.submit_after_event(
