@@ -26,7 +26,12 @@ class LeaseReceiptConnector(LeaseProbeConnector):
         out = super().update_state_after_alloc(request, blocks, num_external_tokens)
         directory = os.environ.get("DOT_RETRIEVE_RECEIPT_DIRECTORY")
         state = getattr(self, "_probes", {}).get(request.request_id)
-        if directory and state and state.get("claimed"):
+        if (
+            directory
+            and state
+            and state.get("claimed")
+            and not state.get("receipt_admitted")
+        ):
             # The supervisor writes this private registration only after
             # inspecting native pin evidence and before granting admission.
             registration = Path(directory) / (
@@ -46,4 +51,12 @@ class LeaseReceiptConnector(LeaseProbeConnector):
                 **(tracker.request_configs or {}),
                 KEY: asdict(claim),
             }
+            state["receipt_admitted"] = True
+            self._receipt(
+                state["tag"],
+                "guarded_admitted",
+                request.request_id,
+                num_external_tokens,
+                claim.epoch,
+            )
         return out

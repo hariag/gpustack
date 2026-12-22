@@ -112,3 +112,45 @@ def test_untagged_retrieve_forwards_original_future_unchanged(tmp_path):
     install(adapter, DeviceFuture, tmp_path, CLAIM.owner, lambda: CLAIM.epoch)
     adapter.submit_retrieve_request(CLAIM.native_id, OP, object())
     assert adapter.retrieve_futures[CLAIM.native_id][0] is original
+
+
+def test_vllm_second_allocation_does_not_reapply_initial_claim(tmp_path, monkeypatch):
+    import importlib.util
+    import json
+    import sys
+
+    class Legacy:
+        def update_state_after_alloc(self, request, blocks, tokens):
+            return tokens
+
+    monkeypatch.setitem(
+        sys.modules,
+        "dot_lease_probe",
+        NS(OWNER=CLAIM.owner, LeaseProbeConnector=Legacy, epoch=lambda: CLAIM.epoch),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "lmcache.v1.transport.futures",
+        NS(DeviceMessagingFuture=DeviceFuture),
+    )
+    spec = importlib.util.spec_from_file_location(
+        "dot_receipt_fixture",
+        __file__.replace("test_retrieve_receipt", "dot_receipt_connector"),
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setenv("DOT_RETRIEVE_RECEIPT_DIRECTORY", str(tmp_path))
+    (tmp_path / f"caseA.{CLAIM.owner}.claim.json").write_text(json.dumps(vars(CLAIM)))
+    connector = mod.LeaseReceiptConnector()
+    connector._probes = {CLAIM.native_id: {"claimed": True, "hit": 512, "tag": "caseA"}}
+    tracker = NS(request_configs={})
+    connector.request_trackers = {CLAIM.native_id: tracker}
+    evidence = []
+    connector._receipt = lambda *parts: evidence.append(parts)
+    req = NS(request_id=CLAIM.native_id)
+    assert connector.update_state_after_alloc(req, None, 512) == 512
+    assert connector.update_state_after_alloc(req, None, 0) == 0
+    assert tracker.request_configs[KEY]["native_id"] == CLAIM.native_id
+    assert evidence == [
+        ("caseA", "guarded_admitted", CLAIM.native_id, 512, CLAIM.epoch)
+    ]
