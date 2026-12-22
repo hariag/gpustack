@@ -32,7 +32,7 @@ from gpustack.http_proxy.load_balancer import LoadBalancer
 from gpustack.observability.tracing import current_inference_span, set_span_error
 from gpustack.routes.model_common import build_category_conditions
 from gpustack.schemas.images import IMAGE_GENERATION_ENDPOINTS, ImageRequestParams
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
+from gpustack.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
 from gpustack.schemas.models import Model, servable_instances
 from gpustack.server.cache import delete_cache_by_key
 from gpustack.utils.model_instance_workers import (
@@ -46,6 +46,7 @@ from gpustack.schemas.model_routes import (
     effective_route_name,
 )
 from gpustack.schemas.principals import Principal, platform_principal_id
+from gpustack.schemas.users import User
 from gpustack.schemas.workers import Worker
 from gpustack.routes.model_routes import (
     _model_route_grant_conditions,
@@ -292,6 +293,40 @@ async def _attribute_unavailable_route(
         span.set_attribute("gpustack.model_id", model_ids[0])
 
 
+async def _claim_workspace_review_identity(
+    request: Request,
+    user: User,
+    session: AsyncSession,
+    model_name: str,
+    endpoint: str,
+):
+    review_policy = getattr(request.app.state, "native_workspace_review_policy", None)
+    if (
+        review_policy is not None
+        and request.app.state.server_config.gateway_mode == GatewayModeEnum.disabled
+        and not getattr(request.state, "internal_inference", False)
+    ):
+        # Default absent. A dedicated lab may opt in only with the gateway
+        # disabled. Never hand an enrolled decision back to old name/target
+        # routing, which would redo the lookup and discard the binding.
+        from gpustack.api.workspace_route_identity import (
+            resolve_native_workspace_route_identity,
+        )
+
+        identity = await resolve_native_workspace_route_identity(
+            request=request,
+            user=user,
+            route_name=model_name,
+            endpoint=endpoint,
+            session=session,
+            policy=review_policy,
+        )
+        if identity is not None:
+            request.state.native_workspace_route_identity = identity
+            return identity
+    return None
+
+
 async def proxy_request_by_model(
     request: Request,
     user: CurrentUserDep,
@@ -308,6 +343,45 @@ async def proxy_request_by_model(
     model_name, stream, body_json, form_data = await parse_request_body(request)
     await _capture_image_request_params(request, endpoint, body_json)
 
+    if getattr(request.app.state, "native_workspace_review_policy", None) is not None:
+        async with async_session() as session:
+            identity = await _claim_workspace_review_identity(
+                request, user, session, model_name, endpoint
+            )
+        if identity is not None:
+            from gpustack.server.workspace_native_execution import (
+                NativeWorkspaceExecution,
+            )
+
+            executor = getattr(request.app.state, "native_workspace_execution", None)
+            if type(executor) is not NativeWorkspaceExecution:
+                raise ServiceUnavailableException(
+                    message="Workspace review worker is not available",
+                    is_openai_exception=True,
+                )
+            from gpustack.api.workspace_usage_commit import note_native_usage_commit
+
+            response, detail_id = await executor.execute(
+                identity, body_json, stream=stream
+            )
+            note_native_usage_commit(request, identity, detail_id, response.body)
+            return response
+
+    return await _proxy_standard_request(
+        request, user, endpoint, model_name, stream, body_json, form_data
+    )
+
+
+async def _proxy_standard_request(
+    request: Request,
+    user: User,
+    endpoint: str,
+    model_name: str,
+    stream: bool,
+    body_json,
+    form_data,
+):
+    """Keep the stock proxy separate from the enrolled workspace pathway."""
     async with async_session() as session:
         # The per-user access list is a USER question, and one caller is not a
         # user: the benchmark proxy is entered with a worker token, by a load

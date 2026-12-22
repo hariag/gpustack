@@ -39,6 +39,11 @@ from gpustack.utils.stall import stall_error_sse
 from gpustack.gateway.utils import router_header_key
 from gpustack.utils.model_instance_workers import parse_model_instance_target
 
+from gpustack.worker.workspace_protected_proxy import (
+    WorkspaceProtectedProxy,
+    has_workspace_protected_attempt,
+)
+
 router = APIRouter(dependencies=[Depends(worker_proxy_auth)])
 
 logger = logging.getLogger(__name__)
@@ -330,10 +335,30 @@ async def proxy(path: str, request: Request):  # noqa: C901
         )
         if request.url.query:
             url = f"{url}?{request.url.query}"
+        endpoint = getattr(request.state, "model_instance_endpoint", None)
+        pilot = getattr(request.app.state, "workspace_protected_proxy", None)
+        if isinstance(
+            pilot, WorkspaceProtectedProxy
+        ) and has_workspace_protected_attempt(request):
+            if (
+                path != "v1/chat/completions"
+                or request.method != "POST"
+                or endpoint is None
+                or request.url.query
+            ):
+                raise ServiceUnavailableException(
+                    message="Protected inference request cannot be completed",
+                    is_openai_exception=True,
+                )
+            return await pilot.forward(
+                request,
+                endpoint,
+                model_url=url,
+                client=request.app.state.http_client_no_proxy,
+            )
         headers = dict(request.headers)
         headers.pop("host", None)
         span = current_inference_span()
-        endpoint = getattr(request.state, "model_instance_endpoint", None)
         inject_trace_context(
             headers, span, trace_context_v1=getattr(endpoint, "trace_context_v1", False)
         )
