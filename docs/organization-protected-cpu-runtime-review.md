@@ -1,0 +1,9 @@
+# Protected CPU inference contract (organization pilot, G8)
+
+Review-only, not connected. No enrollment, default change, new endpoint, quota enablement, or new end-to-end accounting claim.
+
+The Server must select an explicit operator enrollment from trusted configuration, never model environment or inference headers. Scheduler validation must consume an actual owned placement: exact organization, model, immutable image, eligible Worker, no accelerator allocation or requested accelerator selectors, and a single non-role instance. The Worker must revalidate the authenticated assignment and actual effective launch plan. A Router or KV conductor is not a CPU inference engine.
+
+Before creation, enforce nonprivileged runc, no device mounts or requests, private PID/IPC, minimal capabilities and an exact trusted read-only mount allowlist. The current helpers normalize selected actual Docker inspection fields and stable identity labels, not the pre-create mount/capability policy or device visibility. For protected execution, take the exact executable from the normal Worker workload and retain live container ID, StartedAt and restart counts along the existing Worker generation fence. No legacy fallback for a rejected protected placement; non-enrolled workloads remain unchanged.
+
+Actual isolated PostgreSQL, normal Worker registration, stock Scheduler placement, private Docker launch and a 20-token CPU response were observed, but the legacy single-model Docker workload did not satisfy the protection or identity contract. Do not count it as an accepted protected run or receipt. Final acceptance must verify the same stock-created workload has no accelerator or RDMA device nodes, matches the launch generation, and emits exactly one PostgreSQL usage detail for one real organization request.
