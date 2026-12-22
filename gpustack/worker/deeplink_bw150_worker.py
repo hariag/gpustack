@@ -1,5 +1,8 @@
 """Opt-in, local reviewed native BW150 use of the normal Worker lifecycle."""
 
+import base64
+import hashlib
+import json
 import os
 import stat
 from pathlib import Path
@@ -166,6 +169,19 @@ def _same_start_inputs(first, latest):
     )
 
 
+def native_bw150_attempt_label(
+    instance_id: int, revision_id: int, execution_id: str, restart_count: int
+) -> str:
+    """Encode the complete launch identity within the runtime label grammar."""
+    material = json.dumps(
+        [instance_id, revision_id, execution_id, restart_count],
+        ensure_ascii=True,
+        separators=(",", ":"),
+    ).encode("ascii")
+    encoded = base64.b32encode(hashlib.sha256(material).digest()).decode("ascii")
+    return "v1-" + encoded.rstrip("=").lower()
+
+
 def _start(manager, current):
     api = manager._clientset.model_instances
     attempt = current.restart_count or 0
@@ -187,7 +203,9 @@ def _start(manager, current):
     metadata = current.get_deployment_metadata(manager._worker_id)
     if metadata is None or metadata.distributed:
         raise ValueError("native BW150 role must use a local Worker workload identity")
-    identity = f"{current.id}:{inputs.revision_id}:{inputs.execution_id}:{attempt}"
+    identity = native_bw150_attempt_label(
+        current.id, inputs.revision_id, inputs.execution_id, attempt
+    )
     existing = get_workload(metadata.name)
     if existing is not None:
         if (existing.labels or {}).get(OWNER_LABEL) != identity:

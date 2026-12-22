@@ -134,7 +134,22 @@ def test_supported_docker_builder_creates_single_cdi_device_request(
     monkeypatch.setattr(deployer, "_reuse_or_remove_container", Mock(return_value=None))
     monkeypatch.setattr(deployer, "_get_image", Mock(return_value=params["image_id"]))
     monkeypatch.setattr(deployer, "_upload_ephemeral_files", Mock())
+    from gpustack.worker.deeplink_bw150_worker import (
+        OWNER_LABEL,
+        native_bw150_attempt_label,
+    )
+
+    plan.labels = {
+        **plan.labels,
+        OWNER_LABEL: native_bw150_attempt_label(
+            start.inputs.model_instance_id,
+            start.inputs.revision_id,
+            start.inputs.execution_id,
+            start.restart_count,
+        ),
+    }
     dplan = DockerWorkloadPlan(**vars(plan))
+    dplan.validate_and_default()
     _, run = deployer._create_containers(dplan, {}, SimpleNamespace(id="fake-pause"))
     assert len(run) == 1
     options = docker_create.call_args.kwargs
@@ -151,3 +166,24 @@ def test_supported_docker_builder_creates_single_cdi_device_request(
     ]
     model = next(mount for mount in options["mounts"] if mount["Target"] == MODEL_MOUNT)
     assert model["Type"] == "bind" and model["ReadOnly"]
+
+
+def test_attempt_label_keeps_whole_seal_identity_and_runtime_grammar():
+    from gpustack_runtime.deployer.__types__ import validate_label_value
+    from gpustack.worker.deeplink_bw150_worker import native_bw150_attempt_label
+
+    ref = (2, 1, "opaque:execution/" + "x" * 200, 0)
+    label = native_bw150_attempt_label(*ref)
+    assert len(label) == 55 and label.startswith("v1-")
+    validate_label_value(label)
+    assert native_bw150_attempt_label(*ref) == label
+    identities = (
+        (3, 1, ref[2], 0),
+        (2, 2, ref[2], 0),
+        (2, 1, ref[2] + "!", 0),
+        (2, 1, ref[2], 1),
+    )
+    labels = {native_bw150_attempt_label(*attempt) for attempt in identities}
+    assert len(labels) == 4 and label not in labels
+    for value in labels:
+        validate_label_value(value)
