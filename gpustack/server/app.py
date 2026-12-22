@@ -201,6 +201,14 @@ def create_app(cfg: Config) -> FastAPI:
         from gpustack.routes.organization_token_quotas import router as quota_router
 
         app.include_router(quota_router, prefix="/v2/organization-token-quotas")
+    if (
+        getattr(cfg, "organization_gpu_quota_management_review", False) is True
+        and native_inference
+        and cfg.server_role() == Config.ServerRole.SERVER
+    ):
+        from gpustack.routes.organization_gpu_quotas import router as gpu_quota_router
+
+        app.include_router(gpu_quota_router, prefix="/v2/organization-gpu-quotas")
     if epoch_authority is not None:
         from gpustack.routes.organization_gpu_worker_epochs import review_worker_epoch_router
 
