@@ -9,6 +9,7 @@ from gpustack.schemas.workers import (
     PD_FROZEN_BACKEND_FAMILY,
     Worker,
 )
+from gpustack.server.pd.operator_engine_facts import WORKER_CAPABILITY
 from gpustack.utils.gpu import copy_worker_with_gpu_devices
 from gpustack.utils.motor_kv_conductor import KV_CONDUCTOR_PLATFORM, kv_conductor_host
 from gpustack.utils.platform import normalize_architecture
@@ -79,6 +80,24 @@ def worker_for_bound_engine(worker: Worker, engine: PDResolvedRole) -> Optional[
         getattr(status, "pd_execution_features", None) or []
     ):
         return None
+    artifact = engine.artifact
+    if artifact and (artifact.operator_receipt_digest or artifact.operator_config_digest):
+        if (
+            WORKER_CAPABILITY not in (getattr(status, 'pd_execution_features', None) or ())
+            or not artifact.operator_receipt_digest
+            or not artifact.operator_config_digest
+            or not artifact.manifest_digest
+            or not worker_matches_artifact_platform(worker, artifact.platform)
+        ):
+            return None
+        devices = (getattr(status, 'gpu_devices', None) or [])
+        matched = [
+            d for d in devices
+            if (d.vendor or '').lower() == 'nvidia' and (d.type or '').lower() == 'cuda'
+        ]
+        if not matched:
+            return None
+        return worker if len(devices) == len(matched) else copy_worker_with_gpu_devices(worker, matched)
     if not engine.backend_frameworks:
         return worker
     devices = getattr(status, "gpu_devices", None) or []

@@ -182,6 +182,9 @@ class PDDependencyProbe(BaseModel):
 
 
 class PDImageArtifact(BaseModel):
+    # This scope-bound local receipt is not a published Runner CI probe.
+    operator_receipt_digest: Optional[str] = Field(default=None, exclude_if=lambda value: value is None)
+    operator_config_digest: Optional[str] = Field(default=None, exclude_if=lambda value: value is None)
     image_name: str
     platform: Optional[str] = None
     manifest_digest: Optional[str] = None

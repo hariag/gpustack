@@ -23,7 +23,7 @@ Three rules the shape of this module exists to enforce:
    idle Ascend partition even though NVIDIA has more cards.
 """
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import hashlib
 import hmac
 import json
@@ -80,6 +80,8 @@ from gpustack.schemas.role_images import RoleImageCatalog, active_role_images
 from gpustack.schemas.runner_source import RunnerOverrideEntry, merged_runners
 from gpustack.schemas.workers import Worker, WorkerStateEnum
 from gpustack.server.pd.launch_preview import populate_pd_launch_previews
+from gpustack.server.pd.operator_catalog import active_operator_facts, append_private_role_row
+from gpustack.server.pd.operator_engine_facts import AuthorizedScope
 from gpustack.server.pd.mode_catalog import (
     get_pd_modes,
     load_pd_mode_catalog,
@@ -1978,6 +1980,23 @@ async def load_pd_deployment_resolution(
         return _failed_resolution(
             'invalid_gpu_selector', str(exc), params={'detail': str(exc)}
         )
+    operator_matches = []
+    if cluster_id is not None and cluster_id > 0 and owner_principal_id > 0 and vendor == 'nvidia':
+        registry = active_operator_facts()
+        if registry.enabled:
+            scope = AuthorizedScope(owner_principal_id, cluster_id)
+            for role in deployment.roles or []:
+                if role.name not in ('prefill', 'decode'):
+                    continue
+                eligible = _execution_compatible_workers(
+                    _workers_for_role(deployment, role, workers), PD_EXECUTION_SCHEMA_VERSION
+                )
+                runners[role.name], fact = append_private_role_row(
+                    runners.get(role.name, []), registry, scope, deployment, role, eligible,
+                    now=int(time.time()),
+                )
+                if fact is not None:
+                    operator_matches.append(_digest(asdict(fact)))
     matched_probe = (
         probe
         if _probe_matches(
@@ -2026,6 +2045,14 @@ async def load_pd_deployment_resolution(
         if resolution_context is not None
         else {}
     )
+    if operator_matches:
+        base_digest = resolve_options.get('catalog_digest') or _digest(
+            catalog.model_dump(mode='json')
+        )
+        resolve_options['catalog_digest'] = _digest({
+            'native_catalog': base_digest,
+            'matched_operator_facts': sorted(operator_matches),
+        })
     result = resolve_pd_deployment(
         deployment,
         vendors,

@@ -17,6 +17,7 @@ from types import MappingProxyType
 _DIGEST = r"sha256:[0-9a-f]{64}"
 _REPO = r"(?:[a-z0-9.-]+(?::[0-9]+)?/)(?:[a-z0-9][a-z0-9_.-]*/)*[a-z0-9][a-z0-9_.-]*"
 _VERSION = r"[0-9]+\.[0-9]+\.[0-9]+(?:\.post[0-9]+)?"
+WORKER_CAPABILITY = "operator-engine-evidence-v1"
 _ROLES = frozenset({"prefill", "decode"})
 
 
@@ -46,6 +47,7 @@ class EngineFacts:
     dependencies: tuple[tuple[str, str], ...]
     probe_receipt_digest: str
     valid_until: int
+    cuda_runtime_version: str | None = None
 
     def __post_init__(self):
         if (
@@ -95,6 +97,10 @@ class OperatorEngineFacts:
             raise ValueError("more than one receipt for the same scoped artifact")
         self._facts = MappingProxyType(table)
         self._enabled = enabled is True
+
+    @property
+    def enabled(self):
+        return self._enabled
 
     def lookup(self, scope, role, immutable_image, platform, *, now):
         if (
