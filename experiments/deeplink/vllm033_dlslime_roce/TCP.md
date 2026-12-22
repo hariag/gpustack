@@ -30,15 +30,29 @@ With a synthetic 49-token prompt and 2 deterministic output tokens, remote Decod
 
 For repeatability, start and warm Decode first. Observe the actual producer's 28 FP16 registered attention layers and accept them through the unchanged layout gate. Start the source and sink sidecars and establish their current role-bound readiness before each fresh Prefill. Use the lab probe with `--tokens 49`; capture both receipts, confirm the original offer still has more than 3 seconds of its default 20-second lease, and dispatch Decode immediately. Do not wait for another transfer, rewrite timestamps or reuse a spent attempt. Run the negative control with its own attempt and use fresh before/after Decode counters for each. Keep distinct private control/staging directories and remove the staged KV after collecting the receipts.
 
-The first model trial staged valid bytes, but Decode was invoked after the original lease expired and correctly refused it. The successful trial preconnected both sidecars before Prefill and called Decode separately for each attempt. No lease or loader acceptance was relaxed. This proves **C500 Prefill → 6000D Decode** via DLSlime TCP host staging only; it does not prove the reverse model direction, C500↔BW150 model transfer, GPU-direct/RDMA, LMCache-aware routing, GPUStack native deployment, or an all-DeepLink engine.
+The first model trial staged valid bytes, but Decode was invoked after the original lease expired and correctly refused it. The successful trial preconnected both sidecars before Prefill and called Decode separately for each attempt. No lease or loader acceptance was relaxed. This run proves **C500 Prefill → 6000D Decode** via DLSlime TCP host staging. The separate reverse run is recorded below. Neither run proves C500↔BW150 model transfer, GPU-direct/RDMA, LMCache-aware routing, GPUStack native deployment, or an all-DeepLink engine.
 
 ## Reverse trial: NVIDIA RTX PRO 6000D Prefill → MetaX C500 Decode
 
 The same model, dtype and connector started on real GPU devices in the opposite roles. The C500 consumer registered all 28 layers with the same layout fingerprint. The same authenticated TCP control ordering left 15.074 seconds on the original 20-second lease at real Decode dispatch. Both endpoints staged 5,505,024 bytes with matching SHA-256 and independent source/sink receipts. The C500 Decode request returned HTTP 200, 49 prompt tokens and 2 output tokens, and matched both standalone outputs.
 
-**Partial completion, not a reverse acceptance pass.** The reverse trial used an incorrect fixed host-to-directory mapping in its post-response verification. An unrelated lookup failed after the HTTP response, so we did not capture the post-request metric delta or run the bad-digest inference control. The GPU worker was safely stopped and the original service started again. The existing engine log contains a baseline /metrics request, not a post-request scrape. Do not infer 48 consumed tokens from the transfer receipt alone.
+**Initial attempt was a partial pass, not complete acceptance.** The reverse trial used an incorrect fixed host-to-directory mapping in its post-response verification. An unrelated lookup failed after the HTTP response, so we did not capture the post-request metric delta or run the bad-digest inference control. The temporary GPU worker was stopped and the original service started again. The existing engine log contains a baseline /metrics request, not a post-request scrape. Do not infer 48 consumed tokens from the transfer receipt alone.
 
 [The corrected evidence helper](lab/record_tcp_evidence.py) resolves each stage path against the current producer/consumer endpoint map and durably records the counter snapshot before either optional path/hash post-check. The isolated cross-host TCP replay verified each real 8,192-byte staged payload at the correct endpoint and preserved *synthetic* counter snapshots under both correct and corrupt digests. That reproduces the harness fix, not the missing GPU counters. For a complete hardware retest, compare C500 Decode counters before and after the separately scoped positive and bad-digest requests, require external=48/local=1 on the positive request and no new external or local compute on the negative request, and verify a fresh standalone request still succeeds.
+
+### Corrected reverse model retest: complete
+
+On 2026-12-22 a fresh, independent hardware retest reproduced the reverse path using the same Qwen3-0.6B model, TP1/FP16 and both pinned vLLM 0.33.0 engine ABIs. Both sides reverified the three-file model manifest and 28-layer layout. A fresh per-attempt pair was established before Prefill, and Decode was dispatched immediately. The original 20-second lease still had 18.611 seconds on the positive attempt and 18.446 seconds on the separate negative attempt; no lease was extended.
+
+| Case | Actual C500 result | Delta external KV prompt tokens | Delta local prompt compute | Delta cache hits |
+|---|---|---:|---:|---:|
+| Fresh positive | HTTP 200; 49 prompt / 2 output tokens, completion matched both standalone engines | 48 | 1 | 0 |
+| Separate corrupted-offer digest | HTTP 500; no fallback compute | 0 | 0 | 0 |
+| Standalone after rejection | HTTP 200; completion still matched | not a remote request | not compared | not compared |
+
+Both attempts delivered 5,505,024 bytes through the official DLSlime TCP sidecars, with independently verified source/receiver receipts. Counter snapshots were saved before per-endpoint hash verification. The positive and negative snapshots were identical after the second request, as expected, and matched the isolated engine’s actual counters (48 external, 50 local cumulatively; the standalone baseline contributed the first 49 local tokens). This is correctness, not performance or production readiness.
+
+**Matrix boundary:** C500↔6000D model P/D is verified in both directions via TCP **host staging**. C500↔BW150 remains CPU transport only; neither full DLInfer nor RDMA/GPU-direct was exercised in these runs.
 
 ## C500 ↔ BW150 direct CPU transport preflight (no model dispatched)
 
