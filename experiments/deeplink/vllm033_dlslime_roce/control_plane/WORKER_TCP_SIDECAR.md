@@ -1,0 +1,9 @@
+# Worker-owned DLSlime loopback TCP
+
+This independent, default-unused Worker sidecar uses the official DLSlime 0.1.22 TCP endpoint. The source and sink are separately supervised processes; each binds only `127.0.0.1:0`. The Worker rejects other hosts before exchange. The expected pair digest explicitly includes the loopback transport. The Worker sends only after the named peer has posted a receive for that request, reads both processes' receipts after successful exit, and verifies the two stage payloads. Ordinary RoCE is unchanged. There is no listener outside loopback, SSH control, GPU claim, or fallback selection.
+
+## CPU reproduction
+
+Use an isolated machine and the official wheel for the local interpreter. We verified CPython 3.10 with official Linux x86_64 wheel SHA-256 `9d909487139513803237f9a071ed1085cc599e9fa4c2cf2d1e93234b6af50cbd`. If the platform needs compatible libibverbs/libnl, supply them in the experiment's private library directory; do not replace system libraries. In this directory set PYTHONPATH to the reviewed wheel install directory and, if necessary, LD_LIBRARY_PATH only to the reviewed dependencies, then run `python3 -B run_worker_tcp_smoke.py` with a 35-second hard timeout. The smoke uses 0700 temporary stage/control dirs and no model or device.
+
+Observed: 5,505,024 bytes and 7,340,032 bytes over real DLSlime TCP, both receipts and exact payload readback. The first attempt rejected a non-loopback descriptor before an endpoint connected to it. Both closed with no stage/control files. Sanitized stdout SHA-256 `3b5d137eec4ae48c0bf8e5d04ce780469004639a7d764dd3b17fbaae3f34a907`. This test does not execute vLLM, does not prove model KV consumption, and is not a gateway test. The reviewed server model profile, native GPU lifecycle and actual connector consumption are separate gates.

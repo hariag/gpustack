@@ -73,6 +73,7 @@ class ReviewedProgram:
     script_sha256: str
     device: str
     env: tuple[tuple[str,str], ...] = ()
+    transport: str = "roce"
 
     def validate(self):
         # Absolute interpreter and native library environment are from reviewed
@@ -85,6 +86,9 @@ class ReviewedProgram:
                     and self.script.stat().st_size <= 128 * 1024, "sidecar pin mismatch")
         require(type(self.device) is str and re.fullmatch(r"[A-Za-z0-9_:-]{1,64}",self.device),
                 "invalid reviewed device")
+        require(self.transport in ("roce","loopback-tcp")
+                and (self.transport=="loopback-tcp")==(self.device=="loopback-tcp"),
+                "wrong reviewed sidecar transport")
         keys = [k for k,_ in self.env]
         require(len(set(keys)) == len(keys) and all(k in {
             "PYTHONPATH","LD_LIBRARY_PATH","IBV_DRIVERS","SLIME_GID_INDEX",
@@ -221,9 +225,16 @@ class RoleSupervisor:
                     "local endpoint not prepared")
             source,sink=(local,peer) if job.stamp.assignment.role is Role.SOURCE else (peer,local)
             require(source != sink, "peer descriptor is same as local")
+            payload={"source":source,"sink":sink}
+            if self._program.transport=="loopback-tcp":
+                for desc in (source,sink):
+                    require(set(desc)=={"host","port","mr_info"} and desc["host"]=="127.0.0.1"
+                            and type(desc["port"]) is int and 1<=desc["port"]<=65535
+                            and desc["mr_info"]=={}, "invalid loopback TCP descriptor")
+                payload["transport"]="loopback-tcp"
             atomic_record(job.root,"peer.json",peer)
             job.peer=peer
-            job.pair=canonical({"source":source,"sink":sink})
+            job.pair=canonical(payload)
 
     def ready(self, attempt):
         with self._lock:
