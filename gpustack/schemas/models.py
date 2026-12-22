@@ -46,7 +46,7 @@ from gpustack.schemas.common import (
     UTCDateTime,
     pydantic_column_type,
 )
-from gpustack.schemas.deeplink import DeepLinkC500To6000D
+from gpustack.schemas.deeplink import DeepLinkStagedProfile
 from gpustack.schemas.pd_modes import PDMode
 from gpustack.mixins import BaseModelMixin
 from gpustack.schemas.links import (
@@ -882,7 +882,7 @@ class DisaggregationSpec(BaseModel):
     topology: Optional[Literal['pd', 'epd']] = None
     features: List[str] = Field(default_factory=list)
 
-    deeplink_staged_profile: Optional[DeepLinkC500To6000D] = PydanticField(
+    deeplink_staged_profile: Optional[DeepLinkStagedProfile] = PydanticField(
         default=None,
         description="Review only. A staged contract cannot be resolved or deployed.",
     )

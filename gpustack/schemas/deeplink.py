@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Digest = Annotated[str, StringConstraints(pattern=r"^sha256:[0-9a-f]{64}$")]
 PinnedImage = Annotated[
@@ -77,3 +77,72 @@ class DeepLinkC500To6000D(BaseModel):
                 "DeepLink role model, tokenizer and KV contracts must match"
             )
         return self
+
+
+class DeepLinkBW150KVContract(DeepLinkKVContract):
+    """Requested vLLM 0.33 host-staged wire compatibility; not an attestation."""
+
+    attention_backend: Literal["TRITON_ATTN"]
+    kv_layout: Literal["LBNHC"]
+
+
+class _DeepLinkBW150Endpoint(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    vllm_version: Literal["0.33.0"]
+    image: PinnedImage
+    kv: DeepLinkBW150KVContract
+
+
+class DeepLinkBW150Prefill(_DeepLinkBW150Endpoint):
+    role: Literal["prefill"]
+    vendor: Literal["hygon"]
+    accelerator: Literal["BW150"]
+    runtime: Literal["dcu"]
+
+
+class DeepLinkBW150Decode(_DeepLinkBW150Endpoint):
+    role: Literal["decode"]
+    vendor: Literal["nvidia"]
+    accelerator: Literal["RTX PRO 6000D"]
+    runtime: Literal["cuda"]
+
+
+class DeepLinkBW150To6000D(BaseModel):
+    """A separate scoped input for the 0.33 BW150->6000D compatibility lab.
+
+    Local Docker IDs do not establish a registry child manifest or prove the
+    running code. No scheduler admission, production or strict DLInfer claim.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    profile: Literal["deeplink-bw150-to-6000d"]
+    transport: Literal["nixl-ucx-tcp-cpu"]
+    prefill: DeepLinkBW150Prefill
+    decode: DeepLinkBW150Decode
+
+    @model_validator(mode="after")
+    def validate_pair(self) -> "DeepLinkBW150To6000D":
+        if self.prefill.image.rsplit("@", 1)[1] == self.decode.image.rsplit("@", 1)[1]:
+            raise ValueError("DeepLink role images must have distinct manifest digests")
+        if self.prefill.kv != self.decode.kv:
+            raise ValueError(
+                "DeepLink role model, tokenizer and KV contracts must match"
+            )
+        return self
+
+
+DeepLinkStagedProfile = Annotated[
+    DeepLinkC500To6000D | DeepLinkBW150To6000D,
+    Field(discriminator="profile"),
+]
+
+
+def staged_rejection(profile: DeepLinkStagedProfile) -> str:
+    if isinstance(profile, DeepLinkBW150To6000D):
+        return (
+            "DeepLink BW150-to-6000D is staged only: a server-verified live "
+            "KV-transfer attestation and a role-specific launch resolver are required."
+        )
+    return DEEPLINK_STAGED_REJECTION

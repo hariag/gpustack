@@ -7,7 +7,12 @@ from typing import Literal, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, PositiveInt, model_validator
 
-from gpustack.schemas.deeplink import DeepLinkC500To6000D, Digest, PinnedImage
+from gpustack.schemas.deeplink import (
+    DeepLinkBW150To6000D,
+    DeepLinkStagedProfile,
+    Digest,
+    PinnedImage,
+)
 from gpustack.schemas.pd_mode_resolution import PDImageArtifact
 
 Role = Literal["prefill", "decode"]
@@ -68,9 +73,9 @@ class RoleArtifactObservation(BaseModel):
     role: Role
     worker_id: PositiveInt
     worker_generation: PositiveInt
-    vendor: Literal["metax", "nvidia"]
-    accelerator: Literal["C500", "RTX PRO 6000D"]
-    hardware_runtime: Literal["maca", "cuda"]
+    vendor: Literal["metax", "hygon", "nvidia"]
+    accelerator: Literal["C500", "BW150", "RTX PRO 6000D"]
+    hardware_runtime: Literal["maca", "dcu", "cuda"]
     runtime: RoleRuntimeArtifact
     compatibility_digest: Digest
     measured_at: datetime
@@ -84,13 +89,13 @@ class StagedRoleArtifact:
     worker_generation: int
 
 
-def profile_digest(profile: DeepLinkC500To6000D) -> str:
+def profile_digest(profile: DeepLinkStagedProfile) -> str:
     """Bind immutable role inputs and model/tokenizer/KV parity to a review."""
     return "sha256:" + hashlib.sha256(profile.model_dump_json().encode()).hexdigest()
 
 
 def review_role_artifacts(
-    profile: DeepLinkC500To6000D,
+    profile: DeepLinkStagedProfile,
     flavor: Flavor,
     *,
     allowlist: Sequence[ReviewedRoleArtifact] = (),
@@ -104,6 +109,11 @@ def review_role_artifacts(
     facts and generations. No network calls, persistence, plan, or token are
     produced here. Nothing calls this from the deployment path.
     """
+    bw150 = isinstance(profile, DeepLinkBW150To6000D)
+    if bw150 and flavor != "plain":
+        raise DeepLinkArtifactMismatch(
+            "BW150 LMCache composed role artifacts remain unverified"
+        )
     digest = profile_digest(profile)
     artifacts: dict[Role, StagedRoleArtifact] = {}
     workers = set()
@@ -115,10 +125,10 @@ def review_role_artifacts(
         if runtime.base_manifest != endpoint.image or runtime != observed.runtime:
             raise DeepLinkArtifactMismatch(f"{role}: artifact mismatch")
         if (
-            role == "decode" or flavor == "lmcache-composed"
+            bw150 or role == "decode" or flavor == "lmcache-composed"
         ) and not runtime.has_correction:
             raise DeepLinkArtifactMismatch(f"{role}: stock image is not eligible")
-        if runtime.hma_enabled != (flavor == "plain"):
+        if runtime.hma_enabled != (flavor == "plain" and not bw150):
             raise DeepLinkArtifactMismatch(
                 f"{role}: HMA does not match the reviewed flavor"
             )
