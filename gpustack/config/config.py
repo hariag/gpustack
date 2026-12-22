@@ -460,6 +460,9 @@ class Config(WorkerConfig, BaseSettings):
     # ``TemplateConfig.namespace``.
     namespace: str = "gpustack-system"
 
+    # Review only: opt-in atomic organization bootstrap (PostgreSQL).
+    organization_initial_owner_review: bool = False
+
     server_id: Optional[str] = None
 
     _set_worker_fields = {}

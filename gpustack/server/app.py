@@ -179,6 +179,11 @@ def create_app(cfg: Config) -> FastAPI:
             emit_request_id=native_inference_access,
         )
     app.include_router(api_router)
+    if getattr(cfg, "organization_initial_owner_review", False) is True:
+        from gpustack.routes.organization_initialization import router
+
+        app.include_router(router, prefix="/v2/organization-initialization")
+
     _load_extension_plugins(app, cfg)
     if not native_inference:
         # Starlette's last-added middleware is outermost. Added after the
