@@ -4134,6 +4134,26 @@ def _canonicalize_pd_enabling_backends(
     return backend_canonicalized_only
 
 
+def _default_dynamo_pd_categories(
+    model: Model, model_in: ModelUpdate, plan_verified: bool
+) -> None:
+    disaggregation = (
+        model_in.disaggregation
+        if "disaggregation" in model_in.model_fields_set
+        else model.disaggregation
+    )
+    if (
+        plan_verified
+        and getattr(disaggregation, "mode", None) in DYNAMO_PD_MODES
+        and not (
+            model_in.categories
+            if "categories" in model_in.model_fields_set
+            else model.categories
+        )
+    ):
+        model_in.categories = [CategoryEnum.LLM]
+
+
 async def _apply_model_update(
     session: AsyncSession,
     ctx: TenantContext,
@@ -4238,21 +4258,7 @@ async def _apply_model_update(
     )
 
     model_in.model_fields_set.discard("pd_plan_commit")
-    disaggregation = (
-        model_in.disaggregation
-        if "disaggregation" in model_in.model_fields_set
-        else model.disaggregation
-    )
-    if (
-        plan_verified
-        and getattr(disaggregation, "mode", None) in DYNAMO_PD_MODES
-        and not (
-            model_in.categories
-            if "categories" in model_in.model_fields_set
-            else model.categories
-        )
-    ):
-        model_in.categories = [CategoryEnum.LLM]
+    _default_dynamo_pd_categories(model, model_in, plan_verified)
     await ModelService(session).update(model, model_in, auto_commit=False)
     if backend_switched and model.meta:
         cleaned_meta = strip_backend_context_meta(model.meta)
