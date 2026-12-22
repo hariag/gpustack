@@ -80,6 +80,13 @@ class BW150ScheduledPair(BaseModel):
     pair: BW150LocalRolePair
 
 
+# Per-instance ports are allocated through the existing Worker reservation ledger.
+BW150_NATIVE_PORT_BANDS = (
+    "kv_side_channel",
+    "deeplink_lmcache",
+    "deeplink_lmcache_http",
+)
+
 Port = Annotated[int, Field(ge=1024, le=65535)]
 
 

@@ -113,6 +113,10 @@ from gpustack.server.pd.mode_catalog import pd_mode_for_model
 from gpustack.schemas.clusters import Cluster, GatherStrategyEnum
 from gpustack.schemas.pd_mode_resolution import PD_EXECUTION_SCHEMA_VERSION
 from gpustack.schemas.workers import Worker, WorkerStateEnum
+from gpustack.server.pd.deeplink_reservation_seal import (
+    guard_native_bw150_placement,
+    native_bw150_requires_atomic_group,
+)
 from gpustack.schemas.models import (
     ROUTER_DEFAULT_MEMORY,
     RoleNameEnum,
@@ -599,7 +603,9 @@ class Scheduler:
             and i.group_id is not None
         ]
         if not is_group_forming(model, group_instances):
-            return False
+            # The staged native pair may never fall through to a one-member
+            # allocation. A future recovery path must retire the private seal first.
+            return native_bw150_requires_atomic_group(model)
 
         all_workers = workers
         if families_by_owner is None:
@@ -706,6 +712,8 @@ class Scheduler:
         # One commit for the whole group, and the log comes after it: saying a
         # member was scheduled before the transaction lands would leave a
         # record of a placement a rollback then took away.
+        if not await guard_native_bw150_placement(session, model, placed):
+            return True
         await ModelInstanceService(session).batch_update(placed)
         for row in placed:
             _log_validation_warnings(model, row)

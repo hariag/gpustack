@@ -118,6 +118,16 @@ def band_specs_for(model, role: Optional[str], *, context: str = "") -> List:
     from gpustack.schemas.models import RoleNameEnum
 
     disaggregation = getattr(model, "disaggregation", None)
+    from gpustack.schemas.deeplink import DeepLinkBW150LocalPD
+    from gpustack.schemas.deeplink_local_launch import BW150_NATIVE_PORT_BANDS
+    from gpustack.schemas.pd_modes import PDPortSpec
+
+    # One shared plan for scheduler budgeting and local Worker allocation.
+    # The staged profile remains closed; these are only reservations, not launch authority.
+    if role in ("prefill", "decode") and isinstance(
+        getattr(disaggregation, "deeplink_staged_profile", None), DeepLinkBW150LocalPD
+    ):
+        return [PDPortSpec(name=name, count=1) for name in BW150_NATIVE_PORT_BANDS]
     mode_name = getattr(disaggregation, "mode", None)
     if not mode_name or not role:
         return []
