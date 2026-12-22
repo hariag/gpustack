@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Dedicated normal Server/PG (no devices) and one real inventory-only Worker.
+set -euo pipefail
+umask 077
+idx="${1:?approved physical GPU index}"
+frozen="${2:?frozen venv}"
+receipt="${3:?reviewed product wheel directory}"
+tools="${4:?reviewed worker tools}"
+here=$(cd "$(dirname "$0")" && pwd)
+image=sha256:a7c450c4d1b7a8578dc761b2377bbf6ce94c6c72db56f4867fd2b4e6c47016dd
+d=$(mktemp -d /tmp/dot-isolated-gpu-inventory.XXXXXXXX)
+case "$d" in /tmp/dot-isolated-gpu-inventory.*) ;; *) exit 9;; esac
+docker() { sudo -n docker "$@"; }
+own=${d##*/}
+server="" worker="" network=""
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  if [ -n "$worker" ]; then docker stop -t 15 "$worker" >/dev/null; docker rm -v "$worker" >/dev/null; fi
+  if [ -n "$server" ]; then docker stop -t 20 "$server" >/dev/null; docker rm -v "$server" >/dev/null; fi
+  if [ -n "$network" ]; then docker network rm "$network" >/dev/null; fi
+  test -z "$(docker ps -aq --filter "label=gpustack.ai/gpu-inventory-pilot=$own")"
+  test -z "$(docker network ls -q --filter "label=gpustack.ai/gpu-inventory-pilot=$own")"
+  test -z "$(nvidia-smi -i "$idx" --query-compute-apps=pid --format=csv,noheader,nounits)"
+  rm -rf -- "$d"
+  echo EXACT_SERVER_PG_WORKER_PRIVATE_NETWORK_RECLAIMED
+  exit "$rc"
+}
+trap cleanup EXIT
+test "$(df -Pm / | awk 'NR==2{print $4}')" -gt 3400
+mkdir -m700 -p "$d/server/install" "$d/worker" "$d/registration" "$d/empty"
+cp "$here/probe-isolated-gpu-inventory.py" "$d/server/"
+uuid=$(nvidia-smi -i "$idx" --query-gpu=uuid --format=csv,noheader)
+[[ "$uuid" =~ ^GPU-[0-9a-fA-F-]{36}$ ]]
+test -z "$(nvidia-smi -i "$idx" --query-compute-apps=pid --format=csv,noheader,nounits)"
+printf '%s' "$uuid" > "$d/registration/expected-uuid"
+network=$(docker network create --internal --driver bridge --label "gpustack.ai/gpu-inventory-pilot=$own" "$own")
+test "$(docker network inspect --format '{{.Internal}} {{.Driver}}' "$network")" = "true bridge"
+cat > "$d/server/boot.sh" <<'SCRIPT'
+set -euo pipefail
+umask 077
+test -z "$(find /dev \( -name 'nvidia*' -o -name kfd -o -name dri -o -name infiniband -o -name 'rdma*' \) -print)"
+test ! -e /var/run/docker.sock
+export HOME=/state/home PYTHONPATH=/state/install PYTHONDONTWRITEBYTECODE=1 UV_CACHE_DIR=/state/uv
+mkdir -m700 /state/home /state/pgsock /state/server /state/uv
+echo '2b90f26b7b779817a6e5de894dc4cfbf748be3051af251bac06c13a79425b252  /receipt/gpustack-0.0.0-py3-none-any.whl' | sha256sum -c
+uv pip install --offline --no-index --no-deps --target /state/install /receipt/gpustack-0.0.0-py3-none-any.whl
+mkdir -p /state/install/gpustack/third_party/bin
+cp -a /tools/. /state/install/gpustack/third_party/bin/
+bin=/usr/lib/postgresql/17/bin
+"$bin/initdb" --no-locale -A trust --username qa_native --pgdata /state/pg >/state/pg-init.log
+"$bin/pg_ctl" -D /state/pg -o "-k /state/pgsock -p 55432 -h 127.0.0.1" -l /state/pg.log -w start
+srv=''
+trap 'if [ -n "$srv" ]; then kill "$srv" 2>/dev/null || true; fi; "$bin/pg_ctl" -D /state/pg -m fast -w stop; rm -f /state/bootstrap' EXIT
+trap 'exit 0' TERM INT
+PGHOST=/state/pgsock PGPORT=55432 PGUSER=qa_native /usr/bin/createdb native_private
+/qa/venv/bin/python -c 'from secrets import token_hex; print("Z9!"+token_hex(28),end="")' > /state/bootstrap
+ip=$(hostname -i | awk '{print $1}')
+/qa/venv/bin/python /state/install/bin/gpustack start --port 55659 --api-port 55659 --advertise-address "$ip" --disable-worker --gateway-mode disabled --disable-metrics --disable-builtin-observability --disable-update-check --disable-usage-ingest --disable-tracing --data-dir /state/server --bootstrap-password "$(cat /state/bootstrap)" --database-url postgresql://qa_native@127.0.0.1:55432/native_private >/state/server.log 2>&1 &
+srv=$!
+/qa/venv/bin/python /state/probe-isolated-gpu-inventory.py seed
+wait "$srv"
+SCRIPT
+cat > "$d/worker/boot.sh" <<'SCRIPT'
+set -euo pipefail
+test ! -e /var/run/docker.sock
+test ! -e /dev/infiniband
+nvidia-smi --query-gpu=uuid --format=csv,noheader | diff - <(printf '%s\n' "$(cat /registration/expected-uuid)")
+test -z "$(nvidia-smi --query-compute-apps=pid --format=csv,noheader,nounits)"
+echo EXACT_SINGLE_UUID_VISIBLE_IN_NONPRIVILEGED_WORKER
+export PYTHONPATH=/install PYTHONDONTWRITEBYTECODE=1 HOME=/state GPUSTACK_RUNTIME_DOCKER_HOST=unix:///no-docker/socket
+export GPUSTACK_TOKEN=$(cat /registration/worker-token)
+ip=$(hostname -i | awk '{print $1}')
+exec /qa/venv/bin/python /install/bin/gpustack start --server-url http://server:55659 --worker-name single-uuid-inventory --worker-ip "$ip" --worker-ifname eth0 --worker-port 55688 --proxy-mode tunnel --disable-metrics --disable-update-check --disable-tracing --data-dir /state/worker
+SCRIPT
+common=(--pull never --runtime runc --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --ipc private --cgroupns private --tmpfs /tmp:rw,nosuid,nodev,size=200m --label "gpustack.ai/gpu-inventory-pilot=$own" --cpus 2 --memory 5g -v "$frozen:/qa:ro" -v "$d/empty:/var/lib/gpustack:ro" --entrypoint /bin/bash)
+server=$(docker create --name "$own-server" --network-alias server "${common[@]}" -e NVIDIA_VISIBLE_DEVICES=void -v "$d/server:/state" -v "$d/registration:/registration" -v "$receipt:/receipt:ro" -v "$tools:/tools:ro" "$image" /state/boot.sh)
+worker=$(docker create --name "$own-worker" "${common[@]}" --gpus "driver=nvidia,device=$uuid" -e NVIDIA_DRIVER_CAPABILITIES=utility -v "$d/worker:/state" -v "$d/registration:/registration:ro" -v "$d/server/install:/install:ro" "$image" /state/boot.sh)
+docker inspect "$server" "$worker" | python3 -c '
+import json,sys
+server,worker=json.load(sys.stdin)
+net=sys.argv[1]
+uuid=sys.argv[2]
+for item in (server,worker):
+ h=item["HostConfig"]
+ assert item["State"]["Status"]=="created" and item["State"]["Pid"]==0
+ assert h["Runtime"]=="runc" and h["NetworkMode"]==net and not h["Privileged"]
+ assert h["ReadonlyRootfs"] and h["CapDrop"]==["ALL"] and not h["CapAdd"]
+ assert not h["PortBindings"] and not h["PublishAllPorts"] and not h["Devices"]
+ assert all("/docker.sock" not in mount["Destination"] for mount in item["Mounts"])
+assert not server["HostConfig"]["DeviceRequests"]
+d,=worker["HostConfig"]["DeviceRequests"]
+assert d["DeviceIDs"]==[uuid] and d["Count"]==0 and d["Driver"]=="nvidia" and d["Capabilities"]==[["gpu"]]
+' "$network" "$uuid"
+docker start "$server" >/dev/null
+for _ in $(seq 1 120); do [ -s "$d/registration/scope.json" ] && break; sleep 1; done
+test -s "$d/registration/worker-token"
+docker start "$worker" >/dev/null
+docker exec "$server" /qa/venv/bin/python /state/probe-isolated-gpu-inventory.py verify
+docker logs "$worker" 2>&1 | grep -Fx EXACT_SINGLE_UUID_VISIBLE_IN_NONPRIVILEGED_WORKER

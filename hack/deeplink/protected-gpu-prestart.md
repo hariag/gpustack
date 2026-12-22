@@ -19,3 +19,23 @@ to zero or build assignment rows by hand. An isolated, properly assigned
 single role can validate device visibility/engine health before a separate
 cohort is permitted to serve P/D traffic. Other roles must not start until
 they independently pass the same pre-start gate and private-network controls.
+
+## Real standard Worker inventory (separate from scheduling)
+
+The `reproduce-isolated-gpu-inventory.sh` probe reuses the local approved
+management image. It adds one newly labeled internal bridge to the existing
+Docker daemon, without editing daemon settings or publishing ports. The
+isolated standard Server/PG has no accelerator nodes. The fenced standard
+Worker uses one actual A10 device request, compute driver libraries are not
+requested, and no Docker socket is mounted. Both images run non-root,
+nonprivileged with runc and their narrowly scoped bind mounts. The temporary
+ordinary organization owner creates the cluster and registers the Worker via
+the normal Server APIs. No model is submitted in this inventory probe.
+
+Observed on 227: `nvidia-smi` inside the actual Worker saw exactly the intended
+physical UUID; the real Server-reported Worker inventory contained exactly the
+same UUID and the Worker was Ready. The model-instance list was empty. No
+GPU compute process was started. The temporary Server, PostgreSQL, Worker,
+internal network, fixture state and credentials were removed. This records
+real device visibility and ordinary registered inventory, not a scheduler-
+assigned role, real model HTTP, P/D routing, or GPUStack gateway support.
