@@ -1,0 +1,177 @@
+"""A native binding uses current reserved instance rows, not client GPU indexes."""
+
+from types import SimpleNamespace as NS
+from unittest.mock import AsyncMock
+
+import pytest
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from gpustack.server.pd import deeplink_scheduled_binding as binding
+from gpustack.api.exceptions import ConflictException
+from gpustack.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
+from gpustack.server.pd.deeplink_artifacts import DeepLinkArtifactMismatch
+from gpustack.server.pd.deeplink_scheduled_binding import (
+    resolve_native_bw150_scheduled_pair,
+)
+from hack.deeplink.test_bw150_native_launch import current, db  # noqa: F401
+
+
+async def setup(db, monkeypatch):
+    profile, artifact, worker, worker_lock, k = await current(db, monkeypatch)
+    model = NS(
+        id=9,
+        deleted_at=None,
+        owner_principal_id=4,
+        cluster_id=8,
+        disaggregation=NS(deeplink_staged_profile=profile),
+        replicas=1,
+        pd_revision_state=NS(
+            execution_id="exec1", target_revision_id=6, running_revision_id=5
+        ),
+    )
+    execution = NS(disaggregation=NS(deeplink_staged_profile=profile))
+    monkeypatch.setattr(
+        binding, "load_pd_execution_model", AsyncMock(return_value=execution)
+    )
+    rows = {
+        i: NS(
+            id=i,
+            model_id=9,
+            deleted_at=None,
+            owner_principal_id=4,
+            cluster_id=8,
+            worker_id=73,
+            role=role,
+            state=ModelInstanceStateEnum.SCHEDULED,
+            spans_workers=False,
+            distributed_servers=None,
+            draining_since=None,
+            pd_revision_id=6,
+            group_id="9-exec1",
+            gpu_indexes=[index],
+            computed_resource_claim=NS(vram={index: 1024}),
+        )
+        for i, role, index in [(12, "prefill", 0), (10, "decode", 1)]
+    }
+    row_lock = AsyncMock(side_effect=lambda session, i, **kw: rows.get(i))
+    monkeypatch.setattr(ModelInstance, "one_by_id", row_lock)
+    monkeypatch.setattr(Model, "one_by_id", AsyncMock(return_value=model))
+    args = dict(
+        model_id=9,
+        worker_id=73,
+        prefill_instance_id=12,
+        decode_instance_id=10,
+        reviewed_artifacts=(artifact,),
+        minimum_vram_bytes=(1024, 1024),
+        now=k["now"],
+    )
+    return model, rows, worker_lock, row_lock, args
+
+
+@pytest.mark.asyncio
+async def test_resolves_only_actual_current_scheduled_pair(db, monkeypatch):
+    model, rows, worker_lock, row_lock, args = await setup(db, monkeypatch)
+    model.disaggregation = None  # a saved edit must not replace the bound execution
+    async with AsyncSession(db) as s:
+        proof = await resolve_native_bw150_scheduled_pair(s, **args)
+    binding.load_pd_execution_model.assert_awaited_once_with(s, model, 6)
+    assert proof.model_id == 9 and proof.revision_id == 6
+    assert proof.execution_id == "exec1"
+    assert (proof.prefill_instance_id, proof.decode_instance_id) == (12, 10)
+    assert proof.pair.prefill.device.gpu_index == 0
+    assert proof.pair.decode.device.gpu_index == 1
+    assert [c.args[1] for c in row_lock.await_args_list] == [10, 12]
+    assert all(
+        c.kwargs == {"for_update": True, "refresh": True}
+        for c in row_lock.await_args_list
+    )
+    assert worker_lock.await_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "same-member",
+        "missing-member",
+        "wrong-model",
+        "wrong-role",
+        "wrong-worker",
+        "wrong-owner",
+        "wrong-cluster",
+        "pending",
+        "stopped",
+        "draining",
+        "old-revision",
+        "wrong-group",
+        "multi-gpu",
+        "no-claim",
+        "wrong-claim",
+        "underclaim",
+        "overclaim",
+        "same-card",
+        "distributed",
+        "legacy-stop",
+        "existing-workload",
+        "missing-profile",
+        "missing-revision",
+        "no-minimum",
+    ],
+)
+async def test_invalid_current_reservations_fail_closed(db, monkeypatch, failure):
+    model, rows, _, _, args = await setup(db, monkeypatch)
+    row = rows[12]
+    if failure == "same-member":
+        args["decode_instance_id"] = 12
+    elif failure == "missing-member":
+        args["decode_instance_id"] = 99
+    elif failure == "wrong-model":
+        row.model_id = 7
+    elif failure == "wrong-role":
+        row.role = "decode"
+    elif failure == "wrong-worker":
+        row.worker_id = 999
+    elif failure == "wrong-owner":
+        row.owner_principal_id = 99
+    elif failure == "wrong-cluster":
+        row.cluster_id = 99
+    elif failure == "pending":
+        row.state = ModelInstanceStateEnum.PENDING
+    elif failure == "stopped":
+        model.replicas = 0
+    elif failure == "draining":
+        row.draining_since = args["now"]
+    elif failure == "old-revision":
+        row.pd_revision_id = 5
+    elif failure == "wrong-group":
+        row.group_id = "9-exec0"
+    elif failure == "multi-gpu":
+        row.gpu_indexes = [0, 1]
+    elif failure == "no-claim":
+        row.computed_resource_claim = None
+    elif failure == "wrong-claim":
+        row.computed_resource_claim.vram = {1: 1024}
+    elif failure == "underclaim":
+        row.computed_resource_claim.vram = {0: 1023}
+    elif failure == "overclaim":
+        row.computed_resource_claim.vram = {0: 1 << 60}
+    elif failure == "same-card":
+        rows[10].gpu_indexes = [0]
+        rows[10].computed_resource_claim.vram = {0: 1024}
+    elif failure == "distributed":
+        row.spans_workers = True
+    elif failure == "legacy-stop":
+        row.distributed_servers = NS(legacy_stop=object(), workloads=None)
+    elif failure == "existing-workload":
+        row.distributed_servers = NS(orchestration_mode="managed", workloads=[object()])
+    elif failure == "missing-profile":
+        binding.load_pd_execution_model.return_value.disaggregation = None
+    elif failure == "missing-revision":
+        binding.load_pd_execution_model.side_effect = ConflictException(
+            message="missing"
+        )
+    elif failure == "no-minimum":
+        args["minimum_vram_bytes"] = (0, 1024)
+    async with AsyncSession(db) as s:
+        with pytest.raises(DeepLinkArtifactMismatch):
+            await resolve_native_bw150_scheduled_pair(s, **args)
