@@ -6,9 +6,9 @@ import sys
 from pathlib import Path
 
 MODEL_MOUNT="/models/Qwen3-0.6B"
-PLUGIN_MOUNT="/gpustack/deeplink/staged-plugin"
-STAGE_MOUNT="/gpustack/deeplink/staged-kv"
-ROLE_CONFIG="/gpustack/deeplink/staged-role.json"
+PLUGIN_MOUNT="/opt/deeplink/staged-plugin"
+STAGE_MOUNT="/opt/deeplink/staged-kv"
+ROLE_CONFIG="/opt/deeplink/staged-role.json"
 
 
 def engine_argv(role,config):

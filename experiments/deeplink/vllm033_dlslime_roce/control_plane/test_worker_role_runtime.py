@@ -22,14 +22,19 @@ from gpustack_runtime.detector import ManufacturerEnum
 from gpustack.server.pd.deeplink_role_start import resolve_native_bw150_role_start
 from gpustack.schemas.deeplink_local_launch import BW150RoleStartV1
 from gpustack.worker.backends.deeplink_bw150_manifest import model_tree_v1_digest
+from gpustack.worker.backends.deeplink_bw150 import (
+    PREFLIGHT_PATH,MANIFEST_PATH,native_bw150_cdi_role_workload,
+)
 from gpustack.worker.deeplink_bw150_worker import OWNER_LABEL
 from gpustack_runtime import envs as runtime_envs
 from hack.deeplink.test_bw150_role_start import data
 
 from session_ledger import Bound
 from test_worker_sidecar_supervisor import CPU_TEST_DLSLIME
-from worker_model_entry import MODEL_MOUNT,PLUGIN_MOUNT,ROLE_CONFIG,STAGE_MOUNT,engine_argv
-from worker_role_runtime import ReviewedStagedPolicy,WorkerRoleOwner,prepare_staged_role
+from worker_model_entry import MODEL_MOUNT,PLUGIN_MOUNT,ROLE_CONFIG,STAGE_MOUNT,engine_argv,main
+from worker_role_runtime import (
+    STAGED_MANIFEST,STAGED_PREFLIGHT,ReviewedStagedPolicy,WorkerRoleOwner,prepare_staged_role,
+)
 from worker_sidecar_supervisor import ReviewedProgram
 
 HERE=Path(__file__).resolve().parent
@@ -100,8 +105,21 @@ def test_official_workload_plan_single_cdi_and_actual_pinned_vllm_args(tmp_path,
     c,=plan.containers
     assert not c.execution.privileged and c.execution.capabilities.drop==["ALL"]
     assert (plan.run_as_user,plan.run_as_group)==(raw["policy"].runtime_uid,raw["policy"].runtime_gid)
-    assert c.execution.args[5:]==[role,ROLE_CONFIG]
+    assert c.execution.args[5:]==[role,"/opt/deeplink/staged-role.json"]
+    assert c.execution.command==["/usr/local/bin/python3","/opt/deeplink/staged-bw150-preflight.py"]
+    assert {f.path for f in c.files}=={STAGED_PREFLIGHT,STAGED_MANIFEST,ROLE_CONFIG}
+    assert all(f.mode==0o444 for f in c.files)
+    old=native_bw150_cdi_role_workload(
+        raw["start"],image_id=raw["verified_image_id"],image_labels=raw["verified_image_labels"],
+        configured_cdi_devices=raw["configured_cdi_devices"],served_model=raw["served_model"],
+        workload_name=raw["worker_metadata_name"],listen_address="127.0.0.1",
+    ).containers[0]
+    assert old.execution.command==["/usr/local/bin/python3",PREFLIGHT_PATH]
+    before={f.path:f.content for f in old.files}
+    after={f.path:f.content for f in c.files}
+    assert before[PREFLIGHT_PATH]==after[STAGED_PREFLIGHT] and before[MANIFEST_PATH]==after[STAGED_MANIFEST]
     mounts={m.path:m.mode for m in c.mounts}
+    assert PLUGIN_MOUNT=="/opt/deeplink/staged-plugin" and STAGE_MOUNT=="/opt/deeplink/staged-kv"
     assert mounts[MODEL_MOUNT]==mounts[PLUGIN_MOUNT]==ContainerMountModeEnum.ROX
     assert mounts[STAGE_MOUNT]==(ContainerMountModeEnum.RWX if role=="prefill" else ContainerMountModeEnum.ROX)
     cfg=json.loads(next(f.content for f in c.files if f.path==ROLE_CONFIG))
@@ -111,6 +129,7 @@ def test_official_workload_plan_single_cdi_and_actual_pinned_vllm_args(tmp_path,
     assert kv["kv_load_failure_policy"]=="fail" and kv["kv_connector_module_path"]==(
         "kv_p_stage" if role=="prefill" else "kv_d_stage")
     assert kv["kv_connector_extra_config"]["generation"]==raw["source_generation"]
+    assert kv["kv_connector_extra_config"]["stage_dir"]==STAGE_MOUNT
     assert "--nixl-port" not in c.execution.args and "--lmcache-port" not in c.execution.args
     deployer=object.__new__(DockerDeployer)
     deployer._materials={"HYGON_VISIBLE_DEVICES":DevicesMaterial(
@@ -125,6 +144,11 @@ def test_official_workload_plan_single_cdi_and_actual_pinned_vllm_args(tmp_path,
     opts=docker_create.call_args.kwargs
     assert not opts["privileged"] and opts["cap_drop"]==["ALL"]
     assert opts["device_requests"][0]["DeviceIDs"]==["hygon.com/dcu="+exp.runtime.accelerator_id]
+
+
+def test_role_program_refuses_old_root_layout():
+    with pytest.raises(ValueError,match="private staged role mounts"):
+        main("prefill","/gpustack/deeplink/staged-role.json")
 
 
 def test_worker_owner_will_not_launch_stale_or_remove_replacement(tmp_path,monkeypatch):

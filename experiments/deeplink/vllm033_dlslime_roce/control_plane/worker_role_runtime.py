@@ -13,7 +13,7 @@ from gpustack_runtime.deployer import (
     ContainerFile,ContainerMount,ContainerMountModeEnum,ContainerMountVolume,
 )
 from gpustack.worker.backends.deeplink_bw150 import (
-    MODEL_MOUNT,native_bw150_cdi_role_workload,
+    MANIFEST_PATH,MODEL_MOUNT,PREFLIGHT_PATH,native_bw150_cdi_role_workload,
 )
 from gpustack.worker.deeplink_bw150_worker import OWNER_LABEL
 
@@ -24,6 +24,8 @@ from session_ledger import Role,Worker,require
 _PROFILE="gpustack.ai/deeplink-staged-local-profile"
 _VALUE="bw150-lab-v1"
 _PLUGIN_NAMES=frozenset({"kv_p_stage.py","kv_d_stage.py","kv_tensor.py","kv_wire.py"})
+STAGED_PREFLIGHT="/opt/deeplink/staged-bw150-preflight.py"
+STAGED_MANIFEST="/opt/deeplink/deeplink_bw150_manifest.py"
 _SHA=re.compile(r"[a-f0-9]{64}\Z")
 
 
@@ -111,6 +113,19 @@ def prepare_staged_role(*,policy,start,verified_image_id,verified_image_labels,c
     require(all(src!=stage and stage not in src.parents and src not in stage.parents
                 and plugins!=src and plugins not in src.parents and src not in plugins.parents
                 for src in mount_sources),"experimental mount overlaps existing workload")
+    # The stock image can have /gpustack root:root 0700. Do not alter it or
+    # attempt a privileged read. Only the separately reviewed staged program
+    # uses these different paths under the already traversable artifact root.
+    paths={PREFLIGHT_PATH:STAGED_PREFLIGHT,MANIFEST_PATH:STAGED_MANIFEST}
+    require(container.execution.command==["/usr/local/bin/python3",PREFLIGHT_PATH]
+            and len(container.files)==len(paths)
+            and {f.path for f in container.files}==set(paths)
+            and all(f.mode==0o444 for f in container.files),
+            "native immutable preflight material changed")
+    container.files=[
+        ContainerFile(path=paths[f.path],content=f.content,mode=f.mode) for f in container.files
+    ]
+    container.execution.command=["/usr/local/bin/python3",STAGED_PREFLIGHT]
     container.execution.args=container.execution.args[:6]+[ROLE_CONFIG]
     container.mounts.extend([
         ContainerMount(path=PLUGIN_MOUNT,mode=ContainerMountModeEnum.ROX,
