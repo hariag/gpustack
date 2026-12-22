@@ -61,7 +61,7 @@ class EngineFixture:
 
 
 @asynccontextmanager
-async def lifecycle(mode):
+async def lifecycle(mode, runtime=None):
     engine = EngineFixture(mode)
     records = []
     instance = Obj(
@@ -86,7 +86,9 @@ async def lifecycle(mode):
     manager = Obj(
         _worker_id=P.worker_id,
         _clientset=Obj(model_instances=Obj(get=current)),
-        prefill_owner_runtime=engine if mode != "disabled" else None,
+        prefill_owner_runtime=runtime
+        if runtime is not None
+        else (engine if mode != "disabled" else None),
     )
     app = FastAPI()
     exceptions.register_handlers(app)
@@ -235,3 +237,99 @@ async def test_default_lookup_refreshes_exact_db_registered_worker(monkeypatch):
     monkeypatch.setattr(Worker, "one_by_id", by_id)
     assert await lookup_registered_worker(P) is current_worker
     assert reads == [("read", P.worker_id, True), ("detach", current_worker)]
+
+
+@pytest.mark.asyncio
+async def test_real_managed_http_calls_worker_owned_native_runtime():
+    from gpustack.prefill_owner_runtime import (
+        Binding,
+        NativePin,
+        NativePrefill,
+        NativeReadback,
+        WorkerOwnedPrefillRuntime,
+        observe_device_future,
+    )
+
+    binding = Binding(
+        P.instance_id,
+        P.worker_id,
+        P.pid,
+        P.restart,
+        COHORT.principal_id,
+        COHORT.model_id,
+        COHORT.group_id,
+        COHORT.spec_digest,
+        "real-epoch-fixture",
+        2,
+    )
+    calls = []
+
+    class DeviceFixture:
+        event_ = object()
+
+        def result(self):
+            return True
+
+    class Native:
+        async def hold(self, attempt, tokens, limit):
+            calls.append(("native-hold", attempt, tokens))
+            return NativePin("native-not-http-id", 2)
+
+        async def resume(self, attempt, native_id):
+            calls.append(("native-resume", attempt, native_id))
+            reads = []
+            for rank in range(2):
+                future = observe_device_future(
+                    DeviceFixture(),
+                    DeviceFixture,
+                    attempt=attempt,
+                    binding=binding,
+                    native_id=native_id,
+                    rank=rank,
+                    tokens=2,
+                    record=reads.append,
+                )
+                future.result()
+            assert all(isinstance(item, NativeReadback) for item in reads)
+            return NativePrefill(tuple(reads), "opaque-native-pd")
+
+        async def abort(self, attempt):
+            calls.append(("native-release", attempt))
+
+    runtime = WorkerOwnedPrefillRuntime()
+    await runtime.register(binding, Native())
+    try:
+        async with lifecycle("success", runtime) as (_, _, worker, session, records):
+
+            async def decode(a, stage):
+                calls.append(
+                    (
+                        "decode",
+                        a.attempt,
+                        stage.retrieve.native_id,
+                        stage.retrieve.tokens,
+                    )
+                )
+                return "normal-decode"
+
+            async def fallback():
+                raise AssertionError("valid native owner must not use fallback")
+
+            async def locate(_):
+                return worker
+
+            provider = ManagedPrefillOwner(
+                locate, decode, proxy_client=session, no_proxy_client=session
+            )
+            adapter = PrefillAdmissionAdapter(provider, enabled=True)
+            request = adapter.request(COHORT, BODY)
+            assert await adapter.send(request, fallback) == "normal-decode"
+            assert calls == [
+                ("native-hold", request.attempt, (1, 2, 3)),
+                ("native-resume", request.attempt, "native-not-http-id"),
+                ("decode", request.attempt, "native-not-http-id", 2),
+                ("native-release", request.attempt),
+            ]
+            assert records == [(P.instance_id, False)] * 4
+    finally:
+        await runtime.close()

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from gpustack.api.auth import worker_auth
+from gpustack.prefill_owner_runtime import NativeOwnerNotInstalled
 
 
 PREFIX = "/internal/prefill-owner/v1"
@@ -100,7 +101,10 @@ async def control(
     ):
         raise HTTPException(409, "Prefill placement changed")
     if action == "reserve":
-        return await runtime.reserve(instance_id, command)
+        try:
+            return await runtime.reserve(instance_id, command)
+        except NativeOwnerNotInstalled:
+            raise HTTPException(404, "Prefill owner is not enabled here") from None
     if action == "status":
         return await runtime.status(instance_id, command)
     return await runtime.resume(instance_id, command)

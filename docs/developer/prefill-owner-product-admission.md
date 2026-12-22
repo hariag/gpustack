@@ -105,3 +105,49 @@ The preceding server integration's exact 66 tests passed under
 Managed Worker candidate validation: 72 total targeted tests passed under
 the same explicit runc/no-device setup (log SHA-256
 `45734290d94dede422bb58fd105c391b9f9e59a06182d68bf261fb4c1530d2dd`).
+
+## Worker-owned native lifecycle
+
+The opt-in runtime owns leases by (instance, server attempt) and binds
+model/group/spec, Worker placement, launch PID/restart and a distinct owner
+epoch. A Worker extension may install a per-worker runtime on the ServeManager
+and register its local engine only after validating that exact managed launch.
+Registration starts local expiry/reaping; unregister before changing owner
+generation, and close at extension shutdown. The default Worker does not
+install or register it; a registered runtime with no engine on its selected
+Prefill returns explicit unsupported and permits the original route.
+
+`EngineOwner.hold` must obtain a real dormant native request from the managed
+engine and pause at the existing native lookup boundary; `resume` adopts that
+same ID, never sends another OpenAI request; `abort` fences the attempt before
+cleaning partial or admitted work. The runtime fences early release and
+rejects duplicate resume, expired state, and different claims. Cleanup
+failure does not report success or permit fallback. Run over the existing
+bounded trusted management channel; the default 12-second tombstone must
+outlive the wait/transport and cancellation uncertainty. This is a bounded
+single-worker lease, not a process-durable distributed ledger.
+
+`observe_device_future` mirrors the exact real
+[`f104320` observer](https://github.com/hariag/gpustack/commit/f1043205993c7c8d22faf3eeae67c151c10da26e):
+record only after the original device future's synchronous result is exactly
+True and contains its actual completion event. The runtime accepts one
+successful shard per configured rank, with consistent native ID, attempt,
+owner generation and token count. Do not pass raw messaging futures or infer
+success from completion lists. The provider must bind shard reporting to the
+registered engine through its trusted local executor; the observed TP=1
+real result does not establish production multi-rank correctness. Output
+still requires the independent P/D transport and existing Decode path.
+
+Stock vLLM 0.33 and LMCache 0.5.8 do not provide an externally safe published
+dormant/adopt/abort API. The isolated previous proof used fixed lab holds
+and files; neither is used by this runtime. A production engine hook must
+expose scheduler-owned lifecycle commands and actual rank results through
+private authenticated local IPC or the managed engine process boundary.
+Only then repeat normal GPUStack API 2P1D, actual external Decode counters,
+fault controls and graceful teardown; no current production enablement.
+
+Under explicit runc, no GPU or RDMA devices and only loopback networking,
+89 targeted tests passed. The HTTP fixture exercised real Worker auth,
+client and runtime, with synthetic engine futures (no real GPU/LMCache
+read made in this run). Log SHA-256:
+`d502581aae1bd33e3e99744dc6ed78aa2687ec8309e88dff95345a5da19e3350`.
