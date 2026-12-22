@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -euo pipefail
 export HOME=/state/home PYTHONPATH=/state/install PYTHONDONTWRITEBYTECODE=1
 mkdir -m 700 "$HOME" /state/install /state/pgsock /state/appstate
