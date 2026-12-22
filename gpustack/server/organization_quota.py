@@ -20,6 +20,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    DateTime,
     MetaData,
     String,
     Table,
@@ -67,6 +68,9 @@ org_quota_dispatch_binding = Table(
     Column("terminal_digest", String(64)),
     Column("terminal_input_units", BigInteger),
     Column("terminal_output_units", BigInteger),
+    Column("terminal_cached_input_units", BigInteger),
+    Column("terminal_upstream_id", String(255)),
+    Column("terminal_recorded_at", DateTime(timezone=True)),
     CheckConstraint(
         "(terminal_digest IS NULL AND terminal_input_units IS NULL "
         "AND terminal_output_units IS NULL) OR "
@@ -76,6 +80,19 @@ org_quota_dispatch_binding = Table(
         name="ck_org_quota_full_terminal",
     ),
 )
+
+# This marker is private and intentionally outlives a moved/archived detail
+# row; normal request-id semantics on the usage table are not changed.
+org_quota_native_detail = Table(
+    "org_quota_native_detail",
+    quota_metadata,
+    Column("operation_id", String(64), primary_key=True),
+    Column("org_id", BigInteger, nullable=False),
+    Column("dispatch_attempt_id", String(32), nullable=False),
+    Column("terminal_digest", String(64), nullable=False),
+    Column("detail_id", BigInteger, nullable=False, unique=True),
+)
+
 
 MAX_UNITS = (1 << 63) - 1
 

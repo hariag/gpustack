@@ -7,7 +7,7 @@ from client data. The prototype persists no prompt, reply body or output text.
 
 from enum import Enum
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from gpustack.api.workspace_terminal_receipt import (
@@ -106,6 +106,9 @@ async def journal_workspace_chat_terminal(
                         terminal_digest=shape[0],
                         terminal_input_units=shape[1],
                         terminal_output_units=shape[2],
+                        terminal_cached_input_units=usage.cached_input_tokens or 0,
+                        terminal_upstream_id=receipt.upstream_completion_id,
+                        terminal_recorded_at=func.now(),
                     )
                     .returning(c.operation_id)
                 )
