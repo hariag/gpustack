@@ -367,6 +367,21 @@ async def proxy_request_by_model(
             note_native_usage_commit(request, identity, detail_id, response.body)
             return response
 
+    return await _proxy_standard_request(
+        request, user, endpoint, model_name, stream, body_json, form_data
+    )
+
+
+async def _proxy_standard_request(
+    request: Request,
+    user: User,
+    endpoint: str,
+    model_name: str,
+    stream: bool,
+    body_json,
+    form_data,
+):
+    """Keep the stock proxy separate from the enrolled workspace pathway."""
     async with async_session() as session:
         # The per-user access list is a USER question, and one caller is not a
         # user: the benchmark proxy is entered with a worker token, by a load
