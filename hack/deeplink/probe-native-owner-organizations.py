@@ -180,6 +180,20 @@ def run():
                     assert not ok(owner.get("/v2/model-instances", headers=as_org))[
                         "items"
                     ]
+                    # This fresh credential belongs only to this disposable test.
+                    registered_key = (isolate / "worker" / "worker_token").read_text().strip()
+                    assert registered_key
+                    with httpx.Client(
+                        base_url=BASE, timeout=4,
+                        headers={"Authorization": "Bearer " + registered_key},
+                    ) as assigned_worker:
+                        assert ok(assigned_worker.get(f"/v2/workers/{row['id']}"))["id"] == row["id"]
+                        absent_id = 2147483300  # the isolated instance list is empty
+                        assert assigned_worker.get(
+                            f"/v2/model-instances/{absent_id}/pd-execution-config"
+                        ).status_code == 404
+                    print("REAL_ASSIGNED_WORKER_TOKEN_VALID_NO_PD_MEMBER_SAFE_404", flush=True)
+
                     print(
                         "REAL_ORG_MEMBER_DOCKER_CLUSTER_AND_WORKER_READY "
                         "foreign_org_denied=true gpu_devices=0 scheduled_models=0",
