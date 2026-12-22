@@ -10,7 +10,7 @@ from gpustack.scheduler.pd_artifact_platform import worker_for_bound_engine
 from gpustack.server.pd.mode_resolver import resolve_pd_deployment
 from gpustack.server.pd.operator_catalog import append_private_role_row, parse_operator_policy
 from gpustack.server.pd.operator_engine_facts import (
-    AuthorizedScope, OperatorEngineFacts, WORKER_CAPABILITY,
+    AuthorizedScope, OperatorEngineFacts, WORKER_CAPABILITY, worker_claim,
 )
 
 
@@ -69,6 +69,13 @@ def resolve(registry, proposed=draft, expected_scope=scope, now=10, selected=wor
 
 baseline, ordinary = resolve(OperatorEngineFacts())
 assert not baseline
+assert not resolve(policy)[0]  # A generic Worker marker cannot opt into arbitrary artifacts.
+facts = [policy.lookup(scope, role, image, "linux/amd64", now=10) for role in actions]
+assert facts[0].approval_digest != facts[1].approval_digest
+features = worker.status.pd_execution_features
+features.append(worker_claim(facts[0].approval_digest))
+assert [match.role for match in resolve(policy)[0]] == ["prefill"]
+features.append(worker_claim(facts[1].approval_digest))
 matches, ok = resolve(policy)
 assert len(matches) == 2 and ok.plan is not None, [x.code for x in ok.reasons]
 for role in actions:
@@ -77,7 +84,9 @@ for role in actions:
     assert resolved.artifact.manifest_digest == digest("a")
     assert resolved.artifact.operator_config_digest == digest("b")
     assert resolved.artifact.dependencies["nixl"] == "1.5.0"
-    assert worker_for_bound_engine(worker, resolved) is worker
+    assert resolved.artifact.operator_approval_digest in {fact.approval_digest for fact in facts}
+    assert worker_for_bound_engine(worker, resolved, now=10) is worker
+    assert worker_for_bound_engine(worker, resolved, now=90) is None
 assert not any(r.code in {"version_unconfirmed","connector_dependency_unconfirmed"}
                and r.role in actions for r in ok.reasons)
 
@@ -97,6 +106,12 @@ for scope_, image_, now_ in (
 for override in ({"env":{"PYTHONPATH":"/unexpected"}}, {"run_command":"other-entrypoint"}):
     assert not resolve(policy, draft.model_copy(update=override))[0]
 
+# A live Worker can withdraw one exact role without keeping authorization through its marker.
+features.remove(worker_claim(facts[1].approval_digest))
+assert worker_for_bound_engine(worker, ok.plan.roles["prefill"], now=10) is worker
+assert worker_for_bound_engine(worker, ok.plan.roles["decode"], now=10) is None
+assert [match.role for match in resolve(policy)[0]] == ["prefill"]
+
 # HTTP degrees of freedom don't grant evidence, and markerless Workers cannot be added.
 worker.status.pd_execution_features.remove(WORKER_CAPABILITY)
 assert not resolve(policy)[0]
@@ -105,6 +120,8 @@ assert all(worker_for_bound_engine(worker, ok.plan.roles[role]) is None for role
 ordinary_artifact = PDImageArtifact(image_name=image).model_dump()
 assert "operator_receipt_digest" not in ordinary_artifact
 assert "operator_config_digest" not in ordinary_artifact
+assert "operator_approval_digest" not in ordinary_artifact
+assert "operator_valid_until" not in ordinary_artifact
 for bad in (b'{"schema_version":1,"schema_version":1,"engines":[]}',
             b'{"schema_version":1,"engines":[],"public_override":true}'):
     try:

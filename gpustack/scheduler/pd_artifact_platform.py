@@ -1,5 +1,6 @@
 """Check PD role platform and Worker execution capabilities."""
 
+from time import time
 from typing import List, Optional, Tuple
 
 from gpustack.schemas.models import RoleNameEnum, find_role
@@ -9,7 +10,7 @@ from gpustack.schemas.workers import (
     PD_FROZEN_BACKEND_FAMILY,
     Worker,
 )
-from gpustack.server.pd.operator_engine_facts import WORKER_CAPABILITY
+from gpustack.server.pd.operator_engine_facts import worker_claims_approval
 from gpustack.utils.gpu import copy_worker_with_gpu_devices
 from gpustack.utils.motor_kv_conductor import KV_CONDUCTOR_PLATFORM, kv_conductor_host
 from gpustack.utils.platform import normalize_architecture
@@ -73,7 +74,9 @@ def worker_matches_kv_conductor(model, worker: Worker) -> bool:
     return not configured or PD_CONFIGURED_KV_CONDUCTOR in features
 
 
-def worker_for_bound_engine(worker: Worker, engine: PDResolvedRole) -> Optional[Worker]:
+def worker_for_bound_engine(
+    worker: Worker, engine: PDResolvedRole, *, now: Optional[int] = None
+) -> Optional[Worker]:
     """Keep only devices compatible with the pinned image on a capable Worker."""
     status = getattr(worker, "status", None)
     if PD_FROZEN_BACKEND_FAMILY not in (
@@ -81,9 +84,16 @@ def worker_for_bound_engine(worker: Worker, engine: PDResolvedRole) -> Optional[
     ):
         return None
     artifact = engine.artifact
-    if artifact and (artifact.operator_receipt_digest or artifact.operator_config_digest):
+    if artifact and any((
+        artifact.operator_receipt_digest, artifact.operator_config_digest,
+        artifact.operator_approval_digest, artifact.operator_valid_until,
+    )):
+        clock = int(time()) if now is None else now
         if (
-            WORKER_CAPABILITY not in (getattr(status, 'pd_execution_features', None) or ())
+            not worker_claims_approval(
+                getattr(status, "pd_execution_features", None), artifact.operator_approval_digest
+            )
+            or not artifact.operator_valid_until or clock >= artifact.operator_valid_until
             or not artifact.operator_receipt_digest
             or not artifact.operator_config_digest
             or not artifact.manifest_digest

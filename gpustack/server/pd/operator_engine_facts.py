@@ -82,6 +82,13 @@ class EngineFacts:
     def identity(self):
         return self.scope, self.role, self.immutable_image, self.platform
 
+    @property
+    def approval_digest(self) -> str:
+        """Bind scope, role, exact artifact, CUDA/deps, evidence and lifetime."""
+        doc = {**asdict(self), "dependencies": sorted(self.dependencies)}
+        canonical = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+        return "sha256:" + hashlib.sha256(canonical).hexdigest()
+
     def assert_runtime_image(self, *, manifest_digest: str, config_digest: str) -> None:
         if manifest_digest != self.manifest_digest or config_digest != self.config_digest:
             raise ValueError("runtime image differs from approved PD facts")
@@ -128,3 +135,16 @@ class OperatorEngineFacts:
         }
         content = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
         return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def worker_claim(digest: str) -> str:
+    """One feature on the authenticated Worker's existing status channel."""
+    if not isinstance(digest, str) or not re.fullmatch(_DIGEST, digest):
+        raise ValueError("invalid Worker operator approval digest")
+    return f"{WORKER_CAPABILITY}:{digest}"
+
+
+def worker_claims_approval(features, digest):
+    if not isinstance(digest, str) or not re.fullmatch(_DIGEST, digest):
+        return False
+    return WORKER_CAPABILITY in (features or ()) and worker_claim(digest) in (features or ())

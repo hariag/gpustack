@@ -18,7 +18,7 @@ from gpustack.server.pd.operator_engine_facts import (
     AuthorizedScope,
     EngineFacts,
     OperatorEngineFacts,
-    WORKER_CAPABILITY,
+    worker_claims_approval,
 )
 
 
@@ -33,6 +33,8 @@ class _OperatorCatalogRow(Runner):
     image_manifest_digest: str
     operator_receipt_digest: str
     operator_config_digest: str
+    operator_approval_digest: str
+    operator_valid_until: int
 
 
 def _pairs(pairs):
@@ -110,13 +112,16 @@ def active_operator_facts():
         return OperatorEngineFacts()
 
 
-def _candidate_supports(worker, platform, scope):
+def _candidate_supports(worker, fact):
     status = worker.status
+    scope = fact.scope
     return (
         worker.cluster_id == scope.cluster_id
         and worker.owner_principal_id == scope.principal_id
-        and WORKER_CAPABILITY in (getattr(status, "pd_execution_features", None) or ())
-        and worker_matches_artifact_platform(worker, platform)
+        and worker_claims_approval(
+            getattr(status, "pd_execution_features", None), fact.approval_digest
+        )
+        and worker_matches_artifact_platform(worker, fact.platform)
         and any(
             (d.vendor or "").lower() == "nvidia" and (d.type or "").lower() == "cuda"
             for d in (getattr(status, "gpu_devices", None) or ())
@@ -143,7 +148,7 @@ def append_private_role_row(
     candidates = []
     for platform in ("linux/amd64", "linux/arm64"):
         fact = registry.lookup(scope, role.name, target, platform, now=now)
-        if fact is not None and any(_candidate_supports(w, platform, scope) for w in eligible_workers):
+        if fact is not None and any(_candidate_supports(w, fact) for w in eligible_workers):
             candidates.append(fact)
     if len(candidates) != 1:
         return existing, None
@@ -158,5 +163,7 @@ def append_private_role_row(
         image_manifest_digest=fact.manifest_digest,
         operator_receipt_digest=fact.probe_receipt_digest,
         operator_config_digest=fact.config_digest,
+        operator_approval_digest=fact.approval_digest,
+        operator_valid_until=fact.valid_until,
     )
     return [*existing, row], fact

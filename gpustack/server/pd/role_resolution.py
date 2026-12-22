@@ -204,6 +204,8 @@ def _artifact(runner: Runner) -> PDImageArtifact:
         manifest_digest=getattr(runner, 'image_manifest_digest', None),
         operator_receipt_digest=getattr(runner, 'operator_receipt_digest', None),
         operator_config_digest=getattr(runner, 'operator_config_digest', None),
+        operator_approval_digest=getattr(runner, 'operator_approval_digest', None),
+        operator_valid_until=getattr(runner, 'operator_valid_until', None),
         index_digest=getattr(runner, 'image_index_digest', None),
         dependencies=runner.dependencies or {},
         dependency_probe=(
