@@ -112,3 +112,37 @@ def test_narrow_json_body_without_dispatch(app_and_cell, changes, code):
             headers={"content-type": "application/json"},
         )
         assert response.status_code == code
+
+
+@pytest.mark.parametrize(
+    "actor_headers",
+    [
+        [],
+        [("x-gpustack-workspace-actor", "8")],
+        [("x-gpustack-workspace-actor", "07")],
+        [("x-gpustack-workspace-actor", "7"), ("x-gpustack-workspace-actor", "7")],
+    ],
+)
+def test_actor_mismatch_stops_before_org_resolution(app_and_cell, actor_headers):
+    import asyncio
+
+    from gpustack.api.exceptions import ForbiddenException
+
+    app, _ = app_and_cell
+    actor = SimpleNamespace(id=7)
+    request = Request(
+        {
+            "type": "http",
+            "app": app,
+            "headers": [(b"x-gpustack-workspace-contract", b"native-review-2")]
+            + [(k.encode(), v.encode()) for k, v in actor_headers],
+        }
+    )
+    request.state.user = actor
+
+    class NoQueries:
+        def __getattr__(self, name):
+            raise AssertionError("Unexpected access before actor match")
+
+    with pytest.raises(ForbiddenException):
+        asyncio.run(ingress._actor(request, actor, NoQueries()))

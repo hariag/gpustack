@@ -31,7 +31,8 @@ from gpustack.server.workspace_native_execution import NativeWorkspaceExecution
 
 PREFIX = "/internal/workspace-protected/v1"
 CONTRACT_HEADER = "x-gpustack-workspace-contract"
-CONTRACT = "native-review-1"
+CONTRACT = "native-review-2"
+EXPECTED_ACTOR_HEADER = "x-gpustack-workspace-actor"
 _NO_STORE = {"Cache-Control": "no-store", CONTRACT_HEADER: CONTRACT}
 _MAX_BODY = 32 * 1024
 
@@ -120,6 +121,12 @@ async def _actor(request: Request, user: User, session) -> None:
     if (
         request.headers.getlist(CONTRACT_HEADER) != [CONTRACT]
         or request.headers.get("sec-fetch-site") not in (None, "same-origin")
+        # Consistency only: the actual identity always comes from the standard
+        # login dependency. Reject before catalog or model I/O if the browser's
+        # captured actor no longer agrees with the current JWT.
+        or type(user.id) is not int
+        or not 0 < user.id <= 2**31 - 1
+        or request.headers.getlist(EXPECTED_ACTOR_HEADER) != [str(user.id)]
         or getattr(request.state, "user", None) is not user
         or getattr(request.state, "api_key", None) is not None
         or "authorization" in request.headers

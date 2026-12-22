@@ -12,10 +12,12 @@ rewrite or forward these URLs into ordinary endpoints. Until the actual
 Server/Worker assembly is independently verified, do not enable the UI.
 
 - GET `/internal/workspace-protected/v1/models`, marker
-  `X-GPUStack-Workspace-Contract: native-review-1`.
+  `X-GPUStack-Workspace-Contract: native-review-2`.
 - POST `/internal/workspace-protected/v1/chat/completions`, same marker and
   `Content-Type: application/json`. Both require an ordinary cookie login and
-  one explicit `X-Organization-Id`. API keys, Basic/Bearer and Personal are
+  one explicit `X-Organization-Id`, and one canonical decimal
+  `X-GPUStack-Workspace-Actor` that must equal the verified cookie actor.
+  This is a consistency condition, not an authentication credential. API keys, Basic/Bearer and Personal are
   unsupported. Response uses the native OpenAI-shaped results. Use
   `credentials: same-origin`, `redirect: error`, `cache: no-store`; refuse
   unexpected success headers.
@@ -45,7 +47,8 @@ A Owner, explicit platform Admin, and B; discover actual enrolled model only.
 Call one Qwen request and read back exactly one native PG usage row scoped to
 the consumer. Remove ACL or membership with the same session, withdraw
 execution policy, drop the socket, use a wrong route and repeat as Personal,
-missing/doubled scope, invalid API key and on a default-off/wrong gateway
+missing/doubled scope, invalid API key, changed/missing/duplicated expected actor (including two
+authorized users in one organization), and on a default-off/wrong gateway
 Server: verify none performs ordinary or protected dispatch. Confirm ordinary
 and legacy aliases cannot invoke the reserved model, policy withdrawal does
 not lift that reservation, and unrelated permitted ordinary traffic is
