@@ -238,6 +238,8 @@ async def _request_to_worker(
     headers: Optional[Dict[str, str]] = None,
     timeout: Optional[aiohttp.ClientTimeout] = None,
     raise_on_error: bool = True,
+    *,
+    exact_http_response: bool = False,
 ):
     """
     Async context manager for worker requests. Yields resp and auto-closes on exit.
@@ -250,7 +252,7 @@ async def _request_to_worker(
     params = _convert_params(params)
 
     proxy_address = worker.get_proxy_address()
-    use_env_proxy = use_proxy_env_for_url(url)
+    use_env_proxy = not exact_http_response and use_proxy_env_for_url(url)
     client = (
         proxy_client if use_env_proxy and proxy_address is None else no_proxy_client
     )
@@ -279,6 +281,10 @@ async def _request_to_worker(
                 headers=req_headers,
                 timeout=timeout,
                 proxy=proxy_address,
+                **(
+                    {"allow_redirects": False, "auto_decompress": False}
+                    if exact_http_response else {}
+                ),
             )
             set_http_status(span, resp.status, client=True)
             if resp.status >= 400 and raise_on_error:
@@ -336,6 +342,55 @@ async def request_to_worker(
     ) as resp:
         body = await resp.read()
         return resp, body if body else None
+
+
+class UnusableWorkerTerminal(aiohttp.ClientError):
+    """The worker did not produce a complete, bounded terminal HTTP body."""
+
+
+async def read_worker_terminal_json(
+    *, worker: Worker, data: bytes, headers: Dict[str, str],
+    timeout: aiohttp.ClientTimeout, no_proxy_client: aiohttp.ClientSession,
+    max_response_bytes: int,
+) -> Tuple[str, bytes]:
+    """Strict opt-in direct worker chat transport; existing callers unchanged.
+
+    Binding and org policy belong to the caller. This returns only a bounded
+    200 JSON response from the original connection. It does not authenticate
+    a remote server (the native worker HTTP path uses a trusted network).
+    """
+    if type(max_response_bytes) is not int or max_response_bytes < 1:
+        raise ValueError("positive response budget required")
+    if worker.get_proxy_address() is not None or no_proxy_client.trust_env:
+        raise UnusableWorkerTerminal("terminal HTTP requires the trusted direct client")
+    async with _request_to_worker(
+        worker=worker, method="POST", path="v1/chat/completions",
+        no_proxy_client=no_proxy_client, data=data, headers=headers,
+        timeout=timeout, raise_on_error=False, exact_http_response=True,
+    ) as resp:
+        content_type = resp.headers.get("Content-Type", "")
+        encoding = resp.headers.get("Content-Encoding", "identity").lower()
+        if (
+            resp.status != 200
+            or content_type.partition(";")[0].strip().lower() != "application/json"
+            or encoding != "identity"
+            or len(resp.headers.getall("Content-Type", [])) != 1
+            or len(resp.headers.getall("Content-Encoding", [])) > 1
+        ):
+            raise UnusableWorkerTerminal("unexpected terminal HTTP metadata")
+        length = resp.content_length
+        if length is None and resp.headers.get("Transfer-Encoding", "").lower() != "chunked":
+            raise UnusableWorkerTerminal("unframed terminal HTTP body")
+        if length is not None and not 0 < length <= max_response_bytes:
+            raise UnusableWorkerTerminal("invalid terminal response length")
+        body = bytearray()
+        async for chunk in resp.content.iter_chunked(min(8192, max_response_bytes)):
+            if len(body) + len(chunk) > max_response_bytes:
+                raise UnusableWorkerTerminal("terminal response exceeds its byte budget")
+            body.extend(chunk)
+        if not body or (length is not None and len(body) != length):
+            raise UnusableWorkerTerminal("incomplete terminal response")
+        return content_type, bytes(body)
 
 
 def _process_stream_line(line_bytes: bytes) -> str:
