@@ -1,5 +1,7 @@
 """Daemon readback gate for a separately authorized, opt-in native role."""
 
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass
 
