@@ -4,6 +4,7 @@ An opened permit is not network I/O, and this journal does not authenticate
 transport. Never expose the recorder as an RPC or accept identities derived
 from client data. The prototype persists no prompt, reply body or output text.
 """
+
 from enum import Enum
 
 from sqlalchemy import select, update
@@ -51,14 +52,21 @@ def _admitted(attempt, bound, admission, enabled):
 async def _load(session, predicates):
     c = org_quota_dispatch_binding.c
     row = await session.execute(
-        select(c.terminal_digest, c.terminal_input_units, c.terminal_output_units)
-        .where(*predicates)
+        select(
+            c.terminal_digest, c.terminal_input_units, c.terminal_output_units
+        ).where(*predicates)
     )
     return row.one_or_none()
 
 
 async def journal_workspace_chat_terminal(
-    *, attempt, bound, admission, reply, open_session, enabled=False,
+    *,
+    attempt,
+    bound,
+    admission,
+    reply,
+    open_session,
+    enabled=False,
 ):
     """Validate a completed reply and durably accept only the first exact proof.
 
@@ -73,11 +81,17 @@ async def journal_workspace_chat_terminal(
     if type(reply) is not ObservedWorkerReply or not _matches(req, attempt, bound):
         return TerminalJournalOutcome.CONFLICT
     terminal = validate_workspace_terminal(attempt, reply, enabled=True)
-    if terminal.status is not PilotTerminalStatus.WORKER_COMPLETED or terminal.receipt is None:
+    if (
+        terminal.status is not PilotTerminalStatus.WORKER_COMPLETED
+        or terminal.receipt is None
+    ):
         return TerminalJournalOutcome.CONFLICT
     receipt = terminal.receipt
     usage = receipt.usage
-    if usage.input_tokens != bound.input_tokens or usage.output_tokens > bound.max_output_tokens:
+    if (
+        usage.input_tokens != bound.input_tokens
+        or usage.output_tokens > bound.max_output_tokens
+    ):
         return TerminalJournalOutcome.CONFLICT
     shape = (receipt.response_sha256, usage.input_tokens, usage.output_tokens)
     predicates = opened_binding_predicate(req, attempt, bound)
@@ -110,7 +124,12 @@ async def journal_workspace_chat_terminal(
 
 
 async def settle_workspace_chat_quota(
-    *, attempt, bound, admission, open_session, enabled=False,
+    *,
+    attempt,
+    bound,
+    admission,
+    open_session,
+    enabled=False,
 ):
     """Reconcile from the durable journal alone; no recreated reply is accepted.
 

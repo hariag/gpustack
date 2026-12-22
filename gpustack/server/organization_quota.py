@@ -166,7 +166,10 @@ async def reserve_organization_quota(
         )
     ).one_or_none()
     if existing is not None:
-        if existing.period != request.period or existing.reserved_units != request.units:
+        if (
+            existing.period != request.period
+            or existing.reserved_units != request.units
+        ):
             return QuotaOutcome.CONFLICT
         return QuotaOutcome.REPLAY
 

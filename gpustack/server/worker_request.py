@@ -283,7 +283,8 @@ async def _request_to_worker(
                 proxy=proxy_address,
                 **(
                     {"allow_redirects": False, "auto_decompress": False}
-                    if exact_http_response else {}
+                    if exact_http_response
+                    else {}
                 ),
             )
             set_http_status(span, resp.status, client=True)
@@ -349,8 +350,12 @@ class UnusableWorkerTerminal(aiohttp.ClientError):
 
 
 async def read_worker_terminal_json(
-    *, worker: Worker, data: bytes, headers: Dict[str, str],
-    timeout: aiohttp.ClientTimeout, no_proxy_client: aiohttp.ClientSession,
+    *,
+    worker: Worker,
+    data: bytes,
+    headers: Dict[str, str],
+    timeout: aiohttp.ClientTimeout,
+    no_proxy_client: aiohttp.ClientSession,
     max_response_bytes: int,
 ) -> Tuple[str, bytes]:
     """Strict opt-in direct worker chat transport; existing callers unchanged.
@@ -364,9 +369,15 @@ async def read_worker_terminal_json(
     if worker.get_proxy_address() is not None or no_proxy_client.trust_env:
         raise UnusableWorkerTerminal("terminal HTTP requires the trusted direct client")
     async with _request_to_worker(
-        worker=worker, method="POST", path="v1/chat/completions",
-        no_proxy_client=no_proxy_client, data=data, headers=headers,
-        timeout=timeout, raise_on_error=False, exact_http_response=True,
+        worker=worker,
+        method="POST",
+        path="v1/chat/completions",
+        no_proxy_client=no_proxy_client,
+        data=data,
+        headers=headers,
+        timeout=timeout,
+        raise_on_error=False,
+        exact_http_response=True,
     ) as resp:
         content_type = resp.headers.get("Content-Type", "")
         encoding = resp.headers.get("Content-Encoding", "identity").lower()
@@ -379,14 +390,19 @@ async def read_worker_terminal_json(
         ):
             raise UnusableWorkerTerminal("unexpected terminal HTTP metadata")
         length = resp.content_length
-        if length is None and resp.headers.get("Transfer-Encoding", "").lower() != "chunked":
+        if (
+            length is None
+            and resp.headers.get("Transfer-Encoding", "").lower() != "chunked"
+        ):
             raise UnusableWorkerTerminal("unframed terminal HTTP body")
         if length is not None and not 0 < length <= max_response_bytes:
             raise UnusableWorkerTerminal("invalid terminal response length")
         body = bytearray()
         async for chunk in resp.content.iter_chunked(min(8192, max_response_bytes)):
             if len(body) + len(chunk) > max_response_bytes:
-                raise UnusableWorkerTerminal("terminal response exceeds its byte budget")
+                raise UnusableWorkerTerminal(
+                    "terminal response exceeds its byte budget"
+                )
             body.extend(chunk)
         if not body or (length is not None and len(body) != length):
             raise UnusableWorkerTerminal("incomplete terminal response")

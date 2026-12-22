@@ -4,6 +4,7 @@ The unresolved call site must supply fresh catalog rows and a server-issued
 attestation for the exact worker JSON. A DTO or a gateway access log does not
 authenticate an actor, a worker or a terminal response on its own.
 """
+
 from hashlib import sha256
 
 import aiohttp
@@ -26,8 +27,16 @@ from gpustack.server.workspace_quota_settlement import (
 
 
 async def dispatch_workspace_native_terminal(
-    *, attempt, bound, admission, worker, instance, prepared_body, open_session,
-    currently_authorized, enabled=False,
+    *,
+    attempt,
+    bound,
+    admission,
+    worker,
+    instance,
+    prepared_body,
+    open_session,
+    currently_authorized,
+    enabled=False,
 ):
     """Open exactly once, perform the native worker request and journal receipt.
 
@@ -63,8 +72,11 @@ async def dispatch_workspace_native_terminal(
         return TerminalJournalOutcome.CONFLICT
 
     op = dict(
-        attempt=attempt, bound=bound, admission=admission,
-        open_session=open_session, enabled=True,
+        attempt=attempt,
+        bound=bound,
+        admission=admission,
+        open_session=open_session,
+        enabled=True,
     )
     if not await open_bound_dispatch(**op, currently_authorized=currently_authorized):
         return TerminalJournalOutcome.NO_OPEN_BINDING
@@ -87,7 +99,13 @@ async def dispatch_workspace_native_terminal(
     except (aiohttp.ClientError, TimeoutError):
         return TerminalJournalOutcome.CONFLICT
     return await journal_workspace_chat_terminal(
-        **op, reply=ObservedWorkerReply(
-            attempt.attempt_id, target, True, 200, content_type, body,
+        **op,
+        reply=ObservedWorkerReply(
+            attempt.attempt_id,
+            target,
+            True,
+            200,
+            content_type,
+            body,
         ),
     )

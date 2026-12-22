@@ -65,6 +65,13 @@ class WorkspaceQuotaAdmission:
 _EPOCH = date(1970, 1, 1)
 
 
+def _matches_rendered_prompt(prompt: str, bound: EnforcedChatTokenBound) -> bool:
+    try:
+        return sha256(prompt.encode("utf-8")).digest() == bound.prompt_digest
+    except UnicodeError:
+        return False
+
+
 async def admit_workspace_chat_quota(
     *,
     enabled: bool = False,
@@ -98,7 +105,10 @@ async def admit_workspace_chat_quota(
         or type(bound.prompt_digest) is not bytes
         or (
             bound.worker_payload_digest is not None
-            and (type(bound.worker_payload_digest) is not bytes or len(bound.worker_payload_digest) != 32)
+            and (
+                type(bound.worker_payload_digest) is not bytes
+                or len(bound.worker_payload_digest) != 32
+            )
         )
         or type(bound.input_tokens) is not int
         or type(bound.max_output_tokens) is not int
@@ -109,10 +119,7 @@ async def admit_workspace_chat_quota(
         or not isfinite(timeout_seconds)
     ):
         return unavailable
-    try:
-        if sha256(prompt.encode("utf-8")).digest() != bound.prompt_digest:
-            return unavailable
-    except UnicodeError:
+    if not _matches_rendered_prompt(prompt, bound):
         return unavailable
 
     decision = attempt.target.active_target.decision
@@ -155,12 +162,13 @@ async def admit_workspace_chat_quota(
                         await bind_reserved_attempt(session, request, attempt, bound)
                     check_live()
             check_live()
-            if outcome is QuotaOutcome.EXHAUSTED:
-                return WorkspaceQuotaAdmission(WorkspaceQuotaStatus.EXHAUSTED)
-            if outcome is QuotaOutcome.REPLAY:
-                return WorkspaceQuotaAdmission(WorkspaceQuotaStatus.REPLAY)
             if outcome is not QuotaOutcome.RESERVED:
-                return unavailable
+                return WorkspaceQuotaAdmission(
+                    {
+                        QuotaOutcome.EXHAUSTED: WorkspaceQuotaStatus.EXHAUSTED,
+                        QuotaOutcome.REPLAY: WorkspaceQuotaStatus.REPLAY,
+                    }.get(outcome, WorkspaceQuotaStatus.UNAVAILABLE),
+                )
             authorized = await currently_authorized(attempt)
             check_live()
             if authorized is not True:
@@ -168,5 +176,5 @@ async def admit_workspace_chat_quota(
                 # later trusted recovery can prove the operation never started.
                 return WorkspaceQuotaAdmission(WorkspaceQuotaStatus.DENIED)
             return WorkspaceQuotaAdmission(WorkspaceQuotaStatus.ADMITTED, request)
-    except (TimeoutError, SQLAlchemyError, OSError, ValueError, OverflowError):
+    except (SQLAlchemyError, OSError, ValueError, OverflowError):
         return unavailable
