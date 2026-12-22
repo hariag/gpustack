@@ -102,3 +102,15 @@ class BW150RolePorts(BaseModel):
         if len({self.api, self.nixl, self.lmcache, self.lmcache_http}) != 4:
             raise ValueError("BW150 role ports must be distinct")
         return self
+
+
+class BW150RoleStart(BaseModel):
+    """Private inputs for one role from a committed scheduler placement."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_id: PositiveInt
+    revision_id: PositiveInt
+    execution_id: Annotated[str, Field(min_length=1)]
+    model_instance_id: PositiveInt
+    role_binding: BW150BoundRole
+    ports: BW150RolePorts
