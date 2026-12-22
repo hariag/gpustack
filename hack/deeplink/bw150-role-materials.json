@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "evidence_scope": "historical-hardware-fixture-static-recheck",
+  "deployable": false,
+  "transport": "nixl-ucx-tcp-cpu",
+  "engine": "vllm-0.33.0",
+  "wire_contract": {
+    "dtype": "float16",
+    "layout": "LBNHC",
+    "block_size": 16,
+    "attention": "TRITON_ATTN",
+    "hma_enabled": false,
+    "apc_enabled": false,
+    "kv_load_failure_policy": "fail"
+  },
+  "roles": {
+    "prefill": {
+      "vendor": "hygon",
+      "accelerator": "BW150",
+      "runtime": "DTK26.10/HIP7.2",
+      "local_config_sha256": "b39d661894e077161ddecb3b1adef672154af801696758924321c78999863630",
+      "locally_recorded_registry_manifest_sha256": "105f64ba3609ba3638ec7d45d97c95f6a84fdb2b117baf9ca9ee62f076745b9f",
+      "registry_child_verified_now": false,
+      "registry_status": "anonymous HEAD 401",
+      "ucx": "1.23.0",
+      "nixl": "1.5.0",
+      "files": {
+        "build/official.tar.gz": "e86886141fe46cad8dbee55adc87adfe9d7e7056af7a745f2f653d1dd150da1a",
+        "build/ucx-1.23.0.tar.gz": "a4e354935de55083a7c52a81ee245bd439af96d216362dbf9c996970fc2230ce",
+        "build/build-cpu-wheel-on-ucx123.sh": "3974e35784832a4e811d1533770f82898cc386564926dd95719ba95728b7a3de",
+        "build/rebuild-mt-ucx.sh": "e758365b747c90e77e02855e62272532f4c8945799474820e989860412dbcc02",
+        "wheels/nixl_rocm-1.5.0-cp312-cp312-linux_x86_64.whl": "ecb760ac19091ee59db3feb9bb7b97b8f33d21cd21d93a759b53294d023b3b6d",
+        "runtime/.nixl_rocm.mesonpy.libs/libnixl.so": "f8c8ea1e71e06fcae3cf3c2c0990450bc34178a7be08472947c3c5c12075efc6",
+        "ucx/lib/libucp.so.0.0.0": "c631469b8b4e75b9d54f3c316240037fd089ad3130f4c9aecfb6bac334b09ba9",
+        "ucx/lib/libucs.so.0.0.0": "e519a84c4397b2159f4b9753e0249c737331eae360cee7a5ad00c01c5aa5b323",
+        "ucx/lib/libuct.so.0.0.0": "d09e83bb81d4048a68039c3c1ed11e504b173100d19e940865920d7c6e31f3ed"
+      }
+    },
+    "decode": {
+      "vendor": "nvidia",
+      "accelerator": "RTX PRO 6000D",
+      "runtime": "CUDA13.0",
+      "local_config_sha256": "3170fb6a8cfaa14c7d6fa23855d66c5adc4800dbceb88f7a7205a3a826a07049",
+      "locally_recorded_registry_manifest_sha256": null,
+      "registry_child_verified_now": false,
+      "registry_status": "local alias/config ID only",
+      "ucx": "1.24.0",
+      "files": {
+        "build/nixl.tar.gz": "e86886141fe46cad8dbee55adc87adfe9d7e7056af7a745f2f653d1dd150da1a",
+        "build/ucx.tar.gz": "3444502c4b4397391d80a4509e5470e52f8fcda5f628c5d0469e6f42ca758271",
+        "build/nixl-build4.sh": "9e3e2e5c1ccb11c5117fd8fd740eb5c6ce33455d27ca63d314f80c8a6a1ce2b6",
+        "wheels/vllm-0.33.0-cp38-abi3-manylinux_2_28_x86_64.whl": "4b6bdec4ab269990bf70d45a3c1e94c3760a27064513760193b26d6f0da883aa",
+        "runtime/lib/libnixl.so": "26cbcc468895f9ea3cd0b76d79533cac31ffea6b0940a7de452d6e8ed87483fb",
+        "ucx/lib/libucp.so.0.0.0": "add7f4b5ea6fc4598646eb4f279b35f285f01c50d5163acc1c3f64db7145669e",
+        "ucx/lib/libuct.so.0.0.0": "c79638b7b3161c05cd76441de5d5876094b2ebab2f3f784c98023c34ecfa1201",
+        "ucx/lib/libucs.so.0.0.0": "d8d465c62e2c14b35445eaecc26edfe6aa6f6b3fe3ebf54d055896c11f95e1ce"
+      }
+    }
+  }
+}
