@@ -462,6 +462,7 @@ class Config(WorkerConfig, BaseSettings):
 
     # Review only: opt-in atomic organization bootstrap (PostgreSQL).
     organization_initial_owner_review: bool = False
+    organization_token_quota_review: bool = False
 
     server_id: Optional[str] = None
 
