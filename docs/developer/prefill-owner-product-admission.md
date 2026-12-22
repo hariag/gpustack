@@ -151,3 +151,58 @@ Under explicit runc, no GPU or RDMA devices and only loopback networking,
 client and runtime, with synthetic engine futures (no real GPU/LMCache
 read made in this run). Log SHA-256:
 `d502581aae1bd33e3e99744dc6ed78aa2687ec8309e88dff95345a5da19e3350`.
+
+## Locked vLLM / LMCache connector extension
+
+The supported source set for this experiment is
+[vLLM v0.33.0 commit 4ba787e](https://github.com/vllm-project/vllm/tree/4ba787ec9959e566d3b587a796dff07673324da5)
+(the tag object SHA is `3a4d82f5...`) and
+[LMCache v0.5.8 commit 651617e](https://github.com/LMCache/LMCache/tree/651617efcd556edf27387b646997869a2805fad2).
+The extension uses vLLM's ordinary `AsyncLLM.add_request` and reads the
+native `RequestOutputCollector.request_id` assigned by vLLM; it does not
+equate an OpenAI request ID, alias, or header with native ownership. The
+private generated alias is only an abort handle during partial submission.
+Stock `pause_generation` is engine-wide, not per-request admission.
+
+The trusted Worker-managed extension must install the same bound control
+in the appropriate participating processes before loading the connector.
+`register_local_connector(control, binding)` registers `GPUStackNativeOwnerV1`
+via the standard vLLM connector factory; an explicit private managed
+profile may select it as the LMCache component next to NIXL and create
+`VLLM033Owner` with the real local `AsyncLLM`. Use the same versioned
+daemon owner fence from the earlier real-device experiment. This file is
+not a stock deployment recipe.
+
+- Reserve uses private admission capability and exact token IDs. Lookup
+  and locks use the actual scheduler-assigned ID. The connector holds
+  that lookup until private claim, never substitutes a second lookup,
+  and does not schedule a fenced late submission.
+- The Worker reads the actual successful original device future and
+  fences/stitches every exact rank to the same request. Unclaimed native
+  pin locks are explicitly released on cancellation using the captured
+  native lookup kwargs. Engine abort alone is not cleanup proof.
+- The retained collector's transfer metadata must name the same native
+  Prefill ID; the independent existing P/D transport still validates
+  the opaque handle and completes before real Decode.
+
+The supplied `LocalEngineControl` is a trusted in-process contract
+implementation. Stock AsyncLLM launches the engine core in a different
+process, and rank executors do not share Python state. Before a real
+managed experiment, a deployment-owned authenticated **private local
+IPC** must implement this control for those processes, including positive
+scheduler cancellation and per-rank device results. Merely setting an
+environment variable, exposing a writable file, reusing the old static lab
+gate, or registering the module in an API launcher process will not make
+it safe or functional. Do not enable it on a public Worker, infer success
+from normal output, or claim standard API 2P1D until that IPC is done and
+hardware tested. Unknown or missing installed lease capability stays off.
+
+To verify installation without launching an engine, place the checkout on
+PYTHONPATH together with the pinned vLLM/LMCache installation and run
+`python -m gpustack.native_prefill.probe_installed`. Actual image packages
+imported and registered the connector using runc, with no GPU/RDMA nodes:
+log SHA-256 `09a4e8cfd09e013ada8fdfb2372ecc1ed58936d27b79048220f5bd387c1a59d3`.
+The wider strict CPU suite passed 94 tests (log SHA-256
+`53dc9e44d4217da7dd461833e437a0a234700cf01a4ceae065ebd0163a1673fd`),
+including fixture implementations of the exact native API and bridge.
+Neither check performs inference or actual cache transfer.
