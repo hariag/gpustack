@@ -1,0 +1,11 @@
+backend=5bd8941618bc866e8b0628a41a6e7be96d49ea8d frontend=ca336d6a7fd5b8fe563919ac7e1a50cefd3d274f
+PROTECTED_TELEMETRY_READY normal_member=yes protected_catalog=yes review_epoch_pinned_by_worker=yes
+PROTECTED_TELEMETRY_BROWSER5 http_status=200 input=15 output=5 total=20 requests=1
+PROTECTED_TELEMETRY_REAL_PG one_correct_consumer_row=yes one_attempt_and_binding=yes input_output_and_total_equal_http=yes
+workspace_launch_fence attempt=one-correlation-id pass=yes epoch_match=yes tuple_match=yes
+workspace_launch_process attempt=one-correlation-id proc_alive=yes same_start=yes listener_owned=yes
+workspace_launch_fence attempt=one-correlation-id pass=yes epoch_match=yes tuple_match=yes
+workspace_launch_process attempt=one-correlation-id proc_alive=yes same_start=yes listener_owned=yes
+BROWSER_NATIVE5_ACTUAL_HTTP status=200 requests=1
+BROWSER_NATIVE5_REAL login=yes eligible_ui_catalog=yes browser_fetch=yes not_product_button=yes input=15 output=5 total=20
+fixed64_product_button_used=no previous_503_root_cause=unknown

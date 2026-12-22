@@ -174,3 +174,41 @@ from the cleaned fixture, and another experiment's values must not be
 substituted. Stop after the single planned browser submission whatever
 the result; only report a cause if the corresponding failing stage is
 actually observed.
+
+## Completed Chromium 5-token browser-network comparison
+
+Exact backend `5bd8941618bc866e8b0628a41a6e7be96d49ea8d` and paired UI
+`hariag/gpustack-ui@ca336d6a7fd5b8fe563919ac7e1a50cefd3d274f`. A real
+Chromium session used the regular login form as the fixture Member,
+selected the authorized organization, and became eligible in the
+native protected catalog. A same-origin browser-native fetch then sent
+exactly one explicitly bounded **5-token** CPU request to the protected
+chat route. It returned HTTP 200 and a real model result. The frozen
+UI's normal fixed **64-token** Send action was not activated; the
+browser bridge did not rewrite the request.
+
+HTTP recorded **15 input, 5 output, 20 total tokens**. The isolated
+PostgreSQL audit matched the consumer, upstream response ID and the
+input/output/total individually. Exactly one native detail, reservation,
+projection marker and attempt binding existed. Both Worker launch
+observations correlated to the same verified server-generated attempt
+and showed fence pass, matching epoch and tuple, live process, same birth
+and ownership of the listener. The sanitized observation replaces the
+actual attempt UUID with one alias only after verifying all four lines
+had the same UUID.
+
+No 64-token action, second inference request or retry was performed.
+These results verify this one browser-network control, not the product
+button, ordinary Worker startup, a production gateway or the cause of
+the historical 503. No deployment flag, security predicate, or production
+configuration was changed.
+
+Source-linked capture SHA-256:
+`4d73b68d68b706fb6ed551a9046902c688be49cb7e13d66f567d2651211af74e`.
+Teardown SHA-256:
+`3fe6bbc695936865c728c65792c21537686052a39292b9a647c64a5bfa7e210a`.
+The private container, PG, Unix bridge and temporary synthetic contents
+were independently removed, including local transient credentials/result.
+Free bytes root/data: start **5143912448/8178446336**, running observed
+**5095981056/8178241536**, final **5143846912/8178446336**. The running
+sample is an observed reading, not an upper bound on peak usage.
