@@ -35,13 +35,15 @@ def _actor(instance):
     if not isinstance(instance, ModelInstancePublic):
         raise ValueError("missing authenticated model instance")
     actor = ModelInstanceLaunchIdentity.from_instance(instance)
+    managed = instance.distributed_servers
     if (
         actor is None or actor.pid <= 0 or actor.worker_id <= 0
         or instance.state != "starting" or instance.draining_since is not None
         or not isinstance(instance.pd_revision_id, int) or instance.pd_revision_id <= 0
         or not instance.group_id or not instance.spec_digest
         or instance.role not in {"prefill", "decode"}
-        or instance.gpu_type != "cuda" or instance.distributed_servers
+        or instance.gpu_type != "cuda"
+        or (managed and (managed.subordinate_workers or managed.stop_requested))
         or len(instance.gpu_indexes or ()) != 1
     ):
         raise ValueError("operator model placement is no longer active")
@@ -126,6 +128,26 @@ class OperatorWorkerAuthority:
         if _bind(registry, current(), worker, execution, int(self._clock())) != bound:
             raise ValueError("operator Worker actor changed while reading execution")
         return bound
+
+    def require_workload(self, bound: OperatorLaunch, item):
+        """Require the actual registered managed manifest authority before any create."""
+        from gpustack.schemas.models import ModelInstanceWorkload
+
+        self.revalidate(bound)
+        member = self._client.model_instances.get(
+            id=bound.actor.instance_id, use_cache=False, check_configuration=True,
+        )
+        manifest = member.distributed_servers
+        if (
+            _actor(member) != bound.actor or member.group_id != bound.group_id
+            or member.pd_revision_id != bound.revision_id or member.spec_digest != bound.spec_digest
+            or not isinstance(item, ModelInstanceWorkload)
+            or not manifest or manifest.orchestration_mode != "managed"
+            or item.worker_id != bound.actor.worker_id
+            or any(workload.worker_id != item.worker_id for workload in manifest.workloads or ())
+            or sum(workload == item for workload in manifest.workloads or ()) != 1
+        ):
+            raise ValueError("operator workload not in the current local managed manifest")
 
     def revalidate(self, bound: OperatorLaunch) -> None:
         if bound != self.bind(instance_id=bound.actor.instance_id, actor=bound.actor):

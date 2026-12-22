@@ -13,7 +13,9 @@ class OperatorNetworkGate:
     by a standard Worker endpoint.
     """
 
-    def __init__(self, network: OwnedPrivateNetwork, collection, roles):
+    def __init__(
+        self, network: OwnedPrivateNetwork, collection, roles, *, prior_verified_ids=()
+    ):
         if not isinstance(network, OwnedPrivateNetwork):
             raise ValueError("missing Worker-owned bridge")
         roles = dict(roles)
@@ -25,6 +27,7 @@ class OperatorNetworkGate:
         self._network = network
         self._collection = collection
         self._roles = roles
+        self._prior_verified_ids = frozenset(prior_verified_ids)
 
     def attach(self, component):
         role = self._roles.get(component.name)
@@ -48,7 +51,7 @@ class OperatorNetworkGate:
         )
 
     def _allowed(self, owned):
-        return {cid for component, _, cid in owned if component.name in self._roles}
+        return self._prior_verified_ids | {cid for component, _, cid in owned if component.name in self._roles}
 
     def _check_network(self, owned):
         net = self._collection.get(self._network.id)

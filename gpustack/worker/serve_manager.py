@@ -1851,9 +1851,17 @@ class ServeManager(ContainerLogPersister):
                     )
         # Runtime deletion may only be accepted. Even INACTIVE/FAILED objects
         # still reserve their identity until runtime reads confirm absence.
-        return not any(
+        absent = not any(
             self._managed_runtime_workloads(mi, allow_older_generation=True).values()
         )
+        publisher = getattr(self, "_protected_registered_publisher", None)
+        if absent and publisher is not None and hasattr(publisher, "confirm_retired"):
+            try:
+                publisher.confirm_retired(mi)
+            except Exception as exc:
+                logger.warning("Protected managed deployment retirement is pending: %s", exc)
+                return False
+        return absent
 
     def _wait_for_managed_engine_logs(self, mi: ModelInstance, observed) -> None:
         """Give existing collectors a bounded flush window before runtime deletion."""
