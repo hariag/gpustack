@@ -157,7 +157,16 @@ class CustomServer(InferenceServer):
         accelerator_free = role_takes_no_accelerator(source_model, role_name)
         isolate_router = is_isolated_catalog_router(source_model, role_name)
         tokenizer_directory = self._standalone_tokenizer_directory
-        mounts = [] if isolate_router else self._get_configured_mounts()
+        from gpustack.worker.workspace_cpu_admission import select_enrollment
+
+        protected_cpu = select_enrollment(self._config, source_model) is not None
+        mounts = (
+            []
+            if isolate_router
+            else self._get_configured_mounts(
+                allow_implicit_model_dir=not protected_cpu,
+            )
+        )
         # Only the bundled Runner is known to support the shell wrapper.
         managed_router = is_managed_router(source_model, role_name)
         launch = getattr(self, '_router_launch', None)
@@ -280,6 +289,17 @@ class CustomServer(InferenceServer):
         workload_plan = self._transform_workload_plan(
             workload_plan, accelerator_free=accelerator_free
         )
+        from gpustack.worker.workspace_cpu_admission import deploy_protected_cpu
+
+        if deploy_protected_cpu(
+            self._config,
+            source_model,
+            self._model_instance,
+            self._worker,
+            self._clientset,
+            workload_plan,
+        ):
+            return
         if isolate_router:
             runtime_env = {
                 item.name: item.value for item in workload_plan.containers[0].envs

@@ -132,6 +132,7 @@ class WorkerConfig(PredefinedConfig):
     #
     # P/D instances read the cluster default separately at deployment time.
     kv_transfer_ifname: Optional[str] = None
+    workspace_cpu_profile_path: Optional[str] = None
 
 
 class Config(WorkerConfig, BaseSettings):
