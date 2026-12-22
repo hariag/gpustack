@@ -41,6 +41,7 @@ from gpustack.schemas.principals import (
     PrincipalType,
 )
 from gpustack.server.deps import SessionDep, TenantContextDep
+from gpustack.server.organization_account_recovery import owner_recovery_required
 from gpustack.server.organization_owner_lifecycle import lock_identity_topology
 from gpustack.server.services import delete_accessible_model_cache
 
@@ -61,13 +62,16 @@ async def _lock_and_authorize_write(session, ctx, org_id: int) -> Principal:
     await lock_identity_topology(session)
     org = await _load_org(session, org_id, for_update=True)
     # Do not trust a role snapshot resolved while another writer held the lock.
-    if ctx.is_platform_admin:
-        return org
-    if ctx.current_principal_id == org_id and (
-        await _resolve_effective_org_role(session, ctx.user.id, org_id) == OrgRole.OWNER
-    ):
-        return org
-    raise ForbiddenException(message="Insufficient permission to manage members")
+    can_manage = ctx.is_platform_admin or (
+        ctx.current_principal_id == org_id
+        and await _resolve_effective_org_role(session, ctx.user.id, org_id)
+        == OrgRole.OWNER
+    )
+    if not can_manage:
+        raise ForbiddenException(message="Insufficient permission to manage members")
+    if await owner_recovery_required(session, org_id):
+        raise ConflictException(message="Organization owner recovery is required")
+    return org
 
 
 async def _load_org(session, org_id: int, *, for_update: bool = False) -> Principal:
