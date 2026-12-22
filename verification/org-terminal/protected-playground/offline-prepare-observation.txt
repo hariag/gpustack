@@ -1,0 +1,1 @@
+OFFLINE_PREPARE_CONTRACT earlier_short_and_browser_cap_both_admitted_with_fixture_15=yes same_render_and_tokenize_inputs=yes over_context_fail_closed=yes real_worker_not_executed=yes

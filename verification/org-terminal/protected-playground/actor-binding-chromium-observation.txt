@@ -1,0 +1,14 @@
+backend=249ffef9c7e4f1e400a176fb870735f7c0445e79 frontend=ca336d6a7fd5b8fe563919ac7e1a50cefd3d274f
+19 passed in 11.65s
+GET /internal/workspace-protected/v1/models "HTTP/1.1 200 OK"
+GET /internal/workspace-protected/v1/models "HTTP/1.1 200 OK"
+POST /internal/workspace-protected/v1/chat/completions "HTTP/1.1 403 Forbidden"
+POST /internal/workspace-protected/v1/chat/completions "HTTP/1.1 403 Forbidden"
+GET /internal/workspace-protected/v1/models "HTTP/1.1 403 Forbidden"
+POST /internal/workspace-protected/v1/chat/completions "HTTP/1.1 403 Forbidden"
+POST /internal/workspace-protected/v1/chat/completions "HTTP/1.1 403 Forbidden"
+POST /internal/workspace-protected/v1/chat/completions "HTTP/1.1 403 Forbidden"
+POST /internal/workspace-protected/v1/chat/completions "HTTP/1.1 403 Forbidden"
+503 ServiceUnavailable - Worker preparation unavailable (path=/v2/workspace-worker/prepare, method=POST)
+chromium_observed_private_submission=503
+joint_result=completion_not_verified receipt_not_verified
