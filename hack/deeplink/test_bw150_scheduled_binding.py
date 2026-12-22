@@ -33,10 +33,14 @@ async def setup(db, monkeypatch):
             execution_id="exec1", target_revision_id=6, running_revision_id=5
         ),
     )
-    execution = NS(disaggregation=NS(deeplink_staged_profile=profile))
+    execution = NS(
+        disaggregation=NS(deeplink_staged_profile=profile),
+        roles=[NS(name="prefill", replicas=1), NS(name="decode", replicas=1)],
+    )
     monkeypatch.setattr(
         binding, "load_pd_execution_model", AsyncMock(return_value=execution)
     )
+    worker.system_principal_id = 77
     rows = {
         i: NS(
             id=i,
@@ -67,6 +71,7 @@ async def setup(db, monkeypatch):
         decode_instance_id=10,
         reviewed_artifacts=(artifact,),
         minimum_vram_bytes=(1024, 1024),
+        expected_worker_system_principal_id=77,
         now=k["now"],
     )
     return model, rows, worker_lock, row_lock, args
@@ -120,10 +125,12 @@ async def test_resolves_only_actual_current_scheduled_pair(db, monkeypatch):
         "missing-profile",
         "missing-revision",
         "no-minimum",
+        "multi-prefill",
+        "worker-principal-changed",
     ],
 )
 async def test_invalid_current_reservations_fail_closed(db, monkeypatch, failure):
-    model, rows, _, _, args = await setup(db, monkeypatch)
+    model, rows, worker_lock, _, args = await setup(db, monkeypatch)
     row = rows[12]
 
     def same_card():
@@ -167,6 +174,12 @@ async def test_invalid_current_reservations_fail_closed(db, monkeypatch, failure
             ConflictException(message="missing"),
         ),
         "no-minimum": lambda: args.update(minimum_vram_bytes=(0, 1024)),
+        "multi-prefill": lambda: setattr(
+            binding.load_pd_execution_model.return_value.roles[0], "replicas", 2
+        ),
+        "worker-principal-changed": lambda: setattr(
+            worker_lock.return_value, "system_principal_id", 88
+        ),
     }
     mutations[failure]()
     async with AsyncSession(db) as s:

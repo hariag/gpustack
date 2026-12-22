@@ -106,6 +106,7 @@ SYSTEM_ROUTES = frozenset(
         ("GET", model_instances.get_model_instances),
         ("GET", model_instances.get_model_instance),
         ("GET", model_instances.get_pd_execution_config),
+        ("GET", model_instances.get_native_bw150_proof),
         ("GET", model_instances.get_motor_router_launch_config),
         ("POST", model_instances.create_model_instance),
         ("PUT", model_instances.update_model_instance),

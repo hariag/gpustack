@@ -2,6 +2,7 @@ from typing import Optional
 
 from gpustack.api.exceptions import raise_if_response_error
 from gpustack.schemas.model_revisions import PDExecutionConfig
+from gpustack.schemas.deeplink_local_launch import BW150ScheduledPair
 from gpustack.schemas.models import (
     ModelInstancePublic,
     ModelInstanceMemberReport,
@@ -56,6 +57,14 @@ class ModelInstanceClient(GeneratedModelInstanceClient):
         )
         raise_if_response_error(response)
         return PDExecutionConfig.model_validate(response.json())
+
+    def get_native_bw150_proof(self, id: int) -> BW150ScheduledPair:
+        """Read the private reviewed proof; this is not launch authority."""
+        response = self._client.get_httpx_client().get(
+            f"{self._url}/{id}/native-bw150-proof"
+        )
+        raise_if_response_error(response)
+        return BW150ScheduledPair.model_validate(response.json())
 
     def report_workloads(
         self,

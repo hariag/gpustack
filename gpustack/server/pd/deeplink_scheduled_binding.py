@@ -5,14 +5,10 @@ public deployment, or replace a Worker-side launch-generation fence.
 """
 
 from datetime import datetime
-from typing import Annotated
-
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt
-
 from gpustack.api.exceptions import ConflictException
 from gpustack.schemas.deeplink import DeepLinkBW150LocalPD
 from gpustack.schemas.deeplink_local_launch import (
-    BW150LocalRolePair,
+    BW150ScheduledPair,
     BW150LocalRuntimeArtifact,
 )
 from gpustack.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
@@ -26,16 +22,6 @@ from gpustack.utils.model_instance_workers import (
 )
 
 
-class BW150ScheduledPair(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    model_id: PositiveInt
-    revision_id: PositiveInt
-    execution_id: Annotated[str, Field(min_length=1)]
-    prefill_instance_id: PositiveInt
-    decode_instance_id: PositiveInt
-    pair: BW150LocalRolePair
-
-
 async def resolve_native_bw150_scheduled_pair(
     session,
     *,
@@ -46,6 +32,7 @@ async def resolve_native_bw150_scheduled_pair(
     reviewed_artifacts: tuple[BW150LocalRuntimeArtifact, ...],
     minimum_vram_bytes: tuple[int, int],
     now: datetime | None = None,
+    expected_worker_system_principal_id: int | None = None,
 ) -> BW150ScheduledPair:
     """Read Worker then member locks in the scheduler's existing lock order.
 
@@ -61,7 +48,10 @@ async def resolve_native_bw150_scheduled_pair(
     ):
         raise DeepLinkArtifactMismatch("invalid native reservation inputs")
     worker = await Worker.one_by_id(session, worker_id, for_update=True, refresh=True)
-    if worker is None:
+    if worker is None or (
+        expected_worker_system_principal_id is not None
+        and worker.system_principal_id != expected_worker_system_principal_id
+    ):
         raise DeepLinkArtifactMismatch("native reservation worker unavailable")
     rows = {}
     for identity in sorted((prefill_instance_id, decode_instance_id)):
@@ -120,6 +110,17 @@ async def resolve_native_bw150_scheduled_pair(
         raise DeepLinkArtifactMismatch(
             "native bound execution revision unavailable"
         ) from exc
+    engines = [
+        role
+        for role in execution_model.roles or []
+        if role.name in ("prefill", "decode")
+    ]
+    if (
+        len(engines) != 2
+        or {role.name for role in engines} != {"prefill", "decode"}
+        or any(role.replicas != 1 for role in engines)
+    ):
+        raise DeepLinkArtifactMismatch("native review supports exactly one P and one D")
     profile = getattr(execution_model.disaggregation, "deeplink_staged_profile", None)
     if not isinstance(profile, DeepLinkBW150LocalPD):
         raise DeepLinkArtifactMismatch("native bound execution profile unavailable")

@@ -70,6 +70,16 @@ class BW150LocalRolePair(BaseModel):
         return self
 
 
+class BW150ScheduledPair(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_id: PositiveInt
+    revision_id: PositiveInt
+    execution_id: Annotated[str, Field(min_length=1)]
+    prefill_instance_id: PositiveInt
+    decode_instance_id: PositiveInt
+    pair: BW150LocalRolePair
+
+
 Port = Annotated[int, Field(ge=1024, le=65535)]
 
 
