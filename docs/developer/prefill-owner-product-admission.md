@@ -370,3 +370,74 @@ duplicate model/image files. Only then exercise the normal signed org
 API, real two-hot/one-cold/cancel/restart scenarios and downstream KV
 metrics. This candidate is disabled unless explicitly installed and has
 not run the live model through the product ingress.
+
+## Explicit real model profile and normal API plan
+
+The trusted launcher may use `managed_vllm033_prefill` to construct the
+actual vLLM AsyncLLM frontend with the approved local model, NIXL CPU
+buffers and the pinned LMCache owner connector. It has no inference
+listener. Only the private bridge receives Worker-managed attempts.
+A separately configured isolated native API can use
+`install_native_owner_admission` after its normal HTTP clients exist.
+This is intentionally not a default server or Worker startup step and
+does not enable the external gateway path.
+
+The Decode adapter sends the trusted native NIXL handle over the normal
+Worker inference proxy using a **fresh DB-backed** Decode instance and
+Worker registration, matching tenant, model, group, spec, launch identity,
+role and the exact retained native Prefill ID. It does not accept
+inference client transport metadata or queue a replacement after a
+failed guarded request. The production API preserves its normal
+authorization, access control, cancellation and response paths.
+
+Strict-runc CPU evidence:
+- Real pinned vLLM 0.33/LMCache 0.5.8 image constructed official
+  `AsyncEngineArgs` and typed MultiConnector profile against the cached
+  model mounted read-only; no model initialized. Log SHA-256
+  `57472250c4ddd6a9fd660f4b6556045f60716677256c8c5246507a79566c49bd`.
+- The actual mainline Worker module imported with the previously cached
+  small runtime 0.2.13.post2 wheel extracted to a disposable directory.
+- 102 CPU regression tests passed, including standard Decode Worker
+  proxy, scoped placement rejection, native API guards, managed HTTP
+  and IPC. Log SHA-256
+  `20d01104a637ff3c5f893a8c323ed6e69af6108dff1c277e1f9625ca8b3e4138`.
+
+### One bounded three-GPU run, after preconditions
+
+1. Before any GPU reservation, start a disposable full native GPUStack
+   Server/Worker and DB with pinned complete dependencies. Create a true
+   isolated organization, its authorized credential and a distinct
+   denied principal through the regular management flow. Confirm real
+   model/role assignments resolve to those authorization and placement
+   rows. Do not synthesize Worker assignments or reuse production DB
+   credentials. Check that the worker profile explicitly attaches the
+   actual frontend/Worker hooks and the chosen Actor's launch generation.
+2. Reserve three confirmed idle GPUs only after coordination. Reuse the
+   locally installed `26a0b9ee...` image, pinned wheel and model via
+   read-only mounts. No pulls, image exports or model copies. Give one
+   GPU to each of P0, P1 and D; run two separate epoch-fenced owner
+   daemons + connectors. Existing idle test Worker may only be temporarily
+   paused if its all-GPU access creates a race and if normal DB confirms
+   there are no requested/ready instances or active tasks. Capture its
+   exact ID and preflight health; set a bounded cleanup trap that restores
+   the same ID, verifies both health endpoints, and checks 8-card idle after.
+   Leave any original Server/PG untouched.
+3. Set an outer 5-minute GPU test deadline only after service readiness
+   prerequisites. Warm disjoint prefixes in the controlled private
+   Prefill endpoints, then submit hot A, hot B, cold, bad receipt,
+   canceled request and denied org cases through the normal native API
+   using ordinary scoped auth. Capture same native IDs, matching rank
+   device receipts, actual Decode external-token/byte/failed counters,
+   independent reference tokens and no repeated ingress usage. Compare
+   actual stage transport and distinguish host-staged NIXL from DLSlime.
+4. Failure to prove launch/tenant/receipt denies the success claim.
+   Release controlled leases, terminate only test engine/worker instances,
+   verify health/metrics and remove disposable resources. Keep bounded
+   audit extracts, not private keys or full request logs.
+
+This branch has not started a real model through those product APIs.
+At preflight the older installed CPU management image was missing a newer
+mainline optional Assistant SDK (`anthropic`) for the full Server import.
+The native route and standard Worker CPU checks above do not replace
+that service boundary. Resolve the normal isolated full service and
+all placement verification first; do not use a stub Server on live GPUs.
