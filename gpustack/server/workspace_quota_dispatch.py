@@ -116,6 +116,7 @@ async def open_bound_dispatch(
                         .where(
                             *_key(req),
                             c.opened.is_(False),
+                            c.cancelled_before_open.is_(False),
                             c.dispatch_attempt_id == attempt.attempt_id.hex,
                             c.binding_digest == _digest(req, attempt, bound),
                         )

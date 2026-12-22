@@ -57,6 +57,7 @@ class VettedPilotTarget:
     target_port: int = 0
     worker_uuid: str = ""
     reverse_tunnel: bool = False
+    restart_count: Optional[int] = None
 
 
 async def bind_dedicated_workspace_worker(
@@ -154,6 +155,7 @@ async def _read_dedicated_placement(
             select(
                 ModelInstance.id,
                 ModelInstance.port,
+                ModelInstance.restart_count,
                 ModelInstance.distributed_servers,
                 ModelInstance.mounted_loras,
                 Model.roles,
@@ -211,6 +213,7 @@ async def _read_dedicated_placement(
     (
         instance_id,
         port,
+        restart_count,
         topology,
         mounted_loras,
         roles,
@@ -259,6 +262,7 @@ async def _read_dedicated_placement(
         port,
         worker_uuid,
         require_reverse_tunnel,
+        restart_count,
     )
 
 
