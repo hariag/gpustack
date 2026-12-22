@@ -27,6 +27,7 @@ def test_symlink_outside_bundle_is_refused(tmp_path):
         path.symlink_to(outside)
     except OSError:
         import pytest
+
         pytest.skip("symlinks unavailable")
     expected = hashlib.sha256(b"other").hexdigest()
     assert verify(root, {"fixture.bin": expected}) == [
