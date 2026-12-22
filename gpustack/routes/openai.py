@@ -208,6 +208,9 @@ async def list_models(
         statement = statement.where(or_(*conditions))
 
     routes = (await session.exec(statement)).all()
+    reservation = getattr(request.app.state, "protected_workspace_reservation", None)
+    if reservation is not None:
+        routes = [row for row in routes if row.id not in reservation.policy.route_ids]
     principal_by_id = await _prefetch_owner_principals(session, routes)
     models = [
         _route_to_oai_model(route, principal_by_id, with_meta) for route in routes
@@ -351,6 +354,12 @@ async def proxy_request_by_model(
     """
     endpoint = re.sub(r"^.*/(?:v1|v1-openai)/", "", request.url.path).lstrip("/")
     model_name, stream, body_json, form_data = await parse_request_body(request)
+    if getattr(request.app.state, "protected_workspace_reservation", None) is not None:
+        from gpustack.routes.workspace_protected_ingress import (
+            deny_reserved_workspace_route,
+        )
+
+        await deny_reserved_workspace_route(request, model_name)
     await _capture_image_request_params(request, endpoint, body_json)
 
     if getattr(request.app.state, "native_workspace_review_policy", None) is not None:

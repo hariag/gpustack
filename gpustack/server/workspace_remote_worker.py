@@ -27,6 +27,19 @@ class WorkspaceRemoteNativeWorker:
         self._handler = handler
         self._enabled = enabled
 
+    def protected_ingress_enabled(self) -> bool:
+        return self._enabled is True and isinstance(self._handler, MessageServerHandler)
+
+    async def protected_target_connected(self, target: VettedPilotTarget) -> bool:
+        if not self.protected_ingress_enabled() or target.restart_count is None:
+            return False
+        try:
+            connection = await BoundWorkspaceTunnel.bind(self._handler, target)
+            await connection.require_current(self._handler)
+        except OSError:
+            return False
+        return True
+
     async def prepare(
         self,
         identity: NativeWorkspaceRouteIdentity,

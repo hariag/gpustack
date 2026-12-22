@@ -64,6 +64,30 @@ class NativeWorkspaceExecution:
         self._worker = worker
         self._enabled = enabled
 
+    def protected_review_enabled(self) -> bool:
+        return self._enabled is True and self._policy.require_reverse_tunnel is True
+
+    def protected_ingress_enabled(self) -> bool:
+        # The private HTTP surface never advertises an in-process fixture
+        # adapter as a real authenticated, remote Worker.
+        from gpustack.server.workspace_remote_worker import WorkspaceRemoteNativeWorker
+
+        return (
+            self.protected_review_enabled()
+            and type(self._worker) is WorkspaceRemoteNativeWorker
+            and self._worker.protected_ingress_enabled()
+        )
+
+    async def protected_target_ready(
+        self, identity: NativeWorkspaceRouteIdentity
+    ) -> bool:
+        if not self.protected_ingress_enabled():
+            return False
+        target = await self._read_target(identity)
+        return target is not None and await self._worker.protected_target_connected(
+            target
+        )
+
     async def _read_target(
         self, identity: NativeWorkspaceRouteIdentity
     ) -> VettedPilotTarget | None:
@@ -76,17 +100,22 @@ class NativeWorkspaceExecution:
             )
 
     async def execute(
-        self, identity: NativeWorkspaceRouteIdentity, body: dict, *, stream: bool
+        self,
+        identity: NativeWorkspaceRouteIdentity,
+        body: dict,
+        *,
+        stream: bool,
+        still_enrolled: Callable[[], bool] | None = None,
     ) -> tuple[Response, int]:
         if (
-            self._enabled is not True
-            or self._policy.require_reverse_tunnel is not True
+            not self.protected_review_enabled()
+            or (still_enrolled is not None and not still_enrolled())
             or stream is not False
             or type(body) is not dict
         ):
             raise _unavailable()
         target = await self._read_target(identity)
-        if target is None:
+        if target is None or (still_enrolled is not None and not still_enrolled()):
             raise _unavailable()
         try:
             work = await self._worker.prepare(identity, target, body)
@@ -105,6 +134,7 @@ class NativeWorkspaceExecution:
             fresh = await self._read_target(identity)
             return (
                 attempt is work.attempt
+                and (still_enrolled is None or still_enrolled())
                 and fresh is not None
                 and _same_placement(fresh, target)
             )
