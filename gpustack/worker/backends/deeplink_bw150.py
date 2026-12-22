@@ -4,9 +4,13 @@ The public staged deployment remains disabled until scheduling has a verified
 binding. No registry pull, remote image manifest claim, or global CDI edits.
 """
 
-from pathlib import PurePosixPath
+from ipaddress import ip_address
+from pathlib import Path, PurePosixPath
+
+from gpustack_runtime import envs as runtime_envs
 from gpustack_runtime.deployer import (
     Container,
+    ContainerCapabilities,
     ContainerEnv,
     ContainerExecution,
     ContainerFile,
@@ -19,10 +23,18 @@ from gpustack_runtime.deployer import (
     WorkloadPlan,
 )
 from gpustack_runtime.deployer.__types__ import ContainerImagePullPolicyEnum
-from gpustack.schemas.deeplink_local_launch import BW150BoundRole, BW150RolePorts
+from gpustack.schemas.deeplink_local_launch import (
+    BW150BoundRole,
+    BW150RolePorts,
+    BW150RoleStartV1,
+)
+from gpustack.worker.backends.deeplink_bw150_manifest import model_tree_v1_digest
 
 ROLE_PROGRAM = "/opt/deeplink/role.py"
 PREFLIGHT_PATH = "/gpustack/deeplink/bw150-preflight.py"
+MANIFEST_PATH = "/gpustack/deeplink/deeplink_bw150_manifest.py"
+MODEL_MOUNT = "/models/Qwen3-0.6B"
+HYGON_RESOURCE = "hygon.com/devices"
 # The selected role process must be the verified physical GPU, not merely
 # the index supplied by the scheduler. This code runs inside the exact
 # immutable launch image, before either LMCache daemon or vLLM starts.
@@ -31,15 +43,21 @@ expected_uuid, expected_bdf, expected_hash, expected_index, *args = sys.argv[1:]
 with open('/opt/deeplink/role.py', 'rb') as f:
     if 'sha256:' + hashlib.sha256(f.read()).hexdigest() != expected_hash:
         raise RuntimeError('role program mismatch')
-if os.environ.get('ROCR_VISIBLE_DEVICES') != expected_index:
-    raise RuntimeError('incorrect ROCR device mask')
-# The GPUStack runtime sets HIP_VISIBLE_DEVICES to the host ordinal for
-# privileged Hygon containers. ROCr already restricts/reindexes the device;
-# a second host-ordinal filter after ROCr may hide the selected card.
-if 'HIP_VISIBLE_DEVICES' in os.environ:
-    if os.environ['HIP_VISIBLE_DEVICES'] != expected_index:
-        raise RuntimeError('incorrect HIP device mask')
-    del os.environ['HIP_VISIBLE_DEVICES']
+if expected_index == '-':
+    # CDI already exposed the selected device nodes. Do not apply the host
+    # ordinal as a second mask to the container's reindexed visible device.
+    from deeplink_bw150_manifest import model_tree_v1_digest
+    model_digest, *args = args
+    if model_tree_v1_digest('/models/Qwen3-0.6B') != model_digest:
+        raise RuntimeError('reviewed model tree does not match read-only mount')
+else:
+    if os.environ.get('ROCR_VISIBLE_DEVICES') != expected_index:
+        raise RuntimeError('incorrect ROCR device mask')
+    # Privileged lab containers require the older host-ordinal mask.
+    if 'HIP_VISIBLE_DEVICES' in os.environ:
+        if os.environ['HIP_VISIBLE_DEVICES'] != expected_index:
+            raise RuntimeError('incorrect HIP device mask')
+        del os.environ['HIP_VISIBLE_DEVICES']
 import torch
 if torch.cuda.device_count() != 1:
     raise RuntimeError('BW150 role requires exactly one visible device')
@@ -81,33 +99,103 @@ def native_bw150_role_workload(
 ) -> WorkloadPlan:
     if not allow_privileged_lab:
         raise ValueError("native BW150 Env-injection lab profile is disabled")
+    if not name.startswith("dot-bw150-"):
+        raise ValueError("native isolated role identity is missing")
+    return _build_role_workload(
+        binding,
+        name=name,
+        model_host_path=model_host_path,
+        served_model=served_model,
+        ports=ports,
+        reviewed_model_digest=None,
+        listen_address="127.0.0.1",
+    )
+
+
+def native_bw150_cdi_role_workload(
+    start: BW150RoleStartV1,
+    *,
+    image_id: str,
+    image_labels: dict,
+    configured_cdi_devices: frozenset[str],
+    served_model: str,
+    workload_name: str,
+    listen_address: str,
+) -> WorkloadPlan:
+    """Plan a minimal local CDI workload without changing Docker/Worker settings.
+
+    The caller must supply the currently configured local daemon's validated
+    CDI device IDs and local image inspection, never public deployment input.
+    This planner does not register/start a container or generate global CDI.
+    """
+    binding = start.inputs.role_binding
+    if runtime_envs.GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY != "CDI":
+        raise ValueError("native BW150 requires the Docker CDI injection policy")
+    if runtime_envs.GPUSTACK_RUNTIME_DOCKER_CDI_SPECS_GENERATE:
+        raise ValueError(
+            "native BW150 requires a provisioned, not auto-written, CDI spec"
+        )
+    cdi_id = "hygon.com/dcu=" + binding.device.gpu_uuid
+    if cdi_id not in configured_cdi_devices:
+        raise ValueError("reviewed BW150 physical UUID missing from configured CDI")
+    verify_local_image_config(binding, image_id, image_labels)
+    digest = binding.artifact.model_tree_v1_digest
+    if digest is None:
+        raise ValueError("native BW150 requires a reviewed model-tree v1 digest")
+    if model_tree_v1_digest(start.resolved_model_path) != digest:
+        raise ValueError("local BW150 model does not match the reviewed model tree")
+    return _build_role_workload(
+        binding,
+        name=workload_name,
+        model_host_path=start.resolved_model_path,
+        served_model=served_model,
+        ports=start.inputs.ports,
+        reviewed_model_digest=digest,
+        listen_address=str(ip_address(listen_address)),
+    )
+
+
+def _build_role_workload(
+    binding: BW150BoundRole,
+    *,
+    name: str,
+    model_host_path: str,
+    served_model: str,
+    ports: BW150RolePorts,
+    reviewed_model_digest: str | None,
+    listen_address: str,
+) -> WorkloadPlan:
     # Host paths are handed down by the GPUStack model-file manager, not a
     # public request. The lab supervisor serves only a local read-only model.
     path = PurePosixPath(model_host_path)
     if not path.is_absolute() or ".." in path.parts or str(path) == "/":
         raise ValueError("local model directory is not a valid managed path")
-    if not name.startswith("dot-bw150-") or not served_model:
+    if not served_model:
         raise ValueError("native isolated role identity is missing")
-    target = "/models/Qwen3-0.6B"
+    cdi = reviewed_model_digest is not None
     resources = ContainerResources()
-    resources["hygon.com/devices"] = str(binding.device.gpu_index)
+    resources[HYGON_RESOURCE] = (
+        binding.device.gpu_uuid if cdi else str(binding.device.gpu_index)
+    )
     resources["cpu"] = 6
     resources["memory"] = 30 * (1 << 30)
     execution = ContainerExecution(
-        privileged=True,
+        privileged=not cdi,
+        capabilities=ContainerCapabilities(drop=["ALL"]) if cdi else None,
         command=["/usr/local/bin/python3", PREFLIGHT_PATH],
         args=[
             binding.device.gpu_uuid,
             binding.device.pci_bdf,
             binding.artifact.role_program_digest,
-            str(binding.device.gpu_index),
+            "-" if cdi else str(binding.device.gpu_index),
+            *([reviewed_model_digest] if cdi else []),
             binding.role,
             "--model",
-            target,
+            MODEL_MOUNT,
             "--served-model-name",
             served_model,
             "--host",
-            "127.0.0.1",
+            listen_address,
             "--port",
             str(ports.api),
             "--nixl-host",
@@ -123,7 +211,6 @@ def native_bw150_role_workload(
         ],
     )
     env = {
-        "ROCR_VISIBLE_DEVICES": str(binding.device.gpu_index),
         "LD_LIBRARY_PATH": (
             "/opt/hyhal/lib:/opt/hyhal/lib64:/opt/dtk/hsa/lib:/opt/dtk/dcc/gcvm/lib:"
             "/opt/dtk/hip/lib:/opt/dtk/llvm/lib:/opt/dtk/lib:/opt/dtk/lib64:"
@@ -134,12 +221,29 @@ def native_bw150_role_workload(
         "ROCM_SMI_LIB_PATH": "/opt/hyhal/lib",
         "ROCM_HOME": "/opt/dtk/.hyhal",
     }
+    files = [ContainerFile(path=PREFLIGHT_PATH, content=PREFLIGHT, mode=0o444)]
+    if cdi:
+        files.append(
+            ContainerFile(
+                path=MANIFEST_PATH,
+                content=Path(__file__)
+                .with_name(Path(MANIFEST_PATH).name)
+                .read_text("utf-8"),
+                mode=0o444,
+            )
+        )
+    else:
+        env["ROCR_VISIBLE_DEVICES"] = str(binding.device.gpu_index)
     return WorkloadPlan(
         name=name,
         host_network=True,
         host_ipc=False,
         shm_size=4 * (1 << 30),
-        labels={"dot-deeplink-lab": "bw150-native-role"},
+        labels=(
+            {"gpustack.ai/native-backend": "deeplink-bw150-cdi-v1"}
+            if cdi
+            else {"dot-deeplink-lab": "bw150-native-role"}
+        ),
         containers=[
             Container(
                 name="default",
@@ -150,12 +254,10 @@ def native_bw150_role_workload(
                 execution=execution,
                 envs=[ContainerEnv(name=k, value=v) for k, v in env.items()],
                 resources=resources,
-                files=[
-                    ContainerFile(path=PREFLIGHT_PATH, content=PREFLIGHT, mode=0o444)
-                ],
+                files=files,
                 mounts=[
                     ContainerMount(
-                        path=target,
+                        path=MODEL_MOUNT,
                         mode=ContainerMountModeEnum.ROX,
                         volume=ContainerMountVolume(host_path=str(path)),
                     ),

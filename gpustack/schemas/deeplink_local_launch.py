@@ -23,6 +23,7 @@ class BW150LocalRuntimeArtifact(BaseModel):
     role_program_digest: Digest
     native_lmcache_digest: Digest
     input_tree_digest: Digest
+    model_tree_v1_digest: Digest | None = None
 
 
 class BW150BoundRole(BaseModel):

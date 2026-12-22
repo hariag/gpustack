@@ -60,7 +60,7 @@ async def seal_native_bw150_placement(
             policy.decode_minimum_vram_bytes,
         ),
     )
-    serialized = proof.model_dump(mode="json")
+    serialized = proof.model_dump(mode="json", exclude_none=True)
     # No silent replacement of a previous seal: recovery must retire the
     # old launch authority before a retry may create a new one.
     for row in members:
