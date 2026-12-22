@@ -1,0 +1,377 @@
+--- a/gpustack_runtime/deployer/docker.py
++++ b/gpustack_runtime/deployer/docker.py
+@@ -14,6 +14,8 @@
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Any
+ 
++from .protected_docker import ProtectedDockerCapability
++
+ import docker
+ import docker.errors
+ import docker.models.containers
+@@ -505,6 +507,11 @@
+         """
+ 
+         def wrapper(self, *args, **kwargs):
++            if getattr(self, "_protected_capability", None) is not None:
++                if func.__name__ != "_create":
++                    raise UnsupportedError("Protected Docker uses only exact object operations")
++                self._protected_capability.verify_binding(self._client)
++                return func(self, *args, **kwargs)
+             if not self.is_supported():
+                 msg = "Docker is not supported in the current environment."
+                 raise UnsupportedError(msg)
+@@ -909,23 +916,24 @@
+         )
+         create_options["labels"][_LABEL_SPEC_HASH] = spec_hash
+ 
+-        try:
+-            container = self._client.containers.get(container_name)
+-        except docker.errors.NotFound:
+-            pass
+-        except docker.errors.APIError as e:
+-            msg = f"Failed to confirm whether container {container_name} exists{_detail_api_call_error(e)}"
+-            raise OperationError(msg) from e
+-        else:
+-            if self._container_matches_spec(container, spec_hash):
+-                return container
+-            logger.info(
+-                "Pause container %s drifted from desired spec, recreating workload containers",
+-                container_name,
+-            )
+-            self._remove_workload_containers(workload.name, existing=[container])
++        if self._protected_capability is None:
++            try:
++                container = self._client.containers.get(container_name)
++            except docker.errors.NotFound:
++                pass
++            except docker.errors.APIError as e:
++                msg = f"Failed to confirm whether container {container_name} exists{_detail_api_call_error(e)}"
++                raise OperationError(msg) from e
++            else:
++                if self._container_matches_spec(container, spec_hash):
++                    return container
++                logger.info(
++                    "Pause container %s drifted from desired spec, recreating workload containers",
++                    container_name,
++                )
++                self._remove_workload_containers(workload.name, existing=[container])
+ 
+-        if envs.GPUSTACK_RUNTIME_DEPLOY_PRINT_CONVERSION:
++        if self._protected_capability is None and envs.GPUSTACK_RUNTIME_DEPLOY_PRINT_CONVERSION:
+             clogger.info(
+                 f"Creating pause container %s with options:{os.linesep}%s",
+                 container_name,
+@@ -933,11 +941,9 @@
+             )
+ 
+         try:
+-            d_container = self._client.containers.create(
+-                image=self._get_image(workload.pause_image),
+-                detach=True,
+-                **create_options,
+-            )
++            image = (self._get_image(workload.pause_image)
++                     if self._protected_capability is None else workload.pause_image)
++            d_container = self._create_exact_or_regular("pause", image, True, create_options)
+         except docker.errors.APIError as e:
+             msg = f"Failed to create container {container_name}{_detail_api_call_error(e)}"
+             raise OperationError(msg) from e
+@@ -966,6 +972,10 @@
+             if c.profile == ContainerProfileEnum.RUN and c.checks
+         )
+         container_name = f"{workload.name}-unhealthy-restart"
++        if self._protected_capability is not None:
++            if enabled:
++                raise UnsupportedError("Protected Docker refuses autonomous restart")
++            return None
+         if not enabled:
+             self._remove_unhealthy_restart_container(workload.name)
+             return None
+@@ -1024,7 +1034,7 @@
+             )
+             self._remove_container(d_container)
+ 
+-        if envs.GPUSTACK_RUNTIME_DEPLOY_PRINT_CONVERSION:
++        if self._protected_capability is None and envs.GPUSTACK_RUNTIME_DEPLOY_PRINT_CONVERSION:
+             clogger.info(
+                 f"Creating unhealthy restart container %s with options:{os.linesep}%s",
+                 container_name,
+@@ -1032,10 +1042,9 @@
+             )
+ 
+         try:
+-            d_container = self._client.containers.create(
+-                image=self._get_image(workload.unhealthy_restart_image),
+-                detach=True,
+-                **create_options,
++            d_container = self._create_exact_or_regular(
++                "unhealthy-restart", self._get_image(workload.unhealthy_restart_image),
++                True, create_options,
+             )
+         except docker.errors.APIError as e:
+             msg = f"Failed to create container {container_name}{_detail_api_call_error(e)}"
+@@ -1681,7 +1690,7 @@
+             )
+             create_options["labels"][_LABEL_SPEC_HASH] = spec_hash
+ 
+-            if (
++            if self._protected_capability is None and (
+                 d_container := self._reuse_or_remove_container(
+                     workload.name,
+                     container_name,
+@@ -1696,17 +1705,17 @@
+ 
+             # Create the container.
+             try:
+-                if envs.GPUSTACK_RUNTIME_DEPLOY_PRINT_CONVERSION:
++                if self._protected_capability is None and envs.GPUSTACK_RUNTIME_DEPLOY_PRINT_CONVERSION:
+                     clogger.info(
+                         f"Creating container %s with options:{os.linesep}%s",
+                         container_name,
+                         safe_json(create_options, indent=2),
+                     )
+ 
+-                d_container = self._client.containers.create(
+-                    image=self._get_image(c.image, c.image_pull_policy, c.envs),
+-                    detach=detach,
+-                    **create_options,
++                image = (self._get_image(c.image, c.image_pull_policy, c.envs)
++                         if self._protected_capability is None else c.image)
++                d_container = self._create_exact_or_regular(
++                    c.profile.lower(), image, detach, create_options,
+                 )
+ 
+                 # Upload ephemeral files into the container.
+@@ -1758,9 +1767,33 @@
+                 if force:
+                     container.unpause()
+ 
+-    def __init__(self):
++    _protected_capability: ProtectedDockerCapability | None = None
++
++    def __init__(self, *, protected_capability: ProtectedDockerCapability | None = None):
+         super().__init__(_NAME)
+-        self._client = self._get_client()
++        self._protected_capability = protected_capability
++        if protected_capability is None:
++            self._client = self._get_client()
++        else:
++            self._client = protected_capability.client
++            protected_capability.verify_binding(self._client)
++
++    def _create_exact_or_regular(self, component, image, detach, options):
++        protected = self._protected_capability
++        if protected is None:
++            return self._client.containers.create(image=image, detach=detach, **options)
++        return protected.create_exact(self._client, component, image, detach, options)
++
++    def _start_exact_or_regular(self, container, force=True):
++        protected = self._protected_capability
++        if protected is None:
++            if force:
++                self._start_containers(container)
++            else:
++                self._start_containers(container, force=False)
++            return
++        for item in container if isinstance(container, list) else [container]:
++            protected.start_exact(self._client, item.id)
+ 
+     def _prepare_mirrored_deployment(self):
+         """
+@@ -2110,7 +2143,10 @@
+             msg = f"Invalid workload type: {type(workload)}"
+             raise TypeError(msg)
+ 
+-        self._prepare_mirrored_deployment()
++        if self._protected_capability is None:
++            self._prepare_mirrored_deployment()
++        else:
++            self._mutate_create_options = lambda options: options
+         # ascend-docker-runtime mounts the host ranktable itself in Env mode,
+         # so this can only report, not prevent. CDI filters ranktable versions
+         # directly, so skip the Env-only warning under CDI.
+@@ -2122,13 +2158,15 @@
+         if isinstance(workload, WorkloadPlan):
+             workload = DockerWorkloadPlan(**workload.__dict__)
+         workload.validate_and_default()
+-        if logger.isEnabledFor(logging.DEBUG):
++        if self._protected_capability is not None:
++            self._protected_capability.validate_workload(workload)
++        if self._protected_capability is None and logger.isEnabledFor(logging.DEBUG):
+             logger.debug("Creating workload:\n%s", workload.to_yaml())
+ 
+         # Create ephemeral volumes if needed,
+         # <configured volume name>: <actual volume name>
+-        ephemeral_volume_name_mapping: dict[str, str] = self._create_ephemeral_volumes(
+-            workload,
++        ephemeral_volume_name_mapping = (
++            self._create_ephemeral_volumes(workload) if self._protected_capability is None else {}
+         )
+ 
+         # Create pause container.
+@@ -2147,18 +2185,19 @@
+             self._container_name(workload.name, c.profile, ci)
+             for ci, c in enumerate(workload.containers)
+         }
+-        self._remove_stale_containers(workload.name, desired_names)
++        if self._protected_capability is None:
++            self._remove_stale_containers(workload.name, desired_names)
+ 
+         # Create unhealthy restart container if needed.
+         unhealthy_restart_container = self._create_unhealthy_restart_container(workload)
+ 
+         # Start containers in order: pause -> init(s) -> run(s) -> unhealthy restart
+         try:
+-            self._start_containers(pause_container)
+-            self._start_containers(init_containers, force=False)
+-            self._start_containers(run_containers)
++            self._start_exact_or_regular(pause_container)
++            self._start_exact_or_regular(init_containers, force=False)
++            self._start_exact_or_regular(run_containers)
+             if unhealthy_restart_container:
+-                self._start_containers(unhealthy_restart_container)
++                self._start_exact_or_regular(unhealthy_restart_container)
+         except docker.errors.APIError as e:
+             msg = (
+                 f"Failed to create workload {workload.name}{_detail_api_call_error(e)}"
+--- /dev/null
++++ b/gpustack_runtime/deployer/protected_docker.py
+@@ -0,0 +1,137 @@
++"""Internal private connector + intent hook proposal for the Docker deployer."""
++
++from __future__ import annotations
++
++from copy import deepcopy
++from dataclasses import dataclass
++from enum import Enum
++import re
++from typing import Protocol
++
++from docker.errors import NotFound
++
++_ID = re.compile(r"[0-9a-f]{64}")
++_IMAGE = re.compile(r"sha256:[0-9a-f]{64}")
++
++
++class ClosedExactState(Enum):
++    PRESENT = "present"
++    NOT_FOUND = "not-found"
++
++
++@dataclass(frozen=True)
++class ClosedExactDockerObject:
++    state: ClosedExactState
++    object_id: str
++
++
++class ProtectedDockerJournal(Protocol):
++    def verify_binding(self, client) -> None: ...
++    def verify_workload(self, workload) -> None: ...
++    def open_create(self, component, image, detach, options) -> object: ...
++    def record_created(self, ticket, object_id, attrs) -> None: ...
++    def open_start(self, object_id, attrs) -> object: ...
++    def record_running(self, ticket, object_id, attrs) -> None: ...
++    def verify_closed_object(self, object_id) -> None: ...
++
++
++def _id(value):
++    if not isinstance(value, str) or not _ID.fullmatch(value):
++        raise ValueError("Exact Docker object ID required")
++    return value
++
++
++class ProtectedDockerCapability:
++    """Only a trusted adapter may construct this with a pinned private client.
++
++    The journal must check durable approved per-object options and actual raw
++    inspect data, not tags or labels as authority. No fallback or configuration
++    discovery. The caller must ensure exclusive protected mutation ownership.
++    """
++
++    def __init__(self, client, journal: ProtectedDockerJournal):
++        self.client = client
++        self._journal = journal
++        self.verify_binding(client)
++
++    def verify_binding(self, client):
++        if client is None or client is not self.client:
++            raise ValueError("Protected Docker connection changed")
++        self._journal.verify_binding(client)
++
++    def validate_workload(self, workload):
++        # Phases unsupported by the first audited role cannot start any sidecar.
++        if workload.host_network or workload.host_ipc or workload.host_pid or any(
++            (c.checks and c.checks[0].teardown) or c.files
++            or (c.restart_policy is not None and str(c.restart_policy) != "Never")
++            or any(m.ephemeral_volume or m.claim_name for m in c.mounts or [])
++            for c in workload.containers
++        ):
++            raise ValueError("Protected Docker workload needs unmanaged runtime helpers")
++        self._journal.verify_workload(workload)
++
++    def _inspect(self, client, object_id):
++        self.verify_binding(client)
++        try:
++            attrs = client.api.inspect_container(_id(object_id))
++        except NotFound as exc:
++            self.verify_binding(client)
++            if getattr(getattr(exc, "response", None), "status_code", None) != 404:
++                raise
++            return None
++        self.verify_binding(client)
++        if not isinstance(attrs, dict) or attrs.get("Id") != object_id:
++            raise ValueError("Docker exact-ID inspection differs")
++        return attrs
++
++    def create_exact(self, client, component, image, detach, options):
++        self.verify_binding(client)
++        if component not in ("pause", "init", "run"):
++            raise ValueError("Unsupported protected Docker component")
++        if not isinstance(image, str) or not _IMAGE.fullmatch(image):
++            raise ValueError("Protected Docker requires already present immutable image ID")
++        if (options.get("restart_policy") or {}).get("Name", "no") != "no":
++            raise ValueError("Protected Docker refuses autonomous restart")
++        if client.images.get(image).id != image:
++            raise ValueError("Approved immutable Docker image is unavailable")
++        self.verify_binding(client)
++        ticket = self._journal.open_create(component, image, detach, deepcopy(options))
++        self.verify_binding(client)
++        container = client.containers.create(image=image, detach=detach, **options)
++        object_id = _id(container.id)
++        attrs = self._inspect(client, object_id)
++        if attrs is None or attrs.get("Image") != image or (
++            (attrs.get("State") or {}).get("Status") != "created"
++        ):
++            raise ValueError("Protected Docker create outcome remains uncertain")
++        self._journal.record_created(ticket, object_id, attrs)
++        return container
++
++    def start_exact(self, client, object_id):
++        attrs = self._inspect(client, object_id)
++        if attrs is None or (attrs.get("State") or {}).get("Status") != "created":
++            raise ValueError("Protected Docker does not adopt or restart objects")
++        ticket = self._journal.open_start(object_id, attrs)
++        self.verify_binding(client)
++        client.api.start(object_id)
++        attrs = self._inspect(client, object_id)
++        if attrs is None or (attrs.get("State") or {}).get("Status") != "running":
++            raise ValueError("Protected Docker start outcome remains uncertain")
++        self._journal.record_running(ticket, object_id, attrs)
++
++    def inspect_closed_exact(self, object_id):
++        self._journal.verify_closed_object(_id(object_id))
++        attrs = self._inspect(self.client, object_id)
++        state = ClosedExactState.NOT_FOUND if attrs is None else ClosedExactState.PRESENT
++        return ClosedExactDockerObject(state, object_id)
++
++    def remove_closed_exact(self, object_id, *, timeout=10):
++        result = self.inspect_closed_exact(object_id)
++        if result.state is ClosedExactState.PRESENT:
++            self.verify_binding(self.client)
++            self.client.api.stop(object_id, timeout=timeout)
++            self.verify_binding(self.client)
++            self.client.api.remove_container(object_id)
++        # Errors above deliberately propagate; a future bounded read may prove
++        # real absence but a failed mutation is never itself a proof.
++        return self.inspect_closed_exact(object_id).state is ClosedExactState.NOT_FOUND
