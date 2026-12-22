@@ -41,6 +41,7 @@ from gpustack.schemas.principals import (
     PrincipalType,
 )
 from gpustack.server.deps import SessionDep, TenantContextDep
+from gpustack.server.organization_owner_lifecycle import lock_identity_topology
 from gpustack.server.services import delete_accessible_model_cache
 
 router = APIRouter()
@@ -57,13 +58,13 @@ class MembershipUpdate(BaseModel):
 
 async def _lock_and_authorize_write(session, ctx, org_id: int) -> Principal:
     """Serialize member writers and refresh effective authority after the lock."""
+    await lock_identity_topology(session)
     org = await _load_org(session, org_id, for_update=True)
     # Do not trust a role snapshot resolved while another writer held the lock.
     if ctx.is_platform_admin:
         return org
     if ctx.current_principal_id == org_id and (
-        await _resolve_effective_org_role(session, ctx.user.id, org_id)
-        == OrgRole.OWNER
+        await _resolve_effective_org_role(session, ctx.user.id, org_id) == OrgRole.OWNER
     ):
         return org
     raise ForbiddenException(message="Insufficient permission to manage members")
