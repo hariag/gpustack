@@ -160,13 +160,11 @@ class CustomServer(InferenceServer):
         from gpustack.worker.workspace_cpu_admission import select_enrollment
 
         protected_cpu = select_enrollment(self._config, source_model) is not None
-        mounts = (
-            []
-            if isolate_router
-            else self._get_configured_mounts(
-                allow_implicit_model_dir=not protected_cpu,
-            )
-        )
+        mounts = []
+        if protected_cpu:
+            mounts = self._get_configured_mounts(allow_implicit_model_dir=False)
+        elif not isolate_router:
+            mounts = self._get_configured_mounts()
         # Only the bundled Runner is known to support the shell wrapper.
         managed_router = is_managed_router(source_model, role_name)
         launch = getattr(self, '_router_launch', None)
@@ -291,7 +289,7 @@ class CustomServer(InferenceServer):
         )
         from gpustack.worker.workspace_cpu_admission import deploy_protected_cpu
 
-        if deploy_protected_cpu(
+        if protected_cpu and deploy_protected_cpu(
             self._config,
             source_model,
             self._model_instance,
