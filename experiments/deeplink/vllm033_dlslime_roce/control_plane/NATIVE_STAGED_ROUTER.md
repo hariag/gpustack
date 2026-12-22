@@ -1,0 +1,7 @@
+# Private native-stage admission bridge
+
+Use the staged fork `hariag/DLRouter@208882e16d441f84beb75dc56219165a050966f9` and the existing Worker lifecycle overlay. Construct the backend only after the private same-Worker role pair has actually started and an operator has validated model fingerprint, actual registered layout, endpoints from the assigned ledger and the Worker-owned supervisors. The router's attempt is reserved before Prefill is forwarded. Exact two-receipt validation and source offer checks remain in DLRouter. Stage transport is local and remains separate from stock NIXL/LMCache.
+
+`RequestDrain` marks quiescence only after a complete vLLM HTTP response or after exact runtime readback establishes that the role no longer owns its model process. A failed request, network timeout or brief inability to observe the engine is not a valid stopped readback. Provide the same drain object to the verified lifecycle adapter. Keep revision/engine/attempt authority within one trusted Worker lifespan; do not expose this initializer from HTTP or a caller-supplied manifest.
+
+CPU test uses the actual fork class and its staged executor but replaces model HTTP with an instrumented test double. It proves reserve-before-Prefill, prompt size/fingerprint, exact refusal of non-loopback, and timeout cleanup fencing. Result SHA-256 `f837a0bc6ff38ab6009fffbe39295f84e21236520f053334f007325d334bcd90`. No GPU request or gateway ran in this test.
