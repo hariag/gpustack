@@ -35,7 +35,11 @@ from gpustack.utils.dynamo import (
 )
 from gpustack.utils.template import deployment_variables, render
 from .common import pydantic_column_type, PaginatedList
-from .models import BackendEnum, BackendSourceEnum, Model
+from .models import (
+    BackendEnum,
+    BackendSourceEnum,
+    Model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -561,20 +565,6 @@ def built_in_backend_names_by_service() -> Dict[str, str]:
         for backend in get_built_in_backend()
         if backend.backend_name not in DYNAMO_BACKENDS | {BackendEnum.CUSTOM.value}
     }
-
-
-def canonical_builtin_backend_name(name: Optional[str]) -> Optional[str]:
-    """Resolve built-in names case-insensitively and preserve other backend names."""
-    if name is None:
-        return None
-    return next(
-        (
-            backend.value
-            for backend in BackendEnum
-            if backend.value.lower() == name.strip().lower()
-        ),
-        name,
-    )
 
 
 async def deployed_backend_versions(

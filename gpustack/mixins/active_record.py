@@ -7,6 +7,7 @@ import importlib
 from inspect import isawaitable
 import logging
 import math
+import types
 from uuid import UUID
 from typing import (
     AbstractSet,
@@ -19,6 +20,8 @@ from typing import (
     Optional,
     Union,
     Tuple,
+    get_args,
+    get_origin,
 )
 
 import anyio
@@ -300,6 +303,33 @@ def _fuzzy_conditions(cls, fuzzy_fields: Optional[dict]) -> List:
 
 _PUBLIC_CLASS_SENTINEL = object()
 _PUBLIC_CLASS_CACHE: dict = {}
+_PUBLIC_CHANGED_FIELDS_CACHE: dict[
+    Tuple[type, type], Tuple[AbstractSet[str], AbstractSet[str]]
+] = {}
+
+
+def _unwrap_optional(annotation: Any) -> Any:
+    """Strip NoneType from Optional/Union annotations for public-field comparison."""
+    origin = get_origin(annotation)
+    if origin in (Union, types.UnionType):
+        non_none = tuple(arg for arg in get_args(annotation) if arg is not type(None))
+        if len(non_none) == 1:
+            return non_none[0]
+        return non_none
+    return annotation
+
+
+def _contains_orm_or_model(value: Any) -> bool:
+    """Return True if value contains a SQLAlchemy ORM or Pydantic model instance."""
+    if isinstance(value, BaseModel) or hasattr(value, "_sa_instance_state"):
+        return True
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return any(_contains_orm_or_model(item) for item in value)
+    if isinstance(value, dict):
+        return any(_contains_orm_or_model(v) for v in value.values())
+    return False
+
+
 # Priority order for deriving a safe single-field EventBus routing index key
 # from exact-match ``fields`` filters when deletions do not need to escape
 # the filter scope.
@@ -485,8 +515,8 @@ class ActiveRecordMixin(ImmutableFieldsMixin):
 
         If `for_update` is True, the row is locked until the caller's
         transaction ends, so a read-modify-write against it is serialized
-        across concurrent writers. Dialects without row locks (SQLite)
-        ignore the clause.
+        across concurrent writers. Matching rows are locked in primary-key
+        order. Dialects without row locks (SQLite) ignore the clause.
         """
 
         statement = select(cls)
@@ -496,7 +526,9 @@ class ActiveRecordMixin(ImmutableFieldsMixin):
         if options:
             statement = statement.options(*options)
         if for_update:
-            statement = statement.with_for_update()
+            statement = statement.order_by(
+                *cls.__mapper__.primary_key
+            ).with_for_update()
 
         result = await session.exec(statement)
         return result.first()
@@ -534,14 +566,18 @@ class ActiveRecordMixin(ImmutableFieldsMixin):
 
         Explicit refresh reloads rows in primary-key order without autoflush,
         using the same pending-change and transaction contract as one_by_id.
+        Locked reads also take their rows in primary-key order, so concurrent
+        lockers of overlapping rows cannot deadlock on the order alone.
         """
         if refresh:
             cls._check_refreshable(session)
         statement = select(cls).where(getattr(cls, field) == value)
+        if refresh or for_update:
+            statement = statement.order_by(*cls.__mapper__.primary_key)
         if refresh:
-            statement = statement.order_by(
-                *cls.__mapper__.primary_key
-            ).execution_options(populate_existing=True, autoflush=False)
+            statement = statement.execution_options(
+                populate_existing=True, autoflush=False
+            )
         if for_update:
             statement = statement.with_for_update()
 
@@ -659,7 +695,9 @@ class ActiveRecordMixin(ImmutableFieldsMixin):
                     else desc(field_expression)
                 )
 
-        if page is not None and page > 0 and per_page is not None:
+        # A page size below one means "no pagination", as for page < 1.
+        sized = per_page is not None and per_page > 0
+        if page is not None and page > 0 and sized:
             statement = statement.offset((page - 1) * per_page).limit(per_page)
         items = (await session.exec(statement)).all()
 
@@ -677,7 +715,7 @@ class ActiveRecordMixin(ImmutableFieldsMixin):
             count_statement = count_statement.where(and_(*extra_conditions))
 
         count = (await session.exec(count_statement)).one()
-        total_page = math.ceil(count / per_page)
+        total_page = math.ceil(count / per_page) if sized else int(count > 0)
         pagination = Pagination(
             page=page,
             perPage=per_page,
@@ -1309,10 +1347,13 @@ class ActiveRecordMixin(ImmutableFieldsMixin):
                 if frame_cache is not None and cache_key in frame_cache:
                     return frame_cache[cache_key]
 
+            public_data = cls._convert_to_public_class(event.data)
             public_event = Event(
                 type=event.type,
-                data=cls._convert_to_public_class(event.data),
-                changed_fields=event.changed_fields,
+                data=public_data,
+                changed_fields=cls._sanitize_public_changed_fields(
+                    event.changed_fields, public_data
+                ),
                 id=event.id,
             )
             formatted, ok = await cls._apply_transform_and_format(
@@ -1411,17 +1452,90 @@ class ActiveRecordMixin(ImmutableFieldsMixin):
         return not fuzzy_fields
 
     @classmethod
-    def _convert_to_public_class(cls, data: Any) -> Any:
-        """Convert the instance to the corresponding Public class if it exists."""
-        # If data is a dict (e.g., ID-only event), return as-is
-        if isinstance(data, dict):
-            return data
+    def _get_public_class(cls) -> Optional[type]:
+        """Return the cached ``<Model>Public`` class if one exists."""
         public_class = _PUBLIC_CLASS_CACHE.get(cls, _PUBLIC_CLASS_SENTINEL)
         if public_class is _PUBLIC_CLASS_SENTINEL:
             class_module = importlib.import_module(cls.__module__)
             public_class = getattr(class_module, f"{cls.__name__}Public", None)
             _PUBLIC_CLASS_CACHE[cls] = public_class
+        return public_class
+
+    @classmethod
+    def _convert_to_public_class(cls, data: Any) -> Any:
+        """Convert the instance to the corresponding Public class if it exists."""
+        # If data is a dict (e.g., ID-only event), return as-is
+        if isinstance(data, dict):
+            return data
+        public_class = cls._get_public_class()
         return public_class.model_validate(data) if public_class else data
+
+    @classmethod
+    def _changed_field_sanitization_rules(
+        cls, public_cls: type
+    ) -> Tuple[AbstractSet[str], AbstractSet[str]]:
+        """Return ``(redacted_fields, relationship_keys)`` for public SSE ``changed_fields``.
+
+        Any ORM field omitted from the Public projection, marked ``exclude=True``
+        on the Public model, or retyped into a masked/projected representation
+        (e.g. ``CloudCredential.secret``, ``ModelProvider.api_tokens``,
+        ``Cluster.worker_config``, ``Cluster.k8s_options``) is stripped so raw
+        ORM change history cannot bypass public serialization. SQLAlchemy
+        relationship keys are also tracked so raw related ORM objects are
+        stripped while plain-dict projected summaries are preserved.
+        """
+        cache_key = (cls, public_cls)
+        cached = _PUBLIC_CHANGED_FIELDS_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+        orm_fields = getattr(cls, "model_fields", {})
+        pub_fields = getattr(public_cls, "model_fields", {})
+        redacted = frozenset(
+            name
+            for name, orm_field in orm_fields.items()
+            if name not in pub_fields
+            or bool(pub_fields[name].exclude)
+            or _unwrap_optional(orm_field.annotation)
+            != _unwrap_optional(pub_fields[name].annotation)
+        )
+        mapper = getattr(cls, "__mapper__", None)
+        relationship_keys = (
+            frozenset(mapper.relationships.keys())
+            if mapper is not None
+            else frozenset()
+        )
+        rules = (redacted, relationship_keys)
+        _PUBLIC_CHANGED_FIELDS_CACHE[cache_key] = rules
+        return rules
+
+    @classmethod
+    def _sanitize_public_changed_fields(
+        cls,
+        changed_fields: Optional[dict],
+        public_data: Any,
+    ) -> dict:
+        if not changed_fields:
+            return {}
+        if isinstance(public_data, dict):
+            if is_id_only(public_data):
+                return {}
+            public_cls = cls._get_public_class()
+            if public_cls is None:
+                return dict(changed_fields)
+        elif isinstance(public_data, BaseModel):
+            public_cls = type(public_data)
+        else:
+            return dict(changed_fields)
+
+        redacted, relationship_keys = cls._changed_field_sanitization_rules(public_cls)
+        if not redacted and not relationship_keys:
+            return dict(changed_fields)
+        return {
+            key: value
+            for key, value in changed_fields.items()
+            if key not in redacted
+            and (key not in relationship_keys or not _contains_orm_or_model(value))
+        }
 
     @staticmethod
     def _format_event(event: Any) -> Optional[str]:

@@ -11,6 +11,7 @@ from gpustack.policies.lookup_table import (
     estimate_offloaded_lookup_tables,
     format_lookup_table_message,
 )
+from gpustack.validation.scheduler import EngineCompatibilityError
 from gpustack.policies.base import (
     Allocatable,
     ModelInstanceScheduleCandidate,
@@ -24,7 +25,11 @@ from gpustack.policies.candidate_selectors.base_candidate_selector import (
     RequestEstimateUsage,
     ScheduleCandidatesSelector,
 )
-from gpustack.policies.event_recorder.recorder import EventCollector, EventLevelEnum
+from gpustack.policies.event_recorder.recorder import (
+    EventCollector,
+    EventLevelEnum,
+    log_selector_info,
+)
 from gpustack.policies.utils import (
     ListMessageBuilder,
     estimate_model_vram,
@@ -353,9 +358,12 @@ class VLLMResourceFitSelector(ScheduleCandidatesSelector):
         # shares one table budget per PCP replica, without extra headroom.
         self._offloaded_ram = lookup_estimate.ram_bytes
         self._ram_claim = get_model_ram_claim(self._model, self._offloaded_ram)
-        logger.info(
-            f"Calculated resource claim for model {self._model.readable_source}, "
-            f"VRAM claim: {self._vram_claim}, RAM claim: {self._ram_claim}"
+        log_selector_info(
+            logger,
+            "Calculated resource claim for model %s, VRAM claim: %s, RAM claim: %s",
+            self._model.readable_source,
+            self._vram_claim,
+            self._ram_claim,
         )
 
         default_msg_list = ListMessageBuilder(
@@ -404,6 +412,7 @@ class VLLMResourceFitSelector(ScheduleCandidatesSelector):
                 candidates = [c for c in candidates if self._fits_parallelism(c)]
             for candidate in candidates:
                 self._finalize_candidate_ram(candidate)
+                self._attach_validation(candidate)
                 candidate.estimated_vram_claim = self._vram_claim
                 candidate.pretrained_config = self._pretrained_config
 
@@ -855,7 +864,7 @@ class VLLMResourceFitSelector(ScheduleCandidatesSelector):
         remaining_budget = _MAX_GPU_SUBSET_SEARCH_STATES
         for count in counts:
             if count > len(claims) or (
-                not self._explicit_parallelism and not self._is_tp_size_divisible(count)
+                not self._explicit_parallelism and not self._allows_tp_width(count)
             ):
                 continue
             bounds = self._single_worker_vram_bounds(worker, claims, count, gpu_type)
@@ -952,7 +961,7 @@ class VLLMResourceFitSelector(ScheduleCandidatesSelector):
                 )
             ]
         event_msg_list = []
-        if msg := self._check_tp_size_divisibility(
+        if msg := self._single_worker_tp_error(
             self._largest_multi_gpu_utilization_satisfied_count
         ):
             event_msg_list.append(msg)
@@ -1191,8 +1200,9 @@ class VLLMResourceFitSelector(ScheduleCandidatesSelector):
 
     def _validate_arguments(self):
         tp = parse_user_parallelism(self._model.backend_parameters, last_wins=True).tp
-        if msg := self._check_tp_size_divisibility(tp):
-            raise ValueError(
+        msg = self._check_tp_size_divisibility(tp)
+        if msg and not self._validation.warn(msg):
+            raise EngineCompatibilityError(
                 msg + " Consider adjusting your tensor-parallel-size value."
             )
 
@@ -1315,9 +1325,12 @@ def _create_candidate(
                     parse_user_parallelism(model.backend_parameters, last_wins=True),
                 )
     except ValueError as e:
-        logger.info(
-            f"Skipping worker combination {[w.name for w in selected_workers]} "
-            f"for {model.name}: {e}"
+        log_selector_info(
+            logger,
+            "Skipping worker combination %s for %s: %s",
+            [w.name for w in selected_workers],
+            model.name,
+            e,
         )
         return None, str(e)
 

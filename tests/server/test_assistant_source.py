@@ -232,7 +232,10 @@ async def test_no_environment_reads_config_instances_or_cli_execution(
     def forbidden(*args, **kwargs):
         pytest.fail("Live configuration must not be accessed")
 
-    monkeypatch.setattr(source.os, "getenv", forbidden)
+    # Replace only this module's os binding, not the process-wide os.getenv
+    # used by pytest/xdist while reporting exceptions and tearing down fixtures.
+    isolated_os = SimpleNamespace(**{**vars(source.os), "getenv": forbidden})
+    monkeypatch.setattr(source, "os", isolated_os)
     assert (await source.lookup_runtime_config("port"))["items"]
     source._INDEX_TASKS.pop("config")
     monkeypatch.delitem(sys.modules, "gpustack.config.config")

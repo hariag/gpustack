@@ -36,7 +36,11 @@ hack/             the scripts behind every make target
 ## Code style
 
 Formatting and linting are enforced by pre-commit; run `make lint` before you finish
-(or `make lint-changed` during iteration to check only changed files).
+(or `make lint-changed` and `make guardrails` during iteration to check changed files,
+migrations, codegen freshness, and AST security rules). Guardrails and invariant tests
+verify route wiring, schema exposure, static migration rules, and AST security patterns;
+they do not substitute for runtime tenant-isolation tests or multi-dialect migration
+testing across PostgreSQL, openGauss, MySQL, and OceanBase.
 
 - **black**, line length 88, `skip-string-normalization = true`. Do not convert `'…'` to
   `"…"` (or back) as a side effect — leave existing quoting alone.
@@ -153,6 +157,8 @@ Rules:
   when the keyword directly precedes an issue reference.
 - Open an issue first for a large feature or a complex bug fix; small fixes can go
   straight to a PR (`docs/contributing.md`).
+- When creating an issue, set its type using GitHub's **Issue Type** field.
+  Do not use labels such as `bug` or `enhancement` to indicate the issue type.
 - Target `main`. Backports to `v*-dev` happen by labelling a merged PR
   `backport/<branch>`.
 - PR description: what changed, why, how it was verified. Call out schema migrations,

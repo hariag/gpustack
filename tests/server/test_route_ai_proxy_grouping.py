@@ -185,19 +185,7 @@ async def test_native_anthropic_api_comes_from_the_deployment(monkeypatch):
     captured = await _run_sync(monkeypatch, model, [_target(1)])
 
     (provider,) = captured["kwargs"]["expected_providers"]
-    assert provider["type"] == "gpustack-model"
-    assert provider["upstreamProtocols"] == ["openai", "anthropic"]
-
-
-@pytest.mark.asyncio
-async def test_engine_comes_from_the_deployment_backend(monkeypatch):
-    model = _model()
-    model.backend = "SGLang"
-
-    captured = await _run_sync(monkeypatch, model, [_target(1)])
-
-    (provider,) = captured["kwargs"]["expected_providers"]
-    assert provider["engine"] == "sglang"
+    assert "anthropic/v1/messages" in provider["capabilities"]
 
 
 @pytest.mark.asyncio
@@ -264,6 +252,64 @@ async def test_all_zero_weight_targets_still_yield_destinations():
     # Both targets share the deployment's two instances (4 registry
     # entries in all): an equal 25% split, not an empty list.
     assert [weight for weight, _, _ in destinations] == [25, 25, 25, 25]
+
+
+@pytest.mark.asyncio
+async def test_fallback_target_stays_out_of_main_destinations():
+    """A fallback target is entered only after the main tier fails.
+
+    The main ingress's destinations are what Envoy load-balances over, so a
+    fallback target listed there takes a share of every healthy request --
+    and while it is down, a share of the route's 503s. It belongs to the
+    fallback destination list alone.
+    """
+    main_model = _model(MODEL_ID)
+    fallback_model = _model(MODEL_ID + 1)
+
+    async def model_by_id(session, id, **kwargs):
+        return {MODEL_ID: main_model, MODEL_ID + 1: fallback_model}.get(id)
+
+    async def instances_by_model(session, field, value, **kwargs):
+        if value == MODEL_ID:
+            return [_running_instance(1)]
+        return [_running_instance(2, model_id=MODEL_ID + 1)]
+
+    main_target = _target(1, weight=0)
+    fallback_target = _target(2, weight=0, model_id=MODEL_ID + 1)
+    fallback_target.fallback_status_codes = ["5xx"]
+
+    with (
+        patch(
+            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            AsyncMock(return_value=[main_target, fallback_target]),
+        ),
+        patch(
+            "gpustack.server.controllers.Model.one_by_id",
+            AsyncMock(side_effect=model_by_id),
+        ),
+        patch(
+            "gpustack.server.controllers.Cluster.one_by_id",
+            AsyncMock(return_value=_cluster()),
+        ),
+        patch(
+            "gpustack.server.controllers.ModelInstance.all_by_field",
+            AsyncMock(side_effect=instances_by_model),
+        ),
+        patch(
+            "gpustack.server.controllers.Worker.all_by_fields",
+            AsyncMock(return_value=[]),
+        ),
+    ):
+        destinations, fallback = await calculate_destinations(
+            session=None, model_route=ModelRoute(id=1, name="base")
+        )
+
+    assert [registry.get_service_name() for _, _, registry in destinations] == [
+        f"model-{MODEL_ID}-1.static"
+    ]
+    assert [registry.get_service_name() for _, _, registry in fallback] == [
+        f"model-{MODEL_ID + 1}-2.static"
+    ]
 
 
 @pytest.mark.asyncio
@@ -754,3 +800,165 @@ def test_pending_tunnel_service_names_preserves_multi_workload_endpoints():
     }
     services = pending_tunnel_service_names([instance], workers)
     assert services == {"model-1-7-w1.static", "model-1-7-w2.static"}
+
+
+@pytest.mark.asyncio
+async def test_a_versioned_pd_target_is_read_from_the_frozen_plan(monkeypatch):
+    """The engines of a versioned PD deployment run on the plan saved at
+    commit, not on the backend definitions as they stand: the gateway reads
+    its priority target off the execution model, and composes no seed from
+    the live definitions -- a default changed after the commit (SGLang's
+    direction among them) must not move the translation out from under the
+    running engines."""
+    from gpustack.schemas.models import RequestPriorityModeEnum
+    from gpustack.server import controllers
+
+    model = _model()
+    model.request_priority_mode = RequestPriorityModeEnum.AUTO
+    model.roles = [RoleSpec(name="prefill"), RoleSpec(name="decode")]
+    model.pd_revision_state = object()
+    frozen = _model()
+    frozen.roles = [
+        RoleSpec(name="prefill", backend_parameters=["--enable-priority-scheduling"]),
+        RoleSpec(name="decode", backend_parameters=["--enable-priority-scheduling"]),
+    ]
+
+    captured = {}
+
+    def fake_target(priority_model, families, seeds):
+        captured["model"] = priority_model
+        captured["seeds"] = seeds
+        return "sglang"
+
+    async def seeds_never_loaded(*args, **kwargs):  # pragma: no cover
+        raise AssertionError("a frozen PD plan needs no live seed")
+
+    async def fake_families(session, m, *args, **kwargs):
+        return {}
+
+    async def fake_execution(session, m, revision_id):
+        return frozen
+
+    async def noop_warnings(*args, **kwargs):
+        return None
+
+    with (
+        patch(
+            "gpustack.server.controllers.Model.one_by_id",
+            AsyncMock(return_value=model),
+        ),
+        patch(
+            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            AsyncMock(return_value=[_target(1)]),
+        ),
+        patch(
+            "gpustack.server.controllers.calculate_model_ai_proxy_services",
+            AsyncMock(return_value={"model-5-1.static"}),
+        ),
+        patch(
+            "gpustack.server.controllers.Cluster.one_by_id",
+            AsyncMock(return_value=_cluster()),
+        ),
+        patch(
+            "gpustack.server.controllers.ModelInstance.all_by_field",
+            AsyncMock(return_value=[_running_instance(1)]),
+        ),
+        patch(
+            "gpustack.server.controllers.execution_revision_id",
+            return_value=42,
+        ),
+        patch(
+            "gpustack.server.controllers.load_pd_execution_model",
+            AsyncMock(side_effect=fake_execution),
+        ),
+        patch(
+            "gpustack.server.controllers.load_model_backend_families",
+            AsyncMock(side_effect=fake_families),
+        ),
+        patch(
+            "gpustack.server.controllers.load_model_backend_seeds",
+            AsyncMock(side_effect=seeds_never_loaded),
+        ),
+        patch.object(
+            controllers.mcp_handler, "log_request_priority_warnings", noop_warnings
+        ),
+        patch.object(
+            controllers.mcp_handler,
+            "model_ai_proxy_engine",
+            lambda m, backend_families: "sglang",
+        ),
+        patch.object(controllers.mcp_handler, "request_priority_target", fake_target),
+        patch.object(controllers.mcp_handler, "ensure_wasm_plugin", AsyncMock()),
+    ):
+        await sync_model_ai_proxy(
+            cfg=_Cfg(), session=None, extensions_api=object(), model_id=model.id
+        )
+
+    assert captured["model"] is frozen
+    assert captured["seeds"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_plain_priority_target_still_reads_the_live_seed(monkeypatch):
+    """The frozen-plan read is a PD-deployment concern only: a deployment with
+    no bound execution keeps composing its seed from the live definitions."""
+    from gpustack.schemas.models import RequestPriorityModeEnum
+    from gpustack.utils.command import BackendSeed
+    from gpustack.server import controllers
+
+    model = _model()
+    model.request_priority_mode = RequestPriorityModeEnum.AUTO
+    model.pd_revision_state = None
+    seeds = {("vLLM", None): BackendSeed(parameters=["--scheduling-policy", "fcfs"])}
+    captured = {}
+
+    def fake_target(priority_model, families, seed_arg):
+        captured["model"] = priority_model
+        captured["seeds"] = seed_arg
+        return None
+
+    async def noop_warnings(*args, **kwargs):
+        return None
+
+    with (
+        patch(
+            "gpustack.server.controllers.Model.one_by_id",
+            AsyncMock(return_value=model),
+        ),
+        patch(
+            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            AsyncMock(return_value=[_target(1)]),
+        ),
+        patch(
+            "gpustack.server.controllers.calculate_model_ai_proxy_services",
+            AsyncMock(return_value={"model-5-1.static"}),
+        ),
+        patch(
+            "gpustack.server.controllers.Cluster.one_by_id",
+            AsyncMock(return_value=_cluster()),
+        ),
+        patch(
+            "gpustack.server.controllers.load_model_backend_families",
+            AsyncMock(return_value={}),
+        ),
+        patch(
+            "gpustack.server.controllers.load_model_backend_seeds",
+            AsyncMock(return_value=seeds),
+        ),
+        patch.object(
+            controllers.mcp_handler, "log_request_priority_warnings", noop_warnings
+        ),
+        patch.object(
+            controllers.mcp_handler,
+            "model_ai_proxy_engine",
+            lambda m, backend_families: "vllm",
+        ),
+        patch.object(controllers.mcp_handler, "request_priority_target", fake_target),
+        patch.object(controllers.mcp_handler, "ensure_wasm_plugin", AsyncMock()),
+    ):
+        await sync_model_ai_proxy(
+            cfg=_Cfg(), session=None, extensions_api=object(), model_id=model.id
+        )
+
+    assert captured["model"] is model
+    assert captured["seeds"] == seeds
