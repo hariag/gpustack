@@ -431,7 +431,8 @@ async def test_import_preview_and_confirm_match_for_legacy_backend(config, monke
             RoleSpec(name='router'),
         ],
     )
-    loaded = load_deployments("""
+    loaded = load_deployments(
+        """
 - name: legacy-pd
   source: local_path
   local_path: /model
@@ -448,7 +449,8 @@ async def test_import_preview_and_confirm_match_for_legacy_backend(config, monke
   disaggregation:
     mode: vllm-nixl
     topology: pd
-""")[0]
+"""
+    )[0]
     assert loaded.entry is not None
     preserve_unchanged_import_backends(
         loaded.entry,
