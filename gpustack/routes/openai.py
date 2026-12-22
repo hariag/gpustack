@@ -32,7 +32,7 @@ from gpustack.http_proxy.load_balancer import LoadBalancer
 from gpustack.observability.tracing import current_inference_span, set_span_error
 from gpustack.routes.model_common import build_category_conditions
 from gpustack.schemas.images import IMAGE_GENERATION_ENDPOINTS, ImageRequestParams
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
+from gpustack.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
 from gpustack.schemas.models import Model, servable_instances
 from gpustack.server.cache import delete_cache_by_key
 from gpustack.utils.model_instance_workers import (
@@ -309,6 +309,38 @@ async def proxy_request_by_model(
     await _capture_image_request_params(request, endpoint, body_json)
 
     async with async_session() as session:
+        review_policy = getattr(
+            request.app.state, "native_workspace_review_policy", None
+        )
+        if (
+            review_policy is not None
+            and request.app.state.server_config.gateway_mode == GatewayModeEnum.disabled
+            and not getattr(request.state, "internal_inference", False)
+        ):
+            # Default absent. A dedicated lab may opt in only with the gateway
+            # disabled. Never hand an enrolled decision back to old name/target
+            # routing, which would redo the lookup and discard the binding.
+            from gpustack.api.workspace_route_identity import (
+                resolve_native_workspace_route_identity,
+            )
+
+            identity = await resolve_native_workspace_route_identity(
+                request=request,
+                user=user,
+                route_name=model_name,
+                endpoint=endpoint,
+                session=session,
+                policy=review_policy,
+            )
+            if identity is not None:
+                request.state.native_workspace_route_identity = identity
+                # Identity is not a permit or usage. No forwarding until the
+                # actual Worker proves the bound and the journal is integrated.
+                raise ServiceUnavailableException(
+                    message="Workspace review worker is not available",
+                    is_openai_exception=True,
+                )
+
         # The per-user access list is a USER question, and one caller is not a
         # user: the benchmark proxy is entered with a worker token, by a load
         # generator this server told a worker to start. Its own prefix carries
