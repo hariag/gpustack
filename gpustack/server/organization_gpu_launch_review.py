@@ -16,6 +16,7 @@ from gpustack.schemas.principals import PrincipalType
 from gpustack.schemas.workers import Worker, WorkerStateEnum
 from gpustack.server.organization_gpu_candidate import locked_device_claims
 from gpustack.server.organization_gpu_launch_seal import read_active_launch_seal, seal
+from gpustack.server.organization_gpu_stop import is_gpu_stop_frozen
 
 
 def runtime_model_incarnation(model, role):
@@ -114,6 +115,8 @@ async def verify_gpu_worker_prelaunch(
     sealed = await read_active_launch_seal(session, organization_id=owner, lease_id=lease_id)
     if sealed is None or sealed.cluster_id != cluster_id or {m.instance_id for m in sealed.members} != ids:
         raise ValueError("Committed protected launch plan has expired or changed")
+    if await is_gpu_stop_frozen(session, org_id=owner, lease_id=lease_id):
+        raise ValueError("Protected launch plan is fenced for stop")
     requested = rows.get(request.instance_id)
     if requested is None or requested.state != ModelInstanceStateEnum.SCHEDULED:
         raise ValueError("Requested instance is not eligible to start")
