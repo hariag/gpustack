@@ -1,0 +1,16 @@
+    async def observe(target):
+        if target==expected and proc.poll() is None:
+            p=psutil.Process(proc.pid)
+            if any(x.status=="LISTEN" and x.laddr.port==port for x in p.net_connections(kind="tcp")):
+                observed = (p.pid,p.create_time())
+                if fault["after_observations"]:
+                    fault["after_observations"] -= 1
+                    if not fault["after_observations"]:
+                        # End the real launch after a successful prepare snapshot,
+                        # before the protected dispatch can start on that launch.
+                        proc.terminate()
+                        await asyncio.to_thread(proc.wait, 10)
+                return observed
+        return None
+
+    gate=WorkspaceProtectedProxy(fence=WorkspaceProxyFence(expected,enabled=True),observe=observe)

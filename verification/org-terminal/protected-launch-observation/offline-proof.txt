@@ -1,0 +1,1 @@
+OFFLINE_FENCE_DIAG exact_fixture_tuple_pass=yes malformed_endpoint_rejected=yes live_process_with_listener_pass=yes live_process_without_listener_no_launch=yes exited_process_no_launch=yes historical_cause_not_asserted=yes

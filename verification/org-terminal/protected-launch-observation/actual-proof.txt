@@ -1,0 +1,8 @@
+backend=06fb1b1c915a73c1f7cfceea0d2f3a70d24d4ee3 frontend_not_exercised=ca336d6a7fd5b8fe563919ac7e1a50cefd3d274f
+36 passed in 11.51s
+SEQUENTIAL_PROTECTED_HTTP budget=5 status=503
+workspace_prepare_rejected stage=launch_before reason=launch upstream_status=None
+engine_log_has_model loaded=yes
+engine_log_has_listening=yes
+engine_log_has_error=no
+only_one_control_submitted=yes no_completed_chromium=no_browser_started no_receipt_assertion=yes
