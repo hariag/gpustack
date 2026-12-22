@@ -24,7 +24,8 @@ def test_recipe_repair_preserves_old_rows_and_is_repeatable(tmp_path):
         conn.exec_driver_sql("INSERT INTO catalog_sources (id) VALUES (71)")
         conn.exec_driver_sql("INSERT INTO catalog_model_entries (id) VALUES (72)")
     command.stamp(config, "d3a42ec7b6f1")
-    command.upgrade(config, "head")
+    # The intentionally minimal fixture models only this repair's schema.
+    command.upgrade(config, "ea10c824d712")
     with engine.begin() as conn:
         conn.exec_driver_sql(
             "INSERT INTO custom_recipes"
@@ -32,7 +33,7 @@ def test_recipe_repair_preserves_old_rows_and_is_repeatable(tmp_path):
             " VALUES (1, 'owned-fixture', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'm', 1, '{}')"
         )
     command.downgrade(config, "d3a42ec7b6f1")
-    command.upgrade(config, "head")
+    command.upgrade(config, "ea10c824d712")
     with engine.begin() as conn:
         assert (
             conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()

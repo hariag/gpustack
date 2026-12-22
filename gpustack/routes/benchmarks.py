@@ -48,6 +48,7 @@ from gpustack.schemas.models import (
     servable_instances,
 )
 from gpustack.schemas.clusters import Cluster
+from gpustack.schemas.common import DatabaseId
 from gpustack.schemas.model_routes import (
     ModelRoute,
     ModelRouteTarget,
@@ -140,6 +141,7 @@ from gpustack.monitoring.benchmark_access import (
     require_benchmark_monitoring_user,
 )
 from gpustack.server.benchmark_run_identity import assert_benchmark_run
+from gpustack.server.controllers import serving_model
 from gpustack.schemas.model_metrics import MetricRole, MetricSection, MetricView
 from gpustack.monitoring.benchmarks import (
     capture_benchmark_run,
@@ -195,7 +197,7 @@ async def get_benchmarks(
         description="Filter by benchmark state.",
     ),
     model_id: Annotated[
-        Optional[int], Query(gt=0, description="Filter by model ID.")
+        Optional[DatabaseId], Query(gt=0, description="Filter by model ID.")
     ] = None,
     model_name: Optional[str] = Query(None, description="Filter by model name."),
     gpu_summary: Optional[str] = Query(None, description="Filter by GPU summary."),
@@ -207,7 +209,7 @@ async def get_benchmarks(
     target_mode: Optional[BenchmarkTargetModeEnum] = Query(
         None, description="Filter by target mode (model_instance / route)."
     ),
-    worker_id: Optional[int] = Query(
+    worker_id: Optional[DatabaseId] = Query(
         None,
         description=(
             "Filter by the worker that owns the run. Every worker's 3-second "
@@ -1859,7 +1861,7 @@ async def get_benchmark_snapshot(
     if model.id is not None and model.cluster_id is not None:
         snapshot = await capture_benchmark_run(
             snapshot,
-            model,
+            await serving_model(session, model, members) or model,
             members,
             session,
             workers=workers,
