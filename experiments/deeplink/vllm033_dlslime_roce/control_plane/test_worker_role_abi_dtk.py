@@ -23,6 +23,7 @@ class ExactBW150ABI(unittest.TestCase):
             ("0.33.0",_DTK_STAGED_IMAGE),
             ("0.33.0+dtk2610",_DTK_STAGED_IMAGE),
             (_DTK_DIST,"sha256:"+"9"*64),
+            (_DTK_DIST,"sha256:0026005daac3c48a58f7563224775c10fefe0e7567eb3b00d85b997b6f154b6d"),
             (_DTK_DIST,_DTK_STAGED_IMAGE[:-1]),
         ):
             with self.assertRaisesRegex(RuntimeError,"not the exact reviewed"):

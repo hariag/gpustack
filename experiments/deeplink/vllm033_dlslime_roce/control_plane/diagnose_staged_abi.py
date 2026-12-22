@@ -8,13 +8,13 @@ import re
 import stat
 import sys
 
-_PROBE_SHA="081dd98641b10af437617b1360620c933b4c6d65c579379cfedd1e1b8edc8ee1"
-_PLUGIN="/gpustack/deeplink/staged-plugin"
+_PROBE_SHA="967bd6bf35016c2b72934e2b5c2fa210f102b28e2d58b0145af101229f10ae84"
+_PLUGIN="/opt/deeplink/staged-plugin"
 _SITE="/usr/local/lib/python3.12/site-packages"
 _DIST=_SITE+"/vllm-0.33.0+dtk2610.torch2130.2612042108.g6d95a5.dist-info"
 _KNOWN={
     "/opt":"opt-parent","/opt/deeplink":"role-parent","/opt/deeplink/role.py":"role-program",
-    "/gpustack":"gpustack-parent","/gpustack/deeplink":"staged-parent",_PLUGIN:"staged-plugin-root",
+    _PLUGIN:"staged-plugin-root","/opt/deeplink/staged-role.json":"staged-role-config",
     **{_PLUGIN+"/"+leaf:"plugin-"+leaf for leaf in
         ("kv_d_stage.py","kv_p_stage.py","kv_tensor.py","kv_wire.py")},
     _SITE:"engine-site",_SITE+"/vllm":"engine-package",_SITE+"/vllm/__init__.py":"engine-init",

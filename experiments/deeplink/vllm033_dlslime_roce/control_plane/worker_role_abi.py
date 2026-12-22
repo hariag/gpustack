@@ -18,13 +18,13 @@ ROLES=(
 
 # This exception is deliberately bound to one local OCI config and one reviewed
 # DTK wheel. It is not a version-prefix or a general vendor-wheel policy.
-_DTK_STAGED_IMAGE="sha256:0026005daac3c48a58f7563224775c10fefe0e7567eb3b00d85b997b6f154b6d"
+_DTK_STAGED_IMAGE="sha256:995e35fa45cec0a42d873d2e48acab1ef98eff4c03a67045a9813b4830f7fe77"
 _DTK_DIST="0.33.0+dtk2610.torch2130.2612042108.g6d95a5"
 _DTK_PYTHON="/usr/local/bin/python3"
 _DTK_SITE=Path("/usr/local/lib/python3.12/site-packages")
 _DTK_HIP="7.2.26365"
-_DTK_PLUGIN_MOUNT=Path("/gpustack/deeplink/staged-plugin")
-_DTK_ROLE_SHA="sha256:6c620fd7f0583e115840b59f8cc1438cfe9daeb21d3b75db37c3e44b0d312e6d"
+_DTK_PLUGIN_MOUNT=Path("/opt/deeplink/staged-plugin")
+_DTK_ROLE_SHA="sha256:f8e32b2e989ec663481eab5d0b1bd80a5b918eb9714d9751232f9fd967a71a34"
 _DTK_META_REL="vllm-0.33.0+dtk2610.torch2130.2612042108.g6d95a5.dist-info/METADATA"
 _DTK_META_SHA="c46b3b3d8fa2e0d59f3678c7488cf462dd7f72631adc08bc3c443db0a91883b4"
 _DTK_FILES={
