@@ -68,3 +68,40 @@ before/during admit and after actual retrieve, hot A/B and cold branches,
 real external-token/byte metrics and exact output, no double metering,
 and the authenticated transport failure case. Without that provider this
 candidate must remain disabled and cannot be considered end to end.
+
+## Managed Worker lifecycle candidate
+
+`ManagedPrefillOwner` uses the default fresh DB-registered Worker lookup
+and existing Worker request transport. Private reserve/status/resume/release
+require normal management authorization **and** the exact current Worker
+Bearer credential, not the cluster bootstrap credential or user API key.
+The server follows no redirects and verifies Worker UUID, system principal
+and tenant. Use only the authenticated existing tunnel or a trusted
+isolated management network; never expose Worker controls publicly.
+
+The endpoint refreshes the assigned Prefill directly from the real Worker
+management client (no cached instance) and binds Worker, organization,
+model, group, spec, PID and restart count. The installed engine runtime
+must verify request attempt, lease, owner generation and original native
+request. Cleanup can reference an old deployment but must operate only on
+the matching recorded old attempt. The server arms cleanup before sending;
+the engine must support idempotent attempt-only release that fences any
+delayed reservation. Unknown or failed cleanup is not treated as a miss.
+
+There is no stock engine runtime installed. The Worker operation returns
+unsupported without an explicitly installed private provider; the server
+optimization remains off by default. The CPU fixture uses actual loopback
+HTTP, the normal server Worker client and the real Worker authenticator
+around a controlled engine fixture. It does not perform real model/runtime
+reservation or GPU KV retrieval. The remaining step is to install an
+engine-side lifecycle implementation that binds the original vLLM request
+and emits the existing actual per-rank result, then run the normal product
+2P1D acceptance.
+
+The preceding server integration's exact 66 tests passed under
+`--runtime=runc --network none` with no GPU/RDMA device nodes
+(log SHA-256 `0f8382793ca3b8617b5c4ccc070b7dcb34379a3602f3d3dd58e42f2c611a75c8`).
+
+Managed Worker candidate validation: 72 total targeted tests passed under
+the same explicit runc/no-device setup (log SHA-256
+`45734290d94dede422bb58fd105c391b9f9e59a06182d68bf261fb4c1530d2dd`).

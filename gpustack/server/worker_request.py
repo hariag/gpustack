@@ -238,6 +238,7 @@ async def _request_to_worker(
     headers: Optional[Dict[str, str]] = None,
     timeout: Optional[aiohttp.ClientTimeout] = None,
     raise_on_error: bool = True,
+    allow_redirects: bool = True,
 ):
     """
     Async context manager for worker requests. Yields resp and auto-closes on exit.
@@ -279,6 +280,7 @@ async def _request_to_worker(
                 headers=req_headers,
                 timeout=timeout,
                 proxy=proxy_address,
+                **({} if allow_redirects else {"allow_redirects": False}),
             )
             set_http_status(span, resp.status, client=True)
             if resp.status >= 400 and raise_on_error:
@@ -312,6 +314,7 @@ async def request_to_worker(
     headers: Optional[Dict[str, str]] = None,
     timeout: Optional[aiohttp.ClientTimeout] = None,
     raise_on_error: bool = True,
+    allow_redirects: bool = True,
 ) -> Tuple[aiohttp.ClientResponse, Optional[bytes]]:
     """
     Send a request to a worker.
@@ -333,6 +336,7 @@ async def request_to_worker(
         headers=headers,
         timeout=timeout,
         raise_on_error=raise_on_error,
+        allow_redirects=allow_redirects,
     ) as resp:
         body = await resp.read()
         return resp, body if body else None

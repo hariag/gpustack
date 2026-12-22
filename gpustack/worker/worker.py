@@ -37,6 +37,7 @@ from gpustack.routes.worker import (
 )
 from gpustack.routes.token import worker_auth
 from gpustack.api.auth import worker_auth as worker_request_auth
+from gpustack.routes.worker import prefill_owner
 from gpustack.server import catalog
 from gpustack.utils.network import (
     get_first_non_loopback_ip,
@@ -560,6 +561,7 @@ class Worker:
         app.include_router(filesystem.router)
         app.include_router(cluster_proxy.router)
         app.include_router(port_reservations.router)
+        app.include_router(prefill_owner.router)
         app.add_api_route(
             path="/token-auth",
             endpoint=worker_auth,
