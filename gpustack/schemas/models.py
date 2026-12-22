@@ -2836,6 +2836,16 @@ class ModelInstanceBase(SQLModel, ModelSource):
         )
 
 
+class OrganizationGPULaunchMarker(BaseModel):
+    """Server projection. A pending protected placement must not launch."""
+
+    model_config = ConfigDict(extra="forbid")
+    phase: Literal["pending", "sealed"]
+    lease_id: Optional[str] = None
+    allocation_generation: Optional[int] = None
+    model_incarnation: Optional[str] = None
+
+
 class ModelInstance(ModelInstanceBase, BaseModelMixin, table=True):
     __tablename__ = 'model_instances'
     __immutable_fields__: ClassVar[Tuple[str, ...]] = (
@@ -2855,6 +2865,10 @@ class ModelInstance(ModelInstanceBase, BaseModelMixin, table=True):
     )
     """Server-owned state of this instance, partitioned by adapter."""
     pd_revision_id: Optional[int] = Field(default=None)
+    organization_gpu_launch_marker: Optional[OrganizationGPULaunchMarker] = Field(
+        default=None,
+        sa_column=Column(pydantic_column_type(OrganizationGPULaunchMarker), nullable=True),
+    )
     model_config_snapshot: Optional[ModelConfigSnapshot] = Field(
         default=None,
         sa_column=Column(pydantic_column_type(ModelConfigSnapshot), nullable=True),
@@ -2939,6 +2953,12 @@ class ModelInstanceUpdate(ModelInstanceBase):
     @model_validator(mode="before")
     @classmethod
     def reject_workload_report(cls, value):
+        if isinstance(value, dict) and any(
+            key == "organization_gpu_launch_marker"
+            or key.startswith("organization_gpu_launch_marker.")
+            for key in value
+        ):
+            raise ValueError("GPU launch protection marker is Server-owned")
         if isinstance(value, dict) and (
             "workload_report" in value
             or "rank_report" in value
@@ -2957,6 +2977,7 @@ class ModelInstancePublic(
     id: int
     pd_revision_id: Optional[int] = None
     scheduler_validation_result: Optional[EngineValidation] = None
+    organization_gpu_launch_marker: Optional[OrganizationGPULaunchMarker] = None
     image_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime

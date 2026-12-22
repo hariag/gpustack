@@ -23,6 +23,11 @@ import logging
 from uuid import UUID, uuid4
 from weakref import WeakValueDictionary
 
+from gpustack.worker.organization_gpu_prelaunch import (
+    GPUWorkerPrelaunchDenied,
+    verify_server_launch_marker,
+)
+
 from gpustack_runtime.deployer import (
     create_workload,
     get_workload,
@@ -1057,6 +1062,7 @@ class ServeManager(ContainerLogPersister):
                     **(plan.labels or {}),
                     **self._registered_workload_labels(mi, item),
                 }
+                verify_server_launch_marker(self._clientset, latest, previous=mi)
                 create_workload(plan)
                 if item.component is not None:
                     latest = self._clientset.model_instances.get(
@@ -1397,6 +1403,13 @@ class ServeManager(ContainerLogPersister):
         # CPU preparation is pure and synchronous under the instance lifecycle
         # lock; a stop cannot acknowledge absence while this create is in flight.
         if not self._smg_authority_matches(current, item, identity):
+            return
+        if (
+            getattr(current, "organization_gpu_launch_marker", None) is not None
+            or getattr(mi, "organization_gpu_launch_marker", None) is not None
+        ):
+            # The auxiliary CPU role has no reviewed protected plan yet.
+            logger.warning("Protected SMG workload requires its own launch plan")
             return
         try:
             create_workload(plan)
@@ -3300,6 +3313,9 @@ class ServeManager(ContainerLogPersister):
         with CappedLogWriter(log_file_path) as log_file:
             with RedirectStdoutStderr(log_file):
                 try:
+                    if getattr(mi, "organization_gpu_launch_marker", None) is not None:
+                        current = clientset.model_instances.get(id=mi.id, use_cache=False)
+                        verify_server_launch_marker(clientset, current, previous=mi)
                     server_cls = _instance_server_class(clientset, mi, backend)
                     if mi.role == "kv-conductor" and mi.pd_revision_id is not None:
                         server_ins = server_cls(
@@ -4876,6 +4892,9 @@ class ServeManager(ContainerLogPersister):
                 mi, current
             ):
                 return
+            verify_server_launch_marker(self._clientset, current, previous=mi)
+            if getattr(current, "organization_gpu_launch_marker", None) is not None:
+                mi.organization_gpu_launch_marker = current.organization_gpu_launch_marker
         except NotFoundException:
             logger.debug(
                 "Skipping start of deleted model instance %s (id=%s).", mi.name, mi.id
@@ -4936,6 +4955,13 @@ class ServeManager(ContainerLogPersister):
             mi: The model instance to start.
 
         """
+        if getattr(mi, "organization_gpu_launch_marker", None) is not None:
+            try:
+                current = self._clientset.model_instances.get(id=mi.id, use_cache=False)
+                verify_server_launch_marker(self._clientset, current, previous=mi)
+            except (NotFoundException, GPUWorkerPrelaunchDenied) as exc:
+                self._handle_model_instance_launch_failure(mi, exc)
+                return
         managed = get_model_instance_workloads(mi) is not None
         if managed and mi.worker_id != self._worker_id and not mi.ports:
             return
@@ -5040,6 +5066,9 @@ class ServeManager(ContainerLogPersister):
             )
             process.daemon = False
             try:
+                if getattr(mi, "organization_gpu_launch_marker", None) is not None:
+                    latest = self._clientset.model_instances.get(id=mi.id, use_cache=False)
+                    verify_server_launch_marker(self._clientset, latest, previous=mi)
                 process.start()
             finally:
                 if sender is not None:

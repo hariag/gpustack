@@ -117,6 +117,13 @@ async def verify_gpu_worker_prelaunch(
     requested = rows.get(request.instance_id)
     if requested is None or requested.state != ModelInstanceStateEnum.SCHEDULED:
         raise ValueError("Requested instance is not eligible to start")
+    marker = requested.organization_gpu_launch_marker
+    if (
+        marker is None or marker.phase != "sealed" or marker.lease_id != lease_id
+        or marker.allocation_generation != request.allocation_generation
+        or marker.model_incarnation != request.model_incarnation
+    ):
+        raise ValueError("Current Server launch marker does not match the request")
     model = await Model.one_by_id(session, sealed.model_id, refresh=True)
     if (
         model is None or model.deleted_at is not None

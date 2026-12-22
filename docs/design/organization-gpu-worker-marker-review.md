@@ -1,0 +1,11 @@
+# GPU quota protection marker and Worker launch gates (review only)
+
+The forward migration adds a nullable typed Server-owned protection marker to the ordinary ModelInstance read model. The regular mutation schema rejects both a direct marker update and dotted-path marker updates. Existing records have no marker and continue through normal launch behavior. A protected marker is independent of the Worker environment; a pending, removed, mismatched or unavailable Server marker cannot silently become an ordinary launch.
+
+The Worker reads the authoritative marker before the legacy/subordinate spawn path and also checks protected children before selecting and invoking a backend runtime. Managed registered plans check immediately before workload create, and a protected SMG/auxiliary route is deliberately denied until it has an explicit supported contract. Review preflight also rechecks the marker from the locked ModelInstance row against the committed seal. The review route remains unavailable by default. The active Scheduler has no producer for protected markers or launch seals, and this change does not unconditionally grant a runtime launch.
+
+Evidence (independent gates):
+- Exact actual PostgreSQL and stock Server with normal registered Worker credentials/ClientSet: default route absent; a valid persisted Server marker and complete committed seal were read via the ordinary ClientSet and allowed only a harmless simulated runtime; foreign Worker, admin, missing/stale/retired inputs refused. Old healthy recorded epoch and a newly authenticated epoch could not resurrect the seal after a real Server restart. Synthetic inventory only, no Worker runtime invocation or GPU in this fixture. SHA-256 `2cf182935b3ad43d34f1949da658727725892a1d166a9197e090a9cdb34121ae`, teardown `45ed3fe6ee62643d0d88f2f9a625d418a6524aa30925a83ad5ec0deb7d81b1`.
+- Stock ServeManager legacy, subordinate, managed-create entrypoints with mocked runtime operations: 3/3 tests; a pending protection marker prevents invocation and ordinary behavior is unchanged in the tested entrypoints. Input schema also refused marker mutation. SHA-256 `e8831174345794b5f1fca6038f6a64a327bdcf006e3198622aa12e7506541ab1`.
+
+Next gate: a normal no-device Worker actual-process test before any automatic producer; no live Docker/GPU/PD workload or release action is approved by this evidence.
