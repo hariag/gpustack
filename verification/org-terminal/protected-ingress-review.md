@@ -57,3 +57,31 @@ is rejected, unsupported stream gets no dispatch, real token quota 429
 retains its semantics, and no secrets/text enter proof outputs. Only then
 test the exact released UI with Chromium on the same approved origin and
 prevent late responses after scope changes. All fixtures must be removed.
+
+## Candidate private prepare diagnostics
+
+The independent diagnostics candidate records one bounded, structured
+`workspace_prepare_rejected` line in the private authenticated Worker process.
+It contains only the operation and attempt correlation UUIDs, a fixed phase
+and reason enum, and optionally an HTTP status integer. No request headers,
+credential or exception text, prompt, rendered payload, endpoint path, raw
+HTTP content, or full engine URL is added. The external response remains a
+generic 503 and a failed prepare cannot arm dispatch. No ordinary Worker
+route, startup setting, UI token cap, or transport handshake is changed.
+
+Run the targeted tests using the pinned project dependencies:
+
+```sh
+python -m pytest -q tests/worker/test_workspace_prepare_diagnostics.py
+```
+
+The case matrix covers enrollment, launch-before, engine I/O/media/size/JSON,
+tokenizer response and shape, context limit, launch-after, payload encoding
+and claim failures. Each rejection has one expected sanitized line and no
+committed preparation claim; 5/64 success controls prepare normally without
+warnings. A local source-extracted run substituting the engine and web
+framework passed 15 denial and two success cases; its output SHA-256 is
+`43977eb8ee43b94bbab25938a55c89da67af880f38b3d65c5ac07e9f892eff40`.
+This is not a real Worker or full frozen-framework result for the new
+candidate. Do not promote the browser review until an exact same-resource
+HTTP/Chromium control reproduces and resolves the prior Worker prepare 503.
