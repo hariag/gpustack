@@ -77,16 +77,20 @@ async def record_lost_owners(session, organization_ids, *, actor_id, subject_id)
             "created_at": datetime.now(timezone.utc),
         }
         episode = await session.execute(
-            text("""INSERT INTO org_owner_recovery_audit
+            text(
+                """INSERT INTO org_owner_recovery_audit
                 (organization_id, episode, actor_user_id, subject_user_id, cause, created_at)
                 SELECT :organization, COALESCE(MAX(episode), 0) + 1,
                        :actor, :subject, 'account_deactivated', :created_at
                 FROM org_owner_recovery_audit WHERE organization_id = :organization
-                RETURNING episode"""),
+                RETURNING episode"""
+            ),
             values,
         )
         await session.execute(
-            text("""INSERT INTO org_owner_recovery_state (organization_id, open_episode)
-                VALUES (:organization, :episode)"""),
+            text(
+                """INSERT INTO org_owner_recovery_state (organization_id, open_episode)
+                VALUES (:organization, :episode)"""
+            ),
             {"organization": org_id, "episode": episode.scalar_one()},
         )

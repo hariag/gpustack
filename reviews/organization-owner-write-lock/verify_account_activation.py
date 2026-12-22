@@ -95,13 +95,18 @@ if "--after-restart" in sys.argv:
         )
         call(member, "GET", roster, (200,), headers=scope)
     print(
-        "G9_ACCOUNT_RESTART durable_single_audit=yes recovery_still_required=yes former_login_denied=yes unchanged_member_read=yes"
+        "G9_ACCOUNT_RESTART durable_single_audit=yes "
+        "recovery_still_required=yes former_login_denied=yes "
+        "unchanged_member_read=yes"
     )
     raise SystemExit(0)
 
-with client("admin") as admin, client(name) as owner, client(
-    member_name
-) as member, client(None) as bearer:
+with (
+    client("admin") as admin,
+    client(name) as owner,
+    client(member_name) as member,
+    client(None) as bearer,
+):
     assert sql("SELECT version_num FROM alembic_version") == "f8a86ce22108"
     assert sql("SELECT count(*) FROM org_owner_recovery_audit") == "0"
     key = call(
@@ -119,7 +124,8 @@ with client("admin") as admin, client(name) as owner, client(
     call(member, "PATCH", activation, (401, 403), json={"is_active": False})
 
     sql(
-        "ALTER TABLE org_owner_recovery_audit ADD CONSTRAINT synthetic_abort CHECK (cause <> 'account_deactivated')"
+        "ALTER TABLE org_owner_recovery_audit ADD CONSTRAINT synthetic_abort "
+        "CHECK (cause <> 'account_deactivated')"
     )
     call(admin, "PATCH", activation, (500,), json={"is_active": False})
     assert sql("SELECT count(*) FROM org_owner_recovery_state") == "0"
@@ -174,7 +180,8 @@ with client("admin") as admin, client(name) as owner, client(
 
     assert (
         sql(
-            f"SELECT organization_id || '|' || episode || '|' || subject_user_id || '|' || cause FROM org_owner_recovery_audit"
+            "SELECT organization_id || '|' || episode || '|' || "
+            "subject_user_id || '|' || cause FROM org_owner_recovery_audit"
         )
         == f"{org}|1|{owner_id}|account_deactivated"
     )
@@ -191,5 +198,9 @@ with client("admin") as admin, client(name) as owner, client(
         == "1"
     )
     print(
-        "G9_ACCOUNT_HTTP migration=yes old_session_denied=yes warm_key_denied=yes key_row_intentionally_retained=yes rollback_of_auth_and_audit=yes deduplicated_concurrent_episode=yes unrelated_personal_reactivation=yes platform_unreviewed_recovery_write=409 ordinary_member_read=yes"
+        "G9_ACCOUNT_HTTP migration=yes old_session_denied=yes "
+        "warm_key_denied=yes key_row_intentionally_retained=yes "
+        "rollback_of_auth_and_audit=yes deduplicated_concurrent_episode=yes "
+        "unrelated_personal_reactivation=yes "
+        "platform_unreviewed_recovery_write=409 ordinary_member_read=yes"
     )

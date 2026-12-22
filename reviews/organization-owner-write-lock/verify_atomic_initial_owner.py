@@ -101,14 +101,17 @@ if "--default-off" in sys.argv:
         ).json()
         assert listed == [] and count_org("blocked-default") == "0"
         print(
-            "G9_ATOMIC_DEFAULT_OFF route_unmounted=yes legacy_org_without_membership_unchanged=yes"
+            "G9_ATOMIC_DEFAULT_OFF route_unmounted=yes "
+            "legacy_org_without_membership_unchanged=yes"
         )
     raise SystemExit(0)
 
 
-with client("admin") as admin, client(former_owner) as org_owner, client(
-    "native-consuming-member"
-) as member:
+with (
+    client("admin") as admin,
+    client(former_owner) as org_owner,
+    client("native-consuming-member") as member,
+):
 
     def make_user(username, **kw):
         return call(
@@ -182,7 +185,8 @@ with client("admin") as admin, client(former_owner) as org_owner, client(
         json={"name": "personal", "initial_owner_id": local},
     )
     sql(
-        f"ALTER TABLE principal_memberships ADD CONSTRAINT fixture_abort_owner_link CHECK (member_principal_id <> {int(local)})"
+        "ALTER TABLE principal_memberships ADD CONSTRAINT "
+        f"fixture_abort_owner_link CHECK (member_principal_id <> {int(local)})"
     )
     failed = call(
         admin,
@@ -198,7 +202,8 @@ with client("admin") as admin, client(former_owner) as org_owner, client(
     assert count_org("injected-rollback") == "0"
     assert (
         sql(
-            f"SELECT count(*) FROM principal_memberships WHERE member_principal_id={int(local)}"
+            "SELECT count(*) FROM principal_memberships WHERE "
+            f"member_principal_id={int(local)}"
         )
         == "0"
     )
@@ -226,7 +231,9 @@ with client("admin") as admin, client(former_owner) as org_owner, client(
         assert count_org("atomic-good") == "1"
         assert (
             sql(
-                f"SELECT count(*) FROM principal_memberships WHERE parent_principal_id={int(new_org)} AND member_principal_id={int(local)} AND role='OWNER'"
+                "SELECT count(*) FROM principal_memberships WHERE "
+                f"parent_principal_id={int(new_org)} AND "
+                f"member_principal_id={int(local)} AND role='OWNER'"
             )
             == "1"
         )
@@ -254,7 +261,8 @@ with client("admin") as admin, client(former_owner) as org_owner, client(
             rid = int(result.json()["organization"]["id"])
             assert (
                 sql(
-                    f"SELECT count(*) FROM org_owner_recovery_state WHERE organization_id={rid}"
+                    "SELECT count(*) FROM org_owner_recovery_state WHERE "
+                    f"organization_id={rid}"
                 )
                 == "1"
             )
@@ -275,7 +283,8 @@ with client("admin") as admin, client(former_owner) as org_owner, client(
     )
     assert (
         sql(
-            f"SELECT count(*) FROM org_owner_recovery_state WHERE organization_id={int(new_org)}"
+            "SELECT count(*) FROM org_owner_recovery_state WHERE "
+            f"organization_id={int(new_org)}"
         )
         == "1"
     )
@@ -291,5 +300,9 @@ with client("admin") as admin, client(former_owner) as org_owner, client(
         == []
     )
     print(
-        "G9_ATOMIC_ON real_admin_only=yes minimally_scoped_paginated_candidates=yes inactive_idp_wrong_kind_refused=yes write_rollback_no_orphan=yes concurrent_same_name=201+409 fresh_owner_login=yes deactivation_serialization_and_no_access=yes legacy_not_fallback=yes"
+        "G9_ATOMIC_ON real_admin_only=yes "
+        "minimally_scoped_paginated_candidates=yes "
+        "inactive_idp_wrong_kind_refused=yes write_rollback_no_orphan=yes "
+        "concurrent_same_name=201+409 fresh_owner_login=yes "
+        "deactivation_serialization_and_no_access=yes legacy_not_fallback=yes"
     )
