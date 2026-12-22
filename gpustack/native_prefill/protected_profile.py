@@ -13,6 +13,7 @@ class ProtectedProfile:
     role_gid: int
     mounts: tuple[tuple[str, str, bool], ...]
     gpu_uuid: str | None = None
+    network_mode: str = "none"
 
     def verify_created(self, attrs: dict, *, container_id: str) -> None:
         """Require the exact not-yet-started object; never call Docker start here."""
@@ -50,7 +51,7 @@ class ProtectedProfile:
             and host.get("Runtime") == "runc"
             and host.get("Privileged") is False
             and host.get("ReadonlyRootfs") is True
-            and host.get("NetworkMode") == "none"
+            and host.get("NetworkMode") == self.network_mode
             and host.get("IpcMode") in {"private", "none"}
             and host.get("PidMode") == ""
             and host.get("CgroupnsMode") == "private"

@@ -43,6 +43,7 @@ class OwnedPrivateNetwork:
             or attrs.get("Scope") != "local"
             or attrs.get("Internal") is not True
             or attrs.get("Ingress") is not False
+            or attrs.get("Attachable") is not False
             or attrs.get("EnableIPv6") is not False
             or (attrs.get("Labels") or {}).get(_LABEL) != self.scope.label()
             or not set((attrs.get("Containers") or {}).keys()) <= set(allowed_ids)

@@ -28,12 +28,15 @@ def create_verified(
     *,
     after_init: Callable[[Any], None],
     before_start: Callable[[], None] | None = None,
+    network_gate: Any = None,
 ) -> tuple[Any, ...]:
     """Plan from trusted Worker state only; init is awaited before model starts.
 
     The collection is a Docker SDK container collection for this deployment.
     Never discover/reuse an existing object by a user-controlled name.
     """
+    if any(c.policy.network_mode != "none" for c in components) and network_gate is None:
+        raise ProtectedLaunchError("approved protected private network gate is absent")
     phase_order = {"pause": 0, "init": 1, "run": 2, "restart": 3}
     if (
         not components
@@ -57,6 +60,8 @@ def create_verified(
         for spec, obj, cid in owned:
             obj.reload()
             spec.policy.verify_created(obj.attrs, container_id=cid)
+            if network_gate is not None:
+                network_gate.verify_created(spec, obj.attrs, cid, owned)
             labels = spec.create_options.get("labels")
             if labels is not None and any(
                 (obj.attrs.get("Config", {}).get("Labels") or {}).get(k) != v
@@ -66,6 +71,8 @@ def create_verified(
         for spec, obj, cid in owned:
             obj.reload()
             spec.policy.verify_created(obj.attrs, container_id=cid)
+            if network_gate is not None:
+                network_gate.verify_created(spec, obj.attrs, cid, owned)
             labels = spec.create_options.get("labels")
             if labels is not None and any(
                 (obj.attrs.get("Config", {}).get("Labels") or {}).get(k) != v
@@ -75,6 +82,9 @@ def create_verified(
             if before_start is not None:
                 before_start()
             obj.start()
+            if network_gate is not None:
+                obj.reload()
+                network_gate.verify_started(spec, obj.attrs, cid, owned)
             if spec.phase == "init":
                 after_init(obj)
         return tuple(obj for _, obj, _ in owned)
