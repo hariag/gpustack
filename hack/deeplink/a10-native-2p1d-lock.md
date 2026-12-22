@@ -97,3 +97,30 @@ transfer receipts and explicitly verify Decode has no extra external work
 after a denied stale/pin case. No LMCache source change or fork is needed
 for the capability demonstrated here. Replay is
 `reproduce-clean-lmcache-epoch.sh` with the already cached official wheel.
+
+### Real single-device compatibility checkpoint (not a model test)
+
+Run `bash hack/deeplink/reproduce-a10-single-device-abi.sh <approved-A10-UUID>`
+only on the isolated/approved node with the exact cached image. Prerequisites:
+4,900 MiB available on root, 7,500 MiB on the Docker data volume, no GPU compute
+processes, and no conflicting reservation. The 64 MiB tmpfs is memory-backed;
+there is no pull, layer or weight copy. The container is retained only long
+enough to inspect and start once; recovery must delete only the matching owner
+label and exact container ID.
+
+227 actual gate, 2026-12-23 Beijing time: Docker readback at PID 0 checked one
+explicit NVIDIA UUID, restricted capabilities, runc, read-only, non-privileged,
+without a port or network. An initial malformed CLI DeviceRequest was rejected
+and removed before starting. The corrected request exposed one physical A10
+and only its GPU device node; NVIDIA NVML independently returned the exact
+host PCI bus and UUID. There was no DRI/KFD/RDMA device. Torch 2.14.0+cu130 ran a
+real CUDA tensor sum of 1480, compute capability 8.6, reporting 23609475072
+bytes; CUDA driver API version 13000, physical driver 535.129.03, mapped
+libcuda.so.580.95.05 and libcudart.so.13, image metadata vLLM 0.33.0. The host
+kept the existing Server and Worker unchanged and running; the one owned
+container was removed; no GPU compute process remained. Remaining filesystem
+availability: root 4922 MiB, data 7927 MiB. This is affirmative ABI evidence
+only; the Server/Scheduler did not assign this utility container, no model or
+network role was started, and it does not validate formal 2P1D or LMCache GPU
+reuse. The reproducer generalizes the host PCI and device minor readback;
+validate placement and health independently before any model startup.
