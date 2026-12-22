@@ -114,6 +114,7 @@ async def test_native_endpoint_uses_locked_authoritative_worker(db, monkeypatch)
         worker_uuid="actual",
         deleted_at=None,
         status=None,
+        heartbeat_time=None,
         compute_state=lambda: None,
     )
     async with AsyncSession(db) as session:
@@ -128,7 +129,10 @@ async def test_native_endpoint_uses_locked_authoritative_worker(db, monkeypatch)
         await self.session.commit()
 
     monkeypatch.setattr(WorkerService, "batch_update", commit_batch)
+    worker.heartbeat_time = datetime.now(timezone.utc) + timedelta(seconds=3)
+    heartbeat = worker.heartbeat_time
     out = await workers_route.create_worker_status(user(), status(report), A, 1)
+    assert worker.heartbeat_time == heartbeat
     assert out.status_code == 204
     assert lock.await_args.kwargs == {"for_update": True, "refresh": True}
     native = worker.status.native_bw150_inventory
@@ -192,6 +196,7 @@ async def test_http_status_header_and_receipt(db, monkeypatch):
         worker_uuid="actual",
         deleted_at=None,
         status=None,
+        heartbeat_time=None,
         compute_state=lambda: None,
     )
     async with AsyncSession(db) as session:

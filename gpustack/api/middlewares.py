@@ -46,9 +46,11 @@ from gpustack.schemas.models import Model
 from gpustack.schemas.users import User
 from gpustack.security import JWTManager
 from gpustack.api.auth import (
+    GATEWAY_HOP_HEADER,
     OIDC_ID_TOKEN_COOKIE_NAME,
     SESSION_COOKIE_NAME,
     SSO_LOGIN_COOKIE_NAME,
+    is_trusted_gateway_hop,
 )
 
 from gpustack.server.metrics_collector import (
@@ -63,11 +65,52 @@ logger = logging.getLogger(__name__)
 inference_access_logger = logging.getLogger("gpustack.inference.access")
 
 GPUSTACK_REQUEST_ID_HEADER = "X-GPUStack-Request-Id"
+GATEWAY_HOP_TRUSTED_STATE = "gateway_hop_trusted"
 _VLLM_PD_RESPONSE_ID = re.compile(
     r"(?:chatcmpl-|cmpl-)"
     r"(___prefill_addr_[A-Za-z0-9_.:\[\]-]{1,256}"
     r"___decode_addr_[A-Za-z0-9_.:\[\]-]{1,256}_[0-9a-fA-F]{32})"
 )
+
+
+class GatewayHopMiddleware:
+    """Trust and remove the gateway tracing marker at the server boundary."""
+
+    def __init__(self, app: ASGIApp, cfg: Any):
+        self.app = app
+        self.cfg = cfg
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+
+        # Decide trust before removing every copy so no downstream forwarding
+        # path can expose the tracing-only secret to workers or providers.
+        trusted = is_trusted_gateway_hop(scope, self.cfg)
+        scope.setdefault("state", {})[GATEWAY_HOP_TRUSTED_STATE] = trusted
+        del MutableHeaders(scope=scope)[GATEWAY_HOP_HEADER]
+        await self.app(scope, receive, send)
+
+
+def _prepare_inference_headers(scope: Scope, gateway_downstream: bool) -> str:
+    trusted_gateway = gateway_downstream and bool(
+        scope.get("state", {}).get(GATEWAY_HOP_TRUSTED_STATE, False)
+    )
+    headers = MutableHeaders(scope=scope)
+    request_id = headers.get("X-Request-Id") if trusted_gateway else None
+    request_id = request_id or str(uuid4())
+    # Only a marked gateway hop may choose the trace parent and request ID.
+    context_headers = ["tracestate"]
+    if gateway_downstream:
+        context_headers.append("baggage")
+    if not trusted_gateway:
+        context_headers.append("traceparent")
+    for name in context_headers:
+        del headers[name]
+    headers["X-Request-Id"] = request_id
+    del headers[GPUSTACK_REQUEST_ID_HEADER]
+    return request_id
 
 
 class InferenceAccessMiddleware:
@@ -81,10 +124,13 @@ class InferenceAccessMiddleware:
         log_access: bool = False,
         collect_metrics: bool = False,
         emit_request_id: bool = True,
+        gateway_downstream: bool = False,
     ):
         self.app = app
         self.paths = paths
         self.log_access = log_access
+        self.gateway_downstream = gateway_downstream
+
         self.collect_metrics = collect_metrics
         self.emit_request_id = emit_request_id
 
@@ -106,7 +152,7 @@ class InferenceAccessMiddleware:
             if message["type"] == "http.response.start":
                 access["response_code"] = message["status"]
                 response_headers = MutableHeaders(scope=message)
-                if self.emit_request_id:
+                if self.emit_request_id and not self.gateway_downstream:
                     response_headers[GPUSTACK_REQUEST_ID_HEADER] = request_id
                 is_sse = response_headers.get("content-type", "").startswith(
                     "text/event-stream"
@@ -146,16 +192,9 @@ class InferenceAccessMiddleware:
             await self.app(scope, receive, send)
             return
 
-        request_id = str(uuid4())
+        request_id = _prepare_inference_headers(scope, self.gateway_downstream)
         state = scope.setdefault("state", {})
-        if self.emit_request_id:
-            headers = MutableHeaders(scope=scope)
-            # Public callers cannot choose the platform trace or sampling decision.
-            for name in ("traceparent", "tracestate"):
-                del headers[name]
-            headers["X-Request-Id"] = request_id
-            del headers[GPUSTACK_REQUEST_ID_HEADER]
-            state["inference_request_id"] = request_id
+        state["inference_request_id"] = request_id
         access = {"request_id": request_id, "method": "POST", "path": path}
         if self.log_access:
             state["inference_access"] = access
@@ -812,7 +851,9 @@ async def process_chunk(
             yield f"{line}\n\n".encode("utf-8")
             continue
 
-        data = line.split('data: ')[-1]
+        # The payload is everything after the field name. Generated text inside
+        # the JSON can itself contain "data: ", so the line is not split on it.
+        data = line.removeprefix('data: ')
         if data.startswith('[DONE]'):
             request.state.stream_done = True
             yield "data: [DONE]\n\n".encode("utf-8")
