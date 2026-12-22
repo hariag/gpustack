@@ -30,9 +30,8 @@ async def prepare_workspace_worker_call(
         frame.instance_id,
         model_id=frame.model_id,
         dp_rank=None,
-        worker_id=frame.worker_id,
     )
-    if endpoint is None:
+    if endpoint is None or endpoint.worker_id != frame.worker_id:
         raise NotFoundException(message="Worker instance is not available")
     try:
         return await service.prepare(

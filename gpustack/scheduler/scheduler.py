@@ -803,9 +803,7 @@ class Scheduler:
                         select_enrollment,
                     )
 
-                    cpu_pilot = select_enrollment(
-                        getattr(self, "_config", None), model
-                    )
+                    cpu_pilot = select_enrollment(getattr(self, "_config", None), model)
                     if cpu_pilot is not None:
                         workers = [
                             worker
