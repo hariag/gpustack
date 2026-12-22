@@ -431,8 +431,7 @@ async def test_import_preview_and_confirm_match_for_legacy_backend(config, monke
             RoleSpec(name='router'),
         ],
     )
-    loaded = load_deployments(
-        """
+    loaded = load_deployments("""
 - name: legacy-pd
   source: local_path
   local_path: /model
@@ -449,8 +448,7 @@ async def test_import_preview_and_confirm_match_for_legacy_backend(config, monke
   disaggregation:
     mode: vllm-nixl
     topology: pd
-"""
-    )[0]
+""")[0]
     assert loaded.entry is not None
     preserve_unchanged_import_backends(
         loaded.entry,
@@ -791,6 +789,42 @@ async def test_deployment_preview_checks_cluster_visibility_before_loading_facts
     with pytest.raises(NotFoundException):
         await pd_modes.resolve_pd_deployment(None, ctx, request)
     resolve.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    'principal,expected', [(12, 'vllm-nixl'), (None, 'sglang-mooncake'), (14, None)]
+)
+async def test_resolve_uses_callers_family_on_shared_cluster(
+    monkeypatch, principal, expected
+):
+    from gpustack.api.tenant import TenantContext
+    from gpustack.routes import pd_modes
+    from gpustack.schemas.inference_backend import InferenceBackend
+    from gpustack.schemas.principals import Principal, PrincipalType
+
+    ctx = TenantContext(
+        user=Principal(id=22, kind=PrincipalType.USER),
+        is_platform_admin=principal is None,
+        current_principal_id=principal,
+        org_role=None,
+        accessible_cluster_ids={3},
+    )
+    cluster = SimpleNamespace(id=3, owner_principal_id=13)
+    monkeypatch.setattr(pd_modes.Cluster, 'one_by_id', AsyncMock(return_value=cluster))
+    monkeypatch.setattr(pd_modes, 'cluster_vendors', AsyncMock(return_value={'nvidia'}))
+
+    async def lookup(session, fields):
+        owner = fields['owner_principal_id']
+        family = {12: 'vLLM', 13: 'SGLang'}.get(owner)
+        if family:
+            return InferenceBackend(
+                backend_name='vendor', owner_principal_id=owner, backend_family=family
+            )
+
+    monkeypatch.setattr(InferenceBackend, 'one_by_fields', lookup)
+    result = await pd_modes.resolve(None, ctx, cluster_id=3, backend='vendor')
+    assert result.mode == expected
 
 
 def test_route_is_registered_under_the_versioned_prefix():

@@ -1705,6 +1705,9 @@ class ModelPublic(
     _frozen_pd_mode: Optional[PDMode] = PrivateAttr(default=None)
     _frozen_pd_router: Optional["PDResolvedRole"] = PrivateAttr(default=None)
     _frozen_pd_role_platforms: Dict[str, str] = PrivateAttr(default_factory=dict)
+    _frozen_pd_engine_roles: Dict[str, "PDResolvedRole"] = PrivateAttr(
+        default_factory=dict
+    )
     _configured_kv_conductor: Optional[bool] = PrivateAttr(default=None)
     _frozen_pd_entrypoints: Dict[str, Optional[List[str]]] = PrivateAttr(
         default_factory=dict
@@ -1786,6 +1789,9 @@ class RoleEffectiveModel(ModelBase):
     _frozen_pd_mode: Optional[PDMode] = PrivateAttr(default=None)
     _frozen_pd_router: Optional["PDResolvedRole"] = PrivateAttr(default=None)
     _frozen_pd_role_platforms: Dict[str, str] = PrivateAttr(default_factory=dict)
+    _frozen_pd_engine_roles: Dict[str, "PDResolvedRole"] = PrivateAttr(
+        default_factory=dict
+    )
     _frozen_pd_entrypoints: Dict[str, Optional[List[str]]] = PrivateAttr(
         default_factory=dict
     )
@@ -1827,6 +1833,7 @@ FROZEN_PD_ATTRS = (
     "_frozen_pd_mode",
     "_frozen_pd_router",
     "_frozen_pd_role_platforms",
+    "_frozen_pd_engine_roles",
     "_frozen_pd_entrypoints",
     "_frozen_pd_runner_roles",
     "_configured_kv_conductor",
@@ -3299,6 +3306,29 @@ def get_engine_version(
     )
 
 
+def frozen_backend_family(
+    model: ModelSpecBase, role: Optional[RoleSpec] = None
+) -> Optional[str]:
+    """Read the independent engine selected by this execution revision."""
+    engines = getattr(model, "_frozen_pd_engine_roles", None)
+    if not engines:
+        return None
+    if role is not None:
+        engine = engines.get(role.name)
+        return engine.backend_family if engine else None
+    # A role projection has its own backend at the top level. Names are
+    # unique within the deployment owner's merged backend definitions.
+    backend = get_backend(model)
+    return next(
+        (
+            engine.backend_family
+            for engine in engines.values()
+            if engine.backend == backend
+        ),
+        None,
+    )
+
+
 def get_backend_family(
     model: ModelSpecBase,
     backend_families: Optional[Mapping[str, str]],
@@ -3311,6 +3341,8 @@ def get_backend_family(
         and role.name in (RoleNameEnum.ROUTER.value, RoleNameEnum.KV_CONDUCTOR.value)
     ):
         return backend
+    if frozen := frozen_backend_family(model, role):
+        return frozen
     if backend_families is None:
         raise ValueError(
             f"backend_families is required for non-built-in backend '{backend}'"
