@@ -465,6 +465,7 @@ class Config(WorkerConfig, BaseSettings):
     organization_initial_owner_review: bool = False
     organization_token_quota_review: bool = False
     organization_gpu_epoch_review_manifest: Optional[Path] = None
+    organization_gpu_quota_management_review: bool = False
 
     server_id: Optional[str] = None
 
