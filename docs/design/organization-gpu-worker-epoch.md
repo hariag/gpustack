@@ -1,0 +1,28 @@
+# Organization GPU quotas: authority for Worker runtime epochs
+
+Status: single-Server review proposal, disabled by default. This document does not enable placement or release.
+
+## Existing authority and what it cannot prove
+
+The normal Worker startup calls the authenticated Worker registration route and receives a Worker-specific credential. The route validates cluster scope and re-registration ownership and commits the Worker and its system principal/key together. Stable Worker UUID is deliberately inherited across re-registrations. The authenticated reverse connection can fence local in-flight traffic using its manager and process-local generation. That value resets when Server restarts and does not have authoritative visibility across Server peers. Neither heartbeat freshness nor the model instance's restart count is a durable Worker process identity. Existing managed Worker observations are useful for correlating a known workload; they do not establish pre-placement runtime authority.
+
+## Two-phase authority before protected scheduling
+
+1. First release supports one explicitly enabled Server, known PostgreSQL, and explicit opted/enrolled Worker and organization-owned cluster. Nonenrolled and default-off startup use the existing route and return shape. Reject attempts to activate the feature on other Server topologies until there is a database-fenced HA ownership design.
+2. Piggyback optional negotiation on normal startup; no administrator, cluster credential, heartbeat, or arbitrary Worker status report is itself a readiness acknowledgement. Inside the existing Worker-row transaction, the Server issues a fresh opaque, non-secret epoch and a random attempt challenge. Store only the challenge digest and expiration; bind it to exact Worker row, owner, cluster, authenticated Worker system-principal mapping after registration, and single-Server rollout ownership. The challenge goes only to the initiating startup response, never inventory or public Worker reads. A fresh authorized startup retires prior readiness but does not delete its epoch or release any reservation. An unconfirmed startup is not schedulable in the protected path.
+3. The new Worker keeps the epoch and challenge only in its live process. After its normal Worker credential is established and launch guards have initialized, it confirms that specific startup through a private Worker-only control-plane handler, not the serving proxy. The Server rechecks the current authenticated active non-admin SYSTEM principal's actual Worker mapping and the current row's organization/cluster identity under the Worker lock. Confirm only a live unexpired, unsuperseded exact challenge, and consume it. Lost replies can read back or retry only the same completed operation, with no further authority granted. Ordinary tunnel reconnect does not issue another epoch and never upgrades readiness by itself.
+4. PostgreSQL retains epochs and history across one Server restart. Reservation launch beacons must additionally be fenced by the current Server boot authority, obtained through a fresh authenticated readback/confirmation by the same elected process; a stale pre-restart connection does not authorize new scheduling. Before offering active-active or cross-peer support, establish election/expiry and one-publisher ownership transactionally. Long disconnects affect availability, not stop certainty.
+5. The Scheduler rechecks this authority after obtaining the existing Worker/ModelInstance locks for all local and subordinate placements. Validate owning organization and cluster, complete cohort, stable device UUID and exact byte claim; take the Org quota policy lock last. Persist actual placement and immutable lease in one commit. A protected Worker immediately before backend start checks that current instance generation, epoch and provisioned receipt/allocation plan still match; transport reconnect, supersession or revocation cannot silently bypass the gate. Ordinary nontrial path bypasses none of its own existing checks and changes no behavior.
+
+## Stopping and authorization
+
+A restart, fresh registration, deletion, client disconnect, expired epoch, capacity change, or missing report cannot release GPU bytes. An explicitly authenticated stop observation tied to the original lease and instance/generation must be validated against the actual controller-owned workload identities for all members including subordinates. If the old process is gone or any report conflicts, preserve the reservation and require an independent positive reconciliation path. Do not use the startup challenge as a stop assertion. No organization owner or client-supplied header can set Worker authority.
+
+## Gate sequence
+
+- Standard Worker registration creates a pending epoch; confirm succeeds from that Worker only, while another Worker/cluster/bootstrap credential and superseded/expired attempts cannot confirm.
+- Same identity simultaneous starts serialize, exactly the latest pending attempt can activate. Restart retains history, repeat confirmation creates no new epoch, ordinary reconnect is not a new startup.
+- Revoked principal, ownership change, lack of capability and missing approval fail closed without mutating recorded leases.
+- Standard Scheduler positive and negative tests use real isolated PostgreSQL, normal Worker auth and synthetic devices only. Verify atomic same-group writes and cross-organization contention. Separately validate actual runtime-before-start and lifecycle-stop on approved hardware before enabling production.
+
+Until these tests pass, no runtime hook supplies an epoch to the reservation primitive and no protected GPU admission is exposed.
