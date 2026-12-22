@@ -2,9 +2,9 @@ import asyncio
 import json
 import sys
 from contextlib import aclosing, suppress
-from typing import AsyncIterator, Dict, List, Optional, Sequence, Tuple
+from typing import Annotated, AsyncIterator, Dict, List, Optional, Sequence, Tuple
 import aiohttp
-from fastapi import APIRouter, Request, Response, HTTPException
+from fastapi import APIRouter, Query, Request, Response, HTTPException
 from pydantic import ValidationError
 from starlette.datastructures import Headers
 from fastapi.responses import (
@@ -20,7 +20,16 @@ from gpustack.server.pd.deeplink_artifacts import (
     profile_digest,
 )
 from gpustack.server.pd.deeplink_review_policy import get_bw150_review_policy
-from gpustack.schemas.deeplink_local_launch import BW150ScheduledPair
+from gpustack.schemas.deeplink_local_launch import (
+    BW150RolePreparationV1,
+    BW150RoleStartV1,
+    BW150ScheduledPair,
+)
+from gpustack.server.pd.deeplink_reservation_seal import ADAPTER_NAMESPACE
+from gpustack.server.pd.deeplink_role_start_read import (
+    read_native_bw150_role_preparation,
+    read_native_bw150_role_start_v1,
+)
 from gpustack.server.pd.deeplink_scheduled_binding import (
     resolve_native_bw150_scheduled_pair,
 )
@@ -365,6 +374,83 @@ async def get_native_bw150_proof(
         raise ConflictException(
             message="Reviewed native BW150 proof unavailable"
         ) from exc
+
+
+async def _native_bw150_worker_assignment(session, ctx, id, restart_count):
+    instance = await ModelInstance.one_by_id(session, id, refresh=True)
+    assert_resource_visible(ctx, instance, not_found_message="Model instance not found")
+    worker = getattr(ctx.user, "worker", None)
+    if (
+        ctx.user.kind != PrincipalType.SYSTEM
+        or worker is None
+        or worker.deleted_at is not None
+        or worker.system_principal_id != ctx.user.id
+        or worker.id != instance.worker_id
+        or worker.cluster_id != instance.cluster_id
+    ):
+        raise ForbiddenException(
+            message="Native role inputs require the assigned Worker"
+        )
+    proof = BW150ScheduledPair.model_validate(
+        (instance.adapter_state or {}).get(ADAPTER_NAMESPACE)
+    )
+    if instance.role == "prefill" and id == proof.prefill_instance_id:
+        peer_id = proof.decode_instance_id
+    elif instance.role == "decode" and id == proof.decode_instance_id:
+        peer_id = proof.prefill_instance_id
+    else:
+        raise DeepLinkArtifactMismatch("native requested role binding changed")
+    return dict(
+        worker_id=worker.id,
+        worker_system_principal_id=ctx.user.id,
+        instance_id=id,
+        peer_id=peer_id,
+        expected_restart_count=restart_count,
+    )
+
+
+@router.get("/{id}/native-bw150/v1/prepare", response_model=BW150RolePreparationV1)
+async def prepare_native_bw150_v1(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    response: Response,
+    restart_count: Annotated[int, Query(ge=0)],
+) -> BW150RolePreparationV1:
+    """Read private port/file preparation metadata, not launch authority."""
+    try:
+        assignment = await _native_bw150_worker_assignment(
+            session, ctx, id, restart_count
+        )
+        result = await read_native_bw150_role_preparation(session, **assignment)
+    except (DeepLinkArtifactMismatch, ValidationError) as exc:
+        raise ConflictException(
+            message="Reviewed native preparation unavailable"
+        ) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.get("/{id}/native-bw150/v1/start", response_model=BW150RoleStartV1)
+async def read_native_bw150_start_v1(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    response: Response,
+    restart_count: Annotated[int, Query(ge=0)],
+) -> BW150RoleStartV1:
+    """Read private persisted STARTING inputs; does not start a container."""
+    try:
+        assignment = await _native_bw150_worker_assignment(
+            session, ctx, id, restart_count
+        )
+        result = await read_native_bw150_role_start_v1(session, **assignment)
+    except (DeepLinkArtifactMismatch, ValidationError) as exc:
+        raise ConflictException(
+            message="Reviewed native starting inputs unavailable"
+        ) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 @router.get("/{id}/pd-execution-config", response_model=PDExecutionConfig)

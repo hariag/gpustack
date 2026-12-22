@@ -6,6 +6,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    NonNegativeInt,
     PositiveInt,
     UUID4,
     model_validator,
@@ -114,3 +115,29 @@ class BW150RoleStart(BaseModel):
     model_instance_id: PositiveInt
     role_binding: BW150BoundRole
     ports: BW150RolePorts
+
+
+class BW150RolePreparationV1(BaseModel):
+    """Port/file preparation before a local role reaches STARTING."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_id: PositiveInt
+    model_instance_id: PositiveInt
+    revision_id: PositiveInt
+    execution_id: Annotated[str, Field(min_length=1)]
+    restart_count: NonNegativeInt
+    role: Literal["prefill", "decode"]
+    named_port_bands: tuple[
+        Literal["kv_side_channel"],
+        Literal["deeplink_lmcache"],
+        Literal["deeplink_lmcache_http"],
+    ] = BW150_NATIVE_PORT_BANDS
+
+
+class BW150RoleStartV1(BaseModel):
+    """Read-only inputs for the actual Worker start boundary, not a lease."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    inputs: BW150RoleStart
+    restart_count: NonNegativeInt
+    resolved_model_path: Annotated[str, Field(min_length=1)]

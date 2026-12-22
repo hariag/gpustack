@@ -102,3 +102,40 @@ async def test_read_rejects_outdated_or_incomplete_launch_inputs(monkeypatch, ca
         await read.read_native_bw150_role_start(session, **args)
     pair.assert_not_awaited()
     session.commit.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_prepare_accepts_peer_already_initializing(monkeypatch):
+    from gpustack.schemas.models import ModelInstanceStateEnum as State
+
+    _, member, peer, session, _, _, _, args = setup(monkeypatch)
+    member.state = State.SCHEDULED
+    peer.state = State.INITIALIZING
+    result = await read.read_native_bw150_role_preparation(session, **args)
+    assert result.role == "decode"
+    assert result.restart_count == 2
+    assert result.named_port_bands == (
+        "kv_side_channel",
+        "deeplink_lmcache",
+        "deeplink_lmcache_http",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "path", [None, "relative", "/", "/model/../fake", "/model/" + chr(0)]
+)
+async def test_native_v1_rejects_unsafe_resolved_model_path(monkeypatch, path):
+    _, member, _, session, _, _, _, args = setup(monkeypatch)
+    member.resolved_path = path
+    with pytest.raises(DeepLinkArtifactMismatch, match="native model"):
+        await read.read_native_bw150_role_start_v1(session, **args)
+
+
+@pytest.mark.asyncio
+async def test_native_v1_returns_persisted_resolved_path_and_attempt(monkeypatch):
+    _, member, _, session, _, _, _, args = setup(monkeypatch)
+    member.resolved_path = "/models/reviewed"
+    result = await read.read_native_bw150_role_start_v1(session, **args)
+    assert result.resolved_model_path == member.resolved_path
+    assert result.restart_count == 2 and result.inputs.ports.api == member.port

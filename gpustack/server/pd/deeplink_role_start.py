@@ -71,20 +71,15 @@ def _same_binding(sealed, current):
     )
 
 
-def resolve_native_bw150_role_start(
+def validate_native_bw150_role_placement(
     model: Model,
     member: ModelInstance,
     peer: ModelInstance,
     current_pair: BW150LocalRolePair,
     *,
     role: Literal["prefill", "decode"],
-) -> BW150RoleStart:
-    """Use locked, current rows and a freshly resolved Worker inventory.
-
-    Only call after publishing this role's ports. A sibling can still be
-    allocating its ports or can already be serving. This helper does not
-    acquire the locks itself, start a container, or change public admission.
-    """
+    state: State,
+) -> BW150ScheduledPair:
     if (
         role not in ("prefill", "decode")
         or not isinstance(
@@ -94,12 +89,12 @@ def resolve_native_bw150_role_start(
         or model.deleted_at is not None
         or model.cluster_id is None
         or model.owner_principal_id is None
-        or member.state != State.STARTING
+        or member.state != state
         or peer.state not in PEER_STATES
         or member.id == peer.id
         or get_model_instance_workloads(member) is not None
     ):
-        raise DeepLinkArtifactMismatch("native role is not at its start boundary")
+        raise DeepLinkArtifactMismatch("native role is not at its lifecycle boundary")
     raw = (member.adapter_state or {}).get(ADAPTER_NAMESPACE)
     if raw is None or raw != (peer.adapter_state or {}).get(ADAPTER_NAMESPACE):
         raise DeepLinkArtifactMismatch("native placement seal missing or inconsistent")
@@ -118,6 +113,21 @@ def resolve_native_bw150_role_start(
         or not _same_binding(proof.pair.decode, current_pair.decode)
     ):
         raise DeepLinkArtifactMismatch("native placement binding changed")
+    return proof
+
+
+def resolve_native_bw150_role_start(
+    model: Model,
+    member: ModelInstance,
+    peer: ModelInstance,
+    current_pair: BW150LocalRolePair,
+    *,
+    role: Literal["prefill", "decode"],
+) -> BW150RoleStart:
+    """Resolve a STARTING role after its assigned ports have been published."""
+    proof = validate_native_bw150_role_placement(
+        model, member, peer, current_pair, role=role, state=State.STARTING
+    )
     try:
         ports = native_bw150_reserved_ports(member)
         if peer.state in (State.STARTING, State.RUNNING) or (
