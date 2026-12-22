@@ -10,6 +10,10 @@ EPOCH_REVIEW_PREFIX = "/review-only/worker-epoch"
 _WORKER_REVIEW_ENV = "GPUSTACK_WORKER_GPU_EPOCH_REVIEW"
 
 
+class GPUWorkerEpochConfirmationError(RuntimeError):
+    """An explicitly opted-in process cannot serve its protected workload."""
+
+
 class PendingEpoch(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     epoch: str = Field(min_length=1, max_length=64)
@@ -49,5 +53,5 @@ async def negotiate_gpu_epoch(clientset, *, opt_in=None) -> str | None:
             raise ValueError
     except Exception:
         # The reply and errors must not expose the one-time Worker proof.
-        raise RuntimeError("Worker GPU epoch review confirmation failed") from None
+        raise GPUWorkerEpochConfirmationError("Worker GPU epoch review confirmation failed") from None
     return offer.epoch
