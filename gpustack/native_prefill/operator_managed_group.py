@@ -257,8 +257,15 @@ class OperatorDockerRuntime:
             if keys.intersection(original) or any(k in original and original[k] != v for k,v in own.items()):
                 raise ValueError("protected runtime ownership label cannot be supplied by role")
             name = f"{plan.name}-{component.phase}-{i}"
+            options = component.create_options
+            environment = dict(options.get("environment") or {})
+            if "VLLM_NIXL_SIDE_CHANNEL_PORT" in environment:
+                if len(name) > 63 or "VLLM_NIXL_SIDE_CHANNEL_HOST" in environment:
+                    raise ValueError("protected vLLM peer needs its own private DNS identity")
+                environment["VLLM_NIXL_SIDE_CHANNEL_HOST"] = name
+                options = {**options, "environment": environment}
             vetted.append(replace(component, name=name, create_options={
-                **component.create_options, "labels": {
+                **options, "labels": {
                     **original, **own, _LABEL_WORKLOAD: plan.name,
                     _LABEL_COMPONENT: component.phase, _LABEL_COMPONENT_NAME: component.name,
                     _LABEL_COMPONENT_INDEX: str(i),

@@ -135,6 +135,25 @@ class Worker:
     def cluster_id(self) -> Optional[int]:
         return self._cluster_id
 
+    def configure_protected_operator_factory(self, factory) -> None:
+        """Called only by explicit trusted Worker composition, never HTTP/CLI.
+
+        The normal Worker creates no factory and publishes no operator claims.
+        A deployment-specific preparation bridge still has to establish a
+        canonical registered Engine actor before this factory can run.
+        """
+        from gpustack.native_prefill.operator_worker_factory import OperatorWorkerFactory
+
+        manager = self._serve_manager
+        if (
+            not isinstance(factory, OperatorWorkerFactory)
+            or getattr(manager, "_protected_registered_publisher", None) is not None
+            or manager._provisioning_processes
+        ):
+            raise ValueError("protected operator factory needs a fresh dedicated Worker")
+        manager._protected_registered_publisher = factory.dispatcher
+        manager._operator_managed_factory = factory
+
     def __init__(self, cfg: Config):
         self._config = cfg
         self._is_embedded = cfg.server_role() == Config.ServerRole.BOTH

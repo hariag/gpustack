@@ -31,3 +31,20 @@ runtime's real label ABI. These are package-level Worker tests, not a live
 Server/Worker admission or an actual GPU launch. The separate private Docker
 CPU transaction proof in operator-private-transaction.md is not a substitute
 for that unfinished integration.
+
+An explicit Worker composition hook now installs a scoped, NIXL-only factory
+for standard registered P/D workloads. The factory derives the run
+component from the committed artifact, local operator-approved path,
+registered single rank and named TCP ports, and exact physical UUID.
+It emits actual Docker SDK typed mounts/device requests; no host ports,
+caller command, custom path or optional feature is accepted. Worker-owned
+runtime naming supplies the private NIXL DNS address. The cached exact
+image contains the approved vLLM CLI executable, verified in a no-device
+container. Complete real Worker package/current runtime CPU tests: 851
+passed, 11 skipped.
+
+The factory still does not grant initial managed actor preparation, recovery,
+Worker capability, user-ready socket or gateway authority. The earlier
+private LMCache 0.5.8 frontend is not a public completion service and is not
+compatible with the cached image's LMCache 0.5.7.post1. The factory refuses
+optional KV event/cache owner modes instead of claiming this integration.

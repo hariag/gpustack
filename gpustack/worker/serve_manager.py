@@ -1035,6 +1035,9 @@ class ServeManager(ContainerLogPersister):
                     return False
                 existing = observed[plan.name]
                 protected_publisher = getattr(self, '_protected_registered_publisher', None)
+                factory = getattr(self, "_operator_managed_factory", None)
+                if factory is not None and not protected_publisher.claims(plan.name):
+                    factory.prepare_registered(self, latest, item)
                 protected_plan = (
                     protected_publisher is not None
                     and protected_publisher.claims(plan.name)
