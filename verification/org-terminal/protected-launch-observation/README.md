@@ -111,3 +111,34 @@ logging and no correlation leak after an observer exception. This run did
 not start the GPUStack HTTP/PG stack or any setup on the shared server.
 Output SHA-256:
 `9936a1e29fa4b3eb5660c85ba709ea42bcd945039789cc22ad0409c79a8008b8`.
+
+## Single actual CPU sample with private launch telemetry
+
+Exact backend . One bounded
+isolated fixture ran the existing native Server, PostgreSQL, authenticated
+Worker reverse tunnel and real CPU model components. The same synthetic
+Member signed in normally, selected the exact ready protected route, and
+submitted one **standard HTTP 5-token** request with the expected actor
+and organization. Its result was HTTP 200. For the same server-generated
+attempt, both before and after preparation reported fence pass, epoch
+match, tuple match, process alive, same process birth and listener owned.
+The private PostgreSQL audit found exactly one native detail for the
+correct consumer plus the expected single attempt and binding; no negative
+inference requests were sent in this window.
+
+This successful sample did not reproduce the earlier, independently
+recorded 503. It does not identify or fix the historical cause, validate
+64-token or Chromium completion, or establish the ordinary Worker startup
+and production gateway path. Keep the existing fence and observation
+requirements. No code correction is warranted without a captured failing
+branch; if a later explicitly approved failure records an observed
+structural versus listener distinction, use that specific boundary for a
+narrow fix, not an arbitrary wait, retry or weaker health probe.
+
+The only private container, test PostgreSQL and synthetic state were
+removed, no browser socket opened, no model or image was copied, and the
+read-only baseline was unchanged. Starting/final capacity was
+4906/7800 MiB (root/data); one measured running low was 4859/7800 MiB.
+Sanitized evidence digest: .
+Cleanup digest:
+.

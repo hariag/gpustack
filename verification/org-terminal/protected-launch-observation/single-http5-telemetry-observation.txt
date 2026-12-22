@@ -1,0 +1,9 @@
+backend=5bd8941618bc866e8b0628a41a6e7be96d49ea8d
+PROTECTED_TELEMETRY_READY normal_member=yes protected_catalog=yes review_epoch_pinned_by_worker=yes
+SEQUENTIAL_PROTECTED_HTTP budget=5 status=200
+PROTECTED_TELEMETRY_REAL_PG one_correct_consumer_row=yes one_attempt_and_binding=yes only_expected_row=yes
+workspace_launch_fence attempt=one-correlation-id pass=yes epoch_match=yes tuple_match=yes
+workspace_launch_process attempt=one-correlation-id proc_alive=yes same_start=yes listener_owned=yes
+workspace_launch_fence attempt=one-correlation-id pass=yes epoch_match=yes tuple_match=yes
+workspace_launch_process attempt=one-correlation-id proc_alive=yes same_start=yes listener_owned=yes
+prior_503=not_reproduced in_this_single_request=yes root_cause_unknown=yes
