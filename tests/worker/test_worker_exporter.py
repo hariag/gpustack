@@ -13,7 +13,11 @@ from gpustack.worker.exporter import MetricExporter
 
 def _exporter(cache=None):
     return MetricExporter(
-        cfg=SimpleNamespace(worker_metrics_port=10151, disable_openapi_docs=False),
+        cfg=SimpleNamespace(
+            worker_metrics_port=10151,
+            disable_openapi_docs=False,
+            metrics_listen_address="127.0.0.1",
+        ),
         collector=None,
         worker_name_getter=lambda: "w",
         worker_ip_getter=lambda: "10.0.0.1",
@@ -70,7 +74,11 @@ def test_worker_metric_families_use_the_gpustack_prefix():
         filesystem=None,
     )
     exporter = MetricExporter(
-        cfg=SimpleNamespace(worker_metrics_port=10151, disable_openapi_docs=False),
+        cfg=SimpleNamespace(
+            worker_metrics_port=10151,
+            disable_openapi_docs=False,
+            metrics_listen_address="127.0.0.1",
+        ),
         collector=SimpleNamespace(
             timed_collect=lambda clientset=None: SimpleNamespace(status=status)
         ),
@@ -123,7 +131,16 @@ def test_server_startup_exit_is_retried(served_exporter):
 
     server.run.side_effect = run
 
-    run_periodically(exporter.start, interval=0, stop_event=stop)
+    attempts = 0
+
+    def start():
+        nonlocal attempts
+        attempts += 1
+        if attempts > 2:
+            pytest.fail("the worker metrics server did not start within two attempts")
+        exporter.start()
+
+    run_periodically(start, interval=0, stop_event=stop)
 
     assert server.run.call_count == 2
 
