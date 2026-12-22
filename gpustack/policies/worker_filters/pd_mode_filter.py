@@ -1,8 +1,15 @@
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Set, Tuple
 
+from gpustack.schemas.deeplink import DeepLinkBW150LocalPD
 from gpustack.schemas.models import Model
-from gpustack.schemas.workers import Worker
+from gpustack.schemas.workers import Worker, WorkerStateEnum
+from gpustack.server.pd.deeplink_artifacts import (
+    DeepLinkArtifactMismatch,
+    profile_digest,
+)
+from gpustack.server.pd.deeplink_review_policy import get_bw150_review_policy
 from gpustack.server.pd.mode_catalog import get_pd_mode
 
 logger = logging.getLogger(__name__)
@@ -59,6 +66,42 @@ def worker_vendors(worker: Worker) -> Set[str]:
     return {(device.vendor or "").lower() for device in devices if device.vendor}
 
 
+def _native_bw150_worker_ready(worker: Worker, now: datetime) -> bool:
+    """Prune here; the native reservation still verifies the generation in DB."""
+    status = worker.status
+    inventory = status.native_bw150_inventory if status else None
+    if (
+        worker.state != WorkerStateEnum.READY
+        or worker.deleted_at is not None
+        or inventory is None
+        or not worker.worker_uuid
+        or inventory.worker_id != worker.id
+        or inventory.worker_uuid != worker.worker_uuid
+        or inventory.server_generation is None
+        or inventory.server_sequence is None
+        or inventory.server_received_at is None
+        or status.native_inventory_received_at != inventory.server_received_at
+        or not timedelta(0)
+        <= now - inventory.server_received_at
+        <= timedelta(minutes=5)
+        or not timedelta(seconds=-30)
+        <= now - inventory.collected_at
+        <= timedelta(minutes=5)
+    ):
+        return False
+    devices = status.gpu_devices or []
+    # Until there is a per-accelerator native group solver this internal
+    # profile only considers homogeneous BW150 hosts, not a mixed Worker
+    # on which the ordinary solver might choose another accelerator.
+    if len(devices) < 2 or any(
+        d.vendor != "hygon" or d.name != "BW150" or d.type != "dtk" for d in devices
+    ):
+        return False
+    observed = {(d.index, d.uuid, d.device_index) for d in devices}
+    attested = {(d.gpu_index, d.gpu_uuid, d.device_index) for d in inventory.devices}
+    return len(observed) == len(devices) == len(attested) and observed == attested
+
+
 class PDModeRuntimeFilter:
     """Keep only workers whose accelerator matches the pd mode's declaration.
 
@@ -78,8 +121,32 @@ class PDModeRuntimeFilter:
     def __init__(self, model: Model):
         self._model = model
         self._wanted = required_vendors(model)
+        disaggregation = getattr(model, "disaggregation", None)
+        self._staged = getattr(disaggregation, "deeplink_staged_profile", None)
 
     async def filter(self, workers: List[Worker]) -> Tuple[List[Worker], List[str]]:
+        if isinstance(self._staged, DeepLinkBW150LocalPD):
+            # The private attested launch path does not run the exported
+            # NVIDIA recipe. The public resolver remains review-only.
+            try:
+                policy = get_bw150_review_policy(profile_digest(self._staged))
+            except DeepLinkArtifactMismatch:
+                return [], ["No Workers: native BW150 review policy unavailable."]
+            if (
+                self._model.disaggregation.mode.value != "vllm-nixl"
+                or policy.artifact.base_manifest != self._staged.prefill.image
+                or policy.artifact.model_tree_v1_digest is None
+            ):
+                return [], ["No Workers: native BW150 launch artifact not reviewed."]
+            now = datetime.now(timezone.utc)
+            candidates = [w for w in workers if _native_bw150_worker_ready(w, now)]
+            if len(candidates) == len(workers):
+                return candidates, []
+            return candidates, [
+                f"Matched {len(candidates)}/{len(workers)} Workers with current, "
+                "server-attested native Hygon BW150 inventory."
+            ]
+
         if self._wanted is None:
             return workers, []
 
