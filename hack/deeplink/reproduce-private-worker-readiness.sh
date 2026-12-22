@@ -6,6 +6,13 @@ frozen="${1:?frozen venv}"
 receipt="${2:?reviewed product wheel directory}"
 tools="${3:?reviewed worker tools}"
 locked_runner="$4"
+model_dir="${5:-}"
+review_mount=() review_env=()
+if [[ -n "$model_dir" ]]; then
+  test -f "$model_dir/test-model.gguf" && test ! -L "$model_dir/test-model.gguf"
+  review_mount=(-v "$model_dir:/review-model:ro")
+  review_env=(-e GPUSTACK_REVIEW_CPU_ZERO_REPLICA=1)
+fi
 here=$(cd "$(dirname "$0")" && pwd)
 image=sha256:a7c450c4d1b7a8578dc761b2377bbf6ce94c6c72db56f4867fd2b4e6c47016dd
 d=$(mktemp -d /tmp/dot-private-proxy-cpu.XXXXXXXX)
@@ -75,7 +82,7 @@ export GPUSTACK_TOKEN=$(cat /registration/worker-token)
 ip=$(hostname -i | awk '{print $1}')
 exec /qa/venv/bin/python /install/bin/gpustack start --server-url http://server:55659 --worker-name scheduler-inventory-only --worker-ip "$ip" --worker-ifname eth0 --worker-port 55688 --proxy-mode worker --disable-metrics --disable-update-check --disable-tracing --data-dir /state/worker
 SCRIPT
-common=(--pull never --runtime runc --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --ipc private --cgroupns private --tmpfs /tmp:rw,nosuid,nodev,size=200m --label "gpustack.ai/gpu-inventory-pilot=$own" --cpus 2 --memory 5g -v "$frozen:/qa:ro" -v "$d/empty:/var/lib/gpustack:ro" --entrypoint /bin/bash)
+common=(--pull never --runtime runc --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --ipc private --cgroupns private --tmpfs /tmp:rw,nosuid,nodev,size=200m --label "gpustack.ai/gpu-inventory-pilot=$own" --cpus 2 --memory 5g -v "$frozen:/qa:ro" -v "$d/empty:/var/lib/gpustack:ro" "${review_mount[@]}" --entrypoint /bin/bash)
 server=$(docker create --name "$own-server" --network-alias server "${common[@]}" -e NVIDIA_VISIBLE_DEVICES=void -v "$d/server:/state" -v "$d/registration:/registration" -v "$receipt:/receipt:ro" -v "$tools:/tools:ro" "$image" /state/boot.sh)
 worker=$(docker create --name "$own-worker" --network-alias worker "${common[@]}" -e NVIDIA_VISIBLE_DEVICES=void -v "$d/worker:/state" -v "$d/registration:/registration:ro" -v "$d/server/install:/install:ro" "$image" /state/boot.sh)
 role=$(docker create --pull never --name "$own-cpu-http" --network "$network" --network-alias peer --runtime runc --read-only --cap-drop ALL --security-opt no-new-privileges --cgroupns private --ipc private --user 65534:65534 --cpus .25 --memory 100m -e NVIDIA_VISIBLE_DEVICES=void --label "gpustack.ai/gpu-inventory-pilot=$own" --entrypoint /usr/local/bin/python sha256:723f5e668f1236dad0dddf33cafd94cf6761ae91d42885cc04213133fb41d6d9 -u -c 'from pathlib import Path; assert not any(p.name.startswith(("nvidia","dri","kfd","infiniband")) for p in Path("/dev").iterdir()); from http.server import HTTPServer,BaseHTTPRequestHandler; exec("class H(BaseHTTPRequestHandler):\n def do_GET(self):\n  self.send_response(200); self.end_headers(); self.wfile.write(b\"owned-cpu-http-only\")"); HTTPServer(("0.0.0.0", 8787), H).serve_forever()')
@@ -96,5 +103,5 @@ for _ in $(seq 1 120); do [ -s "$d/registration/scope.json" ] && break; sleep 1;
 test -s "$d/registration/worker-token"
 test "$(df -Pm / | awk 'NR==2{print $4}')" -gt 4400
 docker start "$worker" >/dev/null
-docker exec -e PYTHONPATH=/state/install "$server" /qa/venv/bin/python /state/probe-private-worker-readiness.py verify
+docker exec -e PYTHONPATH=/state/install "${review_env[@]}" "$server" /qa/venv/bin/python /state/probe-private-worker-readiness.py verify
 docker logs "$worker" 2>&1 | grep -Fx PHYSICAL_CPU_NO_ACCELERATOR_NODES

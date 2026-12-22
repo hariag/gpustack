@@ -125,7 +125,7 @@ def seed():
             target = Path("/registration")
             (target / "worker-token").write_text(credential["token"])
             (target / "scope.json").write_text(
-                json.dumps({"organization": org_id, "cluster": cid, "username": "owner-operator",
+                json.dumps({"organization": org_id, "cluster": cid, "other_org": denied_org, "username": "owner-operator",
                             "password": user_pass}),
             )
 
@@ -158,6 +158,35 @@ def verify():
                          ).status_code==400
             data=c.get("http://peer:8787/health")
             assert data.status_code==200 and data.content==b"owned-cpu-http-only"
+        if os.environ.get("GPUSTACK_REVIEW_CPU_ZERO_REPLICA") == "1":
+            path = Path("/review-model/test-model.gguf")
+            assert path.is_file() and path.stat().st_size > 1_000_000
+            review = {
+                "name":"cpu-review-no-execution", "cluster_id":scope["cluster"],
+                "source":"local_path", "local_path":str(path.parent), "backend":"Custom",
+                "image_name":"docker.1ms.run/library/python@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+                "run_command":"/usr/local/bin/python --version",
+                "replicas":0, "enable_model_route":False, "restart_on_error":False,
+                "cpu_offloading":True, "distributed_inference_across_workers":False,
+            }
+            denied = {"X-Organization-ID":str(scope["other_org"])}
+            assert owner.post("/v2/models",headers=denied,json=review).status_code in {403,404}
+            model = ok(owner.post("/v2/models",headers=headers,json=review))
+            mid = model["id"]
+            member_url = f"/v2/models/{mid}"
+            try:
+                persisted = ok(owner.get(member_url,headers=headers))
+                assert persisted["owner_principal_id"] == scope["organization"]
+                assert persisted["cluster_id"] == scope["cluster"]
+                assert persisted["replicas"] == 0 and persisted["backend"] == "Custom"
+                assert persisted.get("pd_revision_status") is None
+                assert owner.get(member_url,headers=denied).status_code in {403,404}
+                assert not ok(owner.get("/v2/model-instances",headers=headers))["items"]
+                assert not ok(owner.get("/v2/model-routes",headers=headers))["items"]
+                print("REAL_SCOPED_CPU_MODEL_METADATA_AUTHORIZED_ZERO_REPLICAS_NO_PLAN_OR_ROUTE",flush=True)
+            finally:
+                ok(owner.delete(member_url,headers=headers))
+            assert owner.get(member_url,headers=headers).status_code in {404,410}
         print("REAL_SERVER_PG_WORKER_REGISTERED_NO_DEVICES_STOCK_CAPS_CPU_HTTP_NO_MODEL",flush=True)
 
 if __name__ == "__main__":
