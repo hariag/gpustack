@@ -75,3 +75,39 @@ no browser bridge started. Evidence digests: actual
 `5c8b41012b7b923773741a035118644b41de73c92e33f7228823d5af5a2189d3`,
 offline `99b2fe854a3a3e34093568b16d46e5a6f6f42fb17611b21db1364d93f5259e87`,
 cleanup `b545784de1267c72061a0bf94e512357ef007c67db6cd0d8605a520cab057678`.
+
+## Opt-in observation candidate
+
+The separate launch-telemetry review adds a trusted constructor option
+`WorkspaceProtectedProxy(..., trace_launch=True)`, off by default and
+not a production or ingress setting. The fence still evaluates the
+same predicate once, and the same observer decides its launch result.
+The scoped trace is reset even when the observer raises or is cancelled.
+
+For a later approved disposable fixture, capture a diagnostic-only
+process birth anchor with `try_fixture_start_time(proc)` after the
+existing startup-health check. Use `observe_fixture_launch(...)` from
+the adjacent helper in place of the recorded observer for that fixture
+only, passing the same expected target, process, port and failure
+control. Keep all earlier Worker authorization intact. This helper
+does not replace the normal manager/Docker launch observer. It neither
+substitutes a TCP-connect check nor uses the birth anchor to change the
+old predicate or return token.
+
+The private Worker log emits only the trusted attempt UUID and bounded
+markers: fence pass, endpoint epoch match, tuple match, process alive,
+same observed start time, and listener belongs to the expected PID.
+Process fields are recorded as unknown if not observed; no PID, port,
+paths, URLs, exceptions, credentials, prompt or payload are added.
+Clients still receive the same generic fail-closed 503.
+
+Run `python -m pytest -q tests/worker/test_workspace_launch_observation.py`
+under the frozen project dependencies. A local WSL source-extracted run
+executed both tests using the exact fence/observation methods and a real
+loopback child process: matching listener, mismatch in epoch/tuple,
+listener loss while the process remained alive, process exit, and a
+non-authorizing diagnostic birth mismatch. It also proved default-off
+logging and no correlation leak after an observer exception. This run did
+not start the GPUStack HTTP/PG stack or any setup on the shared server.
+Output SHA-256:
+`9936a1e29fa4b3eb5660c85ba709ea42bcd945039789cc22ad0409c79a8008b8`.

@@ -13,6 +13,7 @@ from fastapi.responses import Response
 
 from gpustack.api.exceptions import ServiceUnavailableException
 from gpustack.utils.model_instance_workers import ModelInstanceEndpoint
+from gpustack.worker.workspace_launch_observation import trace_workspace_launch
 from gpustack.worker.workspace_proxy_fence import (
     WorkspaceProxyFence,
     WorkspaceProxyTarget,
@@ -41,9 +42,11 @@ class WorkspaceProtectedProxy:
         *,
         fence: WorkspaceProxyFence,
         observe: Callable[[WorkspaceProxyTarget], Awaitable[Hashable | None]],
+        trace_launch: bool = False,
     ) -> None:
         self._fence = fence
         self._observe = observe
+        self._trace_launch = trace_launch is True
         self._prepared: dict[UUID, PreparedWorkerCall] = {}
         self._spent: dict[UUID, datetime] = {}
 
@@ -54,9 +57,24 @@ class WorkspaceProtectedProxy:
         expected: WorkspaceProxyTarget,
         attempt_id: UUID,
     ) -> Hashable | None:
-        if not self._fence.fence(endpoint, expected=expected, attempt_id=attempt_id):
-            return None
-        return await self._observe(expected)
+        passed = self._fence.fence(endpoint, expected=expected, attempt_id=attempt_id)
+        if not self._trace_launch:
+            return await self._observe(expected) if passed else None
+        with trace_workspace_launch(
+            attempt_id,
+            fence_passed=passed,
+            epoch_matches=(
+                endpoint.restart_count is not None
+                and endpoint.restart_count == expected.restart_count
+            ),
+            tuple_matches=(
+                expected == self._fence.target
+                and endpoint.model_id == expected.model_id
+                and endpoint.instance_id == expected.instance_id
+                and endpoint.worker_id == expected.worker_id
+            ),
+        ):
+            return await self._observe(expected) if passed else None
 
     def remember(self, call: PreparedWorkerCall) -> bool:
         now = datetime.now(timezone.utc)
