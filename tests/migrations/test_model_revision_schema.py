@@ -272,7 +272,9 @@ def test_v24_repairs_are_linear_children_of_the_bundle():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(v24_migration_config())
-    assert scripts.get_heads() == ["ea10c824d712"]
+    (head,) = scripts.get_heads()
+    lineage = {rev.revision for rev in scripts.iterate_revisions(head, "ea10c824d712")}
+    assert {"f7915ed4d2a6", "1ec753a9b406", "506b048e3491", "a8269a50f211"} <= lineage
     assert scripts.get_revision("ea10c824d712").down_revision == "d3a42ec7b6f1"
     assert scripts.get_revision("d3a42ec7b6f1").down_revision == "ad0c2852d173"
     assert scripts.get_revision("ad0c2852d173").down_revision == "e4bb013a720b"
@@ -393,7 +395,7 @@ def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path
                 ],
             )
         command.stamp(config, "f8c4a291bd65")
-        command.upgrade(config, "head")
+        command.upgrade(config, "ea10c824d712")
 
         with engine.begin() as connection:
             models = sa.Table("models", sa.MetaData(), autoload_with=connection)
@@ -427,7 +429,7 @@ def test_v24_upgrade_preserves_unbound_pd_and_downgrade_restores_parent(tmp_path
                 for ix in inspector.get_indexes("router_override_entries")
             )
 
-        command.upgrade(config, "head")
+        command.upgrade(config, "ea10c824d712")
         with engine.connect() as connection:
             assert connection.execute(states).scalars().all() == [
                 current_state,
@@ -479,7 +481,7 @@ def test_v24_router_source_tables_create_missing_indexes_when_tables_preexist(tm
         # The bundle runs from the previous release's head: the tables are
         # already there, and it must only add what they lack.
         command.stamp(config, "f8c4a291bd65")
-        command.upgrade(config, "head")
+        command.upgrade(config, "ea10c824d712")
 
         with engine.connect() as connection:
             inspector = sa.inspect(connection)
@@ -500,5 +502,60 @@ def test_v24_router_source_tables_create_missing_indexes_when_tables_preexist(tm
             inspector = sa.inspect(connection)
             assert "router_image_sources" not in inspector.get_table_names()
             assert "router_override_entries" not in inspector.get_table_names()
+    finally:
+        engine.dispose()
+
+
+def test_scheduler_validation_forward_preserves_persisted_state(tmp_path):
+    from alembic import command
+
+    parent, revision = "1ec753a9b406", "506b048e3491"
+    url = f"sqlite:///{tmp_path / 'scheduler-validation.db'}"
+    config = v24_migration_config(url)
+    engine = sa.create_engine(url)
+    try:
+        with engine.begin() as connection:
+            for name in ("models", "model_instances"):
+                connection.exec_driver_sql(
+                    f"CREATE TABLE {name} (id INTEGER PRIMARY KEY)"
+                )
+                connection.exec_driver_sql(f"INSERT INTO {name} (id) VALUES (1)")
+        command.stamp(config, parent)
+        command.upgrade(config, revision)
+        with engine.begin() as connection:
+            model = sa.Table("models", sa.MetaData(), autoload_with=connection)
+            instance = sa.Table(
+                "model_instances", sa.MetaData(), autoload_with=connection
+            )
+            mode = model.c.scheduler_validation
+            result = instance.c.scheduler_validation_result
+            assert (
+                mode.nullable
+                and isinstance(mode.type, sa.String)
+                and mode.type.length == 6
+            )
+            assert result.nullable and isinstance(result.type, sa.JSON)
+            assert connection.execute(sa.select(model.c.id, mode)).one() == (1, None)
+            assert connection.execute(sa.select(instance.c.id, result)).one() == (
+                1,
+                None,
+            )
+            connection.execute(
+                model.update()
+                .where(model.c.id == 1)
+                .values(scheduler_validation="warn")
+            )
+            connection.execute(
+                instance.update()
+                .where(instance.c.id == 1)
+                .values(scheduler_validation_result={"accepted": False})
+            )
+        command.downgrade(config, parent)
+        command.upgrade(config, revision)
+        with engine.connect() as connection:
+            assert connection.execute(sa.select(mode)).scalar_one() == "warn"
+            assert connection.execute(sa.select(result)).scalar_one() == {
+                "accepted": False
+            }
     finally:
         engine.dispose()

@@ -30,7 +30,7 @@ from gpustack.api.tenant import (
 from gpustack.schemas import Worker
 from gpustack.schemas.workers import WorkerStateEnum
 from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.common import Pagination
+from gpustack.schemas.common import DatabaseIdOrAll, Pagination
 from gpustack.schemas.principals import PrincipalType
 from gpustack.schemas.inference_backend import (
     InferenceBackend,
@@ -70,6 +70,7 @@ from gpustack.server.db import async_session
 from gpustack.server.deps import ListParamsDep, SessionDep, TenantContextDep
 from gpustack.schemas.source import SourceContent, SourceTypeEnum
 from gpustack.server.sources.routes import SourceConfigSpec
+from gpustack.utils.inference_backend import version_config_matches_worker_gpu_types
 from gpustack_runtime.detector.ascend import get_ascend_cann_variant
 from gpustack_runtime.detector import ManufacturerEnum
 
@@ -416,39 +417,6 @@ def _collect_worker_gpu_types(workers: List[Worker]) -> Optional[Set[str]]:
     return gpu_types
 
 
-def _version_config_matches_worker_gpu_types(
-    version_config: VersionConfig,
-    worker_gpu_types: Optional[Set[str]],
-) -> bool:
-    """Return True if a version config is compatible with the workers' GPU types.
-
-    Mirrors ``BackendFrameworkFilter._has_supported_runners``:
-    - If ``worker_gpu_types`` is ``None`` (no worker inventory available), keep all versions.
-    - Versions declaring neither ``custom_framework`` nor ``built_in_frameworks``
-      are unrestricted and kept visible.
-    - ``"cpu"`` is compatible with any worker.
-    - Otherwise, at least one declared framework must match a GPU type present
-      in ``worker_gpu_types``.
-    """
-    if worker_gpu_types is None:
-        return True
-    custom_fw = (version_config.custom_framework or "").strip().lower()
-    built_in_fws = {
-        fw.strip().lower()
-        for fw in (version_config.built_in_frameworks or [])
-        if fw and fw.strip()
-    }
-    if not custom_fw and not built_in_fws:
-        return True
-    if custom_fw and (custom_fw == "cpu" or custom_fw in worker_gpu_types):
-        return True
-    if built_in_fws and (
-        "cpu" in built_in_fws or not built_in_fws.isdisjoint(worker_gpu_types)
-    ):
-        return True
-    return False
-
-
 def _resolve_default_version(
     backend: InferenceBackend,
     root_configs: Optional[Dict[str, VersionConfig]],
@@ -587,7 +555,7 @@ async def get_runner_override_entries(
 async def list_backend_configs(  # noqa: C901
     session: SessionDep,
     ctx: TenantContextDep,
-    cluster_id: Optional[int] = None,
+    cluster_id: Optional[DatabaseIdOrAll] = None,
 ):
     """
     Get list of available backend configurations with version information.
@@ -670,7 +638,7 @@ async def list_backend_configs(  # noqa: C901
             rejected_versions: Set[str] = set()
             if root_configs:
                 for version, version_config in root_configs.items():
-                    if _version_config_matches_worker_gpu_types(
+                    if version_config_matches_worker_gpu_types(
                         version_config, worker_gpu_types
                     ):
                         versions.append(
@@ -1185,15 +1153,20 @@ async def get_inference_backends(  # noqa: C901
 
     # Apply pagination to merged results
     total = len(filter_backends)
-    start_idx = (params.page - 1) * params.perPage
-    end_idx = start_idx + params.perPage
-    paginated_backends = filter_backends[start_idx:end_idx]
+    paginated_backends = filter_backends
+    total_page = int(total > 0)
+    # perPage < 1 means no pagination, as in paginated_by_query.
+    if params.perPage > 0:
+        start_idx = (params.page - 1) * params.perPage
+        end_idx = start_idx + params.perPage
+        paginated_backends = filter_backends[start_idx:end_idx]
+        total_page = max(math.ceil(total / params.perPage), 1)
 
     pagination = Pagination(
         page=params.page,
         perPage=params.perPage,
         total=total,
-        totalPage=max(math.ceil(total / params.perPage), 1),
+        totalPage=total_page,
     )
 
     # Create the response with the same structure as the original
@@ -1821,6 +1794,13 @@ async def update_inference_backend_from_yaml(  # noqa: C901
         versions = await _prepare_backend_version_update(session, backend, versions)
         if versions is not None:
             yaml_data['version_configs'] = versions
+            # Replacing a custom version list also replaces its default selection.
+            # A metadata-only edit leaves both intact.
+            if "default_version" in allowed_keys and backend.backend_source in (
+                BackendSourceEnum.CUSTOM,
+                None,
+            ):
+                yaml_data.setdefault("default_version", None)
         # Same ownership rule as the JSON route: the stored row keeps its
         # source, so /from-yaml cannot demote a BUILT_IN row either.
         if 'backend_source' in yaml_data:

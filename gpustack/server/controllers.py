@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from importlib.resources import files
 from functools import partial
 from typing import (
+    AsyncIterator,
     Mapping,
     Any,
     Dict,
@@ -58,6 +59,7 @@ from gpustack.schemas.model_files import (
     ModelFileStateEnum,
     tokenizer_only_source_index,
 )
+from gpustack.schemas.model_revisions import ModelRevision
 from gpustack.schemas.model_routes import (
     ModelRoute,
     ModelRouteTarget,
@@ -81,6 +83,7 @@ from gpustack.schemas.models import (
     LoraListEntry,
     ModelSource,
     Model,
+    RequestPriorityModeEnum,
     ROLE_BACKEND_FIELDS,
     ModelInstance,
     ModelInstanceCreate,
@@ -120,6 +123,7 @@ from gpustack.utils.model_instance_workers import (
 )
 from gpustack.utils.inference_backend import (
     load_model_backend_families,
+    load_model_backend_seeds,
     resolve_backend_family_name,
 )
 from gpustack.server.workqueue import WorkEvent, WorkEventType, WorkQueue
@@ -142,6 +146,7 @@ from gpustack.schemas.config import (
 from gpustack.schemas.cache_service_resources import cache_service_resource_claim
 from gpustack.schemas.cache_services import (
     cache_service_spec_digest,
+    CacheConfigSnapshot,
     CacheService,
     CacheServiceInstance,
     CacheServiceInstanceCreate,
@@ -156,12 +161,19 @@ from gpustack.server.cache_provider_catalog import (
     get_cache_provider,
 )
 from gpustack.validation.pd.pairing import undecidable_factors
-from gpustack.utils.envs import should_skip_model_evaluation
+from gpustack.validation.scheduler import (
+    EngineValidation,
+    skip_legacy_pairing,
+    validation_mode,
+)
 from gpustack.utils.pd_router_command import router_peer_url_host
 from gpustack.utils.hub import is_mmproj_file
 from gpustack.server.pd import membership as pd_membership
 from gpustack.server.pd.membership import outcome_for as membership_outcome_for
-from gpustack.server.cache_services import resolve_instance_cache_config_safe
+from gpustack.server.cache_services import (
+    report_cache_warnings,
+    resolve_instance_cache_config_safe,
+)
 from gpustack.schemas.workers import (
     PD_SGLANG_TOKENIZER_ONLY,
     Worker,
@@ -239,6 +251,7 @@ from gpustack.server.pd.runtime import (
     bound_members_stale,
     execution_revision_id,
     load_pd_execution_model,
+    pd_execution_model_from_revision,
     pd_state_after_reconcile,
 )
 from gpustack.server.services import (
@@ -407,6 +420,8 @@ class ModelController:
         self._config = cfg
         self._k8s_config = get_async_k8s_config(cfg=cfg)
         self._disable_gateway = cfg.gateway_mode == GatewayModeEnum.disabled
+        self._higress_network_api: Optional[NetworkingHigressIoV1Api] = None
+        self._higress_extension_api: Optional[ExtensionsHigressIoV1Api] = None
         # Keyed by model id, so different models still reconcile concurrently
         # while one model's events serialise.
         self._queue: WorkQueue = WorkQueue(coalesce=self._merge_events)
@@ -495,7 +510,8 @@ class ModelController:
         """
         Start the controller.
         """
-        if not self._disable_gateway:
+        # The API client owns an HTTP session, so a restarted start reuses it.
+        if not self._disable_gateway and self._higress_network_api is None:
             base_client = k8s_client.ApiClient(configuration=self._k8s_config)
             self._higress_network_api = NetworkingHigressIoV1Api(base_client)
             self._higress_extension_api = ExtensionsHigressIoV1Api(base_client)
@@ -1136,6 +1152,29 @@ async def _sync_cache_instances_worker_states(
         )
 
 
+def _serving_revision_id(model: Model, instances: List[ModelInstance]) -> Optional[int]:
+    members = [
+        instance for instance in instances if getattr(instance, "group_id", None)
+    ]
+    return execution_revision_id(model, members)
+
+
+async def serving_model(
+    session: AsyncSession, model: Model, instances: Optional[List[ModelInstance]] = None
+) -> Optional[ModelBase]:
+    """Read the generation serving traffic while a saved edit may be pending."""
+    if getattr(model, "pd_revision_state", None) is None:
+        return model
+    if instances is None:
+        instances = await ModelInstance.all_by_field(session, "model_id", model.id)
+    try:
+        return await load_pd_execution_model(
+            session, model, _serving_revision_id(model, instances)
+        )
+    except ConflictException:
+        return None
+
+
 class CacheServiceController:
     """
     Reconciles managed cache services onto their desired CacheServiceInstance
@@ -1173,13 +1212,15 @@ class CacheServiceController:
     async def start(self):
         """
         Start the controller.
+
+        A task group, so one driver that raises stops the others instead of
+        leaving them running beside the ones a restart creates.
         """
-        await asyncio.gather(
-            self._watch_cache_services(),
-            self._watch_workers(),
-            self._watch_instances(),
-            self._resync_loop(),
-        )
+        async with asyncio.TaskGroup() as group:
+            group.create_task(self._watch_cache_services())
+            group.create_task(self._watch_workers())
+            group.create_task(self._watch_instances())
+            group.create_task(self._resync_loop())
 
     async def _watch_cache_services(self):
         async for event in CacheService.subscribe(source="cache_service_controller"):
@@ -1234,44 +1275,53 @@ class CacheServiceController:
                     self._resync_requested.set()
                 continue
             try:
-                async with async_session() as session:
-                    service = await CacheService.one_by_id(session, service_id)
-                    if service is None or service.deleted_at is not None:
-                        continue
-                    if event.type == EventType.DELETED:
-                        # A deleted instance whose worker is still in the
-                        # desired set gets a fresh PENDING replacement row
-                        # right away instead of on the next resync pass, so
-                        # instance deletion doubles as a relaunch from
-                        # scratch.
-                        await self._reconcile_service(session, service)
-                        # Deletion also invalidates engines attached to the
-                        # instance (e.g. a narrowed worker_selector).
-                        await self._refresh_attached_snapshots(session, service)
-                    else:
+                if event.type == EventType.DELETED:
+                    # A deleted instance whose worker is still in the
+                    # desired set gets a fresh PENDING replacement row
+                    # right away instead of on the next resync pass, so
+                    # instance deletion doubles as a relaunch from
+                    # scratch.
+                    reconcile = True
+                else:
+                    async with async_session() as session:
+                        service = await CacheService.one_by_id(session, service_id)
+                        if service is None or service.deleted_at is not None:
+                            continue
                         provider = await get_cache_provider(
                             session, service.provider_name
                         )
                         await self._sync_service_aggregate(session, service, provider)
-                        # A component turning RUNNING may unblock a
-                        # dependent component's creation (the stores
-                        # wait for the master's address), so state flips
-                        # re-run the reconcile for multi-component
-                        # providers.
-                        if event_changed(event, "state"):
-                            if provider and provider.components:
-                                # through the id, which is where the
-                                # per-service turn is taken: reconciling
-                                # here directly is one of the four
-                                # drivers the lock exists for
-                                await self._reconcile_service_by_id(service.id)
-                        # Both directions matter: turning RUNNING attaches
-                        # waiting engines, leaving RUNNING (or moving
-                        # ports) invalidates attached ones.
-                        if event.type == EventType.CREATED or event_changed(
-                            event, "state", "port"
-                        ):
-                            await self._refresh_attached_snapshots(session, service)
+                    # A component turning RUNNING may unblock a dependent
+                    # component's creation (the stores wait for the
+                    # master's address), so state flips re-run the
+                    # reconcile for multi-component providers.
+                    reconcile = bool(
+                        event_changed(event, "state")
+                        and provider
+                        and provider.components
+                    )
+                if reconcile:
+                    # Through the id, which is where the per-service turn
+                    # is taken: reconciling here directly is one of the
+                    # four drivers the lock exists for. The pass commits
+                    # in its own session while none is open here, so the
+                    # refresh session below begins after it and reads its
+                    # result even under REPEATABLE READ (MySQL/OceanBase).
+                    await self._reconcile_service_by_id(service_id)
+                # Deletion invalidates engines attached to the instance
+                # (e.g. a narrowed worker_selector). Otherwise both
+                # directions matter: turning RUNNING attaches waiting
+                # engines, leaving RUNNING (or moving ports) invalidates
+                # attached ones.
+                if event.type == EventType.UPDATED and not event_changed(
+                    event, "state", "port"
+                ):
+                    continue
+                async with async_session() as session:
+                    service = await CacheService.one_by_id(session, service_id)
+                    if service is None or service.deleted_at is not None:
+                        continue
+                    await self._refresh_attached_snapshots(session, service)
             except Exception as e:
                 logger.error(
                     f"Failed to reconcile cache service "
@@ -1291,6 +1341,74 @@ class CacheServiceController:
     STARTING itself is excluded — the container launch races the write."""
 
     _CACHE_READY_HINT = "cache service is now ready; restart the instance to attach"
+
+    @staticmethod
+    def _refresh_pre_start_snapshot(
+        model: Model,
+        instance: ModelInstance,
+        snapshot: CacheConfigSnapshot,
+        validation: EngineValidation,
+    ) -> bool:
+        changed = snapshot != instance.cache_config
+        saved = getattr(instance, "scheduler_validation_result", None)
+        if snapshot.injected and validation.warnings and (changed or saved):
+            report_cache_warnings(
+                model, validation, snapshot.cache_service_id, previous=saved
+            )
+            # A legacy instance without a decision must retain its Worker fallback.
+            if saved:
+                warnings = list(dict.fromkeys([*saved.warnings, *validation.warnings]))
+                if warnings != saved.warnings:
+                    instance.scheduler_validation_result = saved.model_copy(
+                        update={"warnings": warnings}
+                    )
+                    changed = True
+        if changed:
+            instance.cache_config = snapshot
+        return changed
+
+    @staticmethod
+    async def _cache_refresh_targets(
+        session: AsyncSession, models: List[Model]
+    ) -> AsyncIterator[Tuple[ModelBase, List[ModelInstance]]]:
+        """Read instances and their serving revisions once per cache refresh."""
+        by_model = defaultdict(list)
+        model_ids = [model.id for model in models]
+        for instance in await ModelInstance.all_by_fields(
+            session, extra_conditions=[ModelInstance.model_id.in_(model_ids)]
+        ):
+            by_model[instance.model_id].append(instance)
+
+        targets = []
+        revision_ids = set()
+        for model in models:
+            instances = by_model.get(model.id)
+            if not instances:
+                continue
+            try:
+                revision_id = _serving_revision_id(model, instances)
+            except ConflictException:
+                continue
+            if revision_id is not None:
+                revision_ids.add(revision_id)
+            targets.append((model, instances, revision_id))
+
+        revisions = {}
+        if revision_ids:
+            statement = select(ModelRevision).where(
+                ModelRevision.id.in_(revision_ids),
+                ModelRevision.model_id.in_(model_ids),
+            )
+            revisions = {row.id: row for row in (await session.exec(statement)).all()}
+        for model, instances, revision_id in targets:
+            if revision_id is not None:
+                try:
+                    model = pd_execution_model_from_revision(
+                        model, revisions.get(revision_id)
+                    )
+                except ConflictException:
+                    continue
+            yield model, instances
 
     async def _refresh_attached_snapshots(
         self, session: AsyncSession, service: CacheService
@@ -1318,15 +1436,14 @@ class CacheServiceController:
             fields={"cluster_id": service.cluster_id},
             extra_conditions=[Model.deleted_at.is_(None)],
         )
-        cache_services_by_model = {
-            model.id: shared_cache_service_ids_by_role(model) for model in models
-        }
-        attached = [
+        # A pending edit can remove a cache still used by the serving revision.
+        candidates = [
             model
             for model in models
-            if service.id in cache_services_by_model[model.id].values()
+            if getattr(model, "pd_revision_state", None) is not None
+            or service.id in shared_cache_service_ids_by_role(model).values()
         ]
-        if not attached:
+        if not candidates:
             return
         workers_by_id = {
             worker.id: worker
@@ -1336,15 +1453,10 @@ class CacheServiceController:
                 extra_conditions=[Worker.deleted_at.is_(None)],
             )
         }
-        for model in attached:
-            instances = await ModelInstance.all_by_fields(
-                session, {"model_id": model.id}
-            )
+        async for model, instances in self._cache_refresh_targets(session, candidates):
+            cache_ids = shared_cache_service_ids_by_role(model)
             for mi in instances:
-                if (
-                    mi.worker_id is None
-                    or cache_services_by_model[model.id].get(mi.role) != service.id
-                ):
+                if mi.worker_id is None or cache_ids.get(mi.role) != service.id:
                     # Refresh only scheduled members referencing this service.
                     # Pre-scheduling instances resolve at placement.
                     continue
@@ -1352,20 +1464,24 @@ class CacheServiceController:
                 running = mi.state == ModelInstanceStateEnum.RUNNING
                 if not (refreshable or running):
                     continue
+                validation = EngineValidation.from_placement(mi) or EngineValidation(
+                    mode=validation_mode(model, find_role(model, mi.role))
+                )
                 snapshot = await resolve_instance_cache_config_safe(
                     session,
                     model,
                     workers_by_id.get(mi.worker_id),
                     spans_workers=mi.spans_workers,
                     role=mi.role,
+                    validation=validation,
                 )
                 if snapshot is None:
                     continue
                 if refreshable:
-                    if snapshot == mi.cache_config:
-                        continue
-                    mi.cache_config = snapshot
-                    await ModelInstanceService(session).update(mi)
+                    if self._refresh_pre_start_snapshot(
+                        model, mi, snapshot, validation
+                    ):
+                        await ModelInstanceService(session).update(mi)
                     continue
                 current = mi.cache_config
                 if current is None:
@@ -2316,6 +2432,7 @@ _DIGEST_EXCLUDED_SPEC_FIELDS = frozenset(
         # scheduling; running groups are not moved"), and a digest bump would
         # make that sentence a lie.
         "gather",
+        "scheduler_validation",
         # The rest of the placement preferences, excluded for the same reason
         # as `gather` and confirmed the same way: not one of them is read
         # anywhere under `gpustack/worker/`. They choose which worker the NEXT
@@ -2359,7 +2476,7 @@ _DIGEST_EXCLUDED_SPEC_FIELDS = frozenset(
 # model. `gpu_type_selector` stays for the same reason it stays above: a role
 # picks its own pool with it, and the pool is in the workload's resource keys.
 _ROLE_DIGEST_EXCLUDED_FIELDS = frozenset(
-    {"replicas", "worker_selector", "gpu_selector"}
+    {"replicas", "worker_selector", "gpu_selector", "scheduler_validation"}
 )
 
 
@@ -2464,6 +2581,19 @@ async def model_spec_digest(
         if independent_backends and field in ROLE_BACKEND_FIELDS:
             continue
         value = getattr(model, field, None)
+        if field == "request_priority_mode" and value in (
+            None,
+            RequestPriorityModeEnum.OFF,
+        ):
+            # v2.4 added the mode, default OFF. A deployment left on OFF is
+            # what every pre-v2.4 model is, so the field is left out there
+            # to keep its spec_digest identical on upgrade. Any other value
+            # reaches the engine's command -- the worker starts it on
+            # priority scheduling -- and belongs in the digest.
+            continue
+        if field == "volume_mounts" and not value:
+            # Empty mounts leave the deployment digest unchanged on upgrade.
+            continue
         if field == "backend_version" and backend_version is not _UNSET:
             value = backend_version
         if field == "roles":
@@ -4613,7 +4743,7 @@ def _pairing_unverified(
     model: Model, *, backend_families: Optional[Mapping[str, str]] = None
 ) -> bool:
     """Whether a pairing factor has an unresolved effective value."""
-    if should_skip_model_evaluation(getattr(model, "env", None)):
+    if skip_legacy_pairing(model):
         return False
     prefill, decode = _pd_pairing_roles(model)
     if prefill is None or decode is None:
@@ -5826,12 +5956,33 @@ async def sync_model_ai_proxy(
         if live_targets:
             service_names = await calculate_model_ai_proxy_services(session, model)
             if service_names:
+                # The engine dialect and priority direction must describe the same
+                # running generation, even when priority translation is disabled.
+                execution_model = await serving_model(session, model) or model
+                backend_families = await load_model_backend_families(
+                    session, execution_model
+                )
+                backend_seeds = None
+                if (
+                    execution_model is model
+                    and model.request_priority_mode != RequestPriorityModeEnum.OFF
+                ):
+                    backend_seeds = await load_model_backend_seeds(session, model)
+                mcp_handler.log_request_priority_warnings(
+                    execution_model, backend_families, backend_seeds
+                )
                 group = mcp_handler.ModelAIProxyGroup(
                     model_id=model.id,
                     api_tokens=await cluster_registration_tokens(
                         session, model.cluster_id
                     ),
                     native_anthropic_api=model.native_anthropic_api,
+                    engine=mcp_handler.model_ai_proxy_engine(
+                        execution_model, backend_families
+                    ),
+                    request_priority_target=mcp_handler.request_priority_target(
+                        execution_model, backend_families, backend_seeds
+                    ),
                 )
                 group.service_names.update(service_names)
 
@@ -6010,10 +6161,16 @@ async def calculate_destinations(
             and len(target.fallback_status_codes) > 0
         )
         count = sum([count for count, _, _ in to_extend])
-        weight_to_count.append((target.weight, count, to_extend))
+        # A fallback target is the fallback tier, not a share of normal
+        # traffic. Its registries belong to the fallback ingress only: the
+        # main ingress's destinations are what Envoy load-balances over, so
+        # listing a fallback target there hands it a share of every healthy
+        # request and, while it is down, a share of the route's 503s.
         if is_fallback_target:
             fallback_weight_to_count.append((target.weight, count, to_extend))
-    if len(weight_to_count) == 0:
+        else:
+            weight_to_count.append((target.weight, count, to_extend))
+    if len(weight_to_count) == 0 and len(fallback_weight_to_count) == 0:
         return [], []
 
     # All-zero weights are the LB scoring / round-robin mode: candidate
@@ -6024,10 +6181,14 @@ async def calculate_destinations(
     # the same trick the fallback list already uses for its zero-weight
     # members. Dropping them (a plain flatten) deletes the route's
     # ingress entirely.
-    all_zero = all(weight == 0 or weight is None for weight, _, _ in weight_to_count)
-    flatten_registry_list = flatten_destinations(
-        weight_to_count, max_weight=1 if all_zero else 0
-    )
+    flatten_registry_list: mcp_handler.DestinationTupleList = []
+    if len(weight_to_count) > 0:
+        all_zero = all(
+            weight == 0 or weight is None for weight, _, _ in weight_to_count
+        )
+        flatten_registry_list = flatten_destinations(
+            weight_to_count, max_weight=1 if all_zero else 0
+        )
     fallback_registry_list = []
     if len(fallback_weight_to_count) > 0:
         # fallback might have 0 weight, so set max_weight to 1
@@ -8251,13 +8412,17 @@ class ClusterController:
         self._cfg = cfg
         self._disable_gateway = cfg.gateway_mode == GatewayModeEnum.disabled
         self._k8s_config = get_async_k8s_config(cfg=cfg)
-        pass
+        self._higress_network_api: Optional[NetworkingHigressIoV1Api] = None
 
     async def start(self):
         """
         Start the controller.
         """
-        if self._cfg.gateway_mode != GatewayModeEnum.disabled:
+        # The API client owns an HTTP session, so a restarted start reuses it.
+        if (
+            self._cfg.gateway_mode != GatewayModeEnum.disabled
+            and self._higress_network_api is None
+        ):
             base_client = k8s_client.ApiClient(configuration=self._k8s_config)
             self._higress_network_api = NetworkingHigressIoV1Api(base_client)
 
@@ -8569,6 +8734,8 @@ class ModelProviderController:
         self._config = cfg
         self._disable_gateway = cfg.gateway_mode == GatewayModeEnum.disabled
         self._k8s_config = get_async_k8s_config(cfg=cfg)
+        self._higress_network_api: Optional[NetworkingHigressIoV1Api] = None
+        self._higress_extension_api: Optional[ExtensionsHigressIoV1Api] = None
         # Provider ids whose decision entry changed but whose route
         # re-notification failed: the next reconcile re-runs the entry sync
         # (a no-op once written) and must still notify.
@@ -8577,7 +8744,8 @@ class ModelProviderController:
     async def start(self):
         if self._disable_gateway:
             return
-        if not self._disable_gateway:
+        # The API client owns an HTTP session, so a restarted start reuses it.
+        if self._higress_network_api is None:
             base_client = k8s_client.ApiClient(configuration=self._k8s_config)
             self._higress_network_api = NetworkingHigressIoV1Api(base_client)
             self._higress_extension_api = ExtensionsHigressIoV1Api(base_client)
@@ -9146,9 +9314,13 @@ class ModelRouteTargetController:
             # Cover cascade create/delete that bypass ModelRouteService.
             # UPDATED is skipped — it cannot change the resolved target set.
             if event.type in (EventType.CREATED, EventType.DELETED):
+                route_service = ModelRouteService(session=session)
+                if target.route_id is not None:
+                    await delete_cache_by_key(
+                        route_service.get_live_target_model_ids, target.route_id
+                    )
                 route_name = target.route_name
                 if route_name:
-                    route_service = ModelRouteService(session=session)
                     names = await collect_route_cache_names(
                         session, target.route_id, route_name
                     )
@@ -9174,6 +9346,9 @@ class ModelRouteController:
         self._gateway_namespace = cfg.gateway_namespace
         self._k8s_config = get_async_k8s_config(cfg=cfg)
         self._disable_gateway = cfg.gateway_mode == GatewayModeEnum.disabled
+        self._networking_api: Optional[k8s_client.NetworkingV1Api] = None
+        self._higress_extension_api: Optional[ExtensionsHigressIoV1Api] = None
+        self._networking_istio_api: Optional[NetworkingIstioIoV1Alpha3Api] = None
         self._resync_task: Optional[asyncio.Task] = None
         # One reconcile at a time: the resync task and the subscription
         # loop below both drive ``_reconcile``, whose diff-gated writes
@@ -9183,10 +9358,13 @@ class ModelRouteController:
 
     async def start(self):
         if not self._disable_gateway:
-            base_client = k8s_client.ApiClient(configuration=self._k8s_config)
-            self._networking_api = k8s_client.NetworkingV1Api(base_client)
-            self._higress_extension_api = ExtensionsHigressIoV1Api(base_client)
-            self._networking_istio_api = NetworkingIstioIoV1Alpha3Api(base_client)
+            # The API client owns an HTTP session, so a restarted start
+            # reuses it.
+            if self._networking_api is None:
+                base_client = k8s_client.ApiClient(configuration=self._k8s_config)
+                self._networking_api = k8s_client.NetworkingV1Api(base_client)
+                self._higress_extension_api = ExtensionsHigressIoV1Api(base_client)
+                self._networking_istio_api = NetworkingIstioIoV1Alpha3Api(base_client)
             # No synchronous first pass: the subscription below replays a
             # CREATED event per existing route, and the server's startup
             # cleanup retires orphaned artifacts -- only the periodic
