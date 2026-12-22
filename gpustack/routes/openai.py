@@ -26,7 +26,9 @@ from gpustack.api.exceptions import (
     ServiceUnavailableException,
     GatewayTimeoutException,
 )
+from gpustack.api.exceptions import HTTPException as GPUStackHTTPException
 from gpustack.api.responses import StreamingResponseWithStatusCode
+from gpustack.api.tenant import resolve_tenant_context
 from gpustack import envs
 from gpustack.http_proxy.load_balancer import LoadBalancer
 from gpustack.observability.tracing import current_inference_span, set_span_error
@@ -62,6 +64,10 @@ from gpustack.server.services import (
     UserService,
 )
 from gpustack.server.worker_request import request_to_worker, stream_to_worker
+from gpustack.server.prefill_cache_admission import (
+    PrefillAdmissionAdapter,
+    authorized_deployment,
+)
 from gpustack.gateway.utils import (
     model_instance_prefix,
     openai_model_prefixes,
@@ -292,6 +298,50 @@ async def _attribute_unavailable_route(
         span.set_attribute("gpustack.model_id", model_ids[0])
 
 
+async def _prepare_cache_owner_admission(
+    request, session, user, model_route, model, target, instance, worker, endpoint, stream, body_json
+):
+    runtime = getattr(request.app.state, "prefill_admission", None)
+    if (
+        not isinstance(runtime, PrefillAdmissionAdapter)
+        or not runtime.enabled
+        or stream
+        or endpoint != "completions"
+        or request.method != "POST"
+        or instance.role != "router"
+        or not instance.group_id
+        or target.overridden_model_name is not None
+        or getattr(request.state, "internal_inference", False)
+        or not isinstance(body_json, dict)
+        or type(body_json.get("prompt")) is not list
+    ):
+        return None, None
+    try:
+        ctx = await resolve_tenant_context(
+            request, user, x_organization_id=request.headers.get("X-Organization-ID"),
+            session=session,
+        )
+    except GPUStackHTTPException:
+        # Optional optimization cannot weaken or replace the original
+        # model authorization already applied by proxy_request_by_model.
+        return None, None
+    if model.owner_principal_id != ctx.current_principal_id or ctx.org_role is None:
+        return None, None
+    rows = await ModelInstanceService(session).get_running_instances(model.id)
+    eligible_ids = {
+        row.worker_id for row in rows
+        if row.group_id == instance.group_id and row.spec_digest == instance.spec_digest
+        and row.role in ("prefill", "decode") and row.worker_id is not None
+    }
+    workers = {worker.id: worker}
+    for worker_id in eligible_ids - workers.keys():
+        workers[worker_id] = await Worker.one_by_id(session, worker_id, refresh=True)
+    deployment = authorized_deployment(
+        ctx, user, model_route, model, instance, rows, worker_for=workers.get
+    )
+    return runtime, runtime.request(deployment, body_json)
+
+
 async def proxy_request_by_model(
     request: Request,
     user: CurrentUserDep,
@@ -399,6 +449,10 @@ async def proxy_request_by_model(
                 message=f"Worker with ID {lookup_worker_id} not found",
                 is_openai_exception=True,
             )
+        prefill_adapter, cache_admission = await _prepare_cache_owner_admission(
+            request, session, user, model_route, model, target, instance, worker,
+            endpoint, stream, body_json,
+        )
     extra_headers = {
         router_header_key: (
             f"{rank_endpoint.registry_name}.static"
@@ -442,9 +496,8 @@ async def proxy_request_by_model(
             # malformed body) carries the status and message the caller needs,
             # and raising would flatten every 4xx into the 503 below. The
             # streaming branch forwards the same statuses for the same reason.
-            result = await _request_until_disconnect(
-                request,
-                request_to_worker(
+            async def dispatch_original():
+                return await request_to_worker(
                     worker=worker,
                     method=request.method,
                     path=path,
@@ -454,8 +507,14 @@ async def proxy_request_by_model(
                     headers=headers,
                     timeout=_proxy_timeout(),
                     raise_on_error=False,
-                ),
+                )
+
+            upstream = (
+                prefill_adapter.send(cache_admission, dispatch_original)
+                if cache_admission is not None
+                else dispatch_original()
             )
+            result = await _request_until_disconnect(request, upstream)
             return _worker_response(result)
     except HTTPException as exc:
         raise OpenAIAPIException(
