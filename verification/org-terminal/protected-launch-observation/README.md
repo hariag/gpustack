@@ -114,7 +114,7 @@ Output SHA-256:
 
 ## Single actual CPU sample with private launch telemetry
 
-Exact backend . One bounded
+Exact backend `5bd8941618bc866e8b0628a41a6e7be96d49ea8d`. One bounded
 isolated fixture ran the existing native Server, PostgreSQL, authenticated
 Worker reverse tunnel and real CPU model components. The same synthetic
 Member signed in normally, selected the exact ready protected route, and
@@ -139,6 +139,38 @@ The only private container, test PostgreSQL and synthetic state were
 removed, no browser socket opened, no model or image was copied, and the
 read-only baseline was unchanged. Starting/final capacity was
 4906/7800 MiB (root/data); one measured running low was 4859/7800 MiB.
-Sanitized evidence digest: .
+Sanitized evidence digest: `f2c03654170c57b0066ae5fc4d540aa820ce0f9801ba1708d49dc6aece8d8251`.
 Cleanup digest:
-.
+`928689191df328feeabb6a6e1cc6200cb831a36288255f910beb34795c004bb7`.
+
+## Later browser-only 5-token comparison (plan, not run)
+
+Keep the exact Worker/Server candidate and fixture enrollment contract.
+Serve the already built login UI and a narrowly allowed same-origin
+private API bridge from an operator-local loopback browser host. Under a
+genuine form login as the same synthetic Member, verify the eligible route
+and send one **native Chromium fetch** of the protected chat with an
+explicit 5-token bound, actor and organization, no redirects and no
+retries. This is a browser networking and authentication comparison, not
+validation of the review UI's normal fixed 64-token Send action. Do not
+rewrite the normal UI POST in transit or claim 64-token UI release evidence.
+
+Keep Chrome, bundles and proof runner off the shared CPU host. Budget at
+least 100 MiB of transient root-volume headroom for the same small isolated
+Server/PG/Worker fixture and private owner-only bridge; the earlier single
+sample had a 47 MiB observed root-volume drop, not a measured peak.
+Run only with exclusive use, start at least 4800/7500 MiB root/data, and
+hard-stop at 4400/7500 MiB or any unexpected scope change. Reuse pinned
+local image/model assets. Do not request a GPU, publish a socket, or
+download new dependencies.
+
+Before deleting synthetic state, retain only numeric HTTP input/output
+counts and numerical PostgreSQL totals, their consistency and row counts,
+HTTP status, and sanitized launch-trace markers. Never retain raw request
+or response content, cookie, credentials, or topology. In the single HTTP
+sample above, only positive input and output in 1..5 plus HTTP-to-PG total
+equality were retained; the numeric split and total are not recoverable
+from the cleaned fixture, and another experiment's values must not be
+substituted. Stop after the single planned browser submission whatever
+the result; only report a cause if the corresponding failing stage is
+actually observed.
