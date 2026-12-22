@@ -66,6 +66,10 @@ from gpustack.worker.port_reservations import WorkerPortReservations
 from gpustack.worker.exporter import MetricExporter
 from gpustack.worker.tools_manager import ToolsManager
 from gpustack.worker.worker_manager import WorkerManager
+from gpustack.worker.organization_gpu_epoch import (
+    GPUWorkerEpochConfirmationError,
+    negotiate_gpu_epoch,
+)
 from gpustack.worker.collector import WorkerStatusCollector
 from gpustack.config.registration import read_worker_token
 from gpustack.config import registration
@@ -200,6 +204,7 @@ class Worker:
         )
         self._trace_proxy: Optional[LocalOTLPTraceProxy] = None
         self._trace_proxy_lock = Lock()
+        self._organization_gpu_epoch: Optional[str] = None
 
         migrate_worker_name(cfg)
 
@@ -301,6 +306,9 @@ class Worker:
             run_asyncio(self.start_async())
         except (KeyboardInterrupt, asyncio.CancelledError):
             pass
+        except GPUWorkerEpochConfirmationError:
+            # A configured protected Worker must fail visibly to its supervisor.
+            raise
         except Exception as e:
             logger.error(f"Error serving worker APIs: {e}")
         finally:
@@ -345,6 +353,9 @@ class Worker:
             await asyncio.to_thread(self._start_trace_proxy_if_needed)
             self.log_worker_config()
             inference_backend_manager = InferenceBackendManager(self._clientset)
+            # Do not start model watchers until the opted-in Worker process
+            # has confirmed its epoch using its own registered credential.
+            self._organization_gpu_epoch = await negotiate_gpu_epoch(self._clientset)
             if self._exporter_enabled:
                 # Start the runtime metrics cacher.
                 _runtime_metrics_aggregator = RuntimeMetricsAggregator(
