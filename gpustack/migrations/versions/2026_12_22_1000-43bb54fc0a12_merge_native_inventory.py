@@ -14,4 +14,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Graph-only merge: there is no schema change to reverse here.
+
+    Alembic restores the parent revision markers; each parent owns its DDL.
+    """
     pass

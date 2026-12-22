@@ -13,11 +13,15 @@ from gpustack.server.pd.deeplink_artifacts import DeepLinkArtifactMismatch
 from gpustack.server.pd.deeplink_scheduled_binding import (
     resolve_native_bw150_scheduled_pair,
 )
-from hack.deeplink.test_bw150_native_launch import current, db  # noqa: F401
+from hack.deeplink import test_bw150_native_launch as native_launch
+
+db = native_launch.db
 
 
 async def setup(db, monkeypatch):
-    profile, artifact, worker, worker_lock, k = await current(db, monkeypatch)
+    profile, artifact, worker, worker_lock, k = await native_launch.current(
+        db, monkeypatch
+    )
     model = NS(
         id=9,
         deleted_at=None,
@@ -121,57 +125,50 @@ async def test_resolves_only_actual_current_scheduled_pair(db, monkeypatch):
 async def test_invalid_current_reservations_fail_closed(db, monkeypatch, failure):
     model, rows, _, _, args = await setup(db, monkeypatch)
     row = rows[12]
-    if failure == "same-member":
-        args["decode_instance_id"] = 12
-    elif failure == "missing-member":
-        args["decode_instance_id"] = 99
-    elif failure == "wrong-model":
-        row.model_id = 7
-    elif failure == "wrong-role":
-        row.role = "decode"
-    elif failure == "wrong-worker":
-        row.worker_id = 999
-    elif failure == "wrong-owner":
-        row.owner_principal_id = 99
-    elif failure == "wrong-cluster":
-        row.cluster_id = 99
-    elif failure == "pending":
-        row.state = ModelInstanceStateEnum.PENDING
-    elif failure == "stopped":
-        model.replicas = 0
-    elif failure == "draining":
-        row.draining_since = args["now"]
-    elif failure == "old-revision":
-        row.pd_revision_id = 5
-    elif failure == "wrong-group":
-        row.group_id = "9-exec0"
-    elif failure == "multi-gpu":
-        row.gpu_indexes = [0, 1]
-    elif failure == "no-claim":
-        row.computed_resource_claim = None
-    elif failure == "wrong-claim":
-        row.computed_resource_claim.vram = {1: 1024}
-    elif failure == "underclaim":
-        row.computed_resource_claim.vram = {0: 1023}
-    elif failure == "overclaim":
-        row.computed_resource_claim.vram = {0: 1 << 60}
-    elif failure == "same-card":
+
+    def same_card():
         rows[10].gpu_indexes = [0]
         rows[10].computed_resource_claim.vram = {0: 1024}
-    elif failure == "distributed":
-        row.spans_workers = True
-    elif failure == "legacy-stop":
-        row.distributed_servers = NS(legacy_stop=object(), workloads=None)
-    elif failure == "existing-workload":
-        row.distributed_servers = NS(orchestration_mode="managed", workloads=[object()])
-    elif failure == "missing-profile":
-        binding.load_pd_execution_model.return_value.disaggregation = None
-    elif failure == "missing-revision":
-        binding.load_pd_execution_model.side_effect = ConflictException(
-            message="missing"
-        )
-    elif failure == "no-minimum":
-        args["minimum_vram_bytes"] = (0, 1024)
+
+    mutations = {
+        "same-member": lambda: args.update(decode_instance_id=12),
+        "missing-member": lambda: args.update(decode_instance_id=99),
+        "wrong-model": lambda: setattr(row, "model_id", 7),
+        "wrong-role": lambda: setattr(row, "role", "decode"),
+        "wrong-worker": lambda: setattr(row, "worker_id", 999),
+        "wrong-owner": lambda: setattr(row, "owner_principal_id", 99),
+        "wrong-cluster": lambda: setattr(row, "cluster_id", 99),
+        "pending": lambda: setattr(row, "state", ModelInstanceStateEnum.PENDING),
+        "stopped": lambda: setattr(model, "replicas", 0),
+        "draining": lambda: setattr(row, "draining_since", args["now"]),
+        "old-revision": lambda: setattr(row, "pd_revision_id", 5),
+        "wrong-group": lambda: setattr(row, "group_id", "9-exec0"),
+        "multi-gpu": lambda: setattr(row, "gpu_indexes", [0, 1]),
+        "no-claim": lambda: setattr(row, "computed_resource_claim", None),
+        "wrong-claim": lambda: setattr(row.computed_resource_claim, "vram", {1: 1024}),
+        "underclaim": lambda: setattr(row.computed_resource_claim, "vram", {0: 1023}),
+        "overclaim": lambda: setattr(row.computed_resource_claim, "vram", {0: 1 << 60}),
+        "same-card": same_card,
+        "distributed": lambda: setattr(row, "spans_workers", True),
+        "legacy-stop": lambda: setattr(
+            row, "distributed_servers", NS(legacy_stop=object(), workloads=None)
+        ),
+        "existing-workload": lambda: setattr(
+            row,
+            "distributed_servers",
+            NS(orchestration_mode="managed", workloads=[object()]),
+        ),
+        "missing-profile": lambda: setattr(
+            binding.load_pd_execution_model.return_value, "disaggregation", None
+        ),
+        "missing-revision": lambda: setattr(
+            binding.load_pd_execution_model,
+            "side_effect",
+            ConflictException(message="missing"),
+        ),
+        "no-minimum": lambda: args.update(minimum_vram_bytes=(0, 1024)),
+    }
+    mutations[failure]()
     async with AsyncSession(db) as s:
         with pytest.raises(DeepLinkArtifactMismatch):
             await resolve_native_bw150_scheduled_pair(s, **args)
