@@ -195,9 +195,40 @@ def verify():
                       {"name":"router","replicas":1}],
             "disaggregation": {"mode":"vllm-nixl","topology":"pd"},
         }
+        import asyncio
+        async def inspect_platform():
+            from sqlalchemy import text
+            from sqlmodel.ext.asyncio.session import AsyncSession
+            from gpustack.server.init_db import init_db_engine
+            from gpustack.server.pd import mode_resolver as m
+            from gpustack.routes.pd_modes import PDDeploymentResolveRequest
+            model = PDDeploymentResolveRequest.model_validate({"deployment":base}).deployment
+            engine = await init_db_engine("postgresql://qa_native@127.0.0.1:55432/native_private")
+            try:
+                async with AsyncSession(engine) as session:
+                    await session.exec(text("SET TRANSACTION READ ONLY"))
+                    workers, catalog, backends, overrides, images = await m._load_resolution_workers_and_catalogs(
+                        session, model, owner_principal_id=scope["organization"],
+                        cluster_id=scope["cluster"], resolution_context=None)
+                    _, _, preferred, router_workers, _ = m._collect_role_runners_and_workers(
+                        model, workers, ("prefill","decode"), "nvidia", overrides, backends)
+                    eligible = m._execution_compatible_workers(router_workers, m.PD_EXECUTION_SCHEMA_VERSION)
+                    platforms = m._cpu_role_platforms(eligible) if workers else None
+                    choices = images.programs("vLLM Router", include_deprecated=True)
+                    print("ACTUAL_RESOLVER_PLATFORM_AND_CATALOG", {
+                        "worker_versions": [w.worker_version for w in workers],
+                        "selected_count": len(router_workers), "eligible_count": len(eligible),
+                        "preferred": preferred, "platforms": sorted(platforms) if platforms is not None else None,
+                        "candidates": sorted({(x.program.version,x.image.platform,x.image.release,x.image.priority) for x in choices}),
+                    }, flush=True)
+            finally:
+                await engine.dispose()
+        asyncio.run(inspect_platform())
         for label, router, features in (
             ("normal", {"name":"router","replicas":1}, []),
             ("reviewed-legacy-version", {"name":"router","replicas":1,"backend_version":"0.1.17"}, []),
+            ("canonical-legacy", {"name":"router","replicas":1,"image_name":"vllm/vllm-router:v0.1.17"}, []),
+            ("canonical-legacy-kv-events", {"name":"router","replicas":1,"image_name":"vllm/vllm-router:v0.1.17"}, ["kv_event_routing"]),
             ("native-kv-events", {"name":"router","replicas":1}, ["kv_event_routing"]),
         ):
             request = {
@@ -213,7 +244,7 @@ def verify():
                 "token_available":bool(reply.get("preview_token")),
                 "router_platform":router_artifact.get("platform"),
                 "router_manifest_digest":router_artifact.get("manifest_digest"),
-                "reasons":[{k: r.get(k) for k in ("code","role","params")}
+                "reasons":[{k: r.get(k) for k in ("code","role","params","message")}
                            for r in reply.get("reasons",[])],
             }, flush=True)
         assert not ok(owner.get("/v2/model-instances", headers=headers))["items"]
