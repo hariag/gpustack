@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 
+from gpustack.api.exceptions import HTTPException
 from gpustack.schemas.models import ModelInstanceStateEnum as State
 from gpustack_runtime import envs as runtime_envs
 from gpustack_runtime.deployer import create_workload, delete_workload, get_workload
@@ -67,8 +68,13 @@ class NativeStagedLocalProfile:
         stage=m.source_stage if source else m.sink_stage
 
         def current_row():
-            row=api.get(id=current.id,use_cache=False)
-            if row.state not in (State.STARTING,State.RUNNING) or row.deleted_at is not None:
+            try:
+                row=api.get(id=current.id,use_cache=False)
+            except HTTPException:
+                return None
+            # Public DTO selects identity only; active authority comes separately
+            # from the locked assigned-Worker proof and never from a missing field.
+            if row.state not in (State.STARTING,State.RUNNING) or row.draining_since is not None:
                 return None
             if not native.same_native_attempt(current,row.model_copy(update={"state":current.state}),manager._worker_id):
                 return None
@@ -105,7 +111,20 @@ class NativeStagedLocalProfile:
 
         def verified_running(role, status):
             row=current_row()
-            return row is not None and row.state==State.RUNNING and self._healthy(row,status)
+            if row is None or row.state!=State.RUNNING or not self._healthy(row,status):
+                return False
+            try:
+                proof=api.read_native_bw150_staged_active(current.id,attempt,i.ports.api)
+            except HTTPException:
+                return False
+            sealed=getattr(proof.pair,binding.role)
+            return (proof.model_id==i.model_id and proof.revision_id==i.revision_id
+                    and proof.execution_id==i.execution_id
+                    and getattr(proof,f"{binding.role}_instance_id")==current.id
+                    and sealed.role==binding.role and sealed.worker_id==binding.worker_id
+                    and sealed.worker_uuid==binding.worker_uuid
+                    and sealed.server_generation==binding.server_generation
+                    and sealed.device==binding.device and sealed.artifact==binding.artifact)
 
         if key not in self._owned:
             require(get_workload(meta.name) is None,

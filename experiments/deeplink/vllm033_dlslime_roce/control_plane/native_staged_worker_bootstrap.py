@@ -134,7 +134,7 @@ def ready_roles(worker,execution,source,sink):
         require(row.role==role and valid_worker and row.pd_revision_id==execution["revision_id"]
                 and row.model_id==execution["model_id"]
                 and row.group_id==f"{execution['model_id']}-{execution['execution_id']}"
-                and (row.restart_count or 0)==0 and row.deleted_at is None
+                and (row.restart_count or 0)==0 and row.draining_since is None
                 and row.state not in (State.ERROR,),
                 "staged role changed or failed")
     return source.state is State.RUNNING and sink.state is State.RUNNING

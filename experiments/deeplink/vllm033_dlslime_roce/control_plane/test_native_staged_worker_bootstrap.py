@@ -52,12 +52,20 @@ def test_worker_registered_hook_first_actual_status_then_installs_once(monkeypat
 
 
 def test_waits_only_for_proper_unassigned_pending_then_same_worker_running():
+    from datetime import datetime,timezone
+    from gpustack.schemas.models import ModelInstancePublic
     State=boot.State
     worker=SimpleNamespace(worker_id=lambda:12)
     execution=dict(model_id=34,revision_id=56,execution_id="boom")
     def row(role,worker_id=None,state=State.PENDING):
-        return SimpleNamespace(role=role,worker_id=worker_id,pd_revision_id=56,model_id=34,
-                               group_id="34-boom",restart_count=0,deleted_at=None,state=state)
+        now=datetime.now(timezone.utc)
+        desired=ModelInstancePublic.model_validate(dict(id=1 if role=="prefill" else 2,name=role,
+            role=role,worker_id=worker_id,pd_revision_id=56,model_id=34,model_name="model",
+            group_id="34-boom",restart_count=0,state=state,source="local_path",
+            local_path="/model",created_at=now,updated_at=now))
+        dto=ModelInstancePublic.model_validate_json(desired.model_dump_json())
+        assert not hasattr(dto,"deleted_at")
+        return dto
     assert not boot.ready_roles(worker,execution,row("prefill"),row("decode"))
     assert boot.ready_roles(worker,execution,row("prefill",12,State.RUNNING),row("decode",12,State.RUNNING))
     with pytest.raises(ValueError,match="changed"):
