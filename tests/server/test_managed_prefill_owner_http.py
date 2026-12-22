@@ -64,7 +64,9 @@ class EngineFixture:
 async def lifecycle(mode, runtime=None):
     engine = EngineFixture(mode)
     records = []
-    instance = Obj(
+    from gpustack.schemas.models import ModelInstancePublic
+
+    instance = ModelInstancePublic.model_construct(
         id=P.instance_id,
         worker_id=P.worker_id,
         pid=P.pid,
@@ -74,10 +76,16 @@ async def lifecycle(mode, runtime=None):
         group_id=COHORT.group_id,
         spec_digest=COHORT.spec_digest,
         role="prefill",
-        deleted_at=None,
+        pd_revision_id=7,
         draining_since=None,
         state="running",
     )
+
+    def assigned(*, id):
+        assert id == instance.id
+        if mode == "server-rejected":
+            raise ValueError("fixture models server conflict")
+        return Obj(plan=Obj(roles={"prefill": object()}))
 
     def current(*, id, use_cache):
         records.append((id, use_cache))
@@ -85,7 +93,7 @@ async def lifecycle(mode, runtime=None):
 
     manager = Obj(
         _worker_id=P.worker_id,
-        _clientset=Obj(model_instances=Obj(get=current)),
+        _clientset=Obj(model_instances=Obj(get=current, get_pd_execution_config=assigned)),
         prefill_owner_runtime=runtime
         if runtime is not None
         else (engine if mode != "disabled" else None),
@@ -132,7 +140,7 @@ async def lifecycle(mode, runtime=None):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mode", ["success", "wrong", "disabled", "stale"])
+@pytest.mark.parametrize("mode", ["success", "wrong", "disabled", "stale", "server-rejected"])
 async def test_standard_worker_bearer_http_lifecycle(mode):
     async with lifecycle(mode) as (engine, instance, worker, session, records):
         served = []
@@ -165,7 +173,7 @@ async def test_standard_worker_bearer_http_lifecycle(mode):
                 "resume",
                 "release",
             ]
-        elif mode in ("disabled", "stale"):
+        elif mode in ("disabled", "stale", "server-rejected"):
             assert await adapter.send(request, fallback) == "standard-fallback"
             assert not engine.trace and not served
         else:

@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from gpustack.api.auth import worker_auth
+from gpustack.api.exceptions import ConflictException, ForbiddenException, NotFoundException
+from gpustack.native_prefill.active_authority import require_live_pd_role
 from gpustack.prefill_owner_runtime import NativeOwnerNotInstalled
 
 
@@ -87,7 +89,6 @@ async def control(
     if (
         instance is None
         or instance.id != instance_id
-        or instance.deleted_at is not None
         or instance.draining_since is not None
         or instance.state != "running"
         or instance.role != "prefill"
@@ -100,6 +101,12 @@ async def control(
         or instance.spec_digest != command.spec
     ):
         raise HTTPException(409, "Prefill placement changed")
+    try:
+        await require_live_pd_role(manager._clientset.model_instances, instance)
+    except (ConflictException, ForbiddenException, NotFoundException, ValueError):
+        raise HTTPException(409, "Prefill placement changed") from None
+    except Exception:
+        raise HTTPException(503, "Current model placement is unavailable") from None
     if action == "reserve":
         try:
             return await runtime.reserve(instance_id, command)

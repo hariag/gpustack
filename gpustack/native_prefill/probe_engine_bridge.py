@@ -95,7 +95,9 @@ async def engine(path):
 
 async def worker(path):
     worker_runtime = WorkerOwnedPrefillRuntime()
-    instance = Obj(
+    from gpustack.schemas.models import ModelInstancePublic
+
+    instance = ModelInstancePublic.model_construct(
         id=BIND.instance_id,
         worker_id=BIND.worker_id,
         pid=BIND.pid,
@@ -105,10 +107,14 @@ async def worker(path):
         group_id=BIND.group,
         spec_digest=BIND.spec,
         role="prefill",
-        deleted_at=None,
+        pd_revision_id=7,
         draining_since=None,
         state="running",
     )
+
+    def assigned(*, id):
+        assert id == instance.id
+        return Obj(plan=Obj(roles={"prefill": object()}))
 
     def current(*, id, use_cache):
         assert id == instance.id and use_cache is False
@@ -117,7 +123,7 @@ async def worker(path):
     mgr = Obj(
         _worker_id=BIND.worker_id,
         prefill_owner_runtime=worker_runtime,
-        _clientset=Obj(model_instances=Obj(get=current)),
+        _clientset=Obj(model_instances=Obj(get=current, get_pd_execution_config=assigned)),
     )
     try:
         await register_worker_engine(mgr, replace(BIND, restart=99), path, os.geteuid())
