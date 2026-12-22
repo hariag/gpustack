@@ -19,7 +19,7 @@ from dlrouter.constants import BackendType,ServingStrategy
 
 from native_staged_router import ManagedBW150LocalBackend,RequestDrain
 from session_ledger import Role,Worker
-from worker_dlrouter_stage import SameWorkerStageCoordinator
+from worker_dlrouter_stage import AdmittedRequest,SameWorkerStageCoordinator
 from worker_sidecar_supervisor import ReviewedProgram,RoleRuntime,RoleSupervisor
 
 logging.basicConfig(level=logging.INFO,format="%(message)s")
@@ -114,6 +114,10 @@ async def main():
                     assert not co.reap()
                     assert all(not list(p.iterdir()) for p in base.iterdir())
                     print("PASS corrupted staged CPU payload rejected; no Decode call or staged files",flush=True)
+                    assert co.close()==()
+                    try: co.reserve(pair,AdmittedRequest("fresh","local-lab","f"*32,"a"*64,48,LAYOUT,TREE))
+                    except ValueError: pass
+                    else: raise AssertionError("closed router accepted a new attempt")
         finally:
             for item in sup.values():
                 assert not item.close()

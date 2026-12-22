@@ -1,0 +1,9 @@
+# Wait for normal Scheduler transitions without taking down the Worker
+
+GPUStack can commit PENDING and unassigned ANALYZING rows while claiming a forming P/D group. The private Router classifies these as waiting, explicitly not serving. A role already bound to the reviewed Worker can wait in SCHEDULED, INITIALIZING, DOWNLOADING or STARTING. The known row IDs, role, model/revision/group, zero launch attempt and non-draining observation are checked throughout. A pair becomes eligible for the separate locked assigned-Worker proof only when both report actual RUNNING under that Worker and the reviewed loopback address. No new authorization from public DTOs is introduced.
+
+The optional admission task handles and disables only its own private activity when the plan is invalid, the ready deadline is exceeded, or a Router failure occurs. Worker cancellation still propagates. Already admitted local stages close to new requests and retain in-flight bytes until confirmed safe to clean. No Worker or engine is restarted or force-removed by the Router.
+
+The observed hardware startup failure fell before the Scheduler placement commit and is consistent with the old refusal of the normal ANALYZING state. The failed GET body was not preserved and that exact body is not claimed here.
+
+Regression: 36 passed against the staged Server/Worker candidate in a no-device CPU scope; SHA-256 `dfc20bb269d0321d563d746aeba28d58bf4f068b68959360a67b735d20a13e74`. Actual DLRouter HTTP and official DLSlime 5,505,024-byte loopback regression (test model endpoints only) passed again; corrupted synthetic source produced 502 without calling Decode, no residual files, and closure refused a new request. SHA-256 `2092bf13d55d56e1fe179c97bc1d9c8e29596f9e26afa296ebb2eecaa1f8c024`. This is not a dual-GPU model run.

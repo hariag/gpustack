@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import contextmanager
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,7 @@ from session_ledger import require
 from worker_role_runtime import ReviewedStagedPolicy
 from worker_sidecar_supervisor import ReviewedProgram, fixed_stage
 
+_LOG=logging.getLogger(__name__)
 ENV="GPUSTACK_BW150_LOCAL_STAGED_WORKER_PLAN"
 _HEX=re.compile("[a-f0-9]{64}\\Z")
 _OCI="sha256:995e35fa45cec0a42d873d2e48acab1ef98eff4c03a67045a9813b4830f7fe77"
@@ -98,14 +100,21 @@ def _scope_guard():
             "default or externally reachable Worker namespace is forbidden")
 
 async def install_after_registration(worker):
-    """Only reached after ordinary Worker registration and config reload."""
+    """Called after ordinary registration and periodic status/heartbeat startup."""
     file=os.environ.get(ENV)
     if not file:
         return
+    try:
+        await _install_after_registration(worker,file)
+    except Exception as exc:
+        # Plan failure disables only this experimental workload path. The
+        # ordinary Worker must keep its ready/status/watch lifecycle.
+        _LOG.error("PRIVATE_STAGED_PROFILE_DISABLED error_type=%s",type(exc).__name__)
+
+async def _install_after_registration(worker,file):
     _scope_guard()
     require(worker.worker_ip()=="127.0.0.1" and not worker._is_embedded,
             "staged runtime requires a standalone loopback Worker")
-    await asyncio.to_thread(worker._worker_manager.sync_worker_status)
     deadline=monotonic()+120
     while True:
         try:
@@ -123,22 +132,43 @@ async def install_after_registration(worker):
         return manager._native_staged_local_profile.role_stopped(instance,attempt)
     drain=RequestDrain(gone)
     install_private_profile(manager,material,healthy=healthy,drained=drain.quiescent)
-    worker._create_async_task(run_private_router(worker,execution,settings,drain))
+    worker._create_async_task(_isolated_private_router(worker,execution,settings,drain))
+
+async def _isolated_private_router(worker,execution,settings,drain):
+    try:
+        await run_private_router(worker,execution,settings,drain)
+    except Exception as exc:
+        # Worker.start_async gathers these tasks. A failed optional Router
+        # must not take ordinary Worker heartbeat/serving down with it.
+        _LOG.error("PRIVATE_STAGED_ROUTER_DISABLED error_type=%s",type(exc).__name__)
+
+_UNASSIGNED_WAIT=frozenset((State.PENDING,State.ANALYZING))
+_ASSIGNED_STATES=frozenset((State.SCHEDULED,State.INITIALIZING,State.DOWNLOADING,State.STARTING,State.RUNNING))
 
 def ready_roles(worker,execution,source,sink):
-    if source is None or sink is None:
-        return False
-    for row,role in ((source,"prefill"),(sink,"decode")):
-        valid_worker=(row.worker_id==worker.worker_id()
-                      or (row.worker_id is None and row.state is State.PENDING))
-        require(row.role==role and valid_worker and row.pd_revision_id==execution["revision_id"]
-                and row.model_id==execution["model_id"]
+    # These read-only public DTOs classify an observation. They never issue
+    # an admission; the scoped supervisors still need the active DB proof.
+    all_running=True
+    for row,role,key in ((source,"prefill","prefill_id"),(sink,"decode","decode_id")):
+        if row is None:
+            all_running=False
+            continue
+        require(row.id==execution[key] and row.role==role
+                and row.pd_revision_id==execution["revision_id"] and row.model_id==execution["model_id"]
                 and row.group_id==f"{execution['model_id']}-{execution['execution_id']}"
-                and (row.restart_count or 0)==0 and row.draining_since is None
-                and row.state not in (State.ERROR,),
-                "staged role changed or failed")
-    return source.state is State.RUNNING and sink.state is State.RUNNING
-
+                and (row.restart_count or 0)==0 and row.draining_since is None,
+                "staged role identity changed")
+        if row.worker_id is None:
+            require(row.state in _UNASSIGNED_WAIT,"invalid unassigned staged role state")
+            all_running=False
+            continue
+        require(row.worker_id==worker.worker_id(),"staged role assigned to another Worker")
+        require(row.state in _ASSIGNED_STATES,"staged role state is not eligible")
+        if row.state is State.RUNNING:
+            require(row.worker_ip=="127.0.0.1","not a verified loopback staged Worker role")
+        else:
+            all_running=False
+    return all_running
 
 async def run_private_router(worker,execution,settings,drain):
     # Queried through the authenticated Worker; the file never supplies peer addresses.
@@ -188,4 +218,6 @@ async def run_private_router(worker,execution,settings,drain):
     finally:
         lifetime.cancel()
         await asyncio.gather(lifetime,return_exceptions=True)
-        coordinator.reap()
+        pending=coordinator.close()
+        if pending:
+            _LOG.warning("PRIVATE_STAGED_ROUTER_WAITING_FOR_MODEL_DRAIN attempts=%d",len(pending))

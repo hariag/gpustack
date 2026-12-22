@@ -54,9 +54,10 @@ class SameWorkerStageCoordinator:
         self._pair,self._p,self._d=pair,source,sink
         self._clock,self._wall=clock,wall
         self._live={}
+        self._closed=False
 
     def reserve(self, pair: PDPair, request: AdmittedRequest, *, ttl=20):
-        require(pair==self._pair, "unassigned route pair")
+        require(not self._closed and pair==self._pair, "unassigned or closed route pair")
         require(type(request.request_id) is str and bool(request.request_id)
                 and type(request.tenant) is str and bool(re.fullmatch(r"[A-Za-z0-9_.:/+-]{1,128}",request.tenant))
                 and all(type(v) is str and re.fullmatch(r"[a-f0-9]{64}",v) for v in (
@@ -78,7 +79,7 @@ class SameWorkerStageCoordinator:
         self._live[request.attempt]=_Live(request,self._clock()+ttl)
 
     async def stage(self, pair: PDPair, offer: StageOffer) -> tuple[StageReceipt,StageReceipt]:
-        require(pair==self._pair, "unassigned route pair")
+        require(not self._closed and pair==self._pair, "unassigned or closed route pair")
         item=self._live.get(offer.attempt)
         require(item is not None and item.phase=="reserved", "attempt was not admitted before Prefill")
         request=item.request
@@ -91,7 +92,7 @@ class SameWorkerStageCoordinator:
         item.phase="transferring"
 
         def alive():
-            return (item.phase=="transferring"
+            return (not self._closed and item.phase=="transferring"
                     and self._clock()<item.deadline and self._wall()<offer.expires_ns)
 
         async def wait(fn):
@@ -150,3 +151,10 @@ class SameWorkerStageCoordinator:
             if item.phase=="stopping" or self._clock()>=item.deadline:
                 self._finish(attempt)
         return tuple(k for k,v in self._live.items() if v.phase=="stopping")
+
+    def close(self):
+        """Stop new admissions and release only attempts the model has drained."""
+        self._closed=True
+        for attempt in tuple(self._live):
+            self._finish(attempt)
+        return tuple(self._live)
