@@ -124,3 +124,38 @@ only; the Server/Scheduler did not assign this utility container, no model or
 network role was started, and it does not validate formal 2P1D or LMCache GPU
 reuse. The reproducer generalizes the host PCI and device minor readback;
 validate placement and health independently before any model startup.
+
+### Decision before the first authenticated model role
+
+The model-only follow-on is **not eligible at the measured free space**. The
+latest headroom above the floors is 522 MiB on root and 427 MiB on data.
+A replay cannot copy any base (28.56 GB), model (1,449 MiB) or the cached
+Router image (266 MB), even temporarily. The historical 3-GPU loopback used
+one cache-only engine container and bypassed formal assignment; it can supply
+the prompt, expected per-request receipts and model flags, not admission.
+
+For the next one-role pilot, budget: root 128 MiB scoped PG, 128 MiB
+control/Worker and immutable temporary source, 64 MiB bounded logs, 64 MiB
+run-specific manifests/telemetry, and 216 MiB concurrent-operation reserve
+(600 MiB total; require at least **5,000 MiB** above used space before allocation
+with the 4,400 MiB ongoing floor). The 600 MiB is a proposed engineering
+reservation, not observed product consumption. Data start at least **8,100
+MiB** (600 MiB above the 7,500 MiB floor) and retain no new writable engine
+layer: use the approved cache only; explicitly bound compile/cache temp
+writes in isolated tmpfs after a real preflight. Historical independent
+Docker/control scopes consumed up to about 800 MiB on root, so they do not
+qualify under that 600 MiB budget unless measured and provisioned separately.
+If role logs or JIT cache cannot be bounded, provisioning must stop until
+they can be bounded or more isolated capacity is available.
+
+Separate admission gate: the normal isolated Server preview must approve the
+actual engine artifact and producer role, honor the ready authenticated
+Worker's exact executable capability, and issue real committed placement
+before a protected publisher can select a single card. Required binding is
+actual tenant/model/revision/role/actor + UUID on the private network, not
+a manual model manifest or inventory-only Worker. The first model role must
+have private native health and exact retirement, with public routing left
+unavailable while any other expected member is missing. Do not claim cache
+capability from the base LMCache 0.5.7.post1: use the reviewed, digest-pinned
+unmodified 0.5.8 mounted/read-only path with a new private daemon credential
+per owner generation when subsequently testing the owner 2P1D path.
