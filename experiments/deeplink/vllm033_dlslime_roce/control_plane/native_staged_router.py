@@ -82,3 +82,24 @@ class ManagedBW150LocalBackend(VLLMBackend):
         result=await super().forward_staged_request(node_url,request_data,request_id)
         self._lab_drain.complete(*identity,request_id)
         return result
+
+def bind_verified_local_router(profile,source_row,sink_row,layout_sha256,*,drain):
+    """Build private runtime routing only from the two currently assigned instances."""
+    from gpustack.schemas.models import ModelInstanceStateEnum as State
+    from worker_dlrouter_stage import SameWorkerStageCoordinator
+
+    require(source_row.state==sink_row.state==State.RUNNING
+            and source_row.role=="prefill" and sink_row.role=="decode"
+            and source_row.worker_ip==sink_row.worker_ip=="127.0.0.1"
+            and source_row.model_name==sink_row.model_name
+            and source_row.id!=sink_row.id,"roles are not ready under the verified local assignment")
+    p=(source_row.id,source_row.restart_count or 0)
+    d=(sink_row.id,sink_row.restart_count or 0)
+    pair=PDPair(endpoint(f"http://127.0.0.1:{source_row.port}"),
+                endpoint(f"http://127.0.0.1:{sink_row.port}"))
+    source=profile.sidecar_for_running_attempt(*p)
+    sink=profile.sidecar_for_running_attempt(*d)
+    coordinator=SameWorkerStageCoordinator(pair=pair,source=source,sink=sink)
+    return ManagedBW150LocalBackend(coordinator=coordinator,pair=pair,model=source_row.model_name,
+                                  layout_sha256=layout_sha256,model_tree_sha256=source.runtime.model_tree_sha256,
+                                  source_attempt=p,sink_attempt=d,drain=drain),coordinator

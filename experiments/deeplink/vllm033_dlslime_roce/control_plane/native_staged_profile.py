@@ -122,6 +122,15 @@ class NativeStagedLocalProfile:
         require(entry is not None,"staged role not owned by the current Worker")
         return entry[1].sidecar(entry[0],self._m.policy.sidecar_program)
 
+    def role_stopped(self, instance_id, attempt):
+        """Only a positive runtime observation can release a timed-out request."""
+        entry=self._owned.get((instance_id,attempt))
+        if entry is None:
+            return False
+        owner=entry[1]
+        actual=get_workload(owner.role.plan.name)
+        return actual is None
+
     def stop(self, instance_id, attempt):
         """None means not owned; False means ordinary teardown must await drain."""
         key=(instance_id,attempt)
@@ -144,4 +153,3 @@ def install_private_profile(manager, material, *, healthy, drained):
     manager._native_staged_local_profile=NativeStagedLocalProfile(
         material,healthy=healthy,drained=drained,
     )
-
