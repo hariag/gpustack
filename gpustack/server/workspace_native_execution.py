@@ -164,6 +164,7 @@ def _same_placement(candidate: VettedPilotTarget, enrolled: VettedPilotTarget) -
         "target_port",
         "worker_uuid",
         "reverse_tunnel",
+        "restart_count",
     )
     return all(
         getattr(candidate, field) == getattr(enrolled, field) for field in fields

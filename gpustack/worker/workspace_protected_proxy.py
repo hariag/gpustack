@@ -47,6 +47,17 @@ class WorkspaceProtectedProxy:
         self._prepared: dict[UUID, PreparedWorkerCall] = {}
         self._spent: dict[UUID, datetime] = {}
 
+    async def observe_candidate_launch(
+        self,
+        endpoint: ModelInstanceEndpoint,
+        *,
+        expected: WorkspaceProxyTarget,
+        attempt_id: UUID,
+    ) -> Hashable | None:
+        if not self._fence.fence(endpoint, expected=expected, attempt_id=attempt_id):
+            return None
+        return await self._observe(expected)
+
     def remember(self, call: PreparedWorkerCall) -> bool:
         now = datetime.now(timezone.utc)
         self._prepared = {
