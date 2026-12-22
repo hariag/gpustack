@@ -39,6 +39,17 @@ class LocalEngineControl:
         self._capabilities = {}
         self._native = {}
         self._lock = RLock()
+        self._invalid = False
+
+    def invalidate(self):
+        with self._lock:
+            self._invalid = True
+            for row in self._attempts.values():
+                row.fenced = True
+
+    def _cohort_alive(self):
+        if self._invalid:
+            raise OwnerRuntimeError("native process cohort disconnected")
 
     async def _until(self, callback):
         async def poll():
@@ -52,6 +63,7 @@ class LocalEngineControl:
 
     async def enroll(self, attempt, capability, token_ids):
         with self._lock:
+            self._cohort_alive()
             if attempt in self._attempts or capability in self._capabilities:
                 raise OwnerRuntimeError("duplicate native enrollment")
             row = _Entry(attempt, capability, token_ids)
@@ -111,6 +123,7 @@ class LocalEngineControl:
                 raise OwnerRuntimeError("native pin changed during admission")
 
     def _same(self, attempt, capability, native_id=None):
+        self._cohort_alive()
         row = self._attempts.get(attempt)
         if (
             row is None
@@ -190,13 +203,13 @@ class LocalEngineControl:
             row.fenced = True
             return row.native_id
 
-    def release_unclaimed(self, native_id, adapter):
+    def unclaimed_release_plan(self, native_id):
         with self._lock:
             row = self._native.get(native_id)
             if row is None or row.claimed or not row.tokens:
-                return
+                return None
             args = row.lookup_args
-            adapter.free_lookup_locks(
+            return dict(
                 packed_token_ids=args["packed_token_ids"],
                 start=0,
                 end=row.tokens,
@@ -204,12 +217,25 @@ class LocalEngineControl:
                 cache_salt=args.get("cache_salt", ""),
                 request_configs=args.get("request_configs"),
             )
-            row.tokens = 0
+
+    def unclaimed_release_done(self, native_id):
+        with self._lock:
+            if self.unclaimed_release_plan(native_id) is None:
+                raise OwnerRuntimeError("no unclaimed native release is pending")
+            self._native[native_id].tokens = 0
+
+    def release_unclaimed(self, native_id, adapter):
+        args = self.unclaimed_release_plan(native_id)
+        if args is not None:
+            adapter.free_lookup_locks(**args)
+            self.unclaimed_release_done(native_id)
 
     def finished(self, native_id):
         with self._lock:
             row = self._native.get(native_id)
             if row is not None:
+                if not row.claimed and row.tokens:
+                    raise OwnerRuntimeError("unclaimed native pin was not released")
                 row.finished = True
 
     async def released(self, attempt, capability):

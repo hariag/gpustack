@@ -206,3 +206,49 @@ The wider strict CPU suite passed 94 tests (log SHA-256
 `53dc9e44d4217da7dd461833e437a0a234700cf01a4ceae065ebd0163a1673fd`),
 including fixture implementations of the exact native API and bridge.
 Neither check performs inference or actual cache transfer.
+
+## Private same-deployment process transport prototype
+
+The vLLM v0.33 connector metadata hooks carry executor/scheduler step
+metadata and completion information. They do not implement a frontend
+dormant-admission, claim/cancel or Worker lifecycle RPC. The prototype
+therefore uses anonymous inherited Unix socketpairs and the existing
+connector hook, not a TCP listener, on-disk socket path, file flag,
+distributed cache catalog or an externally supplied request ID.
+
+One broker belongs to a single trusted Worker deployment binding/owner
+epoch. A trusted launcher allocates all private endpoints before process
+startup: one managed engine frontend, one native scheduler and one for
+each expected executor rank. A connected endpoint is a capability bound
+to its unique role; move only that child socket to its process by
+explicit spawn descriptor transfer and close the sender's extra copy
+immediately. Never fork with every open endpoint or pass these sockets
+outside that deployment. A rank cannot claim, claim reports cannot
+fabricate a device receipt and rank A cannot report as rank B. A launch
+asserts role/epoch before running; there is no network registration or
+protocol operation that changes role. The wire is bounded JSON with
+explicit bytes encoding, not pickle. The native scheduler alone reports
+the ID produced by the engine. Ordinary client/Worker HTTP headers do
+not participate in this authorization.
+
+The scheduler must actually call native lock release before acknowledging
+an unclaimed release; a terminal callback cannot advance that state
+before release confirmation. Missing rank, unsuccessful/no-device-event
+completion, or actor disappearance yields no successful aggregate. Any
+unexpected required-peer departure invalidates the broker cohort and
+fences outstanding attempts; the Worker must treat cleanup as unconfirmed
+until normal engine teardown/reaping verifies it. Normal shutdown orders
+native Worker-owned abort/release before closing descriptors. A new engine
+generation gets a fresh cohort, never another rank joining an old one.
+
+The CPU test launches four independent spawned processes (frontend,
+scheduler, two rank actors) and verifies real IPC, normal typed frontend
+round-trip, late/invalid or unauthorized actions, release handshake and
+abrupt rank exit. The exact suite passed 98 tests under explicit runc,
+no network interface except loopback, and no GPU/RDMA devices (SHA-256
+`208341d37a5b8f77ea7a8db80013b8868a5fa202d4b42a9b8b4e42990d7cf68d`).
+Actual vLLM processes did not launch in this run. A managed vLLM bootstrap
+still needs to pass the exact per-role descriptor into each engine/rank
+process and register the connector there before attaching the real
+engine lifecycle; do not enable this in stock launches. Only after
+that work can the product acceptance exercise perform real 2P1D.
