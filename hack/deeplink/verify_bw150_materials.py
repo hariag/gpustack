@@ -2,6 +2,7 @@
 
 This is a file-integrity check only, not a worker attestation or admission gate.
 """
+
 import argparse
 import hashlib
 import json
