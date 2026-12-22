@@ -31,17 +31,26 @@ Forward payload SHA-256:
 `acc5ee1779057e5c0ad0fee91e6ef27041f6c62dd4983e549b2feec0c36c0acf`.
 Reverse payload SHA-256:
 `14f497486de73c9591f10f295fbe0213949068547ec0ecf535f7c93b51c1d4e5`.
-Both sides verified exact bytes. The original forward controller waited for
-both connections and used coordinated timed submission; **that is not a
-production readiness proof**. The reverse run exercised the included
-connection/attempt-bound receive arm: a deliberately stale pair was refused,
-and while the receiver was deliberately delayed the source had no send
-receipt. Both completed after the fresh receive was submitted. Submitting the
-receive via the native API does not itself prove CQ completion; the test also
-required both native successful completions and matching SHA-256. Reverse
-monotonic samples: source send-to-completion 3.373 ms; receiver
-submit-to-completion 838.829 ms, including orchestration delay. Neither is a
-benchmark or a standalone link-bandwidth figure.
+Both sides verified exact bytes. The original forward run used timed
+submission; **that alone is not a production readiness proof**. A later
+minimal 49-token forward rerun used the same connection/attempt-bound receive
+arm as the 65-token reverse run and again measured 48 external tokens,
+zero local cache hits and two matching completion tokens. In both arm
+runs a stale pair was refused; a deliberately delayed receiver left the
+source unsent. The sender only sent after a fresh receive was submitted.
+Posting via the native API does not independently prove CQ completion; these
+tests required both native successful completions and exact SHA-256.
+
+| Arm run | Source send-to-completion | Receiver submit-to-completion |
+|---|---:|---:|
+| RTX 6000D → BW150 | 9.744 ms | 817.210 ms |
+| BW150 → RTX 6000D | 3.373 ms | 838.829 ms |
+
+These are individual monotonic samples from distinct endpoints. The receiver
+measurement includes the authenticated control handoff; neither column is a
+bandwidth or end-to-end inference latency benchmark. A clean checkout of the
+initial public experiment commit separately passed all 12 CPU unit tests using
+the lab's PyTorch runtime without network or accelerator exposure.
 
 ## Prepare
 
