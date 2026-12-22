@@ -35,13 +35,15 @@ def device(ordinal=0, **changes):
         name="BW150",
         index=ordinal,
         uuid=f"GPU-{ordinal + 1:x}",
-        pci_bdf=f"0000:{ordinal + 1:02x}:00.0",
         device_index=ordinal + 3,
         device_chip_index=0,
         memory=MemoryInfo(total=65520 * (1 << 20)),
     )
+    pci_bdf = changes.pop("pci_bdf", f"0000:{ordinal + 1:02x}:00.0")
     fields.update(changes)
-    return GPUDeviceStatus(**fields)
+    result = GPUDeviceStatus(**fields)
+    result._native_pci_bdf = pci_bdf
+    return result
 
 
 def collector(native=True, configured=None):
@@ -84,7 +86,14 @@ def test_detector_preserves_hygon_pci_bdf(monkeypatch):
     monkeypatch.setattr(runtime_module, "detect_devices", lambda **kwargs: [gpu])
     monkeypatch.setattr(runtime_module, "_mig_devices_addressable", lambda: False)
     detected = Runtime().gather_gpu_info()[0]
-    assert detected.pci_bdf == "0000:10:00.0"
+    assert detected._native_pci_bdf == "0000:10:00.0"
+    assert "pci_bdf" not in detected.model_dump()
+    assert (
+        GPUDeviceStatus.model_validate(
+            {**detected.model_dump(), "pci_bdf": "0000:10:00.0"}
+        )._native_pci_bdf
+        is None
+    )
     assert detected.uuid == "GPU-2" and detected.device_index == 2
 
 
@@ -175,12 +184,14 @@ async def test_status_uses_authenticated_worker_and_server_receipt():
     async with worker_status_flush_buffer_lock:
         packet = worker_status_flush_buffer.pop(73)
     assert "worker_uuid" not in packet
-    bound = packet["status"].native_bw150_inventory
-    assert bound.worker_id == 73
-    assert bound.worker_uuid == "server-assigned-worker"
-    assert start <= bound.server_received_at <= datetime.now(timezone.utc)
-    assert packet["status"].native_inventory_received_at == bound.server_received_at
-    assert bound.collected_at == report.collected_at
+    # Without a current server-issued capability even a well-formed native
+    # report cannot create evidence. Legacy status remains accepted.
+    assert packet["status"].native_bw150_inventory is None
+    assert (
+        start
+        <= packet["status"].native_inventory_received_at
+        <= datetime.now(timezone.utc)
+    )
     assert report.worker_id == 999
 
 
@@ -191,12 +202,12 @@ async def test_heartbeat_cannot_freshen_native_receipt_and_old_worker_clears_it(
         async with worker_status_flush_buffer_lock:
             before = worker_status_flush_buffer[73][
                 "status"
-            ].native_bw150_inventory.server_received_at
+            ].native_inventory_received_at
         await workers_route.heartbeat(user())
         async with worker_status_flush_buffer_lock:
             after = worker_status_flush_buffer[73][
                 "status"
-            ].native_bw150_inventory.server_received_at
+            ].native_inventory_received_at
         assert before == after
         await workers_route.create_worker_status(user(), status(None))
         async with worker_status_flush_buffer_lock:
@@ -282,6 +293,7 @@ async def test_flush_older_packet_cannot_restore_removed_inventory(monkeypatch):
         yield SimpleNamespace()
 
     monkeypatch.setattr(buffer, "async_session", fake_session)
+    monkeypatch.setattr(buffer, "active_generation_ids", AsyncMock(return_value=set()))
     monkeypatch.setattr(Worker, "all_by_ids", AsyncMock(return_value=[worker]))
     persist = AsyncMock()
     monkeypatch.setattr(WorkerService, "batch_update", persist)

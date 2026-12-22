@@ -7,6 +7,7 @@ from sqlalchemy import update
 
 from gpustack.schemas.workers import Worker, WorkerStatus
 from gpustack.server.db import async_session
+from gpustack.server.deeplink_inventory_generation import active_generation_ids
 from gpustack.server.services import WorkerService
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,10 @@ async def flush_worker_status():
             )
 
             workers = [worker for worker in workers if worker.deleted_at is None]
+            # Legacy buffered packets were not authorized by the current
+            # process capability. Check under the same Worker row locks.
+            fenced = await active_generation_ids(session, [w.id for w in workers])
+            workers = [worker for worker in workers if worker.id not in fenced]
             for worker in workers:
                 for key, value in to_update_worker_status.get(worker.id, {}).items():
                     if key == "status" and _stale_native_inventory_status(

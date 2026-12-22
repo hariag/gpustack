@@ -213,7 +213,7 @@ class WorkerStatusCollector:
             devices = tuple(
                 NativeBW150Device(
                     gpu_uuid=gpu.uuid,
-                    pci_bdf=gpu.pci_bdf,
+                    pci_bdf=gpu._native_pci_bdf,
                     gpu_index=gpu.index,
                     device_index=gpu.device_index,
                     device_chip_index=gpu.device_chip_index,

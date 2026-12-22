@@ -11,7 +11,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from urllib.parse import urlencode
-from fastapi import APIRouter, Depends, Query, Response, Request
+from fastapi import APIRouter, Depends, Header, Query, Response, Request
 from fastapi.responses import StreamingResponse, RedirectResponse
 from pydantic import StringConstraints
 
@@ -39,6 +39,16 @@ from gpustack.server.deps import (
     TenantContextDep,
 )
 from gpustack.server.db import async_session
+from gpustack.schemas.deeplink_inventory import (
+    PROTOCOL,
+    REGISTER_HEADER,
+    CAPABILITY_HEADER,
+    SEQUENCE_HEADER,
+)
+from gpustack.server.deeplink_inventory_generation import (
+    accept_generation,
+    rotate_generation,
+)
 from gpustack.server.worker_status_buffer import (
     heartbeat_flush_buffer,
     heartbeat_flush_buffer_lock,
@@ -854,6 +864,7 @@ async def _persist_worker_registration(
     to_create_apikey: Optional[ApiKey],
     all_workers: List[Worker],
     cluster: Cluster,
+    native_capability: Optional[str] = None,
 ) -> Worker:
     if existing_worker is not None:
         if to_create_apikey is not None:
@@ -890,6 +901,9 @@ async def _persist_worker_registration(
     if cluster.state != ClusterStateEnum.READY:
         cluster.state = ClusterStateEnum.READY
         await cluster.update(session=session, auto_commit=False)
+    # Worker row is locked (or newly created), so registration rotates
+    # and revokes the prior process atomically with its status reset.
+    await rotate_generation(session, worker.id, native_capability)
     await session.commit()
     return worker
 
@@ -923,7 +937,14 @@ async def _registration_instances(session, worker):
 
 
 @router.post("", response_model=WorkerRegistrationPublic)
-async def create_worker(user: CurrentUserDep, worker_in: WorkerCreate):
+async def create_worker(
+    user: CurrentUserDep,
+    worker_in: WorkerCreate,
+    native_protocol: Annotated[Optional[str], Header(alias=REGISTER_HEADER)] = None,
+):
+    if native_protocol is not None and native_protocol != PROTOCOL:
+        raise InvalidException(message="Unsupported native inventory protocol")
+    native_capability = secrets.token_hex(32) if native_protocol == PROTOCOL else None
     _clear_native_inventory_on_registration(worker_in)
     cluster_id = _resolve_create_worker_cluster_id(user, worker_in)
     async with create_worker_semaphore:
@@ -1019,9 +1040,11 @@ async def create_worker(user: CurrentUserDep, worker_in: WorkerCreate):
                     to_create_apikey=to_create_apikey,
                     all_workers=all_workers,
                     cluster=cluster,
+                    native_capability=native_capability,
                 )
                 worker_dump = worker.model_dump()
                 worker_dump["token"] = worker.token
+                worker_dump["native_inventory_capability"] = native_capability
                 worker_dump["worker_config"] = (
                     PredefinedConfigNoDefaults.model_validate(worker_config)
                 )
@@ -1114,59 +1137,88 @@ def _clear_native_inventory_on_registration(worker_in: WorkerCreate) -> None:
         )
 
 
-async def create_worker_status(user: CurrentUserDep, input: WorkerStatusStored):
+async def create_worker_status(
+    user: CurrentUserDep,
+    input: WorkerStatusStored,
+    native_capability: Annotated[Optional[str], Header(alias=CAPABILITY_HEADER)] = None,
+    native_sequence: Annotated[Optional[int], Header(alias=SEQUENCE_HEADER)] = None,
+):
     if user.worker is None:
         raise ForbiddenException(message="Failed to find related worker")
 
     received_at = datetime.datetime.now(datetime.timezone.utc)
     heartbeat_time = received_at.replace(microsecond=0)
-    # Buffer the typed attribute values for the set fields (mirroring
-    # ActiveRecordMixin.update) rather than model_dump()'d dicts. flush_worker_status
-    # assigns each buffered value onto the worker via setattr; assigning a plain dict
-    # to a Pydantic-typed JSON column (e.g. status -> WorkerStatus) leaves the
-    # in-memory worker holding an untyped dict, which triggers
-    # PydanticSerializationUnexpectedValue warnings when it is later serialized for
-    # watch events / the API response (issue #5751).
-    # worker_uuid is identity assigned by the server at registration; the
-    # worker client echoes it back on every status sync. Accept the field
-    # for compatibility but never let a status report rewrite it.
     input_dict = {
         key: getattr(input, key)
         for key in input.model_fields_set
         if key != "worker_uuid"
     }
     status = input_dict.get("status")
-    if status is not None:
+    input_dict["heartbeat_time"] = heartbeat_time
+
+    # Native status is committed synchronously under the registration row
+    # lock. It cannot be overtaken by an old buffered status or another HA
+    # server. The private generation state and receipt advance together.
+    if native_capability is not None or native_sequence is not None:
+        if status is None:
+            raise ForbiddenException(message="Native inventory status required")
         inventory = status.native_bw150_inventory
-        worker_uuid = getattr(user.worker, "worker_uuid", None)
         if inventory is not None:
             age = received_at - inventory.collected_at
-            if not worker_uuid or not datetime.timedelta(
-                seconds=-30
-            ) <= age <= datetime.timedelta(minutes=5):
-                inventory = None
-            else:
-                # Device data remains a worker assertion; the receipt and
-                # identity are server-owned, never supplied by the request.
+            if (
+                not datetime.timedelta(seconds=-30)
+                <= age
+                <= datetime.timedelta(minutes=5)
+            ):
+                raise ForbiddenException(message="Native inventory receipt expired")
+        async with async_session() as session:
+            worker = await Worker.one_by_id(
+                session, user.worker.id, for_update=True, refresh=True
+            )
+            if (
+                worker is None
+                or worker.deleted_at is not None
+                or not worker.worker_uuid
+            ):
+                raise ForbiddenException(message="Native inventory worker unavailable")
+            receipt = await accept_generation(
+                session, worker.id, native_capability, native_sequence, inventory
+            )
+            if receipt is None:
+                raise ForbiddenException(message="Native inventory generation rejected")
+            if inventory is not None:
                 inventory = inventory.model_copy(
                     update={
-                        "worker_id": user.worker.id,
-                        "worker_uuid": worker_uuid,
+                        "worker_id": worker.id,
+                        "worker_uuid": worker.worker_uuid,
                         "server_received_at": received_at,
+                        "server_generation": uuid.UUID(receipt.generation),
+                        "server_sequence": receipt.sequence,
                     }
                 )
+            input_dict["status"] = status.model_copy(
+                update={
+                    "native_bw150_inventory": inventory,
+                    "native_inventory_received_at": received_at,
+                }
+            )
+            for key, value in input_dict.items():
+                setattr(worker, key, value)
+            worker.compute_state()
+            await WorkerService(session).batch_update([worker])
+        return Response(status_code=204)
+
+    # Backwards-compatible ordinary status remains buffered but cannot
+    # certify native inventory. Flush checks the current registration fence.
+    if status is not None:
         input_dict["status"] = status.model_copy(
             update={
-                "native_bw150_inventory": inventory,
+                "native_bw150_inventory": None,
                 "native_inventory_received_at": received_at,
             }
         )
-    input_dict["heartbeat_time"] = heartbeat_time
-
-    # Add worker status to buffer for batch update
     async with worker_status_flush_buffer_lock:
         worker_status_flush_buffer[user.worker.id] = input_dict
-
     return Response(status_code=204)
 
 

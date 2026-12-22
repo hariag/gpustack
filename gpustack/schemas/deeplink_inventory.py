@@ -14,6 +14,11 @@ from pydantic import (
     model_validator,
 )
 
+PROTOCOL = "bw150-inventory-v1"
+REGISTER_HEADER = "X-GPUStack-Native-Inventory-Protocol"
+CAPABILITY_HEADER = "X-GPUStack-Native-Inventory-Capability"
+SEQUENCE_HEADER = "X-GPUStack-Native-Inventory-Sequence"
+
 
 class NativeBW150Device(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -43,6 +48,8 @@ class NativeBW150Inventory(BaseModel):
     worker_id: PositiveInt | None = None
     worker_uuid: Annotated[str, StringConstraints(min_length=1)] | None = None
     server_received_at: AwareDatetime | None = None
+    server_generation: UUID4 | None = None
+    server_sequence: PositiveInt | None = None
 
     @model_validator(mode="after")
     def distinct_devices(self) -> "NativeBW150Inventory":

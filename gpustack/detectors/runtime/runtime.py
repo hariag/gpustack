@@ -101,7 +101,7 @@ class Runtime(GPUDetector):
             if dev.manufacturer == ManufacturerEnum.HYGON:
                 bdf = dev.appendix.get("bdf")
                 if isinstance(bdf, str):
-                    gpudev.pci_bdf = bdf.lower()
+                    gpudev._native_pci_bdf = bdf.lower()
             # Record network for Ascend devices if possible.
             if dev.manufacturer == ManufacturerEnum.ASCEND:
                 gpudev_network = GPUNetworkInfo(

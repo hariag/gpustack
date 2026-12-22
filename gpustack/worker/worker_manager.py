@@ -59,12 +59,16 @@ class WorkerManager:
         if worker_token:
             self._prepare_clients(worker_token)
 
-    def _prepare_clients(self, token: str):
+    def _prepare_clients(self, token: str, native_capability=None):
         self._clientset = ClientSet(
             base_url=self._cfg.get_server_url(),
             api_key=token,
         )
-        self._status_client = WorkerStatusClient(self._clientset.http_client)
+        self._status_client = (
+            WorkerStatusClient(self._clientset.http_client, native_capability)
+            if native_capability is not None
+            else WorkerStatusClient(self._clientset.http_client)
+        )
 
     def sync_worker_status(self):
         """
@@ -100,7 +104,12 @@ class WorkerManager:
                     "Worker API key changed. Restart model instances using this Worker's "
                     "local OTLP trace proxy to refresh their trace credentials."
                 )
-            self._prepare_clients(token)
+            if worker_registerred.native_inventory_capability is not None:
+                self._prepare_clients(
+                    token, worker_registerred.native_inventory_capability
+                )
+            else:
+                self._prepare_clients(token)
             return self._clientset, worker_registerred.worker_config
         except Exception as e:
             logger.error(f"Failed to register worker: {e}")
@@ -142,7 +151,18 @@ class WorkerManager:
                     "worker_version": resolve_version_info()[0],
                 }
             )
-            created = await self._registration_client.create_async(to_register)
+            # Experimental native BW150 admission is explicitly opt-in,
+            # disabled by default for existing Worker deployments.
+            if os.getenv("GPUSTACK_DEEPLINK_BW150_NATIVE_INVENTORY") == "1":
+                created = await self._registration_client.create_async(
+                    to_register, native_inventory=True
+                )
+                if not created.native_inventory_capability:
+                    raise RuntimeError(
+                        "Server did not issue native inventory capability"
+                    )
+            else:
+                created = await self._registration_client.create_async(to_register)
             logger.info(
                 f"Worker {created.name} registered with worker_id {created.id}."
             )

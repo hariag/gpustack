@@ -7,6 +7,7 @@ from pydantic import (
     ConfigDict,
     BaseModel,
     PositiveInt,
+    PrivateAttr,
     field_validator,
     model_validator,
     Field as PydanticField,
@@ -133,8 +134,6 @@ class GPUDeviceInfo(BaseModel):
     """
     UUID is a unique identifier assigned to each GPU device.
     """
-    pci_bdf: Optional[str] = Field(default=None)
-    """Physical PCI location reported by the native detector, when available."""
     driver_version: Optional[str] = Field(default=None)
     """
     Driver version of the GPU device, e.g. for NVIDIA GPUs.
@@ -150,6 +149,10 @@ class GPUDeviceInfo(BaseModel):
 
 
 class GPUDeviceStatus(GPUDeviceInfo):
+    # Transient detector-only evidence, consumed by WorkerStatusCollector
+    # before serialization. Not a new SQL GPU-device-view column and cannot
+    # be supplied by a configured hardware JSON document.
+    _native_pci_bdf: Optional[str] = PrivateAttr(default=None)
     core: Optional[GPUCoreInfo] = Field(sa_column=Column(JSON), default=None)
     """
     Core information of the GPU device.
@@ -401,6 +404,14 @@ class WorkerStatus(SystemInfo):
 
 
 class WorkerPublicStatus(WorkerStatus):
+    # Native review receipts are internal control-plane evidence. Their
+    # persistent Worker identity is intentionally not in public status.
+    native_bw150_inventory: Optional[NativeBW150Inventory] = PydanticField(
+        default=None, exclude=True
+    )
+    native_inventory_received_at: Optional[AwareDatetime] = PydanticField(
+        default=None, exclude=True
+    )
     gpu_devices: Optional[List[GPUDeviceStatusPublic]] = Field(default=None)
 
 
@@ -751,6 +762,7 @@ class WorkerPublic(
 
 class WorkerRegistrationPublic(WorkerPublic):
     token: str
+    native_inventory_capability: Optional[str] = PydanticField(default=None, repr=False)
     worker_uuid: str
     worker_config: Optional["PredefinedConfigNoDefaults"] = None
     trace_proxy_enabled: bool = False
