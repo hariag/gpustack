@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+
+from gpustack.native_prefill.active_authority import require_live_pd_role
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 import json
@@ -390,10 +392,13 @@ async def register_worker_engine(manager, binding, path, launch_uid):
         )
         or row.role != "prefill"
         or row.state != "running"
-        or row.deleted_at is not None
         or row.draining_since is not None
     ):
         raise OwnerRuntimeError("current managed Prefill launch does not match")
+    try:
+        await require_live_pd_role(manager._clientset.model_instances, row)
+    except Exception:
+        raise OwnerRuntimeError("Assigned PD Prefill is not active") from None
     owner = ManagedEngineOwner(binding, path, launch_uid)
     await owner.probe()
     # The runtime still consults the Worker router's ordinary fresh checks
