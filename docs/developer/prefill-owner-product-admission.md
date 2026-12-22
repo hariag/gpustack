@@ -252,3 +252,65 @@ still needs to pass the exact per-role descriptor into each engine/rank
 process and register the connector there before attaching the real
 engine lifecycle; do not enable this in stock launches. Only after
 that work can the product acceptance exercise perform real 2P1D.
+
+## Managed vLLM 0.33 spawn bootstrap
+
+`ManagedEngineBootstrap.build` is an explicitly invoked, version-specific
+local launcher adapter. It uses the actual pinned CoreEngineProcManager
+and WorkerProc spawn path, because stock `worker_cls` and
+`worker_extension_cls` do not pass a private scheduler/frontend descriptor.
+It scopes the exact upstream context adapters around the dedicated managed
+construction; unknown targets and other configuration objects receive
+ordinary upstream processes and no descriptors. It restores original
+factory functions when leaving the scope. No upstream source or image was
+patched. This experimental compatibility hook must be re-audited before
+a version change. Stock startup is unchanged.
+
+The profile requires Linux, normal vLLM spawn, one local EngineCore,
+DP=1, one node, the stock `MultiprocExecutor`, exact TP x PP rank count,
+and an exclusive managed frontend per process. The worker-owned launcher
+constructs the authenticated binding internally, assigns private
+descriptors and registers the connector per role. Neither a request nor
+an environment variable can assign an owner or rank credential. The probe
+uses the ordinary vLLM spawn-method configuration solely to make the
+upstream process start method explicit; this grants no access or role.
+
+Under runc with no GPU/RDMA nodes, the installed vLLM 0.33 / LMCache 0.5.8
+actually spawned EngineCore plus WorkerProc rank 0 and rank 1, registered
+role-specific connector/channel in those real entry points, completed
+all-role attach, and allowed a private frontend operation while the
+children remained alive. All three had independent PIDs. A test-only
+configuration sentinel deliberately stops each stock entry **before model
+or device initialization**. Expected-stop tracebacks are part of this
+smoke, not proof that models ran. Separate strict 98-case CPU regression
+passed. Logs:
+- Real upstream spawn/handoff SHA-256:
+  `0776db39c5d4ce5a109a292ff1410dc74021639fb7de0bb0258c887047c28d13`.
+- CPU regression SHA-256:
+  `c20c2f682b270a45c5d89b54805b98fa162635e1ef7e020a52f03d089947c6cc`.
+
+### Product acceptance still needed
+
+A managed GPUStack launch must explicitly install this bootstrap inside
+the actual vLLM frontend process, configure the pinned MultiConnector
+owner + NIXL transport and epoch fencing, propagate true process/rank
+readiness through the authenticated Worker lifecycle, and attach the
+existing private Worker-owned runtime. Do not try to share a Python
+object or PID namespace between a controller and a Docker model service.
+An external Worker supervisor needs an explicit managed engine adapter
+bridge; anonymous engine cohort IPC is not the Worker HTTP transport.
+There is no automatic installation in stock GPUStack worker launches.
+
+For a new authorized 227 window, reserve three verified idle GPU slots
+(two Prefill, one Decode) and reuse the pinned local image/model. Stage
+as a separate test organization/deployment. Enroll only the trusted
+native endpoint and route; use the native GPUStack OpenAI handler with
+an ordinary authorized org API key. Compare two hot prefixes (opposite
+Prefill selection), one cold, wrong receipt, cancel/restart and an
+unauthorized org. Capture same scheduler-native ID pin/claim and actual
+device-event rank completion, Decode's true external token/byte deltas
+and unchanged output vs the control. No unauthorized or failed request
+may enter Decode; do not silently replay a guarded attempt. Confirm
+no double metering and clean release before stopping the model, broker
+and isolated resources. This candidate neither runs those model tests
+nor claims production-ready KV-aware routing.

@@ -95,6 +95,9 @@ class PrivateBroker:
         self._threads = []
         self._broken = Event()
         self._closing = Event()
+        self._ready = Event()
+        self._bound = set()
+        self._bind_lock = Lock()
 
     def role_peer(self, role, rank=None):
         """Called by the deployment launcher before starting child roles."""
@@ -123,11 +126,32 @@ class PrivateBroker:
             self._threads.append(thread)
             thread.start()
 
+    def wait_ready(self, timeout):
+        if (
+            not self._ready.wait(timeout)
+            or self._broken.is_set()
+            or self._closing.is_set()
+        ):
+            raise PrivateIPCError("native launch cohort did not attach")
+        with self._bind_lock:
+            if self._bound != set(self._roles):
+                raise PrivateIPCError("native launch cohort is incomplete")
+
     def _serve(self, role, rank, sock):
         try:
             # An explicit hello lets each child confirm the launcher assigned
             # the intended endpoint. It never gives a child a new role.
             _write(sock, {"role": role, "rank": rank, "epoch": self.binding.epoch})
+            # Ack goes on the role's inherited descriptor, not through a
+            # request or any verifier-supplied identity. No operations before ack.
+            hello = _read(sock, idle=True, timeout=self.deadline)
+            if hello != {"op": "attach", "args": []}:
+                raise PrivateIPCError("native role did not attach")
+            _write(sock, {"ok": True, "result": None})
+            with self._bind_lock:
+                self._bound.add((role, rank))
+                if self._bound == set(self._roles):
+                    self._ready.set()
             while not self._closing.is_set():
                 msg = _read(sock, idle=True, timeout=self.deadline)
                 if (
@@ -153,6 +177,7 @@ class PrivateBroker:
         except (EOFError, OSError, ValueError, PrivateIPCError):
             if not self._closing.is_set():
                 self._broken.set()
+                self._ready.set()
                 self.control.invalidate()
         finally:
             sock.close()
@@ -195,6 +220,7 @@ class PrivateBroker:
 
     def close(self):
         self._closing.set()
+        self._ready.set()
         self.control.invalidate()
         for sock in self._roles.values():
             try:
@@ -217,6 +243,8 @@ class PrivateRole:
         if announcement != {"role": role, "rank": rank, "epoch": binding.epoch}:
             sock.close()
             raise PrivateIPCError("native launch role binding failed")
+        self.call("attach")
+        self.role, self.rank = role, rank
         self.allowed = {"frontend": _FRONTEND, "scheduler": _SCHEDULER, "rank": _RANK}[
             role
         ]
