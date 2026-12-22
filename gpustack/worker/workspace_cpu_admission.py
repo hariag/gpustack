@@ -69,7 +69,7 @@ def model_revision(model) -> str:
 
 def select_enrollment(config, model):
     pilot = read_cpu_review_config(config)
-    marker = (model.env or {}).get(_OPT_IN)
+    marker = (getattr(model, "env", None) or {}).get(_OPT_IN)
     if marker is None and (not pilot or model.id != pilot.model_id):
         return None
     if (
