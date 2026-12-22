@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from ipaddress import ip_address
 from typing import Optional
 
 from fastapi import Request
@@ -40,6 +41,7 @@ class DedicatedLabBinding:
 class DedicatedPilotPolicy:
     enabled: bool = False
     allowed: Optional[DedicatedLabBinding] = None
+    require_reverse_tunnel: bool = False
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,10 @@ class VettedPilotTarget:
     cluster_id: int
     heartbeat_at: datetime
     vetted_at: datetime
+    target_ip: str = ""
+    target_port: int = 0
+    worker_uuid: str = ""
+    reverse_tunnel: bool = False
 
 
 async def bind_dedicated_workspace_worker(
@@ -115,7 +121,11 @@ async def bind_dedicated_workspace_worker(
         return None
 
     return await _read_dedicated_placement(
-        session, active, allowed, now if now is not None else datetime.now(timezone.utc)
+        session,
+        active,
+        allowed,
+        now if now is not None else datetime.now(timezone.utc),
+        require_reverse_tunnel=policy.require_reverse_tunnel,
     )
 
 
@@ -124,7 +134,17 @@ async def _read_dedicated_placement(
     active: CanonicalLocalTarget,
     allowed: DedicatedLabBinding,
     now: datetime,
+    *,
+    require_reverse_tunnel: bool,
 ) -> Optional[VettedPilotTarget]:
+    if require_reverse_tunnel:
+        transport = (
+            Worker.proxy_mode == ModelInstanceProxyModeEnum.TUNNEL
+        ) & Worker.proxy_address.is_not(None)
+    else:
+        transport = (
+            Worker.proxy_mode == ModelInstanceProxyModeEnum.WORKER
+        ) & Worker.proxy_address.is_(None)
     owner = active.decision.route.owner_principal_id
     worker_principal = aliased(Principal)
     # Probe every RUNNING instance of the admitted model, even if attached to
@@ -142,6 +162,8 @@ async def _read_dedicated_placement(
                 Model.distributed_inference_across_workers,
                 Worker.maintenance,
                 Worker.heartbeat_time,
+                Worker.worker_uuid,
+                Worker.ip,
                 (
                     (Model.deleted_at.is_(None))
                     & (Model.owner_principal_id == owner)
@@ -158,8 +180,7 @@ async def _read_dedicated_placement(
                     & (Worker.state == WorkerStateEnum.READY)
                     & (Worker.unreachable.is_(False))
                     & (Worker.system_principal_id == allowed.worker_principal_id)
-                    & (Worker.proxy_mode == ModelInstanceProxyModeEnum.WORKER)
-                    & (Worker.proxy_address.is_(None))
+                    & transport
                     & (worker_principal.kind == PrincipalType.SYSTEM)
                     & (worker_principal.is_active.is_(True))
                     & (worker_principal.deleted_at.is_(None))
@@ -198,6 +219,8 @@ async def _read_dedicated_placement(
         model_distributed,
         maintenance,
         heartbeat,
+        worker_uuid,
+        ip,
         verified,
     ) = rows[0]
     if (
@@ -214,6 +237,16 @@ async def _read_dedicated_placement(
         or not _fresh_heartbeat(heartbeat, now)
     ):
         return None
+    try:
+        address = ip_address(ip)
+    except ValueError:
+        return None
+    if (
+        address.is_unspecified
+        or address.is_multicast
+        or getattr(address, "scope_id", None)
+    ):
+        return None
     return VettedPilotTarget(
         active,
         instance_id,
@@ -222,6 +255,10 @@ async def _read_dedicated_placement(
         allowed.cluster_id,
         heartbeat,
         now,
+        str(address),
+        port,
+        worker_uuid,
+        require_reverse_tunnel,
     )
 
 
