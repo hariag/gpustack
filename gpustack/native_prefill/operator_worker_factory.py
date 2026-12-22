@@ -29,6 +29,29 @@ class LocalModelApproval:
     executable: str
 
 
+@dataclass(frozen=True)
+class PreparationTicket:
+    instance_id: int
+    worker_id: int
+    restart: int
+    owner: int
+    cluster: int
+    group: str
+    model: int
+    spec: str
+    revision: int
+    role: str
+    artifact_approval: str
+
+    @classmethod
+    def from_authorized_role(cls, row, role):
+        return cls(
+            row.id, row.worker_id, row.restart_count or 0, row.owner_principal_id,
+            row.cluster_id, row.group_id, row.model_id, row.spec_digest,
+            row.pd_revision_id, row.role, role.artifact.operator_approval_digest,
+        )
+
+
 class OperatorWorkerFactory:
     """One group owner installed solely by trusted Worker runtime composition."""
 
@@ -37,6 +60,7 @@ class OperatorWorkerFactory:
         self._docker = engine_client
         self._profiles = dict(local_profiles)
         self._groups = {}
+        self._preparing = {}
         self._lock = RLock()
         self.dispatcher = OperatorRegisteredDispatcher(authority, approved_runtime=OperatorDockerRuntime())
 
@@ -109,6 +133,66 @@ class OperatorWorkerFactory:
             },
         })
 
+    def accept_preparation(self, manager, row):
+        """Capture the managed preparation input before a child may be started."""
+        if row.pd_revision_id is None or row.role not in {"prefill", "decode"}:
+            return None
+        client = manager._clientset.model_instances
+        current = client.get(id=row.id, use_cache=False, check_configuration=True)
+        execution = client.get_pd_execution_config(id=row.id)
+        role = execution.plan.roles.get(row.role)
+        if not role or not operator_artifact_requires_worker_claim(role.artifact):
+            return None
+        manifest = current.distributed_servers
+        scope = next((
+            scope for scope, model, name in self._profiles
+            if scope.principal_id == current.owner_principal_id
+            and scope.cluster_id == current.cluster_id
+            and model == current.model_id and name == current.role
+        ), None)
+        profile = self._profiles.get((scope, current.model_id, current.role))
+        if (
+            current.state != "scheduled" or current.draining_since is not None
+            or current.pd_revision_id != row.pd_revision_id
+            or current.role != row.role or current.worker_id != manager._worker_id
+            or not manifest or manifest.orchestration_mode != "managed"
+            or manifest.workloads or manifest.stop_requested or manifest.subordinate_workers
+            or len(current.gpu_indexes or ()) != 1 or current.gpu_type != "cuda"
+            or execution.plan.features or not profile
+            or profile.approval_digest != role.artifact.operator_approval_digest
+        ):
+            raise ValueError("operator deployment is not eligible for protected managed preparation")
+        ticket = PreparationTicket.from_authorized_role(current, role)
+        with self._lock:
+            prior = self._preparing.get(ticket.instance_id)
+            if prior is not None and prior != ticket:
+                raise ValueError("operator preparation identity changed before child launch")
+            self._preparing[ticket.instance_id] = ticket
+        return ticket
+
+    def forget_retired_preparation(self, *, instance_id, restart):
+        """Only the native Worker runtime retirement completion calls this."""
+        with self._lock:
+            ticket = self._preparing.get(instance_id)
+            if ticket is not None and ticket.restart == restart:
+                self._preparing.pop(instance_id)
+
+    def require_prepared_child(self, manager, ticket, row):
+        """The native managed process table is authoritative for the actor PID."""
+        if not isinstance(ticket, PreparationTicket):
+            raise ValueError("operator deployment has no protected preparation ticket")
+        child = manager._provisioning_processes.get(row.id)
+        if (
+            child is None or child.pid is None or child.pid != row.pid
+            or ticket.instance_id != row.id or ticket.worker_id != row.worker_id
+            or ticket.restart != (row.restart_count or 0) or ticket.role != row.role
+            or ticket.owner != row.owner_principal_id or ticket.cluster != row.cluster_id
+            or ticket.model != row.model_id or ticket.group != row.group_id
+            or ticket.revision != row.pd_revision_id or ticket.spec != row.spec_digest
+        ):
+            raise ValueError("operator managed actor does not match its preparation ticket")
+        return ModelInstanceLaunchIdentity.from_instance(row)
+
     def prepare_registered(self, manager, row, workload):
         """Input is the formal Worker-managed manifest, not a public request."""
         if row.pd_revision_id is None or row.role not in {"prefill", "decode"}:
@@ -118,7 +202,13 @@ class OperatorWorkerFactory:
         role = execution.plan.roles.get(row.role)
         if not role or not operator_artifact_requires_worker_claim(role.artifact):
             return False
-        actor = ModelInstanceLaunchIdentity.from_instance(row)
+        if getattr(manager, "_operator_managed_factory", None) is not self:
+            raise ValueError("operator factory is not enrolled with this Worker")
+        with self._lock:
+            ticket = self._preparing.get(row.id)
+        actor = self.require_prepared_child(manager, ticket, row)
+        if ticket.artifact_approval != role.artifact.operator_approval_digest:
+            raise ValueError("operator artifact changed between preparation and managed launch")
         launch = self._authority.bind(instance_id=row.id, actor=actor)
         self._authority.require_workload(launch, workload)
         component = self._component(row, workload, execution, launch)
@@ -133,3 +223,42 @@ class OperatorWorkerFactory:
             self.dispatcher.register(group, launch=launch, workload_name=workload.name,
                                      components=(component,))
         return True
+
+
+def read_preparation_projection(clientset, ticket, *, actor_pid=None):
+    """Materialize metadata only, under the existing assigned Worker API."""
+    from time import monotonic, sleep
+
+    from gpustack.worker.pd_execution import project_pd_execution_model
+
+    if not isinstance(ticket, PreparationTicket):
+        raise ValueError("operator preparation requires an authorized ticket")
+    end = monotonic() + 8
+    while True:
+        row = clientset.model_instances.get(
+            id=ticket.instance_id, use_cache=False, check_configuration=True,
+        )
+        config = clientset.model_instances.get_pd_execution_config(id=ticket.instance_id)
+        role = config.plan.roles.get(ticket.role)
+        if (
+            role is None or not operator_artifact_requires_worker_claim(role.artifact)
+            or PreparationTicket.from_authorized_role(row, role) != ticket
+            or row.draining_since is not None or not row.distributed_servers
+            or row.distributed_servers.orchestration_mode != "managed"
+            or row.distributed_servers.stop_requested
+        ):
+            raise ValueError("operator execution changed before managed plan preparation")
+        if actor_pid is None and row.state == "scheduled":
+            break
+        if actor_pid is not None:
+            if row.state in {"initializing", "starting"} and row.pid == actor_pid:
+                break
+            if row.state not in {"scheduled", "initializing"} or (
+                row.pid is not None and row.pid != actor_pid
+            ):
+                raise ValueError("another actor owns the managed preparation generation")
+        if monotonic() >= end:
+            raise ValueError("managed preparation child did not receive Server assignment")
+        sleep(0.1)
+    model = clientset.models.get(id=ticket.model, use_cache=False)
+    return project_pd_execution_model(model, config)

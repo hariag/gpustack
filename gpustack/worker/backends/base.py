@@ -485,11 +485,20 @@ class InferenceServer(ABC):
 
     def get_model(self):
         managed = get_model_instance_workloads(self._model_instance) is not None
-        model = read_model_for_instance(
-            self._clientset,
-            self._model_instance,
-            use_cache=not bool(self._model_instance.group_id or managed),
-        )
+        ticket = getattr(self, "_operator_preparation_ticket", None)
+        if ticket is not None:
+            from os import getpid
+            from gpustack.native_prefill.operator_worker_factory import read_preparation_projection
+
+            if not managed:
+                raise ValueError("protected child cannot prepare an unmanaged role")
+            model = read_preparation_projection(self._clientset, ticket, actor_pid=getpid())
+        else:
+            model = read_model_for_instance(
+                self._clientset,
+                self._model_instance,
+                use_cache=not bool(self._model_instance.group_id or managed),
+            )
         # The subprocess reads configuration independently of the manager;
         # an edit after its launch decision must not reach the container.
         if (

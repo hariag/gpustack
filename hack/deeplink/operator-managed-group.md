@@ -48,3 +48,26 @@ Worker capability, user-ready socket or gateway authority. The earlier
 private LMCache 0.5.8 frontend is not a public completion service and is not
 compatible with the cached image's LMCache 0.5.7.post1. The factory refuses
 optional KV event/cache owner modes instead of claiming this integration.
+
+### Native preparation handoff
+
+The opt-in Worker now checks a scheduled, still-empty native managed manifest
+through the existing assigned Worker API. It records a preparation ticket
+instead of inventing a PID or a model member. The normal managed Worker process
+and its existing Pipe carry the request into the prepare-only vLLM child.
+The child waits a bounded time for the authenticated Server row to name its
+own PID and refuses execution without the managed IPC callback. It sends only
+the existing DTOs back to the parent. The registered factory queries the role
+again and matches the native process table, committed actor/revision and
+ticket before constructing any Docker objects; all direct/dormant factory
+paths lack permission. Normal runtime retirement forgets only the same
+instance generation after its final absence check.
+
+Exact full-source no-device package fixture: 853 tests passed, 11 skipped,
+including an actual OS child PID checked against the typed projected launch
+authority, rejection of a different PID/generation, and native Worker status,
+managed lifecycle and ordinary scheduler regressions. The integration test
+does not hold a live Server-approved GPU plan. The private role endpoint
+still needs true scoped Worker health and gateway delivery to mark readiness
+without host-publishing ports. No Worker capability was enabled and no GPU
+role was started.

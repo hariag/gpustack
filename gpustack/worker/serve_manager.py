@@ -1798,6 +1798,16 @@ class ServeManager(ContainerLogPersister):
         key = (mi.id, mi.restart_count or 0)
         connection = self._managed_launches.get(key)
         if connection is None:
+            factory = getattr(self, "_operator_managed_factory", None)
+            if factory is not None:
+                try:
+                    ticket = factory.accept_preparation(self, current)
+                except ValueError as exc:
+                    self._handle_model_instance_launch_failure(mi, exc)
+                    return
+                if ticket is not None:
+                    self._launch_model_instance(mi, operator_ticket=ticket)
+                    return
             model = self._get_model(mi)
             if self._managed_launcher_available(
                 mi, model, backend_family=self._get_engine_family(mi, model)
@@ -1864,6 +1874,9 @@ class ServeManager(ContainerLogPersister):
             except Exception as exc:
                 logger.warning("Protected managed deployment retirement is pending: %s", exc)
                 return False
+        factory = getattr(self, "_operator_managed_factory", None)
+        if absent and factory is not None:
+            factory.forget_retired_preparation(instance_id=mi.id, restart=mi.restart_count or 0)
         return absent
 
     def _wait_for_managed_engine_logs(self, mi: ModelInstance, observed) -> None:
@@ -3295,6 +3308,7 @@ class ServeManager(ContainerLogPersister):
         inference_backend: InferenceBackend,
         fallback_registry: Optional[str] = None,
         launch_connection: Optional[Connection] = None,
+        operator_ticket=None,
     ):
         """
         Serve model instance in a subprocess.
@@ -3324,6 +3338,25 @@ class ServeManager(ContainerLogPersister):
             with RedirectStdoutStderr(log_file):
                 try:
                     server_cls = _instance_server_class(clientset, mi, backend)
+                    if operator_ticket is not None:
+                        if (
+                            launch_connection is None or server_cls is not VLLMServer
+                            or get_model_instance_workloads(mi) is None
+                        ):
+                            raise ValueError("operator child requires native managed plan IPC")
+
+                        class ProtectedPreparation(VLLMServer):
+                            _operator_preparation_ticket = operator_ticket
+
+                            def _start(self):
+                                if (
+                                    get_model_instance_workloads(self._model_instance) is None
+                                    or not callable(getattr(self, "_workload_plan_callback", None))
+                                ):
+                                    raise ValueError("operator child cannot execute a model workload")
+                                super()._start()
+
+                        server_cls = ProtectedPreparation
                     if mi.role == "kv-conductor" and mi.pd_revision_id is not None:
                         server_ins = server_cls(
                             clientset, mi, cfg, worker_id, fallback_registry
@@ -4951,7 +4984,7 @@ class ServeManager(ContainerLogPersister):
             and subordinate.state in _MEMBER_NOT_YET_LAUNCHED_STATES
         )
 
-    def _launch_model_instance(self, mi: ModelInstance):  # noqa: C901
+    def _launch_model_instance(self, mi: ModelInstance, *, operator_ticket=None):  # noqa: C901
         """
         Start model instance through a subprocess.
 
@@ -5001,7 +5034,15 @@ class ServeManager(ContainerLogPersister):
             if model_instance_legacy_stop(mi) is not None:
                 self._stop_model_instance(mi)
                 return
-            model, inference_backend = self._get_launch_model(mi)
+            if operator_ticket is None:
+                model, inference_backend = self._get_launch_model(mi)
+            else:
+                from gpustack.native_prefill.operator_worker_factory import read_preparation_projection
+
+                if not managed or not is_main_worker:
+                    raise ValueError("operator preparation requires an assigned managed Worker")
+                model = read_preparation_projection(self._clientset, operator_ticket)
+                inference_backend = self._get_engine_backend(mi, model, include_built_in=True)
             backend = get_backend(model)
             launcher = backend_family_for_launch(model, inference_backend, role=mi.role)
 
@@ -5060,6 +5101,7 @@ class ServeManager(ContainerLogPersister):
                     fallback_registry,
                 )
                 + ((sender,) if managed else ()),
+                **({"kwargs": {"operator_ticket": operator_ticket}} if operator_ticket is not None else {}),
             )
             process.daemon = False
             try:
