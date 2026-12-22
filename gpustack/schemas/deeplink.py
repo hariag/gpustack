@@ -133,13 +133,46 @@ class DeepLinkBW150To6000D(BaseModel):
         return self
 
 
+class DeepLinkBW150LocalDecode(_DeepLinkBW150Endpoint):
+    role: Literal["decode"]
+    vendor: Literal["hygon"]
+    accelerator: Literal["BW150"]
+    runtime: Literal["dcu"]
+
+
+class DeepLinkBW150LocalPD(BaseModel):
+    """Same-host composed PD, for review only; device placement is not input proof."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    profile: Literal["deeplink-bw150-local-pd"]
+    transport: Literal["nixl-ucx-tcp-cpu"]
+    prefill: DeepLinkBW150Prefill
+    decode: DeepLinkBW150LocalDecode
+
+    @model_validator(mode="after")
+    def validate_pair(self) -> "DeepLinkBW150LocalPD":
+        if self.prefill.image != self.decode.image:
+            raise ValueError("BW150 local PD must share the reviewed base manifest")
+        if self.prefill.kv != self.decode.kv:
+            raise ValueError(
+                "DeepLink role model, tokenizer and KV contracts must match"
+            )
+        return self
+
+
 DeepLinkStagedProfile = Annotated[
-    DeepLinkC500To6000D | DeepLinkBW150To6000D,
+    DeepLinkC500To6000D | DeepLinkBW150To6000D | DeepLinkBW150LocalPD,
     Field(discriminator="profile"),
 ]
 
 
 def staged_rejection(profile: DeepLinkStagedProfile) -> str:
+    if isinstance(profile, DeepLinkBW150LocalPD):
+        return (
+            "DeepLink BW150 local PD is staged only: current distinct device "
+            "observations, live KV-transfer attestation and a launch resolver are required."
+        )
     if isinstance(profile, DeepLinkBW150To6000D):
         return (
             "DeepLink BW150-to-6000D is staged only: a server-verified live "
