@@ -247,6 +247,47 @@ def verify():
                 "reasons":[{k: r.get(k) for k in ("code","role","params","message")}
                            for r in reply.get("reasons",[])],
             }, flush=True)
+        if os.environ.get("GPUSTACK_PD_OPERATOR_ENGINE_EVIDENCE_FILE"):
+            from hashlib import sha256
+            from time import time
+            from gpustack.server.pd.operator_catalog import active_operator_facts
+            from gpustack.server.pd.operator_engine_facts import AuthorizedScope
+            assert "operator-engine-evidence-v1" not in worker_info["pd_execution_features"]
+            path = Path(os.environ["GPUSTACK_PD_OPERATOR_ENGINE_EVIDENCE_FILE"])
+            role_version_request = {**base, "roles":[*base["roles"][:2],
+                                                     {"name":"router","replicas":1,"backend_version":"0.1.17"}]}
+            preview = lambda: ok(owner.post("/v2/pd-deployments/resolve", headers=headers,
+                                          json={"deployment":role_version_request}))
+            before = preview()
+            assert not active_operator_facts().enabled
+            repository, manifest = base["image_name"].split("@")
+            receipt = sha256(Path("/state/engine-probe-receipt.json").read_bytes()).hexdigest()
+            rows = [{
+                "scope":{"principal_id":scope["organization"],"cluster_id":scope["cluster"]},
+                "role":role, "repository":repository, "manifest_digest":manifest,
+                "config_digest":"sha256:26a0b9eeec3868f7084e94a4075483340046a311f246868405bbe4882876bdff",
+                "platform":"linux/amd64", "engine_version":"0.33.0",
+                "dependencies":{"vllm":"0.33.0","nixl":"1.5.0","lmcache":"0.5.7.post1"},
+                "probe_receipt_digest":f"sha256:{receipt}",
+                "valid_until":int(time())+120, "cuda_runtime_version":"13.0",
+            } for role in ("prefill","decode")]
+            with os.fdopen(os.open(path,os.O_CREAT | os.O_EXCL | os.O_WRONLY,0o600),"w") as out:
+                json.dump({"schema_version":1,"engines":rows},out)
+            fact = active_operator_facts()
+            assert fact.enabled and all(fact.lookup(AuthorizedScope(scope["organization"],scope["cluster"]),
+                                                     role,base["image_name"],"linux/amd64",now=int(time()))
+                                        for role in ("prefill","decode"))
+            after = preview()
+            codes = lambda obj:sorted((r["code"],r.get("role") or "") for r in obj.get("reasons",[]))
+            expected = sorted((code, role) for code in ("version_unconfirmed","connector_dependency_unconfirmed")
+                              for role in ("prefill","decode"))
+            assert all(pair in codes(before) and pair in codes(after) for pair in expected)
+            assert before["status"]==after["status"]=="needs_confirmation"
+            assert all(not role.get("artifact",{}).get("operator_receipt_digest")
+                       for role in (after.get("plan") or {}).get("roles",{}).values()
+                       if role.get("artifact"))
+            path.unlink()
+            print("REAL_SERVER_MEASURED_FACT_WITHOUT_PROTECTED_WORKER_STAYS_UNCONFIRMED",flush=True)
         assert not ok(owner.get("/v2/model-instances", headers=headers))["items"]
         print("NO_MODEL_OR_PD_MEMBERS_WERE_CREATED", flush=True)
 

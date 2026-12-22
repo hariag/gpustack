@@ -33,6 +33,15 @@ trap cleanup EXIT
 test "$(df -Pm / | awk 'NR==2{print $4}')" -gt 3400
 mkdir -m700 -p "$d/server/install" "$d/worker" "$d/registration" "$d/empty"
 cp "$here/probe-verified-router-preview.py" "$d/server/"
+opt_source="${7:-}"
+opt_receipt="${8:-}"
+operator_exec_env=()
+if [[ -n "$opt_source" || -n "$opt_receipt" ]]; then
+  test -s "$opt_source" && test -s "$opt_receipt"
+  cp "$opt_source" "$d/server/operator-source.tar"
+  cp "$opt_receipt" "$d/server/engine-probe-receipt.json"
+  operator_exec_env=(-e GPUSTACK_PD_OPERATOR_ENGINE_EVIDENCE_FILE=/state/operator-facts.json)
+fi
 echo "62a9920d8cd4d7adb492b28d31b0dc8ffe454de42e75495b1ac5e7e3f6c0f8cb  $locked_runner" | sha256sum -c
 cp "$locked_runner" "$d/server/official-runner.whl"
 [[ "$indices" =~ ^[0-9]+,[0-9]+,[0-9]+$ ]]
@@ -54,6 +63,10 @@ mkdir -m700 /state/home /state/pgsock /state/server /state/uv
 echo '2b90f26b7b779817a6e5de894dc4cfbf748be3051af251bac06c13a79425b252  /receipt/gpustack-0.0.0-py3-none-any.whl' | sha256sum -c
 uv pip install --offline --no-index --no-deps --target /state/install /receipt/gpustack-0.0.0-py3-none-any.whl
 /qa/venv/bin/python -m zipfile -e /state/official-runner.whl /state/install
+if [[ -s /state/operator-source.tar ]]; then
+  tar -C /state/install -xf /state/operator-source.tar
+  export GPUSTACK_PD_OPERATOR_ENGINE_EVIDENCE_FILE=/state/operator-facts.json
+fi
 mkdir -p /state/install/gpustack/third_party/bin
 cp -a /tools/. /state/install/gpustack/third_party/bin/
 bin=/usr/lib/postgresql/17/bin
@@ -106,5 +119,5 @@ docker start "$server" >/dev/null
 for _ in $(seq 1 120); do [ -s "$d/registration/scope.json" ] && break; sleep 1; done
 test -s "$d/registration/worker-token"
 docker start "$worker" >/dev/null
-docker exec -e PYTHONPATH=/state/install "$server" /qa/venv/bin/python /state/probe-verified-router-preview.py verify
+docker exec -e PYTHONPATH=/state/install "${operator_exec_env[@]}" "$server" /qa/venv/bin/python /state/probe-verified-router-preview.py verify
 docker logs "$worker" 2>&1 | grep -Fx EXACT_THREE_NVIDIA_UUIDS_VISIBLE_IN_NONPRIVILEGED_INVENTORY_ONLY_WORKER

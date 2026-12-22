@@ -28,3 +28,21 @@ Docker host with the existing cache. Replay the import script as stdin of an
 existing image under explicit no-device runc/network-none mode, with a small
 temporary NUMBA/XDG cache. Neither script saves, loads, downloads or retags
 images.
+
+## Authenticated Server preview negative control
+
+The preview replay accepts two additional arguments: the six-file candidate
+source archive from `f53dce9e` (only its operator facts/catalog, role resolver,
+mode resolver, PD schema and scheduler platform modules) and the JSON result
+from the no-device engine import probe. No optional settings are changed on
+the ordinary replay path.
+
+Real 227 Server and PG used the candidate code only in their own isolated
+scope; the separately registered standard Worker supplied three physical
+utility-only inventory identities and did not advertise the protected operator
+capability. The same authenticated owner sent the same ordinary preview with
+and without an owner-only, short-lived evidence file. The loaded file existed
+and both scoped fact lookups matched, but both previews retained the
+Prefill/Decode version and NIXL unconfirmed reasons. The Server exposed no
+operator runtime pin. No commit request, active model or member was created.
+The fixture reclaimed its own Server/PG/Worker/network on exit.
