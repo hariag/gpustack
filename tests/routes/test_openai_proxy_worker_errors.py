@@ -333,15 +333,18 @@ def test_public_worker_proxy_context_and_model_usage(
     collect.assert_awaited_once()
     (metric,) = collect.await_args.args[0]
     assert (metric.input_token, metric.output_token) == (10, 5)
-    # Public correlation is independent of whether an OTLP trace is recorded.
-    (request_id,) = response.headers.get_list("X-GPUStack-Request-Id")
+    # Metrics carry the canonical ID even when the native app does not expose it.
+    request_id = metric.request_id
     assert request_id and request_id not in {"client-id", "client-platform-id"}
-    assert metric.request_id == request_id
     assert outbound["x-request-id"] == request_id
+    response_ids = response.headers.get_list("X-GPUStack-Request-Id")
     if not trace_enabled:
+        assert response_ids == []
         assert "traceparent" not in outbound
         assert not exporter.get_finished_spans()
         return
+
+    assert response_ids == [request_id]
 
     spans = {span.kind: span for span in exporter.get_finished_spans()}
     entry, upstream = spans[SpanKind.SERVER], spans[SpanKind.CLIENT]
