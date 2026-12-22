@@ -1,0 +1,224 @@
+import json
+"""Real native management API and ordinary Worker registration; no model jobs."""
+
+import os
+from pathlib import Path
+from secrets import token_hex
+import subprocess
+from time import monotonic, sleep
+
+import httpx
+
+
+BASE = "http://127.0.0.1:55659"
+
+
+def ok(response):
+    assert 200 <= response.status_code < 300, (
+        response.request.url.path,
+        response.status_code,
+    )
+    return response.json() if response.content else None
+
+
+def wait(check, seconds):
+    end = monotonic() + seconds
+    while monotonic() < end:
+        try:
+            result = check()
+        except (httpx.TransportError, AssertionError):
+            result = None
+        if result:
+            return result
+        sleep(0.3)
+    raise AssertionError("isolated service did not get ready")
+
+
+def seed():
+    isolate = Path("/state")
+    password = (isolate / "bootstrap").read_text()
+    with httpx.Client(base_url=BASE, timeout=4) as admin:
+        wait(lambda: admin.get("/healthz").status_code == 200, 75)
+        ok(admin.post("/auth/login", data={"username": "admin", "password": password}))
+        new_password = "U2x!" + token_hex(24)
+        ok(
+            admin.post(
+                "/auth/update-password",
+                json={
+                    "current_password": password,
+                    "new_password": new_password,
+                },
+            )
+        )
+        ok(
+            admin.post(
+                "/auth/login", data={"username": "admin", "password": new_password}
+            )
+        )
+        a = ok(
+            admin.post(
+                "/v2/organizations",
+                json={
+                    "name": "native-owner-preview",
+                    "display_name": "Native owner preview",
+                },
+            )
+        )
+        b = ok(
+            admin.post(
+                "/v2/organizations",
+                json={"name": "native-owner-other", "display_name": "Separate org"},
+            )
+        )
+        org_id, denied_org = a["id"], b["id"]
+        user_pass = "U2m!" + token_hex(24)
+        user = ok(
+            admin.post(
+                "/v2/users",
+                json={
+                    "username": "owner-operator",
+                    "password": user_pass,
+                    "is_admin": False,
+                },
+            )
+        )
+        ok(
+            admin.post(
+                f"/v2/organizations/{org_id}/members",
+                json={
+                    "principal_ids": [user["id"]],
+                    "role": "owner",
+                },
+            )
+        )
+        as_org = {"X-Organization-ID": str(org_id)}
+        with httpx.Client(base_url=BASE, timeout=4) as owner:
+            ok(
+                owner.post(
+                    "/auth/login",
+                    data={"username": "owner-operator", "password": user_pass},
+                )
+            )
+            assert (
+                owner.get(
+                    "/v2/clusters", headers={"X-Organization-ID": str(denied_org)}
+                ).status_code
+                == 403
+            )
+            cluster = ok(
+                owner.post(
+                    "/v2/clusters",
+                    headers=as_org,
+                    json={
+                        "name": "isolated-native-owner",
+                        "provider": "Docker",
+                        "server_url": "http://server:55659",
+                    },
+                )
+            )
+            cid = cluster["id"]
+            assert cluster["owner_principal_id"] == org_id
+            credential = ok(
+                owner.get(f"/v2/clusters/{cid}/registration-token", headers=as_org)
+            )
+
+            target = Path("/registration")
+            (target / "worker-token").write_text(credential["token"])
+            (target / "scope.json").write_text(
+                json.dumps({"organization": org_id, "cluster": cid, "username": "owner-operator",
+                            "password": user_pass}),
+            )
+
+
+def verify():
+    scope = json.loads(Path("/registration/scope.json").read_text())
+    headers = {"X-Organization-ID": str(scope["organization"])}
+    with httpx.Client(base_url=BASE, timeout=15) as owner:
+        ok(owner.post("/auth/login", data={"username":scope["username"],
+                                          "password":scope["password"]}))
+
+        def ready():
+            data = ok(owner.get("/v2/workers", headers=headers))
+            return next((row for row in data["items"] if row["name"]=="scheduler-inventory-only"
+                         and row["state"]=="ready" and not row["unreachable"]), None)
+
+        worker = wait(ready, 100)
+        wid = worker["id"]
+        assert worker["cluster_id"] == scope["cluster"]
+        assert worker["owner_principal_id"] == scope["organization"]
+        inventory = worker["status"]["gpu_devices"]
+        expected = set(Path("/registration/expected-uuid").read_text().splitlines())
+        assert len(inventory) == 3 and all(d["vendor"].lower()=="nvidia" for d in inventory)
+        assert {d["uuid"] for d in inventory} == expected
+        assert len({d["index"] for d in inventory}) == 3
+        assert not ok(owner.get("/v2/model-instances", headers=headers))["items"]
+        # Ensure the normal Worker HTTP API is reachable over the internal bridge
+        # before asking the Scheduler to evaluate the local model.
+        link = f"http://{worker['ip']}:{worker['port']}/healthz"
+        def worker_http_ready():
+            try:
+                response=httpx.get(link, timeout=2, trust_env=False)
+                return response.status_code == 200
+            except httpx.HTTPError:
+                return False
+        try:
+            wait(worker_http_ready, 25)
+        except AssertionError:
+            try:
+                alternate = httpx.get("http://worker:55688/healthz", timeout=3, trust_env=False)
+                print("WORKER_ALIAS_HEALTH_STATUS", alternate.status_code, flush=True)
+            except httpx.HTTPError as exc:
+                print("WORKER_ALIAS_HEALTH_ERROR", type(exc).__name__, flush=True)
+            raise
+        print("STANDARD_WORKER_PRIVATE_DIRECT_HEALTH_OK", flush=True)
+        print("REAL_INVENTORY_THREE_DISTINCT_NVIDIA_GPUS_NO_MODELS", flush=True)
+        from importlib.metadata import version
+        assert version("gpustack-runner") == "0.1.34.post7"
+        worker_info = worker["status"]
+        kernel=worker_info.get("kernel") or {}
+        print("REGISTERED_WORKER_PLATFORM", {
+            "system":kernel.get("name"), "architecture":kernel.get("architecture"),
+            "pd_execution_versions":worker_info.get("pd_execution_versions"),
+            "pd_execution_features":worker_info.get("pd_execution_features"),
+        }, flush=True)
+        base = {
+            "name": "qwen3-06b-private-preview-only",
+            "source": "local_path",
+            "local_path": "/model/Qwen3-0.6B",
+            "cluster_id": scope["cluster"],
+            "backend": "vLLM",
+            "image_name": "127.0.0.1:32391/gpustack-dynamo-vllm-lmcache@sha256:37177d4f80e532a6caec65a686b8c9d36b95799c73516eaa75ee1745450518a0",
+            "distributed_inference_across_workers": False,
+            "backend_parameters": ["--tensor-parallel-size=1", "--max-model-len=2048",
+                                   "--gpu-memory-utilization=0.30"],
+            "roles": [{"name":"prefill","replicas":2}, {"name":"decode","replicas":1},
+                      {"name":"router","replicas":1}],
+            "disaggregation": {"mode":"vllm-nixl","topology":"pd"},
+        }
+        for label, router, features in (
+            ("normal", {"name":"router","replicas":1}, []),
+            ("reviewed-legacy-version", {"name":"router","replicas":1,"backend_version":"0.1.17"}, []),
+            ("native-kv-events", {"name":"router","replicas":1}, ["kv_event_routing"]),
+        ):
+            request = {
+                **base, "roles":[*base["roles"][:2], router],
+                "disaggregation":{**base["disaggregation"],"features":features},
+            }
+            reply = ok(owner.post("/v2/pd-deployments/resolve", headers=headers,
+                                  json={"deployment":request}))
+            roles=(reply.get("plan") or {}).get("roles") or {}
+            router_artifact=(roles.get("router") or {}).get("artifact") or {}
+            print("STANDARD_PREVIEW_ONLY", label, {
+                "status":reply.get("status"),
+                "token_available":bool(reply.get("preview_token")),
+                "router_platform":router_artifact.get("platform"),
+                "router_manifest_digest":router_artifact.get("manifest_digest"),
+                "reasons":[{k: r.get(k) for k in ("code","role","params")}
+                           for r in reply.get("reasons",[])],
+            }, flush=True)
+        assert not ok(owner.get("/v2/model-instances", headers=headers))["items"]
+        print("NO_MODEL_OR_PD_MEMBERS_WERE_CREATED", flush=True)
+
+if __name__ == "__main__":
+    import sys
+    {"seed": seed, "verify": verify}[sys.argv[1]]()
