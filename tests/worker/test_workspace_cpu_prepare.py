@@ -57,3 +57,24 @@ async def test_private_prepare_uses_singleton_resolution_and_checks_worker(
     else:
         assert await prepare_workspace_worker_call(frame, request) == {"ok": True}
         assert served == [(2, 2)]
+
+
+@pytest.mark.parametrize("generation", [None, 0, 3])
+def test_standard_legacy_endpoint_carries_only_the_reported_restart(generation):
+    from gpustack.schemas.models import ModelInstanceStateEnum
+    from gpustack.utils.model_instance_workers import model_instance_endpoints
+
+    instance = SimpleNamespace(
+        id=7,
+        model_id=9,
+        worker_id=2,
+        port=51234,
+        ports=[51234],
+        state=ModelInstanceStateEnum.RUNNING,
+        draining_since=None,
+        distributed_servers=None,
+        restart_count=generation,
+    )
+    endpoints = model_instance_endpoints(instance)
+    assert len(endpoints) == 1
+    assert endpoints[0].restart_count == generation
