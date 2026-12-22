@@ -107,7 +107,9 @@ def audit(admin, consumer_owner, producer_owner, member, expected):
         scope="all",
     )
 
-    def reader(c, i, ok={200}):
+    def reader(c, i, ok=None):
+        if ok is None:
+            ok = {200}
         return req(c, "GET", "/v2/usage/details", ok, params=query, headers=scoped(i))
 
     mine = reader(consumer_owner, a).json()
