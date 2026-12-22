@@ -51,7 +51,10 @@ from gpustack.api.exceptions import (
     NotFoundException,
     PreconditionFailedException,
 )
-from gpustack.scheduler.pd_artifact_platform import worker_for_bound_engine
+from gpustack.scheduler.pd_artifact_platform import (
+    operator_artifact_requires_worker_claim,
+    worker_for_bound_engine,
+)
 from gpustack.schemas.workers import PD_CONFIGURED_KV_CONDUCTOR, Worker
 from gpustack.schemas.model_revisions import PDExecutionConfig
 from gpustack.schemas.clusters import Cluster
@@ -325,7 +328,9 @@ async def get_pd_execution_config(
             message="The bound PD plan does not define the member's role"
         )
     engine = config.plan.roles[instance.role]
-    if engine.backend_family and worker_for_bound_engine(worker, engine) is None:
+    if (
+        engine.backend_family or operator_artifact_requires_worker_claim(engine.artifact)
+    ) and worker_for_bound_engine(worker, engine) is None:
         raise ConflictException(
             message="The assigned Worker does not support the planned engine family or image framework"
         )

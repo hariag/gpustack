@@ -74,6 +74,13 @@ def worker_matches_kv_conductor(model, worker: Worker) -> bool:
     return not configured or PD_CONFIGURED_KV_CONDUCTOR in features
 
 
+def operator_artifact_requires_worker_claim(artifact) -> bool:
+    return bool(artifact and any((
+        artifact.operator_receipt_digest, artifact.operator_config_digest,
+        artifact.operator_approval_digest, artifact.operator_valid_until,
+    )))
+
+
 def worker_for_bound_engine(
     worker: Worker, engine: PDResolvedRole, *, now: Optional[int] = None
 ) -> Optional[Worker]:
@@ -84,10 +91,7 @@ def worker_for_bound_engine(
     ):
         return None
     artifact = engine.artifact
-    if artifact and any((
-        artifact.operator_receipt_digest, artifact.operator_config_digest,
-        artifact.operator_approval_digest, artifact.operator_valid_until,
-    )):
+    if operator_artifact_requires_worker_claim(artifact):
         clock = int(time()) if now is None else now
         if (
             not worker_claims_approval(

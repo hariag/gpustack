@@ -1,5 +1,7 @@
 """Read the saved execution inputs for a Worker-assigned PD member."""
 
+from gpustack.scheduler.pd_artifact_platform import operator_artifact_requires_worker_claim
+
 from gpustack.client import ClientSet
 from gpustack.schemas.model_revisions import PDExecutionConfig
 from gpustack.schemas.models import ModelInstanceBase, ModelPublic, RoleNameEnum
@@ -186,4 +188,10 @@ def read_model_for_instance(
     if revision_id is None:
         return model
     config = clientset.model_instances.get_pd_execution_config(id=instance.id)
+    role = config.plan.roles.get(instance.role)
+    if role is not None and operator_artifact_requires_worker_claim(role.artifact):
+        # The stock backend must not reinterpret operator-scoped approval as a
+        # regular Runner image; only the independently checked Worker owner may
+        # consume this typed execution plan for protected launch.
+        raise ValueError("operator artifact requires the protected Worker publisher")
     return project_pd_execution_model(model, config)
