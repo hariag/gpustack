@@ -5903,3 +5903,41 @@ async def test_blocked_smg_recovery_preserves_engine_observation(
     )
     assert engine.state == ('failed' if observed_failure else 'running')
     assert s.instance.restart_count == 3
+
+
+def test_explicit_protected_publisher_claims_only_registered_plan(managed):
+    state = managed
+    local = _local_manifest(state)
+    plans = _managed_plans(local)
+    selected = plans[0].name
+    publisher = MagicMock()
+    publisher.claims.side_effect = lambda name: name == selected
+    state.serve._protected_registered_publisher = publisher
+    state.instance.distributed_servers.workloads = []
+
+    assert state.serve._start_managed_workloads(
+        state.instance.model_copy(deep=True), local, plans
+    )
+    publisher.publish.assert_called_once()
+    args, kwargs = publisher.publish.call_args
+    assert args[0] is state.serve
+    assert args[2].name == args[3].name == selected
+    assert kwargs == {"existing": []}
+    assert state.create.call_count == len(local) - 1
+
+
+def test_claimed_protected_failure_does_not_start_stock_plan(managed):
+    state = managed
+    local = _local_manifest(state)
+    plans = _managed_plans(local)
+    publisher = MagicMock()
+    publisher.claims.return_value = True
+    publisher.publish.side_effect = ValueError("profile rejected")
+    state.serve._protected_registered_publisher = publisher
+    state.instance.distributed_servers.workloads = []
+
+    assert not state.serve._start_managed_workloads(
+        state.instance.model_copy(deep=True), local, plans
+    )
+    publisher.publish.assert_called_once()
+    state.create.assert_not_called()
