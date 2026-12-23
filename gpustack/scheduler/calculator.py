@@ -46,6 +46,7 @@ from gpustack.utils.hub import (
     sum_weight_file_sizes,
 )
 from gpustack.utils.model_config import safe_pretrained_config_from_dict
+from gpustack.utils.path_security import PathSecurityError, resolve_safe_path
 from gpustack.utils import platform
 from gpustack.utils.diffusion import normalize_diffusers_model_index
 
@@ -538,10 +539,14 @@ class GGUFParserCommandMutableParameters:
             for value in unrecognized:
                 slogger.warning(f"Ignored an unsupported boolean flag value: {value}")
 
-            args_parsed = parser.parse_known_args(args=argv)
+            args_parsed, _ = parser.parse_known_args(args=argv)
+            # llama-server treats -1 as auto. Keep the estimate for an omitted
+            # flag because gguf-parser would fall back to a single sequence.
+            if args_parsed.parallel_size == -1:
+                args_parsed.parallel_size = None
             for attr_name in [attr.name for attr in dataclasses.fields(self.__class__)]:
                 try:
-                    attr_value = getattr(args_parsed[0], attr_name, None)
+                    attr_value = getattr(args_parsed, attr_name, None)
                     if attr_value is not None:
                         try:
                             setattr(self, attr_name, attr_value)
@@ -1498,7 +1503,23 @@ def calculate_diffusion_model_weight_size(path: str) -> int:
 
     # Scan each component directory
     for component_dir in component_dirs:
-        component_path = os.path.join(path, component_dir)
+        try:
+            component_path = str(
+                resolve_safe_path(
+                    component_dir,
+                    base_dir=path,
+                    reject_absolute_relative=True,
+                    reject_dotdot_segments=True,
+                    allow_base_itself=False,
+                )
+            )
+        except PathSecurityError:
+            logger.warning(
+                "Skipping invalid diffusion component path %r in %s",
+                component_dir,
+                path,
+            )
+            continue
 
         if not os.path.isdir(component_path):
             continue

@@ -17,7 +17,7 @@ of its own.
 import re
 from datetime import date
 from enum import Enum
-from typing import Any, ClassVar, Dict, List, Literal, Optional
+from typing import Annotated, Any, ClassVar, Dict, List, Literal, Optional
 
 from pydantic import (
     BaseModel,
@@ -145,12 +145,25 @@ class RecipeFeature(RecipeEnvironment):
     requires_hf_access: bool = False
 
 
+RecipeContributor = Annotated[
+    str,
+    Field(
+        max_length=39,
+        pattern=r"^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$",
+        description="GitHub login of the community contributor, without the @ prefix.",
+    ),
+]
+
+
 class RecipeOrigin(BaseModel):
     """Where a variant was taken from, for attribution and a link back."""
 
     # vllm-recipes, sgl-cookbook, or a catalog's own.
     source: str
     url: Optional[str] = None
+    # Community submissions can be published without a name or identifying link.
+    community: bool = False
+    contributor: Optional[RecipeContributor] = None
     # Only set when materializing an owned custom row.
     custom_recipe_id: Optional[int] = None
     revision: Optional[int] = None
@@ -352,6 +365,8 @@ class RecipeModel(BaseModel):
     """A checkpoint a recipe was written for."""
 
     repo_id: str
+    # Original weights of this quantization, never a fine-tuning ancestor.
+    base_repo_id: Optional[str] = None
     # A directory on the server or a worker holding it, read for its
     # ``config.json`` in place of the hub, which an offline cluster cannot
     # reach. Set on a custom recipe's checkpoint by an admin, and on one known
