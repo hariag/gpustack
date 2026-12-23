@@ -80,7 +80,7 @@ with client("admin") as admin, client(a_name) as owner, client(b_name) as member
     for _ in range(4):
         barrier = Barrier(2)
 
-        def edit(c, method, url, **kw):
+        def edit(c, method, url, *, barrier=barrier, **kw):
             barrier.wait(timeout=6)
             return c.request(method, url, **kw).status_code
 
