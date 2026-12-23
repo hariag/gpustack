@@ -228,6 +228,9 @@
           "title": "Mode",
           "type": "string",
           "enum": [
+            "dynamo-nixl",
+            "dynamo-nixl-lmcache",
+            "dynamo-sglang-nixl",
             "sglang-mooncake",
             "sglang-nixl",
             "vllm-ascend-mooncake",
