@@ -75,13 +75,17 @@ import httpx
 import yaml
 from packaging.specifiers import SpecifierSet
 from PIL import Image, ImageOps
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, model_validator
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from gpustack.schemas.recipes import RecipeDocument  # noqa: E402
+from gpustack.schemas.recipes import (  # noqa: E402
+    RecipeContributor,
+    RecipeDocument,
+    RecipeOrigin,
+)
 from gpustack.server.sources.core import MAX_SOURCE_BYTES  # noqa: E402
 from gpustack.utils.recipes import (  # noqa: E402
     MAINTAINED_RECIPE_SOURCE as SOURCE_GPUSTACK,
@@ -89,6 +93,8 @@ from gpustack.utils.recipes import (  # noqa: E402
     declares_quantization,
     external_repos,
     model_fingerprint,
+    model_stem,
+    quantization_bases,
     quantization_key,
 )
 
@@ -412,6 +418,7 @@ class HubInfo:
     quantization_key: Optional[str] = None
     licenses: List[str] = field(default_factory=list)
     parameters: Optional[int] = None
+    base_repo_id: Optional[str] = None
 
 
 def fetch_hub_info(
@@ -437,6 +444,18 @@ def _hub_metadata(meta: Optional[dict]) -> HubInfo:
     if isinstance(meta, dict) and meta.get("createdAt"):
         info.created_at = datetime.date.fromisoformat(meta["createdAt"][:10])
     if isinstance(meta, dict):
+        # A plain base_model also describes fine-tunes. Only a declared
+        # quantization identifies the weights a catalog card can offer.
+        prefix = "base_model:quantized:"
+        bases = {
+            tag[len(prefix) :]
+            for tag in meta.get("tags") or []
+            if isinstance(tag, str)
+            and tag.startswith(prefix)
+            and re.fullmatch(REPO_PATTERN, tag[len(prefix) :])
+        }
+        if len(bases) == 1:
+            info.base_repo_id = bases.pop()
         license_ = (meta.get("cardData") or {}).get("license")
         info.licenses = [
             str(x)
@@ -1548,20 +1567,6 @@ SGLANG_HARDWARE = {
     "rtx5090": "rtx_5090",
 }
 
-# A checkpoint's quantization, as its repository name ends: what tells a
-# quantized checkpoint from the model it quantizes.
-_QUANTIZED_SUFFIX = re.compile(
-    r"-(?:quark-)?(?:nv|mx)?(?:fp8|fp4|int4|int8|bf16|fp16|awq|gptq|w4a16|w8a8)"
-    r"(?:-.*)?$",
-    re.IGNORECASE,
-)
-
-
-def model_stem(repo_id: str) -> str:
-    """A repository's model name without its quantization suffix, lower-cased:
-    ``nvidia/DeepSeek-V4-Flash-NVFP4`` as ``deepseek-v4-flash``."""
-    return _QUANTIZED_SUFFIX.sub("", repo_id.split("/")[-1]).lower()
-
 
 def js_string_map(source: str, name: str) -> Dict[str, str]:
     """The string entries of the object literal a config assigns to ``name``,
@@ -2535,6 +2540,8 @@ def import_recipes(  # noqa: C901
         ids = modelscope.resolve_all(repos)
         recipes = {key: with_modelscope_ids(r, ids) for key, r in recipes.items()}
 
+    attach_checkpoint_bases(recipes.values(), hub)
+
     sources = {SOURCE_VLLM: {"url": vllm_api, "refs": dict(sorted(vllm.refs.items()))}}
     if sglang:
         sources[SOURCE_SGLANG] = {
@@ -2578,6 +2585,19 @@ class MaintainedProfile(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
+    contributor: Optional[RecipeContributor] = None
+    issue: Optional[int] = Field(
+        default=None,
+        gt=0,
+        description=(
+            "Submission issue number in gpustack/gpustack. "
+            "Without contributor, show Community only."
+        ),
+    )
+    contribution_url: Optional[HttpUrl] = Field(
+        default=None,
+        description="Public link to the contribution, overriding the issue.",
+    )
     backend: Literal["vLLM", "SGLang"]
     backend_version: Optional[str] = Field(
         default=None,
@@ -2597,6 +2617,29 @@ class MaintainedProfile(BaseModel):
         default_factory=dict,
         description="Public environment settings without credentials.",
     )
+
+    @model_validator(mode="after")
+    def validate_credit(self) -> "MaintainedProfile":
+        url = self.contribution_url
+        if url and not self.contributor:
+            raise ValueError("a contribution link requires a contributor")
+        if url and (url.username or url.password):
+            raise ValueError("a contribution link cannot contain credentials")
+        return self
+
+    def origin(self) -> RecipeOrigin:
+        """Publish the reviewed link without adding attribution to launch settings."""
+        url = None
+        if self.contribution_url:
+            url = str(self.contribution_url)
+        elif self.issue and self.contributor:
+            url = f"https://github.com/gpustack/gpustack/issues/{self.issue}"
+        return RecipeOrigin(
+            source=SOURCE_GPUSTACK,
+            community=bool(self.issue or self.contributor),
+            contributor=self.contributor,
+            url=url,
+        )
 
     @model_validator(mode="after")
     def validate_launch(self) -> "MaintainedProfile":
@@ -2710,6 +2753,7 @@ class StandaloneModel(BaseModel):
     quantization_key: str = Field(min_length=1)
     licenses: List[str] = Field(default_factory=list)
     parameters: Optional[int] = Field(default=None, gt=0)
+    base_repo_id: Optional[str] = Field(default=None, pattern=REPO_PATTERN)
     modelscope_id: Optional[str] = Field(default=None, pattern=REPO_PATTERN)
     title: Optional[str] = Field(default=None, min_length=1)
     description: str = ""
@@ -2771,6 +2815,8 @@ class StandaloneModel(BaseModel):
             self.first_synced_at,
             self.icon or icons.get(_family_key(self.repo_id)) or icons.get(org.lower()),
         )
+        if self.base_repo_id:
+            recipe["models"][0]["base_repo_id"] = self.base_repo_id
         if self.source == "model_scope":
             recipe["home"] = f"{MODELSCOPE_ENDPOINT}/models/{self.repo_id}"
         elif self.modelscope_id:
@@ -3132,7 +3178,14 @@ def add_maintained(
                         **({"source": source} if source == "model_scope" else {}),
                         "quantization_key": model.get("quantization_key"),
                         **profile.model_dump(
-                            exclude={"hardware", "gpu_count"}, exclude_defaults=True
+                            exclude={
+                                "hardware",
+                                "gpu_count",
+                                "contributor",
+                                "issue",
+                                "contribution_url",
+                            },
+                            exclude_defaults=True,
                         ),
                         "hardware": entry,
                         **maintained_strategy(
@@ -3141,7 +3194,7 @@ def add_maintained(
                             profile.gpu_count,
                         ),
                         "verification": PROVIDED,
-                        "origin": {"source": SOURCE_GPUSTACK},
+                        "origin": profile.origin().model_dump(exclude_defaults=True),
                     }
                 )
     RecipeDocument.model_validate(document)
@@ -3154,7 +3207,34 @@ HEADER = """\
 """
 
 
+def attach_checkpoint_bases(
+    recipes: Iterable[Dict[str, Any]], hub: Optional[Dict[str, HubInfo]] = None
+) -> None:
+    """Record quantization lineage for offline builds and catalog matching."""
+    overrides = (
+        yaml.safe_load((IMPORT_CONFIG / "quantization-bases.yaml").read_text()) or {}
+    )
+    overrides = {repo.lower(): base for repo, base in overrides.items()}
+    for recipe in recipes:
+        models = recipe.get("models", [])
+        inferred = quantization_bases(
+            (model["repo_id"] for model in models), recipe.get("modelscope_ids", {})
+        )
+        for model in models:
+            repo = model["repo_id"]
+            info = (hub or {}).get(repo.lower())
+            base = (
+                overrides.get(repo.lower())
+                or (info and info.base_repo_id)
+                or model.get("base_repo_id")
+                or inferred.get(repo)
+            )
+            if base:
+                model["base_repo_id"] = base
+
+
 def write_document(document: Dict[str, Any], output: Path) -> None:
+    attach_checkpoint_bases(document.get("recipes", []))
     text = yaml.safe_dump(document, sort_keys=False, allow_unicode=True, width=100)
     # OTA serves these exact bytes. Keep the existing document if the server
     # would reject its replacement during refresh.
