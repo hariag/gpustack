@@ -235,7 +235,7 @@ async def main():
             assert opens == [False] and statuses == [RecoveryState.RELEASED]
             assert await state(org) == (0, 0, False, True)
     print(
-        f"REAL_POSTGRES_NATIVE_RECOVERY 16_races_all_exclusive=yes open_won={opened_won} cancel_won={16-opened_won} no_fake_usage=yes no_reopen=yes rollback_fence_restored=yes cross_utc_day_counter_unchanged=yes known_terminal_not_cancelled=yes",
+        f"REAL_POSTGRES_NATIVE_RECOVERY 16_races_all_exclusive=yes open_won={opened_won} cancel_won={16 - opened_won} no_fake_usage=yes no_reopen=yes rollback_fence_restored=yes cross_utc_day_counter_unchanged=yes known_terminal_not_cancelled=yes",
         flush=True,
     )
     await engine.dispose()
