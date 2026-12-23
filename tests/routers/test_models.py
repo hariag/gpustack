@@ -1703,6 +1703,87 @@ async def test_import_preserves_unchanged_legacy_backend_spelling(
 
 
 @pytest.mark.asyncio
+async def test_import_enabling_pd_canonicalizes_legacy_backends(engine, monkeypatch):
+    from gpustack.server.pd import plan_commit
+    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+
+    async def resolve(_session, deployment, **kwargs):
+        return resolve_pd_deployment(
+            deployment,
+            {"nvidia"},
+            {},
+            {},
+            router_platforms={"linux/amd64"},
+            stored=kwargs.get("stored"),
+        )
+
+    monkeypatch.setattr(models_route, "load_pd_deployment_resolution", resolve)
+    monkeypatch.setattr(plan_commit, "load_pd_deployment_resolution", resolve)
+    monkeypatch.setattr(
+        models_route, "prepare_pd_plan_probe", AsyncMock(return_value=None)
+    )
+
+    ctx = _ctx(DEFAULT_ORG_ID)
+    document = """
+- name: legacy
+  source: local_path
+  local_path: /model
+  replicas: 0
+  backend: vllm
+  image_name: example/engine:release
+  distributed_inference_across_workers: false
+  roles:
+  - name: prefill
+  - name: decode
+    backend: vllm
+    image_name: example/engine:release
+  - name: router
+  disaggregation: {mode: vllm-nixl, topology: pd}
+"""
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        await _seed(
+            session,
+            Cluster(id=1, name="c1", owner_principal_id=DEFAULT_ORG_ID),
+            Model(
+                name="legacy",
+                cluster_id=1,
+                owner_principal_id=DEFAULT_ORG_ID,
+                source=SourceEnum.LOCAL_PATH,
+                local_path="/model",
+                replicas=0,
+                backend="vllm",
+                distributed_inference_across_workers=False,
+                roles=[RoleSpec(name="decode", backend="vllm")],
+            ),
+        )
+        result = await _import(session, ctx, document, dry_run=True, versioned_pd=True)
+        (entry,) = result.entries
+        preview = entry.pd_preview
+        assert preview.can_commit
+        assert result.valid, entry.errors
+        assert entry.desired["backend"] == "vLLM"
+        assert entry.desired["roles"][1]["backend"] == "vLLM"
+
+        commit = {
+            **preview.commit_context.model_dump(),
+            "preview_token": preview.preview_token,
+        }
+        await _import(
+            session,
+            ctx,
+            document,
+            versioned_pd=True,
+            overwrite=["legacy"],
+            pd_plan_commits={"legacy": commit},
+        )
+        row = await Model.one_by_field(session, "name", "legacy")
+        assert row.backend == "vLLM"
+        assert row.roles[0].backend is None
+        assert row.roles[1].backend == "vLLM"
+        assert row.distributed_inference_across_workers is False
+
+
+@pytest.mark.asyncio
 async def test_import_round_trips_an_export(engine, no_gpu_lookup):
     ctx = _ctx(DEFAULT_ORG_ID)
     async with AsyncSession(engine, expire_on_commit=False) as session:
@@ -2433,6 +2514,55 @@ async def test_import_stamps_the_callers_org_and_refuses_foreign_clusters(
             )
         )
         assert list(granted.all()) == [CUSTOM_ORG_ID]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", ["backend", "roles"])
+@pytest.mark.parametrize("change_parameters", [False, True])
+async def test_rollback_restores_the_previewed_backend_spelling(
+    engine, field, change_parameters
+):
+    from gpustack.routes.model_revisions import preview_model_rollback, rollback_model
+    from gpustack.schemas.deployment_document import deployment_config_view
+    from gpustack.schemas.model_revisions import ModelRollbackRequest
+    from gpustack.server.model_revisions import append_revision, deployment_spec
+
+    ctx = _ctx(DEFAULT_ORG_ID, accessible_cluster_ids={1})
+    model = _model_row(
+        "legacy",
+        backend="vllm" if field == "backend" else "vLLM",
+        roles=[RoleSpec(name="decode", backend="vllm")] if field == "roles" else None,
+        replicas=0,
+        distributed_inference_across_workers=False,
+        backend_parameters=["--tp", "2"],
+    )
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        await _seed(
+            session, Cluster(id=1, name="c1", owner_principal_id=DEFAULT_ORG_ID), model
+        )
+        target = await append_revision(session, model, 1)
+        model.backend = "vLLM"
+        if model.roles:
+            model.roles = [RoleSpec(name="decode", backend="vLLM")]
+        if change_parameters:
+            model.backend_parameters = ["--tp", "1"]
+        await append_revision(session, model, 2)
+        await session.commit()
+
+        request = ModelRollbackRequest(target_revision=1)
+        preview = await preview_model_rollback(session, ctx, model.id, request)
+        assert preview.changed
+        assert field in {change.field for change in preview.changes}
+        assert preview.desired == deployment_config_view(target.spec)
+        await rollback_model(session, ctx, model.id, request)
+
+    async with AsyncSession(engine) as session:
+        restored = await session.get(Model, model.id)
+        assert deployment_spec(restored) == target.spec
+        statement = select(ModelRevision).order_by(ModelRevision.revision)
+        revisions = (await session.exec(statement)).all()
+        assert [revision.revision for revision in revisions] == [1, 2, 3]
+        assert revisions[-1].spec == revisions[0].spec == target.spec
 
 
 @pytest.mark.asyncio
