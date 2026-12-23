@@ -881,7 +881,9 @@ class ModelRouteService:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def _route_by_request_name(self, name: str) -> Optional[ModelRoute]:
+    async def _route_by_request_name(
+        self, name: str, *, require_live_unique: bool = False
+    ) -> Optional[ModelRoute]:
         """Resolve a request model name to the route it addresses.
 
         Names follow ``effective_route_name``, the scheme the gateway's
@@ -894,6 +896,22 @@ class ModelRouteService:
         resolves. A same-named route of any other Org never answers for the
         name.
         """
+
+        async def lookup(route_name: str, owner_id: int) -> Optional[ModelRoute]:
+            if not require_live_unique:
+                return await ModelRoute.one_by_fields(
+                    self.session,
+                    {"name": route_name, "owner_principal_id": owner_id},
+                )
+            result = await self.session.exec(
+                select(ModelRoute).where(
+                    ModelRoute.name == route_name,
+                    ModelRoute.owner_principal_id == owner_id,
+                    ModelRoute.deleted_at.is_(None),
+                )
+            )
+            return result.one_or_none()
+
         owner_name, _, route_name = name.partition("/")
         if route_name:
             # Route owners are always ORG principals — USER / SYSTEM / GROUP
@@ -909,14 +927,12 @@ class ModelRouteService:
                 )
             ).first()
             if owner is not None:
-                return await ModelRoute.one_by_fields(
-                    self.session,
-                    {"name": route_name, "owner_principal_id": owner.id},
-                )
-        return await ModelRoute.one_by_fields(
-            self.session,
-            {"name": name, "owner_principal_id": platform_principal_id()},
-        )
+                return await lookup(route_name, owner.id)
+        return await lookup(name, platform_principal_id())
+
+    async def resolve_request_route_fresh(self, name: str) -> Optional[ModelRoute]:
+        """Use native naming with an uncached, unambiguous live row."""
+        return await self._route_by_request_name(name, require_live_unique=True)
 
     @locked_cached()
     async def get_live_target_model_ids(self, route_id: int) -> List[Optional[int]]:

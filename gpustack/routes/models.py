@@ -67,10 +67,7 @@ from gpustack.monitoring.time_range import (
     collect_monitoring_capabilities,
     monitoring_interval,
 )
-from gpustack.schemas.inference_backend import (
-    is_built_in_backend,
-    is_custom_backend,
-)
+from gpustack.schemas.inference_backend import is_custom_backend
 from gpustack.schemas.models import (
     CategoryEnum,
     ModelInstance,
@@ -142,6 +139,7 @@ from gpustack.schemas.models import (
     apply_decision_image_input_meta,
     Model,
     ModelCreate,
+    ModelCreateDraft,
     ModelSpecBase,
     ModelUpdate,
     ModelPublic,
@@ -2106,7 +2104,7 @@ class SpanningPreview(BaseModel):
 
 @router.post("/spanning-roles", response_model=SpanningPreview)
 async def preview_spanning_roles(
-    session: SessionDep, ctx: TenantContextDep, model_in: ModelCreate
+    session: SessionDep, ctx: TenantContextDep, model_in: ModelCreateDraft
 ):
     """Answer «will a member of this have to occupy more than one machine».
 
@@ -2934,6 +2932,11 @@ async def _prepare_import_pd_plan(
         return None
     if request.versioned_pd and request.dry_run:
         resolution_input = canonicalize_model_backend_names(deployment)
+        if stored is not None:
+            # Overwrites replace omitted document fields with their defaults.
+            # Mark them on a copy so PD validation cannot inherit stored values.
+            resolution_input = resolution_input.model_copy()
+            resolution_input.model_fields_set.update(OVERWRITABLE_FIELDS)
         resolve_options = {"stored": stored} if stored is not None else {}
         resolution = await load_pd_deployment_resolution(
             session,
@@ -3049,6 +3052,7 @@ async def _plan_import(
             raw_role_backends=entry.raw_role_backends,
             stored=existing,
         )
+        _canonicalize_new_pd_inheritance(existing, model_in, partial=False)
 
         # Before the snapshot, so an adjusted count shows up in the diff and
         # is what gets written -- the preview and the write read the same
@@ -3520,7 +3524,12 @@ _ENGINE_COMMAND_FIELDS = (
 )
 
 
-def _engine_command_changed(before: Dict[str, Any], model_in: ModelUpdate) -> bool:
+def _engine_command_changed(
+    before: Dict[str, Any],
+    model_in: ModelUpdate,
+    *,
+    preserve_backend_names: bool = False,
+) -> bool:
     """Whether the edit changes what an engine of the deployment is started
     with, at the top level or in any role.
 
@@ -3541,10 +3550,7 @@ def _engine_command_changed(before: Dict[str, Any], model_in: ModelUpdate) -> bo
             continue
         old, new = before.get(field), getattr(model_in, field)
         if field == "backend":
-            # Match what the write persists: canonicalize a changed incoming
-            # spelling, but keep the stored legacy spelling when the request
-            # only echoes it back unchanged.
-            if old != new:
+            if old != new and not preserve_backend_names:
                 new = canonical_builtin_backend_name(new)
         else:
             old, new = old or None, new or None
@@ -3558,7 +3564,7 @@ def _engine_command_changed(before: Dict[str, Any], model_in: ModelUpdate) -> bo
         for field in _ENGINE_COMMAND_FIELDS:
             old, new = prior.get(field), getattr(role, field, None)
             if field == "backend":
-                if old != new:
+                if old != new and not preserve_backend_names:
                     new = canonical_builtin_backend_name(new)
             elif field != "backend_parameters":
                 old, new = old or None, new or None
@@ -3600,29 +3606,25 @@ async def save_model_update(
         )
         latest = None if is_system else await ensure_baseline(session, model)
         before = deployment_spec(model) if latest is not None else None
-        if (
-            before is not None
-            and "request_priority_mode" in model_in.model_fields_set
-            and before.get("request_priority_mode")
-            != model_in.request_priority_mode.value
-        ):
-            # The mode reaches the engine's command. An instance started
-            # under the old mode and a gateway translating under the new one
-            # disagree in a way that fails requests -- vLLM refuses a priority
-            # it was not started for -- so the change restarts, rather than
-            # leaving the gateway ahead of the members until each is retired.
-            restart = True
-        if (
-            before is not None
-            and before.get("request_priority_mode") != RequestPriorityModeEnum.OFF.value
-            and _engine_command_changed(before, model_in)
-        ):
-            # The same disagreement, from the other side: with the mode on, an
-            # edit to the engine's command may turn priority scheduling on or
-            # off while the gateway begins translating from the saved words.
-            # A disaggregated deployment is entered through its router, so
-            # each role's own words start its own engine and count too.
-            restart = True
+        # A rollback replays the saved spelling. Worker dispatch uses that
+        # exact name, so restart detection and persistence must agree on it.
+        preserve_backend_names = rollback_revision is not None
+        if before is not None:
+            # Keep the gateway's priority translation in sync with the running
+            # engines. A mode change or a new command while priority is on can
+            # otherwise send a priority to an engine that will refuse it.
+            mode = before.get("request_priority_mode")
+            mode_changed = (
+                "request_priority_mode" in model_in.model_fields_set
+                and mode != model_in.request_priority_mode.value
+            )
+            command_changed = (
+                mode != RequestPriorityModeEnum.OFF.value
+                and _engine_command_changed(
+                    before, model_in, preserve_backend_names=preserve_backend_names
+                )
+            )
+            restart = restart or mode_changed or command_changed
         stopped = model.replicas == 0
         disables_pd = _disables_pd(model, model_in)
         effective_plan = (
@@ -3643,6 +3645,8 @@ async def save_model_update(
         runtime_options = (
             {"plan_verified": True, "pd_plan": effective_plan} if planned else {}
         )
+        if preserve_backend_names:
+            runtime_options["preserve_backend_names"] = True
         await _apply_model_update(session, ctx, model, model_in, **runtime_options)
         saved = None
         if latest is not None:
@@ -4035,13 +4039,9 @@ async def _confirm_pd_model_update(
     if effective.distributed_inference_across_workers is None:
         from gpustack.utils.inference_backend import resolve_backend_family_name
 
-        backend = get_backend(effective)
-        family = (
-            canonical_builtin_backend_name(backend)
-            if is_built_in_backend(backend)
-            else await resolve_backend_family_name(
-                session, backend, model.owner_principal_id, cached=False
-            )
+        backend = canonical_builtin_backend_name(get_backend(effective))
+        family = await resolve_backend_family_name(
+            session, backend, model.owner_principal_id, cached=False
         )
         _default_distributed_inference(model_in, effective, family, model)
     confirm_options = {"probe": pd_probe} if pd_probe is not None else {}
@@ -4114,14 +4114,54 @@ def _validate_scaling_schedule_update(model_in: ModelUpdate, stored: Model) -> N
         raise BadRequestException(message=str(e))
 
 
-def _canonicalize_pd_enabling_backends(
-    model: Model, model_in: ModelUpdate, fields_set: set[str]
+def _canonicalize_new_pd_inheritance(
+    model: Optional[Model], model_in: ModelSpecBase, *, partial: bool
 ) -> bool:
+    """Use the preview's engine spelling when a PD role drops its override."""
+    if model is None or model.disaggregation is None:
+        return False
+    # An import replaces the spec. Only a sparse update inherits omitted fields.
+    if not partial and (model_in.backend is None or model_in.disaggregation is None):
+        return False
+    fields = model_in.model_fields_set
     if (
-        model.disaggregation is not None
-        or "disaggregation" not in fields_set
-        or model_in.disaggregation is None
+        ("disaggregation" in fields and model_in.disaggregation is None)
+        or "roles" not in fields
+        or ("backend" in fields and model_in.backend != model.backend)
     ):
+        return False
+    backend = canonical_builtin_backend_name(model.backend)
+    if backend == model.backend:
+        return False
+    overrides = {
+        role.name
+        for role in model.roles or []
+        if role.backend is not None
+        and role.name not in (RoleNameEnum.ROUTER, RoleNameEnum.KV_CONDUCTOR)
+    }
+    if not any(
+        role.name in overrides and role.backend is None for role in model_in.roles or []
+    ):
+        return False
+    model_in.backend = backend
+    return True
+
+
+def _canonicalize_update_backends(model: Model, model_in: ModelUpdate) -> bool:
+    """Report whether PD normalization alone rewrote the deployment backend."""
+    fields_set = model_in.model_fields_set
+    if "backend" in fields_set and model_in.backend != model.backend:
+        if not (model_in.backend or "").strip():
+            raise BadRequestException(
+                message="The deployment backend cannot be cleared."
+            )
+        model_in.backend = canonical_builtin_backend_name(model_in.backend)
+    if "roles" in fields_set:
+        model_in.roles = canonicalize_changed_role_backends(model_in.roles, model.roles)
+
+    if model.disaggregation is not None:
+        return _canonicalize_new_pd_inheritance(model, model_in, partial=True)
+    if "disaggregation" not in fields_set or model_in.disaggregation is None:
         return False
     caller_set_backend = "backend" in fields_set
     source_backend = model_in.backend if caller_set_backend else model.backend
@@ -4167,6 +4207,7 @@ async def _apply_model_update(
     model: Model,
     model_in: ModelUpdate,
     *,
+    preserve_backend_names: bool = False,
     plan_verified: bool = False,
     pd_plan: Optional[object] = None,
 ) -> Model:
@@ -4186,12 +4227,8 @@ async def _apply_model_update(
     # against its replacement settings, while preserving fields explicitly
     # supplied in the request.
     fields_set = model_in.model_fields_set
-    if "backend" in fields_set and model_in.backend != model.backend:
-        model_in.backend = canonical_builtin_backend_name(model_in.backend)
-    if "roles" in fields_set:
-        model_in.roles = canonicalize_changed_role_backends(model_in.roles, model.roles)
-    canonicalized_pd_backend = _canonicalize_pd_enabling_backends(
-        model, model_in, fields_set
+    canonicalized_pd_backend = (
+        not preserve_backend_names and _canonicalize_update_backends(model, model_in)
     )
     backend_switched = (
         "backend" in fields_set

@@ -32,7 +32,7 @@ from gpustack.http_proxy.load_balancer import LoadBalancer
 from gpustack.observability.tracing import current_inference_span, set_span_error
 from gpustack.routes.model_common import build_category_conditions
 from gpustack.schemas.images import IMAGE_GENERATION_ENDPOINTS, ImageRequestParams
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
+from gpustack.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
 from gpustack.schemas.models import Model, servable_instances
 from gpustack.server.cache import delete_cache_by_key
 from gpustack.utils.model_instance_workers import (
@@ -46,6 +46,7 @@ from gpustack.schemas.model_routes import (
     effective_route_name,
 )
 from gpustack.schemas.principals import Principal, platform_principal_id
+from gpustack.schemas.users import User
 from gpustack.schemas.workers import Worker
 from gpustack.routes.model_routes import (
     _model_route_grant_conditions,
@@ -129,11 +130,26 @@ load_balancer = LoadBalancer()
 # stays on the generic model proxy.
 _server_managed_elsewhere = {"/rerank", "/videos"}
 
+# vLLM serves these at the worker root rather than under /v1. The gateway
+# strips the version for both spellings; the direct worker proxy must do the
+# same when it rebuilds the upstream path.
+_root_model_endpoints = {
+    prefix.lstrip("/")
+    for route_prefix in openai_model_prefixes
+    if route_prefix.strip_version
+    for prefix in route_prefix.prefixes
+}
+
 
 def get_api_router() -> APIRouter:
     """Full OpenAI-compatible endpoint set, mounted at /v1."""
     router = APIRouter()
     router.add_api_route("/models", list_models, methods=["GET"])
+    # Must come before the next route, which would match "/models/" with an empty id.
+    router.add_api_route(
+        "/models/", list_models, methods=["GET"], include_in_schema=False
+    )
+    router.add_api_route("/models/{model:path}", retrieve_model, methods=["GET"])
     for rp in openai_model_prefixes:
         for endpoint in rp.prefixes:
             if endpoint in _server_managed_elsewhere:
@@ -206,6 +222,21 @@ async def list_models(
         allowed_names = set(api_key.allowed_model_names)
         models = [model for model in models if model.id in allowed_names]
     return SyncPage[OAIModel](data=models, object="list")
+
+
+async def retrieve_model(
+    model: str,
+    request: Request,
+    user: CurrentUserDep,
+    session: SessionDep,
+    ctx: TenantContextDep,
+) -> OAIModel:
+    # Reads from list_models to apply the same access rules.
+    page = await list_models(request, user, session, ctx, categories=[], with_meta=None)
+    for oai_model in page.data:
+        if oai_model.id == model:
+            return oai_model
+    raise NotFoundException(message="Model not found", is_openai_exception=True)
 
 
 def _route_to_oai_model(
@@ -292,6 +323,40 @@ async def _attribute_unavailable_route(
         span.set_attribute("gpustack.model_id", model_ids[0])
 
 
+async def _claim_workspace_review_identity(
+    request: Request,
+    user: User,
+    session: AsyncSession,
+    model_name: str,
+    endpoint: str,
+):
+    review_policy = getattr(request.app.state, "native_workspace_review_policy", None)
+    if (
+        review_policy is not None
+        and request.app.state.server_config.gateway_mode == GatewayModeEnum.disabled
+        and not getattr(request.state, "internal_inference", False)
+    ):
+        # Default absent. A dedicated lab may opt in only with the gateway
+        # disabled. Never hand an enrolled decision back to old name/target
+        # routing, which would redo the lookup and discard the binding.
+        from gpustack.api.workspace_route_identity import (
+            resolve_native_workspace_route_identity,
+        )
+
+        identity = await resolve_native_workspace_route_identity(
+            request=request,
+            user=user,
+            route_name=model_name,
+            endpoint=endpoint,
+            session=session,
+            policy=review_policy,
+        )
+        if identity is not None:
+            request.state.native_workspace_route_identity = identity
+            return identity
+    return None
+
+
 async def proxy_request_by_model(
     request: Request,
     user: CurrentUserDep,
@@ -304,10 +369,49 @@ async def proxy_request_by_model(
     after the initial lookups, preventing long-lived streaming inference
     responses from holding a database connection.
     """
-    endpoint = re.sub(r"^.*/(?:v1|v1-openai)/", "", request.url.path)
+    endpoint = re.sub(r"^.*/(?:v1|v1-openai)/", "", request.url.path).lstrip("/")
     model_name, stream, body_json, form_data = await parse_request_body(request)
     await _capture_image_request_params(request, endpoint, body_json)
 
+    if getattr(request.app.state, "native_workspace_review_policy", None) is not None:
+        async with async_session() as session:
+            identity = await _claim_workspace_review_identity(
+                request, user, session, model_name, endpoint
+            )
+        if identity is not None:
+            from gpustack.server.workspace_native_execution import (
+                NativeWorkspaceExecution,
+            )
+
+            executor = getattr(request.app.state, "native_workspace_execution", None)
+            if type(executor) is not NativeWorkspaceExecution:
+                raise ServiceUnavailableException(
+                    message="Workspace review worker is not available",
+                    is_openai_exception=True,
+                )
+            from gpustack.api.workspace_usage_commit import note_native_usage_commit
+
+            response, detail_id = await executor.execute(
+                identity, body_json, stream=stream
+            )
+            note_native_usage_commit(request, identity, detail_id, response.body)
+            return response
+
+    return await _proxy_standard_request(
+        request, user, endpoint, model_name, stream, body_json, form_data
+    )
+
+
+async def _proxy_standard_request(
+    request: Request,
+    user: User,
+    endpoint: str,
+    model_name: str,
+    stream: bool,
+    body_json,
+    form_data,
+):
+    """Keep the stock proxy separate from the enrolled workspace pathway."""
     async with async_session() as session:
         # The per-user access list is a USER question, and one caller is not a
         # user: the benchmark proxy is entered with a worker token, by a load
@@ -406,7 +510,7 @@ async def proxy_request_by_model(
             else f"{model_instance_prefix(instance)}.static"
         ),
     }
-    path = f"v1/{endpoint}"
+    path = endpoint if endpoint in _root_model_endpoints else f"v1/{endpoint}"
     logger.debug(
         "Proxying instance %s to Worker %s at %s:%s",
         instance.id,

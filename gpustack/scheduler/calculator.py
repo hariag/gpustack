@@ -46,6 +46,7 @@ from gpustack.utils.hub import (
     sum_weight_file_sizes,
 )
 from gpustack.utils.model_config import safe_pretrained_config_from_dict
+from gpustack.utils.path_security import PathSecurityError, resolve_safe_path
 from gpustack.utils import platform
 from gpustack.utils.diffusion import normalize_diffusers_model_index
 
@@ -216,7 +217,26 @@ def _gguf_parser_env(model: Model) -> dict:
     return env
 
 
+def _parse_draft_gpu_layers(value: str) -> int:
+    if value == "auto":
+        return -1
+    if value == "all":
+        return -2
+    return int(value)
+
+
 class NoExitArgumentParser(argparse.ArgumentParser):
+    def _get_option_tuples(self, option_string):
+        # Exact options have already matched. An unknown flag such as -cb is
+        # a separate llama.cpp option, not a context size attached to -c.
+        if (
+            option_string.startswith(("-c", "-b"))
+            and len(option_string) > 2
+            and option_string[2].isalpha()
+        ):
+            return []
+        return super()._get_option_tuples(option_string)
+
     def error(self, message):
         raise argparse.ArgumentError(None, message)
 
@@ -225,6 +245,16 @@ class NoExitArgumentParser(argparse.ArgumentParser):
             raise argparse.ArgumentError(None, message or "Unknown error")
         # Ignore exit with status 0 (e.g., --help, --version)
         return
+
+
+def _gguf_parameter_tokens(parameters: Optional[List[str]]) -> List[str]:
+    """Match llama.cpp's long option spelling without changing argument values."""
+    tokens = flatten_to_argv(parameters)
+    for index, token in enumerate(tokens):
+        if token.startswith("--"):
+            key, sep, value = token.partition("=")
+            tokens[index] = key.replace("_", "-") + sep + value
+    return tokens
 
 
 # llama.cpp takes a value for these boolean flags, e.g. "--flash-attn on|off|auto".
@@ -346,6 +376,7 @@ class GGUFParserCommandMutableParameters:
             type=int,
             required=False,
         )
+        parser.add_argument("--kv-unified-per-slot", type=int, default=0)
         parser.add_argument(
             "--rope-freq-base",
             type=float,
@@ -380,8 +411,9 @@ class GGUFParserCommandMutableParameters:
         parser.add_argument(
             "--gpu-layers-draft",
             "--n-gpu-layers-draft",
+            "--spec-draft-ngl",
             "-ngld",
-            type=int,
+            type=_parse_draft_gpu_layers,
             required=False,
         )
         parser.add_argument(
@@ -395,6 +427,13 @@ class GGUFParserCommandMutableParameters:
             "-nkvo",
             action='store_true',
             required=False,
+        )
+        parser.add_argument(
+            "--kv-offload",
+            "-kvo",
+            dest="no_kv_offload",
+            action='store_false',
+            default=False,
         )
         parser.add_argument(
             "--split-mode",
@@ -533,15 +572,19 @@ class GGUFParserCommandMutableParameters:
             # into the flag spelling, so that the parser reads what the user
             # asked for.
             argv, unrecognized = rewrite_value_bool_flags(
-                flatten_to_argv(args), VALUE_TAKING_BOOL_FLAGS
+                _gguf_parameter_tokens(args), VALUE_TAKING_BOOL_FLAGS
             )
             for value in unrecognized:
                 slogger.warning(f"Ignored an unsupported boolean flag value: {value}")
 
-            args_parsed = parser.parse_known_args(args=argv)
+            args_parsed, _ = parser.parse_known_args(args=argv)
+            # llama-server resolves negative parallel counts to the default
+            # before sizing the shared context pool.
+            if args_parsed.parallel_size is not None and args_parsed.parallel_size < 0:
+                args_parsed.parallel_size = None
             for attr_name in [attr.name for attr in dataclasses.fields(self.__class__)]:
                 try:
-                    attr_value = getattr(args_parsed[0], attr_name, None)
+                    attr_value = getattr(args_parsed, attr_name, None)
                     if attr_value is not None:
                         try:
                             setattr(self, attr_name, attr_value)
@@ -553,6 +596,18 @@ class GGUFParserCommandMutableParameters:
                     # If reach here, that means the field is an internal property,
                     # which would not register in the argument parser.
                     pass
+
+            # llama-server sizes the shared pool only when -c is absent.
+            # An explicit -c 0 requests the model's full context.
+            if args_parsed.ctx_size is None and args_parsed.kv_unified_per_slot > 0:
+                self.ctx_size = self.parallel_size * args_parsed.kv_unified_per_slot
+
+            # llama.cpp uses the logical batch (default 2048) for -ub 0,
+            # while gguf-parser ignores zero and defaults to 512.
+            if self.ubatch_size == 0:
+                self.ubatch_size = (
+                    self.batch_size if self.batch_size is not None else 2048
+                )
         except Exception as e:
             slogger.warning(f"Failed to parse mutable parameters: {e}")
 
@@ -1498,7 +1553,23 @@ def calculate_diffusion_model_weight_size(path: str) -> int:
 
     # Scan each component directory
     for component_dir in component_dirs:
-        component_path = os.path.join(path, component_dir)
+        try:
+            component_path = str(
+                resolve_safe_path(
+                    component_dir,
+                    base_dir=path,
+                    reject_absolute_relative=True,
+                    reject_dotdot_segments=True,
+                    allow_base_itself=False,
+                )
+            )
+        except PathSecurityError:
+            logger.warning(
+                "Skipping invalid diffusion component path %r in %s",
+                component_dir,
+                path,
+            )
+            continue
 
         if not os.path.isdir(component_path):
             continue

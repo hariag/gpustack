@@ -11,6 +11,7 @@ import logging
 import time
 from typing import Optional, Dict, List, Set, Tuple, Callable, Coroutine, Any, TypeAlias
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
 from .patricia_trie import CIDRRegistry
 from fastapi import WebSocket, Depends, APIRouter
@@ -50,6 +51,15 @@ WSCallback: TypeAlias = Callable[
     [Optional['ServerInfo'], Optional['RegisteredClientInfo']],
     Coroutine[Any, Any, None],
 ]
+
+
+@dataclass(frozen=True)
+class LocalClientConnection:
+    """Registration snapshot for strict local routing; never a peer or CIDR match."""
+
+    client_id: uuid.UUID
+    generation: int
+    manager: ConnectionManager
 
 
 # ==================== Helper Functions ====================
@@ -258,6 +268,25 @@ class MessageServerHandler:
                 entry[1] -= 1
                 if entry[1] == 0 and self._client_update_locks.get(client_id) is entry:
                     del self._client_update_locks[client_id]
+
+    async def local_client_connection(
+        self, client_id: uuid.UUID
+    ) -> Optional[LocalClientConnection]:
+        """Take the manager and generation under the same lock as registration."""
+        async with self._client_update_section(client_id):
+            manager = self.connection_managers.get(client_id)
+            generation = self._client_generations.get(client_id)
+            task = self._client_receive_tasks.get(client_id)
+            if (
+                manager is None
+                or manager.websocket is None
+                or generation is None
+                or task is None
+                or task.done()
+                or task.cancelling()
+            ):
+                return None
+            return LocalClientConnection(client_id, generation, manager)
 
     async def _get_next_generation(self, client_id: uuid.UUID) -> int:
         """Get the next generation number for a client (thread-safe)."""
