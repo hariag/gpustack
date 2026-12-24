@@ -1,0 +1,10 @@
+# Local-only candidate. Resolve BASE_IMAGE to an already inspected,
+# immutable local parent before building; do not publish this as a registry
+# manifest or promote it without the existing artifact review.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+RUN test -z "$(getent passwd 1000)" && test -z "$(getent group 1000)" \
+    && groupadd --gid 1000 gpustack-role \
+    && useradd --uid 1000 --gid 1000 --home-dir /tmp --no-create-home --shell /usr/sbin/nologin gpustack-role \
+    && getent passwd 1000 && getent group 1000
+LABEL org.gpustack.experimental.bw150.nss=uid1000
