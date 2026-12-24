@@ -1,0 +1,136 @@
+# BW150 same-host staged Worker: isolated acceptance and release gates
+
+This is the **DLRouter / DLSlime host-staged TCP compatibility profile**, not
+native Hygon DLInfer, native LMCache, RDMA, GPU-direct or a publicly deployable
+GPUStack model. Do not use it to enable production or general-purpose PD.
+
+## Scope and prerequisites
+
+- Standalone non-root GPUStack Server and Worker, fresh disposable database and
+  private loopback-only network namespace; no public listeners or production
+  database. Keep the normal cluster Docker daemon and workloads unchanged.
+- Two distinct Hygon BW150 DTK devices, authenticated fresh inventory with
+  worker ID/UUID, current server generation and sequence, physical UUID and PCI
+  identity, and enough physical VRAM for the reviewed role minimums.
+- GPUStack tracked checkout at an exact reviewed commit. A source checkout is
+  not a built distribution: build the generated UI and obtain the exact
+  prerequisite tool binaries required by that revision before going offline.
+  Do not copy an old Python source overlay to make a checkout runnable.
+- Separately reviewed local runtime image (non-root UID/GID are present in NSS,
+  no extra capabilities), explicit CDI devices per role, read-only reviewed
+  model and role/sidecar/plugin/material inputs. Local image config digest is
+  NOT an OCI registry manifest, even if the image has a manifest label.
+
+## Operator approval and staging
+
+The profile is `deeplink-bw150-local-staged-lab`, transport
+`dlslime-staged-host`. Both roles share the reviewed base image and identical
+model/tokenizer/KV contract. Public create/update/draft admission remains
+closed; do not bypass the regular API on a production database.
+
+For a disposable test, use the isolated fixture to seed only desired-state
+PENDING instances after the genuine Worker registers and installs the reviewed
+runtime owner. Do not seed placement, sealed reservation, ports, active proof
+or RUNNING states. Let the normal scheduler and Worker perform those steps.
+
+The Server operator sets:
+- `GPUSTACK_DEEPLINK_BW150_STAGED_ISOLATED_ENABLE=1`
+- `GPUSTACK_DEEPLINK_BW150_STAGED_REVIEW_POLICY_FILE` to a reviewed private
+  JSON policy file (array of `BW150ReviewedStagedPolicy` entries).
+
+Each policy has the exact current worker ID, UUID and server generation,
+physical minimum VRAM for both roles, and a `BW150StagedRuntimeArtifact`
+containing transport, profile digest, reviewed upstream base manifest,
+actual image config digest, role program digest, staged plugin manifest
+digest, sidecar program digest, input tree digest, and model-tree-v1 digest.
+The digest must match the real bytes; registry manifest provenance is an
+independent gate.
+
+The Worker operator sets the same isolated enable flag, plus:
+- `GPUSTACK_DEEPLINK_BW150_STAGED_ADAPTER_ROOT` to the canonical absolute
+  directory of the separately reviewed adapter.
+- `GPUSTACK_DEEPLINK_BW150_STAGED_ADAPTER_MANIFEST_SHA256` to the independently
+  reviewed SHA256 of its existing manifest bytes (including `sha256:`).
+
+The package contract is `adapter-manifest.json`, exact JSON object with
+`version: 1` and an `entries` mapping from relative POSIX names to SHA256
+digests. Include `gpustack_deeplink_staged_adapter.py` exporting
+`async install(worker)`. Pin every package file, including transitive
+local adapter sources and licenses, with no extra files or symlinks. The
+reviewing operator should hold the package immutable throughout the Worker
+lifetime; hashes alone are not code provenance or OS-level immutability.
+The source here provides the contract and authoritative Worker bootstrap,
+not distribution rights for a vendor-specific adapter or runtime image.
+
+The loader verifies file set, ownership, modes, canonical path, bounded
+sizes and the independently pinned hashes before executing the adapter entry.
+The Worker refuses embedded, root, non-loopback or non-isolated activation.
+The staged policy and native review are independent; do not use native
+LMCache artifact labels as staged approval.
+
+## Acceptance checklist
+
+1. Confirm true Server and Worker READY, authenticated device inventory and
+   installed isolated runtime owner, then enable only the exact reviewed policy.
+2. Wait normal scheduler placement (do not force instance state). Verify the
+   selected physical Prefill and Decode devices differ, both published ports
+   belong to the current attempt, and worker-assignment/proof reads use the
+   three specifically allowed authenticated GET endpoints.
+3. Observe actual private Docker workloads, not mocked launch plans. Confirm
+   both non-root preflights, role startup and both actual instances RUNNING.
+4. Require private Router model listing HTTP 200 and deterministic inference
+   through that Router. Compare output and token usage with standalone Decode;
+   collect before/after Decode source counters demonstrating transferred
+   external prompt KV, the minimal expected local compute and no local cache
+   hit. HTTP 200 alone is not PD evidence.
+5. Submit an intentionally out-of-profile request; require rejection
+   (no fallback/recompute), no Decode source-counter movement. Verify later
+   positive traffic if qualifying a repeated-request/recovery scenario.
+6. Delete the model using the authenticated API, verify matching workloads
+   and sidecars drain; terminate only disposable owned processes; verify
+   both physical cards idle and the normal Docker daemon unchanged.
+
+Archive exact Git revision and dependency versions, private manifest hashes,
+observed placement and state timeline, preflight and real inference receipts,
+negative counters, API deletion receipt and cleanup status. Keep credentials,
+private paths, host identifiers and raw secrets out of public commits.
+
+## Release gates not closed by this profile
+
+- Official Hygon BW150/gfx936 DLInfer package/recipe, compatible DTK/HIP/Python
+  ABI, documented native transport and supported role matrix, vendor-signed
+  or independently verified platform manifest/provenance and licensing.
+- Reproducible reviewed adapter/runtime distribution with immutable package
+  and OCI digest, full dependency/SBOM and security review.
+- Normal public model admission and lifecycle authorization under explicit
+  product review, restart/crash and stale-generation tests, concurrency,
+  multiple P/D pairs and multi-host transport evidence.
+- Cross-vendor and RDMA/GPU-direct results require separate hardware tests.
+  Never infer support from same-host CPU-staged TCP.
+
+Unit tests are useful but do not substitute for the above real-device receipt.
+
+## Isolated hardware receipt, 2026-12-24
+
+Exact tracked source commit `43dca656d6c7bc17a69ed7752508f64b51813f6d`,
+with generated ignored UI and exact offline tools (gguf-parser 0.32.0,
+fastfetch 2.25.0.1); operator-pinned private adapter manifest, not an
+upstream source overlay. The 1203 selected regression tests passed.
+
+On two BW150 devices, actual normal Scheduler placed Prefill and Decode on
+different physical devices; both true private Docker roles reached RUNNING
+with non-root CDI preflight. The Qwen3-0.6B check observed:
+
+| Check | Observed |
+| --- | --- |
+| Router model list | HTTP 200 |
+| Positive routed completion | HTTP 200; identical text to standalone Decode; 49 prompt / 2 completion tokens |
+| Decode source deltas | external KV +48, local compute +1, local cache hit +0 |
+| Out-of-profile request (50 prompt tokens) | HTTP 502; Decode counters unchanged |
+| Authenticated model deletion | HTTP 200 |
+| Scoped role cleanup | PASS; final exit 0; both cards idle |
+
+This receipt is limited to one same-host staged pair in an isolated
+experimental configuration. It neither qualifies native DLInfer nor
+authorizes public admission or a registry release. Full run evidence stays
+with the operator, rather than committing private logs or test credentials.
