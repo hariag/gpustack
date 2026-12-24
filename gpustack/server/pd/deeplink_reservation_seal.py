@@ -16,11 +16,13 @@ from gpustack.server.pd.deeplink_artifacts import (
 from gpustack.server.pd.deeplink_review_policy import get_bw150_review_policy
 from gpustack.server.pd.deeplink_scheduled_binding import (
     resolve_native_bw150_scheduled_pair,
+    resolve_staged_bw150_scheduled_pair,
 )
 
 logger = logging.getLogger(__name__)
 
 ADAPTER_NAMESPACE = "deeplink_bw150_reservation"
+STAGED_ADAPTER_NAMESPACE = "deeplink_bw150_staged_reservation"
 
 
 async def seal_native_bw150_placement(
@@ -66,6 +68,10 @@ async def seal_native_bw150_placement(
     # No silent replacement of a previous seal: recovery must retire the
     # old launch authority before a retry may create a new one.
     for row in members:
+        if STAGED_ADAPTER_NAMESPACE in (row.adapter_state or {}):
+            raise DeepLinkArtifactMismatch(
+                "staged reservation must be retired before native"
+            )
         old = (row.adapter_state or {}).get(ADAPTER_NAMESPACE)
         if old is not None and old != serialized:
             raise DeepLinkArtifactMismatch(
@@ -73,6 +79,58 @@ async def seal_native_bw150_placement(
             )
     for row in members:
         row.adapter_state = {**(row.adapter_state or {}), ADAPTER_NAMESPACE: serialized}
+    await session.flush()
+    return proof
+
+
+async def seal_staged_bw150_placement(
+    session, model: Model, placed: list[ModelInstance]
+):
+    """Prepare a separate seal; caller owns the atomic placement transaction.
+
+    This helper is intentionally not dispatched by the Scheduler until dedicated
+    staged Worker lifecycle activation is integrated. It never commits.
+    """
+    profile = getattr(
+        getattr(model, "disaggregation", None), "deeplink_staged_profile", None
+    )
+    if not isinstance(profile, DeepLinkBW150LocalStagedLab):
+        raise DeepLinkArtifactMismatch("staged reservation requires staged profile")
+    members = [row for row in placed if row.role in ("prefill", "decode")]
+    if (
+        len(members) != 2
+        or {r.role for r in members} != {"prefill", "decode"}
+        or members[0].worker_id is None
+        or members[0].worker_id != members[1].worker_id
+    ):
+        raise DeepLinkArtifactMismatch(
+            "staged reservation requires one same-host role pair"
+        )
+    ids = {row.role: row.id for row in members}
+    await session.flush()
+    proof = await resolve_staged_bw150_scheduled_pair(
+        session,
+        model_id=model.id,
+        worker_id=members[0].worker_id,
+        prefill_instance_id=ids["prefill"],
+        decode_instance_id=ids["decode"],
+    )
+    serialized = proof.model_dump(mode="json", exclude_none=True)
+    for row in members:
+        if ADAPTER_NAMESPACE in (row.adapter_state or {}):
+            raise DeepLinkArtifactMismatch(
+                "native reservation must be retired before staged"
+            )
+        old = (row.adapter_state or {}).get(STAGED_ADAPTER_NAMESPACE)
+        if old is not None and old != serialized:
+            raise DeepLinkArtifactMismatch(
+                "existing staged reservation must be retired"
+            )
+    for row in members:
+        row.adapter_state = {
+            **(row.adapter_state or {}),
+            STAGED_ADAPTER_NAMESPACE: serialized,
+        }
     await session.flush()
     return proof
 

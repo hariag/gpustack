@@ -3,11 +3,16 @@
 from pathlib import PurePosixPath
 
 from gpustack.api.exceptions import ConflictException
-from gpustack.schemas.deeplink import DeepLinkBW150LocalPD
+from gpustack.schemas.deeplink import DeepLinkBW150LocalPD, DeepLinkBW150LocalStagedLab
 from gpustack.schemas.deeplink_local_launch import (
     BW150RolePreparationV1,
     BW150RoleStart,
     BW150RoleStartV1,
+)
+from gpustack.schemas.deeplink_staged_host import (
+    BW150StagedRolePreparationV1,
+    BW150StagedRoleStartV1,
+    BW150StagedScheduledPair,
 )
 from gpustack.schemas.models import (
     Model,
@@ -19,16 +24,21 @@ from gpustack.server.pd.deeplink_artifacts import (
     DeepLinkArtifactMismatch,
     profile_digest,
 )
-from gpustack.server.pd.deeplink_native_binding import resolve_native_bw150_role_pair
+from gpustack.server.pd.deeplink_native_binding import (
+    resolve_native_bw150_role_pair,
+    resolve_staged_bw150_role_pair,
+)
 from gpustack.server.pd.deeplink_review_policy import get_bw150_review_policy
 from gpustack.server.pd.deeplink_role_start import (
     resolve_native_bw150_role_start,
     validate_native_bw150_role_placement,
+    validate_staged_bw150_role_placement,
+    resolve_staged_bw150_role_ports,
 )
 from gpustack.server.pd.runtime import load_pd_execution_model
 
 
-async def _current_execution(session, model, member):
+async def _current_execution(session, model, member, *, staged=False):
     if member.pd_revision_id is None:
         raise DeepLinkArtifactMismatch("missing native execution revision")
     try:
@@ -38,7 +48,10 @@ async def _current_execution(session, model, member):
     profile = getattr(execution.disaggregation, "deeplink_staged_profile", None)
     engines = [r for r in execution.roles or [] if r.name in ("prefill", "decode")]
     if (
-        not isinstance(profile, DeepLinkBW150LocalPD)
+        not isinstance(
+            profile, DeepLinkBW150LocalStagedLab if staged else DeepLinkBW150LocalPD
+        )
+        or (staged and str(getattr(execution.disaggregation, "mode", None)) != "custom")
         or len(engines) != 2
         or {r.name for r in engines} != {"prefill", "decode"}
         or any(r.replicas != 1 for r in engines)
@@ -59,7 +72,7 @@ def _current_index(row, minimum):
     return index
 
 
-async def _read_role_placement(
+async def _read_role_context(
     session,
     *,
     worker_id: int,
@@ -99,6 +112,12 @@ async def _read_role_placement(
     model = await Model.one_by_id(session, member.model_id, refresh=True)
     if model is None or model.deleted_at is not None:
         raise DeepLinkArtifactMismatch("native model unavailable")
+    return model, member, peer
+
+
+async def _read_role_placement(session, **assignment):
+    model, member, peer = await _read_role_context(session, **assignment)
+    worker_id = assignment["worker_id"]
     profile = await _current_execution(session, model, member)
     policy = get_bw150_review_policy(profile_digest(profile))
     roles = {row.role: row for row in (member, peer)}
@@ -159,3 +178,120 @@ async def read_native_bw150_role_start_v1(session, **assignment) -> BW150RoleSta
         restart_count=member.restart_count or 0,
         resolved_model_path=resolved_path,
     )
+
+
+async def _read_staged_role_placement(session, **assignment):
+    model, member, peer = await _read_role_context(session, **assignment)
+    worker_id = assignment["worker_id"]
+    profile = await _current_execution(session, model, member, staged=True)
+    roles = {row.role: row for row in (member, peer)}
+    # Minima are embedded in the current server-managed staged policy, not
+    # supplied by the caller; placement validation checks them after binding.
+    current = await resolve_staged_bw150_role_pair(
+        session,
+        profile,
+        worker_id=worker_id,
+        cluster_id=model.cluster_id,
+        owner_principal_id=model.owner_principal_id,
+        prefill_index=_current_index(roles["prefill"], 1),
+        decode_index=_current_index(roles["decode"], 1),
+    )
+    return model, member, peer, profile, current
+
+
+async def read_staged_bw150_role_preparation(
+    session, **assignment
+) -> BW150StagedRolePreparationV1:
+    model, member, peer, profile, current = await _read_staged_role_placement(
+        session, **assignment
+    )
+    proof = validate_staged_bw150_role_placement(
+        model,
+        member,
+        peer,
+        current,
+        profile=profile,
+        role=member.role,
+        state=State.SCHEDULED,
+    )
+    if member.port or member.ports or member.named_ports:
+        raise DeepLinkArtifactMismatch(
+            "staged preparation has unexpected existing ports"
+        )
+    return BW150StagedRolePreparationV1(
+        model_id=proof.model_id,
+        model_instance_id=member.id,
+        revision_id=proof.revision_id,
+        execution_id=proof.execution_id,
+        restart_count=member.restart_count or 0,
+        role=member.role,
+        transport="dlslime-staged-host",
+    )
+
+
+async def read_staged_bw150_role_start_v1(
+    session, **assignment
+) -> BW150StagedRoleStartV1:
+    model, member, peer, profile, current = await _read_staged_role_placement(
+        session, **assignment
+    )
+    proof = validate_staged_bw150_role_placement(
+        model,
+        member,
+        peer,
+        current,
+        profile=profile,
+        role=member.role,
+        state=State.STARTING,
+    )
+    ports = resolve_staged_bw150_role_ports(member, peer)
+    resolved_path = member.resolved_path
+    if not resolved_path or chr(0) in resolved_path:
+        raise DeepLinkArtifactMismatch("staged model files not resolved")
+    path = PurePosixPath(resolved_path)
+    if (
+        not path.is_absolute()
+        or not path.name
+        or ".." in path.parts
+        or str(path) != resolved_path
+    ):
+        raise DeepLinkArtifactMismatch("staged model path is not canonical")
+    return BW150StagedRoleStartV1(
+        model_id=proof.model_id,
+        revision_id=proof.revision_id,
+        execution_id=proof.execution_id,
+        model_instance_id=member.id,
+        restart_count=member.restart_count or 0,
+        role_binding=getattr(current, member.role),
+        ports=ports,
+        resolved_model_path=resolved_path,
+        accelerator="BW150",
+        runtime="dcu",
+        transport="dlslime-staged-host",
+    )
+
+
+async def read_staged_bw150_active_proof(
+    session,
+    *,
+    expected_api_port: int,
+    **assignment,
+) -> BW150StagedScheduledPair:
+    model, member, peer, profile, current = await _read_staged_role_placement(
+        session, **assignment
+    )
+    if member.state not in (State.STARTING, State.RUNNING):
+        raise DeepLinkArtifactMismatch("staged role is not active")
+    proof = validate_staged_bw150_role_placement(
+        model,
+        member,
+        peer,
+        current,
+        profile=profile,
+        role=member.role,
+        state=member.state,
+    )
+    ports = resolve_staged_bw150_role_ports(member, peer)
+    if type(expected_api_port) is not int or ports.api != expected_api_port:
+        raise DeepLinkArtifactMismatch("staged active API port changed")
+    return proof
