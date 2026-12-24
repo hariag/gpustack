@@ -109,6 +109,13 @@ def test_prepare_then_real_start_uses_normal_identity_and_is_idempotent(monkeypa
         plan.call_args.args[1].name == row.get_deployment_metadata(row.worker_id).name
     )
     assert row.name in created
+    from gpustack.worker.deeplink_bw150_identity import bw150_attempt_label
+    from gpustack_runtime.deployer.__types__ import validate_label_value
+
+    label = created[row.name].labels[native.OWNER_LABEL]
+    assert label == bw150_attempt_label(row.id, row.pd_revision_id, "exec-1", 2)
+    validate_label_value(label)
+
     mgr._start_container_log_persistence.assert_called_once()
     # Exercise the real existing stop method against the exact same name.
     mgr._model_instance_by_instance_id = {row.id: row}

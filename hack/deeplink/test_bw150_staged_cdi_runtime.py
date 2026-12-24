@@ -14,6 +14,7 @@ from gpustack.schemas.deeplink_staged_host import (
     BW150StagedRoleStartV1,
     BW150StagedRuntimeArtifact,
 )
+from gpustack.worker.deeplink_bw150_identity import bw150_attempt_label
 from gpustack.worker.backends.deeplink_bw150 import native_bw150_cdi_role_workload
 from gpustack.worker.backends.deeplink_bw150_manifest import model_tree_v1_digest
 from gpustack.worker.backends.deeplink_bw150_staged import (
@@ -167,12 +168,18 @@ def test_staged_plan_matches_real_cdi_preflight_and_modes(tmp_path, monkeypatch,
         ContainerMountModeEnum.RWX if role == "prefill" else ContainerMountModeEnum.ROX
     )
     assert mounts["/models/Qwen3-0.6B"].mode == ContainerMountModeEnum.ROX
-    assert plan.labels["gpustack.ai/deeplink-native-binding"] == "25:7:exec-1:2"
+    assert plan.labels["gpustack.ai/deeplink-native-binding"] == bw150_attempt_label(
+        25, 7, "exec-1", 2
+    )
     assert all(
         env.name not in ("ROCR_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES")
         for env in container.envs
     )
     assert str(container.image_pull_policy) == "Never"
+    from gpustack_runtime.deployer.docker import DockerWorkloadPlan
+
+    DockerWorkloadPlan(**plan.__dict__).validate_and_default()
+
     with pytest.raises(ValueError):
         native_bw150_cdi_role_workload(
             start,

@@ -18,6 +18,7 @@ from gpustack.schemas.models import (
 from gpustack.utils.model_instance_workers import get_model_instance_workloads
 from gpustack.utils.runtime import transform_workload_plan
 from gpustack.worker.backends.deeplink_bw150 import native_bw150_cdi_role_workload
+from gpustack.worker.deeplink_bw150_identity import bw150_attempt_label
 from gpustack.worker.deeplink_native_ports import native_bw150_reserved_ports
 
 SPEC_ENV = "GPUSTACK_DEEPLINK_BW150_CDI_SPEC_FILE"
@@ -187,7 +188,9 @@ def _start(manager, current):
     metadata = current.get_deployment_metadata(manager._worker_id)
     if metadata is None or metadata.distributed:
         raise ValueError("native BW150 role must use a local Worker workload identity")
-    identity = f"{current.id}:{inputs.revision_id}:{inputs.execution_id}:{attempt}"
+    identity = bw150_attempt_label(
+        current.id, inputs.revision_id, inputs.execution_id, attempt
+    )
     existing = get_workload(metadata.name)
     if existing is not None:
         if (existing.labels or {}).get(OWNER_LABEL) != identity:

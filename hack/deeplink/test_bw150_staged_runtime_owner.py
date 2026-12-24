@@ -14,6 +14,7 @@ from gpustack.schemas.deeplink_staged_host import (
 from gpustack.schemas.models import ModelInstanceStateEnum as State
 from gpustack.server.pd.deeplink_artifacts import profile_digest
 from gpustack.worker import deeplink_staged_runtime as runtime
+from gpustack.worker.deeplink_bw150_identity import bw150_attempt_label
 from gpustack.worker.backends.deeplink_bw150_staged import staged_input_tree_digest
 from hack.deeplink.test_bw150_cdi_worker_lifecycle import setup
 from hack.deeplink.test_bw150_role_start import data
@@ -172,10 +173,9 @@ def test_real_owner_start_revalidate_active_sidecar_and_drain(monkeypatch, tmp_p
     owner.start(manager, row, start, metadata, still_starting=authority)
     create.assert_called_once()
     plan = create.call_args.args[0]
-    assert (
-        plan.name == metadata.name
-        and plan.labels[runtime.OWNER_LABEL] == f"{row.id}:7:exec-1:2"
-    )
+    assert plan.name == metadata.name and plan.labels[
+        runtime.OWNER_LABEL
+    ] == bw150_attempt_label(row.id, 7, "exec-1", 2)
     with pytest.raises(ValueError, match="RUNNING"):
         owner.sidecar_for_running_attempt(row.id, 2)
     api.get.return_value = row.model_copy(update={"state": State.RUNNING})
