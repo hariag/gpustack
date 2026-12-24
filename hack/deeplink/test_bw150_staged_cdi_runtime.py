@@ -56,8 +56,10 @@ def fixture(tmp_path, monkeypatch, role="prefill"):
     (model / "test.safetensors").write_bytes(b"dummy-weights")
     for name in PLUGIN_NAMES:
         (plugins / name).write_text("# fixture " + name)
+        (plugins / name).chmod(0o600)
     sidecar = tmp_path / "sidecar.py"
     sidecar.write_text("# fixture sidecar")
+    sidecar.chmod(0o600)
     d = "sha256:" + "a" * 64
     inputs = BW150VerifiedStagedInputs(
         kind="bw150-local-staged-execution-inputs-v1",
