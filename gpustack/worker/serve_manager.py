@@ -73,6 +73,12 @@ from gpustack.worker.deeplink_bw150_worker import (
     ACTIVE_STATES as BW150_NATIVE_ACTIVE_STATES,
     advance_native_bw150_lifecycle,
     native_model_for_worker,
+    same_native_attempt,
+)
+from gpustack.worker.deeplink_staged_worker import (
+    advance_staged_bw150_lifecycle,
+    staged_model_for_worker,
+    stop_staged_bw150_owned,
 )
 from gpustack.worker.backends.base import PD_CONFIGURATION_CHANGED_MESSAGE
 from gpustack.worker.backends.ascend_mindie import AscendMindIEServer
@@ -177,6 +183,8 @@ from gpustack.utils.inference_backend import backend_family_for_launch
 logger = logging.getLogger(__name__)
 
 _MANAGED_LOG_FLUSH_TIMEOUT = 5.0
+# Native materialization precedes workload creation; bound this grace period.
+_NATIVE_BW150_PRECREATE_TIMEOUT_SECONDS = 600.0
 
 # Last-resort message for a workload that stopped serving without saying why.
 _WORKLOAD_FAILED_MESSAGE = "Inference server exited or unhealthy."
@@ -2633,14 +2641,20 @@ class ServeManager(ContainerLogPersister):
                 if (
                     not workload
                     and is_main_worker
-                    and model_instance.state == ModelInstanceStateEnum.STARTING
-                    and model_instance.id not in self._starting_model_instances
+                    and model_instance.state in BW150_NATIVE_ACTIVE_STATES
+                    and model_instance.draining_since is None
                 ):
+                    staged_model = staged_model_for_worker(self, model_instance)
+                    if staged_model is not None:
+                        self._reconcile_native_bw150_precreate(
+                            model_instance, staged_model, staged=True
+                        )
+                        continue
                     native_model = native_model_for_worker(
                         self._clientset, model_instance
                     )
                     if native_model is not None:
-                        self._advance_native_bw150_workload(
+                        self._reconcile_native_bw150_precreate(
                             model_instance, native_model
                         )
                         continue
@@ -4109,6 +4123,10 @@ class ServeManager(ContainerLogPersister):
             return
 
         if is_main_worker and mi.state in BW150_NATIVE_ACTIVE_STATES:
+            staged_model = staged_model_for_worker(self, mi)
+            if staged_model is not None:
+                self._advance_staged_bw150_workload(mi, staged_model)
+                return
             model = native_model_for_worker(self._clientset, mi)
             if model is not None:
                 self._advance_native_bw150_workload(mi, model)
@@ -4172,10 +4190,59 @@ class ServeManager(ContainerLogPersister):
             self._start_model_instance(mi)
             logger.trace(f"CREATED event: started created model instance {mi.name}.")
 
+    @staticmethod
+    def _native_bw150_precreate_is_fresh(instance: ModelInstance) -> bool:
+        updated = instance.updated_at
+        if updated is None:
+            return False
+        if updated.tzinfo is None:
+            updated = updated.replace(tzinfo=timezone.utc)
+        elapsed = (datetime.now(timezone.utc) - updated).total_seconds()
+        return -30 <= elapsed < _NATIVE_BW150_PRECREATE_TIMEOUT_SECONDS
+
+    def _reconcile_native_bw150_precreate(
+        self, instance: ModelInstance, model: Model, *, staged: bool = False
+    ) -> None:
+        # No runtime is expected while the assigned model is being resolved.
+        if self._native_bw150_precreate_is_fresh(instance):
+            if (
+                instance.state == ModelInstanceStateEnum.STARTING
+                and instance.id not in self._starting_model_instances
+            ):
+                if staged:
+                    self._advance_staged_bw150_workload(instance, model)
+                else:
+                    self._advance_native_bw150_workload(instance, model)
+            return
+
+        # The watch row may be stale. Check Server authority and runtime again
+        # before reporting failure, using the normal assignment fence.
+        current = self._clientset.model_instances.get(id=instance.id, use_cache=False)
+        if (
+            current is not None
+            and same_native_attempt(instance, current, self._worker_id)
+            and not self._native_bw150_precreate_is_fresh(current)
+            and not get_workload(instance.name)
+        ):
+            self._report_model_instance(
+                instance,
+                fence_assignment=True,
+                state=ModelInstanceStateEnum.ERROR,
+                state_message=(
+                    "Reviewed staged BW150 preparation or start timed out."
+                    if staged
+                    else "Reviewed native BW150 preparation or start timed out."
+                ),
+            )
+
     @_model_lifecycle
     def _advance_native_bw150_workload(self, mi: ModelInstance, model: Model) -> None:
         # Reuse the normal per-instance creation/teardown lock.
         advance_native_bw150_lifecycle(self, mi, model)
+
+    @_model_lifecycle
+    def _advance_staged_bw150_workload(self, mi: ModelInstance, model: Model) -> None:
+        advance_staged_bw150_lifecycle(self, mi, model)
 
     @_model_lifecycle
     def _track_router_assignment(self, mi: ModelInstance) -> bool:
@@ -6087,6 +6154,10 @@ class ServeManager(ContainerLogPersister):
             return
         logger.debug(f"Stopping model instance {mi.name or mi.id}")
 
+        staged_stopped = stop_staged_bw150_owned(self, mi, permanent=delete_logs)
+        if staged_stopped is False:
+            return False
+
         # Stop container log persistence thread
         self._stop_container_log_persistence(mi.id)
 
@@ -6099,7 +6170,7 @@ class ServeManager(ContainerLogPersister):
 
         # Delete workload.
         deployment_metadata = mi.get_deployment_metadata(self._worker_id)
-        if deployment_metadata:
+        if deployment_metadata and staged_stopped is None:
             delete_workload(deployment_metadata.name)
 
         self._forget_stopped_model_instance(mi, clear_restart_backoff, delete_logs)
@@ -6292,6 +6363,9 @@ class ServeManager(ContainerLogPersister):
         self, mi: ModelInstance
     ) -> Tuple[Model, Optional[InferenceBackend]]:
         """Read the role projection and the definition used to prepare a router."""
+        staged_model = staged_model_for_worker(self, mi)
+        if staged_model is not None:
+            return role_effective_model(staged_model, mi.role), None
         native_model = native_model_for_worker(self._clientset, mi)
         if native_model is not None:
             return role_effective_model(native_model, mi.role), None
@@ -6304,7 +6378,19 @@ class ServeManager(ContainerLogPersister):
         # runs from the role's — the two would disagree on the same instance.
         # The cache is already keyed per instance, so projecting inside it is
         # exactly per-role.
-        model = role_effective_model(self._read_instance_model(mi), mi.role)
+        stored_model = self._read_instance_model(mi)
+        from gpustack.schemas.deeplink import DeepLinkBW150LocalStagedLab
+
+        if isinstance(
+            getattr(
+                getattr(stored_model, "disaggregation", None),
+                "deeplink_staged_profile",
+                None,
+            ),
+            DeepLinkBW150LocalStagedLab,
+        ):
+            raise RuntimeError("staged BW150 Worker activation is not enabled")
+        model = role_effective_model(stored_model, mi.role)
         # A managed router is a custom-backend image plus a command, and this
         # manager has to know that before the child process exists: the backend
         # is what picks the port band and the fallback registry. No peers are

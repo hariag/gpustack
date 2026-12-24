@@ -28,6 +28,10 @@ from gpustack.schemas.deeplink_local_launch import (
     BW150RolePorts,
     BW150RoleStartV1,
 )
+from gpustack.schemas.deeplink_staged_host import (
+    BW150StagedBoundRole,
+    BW150StagedRolePorts,
+)
 from gpustack.worker.backends.deeplink_bw150_manifest import model_tree_v1_digest
 
 ROLE_PROGRAM = "/opt/deeplink/role.py"
@@ -38,12 +42,24 @@ HYGON_RESOURCE = "hygon.com/devices"
 # The selected role process must be the verified physical GPU, not merely
 # the index supplied by the scheduler. This code runs inside the exact
 # immutable launch image, before either LMCache daemon or vLLM starts.
-PREFLIGHT = """import ctypes, hashlib, os, re, sys, uuid
+PREFLIGHT = """import ctypes, hashlib, os, pwd, re, sys, uuid
 expected_uuid, expected_bdf, expected_hash, expected_index, *args = sys.argv[1:]
 with open('/opt/deeplink/role.py', 'rb') as f:
     if 'sha256:' + hashlib.sha256(f.read()).hexdigest() != expected_hash:
         raise RuntimeError('role program mismatch')
 if expected_index == '-':
+    # DTK requires the actual non-root identity to resolve via NSS. A numeric
+    # OCI user alone is not enough and can surface as HSA/HIP init failure.
+    try:
+        pwd.getpwuid(os.geteuid())
+    except KeyError as exc:
+        raise RuntimeError(
+            'BW150 CDI role UID lacks an NSS passwd identity; rebuild the reviewed image'
+        ) from exc
+    if not os.access('/dev/dri', os.X_OK):
+        raise RuntimeError(
+            'BW150 CDI DRM directory is not traversable; review CDI provisioning and daemon umask'
+        )
     # CDI already exposed the selected device nodes. Do not apply the host
     # ordinal as a second mask to the container's reindexed visible device.
     from deeplink_bw150_manifest import model_tree_v1_digest
@@ -78,7 +94,9 @@ os.execv('/usr/local/bin/python3', [
 """
 
 
-def verify_local_image_config(binding: BW150BoundRole, image_id: str, labels: dict):
+def verify_local_image_config(
+    binding: BW150BoundRole | BW150StagedBoundRole, image_id: str, labels: dict
+):
     artifact = binding.artifact
     if (
         image_id != artifact.image_config_digest
@@ -128,6 +146,8 @@ def native_bw150_cdi_role_workload(
     CDI device IDs and local image inspection, never public deployment input.
     This planner does not register/start a container or generate global CDI.
     """
+    if not isinstance(start, BW150RoleStartV1):
+        raise ValueError("native CDI planner requires native start inputs")
     binding = start.inputs.role_binding
     if runtime_envs.GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY != "CDI":
         raise ValueError("native BW150 requires the Docker CDI injection policy")
@@ -156,15 +176,27 @@ def native_bw150_cdi_role_workload(
 
 
 def _build_role_workload(
-    binding: BW150BoundRole,
+    binding: BW150BoundRole | BW150StagedBoundRole,
     *,
     name: str,
     model_host_path: str,
     served_model: str,
-    ports: BW150RolePorts,
+    ports: BW150RolePorts | BW150StagedRolePorts,
     reviewed_model_digest: str | None,
     listen_address: str,
+    staged_config_path: str | None = None,
 ) -> WorkloadPlan:
+    staged = isinstance(binding, BW150StagedBoundRole)
+    if staged:
+        if (
+            not isinstance(ports, BW150StagedRolePorts)
+            or staged_config_path != "/opt/deeplink/staged-role.json"
+            or not reviewed_model_digest
+            or listen_address != "127.0.0.1"
+        ):
+            raise ValueError("staged workload requires isolated reviewed CDI inputs")
+    elif not isinstance(ports, BW150RolePorts) or staged_config_path is not None:
+        raise ValueError("native workload cannot accept staged transport inputs")
     # Host paths are handed down by the GPUStack model-file manager, not a
     # public request. The lab supervisor serves only a local read-only model.
     path = PurePosixPath(model_host_path)
@@ -190,24 +222,30 @@ def _build_role_workload(
             "-" if cdi else str(binding.device.gpu_index),
             *([reviewed_model_digest] if cdi else []),
             binding.role,
-            "--model",
-            MODEL_MOUNT,
-            "--served-model-name",
-            served_model,
-            "--host",
-            listen_address,
-            "--port",
-            str(ports.api),
-            "--nixl-host",
-            "127.0.0.1",
-            "--nixl-port",
-            str(ports.nixl),
-            "--lmcache-port",
-            str(ports.lmcache),
-            "--lmcache-http-port",
-            str(ports.lmcache_http),
-            "--ucx-device",
-            "lo",
+            *(
+                [staged_config_path]
+                if staged
+                else [
+                    "--model",
+                    MODEL_MOUNT,
+                    "--served-model-name",
+                    served_model,
+                    "--host",
+                    listen_address,
+                    "--port",
+                    str(ports.api),
+                    "--nixl-host",
+                    "127.0.0.1",
+                    "--nixl-port",
+                    str(ports.nixl),
+                    "--lmcache-port",
+                    str(ports.lmcache),
+                    "--lmcache-http-port",
+                    str(ports.lmcache_http),
+                    "--ucx-device",
+                    "lo",
+                ]
+            ),
         ],
     )
     env = {

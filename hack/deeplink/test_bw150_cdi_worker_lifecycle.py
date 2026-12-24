@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from threading import Lock
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
@@ -71,6 +71,9 @@ def setup(monkeypatch):
     launch = Mock(side_effect=lambda p: created.setdefault(p.name, NS(labels=p.labels)))
     monkeypatch.setattr(native, "_local_plan", plan)
     monkeypatch.setattr(native, "get_workload", created.get)
+    from gpustack.worker import deeplink_staged_worker
+
+    monkeypatch.setattr(deeplink_staged_worker, "get_workload", created.get)
     monkeypatch.setattr(native, "create_workload", launch)
     monkeypatch.setattr(native, "transform_workload_plan", lambda _, p: p)
     return model, row, mgr, api, plan, launch, created
@@ -106,6 +109,13 @@ def test_prepare_then_real_start_uses_normal_identity_and_is_idempotent(monkeypa
         plan.call_args.args[1].name == row.get_deployment_metadata(row.worker_id).name
     )
     assert row.name in created
+    from gpustack.worker.deeplink_bw150_identity import bw150_attempt_label
+    from gpustack_runtime.deployer.__types__ import validate_label_value
+
+    label = created[row.name].labels[native.OWNER_LABEL]
+    assert label == bw150_attempt_label(row.id, row.pd_revision_id, "exec-1", 2)
+    validate_label_value(label)
+
     mgr._start_container_log_persistence.assert_called_once()
     # Exercise the real existing stop method against the exact same name.
     mgr._model_instance_by_instance_id = {row.id: row}
@@ -166,3 +176,81 @@ def test_default_does_not_read_or_launch_native_profile(monkeypatch):
     client = NS(models=NS(get=Mock()))
     assert native.native_model_for_worker(client, row) is None
     client.models.get.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "state, launching, expected",
+    [
+        (State.SCHEDULED, False, False),
+        (State.INITIALIZING, False, False),
+        (State.DOWNLOADING, False, False),
+        (State.STARTING, True, False),
+        (State.STARTING, False, True),
+    ],
+)
+def test_native_precreate_grace(monkeypatch, state, launching, expected):
+    model, row, mgr, api, _, _, _ = setup(monkeypatch)
+    row.state = state
+    row.updated_at = datetime.now(timezone.utc)
+    mgr._native_bw150_precreate_is_fresh = (
+        serve_manager.ServeManager._native_bw150_precreate_is_fresh
+    )
+    mgr._advance_native_bw150_workload = Mock()
+    if launching:
+        mgr._starting_model_instances.add(row.id)
+    serve_manager.ServeManager._reconcile_native_bw150_precreate(mgr, row, model)
+    assert mgr._advance_native_bw150_workload.called is expected
+    if expected:
+        mgr._advance_native_bw150_workload.assert_called_once_with(row, model)
+    api.get.assert_not_called()
+    mgr._report_model_instance.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "case, expected",
+    [
+        ("same-expired", True),
+        ("fresh-authority", False),
+        ("new-attempt", False),
+        ("new-state", False),
+        ("draining", False),
+        ("workload-arrived", False),
+        ("missing-row", False),
+    ],
+)
+def test_native_precreate_timeout_fence(monkeypatch, case, expected):
+    model, row, mgr, api, _, _, _ = setup(monkeypatch)
+    row.state = State.STARTING
+    row.updated_at = datetime.now(timezone.utc) - timedelta(seconds=700)
+    current = row.model_copy(deep=True)
+    if case == "fresh-authority":
+        current.updated_at = datetime.now(timezone.utc)
+    elif case == "new-attempt":
+        current.restart_count += 1
+    elif case == "new-state":
+        current.state = State.RUNNING
+    elif case == "draining":
+        current.draining_since = datetime.now(timezone.utc)
+    elif case == "missing-row":
+        current = None
+    api.get.return_value = current
+    mgr._native_bw150_precreate_is_fresh = (
+        serve_manager.ServeManager._native_bw150_precreate_is_fresh
+    )
+    mgr._advance_native_bw150_workload = Mock()
+    monkeypatch.setattr(
+        serve_manager,
+        "get_workload",
+        Mock(return_value=object() if case == "workload-arrived" else None),
+    )
+    serve_manager.ServeManager._reconcile_native_bw150_precreate(mgr, row, model)
+    api.get.assert_called_once_with(id=row.id, use_cache=False)
+    mgr._advance_native_bw150_workload.assert_not_called()
+    assert mgr._report_model_instance.called is expected
+    if expected:
+        mgr._report_model_instance.assert_called_once_with(
+            row,
+            fence_assignment=True,
+            state=State.ERROR,
+            state_message="Reviewed native BW150 preparation or start timed out.",
+        )

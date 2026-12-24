@@ -18,6 +18,7 @@ from pydantic import (
 
 from gpustack.schemas.deeplink import (
     DeepLinkBW150LocalPD,
+    DeepLinkBW150LocalStagedLab,
     DeepLinkBW150To6000D,
     DeepLinkStagedProfile,
     Digest,
@@ -175,6 +176,10 @@ def review_role_artifacts(
     facts and generations. No network calls, persistence, plan, or token are
     produced here. Nothing calls this from the deployment path.
     """
+    if isinstance(profile, DeepLinkBW150LocalStagedLab):
+        raise DeepLinkArtifactMismatch(
+            "staged transport needs the dedicated local review policy"
+        )
     local_bw = isinstance(profile, DeepLinkBW150LocalPD)
     bw150 = isinstance(profile, (DeepLinkBW150To6000D, DeepLinkBW150LocalPD))
     if local_bw and flavor != "lmcache-composed":

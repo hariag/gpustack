@@ -46,7 +46,7 @@ from gpustack.schemas.common import (
     UTCDateTime,
     pydantic_column_type,
 )
-from gpustack.schemas.deeplink import DeepLinkStagedProfile
+from gpustack.schemas.deeplink import DeepLinkBW150LocalStagedLab, DeepLinkStagedProfile
 from gpustack.schemas.pd_modes import PDMode
 from gpustack.mixins import BaseModelMixin
 from gpustack.schemas.links import (
@@ -994,9 +994,14 @@ class DisaggregationSpec(BaseModel):
     def check_deeplink_staged_profile(self) -> "DisaggregationSpec":
         if self.deeplink_staged_profile is None:
             return self
-        if self.mode != PDModeEnum.VLLM_NIXL or self.topology != "pd":
+        expected_mode = (
+            PDModeEnum.CUSTOM
+            if isinstance(self.deeplink_staged_profile, DeepLinkBW150LocalStagedLab)
+            else PDModeEnum.VLLM_NIXL
+        )
+        if self.mode != expected_mode or self.topology != "pd":
             raise ValueError(
-                "DeepLink staged profile requires vllm-nixl with PD topology"
+                f"DeepLink staged profile requires {expected_mode} with PD topology"
             )
         if (
             self.vendor is not None

@@ -4,11 +4,16 @@ from typing import Literal
 
 from pydantic import ValidationError
 
-from gpustack.schemas.deeplink import DeepLinkBW150LocalPD
+from gpustack.schemas.deeplink import DeepLinkBW150LocalPD, DeepLinkBW150LocalStagedLab
 from gpustack.schemas.deeplink_local_launch import (
     BW150LocalRolePair,
     BW150RoleStart,
     BW150ScheduledPair,
+)
+from gpustack.schemas.deeplink_staged_host import (
+    BW150StagedRolePair,
+    BW150StagedRolePorts,
+    BW150StagedScheduledPair,
 )
 from gpustack.schemas.models import (
     Model,
@@ -16,7 +21,10 @@ from gpustack.schemas.models import (
     ModelInstanceStateEnum as State,
 )
 from gpustack.server.pd.deeplink_artifacts import DeepLinkArtifactMismatch
-from gpustack.server.pd.deeplink_reservation_seal import ADAPTER_NAMESPACE
+from gpustack.server.pd.deeplink_reservation_seal import (
+    ADAPTER_NAMESPACE,
+    STAGED_ADAPTER_NAMESPACE,
+)
 from gpustack.server.pd.runtime import bound_member_may_launch
 from gpustack.utils.model_instance_workers import (
     get_model_instance_workloads,
@@ -95,6 +103,10 @@ def validate_native_bw150_role_placement(
         or get_model_instance_workloads(member) is not None
     ):
         raise DeepLinkArtifactMismatch("native role is not at its lifecycle boundary")
+    if any(
+        STAGED_ADAPTER_NAMESPACE in (row.adapter_state or {}) for row in (member, peer)
+    ):
+        raise DeepLinkArtifactMismatch("staged reservation cannot launch a native role")
     raw = (member.adapter_state or {}).get(ADAPTER_NAMESPACE)
     if raw is None or raw != (peer.adapter_state or {}).get(ADAPTER_NAMESPACE):
         raise DeepLinkArtifactMismatch("native placement seal missing or inconsistent")
@@ -146,3 +158,85 @@ def resolve_native_bw150_role_start(
         role_binding=getattr(current_pair, role),
         ports=ports,
     )
+
+
+def validate_staged_bw150_role_placement(
+    model: Model,
+    member: ModelInstance,
+    peer: ModelInstance,
+    current_pair: BW150StagedRolePair,
+    *,
+    profile: DeepLinkBW150LocalStagedLab,
+    role: Literal["prefill", "decode"],
+    state: State,
+) -> BW150StagedScheduledPair:
+    # The profile comes from the bound execution, not a mutable saved edit.
+    if (
+        not isinstance(profile, DeepLinkBW150LocalStagedLab)
+        or not isinstance(current_pair, BW150StagedRolePair)
+        or role not in ("prefill", "decode")
+        or model.deleted_at is not None
+        or model.cluster_id is None
+        or model.owner_principal_id is None
+        or member.state != state
+        or peer.state not in PEER_STATES
+        or member.id == peer.id
+        or get_model_instance_workloads(member) is not None
+        or get_model_instance_workloads(peer) is not None
+    ):
+        raise DeepLinkArtifactMismatch("staged role is not at its lifecycle boundary")
+    if any(ADAPTER_NAMESPACE in (row.adapter_state or {}) for row in (member, peer)):
+        raise DeepLinkArtifactMismatch("native reservation cannot launch a staged role")
+    raw = (member.adapter_state or {}).get(STAGED_ADAPTER_NAMESPACE)
+    if raw is None or raw != (peer.adapter_state or {}).get(STAGED_ADAPTER_NAMESPACE):
+        raise DeepLinkArtifactMismatch("staged placement seal missing or inconsistent")
+    try:
+        proof = BW150StagedScheduledPair.model_validate(raw)
+    except ValidationError as exc:
+        raise DeepLinkArtifactMismatch("invalid staged placement seal") from exc
+    opposite = "decode" if role == "prefill" else "prefill"
+    if (
+        proof.model_id != model.id
+        or model.pd_revision_state is None
+        or proof.execution_id != model.pd_revision_state.execution_id
+        or not _matches_member(model, member, proof, role)
+        or not _matches_member(model, peer, proof, opposite)
+        or not _same_binding(proof.pair.prefill, current_pair.prefill)
+        or not _same_binding(proof.pair.decode, current_pair.decode)
+    ):
+        raise DeepLinkArtifactMismatch("staged placement binding changed")
+    for row in (member, peer):
+        bound = getattr(current_pair, row.role)
+        if (
+            row.computed_resource_claim.vram[bound.device.gpu_index]
+            < bound.minimum_vram_bytes
+        ):
+            raise DeepLinkArtifactMismatch("staged claim below reviewed minimum")
+    return proof
+
+
+def staged_bw150_reserved_ports(member: ModelInstance) -> BW150StagedRolePorts:
+    """Use only the actual persisted Worker API port; never allocate another."""
+    if (
+        type(member.port) is not int
+        or member.ports != [member.port]
+        or member.named_ports
+    ):
+        raise DeepLinkArtifactMismatch("invalid staged API-only reservation")
+    try:
+        return BW150StagedRolePorts(api=member.port)
+    except ValidationError as exc:
+        raise DeepLinkArtifactMismatch("invalid staged API-only reservation") from exc
+
+
+def resolve_staged_bw150_role_ports(member, peer) -> BW150StagedRolePorts:
+    ports = staged_bw150_reserved_ports(member)
+    if (
+        peer.state in (State.STARTING, State.RUNNING)
+        or peer.port
+        or peer.ports
+        or peer.named_ports
+    ):
+        if staged_bw150_reserved_ports(peer).api == ports.api:
+            raise DeepLinkArtifactMismatch("staged peer API port reservations overlap")
+    return ports
