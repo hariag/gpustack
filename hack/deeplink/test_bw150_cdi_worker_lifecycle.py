@@ -71,6 +71,9 @@ def setup(monkeypatch):
     launch = Mock(side_effect=lambda p: created.setdefault(p.name, NS(labels=p.labels)))
     monkeypatch.setattr(native, "_local_plan", plan)
     monkeypatch.setattr(native, "get_workload", created.get)
+    from gpustack.worker import deeplink_staged_worker
+
+    monkeypatch.setattr(deeplink_staged_worker, "get_workload", created.get)
     monkeypatch.setattr(native, "create_workload", launch)
     monkeypatch.setattr(native, "transform_workload_plan", lambda _, p: p)
     return model, row, mgr, api, plan, launch, created
@@ -229,7 +232,8 @@ def test_native_precreate_timeout_fence(monkeypatch, case, expected):
     )
     mgr._advance_native_bw150_workload = Mock()
     monkeypatch.setattr(
-        serve_manager, "get_workload",
+        serve_manager,
+        "get_workload",
         Mock(return_value=object() if case == "workload-arrived" else None),
     )
     serve_manager.ServeManager._reconcile_native_bw150_precreate(mgr, row, model)
@@ -238,6 +242,8 @@ def test_native_precreate_timeout_fence(monkeypatch, case, expected):
     assert mgr._report_model_instance.called is expected
     if expected:
         mgr._report_model_instance.assert_called_once_with(
-            row, fence_assignment=True, state=State.ERROR,
+            row,
+            fence_assignment=True,
+            state=State.ERROR,
             state_message="Reviewed native BW150 preparation or start timed out.",
         )
