@@ -73,6 +73,7 @@ from gpustack.worker.deeplink_bw150_worker import (
     ACTIVE_STATES as BW150_NATIVE_ACTIVE_STATES,
     advance_native_bw150_lifecycle,
     native_model_for_worker,
+    same_native_attempt,
 )
 from gpustack.worker.backends.base import PD_CONFIGURATION_CHANGED_MESSAGE
 from gpustack.worker.backends.ascend_mindie import AscendMindIEServer
@@ -175,6 +176,8 @@ from gpustack.utils.inference_backend import backend_family_for_launch
 logger = logging.getLogger(__name__)
 
 _MANAGED_LOG_FLUSH_TIMEOUT = 5.0
+# Native materialization precedes workload creation; bound this grace period.
+_NATIVE_BW150_PRECREATE_TIMEOUT_SECONDS = 600.0
 
 # Last-resort message for a workload that stopped serving without saying why.
 _WORKLOAD_FAILED_MESSAGE = "Inference server exited or unhealthy."
@@ -2605,14 +2608,14 @@ class ServeManager(ContainerLogPersister):
                 if (
                     not workload
                     and is_main_worker
-                    and model_instance.state == ModelInstanceStateEnum.STARTING
-                    and model_instance.id not in self._starting_model_instances
+                    and model_instance.state in BW150_NATIVE_ACTIVE_STATES
+                    and model_instance.draining_since is None
                 ):
                     native_model = native_model_for_worker(
                         self._clientset, model_instance
                     )
                     if native_model is not None:
-                        self._advance_native_bw150_workload(
+                        self._reconcile_native_bw150_precreate(
                             model_instance, native_model
                         )
                         continue
@@ -4142,6 +4145,46 @@ class ServeManager(ContainerLogPersister):
                 return
             self._start_model_instance(mi)
             logger.trace(f"CREATED event: started created model instance {mi.name}.")
+
+    @staticmethod
+    def _native_bw150_precreate_is_fresh(instance: ModelInstance) -> bool:
+        updated = instance.updated_at
+        if updated is None:
+            return False
+        if updated.tzinfo is None:
+            updated = updated.replace(tzinfo=timezone.utc)
+        elapsed = (datetime.now(timezone.utc) - updated).total_seconds()
+        return -30 <= elapsed < _NATIVE_BW150_PRECREATE_TIMEOUT_SECONDS
+
+    def _reconcile_native_bw150_precreate(
+        self, instance: ModelInstance, model: Model
+    ) -> None:
+        # No runtime is expected while the assigned model is being resolved.
+        if self._native_bw150_precreate_is_fresh(instance):
+            if (
+                instance.state == ModelInstanceStateEnum.STARTING
+                and instance.id not in self._starting_model_instances
+            ):
+                self._advance_native_bw150_workload(instance, model)
+            return
+
+        # The watch row may be stale. Check Server authority and runtime again
+        # before reporting failure, using the normal assignment fence.
+        current = self._clientset.model_instances.get(
+            id=instance.id, use_cache=False
+        )
+        if (
+            current is not None
+            and same_native_attempt(instance, current, self._worker_id)
+            and not self._native_bw150_precreate_is_fresh(current)
+            and not get_workload(instance.name)
+        ):
+            self._report_model_instance(
+                instance,
+                fence_assignment=True,
+                state=ModelInstanceStateEnum.ERROR,
+                state_message="Reviewed native BW150 preparation or start timed out.",
+            )
 
     @_model_lifecycle
     def _advance_native_bw150_workload(self, mi: ModelInstance, model: Model) -> None:
