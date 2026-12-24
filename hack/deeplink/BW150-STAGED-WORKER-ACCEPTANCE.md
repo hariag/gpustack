@@ -62,6 +62,17 @@ lifetime; hashes alone are not code provenance or OS-level immutability.
 The source here provides the contract and authoritative Worker bootstrap,
 not distribution rights for a vendor-specific adapter or runtime image.
 
+Before starting the Worker, run the offline integrity checker against the independently
+reviewed pin from the GPUStack source environment:
+
+    PYTHONPATH="$PWD" python hack/deeplink/verify_bw150_staged_adapter.py \
+      --root "$REVIEWED_ADAPTER_ROOT" \
+      --manifest-sha256 "$APPROVED_MANIFEST_SHA256"
+
+The checker invokes the same package reader as the Worker, but never imports or
+executes the adapter itself. It reports integrity only, not admission or
+provenance approval, and exits nonzero for a rejected package.
+
 The loader verifies file set, ownership, modes, canonical path, bounded
 sizes and the independently pinned hashes before executing the adapter entry.
 The Worker refuses embedded, root, non-loopback or non-isolated activation.
