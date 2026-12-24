@@ -158,3 +158,46 @@ This is standalone SGLang compatibility on each BW150, not SGLang PD,
 GPUStack product admission, or an official downloadable image. The
 verified candidate is a local config identity, not an OCI registry
 manifest. No global daemon configuration or external service changed.
+
+## Real-model KV over explicit DMA-BUF, isolated two-card component
+
+The hardware proof was extended beyond synthetic buffers. A fresh nonroot
+isolated local Docker container with network mode none, all capabilities
+dropped, both explicitly selected physical CDI DCUs and the single
+selected verbs device ran Transformers 5.20.2 / Torch 2.13.0 / HIP
+7.2.26365 and the pinned DLSlime 0.1.22 wheel. No production server or
+external peer was involved. The actual NIC's 64 KiB host control passed
+inside this isolated container before loading any model.
+
+Two real Qwen3-0.6B FP16 instances were loaded, one per physical card.
+The source model performed real prefix prefill, returning 28 layers,
+8 KV heads and the actual cache tensors. Those existing tensors were
+packed into page-aligned HBM using device-to-device copies, registered
+via the explicit experimental DMA-BUF/IOVA adapter, and transferred by
+the actual DLSlime RDMAEndpoint to a destination HBM allocation.
+
+| Actual input tokens | Source prefix KV tokens | Transferred KV bytes | Target guard | Output parity |
+|---:|---:|---:|---|---|
+| 49 | 48 | 5,505,024 (5.25 MiB) | unchanged | 2 generated tokens equal |
+| 65 | 64 | 7,340,032 (7 MiB) | unchanged | 2 generated tokens equal |
+
+Source and destination HBM readback digests were identical for each
+actual transfer. Readback was an independent integrity check, not a
+staging step in the data path. The destination constructed its
+DynamicCache from device-to-device copies of the received HBM buffers.
+For each actual request, the target cache length was verified to equal
+the received prefix and the destination model was instrumented to confirm
+exactly two one-token forward calls (the last prompt token and the next
+generation token), matching the independent full-prompt destination
+baseline's two output tokens. There was no prefix recomputation in the
+instrumented destination calls.
+
+Both real profiles passed, the explicit adapter registered each
+declared device range, the container and isolated engine exited 0,
+zero residual containers remained, and both physical DCUs were idle.
+The underlying model/connector verification is private, separately
+pinned and not published as production code. The result is same-host
+model-level KV migration on BW150 using Transformers and a controlled
+experimental DLSlime bridge, not official DLInfer, cross-host physical
+fabric evidence, real vLLM GPU-resident connector, or GPUStack production
+admission. Those boundaries remain explicit.
