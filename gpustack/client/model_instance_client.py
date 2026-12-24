@@ -10,6 +10,11 @@ from gpustack.schemas.deeplink_local_launch import (
     BW150RoleStartV1,
     BW150ScheduledPair,
 )
+from gpustack.schemas.deeplink_staged_host import (
+    BW150StagedRolePreparationV1,
+    BW150StagedRoleStartV1,
+    BW150StagedScheduledPair,
+)
 from gpustack.schemas.models import (
     ModelInstancesPublic,
     ModelInstancePublic,
@@ -112,6 +117,36 @@ class ModelInstanceClient(GeneratedModelInstanceClient):
         )
         raise_if_response_error(response)
         return BW150RoleStartV1.model_validate(response.json())
+
+    def prepare_staged_bw150_v1(
+        self, id: int, restart_count: int
+    ) -> BW150StagedRolePreparationV1:
+        response = self._client.get_httpx_client().get(
+            f"{self._url}/{id}/staged-bw150/v1/prepare",
+            params={"restart_count": restart_count},
+        )
+        raise_if_response_error(response)
+        return BW150StagedRolePreparationV1.model_validate(response.json())
+
+    def read_staged_bw150_start_v1(
+        self, id: int, restart_count: int
+    ) -> BW150StagedRoleStartV1:
+        response = self._client.get_httpx_client().get(
+            f"{self._url}/{id}/staged-bw150/v1/start",
+            params={"restart_count": restart_count},
+        )
+        raise_if_response_error(response)
+        return BW150StagedRoleStartV1.model_validate(response.json())
+
+    def get_staged_bw150_active_proof_v1(
+        self, id: int, restart_count: int, api_port: int
+    ) -> BW150StagedScheduledPair:
+        response = self._client.get_httpx_client().get(
+            f"{self._url}/{id}/staged-bw150/v1/active-proof",
+            params={"restart_count": restart_count, "api_port": api_port},
+        )
+        raise_if_response_error(response)
+        return BW150StagedScheduledPair.model_validate(response.json())
 
     def report_workloads(
         self,

@@ -25,10 +25,21 @@ from gpustack.schemas.deeplink_local_launch import (
     BW150RoleStartV1,
     BW150ScheduledPair,
 )
-from gpustack.server.pd.deeplink_reservation_seal import ADAPTER_NAMESPACE
+from gpustack.server.pd.deeplink_reservation_seal import (
+    ADAPTER_NAMESPACE,
+    STAGED_ADAPTER_NAMESPACE,
+)
+from gpustack.schemas.deeplink_staged_host import (
+    BW150StagedRolePreparationV1,
+    BW150StagedRoleStartV1,
+    BW150StagedScheduledPair,
+)
 from gpustack.server.pd.deeplink_role_start_read import (
     read_native_bw150_role_preparation,
     read_native_bw150_role_start_v1,
+    read_staged_bw150_role_preparation,
+    read_staged_bw150_role_start_v1,
+    read_staged_bw150_active_proof,
 )
 from gpustack.server.pd.deeplink_scheduled_binding import (
     resolve_native_bw150_scheduled_pair,
@@ -375,7 +386,7 @@ async def get_native_bw150_proof(
         ) from exc
 
 
-async def _native_bw150_worker_assignment(session, ctx, id, restart_count):
+async def _bw150_worker_assignment(session, ctx, id, restart_count, *, staged):
     instance = await ModelInstance.one_by_id(session, id, refresh=True)
     assert_resource_visible(ctx, instance, not_found_message="Model instance not found")
     worker = getattr(ctx.user, "worker", None)
@@ -388,11 +399,19 @@ async def _native_bw150_worker_assignment(session, ctx, id, restart_count):
         or worker.cluster_id != instance.cluster_id
     ):
         raise ForbiddenException(
-            message="Native role inputs require the assigned Worker"
+            message=(
+                "Staged role inputs require the assigned Worker"
+                if staged
+                else "Native role inputs require the assigned Worker"
+            )
         )
-    proof = BW150ScheduledPair.model_validate(
-        (instance.adapter_state or {}).get(ADAPTER_NAMESPACE)
-    )
+    states = instance.adapter_state or {}
+    own_namespace = STAGED_ADAPTER_NAMESPACE if staged else ADAPTER_NAMESPACE
+    other_namespace = ADAPTER_NAMESPACE if staged else STAGED_ADAPTER_NAMESPACE
+    if other_namespace in states:
+        raise DeepLinkArtifactMismatch("BW150 reservation transport mismatch")
+    proof_type = BW150StagedScheduledPair if staged else BW150ScheduledPair
+    proof = proof_type.model_validate(states.get(own_namespace))
     if instance.role == "prefill" and id == proof.prefill_instance_id:
         peer_id = proof.decode_instance_id
     elif instance.role == "decode" and id == proof.decode_instance_id:
@@ -406,6 +425,14 @@ async def _native_bw150_worker_assignment(session, ctx, id, restart_count):
         peer_id=peer_id,
         expected_restart_count=restart_count,
     )
+
+
+async def _native_bw150_worker_assignment(session, ctx, id, restart_count):
+    return await _bw150_worker_assignment(session, ctx, id, restart_count, staged=False)
+
+
+async def _staged_bw150_worker_assignment(session, ctx, id, restart_count):
+    return await _bw150_worker_assignment(session, ctx, id, restart_count, staged=True)
 
 
 @router.get("/{id}/native-bw150/v1/prepare", response_model=BW150RolePreparationV1)
@@ -447,6 +474,79 @@ async def read_native_bw150_start_v1(
     except (DeepLinkArtifactMismatch, ValidationError) as exc:
         raise ConflictException(
             message="Reviewed native starting inputs unavailable"
+        ) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.get(
+    "/{id}/staged-bw150/v1/prepare", response_model=BW150StagedRolePreparationV1
+)
+async def prepare_staged_bw150_v1(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    response: Response,
+    restart_count: Annotated[int, Query(ge=0)],
+) -> BW150StagedRolePreparationV1:
+    """Assigned Worker-only API/file preparation; not a launch lease."""
+    try:
+        assignment = await _staged_bw150_worker_assignment(
+            session, ctx, id, restart_count
+        )
+        result = await read_staged_bw150_role_preparation(session, **assignment)
+    except (DeepLinkArtifactMismatch, ValidationError) as exc:
+        raise ConflictException(
+            message="Reviewed staged preparation unavailable"
+        ) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.get("/{id}/staged-bw150/v1/start", response_model=BW150StagedRoleStartV1)
+async def read_staged_bw150_start_v1(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    response: Response,
+    restart_count: Annotated[int, Query(ge=0)],
+) -> BW150StagedRoleStartV1:
+    """Read exact current persisted staged role inputs, never start a container."""
+    try:
+        assignment = await _staged_bw150_worker_assignment(
+            session, ctx, id, restart_count
+        )
+        result = await read_staged_bw150_role_start_v1(session, **assignment)
+    except (DeepLinkArtifactMismatch, ValidationError) as exc:
+        raise ConflictException(
+            message="Reviewed staged starting inputs unavailable"
+        ) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.get(
+    "/{id}/staged-bw150/v1/active-proof", response_model=BW150StagedScheduledPair
+)
+async def get_staged_bw150_active_proof_v1(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    response: Response,
+    restart_count: Annotated[int, Query(ge=0)],
+    api_port: Annotated[int, Query(ge=1024, le=65535)],
+) -> BW150StagedScheduledPair:
+    """Revalidate active staged attempt and persisted API port for local routing."""
+    try:
+        assignment = await _staged_bw150_worker_assignment(
+            session, ctx, id, restart_count
+        )
+        result = await read_staged_bw150_active_proof(
+            session, expected_api_port=api_port, **assignment
+        )
+    except (DeepLinkArtifactMismatch, ValidationError) as exc:
+        raise ConflictException(
+            message="Reviewed staged active proof unavailable"
         ) from exc
     response.headers["Cache-Control"] = "no-store"
     return result
