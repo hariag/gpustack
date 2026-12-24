@@ -1,0 +1,48 @@
+# BW150 CDI role identity gate (local candidate)
+
+The numeric OCI user must resolve through NSS before importing Torch on the
+strict CDI path. A non-root container with no passwd entry for its effective
+UID can fail DTK initialization even when the selected device nodes and
+read/write permissions are correct.
+
+Use the isolated candidate builder only with an already reviewed local image
+alias, and verify its config digest against the approved parent first.
+
+```sh
+docker image inspect "$REVIEWED_LOCAL_ALIAS" --format '{{.Id}}'
+docker build --pull=false --network=none \
+  --build-arg BASE_IMAGE="$REVIEWED_LOCAL_ALIAS" \
+  -f hack/deeplink/Dockerfile.bw150-nss -t bw150-nss-local:review .
+```
+
+The builder intentionally rejects a parent with an existing UID or GID 1000.
+Inspect and review that parent's user/group configuration instead of
+overwriting another identity. The child config digest is new: it requires
+fresh role artifact review and a separately verified registry manifest before
+publication. Do not use a local config ID as a registry digest.
+
+The workload must still run as non-root with no added capabilities,
+no-new-privileges, and exactly its designated physical device. The preflight
+does not change user, permissions, device visibility, security profile,
+admission, or fallback behavior. It raises an actionable error before Torch
+if the role identity is absent.
+
+A hardware experiment isolated the failure on BW150 with DTK 26.10:
+without an NSS passwd identity, HSA returned 0x1008 and HIP returned 101;
+adding only the missing passwd identity preserved the same non-root
+device/security constraints and returned 0 for both initializers.
+Independent single-card Torch tensor probes on each of two devices computed
+the expected result. A separately built local child completed Qwen3-0.6B
+offline inference and exited successfully. These are bounded component
+observations, not GPUStack scheduler, complete P/D, DLInfer, or product
+release acceptance.
+
+Run the no-GPU regression test:
+
+```sh
+python -m unittest discover -s hack/deeplink -p test_bw150_nss_preflight.py -v
+```
+
+Keep the staged profile default-off until the current reviewed artifact,
+actual Worker launches, role bindings, transfer/output, failure with no
+recompute, and resource cleanup are independently proven.
