@@ -7,7 +7,7 @@ before using a seal. Until then the staged profile remains publicly rejected.
 
 import logging
 
-from gpustack.schemas.deeplink import DeepLinkBW150LocalPD
+from gpustack.schemas.deeplink import DeepLinkBW150LocalPD, DeepLinkBW150LocalStagedLab
 from gpustack.schemas.models import Model, ModelInstance
 from gpustack.server.pd.deeplink_artifacts import (
     DeepLinkArtifactMismatch,
@@ -30,6 +30,8 @@ async def seal_native_bw150_placement(
     profile = getattr(
         getattr(model, "disaggregation", None), "deeplink_staged_profile", None
     )
+    if isinstance(profile, DeepLinkBW150LocalStagedLab):
+        raise DeepLinkArtifactMismatch("staged Worker activation is not enabled")
     if not isinstance(profile, DeepLinkBW150LocalPD):
         return None
     members = [row for row in placed if row.role in ("prefill", "decode")]
@@ -79,7 +81,7 @@ def native_bw150_requires_atomic_group(model: Model) -> bool:
     profile = getattr(
         getattr(model, "disaggregation", None), "deeplink_staged_profile", None
     )
-    return isinstance(profile, DeepLinkBW150LocalPD)
+    return isinstance(profile, (DeepLinkBW150LocalPD, DeepLinkBW150LocalStagedLab))
 
 
 async def guard_native_bw150_placement(

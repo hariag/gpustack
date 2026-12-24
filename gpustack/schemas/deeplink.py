@@ -161,13 +161,38 @@ class DeepLinkBW150LocalPD(BaseModel):
         return self
 
 
+class DeepLinkBW150LocalStagedLab(BaseModel):
+    """A same-host staged transport input, separate from native NIXL."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    profile: Literal["deeplink-bw150-local-staged-lab"]
+    transport: Literal["dlslime-staged-host"]
+    prefill: DeepLinkBW150Prefill
+    decode: DeepLinkBW150LocalDecode
+
+    @model_validator(mode="after")
+    def validate_pair(self):
+        if self.prefill.image != self.decode.image:
+            raise ValueError("staged BW150 roles must share a base manifest")
+        if self.prefill.kv != self.decode.kv:
+            raise ValueError("staged BW150 roles must share the KV contract")
+        return self
+
+
 DeepLinkStagedProfile = Annotated[
-    DeepLinkC500To6000D | DeepLinkBW150To6000D | DeepLinkBW150LocalPD,
+    DeepLinkC500To6000D
+    | DeepLinkBW150To6000D
+    | DeepLinkBW150LocalPD
+    | DeepLinkBW150LocalStagedLab,
     Field(discriminator="profile"),
 ]
 
 
 def staged_rejection(profile: DeepLinkStagedProfile) -> str:
+    if isinstance(profile, DeepLinkBW150LocalStagedLab):
+        return (
+            "DeepLink BW150 DLSlime staged host is not available for public deployment."
+        )
     if isinstance(profile, DeepLinkBW150LocalPD):
         return (
             "DeepLink BW150 local PD is staged only: current distinct device "

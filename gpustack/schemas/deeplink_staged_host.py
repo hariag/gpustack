@@ -1,4 +1,4 @@
-"""Private BW150 staged-host contracts; not admitted by the public PD schema."""
+"""Private BW150 staged-host bindings; never public deployment admission."""
 
 from typing import Annotated, Literal
 
@@ -14,30 +14,11 @@ from pydantic import (
 )
 
 from gpustack.schemas.deeplink import (
-    DeepLinkBW150LocalDecode,
-    DeepLinkBW150Prefill,
+    DeepLinkBW150LocalStagedLab,
     Digest,
     PinnedImage,
 )
 from gpustack.schemas.deeplink_inventory import NativeBW150Device
-
-
-class DeepLinkBW150LocalStagedLab(BaseModel):
-    """A same-host staged transport input, separate from native NIXL."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    profile: Literal["deeplink-bw150-local-staged-lab"]
-    transport: Literal["dlslime-staged-host"]
-    prefill: DeepLinkBW150Prefill
-    decode: DeepLinkBW150LocalDecode
-
-    @model_validator(mode="after")
-    def validate_pair(self):
-        if self.prefill.image != self.decode.image:
-            raise ValueError("staged BW150 roles must share a base manifest")
-        if self.prefill.kv != self.decode.kv:
-            raise ValueError("staged BW150 roles must share the KV contract")
-        return self
 
 
 class BW150StagedRuntimeArtifact(BaseModel):

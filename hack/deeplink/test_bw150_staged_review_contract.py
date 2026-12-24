@@ -63,8 +63,11 @@ def staged_fixture(tmp_path):
 
 def test_private_contract_is_not_public_or_native(tmp_path):
     _, profile, data, path, scope = staged_fixture(tmp_path)
-    with pytest.raises(ValidationError):
+    # Parsing an immutable stored profile does not authorize a public deployment.
+    assert (
         TypeAdapter(DeepLinkStagedProfile).validate_python(profile.model_dump())
+        == profile
+    )
     with pytest.raises(ValidationError):
         BW150LocalRuntimeArtifact.model_validate(data["artifact"])
     with pytest.raises(DeepLinkArtifactMismatch):

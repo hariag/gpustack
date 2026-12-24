@@ -4170,9 +4170,7 @@ class ServeManager(ContainerLogPersister):
 
         # The watch row may be stale. Check Server authority and runtime again
         # before reporting failure, using the normal assignment fence.
-        current = self._clientset.model_instances.get(
-            id=instance.id, use_cache=False
-        )
+        current = self._clientset.model_instances.get(id=instance.id, use_cache=False)
         if (
             current is not None
             and same_native_attempt(instance, current, self._worker_id)
@@ -6318,7 +6316,19 @@ class ServeManager(ContainerLogPersister):
         # runs from the role's — the two would disagree on the same instance.
         # The cache is already keyed per instance, so projecting inside it is
         # exactly per-role.
-        model = role_effective_model(self._read_instance_model(mi), mi.role)
+        stored_model = self._read_instance_model(mi)
+        from gpustack.schemas.deeplink import DeepLinkBW150LocalStagedLab
+
+        if isinstance(
+            getattr(
+                getattr(stored_model, "disaggregation", None),
+                "deeplink_staged_profile",
+                None,
+            ),
+            DeepLinkBW150LocalStagedLab,
+        ):
+            raise RuntimeError("staged BW150 Worker activation is not enabled")
+        model = role_effective_model(stored_model, mi.role)
         # A managed router is a custom-backend image plus a command, and this
         # manager has to know that before the child process exists: the backend
         # is what picks the port band and the fallback registry. No peers are
