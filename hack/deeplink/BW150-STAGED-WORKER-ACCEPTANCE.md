@@ -198,3 +198,44 @@ previously dependency-blocked Router/KV lab tests passed in the pinned
 Python 3.12 Router environment specified by the lab Dockerfile; Router
 test/source files were unchanged by the queue helper. These are two
 appropriate test environments, not a single combined test invocation.
+
+## Real role fault and exact ownership cleanup
+
+A separate isolated hardware fault exercise first verified positive staged
+P/D and negative request evidence. The test stopped only the uniquely
+identified disposable Prefill run container in the verified private engine,
+not a global daemon or production workload. The next valid request returned
+HTTP 502; the still reachable Decode metrics remained exactly unchanged.
+Prefill transitioned from RUNNING/attempt 0 to ERROR/attempt 1 while Decode
+remained RUNNING/attempt 0. Model API deletion returned 200. The initial
+fault exercise ultimately cleaned both workloads, but generic age-based
+orphan cleanup reaped the older Prefill workload, bypassing the staged
+owner's explicit drain boundary.
+
+Commit e114bfd repairs that boundary: only a permanent deletion can ask
+the existing staged runtime owner to stop its exact known older attempts.
+A newer owned attempt makes a stale deletion fail closed, mismatched
+workload identity is not deleted, and pending sidecar drain stays pending.
+Ordinary (nonpermanent) stop still targets only the exact attempt.
+The generic workload cleaner skips staged-owner workloads; an unknown
+owner after a Worker process restart requires explicit reconciliation,
+not deletion inferred from name or age.
+
+The exact tracked hosted tree of e114bfd was independently rebuilt and
+verified from the preceding exact tree and seven matching Git blobs;
+the local commit ID differed but the tracked tree matched. A fresh,
+separate fault test repeated the actual scenario. Positive PD and
+negative profile checks passed first, the owned Prefill was stopped, the
+subsequent valid request returned 502, and the surviving Decode counters
+remained unchanged. Prefill ERROR/attempt 1 and Decode RUNNING/attempt 0
+were observed. Authenticated model DELETE returned 200; the Worker owner
+stopped both roles, no generic orphan sweep was recorded for this model,
+the explicit owner-only cleanup assertion passed, final exit was 0 and
+both physical devices were idle.
+
+The latest core GPUStack regression on the exact tracked tree (including
+the generic orphan cleaner regression) was 1277 passed, 1 skipped,
+30 subtests; the separate pinned Router lab's 41 passing tests cover
+unchanged Router/KV lab files. Neither this fault receipt nor the
+single-flight queue qualifies persistent Worker process-crash recovery,
+multi-host transport, native DLInfer, or production admission.
