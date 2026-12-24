@@ -47,6 +47,16 @@ daemon and its CDI configuration were not changed. The directory preflight
 fails closed; do not use chmod on host devices or a privileged role as a
 workaround.
 
+A follow-up used a fresh private daemon run with the same isolated CDI spec,
+verified local child config and umask 022. Two independent non-root vLLM
+HTTP services were started simultaneously, one per physical UUID. Each
+exposed only its own card/render nodes; both health and completion requests
+returned HTTP 200. A deterministic five-input-token prompt produced eight
+completion tokens and identical output on each service. Containers and
+private engine were removed/stopped, and both devices returned idle. This
+is independent CDI HTTP inference, not KV transfer/P-D or full Worker
+acceptance.
+
 Run the no-GPU regression test:
 
 ```sh
