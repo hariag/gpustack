@@ -6125,7 +6125,7 @@ class ServeManager(ContainerLogPersister):
             return
         logger.debug(f"Stopping model instance {mi.name or mi.id}")
 
-        staged_stopped = stop_staged_bw150_owned(self, mi)
+        staged_stopped = stop_staged_bw150_owned(self, mi, permanent=delete_logs)
         if staged_stopped is False:
             return False
 

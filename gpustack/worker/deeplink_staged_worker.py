@@ -18,7 +18,7 @@ from gpustack.schemas.models import (
 from gpustack.utils.model_instance_workers import get_model_instance_workloads
 from gpustack.worker.deeplink_bw150_worker import ACTIVE_STATES, same_native_attempt
 
-STAGED_BACKEND = "deeplink-bw150-managed-stage-lab"
+from gpustack.worker.deeplink_bw150_identity import STAGED_BACKEND
 
 
 class StagedRuntimeOwner(Protocol):
@@ -27,6 +27,7 @@ class StagedRuntimeOwner(Protocol):
     def accepts(self, instance, model) -> bool: ...
     def start(self, manager, current, inputs, metadata, *, still_starting) -> None: ...
     def stop(self, instance_id: int, attempt: int) -> bool | None: ...
+    def stop_deleted(self, instance_id: int, attempt: int) -> bool | None: ...
 
 
 def staged_model_for_worker(manager, instance):
@@ -183,13 +184,17 @@ def advance_staged_bw150_lifecycle(manager, observed, model):
             manager._starting_model_instances.discard(observed.id)
 
 
-def stop_staged_bw150_owned(manager, instance):
+def stop_staged_bw150_owned(manager, instance, *, permanent=False):
     """True: owner cleaned. False: wait or require explicit orphan reconciliation."""
     if instance.role not in ("prefill", "decode"):
         return None
     owner = getattr(manager, "_staged_bw150_runtime", None)
     if owner is not None:
-        stopped = owner.stop(instance.id, instance.restart_count or 0)
+        stopped = (
+            owner.stop_deleted(instance.id, instance.restart_count or 0)
+            if permanent
+            else owner.stop(instance.id, instance.restart_count or 0)
+        )
         if stopped is not None:
             return stopped
     metadata = instance.get_deployment_metadata(manager._worker_id)

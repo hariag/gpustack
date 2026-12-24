@@ -4,6 +4,8 @@ import base64
 import hashlib
 import json
 
+STAGED_BACKEND = "deeplink-bw150-managed-stage-lab"
+
 
 def bw150_attempt_label(
     instance_id: int, revision_id: int, execution_id: str, restart_count: int

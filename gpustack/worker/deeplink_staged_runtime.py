@@ -347,6 +347,19 @@ class IsolatedStagedRuntimeOwner:
         entry = self._owned.get((instance_id, attempt))
         return entry is not None and get_workload(entry.name) is None
 
+    def stop_deleted(self, instance_id: int, attempt: int) -> bool | None:
+        """Permanent deletion may drain exact owned older attempts, never newer."""
+        keys = sorted(key for key in self._owned if key[0] == instance_id)
+        if not keys:
+            return None
+        if any(owned_attempt > attempt for _, owned_attempt in keys):
+            # A stale deletion cannot stop a newer attempt.
+            return False
+        for key in keys:
+            if self.stop(*key) is not True:
+                return False
+        return True
+
     def stop(self, instance_id: int, attempt: int) -> bool | None:
         key = (instance_id, attempt)
         entry = self._owned.get(key)

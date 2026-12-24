@@ -32,7 +32,7 @@ from gpustack.worker.backends.deeplink_bw150 import (
     _build_role_workload,
     verify_local_image_config,
 )
-from gpustack.worker.deeplink_bw150_identity import bw150_attempt_label
+from gpustack.worker.deeplink_bw150_identity import STAGED_BACKEND, bw150_attempt_label
 from gpustack.worker.backends.deeplink_bw150_manifest import model_tree_v1_digest
 
 PLUGIN_MOUNT = "/opt/deeplink/staged-plugin"
@@ -311,6 +311,6 @@ def staged_bw150_cdi_role_workload(
     plan.labels = {
         **(plan.labels or {}),
         "gpustack.ai/deeplink-native-binding": identity,
-        "gpustack.ai/native-backend": "deeplink-bw150-managed-stage-lab",
+        "gpustack.ai/native-backend": STAGED_BACKEND,
     }
     return plan
