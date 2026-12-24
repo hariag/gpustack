@@ -37,6 +37,16 @@ offline inference and exited successfully. These are bounded component
 observations, not GPUStack scheduler, complete P/D, DLInfer, or product
 release acceptance.
 
+A separate private Docker/CDI trial found an independent failure mode: a
+daemon started with umask 077 produced an inaccessible container DRM parent
+directory. Reusing the same isolated image store and CDI spec with daemon
+umask 022 yielded root-owned /dev/dri mode 0755 and the intended individual
+device nodes at 0660. Each physical UUID independently passed a real tensor
+probe as UID 1000 with CapEff=0, NoNewPrivs=1 and Seccomp=2. The global Docker
+daemon and its CDI configuration were not changed. The directory preflight
+fails closed; do not use chmod on host devices or a privileged role as a
+workaround.
+
 Run the no-GPU regression test:
 
 ```sh
