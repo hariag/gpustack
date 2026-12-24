@@ -3,9 +3,11 @@ from enum import Enum
 from typing import ClassVar, Dict, Optional, Any, TYPE_CHECKING
 from typing_extensions import Annotated, deprecated
 from pydantic import (
+    AwareDatetime,
     ConfigDict,
     BaseModel,
     PositiveInt,
+    PrivateAttr,
     field_validator,
     model_validator,
     Field as PydanticField,
@@ -24,6 +26,7 @@ from sqlmodel import (
 from sqlalchemy import String
 from gpustack import envs
 from gpustack.mixins import BaseModelMixin
+from gpustack.schemas.deeplink_inventory import NativeBW150Inventory
 from gpustack.schemas.common import (
     ListParams,
     PaginatedList,
@@ -146,6 +149,10 @@ class GPUDeviceInfo(BaseModel):
 
 
 class GPUDeviceStatus(GPUDeviceInfo):
+    # Transient detector-only evidence, consumed by WorkerStatusCollector
+    # before serialization. Not a new SQL GPU-device-view column and cannot
+    # be supplied by a configured hardware JSON document.
+    _native_pci_bdf: Optional[str] = PrivateAttr(default=None)
     core: Optional[GPUCoreInfo] = Field(sa_column=Column(JSON), default=None)
     """
     Core information of the GPU device.
@@ -338,6 +345,12 @@ class WorkerStatus(SystemInfo):
     gpu_devices: Optional[GPUDevicesStatus] = Field(
         sa_column=Column(JSON), default=None
     )
+    native_inventory_received_at: Optional[AwareDatetime] = None
+    """Server-stamped status receipt time; heartbeats never update this field."""
+
+    native_bw150_inventory: Optional[NativeBW150Inventory] = None
+    """Review-only native BW150 inventory; does not grant deployment admission."""
+
     supports_router_cpu_recovery: bool = False
     """Whether the Worker can confirm a Router has stopped before reassignment."""
     rpc_servers: Optional[Dict[int, RPCServer]] = Field(
@@ -392,6 +405,14 @@ class WorkerStatus(SystemInfo):
 
 
 class WorkerPublicStatus(WorkerStatus):
+    # Native review receipts are internal control-plane evidence. Their
+    # persistent Worker identity is intentionally not in public status.
+    native_bw150_inventory: Optional[NativeBW150Inventory] = PydanticField(
+        default=None, exclude=True
+    )
+    native_inventory_received_at: Optional[AwareDatetime] = PydanticField(
+        default=None, exclude=True
+    )
     gpu_devices: Optional[List[GPUDeviceStatusPublic]] = Field(default=None)
 
 
@@ -742,6 +763,7 @@ class WorkerPublic(
 
 class WorkerRegistrationPublic(WorkerPublic):
     token: str
+    native_inventory_capability: Optional[str] = PydanticField(default=None, repr=False)
     worker_uuid: str
     worker_config: Optional["PredefinedConfigNoDefaults"] = None
     trace_proxy_enabled: bool = False

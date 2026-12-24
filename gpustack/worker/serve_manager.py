@@ -69,6 +69,11 @@ from gpustack.utils.process import (
     terminate_process,
     add_signal_handlers,
 )
+from gpustack.worker.deeplink_bw150_worker import (
+    ACTIVE_STATES as BW150_NATIVE_ACTIVE_STATES,
+    advance_native_bw150_lifecycle,
+    native_model_for_worker,
+)
 from gpustack.worker.backends.base import PD_CONFIGURATION_CHANGED_MESSAGE
 from gpustack.worker.backends.ascend_mindie import AscendMindIEServer
 from gpustack.worker.backends.sglang import (
@@ -2625,6 +2630,21 @@ class ServeManager(ContainerLogPersister):
                     )
                     workload = get_workload(workload_name)
 
+                if (
+                    not workload
+                    and is_main_worker
+                    and model_instance.state == ModelInstanceStateEnum.STARTING
+                    and model_instance.id not in self._starting_model_instances
+                ):
+                    native_model = native_model_for_worker(
+                        self._clientset, model_instance
+                    )
+                    if native_model is not None:
+                        self._advance_native_bw150_workload(
+                            model_instance, native_model
+                        )
+                        continue
+
                 if workload and workload.state in [
                     WorkloadStatusStateEnum.PENDING,
                     WorkloadStatusStateEnum.INITIALIZING,
@@ -4088,6 +4108,12 @@ class ServeManager(ContainerLogPersister):
             )
             return
 
+        if is_main_worker and mi.state in BW150_NATIVE_ACTIVE_STATES:
+            model = native_model_for_worker(self._clientset, mi)
+            if model is not None:
+                self._advance_native_bw150_workload(mi, model)
+                return
+
         if event.type == EventType.UPDATED:
             # Keep errors retryable even if the live recovery policy is unavailable.
             # The background restart handler checks that policy before restarting.
@@ -4145,6 +4171,11 @@ class ServeManager(ContainerLogPersister):
                 return
             self._start_model_instance(mi)
             logger.trace(f"CREATED event: started created model instance {mi.name}.")
+
+    @_model_lifecycle
+    def _advance_native_bw150_workload(self, mi: ModelInstance, model: Model) -> None:
+        # Reuse the normal per-instance creation/teardown lock.
+        advance_native_bw150_lifecycle(self, mi, model)
 
     @_model_lifecycle
     def _track_router_assignment(self, mi: ModelInstance) -> bool:
@@ -6261,6 +6292,9 @@ class ServeManager(ContainerLogPersister):
         self, mi: ModelInstance
     ) -> Tuple[Model, Optional[InferenceBackend]]:
         """Read the role projection and the definition used to prepare a router."""
+        native_model = native_model_for_worker(self._clientset, mi)
+        if native_model is not None:
+            return role_effective_model(native_model, mi.role), None
         # Project the role's overrides here too. This is a third cluster of
         # worker-side readers, and every one of them wants the role's value:
         # the vGPU type and backend version at sync, `env` for the health-check

@@ -76,6 +76,19 @@ async def engine():
     engine = create_async_engine("sqlite+aiosqlite://")
     async with engine.begin() as conn:
         await conn.run_sync(Worker.__table__.create)
+
+        def create_private_generation(connection):
+            from importlib import import_module
+            from alembic.migration import MigrationContext
+            from alembic.operations import Operations
+
+            revision = import_module(
+                "gpustack.migrations.versions.2026_12_22_0920-9299d1f807ab_native_inventory_generation"
+            )
+            with Operations.context(MigrationContext.configure(connection)):
+                revision.upgrade()
+
+        await conn.run_sync(create_private_generation)
     yield engine
     await engine.dispose()
 
@@ -377,6 +390,7 @@ async def test_status_flush_never_moves_the_heartbeat_back(
     }
     monkeypatch.setattr(observation, "_observation_started_at", None)
     monkeypatch.setattr(buffer, "async_session", _session_factory())
+    monkeypatch.setattr(buffer, "active_generation_ids", AsyncMock(return_value=set()))
     monkeypatch.setattr(Worker, "all_by_ids", AsyncMock(return_value=[worker]))
     monkeypatch.setattr(WorkerService, "batch_update", AsyncMock())
 
@@ -384,3 +398,43 @@ async def test_status_flush_never_moves_the_heartbeat_back(
 
     assert worker.heartbeat_time == max(flushed, reported)
     assert worker.state == WorkerStateEnum.READY
+
+
+@pytest.mark.asyncio
+async def test_fenced_legacy_packet_is_ignored_in_batch_and_retry(monkeypatch, engine):
+    """A current native process cannot be overwritten by an unfenced report."""
+    from gpustack.server.deeplink_inventory_generation import rotate_generation
+
+    await _add_workers(engine, 1, 2, 3)
+    async with AsyncSession(engine) as session:
+        await Worker.one_by_id(session, 1, for_update=True, refresh=True)
+        await rotate_generation(session, 1, "a" * 64)
+        await session.commit()
+    _flush_to(monkeypatch, engine)
+    # Failed batch retries each item. The fenced worker remains intact
+    # both when its report is in the batch and when its own retry runs.
+    original = WorkerService.batch_update
+    attempted = []
+
+    async def reject_batch_once(self, workers, **kwargs):
+        ids = [w.id for w in workers]
+        attempted.append(ids)
+        if len(ids) > 1:
+            raise RuntimeError("isolated failed batch")
+        return await original(self, workers, **kwargs)
+
+    monkeypatch.setattr(WorkerService, "batch_update", reject_batch_once)
+    buffer.worker_status_flush_buffer.update(
+        {
+            1: {"ip": "10.99.0.1", "heartbeat_time": T0},
+            2: {"ip": "10.99.0.2", "heartbeat_time": T0},
+            3: {"ip": "10.99.0.3", "heartbeat_time": T0},
+        }
+    )
+    await buffer.flush_worker_status()
+    assert attempted[0] == [2, 3]
+    assert all(1 not in ids for ids in attempted)
+    async with AsyncSession(engine) as session:
+        rows = await Worker.all_by_ids(session, [1, 2, 3])
+        found = {w.id: w.ip for w in rows}
+    assert found == {1: "10.0.0.1", 2: "10.99.0.2", 3: "10.99.0.3"}

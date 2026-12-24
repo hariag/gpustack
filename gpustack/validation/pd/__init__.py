@@ -10,6 +10,7 @@ from typing import List, Optional, Union, Mapping
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from gpustack.api.exceptions import BadRequestException
+from gpustack.schemas.deeplink import staged_rejection
 from gpustack.schemas.models import Model, ModelCreate, ModelSpecBase, ModelUpdate
 from gpustack.utils.envs import should_skip_model_evaluation
 from gpustack.validation.scheduler import skip_legacy_pairing
@@ -61,6 +62,13 @@ async def validate_pd_config(
     from gpustack.schemas.pd_modes import PDRouterProtocolEnum
 
     effective = effective_model_spec(model_in, stored)
+    if (
+        effective.disaggregation is not None
+        and effective.disaggregation.deeplink_staged_profile is not None
+    ):
+        raise BadRequestException(
+            message=staged_rejection(effective.disaggregation.deeplink_staged_profile)
+        )
     if not plan_verified and not for_evaluation:
         _validate_legacy_pd_options(effective, stored=stored)
     scope = (

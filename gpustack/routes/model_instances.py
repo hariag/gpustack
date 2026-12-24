@@ -2,9 +2,9 @@ import asyncio
 import json
 import sys
 from contextlib import aclosing, suppress
-from typing import AsyncIterator, Dict, List, Optional, Sequence, Tuple
+from typing import Annotated, AsyncIterator, Dict, List, Optional, Sequence, Tuple
 import aiohttp
-from fastapi import APIRouter, Request, Response, HTTPException
+from fastapi import APIRouter, Query, Request, Response, HTTPException
 from pydantic import ValidationError
 from starlette.datastructures import Headers
 from fastapi.responses import (
@@ -14,6 +14,25 @@ from fastapi.responses import (
 from urllib.parse import urlencode
 
 from gpustack.api.streaming import tenant_streaming
+from gpustack.schemas.deeplink import DeepLinkBW150LocalPD
+from gpustack.server.pd.deeplink_artifacts import (
+    DeepLinkArtifactMismatch,
+    profile_digest,
+)
+from gpustack.server.pd.deeplink_review_policy import get_bw150_review_policy
+from gpustack.schemas.deeplink_local_launch import (
+    BW150RolePreparationV1,
+    BW150RoleStartV1,
+    BW150ScheduledPair,
+)
+from gpustack.server.pd.deeplink_reservation_seal import ADAPTER_NAMESPACE
+from gpustack.server.pd.deeplink_role_start_read import (
+    read_native_bw150_role_preparation,
+    read_native_bw150_role_start_v1,
+)
+from gpustack.server.pd.deeplink_scheduled_binding import (
+    resolve_native_bw150_scheduled_pair,
+)
 from gpustack.api.responses import StreamingResponseWithStatusCode
 from gpustack import envs
 from gpustack.server.services import ModelInstanceService
@@ -281,6 +300,158 @@ async def get_model_instance(
     return model_instance
 
 
+@router.get("/{id}/native-bw150-proof", response_model=BW150ScheduledPair)
+async def get_native_bw150_proof(
+    session: SessionDep, ctx: TenantContextDep, id: int
+) -> BW150ScheduledPair:
+    """Read-only, assigned-Worker review proof. Not a launch lease or admission."""
+    instance = await ModelInstance.one_by_id(session, id, refresh=True)
+    assert_resource_visible(ctx, instance, not_found_message="Model instance not found")
+    worker = getattr(ctx.user, "worker", None)
+    if (
+        ctx.user.kind != PrincipalType.SYSTEM
+        or worker is None
+        or worker.deleted_at is not None
+        or worker.system_principal_id != ctx.user.id
+        or worker.id != instance.worker_id
+        or worker.cluster_id != instance.cluster_id
+    ):
+        raise ForbiddenException(message="Native proof requires the assigned Worker")
+    if (
+        instance.deleted_at is not None
+        or instance.draining_since is not None
+        or instance.pd_revision_id is None
+        or not instance.group_id
+        or instance.role not in ("prefill", "decode")
+    ):
+        raise ConflictException(
+            message="Native proof requires a current reserved member"
+        )
+    revision = await model_revision_by_id(
+        session, instance.model_id, instance.pd_revision_id
+    )
+    try:
+        if revision is None or revision.plan is None:
+            raise DeepLinkArtifactMismatch("no bound execution revision")
+        disaggregation = revision.spec.get("disaggregation")
+        if not isinstance(disaggregation, dict):
+            raise DeepLinkArtifactMismatch("native execution profile unavailable")
+        profile = DeepLinkBW150LocalPD.model_validate(
+            disaggregation.get("deeplink_staged_profile")
+        )
+        policy = get_bw150_review_policy(profile_digest(profile))
+        group = await ModelInstance.all_by_field(
+            session, "model_id", instance.model_id, refresh=True
+        )
+        members = [
+            row
+            for row in group
+            if row.deleted_at is None
+            and row.group_id == instance.group_id
+            and row.pd_revision_id == instance.pd_revision_id
+            and row.role in ("prefill", "decode")
+        ]
+        if len(members) != 2 or {m.role for m in members} != {"prefill", "decode"}:
+            raise DeepLinkArtifactMismatch("review supports exactly one P and one D")
+        ids = {m.role: m.id for m in members}
+        if ids[instance.role] != id:
+            raise DeepLinkArtifactMismatch("requested member changed")
+        return await resolve_native_bw150_scheduled_pair(
+            session,
+            model_id=instance.model_id,
+            worker_id=worker.id,
+            prefill_instance_id=ids["prefill"],
+            decode_instance_id=ids["decode"],
+            reviewed_artifacts=(policy.artifact,),
+            minimum_vram_bytes=(
+                policy.prefill_minimum_vram_bytes,
+                policy.decode_minimum_vram_bytes,
+            ),
+            expected_worker_system_principal_id=ctx.user.id,
+        )
+    except (DeepLinkArtifactMismatch, ValidationError) as exc:
+        raise ConflictException(
+            message="Reviewed native BW150 proof unavailable"
+        ) from exc
+
+
+async def _native_bw150_worker_assignment(session, ctx, id, restart_count):
+    instance = await ModelInstance.one_by_id(session, id, refresh=True)
+    assert_resource_visible(ctx, instance, not_found_message="Model instance not found")
+    worker = getattr(ctx.user, "worker", None)
+    if (
+        ctx.user.kind != PrincipalType.SYSTEM
+        or worker is None
+        or worker.deleted_at is not None
+        or worker.system_principal_id != ctx.user.id
+        or worker.id != instance.worker_id
+        or worker.cluster_id != instance.cluster_id
+    ):
+        raise ForbiddenException(
+            message="Native role inputs require the assigned Worker"
+        )
+    proof = BW150ScheduledPair.model_validate(
+        (instance.adapter_state or {}).get(ADAPTER_NAMESPACE)
+    )
+    if instance.role == "prefill" and id == proof.prefill_instance_id:
+        peer_id = proof.decode_instance_id
+    elif instance.role == "decode" and id == proof.decode_instance_id:
+        peer_id = proof.prefill_instance_id
+    else:
+        raise DeepLinkArtifactMismatch("native requested role binding changed")
+    return dict(
+        worker_id=worker.id,
+        worker_system_principal_id=ctx.user.id,
+        instance_id=id,
+        peer_id=peer_id,
+        expected_restart_count=restart_count,
+    )
+
+
+@router.get("/{id}/native-bw150/v1/prepare", response_model=BW150RolePreparationV1)
+async def prepare_native_bw150_v1(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    response: Response,
+    restart_count: Annotated[int, Query(ge=0)],
+) -> BW150RolePreparationV1:
+    """Read private port/file preparation metadata, not launch authority."""
+    try:
+        assignment = await _native_bw150_worker_assignment(
+            session, ctx, id, restart_count
+        )
+        result = await read_native_bw150_role_preparation(session, **assignment)
+    except (DeepLinkArtifactMismatch, ValidationError) as exc:
+        raise ConflictException(
+            message="Reviewed native preparation unavailable"
+        ) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.get("/{id}/native-bw150/v1/start", response_model=BW150RoleStartV1)
+async def read_native_bw150_start_v1(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    response: Response,
+    restart_count: Annotated[int, Query(ge=0)],
+) -> BW150RoleStartV1:
+    """Read private persisted STARTING inputs; does not start a container."""
+    try:
+        assignment = await _native_bw150_worker_assignment(
+            session, ctx, id, restart_count
+        )
+        result = await read_native_bw150_role_start_v1(session, **assignment)
+    except (DeepLinkArtifactMismatch, ValidationError) as exc:
+        raise ConflictException(
+            message="Reviewed native starting inputs unavailable"
+        ) from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
 @router.get("/{id}/pd-execution-config", response_model=PDExecutionConfig)
 async def get_pd_execution_config(
     session: SessionDep,
@@ -319,6 +490,14 @@ async def get_pd_execution_config(
         raise ConflictException(
             message="The bound PD execution plan is unsupported"
         ) from None
+    disaggregation = config.spec.get("disaggregation")
+    if disaggregation is not None and (
+        not isinstance(disaggregation, dict)
+        or disaggregation.get("deeplink_staged_profile")
+    ):
+        raise ConflictException(
+            message="Staged DeepLink requires a reviewed native launcher"
+        )
     if instance.role not in config.plan.roles:
         raise ConflictException(
             message="The bound PD plan does not define the member's role"
@@ -326,7 +505,8 @@ async def get_pd_execution_config(
     engine = config.plan.roles[instance.role]
     if engine.backend_family and worker_for_bound_engine(worker, engine) is None:
         raise ConflictException(
-            message="The assigned Worker does not support the planned engine family or image framework"
+            message="The assigned Worker does not support the planned engine family "
+            "or image framework"
         )
     features = getattr(getattr(worker, 'status', None), 'pd_execution_features', None)
     roles = config.spec.get('roles') or []

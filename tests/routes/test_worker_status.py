@@ -116,6 +116,7 @@ async def test_flush_keeps_registered_version_instead_of_late_packet(
     buffer.worker_status_flush_buffer[7] = {'status': packet, 'state_message': None}
     locked = AsyncMock(return_value=[fresh])
     monkeypatch.setattr(buffer, 'async_session', session)
+    monkeypatch.setattr(buffer, 'active_generation_ids', AsyncMock(return_value=set()))
     monkeypatch.setattr(Worker, 'all_by_fields', AsyncMock(return_value=[stale]))
     monkeypatch.setattr(Worker, 'all_by_ids', locked)
     persist = AsyncMock()

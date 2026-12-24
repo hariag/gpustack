@@ -1100,3 +1100,37 @@ def test_custom_start_passes_distributed_flag_to_configured_env(distributed):
     assert recorded == [distributed]
     assert len(created) == 1
     assert created[0]["env"] == {"TEST_ENV": str(distributed)}
+
+
+@pytest.mark.parametrize("image_source", ["engine", "role_catalog"])
+def test_deeplink_launch_uses_rendered_argv_and_unprivileged_router(
+    create_custom_workload, image_source
+):
+    from hack.deeplink.gpustack_profile import ROUTER_ENTRYPOINT, staged_router_profile
+
+    image = "example.test/fixture/deeplink@sha256:" + "9" * 64
+    plan = render_router(
+        staged_router_profile(image),
+        {"model_name": "fixture model", "worker_ip": "127.0.0.1", "port": 8000},
+        {
+            "prefill": [PeerAddress("127.0.0.2", 8001)],
+            "decode": [PeerAddress("127.0.0.3", 8002)],
+        },
+    )
+    container = create_custom_workload(
+        image=image,
+        frozen_image_source=image_source,
+        arguments=plan.command,
+        return_container=True,
+    )
+    execution = container.execution
+    assert container.image == image
+    assert not execution.privileged
+    if image_source == "role_catalog":
+        assert execution.command == [ROUTER_ENTRYPOINT]
+        assert execution.args == plan.command[1:]
+    else:
+        assert execution.command is None
+        assert execution.args[:2] == ["/bin/sh", "-c"]
+        assert execution.args[3] == "gpustack-pd-router"
+        assert execution.args[4:] == plan.command

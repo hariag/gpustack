@@ -356,7 +356,7 @@ async def test_reregistration_reconciles_only_authorized_cluster_owner(
         owner_principal_id=99,
         state=ClusterStateEnum.READY,
     )
-    session = SimpleNamespace(commit=AsyncMock())
+    session = SimpleNamespace(commit=AsyncMock(), execute=AsyncMock())
     save = AsyncMock()
     monkeypatch.setattr(Worker, "save", save)
     monkeypatch.setattr(Worker, "_publish_event_after_commit", MagicMock())
@@ -380,6 +380,7 @@ async def test_reregistration_reconciles_only_authorized_cluster_owner(
         assert result.owner_principal_id == cluster.owner_principal_id
         save.assert_awaited_once_with(session, auto_commit=False)
         session.commit.assert_awaited_once()
+        session.execute.assert_awaited_once()  # revoke old native generation
         with pytest.raises(InvalidException):
             await existing.update(session, {"owner_principal_id": 777})
     else:
@@ -422,6 +423,21 @@ async def test_version_mismatch_reregistration_preserves_identity_and_assignment
             ModelInstance.__table__,
         ):
             await conn.run_sync(table.create)
+
+        # The production database has run Alembic. This narrow SQLite
+        # fixture creates the new private table through the real revision.
+        def create_native_generation(connection):
+            from importlib import import_module
+            from alembic.migration import MigrationContext
+            from alembic.operations import Operations
+
+            revision = import_module(
+                "gpustack.migrations.versions.2026_12_22_0920-9299d1f807ab_native_inventory_generation"
+            )
+            with Operations.context(MigrationContext.configure(connection)):
+                revision.upgrade()
+
+        await conn.run_sync(create_native_generation)
 
     @asynccontextmanager
     async def session_context():
@@ -629,6 +645,50 @@ def test_registration_repair_binding_obeys_only_assigned_managed_cohort(
     else:
         registration.persist.assert_awaited_once()
         assert registration.persist.await_args.kwargs['to_create_principal'] is not None
+
+
+def test_native_registration_capability_only_in_authorized_registration(registration):
+    from gpustack.schemas.deeplink_inventory import PROTOCOL, REGISTER_HEADER
+    from gpustack.schemas.workers import WorkerPublic
+
+    registration.app.dependency_overrides[get_current_user] = lambda: _principal(
+        "cluster"
+    )
+    registration.get_cluster.return_value = Cluster(
+        id=100, name="cluster", provider=ClusterProvider.Docker
+    )
+    with TestClient(registration.app) as client:
+        denied = client.post(
+            "/v2/workers",
+            json=_payload(200, False),
+            headers={REGISTER_HEADER: PROTOCOL},
+        )
+        assert denied.status_code == 403
+        assert "native_inventory_capability" not in denied.json()
+        unknown = client.post(
+            "/v2/workers", json=_payload(100, False), headers={REGISTER_HEADER: "bad"}
+        )
+        assert unknown.status_code == 422
+        response = client.post(
+            "/v2/workers",
+            json=_payload(100, False),
+            headers={REGISTER_HEADER: PROTOCOL},
+        )
+        assert response.status_code == 200, response.text
+        cap = response.json()["native_inventory_capability"]
+        assert len(cap) == 64
+        assert cap == registration.persist.await_args.kwargs["native_capability"]
+        assert (
+            "native_inventory_capability"
+            not in WorkerPublic.model_validate(response.json()).model_dump()
+        )
+        next_response = client.post(
+            "/v2/workers",
+            json=_payload(100, False),
+            headers={REGISTER_HEADER: PROTOCOL},
+        )
+        assert next_response.status_code == 200
+        assert cap != next_response.json()["native_inventory_capability"]
 
 
 @pytest.mark.asyncio

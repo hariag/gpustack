@@ -1,12 +1,17 @@
 import os
 import socket
 import logging
+from datetime import datetime, timezone
+from uuid import uuid4
+from pydantic import ValidationError
 from typing import Callable, List
 from gpustack.config.config import Config
 from gpustack.client.generated_clientset import ClientSet
 from gpustack.detectors.base import GPUDetectExepction
 from gpustack.detectors.custom.custom import Custom
 from gpustack.detectors.detector_factory import DetectorFactory
+from gpustack.detectors.runtime.runtime import Runtime
+from gpustack.schemas.deeplink_inventory import NativeBW150Device, NativeBW150Inventory
 from gpustack.envs import WORKER_STATUS_COLLECTION_LOG_SLOW_SECONDS
 from gpustack.schemas.pd_mode_resolution import PD_EXECUTION_SCHEMA_VERSION
 from gpustack.schemas.workers import (
@@ -59,6 +64,7 @@ class WorkerStatusCollector:
         worker_uuid_getter: Callable[[], str],
     ):
         self._cfg = cfg
+        self._native_inventory_incarnation = uuid4()
         self._worker_ip_getter = worker_ip_getter
         self._worker_ifname_getter = worker_ifname_getter
         self._worker_id_getter = worker_id_getter
@@ -131,6 +137,7 @@ class WorkerStatusCollector:
         self._inject_kv_transfer_ifname(status)
         status.dynamo_discovery_configured = self._dynamo_discovery_configured()
         status.supports_router_cpu_recovery = True
+        status.native_bw150_inventory = self._native_bw150_inventory(status, initial)
         status.pd_execution_versions = [PD_EXECUTION_SCHEMA_VERSION]
         status.pd_execution_features = [
             PD_CONFIGURED_KV_CONDUCTOR,
@@ -189,6 +196,43 @@ class WorkerStatusCollector:
         here means "nobody set this".
         """
         status.kv_transfer_ifname = self._cfg.kv_transfer_ifname
+
+    def _native_bw150_inventory(
+        self, status: WorkerStatus, initial: bool
+    ) -> NativeBW150Inventory | None:
+        # A user-configured hardware list is not evidence of a native detector.
+        detectors = getattr(self._detector_factory, "gpu_detectors", ())
+        if (
+            initial
+            or self._gpu_devices
+            or not (len(detectors) == 1 and isinstance(detectors[0], Runtime))
+        ):
+            return None
+        dtk = [gpu for gpu in status.gpu_devices or [] if gpu.vendor == "hygon"]
+        if not dtk or any(gpu.name != "BW150" or gpu.type != "dtk" for gpu in dtk):
+            return None
+        try:
+            devices = tuple(
+                NativeBW150Device(
+                    gpu_uuid=gpu.uuid,
+                    pci_bdf=gpu._native_pci_bdf,
+                    gpu_index=gpu.index,
+                    device_index=gpu.device_index,
+                    device_chip_index=gpu.device_chip_index,
+                    memory_bytes=gpu.memory.total if gpu.memory else 0,
+                )
+                for gpu in dtk
+            )
+            return NativeBW150Inventory(
+                process_incarnation=self._native_inventory_incarnation,
+                collected_at=datetime.now(timezone.utc),
+                devices=devices,
+            )
+        except ValidationError:
+            logger.warning(
+                "Invalid or ambiguous native BW150 inventory; omitting review metrics"
+            )
+            return None
 
     def _inject_unified_memory(self, status: WorkerStatus):
         is_unified_memory = False

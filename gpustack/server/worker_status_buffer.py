@@ -7,8 +7,9 @@ from sqlalchemy import or_, update
 from sqlalchemy.exc import StatementError
 from sqlmodel import select
 
-from gpustack.schemas.workers import Worker
+from gpustack.schemas.workers import Worker, WorkerStatus
 from gpustack.server.db import async_session
+from gpustack.server.deeplink_inventory_generation import active_generation_ids
 from gpustack.server.services import WorkerService
 
 logger = logging.getLogger(__name__)
@@ -124,12 +125,20 @@ async def _write_worker_status(reports: Dict[int, dict]) -> None:
         )
         try:
             workers = [worker for worker in workers if worker.deleted_at is None]
+            # Ordinary buffered reports cannot certify a native process. This
+            # check is inside the Worker locks on BOTH batch and per-item retry.
+            fenced = await active_generation_ids(session, [w.id for w in workers])
+            workers = [worker for worker in workers if worker.id not in fenced]
             for worker in workers:
                 for key, value in reports[worker.id].items():
                     # A report carries the time it was received; a heartbeat
                     # flushed after that is newer and is kept.
                     if key == "heartbeat_time" and _is_older(
                         value, worker.heartbeat_time
+                    ):
+                        continue
+                    if key == "status" and _stale_native_inventory_status(
+                        value, worker.status
                     ):
                         continue
                     setattr(worker, key, value)
@@ -157,6 +166,20 @@ async def _retry_heartbeats(reports: Dict[int, dict]) -> None:
             retried = heartbeat_retry_buffer.get(worker_id)
             if time is not None and (retried is None or retried < time):
                 heartbeat_retry_buffer[worker_id] = time
+
+
+def _stale_native_inventory_status(
+    incoming: WorkerStatus | None, current: WorkerStatus | None
+) -> bool:
+    # Guard only status packets involving native BW150 evidence. A stale
+    # packet must not revive inventory removed by a newer status report.
+    if incoming is None or current is None:
+        return False
+    if not (incoming.native_bw150_inventory or current.native_bw150_inventory):
+        return False
+    new_time = incoming.native_inventory_received_at
+    old_time = current.native_inventory_received_at
+    return new_time is not None and old_time is not None and new_time < old_time
 
 
 async def flush_worker_status():

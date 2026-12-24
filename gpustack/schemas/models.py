@@ -46,6 +46,7 @@ from gpustack.schemas.common import (
     UTCDateTime,
     pydantic_column_type,
 )
+from gpustack.schemas.deeplink import DeepLinkStagedProfile
 from gpustack.schemas.pd_modes import PDMode
 from gpustack.mixins import BaseModelMixin
 from gpustack.schemas.links import (
@@ -983,6 +984,30 @@ class DisaggregationSpec(BaseModel):
     mode: PDModeEnum
     topology: Optional[Literal['pd', 'epd']] = None
     features: List[str] = Field(default_factory=list)
+
+    deeplink_staged_profile: Optional[DeepLinkStagedProfile] = PydanticField(
+        default=None,
+        description="Review only. A staged contract cannot be resolved or deployed.",
+    )
+
+    @model_validator(mode="after")
+    def check_deeplink_staged_profile(self) -> "DisaggregationSpec":
+        if self.deeplink_staged_profile is None:
+            return self
+        if self.mode != PDModeEnum.VLLM_NIXL or self.topology != "pd":
+            raise ValueError(
+                "DeepLink staged profile requires vllm-nixl with PD topology"
+            )
+        if (
+            self.vendor is not None
+            or self.features
+            or self.kv_load_failure_policy != "fail"
+        ):
+            raise ValueError(
+                "DeepLink staged profile forbids group vendor, optional features, "
+                "and KV recompute"
+            )
+        return self
 
     vendor: Optional[str] = None
     """Which accelerator vendor this group runs on, e.g. "nvidia".
