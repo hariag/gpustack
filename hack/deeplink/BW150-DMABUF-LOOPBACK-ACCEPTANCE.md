@@ -114,3 +114,47 @@ FD lifetime, stale handles, actual write and loss/cleanup before integrating
 a dedicated GPUStack execution profile. A real vLLM KV connector operating
 on device buffers, container-safe NIC assignment, cross-host GPU DMA,
 and the official BW150 DLInfer stack are still separate unverified gates.
+
+## Portable standalone reproduction entry point
+
+[`bw150_dmabuf_loopback.c`](bw150_dmabuf_loopback.c) is the exact
+parameterized standalone C diagnostic subsequently built with
+`-Wall -Wextra -Werror` and replayed on both physical BW150s. No
+arguments returns exit 2 without opening a device; the actual explicit
+local NIC/GID and two physical PCI inputs gave host control and all four
+GPU writes with CQE success, byte equality and untouched guards, exit 0.
+The source has no host addresses or fixed device identities, and only
+creates its own two QPs to the selected local GID.
+
+Use matching system verbs headers and the installed system library, and
+an authorized isolated BW150 machine with both cards idle. This is a
+hardware diagnostic, not an installation, service or external peer test:
+
+```sh
+cc -O2 -Wall -Wextra -Werror hack/deeplink/bw150_dmabuf_loopback.c \
+  -Wl,-l:libibverbs.so.1 -ldl -o /tmp/bw150_dmabuf_loopback
+# Explicit operator-selected local NIC, IPv4-mapped RoCE v2 GID index,
+# physical PCI bus identity for logical cards 0 and 1, and HIP library.
+timeout 60 /tmp/bw150_dmabuf_loopback <local-nic> <gid-index> \
+  <expected-pci0> <expected-pci1> <absolute-hip-lib>
+```
+
+## Separate SGLang BW150 runtime compatibility
+
+An existing local vendor SGLang 0.5.22/DTK 26.10 image was copied into the
+isolated engine without a registry pull. The original local image did not
+have the nonroot UID/GID mapping; only an NSS-mapping child was built in
+the private engine. Two independent nonroot, nonprivileged physical CDI
+containers each observed exactly one expected GPU, Torch 2.13.0/HIP
+7.2.26365, and performed the same GPU tensor operation (sum 1,048,576).
+Both independently loaded the same offline Qwen3-0.6B FP16 model, with
+512 context, max 4096 total tokens, max 4 running requests, eager graph
+configuration. Actual vendor cold JIT compilation completed. Both
+loopback OpenAI completion requests returned 5 prompt and 8 completion
+tokens with identical text, then both containers and the isolated engine
+were stopped with exit 0, no residual containers, both devices idle.
+
+This is standalone SGLang compatibility on each BW150, not SGLang PD,
+GPUStack product admission, or an official downloadable image. The
+verified candidate is a local config identity, not an OCI registry
+manifest. No global daemon configuration or external service changed.
