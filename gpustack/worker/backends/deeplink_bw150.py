@@ -38,12 +38,20 @@ HYGON_RESOURCE = "hygon.com/devices"
 # The selected role process must be the verified physical GPU, not merely
 # the index supplied by the scheduler. This code runs inside the exact
 # immutable launch image, before either LMCache daemon or vLLM starts.
-PREFLIGHT = """import ctypes, hashlib, os, re, sys, uuid
+PREFLIGHT = """import ctypes, hashlib, os, pwd, re, sys, uuid
 expected_uuid, expected_bdf, expected_hash, expected_index, *args = sys.argv[1:]
 with open('/opt/deeplink/role.py', 'rb') as f:
     if 'sha256:' + hashlib.sha256(f.read()).hexdigest() != expected_hash:
         raise RuntimeError('role program mismatch')
 if expected_index == '-':
+    # DTK requires the actual non-root identity to resolve via NSS. A numeric
+    # OCI user alone is not enough and can surface as HSA/HIP init failure.
+    try:
+        pwd.getpwuid(os.geteuid())
+    except KeyError as exc:
+        raise RuntimeError(
+            'BW150 CDI role UID lacks an NSS passwd identity; rebuild the reviewed image'
+        ) from exc
     # CDI already exposed the selected device nodes. Do not apply the host
     # ordinal as a second mask to the container's reindexed visible device.
     from deeplink_bw150_manifest import model_tree_v1_digest
