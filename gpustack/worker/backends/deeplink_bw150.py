@@ -52,6 +52,10 @@ if expected_index == '-':
         raise RuntimeError(
             'BW150 CDI role UID lacks an NSS passwd identity; rebuild the reviewed image'
         ) from exc
+    if not os.access('/dev/dri', os.X_OK):
+        raise RuntimeError(
+            'BW150 CDI DRM directory is not traversable; review CDI provisioning and daemon umask'
+        )
     # CDI already exposed the selected device nodes. Do not apply the host
     # ordinal as a second mask to the container's reindexed visible device.
     from deeplink_bw150_manifest import model_tree_v1_digest
