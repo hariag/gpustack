@@ -145,3 +145,56 @@ This receipt is limited to one same-host staged pair in an isolated
 experimental configuration. It neither qualifies native DLInfer nor
 authorizes public admission or a registry release. Full run evidence stays
 with the operator, rather than committing private logs or test credentials.
+
+## Repeated requests and bounded client admission
+
+A subsequent isolated hardware receipt observed three valid sequential
+requests of 49, 65 and 49 prompt tokens with HTTP 200, matching independent
+Decode text and usage. External KV source deltas were 48, 64 and 48; each
+used one local prompt token and zero local cache hits. Three interspersed
+50-token requests were rejected with HTTP 502 and unchanged Decode counters.
+Model API deletion, scoped cleanup and final exit 0 were observed.
+
+A simultaneous two-client run then returned HTTP 200 and 502, with Decode
+counters reflecting only the first 49-token request. The reviewed private
+role supervisor has capacity one, not true multi-transaction capacity.
+Do not increase this capacity solely to make a concurrency test pass.
+
+The generic `IsolatedStagedSingleFlight` helper provides bounded client
+admission (one execution slot, at most three waiting clients, a bounded
+wait and authoritative readiness predicate). Hold its slot across the
+complete staged P/D executor, not only Prefill. A cancelled transport
+does not establish drain. The operator's private adapter supplied a
+readiness predicate requiring an open coordinator with no live
+attempts and no jobs in either role supervisor. The helper does not
+authenticate or compute that readiness itself, and does not enable
+public admission. Queue overflow or slot timeout is 429; unproven drain
+timeout is 503. These are unit-tested states, not hardware capacity
+benchmarks.
+
+The exact tracked hosted tree of commit 328f77b was independently rebuilt
+from the preceding clean checkout and blob-matched changes after a fresh
+remote clone encountered TLS failure; the local commit ID differed,
+but the tracked tree matched exactly. The private reviewed adapter
+integrated the queue with the same role capacity of one. In this isolated
+hardware check:
+
+| Simultaneous clients | HTTP results | External KV | Local compute | Cache hit |
+| --- | --- | --- | --- | --- |
+| 2 (49, 65 prompt tokens) | 200, 200 | 112 | 2 | 0 |
+| 4 (49, 65, 49, 65 prompt tokens) | 200 x 4 | 224 | 4 | 0 |
+| Subsequent single-request recovery | 200 | 48 | 1 | 0 |
+
+Every result matched an independent Decode baseline. Three negative
+50-token requests returned 502 with no counter change; subsequent
+valid traffic succeeded. Authenticated API deletion and scoped cleanup
+passed (exit 0, both devices idle). This qualifies simultaneous
+**client admission with serialized backend execution**, not parallel
+compute across multiple staged transactions.
+
+The latest selected GPUStack/management-route regression in the exact
+tracked tree was 1252 passed, 1 skipped, 30 subtests. Separately, 41
+previously dependency-blocked Router/KV lab tests passed in the pinned
+Python 3.12 Router environment specified by the lab Dockerfile; Router
+test/source files were unchanged by the queue helper. These are two
+appropriate test environments, not a single combined test invocation.
