@@ -14,6 +14,7 @@ from gpustack.server.pd.deeplink_artifacts import (
     profile_digest,
 )
 from gpustack.server.pd.deeplink_review_policy import get_bw150_review_policy
+from gpustack.server.pd.deeplink_staged_activation import staged_isolated_enabled
 from gpustack.server.pd.deeplink_scheduled_binding import (
     resolve_native_bw150_scheduled_pair,
     resolve_staged_bw150_scheduled_pair,
@@ -33,7 +34,9 @@ async def seal_native_bw150_placement(
         getattr(model, "disaggregation", None), "deeplink_staged_profile", None
     )
     if isinstance(profile, DeepLinkBW150LocalStagedLab):
-        raise DeepLinkArtifactMismatch("staged Worker activation is not enabled")
+        if not staged_isolated_enabled():
+            raise DeepLinkArtifactMismatch("staged Worker activation is not enabled")
+        return await seal_staged_bw150_placement(session, model, placed)
     if not isinstance(profile, DeepLinkBW150LocalPD):
         return None
     members = [row for row in placed if row.role in ("prefill", "decode")]
@@ -88,8 +91,8 @@ async def seal_staged_bw150_placement(
 ):
     """Prepare a separate seal; caller owns the atomic placement transaction.
 
-    This helper is intentionally not dispatched by the Scheduler until dedicated
-    staged Worker lifecycle activation is integrated. It never commits.
+    The Scheduler dispatches this only under explicit isolated activation.
+    It never commits.
     """
     profile = getattr(
         getattr(model, "disaggregation", None), "deeplink_staged_profile", None

@@ -29,6 +29,7 @@ from hack.deeplink.test_bw150_staged_review_contract import staged_fixture
 
 async def staged_current(db, monkeypatch, tmp_path):
     native, artifact, worker, lock, kwargs = await current(db, monkeypatch)
+    worker.ip = "127.0.0.1"
     _, profile, data, path, _ = staged_fixture(tmp_path)
     data.update(
         worker_id=worker.id,

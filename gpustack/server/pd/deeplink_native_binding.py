@@ -177,6 +177,10 @@ async def resolve_staged_bw150_role_pair(
         decode_index=decode_index,
         now=now,
     )
+    if getattr(worker, "ip", None) != "127.0.0.1":
+        raise DeepLinkArtifactMismatch(
+            "staged binding requires isolated loopback Worker"
+        )
     policy = get_bw150_staged_review_policy(
         profile,
         worker_id=worker.id,

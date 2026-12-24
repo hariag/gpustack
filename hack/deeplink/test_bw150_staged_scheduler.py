@@ -73,6 +73,7 @@ async def staged_setup(db, monkeypatch, tmp_path):
     model, rows, worker_lock, row_lock, args = await setup(db, monkeypatch)
     _, profile, data, path, _ = staged_fixture(tmp_path)
     worker = worker_lock.return_value
+    worker.ip = "127.0.0.1"
     data.update(
         worker_id=worker.id,
         worker_uuid=worker.worker_uuid,

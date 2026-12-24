@@ -31,6 +31,7 @@ from tests.routes.test_model_instance_pd_config import launch_config
 
 
 def fixture(launch_config, monkeypatch, tmp_path):
+    monkeypatch.setenv("GPUSTACK_DEEPLINK_BW150_STAGED_ISOLATED_ENABLE", "1")
     _, _, _, native = data("prefill")
     _, profile, doc, _, _ = staged_fixture(tmp_path)
     artifact = BW150StagedRuntimeArtifact.model_validate(doc["artifact"])

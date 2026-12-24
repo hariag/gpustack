@@ -20,6 +20,7 @@ from gpustack.server.pd.deeplink_artifacts import (
     profile_digest,
 )
 from gpustack.server.pd.deeplink_review_policy import get_bw150_review_policy
+from gpustack.server.pd.deeplink_staged_activation import staged_isolated_enabled
 from gpustack.schemas.deeplink_local_launch import (
     BW150RolePreparationV1,
     BW150RoleStartV1,
@@ -432,7 +433,12 @@ async def _native_bw150_worker_assignment(session, ctx, id, restart_count):
 
 
 async def _staged_bw150_worker_assignment(session, ctx, id, restart_count):
-    return await _bw150_worker_assignment(session, ctx, id, restart_count, staged=True)
+    result = await _bw150_worker_assignment(
+        session, ctx, id, restart_count, staged=True
+    )
+    if not staged_isolated_enabled():
+        raise DeepLinkArtifactMismatch("staged Worker activation is not enabled")
+    return result
 
 
 @router.get("/{id}/native-bw150/v1/prepare", response_model=BW150RolePreparationV1)

@@ -384,6 +384,13 @@ class Worker:
             )
 
             self._serve_manager._inference_backend_manager = inference_backend_manager
+
+            from gpustack.worker.deeplink_staged_bootstrap import (
+                install_after_registration,
+            )
+
+            # Explicit isolated-only adapter setup before starting instance loops.
+            await install_after_registration(self)
             run_periodically_in_thread(
                 self._serve_manager.sync_model_instances_state,
                 envs.MODEL_INSTANCE_HEALTH_CHECK_INTERVAL,
