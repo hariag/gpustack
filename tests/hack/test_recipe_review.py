@@ -181,6 +181,7 @@ def test_only_structured_decisions_control_the_draft(
     assert ("independently verified" in text) == (decision == "tuning")
     assert draft is expected
     assert feedback in text and "--max-model-len" in text
+    assert "draft" not in text.lower() and "retry" not in text.lower()
     assert "`65536` → `32768`" in text
     assert "private" not in text
 
@@ -392,7 +393,6 @@ def test_failure_diagnostics_exclude_response_and_request_details(
     assert not draft and "unavailable" in text
     assert diagnostic in caplog.text
     assert "private" not in caplog.text and "review.example" not in caplog.text
-
 
 @pytest.mark.parametrize("flag", [None, "false", "TRUE", "1", ""])
 def test_external_review_is_off_without_exact_opt_in(flag, monkeypatch, caplog):
