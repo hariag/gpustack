@@ -57,6 +57,25 @@ private engine were removed/stopped, and both devices returned idle. This
 is independent CDI HTTP inference, not KV transfer/P-D or full Worker
 acceptance.
 
+The next isolated trial retained the previously pinned role program, model
+tree and four connector files. The corrected local staged artifact passed
+physical UUID/BDF and role/model SHA256 preflight on both Prefill and
+Decode; both ready endpoints returned HTTP 200. A separate direct lab
+harness used the pinned DLSlime 0.1.22 loopback TCP sidecars to transfer
+5,505,024 actual KV bytes for 48 of 49 input tokens between the two
+non-root BW150 roles. Both sidecar receipts and actual source/sink payload
+hashes matched. Decode returned HTTP 200 with the same output as the
+standalone baseline and counter deltas of 48 external, 1 local compute,
+0 local cache hit. A deliberately missing/invalid staged payload returned
+HTTP 500 without increasing those counters; standalone recovery returned
+HTTP 200. Both GPUs returned idle after cleanup.
+
+This is E2 direct staged model P/D plus host-memory TCP transfer, not
+GPU-direct and not formal Worker or DLRouter admission acceptance. The
+staged artifact has a new local config digest and requires fresh review
+before a Server/Worker launch. Continue to keep the public profile
+default-off.
+
 Run the no-GPU regression test:
 
 ```sh
