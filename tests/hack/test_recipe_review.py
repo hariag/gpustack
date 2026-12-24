@@ -394,6 +394,7 @@ def test_failure_diagnostics_exclude_response_and_request_details(
     assert diagnostic in caplog.text
     assert "private" not in caplog.text and "review.example" not in caplog.text
 
+
 @pytest.mark.parametrize("flag", [None, "false", "TRUE", "1", ""])
 def test_external_review_is_off_without_exact_opt_in(flag, monkeypatch, caplog):
     if flag is None:
