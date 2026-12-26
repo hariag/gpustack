@@ -20,10 +20,12 @@ from sqlmodel import select
 
 from gpustack.api.exceptions import (
     AlreadyExistsException,
+    ConflictException,
     InvalidException,
     NotFoundException,
 )
-from gpustack.api.tenant import require_platform_admin
+from gpustack.api.tenant import _resolve_effective_org_role, require_platform_admin
+from gpustack.schemas.api_keys import ApiKey
 from gpustack.schemas.principals import (
     Principal,
     PrincipalMembership,
@@ -41,6 +43,11 @@ from gpustack.schemas.user_groups import (
 )
 from gpustack.schemas.users import User
 from gpustack.server.deps import SessionDep, TenantContextDep
+from gpustack.server.organization_owner_lifecycle import (
+    active_owner_ids,
+    lock_group_organizations,
+    lock_identity_topology,
+)
 from gpustack.server.services import delete_accessible_model_cache
 
 router = APIRouter()
@@ -79,6 +86,7 @@ async def _lock_group_for_membership_update(session, group_id: int) -> Principal
         # This must be the transaction's first statement so the membership
         # lookup gets a fresh READ COMMITTED snapshot after the parent lock.
         await session.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+    await lock_identity_topology(session)
     return await _load_group(session, group_id, for_update=True)
 
 
@@ -438,7 +446,12 @@ async def remove_group_member(
     group_id: int,
     user_id: int,
 ):
-    await _lock_group_for_membership_update(session, group_id)
+    org_ids = []
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+        await lock_identity_topology(session)
+        org_ids = await lock_group_organizations(session, group_id)
+    await _load_group(session, group_id, for_update=True)
 
     user = await _resolve_user(session, user_id)
     if not user:
@@ -453,11 +466,44 @@ async def remove_group_member(
     if not link:
         raise NotFoundException(message="Group membership not found")
 
+    prior_owner_orgs = [
+        org_id
+        for org_id in org_ids
+        if user.id in await active_owner_ids(session, org_id)
+    ]
     try:
-        await link.delete(session, soft=True)
+        await link.delete(session, soft=True, auto_commit=False)
+        await session.flush()
+        for org_id in prior_owner_orgs:
+            if not await active_owner_ids(session, org_id):
+                raise ConflictException(
+                    message="Cannot remove the last active organization owner through group membership"
+                )
+        for org_id in org_ids:
+            if await _resolve_effective_org_role(session, user.id, org_id) is not None:
+                continue
+            scoped_keys = await session.exec(
+                select(ApiKey.id)
+                .where(
+                    ApiKey.user_id == user.id,
+                    ApiKey.owner_principal_id == org_id,
+                    ApiKey.deleted_at.is_(None),
+                )
+                .limit(1)
+            )
+            if scoped_keys.first() is not None:
+                raise ConflictException(
+                    message="Cannot remove group member while affected organization API keys still exist"
+                )
+        await session.commit()
+    except ConflictException:
+        await session.rollback()
+        raise
     except Exception as e:
         await session.rollback()
         raise InvalidException(message=f"Failed to remove group member: {e}")
+
+    await PrincipalMembership._invalidate_cached_all()
 
     # Leaving the group revokes every route shared with it. Token auth
     # authorizes from the cached accessible-model set, so drop it instead of

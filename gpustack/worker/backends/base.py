@@ -1788,7 +1788,9 @@ class InferenceServer(ABC):
             )
         return base
 
-    def _get_configured_mounts(self) -> List[ContainerMount]:
+    def _get_configured_mounts(
+        self, *, allow_implicit_model_dir=True
+    ) -> List[ContainerMount]:
         """
         Get the volume mounts for the model instance.
         If runtime mirrored deployment is enabled, the automatic model directory
@@ -1845,7 +1847,8 @@ class InferenceServer(ABC):
             )
 
         if (
-            self._model_path
+            allow_implicit_model_dir
+            and self._model_path
             and not runtime_envs.GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT
         ):
             model_dir = posixpath.normpath(os.path.dirname(self._model_path))

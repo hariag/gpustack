@@ -24,6 +24,7 @@ from sqlalchemy import and_, exists, or_
 from sqlalchemy.orm import aliased
 from sqlmodel import select
 
+from gpustack.api.tenant import _resolve_effective_org_role
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     ConflictException,
@@ -40,6 +41,8 @@ from gpustack.schemas.principals import (
     PrincipalType,
 )
 from gpustack.server.deps import SessionDep, TenantContextDep
+from gpustack.server.organization_account_recovery import owner_recovery_required
+from gpustack.server.organization_owner_lifecycle import lock_identity_topology
 from gpustack.server.services import delete_accessible_model_cache
 
 router = APIRouter()
@@ -54,23 +57,27 @@ class MembershipUpdate(BaseModel):
     role: OrgRole
 
 
-def _can_manage(ctx, org_id: int) -> bool:
-    """Platform admin can manage any Org's memberships; an Org owner
-    can only manage their own Org. The role check is bound to the
-    target Org from the URL path — ``ctx.org_role`` reflects the
-    caller's *current* Org context, which may not match the path when
-    a savvy client crafts the URL directly. Anchoring on ``org_id``
-    closes that cross-Org escalation.
-    """
-    if ctx.is_platform_admin:
-        return True
-    if ctx.current_principal_id != org_id:
-        return False
-    return ctx.org_role == OrgRole.OWNER
+async def _lock_and_authorize_write(session, ctx, org_id: int) -> Principal:
+    """Serialize member writers and refresh effective authority after the lock."""
+    await lock_identity_topology(session)
+    org = await _load_org(session, org_id, for_update=True)
+    # Do not trust a role snapshot resolved while another writer held the lock.
+    can_manage = ctx.is_platform_admin or (
+        ctx.current_principal_id == org_id
+        and await _resolve_effective_org_role(session, ctx.user.id, org_id)
+        == OrgRole.OWNER
+    )
+    if not can_manage:
+        raise ForbiddenException(message="Insufficient permission to manage members")
+    if await owner_recovery_required(session, org_id):
+        raise ConflictException(message="Organization owner recovery is required")
+    return org
 
 
-async def _load_org(session, org_id: int) -> Principal:
-    org = await Principal.one_by_id(session, org_id)
+async def _load_org(session, org_id: int, *, for_update: bool = False) -> Principal:
+    org = await Principal.one_by_id(
+        session, org_id, for_update=for_update, refresh=for_update
+    )
     if not org or org.deleted_at is not None or org.kind != PrincipalType.ORG:
         raise NotFoundException(message="Organization not found")
     return org
@@ -130,6 +137,7 @@ async def _has_other_owner(
       the Org effectively ownerless.
     """
     gm = aliased(PrincipalMembership)
+    group_user = aliased(Principal)
     stmt = (
         select(PrincipalMembership.id)
         .join(Principal, Principal.id == PrincipalMembership.member_principal_id)
@@ -140,13 +148,20 @@ async def _has_other_owner(
             PrincipalMembership.deleted_at.is_(None),
             Principal.deleted_at.is_(None),
             or_(
-                Principal.kind == PrincipalType.USER,
+                and_(
+                    Principal.kind == PrincipalType.USER, Principal.is_active.is_(True)
+                ),
                 and_(
                     Principal.kind == PrincipalType.GROUP,
                     exists(
-                        select(gm.id).where(
+                        select(gm.id)
+                        .join(group_user, group_user.id == gm.member_principal_id)
+                        .where(
                             gm.parent_principal_id == Principal.id,
                             gm.deleted_at.is_(None),
+                            group_user.kind == PrincipalType.USER,
+                            group_user.deleted_at.is_(None),
+                            group_user.is_active.is_(True),
                         )
                     ),
                 ),
@@ -279,10 +294,7 @@ async def add_org_members(
     transaction. Soft-deleted rows are resurrected so the membership
     timeline stays on a single row.
     """
-    org = await _load_org(session, org_id)
-
-    if not _can_manage(ctx, org_id):
-        raise ForbiddenException(message="Insufficient permission to add member")
+    org = await _lock_and_authorize_write(session, ctx, org_id)
 
     if not body.principal_ids:
         raise InvalidException(message="principal_ids must not be empty")
@@ -378,7 +390,7 @@ async def update_org_member(
     principal_id: int,
     body: MembershipUpdate,
 ):
-    await _load_org(session, org_id)
+    await _lock_and_authorize_write(session, ctx, org_id)
     p = await _resolve_member_principal(session, principal_id)
     if not p:
         raise NotFoundException(message="Membership not found")
@@ -386,9 +398,6 @@ async def update_org_member(
     membership = await _find_membership(session, org_id, principal_id)
     if not membership:
         raise NotFoundException(message="Membership not found")
-
-    if not _can_manage(ctx, org_id):
-        raise ForbiddenException(message="Insufficient permission to change role")
 
     if membership.role == OrgRole.OWNER and body.role != OrgRole.OWNER:
         if not await _has_other_owner(
@@ -417,7 +426,7 @@ async def remove_org_member(
     org_id: int,
     principal_id: int,
 ):
-    await _load_org(session, org_id)
+    await _lock_and_authorize_write(session, ctx, org_id)
     p = await _resolve_member_principal(session, principal_id)
     if not p:
         raise NotFoundException(message="Membership not found")
@@ -425,9 +434,6 @@ async def remove_org_member(
     membership = await _find_membership(session, org_id, principal_id)
     if not membership:
         raise NotFoundException(message="Membership not found")
-
-    if not _can_manage(ctx, org_id):
-        raise ForbiddenException(message="Insufficient permission to remove member")
 
     if membership.role == OrgRole.OWNER:
         if not await _has_other_owner(

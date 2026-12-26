@@ -68,6 +68,39 @@ exec "$@"
 """
 
 
+def _resolve_managed_router_command(
+    command: Optional[List[str]],
+    command_args: List[str],
+    *,
+    managed_router: bool,
+    backend_command: bool,
+    image_overridden: bool,
+) -> Tuple[Optional[List[str]], List[str]]:
+    if managed_router and not backend_command and image_overridden and not command:
+        if not command_args:
+            raise ValueError("Managed PD router requires an explicit command")
+        # A Router template is a complete command. Override an upstream
+        # image's application ENTRYPOINT instead of passing it another
+        # executable as a positional argument. No shell is needed.
+        command, command_args = command_args[:1], command_args[1:]
+    if managed_router and not backend_command and not image_overridden:
+        if not command and not command_args:
+            raise ValueError("Managed PD router requires an explicit command")
+        router_command = [
+            "/bin/sh",
+            "-c",
+            _MANAGED_ROUTER_COMMAND_SCRIPT,
+            "gpustack-pd-router",
+        ]
+        if command:
+            command_args = command + command_args
+            command = router_command
+        else:
+            # Keep the image's init entrypoint in front of the router.
+            command_args = router_command + command_args
+    return command, command_args
+
+
 class CustomServer(InferenceServer):
     """
     Generic pluggable inference server backend with container management capabilities.
@@ -147,7 +180,14 @@ class CustomServer(InferenceServer):
         accelerator_free = role_takes_no_accelerator(source_model, role_name)
         isolate_router = is_isolated_catalog_router(source_model, role_name)
         tokenizer_directory = self._standalone_tokenizer_directory
-        mounts = [] if isolate_router else self._get_configured_mounts()
+        from gpustack.worker.workspace_cpu_admission import select_enrollment
+
+        protected_cpu = select_enrollment(self._config, source_model) is not None
+        mounts = []
+        if protected_cpu:
+            mounts = self._get_configured_mounts(allow_implicit_model_dir=False)
+        elif not isolate_router:
+            mounts = self._get_configured_mounts()
         # Only the bundled Runner is known to support the shell wrapper.
         managed_router = is_managed_router(source_model, role_name)
         launch = getattr(self, '_router_launch', None)
@@ -182,28 +222,13 @@ class CustomServer(InferenceServer):
                     else None
                 ),
             )
-        if managed_router and not backend_command and image_overridden and not command:
-            if not command_args:
-                raise ValueError("Managed PD router requires an explicit command")
-            # A Router template is a complete command. Override an upstream
-            # image's application ENTRYPOINT instead of passing it another
-            # executable as a positional argument. No shell is needed.
-            command, command_args = command_args[:1], command_args[1:]
-        if managed_router and not backend_command and not image_overridden:
-            if not command and not command_args:
-                raise ValueError("Managed PD router requires an explicit command")
-            router_command = [
-                "/bin/sh",
-                "-c",
-                _MANAGED_ROUTER_COMMAND_SCRIPT,
-                "gpustack-pd-router",
-            ]
-            if command:
-                command_args = command + command_args
-                command = router_command
-            else:
-                # Keep the image's init entrypoint in front of the router.
-                command_args = router_command + command_args
+        command, command_args = _resolve_managed_router_command(
+            command,
+            command_args,
+            managed_router=managed_router,
+            backend_command=backend_command,
+            image_overridden=image_overridden,
+        )
 
         command_script = None
         if not accelerator_free and not managed_router and command:
@@ -279,6 +304,17 @@ class CustomServer(InferenceServer):
         workload_plan = self._transform_workload_plan(
             workload_plan, accelerator_free=accelerator_free
         )
+        from gpustack.worker.workspace_cpu_admission import deploy_protected_cpu
+
+        if protected_cpu and deploy_protected_cpu(
+            self._config,
+            source_model,
+            self._model_instance,
+            self._worker,
+            self._clientset,
+            workload_plan,
+        ):
+            return
         if isolate_router:
             runtime_env = {
                 item.name: item.value for item in workload_plan.containers[0].envs

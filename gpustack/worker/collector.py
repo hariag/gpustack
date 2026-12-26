@@ -148,6 +148,10 @@ class WorkerStatusCollector:
         self._inject_kv_transfer_ifname(status)
         status.dynamo_discovery_configured = self._dynamo_discovery_configured()
         status.supports_router_cpu_recovery = True
+        if getattr(self._cfg, "workspace_cpu_profile_path", None):
+            from gpustack.worker.workspace_cpu_admission import review_capability
+
+            status.workspace_cpu_review_capability = review_capability(self._cfg)
         status.pd_execution_versions = [PD_EXECUTION_SCHEMA_VERSION]
         status.pd_execution_features = [
             PD_CONFIGURED_KV_CONDUCTOR,

@@ -26,6 +26,7 @@ from sqlalchemy import (
     Table,
     insert,
     select,
+    false,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -65,6 +66,10 @@ org_quota_dispatch_binding = Table(
     Column("dispatch_attempt_id", String(32), nullable=False),
     Column("binding_digest", String(64), nullable=False),
     Column("opened", Boolean, nullable=False),
+    Column("cancelled_before_open", Boolean, nullable=False, server_default=false()),
+    CheckConstraint(
+        "NOT (opened AND cancelled_before_open)", name="ck_workspace_open_or_cancelled"
+    ),
     Column("terminal_digest", String(64)),
     Column("terminal_input_units", BigInteger),
     Column("terminal_output_units", BigInteger),

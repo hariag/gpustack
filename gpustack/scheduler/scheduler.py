@@ -797,6 +797,19 @@ class Scheduler:
             if workers and model:
                 group_path = bool(model.roles)
                 try:
+                    from gpustack.worker.workspace_cpu_admission import (
+                        admit_cpu_schedule,
+                        matching_review_worker,
+                        select_enrollment,
+                    )
+
+                    cpu_pilot = select_enrollment(getattr(self, "_config", None), model)
+                    if cpu_pilot is not None:
+                        workers = [
+                            worker
+                            for worker in workers
+                            if matching_review_worker(self._config, cpu_pilot, worker)
+                        ]
                     families_by_owner = await resolve_scheduling_backend_families(
                         session, model_instances, target=model
                     )
@@ -824,6 +837,15 @@ class Scheduler:
                         group_id=getattr(model_instance, "group_id", None),
                         families_by_owner=families_by_owner,
                     )
+                    if candidate and cpu_pilot is not None:
+                        try:
+                            admit_cpu_schedule(
+                                self._config, cpu_pilot, model_instance, candidate
+                            )
+                        except ValueError:
+                            candidate, messages = None, [
+                                "Protected CPU admission refused"
+                            ]
                     if candidate and (
                         error := await _validate_placements(
                             session,

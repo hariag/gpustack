@@ -48,6 +48,11 @@ from gpustack.server.passwords import (
     password_change_required_map,
     set_password,
 )
+from gpustack.server.organization_account_recovery import (
+    lock_owner_organizations,
+    record_lost_owners,
+)
+from gpustack.server.organization_owner_lifecycle import lock_identity_topology
 from gpustack.server.services import UserService
 
 router = APIRouter()
@@ -378,18 +383,38 @@ async def update_user(session: SessionDep, id: int, user_in: UserUpdate):
 
 @router.patch("/{id}/activation", response_model=UserPublic)
 async def update_user_activation(
-    session: SessionDep, id: int, activation_data: UserActivationUpdate
+    session: SessionDep,
+    actor: CurrentUserDep,
+    id: int,
+    activation_data: UserActivationUpdate,
 ):
-    """
-    Activate or deactivate a user account.
-    Only administrators can perform this action.
-    """
-    user = await User.one_by_id(session, id)
+    """Perform a trusted account-state change as a single transaction."""
+    authoritative = await lock_identity_topology(session)
+    # When this scope is supported, gather Org locks before the target row;
+    # this lock order is shared with organization and group mutations.
+    organization_ids = (
+        await lock_owner_organizations(session, id)
+        if authoritative and activation_data.is_active is False
+        else []
+    )
+    if authoritative:
+        current_actor = await User.one_by_id(session, actor.id, refresh=True)
+        if (
+            not current_actor
+            or not current_actor.is_active
+            or not current_actor.is_admin
+        ):
+            raise ForbiddenException(
+                message="Platform administrator permission required"
+            )
+
+    user = await User.one_by_id(
+        session, id, for_update=authoritative, refresh=authoritative
+    )
     if not user:
         raise NotFoundException(message="User not found")
 
-    changed = user.is_active != activation_data.is_active
-    if not changed:
+    if user.is_active == activation_data.is_active:
         return await _to_user_public(session, user)
 
     if (
@@ -399,15 +424,23 @@ async def update_user_activation(
     ):
         raise ConflictException(message="Cannot deactivate the only admin user")
 
+    service = UserService(session)
     try:
-        await UserService(session).update(
-            user, {"is_active": activation_data.is_active}
+        await service.update(
+            user, {"is_active": activation_data.is_active}, auto_commit=False
         )
+        await session.flush()
+        if organization_ids:
+            await record_lost_owners(
+                session, organization_ids, actor_id=actor.id, subject_id=user.id
+            )
+        await session.commit()
     except Exception as e:
+        await session.rollback()
         raise InternalServerErrorException(
             message=f"Failed to update user activation: {e}"
         )
-
+    await service.invalidate_cache(user)
     return await _to_user_public(session, user)
 
 
