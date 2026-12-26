@@ -124,3 +124,42 @@ def downgrade() -> None:
     {downgrade_body}
 """
     assert validate_migration_source("rev.py", source) == []
+
+
+def test_released_import_requires_exact_tagged_tree_entry(tmp_path):
+    _git(tmp_path, "init", "-b", "main")
+    _git(tmp_path, "config", "user.email", "test@example.com")
+    _git(tmp_path, "config", "user.name", "Test")
+    _git(tmp_path, "commit", "--allow-empty", "-m", "fork base")
+    _git(tmp_path, "checkout", "-b", "release")
+    rel_path = f"{MIGRATIONS_REL_DIR}/patch.py"
+    migration = tmp_path / rel_path
+    migration.parent.mkdir(parents=True)
+    migration.write_text("revision = 'patch'\n")
+    _git(tmp_path, "add", rel_path)
+    _git(tmp_path, "commit", "-m", "released patch")
+    _git(tmp_path, "tag", "v2.3.2")
+    _git(tmp_path, "checkout", "main")
+    released = {rel_path: "v2.3.2"}
+
+    # Absent or modified additions must fail. Only the exact tagged Git tree
+    # entry introduced to a fork that did not carry it is an allowed import.
+    assert check_released_immutability([("A", rel_path)], released, repo_root=tmp_path)
+    _git(tmp_path, "checkout", "v2.3.2", "--", rel_path)
+    _git(tmp_path, "commit", "-m", "import exact release")
+    assert (
+        check_released_immutability([("A", rel_path)], released, repo_root=tmp_path)
+        == []
+    )
+    assert check_released_immutability([("M", rel_path)], released, repo_root=tmp_path)
+    assert check_released_immutability([("D", rel_path)], released, repo_root=tmp_path)
+
+    migration.write_text("revision = 'changed'\n")
+    _git(tmp_path, "add", rel_path)
+    _git(tmp_path, "commit", "-m", "different bytes")
+    assert check_released_immutability([("A", rel_path)], released, repo_root=tmp_path)
+
+    _git(tmp_path, "checkout", "v2.3.2", "--", rel_path)
+    _git(tmp_path, "update-index", "--chmod=+x", rel_path)
+    _git(tmp_path, "commit", "-m", "different mode")
+    assert check_released_immutability([("A", rel_path)], released, repo_root=tmp_path)
