@@ -22,7 +22,6 @@ from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
-
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS_REL_DIR = "gpustack/migrations/versions"
 STABLE_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
@@ -171,17 +170,44 @@ def collect_changed_migration_paths(
     return entries
 
 
+def _exact_released_addition(repo_root: Path, tag: str, rel_path: str) -> bool:
+    """A fork may acquire a released migration only as its exact tagged object.
+
+    Compare tree entries, including mode, object type and blob ID. If either
+    reference is absent or cannot be read, do not permit the addition.
+    """
+    entries = []
+    for ref in (tag, "HEAD"):
+        result = subprocess.run(
+            ["git", "ls-tree", ref, "--", rel_path],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0 or not result.stdout.strip():
+            return False
+        entries.append(result.stdout)
+    return entries[0] == entries[1]
+
+
 def check_released_immutability(
     changed_entries: Iterable[Tuple[str, str]],
     released_files: Union[Set[str], Dict[str, str]],
     release_tag: Optional[str] = None,
+    repo_root: Optional[Path] = None,
 ) -> List[str]:
-    """Fail if any migration file already shipped in a stable release tag was altered."""
+    """Fail if any released migration was altered, not if imported byte-for-byte."""
     errors: List[str] = []
     for status, rel_path in changed_entries:
         if isinstance(released_files, dict):
             origin_tag = released_files.get(rel_path)
             if origin_tag is not None:
+                if (
+                    status == "A"
+                    and repo_root is not None
+                    and _exact_released_addition(repo_root, origin_tag, rel_path)
+                ):
+                    continue
                 errors.append(
                     f"{rel_path}: released migration (present in {origin_tag}) must not be "
                     f"modified or deleted (git status: {status})."
@@ -306,14 +332,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 released_files = collect_released_files_by_tag(
                     ROOT, [args.released_tag], MIGRATIONS_REL_DIR
                 )
-                errors.extend(check_released_immutability(changed, released_files))
+                errors.extend(
+                    check_released_immutability(changed, released_files, repo_root=ROOT)
+                )
             else:
                 stable_tags = list_stable_tags(ROOT)
                 if stable_tags:
                     released_files = collect_released_files_by_tag(
                         ROOT, stable_tags, MIGRATIONS_REL_DIR
                     )
-                    errors.extend(check_released_immutability(changed, released_files))
+                    errors.extend(
+                        check_released_immutability(
+                            changed, released_files, repo_root=ROOT
+                        )
+                    )
                 elif args.require_release_tag:
                     errors.append(
                         "no stable vX.Y.Z release tag found; cannot verify released migration immutability."
