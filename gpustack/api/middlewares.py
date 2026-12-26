@@ -44,7 +44,7 @@ from gpustack.schemas.model_usage import OperationEnum
 from gpustack.schemas.api_keys import ApiKey
 from gpustack.schemas.models import Model
 from gpustack.schemas.users import User
-from gpustack.security import JWTManager
+from gpustack.security import JWTManager, session_revocation_key
 from gpustack.api.auth import (
     GATEWAY_HOP_HEADER,
     OIDC_ID_TOKEN_COOKIE_NAME,
@@ -58,6 +58,7 @@ from gpustack.server.metrics_collector import (
     accumulate_gateway_metrics,
 )
 from gpustack.exporter.native_inference import has_output_token, observe
+from gpustack.server.services import RevokedSessionService
 from gpustack.api.types.openai_ext import CreateEmbeddingResponseExt, CompletionExt
 from gpustack.utils.asgi import get_route_path
 
@@ -93,11 +94,19 @@ class GatewayHopMiddleware:
         await self.app(scope, receive, send)
 
 
-def _prepare_inference_headers(scope: Scope, gateway_downstream: bool) -> str:
+def _prepare_inference_headers(
+    scope: Scope,
+    gateway_downstream: bool,
+    *,
+    rewrite_request_headers: bool = True,
+) -> str:
+    headers = MutableHeaders(scope=scope)
+    if not rewrite_request_headers:
+        del headers[GPUSTACK_REQUEST_ID_HEADER]
+        return str(uuid4())
     trusted_gateway = gateway_downstream and bool(
         scope.get("state", {}).get(GATEWAY_HOP_TRUSTED_STATE, False)
     )
-    headers = MutableHeaders(scope=scope)
     request_id = headers.get("X-Request-Id") if trusted_gateway else None
     request_id = request_id or str(uuid4())
     # Only a marked gateway hop may choose the trace parent and request ID.
@@ -125,11 +134,13 @@ class InferenceAccessMiddleware:
         collect_metrics: bool = False,
         emit_request_id: bool = True,
         gateway_downstream: bool = False,
+        rewrite_request_headers: bool = True,
     ):
         self.app = app
         self.paths = paths
         self.log_access = log_access
         self.gateway_downstream = gateway_downstream
+        self.rewrite_request_headers = rewrite_request_headers
 
         self.collect_metrics = collect_metrics
         self.emit_request_id = emit_request_id
@@ -152,7 +163,7 @@ class InferenceAccessMiddleware:
             if message["type"] == "http.response.start":
                 access["response_code"] = message["status"]
                 response_headers = MutableHeaders(scope=message)
-                if self.emit_request_id and not self.gateway_downstream:
+                if self.emit_request_id:
                     response_headers[GPUSTACK_REQUEST_ID_HEADER] = request_id
                 is_sse = response_headers.get("content-type", "").startswith(
                     "text/event-stream"
@@ -192,7 +203,11 @@ class InferenceAccessMiddleware:
             await self.app(scope, receive, send)
             return
 
-        request_id = _prepare_inference_headers(scope, self.gateway_downstream)
+        request_id = _prepare_inference_headers(
+            scope,
+            self.gateway_downstream,
+            rewrite_request_headers=self.rewrite_request_headers,
+        )
         state = scope.setdefault("state", {})
         state["inference_request_id"] = request_id
         access = {"request_id": request_id, "method": "POST", "path": path}
@@ -980,7 +995,10 @@ def _response_sets_cookie(set_cookies: list[str], name: str) -> bool:
     return any(value.lstrip().startswith(prefix) for value in set_cookies)
 
 
-def _maybe_refresh_session_cookies(
+_LOGOUT_PATHS = frozenset({"/auth/logout", "/auth/saml/logout/callback"})
+
+
+async def _maybe_refresh_session_cookies(
     scope: Scope, cookies: dict[str, str], token: str
 ) -> Optional[list[tuple[str, bytes]]]:
     app = scope.get("app")
@@ -999,8 +1017,22 @@ def _maybe_refresh_session_cookies(
         max_age = jwt_manager.expires_in_seconds
         renewal_window = min(15 * 60, max_age / 2)
         if payload['exp'] - time.time() < renewal_window:
+            revocation_key = session_revocation_key(payload, token)
+            try:
+                if await RevokedSessionService().is_revoked(revocation_key):
+                    return None
+            except Exception:
+                logger.warning(
+                    "Failed to check session revocation state during cookie refresh; "
+                    "skipping renewal",
+                    exc_info=True,
+                )
+                return None
             secure = scope.get("scheme") == "https"
-            new_token = jwt_manager.create_jwt_token(username=payload['sub'])
+            new_token = jwt_manager.create_jwt_token(
+                username=payload['sub'],
+                sid=revocation_key,
+            )
             refreshed = [
                 (
                     SESSION_COOKIE_NAME,
@@ -1060,16 +1092,27 @@ class RefreshTokenMiddleware:
             await self.app(scope, receive, send)
             return
 
+        if get_route_path(scope).rstrip("/") in _LOGOUT_PATHS:
+            await self.app(scope, receive, send)
+            return
+
         async def send_with_refreshed_cookie(message: Message) -> None:
             if message["type"] == "http.response.start":
+                status_code = message.get("status", 500)
+                state = scope.get("state") or {}
                 raw_headers = message.get("headers", ())
                 set_cookies = Headers(raw=raw_headers).getlist("set-cookie")
-                # The endpoint owns the session when it sets or clears its cookie.
-                # Evaluate renewal when response headers are emitted so
-                # long-running requests use the remaining lifetime at response
-                # time rather than request entry.
-                if not _response_sets_cookie(set_cookies, SESSION_COOKIE_NAME):
-                    refreshed_cookies = _maybe_refresh_session_cookies(
+                # Renew only when the request authenticated via the session
+                # cookie, succeeded, and the endpoint did not set or clear the
+                # session cookie itself. Evaluate renewal when response headers
+                # are emitted so long-running requests use remaining lifetime
+                # at response time rather than request entry.
+                if (
+                    200 <= status_code < 400
+                    and state.get("session_authenticated") is True
+                    and not _response_sets_cookie(set_cookies, SESSION_COOKIE_NAME)
+                ):
+                    refreshed_cookies = await _maybe_refresh_session_cookies(
                         scope, cookies, token
                     )
                     if refreshed_cookies:

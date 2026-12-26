@@ -334,18 +334,16 @@ def test_public_worker_proxy_context_and_model_usage(
     collect.assert_awaited_once()
     (metric,) = collect.await_args.args[0]
     assert (metric.input_token, metric.output_token) == (10, 5)
-    # Metrics carry the canonical ID even when the native app does not expose it.
-    request_id = metric.request_id
-    assert request_id and request_id not in {"client-id", "client-platform-id"}
-    assert outbound["x-request-id"] == request_id
-    response_ids = response.headers.get_list("X-GPUStack-Request-Id")
+    request_id = response.headers.get("X-GPUStack-Request-Id")
+    assert request_id is not None
+    assert request_id != "client-id"
+    assert metric.request_id == request_id
     if not trace_enabled:
-        assert response_ids == []
+        assert outbound["x-request-id"] == "client-id"
         assert "traceparent" not in outbound
         assert not exporter.get_finished_spans()
         return
-
-    assert response_ids == [request_id]
+    assert outbound["x-request-id"] == request_id
 
     spans = {span.kind: span for span in exporter.get_finished_spans()}
     entry, upstream = spans[SpanKind.SERVER], spans[SpanKind.CLIENT]
@@ -491,10 +489,13 @@ def test_gateway_unavailable_route_trusts_only_the_hop_marker(
     provider.shutdown()
 
     assert response.status_code == 503
-    assert "X-GPUStack-Request-Id" not in response.headers
     (span,) = exporter.get_finished_spans()
     assert span.attributes["gpustack.model_id"] == 42
     assert not span.context.trace_state
+    assert (
+        response.headers["X-GPUStack-Request-Id"]
+        == span.attributes["gpustack.request_id"]
+    )
     if marker == "valid":
         assert span.attributes["gpustack.request_id"] == "gateway-request-id"
         assert f"{span.context.trace_id:032x}" == trace_id
