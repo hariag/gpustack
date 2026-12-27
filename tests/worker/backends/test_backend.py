@@ -840,14 +840,19 @@ def _assert_managed_serve_args(argv, mode, template):
     assert args.model == '/models/moe'
     assert args.chat_template == [template]
     assert args.lb == 1
-    assert args.rank is not None
+    assert args.rank is not None and len(args.rank) == 1
     assert args.data_parallel_size == [2]
     assert args.data_parallel_size_local == ([1] if mode == 'external' else [2])
     assert args.tensor_parallel_size == [2]
     assert args.pipeline_parallel_size == [1]
-    for name, values in vars(args).items():
-        if isinstance(values, list):
-            assert len(values) == 1, name
+    assert args.data_parallel_address == ['10.0.0.7']
+    assert args.data_parallel_rpc_port == ['40010']
+    assert args.host == ['10.0.0.7']
+    assert args.port == [str(40000 + args.rank[0])]
+    if mode != 'hybrid':
+        assert args.api_server_count == ['1']
+    if mode == 'multi_port_external':
+        assert args.data_parallel_supervisor_port == ['40030']
     return args.rank[0]
 
 
@@ -2540,7 +2545,10 @@ def test_ascend_cache_uses_rendered_command_arguments(
     ]
 
     args, _ = backend._build_command_args(port=4000, is_distributed=False)
-    assert parameters[0].replace("{{gpu_count}}", "3") in " ".join(args)
+    if parameters[0] == "--pp={{gpu_count}}":
+        assert "--pipeline-parallel-size=3" in args
+    else:
+        assert parameters[0].replace("{{gpu_count}}", "3") in " ".join(args)
     if expected_connector is None:
         assert "--kv-transfer-config" not in args
         return
@@ -7626,19 +7634,24 @@ async def test_new_pd_multi_port_members_start_with_managed_workloads(
 def test_legacy_vllm_arguments_preserve_user_dp_group(manual_dp, parameters):
     backend = _vllm_backend_for_composition(None, [], [])
     backend._model.env = {'GPUSTACK_MANUAL_DP': manual_dp}
-    backend._model.backend_parameters = [
-        *parameters,
-        '--tp=8',
-        '--dp=2',
-        '--dpl=1',
+    endpoints = [
         '--data-parallel-address=10.0.0.9',
         '--data-parallel-rpc-port=13345',
         '--master-addr=10.0.0.9',
         '--master-port=29500',
     ]
+    aliases = ['--tp=8', '--dp=2', '--dpl=1']
+    backend._model.backend_parameters = [*parameters, *aliases, *endpoints]
     backend._flatten_backend_param = lambda: list(backend._model.backend_parameters)
     arguments, injected = backend._build_command_args(port=4000, is_distributed=False)
-    for parameter in backend._model.backend_parameters:
+    assert not set(aliases).intersection(arguments)
+    for parameter in [
+        *parameters,
+        '--tensor-parallel-size=8',
+        '--data-parallel-size=2',
+        '--data-parallel-size-local=1',
+        *endpoints,
+    ]:
         assert arguments.count(parameter) == 1
         assert parameter not in injected
     assert '--data-parallel-rank' not in injected
