@@ -482,6 +482,33 @@ def test_legacy_vllm_only_expands_exact_double_dash_parallel_options(executable)
     ]
 
 
+@pytest.mark.parametrize(
+    "layout,defaults",
+    [
+        (["--tensor-parallel-size=1", "--pipeline-parallel-size", "2"], []),
+        (["--tp", "1"], []),
+        (["--pp=2"], []),
+        (["--dp=2"], []),
+        (["--pcp=2"], []),
+        ([], ["--tensor-parallel-size", "2"]),
+    ],
+)
+def test_omni_custom_executable_respects_command_parallelism(layout, defaults):
+    from gpustack.schemas.models import CategoryEnum
+
+    server = _vllm_server(None, 1, backend="vendor-vllm")
+    server._model_instance.gpu_indexes = [0, 1]
+    server._model.categories = [CategoryEnum.IMAGE]
+    server._model.run_command = "serve {{model_path}} " + " ".join(layout)
+    entrypoint = server.inference_backend.get_container_entrypoint("nightly")
+
+    argv, injected = server._build_command_args(40000, False, entrypoint=entrypoint)
+
+    expected = ["serve", "/weights", *layout, "--omni", *defaults]
+    assert argv[: argv.index("--host")] == expected
+    assert injected == argv[2:]
+
+
 @pytest.mark.parametrize("options", [[], ["--omni"]])
 def test_legacy_vllm_preserves_custom_executable_options(options):
     server = _vllm_server(None, 1)
@@ -499,6 +526,7 @@ def test_legacy_vllm_preserves_custom_executable_options(options):
         ),
         ("--tensor-parallel-size=1 -pp 2", ["--tensor-parallel-size=1", "-pp", "2"]),
         ("--pp=2", ["--pipeline-parallel-size=2"]),
+        ("--dp=2", ["--data-parallel-size=2"]),
         ("--pcp=2", ["--prefill-context-parallel-size=2"]),
     ],
 )
@@ -513,6 +541,18 @@ def test_omni_command_parallelism_prevents_extra_auto_tp(command, expected):
     argv, _ = server._build_command_args(40000, False, entrypoint=["vllm"])
 
     assert argv[: argv.index("--host")] == ["serve", "/weights", *expected, "--omni"]
+
+
+def test_omni_command_local_dp_alone_preserves_auto_tp():
+    server = _vllm_server(None, 1)
+    server._model_instance.gpu_indexes = [0, 1]
+    server._model.run_command = "serve {{model_path}} --dpl=1"
+    server._model.backend_parameters = ["--omni"]
+
+    argv, _ = server._build_command_args(40000, False, entrypoint=["vllm"])
+
+    assert "--data-parallel-size-local=1" in argv
+    assert _argument_value(argv, "--tensor-parallel-size") == "2"
 
 
 def test_omni_template_and_local_replica_option_preserve_auto_tp():
@@ -947,6 +987,26 @@ def test_nested_dp_2_pp_2():
     # vLLM derives DP rank from node_rank // nnodes_within_dp internally;
     # we surface it here for diagnostics but do not emit --data-parallel-start-rank.
     assert follower2.start_rank == 1
+
+
+@pytest.mark.parametrize("worker_id", [1, 2, 3, 4])
+def test_nested_mp_uses_leader_dp_address(worker_id):
+    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+
+    server = _vllm_server("mp", worker_id)
+    mi = server._model_instance
+    mi.distributed_servers.subordinate_workers = [
+        ModelInstanceSubordinateWorker(worker_id=i, gpu_indexes=[0]) for i in (2, 3, 4)
+    ]
+    # Each DP rank spans two single-GPU workers.
+    server._model.backend_parameters.extend(["--tp=1", "--pp=2", "--dp=2"])
+
+    argv, _ = server._build_command_args(
+        mi.port, True, deployment_metadata=mi.get_deployment_metadata(worker_id)
+    )
+
+    assert _argument_value(argv, "--node-rank") == str(worker_id - 1)
+    assert _argument_value(argv, "--data-parallel-address") == mi.worker_ip
 
 
 def test_nested_rejects_non_divisible_nnodes():
