@@ -45,6 +45,7 @@ from gpustack.policies.utils import (
     sort_gpu_indexes_by_allocatable_rate,
 )
 from gpustack.schemas.models import (
+    BackendEnum,
     ModelInstance,
     ComputedResourceClaim,
     Model,
@@ -106,8 +107,42 @@ _DP_OPTIONS = ("dp-size", "data-parallel-size", "dp")
 LocalTPStages = Union[Literal["auto"], int, None]
 
 
+class IncompatibleLocalTP(EngineCompatibilityError):
+    """A local TP launch cannot map the requested ranks to Workers."""
+
+
+def _local_tp_single_copy(model: Model, argv: List[str]) -> bool:
+    if find_last_parameter(argv, _DP_OPTIONS, tokenized=True) is None:
+        return True
+    dp = find_last_int_parameter(argv, _DP_OPTIONS, tokenized=True)
+    if dp is None or dp < 1:
+        return False
+    if dp == 1:
+        return True
+    if should_skip_gpu_count_check(model, backend_family=BackendEnum.SGLANG):
+        return False
+    # Legacy attention DP shares the TP group. With separate attention DP
+    # greater than one, --dp-size still specifies independent copies.
+    if find_bool_parameter(
+        argv, ["enable-dp-attention"], last_wins=True, tokenized=True
+    ):
+        attention = find_last_int_parameter(
+            argv, ["attn-dp-size", "attention-data-parallel-size"], tokenized=True
+        )
+        if (attention or 1) <= 1:
+            return True
+    raise IncompatibleLocalTP(
+        "SGLang local TP uses all allocated GPUs on each worker and cannot fit "
+        f"independent --dp-size={dp}. Use --dp-size=1 with more replicas "
+        "or set a fixed TP on one worker."
+    )
+
+
 def get_local_tp_stages(
-    model: Model, *, command_args: Optional[List[str]] = None
+    model: Model,
+    *,
+    command_args: Optional[List[str]] = None,
+    entrypoint_args: Optional[List[str]] = None,
 ) -> Optional[int]:
     """Read PP only when TP will occupy a whole local allocation."""
     if (
@@ -134,13 +169,15 @@ def get_local_tp_stages(
     argv = [*command_args, *command.flatten_to_argv(model.backend_parameters)]
     if find_last_parameter(argv, _TP_OPTIONS, tokenized=True) != "{{gpu_count}}":
         return None
-    # Independent copies have a different mapping of ranks to hosts.
-    if (
-        find_last_parameter(argv, _DP_OPTIONS, tokenized=True) is not None
-        and find_last_int_parameter(argv, _DP_OPTIONS, tokenized=True) != 1
-    ):
+    if not _local_tp_single_copy(model, [*(entrypoint_args or []), *argv]):
         return None
-    stages = find_last_int_parameter(argv, _PP_OPTIONS, tokenized=True)
+    # Only the run command renders local TP. The literal entrypoint can
+    # supply PP before command and deployment overrides.
+    stages = find_last_int_parameter(
+        (entrypoint_args + argv) if entrypoint_args else argv,
+        _PP_OPTIONS,
+        tokenized=True,
+    )
     return stages if stages and stages > 1 else None
 
 
@@ -381,10 +418,7 @@ class SGLangResourceFitSelector(ScheduleCandidatesSelector):
                 for member in candidate.subordinate_workers or []
             )
         ):
-            self._add_message(
-                f"SGLang --pp-size={self._local_tp_stages} with local TP requires "
-                f"{self._local_tp_stages} workers with equal GPU counts."
-            )
+            self._report_local_tp_mismatch()
             return False
         if declared is not None and declared != actual:
             self._add_message(
@@ -481,6 +515,18 @@ class SGLangResourceFitSelector(ScheduleCandidatesSelector):
             # The layout itself is reported when the candidate is validated.
             return None
         return self._copy_vram_shortage(layout, self._usable_vram_per_gpu(candidate))
+
+    def _report_local_tp_mismatch(self) -> None:
+        stages = self._local_tp_stages
+        message = (
+            f"SGLang --pp-size={stages} with local TP requires "
+            f"{stages} workers with equal GPU counts."
+        )
+        if self._selected_gpu_workers:
+            message += (
+                " Set gpus_per_replica to PP times the number of GPUs per worker."
+            )
+        self._add_message(message)
 
     def _manual_multi_worker_sort_key(
         self, worker: Worker, gpu_memory_utilization: float, gpu_type: Optional[str]
@@ -753,6 +799,120 @@ class SGLangResourceFitSelector(ScheduleCandidatesSelector):
             self._event_collector,
             multi_worker_block_reason=multi_worker_block_reason,
         )
+
+    def _manual_stage_width(self) -> Optional[int]:
+        stages = self._local_tp_stages
+        if (
+            stages
+            and self._model.distributed_inference_across_workers is not False
+            and self._gpu_count < len(self._model.gpu_selector.gpu_ids)
+            and self._gpu_count % stages == 0
+        ):
+            return self._gpu_count // stages
+        return None
+
+    def _manual_select_single_worker_multi_gpu_candidates(
+        self,
+        worker: Worker,
+        gpu_indexes: List[int],
+        gpu_memory_utilization: float,
+        request: RequestEstimateUsage,
+        gpu_type: Optional[str] = None,
+    ) -> List[ModelInstanceScheduleCandidate]:
+        # A single Worker cannot host two stages when TP fills its allocation.
+        if self._manual_stage_width():
+            return []
+        return super()._manual_select_single_worker_multi_gpu_candidates(
+            worker, gpu_indexes, gpu_memory_utilization, request, gpu_type
+        )
+
+    def _select_manual_stage_gpus(
+        self, worker: Worker, width: int, fraction: float, gpu_type: Optional[str]
+    ) -> None:
+        # Manual selection supplies Worker copies with only the pinned GPUs.
+        # Preserve the free-ratio order among devices that can host a rank.
+        allocatable = self.get_worker_allocatable_resource(worker, gpu_type)
+
+        def fits_rank(gpu):
+            total = gpu.memory.total
+            free = allocatable.vram.get(gpu.index, 0)
+            usable = self._usable_vram(total, free, fraction)
+            return (
+                free / total >= fraction
+                and usable * self._gpu_count >= self._vram_claim
+            )
+
+        devices = [
+            gpu
+            for gpu in worker.status.gpu_devices
+            if gpu.memory and (gpu.memory.total or 0) > 0
+        ]
+        worker.status.gpu_devices = sorted(devices, key=fits_rank, reverse=True)[:width]
+
+    def _manual_stage_sort_key(
+        self, worker: Worker, fraction: float, gpu_type: Optional[str]
+    ) -> Tuple[int, ...]:
+        _, fits_ratio, budget = self._manual_multi_worker_sort_key(
+            worker, fraction, gpu_type
+        )
+        vram = {
+            gpu.index: int(gpu.memory.total * fraction)
+            for gpu in worker.status.gpu_devices
+        }
+        fits = (
+            fits_ratio
+            and budget * self._gpu_count >= self._vram_claim
+            and not self._worker_ram_overcommit_message(
+                worker, self._compute_ram_claim(vram), gpu_type
+            )
+        )
+        return fits, fits_ratio, budget
+
+    def _manual_select_multi_worker_multi_gpu_candidates(
+        self,
+        workers: List[Worker],
+        gpu_memory_utilization: float,
+        request: RequestEstimateUsage,
+        gpu_type: Optional[str] = None,
+    ) -> List[ModelInstanceScheduleCandidate]:
+        width = self._manual_stage_width()
+        if not width or all(len(w.status.gpu_devices) <= width for w in workers):
+            return super()._manual_select_multi_worker_multi_gpu_candidates(
+                workers, gpu_memory_utilization, request, gpu_type
+            )
+
+        eligible = []
+        for worker in workers:
+            self._select_manual_stage_gpus(
+                worker, width, gpu_memory_utilization, gpu_type
+            )
+            if len(worker.status.gpu_devices) == width:
+                eligible.append(worker)
+        if len(eligible) < self._local_tp_stages:
+            self._report_local_tp_mismatch()
+            return []
+
+        available = [
+            worker
+            for worker in eligible
+            if self._validate_distributed_limit_per_worker(worker)
+        ]
+        if len(available) < self._local_tp_stages:
+            return []
+        available.sort(
+            key=lambda worker: self._manual_stage_sort_key(
+                worker, gpu_memory_utilization, gpu_type
+            ),
+            reverse=True,
+        )
+        return [
+            _create_candidate(
+                self._model,
+                available[: self._local_tp_stages],
+                gpu_memory_utilization,
+                offloaded_ram=self._offloaded_ram,
+            )
+        ]
 
     def find_single_worker_single_gpu_full_offloading_candidates(
         self, workers: List[Worker]

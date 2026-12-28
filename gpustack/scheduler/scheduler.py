@@ -72,6 +72,7 @@ from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector 
     CustomBackendResourceFitSelector,
 )
 from gpustack.policies.candidate_selectors.sglang_resource_fit_selector import (
+    IncompatibleLocalTP,
     LocalTPStages,
     get_local_tp_stages,
 )
@@ -2690,7 +2691,9 @@ async def _sglang_placement_model(
         variables[name] = "{{" + name + "}}"
     command = render(template.run_command, variables, context="run command")
     command_args = split_command_arguments(command)
-    stages = get_local_tp_stages(model, command_args=command_args)
+    stages = get_local_tp_stages(
+        model, command_args=command_args, entrypoint_args=template.entrypoint_args
+    )
     if stages is not None:
         return _sglang_local_tp_pool(model, stages), stages
 
@@ -2750,6 +2753,8 @@ async def _sglang_selector_model(
         if isinstance(model, ModelSpec):
             raise
         return None, None, [str(exc)]
+    except IncompatibleLocalTP as exc:
+        return None, None, [str(exc)]
     except Exception as exc:
         message = f"Failed to resolve the SGLang backend launch configuration: {exc}"
         return None, None, [message]
@@ -2767,7 +2772,12 @@ async def set_sglang_manual_width(
     if not selector or not selector.gpu_ids or selector.gpus_per_replica:
         return False
     family = get_backend_family(model, backend_families)
-    projected, _ = await _sglang_placement_model(session, model, family)
+    try:
+        projected, _ = await _sglang_placement_model(session, model, family)
+    except IncompatibleLocalTP:
+        # Classification can still select diffusion. Report text launch
+        # incompatibilities at candidate selection, not during pool defaulting.
+        return None
     if projected is model:
         return False
     if before_metadata and not model.categories:
