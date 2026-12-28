@@ -1,5 +1,4 @@
 import logging
-import shlex
 from typing import Dict, List, Optional, Tuple
 
 from gpustack.utils.inference_backend import ScopedBackendFamilies
@@ -35,7 +34,7 @@ from gpustack.schemas.models import (
 )
 from gpustack.schemas.workers import Worker
 from gpustack.config import Config
-from gpustack.utils.command import find_last_parameter, flatten_to_argv
+from gpustack.utils.command import find_last_parameter, flatten_to_argv, safe_split
 from gpustack.utils.dynamo import (
     DYNAMO_BACKENDS,
     dynamo_cache_memory,
@@ -162,7 +161,7 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
         command = getattr(self._model, "run_command", None)
         if command:
             try:
-                tokens.extend(shlex.split(command))
+                tokens.extend(safe_split(command))
             except ValueError:
                 pass
         tokens.extend(flatten_to_argv(self._model.backend_parameters))
