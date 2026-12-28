@@ -62,7 +62,11 @@ from gpustack.server.services import (
     WorkerService,
     UserService,
 )
-from gpustack.server.worker_request import request_to_worker, stream_to_worker
+from gpustack.server.worker_request import (
+    get_worker_http_clients,
+    request_to_worker,
+    stream_to_worker,
+)
 from gpustack.gateway.utils import (
     model_instance_prefix,
     openai_model_prefixes,
@@ -523,6 +527,7 @@ async def _proxy_standard_request(
             extra_headers,
             add_stream_options=stream,
         )
+        proxy_client, no_proxy_client = get_worker_http_clients(request.app.state)
         if stream:
             return StreamingResponseWithStatusCode(
                 _stream_response(
@@ -531,8 +536,8 @@ async def _proxy_standard_request(
                     path,
                     headers,
                     data,
-                    request.app.state.http_client,
-                    request.app.state.http_client_no_proxy,
+                    proxy_client,
+                    no_proxy_client,
                 ),
                 media_type="text/event-stream",
             )
@@ -548,8 +553,8 @@ async def _proxy_standard_request(
                     worker=worker,
                     method=request.method,
                     path=path,
-                    proxy_client=request.app.state.http_client,
-                    no_proxy_client=request.app.state.http_client_no_proxy,
+                    proxy_client=proxy_client,
+                    no_proxy_client=no_proxy_client,
                     data=data,
                     headers=headers,
                     timeout=_proxy_timeout(),

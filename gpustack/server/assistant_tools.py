@@ -595,10 +595,7 @@ _TOOLS = {
         _ResourceMetricsQuery,
     ),
     "inspect_request_trace": (
-        "Inspect latency and outcome by trace_id, request_id or trace_url. "
-        "A partial request-ID sample is inconclusive; do not treat it as absence "
-        "or a unique attempt. For a list row, pass trace_id, entry_span_id and "
-        "scope=observation_source.",
+        "Inspect a trace. Partial samples are inconclusive; use trace_id, entry_span_id, scope.",
         _RequestTraceInspect,
     ),
     "lookup_request_traces": (
