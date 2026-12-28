@@ -177,6 +177,15 @@ def create_app(cfg: Config) -> FastAPI:
         ),
     )
     app.include_router(api_router)
+    if getattr(cfg, "organization_initial_owner_review", False) is True:
+        from gpustack.routes.organization_initialization import router
+
+        app.include_router(router, prefix="/v2/organization-initialization")
+
+    if getattr(cfg, "organization_token_quota_review", False) is True:
+        from gpustack.routes.organization_token_quotas import router as quota_router
+
+        app.include_router(quota_router, prefix="/v2/organization-token-quotas")
     _load_extension_plugins(app, cfg)
     if not native_inference:
         # Starlette's last-added middleware is outermost. Added after the

@@ -7,7 +7,7 @@ from typing import Protocol
 
 from fastapi import Response
 
-from gpustack.api.exceptions import ServiceUnavailableException
+from gpustack.api.exceptions import OpenAIAPIException, ServiceUnavailableException
 from gpustack.api.workspace_route_identity import NativeWorkspaceRouteIdentity
 from gpustack.api.workspace_target_lookup import select_workspace_local_target
 from gpustack.api.workspace_terminal_receipt import ObservedWorkerReply, PilotAttempt
@@ -23,6 +23,7 @@ from gpustack.server.workspace_native_detail import (
 )
 from gpustack.server.workspace_quota_admission import (
     EnforcedChatTokenBound,
+    WorkspaceQuotaStatus,
     admit_workspace_chat_quota,
 )
 from gpustack.server.workspace_quota_dispatch import open_bound_dispatch
@@ -117,6 +118,9 @@ class NativeWorkspaceExecution:
             currently_authorized=currently_authorized,
             now=lambda: datetime.now(timezone.utc),
         )
+        await _check_quota_exhaustion(
+            admission.status, lambda: currently_authorized(work.attempt)
+        )
         args = dict(
             attempt=work.attempt,
             bound=work.bound,
@@ -153,6 +157,19 @@ class NativeWorkspaceExecution:
         )
 
 
+async def _check_quota_exhaustion(
+    status: WorkspaceQuotaStatus, currently_authorized: Callable[[], Awaitable[bool]]
+) -> None:
+    if status is WorkspaceQuotaStatus.EXHAUSTED:
+        if not await currently_authorized():
+            raise _unavailable()
+        raise OpenAIAPIException(
+            429,
+            "OrganizationTokenQuotaExhausted",
+            "Organization daily token quota exhausted",
+        )
+
+
 def _same_placement(candidate: VettedPilotTarget, enrolled: VettedPilotTarget) -> bool:
     fields = (
         "active_target",
@@ -164,6 +181,7 @@ def _same_placement(candidate: VettedPilotTarget, enrolled: VettedPilotTarget) -
         "target_port",
         "worker_uuid",
         "reverse_tunnel",
+        "restart_count",
     )
     return all(
         getattr(candidate, field) == getattr(enrolled, field) for field in fields

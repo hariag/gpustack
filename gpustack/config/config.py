@@ -133,6 +133,7 @@ class WorkerConfig(PredefinedConfig):
     #
     # P/D instances read the cluster default separately at deployment time.
     kv_transfer_ifname: Optional[str] = None
+    workspace_cpu_profile_path: Optional[str] = None
 
 
 class Config(WorkerConfig, BaseSettings):
@@ -459,6 +460,10 @@ class Config(WorkerConfig, BaseSettings):
     # (then the built-in ``gpustack-system`` default) via
     # ``TemplateConfig.namespace``.
     namespace: str = "gpustack-system"
+
+    # Review only: opt-in atomic organization bootstrap (PostgreSQL).
+    organization_initial_owner_review: bool = False
+    organization_token_quota_review: bool = False
 
     server_id: Optional[str] = None
 

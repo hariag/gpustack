@@ -931,7 +931,11 @@ def model_instance_endpoints(
         return (
             [
                 ModelInstanceEndpoint(
-                    instance.model_id, instance.id, instance.worker_id, port
+                    instance.model_id,
+                    instance.id,
+                    instance.worker_id,
+                    port,
+                    restart_count=getattr(instance, "restart_count", None),
                 )
             ]
             if port and instance.worker_id

@@ -94,28 +94,78 @@ def _session_returning(*results):
     return session
 
 
-# ---- _can_manage (organization_members) ------------------------------------
+# ---- locked authorization and recovery (organization_members) -------------
 
 
-def test_can_manage_platform_admin_always():
-    ctx = _ctx(is_admin=True)
-    assert organization_members._can_manage(ctx, 1) is True
-    assert organization_members._can_manage(ctx, 99) is True
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "admin,scope,snapshot,fresh,expected",
+    [
+        (True, None, None, None, True),
+        (True, 99, OrgRole.MEMBER, None, True),
+        (False, 10, OrgRole.MEMBER, OrgRole.OWNER, True),
+        (False, 10, OrgRole.OWNER, OrgRole.MEMBER, False),
+        (False, 99, OrgRole.OWNER, OrgRole.OWNER, False),
+    ],
+)
+async def test_can_manage_rechecked_after_organization_lock(
+    monkeypatch, admin, scope, snapshot, fresh, expected
+):
+    session = MagicMock()
+    ctx = _ctx(is_admin=admin, current_principal_id=scope, org_role=snapshot)
+    order = []
+    org = _principal(id=10)
+
+    async def topology(_):
+        order.append("topology")
+
+    async def load_org(_session, org_id, *, for_update):
+        assert org_id == 10 and for_update is True
+        order.append("org")
+        return org
+
+    async def fresh_role(_session, user_id, org_id):
+        assert user_id == ctx.user.id and org_id == org.id
+        order.append("role")
+        return fresh
+
+    async def recovery(_session, org_id):
+        assert org_id == org.id
+        order.append("recovery")
+        return False
+
+    monkeypatch.setattr(organization_members, "lock_identity_topology", topology)
+    monkeypatch.setattr(organization_members, "_load_org", load_org)
+    monkeypatch.setattr(organization_members, "_resolve_effective_org_role", fresh_role)
+    monkeypatch.setattr(organization_members, "owner_recovery_required", recovery)
+    if expected:
+        assert (
+            await organization_members._lock_and_authorize_write(session, ctx, 10)
+            is org
+        )
+    else:
+        with pytest.raises(ForbiddenException):
+            await organization_members._lock_and_authorize_write(session, ctx, 10)
+    assert order == (
+        ["topology", "org"]
+        + (["role"] if not admin and scope == 10 else [])
+        + (["recovery"] if expected else [])
+    )
 
 
-def test_can_manage_admin_in_org_can_manage():
-    ctx = _ctx(current_principal_id=10, org_role=OrgRole.OWNER)
-    assert organization_members._can_manage(ctx, 10) is True
-
-
-def test_can_manage_admin_cannot_manage_other_org():
-    ctx = _ctx(current_principal_id=10, org_role=OrgRole.OWNER)
-    assert organization_members._can_manage(ctx, 99) is False
-
-
-def test_can_manage_member_cannot_manage():
-    ctx = _ctx(current_principal_id=10, org_role=OrgRole.MEMBER)
-    assert organization_members._can_manage(ctx, 10) is False
+@pytest.mark.asyncio
+async def test_platform_admin_cannot_bypass_durable_recovery(monkeypatch):
+    monkeypatch.setattr(organization_members, "lock_identity_topology", AsyncMock())
+    monkeypatch.setattr(
+        organization_members, "_load_org", AsyncMock(return_value=_principal())
+    )
+    monkeypatch.setattr(
+        organization_members, "owner_recovery_required", AsyncMock(return_value=True)
+    )
+    with pytest.raises(ConflictException):
+        await organization_members._lock_and_authorize_write(
+            MagicMock(), _ctx(is_admin=True), 10
+        )
 
 
 # ---- organizations route ---------------------------------------------------
@@ -575,9 +625,11 @@ async def test_add_group_members_checks_membership_after_locking_group(
 
     async def load_group_after_isolation_is_set(*args, **kwargs):
         if dialect == "postgresql":
-            session.execute.assert_awaited_once()
-            statement = session.execute.await_args.args[0]
-            assert str(statement) == ("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+            statements = [str(call.args[0]) for call in session.execute.await_args_list]
+            assert statements == [
+                "SET TRANSACTION ISOLATION LEVEL READ COMMITTED",
+                "SELECT pg_advisory_xact_lock(761144360, 1101)",
+            ]
         else:
             session.execute.assert_not_awaited()
         return group
@@ -619,17 +671,38 @@ async def test_remove_group_member_locks_group_before_soft_deleting_membership(
     session = _session_returning(membership)
     session.get_bind.return_value.dialect.name = dialect
     session.execute = AsyncMock()
+    session.flush = AsyncMock()
+    org_locks = AsyncMock(return_value=[])
+    monkeypatch.setattr(user_groups_route, "lock_group_organizations", org_locks)
 
     async def load_group_after_isolation_is_set(*args, **kwargs):
         if dialect == "postgresql":
-            session.execute.assert_awaited_once()
-            statement = session.execute.await_args.args[0]
-            assert str(statement) == ("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+            statements = [str(call.args[0]) for call in session.execute.await_args_list]
+            assert statements == [
+                "SET TRANSACTION ISOLATION LEVEL READ COMMITTED",
+                "SELECT pg_advisory_xact_lock(761144360, 1101)",
+            ]
         else:
             session.execute.assert_not_awaited()
+        if dialect == "postgresql":
+            org_locks.assert_awaited_once_with(session, group.id)
+        else:
+            org_locks.assert_not_awaited()
         return group
 
     load_group.side_effect = load_group_after_isolation_is_set
+
+    async def invalidate_after_commit():
+        session.commit.assert_awaited_once()
+
+    invalidate = AsyncMock(side_effect=invalidate_after_commit)
+    monkeypatch.setattr(PrincipalMembership, "_invalidate_cached_all", invalidate)
+    model_access = AsyncMock(
+        side_effect=lambda *args: session.commit.assert_awaited_once()
+    )
+    monkeypatch.setattr(
+        user_groups_route, "delete_accessible_model_cache", model_access
+    )
 
     await user_groups_route.remove_group_member(session, group.id, user.id)
 
@@ -638,7 +711,12 @@ async def test_remove_group_member_locks_group_before_soft_deleting_membership(
     )
     membership_query = session.exec.await_args.args[0]
     assert "FOR UPDATE" not in str(membership_query.compile(dialect=mysql.dialect()))
-    membership.delete.assert_awaited_once_with(session, soft=True)
+    membership.delete.assert_awaited_once_with(session, soft=True, auto_commit=False)
+    session.flush.assert_awaited_once()
+    session.commit.assert_awaited_once()
+    session.rollback.assert_not_awaited()
+    invalidate.assert_awaited_once()
+    model_access.assert_awaited_once_with(user.id)
 
 
 @pytest.mark.asyncio
@@ -692,8 +770,22 @@ async def test_remove_group_member_invalidates_access_cache_after_delete(monkeyp
     membership = MagicMock(spec=PrincipalMembership, delete=AsyncMock())
     session = _session_returning(membership)
 
+    session.flush = AsyncMock()
+
+    async def membership_after_commit():
+        session.commit.assert_awaited_once()
+
+    membership_invalidated = AsyncMock(side_effect=membership_after_commit)
+    monkeypatch.setattr(
+        PrincipalMembership, "_invalidate_cached_all", membership_invalidated
+    )
+
     async def after_delete(*user_ids):
-        membership.delete.assert_awaited_once_with(session, soft=True)
+        membership.delete.assert_awaited_once_with(
+            session, soft=True, auto_commit=False
+        )
+        session.commit.assert_awaited_once()
+        membership_invalidated.assert_awaited_once()
 
     invalidated = AsyncMock(side_effect=after_delete)
     monkeypatch.setattr(user_groups_route, "delete_accessible_model_cache", invalidated)
@@ -701,6 +793,7 @@ async def test_remove_group_member_invalidates_access_cache_after_delete(monkeyp
     await user_groups_route.remove_group_member(session, group.id, user.id)
 
     invalidated.assert_awaited_once_with(99)
+    membership_invalidated.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -730,6 +823,62 @@ async def test_delete_group_invalidates_access_cache_of_its_members(monkeypatch)
     await user_groups_route.delete_group(session, group.id)
 
     invalidated.assert_awaited_once_with(98, 99)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["last_owner", "scoped_key", "commit"])
+async def test_failed_group_removal_does_not_invalidate_access_caches(
+    failure, monkeypatch
+):
+    group = _principal(id=5, kind=PrincipalType.GROUP, name="team-a")
+    user = _principal(id=99, kind=PrincipalType.USER, name="user-99")
+    membership = MagicMock(spec=PrincipalMembership, delete=AsyncMock())
+    session = _session_returning(
+        membership, *([[7]] if failure == "scoped_key" else [])
+    )
+    session.get_bind.return_value.dialect.name = "postgresql"
+    session.execute = AsyncMock()
+    session.flush = AsyncMock()
+    monkeypatch.setattr(user_groups_route, "_load_group", AsyncMock(return_value=group))
+    monkeypatch.setattr(
+        user_groups_route, "_resolve_user", AsyncMock(return_value=user)
+    )
+    monkeypatch.setattr(user_groups_route, "lock_identity_topology", AsyncMock())
+    monkeypatch.setattr(
+        user_groups_route,
+        "lock_group_organizations",
+        AsyncMock(return_value=[] if failure == "commit" else [10]),
+    )
+    owner_ids = AsyncMock(
+        side_effect=[{user.id}, set()] if failure == "last_owner" else [set()]
+    )
+    monkeypatch.setattr(user_groups_route, "active_owner_ids", owner_ids)
+    monkeypatch.setattr(
+        user_groups_route, "_resolve_effective_org_role", AsyncMock(return_value=None)
+    )
+    members_invalidated = AsyncMock()
+    model_access_invalidated = AsyncMock()
+    monkeypatch.setattr(
+        PrincipalMembership, "_invalidate_cached_all", members_invalidated
+    )
+    monkeypatch.setattr(
+        user_groups_route, "delete_accessible_model_cache", model_access_invalidated
+    )
+    if failure == "commit":
+        session.commit.side_effect = RuntimeError("synthetic commit failure")
+    expected = InvalidException if failure == "commit" else ConflictException
+    with pytest.raises(expected):
+        await user_groups_route.remove_group_member(session, group.id, user.id)
+
+    membership.delete.assert_awaited_once_with(session, soft=True, auto_commit=False)
+    session.flush.assert_awaited_once()
+    session.rollback.assert_awaited_once()
+    if failure == "commit":
+        session.commit.assert_awaited_once()
+    else:
+        session.commit.assert_not_awaited()
+    members_invalidated.assert_not_awaited()
+    model_access_invalidated.assert_not_awaited()
 
 
 # ---- _resolve_dashboard_scope ----------------------------------------------
