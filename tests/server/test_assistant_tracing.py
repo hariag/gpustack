@@ -399,6 +399,45 @@ async def test_fetch_trace_resolves_exact_request_id_without_guessing(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize('candidate_ids', [[], ['req-7'], ['req-7', 'req-7']])
+@pytest.mark.parametrize(
+    'sampling',
+    [
+        {'next_query': {'start': 1, 'end': 2, 'original_end': 3, 'page_size': 5}},
+        {'truncated': True},
+        {
+            'next_query': {'start': 1, 'end': 2, 'original_end': 3, 'page_size': 5},
+            'truncated': True,
+        },
+    ],
+)
+async def test_incomplete_request_id_sample_never_establishes_absence_or_uniqueness(
+    candidate_ids, sampling
+):
+    records = [
+        _record(trace_id=_TRACE if index == 1 else str(index), request_id=candidate)
+        for index, candidate in enumerate(candidate_ids, 1)
+    ]
+    read_json = AsyncMock(side_effect=[_CAPABILITIES, {'items': records, **sampling}])
+    result = await fetch_request_trace(
+        read_json=read_json, model_id=4, request_id='req-7'
+    )
+    assert result['available'] is True
+    assert result['found'] is None
+    assert result['reason'] == 'trace_sample_incomplete'
+    assert result['has_more'] is bool(sampling.get('next_query'))
+    assert result['truncated'] is sampling.get('truncated', False)
+    assert [record['trace_id'] for record in result['matches']] == [
+        r['trace_id'] for r in records
+    ]
+    assert 'trace_id' in result['next_action']
+    assert read_json.await_args_list == [
+        call(f'{_PATH}/capabilities'),
+        call(_PATH, params={'q': 'req-7', 'window': '7d', 'page_size': 5}),
+    ]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('source', ['router', 'engine'])
 async def test_native_inspection_requires_a_detail_reference(source):
     read_json = AsyncMock()

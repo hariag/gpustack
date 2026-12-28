@@ -455,6 +455,24 @@ async def _fetch_trace_detail(read_json: ReadJSON, path: str, reference: dict) -
             if item.get('request_id') == request_id
             and (entry_span_id is None or item.get('entry_span_id') == entry_span_id)
         ]
+        has_more = bool(samples.get('next_query'))
+        truncated = bool(samples.get('truncated', False))
+        if has_more or truncated:
+            # One bounded search can omit attempts. Do not report absence or
+            # select a single attempt as definitive while coverage is partial.
+            return {
+                **not_found,
+                'found': None,
+                'reason': 'trace_sample_incomplete',
+                'has_more': has_more,
+                'truncated': truncated,
+                'matches': [_select_fields(item, _LIST_FIELDS) for item in matches],
+                'next_action': (
+                    'The request-ID lookup is incomplete. Inspect a selected '
+                    'attempt using trace_id, entry_span_id and scope, or use the '
+                    'request trace list to continue searching.'
+                ),
+            }
         if len(matches) != 1:
             if matches:
                 not_found['matches'] = [

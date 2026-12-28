@@ -596,7 +596,9 @@ _TOOLS = {
     ),
     "inspect_request_trace": (
         "Inspect latency and outcome by trace_id, request_id or trace_url. "
-        "For a list row, pass trace_id, entry_span_id and scope=observation_source.",
+        "A partial request-ID sample is inconclusive; do not treat it as absence "
+        "or a unique attempt. For a list row, pass trace_id, entry_span_id and "
+        "scope=observation_source.",
         _RequestTraceInspect,
     ),
     "lookup_request_traces": (
