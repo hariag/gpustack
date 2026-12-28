@@ -95,6 +95,7 @@ class _RoleProjection(NamedTuple):
     backend_family: Optional[str] = None
     cpu_millicores: Optional[int] = None
     role: Optional[str] = None
+    whole_card_width: Optional[int] = None
 
 
 class GroupCapacity:
@@ -1253,6 +1254,7 @@ class GroupCapacity:
             projected.ram_claim,
             projected.cpu_millicores,
             projected.backend_family,
+            projected.whole_card_width,
             isinstance(model, RoleEffectiveModel),
             replicas > 1,
             replicas if has_gpu_selector else None,
@@ -1321,6 +1323,7 @@ class GroupCapacity:
                     projected.cpu_millicores,
                     backend_family=projected.backend_family,
                     role=projected.role,
+                    whole_card_width=projected.whole_card_width,
                 ),
                 workers=workers,
                 model_instances=instances,
@@ -1337,6 +1340,7 @@ class GroupCapacity:
         *,
         backend_family: Optional[str] = None,
         role: Optional[str] = None,
+        whole_card_width: Optional[int] = None,
     ):
         # Imported here rather than at module scope: `scheduler` imports a wide
         # slice of the policy stack, and this module is imported by a route.
@@ -1352,6 +1356,7 @@ class GroupCapacity:
             cpu_millicores=cpu_millicores,
             resource_view=self._resource_view.with_model_instances(instances),
             backend_family=backend_family,
+            whole_card_width=whole_card_width,
             families_by_owner=self._families_by_owner,
         )
 
@@ -1367,6 +1372,11 @@ class GroupCapacity:
         return max(int(self._model.replicas or 1), 0)
 
     async def _eligible_for(self, role: str) -> Dict[int, Worker]:
+        from gpustack.scheduler.scheduler import (
+            omni_whole_card_width,
+            placement_worker_filters,
+        )
+
         if role in self._eligible:
             return self._eligible[role]
 
@@ -1386,12 +1396,13 @@ class GroupCapacity:
             resources.memory if resources is not None else None,
             backend_family=family,
             role=role,
+            whole_card_width=await omni_whole_card_width(
+                model, family, cpu_only=cpu_only
+            ),
             cpu_millicores=(
                 cores_to_millicores(resources.cpu) if resources is not None else None
             ),
         )
-
-        from gpustack.scheduler.scheduler import placement_worker_filters
 
         chain = WorkerFilterChain(
             placement_worker_filters(
