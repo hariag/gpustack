@@ -23,7 +23,11 @@ def test_metrics_config_reconciliation_retains_configuration(already_created):
     script = ScriptDirectory.from_config(config)
     revision = script.get_revision("c8f3a7b2e1d9")
     assert revision.down_revision == "b79f6c102ad3"
-    assert script.get_heads() == [revision.revision]
+    heads = script.get_heads()
+    assert len(heads) == 1
+    assert revision.revision in {
+        item.revision for item in script.iterate_revisions(heads[0], "base")
+    }
     engine = sa.create_engine("sqlite://")
     table = MetricsConfig.__table__
     with engine.begin() as conn:
