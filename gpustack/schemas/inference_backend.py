@@ -33,7 +33,7 @@ from gpustack.utils.dynamo import (
     DYNAMO_SGLANG_IMAGE,
     DYNAMO_VERSION,
 )
-from gpustack.utils.template import deployment_variables, render
+from gpustack.utils.template import command_variables, deployment_variables, render
 from .common import pydantic_column_type, PaginatedList
 from .models import (
     BackendEnum,
@@ -348,20 +348,15 @@ class InferenceBackendBase(SQLModel):
             if not command:
                 return ""
 
-        # One renderer, shared with the env-value path: the substitution used
-        # to live here, and living here is what kept it away from every
-        # built-in backend. See gpustack.utils.template.
-        variables = {
-            **(env or {}),
-            **deployment_variables(
-                model_path=model_path,
-                port=port,
-                worker_ip=worker_ip,
-                model_name=model_name,
-                gpu_count=gpu_count,
-                gpu_ids=gpu_ids,
-            ),
-        }
+        deployment = deployment_variables(
+            model_path=model_path,
+            port=port,
+            worker_ip=worker_ip,
+            model_name=model_name,
+            gpu_count=gpu_count,
+            gpu_ids=gpu_ids,
+        )
+        variables = command_variables(command, env, deployment)
         return render(command, variables, context="run command")
 
     def get_container_entrypoint(

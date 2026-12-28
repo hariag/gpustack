@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import FastAPI
 from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.sampling import ALWAYS_ON
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import (
@@ -78,7 +79,7 @@ async def test_exporter_lifespan_batches_and_flushes_without_global_provider(
     "outcome", ["complete", "cancel", "fail_before_body", "fail_mid_body"]
 )
 async def test_inference_spans_and_worker_response_lifetime(outcome):
-    provider = TracerProvider(shutdown_on_exit=False)
+    provider = TracerProvider(shutdown_on_exit=False, sampler=ALWAYS_ON)
     exporter = InMemorySpanExporter()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     tracer = provider.get_tracer(__name__)
@@ -111,7 +112,9 @@ async def test_inference_spans_and_worker_response_lifetime(outcome):
     )
     worker = SimpleNamespace(
         id=7,
-        ip="worker",
+        # A synthetic valid worker address; HTTP remains AsyncMock. A bare
+        # hostname would require real DNS under the worker address policy.
+        ip="10.0.0.7",
         advertise_address=None,
         port=80,
         token="private token",

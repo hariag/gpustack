@@ -3714,6 +3714,51 @@ def test_replace_command_param_substitutes_all_placeholders_together():
     )
 
 
+def test_run_command_env_resolves_only_deployment_placeholders():
+    backend = InferenceBackend(backend_name="example")
+    env = {
+        "TARGET": "{{model_path}}:{{port}}:{{gpu_ids}}",
+        "port": "9999",
+        "OTHER": "{{SECRET}}",
+        "SECRET": "private",
+        "CYCLE": "{{CYCLE}}",
+        "EMPTY": "",
+    }
+    command = backend.replace_command_param(
+        version=None,
+        model_path="/models/{{port}}",
+        port=4000,
+        gpu_ids=[0, 2],
+        command="{{TARGET}} {{port}} {{OTHER}} {{CYCLE}} {{UNKNOWN}} [{{EMPTY}}]",
+        env=env,
+    )
+    assert command == (
+        "/models/{{port}}:4000:0,2 4000 {{SECRET}} {{CYCLE}} {{UNKNOWN}} []"
+    )
+    assert env["TARGET"] == "{{model_path}}:{{port}}:{{gpu_ids}}"
+
+
+@pytest.mark.parametrize("version_template", [False, True])
+def test_sglang_run_command_uses_local_gpu_count_from_env(version_template):
+    backend = _sglang_command_contract_backend(
+        "--tp-size {{TP_SIZE}}", version_template=version_template
+    )
+    backend._model.disaggregation = None
+    backend._model.backend_parameters = []
+    backend._model.env = {"TP_SIZE": "{{gpu_count}}", "gpu_count": "9"}
+    mi = backend._model_instance
+    mi.role, mi.distributed_servers, mi.gpu_indexes = None, None, [0, 1]
+    mi.named_ports, mi.ports = None, [40000]
+    backend._get_selected_gpu_devices = lambda: [
+        types.SimpleNamespace(index=i, vendor="NVIDIA") for i in mi.gpu_indexes
+    ]
+
+    argv, _ = backend._build_command_args(40000, False, True)
+
+    assert argv[argv.index("--tp-size") + 1] == "2"
+    assert backend._model.env["TP_SIZE"] == "{{gpu_count}}"
+
+
 @pytest.mark.parametrize(
     "command, command_args, command_script, expected_command, expected_args",
     [
@@ -6143,6 +6188,64 @@ def _sglang_launch_backend(config, monkeypatch):
         lambda *args: pytest.fail('preparer created runtime'),
     )
     return backend
+
+
+@pytest.mark.parametrize(
+    'version,router_version,command,policy',
+    [
+        ('1.0.0', '0.1.0', ['sgl-router'], 'least_in_flight'),
+        (
+            '0.5.23',
+            '0.3.2',
+            ['python3', '-m', 'sglang_router.launch_router'],
+            'cache_aware',
+        ),
+    ],
+)
+def test_explicit_sglang_runner_uses_catalog_router(
+    config, monkeypatch, version, router_version, command, policy
+):
+    from gpustack.utils.model_ports import model_port_requests
+
+    backend = _sglang_launch_backend(config, monkeypatch)
+    image = f'gpustack/runner:cuda13.0-sglang{version}'
+    model = backend._model
+    model.image_name = image
+    model.backend_version = None
+    model.backend_parameters = ['--dp-size=2', f'--policy={policy}']
+    mi = backend._model_instance
+    requests = model_port_requests(model, None, [2])
+    mi.named_ports = {name: mi.named_ports[name] for name, _, _ in requests}
+    mi.ports = [band.base for band in mi.named_ports.values()]
+    assert ('_sglang_smg_metrics' in mi.named_ports) == (version == '0.5.23')
+
+    backend._start()
+
+    (engine, smg), (_, plan) = backend._workload_plan_callback.call_args.args
+    assert engine.component.router_version == router_version
+    assert smg.component.metrics_port == (40003 if version == '0.5.23' else None)
+    assert (
+        plan.containers[0].image == engine.component.image == model.image_name == image
+    )
+    assert plan.containers[0].execution.command == command
+    assert policy in plan.containers[0].execution.args
+    assert model.backend_version is None
+    assert model.backend_parameters == ['--dp-size=2', f'--policy={policy}']
+
+
+def test_explicit_sglang_runner_requires_consistent_platform_metadata(monkeypatch):
+    from gpustack.utils import model_instance_workers as workers
+
+    model = _managed_sglang_backend()._model
+    model.image_name = 'vendor/sglang:latest'
+    rows = [
+        types.SimpleNamespace(
+            docker_image=model.image_name, service_version='1.0.0', dependencies=deps
+        )
+        for deps in (None, {})
+    ]
+    monkeypatch.setattr(workers, 'list_runners', lambda **kw: rows)
+    assert workers.explicit_sglang_runner(model) is None
 
 
 def _probed_sglang_backend(config, monkeypatch, image, dependencies):

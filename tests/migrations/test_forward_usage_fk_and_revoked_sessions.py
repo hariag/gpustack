@@ -19,7 +19,11 @@ def _scripts():
 
 def test_forward_revision_is_linear_and_reaches_old_fork_head():
     scripts = _scripts()
-    assert scripts.get_current_head() == "b79f6c102ad3"
+    heads = scripts.get_heads()
+    assert len(heads) == 1
+    assert "b79f6c102ad3" in {
+        revision.revision for revision in scripts.iterate_revisions(heads[0], "base")
+    }
     assert scripts.get_revision("b79f6c102ad3").down_revision == "a8269a50f211"
 
 
