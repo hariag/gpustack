@@ -7,6 +7,7 @@ from typing import Any, AsyncGenerator, Coroutine, List, Optional, Tuple, Union,
 import aiohttp
 import logging
 
+from multidict import CIMultiDict
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from openai.types import Model as OAIModel
 from openai.pagination import SyncPage
@@ -26,7 +27,7 @@ from gpustack.api.exceptions import (
     ServiceUnavailableException,
     GatewayTimeoutException,
 )
-from gpustack.api.responses import StreamingResponseWithStatusCode
+from gpustack.api.responses import StreamInterrupted, StreamingResponseWithStatusCode
 from gpustack import envs
 from gpustack.http_proxy.load_balancer import LoadBalancer
 from gpustack.observability.tracing import current_inference_span, set_span_error
@@ -64,6 +65,7 @@ from gpustack.server.services import (
 )
 from gpustack.server.worker_request import (
     get_worker_http_clients,
+    is_event_stream,
     request_to_worker,
     stream_to_worker,
 )
@@ -824,8 +826,13 @@ async def _stream_response(
 ) -> AsyncGenerator[Tuple[Union[bytes, str], Dict[str, str], int], None]:
     """
     Stream response from worker. Yields (chunk, headers, status) tuples.
+
+    An error after the first chunk ends an SSE response with an error event. Any
+    other response, such as streamed audio, has no place for one, so the
+    connection is closed instead.
     """
     yielded_any = False
+    event_stream = True
     try:
         async with aclosing(
             stream_to_worker(
@@ -840,11 +847,17 @@ async def _stream_response(
             )
         ) as upstream:
             async for chunk, resp_headers, resp_status in upstream:
+                if not yielded_any:
+                    event_stream = is_event_stream(
+                        CIMultiDict(resp_headers).get("content-type")
+                    )
                 yielded_any = True
                 yield chunk, resp_headers, resp_status
     except aiohttp.ClientError as e:
         set_span_error(current_inference_span(), type(e).__name__)
         logger.error(f"Error streaming from worker {worker.id}: {e}", exc_info=True)
+        if not event_stream:
+            raise StreamInterrupted("Worker response interrupted") from e
         error_response = OpenAIAPIErrorResponse(
             error=OpenAIAPIError(
                 message="Service unavailable. Please retry your requests after a brief wait.",
@@ -858,6 +871,8 @@ async def _stream_response(
     except Exception as e:
         set_span_error(current_inference_span(), type(e).__name__)
         logger.error(f"Error streaming from worker {worker.id}: {e}", exc_info=True)
+        if not event_stream:
+            raise StreamInterrupted("Worker response interrupted") from e
         error_response = OpenAIAPIErrorResponse(
             error=OpenAIAPIError(
                 message="Internal server error.",
@@ -979,39 +994,10 @@ def mutate_request(
     body_json: Optional[dict],
     form_data: Optional[aiohttp.FormData],
 ):
-    path = request.url.path
     model: Model = request.state.model
-    if (
-        path == "/v1/rerank"
-        and body_json
-        and model.env
-        and model.env.get("GPUSTACK_APPLY_QWEN3_RERANKER_TEMPLATES", False)
-    ):
-        apply_qwen3_reranker_templates(body_json)
-
     override = getattr(request.state, "overridden_model_name", None) or model.name
     if model_name != override:
         if body_json is not None:
             body_json["model"] = override
         elif form_data is not None:
             form_data.add_field("model", override)
-
-
-def apply_qwen3_reranker_templates(body_json: dict):
-    """
-    Apply Qwen3 reranker templates to the request body.
-    See instructions in https://huggingface.co/Qwen/Qwen3-Reranker-0.6B.
-    Note: Once vLLM supports built-in template rendering for this model, this can be removed.
-    """
-    prefix = '<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be "yes" or "no".<|im_end|>\n<|im_start|>user\n'
-    suffix = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
-
-    query_template = "{prefix}<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: {query}\n"
-    document_template = "<Document>: {doc}{suffix}"
-    if "query" in body_json and "documents" in body_json:
-        query = body_json["query"]
-        documents = body_json["documents"]
-        body_json["query"] = query_template.format(prefix=prefix, query=query)
-        body_json["documents"] = [
-            document_template.format(doc=doc, suffix=suffix) for doc in documents
-        ]
