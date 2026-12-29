@@ -2053,13 +2053,19 @@ class TestWatchIsolation:
         error = render_error("--set-string", "gateway.watchIsolation.enabled=false")
         assert "gateway.watchIsolation.enabled must be a boolean" in error
 
+    @pytest.fixture(params=[True, False])
+    def tracing_enabled(self, request):
+        return request.param
+
     @pytest.fixture
-    def resources(self):
+    def resources(self, tracing_enabled):
         docs = render(
             "--namespace",
             "inference",
             "--set",
             f"{self.ENABLE},server.apiPort=31081",
+            "--set",
+            f"tracing.enabled={str(tracing_enabled).lower()}",
             "--set",
             "gateway.ingressClassname=edge,higress-core.global.ingressClass=edge",
             "--set",
@@ -2073,7 +2079,9 @@ class TestWatchIsolation:
         )
         return {(d["kind"], d["metadata"]["name"]): d for d in docs}
 
-    def test_watch_ingress_matches_only_exact_watch_requests(self, resources):
+    def test_watch_ingress_matches_only_exact_watch_requests(
+        self, resources, tracing_enabled
+    ):
         anchor = resources["Ingress", "gpustack"]
         watch = resources["Ingress", "gpustack-watch"]
         assert watch["metadata"]["namespace"] == "inference"
@@ -2089,8 +2097,13 @@ class TestWatchIsolation:
         assert watch["spec"]["tls"] == anchor["spec"]["tls"]
         (rule,) = watch["spec"]["rules"]
         assert rule["host"] == "api.example.org"
-        (root,) = anchor["spec"]["rules"][0]["http"]["paths"]
-        assert root["path"] == "/" and root["pathType"] == "Prefix"
+        anchor_paths = anchor["spec"]["rules"][0]["http"]["paths"]
+        (root,) = [p for p in anchor_paths if p["path"] == "/"]
+        assert root["pathType"] == "Prefix"
+        assert len(anchor_paths) == (2 if tracing_enabled else 1)
+        _check_trace_ingest_routes(
+            list(resources.values()), 30082 if tracing_enabled else None
+        )
         assert root["backend"]["service"] == {
             "name": "gpustack-server-cluster-ip",
             "port": {"number": 31081},
