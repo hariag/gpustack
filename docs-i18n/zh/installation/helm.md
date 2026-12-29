@@ -300,7 +300,7 @@ worker:
 
 ### 在 Higress 中隔离 Watch 请求 { #isolating-watch-requests-in-higress }
 
-指向 Server `/v2` API 的 Watch 长连接过去走网关的 `/` 路由，每个请求都会在每个推理 Wasm 过滤器里创建一个 context。context 会钉住创建它的 Wasm VM 代际，因此只要流还开着，Higress 就无法释放旧 VM。Server 现在默认把整个 `/v2` 前缀与这些过滤器隔离：它在主 Ingress 旁创建一个 `<release>-api` Ingress（`/v2`，`pathType: Prefix`），以及一个在该路由上禁用推理 Wasm 过滤器的 EnvoyFilter。鉴权和请求头清洗仍然生效；已有的流在重连前继续使用原路由。
+指向 Server `/v2` API 的 Watch 长连接过去走网关的 `/` 路由，每个请求都会在每个推理 Wasm 过滤器里创建一个 context。context 会钉住创建它的 Wasm VM 代际，因此只要流还开着，Higress 就无法释放旧 VM。Server 现在默认把 `/v2` 前缀下的 `GET` 请求与这些过滤器隔离：它在主 Ingress 旁创建一个 `<release>-api` Ingress（`/v2`，`pathType: Prefix`），以及一个在该路由上禁用推理 Wasm 过滤器的 EnvoyFilter。鉴权和请求头清洗仍然生效；已有的流在重连前继续使用原路由。
 
 由 Server 的 `gateway_watch_isolation` 配置项（`--gateway-watch-isolation`、`GPUSTACK_GATEWAY_WATCH_ISOLATION`）控制：
 

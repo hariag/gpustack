@@ -304,7 +304,7 @@ worker:
 
 ### Higress で Watch リクエストを分離する { #isolating-watch-requests-in-higress }
 
-サーバーの `/v2` API への長時間接続する Watch ストリームは、これまでゲートウェイの `/` ルートを利用していました。このルートでは、リクエストごとに各推論用 Wasm フィルター内でコンテキストが作成されます。コンテキストは作成された Wasm VM 世代を保持するため、ストリームが開いている間は Higress が古い VM を解放できませんでした。サーバーは既定で `/v2` プレフィックス全体をこれらのフィルターから分離するようになりました。メインの Ingress の隣に `<release>-api` Ingress（`/v2`、`pathType: Prefix`）と、そのルートで推論用 Wasm フィルターを無効化する EnvoyFilter を作成します。認証とリクエストヘッダーのクリーンアップは引き続き有効で、既存のストリームは再接続まで元のルートを使います。
+サーバーの `/v2` API への長時間接続する Watch ストリームは、これまでゲートウェイの `/` ルートを利用していました。このルートでは、リクエストごとに各推論用 Wasm フィルター内でコンテキストが作成されます。コンテキストは作成された Wasm VM 世代を保持するため、ストリームが開いている間は Higress が古い VM を解放できませんでした。サーバーは既定で `/v2` プレフィックスへの `GET` リクエストをこれらのフィルターから分離するようになりました。メインの Ingress の隣に `<release>-api` Ingress（`/v2`、`pathType: Prefix`）と、そのルートで推論用 Wasm フィルターを無効化する EnvoyFilter を作成します。認証とリクエストヘッダーのクリーンアップは引き続き有効で、既存のストリームは再接続まで元のルートを使います。
 
 サーバーの `gateway_watch_isolation` 設定（`--gateway-watch-isolation`、`GPUSTACK_GATEWAY_WATCH_ISOLATION`）で制御します。
 

@@ -66,7 +66,7 @@ helm install -n gpustack-system gpustack-server oci://registry-1.docker.io/gpust
 
 ### Isolating Watch Requests
 
-The server isolates its `/v2` API route from the inference Wasm filters by default (`gateway_watch_isolation=auto`: on with Higress 2.2.8 or newer), so long-lived Watch streams no longer hold old Wasm VMs after a rebuild. It creates the `<release>-api` Ingress and the `<release>-api-disable-wasm` EnvoyFilter itself; nothing in this chart needs to be set for that.
+The server isolates `GET` requests to its `/v2` API from the inference Wasm filters by default (`gateway_watch_isolation=auto`: on with Higress 2.2.8 or newer), so long-lived Watch streams no longer hold old Wasm VMs after a rebuild. It creates the `<release>-api` Ingress and the `<release>-api-disable-wasm` EnvoyFilter itself; nothing in this chart needs to be set for that.
 
 For a server older than that, set `gateway.watchIsolation.enabled=true` on the server release. This requires the bundled Higress gateway with `higress-core.global.enableIstioAPI=true`. Only new `GET` requests with `watch=true` on the six exact Watch paths skip the inference filters. Authentication and request header cleanup stay enabled. Existing streams use their original route until they reconnect. If you manually created the `<release>-watch` Ingress or the `<release>-watch-disable-ai-wasm` EnvoyFilter, check Helm ownership before enabling this option.
 

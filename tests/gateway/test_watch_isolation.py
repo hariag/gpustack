@@ -143,6 +143,8 @@ class TestApiIngress:
         assert ingress.metadata.annotations == {
             "higress.io/destination": "gpustack.static:30080",
             "higress.io/ignore-path-case": "false",
+            # POST /v2/rerank must stay on the normal model routing path.
+            "higress.io/match-method": "GET",
             "higress.io/tls-min-protocol-version": "TLSv1.2",
         }
         assert ingress.spec.ingress_class_name == "higress"

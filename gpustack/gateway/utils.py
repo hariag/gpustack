@@ -2779,12 +2779,13 @@ def generate_api_ingress(
     tls: Optional[List[V1IngressTLS]],
     tls_protocol_annotations: Mapping[str, str],
 ) -> k8s_client.V1Ingress:
-    """The /v2 Ingress: one ``Prefix`` rule per rule of the anchor.
+    """The GET /v2 Ingress: one ``Prefix`` rule per rule of the anchor.
 
     Higress turns ``pathType: Prefix`` on a path other than ``/`` into an exact
     match on the path plus a prefix match on ``<path>/``, so ``/v2`` covers
     ``/v2`` and ``/v2/...`` and leaves ``/v2x`` to the anchor. Being longer,
-    it wins over the anchor's ``/`` route.
+    it wins over the anchor's ``/`` route for GET requests only. POST
+    inference (including /v2/rerank) keeps the normal gateway filter chain.
 
     The backend and the ``higress.io/destination`` annotation are the anchor's
     own McpBridge route, so both Ingresses deliver to the same place and differ
@@ -2796,6 +2797,7 @@ def generate_api_ingress(
     annotations = {
         "higress.io/destination": registry.get_service_name_with_port(),
         "higress.io/ignore-path-case": "false",
+        "higress.io/match-method": "GET",
         **tls_protocol_annotations,
     }
     rules = [

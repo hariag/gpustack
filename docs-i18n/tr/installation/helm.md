@@ -304,7 +304,7 @@ Böylece ağ geçidi yalnızca istemci çıkarım trafiğini taşır ve ağ geç
 
 ### Higress'te Watch İsteklerini Ayırma { #isolating-watch-requests-in-higress }
 
-Sunucunun `/v2` API'sine uzun süre açık kalan Watch akışları daha önce ağ geçidinin `/` rotasını kullanıyordu; bu rotada her istek her çıkarım Wasm filtresinde bir bağlam oluşturur. Bağlam, oluşturulduğu Wasm VM kuşağını sabit tutar, bu yüzden akış açık kaldığı sürece Higress eski VM'leri serbest bırakamazdı. Sunucu artık `/v2` önekünün tamamını bu filtrelerden varsayılan olarak ayırır: ana Ingress'in yanına bir `<release>-api` Ingress (`/v2`, `pathType: Prefix`) ve bu rotada çıkarım Wasm filtrelerini devre dışı bırakan bir EnvoyFilter oluşturur. Kimlik doğrulama ve istek başlığı temizliği etkin kalır; mevcut akışlar yeniden bağlanana kadar özgün rotayı kullanır.
+Sunucunun `/v2` API'sine uzun süre açık kalan Watch akışları daha önce ağ geçidinin `/` rotasını kullanıyordu; bu rotada her istek her çıkarım Wasm filtresinde bir bağlam oluşturur. Bağlam, oluşturulduğu Wasm VM kuşağını sabit tutar, bu yüzden akış açık kaldığı sürece Higress eski VM'leri serbest bırakamazdı. Sunucu artık `/v2` önekine gelen `GET` isteklerini bu filtrelerden varsayılan olarak ayırır: ana Ingress'in yanına bir `<release>-api` Ingress (`/v2`, `pathType: Prefix`) ve bu rotada çıkarım Wasm filtrelerini devre dışı bırakan bir EnvoyFilter oluşturur. Kimlik doğrulama ve istek başlığı temizliği etkin kalır; mevcut akışlar yeniden bağlanana kadar özgün rotayı kullanır.
 
 Sunucunun `gateway_watch_isolation` ayarı (`--gateway-watch-isolation`, `GPUSTACK_GATEWAY_WATCH_ISOLATION`) bunu kontrol eder:
 

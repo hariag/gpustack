@@ -297,7 +297,7 @@ The gateway then carries only client inference traffic, and a gateway restart no
 
 ### Isolating Watch Requests in Higress
 
-Long-lived Watch streams to the server's `/v2` API used to ride the gateway's `/` route, where every request creates a context in each inference Wasm filter. A context pins the Wasm VM generation it was created in, so Higress could not release old VMs while a stream was open. The server now isolates the whole `/v2` prefix from those filters by default: it creates a `<release>-api` Ingress (`/v2`, `pathType: Prefix`) next to its main Ingress and an EnvoyFilter that disables the inference Wasm filters on that route. Authentication and request header cleanup stay enabled; existing streams keep their original route until they reconnect.
+Long-lived Watch streams to the server's `/v2` API used to ride the gateway's `/` route, where every request creates a context in each inference Wasm filter. A context pins the Wasm VM generation it was created in, so Higress could not release old VMs while a stream was open. The server now isolates `GET` requests under the `/v2` prefix from those filters by default: it creates a `<release>-api` Ingress (`/v2`, `pathType: Prefix`) next to its main Ingress and an EnvoyFilter that disables the inference Wasm filters on that route. Authentication and request header cleanup stay enabled; existing streams keep their original route until they reconnect.
 
 The server's `gateway_watch_isolation` setting (`--gateway-watch-isolation`, `GPUSTACK_GATEWAY_WATCH_ISOLATION`) controls it:
 
