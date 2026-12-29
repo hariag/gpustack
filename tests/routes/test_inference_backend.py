@@ -113,6 +113,97 @@ async def test_yaml_backend_name_must_be_a_string():
     assert 'backend_name must be a string' in error.value.message
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize('from_put', [False, True])
+@pytest.mark.parametrize(
+    'broken, reason, position',
+    [
+        (
+            'default_env:\n  TOKEN: "QAMARKER',
+            'found unexpected end of stream',
+            'line 3, column 10',
+        ),
+        ('description: [QAMARKER', "expected ',' or ']'", 'line 2, column 14'),
+        (
+            'description: {label: QAMARKER',
+            "expected ',' or '}'",
+            'line 2, column 14',
+        ),
+        ('description: *QAMARKER', 'found undefined alias', 'line 2, column 14'),
+        (
+            'description: &QAMARKER a\nhealth_check_path: &QAMARKER b',
+            'found duplicate anchor',
+            'line 3, column 20',
+        ),
+        (
+            'description: !QAMARKER a',
+            'could not determine a constructor for the tag',
+            'line 2, column 14',
+        ),
+        (
+            'description: !QAMARKER!x a',
+            'found undefined tag handle',
+            'line 2, column 14',
+        ),
+        ('description: "QAMARKER\x07"', 'unacceptable character', 'position'),
+    ],
+)
+async def test_yaml_syntax_error_does_not_echo_the_submitted_content(
+    monkeypatch, from_put, broken, reason, position
+):
+    message = await _submit_broken_yaml(monkeypatch, from_put, broken)
+
+    assert 'QAMARKER' not in message
+    assert reason in message
+    assert position in message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('from_put', [False, True])
+@pytest.mark.parametrize(
+    'broken, reason',
+    [
+        ('description: 2024-13-45', 'Put it in quotes'),
+        ('description: 2024-01-01 25:00:00', 'Put it in quotes'),
+        ('version_configs:\n  2024-02-30: {}', 'Put it in quotes'),
+        ('description: !!int QAMARKER', 'Put it in quotes'),
+        ('description: !!int ""', 'Put it in quotes'),
+        ('description: !!float QAMARKER', 'Put it in quotes'),
+        ('description: !!bool QAMARKER', 'Put it in quotes'),
+        ('description: !!timestamp QAMARKER', 'Put it in quotes'),
+        ('description: "\\UFFFFFFFF"', 'Put it in quotes'),
+        pytest.param(
+            'description: ' + '[' * 5000, 'nested too deeply', id='deep-nesting'
+        ),
+    ],
+)
+async def test_yaml_value_that_cannot_be_read_is_a_bad_request(
+    monkeypatch, from_put, broken, reason
+):
+    message = await _submit_broken_yaml(monkeypatch, from_put, broken)
+
+    assert 'QAMARKER' not in message
+    assert reason in message
+
+
+async def _submit_broken_yaml(monkeypatch, from_put: bool, broken: str) -> str:
+    """Send the YAML to the create or update route and return the 400 message."""
+    ctx = _all_mode_admin_ctx()
+    payload = {'content': f'backend_name: my-custom\n{broken}'}
+    if from_put:
+        backend = InferenceBackend(id=1, backend_name='my-custom')
+        monkeypatch.setattr(
+            InferenceBackend, 'one_by_id', AsyncMock(return_value=backend)
+        )
+        call = ib_route.update_inference_backend_from_yaml(None, ctx, 1, payload)
+    else:
+        call = ib_route.create_inference_backend_from_yaml(None, ctx, payload)
+
+    with pytest.raises(BadRequestException) as error:
+        await call
+    return error.value.message
+
+
 def _org_ctx(current_principal_id: int) -> TenantContext:
     """An Org-scoped context (member or admin acting-as an Org)."""
     user = Principal(id=1, name="u1", kind=PrincipalType.USER, is_admin=False)
