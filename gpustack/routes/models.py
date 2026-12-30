@@ -1070,7 +1070,6 @@ def _validate_sglang_smg_policy(
     try:
         if stopping_only:
             return
-        validate_sglang_smg_policy(model, backend_family=backend_family)
         for role in model.roles or [None]:
             if role and role_takes_no_accelerator(model, role.name):
                 continue
@@ -1083,6 +1082,7 @@ def _validate_sglang_smg_policy(
                 continue
             effective = validation_role_model(model, role.name) if role else model
             validation = EngineValidation.for_model(effective)
+            command_prefix = []
             if is_image_or_video_model(effective):
                 validate_sglang_diffusion_version(effective, validation)
             else:
@@ -1094,6 +1094,10 @@ def _validate_sglang_smg_policy(
                     backend_family=family,
                     validation=validation,
                     command_prefix=command_prefix,
+                )
+            if role is None:
+                validate_sglang_smg_policy(
+                    effective, backend_family=family, command_prefix=command_prefix
                 )
             if validation_warnings is not None:
                 validation_warnings.extend(

@@ -886,3 +886,85 @@ async def test_concurrent_cache_fills_do_not_deadlock_small_connection_pool(
     finally:
         await cache.clear()
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retain_snapshot", [False, True])
+async def test_cache_fill_releases_connection_before_waiting_for_singleflight(
+    monkeypatch, tmp_path, retain_snapshot
+):
+    """A waiting caller may acquire the connection the cache leader releases."""
+    import asyncio
+    from sqlalchemy import text
+    from sqlalchemy.pool import AsyncAdaptedQueuePool
+
+    await cache.clear()
+    monkeypatch.setattr(cluster_load, "_CLUSTER_LOAD_CACHE_MIN_WORKERS", 0)
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{tmp_path / 'one_connection.db'}",
+        poolclass=AsyncAdaptedQueuePool,
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout=1.5,
+    )
+    leader_released = asyncio.Event()
+    contender_acquired = asyncio.Event()
+
+    def new_cluster():
+        return Cluster(
+            id=1,
+            name="c1",
+            provider=ClusterProvider.Docker,
+            state=ClusterStateEnum.READY,
+            owner_principal_id=1,
+        )
+
+    async def populate(session):
+        cluster = new_cluster()
+        await cluster_load.populate_clusters_summary_and_load(session, [cluster])
+        return cluster._workers
+
+    try:
+        async with engine.begin() as conn:
+            for table in (Cluster, Worker, Model, ModelInstance):
+                await conn.run_sync(table.__table__.create)
+        async with AsyncSession(engine) as session:
+            session.add(new_cluster())
+            session.add(_make_worker(1, cluster_id=1, vendor="NVIDIA"))
+            await session.commit()
+
+        async def leader():
+            async with AsyncSession(engine, expire_on_commit=False) as session:
+                await session.exec(text("SELECT 1"))
+                original_commit = session.commit
+
+                async def commit_and_yield_connection():
+                    await original_commit()
+                    leader_released.set()
+                    await asyncio.wait_for(contender_acquired.wait(), timeout=5)
+
+                monkeypatch.setattr(session, "commit", commit_and_yield_connection)
+                return await populate(session)
+
+        async def contender():
+            await asyncio.wait_for(leader_released.wait(), timeout=5)
+            async with AsyncSession(
+                engine, expire_on_commit=retain_snapshot
+            ) as session:
+                # Retain a loaded ORM object when ending this transaction would
+                # expire caller-owned state. This read must not wait on a fill lock.
+                loaded = await session.get(Cluster, 1)
+                assert loaded is not None
+                contender_acquired.set()
+                count = await populate(session)
+                if retain_snapshot:
+                    assert session.in_transaction()
+                    assert loaded.name == "c1"
+                return count
+
+        results = await asyncio.gather(leader(), contender(), return_exceptions=True)
+        assert results == [1, 1]
+        assert engine.sync_engine.pool.checkedout() == 0
+    finally:
+        await cache.clear()
+        await engine.dispose()
