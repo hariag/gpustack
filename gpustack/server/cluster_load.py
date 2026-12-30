@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import math
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from time import monotonic
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
@@ -1158,8 +1159,17 @@ async def _load_cluster_worker_buckets(
     if not uncached_ids:
         return buckets
 
+    # A SQLite/MySQL snapshot refresh can return its connection to the pool.
+    # Do that before obtaining the fill lock: a caller holding the released
+    # connection must never wait on a lock whose holder needs to reacquire it.
+    captured_version = await prepare_worker_cache_read(session, allow_commit=True)
+    has_transaction = isinstance(session, AsyncSession) and session.in_transaction()
     lock_key = tuple(sorted(set(uncached_ids)))
-    async with _cluster_load_lock(lock_key):
+    # A caller that must retain its transaction already owns (or may own) a
+    # connection. Let it read on that session without waiting on single-flight.
+    # Version-guarded publication still prevents stale cache entries.
+    fill_guard = nullcontext() if has_transaction else _cluster_load_lock(lock_key)
+    async with fill_guard:
         now = monotonic()
         still_uncached: List[int] = []
         for cid in uncached_ids:
@@ -1173,7 +1183,10 @@ async def _load_cluster_worker_buckets(
         if not still_uncached:
             return buckets
 
-        captured_version = await prepare_worker_cache_read(session, allow_commit=True)
+        # A transaction-free caller starts a fresh read after acquiring the
+        # lock, so its cache publication can use the current worker version.
+        if captured_version is not None and not has_transaction:
+            captured_version = worker_cache_version()
         fetched = await _fetch_uncached_cluster_buckets(session, still_uncached)
 
         fill_ts = monotonic()
