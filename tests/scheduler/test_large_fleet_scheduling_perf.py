@@ -7,6 +7,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from sqlalchemy import event as sa_event
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.orm import sessionmaker
+from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from gpustack.policies.base import ModelInstanceScheduleCandidate
@@ -21,6 +25,7 @@ from gpustack.policies.worker_filters.gpu_schedulability_filter import (
 )
 from gpustack.routes import models as models_route
 from gpustack.scheduler import scheduler
+from gpustack.schemas.clusters import Cluster, ClusterProvider
 from gpustack.schemas.models import (
     ComputedResourceClaim,
     GPUSelector,
@@ -34,6 +39,7 @@ from gpustack.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceStatus,
+    Maintenance,
     MemoryInfo,
     Worker,
     WorkerStateEnum,
@@ -41,6 +47,8 @@ from gpustack.schemas.workers import (
 )
 from gpustack.server import cache as server_cache
 from gpustack.server import cluster_load, worker_request
+from gpustack.server.worker_derived_cache import bump_worker_cache_version
+from gpustack.server.services import WorkerService
 from gpustack.server.pd import router_membership
 from gpustack.server.worker_selector import WorkerPathCheckError, WorkerSelector
 from gpustack.validation.pd import placement as pd_placement
@@ -154,7 +162,7 @@ async def test_light_worker_summary_cache_respects_snapshot_and_invalidation():
     ) == [1, 3]
     fresh.connection.assert_not_awaited()
 
-    scheduler._invalidate_light_worker_summary_cache_on_commit(None)
+    scheduler._LIGHT_WORKER_SUMMARY_STORE.on_event(None)
     assert not scheduler._LIGHT_WORKER_SUMMARY_CACHE
 
 
@@ -163,42 +171,31 @@ async def test_light_summary_cache_hit_respects_transaction_eligibility():
     cache_key = (1, 1)
     fresh_summaries = [SimpleNamespace(id=1), SimpleNamespace(id=3)]
     snapshot_summaries = [SimpleNamespace(id=1)]
-    session = MagicMock()
-    connection = AsyncMock()
-    connection.execute.return_value.fetchall = MagicMock(return_value=[(1,)])
-    session.connection = AsyncMock(return_value=connection)
-    scheduler._LIGHT_WORKER_SUMMARY_CACHE[cache_key] = (
-        scheduler.time.monotonic(),
-        fresh_summaries,
+    bind = SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+    retained = _mock_worker_session(
+        bind=bind, in_transaction=True, rows=[_summary_row(1)]
     )
-
+    fresh = _mock_worker_session(bind=bind)
+    scheduler._LIGHT_WORKER_SUMMARY_STORE.set(cache_key, fresh_summaries)
     with (
-        patch.object(cluster_load, "session_dialect_name", return_value="sqlite"),
         patch.object(
             scheduler, "_light_worker_summary_cache_key", return_value=cache_key
         ),
-        patch.object(
-            cluster_load, "prepare_worker_cache_read", new=AsyncMock(return_value=None)
-        ) as prepare,
         patch.object(
             scheduler, "_build_light_worker_summaries", return_value=snapshot_summaries
         ),
     ):
         snapshot = await scheduler._load_light_worker_summaries(
-            session, fields={"cluster_id": 1, "deleted_at": None}
+            retained, fields={"cluster_id": 1, "deleted_at": None}
         )
         assert snapshot == snapshot_summaries
-        prepare.assert_awaited_once_with(session, allow_commit=False)
-        session.connection.assert_awaited_once()
-        assert scheduler._LIGHT_WORKER_SUMMARY_CACHE[cache_key][1] == fresh_summaries
-
-        prepare.return_value = 1
-        session.connection.reset_mock()
-        fresh = await scheduler._load_light_worker_summaries(
-            session, fields={"cluster_id": 1, "deleted_at": None}
+        retained.connection.assert_awaited_once()
+        assert scheduler._LIGHT_WORKER_SUMMARY_STORE.get(cache_key) == fresh_summaries
+        latest = await scheduler._load_light_worker_summaries(
+            fresh, fields={"cluster_id": 1, "deleted_at": None}
         )
-        assert fresh == fresh_summaries
-        session.connection.assert_not_awaited()
+        assert latest == fresh_summaries
+        fresh.connection.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -1780,3 +1777,124 @@ async def test_ready_worker_fallback_when_overflow_has_better_strategy_rank():
         list(range(128, 200)),
         expected_gpu_count=1,
     )
+
+
+async def _wal_sqlite_engine(tmp_path):
+    db_file = tmp_path / "sched_perf.db"
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{db_file}",
+        connect_args={"isolation_level": None},
+    )
+
+    @sa_event.listens_for(engine.sync_engine, "connect")
+    def _on_connect(dbapi_conn, _rec):
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA journal_mode=WAL")
+        cur.close()
+
+    @sa_event.listens_for(engine.sync_engine, "begin")
+    def _on_begin(conn):
+        conn.exec_driver_sql("BEGIN")
+
+    async with engine.begin() as conn:
+        await conn.run_sync(
+            SQLModel.metadata.create_all,
+            tables=[Cluster.__table__, Worker.__table__],
+        )
+    factory = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    return engine, factory
+
+
+@pytest.mark.asyncio
+async def test_light_worker_summary_cache_respects_wal_snapshot_and_invalidation(
+    tmp_path,
+):
+    scheduler.clear_light_worker_summary_cache()
+    engine, factory = await _wal_sqlite_engine(tmp_path)
+    try:
+        async with factory() as s:
+            s.add(
+                Cluster(
+                    id=1,
+                    name="c1",
+                    provider=ClusterProvider.Docker,
+                    owner_principal_id=10,
+                )
+            )
+            s.add(_make_worker(1))
+            s.add(_make_worker(2, deleted_at=datetime.now(timezone.utc)))
+            await s.commit()
+
+        # Open WAL snapshot on s1 (sees 1 active worker), commit worker 3 on s2.
+        # Because s1 is in an open SQLite snapshot transaction and allow_commit=False,
+        # _load_light_worker_summaries must not write the stale snapshot into cache.
+        async with factory() as s1:
+            await s1.get(Cluster, 1)
+            async with factory() as s2:
+                s2.add(_make_worker(3))
+                await s2.commit()
+            bump_worker_cache_version(
+                SimpleNamespace(data=SimpleNamespace(cluster_id=1))
+            )
+            stale_view = await scheduler._load_light_worker_summaries(
+                s1, fields={"cluster_id": 1, "deleted_at": None}, extra_conditions=[]
+            )
+            assert [w.id for w in stale_view] == [1]
+            assert not scheduler._LIGHT_WORKER_SUMMARY_CACHE
+
+        # Fresh session sees both active workers (1 and 3) and caches cleanly.
+        async with factory() as s3:
+            fresh = await scheduler._load_light_worker_summaries(
+                s3, fields={"cluster_id": 1, "deleted_at": None}, extra_conditions=[]
+            )
+            assert sorted(w.id for w in fresh) == [1, 3]
+            assert scheduler._LIGHT_WORKER_SUMMARY_CACHE
+
+        scheduler._LIGHT_WORKER_SUMMARY_STORE.on_event(None)
+        assert not scheduler._LIGHT_WORKER_SUMMARY_CACHE
+    finally:
+        await server_cache.cache.clear()
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_hydrate_workers_by_ids_skips_cache_write_under_open_snapshot_real_wal(
+    tmp_path,
+):
+    engine, factory = await _wal_sqlite_engine(tmp_path)
+    try:
+        async with factory() as s:
+            s.add(
+                Cluster(
+                    id=1,
+                    name="c1",
+                    provider=ClusterProvider.Docker,
+                    owner_principal_id=10,
+                )
+            )
+            s.add(_make_worker(1))
+            await s.commit()
+
+        # Open a snapshot transaction on s1 before s2 enables maintenance on worker 1.
+        async with factory() as s1:
+            await s1.get(Cluster, 1)
+            async with factory() as s2:
+                w = await s2.get(Worker, 1)
+                w.maintenance = Maintenance(enabled=True, message="draining")
+                await s2.commit()
+            bump_worker_cache_version(
+                SimpleNamespace(data=SimpleNamespace(cluster_id=1))
+            )
+
+            hydrated = await scheduler._hydrate_workers_by_ids(s1, [1])
+            assert len(hydrated) == 1
+            assert (
+                hydrated[0].maintenance is None or not hydrated[0].maintenance.enabled
+            )
+            # Stale row from the open snapshot must not be written into
+            # WorkerService.get_by_id cache.
+            cached = server_cache.get_cache_by_key_sync(WorkerService.get_by_id, 1)
+            assert cached is None
+    finally:
+        await server_cache.cache.clear()
+        await engine.dispose()

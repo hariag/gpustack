@@ -37,6 +37,7 @@ async def test_group_offer_passes_dynamo_role_and_keeps_lmcache_claim_separate(
     monkeypatch.setattr(capacity, "_selector", selector)
     monkeypatch.setattr(group_capacity, "count_offer_slots", count_offer_slots)
     worker = SimpleNamespace(id=1)
+    capacity._workers = {worker.id: worker}
     for role in ("prefill", "decode", "prefill", "decode"):
         await capacity._worker_offer(role, capacity._projected[role], worker, [], 1, ())
     assert calls == [
