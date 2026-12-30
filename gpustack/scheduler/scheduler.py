@@ -163,12 +163,14 @@ from gpustack.schemas.model_files import ModelFileStateEnum
 from gpustack.schemas.model_sets import ModelSpec
 from gpustack.utils.unit import byte_to_gib, cores_to_millicores
 from gpustack.utils.model_instance_workers import (
+    bound_sglang_routing_plan,
     get_model_instance_workloads,
     is_native_sglang_version,
     model_instance_legacy_stop,
     model_requires_managed_worker_binding,
     router_cpu_rejection,
     sglang_parallelism,
+    sglang_routing_plan,
     sglang_runner_version,
     sglang_smg_mode,
     worker_supports_model_instance_workloads,
@@ -425,15 +427,13 @@ class Scheduler:
                     return
 
                 # Only query cluster workers when metadata may need remote worker reads.
-                if _needs_remote_worker_evaluation(model):
-                    worker_fields = (
-                        {"cluster_id": model.cluster_id}
-                        if model.cluster_id is not None
-                        else {}
-                    )
+                if (
+                    _needs_remote_worker_evaluation(model)
+                    and model.cluster_id is not None
+                ):
                     workers = await Worker.all_by_fields(
                         session,
-                        fields=worker_fields,
+                        fields={"cluster_id": model.cluster_id},
                         extra_conditions=[Worker.deleted_at.is_(None)],
                         options=[defer(Worker.status)],
                     )
@@ -2264,6 +2264,9 @@ async def apply_candidate_to_instance(
     model_instance.distributed_servers = DistributedServers(
         subordinate_workers=candidate.subordinate_workers,
         router_cpu_rejection=rejection,
+        sglang_routing_plan=getattr(
+            model_instance.distributed_servers, "sglang_routing_plan", None
+        ),
         workloads=(
             model_instance.distributed_servers.workloads
             if model_instance.distributed_servers is not None
@@ -2706,15 +2709,14 @@ def _project_sglang_diffusion_placement(
 
 
 async def _sglang_placement_command(
-    session, model, role
-) -> Tuple[List[str], Optional[int]]:
+    session, model, role, for_selection
+) -> Tuple[Union[Model, ModelSpec], List[str], Optional[int]]:
     """Read a PD role's saved command without consulting a newer catalog."""
     from gpustack.scheduler.evaluator import _load_launch_template
 
     if role is not None:
         entrypoint = getattr(model, "_frozen_pd_entrypoints", {}).get(role) or []
-        command = model.run_command
-        variables = model.env
+        command_args = sglang_run_command_args(model.run_command, model.env)
     else:
         # Only image resolution replaces an empty version with the catalog default.
         spec = (
@@ -2726,13 +2728,16 @@ async def _sglang_placement_command(
         if not template.resolvable:
             raise SGLangLaunchUnavailable()
         entrypoint = template.entrypoint_args
-        command = template.run_command
-        variables = template.render_env
-    command_args = sglang_run_command_args(command, variables)
+        if for_selection and not is_image_or_video_model(model):
+            model, command_args = template.sglang_view(model)
+        else:
+            command_args = sglang_run_command_args(
+                template.run_command, template.render_env
+            )
     stages = get_local_tp_stages(
         model, command_args=command_args, entrypoint_args=entrypoint
     )
-    return [*entrypoint, *command_args], stages
+    return model, [*entrypoint, *command_args], stages
 
 
 def _sglang_command_constraints(model, argv, inherited) -> List[str]:
@@ -2763,7 +2768,7 @@ def _sglang_command_constraints(model, argv, inherited) -> List[str]:
         attention_dp, _, attention = sglang_parallelism([*parameters, *overrides])
         if not attention:
             return parameters
-        version = sglang_runner_version(model)
+        version = sglang_runner_version(model, backend_family=BackendEnum.SGLANG)
         if attention_dp > 1 or is_native_sglang_version(version):
             parameters.append(f"--dp-size={dp}")
         elif version and version_in_range(version, ">=0.5.22"):
@@ -2796,7 +2801,9 @@ async def _sglang_placement_model(
         return model, None
     if role_takes_no_accelerator(model, role):
         return model, None
-    argv, stages = await _sglang_placement_command(session, model, role)
+    model, argv, stages = await _sglang_placement_command(
+        session, model, role, for_selection
+    )
     overrides = model.backend_parameters or []
     if is_image_or_video_model(model):
         return (
@@ -2851,6 +2858,7 @@ async def _placement_models(
     model: Union[Model, ModelSpec],
     family: str,
     role: Optional[str],
+    instance: Optional[ModelInstance] = None,
 ) -> Tuple[
     Union[Model, ModelSpec], Optional[Union[Model, ModelSpec]], Optional[int], List[str]
 ]:
@@ -2866,6 +2874,28 @@ async def _placement_models(
     selector, stages, errors = await _sglang_selector_model(
         session, launch, family, role
     )
+    if selector is None or family != BackendEnum.SGLANG or role is not None:
+        return launch, selector, stages, errors
+    plan = bound_sglang_routing_plan(selector)
+    if instance is not None and not is_image_or_video_model(launch):
+        # A catalog edit can change the command without changing the model.
+        # Never price a different layout from the one the Worker will receive.
+        selected = getattr(instance.distributed_servers, "sglang_routing_plan", None)
+        plan = plan or sglang_routing_plan(launch, backend_family=family)
+        if selected is not None and selected != plan:
+            return (
+                launch,
+                None,
+                None,
+                ["SGLang routing changed after replica creation. Use Restart Model."],
+            )
+        if selected is not None:
+            plan = selected
+        elif get_model_instance_workloads(instance) is None:
+            plan = plan.model_copy(update={"router": None})
+    if plan:
+        launch = launch.model_copy()
+        launch._sglang_routing_plan = plan
     return launch, selector, stages, errors
 
 
@@ -3386,6 +3416,21 @@ async def _select_candidates(
     return candidates
 
 
+async def _sglang_preview_placement(session, model, family, role, exclude_instance_id):
+    """Resolve the preview once so Worker admission and pricing use the same plan."""
+    if (
+        exclude_instance_id is not None
+        or role is not None
+        or family != BackendEnum.SGLANG
+    ):
+        return None, False
+    placement = await _placement_models(session, model, family, role)
+    launch, selector, _, _ = placement
+    return placement, selector is not None and sglang_smg_mode(
+        launch, backend_family=family
+    )
+
+
 async def find_candidate(
     session: AsyncSession,
     config: Config,
@@ -3429,16 +3474,24 @@ async def find_candidate(
     )
     backend_family = get_backend_family(model, backend_families, find_role(model, role))
 
+    preview, preview_smg = await _sglang_preview_placement(
+        session, model, backend_family, role, exclude_instance_id
+    )
+
     # A retry can retain its previous resource claim. Counting that claim would
     # make the instance compete with its own reservation and reject otherwise
     # available workers. Exclude its main and subordinate bindings from both
     # placement rules and resource accounting.
     # Keep the caller's instance list intact for group membership checks.
     model_id = getattr(model, 'id', None)
-    require_managed = managed_sglang or (
-        model_id is not None
-        and model_requires_managed_worker_binding(
-            _model_cohort(model_instances, model_id), model_id
+    require_managed = (
+        managed_sglang
+        or preview_smg
+        or (
+            model_id is not None
+            and model_requires_managed_worker_binding(
+                _model_cohort(model_instances, model_id), model_id
+            )
         )
     )
     admission_message = _incompatible_cohort_message(
@@ -3513,12 +3566,6 @@ async def find_candidate(
     model = role_effective_model(model, role)
     model = _instance_scheduling_model(model, instance, backend_family=backend_family)
 
-    managed_sglang = (
-        managed_sglang
-        and role is None
-        and sglang_smg_mode(model, backend_family=backend_family)
-    )
-
     # Filter workers.
     filters = placement_worker_filters(
         model,
@@ -3558,11 +3605,16 @@ async def find_candidate(
     if len(workers) == 0:
         return None, messages
 
-    launch_model, model, stages, errors = await _placement_models(
-        session, model, backend_family, role
+    launch_model, model, stages, errors = preview or await _placement_models(
+        session, model, backend_family, role, instance
     )
     if model is None:
         return None, errors
+    managed_sglang = preview_smg or (
+        managed_sglang
+        and role is None
+        and sglang_smg_mode(launch_model, backend_family=backend_family)
+    )
     whole_card_width = await omni_whole_card_width(
         launch_model, backend_family, cpu_only=cpu_only
     )

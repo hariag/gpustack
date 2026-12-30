@@ -129,6 +129,23 @@ async def _query_model_allocations(worker_ids: List[int]) -> Dict[int, Allocated
     return compute_workers_allocated(rows, worker_ids)
 
 
+async def get_workers_model_allocated_in_session(
+    session, worker_ids: Iterable[int]
+) -> Dict[int, Allocated]:
+    """Read model claims without a shared cache lock or another connection.
+
+    Used only when a caller must retain its current transaction.
+    """
+    ids = sorted(set(worker_ids))
+    allocated = {}
+    for start in range(0, len(ids), _ALLOCATION_BATCH_SIZE):
+        batch = ids[start : start + _ALLOCATION_BATCH_SIZE]
+        statement = model_bindings_statement(batch).execution_options(autoflush=False)
+        rows = (await session.exec(statement)).all()
+        allocated.update(compute_workers_allocated(rows, batch))
+    return allocated
+
+
 async def _fill_model_allocations(
     entries: Dict[int, _AllocationEntry], worker_ids: List[int]
 ) -> None:
