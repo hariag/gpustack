@@ -367,6 +367,16 @@ def _outcome_filters(params: Any, model: Any) -> List[Any]:
             conditions.append(cast(model.operation, String) == op_names[0])
         elif op_names:
             conditions.append(cast(model.operation, String).in_(op_names))
+    # Use the same complement as the token breakdown; SQL NOT IN alone
+    # would silently drop NULL (unclassified) historical rows.
+    excluded = getattr(params, "exclude_operations", None)
+    if excluded:
+        conditions.append(
+            or_(
+                model.operation.is_(None),
+                cast(model.operation, String).not_in([op.name for op in excluded]),
+            )
+        )
     if params.tag_key is not None:
         # One JSON key, compared as text: ``tags ->> 'k'`` on PostgreSQL /
         # openGauss and ``JSON_UNQUOTE(JSON_EXTRACT(tags, '$."k"'))`` on MySQL /

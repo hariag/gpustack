@@ -1063,3 +1063,17 @@ async def test_stream_details_rows_offloads_batch_build_and_skips_existence_quer
     assert calls == ["_build_details_export_batch", "_build_details_export_batch"]
     assert org_spy.await_count == 1
     assert existence_spy.await_count == 0
+
+
+@pytest.mark.parametrize("schema", [UsageDetailsListParams, UsageDetailsExportRequest])
+def test_details_operation_exclusion_is_validated(schema):
+    request = schema(**RANGE, exclude_operations="video_generation")
+    assert request.exclude_operations == [OperationEnum.VIDEO_GENERATION]
+    with pytest.raises(ValidationError):
+        schema(**RANGE, exclude_operations=["invalid_operation"])
+    with pytest.raises(ValidationError):
+        schema(
+            **RANGE,
+            operation=["chat_completion"],
+            exclude_operations=["video_generation"],
+        )
