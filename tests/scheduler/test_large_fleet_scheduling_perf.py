@@ -1398,6 +1398,80 @@ async def test_validation_status_cache_respects_transaction_eligibility(
 
 
 @pytest.mark.asyncio
+async def test_local_path_metadata_is_evaluated_on_full_fleet():
+    model = SimpleNamespace(
+        id=1,
+        source=SourceEnum.LOCAL_PATH,
+        placement_strategy=PlacementStrategyEnum.SPREAD,
+        gpu_selector=None,
+        worker_selector=None,
+        roles=None,
+        gather=None,
+    )
+    workers = [_make_worker(i, gpu_count=1) for i in range(1, 130)]
+    eligible_ids = [w.id for w in workers]
+    instance = SimpleNamespace(role=None)
+    seen = []
+
+    class _LocalMetadataSelector:
+        async def select_candidates(self, fleet):
+            seen.append([w.id for w in fleet])
+            metadata_worker = next((w for w in fleet if w.id == 129), None)
+            if metadata_worker is None:
+                raise ValueError("Local metadata not found on supplied workers")
+            return [
+                ModelInstanceScheduleCandidate(
+                    worker=metadata_worker,
+                    gpu_indexes=[0],
+                    computed_resource_claim=ComputedResourceClaim(),
+                )
+            ]
+
+    with (
+        patch.object(
+            scheduler,
+            "_load_ready_model_file_worker_ids",
+            new=AsyncMock(return_value=set()),
+        ) as locality,
+        patch(
+            "gpustack.scheduler.port_budget.filter_candidates",
+            new=AsyncMock(
+                side_effect=lambda _s, _m, _r, cands, *_a, **_kw: (cands, [])
+            ),
+        ),
+    ):
+        candidates = await scheduler._select_candidates_for_fleet(
+            MagicMock(),
+            _LocalMetadataSelector(),
+            model,
+            workers,
+            [],
+            False,
+            [],
+            allow_overcommit=False,
+            placed_bands=[],
+            all_workers=workers,
+            role=None,
+            topology=None,
+            proximity=None,
+            exclude_instance_id=None,
+            backend_family="vLLM",
+            retiring_by_worker=None,
+        )
+        assert seen == [eligible_ids]
+        assert candidates[0].worker.id == 129
+        locality.assert_not_awaited()
+
+    assert not scheduler._can_presample_scheduling_workers(
+        model, instance, eligible_ids, None
+    )
+    model.source = SourceEnum.HUGGING_FACE
+    assert scheduler._can_presample_scheduling_workers(
+        model, instance, eligible_ids, None
+    )
+
+
+@pytest.mark.asyncio
 async def test_ready_worker_fallback_when_overflow_has_better_strategy_rank():
     # Scenario 1 (SPREAD 1->2): 150 idle 24GB workers (1..150) + 50 80GB workers
     # (151..200). Worker 151 holds replica 1 and READY files; model needs 70GB so

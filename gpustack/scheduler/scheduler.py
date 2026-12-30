@@ -1760,7 +1760,7 @@ def _sample_matches_best_strategy_rank(
     """Accept only an upper-bound placement score when workers are omitted."""
     if not overflow_worker_ids:
         return True
-    if not candidate_worker_ids or _requires_full_fleet_scoring(model):
+    if not candidate_worker_ids or _requires_full_fleet_evaluation(model):
         return False
 
     # SPREAD counts each assigned GPU as well as CPU-only assignments and
@@ -1826,7 +1826,11 @@ def _pre_rank_unscoped_worker_ids(
     )
 
 
-def _requires_full_fleet_scoring(model: Union[Model, ModelSpec]) -> bool:
+def _requires_full_fleet_evaluation(model: Union[Model, ModelSpec]) -> bool:
+    # Local metadata may be available only on a worker without a recorded
+    # READY model file. A local-path selector must be able to probe the fleet.
+    if getattr(model, "source", None) == SourceEnum.LOCAL_PATH:
+        return True
     # BINPACK scores the claim relative to each worker's allocatable capacity.
     # Allocation totals alone cannot bound the score of an unhydrated worker.
     strategy = getattr(model, "placement_strategy", None)
@@ -1841,7 +1845,7 @@ def _can_presample_scheduling_workers(
 ) -> bool:
     return (
         revision_id is None
-        and not _requires_full_fleet_scoring(model)
+        and not _requires_full_fleet_evaluation(model)
         and len(eligible_ids) > _UNSCOPED_CANDIDATE_SAMPLE_SIZE
         and not model.gpu_selector
         and not model.worker_selector
@@ -4373,7 +4377,7 @@ async def _select_candidates_for_fleet(
 
     use_unscoped_sample = (
         allow_unscoped_sample
-        and not _requires_full_fleet_scoring(model)
+        and not _requires_full_fleet_evaluation(model)
         and len(workers) > _UNSCOPED_CANDIDATE_SAMPLE_SIZE
         and not model.gpu_selector
         and not model.worker_selector
