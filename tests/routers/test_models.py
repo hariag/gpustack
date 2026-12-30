@@ -2399,8 +2399,7 @@ async def test_import_accepts_the_same_count_in_both_fields(engine, no_gpu_looku
 async def test_import_previews_and_keeps_the_baseline_when_the_count_is_omitted(
     engine, no_gpu_lookup
 ):
-    # An omitted count used to be compared as its default, so an unchanged
-    # export showed a change on every import.
+    # An omitted count uses the baseline in both the preview and the write.
     ctx = _ctx(DEFAULT_ORG_ID)
     async with AsyncSession(engine, expire_on_commit=False) as session:
         await _seed_cluster(session)
@@ -2419,9 +2418,7 @@ async def test_import_previews_and_keeps_the_baseline_when_the_count_is_omitted(
 
 @pytest.mark.asyncio
 async def test_import_reports_a_document_that_names_two_counts(engine, no_gpu_lookup):
-    # The document's count reached only `replicas`, which validation replaces
-    # with the count the schedule computes, so it was dropped while the
-    # preview showed it applied (#7806).
+    # An enabled schedule rejects inconsistent counts in the preview.
     ctx = _ctx(DEFAULT_ORG_ID)
     async with AsyncSession(engine, expire_on_commit=False) as session:
         await _seed_cluster(session)
@@ -2440,8 +2437,7 @@ async def test_import_reports_a_document_that_names_two_counts(engine, no_gpu_lo
 async def test_import_reports_a_conflicting_count_on_an_overwrite(
     engine, no_gpu_lookup
 ):
-    # The reported case: the deployment exists, stopped, and the document
-    # edits one of the two counts.
+    # A stopped deployment rejects mismatched counts on overwrite.
     ctx = _ctx(DEFAULT_ORG_ID)
     async with AsyncSession(engine, expire_on_commit=False) as session:
         await _seed_cluster(session)

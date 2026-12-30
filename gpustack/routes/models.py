@@ -2888,10 +2888,10 @@ def _apply_replica_override(model_in: ModelCreate, replicas: int) -> None:
 def _resolve_scheduled_replicas(model_in: ModelCreate) -> Optional[str]:
     """Settle the count of an entry whose scaling schedule is enabled.
 
-    Validation replaces ``replicas`` with the count the schedule computes from
-    ``baseline_replicas``, so a count that reached only ``replicas`` was
-    previewed as applied and then dropped (#7806). The count is settled here,
-    before the snapshot, from the two fields the document may carry:
+    The enabled schedule derives the running count from
+    ``baseline_replicas``. Settle the document's baseline and replica fields
+    before taking the diff snapshot so the preview describes the persisted
+    configuration:
 
     - only ``baseline_replicas``: it is the count, which is what the schedule
       would compute anyway.
@@ -2925,9 +2925,8 @@ def _settle_replica_count(
 ) -> Optional[str]:
     """Apply the caller's override and the document's own count, in that order.
 
-    Both have to run before the snapshot the diff is taken from: validation
-    replaces ``replicas`` afterwards, so anything settled later is previewed
-    but never written.
+    Apply both before the diff snapshot to keep the preview consistent with
+    the persisted baseline; validation computes the active schedule count.
 
     Returns the message for a document that names two counts, else None.
     """
