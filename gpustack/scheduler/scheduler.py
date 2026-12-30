@@ -1233,6 +1233,7 @@ async def _load_topology_workers(
         get_cache_by_key_sync,
     )
     from gpustack.server.cluster_load import (
+        prepare_worker_cache_read,
         raw_worker_status_text_column,
         session_dialect_name,
     )
@@ -1240,10 +1241,14 @@ async def _load_topology_workers(
 
     facts_by_id: Dict[int, Optional[Dict[str, str]]] = {}
     missing_ids: List[int] = []
-    has_real_session = session_dialect_name(session) is not None
+    # The topology facts must use the same transaction as the worker summaries.
+    cache_read_allowed = (
+        session_dialect_name(session) is not None
+        and await prepare_worker_cache_read(session, allow_commit=False) is not None
+    )
     fast_dict, key_prefix, key_suffix = (
         fast_memory_cache_dict_and_affixes(WorkerService.get_by_id)
-        if has_real_session
+        if cache_read_allowed
         else (None, "", "")
     )
     for worker in light_workers:
@@ -1256,7 +1261,7 @@ async def _load_topology_workers(
                 if fast_dict is not None
                 else get_cache_by_key_sync(WorkerService.get_by_id, wid)
             )
-            if has_real_session
+            if cache_read_allowed
             else None
         )
         if _cached_worker_matches_light(cached, worker):
@@ -1473,7 +1478,14 @@ async def _hydrate_workers_by_ids(
     missing_ids: List[int] = []
     snapshot_by_id: Dict[int, Tuple[datetime, Any]] = {}
     has_real_session = session_dialect_name(session) is not None
-    if light_by_id and has_real_session:
+    cache_version = (
+        await prepare_worker_cache_read(session, allow_commit=False)
+        if has_real_session and worker_ids
+        else None
+    )
+    # A retained snapshot or a session with pending writes must hydrate the
+    # worker and its status from transaction-local SQL, not shared caches.
+    if light_by_id and cache_version is not None:
         fast_dict, key_prefix, key_suffix = fast_memory_cache_dict_and_affixes(
             WorkerService.get_by_id
         )
@@ -1504,11 +1516,6 @@ async def _hydrate_workers_by_ids(
         _HA_STATUS_CACHE_TTL_SECONDS
         if is_distributed_cache_enabled()
         else _SINGLE_NODE_STATUS_CACHE_TTL_SECONDS
-    )
-    cache_version = (
-        await prepare_worker_cache_read(session, allow_commit=False)
-        if has_real_session and (snapshot_by_id or missing_ids)
-        else None
     )
     if snapshot_by_id:
         missing_ids.extend(

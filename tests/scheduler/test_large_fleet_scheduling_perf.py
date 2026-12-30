@@ -2,7 +2,7 @@
 candidate pre-sampling, PD placement, and bounded worker probing."""
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -1169,6 +1169,121 @@ async def test_hydrate_workers_by_ids_skips_cache_write_under_open_snapshot():
         write_cache.assert_not_called()
         write_snapshot.assert_not_called()
         detach.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cache_kind", ["worker", "distributed", "status"])
+@pytest.mark.parametrize("transaction_kind", ["retained", "dirty", "clean"])
+async def test_worker_hydration_cache_respects_transaction_eligibility(
+    cache_kind, transaction_kind
+):
+    timestamp = datetime.now(timezone.utc)
+    snapshot = _make_worker(1)
+    snapshot.updated_at = timestamp
+    cached = snapshot.model_copy(deep=True)
+    cached.updated_at = timestamp + timedelta(seconds=1)
+    cached.status.topology_facts = {"rack": "new"}
+    session = _mock_worker_session(in_transaction=transaction_kind == "retained")
+    if transaction_kind == "dirty":
+        session.dirty = [snapshot]
+
+    async def attach_snapshot(_session, snapshots, _ttl, workers, cache_version):
+        assert snapshots[1] == (cached.updated_at, cached.status)
+        assert cache_version is not None
+        workers.append(cached)
+        return []
+
+    with (
+        patch.object(
+            server_cache,
+            "fast_memory_cache_dict_and_affixes",
+            return_value=(
+                ({"worker:1": cached}, "worker:", "")
+                if cache_kind == "worker"
+                else (None, "", "")
+            ),
+        ) as fast_cache,
+        patch.object(
+            server_cache,
+            "get_cache_by_key_sync",
+            return_value=cached if cache_kind == "distributed" else None,
+        ) as distributed_cache,
+        patch.object(
+            cluster_load,
+            "get_worker_status_snapshot",
+            return_value=(
+                (cached.updated_at, cached.status) if cache_kind == "status" else None
+            ),
+        ) as status_cache,
+        patch.object(
+            Worker, "all_by_ids", new=AsyncMock(return_value=[snapshot])
+        ) as load,
+        patch.object(
+            scheduler,
+            "_hydrate_deferred_status_chunks",
+            new=AsyncMock(side_effect=attach_snapshot),
+        ) as deferred,
+        patch.object(server_cache, "is_distributed_cache_enabled", return_value=False),
+        patch.object(server_cache, "set_cache_by_key_sync") as write_cache,
+        patch.object(cluster_load, "record_worker_status_snapshot") as write_snapshot,
+        patch("gpustack.server.services.get_worker_commit_gen", return_value=0),
+    ):
+        result = await scheduler._hydrate_workers_by_ids(
+            session, [1], light_by_id={1: snapshot}
+        )
+        if transaction_kind == "clean":
+            assert result == [cached]
+            load.assert_not_awaited()
+            if cache_kind == "status":
+                deferred.assert_awaited_once()
+            else:
+                deferred.assert_not_awaited()
+        else:
+            assert result == [snapshot]
+            load.assert_awaited_once()
+            fast_cache.assert_not_called()
+            distributed_cache.assert_not_called()
+            status_cache.assert_not_called()
+            deferred.assert_not_awaited()
+            write_cache.assert_not_called()
+            write_snapshot.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transaction_kind", ["retained", "dirty", "clean"])
+async def test_topology_cache_respects_transaction_eligibility(transaction_kind):
+    timestamp = datetime.now(timezone.utc)
+    snapshot = _make_worker(1)
+    snapshot.updated_at = timestamp
+    cached = snapshot.model_copy(deep=True)
+    cached.updated_at = timestamp + timedelta(seconds=1)
+    cached.status.topology_facts = {"rack": "new"}
+    session = _mock_worker_session(in_transaction=transaction_kind == "retained")
+    if transaction_kind == "dirty":
+        session.dirty = [snapshot]
+    session.exec = AsyncMock(
+        return_value=SimpleNamespace(
+            all=lambda: [(1, '{"topology_facts":{"rack":"old"}}')]
+        )
+    )
+
+    with (
+        patch.object(
+            server_cache,
+            "fast_memory_cache_dict_and_affixes",
+            return_value=({"worker:1": cached}, "worker:", ""),
+        ) as fast_cache,
+        patch.object(server_cache, "get_cache_by_key_sync") as distributed_cache,
+    ):
+        workers = await scheduler._load_topology_workers(session, [snapshot], {})
+        if transaction_kind == "clean":
+            assert workers[0].status.topology_facts == {"rack": "new"}
+            session.exec.assert_not_awaited()
+        else:
+            assert workers[0].status.topology_facts == {"rack": "old"}
+            session.exec.assert_awaited_once()
+            fast_cache.assert_not_called()
+            distributed_cache.assert_not_called()
 
 
 @pytest.mark.asyncio
