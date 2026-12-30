@@ -997,3 +997,151 @@ async def test_cache_fill_retained_transaction_never_waits_for_checkout(
         inference_backend.invalidate_worker_gpu_inventory_cache()
         recipe_service.invalidate_recipe_hardware_cache()
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("threshold", [0, 100])
+async def test_topology_retained_snapshot_reuses_connection_for_capacity(
+    tmp_path, monkeypatch, threshold
+):
+    """A retained session must not request another connection for allocations."""
+    from gpustack.schemas.models import ModelInstance
+
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{tmp_path / 'topology_retained.db'}",
+        poolclass=AsyncAdaptedQueuePool,
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout=1.5,
+    )
+    cluster_topology._invalidate_topology_view_cache()
+    monkeypatch.setattr(cluster_topology, "_TOPOLOGY_VIEW_CACHE_MIN_WORKERS", threshold)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(
+                SQLModel.metadata.create_all,
+                tables=[Cluster.__table__, Worker.__table__, ModelInstance.__table__],
+            )
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            session.add(
+                Cluster(
+                    id=1,
+                    name="c1",
+                    provider=ClusterProvider.Docker,
+                    owner_principal_id=10,
+                )
+            )
+            session.add(_make_worker(1, gpu_count=1))
+            await session.commit()
+
+        async def second_checkout(worker_ids):
+            async with AsyncSession(engine, expire_on_commit=False) as other:
+                await other.get(Cluster, 1)
+            return {wid: SimpleNamespace(vram={}) for wid in worker_ids}
+
+        with (
+            patch.object(cluster_topology, "assert_cluster_visible"),
+            patch.object(
+                cluster_topology, "_gather_references", new=AsyncMock(return_value={})
+            ),
+            patch(
+                "gpustack.server.worker_allocated_cache.get_workers_allocated",
+                side_effect=second_checkout,
+            ) as cached_allocations,
+        ):
+            async with AsyncSession(engine, expire_on_commit=True) as session:
+                keeper = await session.get(Cluster, 1)
+                assert keeper is not None and session.in_transaction()
+                response = await cluster_topology.get_cluster_topology(
+                    session=session, ctx=_org_ctx(10), id=1
+                )
+                if threshold == 0:
+                    assert '"free_gpus":1' in response.body.decode("utf-8")
+                else:
+                    assert response.tree.free_gpus == 1
+                assert session.in_transaction()
+                cached_allocations.assert_not_awaited()
+                assert not cluster_topology._TOPOLOGY_VIEW_CACHE
+
+        assert engine.pool.checkedout() == 0
+    finally:
+        cluster_topology._invalidate_topology_view_cache()
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retained", [False, True])
+@pytest.mark.parametrize("unified", [False, True])
+async def test_gpu_page_allocations_do_not_hold_a_second_connection(
+    tmp_path, retained, unified
+):
+    from gpustack.schemas.cache_services import CacheServiceInstance
+    from gpustack.schemas.models import ModelInstance
+    from gpustack.server.worker_allocated_cache import (
+        get_workers_model_allocated_in_session,
+    )
+
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{tmp_path / 'gpu_allocations.db'}",
+        poolclass=AsyncAdaptedQueuePool,
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout=1.5,
+    )
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(
+                SQLModel.metadata.create_all,
+                tables=[
+                    Cluster.__table__,
+                    Worker.__table__,
+                    ModelInstance.__table__,
+                    CacheServiceInstance.__table__,
+                ],
+            )
+        worker = _make_worker(1, gpu_count=1)
+        worker.status.memory.is_unified_memory = unified
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            session.add(
+                Cluster(
+                    id=1,
+                    name="c1",
+                    provider=ClusterProvider.Docker,
+                    owner_principal_id=10,
+                )
+            )
+            session.add(worker)
+            await session.commit()
+
+        async def cached_lookup(worker_ids):
+            async with AsyncSession(engine, expire_on_commit=False) as other:
+                return await get_workers_model_allocated_in_session(other, worker_ids)
+
+        with (
+            patch.object(
+                gpu_devices, "get_workers_model_allocated", side_effect=cached_lookup
+            ) as normal,
+            patch.object(
+                gpu_devices, "get_workers_allocated", side_effect=cached_lookup
+            ) as all_claims,
+        ):
+            async with AsyncSession(engine, expire_on_commit=retained) as session:
+                keeper = await session.get(Cluster, 1)
+                assert keeper is not None
+                device = SimpleNamespace(
+                    id="worker-0001:cuda:0", worker_id=1, type="cuda", index=0
+                )
+                result = await gpu_devices._load_devices_vram(session, [device])
+                assert result[device.id].allocated == 0
+                if retained:
+                    normal.assert_not_awaited()
+                    all_claims.assert_not_awaited()
+                    assert session.in_transaction()
+                elif unified:
+                    all_claims.assert_awaited_once()
+                else:
+                    normal.assert_awaited_once()
+
+        assert engine.pool.checkedout() == 0
+    finally:
+        await engine.dispose()

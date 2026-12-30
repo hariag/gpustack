@@ -60,7 +60,10 @@ from gpustack.schemas.workers import GPUDeviceConfig, GPUDeviceStatus, Worker
 from gpustack.mixins.active_record import register_post_commit_hook
 from gpustack.server.bus import Event, EventType, event_bus, event_field
 from gpustack.server.cache import locked_cached, register_cache_clear_hook
-from gpustack.server.cache_service_resources import load_resource_view
+from gpustack.server.cache_service_resources import (
+    get_cache_ram_by_worker,
+    load_resource_view,
+)
 from gpustack.server.cluster_load import (
     prepare_worker_cache_read,
     release_clean_read_transaction,
@@ -77,6 +80,7 @@ from gpustack.server.worker_allocated_cache import (
     get_worker_model_allocated,
     get_workers_allocated,
     get_workers_model_allocated,
+    get_workers_model_allocated_in_session,
     model_bindings_statement,
     worker_gpu_configs_cache_key,
 )
@@ -131,9 +135,23 @@ async def _load_devices_vram(
     workers = await _load_worker_capacity(session, worker_ids)
     # Only unified memory shares its capacity with host RAM claims.
     unified = {wid for wid, worker in workers.items() if _has_unified_memory(worker)}
-    allocations = await get_workers_model_allocated(worker_ids - unified)
-    if unified:
-        allocations.update(await get_workers_allocated(unified))
+    if isinstance(session, AsyncSession) and not await release_clean_read_transaction(
+        session
+    ):
+        # A retained caller cannot use the allocation cache, whose misses
+        # need another session. Read the same reservation sources in-place.
+        allocations = await get_workers_model_allocated_in_session(session, worker_ids)
+        if unified:
+            with session.no_autoflush:
+                cache_ram = await get_cache_ram_by_worker(
+                    session, worker_ids=sorted(unified)
+                )
+            for wid in unified:
+                allocations[wid].ram += cache_ram.get(wid, 0)
+    else:
+        allocations = await get_workers_model_allocated(worker_ids - unified)
+        if unified:
+            allocations.update(await get_workers_allocated(unified))
     usage = {
         worker_id: gpu_vram_usage(workers.get(worker_id), allocated)
         for worker_id, allocated in allocations.items()
@@ -153,6 +171,7 @@ async def _load_worker_capacity(
         select(Worker)
         .where(Worker.id.in_(sorted(worker_ids)), Worker.deleted_at.is_(None))
         .options(load_only(Worker.id, Worker.system_reserved, Worker.status))
+        .execution_options(autoflush=False)
     )
     return {worker.id: worker for worker in (await session.exec(stmt)).all()}
 

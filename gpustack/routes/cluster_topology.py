@@ -35,6 +35,7 @@ import asyncio
 import json
 import logging
 import time
+from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -390,8 +391,9 @@ async def get_cluster_topology(session: SessionDep, ctx: TenantContextDep, id: i
     # Release any read transaction held from prior queries on all dialects
     # before waiting on the singleflight lock so concurrent cold-cache bursts
     # cannot exhaust the DB pool.
-    await release_clean_read_transaction(session)
-    async with _topology_view_lock(cache_key):
+    released = await release_clean_read_transaction(session)
+    fill_guard = _topology_view_lock(cache_key) if released else nullcontext()
+    async with fill_guard:
         now = time.monotonic()
         cached = _TOPOLOGY_VIEW_CACHE.get(cache_key)
         if (
@@ -404,19 +406,37 @@ async def get_cluster_topology(session: SessionDep, ctx: TenantContextDep, id: i
         topo_version = _topology_cache_version
         worker_version = await prepare_worker_cache_read(session, allow_commit=True)
         workers = await _cluster_workers(session, ctx, id)
-        await release_clean_read_transaction(session)
+        released_capacity = await release_clean_read_transaction(session)
+        retained_session = (
+            session if session_dialect_name(session) and not released_capacity else None
+        )
         if len(workers) > _TOPOLOGY_VIEW_CACHE_MIN_WORKERS:
-            payload, capacity_complete = await _view_public_json(
-                cluster_topology, workers, gather_refs
+            payload, capacity_complete = (
+                await _view_public_json(
+                    cluster_topology,
+                    workers,
+                    gather_refs,
+                    retained_session=retained_session,
+                )
+                if retained_session is not None
+                else await _view_public_json(cluster_topology, workers, gather_refs)
             )
             if (
                 capacity_complete
+                and retained_session is None
                 and worker_version is not None
                 and worker_cache_version() == worker_version
                 and _topology_cache_version == topo_version
             ):
                 _store_topology_view_cache(cache_key, cluster_updated_at, payload)
             return Response(content=payload, media_type="application/json")
+        if retained_session is not None:
+            return await _view_public(
+                cluster_topology,
+                workers,
+                gather_refs,
+                retained_session=retained_session,
+            )
         return await _view_public(cluster_topology, workers, gather_refs)
 
 
@@ -607,10 +627,18 @@ def _build_view_public_json_sync(
 
 
 async def _view_public_json(
-    topology, workers, gather_refs: Optional[Dict[str, List[str]]] = None
+    topology,
+    workers,
+    gather_refs: Optional[Dict[str, List[str]]] = None,
+    *,
+    retained_session=None,
 ) -> Tuple[bytes, bool]:
     gather_refs = gather_refs or {}
-    capacity, complete = await _worker_capacity_with_status(workers)
+    capacity, complete = (
+        await _worker_capacity_with_status(workers, retained_session=retained_session)
+        if retained_session is not None
+        else await _worker_capacity_with_status(workers)
+    )
     try:
         payload = await asyncio.to_thread(
             _build_view_public_json_sync, topology, workers, capacity, gather_refs
@@ -621,10 +649,22 @@ async def _view_public_json(
 
 
 async def _view_public(
-    topology, workers, gather_refs: Optional[Dict[str, List[str]]] = None
+    topology,
+    workers,
+    gather_refs: Optional[Dict[str, List[str]]] = None,
+    *,
+    retained_session=None,
 ) -> TopologyViewPublic:
     gather_refs = gather_refs or {}
-    capacity = await _worker_capacity(workers)
+    capacity = (
+        (
+            await _worker_capacity_with_status(
+                workers, retained_session=retained_session
+            )
+        )[0]
+        if retained_session is not None
+        else await _worker_capacity(workers)
+    )
     try:
         if len(workers) > _TOPOLOGY_VIEW_CACHE_MIN_WORKERS:
             return await asyncio.to_thread(
@@ -646,7 +686,7 @@ class _Capacity(BaseModel):
 
 
 async def _worker_capacity_with_status(
-    workers,
+    workers, *, retained_session=None
 ) -> Tuple[Dict[int, _Capacity], bool]:
     """Per worker: how many GPUs it has, how many carry nothing, and whether
     every worker's allocation lookup succeeded.
@@ -657,11 +697,21 @@ async def _worker_capacity_with_status(
     self-reports would let the preview and the scheduler disagree about the
     same rack.
     """
-    from gpustack.server.worker_allocated_cache import get_workers_allocated
+    from gpustack.server.worker_allocated_cache import (
+        get_workers_allocated,
+        get_workers_model_allocated_in_session,
+    )
 
     complete = True
     try:
-        allocations = await get_workers_allocated(worker.id for worker in workers)
+        if retained_session is not None:
+            # Topology uses VRAM claims only; cache-service host RAM cannot
+            # change free-GPU counts. Read model claims on the existing session.
+            allocations = await get_workers_model_allocated_in_session(
+                retained_session, (worker.id for worker in workers)
+            )
+        else:
+            allocations = await get_workers_allocated(worker.id for worker in workers)
     except Exception:
         logger.exception("Could not read reservations for topology preview")
         allocations = {}
