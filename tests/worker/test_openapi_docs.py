@@ -129,7 +129,7 @@ async def test_worker_probes_remain_available(worker_app, path):
     [
         (None, 401),
         ("worker-token", 200),
-        # The fixture config token is registration-only, not Worker management.
+        # The shared cluster registration token must not unlock management APIs.
         ("test", 401),
         ("unrecognized-fixture-token", 401),
     ],

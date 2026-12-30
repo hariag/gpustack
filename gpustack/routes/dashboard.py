@@ -1,4 +1,4 @@
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 from time import monotonic
@@ -134,7 +134,15 @@ async def _load_dashboard_worker_summary(
             cache[cache_key] = summary
         return summary
 
-    async with _dashboard_summary_lock(cache_key):
+    # Release renewable snapshots before waiting. A caller retaining a
+    # transaction must read without single-flight to avoid pinning the pool
+    # while the lock holder needs another checkout.
+    captured_version = await prepare_worker_cache_read(session, allow_commit=True)
+    has_transaction = isinstance(session, AsyncSession) and session.in_transaction()
+    fill_guard = (
+        nullcontext() if has_transaction else _dashboard_summary_lock(cache_key)
+    )
+    async with fill_guard:
         ttl_entry = _DASHBOARD_WORKER_SUMMARY_TTL_CACHE.get(cache_key)
         if ttl_entry is not None and (
             monotonic() - ttl_entry[0]
@@ -144,7 +152,8 @@ async def _load_dashboard_worker_summary(
                 cache[cache_key] = summary
             return summary
 
-        captured_version = await prepare_worker_cache_read(session, allow_commit=True)
+        if captured_version is not None and not has_transaction:
+            captured_version = worker_cache_version()
         if session_dialect_name(session) is not None and has_warm_worker_cache():
             stmt = select(Worker.id, Worker.updated_at, Worker.cluster_id, Worker.state)
             if cluster_id is not None:

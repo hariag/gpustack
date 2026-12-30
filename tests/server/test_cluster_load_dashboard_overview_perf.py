@@ -827,6 +827,10 @@ async def test_concurrent_cache_fills_do_not_deadlock_small_connection_pool(
 
     await cache.clear()
     monkeypatch.setattr(cluster_load, "_CLUSTER_LOAD_CACHE_MIN_WORKERS", 0)
+    monkeypatch.setattr(
+        dashboard_route, "_DASHBOARD_WORKER_SUMMARY_CACHE_MIN_WORKERS", 0
+    )
+    monkeypatch.setattr(dashboard_overview, "_OVERVIEW_WORKER_STATS_CACHE_THRESHOLD", 0)
     monkeypatch.setattr(cluster_accelerators, "_CLUSTER_VENDORS_CACHE_THRESHOLD", 0)
 
     db_path = tmp_path / "small_pool.db"
@@ -857,8 +861,9 @@ async def test_concurrent_cache_fills_do_not_deadlock_small_connection_pool(
             session.add(_make_worker(1, cluster_id=1, vendor="NVIDIA"))
             await session.commit()
 
-        # Run 5 concurrent callers over a 3-connection pool; holding a second
-        # connection per caller would deadlock and hit pool_timeout=1.5s.
+        # Run 5 concurrent callers over a 3-connection pool. Holding a second
+        # connection per caller, or keeping one while queued on a cache-fill lock,
+        # would deadlock and hit pool_timeout=1.5s.
         async def _run_cluster_load():
             async with AsyncSession(engine, expire_on_commit=False) as session:
                 await session.exec(text("SELECT 1"))
@@ -872,6 +877,22 @@ async def test_concurrent_cache_fills_do_not_deadlock_small_connection_pool(
                 await cluster_load.populate_clusters_summary_and_load(session, [c1])
                 return c1._workers
 
+        async def _run_dashboard_summary():
+            async with AsyncSession(engine, expire_on_commit=False) as session:
+                await session.exec(text("SELECT 1"))
+                summary = await dashboard_route._load_dashboard_worker_summary(
+                    session, cluster_id=1
+                )
+                return summary[0]
+
+        async def _run_overview_stats():
+            async with AsyncSession(engine, expire_on_commit=False) as session:
+                await session.exec(text("SELECT 1"))
+                stats = await dashboard_overview._load_overview_worker_stats(
+                    session, None
+                )
+                return stats.ready_worker_ids
+
         async def _run_vendors():
             async with AsyncSession(engine, expire_on_commit=False) as session:
                 await session.exec(text("SELECT 1"))
@@ -879,6 +900,12 @@ async def test_concurrent_cache_fills_do_not_deadlock_small_connection_pool(
 
         counts = await asyncio.gather(*[_run_cluster_load() for _ in range(5)])
         assert counts == [1] * 5
+
+        summaries = await asyncio.gather(*[_run_dashboard_summary() for _ in range(5)])
+        assert summaries == [1] * 5
+
+        ready_ids = await asyncio.gather(*[_run_overview_stats() for _ in range(5)])
+        assert [list(ids) for ids in ready_ids] == [[1]] * 5
 
         cluster_accelerators.invalidate_cluster_vendors_cache()
         vendor_sets = await asyncio.gather(*[_run_vendors() for _ in range(5)])
@@ -890,8 +917,10 @@ async def test_concurrent_cache_fills_do_not_deadlock_small_connection_pool(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("retain_snapshot", [False, True])
+@pytest.mark.parametrize("projection", ["cluster", "dashboard", "overview"])
+@pytest.mark.parametrize("pause_at", ["commit", "fetch"])
 async def test_cache_fill_releases_connection_before_waiting_for_singleflight(
-    monkeypatch, tmp_path, retain_snapshot
+    monkeypatch, tmp_path, retain_snapshot, projection, pause_at
 ):
     """A waiting caller may acquire the connection the cache leader releases."""
     import asyncio
@@ -900,6 +929,10 @@ async def test_cache_fill_releases_connection_before_waiting_for_singleflight(
 
     await cache.clear()
     monkeypatch.setattr(cluster_load, "_CLUSTER_LOAD_CACHE_MIN_WORKERS", 0)
+    monkeypatch.setattr(
+        dashboard_route, "_DASHBOARD_WORKER_SUMMARY_CACHE_MIN_WORKERS", 0
+    )
+    monkeypatch.setattr(dashboard_overview, "_OVERVIEW_WORKER_STATS_CACHE_THRESHOLD", 0)
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{tmp_path / 'one_connection.db'}",
         poolclass=AsyncAdaptedQueuePool,
@@ -920,6 +953,14 @@ async def test_cache_fill_releases_connection_before_waiting_for_singleflight(
         )
 
     async def populate(session):
+        if projection == "dashboard":
+            summary = await dashboard_route._load_dashboard_worker_summary(
+                session, cluster_id=1
+            )
+            return summary[0]
+        if projection == "overview":
+            stats = await dashboard_overview._load_overview_worker_stats(session, None)
+            return len(stats.ready_worker_ids)
         cluster = new_cluster()
         await cluster_load.populate_clusters_summary_and_load(session, [cluster])
         return cluster._workers
@@ -936,14 +977,26 @@ async def test_cache_fill_releases_connection_before_waiting_for_singleflight(
         async def leader():
             async with AsyncSession(engine, expire_on_commit=False) as session:
                 await session.exec(text("SELECT 1"))
-                original_commit = session.commit
+                if pause_at == "commit":
+                    original_commit = session.commit
 
-                async def commit_and_yield_connection():
-                    await original_commit()
-                    leader_released.set()
-                    await asyncio.wait_for(contender_acquired.wait(), timeout=5)
+                    async def commit_and_yield_connection():
+                        await original_commit()
+                        leader_released.set()
+                        await asyncio.wait_for(contender_acquired.wait(), timeout=5)
 
-                monkeypatch.setattr(session, "commit", commit_and_yield_connection)
+                    monkeypatch.setattr(session, "commit", commit_and_yield_connection)
+                else:
+                    original_exec = session.exec
+
+                    async def exec_after_contender_acquires(*args, **kwargs):
+                        # Pause after the leader has taken the fill lock but before
+                        # its first fresh query can check a connection back out.
+                        leader_released.set()
+                        await asyncio.wait_for(contender_acquired.wait(), timeout=5)
+                        return await original_exec(*args, **kwargs)
+
+                    monkeypatch.setattr(session, "exec", exec_after_contender_acquires)
                 return await populate(session)
 
         async def contender():
