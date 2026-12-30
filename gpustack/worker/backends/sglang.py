@@ -85,7 +85,6 @@ from gpustack.utils.model_instance_workers import (
     is_native_sglang_version,
     parse_sglang_routing,
     sglang_smg_mode,
-    sglang_parallelism,
     sglang_runner_for_image,
     uses_native_sglang_router,
     validate_sglang_dpa_version,
@@ -356,7 +355,9 @@ class SGLangServer(InferenceServer):
 
         managed = get_model_instance_workloads(self._model_instance) is not None
         if managed and not sglang_smg_mode(
-            self._model, backend_family=self._backend_family
+            self._model,
+            backend_family=self._backend_family,
+            instance=self._model_instance,
         ):
             raise ValueError(
                 "Managed components require ordinary multi-rank SGLang DP/DPA"
@@ -384,13 +385,37 @@ class SGLangServer(InferenceServer):
             raise ValueError("Can't find compatible SGLang image")
 
         if managed:
+            # A custom version can select a catalog Runner without an explicit
+            # model image. Match the original reference before registry mapping.
+            reference = getattr(self, "_resolved_image_reference", None)
+            if (
+                reference
+                and not self._model.image_name
+                and self._resolved_image_dependencies is None
+                and not getattr(self, "_resolved_runner_image", False)
+                and sglang_runner_for_image(reference)
+            ):
+                self._model = self._model.model_copy(update={"image_name": reference})
             dependencies = self._resolved_image_dependencies
-            if dependencies is None and (runner := explicit_sglang_runner(self._model)):
+            if dependencies is None and (
+                runner := explicit_sglang_runner(
+                    self._model, backend_family=self._backend_family
+                )
+            ):
                 dependencies = runner.dependencies
             self._smg_router_version = resolve_sglang_smg_router_version(
                 dependencies,
-                native_if_unprobed=uses_native_sglang_router(self._model),
+                native_if_unprobed=uses_native_sglang_router(
+                    self._model, backend_family=self._backend_family
+                ),
             )
+            plan = self._model_instance.distributed_servers.sglang_routing_plan
+            native = self._smg_router_version == SGLANG_NATIVE_ROUTER_VERSION
+            if plan and plan.native_router not in (None, native):
+                raise ValueError(
+                    "The selected SGLang image no longer matches the allocated Router. "
+                    "Use Restart Model to reallocate ports."
+                )
             if dependencies is None:
                 logger.warning(
                     "No dependency metadata for SGLang image %s; attempting "
@@ -581,7 +606,6 @@ class SGLangServer(InferenceServer):
         )
         mi, worker = self._model_instance, self._worker
         primary = mi.worker_id == worker.id
-        dp_size, _, _ = sglang_parallelism(self._model.backend_parameters)
         bands = mi.named_ports or {}
         native = router_version == SGLANG_NATIVE_ROUTER_VERSION
         required = tuple(name for name, _, _ in layout.port_requests())
@@ -606,7 +630,7 @@ class SGLangServer(InferenceServer):
                 component=ModelInstanceComponent(
                     kind="sglang_engine",
                     api_port=mi.port if primary else None,
-                    dp_size=dp_size if primary else None,
+                    dp_size=layout.ranks if primary else None,
                     image=image,
                     router_version=router_version,
                 ),
@@ -869,19 +893,15 @@ class SGLangServer(InferenceServer):
             else:
                 arguments.extend(["--served-model-name", name])
 
-        layout = self._port_layout(arguments)
+        launch_args = [*(entrypoint or []), *arguments]
+        layout = self._port_layout(launch_args)
         if routing is not None:
             validate_sglang_routing_engine(
-                routing, [*(entrypoint or []), *arguments], model_path=self._model_path
+                routing, launch_args, model_path=self._model_path
             )
             arguments.extend(layout.publisher_arguments(self._model_instance))
         layout.validate_runtime_port_demand(
-            self._model_instance,
-            (
-                [*(entrypoint or []), *arguments]
-                if layout.kv_events or layout.publishes_kv_events
-                else arguments
-            ),
+            self._model_instance, [*(entrypoint or []), *arguments]
         )
         if port_bindings.enforce_parameters:
             port_bindings.validate_parameters(arguments)
