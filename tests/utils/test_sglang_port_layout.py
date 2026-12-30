@@ -375,13 +375,25 @@ def test_rendered_dpa_checks_native_port_capacity_without_mutating_allocation(
     assert mi.model_dump() == before
 
 
-@pytest.mark.parametrize('role', [None, 'prefill'])
-def test_rendered_dpa_preserves_native_single_node_port_selection(role):
-    model, mi = _model(attention=False, pd=role is not None), _instance(role=role)
+def test_rendered_dpa_preserves_native_single_node_port_selection():
+    model, mi = _model(attention=False), _instance()
     mi.named_ports = None
     sglang_port_layout_for_instance(model, mi).validate_runtime_port_demand(
         mi, ['--dp=2', '--enable-dp-attention']
     )
+
+
+@pytest.mark.parametrize(
+    'argv', [['--attn-dp-size=2'], ['--dp=2', '--enable-dp-attention']]
+)
+def test_pd_requires_reserved_band_when_only_rendered_args_enable_dpa(argv):
+    model, mi = _model(attention=False, pd=True), _instance(role='prefill')
+    mi.named_ports = None
+    layout = sglang_port_layout_for_instance(model, mi)
+    assert not layout.attention
+    layout.validate_runtime_port_demand(mi, ['--tp=2'])
+    with pytest.raises(ValueError, match='14 ports'):
+        layout.validate_runtime_port_demand(mi, argv)
 
 
 @pytest.mark.parametrize('count', [None, 1, 13, 14])
@@ -473,3 +485,72 @@ def test_multinode_ipv6_dist_init_addr_brackets_host():
     mi.worker_ip = 'fd00::1'
     arguments = sglang_port_layout_for_instance(model, mi).bind(mi, 'fd00::1').arguments
     assert arguments[:2] == ('--dist-init-addr', '[fd00::1]:40010')
+
+
+@pytest.mark.parametrize(
+    "command,parameters,allocation,allowed",
+    [
+        ("--tp={{gpu_count}} --pp-size=1 --attn-dp-size=2", [], [2, 2], True),
+        ("--tp={{gpu_count}} --attn-dp-size=2", [], [2, 2], True),
+        ("--tp={{gpu_count}} --pp-size=1 --attn-dp-size=2", [], [3, 1], False),
+        (
+            "--tp={{gpu_count}} --pp-size=1 --attn-dp-size=2",
+            ["--tp=2"],
+            [2, 2],
+            False,
+        ),
+        ("--tp=4 --pp-size=1 --attn-dp-size=2", [], [2, 2], False),
+        ("--tp={{gpu_count}} --pp-size=1 --dp=2", [], [2, 2], False),
+        ("--tp={{gpu_count}} --pp-size=2 --attn-dp-size=2", [], [2, 2], True),
+    ],
+)
+def test_kv_events_local_tp_pipeline_reserves_only_valid_publisher_layouts(
+    command, parameters, allocation, allowed
+):
+    from types import SimpleNamespace
+
+    from gpustack.utils.command import SGLangPDLaunch, sglang_run_command_args
+
+    model = _model(pd=True)
+    model._frozen_pd_mode = SimpleNamespace(
+        router=SimpleNamespace(sglang_kv_events=True)
+    )
+    model._sglang_pd_launch = SGLangPDLaunch.from_parts(
+        [], sglang_run_command_args(command, {}), parameters, {}
+    )
+    if allowed:
+        layout = sglang_port_layout(model, 'prefill', allocation)
+        assert layout.kv_events and layout.ranks == 2
+    else:
+        with pytest.raises(ValueError, match='head node'):
+            sglang_port_layout(model, 'prefill', allocation)
+
+
+def test_kv_events_local_tp_pipeline_checks_rendered_publisher_placement():
+    from types import SimpleNamespace
+
+    from gpustack.utils.command import SGLangPDLaunch, sglang_run_command_args
+    from gpustack.worker.backends.sglang import get_auto_parallelism_arguments
+
+    model = _model(pd=True)
+    model._frozen_pd_mode = SimpleNamespace(
+        router=SimpleNamespace(sglang_kv_events=True)
+    )
+    model._sglang_pd_launch = SGLangPDLaunch.from_parts(
+        [],
+        sglang_run_command_args("--tp={{gpu_count}} --pp-size=1 --attn-dp-size=2", {}),
+        [],
+        {},
+    )
+    mi = _instance(role='prefill', cross=True)
+    mi.gpu_indexes = [0, 1]
+    mi.distributed_servers.subordinate_workers[0].gpu_indexes = [0, 1]
+    mi.named_ports['kv_events'] = PortBand(base=40040, count=2)
+    layout = sglang_port_layout_for_instance(model, mi)
+    argv = ['--tp=2', '--pp-size=1', '--attn-dp-size=2']
+    with pytest.raises(ValueError, match='head node'):
+        layout.validate_runtime_port_demand(mi, argv)
+    actual = argv + get_auto_parallelism_arguments(
+        [], mi, True, launch_args=argv, local_tp_template=True
+    )
+    layout.validate_runtime_port_demand(mi, actual)
