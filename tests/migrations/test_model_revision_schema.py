@@ -330,6 +330,14 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
         ("catalog_sources", "recipe_content_hash"): hash_type,
         ("catalog_sources", "recipe_remote_hash"): hash_type,
         ("catalog_model_entries", "payload_hash"): hash_type,
+        ("model_usage_details", "media_width"): "INTEGER",
+        ("model_usage_details", "media_height"): "INTEGER",
+        ("model_usage_details", "output_duration_ms"): "BIGINT",
+        ("model_usage_details", "input_duration_ms"): "BIGINT",
+        ("model_usage_details_archive", "media_width"): "INTEGER",
+        ("model_usage_details_archive", "media_height"): "INTEGER",
+        ("model_usage_details_archive", "output_duration_ms"): "BIGINT",
+        ("model_usage_details_archive", "input_duration_ms"): "BIGINT",
     }
     usage_columns = {
         (table, column)
@@ -338,9 +346,16 @@ def test_v24_bundle_adds_only_missing_nullable_columns(monkeypatch, dialect):
             "model_usage_details",
             "model_usage_details_archive",
         )
-        for column in ("image_count", "image_pixel_count")
+        for column in (
+            "media_count",
+            "media_pixels",
+            "input_characters",
+        )
     } | {
         ("model_usages", "cluster_id"),
+        ("model_usages", "output_duration_ms"),
+        ("model_usages", "input_duration_ms"),
+        ("model_usages", "unknown_duration_requests"),
         *(
             (table, column)
             for table in ("model_usage_details", "model_usage_details_archive")

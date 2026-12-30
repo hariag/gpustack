@@ -85,6 +85,8 @@ class CustomBackendResourceFitSelector(ScheduleCandidatesSelector):
     - Supports both GPU and CPU-only deployments
     """
 
+    supports_idle_profile_reuse: bool = True
+
     def __init__(
         self,
         cfg: Config,

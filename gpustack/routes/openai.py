@@ -32,8 +32,14 @@ from gpustack import envs
 from gpustack.http_proxy.load_balancer import LoadBalancer
 from gpustack.observability.tracing import current_inference_span, set_span_error
 from gpustack.routes.model_common import build_category_conditions
+from gpustack.schemas.audio import (
+    AUDIO_SPEECH_ENDPOINTS,
+    parse_audio_speech_characters,
+)
 from gpustack.schemas.images import IMAGE_GENERATION_ENDPOINTS, ImageRequestParams
 from gpustack.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
+from gpustack.schemas.config import ModelInstanceProxyModeEnum
+from gpustack.schemas.videos import VIDEO_SYNC_ENDPOINTS, VideoRequestParams
 from gpustack.schemas.models import Model, servable_instances
 from gpustack.server.cache import delete_cache_by_key
 from gpustack.utils.model_instance_workers import (
@@ -364,6 +370,34 @@ async def _claim_workspace_review_identity(
     return None
 
 
+async def _capture_video_request_params(
+    request: Request, endpoint: str, body_json: Optional[Dict[str, Any]]
+) -> None:
+    """Keep duration, count, and raw dimensions of a sync video request for metering.
+
+    ``POST /v1/videos/sync`` returns a raw binary ``video/mp4`` stream without
+    JSON metadata, so metering reads the parameters captured here once the
+    response finishes cleanly. ``request.form()`` is cached by Starlette.
+    """
+    if endpoint not in VIDEO_SYNC_ENDPOINTS:
+        return
+    request.state.video_request_params = VideoRequestParams.from_mapping(
+        body_json if body_json is not None else await request.form()
+    )
+
+
+async def _capture_audio_request_params(
+    request: Request,
+    endpoint: str,
+    body_json: Optional[Dict[str, Any]],
+) -> None:
+    """Keep the ``input`` character count of a TTS request for metering."""
+    if endpoint not in AUDIO_SPEECH_ENDPOINTS:
+        return
+    params = body_json if body_json is not None else await request.form()
+    request.state.audio_speech_characters = parse_audio_speech_characters(params)
+
+
 async def proxy_request_by_model(
     request: Request,
     user: CurrentUserDep,
@@ -379,6 +413,8 @@ async def proxy_request_by_model(
     endpoint = re.sub(r"^.*/(?:v1|v1-openai)/", "", request.url.path).lstrip("/")
     model_name, stream, body_json, form_data = await parse_request_body(request)
     await _capture_image_request_params(request, endpoint, body_json)
+    await _capture_video_request_params(request, endpoint, body_json)
+    await _capture_audio_request_params(request, endpoint, body_json)
 
     if getattr(request.app.state, "native_workspace_review_policy", None) is not None:
         async with async_session() as session:
