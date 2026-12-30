@@ -234,6 +234,40 @@ class SGLangPDLaunch:
 
     argv: List[str]
     env: Dict[str, str]
+    auto_local_pipeline: bool = False
+
+    @classmethod
+    def from_parts(
+        cls,
+        entrypoint: List[str],
+        command_args: List[str],
+        backend_parameters: Optional[List[str]],
+        env: Dict[str, str],
+        *,
+        tokenized_user: bool = False,
+    ) -> "SGLangPDLaunch":
+        argv = [*entrypoint, *command_args]
+        user = (
+            list(backend_parameters or [])
+            if tokenized_user
+            else flatten_to_argv(backend_parameters)
+        )
+        tp_aliases = ("tp", "tp-size", "tensor-parallel-size")
+        # Match the Worker's local-TP template rule. Only the run command
+        # renders gpu_count; explicit user weight flags suppress auto TP/PP.
+        local_tp = (
+            find_last_parameter(command_args, tp_aliases, tokenized=True)
+            == "{{gpu_count}}"
+            and find_parameter(user, SGLANG_WEIGHT_OPTIONS, tokenized=True) is None
+        )
+        auto_pipeline = False
+        if local_tp and (
+            find_last_parameter(argv, tp_aliases, tokenized=True) == "{{gpu_count}}"
+        ):
+            rendered = [arg.replace("{{gpu_count}}", "2") for arg in argv]
+            declared = sglang_command_parallelism([*rendered, *user])
+            auto_pipeline = declared in ({"tp-size": 2}, {"tp-size": 2, "pp-size": 1})
+        return cls([*argv, *user], env, auto_pipeline)
 
 
 def sglang_command_parallelism(

@@ -226,7 +226,6 @@ from gpustack.utils.command import (
     find_last_int_parameter,
     find_last_parameter,
     find_parameter,
-    flatten_to_argv,
     sglang_command_parallelism,
     sglang_diffusion_width,
     sglang_run_command_args,
@@ -3646,8 +3645,8 @@ async def _sglang_placement_command(
     argv = [*entrypoint, *command_args]
     if role is not None:
         model = model.model_copy()
-        model._sglang_pd_launch = SGLangPDLaunch(
-            [*argv, *flatten_to_argv(model.backend_parameters)], template.effective_env
+        model._sglang_pd_launch = SGLangPDLaunch.from_parts(
+            entrypoint, command_args, model.backend_parameters, template.effective_env
         )
     stages = get_local_tp_stages(
         model, command_args=command_args, entrypoint_args=entrypoint

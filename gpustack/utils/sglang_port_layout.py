@@ -31,7 +31,6 @@ from gpustack.utils.command import (
     find_last_int_parameter,
     find_last_parameter,
     find_parameter,
-    flatten_to_argv,
     sglang_run_command_args,
 )
 from gpustack.utils.inference_backend import versioned_run_command
@@ -92,12 +91,10 @@ def sglang_pd_launch(
                 definition.resolve_target_version(version)
             )
             env = {**defaults, **env}
-    return SGLangPDLaunch(
-        [
-            *(entrypoint or []),
-            *sglang_run_command_args(command, env),
-            *flatten_to_argv(model.backend_parameters),
-        ],
+    return SGLangPDLaunch.from_parts(
+        entrypoint or [],
+        sglang_run_command_args(command, env),
+        model.backend_parameters,
         env,
     )
 
@@ -111,11 +108,24 @@ def sglang_kv_event_parallelism(
     nnodes: Optional[int] = None,
 ) -> Tuple[int, bool]:
     """Resolve the publisher count and DPA port demand from a Prefill's argv."""
-    argv = [*(entrypoint or []), *sglang_run_command_args(command, env), *parameters]
-    return _kv_event_parallelism(argv, nnodes)
+    launch = SGLangPDLaunch.from_parts(
+        entrypoint or [],
+        sglang_run_command_args(command, env),
+        parameters,
+        env or {},
+        tokenized_user=True,
+    )
+    return _kv_event_parallelism(
+        launch.argv, nnodes, auto_local_pipeline=launch.auto_local_pipeline
+    )
 
 
-def _kv_event_parallelism(argv: List[str], nnodes: Optional[int]) -> Tuple[int, bool]:
+def _kv_event_parallelism(
+    argv: List[str],
+    nnodes: Optional[int],
+    *,
+    auto_local_pipeline: bool = False,
+) -> Tuple[int, bool]:
     ranks, attention = sglang_routing_ranks(argv)
     nodes = nnodes or find_last_int_parameter(argv, ['nnodes'], tokenized=True) or 1
     # Without a weight override a distributed PD Worker injects at least one
@@ -124,6 +134,7 @@ def _kv_event_parallelism(argv: List[str], nnodes: Optional[int]) -> Tuple[int, 
         ranks > 1
         and nodes > 1
         and find_parameter(argv, SGLANG_WEIGHT_OPTIONS, tokenized=True) is not None
+        and not auto_local_pipeline
     ):
         _check_publisher_nodes(argv, nodes)
     return ranks, attention
@@ -588,7 +599,17 @@ def sglang_port_layout(
         launch = sglang_pd_launch(model, role)
         parameters, env = launch.argv, launch.env
         ranks, attention = (
-            _kv_event_parallelism(parameters, len(gpu_per_node))
+            _kv_event_parallelism(
+                parameters,
+                len(gpu_per_node),
+                # Equal local groups let the Worker append one PP stage per
+                # node. Uneven allocations must still prove publisher locality.
+                auto_local_pipeline=(
+                    launch.auto_local_pipeline
+                    and len(set(gpu_per_node)) == 1
+                    and min(gpu_per_node, default=0) > 0
+                ),
+            )
             if kv_events
             else sglang_routing_ranks(parameters)
         )
