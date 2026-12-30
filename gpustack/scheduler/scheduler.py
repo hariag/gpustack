@@ -1757,20 +1757,13 @@ def _sample_matches_best_strategy_rank(
         return True
     if not candidate_worker_ids:
         return False
-    current_counts, total_counts, max_gpu_vram, allocated_vram, allocated_ram = (
-        _worker_placement_stats(model, model_instances)
+    if _requires_full_fleet_scoring(model):
+        return False
+    current_counts, total_counts, _, _, _ = _worker_placement_stats(
+        model, model_instances
     )
-    strategy = getattr(model, "placement_strategy", None)
-    is_binpack = getattr(strategy, "value", strategy) == "binpack"
 
     def _strategy_rank(wid: int) -> Tuple[int, ...]:
-        if is_binpack:
-            max_gpu = max_gpu_vram.get(wid, 0)
-            vram = allocated_vram.get(wid, 0)
-            ram = allocated_ram.get(wid, 0)
-            tot = total_counts.get(wid, 0)
-            busy = 0 if (max_gpu > 0 or vram > 0 or ram > 0 or tot > 0) else 1
-            return (busy, -max_gpu, -vram)
         return (current_counts.get(wid, 0), total_counts.get(wid, 0))
 
     best_candidate_rank = min(_strategy_rank(wid) for wid in candidate_worker_ids)
@@ -1822,6 +1815,13 @@ def _pre_rank_unscoped_worker_ids(
     )
 
 
+def _requires_full_fleet_scoring(model: Union[Model, ModelSpec]) -> bool:
+    # BINPACK scores the claim relative to each worker's allocatable capacity.
+    # Allocation totals alone cannot bound the score of an unhydrated worker.
+    strategy = getattr(model, "placement_strategy", None)
+    return getattr(strategy, "value", strategy) == "binpack"
+
+
 def _can_presample_scheduling_workers(
     model: Union[Model, ModelSpec],
     model_instance: ModelInstance,
@@ -1830,6 +1830,7 @@ def _can_presample_scheduling_workers(
 ) -> bool:
     return (
         revision_id is None
+        and not _requires_full_fleet_scoring(model)
         and len(eligible_ids) > _UNSCOPED_CANDIDATE_SAMPLE_SIZE
         and not model.gpu_selector
         and not model.worker_selector
@@ -2038,7 +2039,14 @@ async def _load_light_worker_summaries(
         )
 
     cache_key = _light_worker_summary_cache_key(session, fields, extra_conditions)
-    if cache_key is not None:
+    cache_version = (
+        await prepare_worker_cache_read(session, allow_commit=False)
+        if cache_key is not None
+        else None
+    )
+    # A retained snapshot or a session with pending writes must read its own
+    # transaction rather than a summary populated by another session.
+    if cache_key is not None and cache_version is not None:
         cached = _LIGHT_WORKER_SUMMARY_CACHE.get(cache_key)
         if (
             cached is not None
@@ -2046,11 +2054,6 @@ async def _load_light_worker_summaries(
         ):
             return list(cached[1])
 
-    cache_version = (
-        await prepare_worker_cache_read(session, allow_commit=False)
-        if cache_key is not None
-        else None
-    )
     stmt = select(
         Worker.id,
         Worker.name,
@@ -4356,6 +4359,7 @@ async def _select_candidates_for_fleet(
 
     use_unscoped_sample = (
         allow_unscoped_sample
+        and not _requires_full_fleet_scoring(model)
         and len(workers) > _UNSCOPED_CANDIDATE_SAMPLE_SIZE
         and not model.gpu_selector
         and not model.worker_selector

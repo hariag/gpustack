@@ -7,10 +7,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from sqlalchemy import event as sa_event
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.orm import sessionmaker
-from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from gpustack.policies.base import ModelInstanceScheduleCandidate
@@ -25,7 +21,6 @@ from gpustack.policies.worker_filters.gpu_schedulability_filter import (
 )
 from gpustack.routes import models as models_route
 from gpustack.scheduler import scheduler
-from gpustack.schemas.clusters import Cluster, ClusterProvider
 from gpustack.schemas.models import (
     ComputedResourceClaim,
     GPUSelector,
@@ -39,7 +34,6 @@ from gpustack.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceStatus,
-    Maintenance,
     MemoryInfo,
     Worker,
     WorkerStateEnum,
@@ -48,7 +42,6 @@ from gpustack.schemas.workers import (
 from gpustack.server import cache as server_cache
 from gpustack.server import cluster_load, worker_request
 from gpustack.server.pd import router_membership
-from gpustack.server.services import WorkerService
 from gpustack.server.worker_selector import WorkerPathCheckError, WorkerSelector
 from gpustack.validation.pd import placement as pd_placement
 
@@ -105,137 +98,161 @@ def _make_worker(
     )
 
 
-async def _wal_sqlite_engine(tmp_path):
-    db_file = tmp_path / "sched_perf.db"
-    engine = create_async_engine(
-        f"sqlite+aiosqlite:///{db_file}",
-        connect_args={"isolation_level": None},
+def _mock_worker_session(*, in_transaction=False, bind=None, rows=()):
+    session = MagicMock(spec=AsyncSession)
+    session.bind = bind or SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+    session.new = []
+    session.dirty = []
+    session.deleted = []
+    session.in_transaction.return_value = in_transaction
+    connection = AsyncMock()
+    connection.execute.return_value.fetchall = MagicMock(return_value=list(rows))
+    session.connection = AsyncMock(return_value=connection)
+    return session
+
+
+def _summary_row(worker_id):
+    return (
+        worker_id,
+        f"w-{worker_id:04d}",
+        1,
+        WorkerStateEnum.READY,
+        "{}",
+        False,
+        None,
+        "test",
+        datetime.now(timezone.utc),
+        None,
+        None,
+        None,
+        None,
     )
 
-    @sa_event.listens_for(engine.sync_engine, "connect")
-    def _on_connect(dbapi_conn, _rec):
-        cur = dbapi_conn.cursor()
-        cur.execute("PRAGMA journal_mode=WAL")
-        cur.close()
 
-    @sa_event.listens_for(engine.sync_engine, "begin")
-    def _on_begin(conn):
-        conn.exec_driver_sql("BEGIN")
+@pytest.mark.asyncio
+async def test_light_worker_summary_cache_respects_snapshot_and_invalidation():
+    bind = SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+    retained = _mock_worker_session(
+        bind=bind, in_transaction=True, rows=[_summary_row(1)]
+    )
+    fresh = _mock_worker_session(bind=bind, rows=[_summary_row(1), _summary_row(3)])
+    fields = {"cluster_id": 1, "deleted_at": None}
+    stale_view = await scheduler._load_light_worker_summaries(retained, fields=fields)
+    assert [w.id for w in stale_view] == [1]
+    assert not scheduler._LIGHT_WORKER_SUMMARY_CACHE
 
-    async with engine.begin() as conn:
-        await conn.run_sync(
-            SQLModel.metadata.create_all,
-            tables=[Cluster.__table__, Worker.__table__],
-        )
-    factory = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    return engine, factory
+    latest_view = await scheduler._load_light_worker_summaries(fresh, fields=fields)
+    assert sorted(w.id for w in latest_view) == [1, 3]
+    assert scheduler._LIGHT_WORKER_SUMMARY_CACHE
+
+    stale_view = await scheduler._load_light_worker_summaries(retained, fields=fields)
+    assert [w.id for w in stale_view] == [1]
+    assert scheduler._LIGHT_WORKER_SUMMARY_CACHE
+    fresh.connection.reset_mock()
+    assert sorted(
+        w.id for w in await scheduler._load_light_worker_summaries(fresh, fields=fields)
+    ) == [1, 3]
+    fresh.connection.assert_not_awaited()
+
+    scheduler._invalidate_light_worker_summary_cache_on_commit(None)
+    assert not scheduler._LIGHT_WORKER_SUMMARY_CACHE
 
 
 @pytest.mark.asyncio
-async def test_light_worker_summary_cache_respects_wal_snapshot_and_invalidation(
-    tmp_path,
-):
-    scheduler.clear_light_worker_summary_cache()
-    engine, factory = await _wal_sqlite_engine(tmp_path)
-    try:
-        async with factory() as s:
-            s.add(
-                Cluster(
-                    id=1,
-                    name="c1",
-                    provider=ClusterProvider.Docker,
-                    owner_principal_id=10,
-                )
-            )
-            s.add(_make_worker(1))
-            s.add(_make_worker(2, deleted_at=datetime.now(timezone.utc)))
-            await s.commit()
+async def test_light_summary_cache_hit_respects_transaction_eligibility():
+    cache_key = (1, 1)
+    fresh_summaries = [SimpleNamespace(id=1), SimpleNamespace(id=3)]
+    snapshot_summaries = [SimpleNamespace(id=1)]
+    session = MagicMock()
+    connection = AsyncMock()
+    connection.execute.return_value.fetchall = MagicMock(return_value=[(1,)])
+    session.connection = AsyncMock(return_value=connection)
+    scheduler._LIGHT_WORKER_SUMMARY_CACHE[cache_key] = (
+        scheduler.time.monotonic(),
+        fresh_summaries,
+    )
 
-        # Open WAL snapshot on s1 (sees 1 active worker), commit worker 3 on s2.
-        # Because s1 is in an open SQLite snapshot transaction and allow_commit=False,
-        # _load_light_worker_summaries must not write the stale snapshot into cache.
-        async with factory() as s1:
-            await s1.get(Cluster, 1)
-            async with factory() as s2:
-                s2.add(_make_worker(3))
-                await s2.commit()
-            cluster_load._invalidate_cluster_load_on_worker_event(
-                SimpleNamespace(data=SimpleNamespace(cluster_id=1))
-            )
-            stale_view = await scheduler._load_light_worker_summaries(
-                s1, fields={"cluster_id": 1, "deleted_at": None}, extra_conditions=[]
-            )
-            assert [w.id for w in stale_view] == [1]
-            assert not scheduler._LIGHT_WORKER_SUMMARY_CACHE
+    with (
+        patch.object(cluster_load, "session_dialect_name", return_value="sqlite"),
+        patch.object(
+            scheduler, "_light_worker_summary_cache_key", return_value=cache_key
+        ),
+        patch.object(
+            cluster_load, "prepare_worker_cache_read", new=AsyncMock(return_value=None)
+        ) as prepare,
+        patch.object(
+            scheduler, "_build_light_worker_summaries", return_value=snapshot_summaries
+        ),
+    ):
+        snapshot = await scheduler._load_light_worker_summaries(
+            session, fields={"cluster_id": 1, "deleted_at": None}
+        )
+        assert snapshot == snapshot_summaries
+        prepare.assert_awaited_once_with(session, allow_commit=False)
+        session.connection.assert_awaited_once()
+        assert scheduler._LIGHT_WORKER_SUMMARY_CACHE[cache_key][1] == fresh_summaries
 
-        # Fresh session sees both active workers (1 and 3) and caches cleanly.
-        async with factory() as s3:
-            fresh = await scheduler._load_light_worker_summaries(
-                s3, fields={"cluster_id": 1, "deleted_at": None}, extra_conditions=[]
-            )
-            assert sorted(w.id for w in fresh) == [1, 3]
-            assert scheduler._LIGHT_WORKER_SUMMARY_CACHE
-
-        scheduler._invalidate_light_worker_summary_cache_on_commit(None)
-        assert not scheduler._LIGHT_WORKER_SUMMARY_CACHE
-    finally:
-        await server_cache.cache.clear()
-        await engine.dispose()
+        prepare.return_value = 1
+        session.connection.reset_mock()
+        fresh = await scheduler._load_light_worker_summaries(
+            session, fields={"cluster_id": 1, "deleted_at": None}
+        )
+        assert fresh == fresh_summaries
+        session.connection.assert_not_awaited()
 
 
 @pytest.mark.asyncio
-async def test_load_remote_eval_workers_keeps_all_for_local_path_and_caps_hub(tmp_path):
-    scheduler.clear_light_worker_summary_cache()
-    engine, factory = await _wal_sqlite_engine(tmp_path)
-    try:
-        async with factory() as s:
-            s.add(
-                Cluster(
-                    id=1,
-                    name="c1",
-                    provider=ClusterProvider.Docker,
-                    owner_principal_id=10,
-                )
-            )
-            for idx in range(1, 91):
-                s.add(_make_worker(idx))
-            await s.commit()
+async def test_load_remote_eval_workers_keeps_all_for_local_path_and_caps_hub():
+    workers = [_make_worker(i) for i in range(1, 91)]
+    by_id = {w.id: w for w in workers}
+    session = _mock_worker_session()
+    local_model = SimpleNamespace(
+        cluster_id=1,
+        source=SourceEnum.LOCAL_PATH,
+        worker_selector={"role": "decode"},
+        model_source_index=None,
+    )
+    hf_model = SimpleNamespace(
+        cluster_id=1,
+        source=SourceEnum.HUGGING_FACE,
+        worker_selector=None,
+        model_source_index=None,
+    )
 
-        local_model = SimpleNamespace(
-            cluster_id=1,
-            source=SourceEnum.LOCAL_PATH,
-            worker_selector={"role": "decode"},
-            model_source_index=None,
+    async def by_ids(_session, ids, **_kwargs):
+        return [by_id[i] for i in ids]
+
+    with (
+        patch.object(
+            scheduler,
+            "_load_light_worker_summaries",
+            new=AsyncMock(return_value=workers),
+        ),
+        patch.object(Worker, "all_by_ids", new=AsyncMock(side_effect=by_ids)) as load,
+        patch.object(
+            scheduler, "_hydrate_workers_by_ids", new=AsyncMock(side_effect=by_ids)
+        ) as hydrate,
+    ):
+        local_workers = await scheduler._load_remote_eval_workers(session, local_model)
+        assert len(local_workers) == 90
+        assert 80 in {w.id for w in local_workers}
+        load.assert_awaited_once()
+        assert len(load.await_args.args[1]) == 90
+        hydrate.assert_not_awaited()
+
+        hf_workers = await scheduler._load_remote_eval_workers(session, hf_model)
+        assert len(hf_workers) == scheduler._REMOTE_EVAL_WORKER_HYDRATE_LIMIT
+        hydrate.assert_awaited_once()
+        assert (
+            len(hydrate.await_args.args[1])
+            == scheduler._REMOTE_EVAL_WORKER_HYDRATE_LIMIT
         )
-        hf_model = SimpleNamespace(
-            cluster_id=1,
-            source=SourceEnum.HUGGING_FACE,
-            worker_selector=None,
-            model_source_index=None,
+
+        unscoped_model = SimpleNamespace(cluster_id=None, source=SourceEnum.LOCAL_PATH)
+        assert await scheduler._load_remote_eval_workers(session, unscoped_model) == []
+        assert scheduler._utc_timestamp("2025-06-14T10:00:40Z") == datetime(
+            2025, 6, 14, 10, 0, 40, tzinfo=timezone.utc
         )
-        async with factory() as s:
-            # Top-level worker_selector must not drop workers needed by role-level
-            # selector overrides on LOCAL_PATH models.
-            local_workers = await scheduler._load_remote_eval_workers(s, local_model)
-            assert len(local_workers) == 90
-            assert 80 in {w.id for w in local_workers}
-
-            hf_workers = await scheduler._load_remote_eval_workers(s, hf_model)
-            assert len(hf_workers) == scheduler._REMOTE_EVAL_WORKER_HYDRATE_LIMIT
-
-            unscoped_model = SimpleNamespace(
-                cluster_id=None,
-                source=SourceEnum.LOCAL_PATH,
-                worker_selector=None,
-                model_source_index=None,
-            )
-            assert await scheduler._load_remote_eval_workers(s, unscoped_model) == []
-            assert scheduler._utc_timestamp("2025-06-14T10:00:40Z") == datetime(
-                2025, 6, 14, 10, 0, 40, tzinfo=timezone.utc
-            )
-    finally:
-        await server_cache.cache.clear()
-        await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -426,57 +443,64 @@ async def test_backend_framework_filter_memoizes_and_gpu_filter_fast_path():
 
 
 @pytest.mark.asyncio
-async def test_pd_placement_router_ips_and_model_frameworks_exclude_deleted(tmp_path):
-    engine, factory = await _wal_sqlite_engine(tmp_path)
-    try:
-        async with factory() as s:
-            s.add(
-                Cluster(
-                    id=1,
-                    name="c1",
-                    provider=ClusterProvider.Docker,
-                    owner_principal_id=10,
+async def test_pd_placement_router_ips_and_model_frameworks_exclude_deleted():
+    worker = _make_worker(1, gpu_count=2, gpu_type="cuda", vendor="nvidia")
+    deleted = _make_worker(
+        2,
+        gpu_count=8,
+        gpu_type="rocm",
+        vendor="amd",
+        deleted_at=datetime.now(timezone.utc),
+    )
+    session = _mock_worker_session()
+    light_rows = [(worker.id, worker.updated_at)]
+    status_rows = {worker.id: worker.status.model_dump(mode="json")}
+
+    async def exec_query(stmt):
+        # The client boundary returns only rows selected by the SQL predicate.
+        query = str(stmt)
+        assert "workers.cluster_id" in query
+        assert "workers.deleted_at IS NULL" in query
+        assert deleted.deleted_at is not None
+        if "workers.ip" in query:
+            return SimpleNamespace(all=lambda: [(worker.id, worker.ip)])
+        return SimpleNamespace(all=lambda: light_rows)
+
+    session.exec = AsyncMock(side_effect=exec_query)
+    with (
+        patch.object(
+            cluster_load,
+            "resolve_worker_statuses",
+            new=AsyncMock(return_value=status_rows),
+        ),
+        patch.object(
+            pd_placement,
+            "resolve_worker_statuses",
+            new=AsyncMock(return_value=status_rows),
+        ),
+    ):
+        ips = await router_membership.router_worker_ips(session, 1)
+        frameworks = await models_route._cluster_accelerator_frameworks(session, 1)
+        assert set(ips) == {1}
+        assert frameworks == {"cuda"}
+        model_in = ModelCreate(
+            name="pd-span",
+            source=SourceEnum.HUGGING_FACE,
+            huggingface_repo_id="org/m1",
+            cluster_id=1,
+            backend="vLLM",
+            roles=[
+                RoleSpec(
+                    name="prefill",
+                    replicas=1,
+                    backend_parameters=["--tensor-parallel-size=4"],
                 )
-            )
-            s.add(_make_worker(1, gpu_count=2, gpu_type="cuda", vendor="nvidia"))
-            s.add(
-                _make_worker(
-                    2,
-                    gpu_count=8,
-                    gpu_type="rocm",
-                    vendor="amd",
-                    deleted_at=datetime.now(timezone.utc),
-                )
-            )
-            await s.commit()
-
-        async with factory() as s:
-            ips = await router_membership.router_worker_ips(s, 1)
-            assert set(ips.keys()) == {1}
-
-            frameworks = await models_route._cluster_accelerator_frameworks(s, 1)
-            assert frameworks == {"cuda"}
-
-            model_in = ModelCreate(
-                name="pd-span",
-                source=SourceEnum.HUGGING_FACE,
-                huggingface_repo_id="org/m1",
-                cluster_id=1,
-                backend="vLLM",
-                roles=[
-                    RoleSpec(
-                        name="prefill",
-                        replicas=1,
-                        backend_parameters=["--tensor-parallel-size=4"],
-                    )
-                ],
-            )
-            spanning, widest = await pd_placement.roles_that_must_span(s, model_in, 1)
-            # Deleted 8-GPU worker must be excluded, so widest is 2 and width-4 role spans.
-            assert widest == 2
-            assert spanning == [("prefill", 4)]
-    finally:
-        await engine.dispose()
+            ],
+        )
+        spanning, widest = await pd_placement.roles_that_must_span(session, model_in, 1)
+        assert widest == 2
+        assert spanning == [("prefill", 4)]
+        assert session.exec.await_count == 3
 
 
 @pytest.mark.asyncio
@@ -1126,44 +1150,25 @@ async def test_unscoped_sample_accepts_fixed_multi_gpu_and_cpu_only_best_tiers()
 
 
 @pytest.mark.asyncio
-async def test_hydrate_workers_by_ids_skips_cache_write_under_open_snapshot(tmp_path):
-    engine, factory = await _wal_sqlite_engine(tmp_path)
-    try:
-        async with factory() as s:
-            s.add(
-                Cluster(
-                    id=1,
-                    name="c1",
-                    provider=ClusterProvider.Docker,
-                    owner_principal_id=10,
-                )
-            )
-            s.add(_make_worker(1))
-            await s.commit()
-
-        # Open a snapshot transaction on s1 before s2 enables maintenance on worker 1.
-        async with factory() as s1:
-            await s1.get(Cluster, 1)
-            async with factory() as s2:
-                w = await s2.get(Worker, 1)
-                w.maintenance = Maintenance(enabled=True, message="draining")
-                await s2.commit()
-            cluster_load._invalidate_cluster_load_on_worker_event(
-                SimpleNamespace(data=SimpleNamespace(cluster_id=1))
-            )
-
-            hydrated = await scheduler._hydrate_workers_by_ids(s1, [1])
-            assert len(hydrated) == 1
-            assert (
-                hydrated[0].maintenance is None or not hydrated[0].maintenance.enabled
-            )
-            # Stale row from the open snapshot must not be written into
-            # WorkerService.get_by_id cache.
-            cached = server_cache.get_cache_by_key_sync(WorkerService.get_by_id, 1)
-            assert cached is None
-    finally:
-        await server_cache.cache.clear()
-        await engine.dispose()
+async def test_hydrate_workers_by_ids_skips_cache_write_under_open_snapshot():
+    snapshot = _make_worker(1)
+    session = _mock_worker_session(in_transaction=True)
+    with (
+        patch.object(Worker, "all_by_ids", new=AsyncMock(return_value=[snapshot])),
+        patch.object(server_cache, "is_distributed_cache_enabled", return_value=False),
+        patch.object(server_cache, "set_cache_by_key_sync") as write_cache,
+        patch.object(cluster_load, "record_worker_status_snapshot") as write_snapshot,
+        patch("gpustack.server.services.get_worker_commit_gen", return_value=0),
+        patch(
+            "gpustack.server.worker_status_buffer._detach_worker_for_cache"
+        ) as detach,
+    ):
+        hydrated = await scheduler._hydrate_workers_by_ids(session, [1])
+        assert hydrated == [snapshot]
+        assert snapshot.maintenance is None or not snapshot.maintenance.enabled
+        write_cache.assert_not_called()
+        write_snapshot.assert_not_called()
+        detach.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -1303,10 +1308,8 @@ async def test_ready_worker_fallback_when_overflow_has_better_strategy_rank():
     assert inner_spread_batches == [128, 200]
     assert 152 in {c.worker.id for c in inner_cands}
 
-    # Scenario 2 (BINPACK): 130 full workers (1..130) + 1 half-full worker (250) +
-    # 1 idle READY worker (300). Only 250 and 300 have free room; sample contains
-    # 300 + 127 full workers. Both outer and inner paths must fall back and include
-    # half-full worker 250 instead of settling for idle READY worker 300.
+    # BINPACK evaluates the full fleet because allocation totals cannot bound
+    # the score of a worker with a different allocatable capacity.
     binpack_model = Model(
         id=2,
         name="bp-model",
@@ -1349,6 +1352,23 @@ async def test_ready_worker_fallback_when_overflow_has_better_strategy_rank():
         ready_file_worker_ids={300},
     )
     assert 300 in bp_sampled_ids and 250 in bp_overflow_ids
+
+    assert not scheduler._can_presample_scheduling_workers(
+        binpack_model, mi, [w.id for w in bp_workers], None
+    )
+    assert not scheduler._sample_candidates_acceptable(
+        binpack_model,
+        bp_instances,
+        [
+            ModelInstanceScheduleCandidate(
+                worker=bp_workers[0],
+                gpu_indexes=[0],
+                computed_resource_claim=ComputedResourceClaim(),
+            )
+        ],
+        [300],
+        expected_gpu_count=1,
+    )
 
     bp_by_id = {w.id: w for w in bp_workers}
     bp_outer_seen = []
@@ -1442,7 +1462,7 @@ async def test_ready_worker_fallback_when_overflow_has_better_strategy_rank():
             backend_family="vLLM",
             retiring_by_worker=None,
         )
-    assert bp_inner_batches == [128, 132]
+    assert bp_inner_batches == [132]
     assert 250 in {c.worker.id for c in bp_inner_cands}
 
     # Idle READY worker with higher worker ID (200) must NOT trigger fallback
