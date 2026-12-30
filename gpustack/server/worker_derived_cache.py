@@ -94,7 +94,9 @@ def worker_cache_must_retain(session: Any, *, allow_commit: bool) -> bool:
         return False
     sync_session = getattr(session, "sync_session", session)
     return bool(
-        session.new or session.dirty or session.deleted
+        session.new
+        or session.dirty
+        or session.deleted
         or (
             session.in_transaction()
             and (

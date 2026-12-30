@@ -1858,7 +1858,9 @@ async def test_light_worker_summary_cache_respects_wal_snapshot_and_invalidation
 
 
 @pytest.mark.asyncio
-async def test_hydrate_workers_by_ids_skips_cache_write_under_open_snapshot_real_wal(tmp_path):
+async def test_hydrate_workers_by_ids_skips_cache_write_under_open_snapshot_real_wal(
+    tmp_path,
+):
     engine, factory = await _wal_sqlite_engine(tmp_path)
     try:
         async with factory() as s:

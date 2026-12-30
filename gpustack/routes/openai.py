@@ -38,7 +38,6 @@ from gpustack.schemas.audio import (
 )
 from gpustack.schemas.images import IMAGE_GENERATION_ENDPOINTS, ImageRequestParams
 from gpustack.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
 from gpustack.schemas.videos import VIDEO_SYNC_ENDPOINTS, VideoRequestParams
 from gpustack.schemas.models import Model, servable_instances
 from gpustack.server.cache import delete_cache_by_key

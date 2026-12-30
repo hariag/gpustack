@@ -329,9 +329,17 @@ async def get_cluster_topology(session: SessionDep, ctx: TenantContextDep, id: i
                 if retained_session is not None
                 else await _view_public_json(cluster_topology, workers, gather_refs)
             )
-            return (cluster_updated_at, payload), capacity_complete and retained_session is None
+            return (
+                cluster_updated_at,
+                payload,
+            ), capacity_complete and retained_session is None
         body = (
-            await _view_public(cluster_topology, workers, gather_refs, retained_session=retained_session)
+            await _view_public(
+                cluster_topology,
+                workers,
+                gather_refs,
+                retained_session=retained_session,
+            )
             if retained_session is not None
             else await _view_public(cluster_topology, workers, gather_refs)
         )

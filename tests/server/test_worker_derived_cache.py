@@ -164,25 +164,37 @@ async def test_retained_transaction_does_not_wait_or_touch_shared_entries(
         async with factory() as session:
             await session.exec(select(Cluster))
             assert session.in_transaction()
+
             async def loader():
                 await session.exec(select(Cluster))
                 return "private", True
-            with patch(
-                "gpustack.server.worker_derived_cache.session_dialect_name",
-                return_value=fake_dialect,
-            ), patch.object(session, "commit", wraps=session.commit) as commit:
+
+            with (
+                patch(
+                    "gpustack.server.worker_derived_cache.session_dialect_name",
+                    return_value=fake_dialect,
+                ),
+                patch.object(session, "commit", wraps=session.commit) as commit,
+            ):
                 async with cache.lock(1):
-                    result = await asyncio.wait_for(cache.get_or_load(
-                        session, 1, loader, allow_commit=False
-                    ), timeout=1)
+                    result = await asyncio.wait_for(
+                        cache.get_or_load(session, 1, loader, allow_commit=False),
+                        timeout=1,
+                    )
                     assert result == "private"
                     assert 1 not in cache.entries
                     cache.set(1, "shared")
-                    result = await asyncio.wait_for(cache.get_or_load(
-                        session, 1,
-                        lambda: asyncio.sleep(0, result=("private-uncacheable", False)),
-                        allow_commit=False,
-                    ), timeout=1)
+                    result = await asyncio.wait_for(
+                        cache.get_or_load(
+                            session,
+                            1,
+                            lambda: asyncio.sleep(
+                                0, result=("private-uncacheable", False)
+                            ),
+                            allow_commit=False,
+                        ),
+                        timeout=1,
+                    )
                     assert result == "private-uncacheable"
                     assert cache.get(1) == "shared"
                 assert session.in_transaction()
@@ -200,11 +212,15 @@ async def test_retained_dirty_session_never_commits_or_publishes(tmp_path):
             session.add(Cluster(name="pending"))
             with patch.object(session, "commit", wraps=session.commit) as commit:
                 async with cache.lock(1):
-                    result = await asyncio.wait_for(cache.get_or_load(
-                        session, 1,
-                        lambda: asyncio.sleep(0, result=("private", True)),
-                        allow_commit=True,
-                    ), timeout=1)
+                    result = await asyncio.wait_for(
+                        cache.get_or_load(
+                            session,
+                            1,
+                            lambda: asyncio.sleep(0, result=("private", True)),
+                            allow_commit=True,
+                        ),
+                        timeout=1,
+                    )
                     assert result == "private"
                     assert 1 not in cache.entries
                 assert session.new
