@@ -478,6 +478,53 @@ def test_vllm_rust_frontend_skips_auto_engine_tracing(
         )
 
 
+@pytest.mark.parametrize(
+    "version,rust,auto",
+    [
+        ("1.0.0", "1", False),
+        ("1.0.0", "true", False),
+        ("1.0.0", "YES", False),
+        ("1.0.0", "y", False),
+        ("1.0.0", "on", False),
+        ("1.0.0", "0", True),
+        ("0.5.23", "1", True),
+    ],
+)
+def test_sglang_rust_frontend_skips_auto_engine_tracing(tmp_path, version, rust, auto):
+    launch, _ = _capture_observable_engine_launch(
+        tmp_path,
+        "sglang",
+        version_override=version,
+        model_env={"SGLANG_RUST_SERVER": rust},
+        local_trace_proxy=True,
+    )
+    args = launch["command_args"]
+    assert "--log-requests" in args
+    assert launch["env"]["SGLANG_LOG_REQUEST_HEADERS"] == "x-request-id"
+    assert ("--enable-trace" in args) is auto
+    assert ("--otlp-traces-endpoint" in args) is auto
+    for key in (
+        "SGLANG_TRACE_LEVEL",
+        "OTEL_SERVICE_NAME",
+        "OTEL_RESOURCE_ATTRIBUTES",
+        "OTEL_EXPORTER_OTLP_TRACES_HEADERS",
+    ):
+        assert (key in launch["env"]) is auto
+
+
+def test_sglang_rust_frontend_preserves_explicit_tracing(tmp_path):
+    parameters = ["--enable-trace", "--otlp-traces-endpoint=custom:4317"]
+    launch, injected = _capture_observable_engine_launch(
+        tmp_path,
+        "sglang",
+        version_override="1.0.0",
+        model_env={"SGLANG_RUST_SERVER": "1"},
+        parameters=parameters,
+    )
+    assert all(launch["command_args"].count(arg) == 1 for arg in parameters)
+    assert not any("--otlp-traces-endpoint" in item for item in injected)
+
+
 def test_vllm_rust_frontend_preserves_explicit_otlp_traces_endpoint(tmp_path, caplog):
     parameters = ["--otlp-traces-endpoint=custom:4317"]
     with caplog.at_level(logging.INFO, logger="gpustack.worker.backends.vllm"):
@@ -3485,7 +3532,12 @@ def test_sglang_short_alias_prevents_conflicting_auto_parallelism_arguments(alia
         (["--enable-cfg-parallel"], [], []),
         ([], ["--num-gpus=2", "--ulysses-degree=2"], []),
         ([], ["--tp-size=2"], []),
-        (["sglang", "serve", "--model-path", "/models/flux"], [], ["--tp-size", "2"]),
+        ([], [], ["--num-gpus", "2"]),
+        (
+            ["sglang", "serve", "--model-path", "/models/flux"],
+            [],
+            ["--num-gpus", "2"],
+        ),
     ],
 )
 def test_sglang_diffusion_auto_parallelism_respects_declared_layout(
@@ -3505,21 +3557,23 @@ def test_sglang_diffusion_auto_parallelism_respects_declared_layout(
 
 
 @pytest.mark.parametrize(
-    "entrypoint,run_command,backend_parameters,expect_tp",
+    "entrypoint,run_command,backend_parameters,expect_num_gpus",
     [
         (["sglang", "serve", "--num-gpus=2", "--ulysses-degree=2"], None, [], False),
         (
             ["sglang", "serve"],
             "--model-path {{model_path}} --num-gpus=2 --ulysses-degree=2",
             [],
-            False,
+            True,
         ),
-        (["sglang", "serve"], None, ["--num-gpus=2", "--ulysses-degree=2"], False),
+        (["sglang", "serve"], None, ["--num-gpus=2", "--ulysses-degree=2"], True),
+        # Nothing declared: the device count is injected and the parallel width
+        # is left alone, so the engine starts (#7803).
         (["sglang", "serve"], None, [], True),
     ],
 )
 def test_sglang_build_command_args_for_diffusion_respects_declared_layout(
-    entrypoint, run_command, backend_parameters, expect_tp
+    entrypoint, run_command, backend_parameters, expect_num_gpus
 ):
     backend = SGLangServer.__new__(SGLangServer)
     backend.inference_backend = types.SimpleNamespace(
@@ -3553,10 +3607,10 @@ def test_sglang_build_command_args_for_diffusion_respects_declared_layout(
     if run_command is not None:
         assert "--num-gpus=2" in arguments
         assert "--ulysses-degree=2" in arguments
-    if expect_tp:
-        assert "--tp-size" in arguments
-    else:
-        assert "--tp-size" not in arguments
+    assert any(argument.startswith("--num-gpus") for argument in arguments) is (
+        expect_num_gpus
+    )
+    assert not any(argument.startswith("--tp-size") for argument in arguments)
 
 
 def test_vox_box_command_args_return_injected_parameters():
