@@ -62,6 +62,7 @@ from gpustack.utils.sglang_port_layout import (
     SGLangPortLayout,
     cp_uses_attention_tcp,
     sglang_port_layout_for_instance,
+    uses_sglang_rust_server,
 )
 from gpustack.utils.version import version_in_range
 from gpustack.utils.model_config import get_hf_text_config
@@ -883,6 +884,15 @@ class SGLangServer(InferenceServer):
             and options.isdisjoint(("--enable-trace", "--otlp-traces-endpoint"))
             and allows_managed_engine_tracing(env)
         ):
+            if is_native_sglang_version(engine_version) and uses_sglang_rust_server(
+                self._model, env
+            ):
+                logger.info(
+                    "Skipping automatic engine tracing for instance %s because "
+                    "SGLANG_RUST_SERVER does not support --enable-trace",
+                    self._model_instance.name,
+                )
+                return arguments
             # Keep the major stages while omitting per-step decode spans.
             env.setdefault("SGLANG_TRACE_LEVEL", "1")
             self._set_engine_trace_headers(env)
@@ -1225,7 +1235,11 @@ def get_auto_parallelism_arguments(
         if has_sglang_diffusion_parallelism(launch_args or (), backend_parameters):
             return []
         gpu_count = len(model_instance.gpu_indexes or [])
-        return ["--tp-size", str(gpu_count)] if gpu_count > 1 else []
+        # A diffusion launch takes its device count from ``--num-gpus``; the
+        # engine raises ``num_gpus`` to the parallel width only for text
+        # models, so a command carrying ``--tp-size`` alone fails to start
+        # (sgl-project/sglang#18863). ``--tp-size`` is left to the command.
+        return ["--num-gpus", str(gpu_count)] if gpu_count > 1 else []
 
     arguments = []
 
