@@ -3,6 +3,7 @@
 import asyncio
 import json
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
@@ -559,7 +560,13 @@ async def _load_overview_worker_stats(
     if cached is not None and (now - cached[0]) < _overview_stats_ttl(cached[1]):
         return cached[1]
 
-    async with _overview_stats_lock(owner_id):
+    # Release renewable snapshots before waiting. A caller retaining a
+    # transaction must read without single-flight to avoid pinning the pool
+    # while the lock holder needs another checkout.
+    captured_version = await prepare_worker_cache_read(session, allow_commit=True)
+    has_transaction = isinstance(session, AsyncSession) and session.in_transaction()
+    fill_guard = nullcontext() if has_transaction else _overview_stats_lock(owner_id)
+    async with fill_guard:
         now = time.monotonic()
         cached = _OVERVIEW_WORKER_STATS_TTL_CACHE.get(owner_id)
         if cached is not None and (now - cached[0]) < _overview_stats_ttl(cached[1]):
@@ -574,7 +581,8 @@ async def _load_overview_worker_stats(
         ).where(Worker.deleted_at.is_(None))
         if owner_id is not None:
             stmt = stmt.where(Worker.owner_principal_id == owner_id)
-        captured_version = await prepare_worker_cache_read(session, allow_commit=True)
+        if captured_version is not None and not has_transaction:
+            captured_version = worker_cache_version()
         res = await session.exec(stmt.execution_options(autoflush=False))
         light_rows = list(res.all()) if res is not None else []
         statuses_by_id = await resolve_worker_statuses(

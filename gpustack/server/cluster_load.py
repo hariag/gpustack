@@ -71,6 +71,11 @@ async def prepare_worker_cache_read(
       objects are loaded in ``identity_map``), then capture the version. Callers
       that cannot end their transaction (``allow_commit=False``, e.g.
       ``cluster_vendors``) read on ``session`` and skip caching.
+
+    Ending the transaction returns the connection to the pool, so a caller that
+    fills the cache under a singleflight lock must also call this before waiting
+    on the lock. Otherwise the waiters can hold every pooled connection while the
+    lock holder waits to check one out again.
     """
     if not isinstance(session, AsyncSession):
         return None
