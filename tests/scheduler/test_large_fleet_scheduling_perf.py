@@ -472,12 +472,12 @@ async def test_pd_placement_router_ips_and_model_frameworks_exclude_deleted():
             cluster_load,
             "resolve_worker_statuses",
             new=AsyncMock(return_value=status_rows),
-        ),
+        ) as framework_status,
         patch.object(
             pd_placement,
             "resolve_worker_statuses",
             new=AsyncMock(return_value=status_rows),
-        ),
+        ) as placement_status,
     ):
         ips = await router_membership.router_worker_ips(session, 1)
         frameworks = await models_route._cluster_accelerator_frameworks(session, 1)
@@ -500,6 +500,12 @@ async def test_pd_placement_router_ips_and_model_frameworks_exclude_deleted():
         spanning, widest = await pd_placement.roles_that_must_span(session, model_in, 1)
         assert widest == 2
         assert spanning == [("prefill", 4)]
+        framework_status.assert_awaited_once_with(
+            session, light_rows, respect_transaction_snapshot=True
+        )
+        placement_status.assert_awaited_once_with(
+            session, light_rows, respect_transaction_snapshot=True
+        )
         assert session.exec.await_count == 3
 
 
@@ -1284,6 +1290,111 @@ async def test_topology_cache_respects_transaction_eligibility(transaction_kind)
             session.exec.assert_awaited_once()
             fast_cache.assert_not_called()
             distributed_cache.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_spread_sample_gate_requires_maximum_placement_score():
+    model = SimpleNamespace(id=1, placement_strategy=PlacementStrategyEnum.SPREAD)
+    workers = [_make_worker(i, gpu_count=8) for i in range(1, 130)]
+    instances = [
+        SimpleNamespace(
+            worker_id=i,
+            model_id=2,
+            gpu_indexes=list(range(8)),
+            distributed_servers=None,
+        )
+        for i in range(1, 129)
+    ] + [
+        SimpleNamespace(
+            worker_id=129, model_id=2, gpu_indexes=[idx], distributed_servers=None
+        )
+        for idx in (0, 1)
+    ]
+    candidates = [
+        ModelInstanceScheduleCandidate(
+            worker=w, gpu_indexes=[7], computed_resource_claim=ComputedResourceClaim()
+        )
+        for w in workers
+    ]
+    scorer = scheduler.PlacementScorer(
+        model, instances, resource_view=scheduler.ResourceView(instances), max_score=100
+    )
+    full = await scorer.score_spread(candidates)
+    assert full[-1].score > full[0].score
+    assert not scheduler._sample_candidates_acceptable(
+        model, instances, full[:128], [129], expected_gpu_count=1
+    )
+    # An entirely idle worker reaches the placement score ceiling even when
+    # compared against workers outside the sample.
+    assert scheduler._sample_candidates_acceptable(
+        model, [], candidates[:1], [129], expected_gpu_count=1
+    )
+
+
+@pytest.mark.parametrize(
+    "ready_ids,overflow_ids,expected",
+    [
+        (None, [129], False),
+        ({129}, [129], False),
+        ({1, 129}, [129], False),
+        ({1}, [129], True),
+        (set(), [129], True),
+    ],
+)
+def test_sample_locality_bound(ready_ids, overflow_ids, expected):
+    assert scheduler._sample_locality_safe(ready_ids, overflow_ids) is expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cache_kind", ["worker", "status"])
+@pytest.mark.parametrize("transaction_kind", ["retained", "dirty", "clean"])
+async def test_validation_status_cache_respects_transaction_eligibility(
+    cache_kind, transaction_kind
+):
+    timestamp = datetime.now(timezone.utc)
+    snapshot = _make_worker(1)
+    snapshot.updated_at = timestamp
+    cached = snapshot.model_copy(deep=True)
+    cached.updated_at = timestamp + timedelta(seconds=1)
+    cached.status.topology_facts = {"rack": "new"}
+    raw_status = '{"gpu_devices":[],"topology_facts":{"rack":"old"}}'
+    session = _mock_worker_session(in_transaction=transaction_kind == "retained")
+    if transaction_kind == "dirty":
+        session.dirty = [snapshot]
+    session.exec = AsyncMock(
+        return_value=SimpleNamespace(all=lambda: [(1, raw_status)])
+    )
+    with (
+        patch.object(
+            server_cache,
+            "fast_memory_cache_dict_and_affixes",
+            return_value=(
+                ({"worker:1": cached}, "worker:", "")
+                if cache_kind == "worker"
+                else ({}, "worker:", "")
+            ),
+        ) as fast_cache,
+        patch.object(
+            cluster_load,
+            "get_worker_status_snapshot",
+            return_value=(
+                (cached.updated_at, cached.status) if cache_kind == "status" else None
+            ),
+        ) as status_cache,
+        patch.object(cluster_load, "record_worker_status_snapshot") as write_snapshot,
+    ):
+        statuses = await cluster_load.resolve_worker_statuses(
+            session, [(1, timestamp)], respect_transaction_snapshot=True
+        )
+        if transaction_kind == "clean":
+            assert statuses == {1: cached.status}
+            session.exec.assert_not_awaited()
+        else:
+            assert statuses == {1: raw_status}
+            session.exec.assert_awaited_once()
+            fast_cache.assert_not_called()
+            status_cache.assert_not_called()
+            write_snapshot.assert_not_called()
 
 
 @pytest.mark.asyncio

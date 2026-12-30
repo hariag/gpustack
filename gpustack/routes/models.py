@@ -2128,7 +2128,9 @@ async def _cluster_accelerator_frameworks(
             .execution_options(autoflush=False)
         )
         light_rows = res.all() if res is not None else []
-        statuses_by_id = await resolve_worker_statuses(session, light_rows)
+        statuses_by_id = await resolve_worker_statuses(
+            session, light_rows, respect_transaction_snapshot=True
+        )
         raw_statuses = [statuses_by_id.get(row[0]) for row in light_rows]
         if len(raw_statuses) > 100:
             return await asyncio.to_thread(

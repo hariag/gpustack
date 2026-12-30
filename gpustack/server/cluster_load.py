@@ -373,6 +373,8 @@ def has_warm_worker_cache() -> bool:
 async def resolve_worker_statuses(
     session: AsyncSession,
     id_and_updated_at: Sequence[Tuple[Optional[int], Optional[datetime]]],
+    *,
+    respect_transaction_snapshot: bool = False,
 ) -> Dict[int, Any]:
     """Resolve worker statuses from warm ``WorkerService.get_by_id`` or
     immutable status-snapshot cache entries whose ``updated_at`` matches the
@@ -381,6 +383,8 @@ async def resolve_worker_statuses(
 
     Callers supply IDs already filtered by their own SQL tenant/cluster/state
     predicates, so visibility and freshness remain authoritative against the DB.
+    Validation callers can require transaction-local status when their session
+    cannot safely read or populate shared caches.
     """
     from gpustack.server.cache import fast_memory_cache_dict_and_affixes
     from gpustack.server.services import WorkerService
@@ -390,14 +394,24 @@ async def resolve_worker_statuses(
     miss_db_ts: Dict[int, Optional[datetime]] = {}
     seen_misses: set[int] = set()
     get_by_id = WorkerService.get_by_id
-    fast_dict, key_prefix, key_suffix = fast_memory_cache_dict_and_affixes(get_by_id)
+    cache_version = (
+        await prepare_worker_cache_read(session, allow_commit=False)
+        if respect_transaction_snapshot
+        else None
+    )
+    cache_read_allowed = not respect_transaction_snapshot or cache_version is not None
+    fast_dict, key_prefix, key_suffix = (
+        fast_memory_cache_dict_and_affixes(get_by_id)
+        if cache_read_allowed
+        else (None, "", "")
+    )
 
     for worker_id, db_updated_at in id_and_updated_at:
         if worker_id is None:
             continue
         if worker_id in statuses or worker_id in seen_misses:
             continue
-        if db_updated_at is None:
+        if not cache_read_allowed or db_updated_at is None:
             cached = None
         elif fast_dict is not None:
             cached = fast_dict.get(f"{key_prefix}{worker_id}{key_suffix}")
@@ -414,7 +428,7 @@ async def resolve_worker_statuses(
 
         snap = (
             get_worker_status_snapshot(worker_id, db_updated_at)
-            if db_updated_at is not None
+            if cache_read_allowed and db_updated_at is not None
             else None
         )
         if snap is not None:
@@ -436,7 +450,13 @@ async def resolve_worker_statuses(
             for wid, raw_status in rows:
                 if wid is not None:
                     statuses[wid] = raw_status
-                    record_worker_status_snapshot(wid, miss_db_ts.get(wid), raw_status)
+                    if cache_read_allowed and (
+                        not respect_transaction_snapshot
+                        or worker_cache_version() == cache_version
+                    ):
+                        record_worker_status_snapshot(
+                            wid, miss_db_ts.get(wid), raw_status
+                        )
 
     return statuses
 

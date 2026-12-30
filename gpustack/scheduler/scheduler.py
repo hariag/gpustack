@@ -1611,8 +1611,8 @@ def _is_best_tier_candidate(
 
 async def _load_ready_model_file_worker_ids(
     session: AsyncSession, model: Union[Model, ModelSpec]
-) -> Set[int]:
-    """Return worker IDs holding READY main or draft model files for locality."""
+) -> Optional[Set[int]]:
+    """Return READY file workers, or None when locality cannot be determined."""
     if envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE <= 0:
         return set()
     try:
@@ -1623,7 +1623,7 @@ async def _load_ready_model_file_worker_ids(
         return ready_ids
     except Exception as exc:
         logger.debug("Failed to load ready model file workers for sampling: %s", exc)
-        return set()
+        return None
 
 
 def _add_claim_allocation(
@@ -1757,25 +1757,29 @@ def _sample_matches_best_strategy_rank(
     candidate_worker_ids: Sequence[int],
     overflow_worker_ids: Sequence[int],
 ) -> bool:
-    """Return True if at least one selected candidate matches or beats the best
-    placement-strategy rank outside the sample (ignoring worker ID tie-breakers).
-    """
+    """Accept only an upper-bound placement score when workers are omitted."""
     if not overflow_worker_ids:
         return True
-    if not candidate_worker_ids:
+    if not candidate_worker_ids or _requires_full_fleet_scoring(model):
         return False
-    if _requires_full_fleet_scoring(model):
-        return False
-    current_counts, total_counts, _, _, _ = _worker_placement_stats(
-        model, model_instances
+
+    # SPREAD counts each assigned GPU as well as CPU-only assignments and
+    # normalizes totals across candidates. An entirely idle worker is the
+    # only bound we can establish without knowing the omitted GPU placements:
+    # both its worker and per-GPU scores attain the maximum.
+    occupied_worker_ids = {
+        wid for instance in model_instances for wid in member_worker_ids(instance)
+    }
+    return any(wid not in occupied_worker_ids for wid in candidate_worker_ids)
+
+
+def _sample_locality_safe(
+    ready_file_worker_ids: Optional[Set[int]], overflow_worker_ids: Sequence[int]
+) -> bool:
+    """Omitted workers cannot improve locality if none holds READY model files."""
+    return ready_file_worker_ids is not None and not ready_file_worker_ids.intersection(
+        overflow_worker_ids
     )
-
-    def _strategy_rank(wid: int) -> Tuple[int, ...]:
-        return (current_counts.get(wid, 0), total_counts.get(wid, 0))
-
-    best_candidate_rank = min(_strategy_rank(wid) for wid in candidate_worker_ids)
-    best_overflow_rank = min(_strategy_rank(wid) for wid in overflow_worker_ids)
-    return best_candidate_rank <= best_overflow_rank
 
 
 def _sample_candidates_acceptable(
@@ -2161,11 +2165,14 @@ async def _load_scheduling_workers(
             model_instances,
             ready_file_worker_ids=ready_file_worker_ids,
         )
-        eligible_set = set(eligible_ids)
-        cohort_extra_ids = [wid for wid in hydrate_ids if wid not in eligible_set]
-        initial_hydrate_ids = list(dict.fromkeys([*sampled_ids, *cohort_extra_ids]))
-        initial_set = set(initial_hydrate_ids)
-        remaining_hydrate_ids = [wid for wid in overflow_ids if wid not in initial_set]
+        if _sample_locality_safe(ready_file_worker_ids, overflow_ids):
+            eligible_set = set(eligible_ids)
+            cohort_extra_ids = [wid for wid in hydrate_ids if wid not in eligible_set]
+            initial_hydrate_ids = list(dict.fromkeys([*sampled_ids, *cohort_extra_ids]))
+            initial_set = set(initial_hydrate_ids)
+            remaining_hydrate_ids = [
+                wid for wid in overflow_ids if wid not in initial_set
+            ]
 
     workers = await _hydrate_workers_by_ids(
         session, initial_hydrate_ids, light_by_id=light_by_id
@@ -4386,13 +4393,15 @@ async def _select_candidates_for_fleet(
             ),
             ready_file_worker_ids=ready_file_worker_ids,
         )
-        if overflow_workers:
+        overflow_ids = [
+            w.id for w in overflow_workers if getattr(w, "id", None) is not None
+        ]
+        if overflow_workers and _sample_locality_safe(
+            ready_file_worker_ids, overflow_ids
+        ):
             expected_gpus = _expected_best_tier_gpu_count(
                 model, backend_family=backend_family, cpu_only=cpu_only
             )
-            overflow_ids = [
-                w.id for w in overflow_workers if getattr(w, "id", None) is not None
-            ]
             sample_messages: List[str] = []
             candidates = await _run_pass(sampled_workers, sample_messages)
             if candidates is None or _sample_candidates_acceptable(
