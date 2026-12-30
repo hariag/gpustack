@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import nullcontext
 from dataclasses import dataclass
 import json
 import logging
@@ -615,8 +616,9 @@ async def _load_worker_gpu_inventory(
     # End any prior read transaction on all dialects before waiting on the
     # singleflight lock so concurrent cold-cache bursts do not hold pooled DB
     # connections while queued.
-    await release_clean_read_transaction(session)
-    async with _worker_gpu_inventory_lock(cache_key):
+    released = await release_clean_read_transaction(session)
+    fill_guard = _worker_gpu_inventory_lock(cache_key) if released else nullcontext()
+    async with fill_guard:
         now = time.monotonic()
         cached = _WORKER_GPU_INVENTORY_TTL_CACHE.get(cache_key)
         if cached is not None and (now - cached[0]) < cached[2]:

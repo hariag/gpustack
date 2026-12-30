@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import time
+from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import (
     Annotated,
@@ -785,8 +786,13 @@ async def _load_gpu_entries_for_scope(
     if cached is not None and (now - cached[0]) < _GPU_DEVICES_LIST_CACHE_TTL_SECONDS:
         return cached[1], cached[2]
 
-    await release_clean_read_transaction(session)
-    async with _get_or_create_lock(_GPU_DEVICES_LIST_LOCKS, cache_key, 64):
+    released = await release_clean_read_transaction(session)
+    fill_guard = (
+        _get_or_create_lock(_GPU_DEVICES_LIST_LOCKS, cache_key, 64)
+        if released
+        else nullcontext()
+    )
+    async with fill_guard:
         now = time.monotonic()
         cached = _GPU_DEVICES_LIST_TTL_CACHE.get(cache_key)
         if (
@@ -1073,8 +1079,13 @@ async def get_gpu_label_options(
         ):
             return cached[1]
 
-        await release_clean_read_transaction(session)
-        async with _get_or_create_lock(_GPU_LABEL_OPTIONS_LOCKS, cache_key, 64):
+        released = await release_clean_read_transaction(session)
+        fill_guard = (
+            _get_or_create_lock(_GPU_LABEL_OPTIONS_LOCKS, cache_key, 64)
+            if released
+            else nullcontext()
+        )
+        async with fill_guard:
             now = time.monotonic()
             cached = _GPU_LABEL_OPTIONS_TTL_CACHE.get(cache_key)
             if (

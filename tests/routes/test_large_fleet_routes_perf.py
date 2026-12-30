@@ -895,3 +895,105 @@ async def test_cluster_topology_does_not_cache_degraded_capacity_error(
     finally:
         cluster_topology._invalidate_topology_view_cache()
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retained", [False, True])
+@pytest.mark.parametrize("projection", ["gpu", "labels", "inventory", "recipe"])
+async def test_cache_fill_retained_transaction_never_waits_for_checkout(
+    tmp_path, monkeypatch, retained, projection
+):
+    """A lock holder must not wait for a connection held by a lock waiter."""
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{tmp_path / 'retained_pool.db'}",
+        poolclass=AsyncAdaptedQueuePool,
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout=1.5,
+    )
+    ctx = _org_ctx(10)
+    gpu_devices.invalidate_gpu_devices_list_cache()
+    inference_backend.invalidate_worker_gpu_inventory_cache()
+    recipe_service.invalidate_recipe_hardware_cache()
+    monkeypatch.setattr(gpu_devices, "_GPU_DEVICES_LIST_CACHE_THRESHOLD", 0)
+    monkeypatch.setattr(inference_backend, "_WORKER_GPU_INVENTORY_CACHE_THRESHOLD", 0)
+    monkeypatch.setattr(recipe_service, "_RECIPE_SUMMARY_CACHE_MIN_WORKERS", 0)
+    leader_ready = asyncio.Event()
+    contender_ready = asyncio.Event()
+
+    async def load(session):
+        if projection == "gpu":
+            entries, _ = await gpu_devices._load_gpu_entries_for_scope(
+                session,
+                ctx=ctx,
+                cluster_id=1,
+                cache_key=gpu_devices._gpu_devices_cache_key(ctx, 1),
+            )
+            return len(entries)
+        if projection == "labels":
+            result = await gpu_devices.get_gpu_label_options(ctx, session, 1)
+            return len(result)
+        if projection == "inventory":
+            inventory = await inference_backend._load_worker_gpu_inventory(
+                session, {"deleted_at": None}, (), ("all",)
+            )
+            return len(inventory.gpu_types)
+        summary = await recipe_service.load_cluster_hardware_summary(session, 1)
+        return sum(count for _, count in summary.worker_profiles)
+
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(
+                SQLModel.metadata.create_all,
+                tables=[Cluster.__table__, Worker.__table__],
+            )
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            session.add(
+                Cluster(
+                    id=1,
+                    name="c1",
+                    provider=ClusterProvider.Docker,
+                    owner_principal_id=10,
+                )
+            )
+            session.add(
+                _make_worker(
+                    1,
+                    gpu_count=1,
+                    gpu_configs={
+                        "uuid:GPU-0001-0": GPUDeviceConfig(
+                            labels={"tier": "a"}
+                        ).model_dump()
+                    },
+                )
+            )
+            await session.commit()
+
+        async def leader():
+            async with AsyncSession(engine, expire_on_commit=False) as session:
+                await session.get(Cluster, 1)
+                original_exec = session.exec
+
+                async def paused_exec(*args, **kwargs):
+                    leader_ready.set()
+                    await asyncio.wait_for(contender_ready.wait(), 5)
+                    return await original_exec(*args, **kwargs)
+
+                monkeypatch.setattr(session, "exec", paused_exec)
+                return await load(session)
+
+        async def contender():
+            await asyncio.wait_for(leader_ready.wait(), 5)
+            async with AsyncSession(engine, expire_on_commit=retained) as session:
+                cluster = await session.get(Cluster, 1)
+                assert cluster is not None and session.in_transaction()
+                contender_ready.set()
+                return await load(session)
+
+        assert await asyncio.gather(leader(), contender()) == [1, 1]
+        assert engine.pool.checkedout() == 0
+    finally:
+        gpu_devices.invalidate_gpu_devices_list_cache()
+        inference_backend.invalidate_worker_gpu_inventory_cache()
+        recipe_service.invalidate_recipe_hardware_cache()
+        await engine.dispose()

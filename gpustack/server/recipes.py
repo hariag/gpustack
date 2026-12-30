@@ -22,6 +22,7 @@ import logging
 import os
 import re
 from collections import Counter, OrderedDict
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import date
 from time import monotonic
@@ -1906,8 +1907,9 @@ async def load_cluster_hardware_summary(
     # Release any prior read transaction on all dialects before waiting on the
     # singleflight lock so concurrent cold-cache bursts do not exhaust the DB
     # connection pool.
-    await release_clean_read_transaction(session)
-    async with _recipe_summary_lock(cluster_id):
+    released = await release_clean_read_transaction(session)
+    fill_guard = _recipe_summary_lock(cluster_id) if released else nullcontext()
+    async with fill_guard:
         cached = get_cached_cluster_hardware_summary(cluster_id)
         if cached is not None:
             return cached
