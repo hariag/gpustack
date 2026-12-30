@@ -190,8 +190,10 @@ class UsageDetailsFilters(UsageDetailsScopeParams, RequestAttributeValidators):
     # to ask about one request.
     request_id: Optional[str] = None
     operation: Optional[List[OperationEnum]] = None
+    # The complement keeps NULL/unclassified rows, matching the usage rollup.
+    exclude_operations: Optional[List[OperationEnum]] = None
 
-    @field_validator("operation", mode="before")
+    @field_validator("operation", "exclude_operations", mode="before")
     @classmethod
     def _coerce_operation_list(cls, value):
         if value is None or isinstance(value, list):
@@ -199,6 +201,12 @@ class UsageDetailsFilters(UsageDetailsScopeParams, RequestAttributeValidators):
         if isinstance(value, (tuple, set)):
             return list(value)
         return [value]
+
+    @model_validator(mode="after")
+    def validate_operation_filters(self) -> "UsageDetailsFilters":
+        if self.operation and self.exclude_operations:
+            raise ValueError("operation and exclude_operations cannot both be set")
+        return self
 
     status_code: Optional[int] = None
     # The outcome by class rather than by code: ``success`` is 2xx,

@@ -309,7 +309,7 @@ async def app_and_engine():
     register_handlers(app)
     app.include_router(usage_details_routes.router, prefix="/usage")
 
-    state = {"ctx": _admin_ctx()}
+    state = {"ctx": _admin_ctx(), "engine": engine}
 
     async def _session_dep():
         async with AsyncSession(engine) as session:
@@ -831,3 +831,64 @@ async def test_operation_filter_accepts_single_and_multiple_values(app_and_engin
         )
     ).json()
     assert [item["id"] for item in multi["items"]] == [1, 2, 3]
+
+
+@pytest.mark.asyncio
+async def test_excluded_operations_match_rollup_scope_and_keep_null_rows(
+    app_and_engine,
+):
+    client, state = app_and_engine
+    state["ctx"] = _org_owner_ctx(1, "alice", org_id=10)
+    # A legacy unclassified row is still part of the Tokens rollup.
+    async with AsyncSession(state["engine"]) as session:
+        session.add(
+            ModelUsageDetailsArchive(
+                **_detail(
+                    10,
+                    day=date(2026, 5, 11),
+                    user_id=1,
+                    user_name="alice",
+                    consumer_id=10,
+                    key_id=200,
+                    route_id=100,
+                    status=200,
+                    tokens=2,
+                    operation=None,
+                )
+            )
+        )
+        session.add(
+            ModelUsageDetails(
+                **_detail(
+                    11,
+                    day=date(2026, 11, 4),
+                    user_id=1,
+                    user_name="alice",
+                    consumer_id=10,
+                    key_id=200,
+                    route_id=100,
+                    status=200,
+                    tokens=0,
+                    operation="video_generation",
+                )
+            )
+        )
+        await session.commit()
+    excluded = ["image_generation", "video_generation"]
+    response = await client.get(
+        "/usage/details",
+        params=[*FULL_RANGE.items(), *[("exclude_operations", op) for op in excluded]],
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert [item["id"] for item in body["items"]] == [1, 2, 10]
+    assert body["summary"]["requests"] == 3
+    filters = {**FULL_RANGE, "exclude_operations": excluded}
+    estimate = await client.post("/usage/details/export/estimate", json=filters)
+    assert estimate.status_code == 200 and estimate.json()["total"] == 3
+    exported = await client.post(
+        "/usage/details/export", json={**filters, "format": "csv"}
+    )
+    assert exported.status_code == 200
+    rows = list(csv.reader(io.StringIO(exported.content.decode("utf-8-sig"))))[1:-1]
+    assert [row[1] for row in rows] == ["req-1", "req-2", "req-10"]
