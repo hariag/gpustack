@@ -50,6 +50,7 @@ from gpustack.routes.inference_media import (
     prepare_audio_operation,
 )
 from gpustack.routes.model_common import build_category_conditions
+from gpustack.routes.speech_presets import speech_meta, speech_payload
 from gpustack.schemas.audio import (
     AUDIO_SPEECH_ENDPOINTS,
     parse_audio_speech_characters,
@@ -293,7 +294,7 @@ def _route_to_oai_model(
         object="model",
         created=int(route.created_at.timestamp()),
         owned_by="gpustack",
-        meta=route.meta if with_meta else None,
+        meta=speech_meta(route) if with_meta else None,
     )
 
 
@@ -592,6 +593,8 @@ async def _proxy_standard_request(
 
     if endpoint == OCR_ENDPOINT:
         return await _proxy_document(request, model_name, worker, extra_headers)
+    if endpoint in AUDIO_SPEECH_ENDPOINTS:
+        body_json = speech_payload(model_route, model, body_json)
 
     try:
         headers, data = _prepare_proxy_request(
