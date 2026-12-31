@@ -309,7 +309,7 @@ class Scheduler:
 
         # Bootstrap pending state once at startup; replaces the bus replay
         # of every existing instance which would flood the queue (#4794).
-        await self._enqueue_pending_instances()
+        await self._enqueue_pending_instances(taking_over=True)
 
         # Only creations and committed Router recovery handoffs use the fast path.
         eval_sem = asyncio.Semaphore(_EVENT_EVALUATION_CONCURRENCY)
@@ -342,22 +342,27 @@ class Scheduler:
                 await asyncio.gather(*list(eval_tasks), return_exceptions=True)
             raise
 
-    async def _enqueue_pending_instances(self):
+    async def _enqueue_pending_instances(self, taking_over: bool = False):
         """
         Periodic / bootstrap full scan of pending model instances.
+
+        Args:
+            taking_over: This scheduler has just started, so no instance is
+                being analyzed by it (see ``_should_schedule``).
         """
         try:
             async with async_session() as session:
                 instances = await ModelInstance.all(session)
+                options = {"taking_over": True} if taking_over else {}
                 pending = [
                     instance
                     for instance in instances
-                    if self._should_schedule(instance)
+                    if self._should_schedule(instance, **options)
                 ]
 
             if pending:
                 tasks = [
-                    asyncio.create_task(self._evaluate(instance))
+                    asyncio.create_task(self._evaluate(instance, **options))
                     for instance in pending
                 ]
                 await asyncio.gather(*tasks)
@@ -375,21 +380,40 @@ class Scheduler:
         except Exception as e:
             logger.error(f"Failed to evaluate instance {instance.id} from event: {e}")
 
-    async def _evaluate(self, instance: ModelInstance):
+    async def _evaluate(
+        self,
+        instance: ModelInstance,
+        retry_now: bool = False,
+        taking_over: bool = False,
+    ):
         """Serialize PD members' shared model metadata reads and writes."""
+        options = {}
+        if retry_now:
+            options["retry_now"] = True
+        if taking_over:
+            options["taking_over"] = True
         if getattr(instance, "role", None) not in ("prefill", "decode"):
-            await self._evaluate_instance(instance)
+            await self._evaluate_instance(instance, **options)
             return
         lock = self._evaluation_locks.get(instance.model_id)
         if lock is None:
             lock = asyncio.Lock()
             self._evaluation_locks[instance.model_id] = lock
         async with lock:
-            await self._evaluate_instance(instance)
+            await self._evaluate_instance(instance, **options)
 
-    async def _evaluate_instance(self, instance: ModelInstance):  # noqa: C901
+    async def _evaluate_instance(  # noqa: C901
+        self,
+        instance: ModelInstance,
+        retry_now: bool = False,
+        taking_over: bool = False,
+    ):
         """
         Evaluate the model instance's metadata.
+
+        Args:
+            taking_over: The takeover scan picked the instance; see
+                ``_should_schedule``.
         """
         instance_id = instance.id
         is_router = getattr(instance, 'role', None) == RoleNameEnum.ROUTER.value
@@ -412,7 +436,9 @@ class Scheduler:
                 # snapshot may be stale (event payload, last full scan, etc.)
                 # and the user may have deleted or transitioned the instance
                 # between dispatch and now.
-                if instance is None or not self._should_schedule(instance):
+                if instance is None or not self._should_schedule(
+                    instance, retry_now, taking_over=taking_over
+                ):
                     return
                 recovering_router = _is_unassigned_recovering_router(instance)
                 bound_retry = (
@@ -591,11 +617,21 @@ class Scheduler:
                 return True
         return False
 
-    def _should_schedule(self, instance: ModelInstance) -> bool:
+    def _should_schedule(
+        self,
+        instance: ModelInstance,
+        retry_now: bool = False,
+        taking_over: bool = False,
+    ) -> bool:
         """
         Check if the model instance should be scheduled.
         Args:
             instance: ModelInstance to check.
+            retry_now: Whether a pending instance may skip its retry delay.
+            taking_over: The scheduler has just started. An instance left in
+                ANALYZING was being placed by a scheduler that is gone -- a
+                Server that restarted, or a leader that lost its lease -- and
+                is placed again at once rather than after it has aged.
         """
         if (
             getattr(instance, "draining_since", None) is not None
@@ -617,6 +653,7 @@ class Scheduler:
                 and instance.state == ModelInstanceStateEnum.PENDING
                 and (
                     newly_created
+                    or retry_now
                     or _router_cpu_retry_pending(instance)
                     or update_delta > timedelta(seconds=90)
                 )
@@ -625,7 +662,7 @@ class Scheduler:
                 # Reschedule while it stays in analyzing state for too long,
                 # maybe the server restarted or a bound evaluation did not commit.
                 instance.state == ModelInstanceStateEnum.ANALYZING
-                and update_delta > timedelta(minutes=3)
+                and (retry_now or taking_over or update_delta > timedelta(minutes=3))
             )
             or (
                 # Reschedule while it stays in scheduled state for too long,
