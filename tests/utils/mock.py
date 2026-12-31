@@ -17,6 +17,10 @@ def mock_async_session():
     # exec returns a Result whose .all()/.first()/etc. are sync — use MagicMock as
     # the return value so that chained sync calls don't spawn unawaited coroutines.
     session.exec = AsyncMock(return_value=MagicMock())
+    # SQLAlchemy's execute is async, while the buffered Result.first is sync.
+    # An unconfigured lookup (e.g. no gateway policy revision) has no first row.
+    session.execute = AsyncMock(return_value=MagicMock())
+    session.execute.return_value.first.return_value = None
     session.get = AsyncMock()
     session.refresh = AsyncMock()
     session.flush = AsyncMock()

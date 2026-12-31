@@ -113,6 +113,8 @@ def test_invalid_input_is_never_echoed(query):
 
 def test_decimal_isolation_and_limits():
     with localcontext() as caller:
+        # localcontext copies sticky flags from unrelated earlier arithmetic.
+        caller.clear_flags()
         caller.prec = 2
         caller.traps[Inexact] = True
         assert "84.645%" in run("production-oee", "90 95 99".ljust(256))

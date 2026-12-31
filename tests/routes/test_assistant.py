@@ -1071,6 +1071,8 @@ def assistant_deployment(assistant_api, monkeypatch):
     for component, method, replacement in patched_calls:
         monkeypatch.setattr(component, method, replacement)
     monkeypatch.setattr(openai, "async_session", assistant.async_session)
+    # Use a buffered SQLAlchemy result with no active gateway revision.
+    state.session.execute.return_value = Mock(first=Mock(return_value=None))
     state.app.state.http_client = None
     state.app.state.http_client_no_proxy = None
 
@@ -1139,6 +1141,38 @@ def test_compact_deployment_uses_authorized_read_only_lookup(
     assert events[-2] == {"type": "text", "data": "GPU found."}
     assert events[-1]["type"] == "done"
     assert events[-1]["data"]["message"] == "GPU found."
+
+
+def test_restricted_compact_chat_skips_page_context_and_tools(
+    assistant_deployment, monkeypatch
+):
+    client, state = assistant_deployment
+    state.session.exec.return_value.all.return_value[0][1].backend_parameters = [
+        "--max-model-len=2048"
+    ]
+    context = AsyncMock(side_effect=AssertionError("unexpected page lookup"))
+    tool = AsyncMock(side_effect=AssertionError("unexpected tool"))
+    monkeypatch.setattr(assistant_tools.AssistantTools, "_build_chat_context", context)
+    monkeypatch.setattr(assistant_tools.AssistantTools, "call_stateless_tool", tool)
+    state.replies = [{"content": "I cannot check your hardware here."}]
+    events = _stream_events(
+        client,
+        {
+            "messages": [{"role": "user", "content": "How many GPUs are there?"}],
+            "selection": _DEPLOYMENT,
+            "restrict_tools": True,
+        },
+    )
+    assert [e["type"] for e in events] == ["text", "done"]
+    assert events[-1]["data"]["message"] == "I cannot check your hardware here."
+    assert not events[-1]["data"]["sources"]
+    assert not events[-1]["data"]["actions"]
+    assert len(state.deployment_requests) == 1
+    request = state.deployment_requests[0]
+    assert "No tools" in request["messages"][0]["content"]
+    assert not request.get("tools") and not request.get("response_format")
+    context.assert_not_awaited()
+    tool.assert_not_awaited()
 
 
 def test_compact_inventory_uses_api_total_and_grouped_models(assistant_deployment):

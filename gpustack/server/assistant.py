@@ -248,7 +248,11 @@ class Assistant(AssistantTools):
                 and target.model_id in self.compact_windows
             ):
                 async with self._platform_api() as api:
-                    context = await self._build_chat_context(api, chat)
+                    context = (
+                        {}
+                        if chat.restrict_tools
+                        else await self._build_chat_context(api, chat)
+                    )
                     history = await assistant_runtime._conversation(self, api, chat)
                     return await assistant_compact.run(
                         self,
