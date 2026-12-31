@@ -11,6 +11,8 @@ on:
       - "gpustack/server/metrics_collector.py"
       - "gpustack/server/services.py"
       - "tests/migrations/test_deleted_api_keys_real_db.py"
+      - "tests/migrations/test_migration_lock*.py"
+      - "gpustack/utils/db.py"
 
 permissions:
   contents: read
@@ -50,8 +52,11 @@ jobs:
         run: |
           command -v uv >/dev/null 2>&1 || pip install uv
           uv sync --locked
-      - name: Verify fresh local services and attribution
+      - name: Verify fresh local migration locks and attribution
         env:
+          GPUSTACK_TEST_POSTGRES_URL: postgresql+psycopg2://synthetic:local-fixture-only@127.0.0.1:5432/synthetic_attribution
           GPUSTACK_TEST_ATTRIBUTION_PG: postgresql+psycopg2://synthetic:local-fixture-only@127.0.0.1:5432/synthetic_attribution
           GPUSTACK_TEST_ATTRIBUTION_MYSQL: mysql+pymysql://synthetic:local-fixture-only@127.0.0.1:3306/synthetic_attribution
-        run: uv run --locked pytest -q tests/migrations/test_deleted_api_keys_real_db.py
+        run: |
+          uv run --locked pytest -q tests/migrations/test_migration_lock.py::test_postgresql_lock_survives_a_real_alembic_autocommit tests/migrations/test_migration_lock_real_mysql.py
+          uv run --locked pytest -q tests/migrations/test_deleted_api_keys_real_db.py
