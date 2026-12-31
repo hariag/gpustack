@@ -1141,6 +1141,35 @@ def test_compact_deployment_uses_authorized_read_only_lookup(
     assert events[-1]["data"]["message"] == "GPU found."
 
 
+def test_compact_inventory_uses_api_total_and_grouped_models(assistant_deployment):
+    client, state = assistant_deployment
+    state.session.exec.return_value.all.return_value[0][1].backend_parameters = [
+        "--max-model-len=2048"
+    ]
+    state.gpu_count = 3
+    state.replies = [{"content": '{"tool":"get_resources"}'}]
+    events = _stream_events(
+        client,
+        {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "请查询本平台现在有几张 GPU，回答数量和型号。",
+                }
+            ],
+            "selection": _DEPLOYMENT,
+            "locale": "zh-CN",
+        },
+    )
+    text = "当前可见 3 张 GPU，型号为 NVIDIA GeForce RTX 4080 SUPER。"
+    assert events[-2] == {"type": "text", "data": text}
+    assert events[-1]["type"] == "done"
+    assert events[-1]["data"]["message"] == text
+    assert any(s["name"] == "/v2/gpu-devices" for s in events[-1]["data"]["sources"])
+    assert not events[-1]["data"]["actions"]
+    assert len(state.deployment_requests) == 1
+
+
 @pytest.mark.parametrize(
     "content",
     [
