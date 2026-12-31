@@ -153,3 +153,35 @@ including the note on Daylight Saving Time.
 Token, compute, and storage rollups are retained for about 13 months, after which they are moved
 to archive tables by a background job. Retention windows and archive schedules are configurable
 via the `GPUSTACK_*_RETENTION_MONTHS` and `GPUSTACK_*_ARCHIVE_CRON` environment variables.
+
+## Asynchronous video quantity sources
+
+The Gateway Audit and My Requests views show the source of settled clip counts,
+total duration (seconds), and resolution (pixels). The upstream-reported source
+means that a completion report supplied the quantity, not that GPUStack inspected
+the video bytes. Request fallback includes the creation-time parameters or
+protocol defaults; a mixed duration combines reported per-clip duration with
+requested count, or requested duration with reported count. An unknown duration
+or resolution is not a known zero. Older or synchronous usage without a
+provenance record is shown as source not recorded, rather than inferred from
+the numbers. Source and storage-limit indicators are also appended to audit and
+own-request exports; they do not alter usage quantities, prices, or rollups.
+
+If a quantity reaches the storage limit, its raw value may have been larger.
+Very large numbers can be approximate in the browser or numeric XLSX cells;
+use the raw CSV for exact stored integer counts, and the source and limit fields
+for interpretation.
+
+!!! warning "Server upgrade and rollback"
+
+    The audit archive copies the columns known to the running Server. Before
+    allowing any new Server to settle video jobs with provenance, stop all
+    earlier Server processes (including the archive leader), migrate both
+    audit tables, and start only the upgraded Server replicas. Do not run an
+    older archive process against a database containing provenance, since it
+    may omit the new column while moving rows. A rollback must retain the
+    recorded provenance and use a compatible archive process; merely rolling
+    back the schema revision keeps the column but does not make old archive
+    code compatible. If that cannot be ensured, keep archival stopped and
+    prepare a reviewed forward repair before resuming. Preserve existing
+    audit data and verify hot/archive readback during the maintenance window.

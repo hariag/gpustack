@@ -129,3 +129,13 @@ Kullanım sayfasındaki tüm tarihler ve saatler (eğilim grupları, **Son Aktif
 ## Veri saklama { #data-retention }
 
 Token, bilgi işlem ve depolama toplamaları yaklaşık 13 ay boyunca saklanır ve sonrasında bir arka plan işi ile arşiv tablolarına taşınırlar. Saklama pencereleri ve arşiv programları `GPUSTACK_*_RETENTION_MONTHS` ve `GPUSTACK_*_ARCHIVE_CRON` ortam değişkenleri aracılığıyla yapılandırılabilir.
+
+## Eşzamansız video kullanım kaynakları
+
+Gateway Audit ve My Requests, kesinleşmiş klip adedi, toplam süre (saniye) ve çözünürlük (piksel) için kaynağı gösterir. Üst kaynak bildirimi, tamamlanma yanıtındaki değerdir; GPUStack'in video baytlarını bağımsız ölçtüğü anlamına gelmez. İstekten gelen değer, oluşturma parametrelerini veya varsayılanları içerir. Karma süre, bildirilen klip süresini istenen adetle ya da istenen klip süresini bildirilen adetle birleştirir. Bilinmeyen bir değer, bilinen sıfır değildir. Kaynağı kaydedilmemiş geçmiş veya eşzamanlı kullanım kayıtsız olarak gösterilir. Dışa aktarımlara kaynak ve depolama sınırı bilgisi eklenir; miktarlar, fiyatlar ve toplamlar değişmez.
+
+Depolama sınırına ulaşıldığında özgün miktar daha büyük olabilir. Çok büyük sayılar tarayıcıda veya sayısal XLSX hücrelerinde yaklaşık olabilir; saklanan tam klip adedini CSV dosyasından kontrol edin.
+
+!!! warning "Server yükseltme ve geri alma"
+
+    Yeni Server kaynak kaydetmeye başlamadan önce arşivleme lideri dahil tüm eski Server süreçlerini durdurun, iki denetim tablosunu da taşıyın ve yalnızca yükseltilmiş Server kopyalarını başlatın. Eski arşivleyici yeni sütunu atlayabileceğinden kaynak içeren veritabanında çalıştırmayın. Geri alma sırasında kayıtlı kaynaklar korunmalı ve uyumlu arşivleme kodu kullanılmalıdır; geçişi geri almak eski kodu uyumlu hale getirmez. Bu sağlanamıyorsa incelenmiş bir ileri düzeltme tamamlanana kadar arşivlemeyi durdurun. Denetim verilerini koruyun ve iki tablonun okunmasını doğrulayın.
