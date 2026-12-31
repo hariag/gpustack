@@ -24,6 +24,7 @@ from gpustack.server.metrics_collector import (
 from gpustack.server.services import DeletedApiKeyService
 
 PREVIOUS = "a5c9d0e3b7f1"
+TARGET = "f4c3b7e20d19"
 
 
 @pytest.mark.asyncio
@@ -60,7 +61,7 @@ async def test_forward_attribution_and_parallel_recording(
             )
             conn.exec_driver_sql("INSERT INTO video_usage_jobs (id) VALUES (1)")
         command.stamp(config, PREVIOUS)
-        command.upgrade(config, "head")
+        command.upgrade(config, TARGET)
         with engine.begin() as conn:
             inspector = sa.inspect(conn)
             assert inspector.get_foreign_keys("deleted_api_keys") == []
@@ -76,7 +77,7 @@ async def test_forward_attribution_and_parallel_recording(
             ).one() == (None,)
             conn.exec_driver_sql("UPDATE video_usage_jobs SET api_key_id=10 WHERE id=1")
         command.downgrade(config, PREVIOUS)
-        command.upgrade(config, "head")
+        command.upgrade(config, TARGET)
         with engine.connect() as conn:
             assert conn.exec_driver_sql(
                 "SELECT api_key_id FROM video_usage_jobs WHERE id=1"

@@ -17,11 +17,13 @@ from kubernetes_asyncio.config.incluster_config import (
     SERVICE_CERT_FILENAME,
 )
 from kubernetes_asyncio.client.rest import ApiException
+from tenacity import RetryError
 from gpustack.api.auth import (
     GATEWAY_API_KEY_ID_HEADER,
     GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
     GATEWAY_ASSERTED_KEY_REF_HEADER,
     GATEWAY_AUTH_TOKEN_HEADER,
+    GATEWAY_ENTRY_TOKEN_HEADER,
     GATEWAY_HOP_HEADER,
     GATEWAY_REQUEST_PRIORITY_HEADER,
 )
@@ -32,8 +34,6 @@ from urllib.parse import urlsplit
 from gpustack import __higress_version__, envs
 from gpustack.gateway import client as gw_client
 from gpustack.gateway.client import (
-    McpBridge,
-    McpBridgeSpec,
     McpBridgeRegistry,
     WasmPluginMatchRule,
     WasmPluginSpec,
@@ -54,8 +54,8 @@ from gpustack.gateway.utils import (
     api_route_name,
     default_mcp_bridge_name,
     disableable_watch_isolation_plugins,
-    MCP_BRIDGE_KIND,
     generate_api_ingress,
+    ensure_mcp_bridge,
     model_route_ingress_prefix,
     openai_model_prefixes,
     anthropic_model_exact,
@@ -67,7 +67,8 @@ from gpustack.gateway.utils import (
     higress_supports_watch_isolation,
     mcp_ingress_equal,
     get_default_mcpbridge_ref,
-    hold_shared_object_lock,
+    ensure_internal_headers_filter,
+    internal_headers_filter_name,
     ensure_wasm_plugin,
     mirror_from_anchor_ingress,
     router_header_key,
@@ -278,118 +279,40 @@ def _redis_registry_from_config(
 
 
 async def ensure_mcp_resources(cfg: Config, api_client: k8s_client.ApiClient):
-    # use default name for embedded mode
+    from gpustack.routes.plugins.lb.gateway import REDIS_REGISTRY_NAME
+
     gateway_namespace = cfg.gateway_namespace
-    # Serialize with ensure_mcp_bridge on the same loop. Normal startup runs
-    # on a separate loop and finishes before the reconcilers start.
-    async with hold_shared_object_lock(
-        MCP_BRIDGE_KIND, gateway_namespace, default_mcp_bridge_name
-    ):
-        api = gw_client.NetworkingHigressIoV1Api(api_client)
-        try:
-            data: Dict[str, Any] = await api.get_mcpbridge(
-                namespace=gateway_namespace, name=default_mcp_bridge_name
-            )
-            default_bridge = McpBridge.model_validate(data)
-        except ApiException as e:
-            if e.status == 404:
-                default_bridge = None
-            else:
-                raise
-        target_registry = get_gpustack_higress_registry(cfg=cfg)
-        # The redis service the LB plugin's redis block points at, from
-        # --redis-url. Registered alongside the higress registry so the
-        # WasmPlugin config (a service name, not a raw host) always has a
-        # cluster behind it.
-        redis_registry = _redis_registry_from_config(cfg, gateway_namespace)
-        # Registered alongside the higress registry so the
-        # WasmPlugin config (a service name, not a raw host) always has a
-        # cluster behind it.
-        usage_ingest_registry = (
-            get_usage_ingest_registry(cfg) if cfg.usage_ingest_enabled() else None
+    # The redis service the LB plugin's redis block points at, from
+    # --redis-url. Registered alongside the higress registry so the
+    # WasmPlugin config (a service name, not a raw host) always has a
+    # cluster behind it.
+    redis_registry = _redis_registry_from_config(cfg, gateway_namespace)
+    usage_ingest_registry = (
+        get_usage_ingest_registry(cfg) if cfg.usage_ingest_enabled() else None
+    )
+    registries = [
+        get_gpustack_higress_registry(cfg=cfg),
+        redis_registry,
+        usage_ingest_registry,
+        _trace_ingest_registry(cfg),
+    ]
+    try:
+        await ensure_mcp_bridge(
+            client=gw_client.NetworkingHigressIoV1Api(api_client),
+            namespace=gateway_namespace,
+            mcp_bridge_name=default_mcp_bridge_name,
+            desired_registries=[r for r in registries if r],
+            # A registry whose feature was unset or became unusable must not
+            # stay behind: nothing references it, and the stale gateway config
+            # outlives the feature.
+            to_delete_names=[
+                REDIS_REGISTRY_NAME,
+                USAGE_INGEST_REGISTRY_NAME,
+                TRACE_INGEST_REGISTRY_NAME,
+            ],
         )
-        trace_registry = _trace_ingest_registry(cfg)
-        registries_to_upsert = [
-            r
-            for r in (
-                target_registry,
-                redis_registry,
-                usage_ingest_registry,
-                trace_registry,
-            )
-            if r
-        ]
-        try:
-            if not default_bridge:
-                bridge = McpBridge(
-                    metadata={
-                        "name": default_mcp_bridge_name,
-                        "namespace": gateway_namespace,
-                    },
-                    spec=McpBridgeSpec(registries=registries_to_upsert),
-                )
-                await api.create_mcpbridge(namespace=gateway_namespace, body=bridge)
-            else:
-                should_update = False
-                registries = (
-                    default_bridge.spec.registries
-                    if default_bridge.spec and default_bridge.spec.registries
-                    else []
-                )
-                for upsert in registries_to_upsert:
-                    existing = next(
-                        (r for r in registries if r.name == upsert.name), None
-                    )
-                    if existing is None:
-                        if default_bridge.spec is None:
-                            default_bridge.spec = McpBridgeSpec()
-                        registries.append(upsert)
-                        default_bridge.spec.registries = registries
-                        should_update = True
-                    elif (
-                        existing.type != upsert.type
-                        or existing.domain != upsert.domain
-                        or existing.port != upsert.port
-                        or existing.protocol != upsert.protocol
-                    ):
-                        existing.type = upsert.type
-                        existing.domain = upsert.domain
-                        existing.port = upsert.port
-                        existing.protocol = upsert.protocol
-                        should_update = True
-                # A registry whose feature was unset or became unusable must not
-                # stay behind: nothing references it, and the stale gateway
-                # config outlives the feature.
-                stale_names = [
-                    name
-                    for name, registry in (
-                        (USAGE_INGEST_REGISTRY_NAME, usage_ingest_registry),
-                        (TRACE_INGEST_REGISTRY_NAME, trace_registry),
-                    )
-                    if registry is None
-                ]
-                if redis_registry is None:
-                    from gpustack.routes.plugins.lb.gateway import REDIS_REGISTRY_NAME
-
-                    stale_names.append(REDIS_REGISTRY_NAME)
-                remaining = _without_registries(registries, stale_names)
-                if len(remaining) != len(registries):
-                    default_bridge.spec.registries = remaining
-                    should_update = True
-                if should_update:
-                    await api.edit_mcpbridge(
-                        namespace=gateway_namespace,
-                        name=default_mcp_bridge_name,
-                        body=default_bridge,
-                    )
-        except ApiException as e:
-            raise RuntimeError("Failed to ensure ingress resources") from e
-
-
-def _without_registries(
-    registries: List[McpBridgeRegistry], names: List[str]
-) -> List[McpBridgeRegistry]:
-    return [r for r in registries if r.name not in names]
+    except (ApiException, RetryError) as e:
+        raise RuntimeError("Failed to ensure ingress resources") from e
 
 
 async def ensure_ingress_resources(cfg: Config, api_client: k8s_client.ApiClient):
@@ -928,6 +851,9 @@ def _transformer_base_req_rules() -> List[Dict[str, Any]]:
             HeaderRule(
                 key=GATEWAY_AUTH_TOKEN_HEADER,
             ),
+            HeaderRule(
+                key=GATEWAY_ENTRY_TOKEN_HEADER,
+            ),
             # A caller must not be able to continue an arbitrary trace;
             # the mirror-ingress rule adds the server-derived value.
             HeaderRule(
@@ -1265,6 +1191,10 @@ def token_usage_plugin(cfg: Config) -> Tuple[str, WasmPluginSpec]:
             },
             'report_header_add': {
                 GATEWAY_AUTH_TOKEN_HEADER: cfg.get_derived_gateway_metrics_token(),
+            },
+            # Opens the entries of deployments, and is on no other request.
+            'entry_header_add': {
+                GATEWAY_ENTRY_TOKEN_HEADER: cfg.get_derived_entry_token(),
             },
             # Which request headers land on each usage-detail row as tags.
             # The operator's list when configured, else the client's user
@@ -1664,6 +1594,16 @@ def initialize_gateway(cfg: Config, timeout: int = 60, interval: int = 5):
             api_client = k8s_client.ApiClient(
                 configuration=get_async_k8s_config(cfg=cfg)
             )
+            if not await ensure_internal_headers_filter(
+                namespace=cfg.gateway_namespace,
+                networking_istio_api=NetworkingIstioIoV1Alpha3Api(api_client),
+            ):
+                raise RuntimeError(
+                    f"Required EnvoyFilter {cfg.gateway_namespace}/"
+                    f"{internal_headers_filter_name} is unavailable. "
+                    "Install the Higress EnvoyFilter CRD and grant GPUStack "
+                    "permission to manage the filter before publishing routes."
+                )
             await ensure_tls_secret(cfg=cfg, api_client=api_client)
             await ensure_mcp_resources(cfg=cfg, api_client=api_client)
             if cfg.gateway_mode != GatewayModeEnum.incluster:

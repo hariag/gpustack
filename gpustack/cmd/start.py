@@ -164,7 +164,10 @@ def start_cmd_options(parser_server: argparse.ArgumentParser):
     common_group.add_argument(
         "--gateway-mode",
         type=str,
-        help="Gateway running mode. Options: embedded, in-cluster, external, disabled, or auto (default).",
+        help=(
+            "Gateway running mode. Options: embedded, incluster, external, "
+            "disabled, or auto (default)."
+        ),
         default=get_gpustack_env("GATEWAY_MODE"),
     )
     common_group.add_argument(
@@ -535,7 +538,7 @@ def start_cmd_options(parser_server: argparse.ArgumentParser):
     server_group.add_argument(
         "--allow-headers",
         action='append',
-        help='HTTP request headers allowed in cross-origin requests. Specify the flag multiple times for multiple headers. Example: --allow-headers Authorization --allow-headers X-API-Key --allow-headers Content-Type. Default: ["Authorization", "Content-Type", "X-API-Key"].',
+        help='HTTP request headers allowed in cross-origin requests. Specify the flag multiple times for multiple headers. Example: --allow-headers Authorization --allow-headers X-API-Key --allow-headers Content-Type. Default: ["Authorization", "Content-Type", "X-API-Key", "X-GPUStack-Expected-Updated-At"].',
     )
     server_group.add_argument(
         "--trusted-hosts",

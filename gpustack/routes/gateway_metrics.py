@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
 
 from gpustack.api.auth import gateway_metrics_token_auth
+from gpustack.api.exceptions import ServiceUnavailableException
 from gpustack.server.metrics_collector import (
     ModelUsageMetrics,
     VideoUsageUnavailable,
+    ReportsClosedError,
     ingest_gateway_metrics,
 )
 
@@ -69,3 +71,6 @@ async def report_gateway_metrics(
                 detail="Usage storage temporarily unavailable; retry the batch.",
                 headers={"Retry-After": "1"},
             ) from exc
+        except ReportsClosedError as e:
+            # The plugin sends the batch again, to another server if there is one.
+            raise ServiceUnavailableException(message=str(e))

@@ -11,6 +11,7 @@ from typing import (
     Any,
     Callable,
     Dict,
+    Iterable,
     List,
     Mapping,
     Optional,
@@ -129,6 +130,7 @@ from gpustack.scheduler.metadata_errors import (
     VLLMBackendUnavailable,
     transient_metadata_error,
 )
+from gpustack.scheduler.policy import RankedQueue, ScheduleHolds, SchedulingPolicy
 from gpustack.scheduler.queue import AsyncUniqueQueue
 from gpustack.scheduler.pd_artifact_platform import (
     filter_pd_artifact_workers,
@@ -152,6 +154,7 @@ from gpustack.schemas.models import (
     RoleNameEnum,
     BackendEnum,
     CategoryEnum,
+    ComputedResourceClaim,
     DistributedServers,
     Model,
     ModelInstance,
@@ -229,6 +232,7 @@ from gpustack.utils.command import (
     sglang_diffusion_width,
     sglang_run_command_args,
 )
+from gpustack.utils.engine_sleep import POOL_SLEEP_ADAPTER
 from gpustack.utils.envs import should_skip_model_evaluation
 from gpustack.utils.gpu import copy_worker_with_gpu_devices, group_gpu_ids_by_worker
 from gpustack.utils.diffusion import diffusion_model_category
@@ -245,6 +249,8 @@ from sqlalchemy.orm.attributes import flag_modified, set_committed_value
 
 logger = logging.getLogger(__name__)
 
+SCHEDULING_POLICY_TIMEOUT_SECONDS = 20
+
 # Shared by every rejection that a custom runtime can resolve, so the ways out
 # stay listed in one place.
 UNSUPPORTED_MODEL_REMEDY = (
@@ -254,15 +260,28 @@ UNSUPPORTED_MODEL_REMEDY = (
 
 
 class Scheduler:
-    def __init__(self, cfg: Config, check_interval: int = 180):
+    _policy: Optional[SchedulingPolicy] = None
+
+    def __init__(
+        self,
+        cfg: Config,
+        check_interval: int = 180,
+        policy: Optional[SchedulingPolicy] = None,
+    ):
         """
         Init the scheduler with queue and interval.
+        Args:
+            policy: Ranks the waiting instances and withholds resources. Without
+                one they are served in arrival order.
         """
 
         self._id = "model-instance-scheduler"
         self._config = cfg
         self._check_interval = check_interval
-        self._queue = AsyncUniqueQueue()
+        self._policy = policy
+        self._queue = (
+            AsyncUniqueQueue() if policy is None else RankedQueue(policy.prioritize)
+        )
         self._evaluation_locks: WeakValueDictionary[int, asyncio.Lock] = (
             WeakValueDictionary()
         )
@@ -283,6 +302,9 @@ class Scheduler:
         start is started by the next call, and a repeated call otherwise only
         redoes the bootstrap scan and the event subscription.
         """
+
+        if self._policy is not None:
+            self._policy.attach(self._schedule_now)
 
         if self._schedule_cycle_task is None:
             # scheduler queue.
@@ -363,7 +385,7 @@ class Scheduler:
             if pending:
                 tasks = [
                     asyncio.create_task(self._evaluate(instance, **options))
-                    for instance in pending
+                    for instance in self._announce(pending, reset_retry=False)
                 ]
                 await asyncio.gather(*tasks)
         except Exception as e:
@@ -376,15 +398,56 @@ class Scheduler:
             return
         try:
             if self._should_schedule(instance):
-                await self._evaluate(instance)
+                for announced in self._announce([instance]):
+                    await self._evaluate(announced)
         except Exception as e:
             logger.error(f"Failed to evaluate instance {instance.id} from event: {e}")
+
+    async def _schedule_now(self, instance_ids: Iterable[int]) -> None:
+        """Have pending instances placed without waiting for the next scan."""
+        ids = set(instance_ids)
+        if not ids:
+            return
+        if self._policy is not None:
+            self._queue.reset_admission_retry(ids)
+        async with async_session() as session:
+            instances = await ModelInstance.all_by_fields(
+                session, extra_conditions=[ModelInstance.id.in_(ids)]
+            )
+        due = [i for i in instances if self._should_schedule(i, retry_now=True)]
+        announced = self._announce(due, reset_retry=False)
+        results = await asyncio.gather(
+            *(self._evaluate(i, retry_now=True) for i in announced),
+            return_exceptions=True,
+        )
+        for instance, result in zip(announced, results, strict=True):
+            if isinstance(result, Exception):
+                logger.error(
+                    "Failed to evaluate instance %s from wake: %s", instance.id, result
+                )
+
+    def _announce(
+        self, instances: List[ModelInstance], *, reset_retry: bool = True
+    ) -> List[ModelInstance]:
+        """Let a ranked queue know what may follow, dropping what it has."""
+        if self._policy is None:
+            return instances
+        return self._queue.announce(instances, reset_retry=reset_retry)
 
     async def _evaluate(
         self,
         instance: ModelInstance,
         retry_now: bool = False,
         taking_over: bool = False,
+    ):
+        try:
+            await self._evaluate_in_turn(instance, retry_now, taking_over)
+        finally:
+            if self._policy is not None:
+                self._queue.evaluated(instance.id)
+
+    async def _evaluate_in_turn(
+        self, instance: ModelInstance, retry_now: bool, taking_over: bool = False
     ):
         """Serialize PD members' shared model metadata reads and writes."""
         options = {}
@@ -627,7 +690,7 @@ class Scheduler:
         Check if the model instance should be scheduled.
         Args:
             instance: ModelInstance to check.
-            retry_now: Whether a pending instance may skip its retry delay.
+            retry_now: Whether an unplaced instance may skip its retry delay.
             taking_over: The scheduler has just started. An instance left in
                 ANALYZING was being placed by a scheduler that is gone -- a
                 Server that restarted, or a leader that lost its lease -- and
@@ -679,9 +742,10 @@ class Scheduler:
                 item = await self._queue.get()
                 try:
                     await self._schedule_one(item)
-                    self._queue.task_done()
                 except Exception as e:
                     logger.error(f"Failed to schedule model instance: {e}")
+                finally:
+                    self._queue.task_done()
             except queue.Empty:
                 continue
             except Exception as e:
@@ -698,6 +762,7 @@ class Scheduler:
         families_by_owner: Optional[ScopedBackendFamilies] = None,
         topology_workers: Optional[Sequence[Worker]] = None,
         metadata_workers: Optional[List[Worker]] = None,
+        holds: Optional[ScheduleHolds] = None,
     ) -> bool:
         """Place the whole group if this instance is the one that forms it.
 
@@ -765,6 +830,7 @@ class Scheduler:
                     if topology_workers is not None
                     else {}
                 ),
+                withheld=holds.resources if holds is not None else None,
             )
             messages = admission_messages + messages
         if by_instance and (
@@ -773,6 +839,8 @@ class Scheduler:
             )
         ):
             by_instance, messages = None, [error]
+        if by_instance and (refusal := _group_refusal(by_instance.values(), holds)):
+            by_instance, messages = None, [refusal]
         model_name, group_id = model.name, model_instance.group_id
         reasons: List[str] = []
         if by_instance is None:
@@ -786,6 +854,7 @@ class Scheduler:
                 group_instances,
                 by_instance,
                 instances=model_instances,
+                holds=holds,
                 reasons=reasons,
             )
             locked = list(admission.values()) if admission is not None else None
@@ -804,17 +873,19 @@ class Scheduler:
         if by_instance is None:
             if not _retry_failed_placement(model_instance, all_workers):
                 logger.debug(
-                    "Group %s not placeable: %s", model.name, "".join(messages)
+                    "Group %s not placeable: %s", model.name, _join_messages(messages)
                 )
                 return True
             # All-or-nothing: not one member is placed, and the reason
             # is put on the instance that triggered the solve so it surfaces
             # somewhere rather than only in the log.
             model_instance.state_message = (
-                "The group could not be placed.\nDetails:\n" + "".join(messages)
+                "The group could not be placed.\nDetails:\n" + _join_messages(messages)
             )
             await ModelInstanceService(session).update(model_instance)
-            logger.debug("Group %s not placeable: %s", model.name, "".join(messages))
+            logger.debug(
+                "Group %s not placeable: %s", model.name, _join_messages(messages)
+            )
             return True
 
         # Written in one transaction, not row by row. A failure partway
@@ -835,6 +906,7 @@ class Scheduler:
                 commit=False,
                 admission=admission,
                 backend_families=backend_families,
+                holds=holds,
             ):
                 await session.rollback()
                 return True
@@ -936,8 +1008,20 @@ class Scheduler:
                     state_message = loaded.state_message
                 if loaded.prefilter_messages:
                     messages = loaded.prefilter_messages
-
-            if workers and model:
+            try:
+                holds = await self._hold(
+                    session, model, model_instance, model_instances
+                )
+            except TimeoutError:
+                logger.warning(
+                    "Timed out reading scheduling holds for instance %s; deferring placement",
+                    instance.id,
+                )
+                await session.rollback()
+                return
+            workers, hold_messages = _open_workers(workers, holds)
+            messages.extend(hold_messages)
+            if model and (workers or loaded.remaining_hydrate_ids):
                 group_path = bool(model.roles)
                 try:
                     families_by_owner = await resolve_scheduling_backend_families(
@@ -956,8 +1040,10 @@ class Scheduler:
                         workers,
                         model_instances,
                         families_by_owner=families_by_owner,
+                        holds=holds,
                         **extra_context,
                     ):
+                        await self._retry_superseded(instance, holds)
                         return
                     group_path = False
                     candidate, messages = await self._find_and_validate_candidate(
@@ -968,6 +1054,7 @@ class Scheduler:
                         model_instances,
                         families_by_owner=families_by_owner,
                         extra_context=extra_context,
+                        holds=holds,
                         remaining_hydrate_ids=loaded.remaining_hydrate_ids,
                         light_by_id=loaded.light_by_id,
                     )
@@ -993,11 +1080,11 @@ class Scheduler:
                         logger.debug(
                             "Router %s placement is still pending: %s",
                             model_instance.name,
-                            state_message or "".join(messages),
+                            state_message or _join_messages(messages),
                         )
                         return
                     model_instance.state_message = (
-                        "No suitable workers.\nDetails:\n" + "".join(messages)
+                        "No suitable workers.\nDetails:\n" + _join_messages(messages)
                     )
                 if messages and (
                     revision_id is not None
@@ -1006,13 +1093,15 @@ class Scheduler:
                     )
                 ):
                     model_instance.state_message = (
-                        "No suitable workers.\nDetails:\n" + "".join(messages)
+                        "No suitable workers.\nDetails:\n" + _join_messages(messages)
                     )
                 if state_message != "":
                     model_instance.state_message = state_message
                 if rejection := router_cpu_rejection(model_instance):
                     detail = (
-                        state_message or "".join(messages) or "No suitable workers."
+                        state_message
+                        or _join_messages(messages)
+                        or "No suitable workers."
                     )
                     model_instance.state_message = f"{rejection.message}\n{detail}"
 
@@ -1030,11 +1119,13 @@ class Scheduler:
                     backend_families=families_by_owner.get(
                         getattr(model, "owner_principal_id", None)
                     ),
+                    holds=holds,
                 ):
                     logger.debug(
-                        "Scheduling admission changed for instance %s; retrying on the next pending scan",
+                        "Scheduling admission was refused for instance %s",
                         instance_id,
                     )
+                    await self._retry_superseded(instance, holds)
                     return
 
                 logger.debug(
@@ -1052,9 +1143,14 @@ class Scheduler:
         *,
         families_by_owner: ScopedBackendFamilies,
         extra_context: Dict[str, Any],
+        holds: Optional[ScheduleHolds] = None,
         remaining_hydrate_ids: Sequence[int] = (),
         light_by_id: Optional[Mapping[int, Worker]] = None,
     ) -> Tuple[Optional[ModelInstanceScheduleCandidate], List[str]]:
+        resource_view = await _held_resource_view(
+            session, model, model_instances, holds
+        )
+
         async def _try_with(
             fleet: List[Worker],
             *,
@@ -1072,8 +1168,11 @@ class Scheduler:
                 group_id=getattr(model_instance, "group_id", None),
                 families_by_owner=families_by_owner,
                 allow_unscoped_sample=allow_unscoped_sample,
+                resource_view=resource_view,
                 **extra_context,
             )
+            if holds and cand and (refusal := holds.refusal(cand)):
+                return None, [refusal]
             if cand and (
                 error := await _validate_placements(
                     session,
@@ -1120,11 +1219,90 @@ class Scheduler:
                     session, remaining_hydrate_ids, light_by_id=light_by_id
                 )
                 await end_read_transaction(session)
+                extra_workers, hold_messages = _open_workers(extra_workers, holds)
+                if not extra_workers:
+                    return candidate, messages + hold_messages
                 workers.extend(extra_workers)
                 candidate, messages = await _try_with(
                     workers, allow_unscoped_sample=False
                 )
         return candidate, messages
+
+    async def _hold(
+        self,
+        session: AsyncSession,
+        model: Optional[Model],
+        instance: ModelInstance,
+        model_instances: List[ModelInstance],
+    ) -> Optional[ScheduleHolds]:
+        """What the policy withholds from ``instance``, or from its whole group
+        while that is still unplaced."""
+        if self._policy is None or model is None:
+            return None
+        placed_together = [instance]
+        if instance.group_id is not None:
+            group = [
+                i
+                for i in model_instances
+                if i.model_id == model.id and i.group_id == instance.group_id
+            ]
+            if is_group_forming(model, group):
+                placed_together = group
+        return await asyncio.wait_for(
+            self._policy.hold(session, placed_together, model_instances),
+            SCHEDULING_POLICY_TIMEOUT_SECONDS,
+        )
+
+    async def _retry_superseded(
+        self, instance: ModelInstance, holds: Optional[ScheduleHolds]
+    ) -> None:
+        """Decide again when what is withheld changed during the decision."""
+        if holds is not None and holds.stale:
+            await self._queue.retry_admission(instance)
+
+
+def _open_workers(
+    workers: List[Worker], holds: Optional[ScheduleHolds]
+) -> Tuple[List[Worker], List[str]]:
+    """The Workers the policy leaves open, and why there are none if so."""
+    closed = holds.closed_workers if holds is not None else None
+    if not closed:
+        return workers, []
+    left = [worker for worker in workers if worker.id not in closed]
+    if left:
+        return left, []
+    reasons = {closed[worker.id]: None for worker in workers}
+    return [], [f"{reason}\n" for reason in reasons]
+
+
+def _join_messages(messages: Sequence[str]) -> str:
+    """All messages in one text, each of them starting on its own line."""
+    return "\n".join(message.rstrip("\n") for message in messages)
+
+
+def _group_refusal(
+    candidates: Iterable[ModelInstanceScheduleCandidate],
+    holds: Optional[ScheduleHolds],
+) -> Optional[str]:
+    """Why the policy does not let a group be placed like this, if it does not."""
+    if holds is None:
+        return None
+    return next(filter(None, map(holds.refusal, candidates)), None)
+
+
+async def _held_resource_view(
+    session: AsyncSession,
+    model: Model,
+    model_instances: List[ModelInstance],
+    holds: Optional[ScheduleHolds],
+) -> Optional[ResourceView]:
+    """The accounting view including what is withheld, None for the usual one."""
+    if holds is None or not holds.resources:
+        return None
+    view = await load_resource_view(
+        session, model_instances, cluster_id=model.cluster_id
+    )
+    return view.with_reservations(holds.resources)
 
 
 _WORKER_HYDRATE_CHUNK_SIZE = 200
@@ -2900,8 +3078,15 @@ async def _load_vram_reservations(
     )
 
 
-async def _lock_scheduling_admission(
-    session, model, expected, candidates, instances=None, *, reasons=None
+async def _lock_scheduling_admission(  # noqa: C901
+    session,
+    model,
+    expected,
+    candidates,
+    instances=None,
+    holds=None,
+    *,
+    reasons=None,
 ):
     """Lock Workers before current-reading the complete instance cohort."""
     labels = {row.id: getattr(row, "name", None) or str(row.id) for row in expected}
@@ -3009,6 +3194,23 @@ async def _lock_scheduling_admission(
                 reasons, f"bound launch gate rejected model {model.id} placement"
             )
             await session.rollback()
+            return None
+    if holds is not None:
+        reason = "what the scheduling policy withholds has changed"
+        try:
+            admitted = await asyncio.wait_for(
+                holds.admit(session, rows, indexed), SCHEDULING_POLICY_TIMEOUT_SECONDS
+            )
+        except TimeoutError:
+            admitted = False
+            reason = "timed out confirming scheduling holds"
+            logger.warning(
+                "Timed out confirming scheduling holds for model %s", model.id
+            )
+        if not admitted:
+            _reject_admission(reasons, reason)
+            await session.rollback()
+            holds.stale = True
             return None
     for candidate in candidates.values():
         candidate.worker = indexed[candidate.worker.id]
@@ -3165,6 +3367,7 @@ async def apply_candidate_to_instance(
     backend_families: Optional[Mapping[str, str]] = None,
     commit: bool = True,
     admission: Optional[Dict[int, ModelInstance]] = None,
+    holds: Optional[ScheduleHolds] = None,
 ) -> bool:
     """Write a chosen candidate onto its instance row.
 
@@ -3180,7 +3383,11 @@ async def apply_candidate_to_instance(
     """
     if admission is None:
         admission = await _lock_scheduling_admission(
-            session, model, [model_instance], {model_instance.id: candidate}
+            session,
+            model,
+            [model_instance],
+            {model_instance.id: candidate},
+            holds=holds,
         )
         if admission is None:
             return False
@@ -3213,7 +3420,13 @@ async def apply_candidate_to_instance(
     model_instance.worker_ip = candidate.worker.ip
     model_instance.worker_advertise_address = candidate.worker.advertise_address
     model_instance.worker_ifname = candidate.worker.ifname
-    model_instance.computed_resource_claim = candidate.computed_resource_claim
+    model_instance.computed_resource_claim = _pinned_claim(
+        model, candidate, model_instance
+    )
+    if holds is not None:
+        model_instance.computed_resource_claim = holds.bind(
+            candidate, model_instance.computed_resource_claim
+        )
     model_instance.gpu_type = candidate.gpu_type
     model_instance.gpu_indexes = candidate.gpu_indexes
     model_instance.gpu_addresses = candidate.gpu_addresses
@@ -3306,6 +3519,35 @@ async def omni_whole_card_width(
         )
         return None
     return width
+
+
+def _pinned_claim(
+    model: Model,
+    candidate: ModelInstanceScheduleCandidate,
+    instance: ModelInstance,
+) -> Optional[ComputedResourceClaim]:
+    """The claim of a candidate, bound to the very GPUs in a resource pool.
+
+    An index may come to mean another GPU before the Worker gets to load the
+    model, and that one need not belong to the pool. One whose uuid is not known
+    gets an empty one, which the Worker refuses to load the model onto.
+    """
+    claim = candidate.computed_resource_claim
+    if model.resource_pool_id is None or claim is None:
+        return claim
+    status = candidate.worker.status
+    devices = (status.gpu_devices or []) if status is not None else []
+    uuids = {device.index: device.uuid for device in devices}
+    return claim.model_copy(
+        update={
+            "gpu_uuids": {
+                index: uuids.get(index) or "" for index in candidate.gpu_indexes or []
+            },
+            "pool_sleep": (
+                True if POOL_SLEEP_ADAPTER in (instance.adapter_state or {}) else None
+            ),
+        }
+    )
 
 
 def _cards_per_member(model: Model, *, backend_family: Optional[str] = None) -> int:
