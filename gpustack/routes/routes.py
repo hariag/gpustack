@@ -3,10 +3,12 @@ import os
 from fastapi import APIRouter, Depends, Request
 
 from gpustack.routes import (
+    alerts,
     api_keys,
     artifact_storage,
     assistant,
     auth,
+    billing,
     branding,
     capabilities,
     gateway_tools,
@@ -41,6 +43,8 @@ from gpustack.routes import (
     pd_modes,
     probes,
     proxy,
+    quotas,
+    rate_limits,
     recipes,
     request_priority_classes,
     request_traces,
@@ -209,6 +213,12 @@ v1_base_router.include_router(
 v1_base_router.include_router(
     ip_access_rules.router, prefix="/ip-access-rules", tags=["IP Access Rules"]
 )
+v1_base_router.include_router(quotas.router, prefix="/quotas", tags=["Quotas"])
+v1_base_router.include_router(
+    rate_limits.router, prefix="/rate-limits", tags=["Rate Limits"]
+)
+v1_base_router.include_router(alerts.router, prefix="/alerts", tags=["Alerts"])
+v1_base_router.include_router(billing.router, prefix="/billing", tags=["Billing"])
 v1_base_router.include_router(
     gateway_tools.router, prefix="/gateway", tags=["Gateway tools"]
 )

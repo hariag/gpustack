@@ -2656,6 +2656,155 @@ async def resource_events(  # noqa: C901
     }
 
 
+class ResourceEventsExportRequest(BaseModel):
+    format: str = "csv"
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    resource_type: Optional[str] = None
+    resource_name: Optional[str] = None
+    event_types: Optional[str] = None
+    scope: str = USAGE_SCOPE_ALL
+    creator_ids: Optional[str] = None
+    organization_ids: Optional[str] = None
+    user_group_ids: Optional[str] = None
+
+
+async def _build_resource_events_stmt(
+    session: SessionDep,
+    user: CurrentUserDep,
+    ctx: TenantContextDep,
+    payload: ResourceEventsExportRequest,
+):
+    effective_scope = _resolve_effective_scope(user, ctx, payload.scope)
+    org_id = ctx.current_principal_id if ctx is not None else None
+    creator_id_list = _parse_id_csv(payload.creator_ids)
+    organization_id_list = _parse_id_csv(payload.organization_ids)
+    user_group_id_list = _parse_id_csv(payload.user_group_ids)
+    _check_resource_filter_permission(
+        user,
+        ctx,
+        effective_scope,
+        organization_ids=organization_id_list,
+        user_group_ids=user_group_id_list,
+    )
+    _validate_query_date_range(payload.start_date, payload.end_date)
+    group_member_ids = None
+    if user_group_id_list:
+        group_member_ids = await _group_member_user_ids(session, user_group_id_list)
+    event_type_list = (
+        [e.strip() for e in payload.event_types.split(",") if e.strip()]
+        if payload.event_types
+        else None
+    )
+    stmt = select(ResourceEvent)
+    if effective_scope == USAGE_SCOPE_SELF:
+        stmt = stmt.where(ResourceEvent.creator_id == user.id)
+    if org_id is not None:
+        stmt = stmt.where(ResourceEvent.consumer_principal_id == org_id)
+    if creator_id_list:
+        stmt = stmt.where(ResourceEvent.creator_id.in_(creator_id_list))
+    if organization_id_list:
+        stmt = stmt.where(ResourceEvent.consumer_principal_id.in_(organization_id_list))
+    if group_member_ids is not None:
+        stmt = stmt.where(ResourceEvent.creator_id.in_(group_member_ids))
+    if payload.resource_type:
+        stmt = stmt.where(ResourceEvent.resource_type == payload.resource_type)
+    if event_type_list:
+        stmt = stmt.where(ResourceEvent.event_type.in_(event_type_list))
+    if payload.resource_name and payload.resource_name.strip():
+        needle = f"%{payload.resource_name.strip().lower()}%"
+        stmt = stmt.where(func.lower(ResourceEvent.resource_name).like(needle))
+    ev_start, ev_end = _rollup_day_window(payload.start_date, payload.end_date)
+    if ev_start is not None:
+        stmt = stmt.where(ResourceEvent.occurred_at >= ev_start)
+    if ev_end is not None:
+        stmt = stmt.where(ResourceEvent.occurred_at < ev_end)
+    return stmt
+
+
+@router.post("/resource-events/export/estimate")
+async def estimate_resource_events_export(
+    payload: ResourceEventsExportRequest,
+    session: SessionDep,
+    user: CurrentUserDep,
+    ctx: TenantContextDep,
+):
+    stmt = await _build_resource_events_stmt(session, user, ctx, payload)
+    total = int(
+        (await session.exec(select(func.count()).select_from(stmt.subquery()))).first()
+        or 0
+    )
+    return {"format": payload.format, "estimated_rows": total}
+
+
+@router.post("/resource-events/export")
+async def export_resource_events(
+    payload: ResourceEventsExportRequest,
+    session: SessionDep,
+    user: CurrentUserDep,
+    ctx: TenantContextDep,
+):
+    import io
+    from fastapi.responses import Response, StreamingResponse
+    from gpustack.utils.tabular_export import _encode_csv_rows
+
+    stmt = await _build_resource_events_stmt(session, user, ctx, payload)
+    rows = (await session.exec(stmt.order_by(desc(ResourceEvent.occurred_at)))).all()
+    aware_tz = resolve_rollup_tz()
+    headers = [
+        "ID",
+        "Occurred At",
+        "Resource Type",
+        "Resource ID",
+        "Resource Name",
+        "Event Type",
+        "Event Message",
+        "Phase",
+        "Creator ID",
+        "Creator Name",
+    ]
+    data_rows = [
+        [
+            r.id,
+            to_rollup_aware(r.occurred_at, aware_tz).isoformat(),
+            r.resource_type,
+            r.resource_id,
+            r.resource_name,
+            r.event_type,
+            r.event_message,
+            r.phase,
+            r.creator_id,
+            r.creator_name,
+        ]
+        for r in rows
+    ]
+    if payload.format == "xlsx":
+        import xlsxwriter
+
+        buf = io.BytesIO()
+        wb = xlsxwriter.Workbook(buf, {"in_memory": True, "constant_memory": True})
+        ws = wb.add_worksheet("resource_events")
+        ws.write_row(0, 0, headers)
+        for idx, row in enumerate(data_rows, start=1):
+            ws.write_row(idx, 0, [str(v) if v is not None else "" for v in row])
+        wb.close()
+        return Response(
+            content=buf.getvalue(),
+            media_type=(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ),
+            headers={
+                "Content-Disposition": 'attachment; filename="resource_events.xlsx"'
+            },
+        )
+    encoded = b"\xef\xbb\xbf" + _encode_csv_rows([headers, *data_rows])
+    return StreamingResponse(
+        iter([encoded]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="resource_events.csv"'},
+    )
+
+
 async def _creator_name_snapshots(session, ids: Set[int]) -> Dict[int, str]:
     """Login-name snapshot per creator id, for creators whose principal row is
     gone.

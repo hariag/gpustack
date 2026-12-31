@@ -219,6 +219,34 @@ async def create_gpu_instance(
             message=(f"GPU instance with name '{create_obj.name}' already exists."),
         )
 
+    from gpustack.server.quota_service import (
+        check_gpu_quota,
+        count_active_org_gpu_instances,
+        get_cached_quota_snapshot_sync,
+    )
+
+    _q_snap = get_cached_quota_snapshot_sync()
+    if _q_snap is not None and _q_snap.has_active_policies:
+        from fastapi import HTTPException
+        from gpustack.schemas.quotas import QuotaResourceEnum
+
+        used_instances = await count_active_org_gpu_instances(
+            session, create_obj.owner_principal_id
+        )
+        q_decision = await check_gpu_quota(
+            session,
+            org_id=create_obj.owner_principal_id,
+            resource_type=QuotaResourceEnum.GPU_INSTANCES.value,
+            requested_units=1,
+            current_used_units=used_instances,
+        )
+        if not q_decision.allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="QuotaExceeded: GPU instances limit reached",
+                headers=q_decision.headers(),
+            )
+
     source = _build_create_source(
         create_obj, ctx.user.id, persistent_volume_id, type_snapshot
     )

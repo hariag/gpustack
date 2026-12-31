@@ -409,6 +409,39 @@ async def server_auth(
             raise ForbiddenException(
                 message=f"Access denied by IP policy ({decision.reason})"
             )
+    from gpustack.server.quota_service import (
+        check_token_quota_sync,
+        get_cached_quota_snapshot_sync,
+    )
+    from gpustack.server.rate_limit_service import (
+        check_rate_limit_sync,
+        get_cached_rate_limit_snapshot_sync,
+    )
+
+    _q_snap = get_cached_quota_snapshot_sync()
+    _rl_snap = get_cached_rate_limit_snapshot_sync()
+    if (_q_snap is not None and _q_snap.has_active_policies) or (
+        _rl_snap is not None and _rl_snap.has_active_policies
+    ):
+        from fastapi import HTTPException
+
+        _org_id = getattr(api_key, "owner_principal_id", None)
+        _uid = getattr(user, "id", None)
+        _kid = getattr(api_key, "id", None)
+        _rl = check_rate_limit_sync(org_id=_org_id, user_id=_uid, api_key_id=_kid)
+        if not _rl.allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit exceeded",
+                headers=_rl.headers(),
+            )
+        _q = check_token_quota_sync(org_id=_org_id, user_id=_uid, api_key_id=_kid)
+        if not _q.allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Quota exceeded",
+                headers=_q.headers(),
+            )
     # The caller's inference request priority, for the gateway to hand to
     # ai-proxy. Published on every answer for an identified caller, table
     # entry or not: a key awaiting its digest has no entry to read from.

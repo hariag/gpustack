@@ -2785,6 +2785,30 @@ async def create_model(
         )
         _set_sglang_router_warning(response, warnings)
 
+        from gpustack.server.quota_service import (
+            check_gpu_quota,
+            get_cached_quota_snapshot_sync,
+        )
+
+        _q_snap = get_cached_quota_snapshot_sync()
+        if _q_snap is not None and _q_snap.has_active_policies:
+            from fastapi import HTTPException
+            from gpustack.schemas.quotas import QuotaResourceEnum
+
+            q_decision = await check_gpu_quota(
+                session,
+                org_id=target_org_id,
+                resource_type=QuotaResourceEnum.GPU_COUNT.value,
+                requested_units=max(1, int(getattr(model_in, "replicas", 1) or 1)),
+                current_used_units=0,
+            )
+            if not q_decision.allowed:
+                raise HTTPException(
+                    status_code=429,
+                    detail="QuotaExceeded: GPU quota limit reached",
+                    headers=q_decision.headers(),
+                )
+
         try:
             model = await _persist_model_create(
                 session,

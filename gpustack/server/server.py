@@ -2005,6 +2005,17 @@ class Server:
 
         self._create_supervised_task("AuditSealer", AuditSealer().run)
 
+        # Governance and billing leader-only loops.
+        from gpustack.server.alert_engine import AlertEvaluator
+        from gpustack.server.billing_engine import BillingRatingWorker
+        from gpustack.server.quota_service import QuotaReservationReconciler
+
+        self._create_supervised_task(
+            "QuotaReservationReconciler", QuotaReservationReconciler().run
+        )
+        self._create_supervised_task("AlertEvaluator", AlertEvaluator().run)
+        self._create_supervised_task("BillingRatingWorker", BillingRatingWorker().run)
+
     async def _server_replica_heartbeat_loop(self):
         """Periodically upsert this server replica's heartbeat row."""
         from contextlib import suppress
@@ -2077,9 +2088,7 @@ class Server:
             except asyncio.CancelledError:
                 return
             except Exception as exc:
-                logger.debug(
-                    "Replica heartbeat update failed (%s)", type(exc).__name__
-                )
+                logger.debug("Replica heartbeat update failed (%s)", type(exc).__name__)
             await asyncio.sleep(10)
 
         # Worker Instance Cleaner

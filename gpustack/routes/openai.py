@@ -631,6 +631,39 @@ async def _proxy_standard_request(
                 message=f"Access denied by IP policy ({ip_decision.reason})"
             )
 
+    from fastapi import HTTPException
+    from gpustack.server.quota_service import check_token_quota_sync
+    from gpustack.server.rate_limit_service import check_rate_limit_sync
+
+    _api_key_obj = getattr(getattr(request, "state", None), "api_key", None)
+    _req_user = getattr(getattr(request, "state", None), "user", None)
+    _rl_decision = check_rate_limit_sync(
+        org_id=getattr(_api_key_obj, "owner_principal_id", None)
+        or getattr(model_route, "owner_principal_id", None),
+        user_id=getattr(_req_user, "id", None),
+        api_key_id=getattr(_api_key_obj, "id", None),
+        model_route_id=getattr(model_route, "id", None),
+    )
+    if not _rl_decision.allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded",
+            headers=_rl_decision.headers(),
+        )
+    _q_decision = check_token_quota_sync(
+        org_id=getattr(_api_key_obj, "owner_principal_id", None)
+        or getattr(model_route, "owner_principal_id", None),
+        user_id=getattr(_req_user, "id", None),
+        api_key_id=getattr(_api_key_obj, "id", None),
+        model_route_id=getattr(model_route, "id", None),
+    )
+    if not _q_decision.allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Quota exceeded",
+            headers=_q_decision.headers(),
+        )
+
     try:
         headers, data = _prepare_proxy_request(
             request,

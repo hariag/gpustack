@@ -1921,6 +1921,35 @@ async def ingest_gateway_metrics(metrics: List[ModelUsageMetrics]) -> None:
             raise VideoUsageUnavailable() from exc
     if to_accumulate:
         await accumulate_gateway_metrics(to_accumulate)
+        from gpustack.server.quota_service import get_cached_quota_snapshot_sync
+
+        q_snap = get_cached_quota_snapshot_sync()
+        if q_snap is not None and q_snap.has_active_policies:
+            from gpustack.server.db import async_session
+            from gpustack.server.quota_service import record_token_usage_for_quotas
+
+            try:
+                async with async_session() as q_session:
+                    updated = 0
+                    for item in to_accumulate:
+                        total_tokens = int(item.prompt_token_count or 0) + int(
+                            item.completion_token_count or 0
+                        )
+                        if total_tokens <= 0:
+                            continue
+                        updated += await record_token_usage_for_quotas(
+                            q_session,
+                            tokens=total_tokens,
+                            org_id=getattr(item, "consumer_principal_id", None)
+                            or getattr(item, "owner_principal_id", None),
+                            user_id=getattr(item, "user_id", None),
+                            api_key_id=getattr(item, "api_key_id", None),
+                            model_route_id=getattr(item, "model_route_id", None),
+                        )
+                    if updated:
+                        await q_session.commit()
+            except Exception:
+                logger.debug("Token quota counter update failed", exc_info=True)
 
 
 async def cleanup_expired_video_usage_jobs(

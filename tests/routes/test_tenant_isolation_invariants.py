@@ -106,6 +106,17 @@ AUDITED_SPECIALIZED_TENANT_TABLES: FrozenSet[str] = frozenset(
         "user_passwords",
         # Handler-scoped inbound IP ACL rules (platform admin or owning Org OWNER).
         "ip_access_rules",
+        # Handler-scoped governance and billing tables (platform admin or owning Org OWNER).
+        "quota_policies",
+        "rate_limit_policies",
+        "alert_channels",
+        "alert_rules",
+        "alert_events",
+        "cost_centers",
+        "pricing_rates",
+        "billing_line_items",
+        "billing_invoices",
+        "billing_budgets",
     }
 )
 

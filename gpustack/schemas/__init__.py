@@ -54,6 +54,26 @@ from gpustack.schemas.management_audit import (  # noqa: F401  table registratio
 from gpustack.schemas.ip_access_rules import (  # noqa: F401  table registration
     IPAccessRule,
 )
+from gpustack.schemas.quotas import (  # noqa: F401  table registration
+    QuotaPolicy,
+    QuotaReservation,
+    QuotaUsageCounter,
+)
+from gpustack.schemas.rate_limits import (  # noqa: F401  table registration
+    RateLimitPolicy,
+)
+from gpustack.schemas.alerts import (  # noqa: F401  table registration
+    AlertChannel,
+    AlertEvent,
+    AlertRule,
+)
+from gpustack.schemas.billing import (  # noqa: F401  table registration
+    BillingBudget,
+    BillingInvoice,
+    BillingLineItem,
+    CostCenter,
+    PricingRate,
+)
 from gpustack.schemas.custom_recipes import (  # noqa: F401  table registration
     CustomRecipe,
 )

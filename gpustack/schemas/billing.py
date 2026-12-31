@@ -1,0 +1,408 @@
+"""SQLModel schemas and DTOs for metering-backed billing and chargeback."""
+
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
+from typing import Any, ClassVar, Dict, List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field as PydanticField
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Date,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+)
+from sqlmodel import Field, SQLModel
+
+from gpustack.mixins import BaseModelMixin
+from gpustack.schemas.common import JSON, PaginatedList, UTCDateTime
+
+CURRENCY_PRECISION = 20
+CURRENCY_SCALE = 8
+
+
+class MeterTypeEnum(str, Enum):
+    TOKEN_PROMPT = "token_prompt"
+    TOKEN_COMPLETION = "token_completion"
+    TOKEN_CACHED_PROMPT = "token_cached_prompt"
+    MEDIA_IMAGE = "media_image"
+    MEDIA_VIDEO_SECOND = "media_video_second"
+    MEDIA_AUDIO_SECOND = "media_audio_second"
+    MEDIA_TTS_CHAR = "media_tts_char"
+    GPU_INSTANCE_SKU = "gpu_instance_sku"
+    STORAGE_SKU = "storage_sku"
+
+
+class InvoiceStatusEnum(str, Enum):
+    DRAFT = "draft"
+    ISSUED = "issued"
+
+
+class PricingScopeEnum(str, Enum):
+    PLATFORM = "platform"
+    ORGANIZATION = "organization"
+
+
+class CostCenter(SQLModel, BaseModelMixin, table=True):
+    """Logical cost-center label for chargeback grouping within an organization."""
+
+    __tablename__: ClassVar[str] = "cost_centers"
+    __table_args__ = (
+        UniqueConstraint("owner_principal_id", "code", name="uq_cost_centers_org_code"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_principal_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    code: str = Field(sa_column=Column(String(64), nullable=False))
+    name: str = Field(sa_column=Column(String(128), nullable=False))
+    description: Optional[str] = Field(
+        default=None, sa_column=Column(String(255), nullable=True)
+    )
+    enabled: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+    )
+
+    model_config = ConfigDict(protected_namespaces=())
+
+
+class PricingRate(SQLModel, BaseModelMixin, table=True):
+    """Versioned unit price rule for token, media, GPU instance, or storage meters."""
+
+    __tablename__: ClassVar[str] = "pricing_rates"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_principal_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    scope_type: str = Field(
+        default=PricingScopeEnum.PLATFORM.value,
+        sa_column=Column(
+            String(24),
+            nullable=False,
+            server_default=PricingScopeEnum.PLATFORM.value,
+        ),
+    )
+    # 0 for platform default, organization principal id for org overrides.
+    scope_id: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+    meter_type: str = Field(sa_column=Column(String(40), nullable=False, index=True))
+    # "*" matches any model/SKU; otherwise exact model name or SKU / definition_snapshot.
+    target_key: str = Field(
+        default="*", sa_column=Column(String(191), nullable=False, server_default="*")
+    )
+    # Divisor applied to raw quantity before multiplying by unit_price
+    # (e.g. 1_000_000 for per-1M tokens, 3600 for per-GPU-hour, 1 for per-image).
+    unit_scale: Decimal = Field(
+        default=Decimal("1"),
+        sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False),
+    )
+    unit_price: Decimal = Field(
+        sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
+    )
+    currency: str = Field(
+        default="USD",
+        sa_column=Column(String(8), nullable=False, server_default="USD"),
+    )
+    effective_from: datetime = Field(sa_column=Column(UTCDateTime(), nullable=False))
+    effective_to: Optional[datetime] = Field(
+        default=None, sa_column=Column(UTCDateTime(), nullable=True)
+    )
+    enabled: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+    )
+    created_by: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True)
+    )
+
+    model_config = ConfigDict(protected_namespaces=())
+
+
+class BillingLineItem(SQLModel, BaseModelMixin, table=True):
+    """Idempotent rated charge derived from metered_usage or model_usages."""
+
+    __tablename__: ClassVar[str] = "billing_line_items"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_table",
+            "source_key",
+            "meter_type",
+            name="uq_billing_line_items_source",
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    source_table: str = Field(sa_column=Column(String(32), nullable=False))
+    source_key: str = Field(sa_column=Column(String(128), nullable=False))
+    meter_type: str = Field(sa_column=Column(String(40), nullable=False, index=True))
+    billing_date: date = Field(sa_column=Column(Date(), nullable=False, index=True))
+    # Consumer organization / principal billed for the consumption.
+    owner_principal_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    user_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    cost_center_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True)
+    )
+    target_key: str = Field(sa_column=Column(String(191), nullable=False))
+    resource_name: Optional[str] = Field(
+        default=None, sa_column=Column(String(255), nullable=True)
+    )
+    raw_quantity: Decimal = Field(
+        sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
+    )
+    unit_scale: Decimal = Field(
+        sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
+    )
+    unit_price: Decimal = Field(
+        sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
+    )
+    amount: Decimal = Field(
+        sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
+    )
+    currency: str = Field(
+        default="USD",
+        sa_column=Column(String(8), nullable=False, server_default="USD"),
+    )
+    rate_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True)
+    )
+    invoice_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    frozen: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default="0")
+    )
+
+    model_config = ConfigDict(protected_namespaces=())
+
+
+class BillingInvoice(SQLModel, BaseModelMixin, table=True):
+    """Monthly billing statement snapshot for one organization."""
+
+    __tablename__: ClassVar[str] = "billing_invoices"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_principal_id",
+            "billing_period",
+            name="uq_billing_invoices_org_period",
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_principal_id: int = Field(
+        sa_column=Column(Integer, nullable=False, index=True)
+    )
+    billing_period: str = Field(sa_column=Column(String(7), nullable=False, index=True))
+    status: str = Field(
+        default=InvoiceStatusEnum.DRAFT.value,
+        sa_column=Column(
+            String(16), nullable=False, server_default=InvoiceStatusEnum.DRAFT.value
+        ),
+    )
+    currency: str = Field(
+        default="USD",
+        sa_column=Column(String(8), nullable=False, server_default="USD"),
+    )
+    total_amount: Decimal = Field(
+        default=Decimal("0"),
+        sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False),
+    )
+    line_item_count: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+    breakdown: Dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON(), nullable=False)
+    )
+    issued_at: Optional[datetime] = Field(
+        default=None, sa_column=Column(UTCDateTime(), nullable=True)
+    )
+
+    model_config = ConfigDict(protected_namespaces=())
+
+
+class BillingBudget(SQLModel, BaseModelMixin, table=True):
+    """Monthly spending budget and alert thresholds for an org or cost center."""
+
+    __tablename__: ClassVar[str] = "billing_budgets"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_principal_id: int = Field(
+        sa_column=Column(Integer, nullable=False, index=True)
+    )
+    cost_center_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True)
+    )
+    name: str = Field(sa_column=Column(String(128), nullable=False))
+    monthly_limit: Decimal = Field(
+        sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
+    )
+    currency: str = Field(
+        default="USD",
+        sa_column=Column(String(8), nullable=False, server_default="USD"),
+    )
+    warn_threshold_pct: int = Field(
+        default=80, sa_column=Column(Integer, nullable=False, server_default="80")
+    )
+    critical_threshold_pct: int = Field(
+        default=95, sa_column=Column(Integer, nullable=False, server_default="95")
+    )
+    last_alert_pct: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+    last_alert_period: Optional[str] = Field(
+        default=None, sa_column=Column(String(7), nullable=True)
+    )
+    enabled: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+    )
+
+    model_config = ConfigDict(protected_namespaces=())
+
+
+class CostCenterCreate(BaseModel):
+    owner_principal_id: Optional[int] = None
+    code: str = PydanticField(min_length=1, max_length=64)
+    name: str = PydanticField(min_length=1, max_length=128)
+    description: Optional[str] = PydanticField(default=None, max_length=255)
+    enabled: bool = True
+
+
+class CostCenterUpdate(BaseModel):
+    name: Optional[str] = PydanticField(default=None, min_length=1, max_length=128)
+    description: Optional[str] = PydanticField(default=None, max_length=255)
+    enabled: Optional[bool] = None
+
+
+class CostCenterPublic(BaseModel):
+    id: int
+    owner_principal_id: Optional[int] = None
+    code: str
+    name: str
+    description: Optional[str] = None
+    enabled: bool
+
+
+class PricingRateCreate(BaseModel):
+    scope_type: PricingScopeEnum = PricingScopeEnum.PLATFORM
+    scope_id: int = PydanticField(default=0, ge=0)
+    meter_type: MeterTypeEnum
+    target_key: str = PydanticField(default="*", min_length=1, max_length=191)
+    unit_scale: Decimal = PydanticField(default=Decimal("1"), gt=0)
+    unit_price: Decimal = PydanticField(ge=0)
+    currency: str = PydanticField(default="USD", min_length=3, max_length=8)
+    effective_from: datetime
+    effective_to: Optional[datetime] = None
+    enabled: bool = True
+
+
+class PricingRateUpdate(BaseModel):
+    unit_scale: Optional[Decimal] = PydanticField(default=None, gt=0)
+    unit_price: Optional[Decimal] = PydanticField(default=None, ge=0)
+    effective_to: Optional[datetime] = None
+    enabled: Optional[bool] = None
+
+
+class PricingRatePublic(BaseModel):
+    id: int
+    owner_principal_id: Optional[int] = None
+    scope_type: str
+    scope_id: int
+    meter_type: str
+    target_key: str
+    unit_scale: Decimal
+    unit_price: Decimal
+    currency: str
+    effective_from: datetime
+    effective_to: Optional[datetime] = None
+    enabled: bool
+
+
+class BillingBudgetCreate(BaseModel):
+    owner_principal_id: Optional[int] = None
+    cost_center_id: Optional[int] = None
+    name: str = PydanticField(min_length=1, max_length=128)
+    monthly_limit: Decimal = PydanticField(gt=0)
+    currency: str = PydanticField(default="USD", min_length=3, max_length=8)
+    warn_threshold_pct: int = PydanticField(default=80, ge=1, le=100)
+    critical_threshold_pct: int = PydanticField(default=95, ge=1, le=100)
+    enabled: bool = True
+
+
+class BillingBudgetUpdate(BaseModel):
+    name: Optional[str] = PydanticField(default=None, min_length=1, max_length=128)
+    monthly_limit: Optional[Decimal] = PydanticField(default=None, gt=0)
+    warn_threshold_pct: Optional[int] = PydanticField(default=None, ge=1, le=100)
+    critical_threshold_pct: Optional[int] = PydanticField(default=None, ge=1, le=100)
+    enabled: Optional[bool] = None
+
+
+class BillingBudgetPublic(BaseModel):
+    id: int
+    owner_principal_id: int
+    cost_center_id: Optional[int] = None
+    name: str
+    monthly_limit: Decimal
+    currency: str
+    warn_threshold_pct: int
+    critical_threshold_pct: int
+    current_spend: Decimal = Decimal("0")
+    utilization_pct: float = 0.0
+    enabled: bool
+
+
+class BillingLineItemPublic(BaseModel):
+    id: int
+    source_table: str
+    source_key: str
+    meter_type: str
+    billing_date: date
+    owner_principal_id: Optional[int] = None
+    user_id: Optional[int] = None
+    cost_center_id: Optional[int] = None
+    target_key: str
+    resource_name: Optional[str] = None
+    raw_quantity: Decimal
+    unit_scale: Decimal
+    unit_price: Decimal
+    amount: Decimal
+    currency: str
+    rate_id: Optional[int] = None
+    invoice_id: Optional[int] = None
+    frozen: bool
+
+
+class BillingLineItemsPublic(PaginatedList[BillingLineItemPublic]):
+    items: List[BillingLineItemPublic]
+
+
+class BillingInvoicePublic(BaseModel):
+    id: int
+    owner_principal_id: int
+    billing_period: str
+    status: str
+    currency: str
+    total_amount: Decimal
+    line_item_count: int
+    breakdown: Dict[str, Any]
+    issued_at: Optional[datetime] = None
+
+
+class BillingInvoicesPublic(PaginatedList[BillingInvoicePublic]):
+    items: List[BillingInvoicePublic]
+
+
+class BillingSummaryPublic(BaseModel):
+    start_date: date
+    end_date: date
+    currency: str
+    total_amount: Decimal
+    by_meter_type: Dict[str, str]
+    line_item_count: int
