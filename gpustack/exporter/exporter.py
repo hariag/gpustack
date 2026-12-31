@@ -189,7 +189,10 @@ def _add_cluster_worker_metrics(
     worker_names_by_id: Dict[int, str] = {}
     for wid, wname, wstate, wlabels in items:
         worker_names_by_id[wid] = wname
-        worker_label_values = cluster_label_values + [str(wid), wname, wstate]
+        # Metric clients may stringify enum members as "WorkerStateEnum.READY".
+        # Stable labels must use the wire value so dashboard filters keep working.
+        state = getattr(wstate, "value", wstate)
+        worker_label_values = cluster_label_values + [str(wid), wname, state]
         worker_dynamic_label_keys = []
         worker_info_metric_values = {
             "cluster_id": str(cluster_id),
@@ -615,7 +618,7 @@ class MetricExporter(Collector):
             )
 
             cluster_status.add_metric(
-                cluster_label_values + [cluster.state],
+                cluster_label_values + [getattr(cluster.state, "value", cluster.state)],
                 1,
             )
 
@@ -753,7 +756,8 @@ class MetricExporter(Collector):
                         mi.name,
                     ]
                     model_instance_status.add_metric(
-                        mi_label_values + [str(mi.id), mi.state],
+                        mi_label_values
+                        + [str(mi.id), getattr(mi.state, "value", mi.state)],
                         1,
                     )
                     model_instance_restart_count.add_metric(

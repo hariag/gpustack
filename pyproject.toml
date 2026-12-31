@@ -93,6 +93,9 @@ dependencies = [
     "opentelemetry-sdk>=1.45.2",
     "opentelemetry-exporter-otlp-proto-grpc>=1.45.2",
     "mcp>=2.3.0",
+    "loguru>=0.7.0",
+    "mineru-vl-utils==1.0.5",
+    "pillow>=13.0.0",
 ]
 
 [dependency-groups]
@@ -112,7 +115,6 @@ dev = [
     "shellcheck-py>=0.10.0.1",
     "twine>=5.1.1",
     "matplotlib>=3.10.7",
-    "pillow>=13.0.0",
     "pytest-xdist>=3.9.0",
 ]
 

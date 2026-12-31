@@ -1,0 +1,7 @@
+ARG RUNNER=quay.io/gpustack/runner:cuda12.8-voxbox0.0.21
+FROM ${RUNNER}
+ARG VOX=/usr/local/lib/python3.12/dist-packages/vox_box
+COPY funasr/funasr.py funasr/asr_enhancer.py ${VOX}/backends/stt/
+COPY funasr/estimator_funasr.py ${VOX}/estimator/funasr.py
+COPY funasr/routers.py funasr/transcription_params.py ${VOX}/server/
+RUN python3 -c "from vox_box.server.routers import router; from vox_box.backends.stt.funasr import FunASR; from vox_box.estimator.funasr import FunASR as Estimator"

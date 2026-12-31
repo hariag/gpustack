@@ -1025,7 +1025,13 @@ def assistant_deployment(assistant_api, monkeypatch):
     state.deployment_requests = []
     state.worker_headers = []
     state.visible_models = [_DEPLOYMENT["model"]]
-    model = SimpleNamespace(id=7, name="deployed-qwen3", categories=["llm"])
+    model = SimpleNamespace(
+        id=7,
+        name="deployed-qwen3",
+        categories=["llm"],
+        backend="Dynamo",
+        backend_parameters=None,
+    )
     route = SimpleNamespace(id=3, name=model.name, owner_principal_id=10)
     state.session.exec.return_value = Mock(
         all=Mock(return_value=[(route, model, "demo")])
@@ -1162,6 +1168,38 @@ def test_deployment_options_require_controller_readiness(
     assert result.status_code == 200
     expected = [_DEPLOYMENT] if status == ModelStateEnum.RUNNING else []
     assert result.json()["deployments"] == expected
+
+
+def test_assistant_prefers_tool_capable_models_and_retains_other_options(
+    assistant_deployment, monkeypatch
+):
+    client, state = assistant_deployment
+    monkeypatch.setattr(ModelProvider, "all_by_fields", AsyncMock(return_value=[]))
+    rows = state.session.exec.return_value.all.return_value
+    for model_id, name, params in [
+        (8, "a-no-tools", []),
+        (9, "z-tools", ["--enable-auto-tool-choice", "--tool-call-parser=hermes"]),
+        (10, "private", ["--enable-auto-tool-choice", "--tool-call-parser", "hermes"]),
+    ]:
+        model = SimpleNamespace(
+            id=model_id,
+            name=name,
+            categories=["llm"],
+            backend="vLLM",
+            backend_parameters=params,
+        )
+        route = SimpleNamespace(id=model_id, name=name, owner_principal_id=10)
+        rows.append((route, model, "demo"))
+        if name != "private":
+            state.visible_models.append(f"demo/{name}")
+    response = client.get("/v2/assistant/models", headers=_COOKIE)
+    assert response.status_code == 200
+    assert [m["model"] for m in response.json()["deployments"]] == [
+        "demo/z-tools",
+        _DEPLOYMENT["model"],
+        "demo/a-no-tools",
+    ]
+    assert not state.deployment_requests
 
 
 @pytest.mark.parametrize(

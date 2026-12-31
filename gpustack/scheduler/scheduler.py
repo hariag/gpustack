@@ -5,6 +5,7 @@ from enum import Enum
 import json
 import logging
 import os
+import re
 import queue
 from types import SimpleNamespace
 from typing import (
@@ -5012,6 +5013,13 @@ async def evaluate_pretrained_config(
     Returns:
         True if the model's categories are updated, False otherwise.
     """
+    # OneJev uses a generic Qwen generation architecture. Use the published
+    # repository, not the deployment alias, when the user chose auto-detection.
+    decision_repo = not model.categories and bool(
+        re.match(r"^omnijev/onejev\d+(?:\.\d+)*(?:-|$)", model.model_source_key, re.I)
+    )
+    if decision_repo:
+        model.categories = [CategoryEnum.DECISION]
     modified = await _evaluate_pretrained_config_core(
         model,
         workers,
@@ -5041,7 +5049,12 @@ async def evaluate_pretrained_config(
     # returns (diffusion classification, skipped architecture check): a
     # category change down one of those must still publish or clear the
     # decision-API image-parameter contract.
-    return apply_decision_image_input_meta(model) or width_changed or modified
+    return (
+        apply_decision_image_input_meta(model)
+        or width_changed
+        or modified
+        or decision_repo
+    )
 
 
 def _unavailable_diffusers_metadata(fallback_reason: str) -> ConnectionError:

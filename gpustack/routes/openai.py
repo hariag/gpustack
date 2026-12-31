@@ -3,7 +3,17 @@ import re
 import random
 import asyncio
 from contextlib import aclosing
-from typing import Any, AsyncGenerator, Coroutine, List, Optional, Tuple, Union, Dict
+from typing import (
+    Any,
+    AsyncGenerator,
+    Coroutine,
+    List,
+    Optional,
+    Tuple,
+    Union,
+    Dict,
+    TypeVar,
+)
 import aiohttp
 import logging
 
@@ -31,6 +41,14 @@ from gpustack.api.responses import StreamInterrupted, StreamingResponseWithStatu
 from gpustack import envs
 from gpustack.http_proxy.load_balancer import LoadBalancer
 from gpustack.observability.tracing import current_inference_span, set_span_error
+from gpustack.routes.inference_media import (
+    AUDIO_OPERATIONS,
+    MEDIA_ENDPOINTS,
+    OCR_ENDPOINT,
+    ocr_model_name,
+    parse_document,
+    prepare_audio_operation,
+)
 from gpustack.routes.model_common import build_category_conditions
 from gpustack.schemas.audio import (
     AUDIO_SPEECH_ENDPOINTS,
@@ -162,6 +180,8 @@ def get_api_router() -> APIRouter:
         "/models/", list_models, methods=["GET"], include_in_schema=False
     )
     router.add_api_route("/models/{model:path}", retrieve_model, methods=["GET"])
+    for endpoint in MEDIA_ENDPOINTS:
+        router.add_api_route(f"/{endpoint}", proxy_request_by_model, methods=["POST"])
     for rp in openai_model_prefixes:
         for endpoint in rp.prefixes:
             if endpoint in _server_managed_elsewhere:
@@ -171,9 +191,11 @@ def get_api_router() -> APIRouter:
 
 
 def get_legacy_api_router() -> APIRouter:
-    """Legacy subset, mounted at /v1-openai. Frozen — new endpoints go to /v1 only."""
+    """Legacy subset and compatible media adapters, mounted at /v1-openai."""
     router = APIRouter()
     router.add_api_route("/models", list_models, methods=["GET"])
+    for endpoint in MEDIA_ENDPOINTS:
+        router.add_api_route(f"/{endpoint}", proxy_request_by_model, methods=["POST"])
     for rp in openai_model_prefixes:
         if not rp.support_legacy:
             continue
@@ -410,7 +432,14 @@ async def proxy_request_by_model(
     responses from holding a database connection.
     """
     endpoint = re.sub(r"^.*/(?:v1|v1-openai)/", "", request.url.path).lstrip("/")
-    model_name, stream, body_json, form_data = await parse_request_body(request)
+    if endpoint in AUDIO_OPERATIONS:
+        model_name, form_data = await prepare_audio_operation(request, endpoint)
+        endpoint, stream, body_json = "audio/transcriptions", False, None
+    elif endpoint == OCR_ENDPOINT:
+        model_name = await ocr_model_name(request)
+        stream, body_json, form_data = False, None, None
+    else:
+        model_name, stream, body_json, form_data = await parse_request_body(request)
     await _capture_image_request_params(request, endpoint, body_json)
     await _capture_video_request_params(request, endpoint, body_json)
     await _capture_audio_request_params(request, endpoint, body_json)
@@ -442,6 +471,16 @@ async def proxy_request_by_model(
     return await _proxy_standard_request(
         request, user, endpoint, model_name, stream, body_json, form_data
     )
+
+
+def _select_weighted_target(
+    route_targets: List[RouteTargetResolution],
+) -> RouteTargetResolution:
+    # Mirror gateway routing, including all-zero weight configurations.
+    weights = [target.weight for target in route_targets]
+    if sum(weights) > 0:
+        return random.choices(route_targets, weights=weights, k=1)[0]
+    return random.choice(route_targets)
 
 
 async def _proxy_standard_request(
@@ -492,13 +531,7 @@ async def _proxy_standard_request(
                 is_openai_exception=True,
             )
         request.state.stream = stream
-        # Weighted target selection mirrors the Higress gateway path (ModelRouteTarget.weight).
-        # random.choices raises on an all-zero weight vector, so fall back to uniform there.
-        target_weights = [t.weight for t in route_targets]
-        if sum(target_weights) > 0:
-            target = random.choices(route_targets, weights=target_weights, k=1)[0]
-        else:
-            target = random.choice(route_targets)
+        target = _select_weighted_target(route_targets)
         model = await ModelService(session).get_by_id(target.model_id)
         if not model:
             raise NotFoundException(
@@ -556,6 +589,9 @@ async def _proxy_standard_request(
         worker.ip,
         rank_endpoint.port if rank_endpoint else instance.port,
     )
+
+    if endpoint == OCR_ENDPOINT:
+        return await _proxy_document(request, model_name, worker, extra_headers)
 
     try:
         headers, data = _prepare_proxy_request(
@@ -622,6 +658,37 @@ async def _proxy_standard_request(
         )
 
 
+async def _proxy_document(
+    request: Request, model_name: str, worker: Worker, extra_headers: dict
+) -> Response:
+    proxy_client, no_proxy_client = get_worker_http_clients(request.app.state)
+
+    async def dispatch(body: dict) -> tuple[int, bytes]:
+        headers, data = _prepare_proxy_request(request, body, None, extra_headers)
+        upstream, content = await request_to_worker(
+            worker=worker,
+            method="POST",
+            path="v1/chat/completions",
+            proxy_client=proxy_client,
+            no_proxy_client=no_proxy_client,
+            data=data,
+            headers=headers,
+            timeout=_proxy_timeout(),
+            raise_on_error=False,
+        )
+        return upstream.status, content or b""
+
+    try:
+        response = await _request_until_disconnect(
+            request, parse_document(request, model_name, dispatch)
+        )
+        return response if response is not None else Response(status_code=499)
+    except asyncio.TimeoutError as exc:
+        raise GatewayTimeoutException(
+            message="Document parsing timed out", is_openai_exception=True
+        ) from exc
+
+
 def _worker_response(
     result: Optional[Tuple[aiohttp.ClientResponse, Optional[bytes]]],
 ) -> Response:
@@ -651,10 +718,13 @@ def _check_assistant_deployment(
         )
 
 
+_T = TypeVar("_T")
+
+
 async def _request_until_disconnect(
     request: Request,
-    upstream: Coroutine[Any, Any, Tuple[aiohttp.ClientResponse, Optional[bytes]]],
-) -> Optional[Tuple[aiohttp.ClientResponse, Optional[bytes]]]:
+    upstream: Coroutine[Any, Any, _T],
+) -> Optional[_T]:
     # The inbound body has already been buffered, so receiving here cannot
     # consume upload data needed by the worker request.
     async def wait_for_disconnect() -> None:

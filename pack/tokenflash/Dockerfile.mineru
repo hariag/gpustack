@@ -1,0 +1,4 @@
+ARG RUNNER=quay.io/gpustack/runner:cuda12.9-vllm0.32.0
+FROM ${RUNNER}
+ENV VLLM_USE_V2_MODEL_RUNNER=0
+RUN python3 -m pip install --no-cache-dir --no-deps mineru-vl-utils==1.0.5 httpx-retries==0.6.0

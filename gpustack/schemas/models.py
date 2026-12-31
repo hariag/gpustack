@@ -87,6 +87,7 @@ class SourceEnum(str, Enum):
 
 class CategoryEnum(str, Enum):
     LLM = "llm"
+    OCR = "ocr"
     EMBEDDING = "embedding"
     IMAGE = "image"
     VIDEO = "video"

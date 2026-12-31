@@ -14,7 +14,7 @@ from fastapi.responses import (
     PlainTextResponse,
 )
 from jwt import InvalidTokenError
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import ClientDisconnect, cookie_parser
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -320,7 +320,21 @@ _COMPANION_SSO_COOKIE_NAMES = (
 # InferenceAccessMiddleware and registered exception handlers).
 _USAGE_RESPONSE_BUFFERED_KEY = "_usage_response_buffered"
 
+
+class _MediaResponse(BaseModel):
+    """Auxiliary speech results can omit text. OCR aggregates several calls."""
+
+    usage: Optional[CompletionUsage] = None
+
+
 _MODEL_USAGE_PATHS = {
+    **{
+        f"/{prefix}/{endpoint}": (_MediaResponse, OperationEnum.AUDIO_TRANSCRIPTION)
+        for prefix in ("v1", "v1-openai")
+        for endpoint in ("audio/vad", "audio/diarization", "text/punctuation")
+    },
+    "/v1/ocr/file_parse": (_MediaResponse, OperationEnum.CHAT_COMPLETION),
+    "/v1-openai/ocr/file_parse": (_MediaResponse, OperationEnum.CHAT_COMPLETION),
     "/v1-openai/chat/completions": (ChatCompletion, OperationEnum.CHAT_COMPLETION),
     "/v1/chat/completions": (ChatCompletion, OperationEnum.CHAT_COMPLETION),
     "/v1-openai/completions": (CompletionExt, OperationEnum.COMPLETION),

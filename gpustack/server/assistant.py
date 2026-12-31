@@ -32,7 +32,13 @@ from gpustack.schemas.model_routes import (
     TargetStateEnum,
     effective_route_name,
 )
-from gpustack.schemas.models import CategoryEnum, Model, ModelStateEnum, is_llm_model
+from gpustack.schemas.models import (
+    BackendEnum,
+    CategoryEnum,
+    Model,
+    ModelStateEnum,
+    is_llm_model,
+)
 from gpustack.schemas.principals import Principal, platform_principal_id
 from gpustack.server import assistant_model, assistant_runtime
 from gpustack.server.assistant_stream import Emit
@@ -96,6 +102,16 @@ async def get_selected_provider(
     return provider
 
 
+def _tool_call_priority(model: Model) -> int:
+    """Prefer tool-ready defaults without hiding custom deployments or calling them."""
+    flags = {item.partition("=")[0] for item in model.backend_parameters or []}
+    if {"--enable-auto-tool-choice", "--tool-call-parser"} <= flags:
+        return 0
+    # A vLLM endpoint with neither flag normally rejects tool_choice=auto.
+    # Custom runners may supply defaults, so keep these models selectable.
+    return 2 if model.backend == BackendEnum.VLLM else 1
+
+
 class Assistant(AssistantTools):
     """Select the authorized model and run a request through the assistant."""
 
@@ -135,13 +151,21 @@ class Assistant(AssistantTools):
         async with async_session() as session:
             rows = (await session.exec(statement)).all()
         options = []
-        for route, model, owner_name in rows:
+        for route, model, owner_name in sorted(
+            rows, key=lambda row: _tool_call_priority(row[1])
+        ):
             name = effective_route_name(
                 route.name,
                 owner_name,
                 route.owner_principal_id == platform_principal_id(),
             )
-            if name in visible_names and is_llm_model(model):
+            if (
+                name in visible_names
+                and is_llm_model(model)
+                and not {CategoryEnum.DECISION, CategoryEnum.OCR}.intersection(
+                    model.categories or []
+                )
+            ):
                 options.append(
                     AssistantDeployment(
                         source="deployment", model_id=model.id, model=name

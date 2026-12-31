@@ -1,5 +1,5 @@
 from typing import Dict, List, Optional, Union
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 import json
 import math
 import re
@@ -27,7 +27,10 @@ def resolve_server_base_url(cfg: Config, request: Optional[Request] = None) -> s
 
 def resolve_grafana_base_url(cfg: Config, request: Request) -> str:
     if cfg.grafana_url is not None:
-        return normalize_grafana_url(cfg.grafana_url or "")
+        external = normalize_grafana_url(cfg.grafana_url or "")
+        # A loopback collector is only reachable through the admin proxy.
+        if urlsplit(external).hostname not in {"127.0.0.1", "::1", "localhost"}:
+            return external
 
     grafana_url = normalize_grafana_url(cfg.get_grafana_url() or "")
     if not grafana_url:

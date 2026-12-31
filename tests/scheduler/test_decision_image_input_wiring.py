@@ -27,6 +27,34 @@ def _pretrained_model(**kwargs):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "repo,initial,expected",
+    [
+        ("OmniJev/OneJev1.6-0.8B", [], [CategoryEnum.DECISION]),
+        ("OmniJev/OneJev1.6-0.8B", [CategoryEnum.LLM], [CategoryEnum.LLM]),
+        ("tenant/OneJev1.6-0.8B", [], []),
+        ("Qwen/Qwen3.5-0.8B", [], []),
+    ],
+)
+async def test_onejev_auto_category_uses_repository_not_alias(repo, initial, expected):
+    model = new_model(
+        2,
+        "onejev1.6-0.8b",
+        huggingface_repo_id=repo,
+        categories=initial,
+        backend="vLLM",
+    )
+    with patch.object(
+        scheduler, "_evaluate_pretrained_config_core", AsyncMock(return_value=False)
+    ):
+        await scheduler.evaluate_pretrained_config(model)
+    assert model.categories == expected
+    assert ((model.meta or {}).get("decision_image_input") == "images") == (
+        CategoryEnum.DECISION in expected
+    )
+
+
+@pytest.mark.asyncio
 async def test_early_return_path_still_clears_a_stale_key():
     # The diffusion early return reclassifies the model away from decision:
     # the wrapper must still run the meta sync and drop the stale key.
