@@ -1,0 +1,36 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 8s
+  evaluation_interval: 15s
+rule_files: ["/etc/tokenflash/host.rules.yml"]
+scrape_configs:
+  - job_name: gpustack-worker-discovery
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '@WORKER_IP@:32682'
+        target_label: __address__
+        replacement: '127.0.0.1:32682'
+    http_sd_configs:
+      - url: http://127.0.0.1:32689/metrics/targets
+        refresh_interval: 30s
+  - job_name: gpustack-server
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    static_configs:
+      - targets: ['127.0.0.1:32689']
+  - job_name: tokenflash-node
+    scrape_interval: 10s
+    file_sd_configs:
+      - files: [/etc/tokenflash/hosts.json]
+        refresh_interval: 30s
+  - job_name: prometheus
+    static_configs:
+      - targets: ['127.0.0.1:32688']
+
+  - job_name: tokenflash-thresholds
+    scrape_interval: 15s
+    metrics_path: /metrics/host-thresholds
+    static_configs:
+      - targets: ['127.0.0.1:32689']

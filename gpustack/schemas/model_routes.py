@@ -377,18 +377,10 @@ class ModelRouteUpdateBase(SQLModel):
     def validate_categories(cls, v):
         if v is None:
             return v
+        from gpustack.schemas.models import CategoryEnum
+
         for category in v:
-            if category not in [
-                "llm",
-                "embedding",
-                "image",
-                "video",
-                "reranker",
-                "speech_to_text",
-                "text_to_speech",
-                "decision",
-                "unknown",
-            ]:
+            if category not in tuple(CategoryEnum):
                 raise ValueError(f"Invalid category: {category}")
         return v
 

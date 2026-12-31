@@ -48,6 +48,7 @@ class AssistantProviderOption(BaseModel):
 class AssistantModels(BaseModel):
     deployments: List[AssistantDeployment]
     providers: List[AssistantProviderOption]
+    compact_ids: List[int] = Field(default_factory=list)
 
 
 class AssistantMention(BaseModel):

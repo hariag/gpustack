@@ -33,6 +33,17 @@ from gpustack.schemas.resource_metrics import (
 from gpustack.schemas.workers import RDMAPortStatus, Worker, WorkerTopology
 from gpustack.server.deps import SessionDep, TenantContextDep
 from gpustack.monitoring.clusters import collect_cluster_metrics
+from gpustack.monitoring.host import (
+    HostKind,
+    HostSnapshot,
+    HostWindow,
+    collect_host_metrics,
+)
+from gpustack.monitoring.host_thresholds import (
+    HostThresholds,
+    read_thresholds,
+    write_thresholds,
+)
 from gpustack.monitoring.prometheus import parse_window
 from gpustack.monitoring.time_range import (
     collect_storage_policy,
@@ -165,6 +176,38 @@ def can_edit_worker(ctx: TenantContext, worker: Worker) -> bool:
         return True
     except HTTPException:
         return False
+
+
+@router.get('/workers/{id}/host-metrics', response_model=HostSnapshot)
+async def get_host_metrics(
+    request: Request,
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    kind: HostKind,
+    window: HostWindow = '1h',
+):
+    worker, _, _ = await _resolve(session, ctx, id)
+    return await collect_host_metrics(
+        worker,
+        kind,
+        window,
+        await read_thresholds(session, worker.id),
+        can_edit_worker(ctx, worker),
+        getattr(request.app.state, 'http_client_no_proxy', None),
+    )
+
+
+@router.put('/workers/{id}/host-thresholds', response_model=HostThresholds)
+async def update_host_thresholds(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    limits: HostThresholds,
+):
+    worker, _, _ = await _resolve(session, ctx, id)
+    assert_org_owned_writable(ctx, worker, resource_label='worker')
+    return await write_thresholds(session, worker.id, ctx.user.id, limits)
 
 
 @router.get('/workers/{id}/detail', response_model=ResourceDetail)

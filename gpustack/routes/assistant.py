@@ -83,7 +83,9 @@ router = APIRouter(route_class=_AssistantRoute)
 logger = logging.getLogger(__name__)
 
 
-@router.get("/models", response_model=AssistantModels)
+@router.get(
+    "/models", response_model=AssistantModels, response_model_exclude_unset=True
+)
 async def list_assistant_models(
     request: Request, ctx: TenantContextDep
 ) -> AssistantModels:

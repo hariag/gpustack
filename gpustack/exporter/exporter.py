@@ -37,6 +37,7 @@ from gpustack.server.bus import Event, EventType, event_bus
 from gpustack.server.cache_provider_catalog import get_cache_providers
 from gpustack.server.db import async_session
 from gpustack.server.deps import SessionDep
+from gpustack.monitoring.host_thresholds import threshold_metrics
 from gpustack.utils.grafana import counted_role
 from gpustack.utils.name import metric_name
 from gpustack.utils.process import create_managed_uvicorn_server
@@ -867,6 +868,13 @@ class MetricExporter(Collector):
             @app.get("/metrics/targets")
             async def metrics_targets(session: SessionDep):
                 return await _metrics_targets(session, is_proxy=False)
+
+            @app.get("/metrics/host-thresholds")
+            async def host_thresholds(session: SessionDep):
+                return Response(
+                    content=await threshold_metrics(session),
+                    media_type=CONTENT_TYPE_LATEST,
+                )
 
             @app.get("/metrics/proxy-targets")
             async def metrics_proxy_targets(session: SessionDep):

@@ -328,7 +328,8 @@ class _ProxyStreamingResponse(StreamingResponse):
 )
 async def proxy(path: str, request: Request):  # noqa: C901
     worker_ip_getter: Callable[[], str] = request.app.state.worker_ip_getter
-    if worker_ip_getter is None:
+    endpoint = getattr(request.state, "model_instance_endpoint", None)
+    if worker_ip_getter is None or getattr(endpoint, "local_loopback", False) is True:
         worker_ip_getter = localhost_fallback
     target_service_port = getattr(request.state, "x_target_port", None)
     if not target_service_port:

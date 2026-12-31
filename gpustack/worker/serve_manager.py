@@ -6662,6 +6662,13 @@ class ServeManager(ContainerLogPersister):
         return replace(
             endpoint,
             instance_name=instance.name,
+            # A running workload adopted after a change of worker address
+            # keeps the bind address used at launch. Never forward a host
+            # supplied in a request or an arbitrary address from the instance.
+            local_loopback=(
+                getattr(instance, "worker_ip", None) == "127.0.0.1"
+                and instance.worker_id == self._worker_id
+            ),
             trace_context_v1=(
                 instance.backend == DYNAMO_FRONTEND
                 and (instance.backend_version or DYNAMO_VERSION) == "1.7.1"

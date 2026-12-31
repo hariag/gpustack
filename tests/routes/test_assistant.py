@@ -1095,6 +1095,66 @@ def assistant_deployment(assistant_api, monkeypatch):
     return assistant_api
 
 
+@pytest.mark.parametrize("compact_role", [False, True])
+def test_compact_deployment_uses_authorized_read_only_lookup(
+    assistant_deployment, monkeypatch, compact_role
+):
+    client, state = assistant_deployment
+    monkeypatch.setattr(ModelProvider, "all_by_fields", AsyncMock(return_value=[]))
+    model = state.session.exec.return_value.all.return_value[0][1]
+    if compact_role:
+        model.roles = [SimpleNamespace(backend_parameters=["--max-model-len=2048"])]
+    else:
+        model.backend_parameters = ["--max-model-len", "2048"]
+    response = client.get("/v2/assistant/models", headers=_COOKIE)
+    assert response.json()["compact_ids"] == [7]
+    assert response.json()["deployments"] == [_DEPLOYMENT]
+    state.replies = [
+        {"content": '{"tool":"get_resources"}'},
+        {"content": '{"tool":"get_resources"}'},
+        {"content": "GPU found."},
+    ]
+    assert (
+        client.post("/v2/assistant/test", headers=_COOKIE, json=_DEPLOYMENT).status_code
+        == 204
+    )
+    response = client.post(
+        "/v2/assistant/chat", headers=_COOKIE, json={**_CHAT, "selection": _DEPLOYMENT}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["message"] == "GPU found."
+    assert not response.json()["actions"]
+    assert state.allowed.await_count == 3
+    assert not state.provider_requests
+    assert all(x["max_tokens"] < 2048 for x in state.deployment_requests)
+    assert not any(x.get("tools") for x in state.deployment_requests)
+    assert "RTX 4080 SUPER" in json.dumps(state.deployment_requests[-1]["messages"])
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"tool":"create_model"}',
+        '{"tool":"get_resources","arguments":{"worker_id":99}}',
+        '<tool_call>{"tool":"get_resources"}</tool_call>',
+        'plain text',
+    ],
+)
+def test_compact_model_rejects_unscoped_or_malformed_queries(
+    assistant_deployment, content
+):
+    client, state = assistant_deployment
+    state.session.exec.return_value.all.return_value[0][1].backend_parameters = [
+        "--max-model-len=2048"
+    ]
+    state.replies = [{"content": content}]
+    response = client.post(
+        "/v2/assistant/chat", headers=_COOKIE, json={**_CHAT, "selection": _DEPLOYMENT}
+    )
+    assert response.status_code == 503
+    assert len(state.deployment_requests) == 1
+
+
 def test_deployment_choice_uses_inference_auth_and_proxy(
     assistant_deployment, monkeypatch
 ):

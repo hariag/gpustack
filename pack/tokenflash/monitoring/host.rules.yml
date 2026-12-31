@@ -1,0 +1,129 @@
+groups:
+  - name: tokenflash.host.rates
+    interval: 15s
+    rules:
+      - record: tokenflash_host_cpu_usage
+        expr: clamp(100 * (1 - avg without (cpu, mode) (rate(node_cpu_seconds_total{job="tokenflash-node",mode="idle"}[1m]))), 0, 100)
+      - record: tokenflash_host_cpu_user
+        expr: clamp(100 * avg without (cpu, mode) (rate(node_cpu_seconds_total{job="tokenflash-node",mode="user"}[1m])), 0, 100)
+      - record: tokenflash_host_cpu_system
+        expr: clamp(100 * avg without (cpu, mode) (rate(node_cpu_seconds_total{job="tokenflash-node",mode="system"}[1m])), 0, 100)
+      - record: tokenflash_host_cpu_iowait
+        expr: clamp(100 * avg without (cpu, mode) (rate(node_cpu_seconds_total{job="tokenflash-node",mode="iowait"}[1m])), 0, 100)
+      - record: tokenflash_host_cpu_core
+        expr: clamp(100 * (1 - rate(node_cpu_seconds_total{job="tokenflash-node",mode="idle"}[1m])), 0, 100)
+      - record: tokenflash_host_network_rx
+        expr: rate(node_network_receive_bytes_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_network_rx_errors
+        expr: rate(node_network_receive_errs_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_network_rx_drops
+        expr: rate(node_network_receive_drop_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_network_rx_packets
+        expr: rate(node_network_receive_packets_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_network_tx
+        expr: rate(node_network_transmit_bytes_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_network_tx_errors
+        expr: rate(node_network_transmit_errs_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_network_tx_drops
+        expr: rate(node_network_transmit_drop_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_network_tx_packets
+        expr: rate(node_network_transmit_packets_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_network_usage
+        expr: 100 * ((tokenflash_host_network_rx{job="tokenflash-node"} + tokenflash_host_network_tx{job="tokenflash-node"} + abs(tokenflash_host_network_rx{job="tokenflash-node"} - tokenflash_host_network_tx{job="tokenflash-node"})) / 2) / (node_network_speed_bytes{job="tokenflash-node"} > 0)
+      - record: tokenflash_host_storage_usage
+        expr: 100 * (node_filesystem_size_bytes{job="tokenflash-node"} - node_filesystem_free_bytes{job="tokenflash-node"}) / (((node_filesystem_size_bytes{job="tokenflash-node"} - node_filesystem_free_bytes{job="tokenflash-node"}) + node_filesystem_avail_bytes{job="tokenflash-node"}) > 0)
+      - record: tokenflash_host_storage_inodes
+        expr: 100 * (1 - node_filesystem_files_free{job="tokenflash-node"} / (node_filesystem_files{job="tokenflash-node"} > 0))
+      - record: tokenflash_host_disk_read
+        expr: rate(node_disk_read_bytes_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_disk_write
+        expr: rate(node_disk_written_bytes_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_disk_reads
+        expr: rate(node_disk_reads_completed_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_disk_writes
+        expr: rate(node_disk_writes_completed_total{job="tokenflash-node"}[1m])
+      - record: tokenflash_host_disk_busy
+        expr: clamp(100 * rate(node_disk_io_time_seconds_total{job="tokenflash-node"}[1m]), 0, 100)
+  - name: tokenflash.host.alerts
+    interval: 15s
+    rules:
+      - alert: TokenFlashCPUHigh
+        expr: tokenflash_host_cpu_usage{job="tokenflash-node"} >= on(worker_id, cluster_id) group_left() (tokenflash_host_threshold_percent{job="tokenflash-thresholds",resource="cpu"})
+        for: 2m
+        labels:
+          resource: cpu
+          severity: warning
+        annotations:
+          summary: "CPU utilization reached the worker threshold"
+      - alert: TokenFlashNetworkHigh
+        expr: tokenflash_host_network_usage{job="tokenflash-node"} >= on(worker_id, cluster_id) group_left() (tokenflash_host_threshold_percent{job="tokenflash-thresholds",resource="network"})
+        for: 2m
+        labels:
+          resource: network
+          severity: warning
+        annotations:
+          summary: "Link utilization reached the worker threshold"
+      - alert: TokenFlashStorageHigh
+        expr: tokenflash_host_storage_usage{job="tokenflash-node"} >= on(worker_id, cluster_id) group_left() (tokenflash_host_threshold_percent{job="tokenflash-thresholds",resource="storage"})
+        for: 2m
+        labels:
+          resource: storage
+          severity: warning
+        annotations:
+          summary: "Filesystem utilization reached the worker threshold"
+      - alert: TokenFlashHostDown
+        expr: up{job="tokenflash-node"} == 0 or (tokenflash_host_threshold_percent{job="tokenflash-thresholds",resource="cpu"} unless on(worker_id, cluster_id) up{job="tokenflash-node"})
+        for: 1m
+        labels:
+          resource: host
+          severity: critical
+        annotations:
+          summary: "Host exporter unavailable"
+      - alert: TokenFlashNetworkDown
+        expr: node_network_up{job="tokenflash-node"} == 0
+        for: 1m
+        labels:
+          resource: network
+          severity: critical
+        annotations:
+          summary: "Network interface down"
+      - alert: TokenFlashNetworkErrors
+        expr: (tokenflash_host_network_rx_errors{job="tokenflash-node"} + tokenflash_host_network_tx_errors{job="tokenflash-node"}) > 0
+        for: 2m
+        labels:
+          resource: network
+          severity: warning
+        annotations:
+          summary: "Interface reports persistent errors"
+      - alert: TokenFlashNetworkDrops
+        expr: (tokenflash_host_network_rx_drops{job="tokenflash-node"} + tokenflash_host_network_tx_drops{job="tokenflash-node"}) > 0
+        for: 2m
+        labels:
+          resource: network
+          severity: warning
+        annotations:
+          summary: "Packets are being dropped"
+      - alert: TokenFlashStorageReadOnly
+        expr: node_filesystem_readonly{job="tokenflash-node"} == 1
+        for: 1m
+        labels:
+          resource: storage
+          severity: critical
+        annotations:
+          summary: "Read-only filesystem"
+      - alert: TokenFlashInodesHigh
+        expr: tokenflash_host_storage_inodes{job="tokenflash-node"} >= 90
+        for: 2m
+        labels:
+          resource: storage
+          severity: warning
+        annotations:
+          summary: "Filesystem inode utilization above 90%"
+      - alert: TokenFlashThresholdsDown
+        expr: up{job="tokenflash-thresholds"} == 0
+        for: 1m
+        labels:
+          resource: host
+          severity: critical
+        annotations:
+          summary: "Worker alert settings unavailable"

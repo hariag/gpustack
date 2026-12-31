@@ -101,7 +101,7 @@ def resource_api(management_app, monkeypatch):
     )
 
 
-@pytest.mark.parametrize('path', PATHS)
+@pytest.mark.parametrize('path', PATHS + ['/v2/workers/7/host-metrics?kind=cpu'])
 def test_resource_http_routes_reject_foreign_worker_before_collection(
     resource_api, path
 ):
@@ -114,6 +114,35 @@ def test_resource_http_routes_reject_foreign_worker_before_collection(
     api.policy.assert_not_awaited()
     api.allocated.assert_not_awaited()
     api.session.exec.assert_not_awaited()
+
+
+@pytest.mark.parametrize('owner,status', [(17, 403), (99, 404)])
+def test_host_thresholds_require_writable_worker(
+    resource_api, monkeypatch, owner, status
+):
+    api = resource_api
+    api.ctx.org_role = OrgRole.MEMBER
+    api.worker.owner_principal_id = owner
+    write = AsyncMock()
+    monkeypatch.setattr(routes, 'write_thresholds', write)
+    with TestClient(api.app) as client:
+        response = client.put(
+            '/v2/workers/7/host-thresholds',
+            json={'cpu': 80, 'network': 70, 'storage': 75, 'revision': 0},
+        )
+    assert response.status_code == status
+    write.assert_not_awaited()
+
+
+def test_host_api_rejects_arbitrary_metrics_and_ranges(resource_api, monkeypatch):
+    api = resource_api
+    collect = AsyncMock()
+    monkeypatch.setattr(routes, 'collect_host_metrics', collect)
+    with TestClient(api.app) as client:
+        for params in ({"kind": "up{}"}, {"kind": "network", "window": "31d"}):
+            response = client.get('/v2/workers/7/host-metrics', params=params)
+            assert response.status_code in (400, 422)
+    collect.assert_not_awaited()
 
 
 @pytest.mark.parametrize('path', PATHS)

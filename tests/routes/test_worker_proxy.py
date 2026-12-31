@@ -645,15 +645,21 @@ async def test_successful_inference_recorded_after_first_chunk(tight_budgets):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("worker_ip", "expected_url"),
+    ("worker_ip", "expected_url", "local_loopback"),
     [
-        ("10.0.0.5", "http://10.0.0.5:9900/v1/models"),
-        ("fd00::10", "http://[fd00::10]:9900/v1/models"),
+        ("10.0.0.5", "http://10.0.0.5:9900/v1/models", False),
+        ("fd00::10", "http://[fd00::10]:9900/v1/models", False),
+        ("10.0.0.5", "http://127.0.0.1:9900/v1/models", True),
     ],
 )
-async def test_proxy_dials_worker_ip_as_url_host(worker_ip, expected_url):
+async def test_proxy_dials_worker_ip_as_url_host(
+    worker_ip, expected_url, local_loopback
+):
     app = _build_worker_app(9900)
     app.state.worker_ip_getter = lambda: worker_ip
+    app.state.routed_target = ModelInstanceEndpoint(
+        model_id=1, instance_id=2, worker_id=3, port=9900, local_loopback=local_loopback
+    )
     upstream = SimpleNamespace(
         status=200,
         headers={"content-type": "application/json"},
