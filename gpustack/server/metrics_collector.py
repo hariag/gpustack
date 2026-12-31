@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Literal, Mapping, Optional, Set, Tuple
 
 from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy import and_, delete, insert, text, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlmodel import or_, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -1832,6 +1832,10 @@ def _is_legacy_async_video_create(item: ModelUsageMetrics) -> bool:
     return path.endswith("/videos") and not path.endswith("/videos/sync")
 
 
+class VideoUsageUnavailable(Exception):
+    """A video storage failure requires the gateway to retry the batch."""
+
+
 async def ingest_gateway_metrics(metrics: List[ModelUsageMetrics]) -> None:
     """Ingest gateway usage reports, routing async video events through the ledger."""
     to_accumulate: List[ModelUsageMetrics] = []
@@ -1868,12 +1872,24 @@ async def ingest_gateway_metrics(metrics: List[ModelUsageMetrics]) -> None:
         try:
             # Terminal events write their own detail and rollup atomically.
             await process_video_job_event(item)
-        except Exception:
-            logger.exception(
-                "Error processing video job event=%s job_id=%s; skipping item",
+        except (ValueError, DataError, IntegrityError) as exc:
+            # A malformed or unattributable row cannot be fixed by resending
+            # the same payload. Keep unrelated reports and avoid a retry loop.
+            logger.warning(
+                "Skipping invalid video usage event=%s error=%s",
                 item.video_job_event,
-                item.video_job_id,
+                type(exc).__name__,
             )
+        except Exception as exc:
+            # Fail before buffering ANY ordinary reports, even those without
+            # request IDs. On whole-batch replay, the ledger makes earlier
+            # successful video claims no-ops, including a lost commit ACK.
+            logger.warning(
+                "Retrying video usage batch after event=%s error=%s",
+                item.video_job_event,
+                type(exc).__name__,
+            )
+            raise VideoUsageUnavailable() from exc
     if to_accumulate:
         await accumulate_gateway_metrics(to_accumulate)
 

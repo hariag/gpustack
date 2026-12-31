@@ -5,12 +5,16 @@ from datetime import datetime
 
 import pytest
 import pytest_asyncio
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from gpustack.api.auth import gateway_metrics_token_auth
+from gpustack.routes import gateway_metrics
 from gpustack.schemas.api_keys import ApiKey
 from gpustack.schemas.clusters import Cluster
 from gpustack.schemas.model_provider import ModelProvider
@@ -174,8 +178,9 @@ async def test_lost_commit_ack_and_replay(
     with monkeypatch.context() as m:
         m.setattr(AsyncSession, "commit", lost_ack)
         if kind == "gateway":
-            # Ingest isolates event failures from unrelated reports.
-            await _settle(kind)
+            with pytest.raises(mc.VideoUsageUnavailable) as error:
+                await _settle(kind)
+            assert isinstance(error.value.__cause__, ConnectionError)
         else:
             with pytest.raises(ConnectionError, match="lost commit"):
                 await _settle(kind)
@@ -260,3 +265,160 @@ async def test_single_video_without_optional_ids_skips_unfiltered_lookups(
         monkeypatch.setattr(cls, "all_by_fields", unexpected_lookup)
     await _settle("actual")
     await _check(engine, "metered", 200, 2, 12000)
+
+
+def _gateway_report(video_id):
+    return dict(
+        model="demo",
+        model_id=1,
+        model_route_id=3,
+        user_id=98,
+        completed=True,
+        completed_at=COMPLETED_AT,
+        video_job_id=video_id,
+        video_job_event="completed",
+        media_count=2,
+        output_duration_ms=12000,
+    )
+
+
+@pytest_asyncio.fixture
+async def gateway_client():
+    app = FastAPI()
+    app.include_router(gateway_metrics.router)
+    app.dependency_overrides[gateway_metrics_token_auth] = lambda: None
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        yield client
+
+
+@pytest.mark.asyncio
+async def test_gateway_detail_failure_requests_replay_without_double_count(
+    engine, gateway_client
+):
+    await _seed(engine, "pending")
+    async with AsyncSession(engine) as session:
+        original = (await session.exec(select(VideoUsageJob))).one()
+        second = VideoUsageJob(
+            **original.model_dump(exclude={"id", "job_key", "request_id"}),
+            job_key="3:second",
+            request_id="second-request",
+        )
+        session.add(second)
+        await session.commit()
+
+    # The regular report deliberately lacks a request ID: buffer dedup cannot
+    # mask double accumulation across a failed attempt and a retry.
+    regular = dict(
+        model="demo",
+        model_id=1,
+        user_id=7,
+        model_route_id=3,
+        completed=True,
+        completed_at=COMPLETED_AT,
+        input_token=11,
+    )
+    batch = [regular, _gateway_report("video"), _gateway_report("second")]
+    inserts = 0
+
+    def fail_second_detail(conn, cursor, statement, parameters, context, executemany):
+        nonlocal inserts
+        if (
+            context.isinsert
+            and context.compiled.statement.table is ModelUsageDetails.__table__
+        ):
+            inserts += 1
+            if inserts == 2:
+                raise RuntimeError("private storage diagnostic")
+
+    event.listen(engine.sync_engine, "before_cursor_execute", fail_second_detail)
+    try:
+        response = await gateway_client.post("/gateway-metrics", json=batch)
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", fail_second_detail)
+    assert inserts == 2
+    assert response.status_code == 503
+    assert "private storage diagnostic" not in response.text
+    assert not mc.gateway_details_buffer
+    await mc.flush_gateway_metrics()
+    async with AsyncSession(engine) as session:
+        jobs = (await session.exec(select(VideoUsageJob))).all()
+        assert {job.job_key: job.status for job in jobs} == {
+            JOB_KEY: "metered",
+            "3:second": "pending",
+        }
+        assert (
+            await session.exec(select(ModelUsageDetails))
+        ).one().request_id == "creator-request"
+        assert (await session.exec(select(ModelUsage))).one().request_count == 1
+
+    assert (
+        await gateway_client.post("/gateway-metrics", json=batch)
+    ).status_code == 200
+    await mc.flush_gateway_metrics()
+    async with AsyncSession(engine) as session:
+        jobs = (await session.exec(select(VideoUsageJob))).all()
+        assert len(jobs) == 2 and all(job.status == "metered" for job in jobs)
+        details = (await session.exec(select(ModelUsageDetails))).all()
+        assert len(details) == 3
+        assert {row.request_id for row in details} == {
+            "creator-request",
+            "second-request",
+            None,
+        }
+        assert all(row.user_id == 7 for row in details)
+        usage = (await session.exec(select(ModelUsage))).all()
+        assert sum(row.request_count for row in usage) == 3
+        assert sum(row.prompt_token_count for row in usage) == 11
+        assert sum(row.media_count for row in usage) == 4
+        assert sum(row.output_duration_ms for row in usage) == 24000
+
+
+@pytest.mark.asyncio
+async def test_permanent_missing_creator_does_not_trigger_whole_batch_retry(
+    engine, gateway_client
+):
+    await _seed(engine)
+    async with AsyncSession(engine) as session:
+        job = (await session.exec(select(VideoUsageJob))).one()
+        job.user_id = 404
+        await session.commit()
+    regular = dict(
+        model="demo",
+        model_id=1,
+        user_id=7,
+        model_route_id=3,
+        completed=True,
+        completed_at=COMPLETED_AT,
+        request_id="ordinary",
+        input_token=9,
+    )
+    response = await gateway_client.post(
+        "/gateway-metrics", json=[_gateway_report("video"), regular]
+    )
+    assert response.status_code == 200
+    await mc.flush_gateway_metrics()
+    async with AsyncSession(engine) as session:
+        assert (await session.exec(select(VideoUsageJob))).one().status == "delivered"
+        assert (
+            await session.exec(select(ModelUsageDetails))
+        ).one().request_id == "ordinary"
+        assert (await session.exec(select(ModelUsage))).one().request_count == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["created", "delivered", "completed"])
+async def test_gateway_retryable_storage_error_does_not_ack_batch(
+    engine, gateway_client, monkeypatch, kind
+):
+    async def unavailable(item):
+        raise ConnectionError("temporary database outage")
+
+    monkeypatch.setattr(mc, "process_video_job_event", unavailable)
+    response = await gateway_client.post(
+        "/gateway-metrics",
+        json=[dict(_gateway_report("video"), video_job_event=kind), dict(model="demo")],
+    )
+    assert response.status_code == 503
+    assert not mc.gateway_details_buffer

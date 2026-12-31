@@ -613,11 +613,11 @@ async def test_cleanup_expired_video_usage_jobs_removes_old_entries(ledger_store
 
 
 @pytest.mark.asyncio
-async def test_ingest_isolates_video_ledger_errors_from_regular_metrics(
+async def test_ingest_isolates_invalid_video_events_from_regular_metrics(
     ledger_store, monkeypatch
 ):
     async def failing_process(_item):
-        raise RuntimeError("transient ledger db error")
+        raise ValueError("invalid video event")
 
     monkeypatch.setattr(metrics_collector, "process_video_job_event", failing_process)
 
