@@ -2975,6 +2975,11 @@ class ServeManager(ContainerLogPersister):
                     # A model-specific path can match a custom image whose health
                     # endpoint differs from the backend's default.
                     health_check_path = model.env['GPUSTACK_MODEL_HEALTH_CHECK_PATH']
+                if (
+                    getattr(model, 'inference_health_check', None) is not None
+                    and model.inference_health_check.path
+                ):
+                    health_check_path = model.inference_health_check.path
 
                 with contextlib.suppress(NotFoundException):
                     # Get patch dict for main worker.
@@ -3734,6 +3739,11 @@ class ServeManager(ContainerLogPersister):
             )
             if model.env and 'GPUSTACK_MODEL_HEALTH_CHECK_PATH' in model.env:
                 path = model.env['GPUSTACK_MODEL_HEALTH_CHECK_PATH']
+            if (
+                getattr(model, 'inference_health_check', None) is not None
+                and model.inference_health_check.path
+            ):
+                path = model.inference_health_check.path
         self._schedule_rank_health(
             current,
             model,
@@ -6928,7 +6938,16 @@ def _uses_inference_probe(
 def _get_inference_health_check_config(
     model: Model, role: Optional[str] = None, *, backend_family: Optional[str] = None
 ) -> dict:
-    """Read per-model inference health check config from model.env."""
+    """Read per-model inference health check config, preferring structured schema."""
+    structured = getattr(model, "inference_health_check", None)
+    if structured is not None:
+        return {
+            "enabled": bool(structured.enabled),
+            "interval": int(structured.interval_seconds),
+            "timeout": int(structured.timeout_seconds),
+            "threshold": int(structured.failure_threshold),
+            "path": structured.path,
+        }
     env = model.env or {}
     enabled = env.get(
         "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED", "false"

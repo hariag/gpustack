@@ -6,7 +6,7 @@ from typing import Dict, List
 from sqlalchemy.orm import load_only
 
 from gpustack import envs
-from gpustack.schemas.models import ModelInstance
+from gpustack.schemas.models import Model, ModelInstance
 from gpustack.schemas.workers import Worker, WorkerStateEnum
 from gpustack.server.db import async_session
 
@@ -59,6 +59,35 @@ class WorkerInstanceCleaner:
                     }
         return offline_workers
 
+    @staticmethod
+    async def _eligible_instances(session, instances: List[ModelInstance]):
+        managed_instances = [
+            instance
+            for instance in instances
+            if has_model_instance_stop_barrier(instance)
+        ]
+        migrate_model_ids = set()
+        if managed_instances:
+            model_ids = {
+                inst.model_id
+                for inst in managed_instances
+                if getattr(inst, "model_id", None) is not None
+            }
+            if model_ids:
+                models = await Model.all_by_ids(session, sorted(model_ids))
+                for model in models:
+                    fp = getattr(model, "failover_policy", None)
+                    if fp is not None and getattr(
+                        fp, "migrate_managed_workloads", False
+                    ):
+                        migrate_model_ids.add(model.id)
+        return [
+            instance
+            for instance in instances
+            if not has_model_instance_stop_barrier(instance)
+            or getattr(instance, "model_id", None) in migrate_model_ids
+        ]
+
     async def _cleanup_offline_worker_instances(self):
         """
         Retain managed assignments and reschedule only legacy offline instances.
@@ -101,12 +130,8 @@ class WorkerInstanceCleaner:
 
             instances_to_delete = []
             impacted_instances_by_worker = defaultdict(list)
-            legacy_instances = [
-                instance
-                for instance in instances
-                if not has_model_instance_stop_barrier(instance)
-            ]
-            for instance in legacy_instances:
+            eligible_instances = await self._eligible_instances(session, instances)
+            for instance in eligible_instances:
                 impacted_worker_names = []
                 for worker_name, worker_info in offline_workers.items():
                     match = get_model_instance_worker_match(

@@ -48,6 +48,7 @@ from gpustack.routes import (
     recipes,
     request_priority_classes,
     request_traces,
+    resource_topology,
     skills,
     custom_recipes,
     source_probe,
@@ -219,6 +220,9 @@ v1_base_router.include_router(
 )
 v1_base_router.include_router(alerts.router, prefix="/alerts", tags=["Alerts"])
 v1_base_router.include_router(billing.router, prefix="/billing", tags=["Billing"])
+v1_base_router.include_router(
+    resource_topology.router, prefix="/topology", tags=["Topology"]
+)
 v1_base_router.include_router(
     gateway_tools.router, prefix="/gateway", tags=["Gateway tools"]
 )

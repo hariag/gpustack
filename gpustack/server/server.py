@@ -2005,9 +2005,10 @@ class Server:
 
         self._create_supervised_task("AuditSealer", AuditSealer().run)
 
-        # Governance and billing leader-only loops.
+        # Governance, billing, and LDAP directory leader-only loops.
         from gpustack.server.alert_engine import AlertEvaluator
         from gpustack.server.billing_engine import BillingRatingWorker
+        from gpustack.server.ldap_auth import LdapDirectorySyncer
         from gpustack.server.quota_service import QuotaReservationReconciler
 
         self._create_supervised_task(
@@ -2015,6 +2016,7 @@ class Server:
         )
         self._create_supervised_task("AlertEvaluator", AlertEvaluator().run)
         self._create_supervised_task("BillingRatingWorker", BillingRatingWorker().run)
+        self._create_supervised_task("LdapDirectorySyncer", LdapDirectorySyncer().run)
 
     async def _server_replica_heartbeat_loop(self):
         """Periodically upsert this server replica's heartbeat row."""

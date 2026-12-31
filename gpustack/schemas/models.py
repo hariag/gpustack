@@ -1269,6 +1269,30 @@ class SGLangRoutingPlan(BaseModel):
         return None if self.router == "auto" else self.router == "native"
 
 
+class PlacementSpreadModeEnum(str, Enum):
+    NONE = "none"
+    PREFER = "prefer"
+    REQUIRE = "require"
+
+
+class PlacementConfig(BaseModel):
+    spread: PlacementSpreadModeEnum = PlacementSpreadModeEnum.NONE
+    topology_key: Optional[str] = None
+
+
+class InferenceHealthCheckConfig(BaseModel):
+    enabled: bool = False
+    interval_seconds: int = PydanticField(default=300, ge=5, le=3600)
+    timeout_seconds: int = PydanticField(default=15, ge=1, le=300)
+    failure_threshold: int = PydanticField(default=3, ge=1, le=20)
+    path: Optional[str] = None
+
+
+class FailoverPolicyConfig(BaseModel):
+    migrate_managed_workloads: bool = False
+    grace_period_seconds: Optional[int] = PydanticField(default=None, ge=10, le=3600)
+
+
 class ModelSpecBase(SQLModel, ModelSource):
 
     name: str = Field(index=True)
@@ -1284,6 +1308,15 @@ class ModelSpecBase(SQLModel, ModelSource):
     categories: List[str] = Field(sa_type=JSON, default=[])
 
     placement_strategy: PlacementStrategyEnum = PlacementStrategyEnum.SPREAD
+    placement: Optional[PlacementConfig] = Field(
+        sa_type=pydantic_column_type(PlacementConfig), default=None
+    )
+    inference_health_check: Optional[InferenceHealthCheckConfig] = Field(
+        sa_type=pydantic_column_type(InferenceHealthCheckConfig), default=None
+    )
+    failover_policy: Optional[FailoverPolicyConfig] = Field(
+        sa_type=pydantic_column_type(FailoverPolicyConfig), default=None
+    )
     cpu_offloading: Optional[bool] = None
     distributed_inference_across_workers: Optional[bool] = Field(
         default=None,

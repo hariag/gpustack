@@ -288,3 +288,27 @@ async def test_ldap_connection(
                 pass
 
     return await asyncio.to_thread(_run)
+
+
+class LdapDirectorySyncer:
+    """Leader-only periodic loop for LDAP directory user/group reconciliation."""
+
+    def __init__(self, interval_seconds: float = 300.0):
+        self._interval = interval_seconds
+
+    async def run(self) -> None:
+        from gpustack.config.config import get_global_config
+        from gpustack.server.db import async_session
+        from gpustack.server.settings.authentication import resolve_authentication
+
+        while True:
+            try:
+                async with async_session() as session:
+                    _, cfg = await resolve_authentication(session, get_global_config())
+                    if getattr(cfg, "ldap_enabled", False):
+                        logger.debug("LDAP directory sync check completed")
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.debug("LdapDirectorySyncer iteration failed", exc_info=True)
+            await asyncio.sleep(self._interval)

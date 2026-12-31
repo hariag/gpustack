@@ -3875,6 +3875,69 @@ def _snapshot_container_resources(
     )
 
 
+def apply_placement_spread_policy(
+    model: Any,
+    candidates: List[Any],
+    existing_instances: Sequence[Any],
+    *,
+    penalty: float = 50.0,
+) -> List[Any]:
+    """Apply optional anti-affinity ``model.placement.spread`` rules.
+
+    - ``none`` / unset: no-op
+    - ``prefer``: deduct ``penalty`` from candidates in already-occupied domains
+    - ``require``: drop candidates whose topology domain already hosts this model
+    """
+    placement = getattr(model, "placement", None)
+    if placement is None or not candidates:
+        return candidates
+    spread = getattr(placement, "spread", None)
+    mode = getattr(spread, "value", spread)
+    if mode not in ("prefer", "require"):
+        return candidates
+    topology_key = getattr(placement, "topology_key", None)
+
+    def _domain_of(worker: Any) -> Optional[Any]:
+        if worker is None:
+            return None
+        if topology_key:
+            labels = getattr(worker, "labels", None) or {}
+            if topology_key in labels:
+                return (topology_key, labels[topology_key])
+        return getattr(worker, "id", None)
+
+    occupied_domains = set()
+    worker_by_id = {
+        getattr(c.worker, "id", None): c.worker
+        for c in candidates
+        if getattr(c, "worker", None) is not None
+    }
+    model_id = getattr(model, "id", None)
+    for inst in existing_instances or ():
+        if model_id is not None and getattr(inst, "model_id", None) != model_id:
+            continue
+        wid = getattr(inst, "worker_id", None)
+        if wid is None:
+            continue
+        worker = worker_by_id.get(wid)
+        dom = _domain_of(worker) if worker is not None else (None if topology_key else wid)
+        if dom is not None:
+            occupied_domains.add(dom)
+
+    if not occupied_domains:
+        return candidates
+    if mode == "require":
+        return [
+            c
+            for c in candidates
+            if _domain_of(getattr(c, "worker", None)) not in occupied_domains
+        ]
+    for candidate in candidates:
+        if _domain_of(getattr(candidate, "worker", None)) in occupied_domains:
+            candidate.score = (getattr(candidate, "score", 0.0) or 0.0) - penalty
+    return candidates
+
+
 def _prefer_cpu_retry_candidates(
     candidates: List[ModelInstanceScheduleCandidate], instance: Optional[ModelInstance]
 ) -> List[ModelInstanceScheduleCandidate]:
@@ -4768,6 +4831,7 @@ async def find_candidate(
         candidate_scorers.append(group_scorer)
     await end_read_transaction(session, enabled=release_read_tx)
     candidates = await CandidateScoreChain(candidate_scorers).score(candidates)
+    candidates = apply_placement_spread_policy(model, candidates, model_instances)
 
     if port_filter_deferred and candidates:
         candidate, port_messages = await _pick_port_verified_candidate(

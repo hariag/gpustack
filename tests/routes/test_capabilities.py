@@ -26,6 +26,14 @@ def test_capabilities_returns_safe_flags(management_app, monkeypatch):
     body = resp.json()
     assert body["multi_tenancy"] is True
     assert body["white_label"] is True
+    assert body["ldap"] is True
+    assert body["management_audit"] is True
+    assert body["ip_access_control"] is True
+    assert body["quotas"] is True
+    assert body["rate_limits"] is True
+    assert body["alerts"] is True
+    assert body["billing"] is True
+    assert body["resource_topology"] is True
     assert body["gateway_mode"] == "disabled"
     assert body["redis_enabled"] is True
     assert body["coordinator"] == "local"

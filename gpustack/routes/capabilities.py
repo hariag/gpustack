@@ -62,7 +62,7 @@ async def get_capabilities(request: Request) -> CapabilitiesPublic:
         rate_limits=True,
         alerts=True,
         billing=True,
-        resource_topology=False,
+        resource_topology=True,
         ha=is_distributed_cache_enabled() or coordinator != "local",
         gateway_mode=_gateway_mode(cfg),
         redis_enabled=bool(getattr(cfg, "redis_url", None)),
