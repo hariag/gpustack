@@ -130,7 +130,7 @@ Kullanım sayfasındaki tüm tarihler ve saatler (eğilim grupları, **Son Aktif
 
 Token, bilgi işlem ve depolama toplamaları yaklaşık 13 ay boyunca saklanır ve sonrasında bir arka plan işi ile arşiv tablolarına taşınırlar. Saklama pencereleri ve arşiv programları `GPUSTACK_*_RETENTION_MONTHS` ve `GPUSTACK_*_ARCHIVE_CRON` ortam değişkenleri aracılığıyla yapılandırılabilir.
 
-## Eşzamansız video kullanım kaynakları
+## Eşzamansız video kullanım kaynakları { #asynchronous-video-quantity-sources }
 
 Gateway Audit ve My Requests, kesinleşmiş klip adedi, toplam süre (saniye) ve çözünürlük (piksel) için kaynağı gösterir. Üst kaynak bildirimi, tamamlanma yanıtındaki değerdir; GPUStack'in video baytlarını bağımsız ölçtüğü anlamına gelmez. İstekten gelen değer, oluşturma parametrelerini veya varsayılanları içerir. Karma süre, bildirilen klip süresini istenen adetle ya da istenen klip süresini bildirilen adetle birleştirir. Bilinmeyen bir değer, bilinen sıfır değildir. Kaynağı kaydedilmemiş geçmiş veya eşzamanlı kullanım kayıtsız olarak gösterilir. Dışa aktarımlara kaynak ve depolama sınırı bilgisi eklenir; miktarlar, fiyatlar ve toplamlar değişmez.
 
