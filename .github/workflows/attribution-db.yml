@@ -1,0 +1,57 @@
+name: Attribution database checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/attribution-db.yml"
+      - "gpustack/migrations/**"
+      - "gpustack/schemas/deleted_api_keys.py"
+      - "gpustack/schemas/videos.py"
+      - "gpustack/server/metrics_collector.py"
+      - "gpustack/server/services.py"
+      - "tests/migrations/test_deleted_api_keys_real_db.py"
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16.2
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: synthetic_attribution
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U synthetic -d synthetic_attribution"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: local-fixture-root-only
+          MYSQL_DATABASE: synthetic_attribution
+          MYSQL_USER: synthetic
+          MYSQL_PASSWORD: local-fixture-only
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: |
+          command -v uv >/dev/null 2>&1 || pip install uv
+          uv sync --locked
+      - name: Verify fresh local services and attribution
+        env:
+          GPUSTACK_TEST_ATTRIBUTION_PG: postgresql+psycopg2://synthetic:local-fixture-only@127.0.0.1:5432/synthetic_attribution
+          GPUSTACK_TEST_ATTRIBUTION_MYSQL: mysql+pymysql://synthetic:local-fixture-only@127.0.0.1:3306/synthetic_attribution
+        run: uv run --locked pytest -q tests/migrations/test_deleted_api_keys_real_db.py

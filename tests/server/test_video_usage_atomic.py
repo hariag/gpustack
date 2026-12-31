@@ -17,6 +17,7 @@ from gpustack.api.auth import gateway_metrics_token_auth
 from gpustack.routes import gateway_metrics
 from gpustack.schemas.api_keys import ApiKey
 from gpustack.schemas.clusters import Cluster
+from gpustack.schemas.deleted_api_keys import DeletedApiKey
 from gpustack.schemas.model_provider import ModelProvider
 from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
 from gpustack.schemas.model_usage import ModelUsage
@@ -49,6 +50,7 @@ async def engine(tmp_path, monkeypatch):
             ModelProvider,
             Principal,
             ApiKey,
+            DeletedApiKey,
             ModelRoute,
             ModelRouteTarget,
             Cluster,
@@ -473,3 +475,91 @@ async def test_video_provenance_survives_archival_and_ignores_wire_evidence(
         assert archived.video_quantity_provenance == evidence
         assert archived.media_count == 2
         assert archived.output_duration_ms == 12000
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["actual", "fallback", "cancelled", "failed"])
+async def test_video_settlement_keeps_creator_key_identity(engine, kind):
+    async with AsyncSession(engine) as session:
+        for org_id, name in ((8, "creator-org"), (9, "replacement-org")):
+            session.add(
+                Principal(
+                    id=org_id,
+                    kind=PrincipalType.ORG,
+                    name=name,
+                    is_admin=False,
+                    created_at=NOW,
+                    updated_at=NOW,
+                )
+            )
+        session.add(
+            ApiKey(
+                id=10,
+                name="creator-key",
+                user_id=7,
+                owner_principal_id=8,
+                access_key="synthetic-video-key",
+                hashed_secret_key="synthetic-hash",
+                is_custom=True,
+                created_at=NOW,
+                updated_at=NOW,
+            )
+        )
+        await session.commit()
+        await mc._record_video_job_created(
+            session,
+            JOB_KEY,
+            mc.ModelUsageMetrics(
+                model="demo",
+                model_id=1,
+                model_route_id=3,
+                user_id=7,
+                access_key="synthetic-video-key",
+                api_key_id=10,
+                request_id="creator-request",
+                request_path="/v1/videos",
+                media_count=4,
+                output_duration_ms=40000,
+                completed=True,
+                video_job_event="created",
+            ),
+        )
+        original = await ApiKey.one_by_id(session, 10)
+        await session.delete(original)
+        session.add(
+            DeletedApiKey(
+                id=10,
+                name="creator-key",
+                user_id=7,
+                owner_principal_id=8,
+                access_key="synthetic-video-key",
+                is_custom=True,
+                deleted_at=NOW,
+            )
+        )
+        await session.commit()
+        session.add(
+            ApiKey(
+                id=11,
+                name="replacement-key",
+                user_id=7,
+                owner_principal_id=9,
+                access_key="synthetic-video-key",
+                hashed_secret_key="new-synthetic-hash",
+                is_custom=True,
+                created_at=NOW,
+                updated_at=NOW,
+            )
+        )
+        await session.commit()
+        if kind != "cancelled":
+            await mc._mark_video_job_delivered(session, JOB_KEY)
+    await _settle(kind)
+    await _settle(kind)
+    async with AsyncSession(engine) as session:
+        for table in (ModelUsage, ModelUsageDetails):
+            row = (await session.exec(select(table))).one()
+            assert row.api_key_id == 10
+            assert row.api_key_name == "creator-key"
+            assert row.consumer_principal_id == 8
+            assert row.request_count == 1
