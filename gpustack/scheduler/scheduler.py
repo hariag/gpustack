@@ -3950,6 +3950,7 @@ def placement_worker_filters(
             else None
         )
     )
+    gpu_selector = getattr(model, "gpu_selector", None)
     common = [
         LabelMatchingFilter(model, backend_family=family),
         StatusFilter(
@@ -3957,7 +3958,9 @@ def placement_worker_filters(
             require_managed_worker,
             require_non_model_workload_support=role is None and cpu_only,
         ),
-        ReportedStatusFilter(),
+        ReportedStatusFilter(
+            gpu_selector.gpu_ids if gpu_selector and not cpu_only else None
+        ),
     ]
     from gpustack.utils.dynamo import DYNAMO_PD_MODES
 
