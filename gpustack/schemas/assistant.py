@@ -166,6 +166,7 @@ class AssistantChatRequest(BaseModel):
     selection: AssistantModel
     locale: Optional[str] = Field(default=None, max_length=32)
     mode: Optional[Literal["auto", "deploy", "troubleshoot", "optimize"]] = None
+    restrict_tools: bool = Field(default=False, strict=True)
     max_tool_rounds: int = Field(default=DEFAULT_TOOL_ROUNDS, ge=1, le=MAX_TOOL_ROUNDS)
 
     context_messages: int = Field(

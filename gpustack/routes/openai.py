@@ -94,6 +94,7 @@ from gpustack.server.worker_request import (
     stream_to_worker,
 )
 from gpustack.utils.http_headers import filter_proxy_request_headers
+from gpustack.gateway import policies as gateway_policies
 from gpustack.gateway.utils import (
     model_instance_prefix,
     openai_model_prefixes,
@@ -441,6 +442,19 @@ async def proxy_request_by_model(
         stream, body_json, form_data = False, None, None
     else:
         model_name, stream, body_json, form_data = await parse_request_body(request)
+    if endpoint in (
+        "chat/completions",
+        "completions",
+        "responses",
+        "messages",
+    ):
+        async with async_session() as policy_session:
+            _, rules = await gateway_policies.load_policies(policy_session)
+        denied = gateway_policies.apply_request(rules, endpoint, body_json)
+        if denied:
+            raise BadRequestException(
+                f"Request blocked by gateway policy: {denied}", is_openai_exception=True
+            )
     await _capture_image_request_params(request, endpoint, body_json)
     await _capture_video_request_params(request, endpoint, body_json)
     await _capture_audio_request_params(request, endpoint, body_json)

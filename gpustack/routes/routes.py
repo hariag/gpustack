@@ -7,6 +7,8 @@ from gpustack.routes import (
     artifact_storage,
     assistant,
     auth,
+    gateway_tools,
+    published_mcp,
     cache_providers,
     cacerts,
     cache_service_instances,
@@ -193,6 +195,9 @@ management_router.include_router(
 # authed routes
 
 v1_base_router = APIRouter(dependencies=[Depends(get_current_user)])
+v1_base_router.include_router(
+    gateway_tools.router, prefix="/gateway", tags=["Gateway tools"]
+)
 # Mount frequent worker polling routes first so Starlette's linear route scan
 # matches them before traversing user and management routers.
 v1_base_router.include_router(workers.router, prefix="/workers", tags=["Workers"])
@@ -708,6 +713,11 @@ api_router.include_router(
     cacerts.router, prefix=versioned_prefix, tags=["TLS"], include_in_schema=False
 )
 api_router.include_router(auth.router, prefix="/auth", tags=["Auth"])
+api_router.include_router(
+    published_mcp.router,
+    prefix=f"{versioned_prefix}/gateway/published",
+    include_in_schema=False,
+)
 api_router.include_router(management_router)
 api_router.include_router(
     benchmark_proxy_router,
