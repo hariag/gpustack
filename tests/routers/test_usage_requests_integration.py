@@ -69,6 +69,7 @@ ITEM_KEYS = {
     "video_seconds",
     "video_width",
     "video_height",
+    "video_quantity_provenance",
     "audio_characters",
     "audio_seconds",
     "ttft_ms",
@@ -235,7 +236,7 @@ async def app_and_engine():
     register_handlers(app)
     app.include_router(requests_routes.router, prefix="/usage")
 
-    state = {"ctx": _personal_ctx(1, "alice")}
+    state = {"ctx": _personal_ctx(1, "alice"), "engine": engine}
 
     async def _session_dep():
         async with AsyncSession(engine) as session:
@@ -532,3 +533,58 @@ async def test_estimate_reports_the_callers_own_row_count_and_the_reduced_column
     keys = {column["key"] for column in body["sheets"][0]["columns"]}
     assert {"model", "api_key_name", "request_id", "image_count"} <= keys
     assert not {"route_id", "organization_name", "user_id", "provider_name"} & keys
+
+
+@pytest.mark.asyncio
+async def test_own_video_provenance_is_scoped_and_exported(app_and_engine):
+    client, state = app_and_engine
+    data = {
+        "count_basis": "upstream_reported",
+        "duration_basis": "request_duration_reported_count",
+        "resolution_basis": "request_fallback",
+        "count_at_limit": False,
+        "duration_at_limit": False,
+    }
+    async with AsyncSession(state["engine"]) as session:
+        for cls, id_, user_id, day, evidence in (
+            (ModelUsageDetails, 41, 1, date(2026, 11, 15), data),
+            (ModelUsageDetailsArchive, 42, 1, date(2026, 5, 15), None),
+            (ModelUsageDetails, 43, 2, date(2026, 11, 16), data),
+        ):
+            session.add(
+                cls(
+                    **_detail(
+                        id_,
+                        day=day,
+                        user_id=user_id,
+                        user_name="synthetic",
+                        consumer_id=user_id,
+                        key_id=200,
+                        route_id=100,
+                        status=200,
+                        tokens=0,
+                        operation="video_generation",
+                        media_count=2,
+                    ),
+                    output_duration_ms=12000,
+                    video_quantity_provenance=evidence,
+                )
+            )
+        await session.commit()
+    response = await client.get("/usage/requests", params=FULL_RANGE)
+    assert response.status_code == 200
+    items = {item["request_id"]: item for item in response.json()["items"]}
+    assert items["req-41"]["video_quantity_provenance"] == data
+    assert items["req-42"]["video_quantity_provenance"] is None
+    assert "req-43" not in items
+    response = await client.post(
+        "/usage/requests/export", json={**FULL_RANGE, "format": "csv"}
+    )
+    assert response.status_code == 200
+    rows = {
+        row["Request ID"]: row
+        for row in csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")))
+    }
+    assert rows["req-41"]["Video Duration Source"] == data["duration_basis"]
+    assert rows["req-42"]["Video Duration Source"] == ""
+    assert "req-43" not in rows

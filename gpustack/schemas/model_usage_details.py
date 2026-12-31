@@ -120,6 +120,11 @@ class ModelUsageDetails(SQLModel, BaseModelMixin, table=True):
     )
     media_width: Optional[int] = Field(default=None, sa_column=Column(Integer))
     media_height: Optional[int] = Field(default=None, sa_column=Column(Integer))
+    # Server-derived async-video settlement evidence. NULL means no source
+    # was recorded; a known unknown duration is recorded in the object.
+    video_quantity_provenance: Optional[dict] = Field(
+        default=None, sa_column=Column(JSON(none_as_null=True), nullable=True)
+    )
     # True iff the gateway saw a 2xx response reach its normal terminus
     # (token counts above are authoritative). False means the request either
     # failed (a reported non-2xx) or was interrupted; a report with no
@@ -293,6 +298,11 @@ class ModelUsageDetailsArchive(SQLModel, BaseModelMixin, table=True):
     )
     media_width: Optional[int] = Field(default=None, sa_column=Column(Integer))
     media_height: Optional[int] = Field(default=None, sa_column=Column(Integer))
+    # Server-derived async-video settlement evidence. NULL means no source
+    # was recorded; a known unknown duration is recorded in the object.
+    video_quantity_provenance: Optional[dict] = Field(
+        default=None, sa_column=Column(JSON(none_as_null=True), nullable=True)
+    )
     # True iff the gateway saw a 2xx response reach its normal terminus
     # (token counts above are authoritative). False means the request either
     # failed (a reported non-2xx) or was interrupted; a report with no

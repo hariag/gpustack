@@ -1,12 +1,13 @@
 import logging
 from typing import Annotated, List, Union
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
 
 from gpustack.api.auth import gateway_metrics_token_auth
 from gpustack.server.metrics_collector import (
     ModelUsageMetrics,
+    VideoUsageUnavailable,
     ingest_gateway_metrics,
 )
 
@@ -60,4 +61,11 @@ async def report_gateway_metrics(
                     item.total_token,
                     item.ttft_ms,
                 )
-        await ingest_gateway_metrics(items)
+        try:
+            await ingest_gateway_metrics(items)
+        except VideoUsageUnavailable as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Usage storage temporarily unavailable; retry the batch.",
+                headers={"Retry-After": "1"},
+            ) from exc

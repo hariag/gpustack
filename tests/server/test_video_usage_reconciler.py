@@ -88,6 +88,18 @@ async def _in_memory_db(monkeypatch):
             engine, class_=AsyncSession, expire_on_commit=False
         )
 
+        # This fixture only creates the ledger table. The full DB transaction
+        # and replay cases live in test_video_usage_atomic.py.
+        session_factory.written = []
+
+        async def capture(session, rollups, details):
+            assert session.in_transaction()
+            assert len(details) == len(rollups) == 1
+            session_factory.written.extend(details)
+            return 0, 0
+
+        monkeypatch.setattr(metrics_collector, "_write_usage_rows", capture)
+
         @asynccontextmanager
         async def real_db_session():
             async with session_factory() as session:
@@ -307,8 +319,8 @@ async def test_reconciler_completes_self_hosted_job_and_uses_upstream_completed_
         reconciler = VideoUsageReconciler(grace_period_seconds=15.0)
         count = await reconciler.reconcile_once()
         assert count == 1
-        assert len(metrics_collector.gateway_details_buffer) == 1
-        detail = metrics_collector.gateway_details_buffer[0]
+        assert len(session_factory.written) == 1
+        detail = session_factory.written[0]
         assert detail.output_duration_ms == 8000
         assert detail.completed_at == 1700000500000
 
@@ -413,8 +425,8 @@ async def test_reconciler_polls_external_openai_provider_and_respects_429_backof
         )
         transitioned = await reconciler.reconcile_once()
         assert transitioned == 1
-        assert len(metrics_collector.gateway_details_buffer) == 1
-        detail = metrics_collector.gateway_details_buffer[0]
+        assert len(session_factory.written) == 1
+        detail = session_factory.written[0]
         assert detail.output_duration_ms == 6000
         assert (detail.media_width, detail.media_height) == (1280, 720)
         assert (
@@ -562,9 +574,7 @@ async def test_single_404_not_final_repeated_404_expires_and_recent_expired_reco
             assert gone_row.status == VIDEO_JOB_STATUS_METERED
 
         metered_durations = [
-            d.output_duration_ms
-            for d in metrics_collector.gateway_details_buffer
-            if d.completed
+            d.output_duration_ms for d in session_factory.written if d.completed
         ]
         assert sorted(metered_durations) == [7000, 9000]
 
@@ -999,8 +1009,8 @@ async def test_reconciler_real_db_utc_datetime_no_provider_starvation_and_late_c
         transitioned = await reconciler.reconcile_once()
         assert transitioned == 2
 
-        assert len(metrics_collector.gateway_details_buffer) == 1
-        metered = metrics_collector.gateway_details_buffer[0]
+        assert len(session_factory.written) == 1
+        metered = session_factory.written[0]
         assert metered.completed is True
         assert metered.media_count == 2
         assert metered.output_duration_ms == 10080
@@ -1038,8 +1048,8 @@ async def test_reconciler_real_db_utc_datetime_no_provider_starvation_and_late_c
                 )
             ]
         )
-        assert len(metrics_collector.gateway_details_buffer) == 2
-        late_detail = metrics_collector.gateway_details_buffer[1]
+        assert len(session_factory.written) == 2
+        late_detail = session_factory.written[1]
         assert late_detail.completed is True
         assert late_detail.media_count == 1
         assert late_detail.output_duration_ms == 6000
@@ -1125,8 +1135,7 @@ async def test_request_provider_video_status_enforces_ssrf_identity_and_size_cap
 async def test_cycle_timeout_during_commit_does_not_lose_metered_usage_or_audit_row(
     monkeypatch,
 ):
-    """Shielded settlement prevents cycle-timeout cancellation from splitting DB
-    commit from usage/audit buffering (for both completion and termination)."""
+    """Shield both completion and termination while the transaction is open."""
     async with _in_memory_db(monkeypatch) as session_factory:
         async with session_factory() as session:
             session.add(_job(job_key="21:i9:vid_shield_ok", origin_job_id="vid_ok"))
@@ -1140,7 +1149,7 @@ async def test_cycle_timeout_during_commit_does_not_lose_metered_usage_or_audit_
 
         async def slow_commit_complete(session, job_key, metric):
             resolved = await original_complete(session, job_key, metric)
-            # Simulate cancellation hitting right after DB commit, before buffering.
+            # Delay between staging the rows and committing the transaction.
             await asyncio.sleep(0.25)
             return resolved
 
@@ -1173,7 +1182,7 @@ async def test_cycle_timeout_during_commit_does_not_lose_metered_usage_or_audit_
 
         monkeypatch.setattr(video_usage_reconciler, "request_to_worker", fake_worker)
 
-        # Cycle timeout (0.1s) fires mid-settlement (0.25s) AFTER DB commit.
+        # Cycle timeout (0.1s) fires mid-settlement (0.25s) before commit.
         reconciler = VideoUsageReconciler(
             grace_period_seconds=15.0,
             cycle_timeout_seconds=0.1,
@@ -1182,7 +1191,7 @@ async def test_cycle_timeout_during_commit_does_not_lose_metered_usage_or_audit_
         transitioned = await reconciler.reconcile_instances_once()
         assert transitioned == 2
 
-        # Both DB rows are terminal AND both usage/audit rows landed in the buffer!
+        # Both DB rows are terminal AND both writes went through the same session.
         async with session_factory() as session:
             rows = {
                 r.job_key: r.status
@@ -1191,8 +1200,8 @@ async def test_cycle_timeout_during_commit_does_not_lose_metered_usage_or_audit_
         assert rows["21:i9:vid_shield_ok"] == VIDEO_JOB_STATUS_METERED
         assert rows["21:i9:vid_shield_fail"] == VIDEO_JOB_STATUS_FAILED
 
-        assert len(metrics_collector.gateway_details_buffer) == 2
-        by_req = {d.request_id: d for d in metrics_collector.gateway_details_buffer}
+        assert len(session_factory.written) == 2
+        by_req = {d.request_id: d for d in session_factory.written}
         assert by_req["req-21:i9:vid_shield_ok"].completed is True
         assert by_req["req-21:i9:vid_shield_ok"].output_duration_ms == 8000
         assert by_req["req-21:i9:vid_shield_fail"].completed is False
@@ -1419,8 +1428,8 @@ async def test_delivered_job_polls_immediately_and_meters_actual_quantities(
         transitioned = await reconciler.reconcile_instances_once()
         assert transitioned == 1
         assert reconciler.expired_count == 0
-        assert len(metrics_collector.gateway_details_buffer) == 1
-        detail = metrics_collector.gateway_details_buffer[0]
+        assert len(session_factory.written) == 1
+        detail = session_factory.written[0]
         assert detail.media_count == 2
         assert detail.output_duration_ms == 12000
 
@@ -1472,7 +1481,7 @@ async def test_delivered_job_deleted_before_poll_falls_back_to_requested_params(
         )
         # First 404 waits for confirmation count and window.
         assert await reconciler.reconcile_instances_once() == 0
-        assert len(metrics_collector.gateway_details_buffer) == 0
+        assert len(session_factory.written) == 0
 
         # Simulate confirmation window elapsed, then second 404 confirms gone
         # -> settles from requested params (2 x 5s).
@@ -1483,8 +1492,8 @@ async def test_delivered_job_deleted_before_poll_falls_back_to_requested_params(
         )
         assert await reconciler.reconcile_instances_once() == 1
         assert reconciler.expired_count == 0
-        assert len(metrics_collector.gateway_details_buffer) == 1
-        detail = metrics_collector.gateway_details_buffer[0]
+        assert len(session_factory.written) == 1
+        detail = session_factory.written[0]
         assert detail.media_count == 2
         assert detail.output_duration_ms == 10000
 
@@ -1568,8 +1577,8 @@ async def test_delivered_job_unsupported_provider_and_unpollable_settle_immediat
         transitioned = await reconciler.reconcile_providers_once()
         assert transitioned == 2
         assert reconciler.expired_count == 0
-        assert len(metrics_collector.gateway_details_buffer) == 2
-        by_req = {d.request_id: d for d in metrics_collector.gateway_details_buffer}
+        assert len(session_factory.written) == 2
+        by_req = {d.request_id: d for d in session_factory.written}
         assert by_req["req-21:p12:vid_deliv_unsup"].media_count == 1
         assert by_req["req-21:p12:vid_deliv_unsup"].output_duration_ms == 8000
         assert by_req["req-21:p12:vid_deliv_unpollable"].media_count == 3
@@ -1615,8 +1624,8 @@ async def test_delivered_job_upstream_expired_or_cancelled_falls_back_not_failed
         reconciler = VideoUsageReconciler(grace_period_seconds=60.0)
         assert await reconciler.reconcile_instances_once() == 1
         assert reconciler.expired_count == 0
-        assert len(metrics_collector.gateway_details_buffer) == 1
-        detail = metrics_collector.gateway_details_buffer[0]
+        assert len(session_factory.written) == 1
+        detail = session_factory.written[0]
         assert detail.completed is True
         assert detail.media_count == 1
         assert detail.output_duration_ms == 7000
@@ -1657,8 +1666,8 @@ async def test_delivered_job_upstream_failed_records_failure_not_metered(
         reconciler = VideoUsageReconciler(grace_period_seconds=60.0)
         assert await reconciler.reconcile_instances_once() == 1
         assert reconciler.expired_count == 0
-        assert len(metrics_collector.gateway_details_buffer) == 1
-        detail = metrics_collector.gateway_details_buffer[0]
+        assert len(session_factory.written) == 1
+        detail = session_factory.written[0]
         assert detail.completed is False
         assert detail.media_count == 0
         assert detail.output_duration_ms is None
@@ -1721,7 +1730,7 @@ async def test_delivered_job_transient_503_on_aged_row_retries_and_meters_actual
         )
         # First cycle hits 503: must NOT lock in requested params (4 clips / 40s).
         assert await reconciler.reconcile_instances_once() == 0
-        assert len(metrics_collector.gateway_details_buffer) == 0
+        assert len(session_factory.written) == 0
 
         async with session_factory() as session:
             row = (
@@ -1736,8 +1745,8 @@ async def test_delivered_job_transient_503_on_aged_row_retries_and_meters_actual
         # Backoff clears -> second cycle fetches actuals (2 clips / 12s).
         reconciler._instance_backoff_until.clear()
         assert await reconciler.reconcile_instances_once() == 1
-        assert len(metrics_collector.gateway_details_buffer) == 1
-        detail = metrics_collector.gateway_details_buffer[0]
+        assert len(session_factory.written) == 1
+        detail = session_factory.written[0]
         assert detail.media_count == 2
         assert detail.output_duration_ms == 12000
 
@@ -1796,7 +1805,7 @@ async def test_cleanup_keeps_recent_delivery_until_it_can_settle(monkeypatch, in
         assert (
             await metrics_collector.reconcile_video_job_delivered_fallback(key) is None
         )
-        assert len(metrics_collector.gateway_details_buffer) == 1
+        assert len(session_factory.written) == 1
 
 
 async def _async_return(value):

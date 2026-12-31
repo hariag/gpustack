@@ -21,7 +21,9 @@ def test_media_forward_carries_image_counts_and_keeps_video_ledger(already_creat
     script = ScriptDirectory.from_config(cfg)
     revision = script.get_revision("b1d0e634a7c2")
     assert revision.down_revision == "9d4a2b7c6e10"
-    assert script.get_heads() == [revision.revision]
+    provenance = script.get_revision("a5c9d0e3b7f1")
+    assert provenance.down_revision == revision.revision
+    assert script.get_heads() == [provenance.revision]
     engine = sa.create_engine("sqlite://")
     tables = ("model_usages", "model_usage_details", "model_usage_details_archive")
     with engine.begin() as conn:
@@ -55,6 +57,7 @@ def test_media_forward_carries_image_counts_and_keeps_video_ledger(already_creat
             )
             revision.module.upgrade()
             revision.module.downgrade()
+            provenance.module.upgrade()
         for table in tables:
             cols = {c["name"] for c in sa.inspect(conn).get_columns(table)}
             assert "image_count" not in cols and "image_pixel_count" not in cols
@@ -64,6 +67,7 @@ def test_media_forward_carries_image_counts_and_keeps_video_ledger(already_creat
             ).one()
             assert tuple(row) == (3, 123456)
             if table != "model_usages":
+                assert "video_quantity_provenance" in cols
                 assert {"media_width", "media_height", "output_duration_ms"} <= cols
         assert (
             conn.execute(sa.select(ledger.c.job_key)).scalar_one() == "synthetic-video"

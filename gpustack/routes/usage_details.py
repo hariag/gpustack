@@ -202,6 +202,7 @@ _ROW_COLUMNS = (
     "input_characters",
     "media_width",
     "media_height",
+    "video_quantity_provenance",
 )
 
 
@@ -828,6 +829,7 @@ def _build_item(row: Any, org_info_by_id: Dict[int, tuple]) -> UsageDetailsItem:
         video_seconds=video_seconds,
         video_width=video_width,
         video_height=video_height,
+        video_quantity_provenance=getattr(row, "video_quantity_provenance", None),
         audio_characters=audio_characters,
         audio_seconds=audio_seconds,
         ttft_ms=row.ttft_ms,

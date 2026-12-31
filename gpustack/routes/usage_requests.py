@@ -232,6 +232,7 @@ def _build_request_item(row: Any) -> UsageRequestItem:
         video_seconds=video_seconds,
         video_width=video_width,
         video_height=video_height,
+        video_quantity_provenance=getattr(row, "video_quantity_provenance", None),
         audio_characters=audio_characters,
         audio_seconds=audio_seconds,
         ttft_ms=row.ttft_ms,

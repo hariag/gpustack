@@ -3,9 +3,9 @@ import json
 import math
 import re
 from dataclasses import dataclass
-from typing import Any, ClassVar, Dict, Mapping, Optional, Tuple
+from typing import Any, ClassVar, Dict, Literal, Mapping, Optional, Tuple
 
-from pydantic import ConfigDict
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Column, Index, Integer, String
 from sqlmodel import Field, SQLModel
 
@@ -37,6 +37,29 @@ _MAX_NESTED_JSON_BYTES = 16 * 1024
 
 _VIDEO_SIZE_PATTERN = re.compile(r"^\s*(\d{1,6})\s*[xX*]\s*(\d{1,6})\s*$")
 _ASPECT_RATIO_PATTERN = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$")
+
+
+class VideoQuantityProvenance(BaseModel):
+    """Sources of an async video job's settled quantities, not byte measurements.
+
+    Request fallback includes protocol defaults recorded in the ledger.
+    Mixed duration sources distinguish the two multiplicands. Limit flags
+    indicate a stored quantity reached the BIGINT limit, not proof that its
+    raw value was greater than the limit before the provider or plugin parsed
+    it. Historical rows and non-settlement rows have no provenance object.
+    """
+
+    count_basis: Literal["upstream_reported", "request_fallback"]
+    duration_basis: Literal[
+        "upstream_reported",
+        "reported_duration_request_count",
+        "request_duration_reported_count",
+        "request_fallback",
+        "unknown",
+    ]
+    resolution_basis: Literal["upstream_reported", "request_fallback", "unknown"]
+    count_at_limit: bool
+    duration_at_limit: bool
 
 
 class VideoUsageJob(SQLModel, BaseModelMixin, table=True):

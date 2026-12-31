@@ -27,6 +27,7 @@ from gpustack.utils.usage_details_export import (
     duration_ms,
     media_fields_from_row,
     operation_from_label,
+    video_provenance_cells,
 )
 from gpustack.utils.usage_export import export_column_title
 
@@ -68,6 +69,11 @@ REQUESTS_EXPORT_COLUMNS = (
         export_column_title(USAGE_METRIC_AUDIO_CHARACTERS),
     ),
     (USAGE_METRIC_AUDIO_SECONDS, export_column_title(USAGE_METRIC_AUDIO_SECONDS)),
+    ("video_count_basis", "Video Count Source"),
+    ("video_duration_basis", "Video Duration Source"),
+    ("video_resolution_basis", "Video Resolution Source"),
+    ("video_count_at_limit", "Video Count At Storage Limit"),
+    ("video_duration_at_limit", "Video Duration At Storage Limit"),
 )
 
 
@@ -127,6 +133,11 @@ def requests_export_row(item: UsageRequestItem) -> Sequence[Any]:
         "video_height": item.video_height,
         USAGE_METRIC_AUDIO_CHARACTERS: item.audio_characters,
         USAGE_METRIC_AUDIO_SECONDS: item.audio_seconds,
+        **video_provenance_cells(
+            item.video_quantity_provenance.model_dump()
+            if item.video_quantity_provenance is not None
+            else None
+        ),
     }
     return [values[key] for key in _REQUESTS_EXPORT_COLUMN_KEYS]
 
@@ -179,4 +190,7 @@ def requests_export_row_from_record(row: Any, model_name: str) -> Tuple[Any, ...
         video_height,
         audio_characters,
         audio_seconds,
+        *video_provenance_cells(
+            getattr(row, "video_quantity_provenance", None)
+        ).values(),
     )

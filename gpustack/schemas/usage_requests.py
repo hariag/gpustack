@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from gpustack.schemas.common import DatabaseId, Pagination
 from gpustack.schemas.model_usage import OperationEnum
+from gpustack.schemas.videos import VideoQuantityProvenance
 from gpustack.schemas.usage import USAGE_EXPORT_FORMAT_XLSX
 from gpustack.schemas.usage_details import (
     ExportShapeValidators,
@@ -142,6 +143,7 @@ class UsageRequestItem(BaseModel):
     video_seconds: Optional[float] = None
     video_width: Optional[int] = None
     video_height: Optional[int] = None
+    video_quantity_provenance: Optional[VideoQuantityProvenance] = None
     audio_characters: int = 0
     audio_seconds: Optional[float] = None
     # Streaming only; null on the non-streaming path.

@@ -148,6 +148,7 @@ class WorkerStatusCollector:
         self._inject_kv_transfer_ifname(status)
         status.dynamo_discovery_configured = self._dynamo_discovery_configured()
         status.supports_router_cpu_recovery = True
+        status.supports_non_model_workload = True
         status.pd_execution_versions = [PD_EXECUTION_SCHEMA_VERSION]
         status.pd_execution_features = [
             PD_CONFIGURED_KV_CONDUCTOR,
