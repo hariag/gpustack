@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from gpustack.schemas.common import DatabaseId, Pagination
 from gpustack.schemas.model_usage import OperationEnum
+from gpustack.schemas.videos import VideoQuantityProvenance
 from gpustack.schemas.model_usage_details import (
     USAGE_DETAILS_STATUSES,
     USAGE_STATUS_CODE_MAX,
@@ -317,6 +318,7 @@ class UsageDetailsItem(BaseModel):
     video_seconds: Optional[float] = None
     video_width: Optional[int] = None
     video_height: Optional[int] = None
+    video_quantity_provenance: Optional[VideoQuantityProvenance] = None
     # Audio units (TTS input characters and STT audio duration in seconds).
     audio_characters: int = 0
     audio_seconds: Optional[float] = None

@@ -20,11 +20,14 @@ from gpustack.schemas.clusters import Cluster
 from gpustack.schemas.model_provider import ModelProvider
 from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
 from gpustack.schemas.model_usage import ModelUsage
-from gpustack.schemas.model_usage_details import ModelUsageDetails
+from gpustack.schemas.model_usage_details import (
+    ModelUsageDetails,
+    ModelUsageDetailsArchive,
+)
 from gpustack.schemas.models import Model
 from gpustack.schemas.principals import Principal, PrincipalType
 from gpustack.schemas.videos import VideoUsageJob
-from gpustack.server import metrics_collector as mc
+from gpustack.server import metrics_collector as mc, usage_details_archiver
 
 NOW = datetime(2026, 12, 1, 12)
 JOB_KEY = "3:video"
@@ -51,6 +54,7 @@ async def engine(tmp_path, monkeypatch):
             Cluster,
             ModelUsage,
             ModelUsageDetails,
+            ModelUsageDetailsArchive,
             VideoUsageJob,
         ):
             await conn.run_sync(table.__table__.create)
@@ -152,6 +156,17 @@ async def _check(engine, status, code=None, clips=0, duration=None):
         assert usage.output_duration_ms == (duration or 0)
         assert usage.request_count == 1
         assert usage.unknown_duration_requests == 0
+        if code != 200:
+            assert detail.video_quantity_provenance is None
+        else:
+            expected = "upstream_reported" if clips == 2 else "request_fallback"
+            assert detail.video_quantity_provenance == {
+                "count_basis": expected,
+                "duration_basis": expected,
+                "resolution_basis": "unknown",
+                "count_at_limit": False,
+                "duration_at_limit": False,
+            }
 
 
 @pytest.mark.asyncio
@@ -422,3 +437,39 @@ async def test_gateway_retryable_storage_error_does_not_ack_batch(
     )
     assert response.status_code == 503
     assert not mc.gateway_details_buffer
+
+
+@pytest.mark.asyncio
+async def test_video_provenance_survives_archival_and_ignores_wire_evidence(
+    engine, gateway_client, monkeypatch
+):
+    await _seed(engine, "pending")
+    metric = _gateway_report("video")
+    # Reporter-provided provenance (public or private key) is never used.
+    metric["video_quantity_provenance"] = {"count_basis": "request_fallback"}
+    metric["_video_quantity_provenance"] = {"count_basis": "request_fallback"}
+    assert (
+        await gateway_client.post("/gateway-metrics", json=[metric])
+    ).status_code == 200
+    await _check(engine, "metered", 200, 2, 12000)
+
+    async with AsyncSession(engine) as session:
+        before = (await session.exec(select(ModelUsageDetails))).one()
+        expected_id = before.id
+        evidence = before.video_quantity_provenance
+    monkeypatch.setattr(
+        usage_details_archiver, "async_session", lambda: AsyncSession(engine)
+    )
+    assert (
+        await usage_details_archiver.UsageDetailsArchiver()._archive_batch(
+            datetime(2027, 1, 1)
+        )
+        == 1
+    )
+    async with AsyncSession(engine) as session:
+        assert not (await session.exec(select(ModelUsageDetails))).all()
+        archived = (await session.exec(select(ModelUsageDetailsArchive))).one()
+        assert archived.id == expected_id
+        assert archived.video_quantity_provenance == evidence
+        assert archived.media_count == 2
+        assert archived.output_duration_ms == 12000
