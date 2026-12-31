@@ -808,6 +808,7 @@ async def populate_clusters_load(
                     ModelInstance.role,
                     ModelInstance.computed_resource_claim,
                     ModelInstance.distributed_servers,
+                    ModelInstance.sleep_status,
                     ModelInstance.deleted_at,
                 )
             )
@@ -1174,6 +1175,7 @@ async def populate_clusters_summary_and_load(
                     ModelInstance.role,
                     ModelInstance.computed_resource_claim,
                     ModelInstance.distributed_servers,
+                    ModelInstance.sleep_status,
                     ModelInstance.deleted_at,
                 )
             )

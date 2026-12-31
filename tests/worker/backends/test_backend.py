@@ -2424,6 +2424,72 @@ def test_set_cache_env_respects_user_override(
     assert not (tmp_path / subdirectory).exists()
 
 
+@pytest.mark.parametrize("backend_class, variable, subdirectory", CACHE_ENV_BACKENDS)
+def test_set_cache_env_keeps_the_value_set_on_the_worker(
+    tmp_path, monkeypatch, backend_class, variable, subdirectory
+):
+    monkeypatch.setenv(variable, "/fast-disk/cache")
+    backend = backend_class.__new__(backend_class)
+    backend._config = types.SimpleNamespace(cache_dir=str(tmp_path))
+
+    env = {}
+    backend._set_cache_env(env, variable, subdirectory)
+
+    assert env == {variable: "/fast-disk/cache"}
+    assert not (tmp_path / subdirectory).exists()
+
+
+@pytest.mark.parametrize(
+    "env, obstacle",
+    [
+        ({}, "file"),
+        ({}, "read-only"),
+        ({"GPUSTACK_MODEL_RUNTIME_UID": "999999"}, None),
+    ],
+)
+def test_set_cache_env_leaves_out_an_unusable_directory(
+    tmp_path, monkeypatch, caplog, env, obstacle
+):
+    """The engine must start without a cache rather than not at all."""
+    if obstacle == "file":
+        (tmp_path / "vllm").write_text("")
+    if obstacle == "read-only":
+        monkeypatch.setattr("os.access", lambda *_: False)
+    backend = VLLMServer.__new__(VLLMServer)
+    backend._config = types.SimpleNamespace(cache_dir=str(tmp_path))
+
+    given = dict(env)
+    backend._set_cache_env(env, "VLLM_CACHE_ROOT", "vllm")
+
+    assert env == given
+    assert "VLLM_CACHE_ROOT will not be set" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "mirrored, in_container, mounted",
+    [(False, False, True), (False, True, False), (True, True, False)],
+)
+def test_compile_cache_is_mounted_for_a_worker_on_the_host(
+    tmp_path, monkeypatch, mirrored, in_container, mounted
+):
+    monkeypatch.setattr(
+        "gpustack_runtime.envs.GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", mirrored
+    )
+    monkeypatch.setattr(
+        "gpustack.worker.backends.base._in_container", lambda: in_container
+    )
+    backend = VLLMServer.__new__(VLLMServer)
+    backend._config = types.SimpleNamespace(cache_dir=str(tmp_path))
+    backend._model_path = "/models/qwen/model"
+    backend._model = types.SimpleNamespace(volume_mounts=None)
+    backend._pd_injection = lambda: None
+
+    backend._set_cache_env({}, "VLLM_CACHE_ROOT", "vllm")
+    paths = [m.path for m in backend._get_configured_mounts()]
+
+    assert (str(tmp_path / "vllm") in paths) is mounted
+
+
 def _vllm_backend_with_kv_cache(
     extended_kv_cache,
     cache_config=None,
@@ -8018,13 +8084,19 @@ def test_accelerator_free_plan_conversion_skips_model_instance_type(monkeypatch)
     monkeypatch.setattr(
         base_module, 'transform_workload_plan', lambda config, plan, registry: plan
     )
+    asked = []
+    monkeypatch.setattr(
+        _StubServer, '_leave_unless_wanted', lambda self: asked.append(1)
+    )
     cpu = WorkloadPlan(name='smg', containers=[])
     engine = WorkloadPlan(name='engine', containers=[])
     assert (
         backend._transform_workload_plan(cpu, accelerator_free=True).instance_type
         is None
     )
+    assert asked == [], 'only what takes a GPU has to be wanted still'
     assert backend._transform_workload_plan(engine).instance_type == 'gpu-instance-type'
+    assert asked == [1]
 
 
 @pytest.mark.parametrize(
@@ -9453,3 +9525,145 @@ def test_sglang_worker_rechecks_resolved_version_with_server_mode(config, caplog
         backend._model_instance.scheduler_validation_result = decision
         with pytest.raises(ValueError, match="0.5.22"):
             backend._start()
+
+
+@pytest.mark.parametrize(
+    "backend, version, devices, params, distributed, disabled, expected",
+    [
+        ("vllm", "0.35.0", ["cann"], [], False, False, True),
+        (
+            "vllm",
+            "0.35.0",
+            ["cann", "cann"],
+            ["--tensor-parallel-size=2"],
+            False,
+            False,
+            True,
+        ),
+        (
+            "vllm",
+            "0.35.0",
+            ["cann", "cann"],
+            ["--pipeline-parallel-size=2"],
+            False,
+            False,
+            True,
+        ),
+        ("vllm", "0.35.0", ["cann", "cann"], [], True, False, False),
+        (
+            "vllm",
+            "0.35.0",
+            ["cann"],
+            ["--additional-config.weight_nz_mode=1"],
+            False,
+            False,
+            False,
+        ),
+        ("vllm", "0.35.0", ["cann"], [], False, True, False),
+        ("sglang", "0.5.22", ["cann"], [], False, False, False),
+        ("vllm", "0.35.0", ["rocm"], [], False, False, False),
+        ("vllm", "0.35.0", ["cuda"], [], False, False, True),
+    ],
+)
+def test_standard_native_sleep_supports_ascend_vllm(
+    backend, version, devices, params, distributed, disabled, expected
+):
+    from gpustack.schemas.autoscaling import AutoscalingPolicy, AutoscalingSleep
+    from gpustack.schemas.models import ComputedResourceClaim
+
+    backend_class = VLLMServer if backend == "vllm" else SGLangServer
+    engine = object.__new__(backend_class)
+    engine._model = new_model(
+        1,
+        "m",
+        huggingface_repo_id="org/m",
+        backend=BackendEnum.VLLM if backend == "vllm" else BackendEnum.SGLANG,
+        backend_version=version,
+        backend_parameters=params,
+        autoscaling_policy=AutoscalingPolicy(
+            enabled=True, sleep=AutoscalingSleep(enabled=True)
+        ),
+    )
+    engine._model_instance = new_model_instance(
+        1,
+        "m-1",
+        1,
+        worker_id=1,
+        gpu_indexes=list(range(len(devices))),
+        computed_resource_claim=ComputedResourceClaim(native_sleep_disabled=disabled),
+    )
+    if distributed:
+        engine._model_instance.distributed_servers = DistributedServers(
+            subordinate_workers=[ModelInstanceSubordinateWorker(worker_id=2)]
+        )
+    engine._get_selected_gpu_devices = lambda: [
+        types.SimpleNamespace(type=kind) for kind in devices
+    ]
+    assert engine._enable_native_sleep() is expected
+
+
+@pytest.mark.parametrize(
+    "mirrored,container", [(False, False), (True, True), (False, True)]
+)
+def test_ascend_compile_cache_persists_compatible_paths_and_mounts(
+    tmp_path,
+    monkeypatch,
+    mirrored,
+    container,
+):
+    monkeypatch.setattr(
+        "gpustack_runtime.envs.GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", mirrored
+    )
+    monkeypatch.setattr(
+        "gpustack.worker.backends.base._in_container", lambda: container
+    )
+    backend = object.__new__(VLLMServer)
+    backend._config = types.SimpleNamespace(cache_dir=str(tmp_path))
+    backend._model_path = None
+    backend._model = types.SimpleNamespace(volume_mounts=None)
+    backend._pd_injection = lambda: None
+    backend._get_selected_gpu_devices = lambda: []
+    env = {}
+    backend._set_cache_env(env, "VLLM_CACHE_ROOT", "vllm")
+    backend._set_ascend_env(env)
+    targets = {
+        "VLLM_CACHE_ROOT": "vllm",
+        "TRITON_CACHE_DIR": "triton",
+        "ASCEND_CACHE_PATH": "ascend",
+        "TORCHAIR_CACHE_HOME": "torchair",
+    }
+    paths = {str(tmp_path / name) for name in targets.values()}
+    for key, name in targets.items():
+        assert env[key] == str(tmp_path / name)
+        assert (tmp_path / name).is_dir()
+    mounts = {item.path for item in backend._get_configured_mounts()}
+    assert mounts == (set() if mirrored or container else paths)
+
+
+def test_ascend_compile_cache_respects_overrides_and_checks_each_directory(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setenv("TRITON_CACHE_DIR", "/worker/triton")
+    backend = object.__new__(VLLMServer)
+    backend._config = types.SimpleNamespace(cache_dir=str(tmp_path))
+    backend._get_selected_gpu_devices = lambda: []
+    checked = []
+
+    def writable(path, uid, gid):
+        checked.append((path, uid, gid))
+        return not path.endswith("/torchair")
+
+    monkeypatch.setattr("gpustack.worker.backends.base.writable_by", writable)
+    env = {
+        "ASCEND_CACHE_PATH": "/engine/ascend",
+        "GPUSTACK_MODEL_RUNTIME_UID": "101",
+        "GPUSTACK_MODEL_RUNTIME_GID": "102",
+    }
+    backend._set_ascend_env(env)
+    assert env["TRITON_CACHE_DIR"] == "/worker/triton"
+    assert env["ASCEND_CACHE_PATH"] == "/engine/ascend"
+    assert "TORCHAIR_CACHE_HOME" not in env
+    assert checked == [(str(tmp_path / "torchair"), 101, 102)]
+    assert not (tmp_path / "triton").exists()
+    assert not (tmp_path / "ascend").exists()

@@ -12,6 +12,7 @@ on:
       - "gpustack/server/services.py"
       - "tests/migrations/test_deleted_api_keys_real_db.py"
       - "tests/migrations/test_migration_lock*.py"
+      - "tests/migrations/test_autoscaling_sleep_real_db.py"
       - "gpustack/utils/db.py"
 
 permissions:
@@ -60,3 +61,47 @@ jobs:
         run: |
           uv run --locked pytest -q tests/migrations/test_migration_lock.py::test_postgresql_lock_survives_a_real_alembic_autocommit tests/migrations/test_migration_lock_real_mysql.py
           uv run --locked pytest -q tests/migrations/test_deleted_api_keys_real_db.py
+
+  sleep-forward-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        layout: [old, fresh]
+    services:
+      postgres:
+        image: postgres:16.2
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: synthetic_sleep
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U synthetic -d synthetic_sleep"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: local-fixture-root-only
+          MYSQL_DATABASE: synthetic_sleep
+          MYSQL_USER: synthetic
+          MYSQL_PASSWORD: local-fixture-only
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: |
+          command -v uv >/dev/null 2>&1 || pip install uv
+          uv sync --locked
+      - name: Verify actual pre-sleep and already-installed schema forward
+        env:
+          GPUSTACK_TEST_SLEEP_PG: postgresql+psycopg2://synthetic:local-fixture-only@127.0.0.1:5432/synthetic_sleep
+          GPUSTACK_TEST_SLEEP_MYSQL: mysql+pymysql://synthetic:local-fixture-only@127.0.0.1:3306/synthetic_sleep
+          GPUSTACK_TEST_SLEEP_LAYOUT: ${{ matrix.layout }}
+        run: uv run --locked pytest -q tests/migrations/test_autoscaling_sleep_real_db.py

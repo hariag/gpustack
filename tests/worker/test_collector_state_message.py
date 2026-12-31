@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from gpustack.detectors.base import GPUDetectExepction
-from gpustack.schemas.workers import WorkerCreate, WorkerStatusStored
+from gpustack.schemas.workers import WorkerCreate, WorkerStatus, WorkerStatusStored
 from gpustack.worker.collector import WorkerStatusCollector
 
 
@@ -152,3 +152,9 @@ def test_discovery_status_validates_settings_without_exporting_them(
     assert report.status.dynamo_discovery_configured is configured
     assert "private-etcd.test" not in report.model_dump_json()
     assert "dynamo-test" not in report.model_dump_json()
+
+
+def test_a_worker_tells_that_it_minds_the_memory_limit_of_pods():
+    """Without that, no engine sleeps for a resource pool of Kubernetes."""
+    assert _collector().collect().status.checks_pod_memory is True
+    assert WorkerStatus.get_default_status().checks_pod_memory is False
