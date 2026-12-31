@@ -608,6 +608,11 @@ async def _handle_probe_outcome(
 ) -> List[str]:
     """Apply one probe outcome to ``state`` and return any CR names updated."""
     if not ok:
+        if state.phase == "watching" and now >= state.watch_until:
+            # An unsuccessful final check must not reopen an expired watch.
+            state.phase = "done"
+            state.final_replay_names = ()
+            return []
         _record_probe_failure(state, target, detail, now=now, policy=policy)
         return []
 
@@ -724,6 +729,14 @@ def _next_wakeup_delay(
     return max(0.0, min(deadlines) - now)
 
 
+def _final_probe_due(state: _UrlRefreshState, policy: _RefreshPolicy) -> bool:
+    return (
+        bool(state.final_replay_names)
+        and state.post_replay_successes >= 1
+        and state.retrigger_count < policy.max_retriggers
+    )
+
+
 async def _run_http_refresh_loop(
     extensions_api: ExtensionsHigressIoV1Api,
     namespace: str,
@@ -775,7 +788,10 @@ async def _run_http_refresh_loop(
 
         for state in states.values():
             if state.phase == "watching" and now >= state.watch_until:
-                state.phase = "done"
+                # The final probe is due at watch_until. Do not retire the
+                # URL before dispatching it when it can complete a replay.
+                if not _final_probe_due(state, policy):
+                    state.phase = "done"
 
         due_urls = [
             url

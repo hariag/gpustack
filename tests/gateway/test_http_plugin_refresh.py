@@ -624,3 +624,73 @@ async def test_final_replay_is_bounded_scoped_and_requires_sustained_good_origin
         assert len(api.edit_calls) == 3
         assert state.phase == "done"
     assert all(sha == target.sha256 for _, sha in api.edit_sha256_history)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mode, expected_probes, expected_edits",
+    [
+        ("deadline", [0, 1, 2, 3], 5),
+        ("overslept", [0, 1, 2, 3.25], 5),
+        ("last-probe-failed", [0, 1, 2, 3], 3),
+        ("cap", [0, 1, 2], 3),
+        ("short", [0, 1], 3),
+        ("operator", [0, 1, 2], 1),
+    ],
+)
+async def test_refresh_loop_dispatches_due_final_probe(
+    monkeypatch, mode, expected_probes, expected_edits
+):
+    """Drive the coordinator's real scheduling loop, not just its outcome handler."""
+    from types import SimpleNamespace
+
+    from gpustack.gateway import plugin_refresh
+
+    url = "http://127.0.0.1:12345/plugin.wasm"
+    target = HttpPluginTarget("fixture", url, "a" * 64, mode != "operator")
+    api = FakeExtensionsApi(
+        [_cr_dict("new", url), _cr_dict("current", url, sha256=target.sha256)]
+    )
+    now = 0.0
+    probes = []
+
+    async def sleep(delay):
+        nonlocal now
+        assert delay > 0
+        now += delay
+        if mode == "overslept" and now == 3:
+            now += 0.25
+        assert now < 4, "the deadline must not start another watch"
+
+    async def probe(*args):
+        probes.append(now)
+        return not (mode == "last-probe-failed" and now == 3), "fixture"
+
+    monkeypatch.setattr(plugin_refresh, "time", SimpleNamespace(monotonic=lambda: now))
+    monkeypatch.setattr(
+        plugin_refresh,
+        "asyncio",
+        SimpleNamespace(
+            sleep=sleep, gather=asyncio.gather, CancelledError=asyncio.CancelledError
+        ),
+    )
+    monkeypatch.setattr(
+        plugin_refresh,
+        "_classify_http_refresh_targets",
+        lambda cfg: ({url: target}, []),
+    )
+    result = await plugin_refresh.refresh_http_wasm_plugins(
+        SimpleNamespace(gateway_namespace="higress-system"),
+        api=api,
+        required_successes=1,
+        post_write_watch_duration=2 if mode == "short" else 3,
+        post_write_probe_interval=1,
+        retrigger_pause=0,
+        max_retriggers=1 if mode == "cap" else 2,
+        relist_interval=1,
+        discovery_window=0,
+        probe_fn=probe,
+    )
+    assert result == ["new"]
+    assert probes == expected_probes
+    assert api.edit_sha256_history == [("new", target.sha256)] * expected_edits
