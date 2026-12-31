@@ -43,6 +43,38 @@ def test_periodic_scheduling_waits_until_the_manifest_is_retired(state, workload
     assert scheduler._should_schedule(instance)
 
 
+@pytest.mark.asyncio
+async def test_the_startup_scan_is_a_takeover():
+    scheduler = Scheduler(SimpleNamespace(cache_dir=None), check_interval=180)
+    forever = asyncio.Event()
+
+    async def fake_subscribe(*args, **kwargs):
+        await forever.wait()
+        if False:
+            yield  # pragma: no cover
+
+    with (
+        patch(
+            "gpustack.scheduler.scheduler.ModelInstance.subscribe",
+            side_effect=fake_subscribe,
+        ),
+        patch.object(scheduler, "_schedule_cycle", AsyncMock()),
+        patch.object(
+            scheduler, "_enqueue_pending_instances", AsyncMock()
+        ) as mock_enqueue,
+        patch("gpustack.scheduler.scheduler.AsyncIOScheduler"),
+    ):
+        task = asyncio.create_task(scheduler.start())
+        for _ in range(50):
+            await asyncio.sleep(0)
+            if mock_enqueue.await_count:
+                break
+        try:
+            mock_enqueue.assert_awaited_once_with(taking_over=True)
+        finally:
+            await _stop_task(task)
+
+
 async def _stop_task(task: asyncio.Task) -> None:
     if not task.done():
         task.cancel()
@@ -710,3 +742,45 @@ async def test_failed_router_placement_keeps_legacy_worker_binding(config, statu
     update.assert_not_awaited()
     assert instance.model_dump() == before
     assert runner._should_schedule(instance)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role", [None, "prefill", "decode"])
+async def test_takeover_traverses_scan_and_role_serialization(role):
+    scheduler = Scheduler(SimpleNamespace(cache_dir=None), check_interval=180)
+    instance = new_model_instance(71, 'recovering', 1, state='analyzing')
+    instance.role = role
+    instance.created_at = datetime.now(timezone.utc) - timedelta(seconds=40)
+    instance.updated_at = datetime.now(timezone.utc) - timedelta(seconds=20)
+    assert not scheduler._should_schedule(instance)
+    assert scheduler._should_schedule(instance, taking_over=True)
+
+    @asynccontextmanager
+    async def session():
+        yield object()
+
+    with (
+        patch.object(scheduling, 'async_session', session),
+        patch.object(ModelInstance, 'all', AsyncMock(return_value=[instance])),
+        patch.object(scheduler, '_evaluate_instance', AsyncMock()) as evaluate,
+    ):
+        await scheduler._enqueue_pending_instances()
+        evaluate.assert_not_called()
+        await scheduler._enqueue_pending_instances(taking_over=True)
+        evaluate.assert_awaited_once_with(instance, taking_over=True)
+
+
+@pytest.mark.parametrize("override", [{"taking_over": True}, {"retry_now": True}])
+def test_takeover_does_not_bypass_workload_retirement(override):
+    from tests.utils.model import new_model_instance_workload
+
+    scheduler = Scheduler(SimpleNamespace(cache_dir=None), check_interval=180)
+    instance = new_model_instance(72, 'recovering', 1, state='analyzing')
+    instance.created_at = datetime.now(timezone.utc) - timedelta(seconds=40)
+    instance.updated_at = datetime.now(timezone.utc) - timedelta(seconds=20)
+    instance.distributed_servers = DistributedServers(
+        workloads=[new_model_instance_workload(state='running')]
+    )
+    assert not scheduler._should_schedule(instance, **override)
+    instance.distributed_servers.workloads = []
+    assert scheduler._should_schedule(instance, **override)
