@@ -98,6 +98,8 @@ class VideoUsageJob(SQLModel, BaseModelMixin, table=True):
     provider_type: Optional[str] = Field(default=None, sa_column=Column(String(64)))
     user_id: Optional[int] = Field(default=None, sa_column=Column(Integer))
     access_key: Optional[str] = Field(default=None, sa_column=Column(String(255)))
+    # Creator key identity, never the later poller/download key. No FK by design.
+    api_key_id: Optional[int] = Field(default=None, sa_column=Column(Integer))
     organization_id: Optional[str] = Field(default=None, sa_column=Column(String(255)))
     request_id: Optional[str] = Field(default=None, sa_column=Column(String(255)))
     request_path: Optional[str] = Field(default=None, sa_column=Column(String(255)))
