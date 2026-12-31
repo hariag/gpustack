@@ -1088,25 +1088,13 @@ async def sync_model_route_lb(
     # The strip path (no rule at all) never stages: the flush below
     # strips the rule before the filter delete, so the rewrite coverage
     # comes down while the cluster_header patch is still in force.
-    now = time.time()
-    explicit_disable = policy_config is not None and policy_config.max_reselections == 0
-    withdraw_deadline = (
-        _deferred_withdrawal_deadline(
-            live,
-            now,
-            LB_REDIRECT_WITHDRAW_DELAY_SECONDS,
-            explicit_disable,
-        )
-        if rule_config is not None and schedule_reconcile is not None
-        else None
-    )
     staging = (
         _staging_decision(
             live,
             new_trigger,
             new_valve,
             has_provider,
-            defer_withdrawal=withdraw_deadline is not None,
+            defer_withdrawal=schedule_reconcile is not None,
         )
         if rule_config is not None
         else STAGE_NONE
@@ -1151,7 +1139,21 @@ async def sync_model_route_lb(
     # the filter installs cluster_header; strip withdraws them before the
     # filter delete restores weighted_clusters.
     await collector.flush(cfg, extensions_api, only_cr=CONTEXT_CR_NAME)
-    if staging == STAGE_DEFER and withdraw_deadline is not None:
+    # The gateway cannot observe the new candidates before the rule write.
+    # Start the settle window after the flush so slow writes and retries do
+    # not consume it. A repeated pass still honors the recorded deadline.
+    explicit_disable = policy_config is not None and policy_config.max_reselections == 0
+    withdraw_deadline = (
+        _deferred_withdrawal_deadline(
+            live,
+            time.time(),
+            LB_REDIRECT_WITHDRAW_DELAY_SECONDS,
+            explicit_disable,
+        )
+        if staging == STAGE_DEFER
+        else None
+    )
+    if withdraw_deadline is not None and schedule_reconcile is not None:
         # Keep the live narrow 503 redirect armed while Envoy loads the
         # contracted Wasm candidate rule, and schedule a follow-up reconcile
         # once the settle window elapses.

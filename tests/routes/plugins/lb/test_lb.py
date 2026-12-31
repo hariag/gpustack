@@ -1042,6 +1042,7 @@ class TestSyncModelRouteLb:
         gateway_namespace="ns",
         now=None,
         with_scheduler=True,
+        flush_seconds=0.0,
     ) -> None:
         import asyncio
 
@@ -1194,6 +1195,9 @@ class TestSyncModelRouteLb:
         # local collector too (the ordering guarantee); these tests
         # assert the declarations, so the k8s write is stubbed.
         async def fake_flush(self, cfg, extensions_api, only_cr=None):
+            nonlocal now
+            if now is not None:
+                now += flush_seconds
             write_order.append("flush")
             flush_crs.append(only_cr)
             return None
@@ -1616,6 +1620,35 @@ class TestSyncModelRouteLb:
         )
         assert self.write_order == ["flush", "filter"]
         assert filters == [(True, None, False, ["503"])]
+        assert self.filter_withdraw_after == [None]
+        assert self.scheduled == []
+
+    def test_contraction_starts_window_after_slow_rule_flush(self, monkeypatch):
+        one = [{"cluster": "a", "targetId": "1"}]
+        self._run(
+            monkeypatch,
+            rendered=True,
+            candidates=one,
+            filter_state="redirect503",
+            filter_valve=3,
+            now=1000.0,
+            flush_seconds=10.5,
+        )
+        assert self.filter_withdraw_after == ["1020.500"]
+        assert self.scheduled == [(1, pytest.approx(10.0))]
+
+        # Repeated passes must neither renew the deadline nor schedule a
+        # stale timer when the existing deadline expires during the flush.
+        self._run(
+            monkeypatch,
+            rendered=True,
+            candidates=one,
+            filter_state="redirect503",
+            filter_valve=3,
+            filter_withdraw_after="1020.500",
+            now=1019.5,
+            flush_seconds=2.0,
+        )
         assert self.filter_withdraw_after == [None]
         assert self.scheduled == []
 
