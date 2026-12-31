@@ -84,6 +84,12 @@ DETAILS_EXPORT_COLUMNS = (
     ("provider_name", "Provider"),
     ("cluster_name", "Cluster"),
     ("archived", "Archived"),
+    # Appended for backward compatibility with existing column positions.
+    ("video_count_basis", "Video Count Source"),
+    ("video_duration_basis", "Video Duration Source"),
+    ("video_resolution_basis", "Video Resolution Source"),
+    ("video_count_at_limit", "Video Count At Storage Limit"),
+    ("video_duration_at_limit", "Video Duration At Storage Limit"),
 )
 
 
@@ -226,6 +232,20 @@ def _tags_cell(tags: Dict[str, str]) -> Optional[str]:
     return json.dumps(tags, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
+def video_provenance_cells(provenance: Optional[dict]) -> Dict[str, Any]:
+    """NULL stays blank in files. Never infer an origin from the quantities."""
+    return {
+        f"video_{name}": provenance.get(name) if provenance is not None else None
+        for name in (
+            "count_basis",
+            "duration_basis",
+            "resolution_basis",
+            "count_at_limit",
+            "duration_at_limit",
+        )
+    }
+
+
 def details_export_row(item: UsageDetailsItem) -> Sequence[Any]:
     """Flatten one item into file-column order.
 
@@ -273,6 +293,11 @@ def details_export_row(item: UsageDetailsItem) -> Sequence[Any]:
         "provider_name": item.provider_name,
         "cluster_name": item.cluster_name,
         "archived": item.archived,
+        **video_provenance_cells(
+            item.video_quantity_provenance.model_dump()
+            if item.video_quantity_provenance is not None
+            else None
+        ),
     }
     return [values[key] for key in _DETAILS_EXPORT_COLUMN_KEYS]
 
@@ -340,4 +365,7 @@ def details_export_row_from_record(
         row.provider_name,
         row.cluster_name,
         bool(row.archived),
+        *video_provenance_cells(
+            getattr(row, "video_quantity_provenance", None)
+        ).values(),
     )

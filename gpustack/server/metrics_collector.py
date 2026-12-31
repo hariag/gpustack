@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any, Dict, List, Literal, Mapping, Optional, Set, Tuple
 
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, PrivateAttr, field_validator, model_validator
 from sqlalchemy import and_, delete, insert, text, update
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -40,6 +40,7 @@ from gpustack.schemas.videos import (
     VIDEO_JOB_STATUS_METERED,
     VIDEO_JOB_STATUS_PENDING,
     VIDEO_REQUESTED_COUNT_MAX,
+    VideoQuantityProvenance,
     VideoUsageJob,
     bounded_video_job_key,
 )
@@ -157,6 +158,11 @@ class ModelUsageMetrics(BaseModel):
     input_characters: int = 0
     media_width: Optional[int] = None
     media_height: Optional[int] = None
+    # Only the server's successful async settlement may attach provenance.
+    # PrivateAttr excludes it from the reporter input and serialized payload.
+    _video_quantity_provenance: Optional[VideoQuantityProvenance] = PrivateAttr(
+        default=None
+    )
     # Rollup-only counter populated by ``_rollups_from_details`` for successful
     # media requests whose duration could not be measured (``duration_ms IS NULL``).
     unknown_duration_requests: int = 0
@@ -1358,27 +1364,38 @@ def _build_metered_video_metric(
         if actual_count > 0:
             # Reporter already multiplied by the actual output count.
             final_duration_ms = min(actual_duration_ms, USAGE_QUANTITY_MAX)
+            duration_basis = "upstream_reported"
         else:
             # Reporter sent per-clip duration without an explicit output count.
             final_duration_ms = min(
                 actual_duration_ms * final_count, USAGE_QUANTITY_MAX
             )
+            duration_basis = "reported_duration_request_count"
     elif job.requested_duration_ms is not None and job.requested_duration_ms > 0:
         final_duration_ms = min(
             job.requested_duration_ms * final_count, USAGE_QUANTITY_MAX
         )
+        duration_basis = (
+            "request_duration_reported_count"
+            if actual_count > 0
+            else "request_fallback"
+        )
     else:
         final_duration_ms = None
+        duration_basis = "unknown"
 
     width = _bounded_media_dimension(metric.media_width)
     height = _bounded_media_dimension(metric.media_height)
+    resolution_basis = "upstream_reported"
     if width is None or height is None:
+        resolution_basis = "request_fallback"
         width = _bounded_media_dimension(job.requested_width)
         height = _bounded_media_dimension(job.requested_height)
     if width is None or height is None:
         width, height = None, None
+        resolution_basis = "unknown"
 
-    return ModelUsageMetrics(
+    resolved = ModelUsageMetrics(
         model=job.model,
         request_count=1,
         media_count=final_count,
@@ -1405,6 +1422,14 @@ def _build_metered_video_metric(
         organization_id=job.organization_id,
         operation=OperationEnum.VIDEO_GENERATION,
     )
+    resolved._video_quantity_provenance = VideoQuantityProvenance(
+        count_basis="upstream_reported" if actual_count > 0 else "request_fallback",
+        duration_basis=duration_basis,
+        resolution_basis=resolution_basis,
+        count_at_limit=final_count == USAGE_QUANTITY_MAX,
+        duration_at_limit=final_duration_ms == USAGE_QUANTITY_MAX,
+    )
+    return resolved
 
 
 def _build_terminal_failed_video_metric(
@@ -2570,6 +2595,11 @@ async def _write_usage_rows(
                 "input_characters": metric.input_characters,
                 "media_width": metric.media_width,
                 "media_height": metric.media_height,
+                "video_quantity_provenance": (
+                    metric._video_quantity_provenance.model_dump()
+                    if metric._video_quantity_provenance is not None
+                    else None
+                ),
                 # Persist the completion flag so downstream billing
                 # can tell authoritative token counts from estimated
                 # ones, and gate per-request charges (image/tts/stt)

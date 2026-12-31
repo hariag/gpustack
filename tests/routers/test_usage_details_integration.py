@@ -892,3 +892,72 @@ async def test_excluded_operations_match_rollup_scope_and_keep_null_rows(
     assert exported.status_code == 200
     rows = list(csv.reader(io.StringIO(exported.content.decode("utf-8-sig"))))[1:-1]
     assert [row[1] for row in rows] == ["req-1", "req-2", "req-10"]
+
+
+@pytest.mark.asyncio
+async def test_video_provenance_json_and_export_match_for_hot_and_archive(
+    app_and_engine,
+):
+    client, state = app_and_engine
+    state["ctx"] = _org_owner_ctx(1, "alice", org_id=10)
+    evidence = {
+        "count_basis": "request_fallback",
+        "duration_basis": "reported_duration_request_count",
+        "resolution_basis": "unknown",
+        "count_at_limit": False,
+        "duration_at_limit": False,
+    }
+    async with AsyncSession(state["engine"]) as session:
+        for cls, id_, day, e in (
+            (ModelUsageDetails, 41, date(2026, 11, 15), evidence),
+            (ModelUsageDetailsArchive, 42, date(2026, 5, 15), evidence),
+            (ModelUsageDetailsArchive, 43, date(2026, 5, 14), None),
+        ):
+            session.add(
+                cls(
+                    **_detail(
+                        id_,
+                        day=day,
+                        user_id=1,
+                        user_name="alice",
+                        consumer_id=10,
+                        key_id=200,
+                        route_id=100,
+                        status=200,
+                        tokens=0,
+                        operation="video_generation",
+                        media_count=2,
+                    ),
+                    output_duration_ms=12000,
+                    video_quantity_provenance=e,
+                )
+            )
+        await session.commit()
+    response = await client.get("/usage/details", params=FULL_RANGE)
+    assert response.status_code == 200
+    items = {item["id"]: item for item in response.json()["items"]}
+    for id_ in (41, 42):
+        assert items[id_]["video_quantity_provenance"] == evidence
+        assert items[id_]["video_count"] == 2
+        assert items[id_]["video_seconds"] == 12
+    assert items[43]["video_quantity_provenance"] is None
+    assert items[43]["video_seconds"] == 12
+    response = await client.post(
+        "/usage/details/export", json={**FULL_RANGE, "format": "csv"}
+    )
+    assert response.status_code == 200
+    by_id = {
+        row["Request ID"]: row
+        for row in csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")))
+    }
+    for id_ in (41, 42):
+        assert by_id[f"req-{id_}"]["Video Count Source"] == evidence["count_basis"]
+        assert (
+            by_id[f"req-{id_}"]["Video Duration Source"] == evidence["duration_basis"]
+        )
+        assert (
+            by_id[f"req-{id_}"]["Video Resolution Source"]
+            == evidence["resolution_basis"]
+        )
+    assert by_id["req-43"]["Video Count Source"] == ""
+    assert by_id["req-43"]["Video Duration Source"] == ""
