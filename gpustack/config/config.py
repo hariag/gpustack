@@ -269,6 +269,25 @@ class Config(WorkerConfig, BaseSettings):
     # gateway CR) and so is rediss:// (the LB plugin's redis client has
     # no TLS knob).
     redis_url: Optional[str] = None
+    coordinator_backend: Literal["auto", "local", "postgres", "redis"] = "auto"
+    ha_instance_id: Optional[str] = None
+    ha_lease_ttl_seconds: int = Field(default=30, ge=5, le=300)
+    ha_lease_renew_interval_seconds: int = Field(default=10, ge=2, le=120)
+    ldap_url: Optional[str] = None
+    ldap_starttls: bool = False
+    ldap_ca_cert: Optional[str] = None
+    ldap_bind_dn: Optional[str] = None
+    ldap_bind_password: Optional[str] = None
+    ldap_user_base_dn: Optional[str] = None
+    ldap_user_filter: Optional[str] = None
+    ldap_username_attribute: Optional[str] = None
+    ldap_full_name_attribute: Optional[str] = None
+    ldap_email_attribute: Optional[str] = None
+    ldap_group_base_dn: Optional[str] = None
+    ldap_group_filter: Optional[str] = None
+    ldap_group_name_attribute: Optional[str] = None
+    ldap_group_member_attribute: Optional[str] = None
+    ldap_group_sync_enabled: bool = False
     disable_worker: Optional[bool] = None  # Deprecated
     enable_worker: bool = False
     bootstrap_password: Optional[str] = None

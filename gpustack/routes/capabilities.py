@@ -55,9 +55,9 @@ async def get_capabilities(request: Request) -> CapabilitiesPublic:
     return CapabilitiesPublic(
         multi_tenancy=True,
         white_label=True,
-        ldap=False,
-        management_audit=False,
-        ip_access_control=False,
+        ldap=True,
+        management_audit=True,
+        ip_access_control=True,
         quotas=False,
         rate_limits=False,
         alerts=False,

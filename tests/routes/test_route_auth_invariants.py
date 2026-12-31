@@ -107,6 +107,7 @@ PUBLIC_HTTP_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("DELETE", "/v2/gateway/published/{profile_id}/mcp"),
         # Interactive login, logout, auth discovery, and SSO callbacks.
         ("POST", "/auth/login"),
+        ("POST", "/auth/ldap/login"),
         ("POST", "/auth/logout"),
         ("GET", "/auth/config"),
         ("GET", "/auth/oidc/login"),
@@ -159,6 +160,14 @@ HANDLER_AUTHORIZED_OR_USER_WRITE_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("POST", "/v2/usage/storage/breakdown"),
         ("POST", "/v2/usage/storage/breakdown/export"),
         ("POST", "/v2/usage/storage/breakdown/export/estimate"),
+        # Read-only management audit export queries (admin/org-owner gated inside handler).
+        ("POST", "/v2/audit/management/export"),
+        ("POST", "/v2/audit/management/export/estimate"),
+        # Handler-enforced platform-admin or org-owner IP access rule mutations.
+        ("POST", "/v2/ip-access-rules"),
+        ("PUT", "/v2/ip-access-rules/{rule_id}"),
+        ("DELETE", "/v2/ip-access-rules/{rule_id}"),
+        ("POST", "/v2/ip-access-rules/test"),
         # Role-aware assistant endpoints (gated by caller tenant context).
         ("POST", "/v2/assistant/chat"),
         ("POST", "/v2/assistant/chat/stream"),

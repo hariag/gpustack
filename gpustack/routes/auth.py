@@ -1852,6 +1852,13 @@ async def cas_callback(request: Request, session: SessionDep, snapshot: AuthDep 
         is_active=not config.external_auth_default_inactive,
         revision=revision,
     )
+    if _group_sync_enabled(config):
+        raw_groups = user_data.get(config.external_auth_groups)
+        await sync_user_group_memberships(
+            session, user.id, AuthProviderEnum.CAS, _coerce_group_claim(raw_groups)
+        )
+        await session.commit()
+        await delete_accessible_model_cache(user.id)
 
     await authorize_login(request, session, user)
     jwt_manager: JWTManager = request.app.state.jwt_manager
@@ -2107,6 +2114,7 @@ async def get_auth_config(
         # builds that read them.
         "is_oidc": auth_type == AuthProviderEnum.OIDC,
         "is_saml": auth_type == AuthProviderEnum.SAML,
+        "ldap_enabled": auth_type == AuthProviderEnum.LDAP,
     }
 
     # First-login state is keyed off the shared DB ``require_password_change``
@@ -2185,6 +2193,57 @@ def remove_initial_password_file_if_exists(config: Config) -> None:
         initial_password_file.unlink(missing_ok=True)
     except OSError as e:
         logger.debug(f"Left initial password file in place: {e}")
+
+
+from pydantic import BaseModel as _PydanticBaseModel
+
+
+class _LDAPLoginRequest(_PydanticBaseModel):
+    username: str
+    password: str
+
+
+@router.post("/ldap/login")
+async def ldap_login(
+    request: Request,
+    response: Response,
+    body: _LDAPLoginRequest,
+    session: SessionDep,
+    snapshot: AuthDep = None,
+):
+    """Authenticate via LDAP/Active Directory double-bind and issue a session."""
+    revision, config = snapshot or (None, request.app.state.server_config)
+    if config.external_auth_type != AuthProviderEnum.LDAP:
+        raise ForbiddenException(message="LDAP authentication is not enabled")
+    from gpustack.server.ldap_auth import authenticate_ldap
+
+    identity = await authenticate_ldap(config, body.username, body.password)
+    user = await _resolve_or_provision_external_user(
+        session,
+        identity.username,
+        AuthProviderEnum.LDAP,
+        display_name=identity.full_name or identity.username,
+        is_active=not config.external_auth_default_inactive,
+        revision=revision,
+    )
+    if getattr(config, "ldap_group_sync_enabled", False):
+        await sync_user_group_memberships(
+            session, user.id, AuthProviderEnum.LDAP, identity.groups
+        )
+        await session.commit()
+        await delete_accessible_model_cache(user.id)
+    await authorize_login(request, session, user)
+    jwt_manager: JWTManager = request.app.state.jwt_manager
+    access_token = jwt_manager.create_jwt_token(username=user.name, user_id=user.id)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=access_token,
+        httponly=True,
+        max_age=jwt_manager.expires_delta.total_seconds(),
+        expires=jwt_manager.expires_delta.total_seconds(),
+        samesite="lax",
+    )
+    return {"access_token": access_token, "token_type": "bearer"}
 
 
 # Mount the per-provider sub-routers. Each carries a ``_provider_gate``

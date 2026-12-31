@@ -43,6 +43,17 @@ from gpustack.schemas.system_settings import (  # noqa: F401  table registration
 from gpustack.schemas.branding import (  # noqa: F401  table registration
     BrandingAsset,
 )
+from gpustack.schemas.ha import (  # noqa: F401  table registration
+    HALease,
+    ServerReplica,
+)
+from gpustack.schemas.management_audit import (  # noqa: F401  table registration
+    ManagementAuditLog,
+    ManagementAuditLogArchive,
+)
+from gpustack.schemas.ip_access_rules import (  # noqa: F401  table registration
+    IPAccessRule,
+)
 from gpustack.schemas.custom_recipes import (  # noqa: F401  table registration
     CustomRecipe,
 )

@@ -392,6 +392,23 @@ async def server_auth(
             raise ForbiddenException(
                 message=f"Not allowed to access model {model_name}"
             )
+    from gpustack.api.auth import client_ip_getter
+    from gpustack.security_ip import evaluate_ip_access, get_cached_ip_snapshot_sync
+
+    ip_snapshot = get_cached_ip_snapshot_sync()
+    if ip_snapshot is not None and ip_snapshot.has_active_rules:
+        route_row = await ModelRouteService(session).get_by_name(model_name)
+        decision = evaluate_ip_access(
+            client_ip_getter(request),
+            ip_snapshot,
+            org_id=getattr(api_key, "owner_principal_id", None),
+            api_key_id=getattr(api_key, "id", None),
+            route_id=getattr(route_row, "id", None),
+        )
+        if not decision.allowed:
+            raise ForbiddenException(
+                message=f"Access denied by IP policy ({decision.reason})"
+            )
     # The caller's inference request priority, for the gateway to hand to
     # ai-proxy. Published on every answer for an identified caller, table
     # entry or not: a key awaiting its digest has no entry to read from.

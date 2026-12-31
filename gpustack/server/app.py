@@ -8,6 +8,8 @@ from typing import Optional
 import aiohttp
 from fastapi import FastAPI
 from fastapi_cdn_host import patch_docs
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from fastapi.middleware.cors import CORSMiddleware
@@ -158,6 +160,11 @@ def create_app(cfg: Config) -> FastAPI:
     app.add_middleware(middlewares.RequestTimeMiddleware)
     app.add_middleware(middlewares.ModelUsageMiddleware)
     app.add_middleware(middlewares.RefreshTokenMiddleware)
+    from gpustack.api.management_audit import ManagementAuditMiddleware
+
+    app.add_middleware(ManagementAuditMiddleware)
+    if getattr(cfg, "ip_access_control_middleware", True):
+        app.add_middleware(_IPAccessControlMiddleware, cfg=cfg)
     if cfg.enable_cors:
         app.add_middleware(
             CORSMiddleware,
@@ -221,6 +228,34 @@ def create_app(cfg: Config) -> FastAPI:
     )
 
     return app
+
+
+class _IPAccessControlMiddleware(BaseHTTPMiddleware):
+    """Enforce platform-level inbound IP allow/deny rules before route dispatch."""
+
+    def __init__(self, app, cfg=None):
+        super().__init__(app)
+        self._cfg = cfg
+
+    async def dispatch(self, request, call_next):
+        if request.url.path in ("/healthz", "/readyz"):
+            return await call_next(request)
+        from gpustack.api.auth import client_ip_getter
+        from gpustack.security_ip import evaluate_ip_access, get_cached_ip_snapshot_sync
+
+        snapshot = get_cached_ip_snapshot_sync()
+        if snapshot is not None and snapshot.has_active_rules:
+            decision = evaluate_ip_access(
+                client_ip_getter(request),
+                snapshot,
+                check_platform_only=True,
+            )
+            if not decision.allowed:
+                return JSONResponse(
+                    status_code=403,
+                    content={"message": f"Access denied by IP policy ({decision.reason})"},
+                )
+        return await call_next(request)
 
 
 async def worker_is_registered(client: Optional[RegisteredClientInfo]) -> bool:

@@ -1,0 +1,84 @@
+"""Admin-only control-plane HA status and graceful leader step-down API."""
+
+from typing import Any
+
+from fastapi import APIRouter, Request
+from sqlalchemy import select
+
+from gpustack.api.exceptions import ConflictException
+from gpustack.schemas.ha import (
+    HALease,
+    HALeasePublic,
+    HAStatusPublic,
+    ServerReplica,
+    ServerReplicaPublic,
+)
+from gpustack.server.deps import PlatformAdminDep, SessionDep
+
+router = APIRouter()
+
+
+def _coordinator_info(app_state) -> tuple[Any, str, bool, str]:
+    coordinator = getattr(app_state, "coordinator", None)
+    if coordinator is None or not getattr(coordinator, "is_distributed", False):
+        return coordinator, "local", False, "local"
+    name = (
+        type(coordinator).__name__.replace("Coordinator", "").lower() or "distributed"
+    )
+    return coordinator, name, True, "active-passive"
+
+
+@router.get("/status", response_model=HAStatusPublic)
+async def get_ha_status(
+    request: Request,
+    session: SessionDep,
+    ctx: PlatformAdminDep,
+) -> HAStatusPublic:
+    """Return active leader lease, coordinator type, and registered replicas."""
+    coordinator, name, is_distributed, mode = _coordinator_info(request.app.state)
+    cfg = getattr(request.app.state, "server_config", None)
+    instance_id = (
+        getattr(coordinator, "instance_id", None)
+        or getattr(cfg, "ha_instance_id", None)
+        or getattr(cfg, "server_id", None)
+        or "local"
+    )
+    is_leader = (
+        True
+        if not is_distributed
+        else bool(coordinator is not None and coordinator.is_leader())
+    )
+    lease = (
+        await session.exec(select(HALease).order_by(HALease.expires_at.desc()).limit(1))
+    ).first()
+    replicas = (
+        await session.exec(
+            select(ServerReplica).order_by(ServerReplica.last_heartbeat_at.desc())
+        )
+    ).all()
+    return HAStatusPublic(
+        mode=mode,
+        coordinator=name,
+        is_distributed=is_distributed,
+        instance_id=instance_id,
+        role="leader" if is_leader else "standby",
+        leader=(
+            HALeasePublic.model_validate(lease, from_attributes=True)
+            if lease is not None
+            else None
+        ),
+        replicas=[
+            ServerReplicaPublic.model_validate(row, from_attributes=True)
+            for row in replicas
+        ],
+    )
+
+
+@router.post("/step-down")
+async def step_down_leader(request: Request, ctx: PlatformAdminDep):
+    """Release distributed leadership so another healthy replica can take over."""
+    coordinator, _name, is_distributed, _mode = _coordinator_info(request.app.state)
+    if not is_distributed or coordinator is None or not coordinator.is_leader():
+        raise ConflictException(message="This replica is not a distributed leader")
+    await coordinator.release_leadership()
+    return {"stepped_down": True}

@@ -104,6 +104,8 @@ AUDITED_SPECIALIZED_TENANT_TABLES: FrozenSet[str] = frozenset(
         "non_admin_user_models",
         # Internal authentication table (never exposed through CRUD routes).
         "user_passwords",
+        # Handler-scoped inbound IP ACL rules (platform admin or owning Org OWNER).
+        "ip_access_rules",
     }
 )
 

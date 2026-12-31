@@ -503,7 +503,15 @@ async def build_local_auth_tables(
         # Emitted only when true, never as ``false``. Absent already means
         # false to the plugin, so writing the negative case would spend ~20
         # bytes of the shared budget per entry to say what silence says.
-        if gateway_key_unrestricted(scope, allowed_model_names, principal_kind):
+        # When inbound IP rules are active, keep keys routed through /token-auth
+        # so real-time platform/org/key/route IP checks cannot be bypassed.
+        from gpustack.security_ip import get_cached_ip_snapshot_sync
+
+        ip_snapshot = get_cached_ip_snapshot_sync()
+        ip_rules_active = ip_snapshot is not None and ip_snapshot.has_active_rules
+        if not ip_rules_active and gateway_key_unrestricted(
+            scope, allowed_model_names, principal_kind
+        ):
             entry["unrestricted"] = True
         # Emitted only when one is configured, like ``unrestricted``: absent
         # already means "no priority" to the plugin.

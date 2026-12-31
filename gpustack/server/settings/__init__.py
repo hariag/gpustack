@@ -54,6 +54,7 @@ def registered_groups() -> dict[str, SettingSpec]:
     from gpustack.server.settings.branding import BRANDING
     from gpustack.server.settings.container_registry import CONTAINER_REGISTRY
     from gpustack.server.settings.external_url import SERVER_EXTERNAL_URL
+    from gpustack.server.settings.ip_access import IP_ACCESS_CONTROL
     from gpustack.server.settings.server_logging import SERVER_LOGGING
     from gpustack.server.settings.observability import (
         TRACE_EXPORT,
@@ -67,6 +68,7 @@ def registered_groups() -> dict[str, SettingSpec]:
         SERVER_LOGGING,
         AUTHENTICATION,
         BRANDING,
+        IP_ACCESS_CONTROL,
         TRACE_EXPORT,
         LOG_EXPORT,
         LOG_QUERY,

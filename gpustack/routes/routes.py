@@ -25,6 +25,8 @@ from gpustack.routes import (
     gpu_instance_ssh_public_keys,
     gpu_instance_templates,
     inference_backend,
+    ip_access_rules,
+    management_audit,
     me_orgs,
     metrics,
     model_evaluations,
@@ -46,6 +48,7 @@ from gpustack.routes import (
     custom_recipes,
     source_probe,
     system_diagnostics,
+    system_ha,
     system_settings,
     update,
     user_groups,
@@ -199,6 +202,12 @@ management_router.include_router(
 v1_base_router = APIRouter(dependencies=[Depends(get_current_user)])
 v1_base_router.include_router(
     capabilities.router, prefix="/capabilities", tags=["Capabilities"]
+)
+v1_base_router.include_router(
+    management_audit.router, prefix="/audit/management", tags=["Audit"]
+)
+v1_base_router.include_router(
+    ip_access_rules.router, prefix="/ip-access-rules", tags=["IP Access Rules"]
 )
 v1_base_router.include_router(
     gateway_tools.router, prefix="/gateway", tags=["Gateway tools"]
@@ -549,6 +558,12 @@ admin_routers = [
         "router": system_diagnostics.router,
         "prefix": "/system",
         "tags": ["System Diagnostics"],
+        "include_in_schema": _EXTENDED_API_IN_SCHEMA,
+    },
+    {
+        "router": system_ha.router,
+        "prefix": "/system/ha",
+        "tags": ["System HA"],
         "include_in_schema": _EXTENDED_API_IN_SCHEMA,
     },
     {

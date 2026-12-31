@@ -486,6 +486,24 @@ async def _settle_authentication(
         request.state.user = user
         if api_key is not None:
             request.state.api_key = api_key
+        # Enforce org / API-key IP access rules when cached rules are active.
+        from gpustack.security_ip import evaluate_ip_access, get_cached_ip_snapshot_sync
+
+        ip_snapshot = get_cached_ip_snapshot_sync()
+        if ip_snapshot is not None and ip_snapshot.has_active_rules:
+            org_id = getattr(api_key, "owner_principal_id", None)
+            api_key_id = getattr(api_key, "id", None)
+            decision = evaluate_ip_access(
+                client_ip_getter(request),
+                ip_snapshot,
+                org_id=org_id,
+                api_key_id=api_key_id,
+            )
+            if not decision.allowed:
+                error = ForbiddenException(
+                    message=f"Access denied by IP policy ({decision.reason})"
+                )
+                _mark_policy_rejection(error)
     elif error is None:
         # Credentials that resolved to nothing: the hooks observe the
         # same 401 the client is about to get.

@@ -1747,11 +1747,47 @@ class Server:
                 break
 
         if coordinator is None:
-            coordinator = LocalCoordinator(self._config)
-            logger.debug("Using LocalCoordinator")
+            backend = getattr(self._config, "coordinator_backend", "auto")
+            db_url = (
+                self._config.get_database_url()
+                if hasattr(self._config, "get_database_url")
+                else ""
+            ) or ""
+            is_pg = db_url.startswith(("postgresql://", "postgresql+asyncpg://"))
+            if backend == "postgres" or (
+                backend == "auto" and is_inside_kubernetes() and is_pg
+            ):
+                from gpustack.server.coordinator.postgres import PostgresCoordinator
+
+                coordinator = PostgresCoordinator(
+                    self._config,
+                    leader_election_ttl=self._config.ha_lease_ttl_seconds,
+                    leader_election_renew_interval=(
+                        self._config.ha_lease_renew_interval_seconds
+                    ),
+                )
+                logger.info("Using PostgresCoordinator for control-plane HA")
+            elif backend == "redis":
+                from gpustack.server.coordinator.redis import RedisCoordinator
+
+                coordinator = RedisCoordinator(
+                    self._config,
+                    leader_election_ttl=self._config.ha_lease_ttl_seconds,
+                    leader_election_renew_interval=(
+                        self._config.ha_lease_renew_interval_seconds
+                    ),
+                )
+                logger.info("Using RedisCoordinator for control-plane HA")
+            else:
+                coordinator = LocalCoordinator(self._config)
+                logger.debug("Using LocalCoordinator")
 
         self._coordinator = coordinator
+        app.state.coordinator = coordinator
         await self._coordinator.start()
+        self._replica_heartbeat_task = self._create_supervised_task(
+            "ServerReplicaHeartbeat", self._server_replica_heartbeat_loop
+        )
 
         for ctx in getattr(app.state, "plugin_contexts", {}).values():
             ctx.coordinator = coordinator
@@ -1963,6 +1999,88 @@ class Server:
 
         # Official Source Probe
         self._start_source_probe()
+
+        # Management audit log hash-chain sealer (single writer on leader).
+        from gpustack.api.management_audit import AuditSealer
+
+        self._create_supervised_task("AuditSealer", AuditSealer().run)
+
+    async def _server_replica_heartbeat_loop(self):
+        """Periodically upsert this server replica's heartbeat row."""
+        from contextlib import suppress
+        from datetime import datetime, timezone
+        import socket
+        from gpustack import __version__
+        from gpustack.schemas.ha import ServerReplica
+
+        instance_id = (
+            getattr(self._coordinator, "instance_id", None)
+            or getattr(self._config, "ha_instance_id", None)
+            or getattr(self._config, "server_id", None)
+            or socket.gethostname()
+        )
+        hostname = socket.gethostname()
+        started_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        coord_name = (
+            "local"
+            if isinstance(self._coordinator, LocalCoordinator)
+            else type(self._coordinator).__name__.replace("Coordinator", "").lower()
+        )
+        advertise = None
+        if hasattr(self._config, "get_advertise_address"):
+            with suppress(Exception):
+                advertise = self._config.get_advertise_address()
+
+        while True:
+            try:
+                now = datetime.now(timezone.utc).replace(tzinfo=None)
+                role = (
+                    "leader"
+                    if (
+                        isinstance(self._coordinator, LocalCoordinator)
+                        or self._coordinator.is_leader()
+                    )
+                    else "standby"
+                )
+                async with async_session() as session:
+                    row = (
+                        await session.exec(
+                            select(ServerReplica).where(
+                                ServerReplica.instance_id == instance_id
+                            )
+                        )
+                    ).first()
+                    if row is None:
+                        session.add(
+                            ServerReplica(
+                                instance_id=instance_id,
+                                hostname=hostname,
+                                role=role,
+                                advertise_address=advertise,
+                                version=__version__,
+                                coordinator=coord_name,
+                                db_ready=True,
+                                started_at=started_at,
+                                last_heartbeat_at=now,
+                            )
+                        )
+                    else:
+                        row.role = role
+                        row.hostname = hostname
+                        row.advertise_address = advertise
+                        row.version = __version__
+                        row.coordinator = coord_name
+                        row.db_ready = True
+                        row.last_heartbeat_at = now
+                        session.add(row)
+                    await session.commit()
+            except asyncio.CancelledError:
+                return
+            except Exception as exc:
+                logger.debug(
+                    "Replica heartbeat update failed (%s)", type(exc).__name__
+                )
+            await asyncio.sleep(10)
 
         # Worker Instance Cleaner
         self._start_worker_instance_cleaner()

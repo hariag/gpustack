@@ -38,12 +38,14 @@ class Authentication(BaseModel):
     )
 
     enabled: bool = False
-    provider: Optional[Literal["oidc", "saml", "cas"]] = None
+    provider: Optional[Literal["oidc", "saml", "cas", "ldap"]] = None
     external_auth_provider_name: Optional[str] = None
     external_auth_default_inactive: bool = False
     external_auth_name: Optional[str] = None
     external_auth_full_name: Optional[str] = None
     external_auth_avatar_url: Optional[str] = None
+    external_auth_groups: Optional[str] = None
+    external_auth_group_sync: bool = False
 
     oidc_issuer: Optional[str] = None
     oidc_client_id: Optional[str] = None
@@ -70,7 +72,23 @@ class Authentication(BaseModel):
     cas_full_name_attribute: Optional[str] = None
     cas_avatar_attribute: Optional[str] = None
 
-    @field_validator("oidc_client_secret", "saml_sp_private_key")
+    ldap_url: Optional[str] = None
+    ldap_starttls: bool = False
+    ldap_ca_cert: Optional[str] = None
+    ldap_bind_dn: Optional[str] = None
+    ldap_bind_password: Optional[str] = Field(default=None, repr=False)
+    ldap_user_base_dn: Optional[str] = None
+    ldap_user_filter: Optional[str] = None
+    ldap_username_attribute: Optional[str] = None
+    ldap_full_name_attribute: Optional[str] = None
+    ldap_email_attribute: Optional[str] = None
+    ldap_group_base_dn: Optional[str] = None
+    ldap_group_filter: Optional[str] = None
+    ldap_group_name_attribute: Optional[str] = None
+    ldap_group_member_attribute: Optional[str] = None
+    ldap_group_sync_enabled: bool = False
+
+    @field_validator("oidc_client_secret", "saml_sp_private_key", "ldap_bind_password")
     @classmethod
     def empty_credential(cls, value: Optional[str]) -> Optional[str]:
         return value or None
@@ -91,6 +109,8 @@ _MAPPINGS = {
     "external_auth_name",
     "external_auth_full_name",
     "external_auth_avatar_url",
+    "external_auth_groups",
+    "external_auth_group_sync",
 }
 _DEPLOYMENT = tuple(
     k for k in Authentication.model_fields if k not in ("provider", "enabled")
@@ -112,6 +132,7 @@ _IDENTITY = {
         "external_auth_name",
     ),
     "cas": ("cas_server_url", "cas_validate_endpoint", "cas_username_attribute"),
+    "ldap": ("ldap_url", "ldap_user_base_dn", "ldap_username_attribute"),
 }
 _REQUIRED = {
     "oidc": (
@@ -128,6 +149,7 @@ _REQUIRED = {
         "saml_sp_acs_url",
     ),
     "cas": ("cas_server_url",),
+    "ldap": ("ldap_url", "ldap_user_base_dn"),
 }
 _URL_FIELDS = (
     "oidc_issuer",
@@ -144,7 +166,7 @@ _CHECK_TARGET = make_ssrf_request_hook(allowed_schemes=("https",), block_loopbac
 
 def _fields(provider: Optional[str]) -> set[str]:
     fields = _COMMON.copy()
-    if provider in ("oidc", "saml"):
+    if provider in ("oidc", "saml", "cas"):
         fields.update(_MAPPINGS)
     if provider:
         fields.update(k for k in _DEPLOYMENT if k.startswith(f"{provider}_"))
@@ -406,7 +428,7 @@ def _online_config(cfg: Config, values: dict) -> Config:
                 else "{}"
             ),
             "external_auth_insecure_skip_tls_verify": False,
-            "external_auth_group_sync": False,
+            "external_auth_group_sync": bool(values.get("external_auth_group_sync")),
         }
     )
 
@@ -486,6 +508,15 @@ async def _prepare(*, session, cfg: Config, current: dict, candidate: dict) -> d
             values["oidc_issuer"] = values["_openid_configuration"]["issuer"]
         elif provider == "saml":
             _validate_saml(_online_config(cfg, values))
+        elif provider == "ldap":
+            parsed_ldap = validate_http_url(
+                values["ldap_url"],
+                allowed_schemes=("ldap", "ldaps"),
+                allow_query=False,
+                allow_fragment=False,
+            )
+            if not parsed_ldap.hostname:
+                raise ValueError("Invalid LDAP URL")
         else:
             if not values.get("cas_callback_url"):
                 if not cfg.server_external_url:
@@ -510,6 +541,10 @@ async def _prepare(*, session, cfg: Config, current: dict, candidate: dict) -> d
 async def _test(*, session, cfg: Config, current: dict, candidate: dict) -> dict:
     if not candidate["enabled"]:
         return {"ok": False, "message": "Enable the draft to check SSO"}
+    if candidate["provider"] == "ldap":
+        from gpustack.server.ldap_auth import test_ldap_connection
+
+        return await test_ldap_connection(_online_config(cfg, candidate))
     if candidate["provider"] == "cas":
         try:
             async with SSOClient() as client:
@@ -543,7 +578,7 @@ AUTHENTICATION = SettingSpec(
         "oidc_use_userinfo",
     ),
     from_config=_from_config,
-    secret_fields=("oidc_client_secret", "saml_sp_private_key"),
+    secret_fields=("oidc_client_secret", "saml_sp_private_key", "ldap_bind_password"),
     binding_fields=(
         "provider",
         "oidc_issuer",
@@ -551,6 +586,8 @@ AUTHENTICATION = SettingSpec(
         "saml_idp_entity_id",
         "saml_idp_server_url",
         "saml_sp_entity_id",
+        "ldap_url",
+        "ldap_user_base_dn",
     ),
     merge=_merge,
     prepare=_prepare,

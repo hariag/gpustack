@@ -611,6 +611,25 @@ async def _proxy_standard_request(
         return await _proxy_document(request, model_name, worker, extra_headers)
     if endpoint in AUDIO_SPEECH_ENDPOINTS:
         body_json = speech_payload(model_route, model, body_json)
+    from gpustack.api.auth import client_ip_getter
+    from gpustack.api.exceptions import ForbiddenException
+    from gpustack.security_ip import evaluate_ip_access, get_cached_ip_snapshot_sync
+
+    ip_snapshot = get_cached_ip_snapshot_sync()
+    if ip_snapshot is not None and ip_snapshot.has_active_rules:
+        api_key_obj = getattr(getattr(request, "state", None), "api_key", None)
+        ip_decision = evaluate_ip_access(
+            client_ip_getter(request),
+            ip_snapshot,
+            org_id=getattr(api_key_obj, "owner_principal_id", None)
+            or getattr(model_route, "owner_principal_id", None),
+            api_key_id=getattr(api_key_obj, "id", None),
+            route_id=getattr(model_route, "id", None),
+        )
+        if not ip_decision.allowed:
+            raise ForbiddenException(
+                message=f"Access denied by IP policy ({ip_decision.reason})"
+            )
 
     try:
         headers, data = _prepare_proxy_request(

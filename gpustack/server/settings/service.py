@@ -276,4 +276,8 @@ async def update_setting(
         from gpustack.server.settings.branding import broadcast_branding_invalidation
 
         await broadcast_branding_invalidation()
+    elif key == "ip_access_control":
+        from gpustack.security_ip import broadcast_ip_rules_invalidation
+
+        await broadcast_ip_rules_invalidation()
     return _public(cfg, spec, "settings", body.expected_revision + 1, candidate)

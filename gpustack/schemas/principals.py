@@ -66,6 +66,7 @@ class AuthProviderEnum(str, Enum):
     OIDC = "OIDC"
     SAML = "SAML"
     CAS = "CAS"
+    LDAP = "LDAP"
 
 
 # Canonical ``name`` of the built-in platform Org-principal. Created
