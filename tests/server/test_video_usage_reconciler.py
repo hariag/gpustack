@@ -1752,5 +1752,52 @@ async def test_delivered_job_transient_503_on_aged_row_retries_and_meters_actual
             assert row.status == VIDEO_JOB_STATUS_METERED
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "initial", [VIDEO_JOB_STATUS_PENDING, VIDEO_JOB_STATUS_EXPIRED]
+)
+async def test_cleanup_keeps_recent_delivery_until_it_can_settle(monkeypatch, initial):
+    """A late delivery gets its own active window, not the original job's age."""
+    async with _in_memory_db(monkeypatch) as session_factory:
+        now = datetime.now(timezone.utc)
+        old = now - timedelta(days=31)
+        key = "21:inst-9:late"
+        async with session_factory() as session:
+            session.add_all(
+                [
+                    _job(job_key=key, status=initial, created_at=old, updated_at=now),
+                    _job(job_key="stale-pending", created_at=old, updated_at=now),
+                    _job(
+                        job_key="stale-delivered",
+                        status=VIDEO_JOB_STATUS_DELIVERED,
+                        created_at=old,
+                        updated_at=old,
+                    ),
+                ]
+            )
+            await session.commit()
+            assert await metrics_collector._mark_video_job_delivered(session, key)
+            assert not await metrics_collector._mark_video_job_delivered(
+                session, "stale-delivered"
+            )
+
+        assert await metrics_collector.cleanup_expired_video_usage_jobs() == 2
+        async with session_factory() as session:
+            row = (await session.exec(sa_select(VideoUsageJob))).scalar_one()
+            assert row.job_key == key
+            assert row.status == VIDEO_JOB_STATUS_DELIVERED
+
+        actual = metrics_collector.ModelUsageMetrics(
+            model="wan2.2", media_count=1, output_duration_ms=3500, completed=True
+        )
+        result = await metrics_collector.reconcile_video_job_completion(key, actual)
+        assert result is not None
+        assert result.output_duration_ms == 3500
+        assert (
+            await metrics_collector.reconcile_video_job_delivered_fallback(key) is None
+        )
+        assert len(metrics_collector.gateway_details_buffer) == 1
+
+
 async def _async_return(value):
     return value

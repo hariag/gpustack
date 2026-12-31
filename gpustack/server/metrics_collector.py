@@ -1867,9 +1867,9 @@ async def cleanup_expired_video_usage_jobs(
     """Delete aged ``video_usage_jobs`` rows beyond their retention windows.
 
     Terminal jobs (metered/failed/cancelled/expired) are purged once ``updated_at`` is
-    older than ``retention_days``. Still-pending rows are retained for a longer
-    safety window (at least 30 days) so slow/late-polled jobs keep original
-    creator attribution without letting abandoned jobs accumulate unboundedly.
+    older than ``retention_days``. Active jobs have a longer safety window
+    measured from creation for pending jobs and from delivery for delivered
+    jobs. A late download must not lose its ledger row before reconciliation.
     """
     now = datetime.now(timezone.utc)
     terminal_cutoff = now - timedelta(days=retention_days)
@@ -1889,8 +1889,12 @@ async def cleanup_expired_video_usage_jobs(
                         VideoUsageJob.updated_at < terminal_cutoff,
                     ),
                     and_(
-                        VideoUsageJob.status.in_(active_statuses),
+                        VideoUsageJob.status == VIDEO_JOB_STATUS_PENDING,
                         VideoUsageJob.created_at < pending_cutoff,
+                    ),
+                    and_(
+                        VideoUsageJob.status == VIDEO_JOB_STATUS_DELIVERED,
+                        VideoUsageJob.updated_at < pending_cutoff,
                     ),
                 )
             )

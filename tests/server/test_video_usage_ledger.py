@@ -63,7 +63,13 @@ class _FakeLedgerSession:
                     and v.updated_at < terminal_cutoff
                 )
                 or (
-                    v.status in active_statuses
+                    v.status == VIDEO_JOB_STATUS_DELIVERED
+                    and v.updated_at
+                    and pending_cutoff
+                    and v.updated_at < pending_cutoff
+                )
+                or (
+                    v.status == VIDEO_JOB_STATUS_PENDING
                     and v.created_at
                     and pending_cutoff
                     and v.created_at < pending_cutoff
