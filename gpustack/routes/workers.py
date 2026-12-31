@@ -8,7 +8,9 @@ from typing import Annotated, Optional, List, Dict, Any, Set, Tuple
 from sqlalchemy import and_, or_
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
+from asyncmy.constants.ER import LOCK_DEADLOCK
+from asyncmy.errors import OperationalError as MySQLOperationalError
 from sqlalchemy.orm import defer, selectinload
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Header, Query, Response, Request
@@ -1291,12 +1293,25 @@ async def create_worker(
                 return WorkerRegistrationPublic.model_validate(worker_dump)
             except Exception as e:
                 await session.rollback()
+                # InnoDB can abort a concurrent insert with a deadlock instead
+                # of a duplicate key. Only report a conflict if the winner is
+                # visible after rollback; unrelated DB errors must still surface.
+                registration_deadlock = (
+                    existing_worker is None
+                    and isinstance(e, OperationalError)
+                    and isinstance(e.orig, MySQLOperationalError)
+                    and e.orig.args[:1] == (LOCK_DEADLOCK,)
+                )
                 if (
-                    isinstance(e, IntegrityError)
-                    and registration_uuid is not None
+                    registration_uuid is not None
+                    and (isinstance(e, IntegrityError) or registration_deadlock)
                     and await Worker.one_by_fields(
                         session,
-                        {"worker_uuid": registration_uuid, "deleted_at": None},
+                        {
+                            "worker_uuid": registration_uuid,
+                            "cluster_id": cluster_id,
+                            "deleted_at": None,
+                        },
                     )
                 ):
                     # An overlapping attempt with the same key committed first.

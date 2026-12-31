@@ -2,10 +2,13 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+from asyncmy.constants.ER import LOCK_DEADLOCK, LOCK_WAIT_TIMEOUT
+from asyncmy.errors import OperationalError as MySQLOperationalError
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 import pytest
 import pytest_asyncio
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -202,3 +205,39 @@ async def test_invalid_key_is_rejected(registration, key):
 
     assert response.status_code == 422
     assert await registration.worker_names() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "code, key, stale_lookup, expected",
+    [
+        (LOCK_DEADLOCK, "winner", True, 409),
+        (LOCK_DEADLOCK, "other", True, 500),
+        (LOCK_DEADLOCK, None, True, 500),
+        (LOCK_DEADLOCK, "winner", False, 500),
+        (LOCK_WAIT_TIMEOUT, "winner", True, 500),
+    ],
+)
+async def test_mysql_deadlock_only_conflicts_for_overlapping_keyed_insert(
+    registration, monkeypatch, code, key, stale_lookup, expected
+):
+    payload = _payload("worker-1")
+    first = await registration.register(payload, "winner")
+    assert first.status_code == 200
+    with monkeypatch.context() as patch:
+        if stale_lookup:
+            patch.setattr(
+                workers,
+                "_load_registration_candidate_workers",
+                AsyncMock(return_value=[]),
+            )
+        error = OperationalError(None, None, MySQLOperationalError(code, "test"))
+        patch.setattr(
+            workers, "_persist_worker_registration", AsyncMock(side_effect=error)
+        )
+        response = await registration.register(payload, key)
+    assert response.status_code == expected
+    retried = await registration.register(payload, "winner")
+    assert retried.status_code == 200
+    assert retried.json()["id"] == first.json()["id"]
+    assert await registration.worker_names() == ["worker-1"]
