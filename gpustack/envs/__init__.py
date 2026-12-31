@@ -551,6 +551,17 @@ GATEWAY_MIRROR_INGRESS_NAME = os.getenv(
     "GPUSTACK_GATEWAY_MIRROR_INGRESS_NAME", "gpustack"
 )
 
+# Default upstream circuit-breaker limit (max_connections, max_pending_requests,
+# max_requests) exported to embedded Higress Pilot as
+# DEFAULT_UPSTREAM_CONCURRENCY_THRESHOLD. Each worker holds 5 long-lived
+# HTTP/1.1 watch streams through the gateway, so Higress's built-in 10,000
+# threshold exhausts the upstream pool at 2,000 workers. Clamped to >= 1024 so
+# a small typo cannot starve the API upstream cluster.
+GATEWAY_UPSTREAM_CONCURRENCY_THRESHOLD = max(
+    1024,
+    int(os.getenv("GPUSTACK_GATEWAY_UPSTREAM_CONCURRENCY_THRESHOLD", 100000)),
+)
+
 # TLS protocol version floor and ceiling for the gateway's HTTPS listeners,
 # stamped onto every Ingress gpustack manages (the mirror Ingress and every
 # generated LLM route). Both empty by default, which leaves Higress on its own

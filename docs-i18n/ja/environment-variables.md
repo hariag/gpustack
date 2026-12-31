@@ -139,6 +139,7 @@ Helm または外部データベースを使う場合、認証情報を読み書
 | `GPUSTACK_GATEWAY_AUTH_MAX_CR_BYTES`               | サーバーがゲートウェイ認証プラグインに書き込むキーテーブルと公開ルートルールのバイト上限。etcd のオブジェクト上限約 1.5 MiB より小さく設定します。上限を超えたキーは、リクエストごとにサーバー経由で認証します。 | `1100000` | サーバー |
 | `GPUSTACK_GATEWAY_TLS_MIN_PROTOCOL_VERSION`        | ゲートウェイの HTTPS リスナーが受け付ける最小 TLS バージョン。`TLSv1.0`、`TLSv1.1`、`TLSv1.2`、`TLSv1.3` のいずれかで、ほかは起動時に拒否します。空の場合、TLS 1.0 と 1.1 を受け付ける Higress のデフォルトを維持します。`incluster` モードでは無視します。下記を参照。 | （空） | サーバー |
 | `GPUSTACK_GATEWAY_TLS_MAX_PROTOCOL_VERSION`        | リスナーが受け付ける最大 TLS バージョン。値と適用範囲は同じで、通常は不要です。 | （空） | サーバー |
+| `GPUSTACK_GATEWAY_UPSTREAM_CONCURRENCY_THRESHOLD`  | 組み込み Higress Pilot に `DEFAULT_UPSTREAM_CONCURRENCY_THRESHOLD` として渡されるデフォルトの上流サーキットブレーカー上限（`max_connections`、`max_pending_requests`、`max_requests`）。Higress のデフォルト `10000` から引き上げられており、2,000 台超のワーカー（各 5 本の永続 watch ストリーム）で `503 upstream_cx_overflow` が発生するのを防ぎます。値は `>= 1024` に制限されます。`incluster` モードでは Helm の `higress-core.global.defaultUpstreamConcurrencyThreshold` を使用してください。 | `100000` | サーバー |
 
 TLS バージョンの設定は `GPUSTACK_GATEWAY_MIRROR_INGRESS_NAME` で
 指定した Ingress に書き込まれ、GPUStack が生成する
