@@ -29,6 +29,9 @@ class _FakeLedgerSession:
         self._pending_add = []
         self.deleted_cutoffs = []
 
+    def get_bind(self):
+        return SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+
     def add(self, obj: VideoUsageJob):
         self._pending_add.append(obj)
 
@@ -106,7 +109,19 @@ class _FakeLedgerSession:
 
 @pytest.fixture
 def ledger_store(monkeypatch):
-    store = {}
+    class Ledger(dict):
+        pass
+
+    store = Ledger()
+    store.written = []
+
+    async def capture(session, rollups, details):
+        assert session.store is store
+        assert len(details) == len(rollups) == 1
+        store.written.extend(details)
+        return 0, 0
+
+    monkeypatch.setattr(metrics_collector, "_write_usage_rows", capture)
 
     @asynccontextmanager
     async def _fake_session():
@@ -153,13 +168,13 @@ async def test_created_then_reconciled_meters_once_under_original_creator(ledger
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_PENDING
     assert ledger_store["21:inst-9:vid_1"].requested_duration_ms == 5000
-    assert not metrics_collector.gateway_details_buffer
+    assert not ledger_store.written
 
     # Duplicate created event is idempotent.
     await metrics_collector.ingest_gateway_metrics(
         [_metric(video_job_event="created", media_count=2, output_duration_ms=10000)]
     )
-    assert not metrics_collector.gateway_details_buffer
+    assert not ledger_store.written
 
     # Server reconciler completes the job with upstream actual duration.
     await metrics_collector.reconcile_video_job_completion(
@@ -177,8 +192,8 @@ async def test_created_then_reconciled_meters_once_under_original_creator(ledger
         ),
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_METERED
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    detail = metrics_collector.gateway_details_buffer[0]
+    assert len(ledger_store.written) == 1
+    detail = ledger_store.written[0]
     assert detail.operation == OperationEnum.VIDEO_GENERATION
     # Original creator wins over poller.
     assert detail.user_id == 2
@@ -193,10 +208,8 @@ async def test_created_then_reconciled_meters_once_under_original_creator(ledger
         "21:inst-9:vid_1",
         _metric(media_count=2, output_duration_ms=8160, completed=True),
     )
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    (rollup,) = metrics_collector._rollups_from_details(
-        list(metrics_collector.gateway_details_buffer)
-    )
+    assert len(ledger_store.written) == 1
+    (rollup,) = metrics_collector._rollups_from_details(list(ledger_store.written))
     assert rollup.request_count == 1
     assert rollup.media_count == 2
     assert rollup.output_duration_ms == 8160
@@ -229,7 +242,7 @@ async def test_gateway_accepts_supplementary_completed_and_ignores_failed_cancel
         ]
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_PENDING
-    assert len(metrics_collector.gateway_details_buffer) == 0
+    assert len(ledger_store.written) == 0
 
     # Supplementary plugin `completed` claims pending -> metered before DELETE.
     await metrics_collector.ingest_gateway_metrics(
@@ -246,8 +259,8 @@ async def test_gateway_accepts_supplementary_completed_and_ignores_failed_cancel
         ]
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_METERED
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    detail = metrics_collector.gateway_details_buffer[0]
+    assert len(ledger_store.written) == 1
+    detail = ledger_store.written[0]
     assert detail.user_id == 2
     assert detail.access_key == "ak-creator"
     assert detail.media_count == 2
@@ -269,7 +282,7 @@ async def test_gateway_accepts_supplementary_completed_and_ignores_failed_cancel
         "21:inst-9:vid_1",
         _metric(media_count=2, output_duration_ms=10080, completed=True),
     )
-    assert len(metrics_collector.gateway_details_buffer) == 1
+    assert len(ledger_store.written) == 1
 
 
 @pytest.mark.asyncio
@@ -300,8 +313,8 @@ async def test_gateway_batch_orders_created_before_completed_and_backfills_expir
         ]
     )
     assert ledger_store["21:inst-9:vid_fast"].status == VIDEO_JOB_STATUS_METERED
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    assert metrics_collector.gateway_details_buffer[0].output_duration_ms == 5000
+    assert len(ledger_store.written) == 1
+    assert ledger_store.written[0].output_duration_ms == 5000
 
     # Create a second job, expire it with warning log + counter, then late-complete via plugin.
     await metrics_collector.ingest_gateway_metrics(
@@ -336,8 +349,8 @@ async def test_gateway_batch_orders_created_before_completed_and_backfills_expir
         ]
     )
     assert ledger_store["21:inst-9:vid_late"].status == VIDEO_JOB_STATUS_METERED
-    assert len(metrics_collector.gateway_details_buffer) == 2
-    assert metrics_collector.gateway_details_buffer[1].output_duration_ms == 6000
+    assert len(ledger_store.written) == 2
+    assert ledger_store.written[1].output_duration_ms == 6000
 
 
 @pytest.mark.asyncio
@@ -359,7 +372,7 @@ async def test_reconciled_completion_without_response_params_falls_back_to_reque
         "21:inst-9:vid_1",
         _metric(media_count=0, output_duration_ms=None, completed=True),
     )
-    (detail,) = metrics_collector.gateway_details_buffer
+    (detail,) = ledger_store.written
     assert detail.media_count == 2
     assert detail.output_duration_ms == 10000
     assert (detail.media_width, detail.media_height) == (900, 600)
@@ -392,8 +405,8 @@ async def test_failed_and_cancelled_jobs_record_terminal_audit_and_never_meter_o
         "21:inst-9:vid_1", terminal_status
     )
     assert ledger_store["21:inst-9:vid_1"].status == terminal_status
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    audit = metrics_collector.gateway_details_buffer[0]
+    assert len(ledger_store.written) == 1
+    audit = ledger_store.written[0]
     assert audit.completed is False
     assert audit.status_code == expected_code
     assert audit.media_count == 0
@@ -402,9 +415,7 @@ async def test_failed_and_cancelled_jobs_record_terminal_audit_and_never_meter_o
     assert audit.request_path == "/v1/videos"
     assert audit.attributes == {"app": "studio"}
     # Failed/cancelled rows must NOT increment unknown_duration_requests.
-    rollups = metrics_collector._rollups_from_details(
-        metrics_collector.gateway_details_buffer
-    )
+    rollups = metrics_collector._rollups_from_details(ledger_store.written)
     assert rollups[0].unknown_duration_requests == 0
 
     # A stray completion after terminal failure/cancel is ignored.
@@ -412,7 +423,7 @@ async def test_failed_and_cancelled_jobs_record_terminal_audit_and_never_meter_o
         "21:inst-9:vid_1",
         _metric(media_count=1, output_duration_ms=8000, completed=True),
     )
-    assert len(metrics_collector.gateway_details_buffer) == 1
+    assert len(ledger_store.written) == 1
 
 
 @pytest.mark.asyncio
@@ -441,7 +452,7 @@ async def test_completed_without_ledger_row_or_after_purge_never_double_meters(
             completed=True,
         ),
     )
-    assert len(metrics_collector.gateway_details_buffer) == 1
+    assert len(ledger_store.written) == 1
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_METERED
 
     # Simulate retention purge removing the metered ledger row.
@@ -457,7 +468,7 @@ async def test_completed_without_ledger_row_or_after_purge_never_double_meters(
             completed=True,
         ),
     )
-    assert len(metrics_collector.gateway_details_buffer) == 1
+    assert len(ledger_store.written) == 1
     assert "21:inst-9:vid_1" not in ledger_store
 
 
@@ -478,14 +489,12 @@ async def test_unknown_duration_rollup_increments_generic_counter(ledger_store):
         "21:inst-9:vid_1",
         _metric(media_count=1, output_duration_ms=None, completed=True),
     )
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    detail = metrics_collector.gateway_details_buffer[0]
+    assert len(ledger_store.written) == 1
+    detail = ledger_store.written[0]
     assert detail.media_count == 1
     assert detail.output_duration_ms is None
     assert detail.request_id == "req-create"
-    rollups = metrics_collector._rollups_from_details(
-        metrics_collector.gateway_details_buffer
-    )
+    rollups = metrics_collector._rollups_from_details(ledger_store.written)
     assert rollups[0].unknown_duration_requests == 1
 
 
@@ -531,7 +540,7 @@ async def test_expired_job_records_no_failure_and_can_still_transition_to_metere
     assert await metrics_collector.reconcile_video_job_expiry("21:inst-9:vid_1")
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_EXPIRED
     # Expiry must NOT write a synthetic 504 failure audit row.
-    assert len(metrics_collector.gateway_details_buffer) == 0
+    assert len(ledger_store.written) == 0
 
     # Late completion transitions expired -> metered once.
     await metrics_collector.reconcile_video_job_completion(
@@ -544,8 +553,8 @@ async def test_expired_job_records_no_failure_and_can_still_transition_to_metere
         ),
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_METERED
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    detail = metrics_collector.gateway_details_buffer[0]
+    assert len(ledger_store.written) == 1
+    detail = ledger_store.written[0]
     assert detail.completed is True
     assert detail.media_count == 2
     assert detail.output_duration_ms == 10080
@@ -556,7 +565,7 @@ async def test_expired_job_records_no_failure_and_can_still_transition_to_metere
         "21:inst-9:vid_1",
         _metric(media_count=2, output_duration_ms=10080, completed=True),
     )
-    assert len(metrics_collector.gateway_details_buffer) == 1
+    assert len(ledger_store.written) == 1
 
 
 @pytest.mark.asyncio
@@ -641,7 +650,7 @@ async def test_delivered_event_marks_ledger_without_premature_metering(ledger_st
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_PENDING
 
     # /content emits delivered (quantity-less): transitions pending -> delivered,
-    # does NOT buffer usage yet.
+    # does NOT write usage yet.
     await metrics_collector.ingest_gateway_metrics(
         [
             _metric(
@@ -654,7 +663,7 @@ async def test_delivered_event_marks_ledger_without_premature_metering(ledger_st
         ]
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_DELIVERED
-    assert len(metrics_collector.gateway_details_buffer) == 0
+    assert len(ledger_store.written) == 0
 
     # Expiry or cancelled termination cannot overwrite a delivered row.
     assert not await metrics_collector.reconcile_video_job_expiry("21:inst-9:vid_1")
@@ -673,8 +682,8 @@ async def test_delivered_event_marks_ledger_without_premature_metering(ledger_st
         _metric(media_count=2, output_duration_ms=12000, completed=True),
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_METERED
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    detail = metrics_collector.gateway_details_buffer[0]
+    assert len(ledger_store.written) == 1
+    detail = ledger_store.written[0]
     assert detail.media_count == 2
     assert detail.output_duration_ms == 12000
     assert detail.request_id == "req-create-deliv"
@@ -690,7 +699,7 @@ async def test_delivered_event_marks_ledger_without_premature_metering(ledger_st
         [_metric(video_job_event="delivered", completed=True)]
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_METERED
-    assert len(metrics_collector.gateway_details_buffer) == 1
+    assert len(ledger_store.written) == 1
 
 
 @pytest.mark.asyncio
@@ -720,9 +729,9 @@ async def test_delivered_same_batch_ordering_and_expired_recovery(ledger_store):
         ]
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_METERED
-    assert len(metrics_collector.gateway_details_buffer) == 1
-    assert metrics_collector.gateway_details_buffer[0].media_count == 2
-    assert metrics_collector.gateway_details_buffer[0].output_duration_ms == 12000
+    assert len(ledger_store.written) == 1
+    assert ledger_store.written[0].media_count == 2
+    assert ledger_store.written[0].output_duration_ms == 12000
 
     # Expired row transitions expired -> delivered, then fallback settles once.
     await metrics_collector.ingest_gateway_metrics(
@@ -780,7 +789,7 @@ async def test_delivered_fallback_never_meters_unconfirmed_pending_row(ledger_st
         is None
     )
     assert ledger_store["21:inst-9:vid_1"].status == VIDEO_JOB_STATUS_PENDING
-    assert len(metrics_collector.gateway_details_buffer) == 0
+    assert len(ledger_store.written) == 0
 
 
 @pytest.mark.asyncio

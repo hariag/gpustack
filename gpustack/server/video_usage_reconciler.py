@@ -470,7 +470,7 @@ class VideoUsageReconciler:
         # job_key -> monotonic timestamp when a recently-expired job was last re-polled.
         self._recent_expired_last_polled_at: Dict[str, float] = {}
         # owner_poll_task -> shielded settlement tasks started by that poll task so
-        # cycle-timeout cancellation never splits DB commit from metric buffering.
+        # cycle timeouts can drain in-flight settlement transactions.
         self._inflight_settlements: Dict[asyncio.Task, List[asyncio.Task]] = {}
         # Observable count of unmetered expiries triggered by this reconciler instance.
         self.expired_count: int = 0
@@ -538,13 +538,11 @@ class VideoUsageReconciler:
         self._missing_state.pop(job_key, None)
 
     async def _run_shielded_settlement(self, coro) -> Any:
-        """Run DB state transition + metric buffering inside a shielded task.
+        """Shield a single ledger and usage transaction from cycle cancellation.
 
         A cycle timeout may cancel an in-flight upstream HTTP poll, but once a
-        job enters settlement (DB commit + ``accumulate_gateway_metrics``) the
-        settlement task runs to completion and is awaited before the cycle
-        returns so a row is never committed as ``metered`` / ``failed`` /
-        ``cancelled`` without buffering its usage or audit record.
+        job enters settlement, wait for the transaction to commit or roll
+        back before reporting the cycle's transition count.
         """
         settlement_task = asyncio.create_task(coro)
         owner = asyncio.current_task()
@@ -838,8 +836,7 @@ class VideoUsageReconciler:
         """Run poll tasks concurrently up to ``deadline_mono``, cancelling stragglers.
 
         Any shielded settlement task that had already started before cancellation
-        is awaited to completion before returning so committed ledger updates
-        never lose their buffered usage/audit records.
+        is awaited before returning so its outcome is known to the caller.
         """
         if not coroutines:
             return 0
