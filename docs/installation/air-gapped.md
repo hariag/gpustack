@@ -27,6 +27,10 @@ GPUStack offers an [Image Selector](../image-selector/index.html) to help users 
 - `gpustack load-images`: Import images from local packages
 - `gpustack list-images`: Show the manifest of images for the current version
 
+!!! note
+
+    For GPU instances, check the image reference in each template you use. New built-in templates use `quay.io/gpustack/instance`. An upgrade adds missing templates but does not overwrite existing ones, so older references can remain. Before disconnecting, mirror the referenced images for the architectures of your target nodes. Not every tag supports both AMD64 and ARM64.
+
 Below are the details on how to use these CLI commands.
 
 - **Copy Images**
