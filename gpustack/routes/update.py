@@ -30,7 +30,12 @@ async def update(refresh: bool = False) -> RefreshResponse | UpdateResponse:
         return UpdateResponse(latest_version=latest)
 
     cfg = get_global_config()
-    if cfg.disable_update_check:
+    from gpustack.server.settings.branding import get_cached_branding_sync
+
+    cached_branding = get_cached_branding_sync()
+    if cfg.disable_update_check or (
+        cached_branding and cached_branding.hide_update_check
+    ):
         return result("disabled")
     if update_check.is_dev_version():
         return result("development")

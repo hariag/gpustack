@@ -122,3 +122,28 @@ def test_reject_excessive_depth_width_and_text_before_mutation(monkeypatch):
         with pytest.raises(BadRequestException):
             policies.apply_request(_MASK, "messages", body)
         assert body["instructions"] == "mail@example.org"
+
+
+def test_temperature_policy_enforces_omitted_null_and_invalid_values():
+    rule = _rule("temperature", maximum=0.3)
+
+    omitted = {"messages": [{"role": "user", "content": "hi"}]}
+    assert policies.apply_request(rule, "chat/completions", omitted) is None
+    assert omitted["temperature"] == 0.3
+
+    null_val = {"messages": [{"role": "user", "content": "hi"}], "temperature": None}
+    assert policies.apply_request(rule, "chat/completions", null_val) is None
+    assert null_val["temperature"] == 0.3
+
+    clamped = {"messages": [{"role": "user", "content": "hi"}], "temperature": 1.2}
+    assert policies.apply_request(rule, "chat/completions", clamped) is None
+    assert clamped["temperature"] == 0.3
+
+    kept = {"messages": [{"role": "user", "content": "hi"}], "temperature": 0.1}
+    assert policies.apply_request(rule, "chat/completions", kept) is None
+    assert kept["temperature"] == 0.1
+
+    for bad in (True, False, -0.1, 2.5, float("nan"), float("inf"), "0.2"):
+        body = {"messages": [{"role": "user", "content": "hi"}], "temperature": bad}
+        with pytest.raises(BadRequestException):
+            policies.apply_request(rule, "chat/completions", body)

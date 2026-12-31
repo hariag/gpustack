@@ -4,16 +4,85 @@ import base64
 import io
 import logging
 import os
+import re
 import wave
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from gpustack.api.exceptions import BadRequestException
 
 logger = logging.getLogger(__name__)
+
+_ALLOWED_REF_AUDIO_SUBTYPES = frozenset(
+    {
+        "wav",
+        "x-wav",
+        "wave",
+        "mpeg",
+        "mp3",
+        "ogg",
+        "flac",
+        "webm",
+        "mp4",
+        "aac",
+        "pcm",
+    }
+)
+_REF_AUDIO_DATA_URI_RE = re.compile(
+    r"^data:audio/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$",
+    re.IGNORECASE,
+)
+_MAX_CALLER_REF_AUDIO_BYTES = 15 * 1024 * 1024
+
+
+def validate_caller_ref_audio(ref_audio: Any) -> str:
+    """Validate caller-supplied reference audio as a bounded base64 data URI.
+
+    Rejects HTTP(S) URLs, file URIs, filesystem paths, malformed base64, and
+    oversized payloads so inference engines never fetch external URLs or read
+    local worker files on a caller's behalf.
+    """
+    if not isinstance(ref_audio, str) or not ref_audio.strip():
+        raise BadRequestException(
+            message="ref_audio must be a non-empty base64 audio data URI.",
+            is_openai_exception=True,
+        )
+    candidate = ref_audio.strip()
+    match = _REF_AUDIO_DATA_URI_RE.match(candidate)
+    if match is None:
+        raise BadRequestException(
+            message="ref_audio must use the format data:audio/<type>;base64,<data>.",
+            is_openai_exception=True,
+        )
+    subtype = match.group(1).lower()
+    if subtype not in _ALLOWED_REF_AUDIO_SUBTYPES:
+        raise BadRequestException(
+            message=f"Unsupported ref_audio MIME subtype: {subtype}.",
+            is_openai_exception=True,
+        )
+    encoded = "".join(match.group(2).split())
+    # Fast upper-bound check before allocating the decoded buffer.
+    if (len(encoded) * 3) // 4 > _MAX_CALLER_REF_AUDIO_BYTES + 2:
+        raise BadRequestException(
+            message="ref_audio exceeds the 15 MiB size limit.",
+            is_openai_exception=True,
+        )
+    try:
+        decoded = base64.b64decode(encoded, validate=True)
+    except ValueError:
+        raise BadRequestException(
+            message="ref_audio contains invalid base64 data.",
+            is_openai_exception=True,
+        ) from None
+    if not decoded or len(decoded) > _MAX_CALLER_REF_AUDIO_BYTES:
+        raise BadRequestException(
+            message="ref_audio must be between 1 byte and 15 MiB.",
+            is_openai_exception=True,
+        )
+    return f"data:audio/{subtype};base64,{encoded}"
 
 
 class _Preset(BaseModel):
@@ -94,9 +163,17 @@ def speech_meta(route):
 def speech_payload(route, model, body):
     """Apply a local voice after authorization and actual target selection.
 
-    Return a separate dispatch body so metering and request audit records do
-    not acquire a copy of a server-side voice.
+    Validate caller-supplied ``ref_audio`` on every speech route so inference
+    engines never fetch arbitrary URLs or read local worker files. Return a
+    separate dispatch body so metering and request audit records do not acquire
+    a copy of a server-side voice.
     """
+    if isinstance(body, dict) and body.get("ref_audio") is not None:
+        raw_ref = body.get("ref_audio")
+        if raw_ref != "":
+            validated_ref = validate_caller_ref_audio(raw_ref)
+            body = {**body, "ref_audio": validated_ref}
+
     config = _presets()
     if (
         not config

@@ -7,6 +7,8 @@ from gpustack.routes import (
     artifact_storage,
     assistant,
     auth,
+    branding,
+    capabilities,
     gateway_tools,
     published_mcp,
     cache_providers,
@@ -195,6 +197,9 @@ management_router.include_router(
 # authed routes
 
 v1_base_router = APIRouter(dependencies=[Depends(get_current_user)])
+v1_base_router.include_router(
+    capabilities.router, prefix="/capabilities", tags=["Capabilities"]
+)
 v1_base_router.include_router(
     gateway_tools.router, prefix="/gateway", tags=["Gateway tools"]
 )
@@ -535,6 +540,12 @@ admin_routers = [
         "include_in_schema": _EXTENDED_API_IN_SCHEMA,
     },
     {
+        "router": branding.admin_router,
+        "prefix": "/system/settings",
+        "tags": ["Branding"],
+        "include_in_schema": _EXTENDED_API_IN_SCHEMA,
+    },
+    {
         "router": system_diagnostics.router,
         "prefix": "/system",
         "tags": ["System Diagnostics"],
@@ -711,6 +722,12 @@ api_router.include_router(probes.server_router, tags=["Probes"])
 # registration command's checksum gates what an unverified download may install.
 api_router.include_router(
     cacerts.router, prefix=versioned_prefix, tags=["TLS"], include_in_schema=False
+)
+api_router.include_router(
+    branding.public_router,
+    prefix=versioned_prefix,
+    tags=["Branding"],
+    include_in_schema=False,
 )
 api_router.include_router(auth.router, prefix="/auth", tags=["Auth"])
 api_router.include_router(

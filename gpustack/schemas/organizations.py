@@ -18,7 +18,6 @@ from gpustack.schemas.principals import (
     platform_principal_id,
 )
 
-
 # ``PLATFORM_ORGANIZATION_ID`` used to be a module-level alias here.
 # Removed because the platform principal id is no longer a stable
 # compile-time constant after identity consolidation (the migration
@@ -100,6 +99,16 @@ class OrganizationListParams(ListParams):
     ]
 
 
+class OrganizationSummary(SQLModel):
+    """Aggregate counts of members and tenant-owned resources for an organization."""
+
+    member_count: int = 0
+    group_count: int = 0
+    cluster_count: int = 0
+    model_count: int = 0
+    api_key_count: int = 0
+
+
 class OrganizationPublic(SQLModel):
     id: int
     name: Optional[str] = None
@@ -114,6 +123,7 @@ class OrganizationPublic(SQLModel):
     # ``platform_principal_id()``). Derived, not stored. Lets the UI
     # tag the row and treat it as the default pick where useful.
     is_platform: bool = False
+    summary: Optional[OrganizationSummary] = None
     created_at: datetime
     updated_at: datetime
 
@@ -165,4 +175,6 @@ class OrganizationMembershipPublic(SQLModel):
     principal_description: Optional[str] = None
     organization_id: int
     role: Optional[str] = None
+    source: Optional[str] = None
+    effective_via_group: bool = False
     created_at: datetime

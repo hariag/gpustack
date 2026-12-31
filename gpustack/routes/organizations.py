@@ -5,10 +5,11 @@ This file is the CRUD adapter that maps the legacy Organization shape
 on/off the unified principals table.
 """
 
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
+from sqlalchemy import func
 from sqlmodel import select
 
 from gpustack.server.db import async_session
@@ -25,6 +26,7 @@ from gpustack.schemas.organizations import (
     OrganizationCreate,
     OrganizationListParams,
     OrganizationPublic,
+    OrganizationSummary,
     OrganizationUpdate,
     OrganizationsPublic,
     validate_org_input,
@@ -49,6 +51,7 @@ def _to_public(p: Principal) -> OrganizationPublic:
 async def get_organizations(
     params: OrganizationListParams = Depends(),
     search: Optional[str] = None,
+    with_summary: bool = False,
 ):
     fuzzy_fields = {}
     if search:
@@ -71,7 +74,14 @@ async def get_organizations(
             per_page=params.perPage,
             order_by=params.order_by,
         )
-        page.items = [_to_public(p) for p in page.items]
+        items = [_to_public(p) for p in page.items]
+        if with_summary and items:
+            summaries = await _load_organization_summaries(
+                session, [item.id for item in items]
+            )
+            for item in items:
+                item.summary = summaries.get(item.id, OrganizationSummary())
+        page.items = items
     return page
 
 
@@ -177,56 +187,71 @@ async def delete_organization(session: SessionDep, id: int):
         )
 
 
-async def _has_resources(session, owner_principal_id: int) -> list[str]:
-    """Return resource types that still belong to this principal.
-
-    Cover every tenant-scoped resource (anything carrying an
-    ``owner_principal_id``) so an admin who deletes an Org can't
-    silently orphan or destroy clusters, worker pools, cloud
-    credentials, user groups, benchmarks, or backend overrides. The
-    check matches the spirit of FK CASCADE — but surfaces the
-    conflict so the operator can decide what to do.
-    """
+def _tenant_resource_models() -> tuple[tuple[Any, str], ...]:
     from gpustack.schemas.api_keys import ApiKey
     from gpustack.schemas.benchmark import Benchmark
+    from gpustack.schemas.cache_services import CacheService
     from gpustack.schemas.clusters import Cluster, CloudCredential, WorkerPool
+    from gpustack.schemas.custom_recipes import CustomRecipe
+    from gpustack.schemas.gpu_instance_persistent_volume_types import (
+        GPUInstancePersistentVolumeType,
+    )
+    from gpustack.schemas.gpu_instance_persistent_volumes import (
+        GPUInstancePersistentVolume,
+    )
+    from gpustack.schemas.gpu_instance_ssh_public_keys import (
+        GPUInstanceSSHPublicKey,
+    )
+    from gpustack.schemas.gpu_instance_templates import GPUInstanceTemplate
+    from gpustack.schemas.gpu_instances import GPUInstance
     from gpustack.schemas.inference_backend import InferenceBackend
+    from gpustack.schemas.model_files import ModelFile
+    from gpustack.schemas.model_provider import ModelProvider
     from gpustack.schemas.model_routes import ModelRoute
     from gpustack.schemas.models import Model, ModelInstance
+    from gpustack.schemas.workers import Worker
 
-    blockers: list[str] = []
-    for resource_cls, label in (
+    return (
         (ApiKey, "api_keys"),
         (Model, "models"),
         (ModelInstance, "model_instances"),
         (ModelRoute, "model_routes"),
+        (ModelFile, "model_files"),
+        (ModelProvider, "model_providers"),
         (Cluster, "clusters"),
         (WorkerPool, "worker_pools"),
+        (Worker, "workers"),
         (CloudCredential, "cloud_credentials"),
+        (CacheService, "cache_services"),
+        (CustomRecipe, "custom_recipes"),
         (Benchmark, "benchmarks"),
         (InferenceBackend, "inference_backends"),
-    ):
-        stmt = (
-            select(resource_cls.id)
-            .where(
-                resource_cls.owner_principal_id == owner_principal_id,
-                resource_cls.deleted_at.is_(None),
-            )
-            .limit(1)
-        )
-        if (await session.exec(stmt)).first() is not None:
-            blockers.append(label)
+        (GPUInstance, "gpu_instances"),
+        (GPUInstancePersistentVolume, "gpu_instance_persistent_volumes"),
+        (GPUInstancePersistentVolumeType, "gpu_instance_persistent_volume_types"),
+        (GPUInstanceSSHPublicKey, "gpu_instance_ssh_public_keys"),
+        (GPUInstanceTemplate, "gpu_instance_templates"),
+    )
 
-    # Group memberships into this Org — Group-principals are peer-level
-    # now, but if any are still joined to this Org via an active
-    # ``principal_memberships`` row, surface that to the operator before
-    # the Org is deleted. The grant rows themselves CASCADE on Org
-    # delete, but the Groups don't, so block to make the operator
-    # explicit.
+
+async def _resource_blocker_counts(
+    session, owner_principal_id: int
+) -> List[Dict[str, Any]]:
+    """Return resource type labels and active row counts owned by the principal."""
+    blockers: List[Dict[str, Any]] = []
+    for resource_cls, label in _tenant_resource_models():
+        conditions = [resource_cls.owner_principal_id == owner_principal_id]
+        if hasattr(resource_cls, "deleted_at"):
+            conditions.append(resource_cls.deleted_at.is_(None))
+        stmt = select(func.count(resource_cls.id)).where(*conditions)
+        count = int((await session.exec(stmt)).one() or 0)
+        if count > 0:
+            blockers.append({"resource": label, "count": count})
+
     from gpustack.schemas.principals import PrincipalMembership
 
     group_member_stmt = (
-        select(PrincipalMembership.id)
+        select(func.count(PrincipalMembership.id))
         .join(Principal, Principal.id == PrincipalMembership.member_principal_id)
         .where(
             PrincipalMembership.parent_principal_id == owner_principal_id,
@@ -234,12 +259,78 @@ async def _has_resources(session, owner_principal_id: int) -> list[str]:
             Principal.kind == PrincipalType.GROUP,
             Principal.deleted_at.is_(None),
         )
-        .limit(1)
     )
-    if (await session.exec(group_member_stmt)).first() is not None:
-        blockers.append("user_groups")
+    group_count = int((await session.exec(group_member_stmt)).one() or 0)
+    if group_count > 0:
+        blockers.append({"resource": "user_groups", "count": group_count})
 
     return blockers
+
+
+async def _has_resources(session, owner_principal_id: int) -> list[str]:
+    """Return resource types that still belong to this principal."""
+    return [
+        entry["resource"]
+        for entry in await _resource_blocker_counts(session, owner_principal_id)
+    ]
+
+
+async def _load_organization_summaries(
+    session, org_ids: List[int]
+) -> Dict[int, OrganizationSummary]:
+    """Load member, group, cluster, model, and API key counts in batched queries."""
+    if not org_ids:
+        return {}
+    from gpustack.schemas.api_keys import ApiKey
+    from gpustack.schemas.clusters import Cluster
+    from gpustack.schemas.models import Model
+    from gpustack.schemas.principals import PrincipalMembership
+
+    summaries = {org_id: OrganizationSummary() for org_id in org_ids}
+
+    member_stmt = (
+        select(
+            PrincipalMembership.parent_principal_id,
+            Principal.kind,
+            func.count(PrincipalMembership.id),
+        )
+        .join(Principal, Principal.id == PrincipalMembership.member_principal_id)
+        .where(
+            PrincipalMembership.parent_principal_id.in_(org_ids),
+            PrincipalMembership.deleted_at.is_(None),
+            Principal.deleted_at.is_(None),
+            Principal.kind.in_((PrincipalType.USER, PrincipalType.GROUP)),
+        )
+        .group_by(PrincipalMembership.parent_principal_id, Principal.kind)
+    )
+    for org_id, kind, count in (await session.exec(member_stmt)).all():
+        target = summaries.get(org_id)
+        if target is None:
+            continue
+        if kind == PrincipalType.GROUP:
+            target.group_count = int(count)
+        else:
+            target.member_count = int(count)
+
+    for model_cls, field in (
+        (Cluster, "cluster_count"),
+        (Model, "model_count"),
+        (ApiKey, "api_key_count"),
+    ):
+        stmt = (
+            select(model_cls.owner_principal_id, func.count(model_cls.id))
+            .where(
+                model_cls.owner_principal_id.in_(org_ids),
+                model_cls.deleted_at.is_(None),
+            )
+            .group_by(model_cls.owner_principal_id)
+        )
+        for org_id, count in (await session.exec(stmt)).all():
+            target = summaries.get(org_id)
+            if target is not None:
+                setattr(target, field, int(count))
+
+    return summaries
 
 
 # ---- Org directory (slim, non-admin-readable) -------------------------------
@@ -275,3 +366,19 @@ async def list_organization_directory(
     )
     page_data.items = [_to_public(p) for p in page_data.items]
     return page_data
+
+
+@directory_router.get("/organizations/{id}/summary", response_model=OrganizationSummary)
+async def get_organization_summary(
+    session: SessionDep, ctx: TenantContextDep, id: int
+) -> OrganizationSummary:
+    """Return aggregate resource and member counts for an organization."""
+    if not ctx.is_platform_admin and (
+        ctx.current_principal_id != id or ctx.org_role != OrgRole.OWNER
+    ):
+        raise ForbiddenException(message="Insufficient permission")
+    org = await Principal.one_by_id(session, id)
+    if not org or org.deleted_at is not None or org.kind != PrincipalType.ORG:
+        raise NotFoundException(message="Organization not found")
+    summaries = await _load_organization_summaries(session, [id])
+    return summaries.get(id, OrganizationSummary())

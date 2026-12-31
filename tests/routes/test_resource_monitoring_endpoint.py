@@ -116,6 +116,30 @@ def test_resource_http_routes_reject_foreign_worker_before_collection(
     api.session.exec.assert_not_awaited()
 
 
+def test_global_worker_hidden_from_non_admin_host_monitoring(resource_api, monkeypatch):
+    api = resource_api
+    api.worker.owner_principal_id = None
+    api.ctx.is_platform_admin = False
+    collect = AsyncMock()
+    write = AsyncMock()
+    monkeypatch.setattr(routes, 'collect_host_metrics', collect)
+    monkeypatch.setattr(routes, 'write_thresholds', write)
+    with TestClient(api.app) as client:
+        assert (
+            client.get('/v2/workers/7/host-metrics', params={'kind': 'cpu'}).status_code
+            == 404
+        )
+        assert (
+            client.put(
+                '/v2/workers/7/host-thresholds',
+                json={'cpu': 80, 'network': 70, 'storage': 75, 'revision': 0},
+            ).status_code
+            == 404
+        )
+    collect.assert_not_awaited()
+    write.assert_not_awaited()
+
+
 @pytest.mark.parametrize('owner,status', [(17, 403), (99, 404)])
 def test_host_thresholds_require_writable_worker(
     resource_api, monkeypatch, owner, status

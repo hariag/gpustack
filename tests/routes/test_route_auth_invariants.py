@@ -98,6 +98,13 @@ PUBLIC_HTTP_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("GET", "/version"),
         # Pre-auth worker TLS trust bootstrap.
         ("GET", "/v2/cacerts"),
+        # Pre-auth white-label branding bootstrap and binary assets.
+        ("GET", "/v2/branding"),
+        ("GET", "/v2/branding/assets/{slot}"),
+        # Published MCP endpoint authenticates bearer tokens inside the handler.
+        ("GET", "/v2/gateway/published/{profile_id}/mcp"),
+        ("POST", "/v2/gateway/published/{profile_id}/mcp"),
+        ("DELETE", "/v2/gateway/published/{profile_id}/mcp"),
         # Interactive login, logout, auth discovery, and SSO callbacks.
         ("POST", "/auth/login"),
         ("POST", "/auth/logout"),
@@ -182,7 +189,16 @@ HANDLER_AUTHORIZED_OR_USER_WRITE_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("POST", "/v2/workers"),
         ("POST", "/v2/workers/labels"),
         ("PUT", "/v2/workers/{id}"),
+        ("PUT", "/v2/workers/{id}/host-thresholds"),
         ("DELETE", "/v2/workers/{id}"),
+        # Handler-enforced gateway MCP/plugin session and role authorization.
+        ("POST", "/v2/gateway/mcp/call"),
+        ("POST", "/v2/gateway/mcp/clients"),
+        ("POST", "/v2/gateway/mcp/clients/{profile_id}/revoke"),
+        ("POST", "/v2/gateway/mcp/tools/{slug}"),
+        ("POST", "/v2/gateway/plugins/rollback"),
+        ("POST", "/v2/gateway/plugins/{key}/preview"),
+        ("POST", "/v2/gateway/plugins/{key}/publish"),
         ("POST", "/v2/gpu-devices/labels"),
         ("PUT", "/v2/gpu-devices/{id}"),
         ("POST", "/v2/inference-backends"),

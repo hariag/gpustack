@@ -50,3 +50,79 @@ def test_inventory_does_not_report_zero_for_unavailable_or_denied_reads():
     assert _gpu_inventory("显卡总数", {"gpus": {"total": 0, "items": []}}, []) == (
         "当前可见 0 张 GPU。"
     )
+
+
+@pytest.mark.asyncio
+async def test_deployed_options_includes_dual_llm_decision_only(monkeypatch):
+    from types import SimpleNamespace
+
+    from gpustack.schemas.models import CategoryEnum, Model
+    from gpustack.server import assistant as assistant_mod
+
+    def _row(mid, name, categories):
+        route = SimpleNamespace(
+            name=name, owner_principal_id=1, deleted_at=None, model_id=mid
+        )
+        model = SimpleNamespace(
+            id=mid,
+            name=name,
+            categories=categories,
+            backend="vllm",
+            backend_parameters=[],
+            roles=[],
+        )
+        return (route, model, "default")
+
+    rows = [
+        _row(1, "dual", [CategoryEnum.LLM, CategoryEnum.DECISION]),
+        _row(2, "decision-only", [CategoryEnum.DECISION]),
+        _row(3, "ocr-only", [CategoryEnum.OCR]),
+        _row(4, "llm-only", [CategoryEnum.LLM]),
+    ]
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def exec(self, _stmt):
+            return SimpleNamespace(all=lambda: rows)
+
+    monkeypatch.setattr(assistant_mod, "async_session", lambda: FakeSession())
+    monkeypatch.setattr(assistant_mod, "platform_principal_id", lambda: 1)
+    monkeypatch.setattr(
+        assistant_mod,
+        "is_llm_model",
+        lambda m: CategoryEnum.LLM in (m.categories or []),
+    )
+    monkeypatch.setattr(assistant_mod.assistant_compact, "budget", lambda _m: None)
+    svc = object.__new__(assistant_mod.Assistant)
+    svc.ctx = SimpleNamespace(
+        is_platform_admin=True, current_principal_id=None, org_role=None
+    )
+    svc.compact_windows = {}
+
+    class FakeApi:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, _path):
+            return SimpleNamespace(
+                is_success=True,
+                json=lambda: {
+                    "data": [
+                        {"id": name}
+                        for name in ("dual", "decision-only", "ocr-only", "llm-only")
+                    ]
+                },
+            )
+
+    monkeypatch.setattr(svc, "_platform_api", lambda: FakeApi())
+    assert isinstance(Model, type)
+    options = await svc._deployed_options()
+    assert [opt.model for opt in options] == ["dual", "llm-only"]

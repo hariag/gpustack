@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 # Cache keys can contain authentication credentials and must not appear in logs.
 cache = Cache(Cache.MEMORY)
 _cache_clear_hooks: list[Callable[[], None]] = []
+_key_invalidation_hooks: dict[str, list[Callable[[], None]]] = {}
 _orig_cache_clear = cache.clear
 
 
@@ -29,6 +30,21 @@ def register_cache_clear_hook(callback: Callable[[], None]) -> None:
     """Register a synchronous callback invoked whenever ``cache.clear()`` runs."""
     if callback not in _cache_clear_hooks:
         _cache_clear_hooks.append(callback)
+
+
+def register_key_invalidation_hook(key: str, callback: Callable[[], None]) -> None:
+    """Register a callback invoked when ``key`` is invalidated locally or remotely."""
+    hooks = _key_invalidation_hooks.setdefault(key, [])
+    if callback not in hooks:
+        hooks.append(callback)
+
+
+def _run_key_invalidation_hooks(key: str) -> None:
+    for hook in list(_key_invalidation_hooks.get(key, ())):
+        try:
+            hook()
+        except Exception:
+            logger.debug("Cache key invalidation hook failed", exc_info=True)
 
 
 async def _cache_clear_with_hooks(*args, **kwargs):
@@ -118,6 +134,7 @@ def _handle_cache_invalidate(event: "Event") -> None:
 async def _local_delete_cache(key: str) -> None:
     """Delete cache locally without broadcasting (for remote events)."""
     logger.trace("Deleting cache entry (from remote)")
+    _run_key_invalidation_hooks(key)
     if not _fast_delete_memory_cache_key(key):
         _bump_cache_version(key)
         await cache.delete(key)
@@ -213,6 +230,7 @@ async def delete_cache_by_key(
             raise ValueError("Either func or key must be provided")
         key = build_cache_key(func, *args, **kwargs)
     logger.trace("Deleting cache entry")
+    _run_key_invalidation_hooks(key)
     if not _fast_delete_memory_cache_key(key):
         _bump_cache_version(key)
         await cache.delete(key)

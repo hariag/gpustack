@@ -51,6 +51,7 @@ def register_groups(*specs: SettingSpec) -> dict[str, SettingSpec]:
 def registered_groups() -> dict[str, SettingSpec]:
     # Consumers can import read_online without importing one another.
     from gpustack.server.settings.authentication import AUTHENTICATION
+    from gpustack.server.settings.branding import BRANDING
     from gpustack.server.settings.container_registry import CONTAINER_REGISTRY
     from gpustack.server.settings.external_url import SERVER_EXTERNAL_URL
     from gpustack.server.settings.server_logging import SERVER_LOGGING
@@ -65,6 +66,7 @@ def registered_groups() -> dict[str, SettingSpec]:
         CONTAINER_REGISTRY,
         SERVER_LOGGING,
         AUTHENTICATION,
+        BRANDING,
         TRACE_EXPORT,
         LOG_EXPORT,
         LOG_QUERY,

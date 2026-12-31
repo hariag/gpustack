@@ -222,7 +222,9 @@ async def _enrich_with_labels(
         p = principal_by_id.get(r.member_principal_id)
         if p is None:
             continue
-        out.append(_to_public(p, r.role, r.created_at, org_principal_id))
+        out.append(
+            _to_public(p, r.role, r.created_at, org_principal_id, source=r.source)
+        )
     return out
 
 
@@ -231,6 +233,9 @@ def _to_public(
     role: Optional[OrgRole],
     created_at: datetime,
     organization_id: int,
+    *,
+    source: Optional[str] = None,
+    effective_via_group: bool = False,
 ) -> OrganizationMembershipPublic:
     return OrganizationMembershipPublic(
         principal_id=p.id,
@@ -240,6 +245,8 @@ def _to_public(
         principal_description=p.description,
         organization_id=organization_id,
         role=role,
+        source=source,
+        effective_via_group=effective_via_group,
         created_at=created_at,
     )
 
@@ -364,7 +371,10 @@ async def add_org_members(
     affected = await _affected_user_ids(session, [p for p, _ in stored])
     await delete_accessible_model_cache(*affected)
 
-    return [_to_public(p, row.role, row.created_at, org.id) for p, row in stored]
+    return [
+        _to_public(p, row.role, row.created_at, org.id, source=row.source)
+        for p, row in stored
+    ]
 
 
 @router.put(
@@ -407,7 +417,9 @@ async def update_org_member(
         await session.rollback()
         raise InvalidException(message=f"Failed to update member: {e}")
 
-    return _to_public(p, membership.role, membership.created_at, org_id)
+    return _to_public(
+        p, membership.role, membership.created_at, org_id, source=membership.source
+    )
 
 
 @router.delete("/organizations/{org_id}/members/{principal_id}")

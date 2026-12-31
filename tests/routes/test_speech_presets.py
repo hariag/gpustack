@@ -107,11 +107,42 @@ def test_custom_audio_requires_transcript(setting, body):
 def test_uploaded_speakers_and_custom_samples(setting):
     native = {"voice": "native-voice"}
     assert voices.speech_payload(setting.route, setting.model, native) is native
-    custom = {"ref_audio": "data:audio/wav;base64,...", "ref_text": "Custom"}
+    valid_wav = "data:audio/wav;base64," + pcm(frames=16000)
+    custom = {"ref_audio": valid_wav, "ref_text": "Custom"}
     result = voices.speech_payload(
         setting.route, setting.model, dict(**custom, voice="tokenflash-male")
     )
     assert result == custom
+
+
+@pytest.mark.parametrize(
+    "bad_ref",
+    [
+        "http://169.254.169.254/latest/meta-data/",
+        "https://example.com/voice.wav",
+        "file:///etc/passwd",
+        "/etc/passwd",
+        "data:text/plain;base64,aGVsbG8=",
+        "data:audio/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+        "data:audio/wav;base64,!!!not-base64!!!",
+    ],
+)
+def test_ref_audio_rejects_urls_paths_and_invalid_data_uris(
+    setting, bad_ref, monkeypatch
+):
+    body = {"ref_audio": bad_ref, "ref_text": "Custom"}
+    with pytest.raises(BadRequestException):
+        voices.speech_payload(setting.route, setting.model, body)
+
+    # Also rejected on non-preset routes and when presets are unconfigured.
+    monkeypatch.delenv("TOKENFLASH_SPEECH_PRESETS")
+    voices._presets.cache_clear()
+    with pytest.raises(BadRequestException):
+        voices.speech_payload(
+            SimpleNamespace(id=999, name="other"),
+            SimpleNamespace(id=888, name="other"),
+            body,
+        )
 
 
 @pytest.mark.parametrize(

@@ -1,3 +1,5 @@
+import html
+import json
 import os
 import posixpath
 import re
@@ -246,6 +248,42 @@ def _content_type_for(path: str) -> str:
     return media_type
 
 
+def _inject_branding_html(content: str, branding) -> str:
+    """Inject initial white-label title, favicon, and bootstrap JSON into index.html."""
+    title = html.escape(branding.product_name, quote=True)
+    if re.search(r"<title>.*?</title>", content, flags=re.IGNORECASE | re.DOTALL):
+        content = re.sub(
+            r"<title>.*?</title>",
+            f"<title>{title}</title>",
+            content,
+            count=1,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+    favicon = (branding.assets or {}).get("favicon")
+    if favicon:
+        safe_favicon = html.escape(favicon, quote=True)
+        link_tag = f'<link rel="icon" href="{safe_favicon}">'
+        if re.search(
+            r'<link[^>]+rel=["\'](?:shortcut )?icon["\'][^>]*>', content, re.I
+        ):
+            content = re.sub(
+                r'<link[^>]+rel=["\'](?:shortcut )?icon["\'][^>]*>',
+                link_tag,
+                content,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        else:
+            content = content.replace("</head>", f"{link_tag}</head>", 1)
+    payload = json.dumps(branding.model_dump(), ensure_ascii=False).replace(
+        "</", "<\\/"
+    )
+    script_tag = f"<script>window.__TOKENFLASH_BRANDING__={payload};</script>"
+    if "</head>" in content:
+        content = content.replace("</head>", f"{script_tag}</head>", 1)
+    return content
+
+
 PACKAGE_DIR = os.path.dirname(os.path.dirname(__file__))
 
 
@@ -287,7 +325,15 @@ def register(app: FastAPI):
         async def online_help(request: Request, path: str = ""):
             # Resolve at the server so existing worker messages also keep
             # working when the installation has no bundled documentation.
-            url = "https://docs.gpustack.ai/latest/" + quote(path, safe="/")
+            from gpustack.server.settings.branding import get_cached_branding_sync
+
+            cached = get_cached_branding_sync()
+            base_url = (
+                cached.docs_url.rstrip("/") + "/"
+                if cached and cached.docs_url
+                else "https://docs.gpustack.ai/latest/"
+            )
+            url = base_url + quote(path, safe="/")
             if request.url.query:
                 url += "?" + request.url.query
             return RedirectResponse(url, headers={"Cache-Control": CACHE_REVALIDATE})
@@ -300,10 +346,20 @@ def register(app: FastAPI):
         # bundles after an upgrade. no-cache still permits storing the body —
         # the check settles with a 304, costing a round trip rather than a
         # re-download.
-        return FileResponse(
-            os.path.join(ui_dir, "index.html"),
-            headers={
-                "Cache-Control": CACHE_REVALIDATE,
-                "Link": '</llms.txt>; rel="describedby"',
-            },
+        index_path = os.path.join(ui_dir, "index.html")
+        headers = {
+            "Cache-Control": CACHE_REVALIDATE,
+            "Link": '</llms.txt>; rel="describedby"',
+        }
+        from gpustack.server.settings.branding import get_cached_branding_sync
+
+        cached = get_cached_branding_sync()
+        if cached is None:
+            return FileResponse(index_path, headers=headers)
+        with open(index_path, "r", encoding="utf-8") as handle:
+            content = handle.read()
+        return Response(
+            content=_inject_branding_html(content, cached),
+            media_type="text/html",
+            headers=headers,
         )

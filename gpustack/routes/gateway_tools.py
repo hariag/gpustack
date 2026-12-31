@@ -261,7 +261,7 @@ def require_admin(ctx):
 
 
 @router.get("/plugins")
-async def plugin_state(ctx: User):
+async def plugin_state(request: Request, ctx: User):
     require_admin(ctx)
     async with async_session() as db:
         revision, policy = await policies.load_policies(db)
@@ -275,7 +275,17 @@ async def plugin_state(ctx: User):
         history = [
             dict(r._mapping, created_at=service.iso(r.created_at)) for r in records
         ]
-    return dict(revision=revision, items=policies.describe(policy), history=history)
+    cfg = getattr(request.app.state, "server_config", None)
+    mode = getattr(getattr(cfg, "gateway_mode", None), "value", None) or getattr(
+        cfg, "gateway_mode", None
+    )
+    enforced_by = "server" if mode == "disabled" else "gateway_bypassed"
+    return dict(
+        revision=revision,
+        items=policies.describe(policy),
+        history=history,
+        enforced_by=enforced_by,
+    )
 
 
 class Change(policies.PluginUpdate):
@@ -315,6 +325,7 @@ async def publish(db, ctx, key, revision, rules):
         await db.commit()
     except IntegrityError:
         raise ConflictException("stale_revision") from None
+    await policies.broadcast_policy_invalidation()
     return {"revision": revision + 1}
 
 

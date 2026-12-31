@@ -449,7 +449,9 @@ async def proxy_request_by_model(
         "messages",
     ):
         async with async_session() as policy_session:
-            _, rules = await gateway_policies.load_policies(policy_session)
+            _, rules = await gateway_policies.load_policies(
+                policy_session, use_cache=True
+            )
         denied = gateway_policies.apply_request(rules, endpoint, body_json)
         if denied:
             raise BadRequestException(

@@ -163,11 +163,14 @@ class Assistant(AssistantTools):
                 owner_name,
                 route.owner_principal_id == platform_principal_id(),
             )
+            categories = set(model.categories or [])
             if (
                 name in visible_names
                 and is_llm_model(model)
-                and not {CategoryEnum.DECISION, CategoryEnum.OCR}.intersection(
-                    model.categories or []
+                and CategoryEnum.OCR not in categories
+                and not (
+                    CategoryEnum.DECISION in categories
+                    and CategoryEnum.LLM not in categories
                 )
             ):
                 if window := assistant_compact.budget(model):

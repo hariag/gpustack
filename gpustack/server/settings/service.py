@@ -272,4 +272,8 @@ async def update_setting(
         or v != current.get(k)
     }
     await save_values(session, spec, body.expected_revision, stored, actor)
+    if key == "branding":
+        from gpustack.server.settings.branding import broadcast_branding_invalidation
+
+        await broadcast_branding_invalidation()
     return _public(cfg, spec, "settings", body.expected_revision + 1, candidate)

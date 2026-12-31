@@ -18,6 +18,7 @@ from gpustack.api.tenant import (
     assert_cluster_visible,
     assert_resource_visible,
     assert_org_owned_writable,
+    bypass_tenant_filter,
 )
 from gpustack.config.config import get_global_config
 from gpustack.routes import workers as worker_routes
@@ -75,6 +76,11 @@ async def _resolve(session, ctx, id, gpu=False):
     assert_resource_visible(ctx, row)
     worker = await Worker.one_by_id(session, row.worker_id) if gpu else row
     assert_resource_visible(ctx, worker, not_found_message='Worker not found')
+    if not bypass_tenant_filter(ctx) and (
+        worker.owner_principal_id is None
+        or worker.owner_principal_id != ctx.current_principal_id
+    ):
+        raise NotFoundException(message='Worker not found')
     if worker.deleted_at is not None:
         raise NotFoundException(message='Worker not found')
     devices = inventory_devices(worker)

@@ -1,7 +1,9 @@
 """Request policies shared by the model proxy, MCP gateway and policy preview."""
 
 import json
+import math
 import re
+import time
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -12,6 +14,11 @@ from sqlalchemy import select
 
 from gpustack.gateway.service_catalog import PILOTS
 from gpustack.gateway.tool_store import policies as policy_versions
+from gpustack.server.cache import (
+    delete_cache_by_key,
+    register_cache_clear_hook,
+    register_key_invalidation_hook,
+)
 
 
 class StrictPolicy(BaseModel):
@@ -85,15 +92,47 @@ def validate_rule(key: str, enabled: bool, values: dict) -> dict:
     return clean
 
 
-async def load_policies(session: AsyncSession) -> tuple[int, dict]:
+_POLICY_CACHE_TTL_SECONDS = 5.0
+_POLICY_CACHE_KEY = "gateway_policies"
+_policy_cache: Optional[tuple[float, int, dict]] = None
+
+
+def invalidate_policy_cache() -> None:
+    """Clear the process-local gateway policy cache."""
+    global _policy_cache
+    _policy_cache = None
+
+
+register_cache_clear_hook(invalidate_policy_cache)
+register_key_invalidation_hook(_POLICY_CACHE_KEY, invalidate_policy_cache)
+
+
+async def broadcast_policy_invalidation() -> None:
+    """Clear local policy cache and notify peer replicas via the coordinator."""
+    invalidate_policy_cache()
+    await delete_cache_by_key(_key=_POLICY_CACHE_KEY)
+
+
+async def load_policies(
+    session: AsyncSession, *, use_cache: bool = False
+) -> tuple[int, dict]:
+    global _policy_cache
+    if use_cache and _policy_cache is not None:
+        expires_at, cached_rev, cached_rules = _policy_cache
+        if time.monotonic() < expires_at:
+            return cached_rev, cached_rules
     row = (
         await session.execute(
             select(policy_versions).order_by(policy_versions.c.revision.desc()).limit(1)
         )
     ).first()
     if row is None:
-        return 0, {}
-    return row.revision, row.rules
+        result = (0, {})
+    else:
+        result = (row.revision, row.rules)
+    if use_cache:
+        _policy_cache = (time.monotonic() + _POLICY_CACHE_TTL_SECONDS, *result)
+    return result
 
 
 def describe(policies: dict) -> list[dict]:
@@ -258,8 +297,21 @@ def apply_inference(policies: dict, endpoint: str, body: dict) -> Optional[str]:
     if tokens:
         _limit_tokens(endpoint, body, tokens["tokens"])
     temp = _active(policies, "temperature")
-    if temp and isinstance(body.get("temperature"), (int, float)):
-        body["temperature"] = min(body["temperature"], temp["maximum"])
+    if temp:
+        val = body.get("temperature")
+        if val is None:
+            body["temperature"] = temp["maximum"]
+        elif (
+            type(val) not in (int, float)
+            or not math.isfinite(val)
+            or val < 0
+            or val > 2
+        ):
+            raise BadRequestException(
+                "Invalid temperature value", is_openai_exception=True
+            )
+        else:
+            body["temperature"] = min(val, temp["maximum"])
     return None
 
 
