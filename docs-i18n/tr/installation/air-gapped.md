@@ -31,6 +31,10 @@ GPUStack, kullanıcıların indirmek istedikleri imajları kolayca seçmelerine 
 - `gpustack load-images`: Yerel paketlerden imajları içe aktarın
 - `gpustack list-images`: Geçerli sürüm için imajların manifestosunu göster
 
+!!! note
+
+    GPU örnekleri için kullandığınız her şablondaki imaj adresini kontrol edin. Yeni yerleşik şablonlar `quay.io/gpustack/instance` kullanır. Yükseltme sırasında yalnızca eksik şablonlar eklenir ve mevcut şablonların üzerine yazılmaz. Bu nedenle eski adresler kullanımda kalabilir. Ağ bağlantısını kesmeden önce şablonlarda belirtilen imajları hedef düğümlerin mimarisine göre yerel kayıt defterine kopyalayın. Her etiket hem AMD64 hem de ARM64 mimarisini desteklemez.
+
 Aşağıda bu CLI komutlarının nasıl kullanılacağına ilişkin detaylar yer almaktadır.
 
 - **İmajları Kopyala**

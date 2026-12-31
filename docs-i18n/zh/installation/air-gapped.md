@@ -27,6 +27,10 @@ GPUStack 提供[镜像选择器](../image-selector/index.html)，方便用户选
 - `gpustack load-images`：从本地镜像包导入镜像
 - `gpustack list-images`：显示当前版本的镜像清单
 
+!!! note
+
+    使用 GPU 实例时，请逐一核对所选模板中的镜像地址。新增的内置模板使用 `quay.io/gpustack/instance`。升级时只补齐缺失的模板，不覆盖已有模板，因此旧地址可能仍在使用。断网前，请按目标节点的架构同步模板实际引用的镜像。并非所有标签都同时支持 AMD64 和 ARM64。
+
 以下介绍这些 CLI 命令的使用方式。
 
 - **复制镜像**
