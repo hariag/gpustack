@@ -146,19 +146,35 @@ def _language_config(config: Any) -> Tuple[Any, Optional[str]]:
     model_type = _model_type(current)
     seen = {id(current)}
     while True:
-        next_config = None
-        for attr in _NESTED_CONFIG_ATTRS:
-            candidate = _field(current, attr)
-            if _is_nested_config(candidate) and id(candidate) not in seen:
-                next_config = candidate
+        # Prefer complete text paths, not a partial thinker wrapper that
+        # would mask a sibling language_config. Keep a bare thinker as a
+        # last resort for wrappers that put the layers directly on it.
+        for path in (
+            ("llm_config",),
+            ("text_config",),
+            ("thinker_config", "text_config"),
+            ("language_config",),
+            ("thinker_config",),
+        ):
+            candidate = current
+            candidate_type = model_type
+            path_ids = set()
+            for attr in path:
+                candidate = _field(candidate, attr)
+                if (
+                    not _is_nested_config(candidate)
+                    or id(candidate) in seen
+                    or id(candidate) in path_ids
+                ):
+                    break
+                path_ids.add(id(candidate))
+                candidate_type = _model_type(candidate) or candidate_type
+            else:
+                current, model_type = candidate, candidate_type
+                seen.update(path_ids)
                 break
-        if next_config is None:
+        else:
             return current, model_type
-        seen.add(id(next_config))
-        current = next_config
-        nested_model_type = _model_type(current)
-        if nested_model_type is not None:
-            model_type = nested_model_type
 
 
 def has_qwen3_gdn_state(pretrained_config: Any) -> bool:

@@ -292,3 +292,44 @@ def test_qwen3_gdn_nested_config_priority_matches_text_config_paths():
     assert has_qwen3_gdn_state(llm_gdn_with_plain_text) is True
     assert get_hf_text_config(llm_plain_with_gdn_text).model_type == "llama"
     assert has_qwen3_gdn_state(llm_plain_with_gdn_text) is False
+
+
+@pytest.mark.parametrize("as_pretrained", [False, True])
+@pytest.mark.parametrize(
+    "thinker,language_type,expected",
+    [
+        ({"hidden_size": 64}, "qwen3_next", True),
+        (
+            {"model_type": "qwen3_next", "layer_types": ["linear_attention"]},
+            "other",
+            False,
+        ),
+        (
+            {
+                "llm_config": {"model_type": "other"},
+                "text_config": {
+                    "model_type": "qwen3_next",
+                    "layer_types": ["linear_attention"],
+                },
+            },
+            "other",
+            True,
+        ),
+    ],
+)
+def test_qwen3_gdn_prefers_complete_thinker_text_path_or_language(
+    as_pretrained, thinker, language_type, expected
+):
+    from gpustack.utils.model_config import get_hf_text_config
+
+    raw = {
+        "model_type": "custom_vlm",
+        "thinker_config": thinker,
+        "language_config": {
+            "model_type": language_type,
+            "layer_types": ["linear_attention", "full_attention"],
+        },
+    }
+    config = safe_pretrained_config_from_dict(raw) if as_pretrained else raw
+    assert (get_hf_text_config(config).model_type == "qwen3_next") is expected
+    assert has_qwen3_gdn_state(config) is expected
