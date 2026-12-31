@@ -1130,6 +1130,16 @@ def test_compact_deployment_uses_authorized_read_only_lookup(
     assert not any(x.get("tools") for x in state.deployment_requests)
     assert "RTX 4080 SUPER" in json.dumps(state.deployment_requests[-1]["messages"])
 
+    state.replies = [
+        {"content": '{"tool":"get_resources"}'},
+        {"content": "GPU found."},
+    ]
+    events = _stream_events(client, {**_CHAT, "selection": _DEPLOYMENT})
+    assert not any(event["type"] == "text_commit" for event in events)
+    assert events[-2] == {"type": "text", "data": "GPU found."}
+    assert events[-1]["type"] == "done"
+    assert events[-1]["data"]["message"] == "GPU found."
+
 
 @pytest.mark.parametrize(
     "content",

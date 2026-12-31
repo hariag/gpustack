@@ -218,7 +218,8 @@ async def run(owner, api, session, chat, context, history, window, emit):
             message="No usable text from local assistant model."
         )
     if emit:
-        await emit("text_commit", visible.content)
+        # Only pre-tool text should survive in the timeline alongside the answer.
+        await emit("text", visible.content)
     return AssistantChatResponse(
         message=visible.content,
         actions=[],
