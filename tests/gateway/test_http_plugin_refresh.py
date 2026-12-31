@@ -466,7 +466,7 @@ async def test_conflict_without_confirmed_write_does_not_restore():
 
 
 @pytest.mark.asyncio
-async def test_one_bounded_replay_after_verified_probe_only_for_new_default_pin():
+async def test_bounded_early_and_final_replays_only_for_new_default_pin():
     from gpustack.gateway import plugin_refresh
 
     url = "http://127.0.0.1:12345/plugin.wasm"
@@ -508,6 +508,19 @@ async def test_one_bounded_replay_after_verified_probe_only_for_new_default_pin(
         == []
     )
     assert api.edit_calls == ["new", "new", "new"]
+    assert await _handle_probe_outcome(
+        api,
+        "higress-system",
+        state,
+        target,
+        True,
+        "ok",
+        now=state.watch_until,
+        policy=policy,
+    ) == ["new"]
+    assert state.phase == "done"
+    assert state.retrigger_count == 2
+    assert api.edit_calls == ["new"] * 5
     assert all(sha == target.sha256 for _, sha in api.edit_sha256_history)
 
 
@@ -543,3 +556,71 @@ async def test_normal_reconcile_supersedes_owned_or_interrupted_pulse():
     assert stored["spec"]["sha256"] == target.sha256
     assert stored["metadata"]["annotations"] == {"operator": "keep"}
     assert not await ensure_wasm_plugin(api, "managed", "higress-system", desired)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["cap", "operator", "one-good", "failed-probe"])
+async def test_final_replay_is_bounded_scoped_and_requires_sustained_good_origin(mode):
+    from gpustack.gateway import plugin_refresh
+
+    url = "http://127.0.0.1:12345/plugin.wasm"
+    target = HttpPluginTarget("fixture", url, "a" * 64)
+    api = FakeExtensionsApi([_cr_dict("new", url)])
+    policy = _RefreshPolicy(
+        required_successes=1,
+        stability_interval=1,
+        initial_backoff=1,
+        max_backoff=4,
+        persistent_max_backoff=8,
+        warn_after=60,
+        max_warn_interval=120,
+        post_write_watch_duration=30,
+        post_write_probe_interval=1,
+        retrigger_pause=0,
+        max_retriggers=1 if mode == "cap" else 2,
+        relist_interval=1,
+        discovery_window=1,
+        probe_timeout=1,
+    )
+    state = _UrlRefreshState(backoff=1)
+    now = plugin_refresh.time.monotonic()
+    await _handle_probe_outcome(
+        api, "higress-system", state, target, True, "ok", now=now, policy=policy
+    )
+    await _handle_probe_outcome(
+        api, "higress-system", state, target, True, "ok", now=now + 1, policy=policy
+    )
+    assert len(api.edit_calls) == 3
+    if mode != "one-good":
+        await _handle_probe_outcome(
+            api, "higress-system", state, target, True, "ok", now=now + 2, policy=policy
+        )
+    if mode == "operator":
+        api.objects[("higress-system", "new")]["spec"]["imagePullPolicy"] = "Always"
+    if mode == "failed-probe":
+        await _handle_probe_outcome(
+            api,
+            "higress-system",
+            state,
+            target,
+            False,
+            "stale",
+            now=now + 3,
+            policy=policy,
+        )
+        assert state.final_replay_names == ()
+        assert state.phase == "waiting"
+    else:
+        await _handle_probe_outcome(
+            api,
+            "higress-system",
+            state,
+            target,
+            True,
+            "ok",
+            now=state.watch_until,
+            policy=policy,
+        )
+        assert len(api.edit_calls) == 3
+        assert state.phase == "done"
+    assert all(sha == target.sha256 for _, sha in api.edit_sha256_history)

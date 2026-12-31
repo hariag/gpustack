@@ -73,6 +73,8 @@ class _UrlRefreshState:
     needs_retrigger: bool = False
     retrigger_count: int = 0
     replay_names: Tuple[str, ...] = ()
+    final_replay_names: Tuple[str, ...] = ()
+    post_replay_successes: int = 0
     watch_until: float = 0.0
     next_probe_at: float = 0.0
     backoff: float = HTTP_PLUGIN_REFRESH_INITIAL_BACKOFF
@@ -468,6 +470,8 @@ def _sync_tracked_states(
             state.consecutive_ok = 0
             state.needs_retrigger = False
             state.replay_names = ()
+            state.final_replay_names = ()
+            state.post_replay_successes = 0
             state.backoff = initial_backoff
             state.next_probe_at = now
 
@@ -503,6 +507,8 @@ def _record_probe_failure(
         state.phase = "waiting"
         state.needs_retrigger = True
         state.replay_names = ()
+        state.final_replay_names = ()
+        state.post_replay_successes = 0
         state.consecutive_ok = 0
         state.failing_since = now
         state.last_error = detail
@@ -525,38 +531,67 @@ def _record_probe_failure(
     state.backoff = min(state.backoff * 2, cap)
 
 
+async def _bounded_verified_replay(
+    extensions_api, namespace, state, target, names, policy
+) -> List[str]:
+    if not names or state.retrigger_count >= policy.max_retriggers:
+        return []
+    state.retrigger_count += 1
+    try:
+        return await _apply_sha256_once(
+            extensions_api,
+            namespace,
+            target,
+            retrigger=True,
+            retrigger_pause=policy.retrigger_pause,
+            replay_names=names,
+        )
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("Bounded pinned plugin replay did not complete")
+        return []
+
+
 async def _handle_verified_watch(
     extensions_api, namespace, state, target, *, now, policy
 ) -> List[str]:
     if state.replay_names:
         names, state.replay_names = state.replay_names, ()
-        if state.retrigger_count < policy.max_retriggers:
-            try:
-                replayed = await _apply_sha256_once(
-                    extensions_api,
-                    namespace,
-                    target,
-                    retrigger=True,
-                    retrigger_pause=policy.retrigger_pause,
-                    replay_names=names,
-                )
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                logger.exception("Bounded pinned plugin replay did not complete")
-                replayed = []
-            state.retrigger_count += 1
-            # This is a request for re-fetch, not acknowledgement by Envoy.
+        replayed = await _bounded_verified_replay(
+            extensions_api, namespace, state, target, names, policy
+        )
+        # A second, end-of-window request is useful only if the first pulse
+        # was actually acknowledged and multiple subsequent origin probes
+        # remained good. The same operator-policy and retry-cap guards apply.
+        state.final_replay_names = tuple(replayed)
+        state.post_replay_successes = 0
+        if now < state.watch_until:
             state.next_probe_at = min(
                 now + policy.post_write_probe_interval, state.watch_until
             )
             return replayed
-    if now >= state.watch_until:
         state.phase = "done"
-    else:
-        state.next_probe_at = min(
-            now + policy.post_write_probe_interval, state.watch_until
-        )
+        return replayed
+
+    state.post_replay_successes += 1
+    if now >= state.watch_until:
+        names, state.final_replay_names = state.final_replay_names, ()
+        state.phase = "done"
+        replayed = []
+        if state.post_replay_successes >= 2:
+            replayed = await _bounded_verified_replay(
+                extensions_api, namespace, state, target, names, policy
+            )
+        if names:
+            logger.info(
+                "Finished bounded HTTP plugin refresh for %s; origin digest "
+                "checks and CR writes are not acknowledgement of the active "
+                "module on each serving proxy.",
+                target.name,
+            )
+        return replayed
+    state.next_probe_at = min(now + policy.post_write_probe_interval, state.watch_until)
     return []
 
 
@@ -822,7 +857,9 @@ async def refresh_http_wasm_plugins(
     HTTP URL on fresh connections until ``required_successes`` consecutive
     responses match the local SHA-256, stamps ``spec.sha256``, and continues
     watching for ``post_write_watch_duration`` to detect any lingering older
-    server and re-trigger a fresh push if needed.
+    server and request bounded pinned re-fetches. The returned names record
+    requested CR changes, not active extension acknowledgements; an
+    installation roll-out must verify each serving proxy separately.
     """
     targets, skipped = _classify_http_refresh_targets(cfg)
     if skipped:
