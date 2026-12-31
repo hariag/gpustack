@@ -1006,3 +1006,34 @@ class TestDeprecatedGatewayEnvs:
                 ext_auth_override(cfg)
 
         assert caplog.text.count("is deprecated") == 1
+
+
+@pytest.mark.parametrize(
+    "policy", [None, "UNSPECIFIED_POLICY", "Always", "IfNotPresent"]
+)
+@pytest.mark.parametrize(
+    "name,factory",
+    [
+        ("ai-statistics", "ai_statistics_plugin"),
+        ("gpustack-set-header-pre-route", "model_pre_route_plugin"),
+        ("transformer", "transformer_plugin"),
+        ("gpustack-generic-proxy-router", "generic_proxy_router_plugin"),
+        ("gpustack-token-usage", "token_usage_plugin"),
+        ("gpustack-ai-proxy", "ai_proxy_plugin"),
+    ],
+)
+def test_builtin_policy_defaults_and_explicit_overrides(name, factory, policy):
+    from gpustack import gateway
+
+    cfg = make_cfg(
+        "http://127.0.0.1:8080", {name: {"image_pull_policy": policy}} if policy else {}
+    )
+    # These factories use real configuration values for the respective options.
+    cfg.gateway_upstream_server_address = "127.0.0.1:8080"
+    cfg.get_api_port.return_value = 8080
+    cfg.usage_ingest_enabled.return_value = False
+    cfg.get_derived_gateway_token.return_value = "fixture-gateway-token"
+    cfg.get_derived_gateway_metrics_token.return_value = "fixture-metrics-token"
+    _, spec = getattr(gateway, factory)(cfg=cfg)
+    assert spec.imagePullPolicy == (policy or "UNSPECIFIED_POLICY")
+    assert spec.url.endswith(_manifest_suffix(name))

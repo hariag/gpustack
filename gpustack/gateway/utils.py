@@ -129,6 +129,7 @@ gpustack_generic_proxy_router_name = "gpustack-model-router"
 # different locks and the object is read-modify-written concurrently again.
 MCP_BRIDGE_KIND = "McpBridge"
 WASM_PLUGIN_KIND = "WasmPlugin"
+WASM_PLUGIN_REFRESH_OWNER_ANNOTATION = "gpustack.ai/http-plugin-refresh"
 model_ingress_prefix = "ai-route-model-"
 model_route_ingress_prefix = "ai-route-route-"
 # Prefix of the EnvoyFilter an LB route carries, ahead of its ingress name.
@@ -2584,6 +2585,8 @@ def _comparable_wasm_plugin_spec(spec: Optional[WasmPluginSpec]) -> Dict[str, An
     dumped = spec.model_dump(exclude_none=True) if spec else {}
     if dumped.get("matchRules") == []:
         dumped.pop("matchRules")
+    if dumped.get("imagePullPolicy") == "UNSPECIFIED_POLICY":
+        dumped.pop("imagePullPolicy")
     return dumped
 
 
@@ -2615,7 +2618,18 @@ def _prepare_wasm_plugin_action(
     if match_labels(current_plugin.metadata.get("labels", {}), labels):
         comparable_current = _comparable_wasm_plugin_spec(current_plugin.spec)
         comparable_expected = _comparable_wasm_plugin_spec(expected)
-        if comparable_current != comparable_expected:
+        annotations = current_plugin.metadata.get("annotations") or {}
+        # A normal desired-policy reconcile supersedes a prior pulse; if the
+        # active policy is already default, any pulse marker is stale too.
+        clear_pulse = WASM_PLUGIN_REFRESH_OWNER_ANNOTATION in annotations and (
+            comparable_current.get("imagePullPolicy")
+            != comparable_expected.get("imagePullPolicy")
+            or comparable_current.get("imagePullPolicy") is None
+        )
+        if clear_pulse:
+            annotations.pop(WASM_PLUGIN_REFRESH_OWNER_ANNOTATION)
+            current_plugin.metadata["annotations"] = annotations
+        if clear_pulse or comparable_current != comparable_expected:
             current_plugin.spec = expected
             return "edit", current_plugin
     return "noop", None
@@ -2628,7 +2642,7 @@ async def ensure_wasm_plugin(
     namespace: str,
     spec_diff: Callable[[Optional[WasmPluginSpec]], WasmPluginSpec],
     extra_labels: Optional[Dict[str, str]] = None,
-):
+) -> bool:
     """Create or edit a WasmPlugin so that it matches what ``spec_diff`` renders.
 
     Many callers own a share of the same object, so a write is a
@@ -2678,6 +2692,7 @@ async def ensure_wasm_plugin(
             )
             await confirm(written)
             logger.info(f"Created WasmPlugin {name} in namespace {namespace}.")
+            return True
         elif action == "edit" and body is not None:
             written = await api.edit_wasmplugin(
                 namespace=namespace,
@@ -2686,6 +2701,8 @@ async def ensure_wasm_plugin(
             )
             await confirm(written)
             logger.info(f"Updated WasmPlugin {name} in namespace {namespace}.")
+            return True
+        return False
 
 
 async def cleanup_model_mapper(

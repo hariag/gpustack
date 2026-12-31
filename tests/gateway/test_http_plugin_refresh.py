@@ -328,7 +328,7 @@ async def test_cancelled_refresh_preserves_digest_and_respects_concurrent_change
 
 
 @pytest.mark.asyncio
-async def test_cancelled_edit_after_commit_preserves_pin_and_restores_policy():
+async def test_cancelled_edit_after_commit_preserves_pin_without_guessing_ownership():
     url = "http://127.0.0.1:12345/plugin.wasm"
     target = HttpPluginTarget("fixture", url, "c" * 64)
     api = FakeExtensionsApi([_cr_dict("managed", url, sha256=target.sha256)])
@@ -348,8 +348,9 @@ async def test_cancelled_edit_after_commit_preserves_pin_and_restores_policy():
         )
     stored = await api.get_wasmplugin("higress-system", "managed")
     assert stored["spec"]["sha256"] == target.sha256
-    assert stored["spec"].get("imagePullPolicy") is None
-    assert api.edit_sha256_history == [("managed", target.sha256)] * 2
+    assert stored["spec"].get("imagePullPolicy") == "Always"
+    assert stored["metadata"]["annotations"]["gpustack.ai/http-plugin-refresh"]
+    assert api.edit_sha256_history == [("managed", target.sha256)]
 
 
 @pytest.mark.asyncio
@@ -395,3 +396,150 @@ def test_classification_preserves_explicit_operator_pull_policy(monkeypatch):
     target = plugin_refresh.http_refresh_targets(cfg)[url]
     assert target.sha256 == "d" * 64
     assert target.allow_policy_refresh is False
+
+
+@pytest.mark.asyncio
+async def test_operator_policy_changed_after_listing_is_never_restored():
+    url = "http://127.0.0.1:12345/plugin.wasm"
+    target = HttpPluginTarget("fixture", url, "a" * 64)
+    api = FakeExtensionsApi([_cr_dict("managed", url, sha256=target.sha256)])
+    get = api.get_wasmplugin
+
+    async def race(namespace, name):
+        api.objects[(namespace, name)]["spec"]["imagePullPolicy"] = "Always"
+        return await get(namespace, name)
+
+    api.get_wasmplugin = race
+    assert (
+        await _apply_sha256_once(
+            api, "higress-system", target, retrigger=True, retrigger_pause=0
+        )
+        == []
+    )
+    assert not api.edit_calls
+    assert (await get("higress-system", "managed"))["spec"][
+        "imagePullPolicy"
+    ] == "Always"
+
+
+@pytest.mark.asyncio
+async def test_confirmed_pulse_does_not_restore_after_new_resource_version():
+    url = "http://127.0.0.1:12345/plugin.wasm"
+    target = HttpPluginTarget("fixture", url, "a" * 64)
+    api = FakeExtensionsApi([_cr_dict("managed", url, sha256=target.sha256)])
+    edit = api.edit_wasmplugin
+
+    async def race(namespace, name, body):
+        result = await edit(namespace, name, body)
+        api.objects[(namespace, name)]["metadata"][
+            "resourceVersion"
+        ] = "new-operator-rv"
+        return result
+
+    api.edit_wasmplugin = race
+    assert await _apply_sha256_once(
+        api, "higress-system", target, retrigger=True, retrigger_pause=0
+    ) == ["managed"]
+    assert len(api.edit_calls) == 1
+    assert (await api.get_wasmplugin("higress-system", "managed"))["spec"][
+        "imagePullPolicy"
+    ] == "Always"
+
+
+@pytest.mark.asyncio
+async def test_conflict_without_confirmed_write_does_not_restore():
+    url = "http://127.0.0.1:12345/plugin.wasm"
+    target = HttpPluginTarget("fixture", url, "a" * 64)
+    api = FakeExtensionsApi([_cr_dict("managed", url, sha256=target.sha256)])
+    api.conflict_once.add("managed")
+    assert (
+        await _apply_sha256_once(
+            api, "higress-system", target, retrigger=True, retrigger_pause=0
+        )
+        == []
+    )
+    assert len(api.edit_calls) == 1
+    assert (
+        "imagePullPolicy"
+        not in (await api.get_wasmplugin("higress-system", "managed"))["spec"]
+    )
+
+
+@pytest.mark.asyncio
+async def test_one_bounded_replay_after_verified_probe_only_for_new_default_pin():
+    from gpustack.gateway import plugin_refresh
+
+    url = "http://127.0.0.1:12345/plugin.wasm"
+    target = HttpPluginTarget("fixture", url, "a" * 64)
+    api = FakeExtensionsApi(
+        [_cr_dict("new", url), _cr_dict("old", url, sha256=target.sha256)]
+    )
+    policy = _RefreshPolicy(
+        required_successes=1,
+        stability_interval=1,
+        initial_backoff=1,
+        max_backoff=4,
+        persistent_max_backoff=8,
+        warn_after=60,
+        max_warn_interval=120,
+        post_write_watch_duration=30,
+        post_write_probe_interval=1,
+        retrigger_pause=0,
+        max_retriggers=2,
+        relist_interval=1,
+        discovery_window=1,
+        probe_timeout=1,
+    )
+    state = _UrlRefreshState(backoff=1)
+    now = plugin_refresh.time.monotonic()
+    assert await _handle_probe_outcome(
+        api, "higress-system", state, target, True, "ok", now=now, policy=policy
+    ) == ["new"]
+    assert state.replay_names == ("new",)
+    assert await _handle_probe_outcome(
+        api, "higress-system", state, target, True, "ok", now=now + 1, policy=policy
+    ) == ["new"]
+    assert state.retrigger_count == 1
+    assert api.edit_calls == ["new", "new", "new"]
+    assert (
+        await _handle_probe_outcome(
+            api, "higress-system", state, target, True, "ok", now=now + 2, policy=policy
+        )
+        == []
+    )
+    assert api.edit_calls == ["new", "new", "new"]
+    assert all(sha == target.sha256 for _, sha in api.edit_sha256_history)
+
+
+def test_unspecified_pull_policy_and_omission_compare_equal():
+    from gpustack.gateway.utils import _comparable_wasm_plugin_spec
+    from gpustack.gateway.client import WasmPluginSpec
+
+    assert _comparable_wasm_plugin_spec(
+        WasmPluginSpec(imagePullPolicy="UNSPECIFIED_POLICY")
+    ) == _comparable_wasm_plugin_spec(WasmPluginSpec())
+
+
+@pytest.mark.asyncio
+async def test_normal_reconcile_supersedes_owned_or_interrupted_pulse():
+    from gpustack.gateway.utils import ensure_wasm_plugin
+
+    url = "http://127.0.0.1:12345/plugin.wasm"
+    target = HttpPluginTarget("fixture", url, "a" * 64)
+    cr = _cr_dict("managed", url, sha256=target.sha256)
+    cr["spec"]["imagePullPolicy"] = "Always"
+    cr["metadata"]["annotations"] = {
+        "gpustack.ai/http-plugin-refresh": "prior-opaque-token",
+        "operator": "keep",
+    }
+    api = FakeExtensionsApi([cr])
+
+    def desired(spec):
+        spec.imagePullPolicy = "UNSPECIFIED_POLICY"
+        return spec
+
+    assert await ensure_wasm_plugin(api, "managed", "higress-system", desired)
+    stored = await api.get_wasmplugin("higress-system", "managed")
+    assert stored["spec"]["sha256"] == target.sha256
+    assert stored["metadata"]["annotations"] == {"operator": "keep"}
+    assert not await ensure_wasm_plugin(api, "managed", "higress-system", desired)

@@ -7,22 +7,29 @@ import asyncio
 import hashlib
 import logging
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import aiohttp
 from kubernetes_asyncio import client as k8s_client
+from kubernetes_asyncio.client.rest import ApiException
 
 from gpustack.config.config import Config
-from gpustack.gateway.client import ExtensionsHigressIoV1Api, WasmPluginSpec
+from gpustack.gateway.client import ExtensionsHigressIoV1Api, WasmPlugin, WasmPluginSpec
 from gpustack.gateway.labels_annotations import managed_labels, match_labels
 from gpustack.gateway.plugins import (
     plugin_entry,
     supported_plugins,
     use_local_plugin_modules,
 )
-from gpustack.gateway.utils import ensure_wasm_plugin
+from gpustack.gateway.utils import (
+    WASM_PLUGIN_KIND,
+    WASM_PLUGIN_REFRESH_OWNER_ANNOTATION,
+    ensure_wasm_plugin,
+    hold_shared_object_lock,
+)
 from gpustack.schemas.config import GatewayModeEnum
 
 # It logs under the same name as the rest of what is done about the plugins.
@@ -65,6 +72,7 @@ class _UrlRefreshState:
     consecutive_ok: int = 0
     needs_retrigger: bool = False
     retrigger_count: int = 0
+    replay_names: Tuple[str, ...] = ()
     watch_until: float = 0.0
     next_probe_at: float = 0.0
     backoff: float = HTTP_PLUGIN_REFRESH_INITIAL_BACKOFF
@@ -219,25 +227,101 @@ def _make_sha256_refresh_diff(
     return _diff
 
 
-def _make_pull_policy_diff(
-    target: HttpPluginTarget,
-    observed: Optional[str],
-    desired: Optional[str],
-) -> Callable[[Optional[WasmPluginSpec]], Optional[WasmPluginSpec]]:
-    """Change only pull policy; the expected content digest is never removed."""
+@dataclass(frozen=True)
+class _PolicyPulse:
+    name: str
+    original: Optional[str]
+    temporary: str
+    token: str
+    revision: str
 
-    def _diff(current_spec: Optional[WasmPluginSpec]) -> Optional[WasmPluginSpec]:
+
+async def _read_plugin(api, namespace, name) -> Optional[WasmPlugin]:
+    try:
+        return WasmPlugin.model_validate(
+            await api.get_wasmplugin(namespace=namespace, name=name)
+        )
+    except ApiException as exc:
+        if exc.status != 404:
+            raise
+        return None
+
+
+def _eligible_policy(cr, target, expected) -> bool:
+    return (
+        cr is not None
+        and match_labels(cr.metadata.get("labels"), managed_labels)
+        and cr.spec is not None
+        and cr.spec.url == target.url
+        and cr.spec.sha256 == target.sha256
+        and cr.spec.imagePullPolicy == expected
+    )
+
+
+async def _restore_policy_pulse(api, namespace, target, receipt: _PolicyPulse):
+    async with hold_shared_object_lock(WASM_PLUGIN_KIND, namespace, receipt.name):
+        current = await _read_plugin(api, namespace, receipt.name)
+        if not _eligible_policy(current, target, receipt.temporary):
+            return
+        metadata = current.metadata
+        annotations = metadata.get("annotations") or {}
         if (
-            current_spec is None
-            or current_spec.url != target.url
-            or current_spec.sha256 != target.sha256
-            or current_spec.imagePullPolicy != observed
+            annotations.get(WASM_PLUGIN_REFRESH_OWNER_ANNOTATION) != receipt.token
+            or metadata.get("resourceVersion") != receipt.revision
         ):
-            return None
-        current_spec.imagePullPolicy = desired
-        return current_spec
+            # Another write intervened; never erase that writer's policy.
+            return
+        annotations.pop(WASM_PLUGIN_REFRESH_OWNER_ANNOTATION)
+        metadata["annotations"] = annotations
+        current.spec.imagePullPolicy = receipt.original
+        try:
+            await api.edit_wasmplugin(
+                namespace=namespace, name=receipt.name, body=current
+            )
+        except ApiException as exc:
+            if exc.status != 409:
+                raise
 
-    return _diff
+
+async def _request_policy_pulse(
+    api, namespace, target, name, original
+) -> Optional[_PolicyPulse]:
+    if original not in (None, "UNSPECIFIED_POLICY", "IfNotPresent", "Always"):
+        return None
+    temporary = "IfNotPresent" if original == "Always" else "Always"
+    async with hold_shared_object_lock(WASM_PLUGIN_KIND, namespace, name):
+        current = await _read_plugin(api, namespace, name)
+        if not _eligible_policy(current, target, original):
+            return None
+        annotations = current.metadata.get("annotations") or {}
+        if WASM_PLUGIN_REFRESH_OWNER_ANNOTATION in annotations:
+            # An earlier interrupted pulse is not ours to restore.
+            return None
+        token = uuid.uuid4().hex
+        annotations[WASM_PLUGIN_REFRESH_OWNER_ANNOTATION] = token
+        current.metadata["annotations"] = annotations
+        current.spec.imagePullPolicy = temporary
+        try:
+            edited = await api.edit_wasmplugin(
+                namespace=namespace, name=name, body=current
+            )
+        except ApiException as exc:
+            if exc.status == 409:
+                return None
+            raise
+        # A lost ACK is ambiguous. Never guess that an observed policy
+        # belongs to us; retain the verified digest.
+        metadata = edited.get("metadata", {}) if isinstance(edited, dict) else {}
+        revision = metadata.get("resourceVersion")
+        if (
+            revision
+            and (metadata.get("annotations") or {}).get(
+                WASM_PLUGIN_REFRESH_OWNER_ANNOTATION
+            )
+            == token
+        ):
+            return _PolicyPulse(name, original, temporary, token, revision)
+        return None
 
 
 async def _pulse_pinned_pull_policy(
@@ -248,45 +332,28 @@ async def _pulse_pinned_pull_policy(
     observed: Dict[str, Dict[str, Any]],
     pause: float,
 ) -> List[str]:
-    attempts: List[Tuple[str, Optional[str], str]] = []
-
-    async def restore(name, original, temporary):
-        await ensure_wasm_plugin(
-            api=api,
-            name=name,
-            namespace=namespace,
-            spec_diff=_make_pull_policy_diff(target, temporary, original),
-        )
-
+    # Only a confirmed edit is a restoration candidate. A unique annotation
+    # distinguishes our own edit even if the gateway reuses a revision.
+    receipts = []
     try:
         for name in names:
-            original = observed[name].get("imagePullPolicy")
-            if original not in (None, "UNSPECIFIED_POLICY", "IfNotPresent", "Always"):
-                continue
-            temporary = "IfNotPresent" if original == "Always" else "Always"
-            # An attempted write may commit even when its response is lost.
-            attempts.append((name, original, temporary))
-            await ensure_wasm_plugin(
-                api=api,
-                name=name,
-                namespace=namespace,
-                spec_diff=_make_pull_policy_diff(target, original, temporary),
+            receipt = await _request_policy_pulse(
+                api, namespace, target, name, observed[name].get("imagePullPolicy")
             )
-        if attempts and pause > 0:
+            if receipt is not None:
+                receipts.append(receipt)
+        if receipts and pause > 0:
             await asyncio.sleep(pause)
-        for name, original, temporary in attempts:
-            await restore(name, original, temporary)
+        for receipt in receipts:
+            await _restore_policy_pulse(api, namespace, target, receipt)
     except (asyncio.CancelledError, Exception):
-        # Even if restoration is unreachable, the verified digest remains pinned.
-        for name, original, temporary in attempts:
+        for receipt in receipts:
             try:
-                await restore(name, original, temporary)
+                await _restore_policy_pulse(api, namespace, target, receipt)
             except Exception:
-                logger.exception(
-                    "Could not restore pull policy for WasmPlugin %s", name
-                )
+                logger.exception("Could not restore confirmed WasmPlugin pull policy")
         raise
-    return [name for name, _, _ in attempts]
+    return [receipt.name for receipt in receipts]
 
 
 async def _apply_sha256_once(
@@ -296,6 +363,7 @@ async def _apply_sha256_once(
     *,
     retrigger: bool,
     retrigger_pause: float,
+    replay_names: Optional[Tuple[str, ...]] = None,
 ) -> List[str]:
     """Stamp verified digests and request pinned refreshes of managed HTTP CRs.
 
@@ -322,22 +390,35 @@ async def _apply_sha256_once(
     mismatched = set(mismatched_by_url.get(target.url) or [])
     updated: List[str] = []
     for name in all_names:
-        if name not in mismatched:
+        if replay_names is not None or name not in mismatched:
             continue
-        await ensure_wasm_plugin(
+        changed = await ensure_wasm_plugin(
             api=api,
             name=name,
             namespace=namespace,
             spec_diff=_make_sha256_refresh_diff(target, observed[name].get("sha256")),
         )
-        updated.append(name)
+        if changed:
+            updated.append(name)
     if retrigger and target.allow_policy_refresh:
         updated.extend(
             await _pulse_pinned_pull_policy(
                 api,
                 namespace,
                 target,
-                [name for name in all_names if name not in mismatched],
+                [
+                    name
+                    for name in all_names
+                    if name not in mismatched
+                    and (
+                        replay_names is None
+                        or (
+                            name in replay_names
+                            and observed[name].get("imagePullPolicy")
+                            in (None, "UNSPECIFIED_POLICY")
+                        )
+                    )
+                ],
                 observed,
                 retrigger_pause,
             )
@@ -386,6 +467,7 @@ def _sync_tracked_states(
             state.phase = "waiting"
             state.consecutive_ok = 0
             state.needs_retrigger = False
+            state.replay_names = ()
             state.backoff = initial_backoff
             state.next_probe_at = now
 
@@ -420,6 +502,7 @@ def _record_probe_failure(
         )
         state.phase = "waiting"
         state.needs_retrigger = True
+        state.replay_names = ()
         state.consecutive_ok = 0
         state.failing_since = now
         state.last_error = detail
@@ -442,6 +525,41 @@ def _record_probe_failure(
     state.backoff = min(state.backoff * 2, cap)
 
 
+async def _handle_verified_watch(
+    extensions_api, namespace, state, target, *, now, policy
+) -> List[str]:
+    if state.replay_names:
+        names, state.replay_names = state.replay_names, ()
+        if state.retrigger_count < policy.max_retriggers:
+            try:
+                replayed = await _apply_sha256_once(
+                    extensions_api,
+                    namespace,
+                    target,
+                    retrigger=True,
+                    retrigger_pause=policy.retrigger_pause,
+                    replay_names=names,
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Bounded pinned plugin replay did not complete")
+                replayed = []
+            state.retrigger_count += 1
+            # This is a request for re-fetch, not acknowledgement by Envoy.
+            state.next_probe_at = min(
+                now + policy.post_write_probe_interval, state.watch_until
+            )
+            return replayed
+    if now >= state.watch_until:
+        state.phase = "done"
+    else:
+        state.next_probe_at = min(
+            now + policy.post_write_probe_interval, state.watch_until
+        )
+    return []
+
+
 async def _handle_probe_outcome(
     extensions_api: ExtensionsHigressIoV1Api,
     namespace: str,
@@ -459,13 +577,9 @@ async def _handle_probe_outcome(
         return []
 
     if state.phase == "watching":
-        if now >= state.watch_until:
-            state.phase = "done"
-        else:
-            state.next_probe_at = min(
-                now + policy.post_write_probe_interval, state.watch_until
-            )
-        return []
+        return await _handle_verified_watch(
+            extensions_api, namespace, state, target, now=now, policy=policy
+        )
 
     state.consecutive_ok += 1
     state.backoff = policy.initial_backoff
@@ -497,6 +611,8 @@ async def _handle_probe_outcome(
         state.backoff = min(state.backoff * 2, policy.max_backoff)
         return []
 
+    if not state.needs_retrigger and target.allow_policy_refresh:
+        state.replay_names = tuple(stamped)
     if state.needs_retrigger:
         state.needs_retrigger = False
         state.retrigger_count += 1

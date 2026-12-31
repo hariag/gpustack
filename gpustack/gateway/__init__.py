@@ -830,11 +830,13 @@ def ai_statistics_plugin(cfg: Config) -> Tuple[str, WasmPluginSpec]:
         },
         defaultConfigDisable=False,
         failStrategy="FAIL_OPEN",
-        imagePullPolicy="UNSPECIFIED_POLICY",
         matchRules=[],
         phase="UNSPECIFIED_PHASE",
         priority=900,
-        **plugin_spec_overrides(ai_statistics_plugin_name, cfg=cfg),
+        **{
+            "imagePullPolicy": "UNSPECIFIED_POLICY",
+            **plugin_spec_overrides(ai_statistics_plugin_name, cfg=cfg),
+        },
     )
     return resource_name, expected_spec
 
@@ -859,11 +861,13 @@ def model_pre_route_plugin(cfg: Config) -> Tuple[str, WasmPluginSpec]:
         },
         defaultConfigDisable=False,
         failStrategy="FAIL_OPEN",
-        imagePullPolicy="UNSPECIFIED_POLICY",
         matchRules=[],
         phase="AUTHN",
         priority=90,
-        **plugin_spec_overrides("gpustack-set-header-pre-route", cfg=cfg),
+        **{
+            "imagePullPolicy": "UNSPECIFIED_POLICY",
+            **plugin_spec_overrides("gpustack-set-header-pre-route", cfg=cfg),
+        },
     )
     return resource_name, expected_spec
 
@@ -1009,7 +1013,6 @@ def transformer_plugin(cfg: Config) -> Tuple[str, WasmPluginSpec]:
         defaultConfig={"reqRules": base_req_rules},
         defaultConfigDisable=False,
         failStrategy="FAIL_OPEN",
-        imagePullPolicy="UNSPECIFIED_POLICY",
         matchRules=[
             WasmPluginMatchRule(
                 ingress=[mirror_ingress],
@@ -1030,7 +1033,10 @@ def transformer_plugin(cfg: Config) -> Tuple[str, WasmPluginSpec]:
         ],
         phase="AUTHN",
         priority=810,
-        **plugin_spec_overrides("transformer", cfg=cfg),
+        **{
+            "imagePullPolicy": "UNSPECIFIED_POLICY",
+            **plugin_spec_overrides("transformer", cfg=cfg),
+        },
     )
     return resource_name, expected_spec
 
@@ -1224,11 +1230,13 @@ def generic_proxy_router_plugin(cfg: Config) -> Tuple[str, WasmPluginSpec]:
         },
         defaultConfigDisable=False,
         failStrategy="FAIL_OPEN",
-        imagePullPolicy="UNSPECIFIED_POLICY",
         matchRules=[],
         phase="AUTHN",
         priority=900,
-        **plugin_spec_overrides("gpustack-generic-proxy-router", cfg=cfg),
+        **{
+            "imagePullPolicy": "UNSPECIFIED_POLICY",
+            **plugin_spec_overrides("gpustack-generic-proxy-router", cfg=cfg),
+        },
     )
     return resource_name, expected_spec
 
@@ -1265,11 +1273,13 @@ def token_usage_plugin(cfg: Config) -> Tuple[str, WasmPluginSpec]:
         },
         defaultConfigDisable=False,
         failStrategy="FAIL_OPEN",
-        imagePullPolicy="UNSPECIFIED_POLICY",
         matchRules=[],
         phase="UNSPECIFIED_PHASE",
         priority=400,
-        **plugin_spec_overrides("gpustack-token-usage", cfg=cfg),
+        **{
+            "imagePullPolicy": "UNSPECIFIED_POLICY",
+            **plugin_spec_overrides("gpustack-token-usage", cfg=cfg),
+        },
     )
     return resource_name, expected_spec
 
@@ -1288,11 +1298,13 @@ def ai_proxy_plugin(cfg: Config) -> Tuple[str, WasmPluginSpec]:
         defaultConfig=default_config,
         defaultConfigDisable=False,
         failStrategy="FAIL_OPEN",
-        imagePullPolicy="UNSPECIFIED_POLICY",
         matchRules=[],
         priority=100,
         phase="UNSPECIFIED_PHASE",
-        **plugin_spec_overrides("gpustack-ai-proxy", cfg=cfg),
+        **{
+            "imagePullPolicy": "UNSPECIFIED_POLICY",
+            **plugin_spec_overrides("gpustack-ai-proxy", cfg=cfg),
+        },
     )
     return resource_name, expected_spec
 
