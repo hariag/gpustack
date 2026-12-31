@@ -1,12 +1,13 @@
 import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any, Dict, List, Literal, Mapping, Optional, Set, Tuple
 
 from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy import and_, delete, insert, text, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlmodel import or_, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -740,6 +741,32 @@ def _buffer_reports_locked(
     return duplicates
 
 
+def _prepare_usage_detail(incoming: ModelUsageMetrics) -> ModelUsageMetrics:
+    # Take ownership once per incoming item before any in-place work:
+    # ``_estimate_partial_usage`` and tag bounding mutate fields directly,
+    # and the caller's instance must remain untouched.
+    detail = incoming.model_copy()
+    _sanitize_media_units(detail)
+    # Tags are caller-controlled text, so they are bounded here, before
+    # the buffer holds the row: the details buffer's cap counts
+    # rows, not what one row carries, and a failed flush re-queues
+    # exactly what is in it — an oversized value would otherwise sit
+    # in memory for as long as the database is unreachable.
+    detail.attributes = _bounded_tags(detail.attributes)
+    if detail.operation is None:
+        if detail.video_job_event is not None:
+            detail.operation = OperationEnum.VIDEO_GENERATION
+        else:
+            detail.operation = operation_from_path(
+                detail.request_path, detail.request_method
+            )
+    # Backfill estimated tokens before the buffer sees the metric: the
+    # flush aggregates what is buffered and would otherwise lose the
+    # per-row byte/chunk context needed for estimation later on.
+    _estimate_partial_usage(detail)
+    return detail
+
+
 async def accumulate_gateway_metrics(metrics: List[ModelUsageMetrics]):
     # Validate and normalize the complete batch before mutating shared buffers
     # so a failure on any item cannot leave partial updates behind and cause
@@ -780,28 +807,7 @@ async def accumulate_gateway_metrics(metrics: List[ModelUsageMetrics]):
             missing_route_id_count += 1
             if missing_route_id_sample is None:
                 missing_route_id_sample = incoming
-        # Take ownership once per incoming item before any in-place work:
-        # ``_estimate_partial_usage`` and tag bounding mutate fields directly,
-        # and the caller's instance must remain untouched.
-        detail = incoming.model_copy()
-        _sanitize_media_units(detail)
-        # Tags are caller-controlled text, so they are bounded here, before
-        # the buffer holds the row: the details buffer's cap counts
-        # rows, not what one row carries, and a failed flush re-queues
-        # exactly what is in it — an oversized value would otherwise sit
-        # in memory for as long as the database is unreachable.
-        detail.attributes = _bounded_tags(detail.attributes)
-        if detail.operation is None:
-            if detail.video_job_event is not None:
-                detail.operation = OperationEnum.VIDEO_GENERATION
-            else:
-                detail.operation = operation_from_path(
-                    detail.request_path, detail.request_method
-                )
-        # Backfill estimated tokens before the buffer sees the metric: the
-        # flush aggregates what is buffered and would otherwise lose the
-        # per-row byte/chunk context needed for estimation later on.
-        _estimate_partial_usage(detail)
+        detail = _prepare_usage_detail(incoming)
         prepared.append((detail, request_id))
 
     async with gateway_buffers_lock:
@@ -1525,6 +1531,23 @@ async def _mark_video_job_delivered(session: AsyncSession, job_key: str) -> bool
     return updated
 
 
+async def _write_video_usage(
+    session: AsyncSession, resolved: ModelUsageMetrics
+) -> None:
+    """Persist a claim's audit and rollup before the ledger can become terminal.
+
+    A replay skips terminal jobs. Never put this row in the volatile gateway
+    buffer or accept a validation drop: either would leave an unrecoverable
+    gap after commit. On failure, rollback leaves the job eligible for retry.
+    """
+    detail = _prepare_usage_detail(resolved)
+    dropped = await _write_usage_rows(
+        session, _rollups_from_details([detail]), [detail]
+    )
+    if any(dropped):
+        raise ValueError("Cannot settle video usage without both detail and rollup")
+
+
 async def _complete_video_job(
     session: AsyncSession,
     job_key: str,
@@ -1555,7 +1578,6 @@ async def _complete_video_job(
         .values(status=VIDEO_JOB_STATUS_METERED, updated_at=now)
     )
     if (result.rowcount or 0) != 1:
-        await session.commit()
         logger.debug(
             "Video job completion did not match an eligible row "
             "(already metered/terminal or missing key): job_key=%s",
@@ -1569,10 +1591,11 @@ async def _complete_video_job(
             select(VideoUsageJob).where(VideoUsageJob.job_key == job_key)
         )
     ).first()
-    await session.commit()
     if job is None:
-        return None
-    return _build_metered_video_metric(metric, job)
+        raise RuntimeError("Claimed video job disappeared before settlement")
+    resolved = _build_metered_video_metric(metric, job)
+    await _write_video_usage(session, resolved)
+    return resolved
 
 
 async def _terminate_video_job(
@@ -1602,7 +1625,6 @@ async def _terminate_video_job(
         .values(status=terminal_status, updated_at=now)
     )
     if (result.rowcount or 0) != 1:
-        await session.commit()
         return None
 
     # SQLModel AsyncSession.exec(select(Model)) already returns a ScalarResult.
@@ -1611,10 +1633,13 @@ async def _terminate_video_job(
             select(VideoUsageJob).where(VideoUsageJob.job_key == job_key)
         )
     ).first()
-    await session.commit()
-    if job is None or terminal_status == VIDEO_JOB_STATUS_EXPIRED:
+    if job is None:
+        raise RuntimeError("Claimed video job disappeared before termination")
+    if terminal_status == VIDEO_JOB_STATUS_EXPIRED:
         return None
-    return _build_terminal_failed_video_metric(job, terminal_status, metric)
+    resolved = _build_terminal_failed_video_metric(job, terminal_status, metric)
+    await _write_video_usage(session, resolved)
+    return resolved
 
 
 _expired_video_jobs_total: int = 0
@@ -1675,10 +1700,8 @@ async def reconcile_video_job_completion(
     """Complete a pending, delivered, or expired async video job from reconciliation."""
     sanitized = metric.model_copy()
     _sanitize_media_units(sanitized)
-    async with async_session() as session:
+    async with _usage_write_session(needs_rollups=True) as session:
         resolved = await _complete_video_job(session, job_key, sanitized)
-    if resolved is not None:
-        await accumulate_gateway_metrics([resolved])
     return resolved
 
 
@@ -1702,7 +1725,7 @@ async def reconcile_video_job_delivered_fallback(
             else int(datetime.now(timezone.utc).timestamp() * 1000)
         ),
     )
-    async with async_session() as session:
+    async with _usage_write_session(needs_rollups=True) as session:
         resolved = await _complete_video_job(
             session,
             job_key,
@@ -1718,7 +1741,6 @@ async def reconcile_video_job_delivered_fallback(
             resolved.media_count,
             resolved.output_duration_ms,
         )
-        await accumulate_gateway_metrics([resolved])
     return resolved
 
 
@@ -1733,12 +1755,10 @@ async def reconcile_video_job_termination(
         if completed_at_ms is not None
         else None
     )
-    async with async_session() as session:
+    async with _usage_write_session(needs_rollups=True) as session:
         resolved = await _terminate_video_job(
             session, job_key, terminal_status, probe_metric
         )
-    if resolved is not None:
-        await accumulate_gateway_metrics([resolved])
     return resolved
 
 
@@ -1791,8 +1811,7 @@ async def process_video_job_event(
     if event == VIDEO_JOB_EVENT_COMPLETED:
         if not metric.completed:
             return None
-        async with async_session() as session:
-            return await _complete_video_job(session, job_key, metric)
+        return await reconcile_video_job_completion(job_key, metric)
 
     logger.debug(
         "Ignoring gateway-reported video_job_event=%s for job_key=%s; "
@@ -1811,6 +1830,10 @@ def _is_legacy_async_video_create(item: ModelUsageMetrics) -> bool:
         return False
     path = (item.request_path or "").rstrip("/")
     return path.endswith("/videos") and not path.endswith("/videos/sync")
+
+
+class VideoUsageUnavailable(Exception):
+    """A video storage failure requires the gateway to retry the batch."""
 
 
 async def ingest_gateway_metrics(metrics: List[ModelUsageMetrics]) -> None:
@@ -1847,15 +1870,26 @@ async def ingest_gateway_metrics(metrics: List[ModelUsageMetrics]) -> None:
 
     for item in created_video_events + delivered_video_events + other_video_events:
         try:
-            resolved = await process_video_job_event(item)
-            if resolved is not None:
-                to_accumulate.append(resolved)
-        except Exception:
-            logger.exception(
-                "Error processing video job event=%s job_id=%s; skipping item",
+            # Terminal events write their own detail and rollup atomically.
+            await process_video_job_event(item)
+        except (ValueError, DataError, IntegrityError) as exc:
+            # A malformed or unattributable row cannot be fixed by resending
+            # the same payload. Keep unrelated reports and avoid a retry loop.
+            logger.warning(
+                "Skipping invalid video usage event=%s error=%s",
                 item.video_job_event,
-                item.video_job_id,
+                type(exc).__name__,
             )
+        except Exception as exc:
+            # Fail before buffering ANY ordinary reports, even those without
+            # request IDs. On whole-batch replay, the ledger makes earlier
+            # successful video claims no-ops, including a lost commit ACK.
+            logger.warning(
+                "Retrying video usage batch after event=%s error=%s",
+                item.video_job_event,
+                type(exc).__name__,
+            )
+            raise VideoUsageUnavailable() from exc
     if to_accumulate:
         await accumulate_gateway_metrics(to_accumulate)
 
@@ -2244,6 +2278,29 @@ async def _resolve_consumer_info_by_id(
     }
 
 
+@asynccontextmanager
+async def _usage_write_session(needs_rollups: bool):
+    """Own a single transaction and the corresponding rollup locks.
+
+    Acquire these before any ledger UPDATE. MySQL needs the lock connection
+    as the session bind, and a missing PostgreSQL lock function can roll
+    back the session before continuing without the advisory lock.
+    """
+    lock = await acquire_mysql_rollup_lock(needs_rollups)
+    try:
+        async with _flush_session(lock) as session:
+            if needs_rollups:
+                await acquire_session_rollup_lock(session)
+            try:
+                yield session
+                await session.commit()
+            except BaseException:
+                await session.rollback()
+                raise
+    finally:
+        await release_rollup_lock(lock)
+
+
 async def store_usage_metrics(
     metrics: List[ModelUsageMetrics],
     detail_metrics: Optional[List[ModelUsageMetrics]] = None,
@@ -2252,6 +2309,35 @@ async def store_usage_metrics(
     if not metrics and not detail_metrics:
         return
 
+    try:
+        async with _usage_write_session(bool(metrics)) as session:
+            rollup_dropped, detail_dropped = await _write_usage_rows(
+                session, metrics, detail_metrics
+            )
+    except Exception:
+        # Propagate so flush_gateway_metrics can re-buffer the pending rows.
+        logger.exception("Error storing gateway metrics")
+        raise
+
+    log_tally = logger.info if rollup_dropped or detail_dropped else logger.debug
+    log_tally(
+        "usage ingest flush stored: rollup %d/%d written (%d dropped), "
+        "detail %d/%d written (%d dropped)",
+        len(metrics) - rollup_dropped,
+        len(metrics),
+        rollup_dropped,
+        len(detail_metrics) - detail_dropped,
+        len(detail_metrics),
+        detail_dropped,
+    )
+
+
+async def _write_usage_rows(
+    session: AsyncSession,
+    metrics: List[ModelUsageMetrics],
+    detail_metrics: List[ModelUsageMetrics],
+) -> Tuple[int, int]:
+    """Stage both writes, returning validation drops. The caller owns commit."""
     all_metrics = list(metrics) + detail_metrics
     dedup_model_names = {m.model for m in all_metrics}
     dedup_model_ids = {m.model_id for m in all_metrics if m.model_id is not None}
@@ -2263,321 +2349,269 @@ async def store_usage_metrics(
     dedup_route_ids = {
         m.model_route_id for m in all_metrics if m.model_route_id is not None
     }
-    # MySQL's named lock lives on the connection the session is bound to, so
-    # it is taken before the session exists. A contended lock raises here,
-    # before anything is written, and the caller re-buffers the batch.
-    rollup_lock = await acquire_mysql_rollup_lock(bool(metrics))
-    try:
-        async with _flush_session(rollup_lock) as session:
-            if metrics:
-                await acquire_session_rollup_lock(session)
-            try:
-                # Load models by name OR id. LoRA requests carry an adapter
-                # name in `metric.model` (no Model row by that name), so the base
-                # model can only be reached via `metric.model_id`.
-                model_conditions = []
-                if dedup_model_names:
-                    model_conditions.append(Model.name.in_(dedup_model_names))
-                if dedup_model_ids:
-                    model_conditions.append(Model.id.in_(dedup_model_ids))
-                models = await Model.all_by_fields(
-                    session=session,
-                    fields={},
-                    extra_conditions=(
-                        [or_(*model_conditions)] if model_conditions else []
-                    ),
-                )
-                providers = await ModelProvider.all_by_fields(
-                    session=session,
-                    fields={},
-                    extra_conditions=(
-                        [ModelProvider.id.in_(dedup_provider_ids)]
-                        if dedup_provider_ids
-                        else []
-                    ),
-                )
-                # Generic principal lookup — the caller of a model_usage
-                # record can be a USER (human via login + API key) or a
-                # SYSTEM principal (worker proxying inference). No kind
-                # filter, no User-shape implication.
-                users = await Principal.all_by_fields(
-                    session=session,
-                    fields={},
-                    extra_conditions=[Principal.id.in_(dedup_user_ids)],
-                )
-                api_keys = await ApiKey.all_by_fields(
-                    session=session,
-                    fields={},
-                    extra_conditions=(
-                        [ApiKey.access_key.in_(dedup_access_keys)]
-                        if dedup_access_keys
-                        else []
-                    ),
-                )
-                route_name_by_id: Dict[int, str] = {}
-                route_base_model_id_by_id: Dict[int, int] = {}
-                route_owner_by_id: Dict[int, int] = {}
-                if dedup_route_ids:
-                    routes = await ModelRoute.all_by_fields(
-                        session=session,
-                        fields={},
-                        extra_conditions=[ModelRoute.id.in_(dedup_route_ids)],
-                    )
-                    route_name_by_id = {r.id: r.name for r in routes}
-                    route_base_model_id_by_id = {
-                        r.id: r.created_model_id
-                        for r in routes
-                        if r.created_model_id is not None
-                    }
-                    route_owner_by_id = {
-                        r.id: r.owner_principal_id
-                        for r in routes
-                        if r.owner_principal_id is not None
-                    }
-                validated_user_ids = {u.id for u in users}
-                user_by_id = {u.id: u for u in users}
-                api_key_by_access_key = {k.access_key: k for k in api_keys}
-                model_by_id = {m.id: m for m in models}
-                lora_targets = await _reported_lora_targets(
-                    session, all_metrics, model_by_id, route_name_by_id
-                )
-                cluster_ids = {m.cluster_id for m in models if m.cluster_id is not None}
-                clusters = await Cluster.all_by_fields(
-                    session=session,
-                    fields={},
-                    extra_conditions=(
-                        [Cluster.id.in_(cluster_ids)] if cluster_ids else []
-                    ),
-                )
-                cluster_names_by_id = {c.id: c.name for c in clusters}
-                provider_by_id = {p.id: p for p in providers}
+    # Load models by name OR id. LoRA requests carry an adapter
+    # name in `metric.model` (no Model row by that name), so the base
+    # model can only be reached via `metric.model_id`.
+    model_conditions = []
+    if dedup_model_names:
+        model_conditions.append(Model.name.in_(dedup_model_names))
+    if dedup_model_ids:
+        model_conditions.append(Model.id.in_(dedup_model_ids))
+    models = await Model.all_by_fields(
+        session=session,
+        fields={},
+        extra_conditions=([or_(*model_conditions)] if model_conditions else []),
+    )
+    # Single-job settlements often have no provider, key or cluster. Empty
+    # filters would load entire tables while holding the rollup lock.
+    providers = (
+        await ModelProvider.all_by_fields(
+            session=session,
+            fields={},
+            extra_conditions=[ModelProvider.id.in_(dedup_provider_ids)],
+        )
+        if dedup_provider_ids
+        else []
+    )
+    # Generic principal lookup — the caller of a model_usage
+    # record can be a USER (human via login + API key) or a
+    # SYSTEM principal (worker proxying inference). No kind
+    # filter, no User-shape implication.
+    users = await Principal.all_by_fields(
+        session=session,
+        fields={},
+        extra_conditions=[Principal.id.in_(dedup_user_ids)],
+    )
+    api_keys = (
+        await ApiKey.all_by_fields(
+            session=session,
+            fields={},
+            extra_conditions=[ApiKey.access_key.in_(dedup_access_keys)],
+        )
+        if dedup_access_keys
+        else []
+    )
+    route_name_by_id: Dict[int, str] = {}
+    route_base_model_id_by_id: Dict[int, int] = {}
+    route_owner_by_id: Dict[int, int] = {}
+    if dedup_route_ids:
+        routes = await ModelRoute.all_by_fields(
+            session=session,
+            fields={},
+            extra_conditions=[ModelRoute.id.in_(dedup_route_ids)],
+        )
+        route_name_by_id = {r.id: r.name for r in routes}
+        route_base_model_id_by_id = {
+            r.id: r.created_model_id for r in routes if r.created_model_id is not None
+        }
+        route_owner_by_id = {
+            r.id: r.owner_principal_id
+            for r in routes
+            if r.owner_principal_id is not None
+        }
+    validated_user_ids = {u.id for u in users}
+    user_by_id = {u.id: u for u in users}
+    api_key_by_access_key = {k.access_key: k for k in api_keys}
+    model_by_id = {m.id: m for m in models}
+    lora_targets = await _reported_lora_targets(
+        session, all_metrics, model_by_id, route_name_by_id
+    )
+    cluster_ids = {m.cluster_id for m in models if m.cluster_id is not None}
+    clusters = (
+        await Cluster.all_by_fields(
+            session=session, fields={}, extra_conditions=[Cluster.id.in_(cluster_ids)]
+        )
+        if cluster_ids
+        else []
+    )
+    cluster_names_by_id = {c.id: c.name for c in clusters}
+    provider_by_id = {p.id: p for p in providers}
 
-                consumer_info_by_id = await _resolve_consumer_info_by_id(
-                    session, api_keys, all_metrics, users
-                )
+    consumer_info_by_id = await _resolve_consumer_info_by_id(
+        session, api_keys, all_metrics, users
+    )
 
-                rollup_dropped = 0
-                for metric in metrics:
-                    if not _validate_usage_metric(
-                        metric,
-                        model_by_id,
-                        provider_by_id,
-                        validated_user_ids,
-                        route_name_by_id,
-                        route_base_model_id_by_id,
-                        lora_targets,
-                    ):
-                        rollup_dropped += 1
-                        logger.info(
-                            "usage ingest dropped rollup metric: request_id=%s "
-                            "upstream_response_id=%s model=%s model_id=%s "
-                            "provider_id=%s user_id=%s model_route_id=%s",
-                            metric.request_id,
-                            metric.upstream_response_id,
-                            metric.model,
-                            metric.model_id,
-                            metric.provider_id,
-                            metric.user_id,
-                            metric.model_route_id,
-                        )
-                        continue
-                    snapshot = _build_metric_snapshot(
-                        metric,
-                        model_by_id,
-                        provider_by_id,
-                        user_by_id,
-                        api_key_by_access_key,
-                        cluster_names_by_id,
-                        route_name_by_id,
-                        route_owner_by_id,
-                    )
-                    prompt_tokens, completion_tokens = _resolve_usage_tokens(
-                        metric, model_by_id.get(metric.model_id)
-                    )
-                    metric_date, _ = _resolve_metric_datetime(metric)
-                    # Capture consumer display attributes alongside the stable
-                    # principal ID for historical organization labels.
-                    consumer_id = snapshot.get("consumer_principal_id")
-                    consumer_info = (
-                        consumer_info_by_id.get(consumer_id)
-                        if consumer_id is not None
-                        else None
-                    )
-                    model_usage = ModelUsage(
-                        date=metric_date,
-                        cluster_id=(
-                            metric.cluster_id
-                            if metric.cluster_id is not None
-                            else getattr(
-                                model_by_id.get(metric.model_id), "cluster_id", None
-                            )
-                        ),
-                        prompt_token_count=prompt_tokens,
-                        completion_token_count=completion_tokens,
-                        prompt_cached_token_count=metric.input_cached_token,
-                        request_count=metric.request_count,
-                        media_count=metric.media_count,
-                        media_pixels=metric.media_pixels,
-                        output_duration_ms=metric.output_duration_ms or 0,
-                        input_duration_ms=metric.input_duration_ms or 0,
-                        input_characters=metric.input_characters,
-                        unknown_duration_requests=metric.unknown_duration_requests,
-                        operation=metric.operation,
-                        consumer_name=consumer_info[0] if consumer_info else None,
-                        consumer_principal_kind=(
-                            consumer_info[1] if consumer_info else None
-                        ),
-                        **snapshot,
-                    )
-                    await create_or_update_model_usage(
-                        session, model_usage, auto_commit=False
-                    )
+    rollup_dropped = 0
+    for metric in metrics:
+        if not _validate_usage_metric(
+            metric,
+            model_by_id,
+            provider_by_id,
+            validated_user_ids,
+            route_name_by_id,
+            route_base_model_id_by_id,
+            lora_targets,
+        ):
+            rollup_dropped += 1
+            logger.info(
+                "usage ingest dropped rollup metric: request_id=%s "
+                "upstream_response_id=%s model=%s model_id=%s "
+                "provider_id=%s user_id=%s model_route_id=%s",
+                metric.request_id,
+                metric.upstream_response_id,
+                metric.model,
+                metric.model_id,
+                metric.provider_id,
+                metric.user_id,
+                metric.model_route_id,
+            )
+            continue
+        snapshot = _build_metric_snapshot(
+            metric,
+            model_by_id,
+            provider_by_id,
+            user_by_id,
+            api_key_by_access_key,
+            cluster_names_by_id,
+            route_name_by_id,
+            route_owner_by_id,
+        )
+        prompt_tokens, completion_tokens = _resolve_usage_tokens(
+            metric, model_by_id.get(metric.model_id)
+        )
+        metric_date, _ = _resolve_metric_datetime(metric)
+        # Capture consumer display attributes alongside the stable
+        # principal ID for historical organization labels.
+        consumer_id = snapshot.get("consumer_principal_id")
+        consumer_info = (
+            consumer_info_by_id.get(consumer_id) if consumer_id is not None else None
+        )
+        model_usage = ModelUsage(
+            date=metric_date,
+            cluster_id=(
+                metric.cluster_id
+                if metric.cluster_id is not None
+                else getattr(model_by_id.get(metric.model_id), "cluster_id", None)
+            ),
+            prompt_token_count=prompt_tokens,
+            completion_token_count=completion_tokens,
+            prompt_cached_token_count=metric.input_cached_token,
+            request_count=metric.request_count,
+            media_count=metric.media_count,
+            media_pixels=metric.media_pixels,
+            output_duration_ms=metric.output_duration_ms or 0,
+            input_duration_ms=metric.input_duration_ms or 0,
+            input_characters=metric.input_characters,
+            unknown_duration_requests=metric.unknown_duration_requests,
+            operation=metric.operation,
+            consumer_name=consumer_info[0] if consumer_info else None,
+            consumer_principal_kind=(consumer_info[1] if consumer_info else None),
+            **snapshot,
+        )
+        await create_or_update_model_usage(session, model_usage, auto_commit=False)
 
-                detail_rows: List[dict] = []
-                detail_dropped = 0
-                for metric in detail_metrics:
-                    if not _validate_usage_metric(
-                        metric,
-                        model_by_id,
-                        provider_by_id,
-                        validated_user_ids,
-                        route_name_by_id,
-                        route_base_model_id_by_id,
-                        lora_targets,
-                    ):
-                        detail_dropped += 1
-                        logger.info(
-                            "usage ingest dropped detail metric: request_id=%s "
-                            "upstream_response_id=%s model=%s model_id=%s "
-                            "provider_id=%s user_id=%s model_route_id=%s",
-                            metric.request_id,
-                            metric.upstream_response_id,
-                            metric.model,
-                            metric.model_id,
-                            metric.provider_id,
-                            metric.user_id,
-                            metric.model_route_id,
-                        )
-                        continue
-                    snapshot = _build_metric_snapshot(
-                        metric,
-                        model_by_id,
-                        provider_by_id,
-                        user_by_id,
-                        api_key_by_access_key,
-                        cluster_names_by_id,
-                        route_name_by_id,
-                        route_owner_by_id,
-                    )
-                    prompt_tokens, completion_tokens = _resolve_usage_tokens(
-                        metric, model_by_id.get(metric.model_id)
-                    )
-                    # Prefer the request-time cluster snapshot, which survives model
-                    # deletion; fall back to the live model only when the
-                    # ingest source didn't carry one (older gateway clients).
-                    cluster_id = metric.cluster_id
-                    if cluster_id is None:
-                        cluster_id = getattr(
-                            model_by_id.get(metric.model_id), "cluster_id", None
-                        )
-                    metric_date, metric_dt = _resolve_metric_datetime(metric)
-                    started_dt = _unixmilli_to_naive_utc(metric.started_at)
-                    completed_dt = _unixmilli_to_naive_utc(metric.completed_at)
-                    consumer_info = consumer_info_by_id.get(
-                        snapshot.get("consumer_principal_id"), (None, None)
-                    )
-                    row = dict.fromkeys(_DETAIL_NULLABLE_COLUMNS)
-                    row.update(snapshot)
-                    row.update(
-                        {
-                            "date": metric_date,
-                            "consumer_name": consumer_info[0],
-                            "consumer_principal_kind": consumer_info[1],
-                            "cluster_id": cluster_id,
-                            "request_count": metric.request_count,
-                            "prompt_token_count": prompt_tokens,
-                            "completion_token_count": completion_tokens,
-                            "prompt_cached_token_count": metric.input_cached_token,
-                            "media_count": metric.media_count,
-                            "media_pixels": metric.media_pixels,
-                            "output_duration_ms": metric.output_duration_ms,
-                            "input_duration_ms": metric.input_duration_ms,
-                            "input_characters": metric.input_characters,
-                            "media_width": metric.media_width,
-                            "media_height": metric.media_height,
-                            # Persist the completion flag so downstream billing
-                            # can tell authoritative token counts from estimated
-                            # ones, and gate per-request charges (image/tts/stt)
-                            # on actual completion.
-                            "completed": metric.completed,
-                            "status_code": _resolve_status_code(metric),
-                            "operation": metric.operation,
-                            # Proxy-reported wall-clock — preserved as NULL when
-                            # the report didn't carry it, so reconciliation jobs
-                            # can tell estimated rows apart from authoritative
-                            # ones.
-                            "started_at": started_dt,
-                            "completed_at": completed_dt,
-                            # Per-request locating data, on the audit row only:
-                            # a daily rollup covers many requests, so neither id
-                            # nor a single TTFT would mean anything there. The
-                            # server has nothing to add to a reported value or to
-                            # check it against, so the only handling is the range
-                            # bounds below.
-                            "ttft_ms": _bounded_ttft_ms(metric.ttft_ms),
-                            "request_id": _bounded_reported_id(
-                                metric.request_id, "request_id"
-                            ),
-                            "upstream_response_id": _bounded_reported_id(
-                                metric.upstream_response_id, "upstream_response_id"
-                            ),
-                            "request_path": _bounded_reported_id(
-                                metric.request_path, "request_path"
-                            ),
-                            "request_method": _bounded_request_method(
-                                metric.request_method
-                            ),
-                            "tags": _bounded_tags(metric.attributes),
-                            # Audit timestamps still pinned to the request's
-                            # wall-clock so the row's lifecycle stamps don't
-                            # drift by the flush interval.
-                            "created_at": metric_dt,
-                            "updated_at": metric_dt,
-                        }
-                    )
-                    detail_rows.append(row)
+    detail_rows: List[dict] = []
+    detail_dropped = 0
+    for metric in detail_metrics:
+        if not _validate_usage_metric(
+            metric,
+            model_by_id,
+            provider_by_id,
+            validated_user_ids,
+            route_name_by_id,
+            route_base_model_id_by_id,
+            lora_targets,
+        ):
+            detail_dropped += 1
+            logger.info(
+                "usage ingest dropped detail metric: request_id=%s "
+                "upstream_response_id=%s model=%s model_id=%s "
+                "provider_id=%s user_id=%s model_route_id=%s",
+                metric.request_id,
+                metric.upstream_response_id,
+                metric.model,
+                metric.model_id,
+                metric.provider_id,
+                metric.user_id,
+                metric.model_route_id,
+            )
+            continue
+        snapshot = _build_metric_snapshot(
+            metric,
+            model_by_id,
+            provider_by_id,
+            user_by_id,
+            api_key_by_access_key,
+            cluster_names_by_id,
+            route_name_by_id,
+            route_owner_by_id,
+        )
+        prompt_tokens, completion_tokens = _resolve_usage_tokens(
+            metric, model_by_id.get(metric.model_id)
+        )
+        # Prefer the request-time cluster snapshot, which survives model
+        # deletion; fall back to the live model only when the
+        # ingest source didn't carry one (older gateway clients).
+        cluster_id = metric.cluster_id
+        if cluster_id is None:
+            cluster_id = getattr(model_by_id.get(metric.model_id), "cluster_id", None)
+        metric_date, metric_dt = _resolve_metric_datetime(metric)
+        started_dt = _unixmilli_to_naive_utc(metric.started_at)
+        completed_dt = _unixmilli_to_naive_utc(metric.completed_at)
+        consumer_info = consumer_info_by_id.get(
+            snapshot.get("consumer_principal_id"), (None, None)
+        )
+        row = dict.fromkeys(_DETAIL_NULLABLE_COLUMNS)
+        row.update(snapshot)
+        row.update(
+            {
+                "date": metric_date,
+                "consumer_name": consumer_info[0],
+                "consumer_principal_kind": consumer_info[1],
+                "cluster_id": cluster_id,
+                "request_count": metric.request_count,
+                "prompt_token_count": prompt_tokens,
+                "completion_token_count": completion_tokens,
+                "prompt_cached_token_count": metric.input_cached_token,
+                "media_count": metric.media_count,
+                "media_pixels": metric.media_pixels,
+                "output_duration_ms": metric.output_duration_ms,
+                "input_duration_ms": metric.input_duration_ms,
+                "input_characters": metric.input_characters,
+                "media_width": metric.media_width,
+                "media_height": metric.media_height,
+                # Persist the completion flag so downstream billing
+                # can tell authoritative token counts from estimated
+                # ones, and gate per-request charges (image/tts/stt)
+                # on actual completion.
+                "completed": metric.completed,
+                "status_code": _resolve_status_code(metric),
+                "operation": metric.operation,
+                # Proxy-reported wall-clock — preserved as NULL when
+                # the report didn't carry it, so reconciliation jobs
+                # can tell estimated rows apart from authoritative
+                # ones.
+                "started_at": started_dt,
+                "completed_at": completed_dt,
+                # Per-request locating data, on the audit row only:
+                # a daily rollup covers many requests, so neither id
+                # nor a single TTFT would mean anything there. The
+                # server has nothing to add to a reported value or to
+                # check it against, so the only handling is the range
+                # bounds below.
+                "ttft_ms": _bounded_ttft_ms(metric.ttft_ms),
+                "request_id": _bounded_reported_id(metric.request_id, "request_id"),
+                "upstream_response_id": _bounded_reported_id(
+                    metric.upstream_response_id, "upstream_response_id"
+                ),
+                "request_path": _bounded_reported_id(
+                    metric.request_path, "request_path"
+                ),
+                "request_method": _bounded_request_method(metric.request_method),
+                "tags": _bounded_tags(metric.attributes),
+                # Audit timestamps still pinned to the request's
+                # wall-clock so the row's lifecycle stamps don't
+                # drift by the flush interval.
+                "created_at": metric_dt,
+                "updated_at": metric_dt,
+            }
+        )
+        detail_rows.append(row)
 
-                for i in range(0, len(detail_rows), _DETAIL_INSERT_BATCH_SIZE):
-                    await session.exec(
-                        insert(ModelUsageDetails.__table__),
-                        params=detail_rows[i : i + _DETAIL_INSERT_BATCH_SIZE],
-                    )
+    for i in range(0, len(detail_rows), _DETAIL_INSERT_BATCH_SIZE):
+        await session.exec(
+            insert(ModelUsageDetails.__table__),
+            params=detail_rows[i : i + _DETAIL_INSERT_BATCH_SIZE],
+        )
 
-                await session.commit()
-                # A flush runs on a fixed interval for the life of the process,
-                # so an all-clean tally is DEBUG. What an operator wants at
-                # INFO is a report that was not written, and that is what the
-                # per-row drop lines above already say -- this line only adds
-                # the counts of what did land alongside them.
-                log_tally = (
-                    logger.info if rollup_dropped or detail_dropped else logger.debug
-                )
-                log_tally(
-                    "usage ingest flush stored: rollup %d/%d written (%d dropped), "
-                    "detail %d/%d written (%d dropped)",
-                    len(metrics) - rollup_dropped,
-                    len(metrics),
-                    rollup_dropped,
-                    len(detail_rows),
-                    len(detail_metrics),
-                    detail_dropped,
-                )
-            except Exception as e:
-                logger.exception(f"Error storing gateway metrics: {e}")
-                await session.rollback()
-                # Propagate so flush_gateway_metrics can re-buffer the pending
-                # records — without this, a transactional rollback silently
-                # drops a flush window's worth of audit rows.
-                raise
-    finally:
-        await release_rollup_lock(rollup_lock)
+    return rollup_dropped, detail_dropped
