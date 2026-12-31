@@ -274,7 +274,13 @@ def test_v24_repairs_are_linear_children_of_the_bundle():
     scripts = ScriptDirectory.from_config(v24_migration_config())
     (head,) = scripts.get_heads()
     lineage = {rev.revision for rev in scripts.iterate_revisions(head, "ea10c824d712")}
-    assert {"f7915ed4d2a6", "1ec753a9b406", "506b048e3491", "a8269a50f211", "e73a9f6c0b21"} <= lineage
+    assert {
+        "f7915ed4d2a6",
+        "1ec753a9b406",
+        "506b048e3491",
+        "a8269a50f211",
+        "e73a9f6c0b21",
+    } <= lineage
     assert scripts.get_revision("ea10c824d712").down_revision == "d3a42ec7b6f1"
     assert scripts.get_revision("d3a42ec7b6f1").down_revision == "ad0c2852d173"
     assert scripts.get_revision("ad0c2852d173").down_revision == "e4bb013a720b"

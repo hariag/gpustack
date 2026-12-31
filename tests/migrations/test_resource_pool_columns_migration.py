@@ -61,9 +61,14 @@ def _version(engine):
         ).scalar_one()
 
 
-def test_the_v24_bundle_is_the_single_head():
+def test_the_v24_bundle_is_an_ancestor_of_the_single_forward_head():
     scripts = ScriptDirectory.from_config(_config())
-    assert scripts.get_heads() == [REVISION]
+    (head,) = scripts.get_heads()
+    assert head == "e73a9f6c0b21"
+    assert REVISION in {
+        revision.revision
+        for revision in scripts.iterate_revisions(head, PARENT_REVISION)
+    }
     assert scripts.get_revision(REVISION).down_revision == PARENT_REVISION
 
 

@@ -106,7 +106,7 @@ def test_upgrade_from_the_previous_revision_creates_the_table_and_downgrade_drop
 
 
 def test_forward_revision_reconciles_a_preexisting_fork_head(tmp_path):
-    """Only the new forward revision runs on an already-upgraded fork."""
+    """Exercise only the tombstone repair against its minimal legacy schema."""
     engine = sa.create_engine(f"sqlite:///{tmp_path / 'already_at_head.db'}")
     config = _migration_config(str(engine.url))
     previous = "a5c9d0e3b7f1"
@@ -117,7 +117,7 @@ def test_forward_revision_reconciles_a_preexisting_fork_head(tmp_path):
             )
             connection.exec_driver_sql("INSERT INTO video_usage_jobs (id) VALUES (1)")
         command.stamp(config, previous)
-        command.upgrade(config, "head")
+        command.upgrade(config, "f4c3b7e20d19")
         with engine.begin() as connection:
             assert _schema(connection) == (EXPECTED_COLUMNS, EXPECTED_INDEXES)
             assert sa.inspect(connection).get_foreign_keys("deleted_api_keys") == []
@@ -135,7 +135,7 @@ def test_forward_revision_reconciles_a_preexisting_fork_head(tmp_path):
                 )
             )
         command.downgrade(config, previous)
-        command.upgrade(config, "head")
+        command.upgrade(config, "f4c3b7e20d19")
         with engine.connect() as connection:
             assert _schema(connection) == (EXPECTED_COLUMNS, EXPECTED_INDEXES)
             assert connection.execute(
