@@ -4,7 +4,7 @@ translation_status: translated
 
 # Model Dağıtım Yönetimi { #model-deployment-management }
 
-`Models - Deployments` sayfasına giderek GPUStack'teki model dağıtımlarını yönetebilirsiniz. GPUStack'teki bir model dağıtımı, model örneklerinin bir veya daha fazla kopyasını içerir. Dağıtım sırasında GPUStack, model meta verilerinden model örnekleri için kaynak gereksinimlerini otomatik olarak hesaplar ve bunları uygun şekilde mevcut çalışanlara planlar.
+`Models - Deployments` sayfasına giderek TokenFlash'teki model dağıtımlarını yönetebilirsiniz. TokenFlash'teki bir model dağıtımı, model örneklerinin bir veya daha fazla kopyasını içerir. Dağıtım sırasında TokenFlash, model meta verilerinden model örnekleri için kaynak gereksinimlerini otomatik olarak hesaplar ve bunları uygun şekilde mevcut çalışanlara planlar.
 
 ## Modeli Dağıt { #deploy-model }
 
@@ -48,8 +48,8 @@ Bir modeli yerel yoldan dağıtabilirsiniz. Model yolu, çalışanlarda bulunan 
 
 !!! note
 
-    1. GPUStack, kaynak gereksinimlerini tahmin etmek için model dosyalarını kullanır. Model yoluna sunucuda erişilemiyorsa GPUStack, ona çalışanlardan erişmeye çalışacaktır.
-    2. GPUStack model dosyalarını otomatik olarak senkronize etmez. Model yolunun hedef çalışanlar üzerinde erişilebilir olduğundan emin olmalısınız (ör. NFS, rsync vb. kullanarak). Modeli belirli çalışanlara dağıtmak için çalışan seçici yapılandırmasını da kullanabilirsiniz.
+    1. TokenFlash, kaynak gereksinimlerini tahmin etmek için model dosyalarını kullanır. Model yoluna sunucuda erişilemiyorsa TokenFlash, ona çalışanlardan erişmeye çalışacaktır.
+    2. TokenFlash model dosyalarını otomatik olarak senkronize etmez. Model yolunun hedef çalışanlar üzerinde erişilebilir olduğundan emin olmalısınız (ör. NFS, rsync vb. kullanarak). Modeli belirli çalışanlara dağıtmak için çalışan seçici yapılandırmasını da kullanabilirsiniz.
 
 Yerel yol modelini dağıtmak için:
 
@@ -71,7 +71,7 @@ Yerel yol modelini dağıtmak için:
 
 ### Arka uç { #backend }
 
-Şu anda GPUStack bazı yerleşik arka uçları desteklemektedir: vLLM, SGLang, MindIE ve VoxBox.
+Şu anda TokenFlash bazı yerleşik arka uçları desteklemektedir: vLLM, SGLang, MindIE ve VoxBox.
 
 Daha fazla ayrıntı için lütfen [Çıkarım Arka Uçları](built-in-inference-backends.md) bölümüne bakın.
 
@@ -81,7 +81,7 @@ Bir arka uç sürümü seçin. Sürümün kullanılabilirliği seçilen arka uca
 
 Yerleşik bir vLLM veya SGLang arka ucu için, çalıştırıcı kataloğunda olmayan bir kapsayıcı görüntüsünü kullanmak üzere dağıtım yapılandırmasında `image_name` değerini ayarlayın. `backend_version` ayarlanmadan bırakın: özel bir resim ve arka uç sürümü birlikte seçilemez. Bir vLLM dağıtımı özel bir görüntü kullandığında, dağıtılmış yürütme varsayılan olarak `mp` olur. Görüntü Ray içeriyorsa ve onu kullanmak istiyorsanız, `backend_parameters`'de `--distributed-executor-backend=ray`'i ayarlayın.
 
-Yerleşik bir vLLM veya SGLang arka ucu için, `run_command` yürütülebilir dosya olmadan ilk başlangıç argümanlarını sağlar; GPUStack, hizmet veren ana bilgisayar ve bağlantı noktası da dahil olmak üzere yönetilen bağımsız değişkenlerini eklemeye devam ediyor. Özel bir arka uç için `run_command`, yürütülebilir dosya da dahil olmak üzere tam komutu belirtir. Örnek için [Özel Çıkarım Arka Uçlarını Kullanma](../tutorials/using-custom-backends.md) konusuna bakın.
+Yerleşik bir vLLM veya SGLang arka ucu için, `run_command` yürütülebilir dosya olmadan ilk başlangıç argümanlarını sağlar; TokenFlash, hizmet veren ana bilgisayar ve bağlantı noktası da dahil olmak üzere yönetilen bağımsız değişkenlerini eklemeye devam ediyor. Özel bir arka uç için `run_command`, yürütülebilir dosya da dahil olmak üzere tam komutu belirtir. Örnek için [Özel Çıkarım Arka Uçlarını Kullanma](../tutorials/using-custom-backends.md) konusuna bakın.
 
 ## Model Dağıtımını Düzenle { #edit-model-deployment }
 
@@ -92,7 +92,7 @@ Yerleşik bir vLLM veya SGLang arka ucu için, `run_command` yürütülebilir do
 
 !!! note
 
-    Model dağıtımını düzenledikten sonra yapılandırma mevcut model örneklerine uygulanmayacaktır. Mevcut model örneklerini silmeniz gerekir. GPUStack, güncellenen model yapılandırmasına göre yeni örnekleri yeniden oluşturacaktır.
+    Model dağıtımını düzenledikten sonra yapılandırma mevcut model örneklerine uygulanmayacaktır. Mevcut model örneklerini silmeniz gerekir. TokenFlash, güncellenen model yapılandırmasına göre yeni örnekleri yeniden oluşturacaktır.
 
 ## Model Dağıtımını Durdurun { #stop-model-deployment }
 
@@ -104,7 +104,7 @@ Bir model dağıtımını durdurmak, kopya hedefini sıfıra ayarlar, örnekleri
 
 ## Model Dağıtımını Başlat { #start-model-deployment }
 
-Zamanlanmış ölçeklendirme etkinleştirildiğinde, başlangıç `scaling_schedule.paused`'i temizler ve GPUStack, kaçırılan pencereleri yeniden oynatmadan geçerli zamandaki programı değerlendirir. Temel sıfır olduğunda çoğaltma hedefi etkin pencerelerin dışında sıfır kalabilir; dağıtım duraklatılmak yerine zamanlamasını bekliyor. Bu dağıtımlar için eylem `Resume Schedule` olarak etiketlenmiştir.
+Zamanlanmış ölçeklendirme etkinleştirildiğinde, başlangıç `scaling_schedule.paused`'i temizler ve TokenFlash, kaçırılan pencereleri yeniden oynatmadan geçerli zamandaki programı değerlendirir. Temel sıfır olduğunda çoğaltma hedefi etkin pencerelerin dışında sıfır kalabilir; dağıtım duraklatılmak yerine zamanlamasını bekliyor. Bu dağıtımlar için eylem `Resume Schedule` olarak etiketlenmiştir.
 
 Etkin bir zamanlama olmadan başlatma, çoğaltma hedefini bire ayarlar. Zamanlanmış ölçeklendirmenin devre dışı bırakılması ayrı bir yapılandırma seçeneğidir. Kopya sayısını doğrudan listede düzenlemek, onaylandıktan sonra manuel ölçeklendirmeye geçer.
 
@@ -119,7 +119,7 @@ Etkin bir zamanlama olmadan başlatma, çoğaltma hedefini bire ayarlar. Zamanla
 
 ## Dağıtımları Dışa ve İçe Aktarma { #export-and-import-deployments }
 
-Dağıtımları, tam yapılandırmalarını içeren bir YAML dosyasına aktarın ve bunları yeniden oluşturmak için bu dosyayı içe aktarın. Tipik kullanımlar: Yükseltme veya geçişten önce yedekleme yapın, GPUStack'i yeniden yükledikten sonra geri yükleyin, dağıtım yapılandırmasını sürüm kontrolü altında tutun, bir dağıtım şablonunu ekibinizle paylaşın veya aynı dağıtımları başka bir kümede yeniden oluşturun.
+Dağıtımları, tam yapılandırmalarını içeren bir YAML dosyasına aktarın ve bunları yeniden oluşturmak için bu dosyayı içe aktarın. Tipik kullanımlar: Yükseltme veya geçişten önce yedekleme yapın, TokenFlash'i yeniden yükledikten sonra geri yükleyin, dağıtım yapılandırmasını sürüm kontrolü altında tutun, bir dağıtım şablonunu ekibinizle paylaşın veya aynı dağıtımları başka bir kümede yeniden oluşturun.
 
 ### Dağıtımları Dışa Aktarma { #export-deployments }
 
@@ -127,12 +127,12 @@ Dağıtımları, tam yapılandırmalarını içeren bir YAML dosyasına aktarın
 2. `Operations` sütunundaki üç nokta düğmesini tıklayın, ardından `Export YAML`'i seçin.
 3. Birden fazla dağıtımı aynı anda dışa aktarmak için önce bunları seçin, ardından listenin üzerindeki toplu işlemler açılır menüsünden `Export YAML` seçeneğini seçin.
 
-Tarayıcı, tek bir dağıtım için `<deployment-name>.yaml` veya birkaç dağıtım için `gpustack-deployments-<timestamp>.yaml` adlı bir YAML dosyası indirir.
+Tarayıcı, tek bir dağıtım için `<deployment-name>.yaml` veya birkaç dağıtım için `tokenflash-deployments-<timestamp>.yaml` adlı bir YAML dosyası indirir.
 
 Dosya, YAML belgesi başına `---` ile ayrılmış bir dağıtım içerir. Her biri, dağıtımı oluşturan istek gövdesi artı ait olduğu kümeden sunucunun oluşturduğu alanlar çıkarılarak elde edilir:
 
 ```yaml
-# Exported from GPUStack v2.3.0 at 2026-09-07T10:00:00Z
+# Exported from TokenFlash v2.3.0 at 2026-09-07T10:00:00Z
 name: qwen3-8b
 cluster_name: production
 source: huggingface
@@ -160,7 +160,7 @@ huggingface_repo_id: BAAI/bge-m3
 replicas: 1
 ```
 
-Her dağıtım sol kenar boşluğunda başladığından, dosyadan bir tane kopyalayabilir veya yeniden girinti yapmadan elle yazabilirsiniz. İçe aktarma aynı zamanda tek bir YAML listesi olarak yazılan bir dosyayı da kabul eder; GPUStack'in daha önceki sürümleri de bu şekilde dışa aktarılır.
+Her dağıtım sol kenar boşluğunda başladığından, dosyadan bir tane kopyalayabilir veya yeniden girinti yapmadan elle yazabilirsiniz. İçe aktarma aynı zamanda tek bir YAML listesi olarak yazılan bir dosyayı da kabul eder; TokenFlash'in daha önceki sürümleri de bu şekilde dışa aktarılır.
 
 #### Saha Referansı { #field-reference }
 
@@ -177,6 +177,9 @@ Dosyadaki her alan, dağıtım formunda ayarladığınız bir şeydir. Aşağıd
 | `replicas` | `Replicas` |
 | `categories` | [`Model Category`](#model-category) |
 | `placement_strategy` | `Scheduling` → [`Auto`](#auto), yerleştirme stratejisi |
+| `placement` | Replika dağılım tercihi ve topoloji anahtarı |
+| `inference_health_check` | Çıkarım denetimlerini etkinleştirme, yol, aralık, zaman aşımı ve hata eşiği ayarları |
+| `failover_policy` | Yönetilen iş yüklerinin taşınması ve yük devretme bekleme süresi |
 | `cpu_offloading` | [`Allow CPU Offloading`](#allow-cpu-offloading) |
 | `distributed_inference_across_workers` | [`Allow Distributed Inference Across Workers`](#allow-distributed-inference-across-workers) |
 | `worker_selector` | `Scheduling` → [`Manual`](#manual) → `Selector` |
@@ -203,7 +206,7 @@ Son alan grubu — `gpu_selector`, `gpu_type_selector`, `extended_kv_cache`, `sp
 
 Dosyanın dışarıda bıraktığı şeyler: Kimlikler, zaman damgaları, hazır kopyalar ve duraklatma durumu gibi çalışma zamanı durumu, zamanlayıcı tarafından türetilen meta veriler, sahibi kuruluş, erişim politikası ve LoRA çalışma zamanı yolları. Zamanlanmış ölçeklendirme etkinleştirildiğinde, dışa aktarılan kopya sayısı geçerli pencere hedefi yerine yapılandırılmış temeldir. Sunucu, içe aktarma sırasında çalışma zamanı durumunu yeniden oluşturur; Etkinleştirilmiş duraklatılmış zamanlamanın mevcut bir dağıtımın üzerine yazılması, duraklatma durumunu korur.
 
-Birkaç kümeden dağıtımları aynı anda seçmek iyidir: her giriş kendi `cluster_name`'ini kaydeder, böylece bir dosya hepsini açıklar ve bütün olarak geri aktarılır. Küme, kimlik yerine ada göre yazılır, böylece bir dosya, yeniden yüklemede olduğu gibi, kümelerini farklı şekilde numaralandıran bir GPUStack'e doğru bir şekilde geri yüklenir.
+Birkaç kümeden dağıtımları aynı anda seçmek iyidir: her giriş kendi `cluster_name`'ini kaydeder, böylece bir dosya hepsini açıklar ve bütün olarak geri aktarılır. Küme, kimlik yerine ada göre yazılır, böylece bir dosya, yeniden yüklemede olduğu gibi, kümelerini farklı şekilde numaralandıran bir TokenFlash'e doğru bir şekilde geri yüklenir.
 
 Bir dosya, ne kadar çok kümeye sahip olursa olsun, bir kuruluşu kapsar. Dağıtım adları, bir kuruluş genelinde değil, bir kuruluş içinde benzersizdir, bu nedenle, yalnızca `All`'i görüntüleyen bir platform yöneticisinin yapabileceği, kuruluşları kapsayan bir seçim reddedilir; her kuruluşu kendi başına ihraç edin.
 
@@ -218,7 +221,7 @@ Bir dağıtımın çalıştırıldığı yer hiçbir zaman dışa aktarılmaz. O
 1. `Deploy Model` düğmesine tıklayın, ardından açılır menüden `YAML File`'i seçin.
 2. Bir `.yaml` dosyası seçin. Dosya başlangıç noktasıdır; önce bir kümeden hiçbir şey okunmaz ve dosyanın adlandırdığı dağıtımlar, farkın salt okunur tarafını dolduracak şekilde aranır. İkinci bir dosya seçildiğinde ilk dosyanın, düzenlemelerin ve tümünün yerine geçilir.
 3. Dağıtımların nereye gideceğine karar verin. `Follow the file`, çekmece böyle başlar, kümedeki her girişi kendi `cluster_name` adlarıyla yerleştirir; bu, tek bir içe aktarma işleminde birkaç kümeyi kapsayan bir yedeği geri yükleyen şeydir. Hiçbir kümeyi adlandırmayan bir girdi, dağıtımının halihazırda içinde bulunduğu kümeye geri döner. Bunun yerine belirli bir kümeyi seçin ve dosya ne derse desin, her girdi oraya gider.
-4. Farkı inceleyin. Sol taraf GPUStack'in tuttuğu dağıtımdır, sağ taraf ise içe aktarılacak olandır. Yanlarındaki liste belgenin tamamıyla başlar ve ardından belgedeki her dağıtımı `Create`, `Update` veya `Unchanged` olarak işaretlenmiş olarak, `Update`'in değiştireceği alanların sayısıyla birlikte indeksler; söz konusu dağıtımı tek başına düzenlemek için bir girişi veya hepsini aynı anda düzenlemek için ilk satırı seçin.
+4. Farkı inceleyin. Sol taraf TokenFlash'in tuttuğu dağıtımdır, sağ taraf ise içe aktarılacak olandır. Yanlarındaki liste belgenin tamamıyla başlar ve ardından belgedeki her dağıtımı `Create`, `Update` veya `Unchanged` olarak işaretlenmiş olarak, `Update`'in değiştireceği alanların sayısıyla birlikte indeksler; söz konusu dağıtımı tek başına düzenlemek için bir girişi veya hepsini aynı anda düzenlemek için ilk satırı seçin.
 5. Listede kırmızı olarak işaretlenen her şeyi düzeltin. Bunun nedeni farkın üzerinde gösterilir ve siz belgeyi düzenlerken belge yeniden kontrol edilir; yazmayı bıraktıktan kısa bir süre sonra veya düzenleyiciden çıktığınızda hemen.
 6. `Import`'a tıklayın. Plan mevcut herhangi bir dağıtımın yerini alıyorsa bunu bir kez onaylayın; iletişim kutusu değiştirilecek her dağıtımın adını verir. Her şey bir anda yazılır; herhangi bir giriş başarısız olursa dosyadan hiçbir şey yazılmaz.
 
@@ -233,14 +236,14 @@ Dosyanın kendisi hiçbir zaman yüklenmez: içe aktarma isteğiyle birlikte yal
 - **Üzerine yazma işlemi dağıtımın yerini alır, onunla birleşmez.** Dosya istenen durumdadır, dolayısıyla ondan sildiğiniz alan varsayılan durumuna geri döner. `gpu_selector` bloğunu kaldırmak, dağıtımı otomatik planlamaya nasıl döndürdüğünüzdür. Girişlerde plan işaretleri `Unchanged` hiç yazılmıyor.
 - **Model rotaları `enable_model_route`'i takip eder.** Üzerine yazma işleminde bunu `false` olarak ayarlamak, dağıtımın oluşturduğu rotayı LoRA alt rotalarıyla birlikte siler. Bir LoRA bağdaştırıcısının dosyadan kaldırılması, bağdaştırıcının rotasını kendi başına siler, geri kalanı yalnız kalır. Her iki durumda da, silinen bir rota aynı zamanda başka bir dağıtıma da hizmet ediyorsa giriş reddedilir; önce diğer hedefleri ayırın.
 - **Kopyalar dosyadan gelir.** Hedef ortam, dosyanın geldiği ortamdan farklı bir boyutta olduğunda düzenleyicide `replicas`'yi düzenleyin. Özenle seçilmiş GPU'larla, tıpkı dağıtımı düzenlerken yaptığınız gibi, `gpu_selector`'in hala yeni sayım için yeterli sayıda GPU'ya sahip olup olmadığını kontrol edin. Zamanlanmış ölçeklendirme etkinleştirildiğinde çoğaltma sayısını zamanlama yönetir: `scaling_schedule.baseline_replicas` zorunludur, `replicas` atlanabilir ve ikisi de verilirse aynı sayı olmalıdır. İki farklı sayı içeren giriş reddedilir ve hata her iki değeri de belirtir.
-- GPUStack'in tanımadığı bir alan sessizce bırakılmak yerine reddedilir. Bu genellikle dosyanın daha yeni bir GPUStack sürümünden geldiği anlamına gelir; hatada adı geçen alanı kaldırın ve yeniden deneyin.
-- **Bu GPUStack'in sahip olmadığı bir küme, tahmin edilmez, adlandırılır.** Kümelerin başka bir şey olarak adlandırıldığı başka bir kurulumdan bir dosya içe aktarıldığında, `cluster_name`'si bilinmeyen her giriş işaretlenir. Ya burada var olan bir küme olarak yeniden adlandırın ya da her şeyi içine koymak için belirli bir küme seçin. Henüz var olmayan bir dağıtım için hiçbir kümeyi adlandırmayan bir giriş aynı şekilde işaretlenir; onu koyacak hiçbir yer yoktur.
-- **Dosya hangi kuruluşa girdiğini söylüyor.** `All`'yi görüntüleyen bir platform yöneticisinin seçilmiş bir kuruluşu yoktur, dolayısıyla `Follow the file` kümelerden birini dosya adlarını okur. İki kuruluştan gelen kümeleri adlandıran bir dosya veya bu GPUStack'te bulunmayan bir dosya, herhangi bir yerde varsayılan olarak ayarlamak yerine reddedilir; içe aktarma için belirli bir küme seçin veya önce kuruluşa geçin.
+- TokenFlash'in tanımadığı bir alan sessizce bırakılmak yerine reddedilir. Bu genellikle dosyanın daha yeni bir TokenFlash sürümünden geldiği anlamına gelir; hatada adı geçen alanı kaldırın ve yeniden deneyin.
+- **Bu TokenFlash'in sahip olmadığı bir küme, tahmin edilmez, adlandırılır.** Kümelerin başka bir şey olarak adlandırıldığı başka bir kurulumdan bir dosya içe aktarıldığında, `cluster_name`'si bilinmeyen her giriş işaretlenir. Ya burada var olan bir küme olarak yeniden adlandırın ya da her şeyi içine koymak için belirli bir küme seçin. Henüz var olmayan bir dağıtım için hiçbir kümeyi adlandırmayan bir giriş aynı şekilde işaretlenir; onu koyacak hiçbir yer yoktur.
+- **Dosya hangi kuruluşa girdiğini söylüyor.** `All`'yi görüntüleyen bir platform yöneticisinin seçilmiş bir kuruluşu yoktur, dolayısıyla `Follow the file` kümelerden birini dosya adlarını okur. İki kuruluştan gelen kümeleri adlandıran bir dosya veya bu TokenFlash'te bulunmayan bir dosya, herhangi bir yerde varsayılan olarak ayarlamak yerine reddedilir; içe aktarma için belirli bir küme seçin veya önce kuruluşa geçin.
 - Bir giriş, dışa aktarıldığı kümeden farklı bir kümeye girdiğinde, `gpu_selector` ve `worker_selector` altındaki `gpu_ids` hala orijinal kümenin GPU'larına ve çalışanlarına atıfta bulunur. Bunları yeni kümedeki değerlerle değiştirin veya zamanlayıcının dağıtımı yapmasına izin vermek için bunları kaldırın; aksi halde GPU'lar bulunamadığı için içe aktarma başarısız olur.
 
 ## Dağıtım Revizyon Geçmişi { #deployment-revision-history }
 
-GPUStack, bir model dağıtımı oluşturduğunuzda veya YAML'den içe aktarılan güncellemeler de dahil olmak üzere dağıtım ayarlarını değiştirdiğinizde bir yapılandırma revizyonunu kaydeder. Aynı yapılandırmayı kaydetmek, zamanlanmış ölçeklendirmeyi duraklatmak veya devam ettirmek, örnekleri yeniden başlatmak ve zamanlanmış ölçeklendirme gibi otomatik değişiklikler revizyon oluşturmaz. Mevcut dağıtımlar, geçmişleri ilk açıldığında veya yapılandırmaları ilk kez güncellendiğinde ilk anlık görüntüyü alır; önceki yapılandırmalar kurtarılamaz.
+TokenFlash, bir model dağıtımı oluşturduğunuzda veya YAML'den içe aktarılan güncellemeler de dahil olmak üzere dağıtım ayarlarını değiştirdiğinizde bir yapılandırma revizyonunu kaydeder. Aynı yapılandırmayı kaydetmek, zamanlanmış ölçeklendirmeyi duraklatmak veya devam ettirmek, örnekleri yeniden başlatmak ve zamanlanmış ölçeklendirme gibi otomatik değişiklikler revizyon oluşturmaz. Mevcut dağıtımlar, geçmişleri ilk açıldığında veya yapılandırmaları ilk kez güncellendiğinde ilk anlık görüntüyü alır; önceki yapılandırmalar kurtarılamaz.
 
 1. Model dağıtım listesinde dağıtımı bulun.
 2. `Operations` menüsünü açın ve `Revision history`'i seçin.
@@ -280,7 +283,7 @@ Geçmiş, dağıtımın düzenlenmesiyle aynı organizasyona ve erişim kısıtl
 
 !!! note
 
-    Bir model örneği silindikten sonra GPUStack, gerekirse dağıtımın beklenen kopyalarını karşılamak için yeni bir örneği yeniden oluşturacaktır.
+    Bir model örneği silindikten sonra TokenFlash, gerekirse dağıtımın beklenen kopyalarını karşılamak için yeni bir örneği yeniden oluşturacaktır.
 
 ## Model Örnek Günlüklerini Görüntüle { #view-model-instance-logs }
 
@@ -291,11 +294,11 @@ Geçmiş, dağıtımın düzenlenmesiyle aynı organizasyona ve erişim kısıtl
 
 ## Performansla İlgili Yapılandırma { #performance-related-configuration }
 
-GPUStack, model çıkarım performansını optimize etmek için aşağıdaki yapılandırma seçeneklerini sunar.
+TokenFlash, model çıkarım performansını optimize etmek için aşağıdaki yapılandırma seçeneklerini sunar.
 
 ### Genişletilmiş KV Önbelleği { #extended-kv-cache }
 
-KV önbelleğini CPU belleğine veya uzak depolama birimine boşaltmak için genişletilmiş KV önbelleğini etkinleştirebilirsiniz. Bu özellik, özellikle uzun içerik uzunlukları gerektiren sınırlı GPU belleğine sahip kurulumlar için kullanışlıdır. Temel olarak GPUStack, vLLM'nin yerel CPU boşaltması, HiCache veya [LMCache](https://github.com/LMCache/LMCache) gibi paylaşılan bir önbellek hizmeti dahil seçilen arka uç ve çerçevenin desteklediği KV önbellek boşaltma işlemini yapılandırır.
+KV önbelleğini CPU belleğine veya uzak depolama birimine boşaltmak için genişletilmiş KV önbelleğini etkinleştirebilirsiniz. Bu özellik, özellikle uzun içerik uzunlukları gerektiren sınırlı GPU belleğine sahip kurulumlar için kullanışlıdır. Temel olarak TokenFlash, vLLM'nin yerel CPU boşaltması, HiCache veya [LMCache](https://github.com/LMCache/LMCache) gibi paylaşılan bir önbellek hizmeti dahil seçilen arka uç ve çerçevenin desteklediği KV önbellek boşaltma işlemini yapılandırır.
 
 Mevcut seçenekler:
 
@@ -322,7 +325,7 @@ vLLM'nin yerleşik CPU aktarımını (CUDA/ROCm üzerinde vLLM v0.33.0 veya üze
 
 #### Otomatik { #auto }
 
-GPUStack, mevcut kaynak kullanılabilirliğine göre model örneklerini otomatik olarak uygun GPU'lara/Çalışanlara planlar.
+TokenFlash, mevcut kaynak kullanılabilirliğine göre model örneklerini otomatik olarak uygun GPU'lara/Çalışanlara planlar.
 
 - **Yerleşim Stratejisi**
 
@@ -354,11 +357,11 @@ Manuel: Açılır menüden her kopyanın kullanması gereken GPU sayısını se�
 
 ## Gelişmiş Yapılandırma { #advanced-configuration }
 
-GPUStack, model dağıtımı için özel yapılandırmaları destekler.
+TokenFlash, model dağıtımı için özel yapılandırmaları destekler.
 
 ### Model Kategorisi { #model-category }
 
-Model kategorisi, modelleri düzenlemenize ve filtrelemenize yardımcı olur. Varsayılan olarak GPUStack, modelin meta verilerine göre model kategorisini otomatik olarak algılar. Kategoriyi açılır listeden seçerek de özelleştirebilirsiniz.
+Model kategorisi, modelleri düzenlemenize ve filtrelemenize yardımcı olur. Varsayılan olarak TokenFlash, modelin meta verilerine göre model kategorisini otomatik olarak algılar. Kategoriyi açılır listeden seçerek de özelleştirebilirsiniz.
 
 ### Arka Uç Parametreleri { #backend-parameters }
 
@@ -384,7 +387,7 @@ Modeli çalıştırırken kullanılan ortam değişkenleri. Bu değişkenler ba�
 
 ### LoRA Adaptörleri { #lora-adapters }
 
-LoRA (Düşük Sıralı Uyarlama), tüm ağırlıkları yeniden eğitmek yerine küçük bağdaştırıcı dosyaları yükleyerek temel modeli belirli bir alana uyarlayan, parametre açısından verimli bir ince ayar yöntemidir. GPUStack, birden fazla LoRA bağdaştırıcısını tek bir konuşlandırılmış temel LLM'ye bağlamanıza olanak tanır ve bağdaştırıcı başına otomatik olarak bir Model Rota oluşturur.
+LoRA (Düşük Sıralı Uyarlama), tüm ağırlıkları yeniden eğitmek yerine küçük bağdaştırıcı dosyaları yükleyerek temel modeli belirli bir alana uyarlayan, parametre açısından verimli bir ince ayar yöntemidir. TokenFlash, birden fazla LoRA bağdaştırıcısını tek bir konuşlandırılmış temel LLM'ye bağlamanıza olanak tanır ve bağdaştırıcı başına otomatik olarak bir Model Rota oluşturur.
 
 !!! note
 
@@ -395,7 +398,7 @@ Dağıtım formundaki `Advanced` bölümünü genişletin, `LoRA Adapters`'i bul
 - Açılır menüden bir adaptör seçin. Liste aramayı destekler. Bağdaştırıcınız gösterilmiyorsa, önce `Hugging Face` veya `ModelScope`'de modelin gerçekten bir model sağladığını doğrulayın, ardından seçmek için depo kimliğini arama kutusuna yapıştırın.
 - `LoRA name`: Çıplak adaptör adını girin, örneğin `alpaca`.
 
-Dağıtımdan sonra GPUStack, her LoRA bağdaştırıcısı için otomatik olarak `<base-model-name>:<adapter-name>` adlı bir Model Rota oluşturur. Bağdaştırıcıları değiştirmek için OpenAI uyumlu API'nin `model` alanını ilgili rota adına ayarlayın. Tüm bağdaştırıcılar aynı GPU örneğini paylaşır. GPUStack, `--enable-lora` gibi arka uç başlangıç argümanlarını otomatik olarak enjekte eder, dolayısıyla bunları genellikle `Backend Parameters` altında tekrarlamanıza gerek kalmaz.
+Dağıtımdan sonra TokenFlash, her LoRA bağdaştırıcısı için otomatik olarak `<base-model-name>:<adapter-name>` adlı bir Model Rota oluşturur. Bağdaştırıcıları değiştirmek için OpenAI uyumlu API'nin `model` alanını ilgili rota adına ayarlayın. Tüm bağdaştırıcılar aynı GPU örneğini paylaşır. TokenFlash, `--enable-lora` gibi arka uç başlangıç argümanlarını otomatik olarak enjekte eder, dolayısıyla bunları genellikle `Backend Parameters` altında tekrarlamanıza gerek kalmaz.
 
 !!! note
 
@@ -409,7 +412,7 @@ Dağıtımdan sonra GPUStack, her LoRA bağdaştırıcısı için otomatik olara
 
     Yalnızca özel arka uçlar için kullanılabilir.
 
-CPU boşaltma etkinleştirildiğinde, GPU kaynakları yetersizse GPUStack CPU belleğini tahsis edecektir. Çıkarım arka ucunu hibrit CPU+GPU veya tam CPU çıkarımını kullanacak şekilde doğru şekilde yapılandırmanız gerekir.
+CPU boşaltma etkinleştirildiğinde, GPU kaynakları yetersizse TokenFlash CPU belleğini tahsis edecektir. Çıkarım arka ucunu hibrit CPU+GPU veya tam CPU çıkarımını kullanacak şekilde doğru şekilde yapılandırmanız gerekir.
 
 ### Çalışanlar Genelinde Dağıtılmış Çıkarıma İzin Ver { #allow-distributed-inference-across-workers }
 
@@ -421,24 +424,24 @@ Birden fazla çalışan arasında dağıtılmış çıkarımı etkinleştirin. B
 
 ### Hata Durumunda Otomatik Yeniden Başlatma { #auto-restart-on-error }
 
-Bir hatayla karşılaşırsa model örneğinin otomatik olarak yeniden başlatılmasını etkinleştirin. Bu özellik, model örneğinin yüksek düzeyde kullanılabilirliğini ve güvenilirliğini sağlar. Bir hata oluşursa GPUStack, üstel bir geri çekilme stratejisi kullanarak model örneğini otomatik olarak yeniden başlatmayı deneyecektir. Yeniden başlatma girişimleri arasındaki gecikme, maksimum 5 dakikalık aralığa kadar katlanarak artar. Bu yaklaşım, kalıcı hatalar durumunda sistemin sık sık yeniden başlatılarak bunaltılmasını önler.
+Bir hatayla karşılaşırsa model örneğinin otomatik olarak yeniden başlatılmasını etkinleştirin. Bu özellik, model örneğinin yüksek düzeyde kullanılabilirliğini ve güvenilirliğini sağlar. Bir hata oluşursa TokenFlash, üstel bir geri çekilme stratejisi kullanarak model örneğini otomatik olarak yeniden başlatmayı deneyecektir. Yeniden başlatma girişimleri arasındaki gecikme, maksimum 5 dakikalık aralığa kadar katlanarak artar. Bu yaklaşım, kalıcı hatalar durumunda sistemin sık sık yeniden başlatılarak bunaltılmasını önler.
 
 ### Genel Proxy'yi Etkinleştir { #enable-generic-proxy }
 
-OpenAI uyumlu API'lerle entegrasyon yaygın bir uygulama olsa da, kullanıcıların kullanım durumları için farklı gereksinimleri olabilir. GPUStack, OpenAI uyumlu olanlar dışındaki tüm çıkarım API'lerini destekler ve onu AI uygulama geliştirme için daha esnek hale getirir.
+OpenAI uyumlu API'lerle entegrasyon yaygın bir uygulama olsa da, kullanıcıların kullanım durumları için farklı gereksinimleri olabilir. TokenFlash, OpenAI uyumlu olanlar dışındaki tüm çıkarım API'lerini destekler ve onu AI uygulama geliştirme için daha esnek hale getirir.
 
-GPUStack, Genel Proxy etkinleştirildiğinde hedef modele yönelik iki yol sunar. **yol tabanlı form** önerilir; **başlık tabanlı form** geriye dönük uyumluluk nedeniyle tutuldu ve kullanımdan kaldırıldı.
+TokenFlash, Genel Proxy etkinleştirildiğinde hedef modele yönelik iki yol sunar. **yol tabanlı form** önerilir; **başlık tabanlı form** geriye dönük uyumluluk nedeniyle tutuldu ve kullanımdan kaldırıldı.
 
 #### Yol tabanlı form (önerilir) { #path-based-form-recommended }
 
-Sayısal model rota kimliğini proxy önekine ekleyin — `/model/proxy/<model_route_id>/<upstream-path>` — ve GPUStack isteği o rotanın hedeflerine gönderir. Ekstra başlığa gerek yoktur.
+Sayısal model rota kimliğini proxy önekine ekleyin — `/model/proxy/<model_route_id>/<upstream-path>` — ve TokenFlash isteği o rotanın hedeflerine gönderir. Ekstra başlığa gerek yoktur.
 
 ```bash
 # Assume the model route id is 42.
 curl http://<server-url>/model/proxy/42/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <GPUSTACK_API_KEY>" \
+  -H "Authorization: Bearer <TOKENFLASH_API_KEY>" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
@@ -456,23 +459,23 @@ Model rota kimliği, yeniden adlandırmalarda sabittir ve model detay sayfasınd
 #### Başlık tabanlı form (kullanımdan kaldırıldı) { #header-based-form-deprecated }
 
 !!! warning "Kullanımdan kaldırıldı"
-    `/model/proxy` + `X-GPUStack-Model` formu geriye dönük uyumluluk amacıyla tutulmaktadır ve gelecekteki bir sürümde kaldırılacaktır. Yukarıdaki yol tabanlı forma geçin.
+    `/model/proxy` + `X-TokenFlash-Model` formu geriye dönük uyumluluk amacıyla tutulmaktadır ve gelecekteki bir sürümde kaldırılacaktır. Yukarıdaki yol tabanlı forma geçin.
 
 ```bash
 curl http://<server-url>/model/proxy/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <GPUSTACK_API_KEY>" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "Authorization: Bearer <TOKENFLASH_API_KEY>" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
-Yönlendirmeden önce `/model/proxy` yol öneki çıkarılır. Ağ geçidinin hedef modeli çözebilmesi için JSON gövdesinde `X-GPUStack-Model` başlığını veya `model` özelliğini sağlamanız gerekir. Yukarı akış çıkarım sunucusunda istek şöyle görünür:
+Yönlendirmeden önce `/model/proxy` yol öneki çıkarılır. Ağ geçidinin hedef modeli çözebilmesi için JSON gövdesinde `X-TokenFlash-Model` başlığını veya `model` özelliğini sağlamanız gerekir. Yukarı akış çıkarım sunucusunda istek şöyle görünür:
 
 ```bash
 curl http://<inference-server-url>/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```

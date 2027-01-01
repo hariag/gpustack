@@ -1,4 +1,4 @@
-"""Render assertions for charts/gpustack-chart.
+"""Render assertions for charts/tokenflash-chart.
 
 `helm lint` only checks that a chart renders; it says nothing about *what* it
 renders. These tests pin the parts that are easy to break silently: which
@@ -22,8 +22,8 @@ from functools import lru_cache
 import pytest
 import yaml
 
-from gpustack import __operator_version__
-from gpustack.gateway.client.networking_istio_io_v1alpha3_api import (
+from tokenflash import __operator_version__
+from tokenflash.gateway.client.networking_istio_io_v1alpha3_api import (
     get_ingress_tracing_envoyfilter,
 )
 
@@ -32,10 +32,10 @@ SAFE_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 pytestmark = pytest.mark.skipif(HELM is None, reason="helm is not installed")
 
-CHART = "charts/gpustack-chart"
+CHART = "charts/tokenflash-chart"
 CHART_DIR = pathlib.Path(CHART)
 
-# The gpustack-operator chart accepts `global.hub` as an alias for its own
+# The tokenflash-operator chart accepts `global.hub` as an alias for its own
 # `global.imageRegistry` from this version on. Below it, one registry value
 # cannot cover the whole release; at or above it, it must. Deriving the
 # expectation from the pin rather than from a hand-managed marker means bumping
@@ -54,7 +54,7 @@ OPERATOR_NODE_SELECTOR_SINCE = (0, 8, 7)
 def pinned_operator_version() -> tuple[int, ...]:
     chart = yaml.safe_load((CHART_DIR / "Chart.yaml").read_text())
     for dependency in chart.get("dependencies") or []:
-        if dependency.get("name") == "gpustack-operator":
+        if dependency.get("name") == "tokenflash-operator":
             core = dependency["version"].split("-")[0].split("+")[0]
             return tuple(int(part) for part in core.split("."))
     # Absent dependency: treated as "before the alias". Its presence is asserted
@@ -105,7 +105,7 @@ def chart_dependencies(tmp_path_factory):
         yield
 
 
-# Every render has to name the gpustack image: `image.tag` is deliberately
+# Every render has to name the tokenflash image: `image.tag` is deliberately
 # required so a checkout cannot silently pair these templates with the last
 # released image. Any value works here — nothing is pulled.
 BASE = ["--set", "image.tag=test"]
@@ -121,7 +121,7 @@ WORKER_ONLY = [
 # address and no server to mint a token.
 SERVER_AND_TOKEN = [
     "--set",
-    "worker.serverURL=http://gpustack:30080",
+    "worker.serverURL=http://tokenflash:30080",
     "--set",
     "registrationToken=from-server",
 ]
@@ -141,7 +141,7 @@ def render_cache():
 @lru_cache(maxsize=None)
 def _render(*args: str) -> list[dict]:
     result = subprocess.run(
-        [HELM, "template", "gpustack", CHART, *BASE, *args],
+        [HELM, "template", "tokenflash", CHART, *BASE, *args],
         capture_output=True,
         text=True,
         timeout=300,
@@ -154,7 +154,7 @@ def _render(*args: str) -> list[dict]:
 def render_error(*args: str) -> str:
     """Stderr of a render expected to be refused."""
     result = subprocess.run(
-        [HELM, "template", "gpustack", CHART, *BASE, *args],
+        [HELM, "template", "tokenflash", CHART, *BASE, *args],
         capture_output=True,
         text=True,
         timeout=300,
@@ -185,7 +185,7 @@ def test_observability_endpoints_reach_server_and_workers(logs, trace_mode):
     log_endpoint = "https://logs.test:4318/v1/logs"
     external_endpoint = "collector.monitoring.svc:4317"
     trace_endpoint = {
-        "builtin": "gpustack-tempo.inference.svc.tenant.test:4317",
+        "builtin": "tokenflash-tempo.inference.svc.tenant.test:4317",
         "external": external_endpoint,
         "disabled": None,
     }[trace_mode]
@@ -204,53 +204,55 @@ def test_observability_endpoints_reach_server_and_workers(logs, trace_mode):
         f"tracing.queryURL={'https://tempo.example' if trace_mode != 'builtin' else ''}",
     )
     for kind, name in (
-        ("StatefulSet", "gpustack-server"),
-        ("DaemonSet", "gpustack-worker"),
-        ("DaemonSet", "gpustack-worker-nvidia"),
-        ("DaemonSet", "gpustack-worker-amd"),
+        ("StatefulSet", "tokenflash-server"),
+        ("DaemonSet", "tokenflash-worker"),
+        ("DaemonSet", "tokenflash-worker-nvidia"),
+        ("DaemonSet", "tokenflash-worker-amd"),
     ):
         env = container_env(docs, kind, name)
-        assert env.get("GPUSTACK_LOG_OTLP_ENDPOINT") == (log_endpoint if logs else None)
-        assert env.get("GPUSTACK_TRACE_OTLP_ENDPOINT") == (
+        assert env.get("TOKENFLASH_LOG_OTLP_ENDPOINT") == (
+            log_endpoint if logs else None
+        )
+        assert env.get("TOKENFLASH_TRACE_OTLP_ENDPOINT") == (
             None if trace_mode == "builtin" and kind == "DaemonSet" else trace_endpoint
         )
-        assert env.get("GPUSTACK_DISABLE_TRACING") == (
+        assert env.get("TOKENFLASH_DISABLE_TRACING") == (
             "true" if trace_mode == "disabled" else None
         )
         if kind == "DaemonSet":
-            assert env.get("GPUSTACK_WORKER_TRACE_INGEST_PORT") == (
+            assert env.get("TOKENFLASH_WORKER_TRACE_INGEST_PORT") == (
                 "30082" if trace_mode == "builtin" else None
             )
     _check_trace_ingest_routes(docs, 30082 if trace_mode == "builtin" else None)
-    server = container_env(docs, "StatefulSet", "gpustack-server")
-    assert "gpustack-alloy" not in names(docs, "Service")
-    assert "gpustack-managed-alloy" not in names(docs, "ConfigMap")
+    server = container_env(docs, "StatefulSet", "tokenflash-server")
+    assert "tokenflash-alloy" not in names(docs, "Service")
+    assert "tokenflash-managed-alloy" not in names(docs, "ConfigMap")
     assert (
-        server.get("GPUSTACK_TRACE_QUERY_URL")
+        server.get("TOKENFLASH_TRACE_QUERY_URL")
         == {
-            "builtin": "https://gpustack-tempo.inference.svc.tenant.test:3200",
+            "builtin": "https://tokenflash-tempo.inference.svc.tenant.test:3200",
             "external": "https://tempo.example",
             "disabled": None,
         }[trace_mode]
     )
-    assert server.get("GPUSTACK_TRACE_QUERY_TLS_DIR") == (
-        "/etc/gpustack/tempo-query-tls" if trace_mode == "builtin" else None
+    assert server.get("TOKENFLASH_TRACE_QUERY_TLS_DIR") == (
+        "/etc/tokenflash/tempo-query-tls" if trace_mode == "builtin" else None
     )
     for kind in ("Deployment", "Service", "ConfigMap"):
-        assert ("gpustack-tempo" in names(docs, kind)) is (trace_mode == "builtin")
-    assert ("gpustack-tempo-query-tls" in names(docs, "Secret")) is (
+        assert ("tokenflash-tempo" in names(docs, kind)) is (trace_mode == "builtin")
+    assert ("tokenflash-tempo-query-tls" in names(docs, "Secret")) is (
         trace_mode == "builtin"
     )
     for kind in ("Deployment", "ConfigMap"):
-        assert ("gpustack-alloy" in names(docs, kind)) is logs
-    assert "gpustack-higress-log-collector" not in names(docs, "DaemonSet")
-    assert "gpustack-otel-tracing" in names(docs, "EnvoyFilter")
+        assert ("tokenflash-alloy" in names(docs, kind)) is logs
+    assert "tokenflash-higress-log-collector" not in names(docs, "DaemonSet")
+    assert "tokenflash-otel-tracing" in names(docs, "EnvoyFilter")
     if trace_mode == "disabled" and not logs:
         tracing_ef = next(
             doc
             for doc in docs
             if doc["kind"] == "EnvoyFilter"
-            and doc["metadata"]["name"] == "gpustack-otel-tracing"
+            and doc["metadata"]["name"] == "tokenflash-otel-tracing"
         )
         patches = tracing_ef["spec"]["configPatches"]
         assert [p["applyTo"] for p in patches] == [
@@ -267,7 +269,7 @@ def _check_trace_ingest_routes(docs, port):
     ingress = next(
         d
         for d in docs
-        if d["kind"] == "Ingress" and d["metadata"]["name"] == "gpustack"
+        if d["kind"] == "Ingress" and d["metadata"]["name"] == "tokenflash"
     )
     paths = ingress["spec"]["rules"][0]["http"]["paths"]
     assert paths[-1]["path"] == "/"
@@ -275,8 +277,8 @@ def _check_trace_ingest_routes(docs, port):
         (p["backend"]["service"]["name"], p["backend"]["service"]["port"]["number"])
         for p in paths
         if p["path"] == "/v2/traces/otlp" and p["pathType"] == "Exact"
-    ] == [("gpustack-server-cluster-ip", value) for value in expected]
-    for name in ("gpustack-server", "gpustack-server-cluster-ip"):
+    ] == [("tokenflash-server-cluster-ip", value) for value in expected]
+    for name in ("tokenflash-server", "tokenflash-server-cluster-ip"):
         service = next(
             d for d in docs if d["kind"] == "Service" and d["metadata"]["name"] == name
         )
@@ -295,12 +297,12 @@ def test_trace_receiver_override_preserves_an_explicit_worker_server_url():
         "--set",
         "worker.enabled=true,worker.serverURL=https://control.example",
         "--set-string",
-        "server.environmentConfig.GPUSTACK_TRACE_INGEST_PORT=31337",
+        "server.environmentConfig.TOKENFLASH_TRACE_INGEST_PORT=31337",
     )
     _check_trace_ingest_routes(docs, 31337)
-    worker = container_env(docs, "DaemonSet", "gpustack-worker")
-    assert worker["GPUSTACK_SERVER_URL"] == "https://control.example"
-    assert "GPUSTACK_WORKER_TRACE_INGEST_PORT" not in worker
+    worker = container_env(docs, "DaemonSet", "tokenflash-worker")
+    assert worker["TOKENFLASH_SERVER_URL"] == "https://control.example"
+    assert "TOKENFLASH_WORKER_TRACE_INGEST_PORT" not in worker
 
 
 def _chart_resource(docs, kind, name):
@@ -318,24 +320,24 @@ def test_managed_alloy_uses_only_selected_signals(traces, logs, tmp_path):
         "worker.enabled=true,clusterDomain=tenant.test,server.replicas=2,"
         f"tracing.managedExport={str(traces).lower()},logging.managedExport={str(logs).lower()}",
     )
-    server = _chart_resource(docs, "StatefulSet", "gpustack-server")["spec"]
+    server = _chart_resource(docs, "StatefulSet", "tokenflash-server")["spec"]
     pod = server["template"]["spec"]
     main, sidecar = pod["containers"]
-    env = container_env(docs, "StatefulSet", "gpustack-server")
+    env = container_env(docs, "StatefulSet", "tokenflash-server")
     assert server["replicas"] == 2
-    assert ("GPUSTACK_MANAGED_TRACE_EXPORT" in env) is traces
-    assert ("GPUSTACK_MANAGED_LOG_EXPORT" in env) is logs
-    assert "GPUSTACK_LOG_OTLP_ENDPOINT" not in env
-    worker = _chart_resource(docs, "DaemonSet", "gpustack-worker")["spec"]["template"]
-    worker_env = container_env(docs, "DaemonSet", "gpustack-worker")
-    assert ("GPUSTACK_MANAGED_LOG_EXPORT" in worker_env) is logs
-    assert ("GPUSTACK_LOG_POD_RELEASE" in worker_env) is logs
-    assert ("gpustack.ai/log-release" in worker["metadata"]["labels"]) is logs
+    assert ("TOKENFLASH_MANAGED_TRACE_EXPORT" in env) is traces
+    assert ("TOKENFLASH_MANAGED_LOG_EXPORT" in env) is logs
+    assert "TOKENFLASH_LOG_OTLP_ENDPOINT" not in env
+    worker = _chart_resource(docs, "DaemonSet", "tokenflash-worker")["spec"]["template"]
+    worker_env = container_env(docs, "DaemonSet", "tokenflash-worker")
+    assert ("TOKENFLASH_MANAGED_LOG_EXPORT" in worker_env) is logs
+    assert ("TOKENFLASH_LOG_POD_RELEASE" in worker_env) is logs
+    assert ("tokenflash.ai/log-release" in worker["metadata"]["labels"]) is logs
     for private in (
-        "GPUSTACK_MANAGED_TRACE_EXPORT",
-        "GPUSTACK_LOG_OTLP",
-        "GPUSTACK_TRACE_OTLP",
-        "GPUSTACK_SYSTEM_SETTINGS_KEY",
+        "TOKENFLASH_MANAGED_TRACE_EXPORT",
+        "TOKENFLASH_LOG_OTLP",
+        "TOKENFLASH_TRACE_OTLP",
+        "TOKENFLASH_SYSTEM_SETTINGS_KEY",
         "managed-token",
         "alloy-tls",
         "alloy-logs-tls",
@@ -344,12 +346,12 @@ def test_managed_alloy_uses_only_selected_signals(traces, logs, tmp_path):
     _check_managed_token(pod, main, sidecar, tmp_path)
     volumes = {v["name"]: v for v in pod["volumes"]}
 
-    host = "gpustack-alloy.inference.svc.tenant.test"
-    service = _chart_resource(docs, "Service", "gpustack-alloy")["spec"]
+    host = "tokenflash-alloy.inference.svc.tenant.test"
+    service = _chart_resource(docs, "Service", "tokenflash-alloy")["spec"]
     assert service["selector"] == server["selector"]["matchLabels"]
     ports = {p["port"] for p in service["ports"]}
     assert ports == (({4317, 4318} if traces else set()) | ({4319} if logs else set()))
-    config = _chart_resource(docs, "ConfigMap", "gpustack-managed-alloy")["data"][
+    config = _chart_resource(docs, "ConfigMap", "tokenflash-managed-alloy")["data"][
         "managed.alloy"
     ]
     assert config.count("client_ca_file") == len(ports)
@@ -362,35 +364,35 @@ def test_managed_alloy_uses_only_selected_signals(traces, logs, tmp_path):
     assert ('otelcol.receiver.otlp "traces"' in config) is traces
     assert ('otelcol.receiver.otlp "logs"' in config) is logs
     assert (
-        env["GPUSTACK_TRACE_QUERY_URL"]
-        == "https://gpustack-tempo.inference.svc.tenant.test:3200"
+        env["TOKENFLASH_TRACE_QUERY_URL"]
+        == "https://tokenflash-tempo.inference.svc.tenant.test:3200"
     )
-    assert env["GPUSTACK_TRACE_QUERY_TLS_DIR"] == "/etc/gpustack/tempo-query-tls"
+    assert env["TOKENFLASH_TRACE_QUERY_TLS_DIR"] == "/etc/tokenflash/tempo-query-tls"
     if traces:
-        assert env["GPUSTACK_TRACE_OTLP_ENDPOINT"] == f"{host}:4317"
-        assert env["GPUSTACK_TRACE_INGEST_URL"] == f"https://{host}:4318/v1/traces"
-        assert env["GPUSTACK_TRACE_OTLP_TLS_DIR"] == "/etc/gpustack/alloy-tls"
+        assert env["TOKENFLASH_TRACE_OTLP_ENDPOINT"] == f"{host}:4317"
+        assert env["TOKENFLASH_TRACE_INGEST_URL"] == f"https://{host}:4318/v1/traces"
+        assert env["TOKENFLASH_TRACE_OTLP_TLS_DIR"] == "/etc/tokenflash/alloy-tls"
         assert (
-            'endpoint = "https://gpustack-tempo.inference.svc.tenant.test:4318"'
+            'endpoint = "https://tokenflash-tempo.inference.svc.tenant.test:4318"'
             in config
         )
         assert (
             "otelcol.exporter.otlphttp.tempo.input, otelcol.exporter.otlphttp.bridge.input"
             in config
         )
-        envoy = _chart_resource(docs, "EnvoyFilter", "gpustack-otel-tracing")
+        envoy = _chart_resource(docs, "EnvoyFilter", "tokenflash-otel-tracing")
         cluster = envoy["spec"]["configPatches"][0]["patch"]["value"]
         tls = cluster["transport_socket"]["typed_config"]
         assert tls["sni"] == host
-        assert "kubernetes://gpustack-alloy-tls-cacert" in str(tls)
-        assert "gpustack-tempo-query-tls" not in str(tls)
+        assert "kubernetes://tokenflash-alloy-tls-cacert" in str(tls)
+        assert "tokenflash-tempo-query-tls" not in str(tls)
         assert {i["key"] for i in volumes["alloy-tls"]["secret"]["items"]} == {
             "ca.crt",
             "client.crt",
             "client.key",
         }
-    assert ("gpustack-alloy" in names(docs, "Role")) is logs
-    assert ("gpustack-alloy" in names(docs, "Deployment")) is logs
+    assert ("tokenflash-alloy" in names(docs, "Role")) is logs
+    assert ("tokenflash-alloy" in names(docs, "Deployment")) is logs
     if logs:
         _check_managed_log_reader(docs, host)
 
@@ -413,7 +415,9 @@ def _check_managed_token(pod, main, sidecar, tmp_path):
     )
     # The actual init script must write one private, newline-free token per Pod.
     target = tmp_path / "managed-token"
-    script = init["args"][0].replace("/run/gpustack/logging/managed-token", str(target))
+    script = init["args"][0].replace(
+        "/run/tokenflash/logging/managed-token", str(target)
+    )
     result = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, check=True
     )
@@ -426,19 +430,19 @@ def _check_managed_token(pod, main, sidecar, tmp_path):
 
 
 def _check_managed_log_reader(docs, host):
-    reader = _chart_resource(docs, "Deployment", "gpustack-alloy")["spec"]
+    reader = _chart_resource(docs, "Deployment", "tokenflash-alloy")["spec"]
     assert reader["replicas"] == 1 and reader["strategy"]["type"] == "Recreate"
     assert "managed-token" not in str(reader)
-    assert "gpustack-alloy-logs-tls" in str(reader)
-    assert "gpustack-alloy-tls" not in str(reader)
-    log_env = container_env(docs, "Deployment", "gpustack-alloy")
-    assert log_env["GPUSTACK_LOG_OTLP_ENDPOINT"] == f"https://{host}:4319/v1/logs"
-    assert log_env["GPUSTACK_MANAGED_LOG_EXPORT"] == "true"
-    assert "GPUSTACK_LOG_HIGRESS_SELECTOR" in log_env
-    assert "GPUSTACK_LOG_OTLP_AUTHORIZATION" not in log_env
-    pipeline = _chart_resource(docs, "ConfigMap", "gpustack-alloy")["data"]
+    assert "tokenflash-alloy-logs-tls" in str(reader)
+    assert "tokenflash-alloy-tls" not in str(reader)
+    log_env = container_env(docs, "Deployment", "tokenflash-alloy")
+    assert log_env["TOKENFLASH_LOG_OTLP_ENDPOINT"] == f"https://{host}:4319/v1/logs"
+    assert log_env["TOKENFLASH_MANAGED_LOG_EXPORT"] == "true"
+    assert "TOKENFLASH_LOG_HIGRESS_SELECTOR" in log_env
+    assert "TOKENFLASH_LOG_OTLP_AUTHORIZATION" not in log_env
+    pipeline = _chart_resource(docs, "ConfigMap", "tokenflash-alloy")["data"]
     assert (
-        'managed = sys.env("GPUSTACK_MANAGED_LOG_EXPORT") == "true"'
+        'managed = sys.env("TOKENFLASH_MANAGED_LOG_EXPORT") == "true"'
         in pipeline["kubernetes.alloy"]
     )
     common = pipeline["common.alloy"]
@@ -460,17 +464,17 @@ def test_managed_alloy_separate_tls_identity_and_reuse(tmp_path, monkeypatch):
         "tracing.managedExport=true,logging.managedExport=true,tracing.tempo.queryTLSSecretName=old-tempo",
     )
     docs = render(*args)
-    server = _chart_resource(docs, "StatefulSet", "gpustack-server")
+    server = _chart_resource(docs, "StatefulSet", "tokenflash-server")
     assert "old-tempo" in str(server)
-    trace = _chart_resource(docs, "Secret", "gpustack-alloy-tls")
-    logs = _chart_resource(docs, "Secret", "gpustack-alloy-logs-tls")
+    trace = _chart_resource(docs, "Secret", "tokenflash-alloy-tls")
+    logs = _chart_resource(docs, "Secret", "tokenflash-alloy-logs-tls")
     assert logs["data"]["ca.crt"] != trace["data"]["ca.crt"]
     for secret in trace, logs:
         data = secret["data"]
         cert = x509.load_pem_x509_certificate(b64decode(data["server.crt"]))
         san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
         assert san.value.get_values_for_type(x509.DNSName) == [
-            "gpustack-alloy.inference.svc.cluster.local"
+            "tokenflash-alloy.inference.svc.cluster.local"
         ]
     assert trace["data"]["tls.crt"] == trace["data"]["client.crt"]
     assert trace["data"]["tls.key"] == trace["data"]["client.key"]
@@ -502,8 +506,8 @@ def test_managed_alloy_separate_tls_identity_and_reuse(tmp_path, monkeypatch):
         ("", None, "false"),
         (",debug=true", "true", "true"),
         (",debug=false", "false", "false"),
-        (",server.environmentConfig.GPUSTACK_DEBUG=true", "true", "false"),
-        (",worker.environmentConfig.GPUSTACK_DEBUG=true", None, "true"),
+        (",server.environmentConfig.TOKENFLASH_DEBUG=true", "true", "false"),
+        (",worker.environmentConfig.TOKENFLASH_DEBUG=true", None, "true"),
     ],
 )
 def test_debug_is_optional_on_server_and_defaults_off_on_worker(option, server, worker):
@@ -511,10 +515,10 @@ def test_debug_is_optional_on_server_and_defaults_off_on_worker(option, server, 
     server_data = _chart_resource(docs, "ConfigMap", "server-config")["data"]
     worker_data = _chart_resource(docs, "ConfigMap", "worker-config")["data"]
     if server is None:
-        assert "GPUSTACK_DEBUG" not in server_data
+        assert "TOKENFLASH_DEBUG" not in server_data
     else:
-        assert server_data["GPUSTACK_DEBUG"] == server
-    assert worker_data["GPUSTACK_DEBUG"] == worker
+        assert server_data["TOKENFLASH_DEBUG"] == server
+    assert worker_data["TOKENFLASH_DEBUG"] == worker
 
 
 def test_debug_environment_overrides_render_one_key_per_component():
@@ -523,7 +527,7 @@ def test_debug_environment_overrides_render_one_key_per_component():
         [
             HELM,
             "template",
-            "gpustack",
+            "tokenflash",
             CHART,
             *BASE,
             "--show-only",
@@ -532,18 +536,18 @@ def test_debug_environment_overrides_render_one_key_per_component():
             "templates/worker-config.yaml",
             "--set",
             "worker.enabled=true,tracing.enabled=false,debug=true,"
-            "server.environmentConfig.GPUSTACK_DEBUG=false,"
-            "worker.environmentConfig.GPUSTACK_DEBUG=false",
+            "server.environmentConfig.TOKENFLASH_DEBUG=false,"
+            "worker.environmentConfig.TOKENFLASH_DEBUG=false",
         ],
         text=True,
         timeout=300,
     )
-    assert output.count("GPUSTACK_DEBUG:") == 2
-    assert output.count('GPUSTACK_DEBUG: "false"') == 2
+    assert output.count("TOKENFLASH_DEBUG:") == 2
+    assert output.count('TOKENFLASH_DEBUG: "false"') == 2
 
 
 def test_settings_freeze_and_unfreeze_roll_server_pods():
-    key = "GPUSTACK_SYSTEM_SETTINGS_READ_ONLY"
+    key = "TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY"
     checksums = []
     for value in (None, "true", "false"):
         options = "tracing.enabled=false"
@@ -552,7 +556,7 @@ def test_settings_freeze_and_unfreeze_roll_server_pods():
         docs = render("--set", options)
         config = _chart_resource(docs, "ConfigMap", "server-config")
         assert config["data"].get(key) == value
-        server = _chart_resource(docs, "StatefulSet", "gpustack-server")
+        server = _chart_resource(docs, "StatefulSet", "tokenflash-server")
         pod = server["spec"]["template"]
         checksums.append(pod["metadata"]["annotations"]["checksum/server-config"])
 
@@ -563,12 +567,12 @@ def test_settings_registry_and_ingress_url_remain_deployment_inputs():
     docs = render(
         "--set",
         "tracing.enabled=false,global.hub=mirror.example.com,"
-        "server.ingress.hostname=gpustack.example.com",
+        "server.ingress.hostname=tokenflash.example.com",
     )
-    env = container_env(docs, "StatefulSet", "gpustack-server")
-    assert env["GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY"] == "mirror.example.com"
+    env = container_env(docs, "StatefulSet", "tokenflash-server")
+    assert env["TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY"] == "mirror.example.com"
     data = _chart_resource(docs, "ConfigMap", "server-config")["data"]
-    assert data["GPUSTACK_SERVER_EXTERNAL_URL"] == "http://gpustack.example.com"
+    assert data["TOKENFLASH_SERVER_EXTERNAL_URL"] == "http://tokenflash.example.com"
 
 
 def test_settings_key_secret_is_server_only():
@@ -576,19 +580,19 @@ def test_settings_key_secret_is_server_only():
         "--set",
         "worker.enabled=true,server.usageIngest.enabled=true,"
         "server.externalDatabaseURL=postgresql://db/gpu,server.settingsKeySecretName=offline-key,"
-        "logging.managedExport=true,tracing.enabled=false,server.environmentConfig.GPUSTACK_RUN_DIR=/opt/runtime",
+        "logging.managedExport=true,tracing.enabled=false,server.environmentConfig.TOKENFLASH_RUN_DIR=/opt/runtime",
     )
-    server = _chart_resource(docs, "StatefulSet", "gpustack-server")
+    server = _chart_resource(docs, "StatefulSet", "tokenflash-server")
     main, sidecar = server["spec"]["template"]["spec"]["containers"]
-    key = "GPUSTACK_SYSTEM_SETTINGS_KEY"
+    key = "TOKENFLASH_SYSTEM_SETTINGS_KEY"
     assert next(e for e in main["env"] if e["name"] == key) == {
         "name": key,
         "valueFrom": {"secretKeyRef": {"name": "offline-key", "key": key}},
     }
     assert "/opt/runtime/logging/managed-token" in str(main)
     assert "offline-key" not in str(sidecar)
-    assert "gpustack-usage-ingest" in names(docs, "Deployment")
-    assert "gpustack-tempo" not in names(docs, "Deployment")
+    assert "tokenflash-usage-ingest" in names(docs, "Deployment")
+    assert "tokenflash-tempo" not in names(docs, "Deployment")
     for doc in docs:
         if doc is not server:
             assert "offline-key" not in str(doc) and key not in str(doc)
@@ -598,7 +602,7 @@ def test_settings_key_secret_is_server_only():
 def test_settings_key_cannot_be_written_to_a_configmap(field):
     error = render_error(
         "--set-string",
-        f"{field}.environmentConfig.GPUSTACK_SYSTEM_SETTINGS_KEY=never-print-this",
+        f"{field}.environmentConfig.TOKENFLASH_SYSTEM_SETTINGS_KEY=never-print-this",
     )
     assert "server.settingsKeySecretName" in error and "never-print-this" not in error
 
@@ -621,7 +625,7 @@ def test_settings_key_cannot_be_written_to_a_configmap(field):
         ("logging.managedExport=true,logging.redactPatterns={a*}", "must not match"),
         ("tracing.managedExport=true,tracing.enabled=false", "built-in Tempo"),
         (
-            "server.environmentConfig.GPUSTACK_MANAGED_LOG_EXPORT=true",
+            "server.environmentConfig.TOKENFLASH_MANAGED_LOG_EXPORT=true",
             "environmentConfig",
         ),
         ("tracing.managedExport=true,tracing.endpoint=external:4317", "built-in Tempo"),
@@ -634,7 +638,7 @@ def test_settings_key_cannot_be_written_to_a_configmap(field):
             "enableIstioAPI",
         ),
         (
-            "tracing.managedExport=true,server.environmentConfig.GPUSTACK_TRACE_OTLP_ENDPOINT=direct:4317",
+            "tracing.managedExport=true,server.environmentConfig.TOKENFLASH_TRACE_OTLP_ENDPOINT=direct:4317",
             "environmentConfig",
         ),
     ],
@@ -655,15 +659,15 @@ def test_managed_export_needs_server_and_boolean(signal):
 
 def test_managed_and_direct_can_select_different_signals():
     docs = render("--set", "logging.managedExport=true,tracing.endpoint=direct:4317")
-    env = container_env(docs, "StatefulSet", "gpustack-server")
-    assert env["GPUSTACK_TRACE_OTLP_ENDPOINT"] == "direct:4317"
-    assert "gpustack-alloy-tls" not in names(docs, "Secret")
+    env = container_env(docs, "StatefulSet", "tokenflash-server")
+    assert env["TOKENFLASH_TRACE_OTLP_ENDPOINT"] == "direct:4317"
+    assert "tokenflash-alloy-tls" not in names(docs, "Secret")
     docs = render(
         "--set", "tracing.managedExport=true,logging.endpoint=https://direct/v1/logs"
     )
-    env = container_env(docs, "Deployment", "gpustack-alloy")
-    assert env["GPUSTACK_LOG_OTLP_ENDPOINT"] == "https://direct/v1/logs"
-    assert "gpustack-alloy-logs-tls" not in names(docs, "Secret")
+    env = container_env(docs, "Deployment", "tokenflash-alloy")
+    assert env["TOKENFLASH_LOG_OTLP_ENDPOINT"] == "https://direct/v1/logs"
+    assert "tokenflash-alloy-logs-tls" not in names(docs, "Secret")
 
 
 @pytest.mark.parametrize("replicas", [1, 2])
@@ -674,14 +678,16 @@ def test_bundled_tempo_uses_a_dedicated_workload_and_storage(replicas, claim_nam
         "inference",
         "--set",
         f"server.replicas={replicas},tracing.tempo.retention=12h,"
-        "tracing.advertiseEndpoint=trace.example:4317,server.dataVolume.hostPath=/srv/gpustack",
+        "tracing.advertiseEndpoint=trace.example:4317,server.dataVolume.hostPath=/srv/tokenflash",
         "--set-string",
         "server.externalDatabaseURL=postgresql://database.example/db",
         "--set-string",
         f"tracing.tempo.existingClaim={claim_name}",
     )
     tempo = {
-        doc["kind"]: doc for doc in docs if doc["metadata"]["name"] == "gpustack-tempo"
+        doc["kind"]: doc
+        for doc in docs
+        if doc["metadata"]["name"] == "tokenflash-tempo"
     }
     assert set(tempo) == {"Service", "Deployment", "ConfigMap"}
     config = yaml.safe_load(tempo["ConfigMap"]["data"]["config.yaml"])
@@ -689,7 +695,7 @@ def test_bundled_tempo_uses_a_dedicated_workload_and_storage(replicas, claim_nam
     assert config["storage"]["trace"]["wal"]["path"] == "/var/tempo/wal"
     assert config["storage"]["trace"]["local"]["path"] == "/var/tempo/blocks"
     assert config["server"]["http_listen_port"] == 3200
-    tls_dir = "/etc/gpustack/tempo-query-tls"
+    tls_dir = "/etc/tokenflash/tempo-query-tls"
     assert config["server"]["http_tls_config"] == {
         "cert_file": f"{tls_dir}/server.crt",
         "key_file": f"{tls_dir}/server.key",
@@ -707,7 +713,7 @@ def test_bundled_tempo_uses_a_dedicated_workload_and_storage(replicas, claim_nam
     assert (
         service["selector"]
         == template["metadata"]["labels"]
-        == {"app": "gpustack-tempo"}
+        == {"app": "tokenflash-tempo"}
     )
     assert [(p["name"], p["port"], p["targetPort"]) for p in service["ports"]] == [
         ("otlp-http", 4318, "otlp-http"),
@@ -722,7 +728,7 @@ def test_bundled_tempo_uses_a_dedicated_workload_and_storage(replicas, claim_nam
         "fsGroup": 10001,
     }
     (container,) = pod["containers"]
-    assert container["image"] == "docker.io/gpustack/mirrored-tempo:2.10.10"
+    assert container["image"] == "docker.io/tokenflash/mirrored-tempo:2.10.10"
     assert "command" not in container
     assert container["args"] == ["-config.file=/etc/tempo/config.yaml"]
     assert container["readinessProbe"]["httpGet"] == {
@@ -738,7 +744,7 @@ def test_bundled_tempo_uses_a_dedicated_workload_and_storage(replicas, claim_nam
     mounts = {v["name"]: v for v in container["volumeMounts"]}
     volumes = {v["name"]: v for v in pod["volumes"]}
     assert mounts["tempo-config"]["mountPath"] == "/etc/tempo"
-    assert volumes["tempo-config"]["configMap"] == {"name": "gpustack-tempo"}
+    assert volumes["tempo-config"]["configMap"] == {"name": "tokenflash-tempo"}
     assert mounts["tempo-data"]["mountPath"] == "/var/tempo"
     assert volumes["tempo-data"] == {
         "name": "tempo-data",
@@ -760,7 +766,7 @@ def test_bundled_tempo_uses_a_dedicated_workload_and_storage(replicas, claim_nam
         doc
         for doc in docs
         if doc["kind"] == "Secret"
-        and doc["metadata"]["name"] == "gpustack-tempo-query-tls"
+        and doc["metadata"]["name"] == "tokenflash-tempo-query-tls"
     )
     assert tls_secret["metadata"]["namespace"] == "inference"
     assert set(tls_secret["data"]) == {
@@ -775,7 +781,8 @@ def test_bundled_tempo_uses_a_dedicated_workload_and_storage(replicas, claim_nam
     server_workload = next(
         doc
         for doc in docs
-        if doc["kind"] == "StatefulSet" and doc["metadata"]["name"] == "gpustack-server"
+        if doc["kind"] == "StatefulSet"
+        and doc["metadata"]["name"] == "tokenflash-server"
     )
     assert server_workload["spec"]["replicas"] == replicas
     server_pod = server_workload["spec"]["template"]["spec"]
@@ -794,18 +801,18 @@ def test_bundled_tempo_uses_a_dedicated_workload_and_storage(replicas, claim_nam
         "client.crt",
         "client.key",
     }
-    server = container_env(docs, "StatefulSet", "gpustack-server")
-    assert not any(name.startswith("GPUSTACK_BUILTIN_TEMPO_") for name in server)
-    assert server["GPUSTACK_TRACE_ADVERTISE_ENDPOINT"] == "trace.example:4317"
+    server = container_env(docs, "StatefulSet", "tokenflash-server")
+    assert not any(name.startswith("TOKENFLASH_BUILTIN_TEMPO_") for name in server)
+    assert server["TOKENFLASH_TRACE_ADVERTISE_ENDPOINT"] == "trace.example:4317"
     assert (
-        server["GPUSTACK_TRACE_OTLP_ENDPOINT"]
-        == "gpustack-tempo.inference.svc.cluster.local:4317"
+        server["TOKENFLASH_TRACE_OTLP_ENDPOINT"]
+        == "tokenflash-tempo.inference.svc.cluster.local:4317"
     )
     assert (
-        server["GPUSTACK_TRACE_QUERY_URL"]
-        == "https://gpustack-tempo.inference.svc.cluster.local:3200"
+        server["TOKENFLASH_TRACE_QUERY_URL"]
+        == "https://tokenflash-tempo.inference.svc.cluster.local:3200"
     )
-    assert server["GPUSTACK_TRACE_QUERY_TLS_DIR"] == tls_dir
+    assert server["TOKENFLASH_TRACE_QUERY_TLS_DIR"] == tls_dir
 
 
 @pytest.mark.parametrize(
@@ -827,7 +834,7 @@ def test_bundled_tempo_retention_requires_a_positive_go_duration(value, expected
     config = next(
         yaml.safe_load(doc["data"]["config.yaml"])
         for doc in docs
-        if doc["kind"] == "ConfigMap" and doc["metadata"]["name"] == "gpustack-tempo"
+        if doc["kind"] == "ConfigMap" and doc["metadata"]["name"] == "tokenflash-tempo"
     )
     assert config["compactor"]["compaction"]["block_retention"] == expected
 
@@ -836,7 +843,7 @@ def test_bundled_tempo_can_mount_an_existing_query_tls_secret():
     name = "tempo-tls"
     docs = render("--set-string", f"tracing.tempo.queryTLSSecretName={name}")
     assert name not in names(docs, "Secret")
-    assert "gpustack-tempo-query-tls" not in names(docs, "Secret")
+    assert "tokenflash-tempo-query-tls" not in names(docs, "Secret")
     mounts = {
         doc["kind"]: next(
             v["secret"]
@@ -845,7 +852,7 @@ def test_bundled_tempo_can_mount_an_existing_query_tls_secret():
         )
         for doc in docs
         if (doc["kind"], doc["metadata"]["name"])
-        in {("StatefulSet", "gpustack-server"), ("Deployment", "gpustack-tempo")}
+        in {("StatefulSet", "tokenflash-server"), ("Deployment", "tokenflash-tempo")}
     }
     assert {kind: secret["secretName"] for kind, secret in mounts.items()} == {
         "Deployment": name,
@@ -895,7 +902,7 @@ def test_bundled_tempo_reuses_chart_managed_tls_secret(
     )
     if invalid_key:
         assert (
-            "Tempo TLS Secret inference/gpustack-tempo-query-tls "
+            "Tempo TLS Secret inference/tokenflash-tempo-query-tls "
             f"requires a non-empty {invalid_key}" in render_error(*args)
         )
         return
@@ -909,14 +916,14 @@ def test_bundled_tempo_reuses_chart_managed_tls_secret(
 
 def test_external_query_url_does_not_use_the_bundled_tempo_client_credentials():
     docs = render("--set-string", "tracing.queryURL=https://tempo.example")
-    server = container_env(docs, "StatefulSet", "gpustack-server")
-    assert server["GPUSTACK_TRACE_QUERY_URL"] == "https://tempo.example"
-    assert "GPUSTACK_TRACE_QUERY_TLS_DIR" not in server
-    assert "gpustack-tempo-query-tls" in names(docs, "Secret")
+    server = container_env(docs, "StatefulSet", "tokenflash-server")
+    assert server["TOKENFLASH_TRACE_QUERY_URL"] == "https://tempo.example"
+    assert "TOKENFLASH_TRACE_QUERY_TLS_DIR" not in server
+    assert "tokenflash-tempo-query-tls" in names(docs, "Secret")
     tempo = next(
         doc
         for doc in docs
-        if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "gpustack-tempo"
+        if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "tokenflash-tempo"
     )
     assert "tempo-query-tls" in {
         vol["name"] for vol in tempo["spec"]["template"]["spec"]["volumes"]
@@ -932,27 +939,29 @@ def test_logging_references_existing_secrets(auth_secret):
         "logging.endpoint=https://collector:4318/v1/logs",
     )
     assert "logs-auth" not in names(docs, "Secret")
-    server = container_env(docs, "StatefulSet", "gpustack-server")
-    assert "GPUSTACK_LOG_OTLP_AUTHORIZATION" not in server
-    assert "GPUSTACK_LOG_OTLP_CA_FILE" not in server
+    server = container_env(docs, "StatefulSet", "tokenflash-server")
+    assert "TOKENFLASH_LOG_OTLP_AUTHORIZATION" not in server
+    assert "TOKENFLASH_LOG_OTLP_CA_FILE" not in server
     alloy = next(
         doc
         for doc in docs
-        if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "gpustack-alloy"
+        if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "tokenflash-alloy"
     )
     pod = alloy["spec"]["template"]["spec"]
     env = {entry["name"]: entry for entry in pod["containers"][0]["env"]}
     if auth_secret:
-        assert env["GPUSTACK_LOG_OTLP_AUTHORIZATION"]["valueFrom"]["secretKeyRef"] == {
+        assert env["TOKENFLASH_LOG_OTLP_AUTHORIZATION"]["valueFrom"][
+            "secretKeyRef"
+        ] == {
             "name": auth_secret,
             "key": "authorization",
         }
     else:
-        assert "GPUSTACK_LOG_OTLP_AUTHORIZATION" not in env
+        assert "TOKENFLASH_LOG_OTLP_AUTHORIZATION" not in env
     ca = next(
         volume["secret"]
         for volume in pod["volumes"]
-        if volume["name"] == "gpustack-otel-ca"
+        if volume["name"] == "tokenflash-otel-ca"
     )
     assert ca == {
         "secretName": "logs-ca",
@@ -968,22 +977,24 @@ def test_bundled_alloy_uses_the_upstream_entrypoint_and_chart_pipeline():
         "global.hub=mirror.example.com",
     )
     resources = {
-        doc["kind"]: doc for doc in docs if doc["metadata"]["name"] == "gpustack-alloy"
+        doc["kind"]: doc
+        for doc in docs
+        if doc["metadata"]["name"] == "tokenflash-alloy"
     }
     config = resources["ConfigMap"]["data"]
     assert set(config) == {"common.alloy", "kubernetes.alloy"}
     for name, contents in config.items():
         assert contents == (CHART_DIR / "files" / "alloy" / name).read_text()
-    assert '/etc/gpustack/logging/common.alloy' in config["kubernetes.alloy"]
+    assert '/etc/tokenflash/logging/common.alloy' in config["kubernetes.alloy"]
     pod = resources["Deployment"]["spec"]["template"]["spec"]
     (container,) = pod["containers"]
-    assert container["image"] == "mirror.example.com/gpustack/mirrored-alloy:v1.22.0"
+    assert container["image"] == "mirror.example.com/tokenflash/mirrored-alloy:v1.22.0"
     assert "command" not in container
     assert container["args"] == [
         "run",
         "--disable-reporting",
         "--storage.path=/var/lib/alloy",
-        "/etc/gpustack/logging/kubernetes.alloy",
+        "/etc/tokenflash/logging/kubernetes.alloy",
     ]
     assert pod["securityContext"] == {
         "runAsUser": 473,
@@ -996,10 +1007,10 @@ def test_bundled_alloy_uses_the_upstream_entrypoint_and_chart_pipeline():
     ]
     assert {
         "name": "alloy-config",
-        "mountPath": "/etc/gpustack/logging",
+        "mountPath": "/etc/tokenflash/logging",
         "readOnly": True,
     } in container["volumeMounts"]
-    assert {"name": "alloy-config", "configMap": {"name": "gpustack-alloy"}} in pod[
+    assert {"name": "alloy-config", "configMap": {"name": "tokenflash-alloy"}} in pod[
         "volumes"
     ]
     assert {"name": "alloy-state", "emptyDir": {}} in pod["volumes"]
@@ -1016,8 +1027,8 @@ def test_logging_redaction_patterns_reach_alloy(patterns):
         "--set-json",
         f"logging.redactPatterns={json.dumps(patterns)}",
     )
-    alloy = container_env(docs, "Deployment", "gpustack-alloy")
-    value = alloy["GPUSTACK_LOG_REDACT_PATTERNS"]
+    alloy = container_env(docs, "Deployment", "tokenflash-alloy")
+    value = alloy["TOKENFLASH_LOG_REDACT_PATTERNS"]
     assert "$(POD_NAMESPACE)" not in value
     assert json.loads(value) == patterns
 
@@ -1053,7 +1064,7 @@ def test_legacy_higress_log_collection_values_do_not_mount_host_logs():
         "--set-string",
         "logging.endpoint=https://collector:4318/v1/logs",
     )
-    obsolete = "gpustack-higress-log-collector"
+    obsolete = "tokenflash-higress-log-collector"
     assert obsolete not in names(docs, "DaemonSet")
     assert obsolete not in names(docs, "ConfigMap")
     for doc in docs:
@@ -1090,8 +1101,8 @@ def test_bundled_higress_uses_stdout_and_shared_alloy(kind, logs, traces):
         "higress-gateway"
     ]
     labels = template["metadata"]["labels"]
-    assert labels.get("gpustack.ai/log-source") == "higress"
-    assert "gpustack.ai/log-release" not in labels
+    assert labels.get("tokenflash.ai/log-source") == "higress"
+    assert "tokenflash.ai/log-release" not in labels
 
     (higress_config,) = (
         doc for doc in docs if doc["metadata"]["name"] == "higress-config"
@@ -1104,25 +1115,25 @@ def test_bundled_higress_uses_stdout_and_shared_alloy(kind, logs, traces):
     assert fields["traceparent"] == "%REQ(TRACEPARENT):55%"
     assert fields["path"] == "%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%"
     assert fields["request_id"] == "%REQ(X-REQUEST-ID)%"
-    assert "GPUSTACK_HELM_HIGRESS_LOG_FORMAT" not in container_env(
-        docs, "StatefulSet", "gpustack-server"
+    assert "TOKENFLASH_HELM_HIGRESS_LOG_FORMAT" not in container_env(
+        docs, "StatefulSet", "tokenflash-server"
     )
-    assert "gpustack-higress-file-log" not in names(docs, "EnvoyFilter")
-    assert ("gpustack-alloy" in names(docs, "Deployment")) is logs
+    assert "tokenflash-higress-file-log" not in names(docs, "EnvoyFilter")
+    assert ("tokenflash-alloy" in names(docs, "Deployment")) is logs
     if not logs:
         return
     alloy = next(
         doc
         for doc in docs
-        if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "gpustack-alloy"
+        if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "tokenflash-alloy"
     )
     assert alloy["spec"]["replicas"] == 1
     assert alloy["spec"]["strategy"]["type"] == "Recreate"
     alloy_pod = alloy["spec"]["template"]["spec"]
-    assert alloy_pod["serviceAccountName"] == "gpustack-alloy"
+    assert alloy_pod["serviceAccountName"] == "tokenflash-alloy"
     assert (
-        container_env(docs, "Deployment", "gpustack-alloy")[
-            "GPUSTACK_LOG_HIGRESS_SELECTOR"
+        container_env(docs, "Deployment", "tokenflash-alloy")[
+            "TOKENFLASH_LOG_HIGRESS_SELECTOR"
         ]
         == "edge;inference-edge"
     )
@@ -1130,14 +1141,14 @@ def test_bundled_higress_uses_stdout_and_shared_alloy(kind, logs, traces):
     role = next(
         doc
         for doc in docs
-        if doc["kind"] == "Role" and doc["metadata"]["name"] == "gpustack-alloy"
+        if doc["kind"] == "Role" and doc["metadata"]["name"] == "tokenflash-alloy"
     )
     assert role["metadata"]["namespace"] == "inference"
     assert {resource for rule in role["rules"] for resource in rule["resources"]} == {
         "pods",
         "pods/log",
     }
-    assert "gpustack-alloy" not in names(docs, "ClusterRole")
+    assert "tokenflash-alloy" not in names(docs, "ClusterRole")
 
 
 def test_bundled_higress_log_format_survives_worker_values_upgrade():
@@ -1161,15 +1172,18 @@ def test_existing_gateway_agent_can_disable_only_gateway_collection():
         "worker.enabled=true,logging.higress.enabled=false,"
         "logging.endpoint=http://otel:4318/v1/logs",
     )
-    assert "GPUSTACK_LOG_HIGRESS_SELECTOR" not in container_env(
-        docs, "Deployment", "gpustack-alloy"
+    assert "TOKENFLASH_LOG_HIGRESS_SELECTOR" not in container_env(
+        docs, "Deployment", "tokenflash-alloy"
     )
-    assert "gpustack-alloy" in names(docs, "Deployment")
+    assert "tokenflash-alloy" in names(docs, "Deployment")
     for kind, name in (
-        ("StatefulSet", "gpustack-server"),
-        ("DaemonSet", "gpustack-worker"),
+        ("StatefulSet", "tokenflash-server"),
+        ("DaemonSet", "tokenflash-worker"),
     ):
-        assert container_env(docs, kind, name)["GPUSTACK_LOG_POD_RELEASE"] == "gpustack"
+        assert (
+            container_env(docs, kind, name)["TOKENFLASH_LOG_POD_RELEASE"]
+            == "tokenflash"
+        )
 
 
 def test_bundled_higress_tracing_preserves_custom_stdout_format():
@@ -1186,8 +1200,8 @@ def test_bundled_higress_tracing_preserves_custom_stdout_format():
     mesh = yaml.safe_load(higress_config["data"]["mesh"])
     assert mesh["accessLogFormat"] == "%REQ(:METHOD)%"
     assert mesh["accessLogEncoding"] == "TEXT"
-    assert "GPUSTACK_HELM_HIGRESS_LOG_FORMAT" not in container_env(
-        docs, "StatefulSet", "gpustack-server"
+    assert "TOKENFLASH_HELM_HIGRESS_LOG_FORMAT" not in container_env(
+        docs, "StatefulSet", "tokenflash-server"
     )
 
 
@@ -1217,8 +1231,8 @@ def test_bundled_higress_log_collection_preserves_custom_format(
     mesh = yaml.safe_load(configmap["data"]["mesh"])
     assert mesh["accessLogEncoding"] == encoding
     assert mesh["accessLogFormat"] == access_log_format
-    assert "GPUSTACK_HELM_HIGRESS_LOG_FORMAT" not in container_env(
-        docs, "StatefulSet", "gpustack-server"
+    assert "TOKENFLASH_HELM_HIGRESS_LOG_FORMAT" not in container_env(
+        docs, "StatefulSet", "tokenflash-server"
     )
 
 
@@ -1242,10 +1256,10 @@ def test_higress_logs_keep_existing_gateway_pod_layout(setting, containers):
     pod = gateway["spec"]["template"]["spec"]
     assert {container["name"] for container in pod["containers"]} == containers
     assert "automountServiceAccountToken" not in pod
-    assert "gpustack-higress-file-log" not in names(docs, "EnvoyFilter")
+    assert "tokenflash-higress-file-log" not in names(docs, "EnvoyFilter")
     assert (
-        container_env(docs, "StatefulSet", "gpustack-server")[
-            "GPUSTACK_LOG_OTLP_ENDPOINT"
+        container_env(docs, "StatefulSet", "tokenflash-server")[
+            "TOKENFLASH_LOG_OTLP_ENDPOINT"
         ]
         == "http://otel:4318/v1/logs"
     )
@@ -1270,12 +1284,12 @@ def test_bundled_higress_tracing_matches_embedded_settings(endpoint):
         setting,
     )
     effective_endpoint = (
-        "gpustack-tempo.inference.svc.cluster.local:4317"
+        "tokenflash-tempo.inference.svc.cluster.local:4317"
         if endpoint == ""
         else endpoint
     )
     expected = get_ingress_tracing_envoyfilter(
-        "gpustack-otel-tracing",
+        "tokenflash-otel-tracing",
         "inference",
         effective_endpoint,
     )
@@ -1283,7 +1297,7 @@ def test_bundled_higress_tracing_matches_embedded_settings(endpoint):
         doc
         for doc in docs
         if doc["kind"] == "EnvoyFilter"
-        and doc["metadata"]["name"] == "gpustack-otel-tracing"
+        and doc["metadata"]["name"] == "tokenflash-otel-tracing"
     )
     if endpoint == "":
         cluster = next(
@@ -1292,11 +1306,11 @@ def test_bundled_higress_tracing_matches_embedded_settings(endpoint):
             if p["applyTo"] == "CLUSTER"
         )
         tls = cluster.pop("transport_socket")["typed_config"]
-        assert tls["sni"] == "gpustack-tempo.inference.svc.cluster.local"
+        assert tls["sni"] == "tokenflash-tempo.inference.svc.cluster.local"
         context = tls["common_tls_context"]
         assert context["tls_certificate_sds_secret_configs"] == [
             {
-                "name": "kubernetes://gpustack-tempo-query-tls",
+                "name": "kubernetes://tokenflash-tempo-query-tls",
                 "sds_config": {"ads": {}, "resource_api_version": "V3"},
             }
         ]
@@ -1306,11 +1320,11 @@ def test_bundled_higress_tracing_matches_embedded_settings(endpoint):
         ] == [
             {
                 "san_type": "DNS",
-                "matcher": {"exact": "gpustack-tempo.inference.svc.cluster.local"},
+                "matcher": {"exact": "tokenflash-tempo.inference.svc.cluster.local"},
             }
         ]
         assert validation["validation_context_sds_secret_config"] == {
-            "name": "kubernetes://gpustack-tempo-query-tls-cacert",
+            "name": "kubernetes://tokenflash-tempo-query-tls-cacert",
             "sds_config": {"ads": {}, "resource_api_version": "V3"},
         }
     assert (
@@ -1341,46 +1355,46 @@ def test_existing_gateway_and_worker_only_telemetry():
     docs = render(
         "--set", "higress-core.enabled=false,gateway.namespace=gateway", *settings
     )
-    server = container_env(docs, "StatefulSet", "gpustack-server")
-    assert server["GPUSTACK_TRACE_OTLP_ENDPOINT"] == endpoint
-    assert server["GPUSTACK_GATEWAY_NAMESPACE"] == "gateway"
-    assert "gpustack-otel-tracing" not in names(docs, "EnvoyFilter")
-    assert "GPUSTACK_LOG_HIGRESS_SELECTOR" not in container_env(
-        docs, "Deployment", "gpustack-alloy"
+    server = container_env(docs, "StatefulSet", "tokenflash-server")
+    assert server["TOKENFLASH_TRACE_OTLP_ENDPOINT"] == endpoint
+    assert server["TOKENFLASH_GATEWAY_NAMESPACE"] == "gateway"
+    assert "tokenflash-otel-tracing" not in names(docs, "EnvoyFilter")
+    assert "TOKENFLASH_LOG_HIGRESS_SELECTOR" not in container_env(
+        docs, "Deployment", "tokenflash-alloy"
     )
-    assert "gpustack-higress-file-log" not in names(docs, "EnvoyFilter")
-    assert "gpustack-higress-collector" not in names(docs, "ConfigMap")
-    assert "gpustack-tempo" not in names(docs, "Service")
+    assert "tokenflash-higress-file-log" not in names(docs, "EnvoyFilter")
+    assert "tokenflash-higress-collector" not in names(docs, "ConfigMap")
+    assert "tokenflash-tempo" not in names(docs, "Service")
     docs = render(*WORKER_ONLY, *SERVER_AND_TOKEN, *settings)
     assert (
-        container_env(docs, "DaemonSet", "gpustack-worker")[
-            "GPUSTACK_TRACE_OTLP_ENDPOINT"
+        container_env(docs, "DaemonSet", "tokenflash-worker")[
+            "TOKENFLASH_TRACE_OTLP_ENDPOINT"
         ]
         == endpoint
     )
-    assert "gpustack-otel-tracing" not in names(docs, "EnvoyFilter")
-    assert "gpustack-higress-log-collector" not in names(docs, "DaemonSet")
-    assert "gpustack-higress-file-log" not in names(docs, "EnvoyFilter")
-    assert "gpustack-higress-collector" not in names(docs, "ConfigMap")
-    assert "gpustack-tempo" not in names(docs, "Service")
+    assert "tokenflash-otel-tracing" not in names(docs, "EnvoyFilter")
+    assert "tokenflash-higress-log-collector" not in names(docs, "DaemonSet")
+    assert "tokenflash-higress-file-log" not in names(docs, "EnvoyFilter")
+    assert "tokenflash-higress-collector" not in names(docs, "ConfigMap")
+    assert "tokenflash-tempo" not in names(docs, "Service")
 
 
 def test_worker_only_without_a_trace_endpoint_has_no_tempo():
     docs = render(*WORKER_ONLY, *SERVER_AND_TOKEN)
-    worker = container_env(docs, "DaemonSet", "gpustack-worker")
-    assert "GPUSTACK_TRACE_OTLP_ENDPOINT" not in worker
+    worker = container_env(docs, "DaemonSet", "tokenflash-worker")
+    assert "TOKENFLASH_TRACE_OTLP_ENDPOINT" not in worker
     for kind in ("Deployment", "Service", "ConfigMap"):
-        assert "gpustack-tempo" not in names(docs, kind)
-    assert "gpustack-tempo-query-tls" not in names(docs, "Secret")
+        assert "tokenflash-tempo" not in names(docs, kind)
+    assert "tokenflash-tempo-query-tls" not in names(docs, "Secret")
 
 
 def test_builtin_tracing_does_not_require_the_higress_istio_api():
     docs = render("--set", "higress-core.global.enableIstioAPI=false")
-    assert "gpustack-otel-tracing" not in names(docs, "EnvoyFilter")
-    assert "gpustack-tempo" in names(docs, "Service")
-    server = container_env(docs, "StatefulSet", "gpustack-server")
-    assert server["GPUSTACK_TRACE_OTLP_ENDPOINT"] == (
-        "gpustack-tempo.default.svc.cluster.local:4317"
+    assert "tokenflash-otel-tracing" not in names(docs, "EnvoyFilter")
+    assert "tokenflash-tempo" in names(docs, "Service")
+    server = container_env(docs, "StatefulSet", "tokenflash-server")
+    assert server["TOKENFLASH_TRACE_OTLP_ENDPOINT"] == (
+        "tokenflash-tempo.default.svc.cluster.local:4317"
     )
 
 
@@ -1410,7 +1424,7 @@ class TestServerOnly:
 
     def test_deploys_server_without_worker_or_operator(self):
         docs = render()
-        assert "gpustack-server" in names(docs, "StatefulSet")
+        assert "tokenflash-server" in names(docs, "StatefulSet")
         assert names(docs, "DaemonSet") == set()
         # The operator sub-chart is gated on worker.enabled; losing that
         # condition would silently add it, Kueue, NFD and the CSI drivers to
@@ -1441,7 +1455,7 @@ class TestHigressPlugins:
     """The plugin-server Deployment rides the server image by default.
 
     The server publishes WasmPlugin URLs from its own bundled
-    gpustack-higress-plugins manifest, so a plugin-server on a stale dedicated
+    tokenflash-higress-plugins manifest, so a plugin-server on a stale dedicated
     image 404s them and wedges the gateway listener. Sharing the server
     image.tag makes the two move together under `helm upgrade --set
     image.tag=...` without pulling a new chart.
@@ -1458,12 +1472,12 @@ class TestHigressPlugins:
     def test_defaults_to_the_server_image(self):
         pod_spec = self._deployment(render())["spec"]["template"]["spec"]
         container = pod_spec["containers"][0]
-        assert container["image"] == "docker.io/gpustack/gpustack:test"
+        assert container["image"] == "docker.io/tokenflash/tokenflash:test"
         # The server image's ENTRYPOINT funnels everything into
-        # `gpustack start`; the plugin server must bypass it explicitly, with
+        # `tokenflash start`; the plugin server must bypass it explicitly, with
         # the command the dedicated image's Dockerfile CMD already carries.
         assert container["command"] == [
-            "gpustack-plugins",
+            "tokenflash-plugins",
             "start",
             "--port",
             "8080",
@@ -1474,12 +1488,12 @@ class TestHigressPlugins:
     def test_pinned_dedicated_image_still_renders(self):
         docs = render(
             "--set",
-            "higressPlugins.image.repository=gpustack/higress-plugins",
+            "higressPlugins.image.repository=tokenflash/higress-plugins",
             "--set",
             "higressPlugins.image.tag=0.5.0.post2",
         )
         container = self._deployment(docs)["spec"]["template"]["spec"]["containers"][0]
-        assert container["image"] == "docker.io/gpustack/higress-plugins:0.5.0.post2"
+        assert container["image"] == "docker.io/tokenflash/higress-plugins:0.5.0.post2"
 
     def test_default_limits_carry_the_gateway_start_up_burst(self):
         """The default limits absorb every gateway replica's start-up downloads.
@@ -1518,9 +1532,9 @@ class TestHigressPlugins:
 class TestServerAndWorker:
     def test_deploys_both_and_the_operator(self):
         docs = render("--set", "worker.enabled=true")
-        assert "gpustack-server" in names(docs, "StatefulSet")
-        assert "gpustack-worker" in names(docs, "DaemonSet")
-        assert "gpustack-operator-worker" in names(docs, "Deployment")
+        assert "tokenflash-server" in names(docs, "StatefulSet")
+        assert "tokenflash-worker" in names(docs, "DaemonSet")
+        assert "tokenflash-operator-worker" in names(docs, "Deployment")
         assert "kueue-controller-manager" in names(docs, "Deployment")
 
     def test_operator_and_kueue_images_match_the_exported_release(self):
@@ -1531,22 +1545,26 @@ class TestServerAndWorker:
             if doc["kind"] == "Deployment"
             for container in doc["spec"]["template"]["spec"]["containers"]
         }
-        assert f"docker.io/gpustack/gpustack-operator:{__operator_version__}" in images
-        assert "docker.io/gpustack/mirrored-kueue:v0.18.11" in images
+        assert (
+            f"docker.io/tokenflash/tokenflash-operator:{__operator_version__}" in images
+        )
+        assert "docker.io/tokenflash/mirrored-kueue:v0.18.11" in images
 
     def test_workers_address_the_in_release_server(self):
         docs = render("--set", "worker.enabled=true")
-        env = container_env(docs, "DaemonSet", "gpustack-worker")
-        assert env["GPUSTACK_SERVER_URL"] == "http://gpustack-server.default.svc:30080"
+        env = container_env(docs, "DaemonSet", "tokenflash-worker")
+        assert (
+            env["TOKENFLASH_SERVER_URL"] == "http://tokenflash-server.default.svc:30080"
+        )
 
     def test_one_daemonset_per_vendor_plus_cpu(self):
         docs = render(
             "--set", "worker.enabled=true", "--set", "worker.gpuVendors={nvidia,amd}"
         )
         assert names(docs, "DaemonSet") >= {
-            "gpustack-worker",
-            "gpustack-worker-nvidia",
-            "gpustack-worker-amd",
+            "tokenflash-worker",
+            "tokenflash-worker-nvidia",
+            "tokenflash-worker-amd",
         }
 
 
@@ -1560,7 +1578,7 @@ class TestWorkerProbes:
             doc["spec"]["template"]["spec"]["containers"][0]
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker"
+            and doc["metadata"]["name"] == "tokenflash-worker"
         )
 
     def test_worker_defers_liveness_with_a_startup_probe(self):
@@ -1647,15 +1665,15 @@ def test_kueue_metrics_tls(certmanager, override, expected):
         "--set",
         "worker.enabled=true",
         "--set",
-        "gpustack-operator.kueue.enablePrometheus=true",
+        "tokenflash-operator.kueue.enablePrometheus=true",
         "--set",
-        f"gpustack-operator.global.certmanager.enabled={certmanager}",
+        f"tokenflash-operator.global.certmanager.enabled={certmanager}",
     ]
     for key, value in override.items():
         args.extend(
             [
                 "--set",
-                "gpustack-operator.kueue.metrics.serviceMonitor.tlsConfig."
+                "tokenflash-operator.kueue.metrics.serviceMonitor.tlsConfig."
                 f"{key}={str(value).lower() if isinstance(value, bool) else value}",
             ]
         )
@@ -1684,16 +1702,16 @@ class TestCPUWorkerDisabled:
     def test_renders_the_vendor_daemonsets_and_not_the_cpu_one(self):
         docs = render(*self.ARGS)
         daemonsets = names(docs, "DaemonSet")
-        assert "gpustack-worker-nvidia" in daemonsets
+        assert "tokenflash-worker-nvidia" in daemonsets
         # Suffixed even as the only worker DaemonSet. Promoting it onto the
         # unsuffixed name would make it adopt the CPU DaemonSet's pods on an
         # upgrade and reschedule the whole runtime for a nodeSelector change.
-        assert "gpustack-worker" not in daemonsets
+        assert "tokenflash-worker" not in daemonsets
 
     def test_the_worker_service_still_selects_the_daemonset_it_has(self):
         # The Service picks its selector from the same mode flag the DaemonSet
         # labels do. Deriving that flag from the DaemonSet count instead would
-        # leave this single-vendor case labelled `app: gpustack-worker` and
+        # leave this single-vendor case labelled `app: tokenflash-worker` and
         # selected by `component: worker`, i.e. a Service with no endpoints.
         docs = render(*self.ARGS)
         service = next(
@@ -1705,7 +1723,7 @@ class TestCPUWorkerDisabled:
             d
             for d in docs
             if d["kind"] == "DaemonSet"
-            and d["metadata"]["name"] == "gpustack-worker-nvidia"
+            and d["metadata"]["name"] == "tokenflash-worker-nvidia"
         )
         labels = daemonset["spec"]["template"]["metadata"]["labels"]
         assert service["spec"]["selector"].items() <= labels.items()
@@ -1743,7 +1761,7 @@ class TestCPUWorkerDisabled:
         # `nil` as false — deleting the CPU workers from a cluster that only
         # meant to leave the key out.
         docs = render("--set", "worker.enabled=true", "--set", "worker.cpuEnabled=null")
-        assert "gpustack-worker" in names(docs, "DaemonSet")
+        assert "tokenflash-worker" in names(docs, "DaemonSet")
 
     @pytest.mark.parametrize("written", ["false", "False", "FALSE"])
     def test_a_string_false_turns_it_off_like_a_bool(self, written):
@@ -1757,7 +1775,7 @@ class TestCPUWorkerDisabled:
             "--set-string",
             f"worker.cpuEnabled={written}",
         )
-        assert "gpustack-worker" not in names(docs, "DaemonSet")
+        assert "tokenflash-worker" not in names(docs, "DaemonSet")
 
     def test_a_server_only_release_is_unaffected(self):
         # The guard is about workers; a control plane that renders none of them
@@ -1775,7 +1793,7 @@ class TestWorkerGPUVendorsValidation:
             "--set",
             "worker.gpuVendors={nvidia,amd}",
         )
-        assert {"gpustack-worker-nvidia", "gpustack-worker-amd"} <= names(
+        assert {"tokenflash-worker-nvidia", "tokenflash-worker-amd"} <= names(
             docs, "DaemonSet"
         )
 
@@ -1806,13 +1824,13 @@ class TestWorkerOnly:
         assert "server-config" not in names(docs, "ConfigMap")
         assert not [d for d in docs if "higress" in d["metadata"]["name"]]
         # The workers and the operator are the point of this mode.
-        assert "gpustack-worker" in names(docs, "DaemonSet")
-        assert "gpustack-operator-worker" in names(docs, "Deployment")
+        assert "tokenflash-worker" in names(docs, "DaemonSet")
+        assert "tokenflash-operator-worker" in names(docs, "Deployment")
 
     def test_workers_address_the_external_server(self):
         docs = render(*WORKER_ONLY, *SERVER_AND_TOKEN)
-        env = container_env(docs, "DaemonSet", "gpustack-worker")
-        assert env["GPUSTACK_SERVER_URL"] == "http://gpustack:30080"
+        env = container_env(docs, "DaemonSet", "tokenflash-worker")
+        assert env["TOKENFLASH_SERVER_URL"] == "http://tokenflash:30080"
 
     def test_supplied_token_wins_over_the_namespace(self):
         # Worker-only takes its token from the server that owns the cluster, so
@@ -1821,7 +1839,7 @@ class TestWorkerOnly:
         docs = render(
             *WORKER_ONLY,
             "--set",
-            "worker.serverURL=http://gpustack:30080",
+            "worker.serverURL=http://tokenflash:30080",
             "--set",
             "registrationToken=from-server",
         )
@@ -1830,7 +1848,7 @@ class TestWorkerOnly:
             for d in docs
             if d["kind"] == "Secret" and d["metadata"]["name"] == "registration-token"
         )
-        assert secret["data"]["GPUSTACK_TOKEN"] == "ZnJvbS1zZXJ2ZXI="  # from-server
+        assert secret["data"]["TOKENFLASH_TOKEN"] == "ZnJvbS1zZXJ2ZXI="  # from-server
 
     def test_refuses_a_render_without_a_server_address(self):
         assert "worker.serverURL is required" in render_error(*WORKER_ONLY)
@@ -1839,7 +1857,7 @@ class TestWorkerOnly:
         # No server to mint one, and generating a random token would produce
         # workers that can never register.
         error = render_error(
-            *WORKER_ONLY, "--set", "worker.serverURL=http://gpustack:30080"
+            *WORKER_ONLY, "--set", "worker.serverURL=http://tokenflash:30080"
         )
         assert "registrationToken is required" in error
 
@@ -1859,8 +1877,8 @@ class TestRegistrationTokenSecretName:
         assert "shared-token" not in names(docs, "Secret")
         assert "registration-token" not in names(docs, "Secret")
         for kind, name in (
-            ("DaemonSet", "gpustack-worker"),
-            ("StatefulSet", "gpustack-server"),
+            ("DaemonSet", "tokenflash-worker"),
+            ("StatefulSet", "tokenflash-server"),
         ):
             doc = next(
                 d for d in docs if d["kind"] == kind and d["metadata"]["name"] == name
@@ -1880,7 +1898,7 @@ class TestRegistrationTokenSecretName:
         render(
             *WORKER_ONLY,
             "--set",
-            "worker.serverURL=http://gpustack:30080",
+            "worker.serverURL=http://tokenflash:30080",
             "--set",
             "registrationTokenSecretName=shared-token",
         )
@@ -1891,17 +1909,17 @@ class TestImagePullSecret:
 
     def test_created_and_referenced_by_default(self):
         docs = render()
-        assert "gpustack-image-pull-secret" in names(docs, "Secret")
+        assert "tokenflash-image-pull-secret" in names(docs, "Secret")
 
     def test_create_false_references_without_creating(self):
         docs = render("--set", "imagePullSecret.create=false")
-        assert "gpustack-image-pull-secret" not in names(docs, "Secret")
+        assert "tokenflash-image-pull-secret" not in names(docs, "Secret")
         # The reference is independent of creation — it comes from
         # global.imagePullSecrets, which sub-charts read too.
         pod = next(d for d in docs if d["kind"] == "StatefulSet")["spec"]["template"][
             "spec"
         ]
-        assert pod["imagePullSecrets"] == [{"name": "gpustack-image-pull-secret"}]
+        assert pod["imagePullSecrets"] == [{"name": "tokenflash-image-pull-secret"}]
 
     def test_refuses_credentials_that_would_be_discarded(self):
         error = render_error(
@@ -1927,7 +1945,7 @@ class TestImagePullSecret:
             None,
         ),
         (
-            "gpustack-operator.global.manufacturers.mthreads.runtimeName=mt",
+            "tokenflash-operator.global.manufacturers.mthreads.runtimeName=mt",
             "nvidia",
             "mt",
             "dlrt",
@@ -1996,7 +2014,7 @@ def test_worker_runtime_classes_match_operator(
         ("denglin", denglin),
         ("ascend", ascend),
     ):
-        pod = pods[f"gpustack-worker-{vendor}"]
+        pod = pods[f"tokenflash-worker-{vendor}"]
         if expected is None:
             # A row that does not justify a RuntimeClass has none created.
             # Ascend is the exception: its runtimeInjectsDevices field still
@@ -2010,8 +2028,8 @@ def test_worker_runtime_classes_match_operator(
         runtime = pod["runtimeClassName"]
         assert runtime == expected
         assert classes[runtime] == expected
-    assert "runtimeClassName" not in pods["gpustack-worker"]
-    assert "runtimeClassName" not in pods["gpustack-worker-amd"]
+    assert "runtimeClassName" not in pods["tokenflash-worker"]
+    assert "runtimeClassName" not in pods["tokenflash-worker-amd"]
 
 
 class TestWorkerEnvironment:
@@ -2039,7 +2057,7 @@ class TestWorkerEnvironment:
             doc
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker-nvidia"
+            and doc["metadata"]["name"] == "tokenflash-worker-nvidia"
         )
         env = {
             entry["name"]: entry.get("value")
@@ -2072,24 +2090,24 @@ class TestWorkerEnvironment:
         daemonsets = {
             doc["metadata"]["name"]: doc for doc in docs if doc["kind"] == "DaemonSet"
         }
-        vendor = daemonsets["gpustack-worker-ascend"]["spec"]["template"]["spec"][
+        vendor = daemonsets["tokenflash-worker-ascend"]["spec"]["template"]["spec"][
             "containers"
         ][0]
         env = {entry["name"]: entry.get("value") for entry in vendor["env"]}
         assert env.get("ASCEND_VISIBLE_DEVICES") == "0"
         assert env.get(
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS"
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS"
         ) == (
             "ASCEND_VISIBLE_DEVICES;"
             "NVIDIA_MIG_CONFIG_DEVICES;"
             "NVIDIA_MIG_MONITOR_DEVICES"
         )
-        for name in ("gpustack-worker", "gpustack-worker-nvidia"):
+        for name in ("tokenflash-worker", "tokenflash-worker-nvidia"):
             container = daemonsets[name]["spec"]["template"]["spec"]["containers"][0]
             names = {entry["name"] for entry in container["env"]}
             assert "ASCEND_VISIBLE_DEVICES" not in names
             assert (
-                "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS"
+                "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS"
                 not in names
             )
 
@@ -2107,7 +2125,7 @@ class TestWorkerEnvironment:
             doc
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker-denglin"
+            and doc["metadata"]["name"] == "tokenflash-worker-denglin"
         )
         assert vendor["spec"]["template"]["spec"]["runtimeClassName"] == "dlrt"
 
@@ -2126,24 +2144,24 @@ class TestWorkerEnvironment:
             doc
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker-intel"
+            and doc["metadata"]["name"] == "tokenflash-worker-intel"
         )
         pod = vendor["spec"]["template"]["spec"]
         env = {e["name"]: e.get("value") for e in pod["containers"][0]["env"]}
-        assert env["GPUSTACK_RUNTIME_DETECT"] == "INTEL"
-        assert "GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY" not in env
+        assert env["TOKENFLASH_RUNTIME_DETECT"] == "INTEL"
+        assert "TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY" not in env
         assert (
             pod["nodeSelector"]["feature.node.kubernetes.io/pci-03_8086.present"]
             == "true"
         )
-        assert pod["nodeSelector"]["feature.gpustack.ai/acceleratable"] == "true"
+        assert pod["nodeSelector"]["feature.tokenflash.ai/acceleratable"] == "true"
         assert "feature.node.kubernetes.io/pci-8086.present" not in pod["nodeSelector"]
 
         nfr = next(
             doc
             for doc in docs
             if doc["kind"] == "NodeFeatureRule"
-            and doc["metadata"]["name"] == "gpustack-intel-gpu"
+            and doc["metadata"]["name"] == "tokenflash-intel-gpu"
         )
         rule = nfr["spec"]["rules"][0]
         assert rule["labels"] == {"pci-03_8086.present": "true"}
@@ -2166,18 +2184,18 @@ class TestWorkerEnvironment:
             doc
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker-intel"
+            and doc["metadata"]["name"] == "tokenflash-worker-intel"
         )
         pod = vendor["spec"]["template"]["spec"]
         env = {e["name"]: e.get("value") for e in pod["containers"][0]["env"]}
-        assert env["GPUSTACK_RUNTIME_DETECT"] == "INTEL"
-        assert "GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY" not in env
+        assert env["TOKENFLASH_RUNTIME_DETECT"] == "INTEL"
+        assert "TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY" not in env
         assert pod["nodeSelector"]["intel.feature.node.kubernetes.io/gpu"] == "true"
-        assert "feature.gpustack.ai/acceleratable" not in pod["nodeSelector"]
+        assert "feature.tokenflash.ai/acceleratable" not in pod["nodeSelector"]
         assert not any("8086" in k for k in pod["nodeSelector"])
         assert not any(
             doc["kind"] == "NodeFeatureRule"
-            and doc["metadata"]["name"] == "gpustack-intel-gpu"
+            and doc["metadata"]["name"] == "tokenflash-intel-gpu"
             for doc in docs
         )
 
@@ -2192,24 +2210,24 @@ class TestWorkerEnvironment:
                 "worker.gpuVendors={intel}",
                 *extra,
             )
-            return container_env(docs, "DaemonSet", "gpustack-worker-intel")
+            return container_env(docs, "DaemonSet", "tokenflash-worker-intel")
 
-        assert "GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY" not in policy()
+        assert "TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY" not in policy()
         assert (
             policy("--set", "worker.intel.injectionPolicy=Env")[
-                "GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY"
+                "TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY"
             ]
             == "Env"
         )
         assert (
             policy("--set", "worker.intel.injectionPolicy=Auto")[
-                "GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY"
+                "TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY"
             ]
             == "Auto"
         )
         assert (
             policy("--set", "worker.intel.injectionPolicy=KDP")[
-                "GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY"
+                "TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY"
             ]
             == "KDP"
         )
@@ -2229,20 +2247,20 @@ class TestWorkerEnvironment:
             doc
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker-intel"
+            and doc["metadata"]["name"] == "tokenflash-worker-intel"
         )
         pod = vendor["spec"]["template"]["spec"]
         env = {e["name"]: e.get("value") for e in pod["containers"][0]["env"]}
-        assert env["GPUSTACK_RUNTIME_DETECT"] == "INTEL"
-        assert "GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY" not in env
+        assert env["TOKENFLASH_RUNTIME_DETECT"] == "INTEL"
+        assert "TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY" not in env
         assert (
             pod["nodeSelector"]["feature.node.kubernetes.io/pci-03_8086.present"]
             == "true"
         )
-        assert pod["nodeSelector"]["feature.gpustack.ai/acceleratable"] == "true"
+        assert pod["nodeSelector"]["feature.tokenflash.ai/acceleratable"] == "true"
         assert any(
             doc["kind"] == "NodeFeatureRule"
-            and doc["metadata"]["name"] == "gpustack-intel-gpu"
+            and doc["metadata"]["name"] == "tokenflash-intel-gpu"
             for doc in docs
         )
 
@@ -2257,7 +2275,7 @@ class TestWorkerEnvironment:
             doc
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker"
+            and doc["metadata"]["name"] == "tokenflash-worker"
         )
         assert "nodeAffinity" not in cpu["spec"]["template"]["spec"]["affinity"]
 
@@ -2267,7 +2285,7 @@ class TestWorkerEnvironment:
         )
         assert not any(
             doc["kind"] == "NodeFeatureRule"
-            and doc["metadata"]["name"] == "gpustack-intel-gpu"
+            and doc["metadata"]["name"] == "tokenflash-intel-gpu"
             for doc in docs
         )
 
@@ -2279,7 +2297,7 @@ class TestWorkerEnvironment:
             doc
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker"
+            and doc["metadata"]["name"] == "tokenflash-worker"
         )
         env = {
             entry["name"]
@@ -2328,7 +2346,7 @@ class TestGuards:
             "--set-string",
             f"worker.intel.injectionPolicy={policy}",
         )
-        assert "gpustack-worker-intel" in names(docs, "DaemonSet")
+        assert "tokenflash-worker-intel" in names(docs, "DaemonSet")
 
     def test_does_not_check_the_intel_policy_without_the_intel_worker(self):
         docs = render(
@@ -2339,13 +2357,13 @@ class TestGuards:
             "--set-string",
             "worker.intel.injectionPolicy=env",
         )
-        assert "gpustack-worker-nvidia" in names(docs, "DaemonSet")
+        assert "tokenflash-worker-nvidia" in names(docs, "DaemonSet")
 
     @pytest.mark.xfail(
         pinned_operator_version() < OPERATOR_HUB_ALIAS_SINCE,
         strict=True,
         reason=(
-            "the pinned gpustack-operator predates the global.hub alias, so its "
+            "the pinned tokenflash-operator predates the global.hub alias, so its "
             "tree renders without the mirror prefix. strict=True both ways: below "
             "the alias version this must fail, at or above it must pass."
         ),
@@ -2383,9 +2401,9 @@ class TestGuards:
             for container in doc["spec"]["template"]["spec"]["containers"]
         }
         assert {
-            "docker.io/gpustack/mirrored-higress-gateway",
-            "docker.io/gpustack/mirrored-higress-higress",
-            "docker.io/gpustack/mirrored-higress-pilot",
+            "docker.io/tokenflash/mirrored-higress-gateway",
+            "docker.io/tokenflash/mirrored-higress-higress",
+            "docker.io/tokenflash/mirrored-higress-pilot",
         } <= images
 
     def test_gateway_api_injector_names_the_same_gateway_image(self):
@@ -2415,7 +2433,7 @@ class TestGuards:
 
     def test_requires_an_image_tag(self):
         result = subprocess.run(
-            [HELM, "template", "gpustack", CHART],
+            [HELM, "template", "tokenflash", CHART],
             capture_output=True,
             text=True,
             timeout=300,
@@ -2427,7 +2445,7 @@ class TestGuards:
         pinned_operator_version() < OPERATOR_NODE_SELECTOR_SINCE,
         strict=True,
         reason=(
-            "the pinned gpustack-operator falls back to global.nodeSelector for "
+            "the pinned tokenflash-operator falls back to global.nodeSelector for "
             "its own Deployment only, so the components it deploys render "
             "unconfined. strict=True both ways: below that version this must "
             "fail, at or above it must pass."
@@ -2443,7 +2461,7 @@ class TestGuards:
             "--set",
             "worker.enabled=true",
             "--set",
-            "global.nodeSelector.gpustack\\.ai/pool=infra",
+            "global.nodeSelector.tokenflash\\.ai/pool=infra",
         )
         selectors = {
             doc["metadata"]["name"]: (
@@ -2454,7 +2472,7 @@ class TestGuards:
         }
 
         for name in (
-            "gpustack-operator-worker",
+            "tokenflash-operator-worker",
             "kueue-controller-manager",
             "node-feature-discovery-master",
             "node-feature-discovery-gc",
@@ -2462,14 +2480,14 @@ class TestGuards:
             "csi-s3-controller",
         ):
             assert (
-                selectors.get(name, {}).get("gpustack.ai/pool") == "infra"
+                selectors.get(name, {}).get("tokenflash.ai/pool") == "infra"
             ), f"{name} is confined by global.nodeSelector"
 
         # And the ones that have to cover the nodes they serve are not: confining
         # NFD's worker would leave every node outside the pool unlabelled, which
         # is what the workers themselves select on.
         for name in ("node-feature-discovery-worker", "csi-nfs-node", "csi-s3-node"):
-            assert "gpustack.ai/pool" not in selectors.get(
+            assert "tokenflash.ai/pool" not in selectors.get(
                 name, {}
             ), f"{name} covers the nodes it serves and must not be confined"
 
@@ -2486,8 +2504,8 @@ class TestWatchIsolation:
     )
     def test_no_watch_resources_by_default_or_without_server(self, args):
         docs = render(*args)
-        assert "gpustack-watch" not in names(docs, "Ingress")
-        assert "gpustack-watch-disable-ai-wasm" not in names(docs, "EnvoyFilter")
+        assert "tokenflash-watch" not in names(docs, "Ingress")
+        assert "tokenflash-watch-disable-ai-wasm" not in names(docs, "EnvoyFilter")
 
     @pytest.mark.parametrize(
         "setting,message",
@@ -2523,7 +2541,7 @@ class TestWatchIsolation:
         watch = [
             d
             for d in docs
-            if d["kind"] == "Ingress" and d["metadata"]["name"] == "gpustack-watch"
+            if d["kind"] == "Ingress" and d["metadata"]["name"] == "tokenflash-watch"
         ]
         assert bool(watch) is expect_watch
         if expect_watch:
@@ -2565,8 +2583,8 @@ class TestWatchIsolation:
     def test_watch_ingress_matches_only_exact_watch_requests(
         self, resources, tracing_enabled
     ):
-        anchor = resources["Ingress", "gpustack"]
-        watch = resources["Ingress", "gpustack-watch"]
+        anchor = resources["Ingress", "tokenflash"]
+        watch = resources["Ingress", "tokenflash-watch"]
         assert watch["metadata"]["namespace"] == "inference"
         assert anchor["metadata"]["annotations"] == {
             "higress.io/tls-min-protocol-version": "TLSv1.2"
@@ -2588,7 +2606,7 @@ class TestWatchIsolation:
             list(resources.values()), 30082 if tracing_enabled else None
         )
         assert root["backend"]["service"] == {
-            "name": "gpustack-server-cluster-ip",
+            "name": "tokenflash-server-cluster-ip",
             "port": {"number": 31081},
         }
         paths = rule["http"]["paths"]
@@ -2606,7 +2624,7 @@ class TestWatchIsolation:
         )
 
     def test_only_watch_routes_skip_inference_filters(self, resources):
-        envoy = resources["EnvoyFilter", "gpustack-watch-disable-ai-wasm"]
+        envoy = resources["EnvoyFilter", "tokenflash-watch-disable-ai-wasm"]
         assert envoy["metadata"]["namespace"] == "inference"
         gateway = resources["Deployment", "edge"]
         assert (
@@ -2617,7 +2635,7 @@ class TestWatchIsolation:
         assert patch["applyTo"] == "HTTP_ROUTE"
         assert patch["match"] == {
             "context": "GATEWAY",
-            "routeConfiguration": {"vhost": {"route": {"name": "gpustack-watch"}}},
+            "routeConfiguration": {"vhost": {"route": {"name": "tokenflash-watch"}}},
         }
         # An exact allowlist keeps auth, header sanitation and third-party filters active.
         plugins = (
@@ -2634,7 +2652,7 @@ class TestWatchIsolation:
         )
         assert patch["patch"]["operation"] == "MERGE"
         assert patch["patch"]["value"]["typed_per_filter_config"] == {
-            f"extensions.istio.io/wasmplugin/inference.gpustack-{plugin}": {
+            f"extensions.istio.io/wasmplugin/inference.tokenflash-{plugin}": {
                 "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig",
                 "disabled": True,
             }
@@ -2645,7 +2663,7 @@ class TestWatchIsolation:
 class TestGatewayTLSVersions:
     """The chart's Ingress is the anchor the whole gateway's TLS floor comes from.
 
-    GPUStack copies the bounds off it onto every Ingress it generates for an LLM
+    TokenFlash copies the bounds off it onto every Ingress it generates for an LLM
     route, so this one annotation is the only place they are set. The server is
     deliberately *not* told through its environment: two owners for one anchor is
     how the chart and the server end up disagreeing about it.
@@ -2653,9 +2671,9 @@ class TestGatewayTLSVersions:
 
     def ingress_annotations(self, docs: list[dict]) -> dict[str, str]:
         for doc in docs:
-            if doc["kind"] == "Ingress" and doc["metadata"]["name"] == "gpustack":
+            if doc["kind"] == "Ingress" and doc["metadata"]["name"] == "tokenflash":
                 return doc["metadata"].get("annotations") or {}
-        pytest.fail("Ingress/gpustack not rendered")
+        pytest.fail("Ingress/tokenflash not rendered")
 
     def test_unset_by_default(self):
         # Existing releases keep Higress' defaults: stamping a floor on upgrade
@@ -2684,7 +2702,7 @@ class TestGatewayTLSVersions:
         # In-cluster the server reads the anchor, not its own environment. An env
         # var here would be a second owner for the same setting.
         docs = render("--set", "server.ingress.tls.minProtocolVersion=TLSv1.2")
-        env = container_env(docs, "StatefulSet", "gpustack-server")
+        env = container_env(docs, "StatefulSet", "tokenflash-server")
         assert not [name for name in env if "TLS_MIN" in name or "TLS_MAX" in name]
 
     def test_a_release_predating_these_keys_renders_unchanged(self):
@@ -2694,7 +2712,7 @@ class TestGatewayTLSVersions:
         # rejects it by keeping TLS 1.0.
         docs = render(
             "--set",
-            "server.ingress.hostname=gpustack.example.com",
+            "server.ingress.hostname=tokenflash.example.com",
             "--set",
             "server.ingress.tls.cert=dGVzdA==",
             "--set",
@@ -2741,7 +2759,7 @@ class TestGatewayTLSVersions:
 
 class TestWorkerOperatorSettingsAccess:
     """The worker SA carries the server's operator-settings calls through the
-    cluster proxy, so it must be able to read and patch ``gpustack.ai``
+    cluster proxy, so it must be able to read and patch ``tokenflash.ai``
     Settings."""
 
     def test_worker_can_read_and_patch_settings(self):
@@ -2750,13 +2768,13 @@ class TestWorkerOperatorSettingsAccess:
             d
             for d in docs
             if d["kind"] == "ClusterRole"
-            and d["metadata"]["name"] == "gpustack-worker-workload-api"
+            and d["metadata"]["name"] == "tokenflash-worker-workload-api"
         )
         rule = next(
             r
             for r in role["rules"]
             if "settings" in r.get("resources", [])
-            and "gpustack.ai" in r.get("apiGroups", [])
+            and "tokenflash.ai" in r.get("apiGroups", [])
         )
         assert {"get", "patch"} <= set(rule["verbs"])
         binding = next(
@@ -2765,4 +2783,4 @@ class TestWorkerOperatorSettingsAccess:
             if d["kind"] == "ClusterRoleBinding"
             and d["roleRef"]["name"] == role["metadata"]["name"]
         )
-        assert binding["subjects"][0]["name"] == "gpustack-worker"
+        assert binding["subjects"][0]["name"] == "tokenflash-worker"

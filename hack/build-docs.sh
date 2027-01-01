@@ -45,7 +45,7 @@ function build_public() {
 }
 
 function build_offline() {
-  local site_dir="${ROOT_DIR}/gpustack/help"
+  local site_dir="${ROOT_DIR}/tokenflash/help"
   # Generated instead of committed because the stamp changes with every build, and
   # kept out of git so that no YAML hook has to make sense of a file nobody edits.
   local config="${ROOT_DIR}/mkdocs.offline.generated.yml"

@@ -2,14 +2,14 @@ import pytest
 from datetime import datetime, timezone
 from pydantic import ValidationError
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     CategoryEnum,
     Model,
     ModelCreate,
     ModelUpdate,
     is_decision_model,
 )
-from gpustack.schemas.model_routes import ModelRouteUpdate
+from tokenflash.schemas.model_routes import ModelRouteUpdate
 
 
 def test_decision_category_in_enum():
@@ -79,7 +79,7 @@ def test_stored_unknown_category_still_validates_on_the_read_path():
     # Model.model_validate copies, the RoleEffectiveModel projections) runs
     # over stored rows, and a legacy row holding a category outside the
     # enum — the column predates the whitelist — must keep loading.
-    from gpustack.schemas.models import ModelPublic
+    from tokenflash.schemas.models import ModelPublic
     from tests.utils.model import new_model
 
     # Table classes skip validators on construction, which is how a legacy

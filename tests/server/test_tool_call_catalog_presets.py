@@ -2,17 +2,17 @@ from functools import lru_cache
 
 import pytest
 
-from gpustack.schemas.catalog_source import (
+from tokenflash.schemas.catalog_source import (
     KIND_MODEL_SET,
     build_catalog_entries,
     normalize_catalog_yaml,
 )
-from gpustack.schemas.model_sets import ModelSet
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack.server.catalog import read_builtin_catalog_text
-from gpustack.utils.command import find_bool_parameter, find_parameter
-from gpustack.utils.compat_importlib import pkg_resources
-from gpustack.utils.version import version_in_range
+from tokenflash.schemas.model_sets import ModelSet
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.server.catalog import read_builtin_catalog_text
+from tokenflash.utils.command import find_bool_parameter, find_parameter
+from tokenflash.utils.compat_importlib import pkg_resources
+from tokenflash.utils.version import version_in_range
 
 
 @pytest.mark.parametrize(
@@ -22,7 +22,7 @@ def test_vllm_presets_with_a_tool_parser_enable_auto_tool_choice(catalog_file):
     # vLLM extracts tool calls for requests whose tool_choice is "auto", the
     # default when tools are sent, only with --enable-auto-tool-choice. A tool
     # parser without it returns the model's tool calls unparsed.
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     content = normalize_catalog_yaml(read_builtin_catalog_text(str(catalog_path)))
     entries = build_catalog_entries(
         [SourceContent("builtin", SourceTypeEnum.BUILTIN, content)]
@@ -46,7 +46,7 @@ def test_vllm_presets_with_a_tool_parser_enable_auto_tool_choice(catalog_file):
 
 @lru_cache(maxsize=None)
 def _sglang_specs(catalog_file):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     content = normalize_catalog_yaml(read_builtin_catalog_text(str(catalog_path)))
     entries = build_catalog_entries(
         [SourceContent("builtin", SourceTypeEnum.BUILTIN, content)]

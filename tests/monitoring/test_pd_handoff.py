@@ -54,10 +54,12 @@ def test_sglang_completion_is_not_a_bootstrap_handshake_or_speed_percentile():
     definitions = {d.key: d for d in module.model_metric_definitions('sglang')}
     assert (
         definitions['pd_kv_completion'].family
-        == 'gpustack:pd_kv_transfer_latency_seconds'
+        == 'tokenflash:pd_kv_transfer_latency_seconds'
     )
     assert definitions['pd_kv_completion'].measurement_scope == 'kv_transfer_duration'
-    assert definitions['pd_kv_throughput'].family == 'gpustack:pd_kv_transfer_bytes_sum'
+    assert (
+        definitions['pd_kv_throughput'].family == 'tokenflash:pd_kv_transfer_bytes_sum'
+    )
     assert definitions['pd_kv_throughput'].kind == 'counter'
     assert definitions['pd_kv_throughput'].unit == 'bytes_per_second'
 
@@ -71,12 +73,12 @@ async def test_handoff_byte_rate_and_event_counts_preserve_zero_and_native_scope
     model = _model(pd=True)
 
     def samples(query):
-        if 'gpustack:pd_kv_transfer_bytes_sum{' in query:
+        if 'tokenflash:pd_kv_transfer_bytes_sum{' in query:
             return [_entry(1024, 13, 'decode')]
-        if 'gpustack:pd_kv_transfer_failed_total{' in query:
+        if 'tokenflash:pd_kv_transfer_failed_total{' in query:
             # The numeric query returns increase/window_seconds, including resets.
             return [_entry(2 / 3600, 13, 'decode'), _entry(0, 15, 'decode')]
-        if 'gpustack:pd_kv_lease_expired_total{' in query:
+        if 'tokenflash:pd_kv_lease_expired_total{' in query:
             return [_entry(0, 12, 'prefill')]
         return []
 
@@ -93,7 +95,7 @@ async def test_handoff_byte_rate_and_event_counts_preserve_zero_and_native_scope
     assert throughput.status == 'available'
     assert throughput.summaries[0].value == 1024
     for _, query in queries:
-        if 'gpustack:pd_kv_transfer_bytes_sum{' in query:
+        if 'tokenflash:pd_kv_transfer_bytes_sum{' in query:
             assert 'role=~"decode"' in query
             assert 'rate(' in query or 'increase(' in query
             assert '_bucket' not in query and 'histogram_quantile' not in query
@@ -129,7 +131,7 @@ async def test_missing_optional_sglang_transfer_samples_do_not_borrow_handshake(
         assert all(s.value is None for s in response.metrics[key].summaries)
     completion = [q for _, q in queries if 'pd_kv_transfer_latency_seconds' in q]
     assert completion and all('role=~"prefill"' in q for q in completion)
-    from gpustack.schemas.benchmark_monitoring import BenchmarkModelMetrics
+    from tokenflash.schemas.benchmark_monitoring import BenchmarkModelMetrics
 
     historical = BenchmarkModelMetrics.model_validate(response.model_dump())
     assert (

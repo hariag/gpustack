@@ -19,19 +19,19 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 import pytest
 import pytest_asyncio
 
-import gpustack.schemas  # noqa: F401  (registers every table)
-from gpustack.api.exceptions import (
+import tokenflash.schemas  # noqa: F401  (registers every table)
+from tokenflash.api.exceptions import (
     ConflictException,
     InternalServerErrorException,
     NotFoundException,
 )
-from gpustack.routes import models as model_routes
-from gpustack.schemas.model_routes import (
+from tokenflash.routes import models as model_routes
+from tokenflash.schemas.model_routes import (
     ModelRoute,
     ModelRouteTarget,
     TargetStateEnum,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DistributedServers,
     Model,
     ModelUpdate,
@@ -45,21 +45,21 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.workers import Worker, WorkerStateEnum
-from gpustack.schemas.principals import (
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.workers import Worker, WorkerStateEnum
+from tokenflash.schemas.principals import (
     Principal,
     PrincipalType,
     platform_principal_id,
 )
-from gpustack.server.cache import delete_cache_by_key
-from gpustack.server.services import (
+from tokenflash.server.cache import delete_cache_by_key
+from tokenflash.server.services import (
     ModelInstanceService,
     ModelRouteService,
     ModelService,
     WorkerService,
 )
-from gpustack.server.bus import EventType, event_bus
+from tokenflash.server.bus import EventType, event_bus
 from tests.utils.model import new_model_instance_workload
 
 ORG_ID = platform_principal_id()
@@ -256,7 +256,7 @@ async def _managed_instance(session, model, state="running", group_id="pd-group"
 async def test_start_during_managed_stop_rebuilds_only_after_confirmation(
     session, task_state, request_model, auto_commit
 ):
-    from gpustack.server.controllers import sync_replicas
+    from tokenflash.server.controllers import sync_replicas
 
     model = await _model_with_created_route(session, 'resume-stop')
     await model.update(
@@ -321,7 +321,7 @@ async def test_start_without_managed_stop_does_not_set_restart_guard(
 async def test_replica_sync_observes_stop_committed_after_model_was_loaded(
     session, roles
 ):
-    from gpustack.server.controllers import sync_replicas
+    from tokenflash.server.controllers import sync_replicas
 
     model = await _model_with_created_route(session, 'stale-positive')
     await model.update(session, {'replicas': 1, 'roles': roles})
@@ -339,7 +339,7 @@ async def test_replica_sync_observes_stop_committed_after_model_was_loaded(
 async def test_replica_sync_rechecks_intent_after_retiring_orphans(
     session, monkeypatch, operation
 ):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = await _model_with_created_route(session, 'orphan-race')
     await model.update(
@@ -391,7 +391,7 @@ async def test_replica_sync_rechecks_intent_after_retiring_orphans(
 async def test_ordinary_replica_sync_rechecks_stop_between_creations(
     session, monkeypatch
 ):
-    from gpustack.server.controllers import sync_replicas
+    from tokenflash.server.controllers import sync_replicas
 
     model = await _model_with_created_route(session, 'ordinary-create-race')
     await model.update(session, {'replicas': 2})
@@ -417,7 +417,7 @@ async def test_ordinary_replica_sync_rechecks_stop_between_creations(
 async def test_role_repair_rechecks_intent_between_creation_batches(
     session, monkeypatch, operation
 ):
-    from gpustack.server.controllers import model_spec_digest, sync_replicas
+    from tokenflash.server.controllers import model_spec_digest, sync_replicas
 
     model = await _model_with_created_route(session, 'role-create-race')
     await model.update(
@@ -458,7 +458,7 @@ async def test_role_repair_rechecks_intent_between_creation_batches(
 async def test_role_scale_down_rechecks_intent_between_drain_commits(
     session, monkeypatch
 ):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = await _model_with_created_route(session, 'role-drain-race')
     await model.update(session, {'roles': [RoleSpec(name='prefill')]})
@@ -551,7 +551,7 @@ async def test_deployment_teardown_retires_lost_workers_after_live_peers_stop(
     session, operation, lost, legacy
 ):
     from uuid import uuid4
-    from gpustack.server.controllers import sync_replicas
+    from tokenflash.server.controllers import sync_replicas
 
     model = await _model_with_created_route(session, 'lost-worker')
     await model.update(
@@ -653,8 +653,8 @@ async def test_deployment_teardown_retires_lost_workers_after_live_peers_stop(
 async def test_deployment_teardown_with_no_reachable_worker_releases_worker_deletion(
     session, operation, monkeypatch
 ):
-    from gpustack.server.controllers import sync_replicas
-    from gpustack.routes import model_instances as instance_routes
+    from tokenflash.server.controllers import sync_replicas
+    from tokenflash.routes import model_instances as instance_routes
 
     model = await _model_with_created_route(session, 'all-lost')
     instance = await _managed_instance(session, model, 'unknown')
@@ -689,7 +689,7 @@ async def test_deployment_teardown_with_no_reachable_worker_releases_worker_dele
 
 @pytest.mark.asyncio
 async def test_stopping_one_deployment_preserves_other_lost_worker_instances(session):
-    from gpustack.server.controllers import sync_replicas
+    from tokenflash.server.controllers import sync_replicas
 
     model = await _model_with_created_route(session, 'stopped')
     instance = await _managed_instance(session, model, 'unknown')
@@ -895,7 +895,7 @@ async def test_sequential_updates_in_one_transaction_snapshot_linearly(
     """Updating N rows across N flushes in one transaction must stay O(N) in
     commit-event snapshots (never O(N^2)), and a single-flush batch_update
     takes exactly N snapshots."""
-    from gpustack.mixins import active_record as ar
+    from tokenflash.mixins import active_record as ar
 
     model = await _model_with_created_route(session, "linear-snapshots")
     n = 20
@@ -1054,7 +1054,7 @@ async def test_ordinary_managed_delete_does_not_wait_for_physical_stop(
 async def test_ordinary_pause_removes_the_ready_instance_in_one_convergence(
     session, monkeypatch
 ):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = await _model_with_created_route(session, "ordinary-pause")
     instance = await _managed_instance(session, model, group_id=None)

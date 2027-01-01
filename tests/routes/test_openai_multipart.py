@@ -3,7 +3,7 @@ from typing import List
 import pytest
 from starlette.requests import Request
 
-from gpustack.routes import openai
+from tokenflash.routes import openai
 
 
 def _request(body: bytes, content_type: str) -> Request:

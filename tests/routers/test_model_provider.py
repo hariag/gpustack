@@ -1,7 +1,7 @@
 import pytest
-from gpustack.routes.model_provider import determine_model_category
-from gpustack.schemas.model_provider import ModelProviderTypeEnum
-from gpustack.schemas.models import CategoryEnum
+from tokenflash.routes.model_provider import determine_model_category
+from tokenflash.schemas.model_provider import ModelProviderTypeEnum
+from tokenflash.schemas.models import CategoryEnum
 
 
 doubao_llm_data = {

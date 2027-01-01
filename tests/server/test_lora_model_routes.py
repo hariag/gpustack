@@ -16,40 +16,40 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-import gpustack.schemas  # noqa: F401  (registers every table)
-from gpustack.api.exceptions import BadRequestException
-from gpustack.api.tenant import (
+import tokenflash.schemas  # noqa: F401  (registers every table)
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.api.tenant import (
     TenantContext,
     assert_resource_visible,
     tenant_list_conditions,
 )
-from gpustack.schemas.links import ModelRoutePrincipalLink
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.links import ModelRoutePrincipalLink
+from tokenflash.schemas.model_routes import (
     AccessPolicyEnum,
     ModelRoute,
     ModelRouteTarget,
     TargetStateEnum,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     LoraListEntry,
     Model,
     ModelInstance,
     ModelInstanceStateEnum,
     SourceEnum,
 )
-from gpustack.schemas.principals import (
+from tokenflash.schemas.principals import (
     Principal,
     PrincipalType,
     platform_principal_id,
 )
-from gpustack.server.cache import get_cache_by_key_sync, set_cache_by_key_sync
-from gpustack.server.lora_model_routes import (
+from tokenflash.server.cache import get_cache_by_key_sync, set_cache_by_key_sync
+from tokenflash.server.lora_model_routes import (
     cleanup_orphan_lora_routes,
     create_lora_model_routes,
     is_primary_route,
     reconcile_lora_model_routes,
 )
-from gpustack.server.services import ModelRouteService
+from tokenflash.server.services import ModelRouteService
 
 PLATFORM_ID = platform_principal_id()
 ORG_A_ID = PLATFORM_ID + 1
@@ -211,7 +211,7 @@ async def _add_primary(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("address", [LORA_ROUTE_NAME, "alias", "custom:alias"])
 async def test_reconcile_preserves_primary_and_adapter_across_renames(session, address):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     model = await _deploy_with_lora(session, ORG_A_ID)
     child = await _lora_route(session, model)
@@ -281,7 +281,7 @@ async def test_case_insensitive_lookup_allows_renaming_the_same_route(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("conflicting_org", [ORG_A_ID, ORG_B_ID])
 async def test_startup_isolates_an_adapter_name_conflict(session, conflicting_org):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     for owner in (ORG_A_ID, ORG_B_ID):
         model = await _deploy_with_lora(session, owner)
@@ -312,7 +312,7 @@ async def test_startup_isolates_an_adapter_name_conflict(session, conflicting_or
 
 @pytest.mark.asyncio
 async def test_startup_does_not_publish_adapters_for_an_unrouted_model(session):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     session.add(
         Model(
@@ -412,7 +412,7 @@ async def test_adapter_cleanup_notifies_plugins_for_the_removed_object(
         name="probe", on_route_write=AsyncMock(), on_target_write=AsyncMock()
     )
     monkeypatch.setattr(
-        "gpustack.routes.plugins.registry.route_plugins", lambda: [plugin]
+        "tokenflash.routes.plugins.registry.route_plugins", lambda: [plugin]
     )
     assert await cleanup_orphan_lora_routes(session, model)
     await session.commit()
@@ -434,7 +434,7 @@ async def test_adapter_cleanup_notifies_plugins_for_the_removed_object(
 async def test_target_delete_event_preserves_a_live_creator_binding(
     session, monkeypatch, remaining
 ):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = await _deploy_with_lora(session, ORG_A_ID)
     child = await _lora_route(session, model)
@@ -494,7 +494,7 @@ async def test_target_delete_event_preserves_a_live_creator_binding(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("startup", [False, True])
 async def test_cleanup_keeps_an_adapter_route_serving_other_targets(session, startup):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     model = await _deploy_with_lora(session, ORG_A_ID)
     child = await _lora_route(session, model)
@@ -652,7 +652,7 @@ async def test_mixed_route_serves_both_base_and_adapter(session):
 async def test_startup_updates_existing_children_but_only_publishes_with_a_primary(
     session, primary_kind
 ):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     model = await _deploy_with_lora(session, ORG_A_ID)
     child = await _lora_route(session, model)
@@ -681,7 +681,7 @@ async def test_startup_updates_existing_children_but_only_publishes_with_a_prima
 
 @pytest.mark.asyncio
 async def test_startup_retires_duplicate_only_after_its_instance_stops(session):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     model = await _deploy_with_lora(session, ORG_A_ID)
     child = await _lora_route(session, model)
@@ -757,7 +757,7 @@ async def test_retargeted_alias_does_not_claim_the_creators_adapter(session):
 async def test_deferred_rename_conflict_does_not_skip_instance_status(
     session, monkeypatch
 ):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = await _deploy_with_lora(session, ORG_A_ID)
     child = await _lora_route(session, model)
@@ -800,7 +800,7 @@ async def test_deferred_rename_conflict_does_not_skip_instance_status(
 
 @pytest.mark.asyncio
 async def test_cleanup_retires_mount_of_stale_running_instance(session, monkeypatch):
-    from gpustack.server import lora_model_routes
+    from tokenflash.server import lora_model_routes
 
     monkeypatch.setattr(
         lora_model_routes.envs, "MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD", 30

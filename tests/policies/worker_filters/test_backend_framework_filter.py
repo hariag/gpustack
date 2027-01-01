@@ -1,16 +1,16 @@
 from unittest.mock import patch, AsyncMock, MagicMock
 
 import pytest
-from gpustack_runner.runner import Runner
+from tokenflash_runner.runner import Runner
 
-from gpustack.policies.worker_filters.backend_framework_filter import (
+from tokenflash.policies.worker_filters.backend_framework_filter import (
     BackendFrameworkFilter,
 )
-from gpustack.schemas.models import Model, BackendEnum
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfig
-from gpustack.schemas.router_source import RouterOverrideEntry
-from gpustack.schemas.runner_source import RunnerOverrideEntry
-from gpustack.schemas.source import SourceTypeEnum
+from tokenflash.schemas.models import Model, BackendEnum
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfig
+from tokenflash.schemas.router_source import RouterOverrideEntry
+from tokenflash.schemas.runner_source import RunnerOverrideEntry
+from tokenflash.schemas.source import SourceTypeEnum
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_4_4080_16gx4,
     linux_cpu_1,
@@ -68,7 +68,7 @@ def create_inference_backend(
         owner_principal_id=owner_principal_id,
     )
     # Simulate database deserialization - version_configs should be a VersionConfigDict with root attribute
-    from gpustack.schemas.inference_backend import VersionConfigDict
+    from tokenflash.schemas.inference_backend import VersionConfigDict
 
     backend.version_configs = VersionConfigDict(root=version_configs)
     return backend
@@ -85,14 +85,14 @@ async def test_built_in_motor_router_requires_arm64_not_a_cann_runner(version):
     x86.name = "ascend-on-x86"
     with (
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.async_session"
+            "tokenflash.policies.worker_filters.backend_framework_filter.async_session"
         ) as session_factory,
         patch.object(InferenceBackend, "all", AsyncMock(return_value=[])),
         patch.object(RunnerOverrideEntry, "all", AsyncMock(return_value=[])),
         patch.object(RouterOverrideEntry, "all", AsyncMock(return_value=[])),
-        patch("gpustack.schemas.role_images.embedded_role_images", return_value=None),
+        patch("tokenflash.schemas.role_images.embedded_role_images", return_value=None),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners",
+            "tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners",
             return_value=[],
         ),
     ):
@@ -116,13 +116,13 @@ async def test_built_in_motor_router_uses_embedded_catalog_platforms():
     other.name = "ascend-on-ppc64le"
     with (
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.async_session"
+            "tokenflash.policies.worker_filters.backend_framework_filter.async_session"
         ) as session_factory,
         patch.object(InferenceBackend, "all", AsyncMock(return_value=[])),
         patch.object(RunnerOverrideEntry, "all", AsyncMock(return_value=[])),
         patch.object(RouterOverrideEntry, "all", AsyncMock(return_value=[])),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners",
+            "tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners",
             return_value=[],
         ),
     ):
@@ -144,13 +144,13 @@ async def test_built_in_motor_router_unknown_version_does_not_fall_through_to_ca
     arm.status.kernel.architecture = "aarch64"
     with (
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.async_session"
+            "tokenflash.policies.worker_filters.backend_framework_filter.async_session"
         ) as session_factory,
         patch.object(InferenceBackend, "all", AsyncMock(return_value=[])),
         patch.object(RunnerOverrideEntry, "all", AsyncMock(return_value=[])),
         patch.object(RouterOverrideEntry, "all", AsyncMock(return_value=[])),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners",
+            "tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners",
             return_value=[{"version": "9.9.9", "backend": "cann"}],
         ) as mock_runners,
     ):
@@ -192,7 +192,7 @@ async def test_cuda_gpu_worker_passes():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         # Create a mock session that returns the backend
         mock_session = AsyncMock()
@@ -235,7 +235,7 @@ async def test_cuda_gpu_worker_with_specified_version_passes():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
@@ -277,14 +277,14 @@ async def test_cpu_only_worker_filtered_out():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -325,14 +325,14 @@ async def test_custom_backend_with_cpu_support():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -379,7 +379,7 @@ async def test_mixed_gpu_types():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
@@ -420,14 +420,14 @@ async def test_version_mismatch():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -467,7 +467,7 @@ async def test_ascend_gpu_variant_handling():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
@@ -511,14 +511,14 @@ async def test_ascend_soc_name_drives_cann_variant(arch_family, expected_variant
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners'
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners'
         ) as mock_list:
             mock_list.return_value = [{"version": "2.1.RC1", "backend": "cann"}]
 
@@ -571,14 +571,14 @@ async def test_empty_gpu_list_treated_as_cpu():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -639,7 +639,7 @@ async def test_multiple_workers_filtering():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
@@ -706,7 +706,7 @@ async def test_auto_matching_mode():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
@@ -737,7 +737,7 @@ async def test_declared_frameworks_match_cuda_worker(config, supported):
         backend_name=model.backend, version_configs={model.backend_version: config}
     )
     with patch(
-        "gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners",
+        "tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners",
         return_value=[],
     ) as runners:
         result = await BackendFrameworkFilter(model)._has_supported_runners(
@@ -768,7 +768,7 @@ async def test_has_supported_runners_with_merged_service_runners():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
@@ -776,7 +776,7 @@ async def test_has_supported_runners_with_merged_service_runners():
 
         # Mock merged_service_runners to return a runner
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners'
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners'
         ) as mock_list:
             mock_list.return_value = [
                 {
@@ -830,14 +830,14 @@ async def test_cpu_worker_with_built_in_cpu_support():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -876,14 +876,14 @@ async def test_low_cuda_runtime_no_longer_filtered():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[{"version": "0.13.0", "backend": "cuda"}],
         ) as mock_list:
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -926,14 +926,14 @@ async def test_non_cuda_runtime_no_longer_gated():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[{"version": "0.11.0", "backend": "rocm"}],
         ) as mock_list:
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -990,14 +990,14 @@ async def test_org_scoped_backend_version_visible_to_owner():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -1012,7 +1012,7 @@ async def test_model_spec_without_owner_does_not_crash():
     """The evaluator drives this filter with ModelSpec (no
     owner_principal_id); it must fall back to Platform-only visibility
     instead of raising AttributeError."""
-    from gpustack.schemas.model_sets import ModelSpec
+    from tokenflash.schemas.model_sets import ModelSpec
 
     spec = ModelSpec(
         source="huggingface",
@@ -1058,14 +1058,14 @@ async def test_model_spec_without_owner_does_not_crash():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -1080,7 +1080,7 @@ async def test_model_spec_with_stamped_owner_sees_org_version():
     """The evaluation route stamps owner_principal_id onto the spec so
     compatibility checks resolve the same Org-scoped backend versions a
     real deploy would."""
-    from gpustack.schemas.model_sets import ModelSpec
+    from tokenflash.schemas.model_sets import ModelSpec
 
     spec = ModelSpec(
         source="huggingface",
@@ -1121,14 +1121,14 @@ async def test_model_spec_with_stamped_owner_sees_org_version():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -1179,14 +1179,14 @@ async def test_org_scoped_backend_version_hidden_from_other_org():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
         mock_async_session.return_value.__aenter__.return_value = mock_session
 
         with patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ):
             filtered_workers, messages = await filter_instance.filter(workers)
@@ -1239,7 +1239,7 @@ async def test_cpu_offloading_with_incompatible_gpu():
         return mock_result
 
     with patch(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
     ) as mock_async_session:
         mock_session = AsyncMock()
         mock_session.exec = mock_session_exec
@@ -1303,12 +1303,12 @@ async def test_a_remote_document_replaces_the_packaged_runner_catalog(source_typ
     async def filter_with(overrides):
         with (
             patch(
-                'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+                'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
             ),
             patch.object(InferenceBackend, "all", AsyncMock(return_value=[])),
             patch.object(RunnerOverrideEntry, "all", AsyncMock(return_value=overrides)),
             patch(
-                'gpustack.schemas.runner_source.list_runners',
+                'tokenflash.schemas.runner_source.list_runners',
                 lambda **_: [_packaged_runner("0.11.0")],
             ),
         ):
@@ -1338,11 +1338,11 @@ async def test_a_custom_image_bypasses_the_runner_catalog():
     async def filter_with(model):
         with (
             patch(
-                'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+                'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
             ),
             patch.object(InferenceBackend, "all", AsyncMock(return_value=[])),
             patch.object(RunnerOverrideEntry, "all", AsyncMock(return_value=[])),
-            patch('gpustack.schemas.runner_source.list_runners', lambda **_: []),
+            patch('tokenflash.schemas.runner_source.list_runners', lambda **_: []),
         ):
             return await BackendFrameworkFilter(model).filter(
                 [linux_nvidia_4_4080_16gx4()]
@@ -1384,10 +1384,10 @@ async def test_community_family_keeps_framework_matching_scoped_to_backend_ident
         patch.object(InferenceBackend, "all", AsyncMock(return_value=[vendor_backend])),
         patch.object(RunnerOverrideEntry, "all", AsyncMock(return_value=[])),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session'
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session'
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners',
+            'tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners',
             return_value=[],
         ) as runners,
     ):

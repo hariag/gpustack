@@ -3,10 +3,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException
-from gpustack.monitoring import host
-from gpustack.routes import resource_monitoring
-from gpustack.schemas.principals import PrincipalType, OrgRole
+from tokenflash.api.exceptions import ForbiddenException
+from tokenflash.monitoring import host
+from tokenflash.routes import resource_monitoring
+from tokenflash.schemas.principals import PrincipalType, OrgRole
 
 
 def row(**kw):

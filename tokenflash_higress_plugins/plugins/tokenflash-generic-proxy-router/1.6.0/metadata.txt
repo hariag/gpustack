@@ -1,0 +1,3 @@
+Plugin Name: tokenflash-generic-proxy-router
+Size: 9329515 bytes
+SHA256: 1185f6c53dbf7a99ad7d90e728db383070722d60db6b71465f9b147d5ea2884f

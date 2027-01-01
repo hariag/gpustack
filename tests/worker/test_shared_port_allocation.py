@@ -6,12 +6,15 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gpustack.schemas.cache_services import CacheServiceInstance, CacheServiceStateEnum
-from gpustack.schemas.models import BackendEnum
-from gpustack.utils import network
-from gpustack.worker.cache_service_manager import CacheServiceManager
-from gpustack.worker.port_reservations import WorkerPortReservations
-from gpustack.worker.serve_manager import ServeManager
+from tokenflash.schemas.cache_services import (
+    CacheServiceInstance,
+    CacheServiceStateEnum,
+)
+from tokenflash.schemas.models import BackendEnum
+from tokenflash.utils import network
+from tokenflash.worker.cache_service_manager import CacheServiceManager
+from tokenflash.worker.port_reservations import WorkerPortReservations
+from tokenflash.worker.serve_manager import ServeManager
 from tests.utils.model import new_model, new_model_instance
 
 
@@ -36,7 +39,9 @@ def managers(tmp_path, monkeypatch):
         MagicMock(),
         reservations,
     )
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     return serve, cache, clientset
 
 
@@ -257,7 +262,7 @@ def test_concurrent_starts_reserve_before_the_other_allocator_selects(
             assert finish.wait(5)
         return port
 
-    monkeypatch.setattr("gpustack.utils.network.get_free_band", pick)
+    monkeypatch.setattr("tokenflash.utils.network.get_free_band", pick)
     allocations = {
         "model": lambda: _allocate_router(serve, _router()),
         "cache": lambda: set(
@@ -282,7 +287,7 @@ def test_successful_workload_deletion_releases_ports_to_the_other_kind(managers,
     if owner == "cache":
         instance = _cache_instance()
         ports = cache._allocate_ports(instance, ["port"])
-        with patch("gpustack.worker.cache_service_manager.delete_workload"):
+        with patch("tokenflash.worker.cache_service_manager.delete_workload"):
             cache._stop_cache_service_instance(instance)
         assert _allocate_router(serve, _router()) == set(ports.values())
     else:
@@ -290,7 +295,7 @@ def test_successful_workload_deletion_releases_ports_to_the_other_kind(managers,
         ports = _allocate_router(serve, router)
         with (
             patch.object(serve, "_stop_container_log_persistence"),
-            patch("gpustack.worker.serve_manager.delete_workload"),
+            patch("tokenflash.worker.serve_manager.delete_workload"),
         ):
             serve._stop_model_instance(router)
         assert set(cache._allocate_ports(_cache_instance(), ["port"]).values()) == ports
@@ -303,7 +308,7 @@ def test_deleted_cache_keeps_ports_until_in_flight_provisioning_finishes(manager
     assert cache._claim_start(instance.id)
     cancelled = cache._start_tokens[instance.id]
 
-    with patch("gpustack.worker.cache_service_manager.delete_workload"):
+    with patch("tokenflash.worker.cache_service_manager.delete_workload"):
         cache._stop_cache_service_instance(instance)
         router_ports = _allocate_router(serve, _router())
         assert not router_ports & set(cache_ports.values())
@@ -340,8 +345,8 @@ def test_slow_api_read_does_not_block_workload_cleanup(managers, resource, owner
     getattr(clientset, resource).list.side_effect = read
     with (
         patch.object(serve, "_stop_container_log_persistence"),
-        patch("gpustack.worker.serve_manager.delete_workload"),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.serve_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         ThreadPoolExecutor(max_workers=2) as executor,
     ):
         pending = executor.submit(allocate)

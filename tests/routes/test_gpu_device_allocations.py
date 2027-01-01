@@ -10,26 +10,26 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import gpu_devices, workers
-from gpustack.schemas.cache_services import CacheServiceInstance
-from gpustack.schemas.gpu_devices import GPUDevice
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import gpu_devices, workers
+from tokenflash.schemas.cache_services import CacheServiceInstance
+from tokenflash.schemas.gpu_devices import GPUDevice
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     DistributedServers,
     ModelInstance,
     ModelInstanceStateEnum,
     ModelInstanceSubordinateWorker,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.stmt import worker_after_create_view_stmt_sqlite
-from gpustack.schemas.workers import Worker, WorkerPublic
-from gpustack.server import cache as server_cache
-from gpustack.server import services, worker_allocated_cache
-from gpustack.server.bus import Event, EventType
-from gpustack.server.cache_service_resources import load_resource_view
-from gpustack.server.db import get_session
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.stmt import worker_after_create_view_stmt_sqlite
+from tokenflash.schemas.workers import Worker, WorkerPublic
+from tokenflash.server import cache as server_cache
+from tokenflash.server import services, worker_allocated_cache
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.cache_service_resources import load_resource_view
+from tokenflash.server.db import get_session
 
 GIB = 1024**3
 ORG, OTHER_ORG = 10, 20

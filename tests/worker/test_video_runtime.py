@@ -3,18 +3,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     is_image_or_video_model,
     is_omni_model,
     is_video_model,
 )
-from gpustack.utils.model_instance_workers import sglang_smg_mode
-from gpustack.utils.sglang_port_layout import sglang_port_layout
-from gpustack.worker.backends.sglang import SGLangServer
-from gpustack.worker.backends.vllm import VLLMServer
-from gpustack.worker.model_meta import get_meta_from_running_instance
-from gpustack.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
-from gpustack.worker.serve_manager import _get_inference_endpoint_and_payload
+from tokenflash.utils.model_instance_workers import sglang_smg_mode
+from tokenflash.utils.sglang_port_layout import sglang_port_layout
+from tokenflash.worker.backends.sglang import SGLangServer
+from tokenflash.worker.backends.vllm import VLLMServer
+from tokenflash.worker.model_meta import get_meta_from_running_instance
+from tokenflash.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
+from tokenflash.worker.serve_manager import _get_inference_endpoint_and_payload
 from tests.utils.model import new_model
 
 
@@ -50,7 +50,7 @@ def test_media_generation_keeps_diffusion_startup_ports_and_probes(
     assert backend.is_diffusion
 
     monkeypatch.setattr(
-        "gpustack.worker.model_meta.requests.get",
+        "tokenflash.worker.model_meta.requests.get",
         Mock(side_effect=AssertionError("No LLM metadata probe")),
     )
     assert get_meta_from_running_instance(None, "SGLang", model) == {}

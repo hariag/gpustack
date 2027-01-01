@@ -4,11 +4,11 @@ translation_status: translated
 
 # インストール要件 { #installation-requirements }
 
-このページでは、GPUStack を実行するノードのソフトウェアとネットワークの要件を説明します。
+このページでは、TokenFlash を実行するノードのソフトウェアとネットワークの要件を説明します。
 
 ## オペレーティングシステムの要件 { #operating-system-requirements }
 
-GPUStack は、**AMD64** および **ARM64** アーキテクチャの主要な最新 Linux ディストリビューションに対応しています。
+TokenFlash は、**AMD64** および **ARM64** アーキテクチャの主要な最新 Linux ディストリビューションに対応しています。
 
 !!! note
 
@@ -17,9 +17,9 @@ GPUStack は、**AMD64** および **ARM64** アーキテクチャの主要な�
 
 ## データベースの要件 { #database-requirements }
 
-GPUStack サーバーは状態を SQL データベースに保存します。サーバーのコンテナーイメージには組み込み PostgreSQL が含まれ、設定なしでそのまま動作します。
+TokenFlash サーバーは状態を SQL データベースに保存します。サーバーのコンテナーイメージには組み込み PostgreSQL が含まれ、設定なしでそのまま動作します。
 
-`--database-url` 引数（または `GPUSTACK_DATABASE_URL` 環境変数）で外部データベースも使用できます。次のデータベースに対応しています。
+`--database-url` 引数（または `TOKENFLASH_DATABASE_URL` 環境変数）で外部データベースも使用できます。次のデータベースに対応しています。
 
 | データベース | 検証済みバージョン | データベース URL の形式 |
 | ---------- | --------------------- | ------------------------------------------------ |
@@ -37,7 +37,7 @@ GPUStack サーバーは状態を SQL データベースに保存します。サ
 
 ## アクセラレーターランタイムの要件 { #accelerator-runtime-requirements }
 
-GPUStack は、推論バックエンド用に次の汎用アクセラレーターに対応しています。
+TokenFlash は、推論バックエンド用に次の汎用アクセラレーターに対応しています。
 
 - [x] NVIDIA GPU
 - [x] AMD GPU
@@ -51,7 +51,7 @@ GPUStack は、推論バックエンド用に次の汎用アクセラレータ�
 - [x] Intel GPU（実験的）
 - [x] Denglin GPU（実験的）
 
-GPUStack を実行する前に、必要なドライバーとツールキットがすべてインストールされていることを確認してください。
+TokenFlash を実行する前に、必要なドライバーとツールキットがすべてインストールされていることを確認してください。
 
 ### NVIDIA GPU { #nvidia-gpu }
 
@@ -62,7 +62,7 @@ GPUStack を実行する前に、必要なドライバーとツールキット�
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) で管理します。NVIDIA GPU Operator がすでにインストールされている場合は、GPUStack のデバイス管理と競合する device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager、CDI コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) で管理します。NVIDIA GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager、CDI コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)をご覧ください。
 
 次のコマンドで確認します。
 
@@ -79,7 +79,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 - [x] [vLLM](https://github.com/vllm-project/vllm)
 - [x] [SGLang](https://github.com/sgl-project/sglang)
-- [x] [VoxBox](https://github.com/gpustack/vox-box)
+- [x] [VoxBox](https://github.com/tokenflash/vox-box)
 - [x] カスタム
 
 ### AMD GPU { #amd-gpu }
@@ -91,7 +91,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーをインストールするか、[AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) で管理します。AMD GPU Operator がすでにインストールされている場合は、GPUStack のデバイス管理と競合する device plugin、node labeller、同梱の Node Feature Discovery、Kernel Module Management コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#amd)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーをインストールするか、[AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) で管理します。AMD GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin、node labeller、同梱の Node Feature Discovery、Kernel Module Management コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#amd)をご覧ください。
 
 次のコマンドで確認します。
 
@@ -150,7 +150,7 @@ sudo docker info 2>/dev/null | grep -q "ascend" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの DCU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[Hygon DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) で管理します。Hygon DCU Operator がすでにインストールされている場合は、GPUStack のデバイス管理と競合する device plugin と node labeller コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#hygon)をご覧ください。
+    Kubernetes ノードの DCU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[Hygon DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) で管理します。Hygon DCU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin と node labeller コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#hygon)をご覧ください。
 
 次のコマンドで確認します。
 
@@ -195,7 +195,7 @@ sudo ppu-smi
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーと SDK をインストールするか、[MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) で管理します。MetaX GPU Operator の device plugin は無効化できません。Operator がすでにある場合は、ノード上のドライバーと SDK を残してアンインストールしてから、ノードを GPUStack に追加してください。詳細は[ベンダー別の前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#metax)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーと SDK をインストールするか、[MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) で管理します。MetaX GPU Operator の device plugin は無効化できません。Operator がすでにある場合は、ノード上のドライバーと SDK を残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#metax)をご覧ください。
 
 次のコマンドで確認します。
 
@@ -218,7 +218,7 @@ sudo mx-smi
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) で管理します。MT GPU Operator の device plugin はデフォルトの `full` モードでは無効化できません。すでにインストールされている場合は、device plugin のない `core` モードに切り替えるか、ノード上のドライバーとツールキットを残してアンインストールしてから、ノードを GPUStack に追加してください。詳細は[ベンダー別の前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) で管理します。MT GPU Operator の device plugin はデフォルトの `full` モードでは無効化できません。すでにインストールされている場合は、device plugin のない `core` モードに切り替えるか、ノード上のドライバーとツールキットを残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)をご覧ください。
 
 次のコマンドで確認します。
 
@@ -246,7 +246,7 @@ sudo docker info 2>/dev/null | grep -q "mthreads" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) で管理します。ix-GPU-Operator がすでにインストールされている場合は、GPUStack のデバイス管理と競合する device plugin と feature discovery コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) で管理します。ix-GPU-Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin と feature discovery コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)をご覧ください。
 
 次のコマンドで確認します。
 
@@ -288,14 +288,14 @@ Intel Arc Pro B60（Battlemage）上の Docker および Kubernetes デプロイ
 #### 要件 { #requirements_9 }
 
 - `/dev/dri/card*` と `/dev/dri/renderD*` を公開する [Intel GPU カーネルドライバー](https://dgpu-docs.intel.com/driver/installation.html)（`i915` または `xe`）。
-- **Docker**：[CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) が有効な Docker（Docker < 28 では `/etc/docker/daemon.json` に `"features": {"cdi": true}` を設定）。Intel はコンテナランタイムを提供しないため、デバイスは CDI（`intel.com/gpu`）経由で注入されます。`-e GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI` を渡し、CDI 仕様ディレクトリをワーカーコンテナにバインドマウントしてください（デフォルト `/var/run/cdi:/var/run/cdi`）。ワーカーは Intel の `intel-cdi-specs-generator` と同じ命名規則（`0000-2b-00-0-0xe211`）でデバイスを命名し、同じファイル名（`intel.com-gpu.yaml`）を書き出すため、競合せず互いに置き換わります。
+- **Docker**：[CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) が有効な Docker（Docker < 28 では `/etc/docker/daemon.json` に `"features": {"cdi": true}` を設定）。Intel はコンテナランタイムを提供しないため、デバイスは CDI（`intel.com/gpu`）経由で注入されます。`-e TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI` を渡し、CDI 仕様ディレクトリをワーカーコンテナにバインドマウントしてください（デフォルト `/var/run/cdi:/var/run/cdi`）。ワーカーは Intel の `intel-cdi-specs-generator` と同じ命名規則（`0000-2b-00-0-0xe211`）でデバイスを命名し、同じファイル名（`intel.com-gpu.yaml`）を書き出すため、競合せず互いに置き換わります。
 - **Kubernetes**：コンテナ `RuntimeClass` は不要です。ワーカーはクラス指定の NFD `NodeFeatureRule`（`feature.node.kubernetes.io/pci-03_8086.present=true`）によって Intel GPU ノードにスケジュールされます。すでに Intel 独自の NFD ラベル（例：`intel.feature.node.kubernetes.io/gpu=true`）を公開しているクラスターでは、`worker.intel.nodeSelector` でワーカーを固定できます。
 
 !!! note "Kubernetes の分離"
 
     デフォルトでは `worker.intel.injectionPolicy` は空で、ランタイムの `Auto` に委任されます。クラスターのオペレーターが Intel カードを管理している場合（v0.13.0+）はデバイスプラグイン（`KDP`）経由でカードを注入し、それ以外の場合は `Env` にフォールバックします。`Env` モードではモデル Pod は特権モードで動作し、`ZE_AFFINITY_MASK` と `ZE_ENABLE_PCI_ID_DEVICE_ORDER=1` でカードを選択するため、Kubernetes スケジューラーは Pod がどのカードを使用しているかを把握しません。デバイスプラグインや DRA 経由でカードを要求するワークロードと共有しないでください。動作を上書きする場合は `worker.intel.injectionPolicy` を `Auto`、`KDP`、または `Env` に明示的に設定します。
 
-Level Zero ローダーと Intel GPU ユーザーモードドライバーは GPUStack ワーカーイメージに同梱されているため、デバイス検出のためにホストにユーザー空間ドライバーをインストールする必要はありません。推論バックエンドイメージにはそれぞれ独自のコピーが含まれています。
+Level Zero ローダーと Intel GPU ユーザーモードドライバーは TokenFlash ワーカーイメージに同梱されているため、デバイス検出のためにホストにユーザー空間ドライバーをインストールする必要はありません。推論バックエンドイメージにはそれぞれ独自のコピーが含まれています。
 
 次のコマンドで確認します。
 
@@ -331,10 +331,10 @@ ls /dev/dri/card* /dev/dri/renderD*
 
 - DL-SMI（`dlsmi`）と DLML（`libdlml.so`）を含む Denglin ホストドライバースイート。
 - Denglin コンテナランタイム（DLRT）。Docker または containerd に OCI ランタイム `dlrt` として登録します。
-- **Docker**：`--runtime dlrt` を指定してワーカーを起動します。GPUStack ワーカーイメージは `DENGLIN_DEVICES=all` を宣言しており、DLRT が検出用に DLML とすべてのデバイスを注入できます。モデルコンテナには認可されたデバイスのみが割り当てられます。
-- **Kubernetes**：各 Denglin ノードの containerd に `dlrt` ハンドラーを登録します。GPUStack Operator は `dlrt` RuntimeClass を公開し、`worker.gpuVendors` に `denglin` が含まれる場合、ワーカー DaemonSet がそれを使用します。セットアップと競合の確認については、[Denglin ベンダー要件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#denglin)を参照してください。
+- **Docker**：`--runtime dlrt` を指定してワーカーを起動します。TokenFlash ワーカーイメージは `DENGLIN_DEVICES=all` を宣言しており、DLRT が検出用に DLML とすべてのデバイスを注入できます。モデルコンテナには認可されたデバイスのみが割り当てられます。
+- **Kubernetes**：各 Denglin ノードの containerd に `dlrt` ハンドラーを登録します。TokenFlash Operator は `dlrt` RuntimeClass を公開し、`worker.gpuVendors` に `denglin` が含まれる場合、ワーカー DaemonSet がそれを使用します。セットアップと競合の確認については、[Denglin ベンダー要件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#denglin)を参照してください。
 
-ホストドライバーと DLRT はベンダー提供の前提コンポーネントであり、GPUStack には同梱されていません。
+ホストドライバーと DLRT はベンダー提供の前提コンポーネントであり、TokenFlash には同梱されていません。
 
 次のコマンドでホストドライバーと Docker ランタイムを確認します。
 
@@ -361,7 +361,7 @@ kubectl get runtimeclass dlrt
 
 ### 接続要件 { #connectivity-requirements }
 
-GPUStack が正常に動作するには、次のネットワーク接続が必要です。
+TokenFlash が正常に動作するには、次のネットワーク接続が必要です。
 
 **サーバーからワーカー：** 推論リクエストをプロキシするため、サーバーからワーカーへの接続が必要です。
 
@@ -371,16 +371,16 @@ GPUStack が正常に動作するには、次のネットワーク接続が必�
 
 ### ポート要件 { #port-requirements }
 
-GPUStack は通信に次のポートを使用します。
+TokenFlash は通信に次のポートを使用します。
 
 #### サーバーのポート { #server-ports }
 
 | ポート | 説明 |
 | --------- | ------------------------------------------------------------ |
-| TCP 80    | GPUStack UI と API エンドポイントのデフォルトポート |
-| TCP 443   | GPUStack UI と API エンドポイントのデフォルトポート（TLS 有効時） |
+| TCP 80    | TokenFlash UI と API エンドポイントのデフォルトポート |
+| TCP 443   | TokenFlash UI と API エンドポイントのデフォルトポート（TLS 有効時） |
 | TCP 10161 | サーバーメトリクスのエンドポイントのデフォルトポート |
-| TCP 30080 | GPUStack サーバー内部 API のデフォルトポート |
+| TCP 30080 | TokenFlash サーバー内部 API のデフォルトポート |
 | TCP 30082 | Worker のトレース受信用の内部ポートです。外部には公開しないでください。 |
 | TCP 5432  | 組み込み Postgres データベースのデフォルトポート |
 
@@ -388,18 +388,18 @@ GPUStack は通信に次のポートを使用します。
 
 | ポート | 説明 |
 | --------------- | -------------------------------------------------------------- |
-| TCP 10150       | GPUStack ワーカーのデフォルトポート |
+| TCP 10150       | TokenFlash ワーカーのデフォルトポート |
 | TCP 10151       | ワーカーメトリクスのエンドポイントのデフォルトポート |
 | TCP 40000-40063 | 推論サービスのポート範囲 |
 | TCP 41000-41999 | Ray サービスのポート範囲（vLLM 分散デプロイで使用） |
 
 ##### Ray を使用した分散 vLLM のポート { #distributed-vllm-with-ray-ports }
 
-分散 vLLM を使用する場合、GPUStack は上記の Ray サービス用ポート範囲を解析し、
+分散 vLLM を使用する場合、TokenFlash は上記の Ray サービス用ポート範囲を解析し、
 次の順序で割り当てます。
 
 1. GCS サーバーポート（範囲の最初のポート）
-2. Client Server ポート（互換性のために予約、現在は未使用。https://github.com/gpustack/gpustack/issues/4171 を参照）
+2. Client Server ポート（互換性のために予約、現在は未使用。https://github.com/tokenflash/tokenflash/issues/4171 を参照）
 3. Dashboard ポート
 4. Dashboard gRPC ポート（Ray 2.45.0 以降は未使用、後方互換性のために維持）
 5. Dashboard agent gRPC ポート

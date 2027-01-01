@@ -1,7 +1,7 @@
 # vLLM 0.33.0 official render-to-generate acceptance
 
 Independent engine evidence only. This test is not organization membership,
-trusted remote GPUStack Worker identity, durable user usage or billing proof.
+trusted remote TokenFlash Worker identity, durable user usage or billing proof.
 There are no runtime switches, hooks, deployments or new production routes.
 
 - Existing NVIDIA Dynamo vLLM runtime 1.7.1, installed vLLM 0.33.0, exact image

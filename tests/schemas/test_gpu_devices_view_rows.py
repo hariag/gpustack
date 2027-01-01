@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.policies.resource_view import GPUVram
-from gpustack.routes.gpu_devices import to_gpu_device_public
-from gpustack.schemas.gpu_devices import GPUDevice
-from gpustack.schemas.stmt import worker_after_create_view_stmt_sqlite
-from gpustack.schemas.workers import GPUCoreInfo, GPUNetworkInfo, MemoryInfo, Worker
+from tokenflash.policies.resource_view import GPUVram
+from tokenflash.routes.gpu_devices import to_gpu_device_public
+from tokenflash.schemas.gpu_devices import GPUDevice
+from tokenflash.schemas.stmt import worker_after_create_view_stmt_sqlite
+from tokenflash.schemas.workers import GPUCoreInfo, GPUNetworkInfo, MemoryInfo, Worker
 
 DEVICE_STATUS = {
     "name": "Ascend910B",

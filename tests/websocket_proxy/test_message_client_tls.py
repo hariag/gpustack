@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock, Mock
 import certifi
 import pytest
 
-from gpustack import ssl_context
-from gpustack.config import config as config_module
-from gpustack.websocket_proxy import message_client
+from tokenflash import ssl_context
+from tokenflash.config import config as config_module
+from tokenflash.websocket_proxy import message_client
 
 
 @pytest.mark.asyncio

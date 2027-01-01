@@ -4,7 +4,7 @@ translation_status: translated
 
 # 使用视觉语言模型 { #using-vision-language-models }
 
-**视觉语言模型（VLM）**可以同时处理视觉（图像）和语言（文本）数据，适用于图像描述、视觉问答等应用。本指南介绍如何在 GPUStack 中部署和使用 VLM。
+**视觉语言模型（VLM）**可以同时处理视觉（图像）和语言（文本）数据，适用于图像描述、视觉问答等应用。本指南介绍如何在 TokenFlash 中部署和使用 VLM。
 
 这些模型的部署和调用流程相近，主要区别在于部署时需要设置的参数。参数说明见[后端参数](../user-guide/built-in-inference-backends.md#parameters-reference_1)。
 
@@ -27,32 +27,32 @@ translation_status: translated
 
     本指南使用配备一张 H100（80GB）GPU 的 Ubuntu 节点。
 
-## 步骤 1：安装 GPUStack { #step-1-install-gpustack }
+## 步骤 1：安装 TokenFlash { #step-1-install-tokenflash }
 
-请按照[安装文档](../installation/requirements.md)安装 GPUStack。
+请按照[安装文档](../installation/requirements.md)安装 TokenFlash。
 
-## 步骤 2：登录 GPUStack 界面 { #step-2-log-in-to-gpustack-ui }
+## 步骤 2：登录 TokenFlash 界面 { #step-2-log-in-to-tokenflash-ui }
 
-GPUStack Server 启动后，运行以下命令获取默认管理员密码：
+TokenFlash Server 启动后，运行以下命令获取默认管理员密码：
 
 ```bash
-docker exec gpustack cat /var/lib/gpustack/initial_admin_password
+docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 ```
 
-在浏览器中访问 `http://your_host_ip`，使用默认用户名 `admin` 和上面获取的密码登录 GPUStack 界面。
+在浏览器中访问 `http://your_host_ip`，使用默认用户名 `admin` 和上面获取的密码登录 TokenFlash 界面。
 
 ## 步骤 3：使用 vLLM 部署视觉语言模型 { #step-3-deploy-vision-language-models-with-vllm }
 
 ### 部署 Qwen3-VL { #deploy-qwen3-vl }
 
-1. 在 GPUStack 界面中打开 `Deployments` 页面。
+1. 在 TokenFlash 界面中打开 `Deployments` 页面。
 2. 点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face`。
 3. 在搜索栏中搜索 `Qwen/Qwen3-VL-4B-Instruct`。
 4. 点击 `Save`。只要 GPU 资源充足，默认配置通常即可运行。
 
 ### 部署 Llama3.2-Vision { #deploy-llama32-vision }
 
-1. 在 GPUStack 界面中打开 `Deployments` 页面。
+1. 在 TokenFlash 界面中打开 `Deployments` 页面。
 2. 点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face`。
 3. 在搜索栏中搜索 `meta-llama/Llama-3.2-11B-Vision-Instruct`。
 4. 展开配置中的 `Advanced`，滚动到 `Backend Parameters`。
@@ -66,7 +66,7 @@ docker exec gpustack cat /var/lib/gpustack/initial_admin_password
 
 ### 部署 Pixtral { #deploy-pixtral }
 
-1. 在 GPUStack 界面中打开 `Deployments` 页面。
+1. 在 TokenFlash 界面中打开 `Deployments` 页面。
 2. 点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face`。
 3. 在搜索栏中搜索 `mistralai/Pixtral-12B-2409`。
 4. 展开配置中的 `Advanced`，滚动到 `Backend Parameters`。
@@ -79,7 +79,7 @@ docker exec gpustack cat /var/lib/gpustack/initial_admin_password
 
 ### 部署 Phi3.5-Vision { #deploy-phi35-vision }
 
-1. 在 GPUStack 界面中打开 `Deployments` 页面。
+1. 在 TokenFlash 界面中打开 `Deployments` 页面。
 2. 点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face`。
 3. 在搜索栏中搜索 `microsoft/Phi-3.5-vision-instruct`。
 4. 展开配置中的 `Advanced`，滚动到 `Backend Parameters`。
@@ -91,7 +91,7 @@ docker exec gpustack cat /var/lib/gpustack/initial_admin_password
 
 ## 步骤 4：使用视觉语言模型 { #step-4-interact-with-vision-language-models }
 
-1. 在 GPUStack 界面中打开 `Chat` 页面。
+1. 在 TokenFlash 界面中打开 `Chat` 页面。
 2. 在右上角下拉菜单中选择已部署的模型。
 3. 点击文本输入框上方的 `Upload Image` 并上传图片。
 4. 输入提示词，例如“Describe the image.”。

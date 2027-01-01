@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from gpustack.schemas.clusters import (
+from tokenflash.schemas.clusters import (
     DATA_DIR_MOUNT_NAME,
     DATA_DIR_MOUNT_PATH,
     DEFAULT_DATA_DIR_HOST_PATH,
@@ -20,7 +20,7 @@ from gpustack.schemas.clusters import (
 
 MIGRATION = (
     Path(__file__).resolve().parents[2]
-    / "gpustack"
+    / "tokenflash"
     / "migrations"
     / "versions"
     / "2026_08_28_1000-e4a1c8b7d0f3_backfill_k8s_data_dir_volume_mount.py"
@@ -59,8 +59,8 @@ EXTRA_MOUNT = {
         {},
         json.dumps({}),
         {"volumeMounts": []},
-        {"namespace": "gpustack-system-abc123"},
-        json.dumps({"namespace": "gpustack-system-abc123"}),
+        {"namespace": "tokenflash-system-abc123"},
+        json.dumps({"namespace": "tokenflash-system-abc123"}),
     ],
     ids=[
         "null-column",
@@ -84,12 +84,12 @@ def test_the_rest_of_k8s_options_is_preserved(migration):
     gpuInstanceOptions would flip its purpose."""
     updated = migration.backfilled(
         {
-            "namespace": "gpustack-system-abc123",
+            "namespace": "tokenflash-system-abc123",
             "gpuInstanceOptions": {"gpuInstanceTypeMixedOnNode": True},
         }
     )
 
-    assert updated["namespace"] == "gpustack-system-abc123"
+    assert updated["namespace"] == "tokenflash-system-abc123"
     assert updated["gpuInstanceOptions"] == {"gpuInstanceTypeMixedOnNode": True}
 
 
@@ -97,7 +97,7 @@ def test_the_rest_of_k8s_options_is_preserved(migration):
     "existing",
     [
         [_data_dir_mount()],
-        [_data_dir_mount("/mnt/data/gpustack")],
+        [_data_dir_mount("/mnt/data/tokenflash")],
         [_data_dir_mount(), EXTRA_MOUNT],
         # Written before the reserved name was enforced.
         [
@@ -156,8 +156,8 @@ def _snake_case(mount: dict) -> dict:
         (_snake_case(_data_dir_mount()), True),
         # A host path the user chose: the pre-upgrade code renders it fine, so
         # it is not ours to remove.
-        (_data_dir_mount("/mnt/data/gpustack"), False),
-        (_snake_case(_data_dir_mount("/mnt/data/gpustack")), False),
+        (_data_dir_mount("/mnt/data/tokenflash"), False),
+        (_snake_case(_data_dir_mount("/mnt/data/tokenflash")), False),
         # Not the reserved name.
         ({**_data_dir_mount(), "name": "data-dir"}, False),
         # No volume source at all.
@@ -182,11 +182,11 @@ def test_only_the_entry_the_upgrade_wrote_is_recognized(migration, mount, expect
 
 def test_the_backfilled_value_parses_as_k8s_options(migration):
     """The row has to load through the live schema after the migration."""
-    updated = migration.backfilled({"namespace": "gpustack-system-abc123"})
+    updated = migration.backfilled({"namespace": "tokenflash-system-abc123"})
 
     k8s_options = K8sOptions.model_validate(updated)
 
-    assert k8s_options.namespace == "gpustack-system-abc123"
+    assert k8s_options.namespace == "tokenflash-system-abc123"
     mount = k8s_options.volume_mounts[0]
     assert mount.name == DATA_DIR_MOUNT_NAME
     assert mount.mount_path == DATA_DIR_MOUNT_PATH

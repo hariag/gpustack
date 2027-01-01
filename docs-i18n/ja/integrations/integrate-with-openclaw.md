@@ -8,11 +8,11 @@ translation_status: translated
 
 ## モデルのデプロイ { #deploy-the-model }
 
-GPUStack ドキュメントの[**モデルのデプロイ**](../user-guide/model-deployment-management.md#deploy-model)に従い、モデルをデプロイします。
+TokenFlash ドキュメントの[**モデルのデプロイ**](../user-guide/model-deployment-management.md#deploy-model)に従い、モデルをデプロイします。
 
 ## API アクセス情報 { #api-access-info }
 
-1. GPUStack Web UI にログインします。
+1. TokenFlash Web UI にログインします。
 2. **Routes** ページに移動します。
 3. 対象モデルの右側のメニューで **API Access Info** を選択します。
 
@@ -31,7 +31,7 @@ GPUStack ドキュメントの[**モデルのデプロイ**](../user-guide/model
 OpenClaw の公式ドキュメントに従ってインストールします。
 [https://docs.openclaw.ai/install](https://docs.openclaw.ai/install)
 
-## OpenClaw での GPUStack の設定 { #configure-gpustack-in-openclaw }
+## OpenClaw での TokenFlash の設定 { #configure-tokenflash-in-openclaw }
 
 1. 対話式の設定ウィザードを起動します。
 
@@ -43,7 +43,7 @@ OpenClaw の公式ドキュメントに従ってインストールします。
 
    ![](../assets/integrations/openclaw-03.png)
 
-3. 案内に従い、GPUStack の情報を入力します。
+3. 案内に従い、TokenFlash の情報を入力します。
 
     * **API Base URL**：Access URL
     * **API Key**：API キー
@@ -51,7 +51,7 @@ OpenClaw の公式ドキュメントに従ってインストールします。
 
    ![](../assets/integrations/openclaw-04.png)
 
-以上の手順により、OpenClaw は GPUStack を使い、対応するモデルで推論を実行します。
+以上の手順により、OpenClaw は TokenFlash を使い、対応するモデルで推論を実行します。
 
 ## チャンネルの設定 { #configure-channels }
 

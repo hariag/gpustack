@@ -6,7 +6,7 @@ translation_status: translated
 
 GPU Hizmet Örnek Türleri, [GPU Hizmet Örneklerinin](gpuservice-instances.md) oluşturulduğu hesaplama şekillerini (yalnızca CPU veya hızlandırıcı destekli) tanımlar.
 
-[GPUStack Operatörü](https://github.com/gpustack/gpustack-operator) birden fazla üreticinin hızlandırıcılarını destekler — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA ve T-Head. Her üretici için bir hızlandırıcı **münhasıran** (tüm cihaz), **paylaşılan** veya **mantıksal olarak dilimlenmiş** (bağımsız VRAM ve hesaplama bütçeleriyle yazılım bölünmesi) tahsis edilebilir. NVIDIA, T-Head ve Hygon ayrıca cihazın donanıma göre bölündüğü **fiziksel bölümlemeyi** (MIG) destekler. Üreticiye özel ayrıntılar için operatörün [hızlandırıcı destek matrisine](https://github.com/gpustack/gpustack-operator#accelerator-support) bakın.
+[TokenFlash Operatörü](https://github.com/tokenflash/tokenflash-operator) birden fazla üreticinin hızlandırıcılarını destekler — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA ve T-Head. Her üretici için bir hızlandırıcı **münhasıran** (tüm cihaz), **paylaşılan** veya **mantıksal olarak dilimlenmiş** (bağımsız VRAM ve hesaplama bütçeleriyle yazılım bölünmesi) tahsis edilebilir. NVIDIA, T-Head ve Hygon ayrıca cihazın donanıma göre bölündüğü **fiziksel bölümlemeyi** (MIG) destekler. Üreticiye özel ayrıntılar için operatörün [hızlandırıcı destek matrisine](https://github.com/tokenflash/tokenflash-operator#accelerator-support) bakın.
 
 ## Örnek Türlerine Göz Atma { #browsing-instance-types }
 
@@ -32,9 +32,9 @@ kubectl get instancetypes
 
 ```
 NAME                                          ENTRANCE                          UNIT(CPU/RAM)/STORAGE   ACCELERATOR(EX/SH/SL/PT)   CPU     PHASE
-gpustack--generic-linux-amd64                 gpustack-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
-gpustack--nvidia-h100-80gb-hbm3-linux-amd64   gpustack-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
-gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
+tokenflash--generic-linux-amd64                 tokenflash-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
+tokenflash--nvidia-h100-80gb-hbm3-linux-amd64   tokenflash-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
+tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
 ```
 
 Yeni eklenen kümenin bu okumasında, H100 türü özel olarak bir tam cihaz (`EX 1/1`), on paylaşılan yuva (`SH 10/10`), tam bir mantıksal dilim bütçesi (`SL 100/100`) ve yedi MIG bölme yuvası (`PT 1/7`, MIG etkinleştirilmiş ikinci bir H100 düğümünden) sunar. L40S tipi, tek cihazını bölümleme hariç aynı şekilde sunar (`PT 0/0` — L40S'de MIG yoktur) ve genel yalnızca CPU tipi hiçbir hızlandırıcı kapasitesi taşımaz.
@@ -43,7 +43,7 @@ Yeni eklenen kümenin bu okumasında, H100 türü özel olarak bir tam cihaz (`E
 
 Bir GPU Hizmet kümesinde `Derive Instance Types from Nodes` **Etkin** (varsayılan) olduğunda, operatör her düğümün aygıtlarını keşfeder ve eşleşen örnek türlerini otomatik olarak yazar (her hızlandırıcı modeli için bir tane artı yalnızca CPU türü). Yukarıdaki liste böyle türetilmiş bir kümedir.
 
-Türetilmiş bir türün birim CPU/RAM'i, [Örnek Türü Birim Kaynakları referansında](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/) belgelenen, operatör tarafından tutulan ürün başına ön ayarlardan gelir. Depolama her zaman 100 GiB'dir ve türetilmiş yalnızca CPU türü her zaman 1 CPU / 2 GiB RAM'dir.
+Türetilmiş bir türün birim CPU/RAM'i, [Örnek Türü Birim Kaynakları referansında](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/) belgelenen, operatör tarafından tutulan ürün başına ön ayarlardan gelir. Depolama her zaman 100 GiB'dir ve türetilmiş yalnızca CPU türü her zaman 1 CPU / 2 GiB RAM'dir.
 
 Türetilmiş türler operatöre aittir:
 
@@ -112,11 +112,11 @@ Operatör, NVIDIA, T-Head ve Hygon hızlandırıcılarda MIG'yi destekler. MIG m
 # On the node, per GPU or for all GPUs:
 sudo nvidia-smi -i <id> -mig 1
 # Then, from anywhere with cluster access:
-kubectl -n gpustack-system rollout restart ds/gpustack-operator-device-manager-nvidia
+kubectl -n tokenflash-system rollout restart ds/tokenflash-operator-device-manager-nvidia
 ```
 
 MIG örneklerinin düğüm yeniden başlatılmasından sonra asla hayatta kalamayacağı da dahil olmak üzere her satıcının tüm prosedürü, ön koşulları ve sınırlamaları için operatörün MIG operasyonları runbook'larına bakın:
 
-- [NVIDIA MIG işlemleri](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/nvidia-mig/)
-- [T-Kafalı MIG operasyonları](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/thead-mig/)
-- [Hygon MIG işlemleri](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/hygon-mig/) — Hygon'da mod düğüm çapındadır ve bölümlenmiş bir düğüm yalnızca bölümlere hizmet eder.
+- [NVIDIA MIG işlemleri](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/nvidia-mig/)
+- [T-Kafalı MIG operasyonları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/thead-mig/)
+- [Hygon MIG işlemleri](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/hygon-mig/) — Hygon'da mod düğüm çapındadır ve bölümlenmiş bir düğüm yalnızca bölümlere hizmet eder.

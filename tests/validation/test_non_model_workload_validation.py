@@ -2,10 +2,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes.models import validate_model_in
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes.models import validate_model_in
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     GPUSelector,
     GPUTypeSelector,
@@ -14,7 +14,7 @@ from gpustack.schemas.models import (
     ModelUpdate,
     RoleSpec,
 )
-from gpustack.validation.non_model_workload import validate_non_model_workload
+from tokenflash.validation.non_model_workload import validate_non_model_workload
 
 
 @pytest.fixture(autouse=True)
@@ -29,7 +29,7 @@ def deployment(**kwargs):
         local_path="/models/tokenizer",
         **{
             "backend": "custom-frontend",
-            "env": {"GPUSTACK_NON_MODEL_WORKLOAD": "true"},
+            "env": {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"},
             **kwargs,
         },
     )
@@ -86,7 +86,7 @@ async def test_direct_custom_requires_image_and_command_at_admission(
         if operation == "clear":
             patch.update(missing)
         elif operation == "enable":
-            patch["env"] = {"GPUSTACK_NON_MODEL_WORKLOAD": "true"}
+            patch["env"] = {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}
         elif operation == "backend":
             patch["backend"] = "Custom"
         incoming = ModelUpdate.model_validate(patch)
@@ -128,7 +128,7 @@ async def test_named_custom_backend_does_not_require_direct_image_or_command():
 
 @pytest.mark.parametrize("flag", [None, "false"])
 def test_direct_custom_without_non_model_opt_in_keeps_existing_validation(flag):
-    env = {} if flag is None else {"GPUSTACK_NON_MODEL_WORKLOAD": flag}
+    env = {} if flag is None else {"TOKENFLASH_NON_MODEL_WORKLOAD": flag}
     validate_non_model_workload(deployment(backend="Custom", env=env))
 
 
@@ -137,16 +137,16 @@ def test_direct_custom_without_non_model_opt_in_keeps_existing_validation(flag):
 @pytest.mark.parametrize(
     "key,value",
     [
-        ("GPUSTACK_MODEL_RAM_CLAIM", value)
+        ("TOKENFLASH_MODEL_RAM_CLAIM", value)
         for value in ("0", "-1", "1048576", "67108863", "bad", "", "1.5")
     ]
     + [
-        ("GPUSTACK_MODEL_CPU_CLAIM", value)
+        ("TOKENFLASH_MODEL_CPU_CLAIM", value)
         for value in ("0", "-0.5", "bad", "", "nan", "inf", "-inf")
     ],
 )
 async def test_invalid_resources_are_rejected_at_admission(operation, key, value):
-    env = {"GPUSTACK_NON_MODEL_WORKLOAD": "true", key: value}
+    env = {"TOKENFLASH_NON_MODEL_WORKLOAD": "true", key: value}
     stored = None
     incoming = deployment(env=env)
     if operation != "create":
@@ -172,13 +172,16 @@ async def test_invalid_resources_are_rejected_at_admission(operation, key, value
     "declarations",
     [
         {},
-        {"GPUSTACK_MODEL_RAM_CLAIM": "67108864"},
-        {"GPUSTACK_MODEL_CPU_CLAIM": "0.25"},
-        {"GPUSTACK_MODEL_CPU_CLAIM": "1.5", "GPUSTACK_MODEL_RAM_CLAIM": "4294967296"},
+        {"TOKENFLASH_MODEL_RAM_CLAIM": "67108864"},
+        {"TOKENFLASH_MODEL_CPU_CLAIM": "0.25"},
+        {
+            "TOKENFLASH_MODEL_CPU_CLAIM": "1.5",
+            "TOKENFLASH_MODEL_RAM_CLAIM": "4294967296",
+        },
     ],
 )
 async def test_optional_resource_limits_are_valid_on_create_and_update(declarations):
-    incoming = deployment(env={"GPUSTACK_NON_MODEL_WORKLOAD": "true", **declarations})
+    incoming = deployment(env={"TOKENFLASH_NON_MODEL_WORKLOAD": "true", **declarations})
     await validate_model_in(MagicMock(), incoming)
     stored = Model(**incoming.model_dump())
     update = ModelUpdate.model_validate(
@@ -211,11 +214,11 @@ async def test_optional_resource_limits_are_valid_on_create_and_update(declarati
             (
                 {
                     "env": {
-                        "GPUSTACK_NON_MODEL_WORKLOAD": "true",
-                        "GPUSTACK_MODEL_VRAM_CLAIM": value,
+                        "TOKENFLASH_NON_MODEL_WORKLOAD": "true",
+                        "TOKENFLASH_MODEL_VRAM_CLAIM": value,
                     }
                 },
-                "GPUSTACK_MODEL_VRAM_CLAIM",
+                "TOKENFLASH_MODEL_VRAM_CLAIM",
             )
             for value in ("0", "1048576", "bad", "")
         ],
@@ -251,7 +254,9 @@ def test_role_local_flag_cannot_enter_group_resource_policy():
             deployment(
                 env={},
                 roles=[
-                    RoleSpec(name="decode", env={"GPUSTACK_NON_MODEL_WORKLOAD": "true"})
+                    RoleSpec(
+                        name="decode", env={"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}
+                    )
                 ],
             )
         )
@@ -259,12 +264,12 @@ def test_role_local_flag_cannot_enter_group_resource_policy():
 
 @pytest.mark.parametrize("enabled", [None, "false"])
 def test_absent_or_disabled_flag_does_not_restrict_existing_gpu_or_pd_config(enabled):
-    env = {} if enabled is None else {"GPUSTACK_NON_MODEL_WORKLOAD": enabled}
+    env = {} if enabled is None else {"TOKENFLASH_NON_MODEL_WORKLOAD": enabled}
     env.update(
         {
-            "GPUSTACK_MODEL_RAM_CLAIM": "0",
-            "GPUSTACK_MODEL_CPU_CLAIM": "bad",
-            "GPUSTACK_MODEL_VRAM_CLAIM": "1048576",
+            "TOKENFLASH_MODEL_RAM_CLAIM": "0",
+            "TOKENFLASH_MODEL_CPU_CLAIM": "bad",
+            "TOKENFLASH_MODEL_VRAM_CLAIM": "1048576",
         }
     )
     validate_non_model_workload(
@@ -288,12 +293,12 @@ async def test_sparse_update_checks_saved_settings(field, update_flag):
         else GPUTypeSelector(type="test-slice")
     )
     base = deployment(
-        env={} if update_flag else {"GPUSTACK_NON_MODEL_WORKLOAD": "true"}
+        env={} if update_flag else {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}
     )
     stored = Model(**base.model_dump())
     if update_flag:
         setattr(stored, field, selector)
-        update = {"env": {"GPUSTACK_NON_MODEL_WORKLOAD": "true"}}
+        update = {"env": {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}}
     else:
         update = {field: selector}
     sparse = ModelUpdate.model_validate(
@@ -346,12 +351,12 @@ async def test_empty_gpu_settings_are_valid(selector):
         (
             {
                 "env": {
-                    "GPUSTACK_NON_MODEL_WORKLOAD": "true",
-                    "GPUSTACK_MODEL_VRAM_CLAIM": "0",
+                    "TOKENFLASH_NON_MODEL_WORKLOAD": "true",
+                    "TOKENFLASH_MODEL_VRAM_CLAIM": "0",
                 }
             },
-            {"env": {"GPUSTACK_NON_MODEL_WORKLOAD": "true"}},
-            "GPUSTACK_MODEL_VRAM_CLAIM",
+            {"env": {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}},
+            "TOKENFLASH_MODEL_VRAM_CLAIM",
         ),
     ],
 )

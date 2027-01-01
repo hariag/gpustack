@@ -3,11 +3,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack import envs
-from gpustack.config.config import Config
-from gpustack.routes import clusters
-from gpustack.schemas.clusters import SensitiveRegistrationConfig
-from gpustack.schemas.config import (
+from tokenflash import envs
+from tokenflash.config.config import Config
+from tokenflash.routes import clusters
+from tokenflash.schemas.clusters import SensitiveRegistrationConfig
+from tokenflash.schemas.config import (
     PredefinedConfigNoDefaults,
     parse_base_model_to_env_vars,
 )
@@ -43,7 +43,7 @@ def test_registration_includes_ca_checksum_for_https(monkeypatch, tmp_path):
     registration = clusters.get_registration_from_cluster(request, cluster)
 
     assert (
-        registration.env["GPUSTACK_SERVER_CA_CERT_SHA256"]
+        registration.env["TOKENFLASH_SERVER_CA_CERT_SHA256"]
         == hashlib.sha256(b"test ca\n").hexdigest()
     )
 
@@ -57,7 +57,7 @@ def test_registration_omits_ca_checksum_for_http(monkeypatch, tmp_path):
 
     registration = clusters.get_registration_from_cluster(request, cluster)
 
-    assert "GPUSTACK_SERVER_CA_CERT_SHA256" not in registration.env
+    assert "TOKENFLASH_SERVER_CA_CERT_SHA256" not in registration.env
 
 
 def test_registration_omits_ca_checksum_for_cluster_server_override(monkeypatch):
@@ -73,7 +73,7 @@ def test_registration_omits_ca_checksum_for_cluster_server_override(monkeypatch)
 
     registration = clusters.get_registration_from_cluster(request, cluster)
 
-    assert "GPUSTACK_SERVER_CA_CERT_SHA256" not in registration.env
+    assert "TOKENFLASH_SERVER_CA_CERT_SHA256" not in registration.env
 
 
 def test_registration_includes_ca_checksum_for_matching_cluster_server_override(
@@ -88,7 +88,7 @@ def test_registration_includes_ca_checksum_for_matching_cluster_server_override(
     registration = clusters.get_registration_from_cluster(request, cluster)
 
     assert (
-        registration.env["GPUSTACK_SERVER_CA_CERT_SHA256"]
+        registration.env["TOKENFLASH_SERVER_CA_CERT_SHA256"]
         == hashlib.sha256(b"test ca\n").hexdigest()
     )
 
@@ -111,7 +111,7 @@ def test_registration_rejects_unreadable_ca_bundle(monkeypatch, caplog):
 
 def test_registration_sets_insecure_tls_env_from_worker_config(monkeypatch, tmp_path):
     """The cluster's ``insecure_tls`` must reach the worker as
-    ``GPUSTACK_INSECURE_TLS`` in the registration command -- the only
+    ``TOKENFLASH_INSECURE_TLS`` in the registration command -- the only
     channel read before the worker's first TLS handshake to the server."""
     ca = tmp_path / "ca.pem"
     ca.write_bytes(b"test ca\n")
@@ -125,7 +125,7 @@ def test_registration_sets_insecure_tls_env_from_worker_config(monkeypatch, tmp_
 
     assert registration.env[envs.INSECURE_TLS_ENV] == "true"
     # Verification is skipped, so the CA bootstrap checksum is not shipped.
-    assert "GPUSTACK_SERVER_CA_CERT_SHA256" not in registration.env
+    assert "TOKENFLASH_SERVER_CA_CERT_SHA256" not in registration.env
 
 
 def test_registration_omits_insecure_tls_env_when_unset(monkeypatch, tmp_path):
@@ -142,7 +142,7 @@ def test_registration_omits_insecure_tls_env_when_unset(monkeypatch, tmp_path):
 
 
 def test_registration_env_var_name_matches_the_runtime_reader():
-    """The env var is derived from the field name; ``gpustack.envs`` reads it
+    """The env var is derived from the field name; ``tokenflash.envs`` reads it
     by its own constant. A rename on either side would silently stop
     skipping verification, so pin the linkage."""
     env = parse_base_model_to_env_vars(
@@ -194,8 +194,8 @@ def test_registration_env_var_name_matches_the_runtime_reader():
         (
             "http://server:30080",
             False,
-            {"trace_otlp_endpoint": "gpustack-tempo.test.svc.cluster.local:4317"},
-            "gpustack-tempo.test.svc.cluster.local:4317",
+            {"trace_otlp_endpoint": "tokenflash-tempo.test.svc.cluster.local:4317"},
+            "tokenflash-tempo.test.svc.cluster.local:4317",
         ),
         (
             "http://server:30080",
@@ -219,10 +219,10 @@ def test_registration_env_var_name_matches_the_runtime_reader():
 def test_registration_trace_endpoint(
     monkeypatch, tmp_path, server_url, docker, options, expected
 ):
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     if docker:
-        monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+        monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     request, cluster, _ = _registration(server_url)
     cluster.server_url = server_url
     config = Config(data_dir=str(tmp_path), advertise_address="172.19.0.2", **options)
@@ -231,4 +231,4 @@ def test_registration_trace_endpoint(
 
     registration = clusters.get_registration_from_cluster(request, cluster)
 
-    assert registration.env.get("GPUSTACK_TRACE_OTLP_ENDPOINT") == expected
+    assert registration.env.get("TOKENFLASH_TRACE_OTLP_ENDPOINT") == expected

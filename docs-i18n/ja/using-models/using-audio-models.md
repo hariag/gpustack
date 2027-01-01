@@ -4,15 +4,15 @@ translation_status: translated
 
 # 音声モデルの利用 { #using-audio-models }
 
-GPUStack は、音声認識（Speech-to-Text）と音声合成（Text-to-Speech）の両方に対応しています。音声認識モデルは各言語の音声をテキストに変換し、音声合成モデルはテキストを自然で表現力のある音声に変換します。
+TokenFlash は、音声認識（Speech-to-Text）と音声合成（Text-to-Speech）の両方に対応しています。音声認識モデルは各言語の音声をテキストに変換し、音声合成モデルはテキストを自然で表現力のある音声に変換します。
 
-このガイドでは、GPUStack で音声認識モデルと音声合成モデルをデプロイして利用する方法を説明します。
+このガイドでは、TokenFlash で音声認識モデルと音声合成モデルをデプロイして利用する方法を説明します。
 
 ## 前提条件 { #prerequisites }
 
 開始前に、次の条件を満たしていることを確認します。
 
-- GPUStack がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
+- TokenFlash がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
 - モデルファイルをダウンロードするために Hugging Face または ModelScope にアクセスできること。
 
 ## 音声認識モデルの実行 { #running-speech-to-text-model }
@@ -21,7 +21,7 @@ GPUStack は、音声認識（Speech-to-Text）と音声合成（Text-to-Speech�
 
 モデルカタログからモデルをデプロイするには、次の手順を実行します。
 
-1. GPUStack UI の `Model Catalog` ページに移動します。
+1. TokenFlash UI の `Model Catalog` ページに移動します。
 2. カテゴリーフィルターで `Speech-to-Text` を選択し、`Whisper-Large-V3-Turbo` モデルを選びます。
 3. デフォルト設定のまま `Save` ボタンをクリックし、モデルをデプロイします。
 
@@ -45,10 +45,10 @@ GPUStack は、音声認識（Speech-to-Text）と音声合成（Text-to-Speech�
 API で文字起こしをストリーミング取得することもできます。次は curl の例です。
 
 ```bash
-# Replace ${SERVER_URL} with your GPUStack server URL and ${YOUR_GPUSTACK_API_KEY} with your API key.
+# Replace ${SERVER_URL} with your TokenFlash server URL and ${YOUR_TOKENFLASH_API_KEY} with your API key.
 curl ${SERVER_URL}/v1/audio/transcriptions \
   -H "Content-Type: multipart/form-data" \
-  -H "Authorization: Bearer ${YOUR_GPUSTACK_API_KEY}" \
+  -H "Authorization: Bearer ${YOUR_TOKENFLASH_API_KEY}" \
   -F model="whisper-large-v3-turbo" \
   -F file="@/path/to/audio-file;type=audio/mpeg" \
   -F language="en" \
@@ -67,7 +67,7 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 
 モデルカタログからモデルをデプロイするには、次の手順を実行します。
 
-1. GPUStack UI の `Model Catalog` ページに移動します。
+1. TokenFlash UI の `Model Catalog` ページに移動します。
 2. カテゴリーフィルターで `Text-to-Speech` を選択し、`Qwen3-TTS-12Hz-1.7B-CustomVoice` モデルを選びます。
 3. デフォルト設定のまま `Save` ボタンをクリックし、モデルをデプロイします。
 
@@ -93,10 +93,10 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 API で音声出力をストリーミング取得することもできます。次は curl の例です。
 
 ```bash
-# Replace ${SERVER_URL} with your GPUStack server URL and ${YOUR_GPUSTACK_API_KEY} with your API key.
+# Replace ${SERVER_URL} with your TokenFlash server URL and ${YOUR_TOKENFLASH_API_KEY} with your API key.
 curl ${SERVER_URL}/v1/audio/speech \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer ${YOUR_GPUSTACK_API_KEY}" \
+  -H "Authorization: Bearer ${YOUR_TOKENFLASH_API_KEY}" \
   -d '{
     "model": "qwen3-tts-12hz-1.7b-customvoice",
     "voice": "Vivian",
@@ -116,11 +116,11 @@ curl ${SERVER_URL}/v1/audio/speech \
 
 ## Qwen3-TTS による音声クローニング { #voice-cloning-using-qwen3-tts }
 
-GPUStack は、音声合成モデルによる音声クローニングにも対応しています。利用方法は次のとおりです。
+TokenFlash は、音声合成モデルによる音声クローニングにも対応しています。利用方法は次のとおりです。
 
 ### 手順 1：音声クローニングモデルのデプロイ { #step-1-deploy-voice-cloning-model }
 
-1. GPUStack UI の `Model Catalog` ページに移動します。
+1. TokenFlash UI の `Model Catalog` ページに移動します。
 2. カテゴリーフィルターで `Text-to-Speech` を選択し、`Qwen3-TTS-12Hz-1.7B-Base` モデルを選びます。
 3. デフォルト設定のまま `Save` ボタンをクリックし、モデルをデプロイします。
 

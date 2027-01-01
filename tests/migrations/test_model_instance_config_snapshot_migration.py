@@ -11,7 +11,7 @@ from sqlalchemy.schema import CreateColumn
 def migration(monkeypatch):
     path = (
         Path(__file__).resolve().parents[2]
-        / "gpustack/migrations/versions"
+        / "tokenflash/migrations/versions"
         / "2026_10_30_1600-c8d3e6f1a902_v2_3_1_database_changes.py"
     )
     assert path.exists(), "Instance configuration snapshots require a migration"

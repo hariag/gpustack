@@ -3,9 +3,9 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException, ServiceUnavailableException
-from gpustack.observability.request_traces import TempoQueryClient, _Span
-from gpustack.observability.trace_search import (
+from tokenflash.api.exceptions import BadRequestException, ServiceUnavailableException
+from tokenflash.observability.request_traces import TempoQueryClient, _Span
+from tokenflash.observability.trace_search import (
     _entry_row,
     _matches_http_status,
     search_platform_requests,
@@ -20,12 +20,12 @@ def gateway_span():
         id="d80f7644cbfb8d6f",
         parent_id=None,
         name="POST model-2-8.static",
-        service="gpustack.higress",
+        service="tokenflash.higress",
         start=1_766_000_000_123_456_789,
         duration=12_345_678,
         status="unset",
         attrs={
-            "gpustack.request_id": "252f03fc-acf2-9742-ab13-fdc2ac89d6ef",
+            "tokenflash.request_id": "252f03fc-acf2-9742-ab13-fdc2ac89d6ef",
             "http.method": "POST",
             "upstream_cluster": "outbound|80||model-1-12.static",
             "http.status_code": "200",
@@ -84,7 +84,7 @@ def test_platform_row_uses_cluster_for_fallback_and_projects_entry(
         {"http.method": "GET"},
         {"http.status_code": None, "response_flags": "DC"},
         {"http.status_code": "not an HTTP status"},
-        {"gpustack.request_id": ""},
+        {"tokenflash.request_id": ""},
     ],
 )
 def test_platform_row_requires_managed_inference_entry(gateway_span, attrs):
@@ -131,15 +131,15 @@ def test_platform_row_accepts_public_server_entry_only(gateway_span):
     span = replace(
         gateway_span,
         name="POST /v1/chat/completions",
-        service="gpustack.server",
+        service="tokenflash.server",
         kind="server",
         attrs={
-            "gpustack.request_id": "native-request",
-            "gpustack.model_id": 1,
-            "gpustack.model_instance_id": 12,
-            "gpustack.model_instance_name": "instance-name",
-            "gpustack.cancelled": True,
-            "gpustack.stream": True,
+            "tokenflash.request_id": "native-request",
+            "tokenflash.model_id": 1,
+            "tokenflash.model_instance_id": 12,
+            "tokenflash.model_instance_name": "instance-name",
+            "tokenflash.cancelled": True,
+            "tokenflash.stream": True,
             "http.request.method": "POST",
             "http.route": "/v1/chat/completions",
             "http.response.status_code": 200,
@@ -155,7 +155,7 @@ def test_platform_row_accepts_public_server_entry_only(gateway_span):
     assert row.status_code == 200
     assert _matches_http_status(row, "disconnected")
     assert _entry_row(TRACE_ID, span, 10) is None
-    assert _entry_row(TRACE_ID, replace(span, service="gpustack.worker"), 1) is None
+    assert _entry_row(TRACE_ID, replace(span, service="tokenflash.worker"), 1) is None
     assert _entry_row(TRACE_ID, replace(span, kind="client"), 1) is None
     assert (
         _entry_row(
@@ -177,9 +177,9 @@ def _entry(
     start=100111000000,
 ):
     attrs = {
-        "service.name": "gpustack.higress",
+        "service.name": "tokenflash.higress",
         "http.method": "POST",
-        "gpustack.request_id": request_id,
+        "tokenflash.request_id": request_id,
         "upstream_cluster": f"outbound|80||model-{model}-{instance}.dns",
         "http.status_code": status,
         "response_flags": "DC" if status == "0" else "-",
@@ -237,17 +237,17 @@ async def test_instance_filter_is_applied_by_tempo_and_rechecked_on_platform_ent
     server["attributes"] = [
         {"key": key, "value": {"stringValue": value}}
         for key, value in {
-            "service.name": "gpustack.server",
+            "service.name": "tokenflash.server",
             "kind": "server",
             "http.request.method": "POST",
             "http.route": "/v1/chat/completions",
-            "gpustack.request_id": "native",
+            "tokenflash.request_id": "native",
         }.items()
     ] + [
         {"key": key, "value": {"intValue": value}}
         for key, value in {
-            "gpustack.model_id": 42,
-            "gpustack.model_instance_id": 7,
+            "tokenflash.model_id": 42,
+            "tokenflash.model_instance_id": 7,
             "http.response.status_code": 200,
         }.items()
     ]
@@ -264,7 +264,7 @@ async def test_instance_filter_is_applied_by_tempo_and_rechecked_on_platform_ent
     client.get_json.assert_awaited_once()
     query = client.get_json.await_args.args[1]["q"]
     assert "model-42-7(" in query
-    assert "span.gpustack.model_instance_id=7" in query
+    assert "span.tokenflash.model_instance_id=7" in query
     assert "duration>=1ms" in query
 
 
@@ -536,11 +536,11 @@ async def test_exact_request_id_and_duration_filter_the_same_platform_entry():
     assert [r.trace_id for r in sample.items] == ["ee"]
     client.get_json.assert_awaited_once()
     query = client.get_json.await_args.args[1]["q"]
-    assert 'span.gpustack.request_id="00ab"' in query and "trace:id=" not in query
+    assert 'span.tokenflash.request_id="00ab"' in query and "trace:id=" not in query
     assert 'span.http.status_code=~"^0*5[0-9][0-9]$"' in query
     assert "span.http.response.status_code>=500" in query
     assert "duration>=2ms" in query
-    assert "model-42-" in query and "span.gpustack.model_id=42" in query
+    assert "model-42-" in query and "span.tokenflash.model_id=42" in query
 
 
 @pytest.mark.asyncio
@@ -566,8 +566,8 @@ async def test_long_request_id_and_disconnect_keep_exact_tempo_predicates():
     client = _client(_trace("1", _entry(1, request_id=identifier, status="0")))
     assert len((await _samples(client, q=identifier, status="disconnected")).items) == 1
     query = client.get_json.await_args.args[1]["q"]
-    assert f'span.gpustack.request_id="{identifier}"' in query
-    assert "span.gpustack.cancelled=true" in query
+    assert f'span.tokenflash.request_id="{identifier}"' in query
+    assert "span.tokenflash.cancelled=true" in query
     assert "span.response_flags=~" in query
     assert len(query.encode()) <= 1024
 
@@ -595,4 +595,4 @@ async def test_identifier_special_characters_are_literal():
     sample = await _samples(client, q=identifier)
     assert [r.request_id for r in sample.items] == [identifier]
     predicate = client.get_json.await_args.args[1]["q"]
-    assert 'span.gpustack.request_id="A\\"\\\\\\n中文"' in predicate
+    assert 'span.tokenflash.request_id="A\\"\\\\\\n中文"' in predicate

@@ -19,8 +19,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from gpustack.schemas.models import PortBand
-from gpustack.worker.pd_diagnostics import RestartTracker, diagnose
+from tokenflash.schemas.models import PortBand
+from tokenflash.worker.pd_diagnostics import RestartTracker, diagnose
 
 T0 = datetime(2026, 8, 24, 12, 0, tzinfo=timezone.utc)
 
@@ -106,7 +106,7 @@ def test_an_unrendered_placeholder_is_named():
 
 
 def test_two_kv_transfer_configs_are_recognised():
-    """The engine accepts exactly one, and GPUStack folds the two it knows
+    """The engine accepts exactly one, and TokenFlash folds the two it knows
     about into a MultiConnector — so two arriving here means the fold was
     bypassed, and the summary has to name each way that happens rather than
     stopping at the first.
@@ -161,7 +161,7 @@ def test_a_derived_port_is_attributed_to_the_band_it_falls_inside():
 
 
 def test_a_port_outside_every_band_is_not_attributed():
-    """An engine-chosen port GPUStack cannot reserve. Naming a band it does not
+    """An engine-chosen port TokenFlash cannot reserve. Naming a band it does not
     belong to would send the reader to the wrong setting."""
     found = diagnose(
         "ERROR Address already in use: 15051",
@@ -419,7 +419,7 @@ def test_an_error_level_match_still_wins_and_still_wins_earliest():
 def test_the_word_error_on_a_line_outranks_the_word_warning():
     """Some loggers put both on one line. Treating such a line as a warning
     would reintroduce the masking this fix removes."""
-    from gpustack.worker.pd_diagnostics import _is_warning
+    from tokenflash.worker.pd_diagnostics import _is_warning
 
     assert _is_warning("W0828 01:41:15 topology.cpp:156] No RDMA devices found")
     assert _is_warning("WARNING: rdma_create_event_channel failed")
@@ -531,8 +531,8 @@ def test_enospc_guides_checks_for_both_disk_and_shm(log_line):
     assert found.signature == "no space left on device"
     assert "disk space" in found.summary
     assert "/dev/shm" in found.summary
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in found.summary
-    assert "GPUSTACK_HOST_IPC=false" in found.summary
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in found.summary
+    assert "TOKENFLASH_HOST_IPC=false" in found.summary
     assert found.line == log_line
 
 
@@ -547,8 +547,8 @@ def test_bus_error_log_and_pytorch_shm_message_share_sigbus_guidance():
         assert found is not None
         assert found.signature == "bus error"
         assert "/dev/shm" in found.summary
-        assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in found.summary
-        assert "GPUSTACK_HOST_IPC=false" in found.summary
+        assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in found.summary
+        assert "TOKENFLASH_HOST_IPC=false" in found.summary
         assert "verify the model files" in found.summary
 
 
@@ -558,7 +558,7 @@ def test_sigbus_exit_code_diagnoses_without_log_output():
     assert found is not None
     assert found.signature == "bus error"
     assert found.line == ""
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in found.summary
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in found.summary
     assert "verify the model files" in found.summary
 
 
@@ -602,8 +602,8 @@ def test_ascend_host_register_rc_107017_diagnoses_shm_exhaustion():
     assert found is not None
     assert found.signature == "ascend host memory shm exhausted"
     assert "/dev/shm" in found.summary
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in found.summary
-    assert "GPUSTACK_HOST_IPC=false" in found.summary
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in found.summary
+    assert "TOKENFLASH_HOST_IPC=false" in found.summary
     assert found.line == line
 
 
@@ -617,7 +617,7 @@ def test_ascend_host_register_rc_207001_diagnoses_driver_registration_failure():
     assert found is not None
     assert found.signature == "ascend host memory registration failed"
     assert "huge=advise" in found.summary
-    assert "GPUSTACK_HOST_IPC=true" in found.summary
+    assert "TOKENFLASH_HOST_IPC=true" in found.summary
     assert "HCCL_BUFFSIZE" in found.summary
     assert "tensor parallelism" in found.summary
     assert found.line == line

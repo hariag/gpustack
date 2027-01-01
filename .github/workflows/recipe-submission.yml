@@ -175,12 +175,12 @@ jobs:
         env:
           # Do not reuse the upstream code-review credential to send recipe issue
           # evidence from forks. A fork-specific opt-in requires a separate review.
-          RECIPE_EXTERNAL_REVIEW_ENABLED: ${{ github.repository == 'gpustack/gpustack' && 'true' || 'false' }}
-          LLM_URL: ${{ github.repository == 'gpustack/gpustack' && vars.CI_GPUSTACK_CODEREVIEW_LLM_URL || '' }}
-          LLM_MODEL: ${{ github.repository == 'gpustack/gpustack' && vars.CI_GPUSTACK_CODEREVIEW_LLM_MODEL || '' }}
-          LLM_THINKING: ${{ github.repository == 'gpustack/gpustack' && vars.CI_GPUSTACK_CODEREVIEW_LLM_THINKING || '' }}
-          LLM_REASONING_EFFORT: ${{ github.repository == 'gpustack/gpustack' && vars.CI_GPUSTACK_CODEREVIEW_LLM_REASONING_EFFORT || '' }}
-          LLM_AUTH_TOKEN: ${{ github.repository == 'gpustack/gpustack' && secrets.CI_GPUSTACK_CODEREVIEW_LLM_AUTH_TOKEN || '' }}
+          RECIPE_EXTERNAL_REVIEW_ENABLED: ${{ github.repository == 'tokenflash/tokenflash' && 'true' || 'false' }}
+          LLM_URL: ${{ github.repository == 'tokenflash/tokenflash' && vars.CI_TOKENFLASH_CODEREVIEW_LLM_URL || '' }}
+          LLM_MODEL: ${{ github.repository == 'tokenflash/tokenflash' && vars.CI_TOKENFLASH_CODEREVIEW_LLM_MODEL || '' }}
+          LLM_THINKING: ${{ github.repository == 'tokenflash/tokenflash' && vars.CI_TOKENFLASH_CODEREVIEW_LLM_THINKING || '' }}
+          LLM_REASONING_EFFORT: ${{ github.repository == 'tokenflash/tokenflash' && vars.CI_TOKENFLASH_CODEREVIEW_LLM_REASONING_EFFORT || '' }}
+          LLM_AUTH_TOKEN: ${{ github.repository == 'tokenflash/tokenflash' && secrets.CI_TOKENFLASH_CODEREVIEW_LLM_AUTH_TOKEN || '' }}
         run: .venv/bin/python -m hack.recipe_review
 
       - name: Open one draft for the issue
@@ -218,7 +218,7 @@ jobs:
           fi
           credit="Show Community only. Keep the issue number and omit contributor and contribution_url."
           if jq -e '.credit' "$file" >/dev/null; then
-            credit="Credit @$(jq -r '.contributor' "$file") in GPUStack. Keep the contributor and issue number."
+            credit="Credit @$(jq -r '.contributor' "$file") in TokenFlash. Keep the contributor and issue number."
           fi
           url=$(gh pr create --draft --base main --head "$BRANCH" \
             --title "feat(recipes): review community recipe from issue #$ISSUE" \
@@ -228,7 +228,7 @@ jobs:
 
           Check the staged document for private details, hardware compatibility and reproducibility. Treat any reported results as community measurements.
 
-          Before marking ready, convert the staged configurations into maintained profiles following [the contribution guide](https://github.com/gpustack/gpustack/blob/main/recipes/CONTRIBUTING.md). Verify the latest credit preference on the issue, remove the staging file and run make build-recipes.")
+          Before marking ready, convert the staged configurations into maintained profiles following [the contribution guide](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md). Verify the latest credit preference on the issue, remove the staging file and run make build-recipes.")
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Report the review on the issue or in the run summary
@@ -271,7 +271,7 @@ jobs:
             text="$FEEDBACK"
           elif [[ "$COLLECT" == failure ]]; then
             DRAFT=false
-            text="GPUStack could not check pending submissions."
+            text="TokenFlash could not check pending submissions."
           elif [[ -n "$PR_URL" || "$DRAFT" == false || ( "$CAN_STAGE" != true && -n "$DRAFT" ) ]]; then
             if [[ "$APPROVED" == true ]]; then
               text="A maintainer approved this submission for review."
@@ -284,7 +284,7 @@ jobs:
           elif [[ "$REVIEW_STATE" == closed && "$GITHUB_EVENT_NAME" == issues ]]; then
             text=""
           else
-            text="GPUStack could not process this submission. See the [workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) for details."
+            text="TokenFlash could not process this submission. See the [workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) for details."
           fi
           if [[ "$DRY_RUN" == true ]]; then
             {

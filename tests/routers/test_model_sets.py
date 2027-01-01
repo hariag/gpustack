@@ -7,23 +7,23 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlmodel import select
 
-from gpustack.api import auth, tenant
-from gpustack.api.exceptions import register_handlers
-from gpustack.routes.draft_models import get_draft_models
-from gpustack.routes.model_sets import filter_specs_by_gpu, get_model_sets
-from gpustack.routes.routes import management_router
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.common import ListParams
-from gpustack.schemas.gpu_devices import GPUDevice
-from gpustack.schemas.model_sets import (
+from tokenflash.api import auth, tenant
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.routes.draft_models import get_draft_models
+from tokenflash.routes.model_sets import filter_specs_by_gpu, get_model_sets
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.common import ListParams
+from tokenflash.schemas.gpu_devices import GPUDevice
+from tokenflash.schemas.model_sets import (
     DraftModel,
     GPUFilters,
     ModelSetPublic,
     ModelSpec,
 )
-from gpustack.schemas.models import SourceEnum
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.db import get_session
+from tokenflash.schemas.models import SourceEnum
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.db import get_session
 
 
 def make_model_spec(**kwargs):
@@ -245,15 +245,15 @@ def stub_catalog(monkeypatch):
         return sets
 
     monkeypatch.setattr(
-        "gpustack.routes.model_sets.list_catalog_model_sets", model_sets
+        "tokenflash.routes.model_sets.list_catalog_model_sets", model_sets
     )
     # Search and category filters are what these tests read; the recipe links
     # and upstream-only cards are covered in tests/server/test_recipes.py.
     monkeypatch.setattr(
-        "gpustack.routes.model_sets.catalog_with_recipes", without_recipes
+        "tokenflash.routes.model_sets.catalog_with_recipes", without_recipes
     )
     monkeypatch.setattr(
-        "gpustack.routes.draft_models.get_catalog_draft_models", draft_models
+        "tokenflash.routes.draft_models.get_catalog_draft_models", draft_models
     )
 
 
@@ -388,7 +388,7 @@ def model_specs_api(_model_specs_app, monkeypatch):
         make_model_spec(mode="latency", gpu_filters=filters_310p),
     ]
     monkeypatch.setattr(
-        "gpustack.routes.model_sets.get_catalog_model_set_specs",
+        "tokenflash.routes.model_sets.get_catalog_model_set_specs",
         AsyncMock(return_value=specs),
     )
 
@@ -615,11 +615,11 @@ async def test_draft_model_search_combines_with_algorithm():
 
 @pytest.mark.asyncio
 async def test_only_recipe_aware_clients_receive_virtual_cards(monkeypatch):
-    from gpustack.schemas.model_sets import ModelSetPublic
+    from tokenflash.schemas.model_sets import ModelSetPublic
 
     async def combined(session, sets, owner):
         return [*sets, ModelSetPublic(name="Recipes only", recipe_id="recipe")]
 
-    monkeypatch.setattr("gpustack.routes.model_sets.catalog_with_recipes", combined)
+    monkeypatch.setattr("tokenflash.routes.model_sets.catalog_with_recipes", combined)
     assert not any(item.recipe_id for item in (await call()).items)
     assert (await call(include_recipes=True)).items[-1].recipe_id == "recipe"

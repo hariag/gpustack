@@ -6,11 +6,11 @@ import pytest
 import sqlalchemy as sa
 
 BUNDLE = import_module(
-    'gpustack.migrations.versions.'
+    'tokenflash.migrations.versions.'
     '2026_11_26_1000-b6e37a509d24_v2_4_0_database_changes'
 )
 REPAIR = import_module(
-    'gpustack.migrations.versions.'
+    'tokenflash.migrations.versions.'
     '2026_12_14_1400-e4bb013a720b_reconcile_dashboard_usage'
 )
 DETAIL_TABLES = ('model_usage_details', 'model_usage_details_archive')

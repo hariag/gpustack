@@ -4,7 +4,7 @@ translation_status: translated
 
 # Uyumluluk Kontrolü { #compatibility-check }
 
-GPUStack, model dağıtımından önce bir uyumluluk kontrolü gerçekleştirir. Bu kontrol, modelin mevcut GPUStack ortamıyla uyumluluğu hakkında ayrıntılı bilgi sağlar. Aşağıdaki uyumluluk kontrolleri gerçekleştirilir:
+TokenFlash, model dağıtımından önce bir uyumluluk kontrolü gerçekleştirir. Bu kontrol, modelin mevcut TokenFlash ortamıyla uyumluluğu hakkında ayrıntılı bilgi sağlar. Aşağıdaki uyumluluk kontrolleri gerçekleştirilir:
 
 ## Çıkarım Arka Uç Uyumluluğu { #inference-backend-compatibility }
 
@@ -24,10 +24,10 @@ Planlama kuralları (çalışan seçiciler, GPU seçiciler ve planlama politikal
 
 ### Kaynak Kontrolü { #resource-check }
 
-Kaynak kontrolü, modeli dağıtmak için yeterli sistem kaynaklarının mevcut olmasını sağlar. GPUStack gerekli kaynakları tahmin eder ve bunları ortamdaki mevcut kaynaklarla karşılaştırır. Tahminler aşağıdaki yöntemler kullanılarak gerçekleştirilir:
+Kaynak kontrolü, modeli dağıtmak için yeterli sistem kaynaklarının mevcut olmasını sağlar. TokenFlash gerekli kaynakları tahmin eder ve bunları ortamdaki mevcut kaynaklarla karşılaştırır. Tahminler aşağıdaki yöntemler kullanılarak gerçekleştirilir:
 
-1. **GGUF modelleri için**: GPUStack, modelin kaynak gereksinimlerini tahmin etmek için [GGUF ayrıştırıcısını](https://github.com/gpustack/gguf-parser-go) kullanır.
-2. **Diğer modeller için**: GPUStack, aşağıdaki formülü kullanarak VRAM kullanımını tahmin eder:
+1. **GGUF modelleri için**: TokenFlash, modelin kaynak gereksinimlerini tahmin etmek için [GGUF ayrıştırıcısını](https://github.com/tokenflash/gguf-parser-go) kullanır.
+2. **Diğer modeller için**: TokenFlash, aşağıdaki formülü kullanarak VRAM kullanımını tahmin eder:
 
 $$
 \text{VRAM} = \text{WEIGHT\_SIZE} \times 1.2 + \text{FRAMEWORK\_FOOTPRINT}
@@ -45,9 +45,9 @@ Bu formül kaba bir tahmin sağlar ve tüm modeller için doğru olmayabilir. Ge
 
     Otomatik arama tablosu tahmini yalnızca desteklenen vLLM ve SGLang mimarilerini, biçimlerini ve boşaltma ayarlarını kapsar. Yerel MindIE, custom arka uçları ve henüz uyarlanmamış vLLM Ascend yolları otomatik olarak kapsanmaz. Otomatik tahminler dağıtım beklentilerinizi karşılamıyorsa [özel kaynak gereksinimleri](#custom-resource-requirements) aracılığıyla bunları ayarlayabilirsiniz.
 
-Engram ve PLE gibi arama tablolarını CPU belleğine aktaran desteklenen modellerde GPUStack, model yapılandırması ve hassasiyet meta verilerinden tablo boyutlarını tahmin eder. Yukarıdaki VRAM formülünü uygulamadan önce aktarılan baytları `WEIGHT_SIZE` değerinden çıkarır ve katılan her çalışanda, yerel genişletilmiş KV önbelleği RAM'ine ek olarak tablolar için RAM ayırır.
+Engram ve PLE gibi arama tablolarını CPU belleğine aktaran desteklenen modellerde TokenFlash, model yapılandırması ve hassasiyet meta verilerinden tablo boyutlarını tahmin eder. Yukarıdaki VRAM formülünü uygulamadan önce aktarılan baytları `WEIGHT_SIZE` değerinden çıkarır ve katılan her çalışanda, yerel genişletilmiş KV önbelleği RAM'ine ek olarak tablolar için RAM ayırır.
 
-RAM tahmini, aynı çalışandaki veri paralelliği kopyalarının tablo depolamasını paylaştığını varsayar ve paralel yerleşimin gerektirdiği bağımsız kopyaları ek pay olmadan hesaba katar. Gerçek bellek kullanımı daha yüksek olabilir. Tablo boyutu veya aktarım davranışı belirlenemiyorsa GPUStack, tam ağırlık boyutuna dayalı VRAM tahminini korur.
+RAM tahmini, aynı çalışandaki veri paralelliği kopyalarının tablo depolamasını paylaştığını varsayar ve paralel yerleşimin gerektirdiği bağımsız kopyaları ek pay olmadan hesaba katar. Gerçek bellek kullanımı daha yüksek olabilir. Tablo boyutu veya aktarım davranışı belirlenemiyorsa TokenFlash, tam ağırlık boyutuna dayalı VRAM tahminini korur.
 
 #### Özel kaynak gereksinimleri { #custom-resource-requirements }
 
@@ -56,6 +56,6 @@ Otomatik tahminler dağıtımınızın gereksinimleriyle uyuşmuyorsa modelin [k
 Örneğin, her çalışan için 64 GiB RAM ve modelin tamamı için 32 GiB VRAM gereksinimi belirtmek üzere aşağıdaki model ortam değişkenlerini ekleyin (`1 GiB = 1024^3 bytes`). VRAM değeri, GPU başına ayrılan miktarı değil, modelin kullandığı GPU'ların tamamındaki tahmini gereksinimini belirtir.
 
 ```text
-GPUSTACK_MODEL_RAM_CLAIM=68719476736
-GPUSTACK_MODEL_VRAM_CLAIM=34359738368
+TOKENFLASH_MODEL_RAM_CLAIM=68719476736
+TOKENFLASH_MODEL_VRAM_CLAIM=34359738368
 ```

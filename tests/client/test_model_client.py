@@ -4,8 +4,8 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from gpustack.client.generated_model_client import ModelClient
-from gpustack.schemas.models import ModelUpdate
+from tokenflash.client.generated_model_client import ModelClient
+from tokenflash.schemas.models import ModelUpdate
 
 
 @pytest.mark.parametrize("fields", [{}, {"backend": None}, {"backend": "SGLang"}])

@@ -1,14 +1,14 @@
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from unittest.mock import patch
 
 from tests.utils.mock import mock_async_session
 
 import pytest
 
-from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (
     CustomBackendResourceFitSelector,
 )
-from gpustack.policies.scorers.placement_scorer import PlacementScorer
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_0_4090_24gx1,
     linux_nvidia_4_4080_16gx4,
@@ -68,15 +68,15 @@ async def test_schedule_single_work_multi_gpu(
 
     with (
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -93,7 +93,7 @@ async def test_schedule_single_work_multi_gpu(
         (
             [linux_nvidia_4_4080_16gx4()],
             make_model(1, None, "Qwen/Qwen2.5-Omni-7B"),
-            {"GPUSTACK_MODEL_VRAM_CLAIM": str(27 * 1024**3)},
+            {"TOKENFLASH_MODEL_VRAM_CLAIM": str(27 * 1024**3)},
             [
                 '- The model requires approximately 27.0 GiB of VRAM and 2.7 GiB of RAM.\n'
                 '- The current available GPU only has 15.99 GiB allocatable VRAM.'
@@ -102,7 +102,7 @@ async def test_schedule_single_work_multi_gpu(
         (
             [linux_cpu_1()],
             make_model(1, None, "Qwen/Qwen2.5-7B-Instruct", cpu_offloading=True),
-            {"GPUSTACK_MODEL_VRAM_CLAIM": str(700 * 1024**3)},
+            {"TOKENFLASH_MODEL_VRAM_CLAIM": str(700 * 1024**3)},
             [
                 '- The model requires approximately 700.0 GiB of VRAM and 70.0 GiB of RAM.\n'
                 '- CPU-only inference is supported. Requires at least 70.0 GiB RAM.'
@@ -114,7 +114,7 @@ async def test_schedule_single_work_multi_gpu(
             # the user sees a misleading "0.0 GiB across 0 GPUs" message.
             [linux_nvidia_0_4090_24gx1()],
             make_model(1, None, "Qwen/Qwen-Image-Edit"),
-            {"GPUSTACK_MODEL_VRAM_CLAIM": str(54 * 1024**3)},
+            {"TOKENFLASH_MODEL_VRAM_CLAIM": str(54 * 1024**3)},
             [
                 '- The model requires approximately 54.0 GiB of VRAM and 5.4 GiB of RAM.\n'
                 '- The current available GPU only has 24.23 GiB allocatable VRAM.'
@@ -137,15 +137,15 @@ async def test_failed_cases_auto_schedule(
 
     with (
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -181,7 +181,7 @@ _24G = 24 * 1024**3
 
 def test_no_fraction_declared_leaves_the_claim_exactly_as_it_was(config):
     """The bound on this change. A custom backend is by definition an engine
-    GPUStack does not model; most pre-allocate nothing, and assuming vLLM's
+    TokenFlash does not model; most pre-allocate nothing, and assuming vLLM's
     default would make every one of them ask for most of a card."""
     selector = _selector(config, ["--some-unrelated-flag=1"])
     selector._vram_claim = 7 * 1024**3
@@ -245,7 +245,7 @@ def _distribute(selector, worker, free_per_gpu):
         vram={i: free for i, free in enumerate(free_per_gpu)}, ram=64 * 1024**3
     )
     with patch(
-        "gpustack.policies.resource_view.ResourceView.allocatable",
+        "tokenflash.policies.resource_view.ResourceView.allocatable",
         return_value=allocatable,
     ):
         candidates = selector.find_single_worker_multi_gpu_candidates([worker])

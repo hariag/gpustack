@@ -1,6 +1,6 @@
 # 画像 Playground { #image-playground }
 
-画像 Playground は、GPUStack の画像生成 API をテストして試すための専用の場所です。さまざまなモデルの能力を対話的に調べ、パラメーターを調整し、API との連携に使うコード例を確認できます。
+画像 Playground は、TokenFlash の画像生成 API をテストして試すための専用の場所です。さまざまなモデルの能力を対話的に調べ、パラメーターを調整し、API との連携に使うコード例を確認できます。
 
 ## 画像の生成 { #generate-image }
 
@@ -26,7 +26,7 @@
 
 ## モデルの選択 { #select-model }
 
-Playground UI の右上にあるモデルのドロップダウンをクリックして、GPUStack で利用可能なモデルを選択できます。
+Playground UI の右上にあるモデルのドロップダウンをクリックして、TokenFlash で利用可能なモデルを選択できます。
 
 ## パラメーター { #parameters }
 

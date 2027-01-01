@@ -4,12 +4,12 @@ hide:
 translation_status: translated
 ---
 
-# gpustack download-tools { #gpustack-download-tools }
+# tokenflash download-tools { #tokenflash-download-tools }
 
 Загрузка вспомогательных инструментов, включая gguf-parser и fastfetch.
 
 ```bash
-gpustack download-tools [OPTIONS]
+tokenflash download-tools [OPTIONS]
 ```
 
 ## Настройки { #configurations }

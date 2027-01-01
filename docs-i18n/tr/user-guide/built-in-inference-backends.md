@@ -4,7 +4,7 @@ translation_status: translated
 
 # Yerleşik Çıkarım Arka Uçları { #built-in-inference-backends }
 
-GPUStack aşağıdaki çıkarım arka uçlarını destekler:
+TokenFlash aşağıdaki çıkarım arka uçlarını destekler:
 
 - [vLLM](#vllm)
 - [SGLang](#sglang)
@@ -21,7 +21,7 @@ Bu ön seçim yalnızca dağıtım formundaki varsayılan değeri doldurur. Dağ
 
 !!! Note
 
-    Desteklenen tüm çıkarım arka uçları için, [DockerHub](https://hub.docker.com/r/gpustack/runner) adresinde önceden oluşturulmuş Docker görsellerimiz mevcuttur. Kullanıcılar modelleri dağıttığında sistem ilgili görüntüleri otomatik olarak çekip çalıştıracaktır.
+    Desteklenen tüm çıkarım arka uçları için, [DockerHub](https://hub.docker.com/r/tokenflash/runner) adresinde önceden oluşturulmuş Docker görsellerimiz mevcuttur. Kullanıcılar modelleri dağıttığında sistem ilgili görüntüleri otomatik olarak çekip çalıştıracaktır.
 
 ## vLLM { #vllm }
 
@@ -35,13 +35,13 @@ vLLM, aşağıdakiler de dahil olmak üzere en son teknolojiye sahip açık kayn
 - Vektör gömme modelleri (ör. `Qwen3-Embedding`)
 - Yeniden Sıralama Modelleri (ör. `Qwen3-Reranker`)
 
-Varsayılan olarak GPUStack, modelin meta verilerine dayalı olarak model örneği için VRAM gereksinimini tahmin eder.
+Varsayılan olarak TokenFlash, modelin meta verilerine dayalı olarak model örneği için VRAM gereksinimini tahmin eder.
 
 Parametreleri ihtiyaçlarınıza uyacak şekilde özelleştirebilirsiniz. Aşağıdaki vLLM parametreleri faydalı olabilir:
 
 - `--gpu-memory-utilization` (varsayılan: 0.9): Model örneği için kullanılacak GPU belleğinin oranı.
-- `--max-model-len`: Model bağlam uzunluğu. UI'daki dağıtım değerlendirmesi sırasında GPUStack, model mimarisine ve kullanılabilir GPU belleğine göre `131072`'ye kadar kaynak farkındalıklı bir varsayılan değer otomatik olarak önerir (modelin yerel sınırı `<= 131072` ise ve bellek yeterliyse yerel sınırı kullanır; aksi halde `131072`, `65536`, `32768`, `16384` ve `8192` standart kademelerinden aşağı doğru seçer) ve inceleyip özelleştirebilmeniz için bu parametreyi önceden doldurur. CLI/API üzerinden `--max-model-len` belirtilmeden dağıtıldığında vLLM, modelin yerel maksimum bağlam uzunluğunu kullanır.
-- `--tensor-parallel-size`: Tensör paralel kopyalarının sayısı. Varsayılan olarak GPUStack, bu parametreyi mevcut GPU kaynaklarına ve modelin bellek gereksinimi tahminine göre ayarlar. Bu parametreyi ihtiyaçlarınıza uyacak şekilde özelleştirebilirsiniz.
+- `--max-model-len`: Model bağlam uzunluğu. UI'daki dağıtım değerlendirmesi sırasında TokenFlash, model mimarisine ve kullanılabilir GPU belleğine göre `131072`'ye kadar kaynak farkındalıklı bir varsayılan değer otomatik olarak önerir (modelin yerel sınırı `<= 131072` ise ve bellek yeterliyse yerel sınırı kullanır; aksi halde `131072`, `65536`, `32768`, `16384` ve `8192` standart kademelerinden aşağı doğru seçer) ve inceleyip özelleştirebilmeniz için bu parametreyi önceden doldurur. CLI/API üzerinden `--max-model-len` belirtilmeden dağıtıldığında vLLM, modelin yerel maksimum bağlam uzunluğunu kullanır.
+- `--tensor-parallel-size`: Tensör paralel kopyalarının sayısı. Varsayılan olarak TokenFlash, bu parametreyi mevcut GPU kaynaklarına ve modelin bellek gereksinimi tahminine göre ayarlar. Bu parametreyi ihtiyaçlarınıza uyacak şekilde özelleştirebilirsiniz.
 
 Daha fazla ayrıntı için lütfen [vLLM CLI Referansı](https://docs.vllm.ai/en/stable/cli/serve/)'e bakın.
 
@@ -60,27 +60,27 @@ Desteklenen modeller için lütfen vLLM [belgelerine](https://docs.vllm.ai/en/st
 - **Video Görevleri**: Video oluşturma ve düzenleme (ör. `Wan2.2`)
 - **Ses Görevleri**: Konuşma sentezi, ses klonlama ve daha fazlası (ör. `Qwen3-TTS`)
 
-GPUStack, çok modlu modellerin dağıtımı ve yönetimi için kusursuz bir deneyim sunmak üzere vLLM-Omni ile entegre olur. Bir model vLLM arka ucu aracılığıyla dağıtıldığında GPUStack, meta verilerine dayalı olarak modelin omni-modal olup olmadığını otomatik olarak algılar ve vLLM-Omni için gerekli parametreleri ayarlar. `video` kategorisindeki dağıtımlara otomatik olarak `--omni` eklenir; seçilen runner imajı uyumlu bir vLLM-Omni kurulumu içermelidir.
+TokenFlash, çok modlu modellerin dağıtımı ve yönetimi için kusursuz bir deneyim sunmak üzere vLLM-Omni ile entegre olur. Bir model vLLM arka ucu aracılığıyla dağıtıldığında TokenFlash, meta verilerine dayalı olarak modelin omni-modal olup olmadığını otomatik olarak algılar ve vLLM-Omni için gerekli parametreleri ayarlar. `video` kategorisindeki dağıtımlara otomatik olarak `--omni` eklenir; seçilen runner imajı uyumlu bir vLLM-Omni kurulumu içermelidir.
 
 #### Çalışanlar Arasında Dağıtılmış Çıkarım (Deneysel) { #distributed-inference-across-workers-experimental }
 
-Tek bir çalışanın bir modeli barındırmak için yeterli VRAM'i veya hesaplaması olmadığında, vLLM bir model örneğini birden fazla çalışana bölebilir ve çıkarımı işbirliği içinde çalıştırabilir. GPUStack, bu düğümler arası süreçleri tek bir model örneği olarak düzenler ve yine de harici olarak yalnızca bir OpenAI uyumlu uç noktayı kullanıma sunar.
+Tek bir çalışanın bir modeli barındırmak için yeterli VRAM'i veya hesaplaması olmadığında, vLLM bir model örneğini birden fazla çalışana bölebilir ve çıkarımı işbirliği içinde çalıştırabilir. TokenFlash, bu düğümler arası süreçleri tek bir model örneği olarak düzenler ve yine de harici olarak yalnızca bir OpenAI uyumlu uç noktayı kullanıma sunar.
 
 Etkinleştirmek için bir modeli dağıtırken `Allow Distributed Inference Across Workers` seçeneğini işaretleyin.
 
-GPUStack, vLLM dağıtılmış çıkarımı için vLLM'nin `--distributed-executor-backend` parametresi tarafından seçilen iki yürütme yolu sağlar. Genellikle manuel olarak ayarlamanıza gerek yoktur; GPUStack, kapsayıcı görüntüsüne ve vLLM sürümüne göre otomatik olarak bir tane seçer.
+TokenFlash, vLLM dağıtılmış çıkarımı için vLLM'nin `--distributed-executor-backend` parametresi tarafından seçilen iki yürütme yolu sağlar. Genellikle manuel olarak ayarlamanıza gerek yoktur; TokenFlash, kapsayıcı görüntüsüne ve vLLM sürümüne göre otomatik olarak bir tane seçer.
 
 ##### Ray Arka Uç { #ray-backend }
 
-- **Kullanıldığında**: GPUStack'in resmi runner görsellerindeki varsayılan yol — runner görselleri, vLLM sürümünden bağımsız olarak her zaman Ray paketiyle birlikte gönderilir. Ayrıca, arka uç parametrelerinde `--distributed-executor-backend` açıkça `ray`'e veya `mp` olmayan herhangi bir değere (ör. `external_launcher`) ayarlandığında da kullanılır.
-- **Çalışma şekli**: GPUStack, küme oluşturmak için katılan her düğümde bir [Ray](https://ray.io) yardımcı süreci başlatır. Lider düğüm ana vLLM sürecini ve API sunucusunu çalıştırırken Ray düğümler arasındaki görev planlamasını koordine eder.
+- **Kullanıldığında**: TokenFlash'in resmi runner görsellerindeki varsayılan yol — runner görselleri, vLLM sürümünden bağımsız olarak her zaman Ray paketiyle birlikte gönderilir. Ayrıca, arka uç parametrelerinde `--distributed-executor-backend` açıkça `ray`'e veya `mp` olmayan herhangi bir değere (ör. `external_launcher`) ayarlandığında da kullanılır.
+- **Çalışma şekli**: TokenFlash, küme oluşturmak için katılan her düğümde bir [Ray](https://ray.io) yardımcı süreci başlatır. Lider düğüm ana vLLM sürecini ve API sunucusunu çalıştırırken Ray düğümler arasındaki görev planlamasını koordine eder.
 
 ##### MultiProcessing Arka Ucu { #multiprocessing-backend }
 
-- **Kullanıldığında**: `--distributed-executor-backend=mp` arka uç parametrelerinde açıkça ayarlandığında; veya vLLM ≥ `0.18.0` üzerinde özel bir görüntü (`-custom` son ekine sahip arka uç sürümü) çalıştırırken — vLLM, Ray'i `0.18.0`'deki varsayılan bağımlılıklarından çıkardı, bu nedenle özel bir görüntü Ray içermeyebilir ve GPUStack, başlatma hatalarını önlemek için `mp`'ye geri döner.
-- **Çalışma şekli**: Ray yardımcı süreci olmadan vLLM'nin çok süreçli, çok düğümlü yürütmesi doğrudan kullanılır. GPUStack, küme yapısına göre `--nnodes`, `--node-rank`, `--master-addr` ve `--master-port` gibi topoloji argümanlarını ekler.
+- **Kullanıldığında**: `--distributed-executor-backend=mp` arka uç parametrelerinde açıkça ayarlandığında; veya vLLM ≥ `0.18.0` üzerinde özel bir görüntü (`-custom` son ekine sahip arka uç sürümü) çalıştırırken — vLLM, Ray'i `0.18.0`'deki varsayılan bağımlılıklarından çıkardı, bu nedenle özel bir görüntü Ray içermeyebilir ve TokenFlash, başlatma hatalarını önlemek için `mp`'ye geri döner.
+- **Çalışma şekli**: Ray yardımcı süreci olmadan vLLM'nin çok süreçli, çok düğümlü yürütmesi doğrudan kullanılır. TokenFlash, küme yapısına göre `--nnodes`, `--node-rank`, `--master-addr` ve `--master-port` gibi topoloji argümanlarını ekler.
 - **API sunucusu olmayan takipçiler**: Takipçi olarak planlanan örnekler otomatik olarak `--headless` alır; böylece yalnızca dağıtılmış hesaplamaya katılır ve **OpenAI API sunucusu başlatmazlar**. HTTP uç noktasını yalnızca lider sunar; tüm dış istekler liderden girip takipçilere iletilir. Takipçi örneğin günlüklerinde `--headless` görmek normaldir; bu örnekler bu nedenle API portu kullanmaz.
-- **Topoloji şekli**: GPUStack, paralellik yapılandırmasına (TP / PP / DP) bağlı olarak `dp_only`, `mp_only` veya `nested` parametre düzenlerinden birini otomatik olarak seçer.
+- **Topoloji şekli**: TokenFlash, paralellik yapılandırmasına (TP / PP / DP) bağlı olarak `dp_only`, `mp_only` veya `nested` parametre düzenlerinden birini otomatik olarak seçer.
 
 
 !!! warning "Bilinen Sınırlamalar"
@@ -107,15 +107,15 @@ vLLM için desteklenen parametrelerin tam listesine [buradan](https://docs.vllm.
 
 Tek bir GPU'dan büyük dağıtılmış kümelere kadar çok çeşitli kurulumlarda düşük gecikme süresi ve yüksek verimli çıkarım sağlamak üzere tasarlanmıştır.
 
-Varsayılan olarak GPUStack, model meta verilerine dayalı olarak model örneği için VRAM gereksinimini tahmin eder.
+Varsayılan olarak TokenFlash, model meta verilerine dayalı olarak model örneği için VRAM gereksinimini tahmin eder.
 
-Gerektiğinde GPUStack, geniş bağlamlı modeller için çeşitli parametreleri de otomatik olarak ayarlar. Ortak SGLang parametreleri şunları içerir:
+Gerektiğinde TokenFlash, geniş bağlamlı modeller için çeşitli parametreleri de otomatik olarak ayarlar. Ortak SGLang parametreleri şunları içerir:
 
 - `--mem-fraction-static` (varsayılan: `0.9`): GPU başına ayrılabilir VRAM oranı. Zamanlayıcı bu değeri kaynak eşleştirme ve aday seçimi için kullanır. Modelin `backend_parameters`'sini kullanarak bunu geçersiz kılabilirsiniz.
-- `--context-length`: Model bağlam uzunluğu. UI'daki dağıtım değerlendirmesi sırasında GPUStack, model mimarisine ve kullanılabilir GPU belleğine göre `131072`'ye kadar kaynak farkındalıklı bir varsayılan değer otomatik olarak önerir (modelin yerel sınırı `<= 131072` ise ve bellek yeterliyse yerel sınırı kullanır; aksi halde `131072`, `65536`, `32768`, `16384` ve `8192` standart kademelerinden aşağı doğru seçer) ve inceleyip özelleştirebilmeniz için bu parametreyi önceden doldurur. CLI/API üzerinden `--context-length` belirtilmeden dağıtıldığında SGLang, modelin yerel maksimum bağlam uzunluğunu kullanır.
-- `--tp-size`: Tensör paralel boyutu. Açıkça sağlanmadığında, GPUStack bu parametreyi seçilen GPU'lara göre çıkarır ve ayarlar.
-- `--pp-size`: Boru hattı paralel boyutu. Çok düğümlü dağıtımlarda GPUStack, modele ve küme yapılandırmasına göre `--tp-size` ve `--pp-size` kombinasyonunu belirler.
-- Çok düğümlü bağımsız değişkenler: `--nnodes`, `--node-rank`, `--dist-init-addr`. Dağıtılmış çıkarım etkinleştirildiğinde GPUStack, çok düğümlü iletişimi başlatmak için bu bağımsız değişkenleri enjekte eder.
+- `--context-length`: Model bağlam uzunluğu. UI'daki dağıtım değerlendirmesi sırasında TokenFlash, model mimarisine ve kullanılabilir GPU belleğine göre `131072`'ye kadar kaynak farkındalıklı bir varsayılan değer otomatik olarak önerir (modelin yerel sınırı `<= 131072` ise ve bellek yeterliyse yerel sınırı kullanır; aksi halde `131072`, `65536`, `32768`, `16384` ve `8192` standart kademelerinden aşağı doğru seçer) ve inceleyip özelleştirebilmeniz için bu parametreyi önceden doldurur. CLI/API üzerinden `--context-length` belirtilmeden dağıtıldığında SGLang, modelin yerel maksimum bağlam uzunluğunu kullanır.
+- `--tp-size`: Tensör paralel boyutu. Açıkça sağlanmadığında, TokenFlash bu parametreyi seçilen GPU'lara göre çıkarır ve ayarlar.
+- `--pp-size`: Boru hattı paralel boyutu. Çok düğümlü dağıtımlarda TokenFlash, modele ve küme yapılandırmasına göre `--tp-size` ve `--pp-size` kombinasyonunu belirler.
+- Çok düğümlü bağımsız değişkenler: `--nnodes`, `--node-rank`, `--dist-init-addr`. Dağıtılmış çıkarım etkinleştirildiğinde TokenFlash, çok düğümlü iletişimi başlatmak için bu bağımsız değişkenleri enjekte eder.
 - GPU bellek dengesi: Tensör paralelliğinde, herhangi bir GPU'nun boş VRAM'i bir diğerininkinin %90'ının altındaysa SGLang başlamayı reddeder; bu, farklı Worker'lar için de geçerlidir. Otomatik zamanlama bu tür Worker'ları yalnızca bu denetim kapalıyken birleştirir. Kapatmak için modelin `SGLANG_ENABLE_TP_MEMORY_INBALANCE_CHECK=false` ortam değişkenini ayarlayın.
 
 Daha fazla ayrıntı için lütfen [SGLang belgelerine](https://docs.sglang.ai/index.html) bakın.
@@ -130,27 +130,27 @@ SGLang Diffusion ayrıca görüntü ve video üretimini destekler. Doğrulanmı�
 
 !!! note "SGLang 1.0.0 API ve izleme sınırlamaları"
 
-    Yerel `sgl-router`, `/v1/responses` ve `/v1/conversations` için HTTP 501 döndürür. GPUStack, standart DP yönlendirmesinde ve KV Event Routing özelliğinin kapalı olduğu PD yönlendirmesinde varsayılan olarak `--no-tokenizer` kullanır. Bu durumda `/v1/tokenize` ve `/v1/detokenize` kullanılamaz. `/v1/embeddings` ve `/v1/rerank` için PD kullanmayan bir dağıtım seçin. PD yönlendiricisi her iki uç nokta için de HTTP 400 döndürür.
+    Yerel `sgl-router`, `/v1/responses` ve `/v1/conversations` için HTTP 501 döndürür. TokenFlash, standart DP yönlendirmesinde ve KV Event Routing özelliğinin kapalı olduğu PD yönlendirmesinde varsayılan olarak `--no-tokenizer` kullanır. Bu durumda `/v1/tokenize` ve `/v1/detokenize` kullanılamaz. `/v1/embeddings` ve `/v1/rerank` için PD kullanmayan bir dağıtım seçin. PD yönlendiricisi her iki uç nokta için de HTTP 400 döndürür.
 
-    Motorun yerleşik Rust ön yüzünü `SGLANG_RUST_SERVER=1` ile etkinleştirdiğinizde GPUStack otomatik motor izleme ayarlarını atlar, çünkü bu ön yüz `--enable-trace` seçeneğini reddeder. İstek günlüğü kullanılabilir durumda kalır.
+    Motorun yerleşik Rust ön yüzünü `SGLANG_RUST_SERVER=1` ile etkinleştirdiğinizde TokenFlash otomatik motor izleme ayarlarını atlar, çünkü bu ön yüz `--enable-trace` seçeneğini reddeder. İstek günlüğü kullanılabilir durumda kalır.
 
 #### Veri paralelliğinde yönlendirme { #data-parallel-routing }
 
-PD ayrımı kullanmayan bir dil modelinin birden fazla DP rank'i olduğunda ağ geçidi önce bir replika seçer. GPUStack her replikanın birincil çalışanında CPU kullanan bir yönlendirici başlatır. Tüm rank'ler tek bir motor API'sini paylaşır. Yerel `sgl-router`, `/metrics` için yönlendiricinin API bağlantı noktasını kullanır.
+PD ayrımı kullanmayan bir dil modelinin birden fazla DP rank'i olduğunda ağ geçidi önce bir replika seçer. TokenFlash her replikanın birincil çalışanında CPU kullanan bir yönlendirici başlatır. Tüm rank'ler tek bir motor API'sini paylaşır. Yerel `sgl-router`, `/metrics` için yönlendiricinin API bağlantı noktasını kullanır.
 
 SGLang 1.0 ve üzeri Runner sürümlerinde tek çalışanda `--dp-size=2`, bir veya iki çalışanda Attention DP için `--tp-size=2 --attn-dp-size=2` kullanın. İki DP seçeneğinden yalnızca birini kullanın. Eski `--dp-size=N --enable-dp-attention` yerine `--attn-dp-size=N` belirtin.
 
-GPUStack, DP boyutlarını sırasıyla sürümün `entrypoint` alanından, başlatma komutundan ve arka uç parametrelerinden okur. Her seçenek için son değer geçerlidir. Modelin `run_command` alanı sürümün `run_command` alanının yerini alır. `--policy` ve `--dp-rank-policy` gibi yönlendirici seçeneklerini arka uç parametrelerinde belirtin.
+TokenFlash, DP boyutlarını sırasıyla sürümün `entrypoint` alanından, başlatma komutundan ve arka uç parametrelerinden okur. Her seçenek için son değer geçerlidir. Modelin `run_command` alanı sürümün `run_command` alanının yerini alır. `--policy` ve `--dp-rank-policy` gibi yönlendirici seçeneklerini arka uç parametrelerinde belirtin.
 
-Özel sürümlerde GPUStack imajı Runner kataloğuyla karşılaştırır. Modelde açıkça belirtilen imaj önceliklidir. İmaj tanınmıyorsa ve birden fazla rank yalnızca komutta belirtilmişse GPUStack uyarı verir ve yönlendirmeyi motora bırakır. Bu durumda yönetilen yönlendiricinin seçenekleri ve metrikleri kullanılamaz.
+Özel sürümlerde TokenFlash imajı Runner kataloğuyla karşılaştırır. Modelde açıkça belirtilen imaj önceliklidir. İmaj tanınmıyorsa ve birden fazla rank yalnızca komutta belirtilmişse TokenFlash uyarı verir ve yönlendirmeyi motora bırakır. Bu durumda yönetilen yönlendiricinin seçenekleri ve metrikleri kullanılamaz.
 
-Uyumlu GPUStack Runner görüntülerinde `--policy` motor seçim ilkesini belirler. Eşleşme olmadığında veya birden çok rank eşit olduğunda `--dp-rank-policy` ile rank seçilir.
+Uyumlu TokenFlash Runner görüntülerinde `--policy` motor seçim ilkesini belirler. Eşleşme olmadığında veya birden çok rank eşit olduğunda `--dp-rank-policy` ile rank seçilir.
 
 - `--policy=session_aware`, aynı boş olmayan `x-session-id` değerini taşıyan istekleri replika içinde aynı rank'e yönlendirir. Yalnızca bu ilke `--session-id-header=session-id` gibi özel bir başlık ayarını destekler.
-- `--policy=cache_aware`, `x-session-id` başlığına öncelik verir. Bu başlık yoksa yönlendirici, önbellekte eşleşen en uzun ön eke sahip rank'i tercih eder. GPUStack, tokenizer'ın bir kopyasını salt okunur olarak bağlar. Model dizininde `tokenizer.json` ve `tokenizer_config.json` dosyalarının normal dosyalar olması gerekir.
+- `--policy=cache_aware`, `x-session-id` başlığına öncelik verir. Bu başlık yoksa yönlendirici, önbellekte eşleşen en uzun ön eke sahip rank'i tercih eder. TokenFlash, tokenizer'ın bir kopyasını salt okunur olarak bağlar. Model dizininde `tokenizer.json` ve `tokenizer_config.json` dosyalarının normal dosyalar olması gerekir.
 - Varsayılan rank ilkesi `least_in_flight` olur. Rank'leri sırayla seçmek için `--dp-rank-policy=round_robin`, token yükünü dengelemek için `--dp-rank-policy=least_tokens` kullanın. Yük raporları eksik veya güncelliğini yitirmişse `least_in_flight` devreye girer. `--policy=round_robin` ve `--policy=least_in_flight` takma adları hâlâ kullanılabilir.
 
-Yerel `cache_aware` ve `least_tokens` ilkeleri için her replika tek bir çalışanda çalışmalıdır. GPUStack her rank için geri döngü adresinde bir KV olay bağlantı noktası ayırır. `least_tokens` etkin olduğunda, önbellek yönlendirmesi kapalı olsa bile her rank için ek bir yük raporu bağlantı noktası ayırır. Yük raporu bağlantı noktaları tüm ağ arayüzlerinde dinleme yapar. Bu bağlantı noktalarına erişimi kısıtlayın ve her iki yayın ayarını da GPUStack'e bırakın.
+Yerel `cache_aware` ve `least_tokens` ilkeleri için her replika tek bir çalışanda çalışmalıdır. TokenFlash her rank için geri döngü adresinde bir KV olay bağlantı noktası ayırır. `least_tokens` etkin olduğunda, önbellek yönlendirmesi kapalı olsa bile her rank için ek bir yük raporu bağlantı noktası ayırır. Yük raporu bağlantı noktaları tüm ağ arayüzlerinde dinleme yapar. Bu bağlantı noktalarına erişimi kısıtlayın ve her iki yayın ayarını da TokenFlash'e bırakın.
 
 İki katmanda aynı anahtarı kullanmak için `--dp-size=2 --policy=cache_aware` ayarını yapın, [ilke tabanlı yönlendirmeyi](../tutorials/routing-with-lb-policies.md) aşağıdaki gibi yapılandırın ve her istekte `x-session-id: conversation-42` gönderin. Ağ geçidi ilkeleri konuşmayı ayrı bir önbelleğe sahip başka bir replikaya taşıyabilir.
 
@@ -165,13 +165,13 @@ Yerel `cache_aware` ve `least_tokens` ilkeleri için her replika tek bir çalı�
 }
 ```
 
-`sglang-router` `0.3.2` içeren SGLang `0.5.23`, varsayılan olarak eski `cache_aware` ilkesini kullanır. Ayrıca `random`, `power_of_two`, `round_robin` ve `manual` ilkelerini destekler. GPUStack açıkça belirtilen uyumsuz ilkeleri reddeder.
+`sglang-router` `0.3.2` içeren SGLang `0.5.23`, varsayılan olarak eski `cache_aware` ilkesini kullanır. Ayrıca `random`, `power_of_two`, `round_robin` ve `manual` ilkelerini destekler. TokenFlash açıkça belirtilen uyumsuz ilkeleri reddeder.
 
 Önce sunucuyu ve dağıtıma katılan tüm çalışanları yükseltin. Mevcut replikalar iş yüklerini ve bağlantı noktalarını korur. Yönetilen yönlendirmeyi etkinleştirmek için **Restart Model** ile replikaları yeniden oluşturun. Yönetilen yönlendirici kullanan çok rank’lı her yeni veya yeniden oluşturulan replika, birincil çalışanda bir ek iş yükü ve 2 GiB ek RAM gerektirir.
 
 #### Çalışanlar Arasında Dağıtılmış Çıkarım (Deneysel) { #distributed-inference-across-workers-experimental_1 }
 
-GPUStack'te birden fazla çalışan arasında dağıtılmış SGLang çıkarımını etkinleştirebilirsiniz.
+TokenFlash'te birden fazla çalışan arasında dağıtılmış SGLang çıkarımını etkinleştirebilirsiniz.
 
 !!! warning "Bilinen Sınırlamalar"
 
@@ -213,7 +213,7 @@ SGLang için desteklenen parametrelerin tam listesine [buradan](https://docs.sgl
 
 MindIE, [burada](https://www.hiascend.com/software/mindie/modellist) listelenen çeşitli modelleri destekler.
 
-GPUStack içinde [büyük dil modellerini (LLM'ler)](https://www.hiascend.com/software/mindie/modellist) ve [çok modlu dil modellerini (VLM'ler)](https://www.hiascend.com/software/mindie/modellist) destekleyin.
+TokenFlash içinde [büyük dil modellerini (LLM'ler)](https://www.hiascend.com/software/mindie/modellist) ve [çok modlu dil modellerini (VLM'ler)](https://www.hiascend.com/software/mindie/modellist) destekleyin.
 
 Ancak _yerleştirme modelleri_ ve _çok modlu nesil modeller_ henüz desteklenmemektedir.
 
@@ -221,7 +221,7 @@ Ancak _yerleştirme modelleri_ ve _çok modlu nesil modeller_ henüz desteklenme
 
 MindIE, [burada](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0001.html) belirtilen çeşitli özelliklere sahiptir.
 
-Şu anda GPUStack, [Quantization](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0279.html), [Genişletilmiş Bağlam Boyutu](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0295.html), [Dağıtılmış Çıkarım](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0296.html), [Mixture of Experts(MoE)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0297.html) dahil olmak üzere bu yeteneklerin bir alt kümesini desteklemektedir. [Split Fuse](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0300.html), [Spekülatif Kod Çözme](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0301.html), [Çoklu Token Tahmini](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0500.html), [Önek Önbelleğe Alma](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0302.html), [İşlev Çağrısı](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0303.html), [Çok Modlu Anlama](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0304.html), [Çok Kafalı Gizli Dikkat(MLA)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0305.html), [Tensör Paralelliği](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0511.html), [Bağlam Paralelliği](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0508.html), [Sıra Paralellik](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0517.html), [Uzman Paralelliği](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0509.html), [Veri Paralelliği](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0424.html), [Tampon Yanıtı (Ascend MindIE 2.0.RC1'den beri)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0425.html). [KV Havuzu(Ascend MindIE 2.2.RC1'den beri)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0538.html).
+Şu anda TokenFlash, [Quantization](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0279.html), [Genişletilmiş Bağlam Boyutu](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0295.html), [Dağıtılmış Çıkarım](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0296.html), [Mixture of Experts(MoE)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0297.html) dahil olmak üzere bu yeteneklerin bir alt kümesini desteklemektedir. [Split Fuse](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0300.html), [Spekülatif Kod Çözme](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0301.html), [Çoklu Token Tahmini](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0500.html), [Önek Önbelleğe Alma](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0302.html), [İşlev Çağrısı](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0303.html), [Çok Modlu Anlama](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0304.html), [Çok Kafalı Gizli Dikkat(MLA)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0305.html), [Tensör Paralelliği](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0511.html), [Bağlam Paralelliği](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0508.html), [Sıra Paralellik](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0517.html), [Uzman Paralelliği](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0509.html), [Veri Paralelliği](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0424.html), [Tampon Yanıtı (Ascend MindIE 2.0.RC1'den beri)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0425.html). [KV Havuzu(Ascend MindIE 2.2.RC1'den beri)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0538.html).
 
 !!! note
 
@@ -233,7 +233,7 @@ MindIE, [burada](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindie
 
 MindIE'nin yapılandırılabilir [parametreleri](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_service0285.html) ve [ortam değişkenleri](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0416.html) vardır.
 
-JSON'u doğrudan yapılandırmayı önlemek için GPUStack aşağıdaki gibi bir dizi komut satırı parametresi sağlar.
+JSON'u doğrudan yapılandırmayı önlemek için TokenFlash aşağıdaki gibi bir dizi komut satırı parametresi sağlar.
 
 | Parametre | Varsayılan | Aralık | Kapsam | Açıklama |
 |------------------------------------------------------|---------|--------------------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -297,35 +297,35 @@ JSON'u doğrudan yapılandırmayı önlemek için GPUStack aşağıdaki gibi bir
 
 !!! note
 
-    GPUStack, kullanıcıların model dağıtımı sırasında özel ortam değişkenleri eklemesine olanak tanır, ancak bazı değişkenler GPUStack yönetimiyle çakışabilir.
+    TokenFlash, kullanıcıların model dağıtımı sırasında özel ortam değişkenleri eklemesine olanak tanır, ancak bazı değişkenler TokenFlash yönetimiyle çakışabilir.
 
-    Dolayısıyla GPUStack bu değişkenleri geçersiz kılacak/önleyecektir. Lütfen model örneği günlüklerinin çıktısını beklentilerinizle karşılaştırın.
+    Dolayısıyla TokenFlash bu değişkenleri geçersiz kılacak/önleyecektir. Lütfen model örneği günlüklerinin çıktısını beklentilerinizle karşılaştırın.
 
 ## VoxBox { #voxbox }
 
-[VoxBox](https://github.com/gpustack/vox-box), Metinden Konuşmaya ve Konuşmadan Metne modellerini dağıtmak için tasarlanmış bir çıkarım motorudur. Ayrıca OpenAI ses API'si ile tamamen uyumlu bir API sağlar.
+[VoxBox](https://github.com/tokenflash/vox-box), Metinden Konuşmaya ve Konuşmadan Metne modellerini dağıtmak için tasarlanmış bir çıkarım motorudur. Ayrıca OpenAI ses API'si ile tamamen uyumlu bir API sağlar.
 
 ### Desteklenen Modeller { #supported-models_3 }
 
 | Model | Tür | Bağlantı | Desteklenen Platformlar |
 | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Faster-whisper-large-v3         | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v3) | AMD64,ARM64 |
-| Faster-whisper-large-v2         | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v2) | AMD64,ARM64 |
-| Faster-whisper-large-v1         | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v1) | AMD64,ARM64 |
-| Faster-whisper-medium           | Konuşmayı Metne Dönüştürme | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-medium) | AMD64,ARM64 |
-| Faster-whisper-medium.en        | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-medium.en) | AMD64,ARM64 |
-| Faster-whisper-small            | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-small) | AMD64,ARM64 |
-| Faster-whisper-small.en         | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-small.en) | AMD64,ARM64 |
-| Faster-distil-whisper-large-v3  | Konuşmadan Metne Dönüştürme | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-large-v3) | AMD64,ARM64 |
-| Faster-distil-whisper-large-v2  | Konuşmadan Metne Dönüştürme | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-large-v2) | AMD64,ARM64 |
-| Faster-distil-whisper-medium.en | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-medium.en) | AMD64,ARM64 |
-| Faster-whisper-tiny             | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-tiny) | AMD64,ARM64 |
-| Faster-whisper-tiny.en          | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-tiny.en) | AMD64,ARM64 |
-| CosyVoice-300M-Instruct         | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/gpustack/CosyVoice-300M-Instruct) | AMD64 |
-| CosyVoice-300M-SFT              | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT) | AMD64 |
-| CosyVoice-300M                  | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/gpustack/CosyVoice-300M) | AMD64 |
+| Faster-whisper-large-v3         | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v3) | AMD64,ARM64 |
+| Faster-whisper-large-v2         | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v2) | AMD64,ARM64 |
+| Faster-whisper-large-v1         | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v1) | AMD64,ARM64 |
+| Faster-whisper-medium           | Konuşmayı Metne Dönüştürme | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium) | AMD64,ARM64 |
+| Faster-whisper-medium.en        | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium.en) | AMD64,ARM64 |
+| Faster-whisper-small            | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small) | AMD64,ARM64 |
+| Faster-whisper-small.en         | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small.en) | AMD64,ARM64 |
+| Faster-distil-whisper-large-v3  | Konuşmadan Metne Dönüştürme | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v3) | AMD64,ARM64 |
+| Faster-distil-whisper-large-v2  | Konuşmadan Metne Dönüştürme | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v2) | AMD64,ARM64 |
+| Faster-distil-whisper-medium.en | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-medium.en) | AMD64,ARM64 |
+| Faster-whisper-tiny             | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny) | AMD64,ARM64 |
+| Faster-whisper-tiny.en          | Konuşmadan Metne | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny.en) | AMD64,ARM64 |
+| CosyVoice-300M-Instruct         | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M-Instruct) | AMD64 |
+| CosyVoice-300M-SFT              | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT) | AMD64 |
+| CosyVoice-300M                  | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M) | AMD64 |
 | CosyVoice-300M-25Hz             | Metinden Konuşmaya | [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-25Hz) | AMD64 |
-| CosyVoice2-0.5B                 | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/gpustack/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B) | AMD64 |
+| CosyVoice2-0.5B                 | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B) | AMD64 |
 | Dia-1.6B                        | Metinden Konuşmaya | [Hugging Face](https://huggingface.co/nari-labs/Dia-1.6B), [ModelScope](https://modelscope.cn/models/nari-labs/Dia-1.6B) | AMD64 |
 
 ### Desteklenen Özellikler { #supported-features_3 }

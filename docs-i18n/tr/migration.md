@@ -6,9 +6,9 @@ translation_status: translated
 
 !!! note
 
-    v2.0.0'dan bu yana, GPUStack Worker resmi olarak yalnızca Linux'u desteklemektedir. Windows veya macOS kullanıyorsanız taşıma işlemini gerçekleştirmek için lütfen veri dizininizi bir Linux sistemine taşıyın.
+    v2.0.0'dan bu yana, TokenFlash Worker resmi olarak yalnızca Linux'u desteklemektedir. Windows veya macOS kullanıyorsanız taşıma işlemini gerçekleştirmek için lütfen veri dizininizi bir Linux sistemine taşıyın.
 
-    Windows ve macOS'ta GPUStack Sunucusu (katıştırılmış çalışan olmadan) Docker Desktop kullanılarak çalıştırılabilir.
+    Windows ve macOS'ta TokenFlash Sunucusu (katıştırılmış çalışan olmadan) Docker Desktop kullanılarak çalıştırılabilir.
 
 ## Geçişten Önce { #before-migration }
 
@@ -16,7 +16,7 @@ translation_status: translated
 
 #### 1. Ollama Model Kaynağının Kaldırılması (v0.7.x'ten beri) { #1-removal-of-ollama-model-source-since-v07x }
 
-- **Değişiklik:** Sürüm 0.7'den başlayarak, GPUStack artık model kaynağı olarak `ollama`'yi desteklememektedir.
+- **Değişiklik:** Sürüm 0.7'den başlayarak, TokenFlash artık model kaynağı olarak `ollama`'yi desteklememektedir.
 - **Etki:** Kaynağı `ollama` olan Modeller, Model Dosyaları ve Model Örnekleri, yükseltme işlemi sırasında korunmayacaktır.
 - **Gerekli Eylem:** v0.7'den önceki bir sürümden yükseltme yapıyorsanız ve halihazırda `ollama` kaynağından dağıtılan modeller varsa, yükseltmeden önce bu modelleri manuel olarak taşımalısınız.
   Etkilenen modellerin desteklenen kaynaklardan birini kullanarak yeniden dağıtılmasını öneririz:
@@ -24,7 +24,7 @@ translation_status: translated
     - ModelScope
     - Yerel yol
 
-    Yükseltmeyi başlatmadan önce modelleri **GPUStack UI** aracılığıyla yeniden dağıtarak bu geçişi gerçekleştirebilirsiniz.
+    Yükseltmeyi başlatmadan önce modelleri **TokenFlash UI** aracılığıyla yeniden dağıtarak bu geçişi gerçekleştirebilirsiniz.
 
 ### Verilerinizi Yedekleyin { #backup-your-data }
 
@@ -32,29 +32,29 @@ translation_status: translated
 
       **Önce Yedekleme:** Sunucu geçişine başlamadan önce veritabanınızı yedeklemeniz önemle tavsiye edilir.
 
-      V0.7 veya önceki sürümlerdeki varsayılan kurulumlar için, GPUStack sunucusunu durdurun ve şu adresteki kapsayıcının içinde bulunan veri dizininin bir yedeğini oluşturun:
+      V0.7 veya önceki sürümlerdeki varsayılan kurulumlar için, TokenFlash sunucusunu durdurun ve şu adresteki kapsayıcının içinde bulunan veri dizininin bir yedeğini oluşturun:
 
       ```
-      /var/lib/gpustack
+      /var/lib/tokenflash
       ```
 
 Lütfen taşıma işlemine başlamadan önce [Yükleme Gereksinimleri](./installation/requirements.md) bölümüne gidin.
 
-V0.7.1'den önceki sürümlerde GPUStack **Docker** olmadan kullandıysanız (örneğin, pip kurulumu veya kurulum komut dosyası yoluyla), lütfen geçiş işlemine devam etmeden önce Docker Engine [Kurulum Kılavuzu](https://docs.docker.com/engine/install/)'i takip ederek Docker'ı yükleyin.
+V0.7.1'den önceki sürümlerde TokenFlash **Docker** olmadan kullandıysanız (örneğin, pip kurulumu veya kurulum komut dosyası yoluyla), lütfen geçiş işlemine devam etmeden önce Docker Engine [Kurulum Kılavuzu](https://docs.docker.com/engine/install/)'i takip ederek Docker'ı yükleyin.
 
-v0.7.1'den önce GPUStack'te çıkarım için GPU hızlandırmayı kullandıysanız, lütfen Docker'ı yükledikten sonra ilgili hızlandırıcı çalışma zamanının Container Toolkit'ini veya Container Runtime'ı yüklemeniz gerekip gerekmediğini kontrol edin. Bunları kontrol etmek ve yüklemek için **Kurulum Gereksinimleri** bölümündeki adımları takip edebilirsiniz.
+v0.7.1'den önce TokenFlash'te çıkarım için GPU hızlandırmayı kullandıysanız, lütfen Docker'ı yükledikten sonra ilgili hızlandırıcı çalışma zamanının Container Toolkit'ini veya Container Runtime'ı yüklemeniz gerekip gerekmediğini kontrol edin. Bunları kontrol etmek ve yüklemek için **Kurulum Gereksinimleri** bölümündeki adımları takip edebilirsiniz.
 
 ## Geçiş Adımları { #migration-steps }
 
 ### Eski Veri Dizininizi Belirleyin { #identify-your-legacy-data-directory }
 
-Önceki GPUStack kurulumunuz tarafından kullanılan veri dizinini bulun. Varsayılan yol:
+Önceki TokenFlash kurulumunuz tarafından kullanılan veri dizinini bulun. Varsayılan yol:
 
 ```
-/var/lib/gpustack
+/var/lib/tokenflash
 ```
 
-Diğer kurulum yöntemleri için, veri dizinini bulmak amacıyla bu [link](faq.md/#where-are-gpustacks-data-stored)'e bakın. Aşağıdaki adımlarda bu yola `${your-data-dir}` olarak başvurulmaktadır.
+Diğer kurulum yöntemleri için, veri dizinini bulmak amacıyla bu [link](faq.md/#where-are-tokenflashs-data-stored)'e bakın. Aşağıdaki adımlarda bu yola `${your-data-dir}` olarak başvurulmaktadır.
 
 V2.0.0'daki mimari değişiklikler nedeniyle, `postgres` ve `s6-supervisor` gibi yeni bileşenler, root olmayan kullanıcılar kullanılarak `${your-data-dir}`'deki dosyalardan okuyabilir ve dosyalara yazabilir. `${your-data-dir}`'in tüm gerekli kullanıcılar tarafından erişilebilir olduğundan emin olun. İzinleri ayarlamak için aşağıdaki komut dosyasını kullanabilirsiniz, ancak lütfen güvenlik risklerinin farkında olun ve komut dosyasını çalıştırmadan önce tam olarak ne yaptığını anlayın.
 
@@ -70,52 +70,52 @@ done
 
 ### Docker'ı Kullanarak Sunucuyu Taşıyın { #migrate-server-using-docker }
 
-V2.0.0'dan bu yana, sunucu veya çalışan imajları için artık GPU hesaplama platformunu veya sürümünü (`-cpu`, `-cuda12.8` veya `-rocm` gibi) belirtmenize gerek yok. Bunun yerine birleştirilmiş resmi kullanın: `gpustack/gpustack:latest`.
+V2.0.0'dan bu yana, sunucu veya çalışan imajları için artık GPU hesaplama platformunu veya sürümünü (`-cpu`, `-cuda12.8` veya `-rocm` gibi) belirtmenize gerek yok. Bunun yerine birleştirilmiş resmi kullanın: `tokenflash/tokenflash:latest`.
 
 #### Gömülü Veritabanı Geçişi (SQLite → PostgreSQL) { #embedded-database-migration-sqlite-postgresql }
 
-v0.7 ve öncesinde GPUStack, yönetim verilerini depolamak için varsayılan olarak yerleşik bir SQLite veritabanı kullanıyordu. GPUStack, v2.0.0'dan itibaren SQLite desteğini kaldırdı ve artık gelişmiş performans ve ölçeklenebilirlik için varsayılan olarak yerleşik bir PostgreSQL veritabanı kullanıyor.
+v0.7 ve öncesinde TokenFlash, yönetim verilerini depolamak için varsayılan olarak yerleşik bir SQLite veritabanı kullanıyordu. TokenFlash, v2.0.0'dan itibaren SQLite desteğini kaldırdı ve artık gelişmiş performans ve ölçeklenebilirlik için varsayılan olarak yerleşik bir PostgreSQL veritabanı kullanıyor.
 
-Gömülü veritabanı geçişini etkinleştirmek için GPUStack'i `GPUSTACK_DATA_MIGRATION=true` ile başlatın. `${your-data-dir}`'i orijinal SQLite veritabanını ve ilgili dosyaları içeren eski veri dizininizle değiştirin:
+Gömülü veritabanı geçişini etkinleştirmek için TokenFlash'i `TOKENFLASH_DATA_MIGRATION=true` ile başlatın. `${your-data-dir}`'i orijinal SQLite veritabanını ve ilgili dosyaları içeren eski veri dizininizle değiştirin:
 
 ```bash
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
   --restart=unless-stopped \
   --privileged \
   --network=host \
-  --env GPUSTACK_DATA_MIGRATION=true \
+  --env TOKENFLASH_DATA_MIGRATION=true \
   --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/gpustack \
+  --volume ${your-data-dir}:/var/lib/tokenflash \
   --runtime nvidia \
-  gpustack/gpustack:latest
+  tokenflash/tokenflash:latest
 ```
 
 Hatayı docker `docker: Error response from daemon: unknown or invalid runtime name: nvidia`'dan alıyorsanız, lütfen önce [Accelerator Runtime Requirements](./installation/requirements.md#accelerator-runtime-requirements)'i kontrol edin ve `--runtime nvidia` argümanını çalışma zamanınızla değiştirmek için [Diğer GPU Mimarileri](#other-gpu-architectures) belgesini takip edin.
 
-Veri dizininin `--data-dir` veya `GPUSTACK_DATA_DIR` aracılığıyla özelleştirilmesi de veritabanı geçişi sırasında desteklenir. Komutu aşağıdaki gibi ayarlayın:
+Veri dizininin `--data-dir` veya `TOKENFLASH_DATA_DIR` aracılığıyla özelleştirilmesi de veritabanı geçişi sırasında desteklenir. Komutu aşağıdaki gibi ayarlayın:
 
 ```diff
 ...
--  --volume ${your-data-dir}:/var/lib/gpustack
+-  --volume ${your-data-dir}:/var/lib/tokenflash
 +  --volume ${your-data-dir}:${your-data-dir}
 ...
-+   gpustack/gpustack:latest \
++   tokenflash/tokenflash:latest \
 +   --data-dir ${your-data-dir}
 ```
 
 #### Harici Veritabanı Taşıma { #external-database-migration }
 
-GPUStack, yönetim verilerini depolamak için harici bir veritabanı kullanılmasını destekler. Daha önce GPUStack'i harici bir veritabanıyla dağıttıysanız sunucuyu aşağıdaki komutla başlatın:
+TokenFlash, yönetim verilerini depolamak için harici bir veritabanı kullanılmasını destekler. Daha önce TokenFlash'i harici bir veritabanıyla dağıttıysanız sunucuyu aşağıdaki komutla başlatın:
 
 ```bash
-sudo docker run -d --name gpustack-server \
+sudo docker run -d --name tokenflash-server \
   --restart=unless-stopped \
   --privileged \
   --network=host \
   --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/gpustack \
+  --volume ${your-data-dir}:/var/lib/tokenflash \
   --runtime nvidia \
-  gpustack/gpustack \
+  tokenflash/tokenflash \
   --database-url ${your-database-url}
 ```
 
@@ -124,21 +124,21 @@ sudo docker run -d --name gpustack-server \
 Çalışan düğümleri için, `${your-data-dir}`'i eski çalışan veri dizini yolu ile değiştirin. Aşağıdaki komutu kullanın:
 
 ```bash
-sudo docker run -d --name gpustack-worker \
+sudo docker run -d --name tokenflash-worker \
   --restart=unless-stopped \
   --privileged \
   --network=host \
-  --volume ${your-data-dir}:/var/lib/gpustack \
+  --volume ${your-data-dir}:/var/lib/tokenflash \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --runtime nvidia \
-  gpustack/gpustack \
+  tokenflash/tokenflash \
   --server-url ${server-url} \
   --token ${token}
 ```
 
 Lütfen docker komutuna hem `--volume /var/run/docker.sock:/var/run/docker.sock` hem de `--runtime nvidia` eklendiğinden emin olun. Bunlar önceki sürüm için gerekli değildir. Farklı hızlandırıcı çalışma ortamları için, `--runtime nvidia`'den farklı bir seçenek kullanmak için [Diğer GPU Mimarileri](#other-gpu-architectures)'e bakın.
 
-Bu, mevcut verilerinizi kullanarak GPUStack çalışanını başlatacak ve onu belirtilen sunucuya bağlayacaktır.
+Bu, mevcut verilerinizi kullanarak TokenFlash çalışanını başlatacak ve onu belirtilen sunucuya bağlayacaktır.
 
 ### Diğer GPU Mimarileri { #other-gpu-architectures }
 
@@ -147,7 +147,7 @@ NVIDIA dışındaki mimariler için (ör. AMD, Ascend) geçiş süreci aynı kal
 Örneğin, sunucuyu ve çalışanı ana bilgisayarda AMD GPU ile çalıştırmak için, docker run komutunu şununla değiştirin:
 
 ```diff
-  sudo docker run -d --name gpustack \
+  sudo docker run -d --name tokenflash \
   ...
 - --runtime nvidia \
 + --runtime amd \
@@ -172,13 +172,13 @@ Yükseltme tamamlandıktan sonra mevcut Model Örnekleri `Starting` durumunda ta
 
 ### Özel Arka Uç Sürümlerinden Geçiş { #migration-from-custom-backend-versions }
 
-V2.0.0'dan önceki GPUStack sürümlerinde özel bir arka uç sürümü kullanıyorsanız lütfen bu sürümlerin, v2.0.0 itibarıyla **artık desteklenmeyen** Python sanal ortamlarına dayandığını unutmayın. Tüm çıkarım arka uçları artık kapsayıcıya alınmış ortamlarda çalışıyor.
+V2.0.0'dan önceki TokenFlash sürümlerinde özel bir arka uç sürümü kullanıyorsanız lütfen bu sürümlerin, v2.0.0 itibarıyla **artık desteklenmeyen** Python sanal ortamlarına dayandığını unutmayın. Tüm çıkarım arka uçları artık kapsayıcıya alınmış ortamlarda çalışıyor.
 
 Modellerinizi kullanmaya devam etmek için aşağıdaki yaklaşımlardan birini kullanarak onları **yeniden oluşturmanız** gerekir:
 
 **Seçenek 1 - Yerleşik Arka Uç Sürümünü Kullan:**
 
-GPUStack v2.0.0+, yerleşik çıkarım arka uçlarının birden fazla önceden yapılandırılmış sürümünü sağlar. Model dağıtımınızı yeniden oluşturun ve modelinizin gereksinimlerine en iyi uyan yerleşik arka uç sürümünü seçin.
+TokenFlash v2.0.0+, yerleşik çıkarım arka uçlarının birden fazla önceden yapılandırılmış sürümünü sağlar. Model dağıtımınızı yeniden oluşturun ve modelinizin gereksinimlerine en iyi uyan yerleşik arka uç sürümünü seçin.
 
 **Seçenek 2 - Yerleşik Arka Uca Özel Sürüm Ekleme:**
 

@@ -4,24 +4,24 @@ import pytest
 import pytest_asyncio
 import yaml
 
-from gpustack.api.tenant import TenantContext
-from gpustack.schemas.catalog_source import CatalogModelEntry, CatalogSource
-from gpustack.schemas.custom_recipes import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.schemas.catalog_source import CatalogModelEntry, CatalogSource
+from tokenflash.schemas.custom_recipes import (
     CustomRecipe,
     CustomRecipeImportRequest,
     CustomRecipeIn,
     RecipeVariantRef,
 )
-from gpustack.schemas.models import SourceEnum
-from gpustack.schemas.recipes import (
+from tokenflash.schemas.models import SourceEnum
+from tokenflash.schemas.recipes import (
     Recipe,
     RecipeNote,
     RecipeVariant,
     RecipeVerificationEnum,
 )
-from gpustack.server import custom_recipes as service
-from gpustack.server.recipes import RecipeIndex, render_variant
-from gpustack.utils.recipes import model_fingerprint
+from tokenflash.server import custom_recipes as service
+from tokenflash.server.recipes import RecipeIndex, render_variant
+from tokenflash.utils.recipes import model_fingerprint
 
 CONFIG = {
     "architectures": ["NewForCausalLM"],
@@ -44,7 +44,7 @@ def recipe_in(*variants, name="org/New-8B"):
 def tenant(org=None, admin=False):
     """The context of an Org's owner, or of an admin acting in ``org``, or
     in none."""
-    from gpustack.schemas.principals import OrgRole, PrincipalType
+    from tokenflash.schemas.principals import OrgRole, PrincipalType
 
     user = MagicMock(id=99, is_admin=admin, kind=PrincipalType.USER)
     return TenantContext(
@@ -204,7 +204,7 @@ async def test_a_checkpoint_no_configuration_deploys_is_dropped():
     ],
 )
 @pytest.mark.asyncio
-async def test_a_recipe_gpustack_could_not_deploy_as_written_is_refused(
+async def test_a_recipe_tokenflash_could_not_deploy_as_written_is_refused(
     variants, message
 ):
     with pytest.raises(ValueError, match=message):
@@ -234,8 +234,8 @@ async def test_an_import_writes_all_of_its_recipes_or_none(monkeypatch, tmp_path
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.routes import custom_recipes as routes
-    from gpustack.schemas.custom_recipes import CustomRecipeImportRequest
+    from tokenflash.routes import custom_recipes as routes
+    from tokenflash.schemas.custom_recipes import CustomRecipeImportRequest
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path}/db.sqlite")
     async with engine.begin() as conn:
@@ -416,8 +416,8 @@ def test_a_custom_recipe_of_a_model_without_one_is_its_recipe():
 
 
 def test_custom_recipes_are_managed_by_org_owners():
-    from gpustack.routes import custom_recipes as routes
-    from gpustack.routes.routes import _org_management_only, tenant_routers
+    from tokenflash.routes import custom_recipes as routes
+    from tokenflash.routes.routes import _org_management_only, tenant_routers
 
     (mount,) = [m for m in tenant_routers if m["router"] is routes.router]
     assert mount["dependencies"] == _org_management_only
@@ -665,8 +665,8 @@ def test_an_import_replaces_configurations_of_the_same_name_and_adds_the_rest():
 async def test_a_local_checkpoint_is_looked_for_on_the_workers(
     monkeypatch, models, source, reads_workers
 ):
-    from gpustack.routes import custom_recipes as routes
-    from gpustack.schemas.custom_recipes import CustomRecipeIn
+    from tokenflash.routes import custom_recipes as routes
+    from tokenflash.schemas.custom_recipes import CustomRecipeIn
 
     workers = AsyncMock(return_value=["worker"])
     prepare = AsyncMock(
@@ -717,7 +717,7 @@ async def db(tmp_path):
 
 @pytest.mark.asyncio
 async def test_unreadable_source_leaves_platform_create_retryable(db):
-    from gpustack.routes import custom_recipes as routes
+    from tokenflash.routes import custom_recipes as routes
 
     admin = tenant(admin=True)
     incoming = recipe_in(variant("shared"))
@@ -743,8 +743,8 @@ async def test_platform_write_rolls_back_on_publication_conflict(
     db, monkeypatch, operation
 ):
     from sqlalchemy.exc import IntegrityError
-    from gpustack.api.exceptions import ConflictException
-    from gpustack.routes import custom_recipes as routes
+    from tokenflash.api.exceptions import ConflictException
+    from tokenflash.routes import custom_recipes as routes
 
     admin = tenant(admin=True)
     incoming = recipe_in(variant("incoming"))
@@ -784,8 +784,8 @@ async def test_platform_write_rolls_back_on_publication_conflict(
 
 @pytest.mark.asyncio
 async def test_an_org_owner_manages_the_org_s_recipes_alone(db, monkeypatch):
-    from gpustack.api.exceptions import NotFoundException
-    from gpustack.routes import custom_recipes as routes
+    from tokenflash.api.exceptions import NotFoundException
+    from tokenflash.routes import custom_recipes as routes
 
     reconcile = AsyncMock()
     monkeypatch.setattr(routes, "reconcile_recipe_entries", reconcile)
@@ -814,7 +814,7 @@ async def test_an_org_owner_manages_the_org_s_recipes_alone(db, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_an_admin_acting_in_no_org_manages_the_platform_s_alone(db):
-    from gpustack.routes import custom_recipes as routes
+    from tokenflash.routes import custom_recipes as routes
 
     await routes.create_custom_recipe(db, tenant(7), recipe_in(variant("org")))
 
@@ -839,8 +839,8 @@ async def test_a_local_checkpoint_is_looked_for_on_the_org_s_clusters_alone(tmp_
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.routes import custom_recipes as routes
-    from gpustack.schemas.workers import Worker, WorkerStateEnum
+    from tokenflash.routes import custom_recipes as routes
+    from tokenflash.schemas.workers import Worker, WorkerStateEnum
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path}/workers.sqlite")
     async with engine.begin() as conn:
@@ -915,9 +915,9 @@ async def test_non_admin_cannot_probe_server_local_path_in_custom_recipe(
     cannot probe local directories on the server host."""
     import json
 
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.routes import custom_recipes as routes
-    from gpustack.server.recipes import read_model_file as real_read_model_file
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.routes import custom_recipes as routes
+    from tokenflash.server.recipes import read_model_file as real_read_model_file
 
     model_dir = tmp_path / "server-model"
     model_dir.mkdir()
@@ -941,8 +941,8 @@ async def test_non_admin_cannot_probe_server_local_path_in_custom_recipe(
 
 @pytest.mark.asyncio
 async def test_custom_variants_are_scoped_and_require_a_current_revision(db):
-    from gpustack.api.exceptions import ConflictException, NotFoundException
-    from gpustack.routes import custom_recipes as routes
+    from tokenflash.api.exceptions import ConflictException, NotFoundException
+    from tokenflash.routes import custom_recipes as routes
 
     admin = tenant(admin=True)
     original = recipe_in(variant("shared"))
@@ -973,8 +973,8 @@ async def test_custom_variants_are_scoped_and_require_a_current_revision(db):
 async def test_invalid_stored_recipe_blocks_merge_without_partial_writes(
     db, operation, invalid
 ):
-    from gpustack.api.exceptions import ConflictException
-    from gpustack.routes import custom_recipes as routes
+    from tokenflash.api.exceptions import ConflictException
+    from tokenflash.routes import custom_recipes as routes
 
     incoming = recipe_in(variant("extra"))
     row = CustomRecipe(name=incoming.name, owner_principal_id=7, recipe=invalid)
@@ -1087,7 +1087,7 @@ async def test_export_import_preserves_the_dotted_draft_model_mapping():
 def test_export_keeps_downloads_from_all_feature_modes():
     recipe = exportable_recipe()
     recipe.modelscope_ids = {"org/Draft": "mirror/Draft", "org/Unused": "mirror/Unused"}
-    from gpustack.schemas.recipes import RecipeFeatureMode
+    from tokenflash.schemas.recipes import RecipeFeatureMode
 
     recipe.features[0].modes = [
         RecipeFeatureMode(
@@ -1099,7 +1099,7 @@ def test_export_keeps_downloads_from_all_feature_modes():
 
 
 def test_unsupported_recipe_documents_are_rejected():
-    from gpustack.server.catalog_recipes import load_recipe_document
+    from tokenflash.server.catalog_recipes import load_recipe_document
 
     for raw in ("{}", "schema_version: 2\nrecipes: []"):
         with pytest.raises(ValueError):
@@ -1111,7 +1111,7 @@ def test_unsupported_recipe_documents_are_rejected():
 
 @pytest.mark.asyncio
 async def test_export_to_empty_catalog_keeps_fallback_categories():
-    from gpustack.server.recipes import render_variant
+    from tokenflash.server.recipes import render_variant
 
     recipe = exportable_recipe()
     recipe.categories = ["llm"]
@@ -1123,7 +1123,7 @@ async def test_export_to_empty_catalog_keeps_fallback_categories():
 
 
 def test_separate_definitions_of_the_same_feature_do_not_change_other_variants():
-    from gpustack.server.recipes import render_variant
+    from tokenflash.server.recipes import render_variant
 
     base = exportable_recipe()
     custom = base.model_copy(deep=True)
@@ -1143,9 +1143,9 @@ def test_rejected_environments_do_not_echo_credentials():
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from gpustack.api.exceptions import register_handlers
-    from gpustack.routes import custom_recipes as routes
-    from gpustack.server.deps import get_session, get_tenant_context
+    from tokenflash.api.exceptions import register_handlers
+    from tokenflash.routes import custom_recipes as routes
+    from tokenflash.server.deps import get_session, get_tenant_context
 
     app = FastAPI()
     register_handlers(app)
@@ -1188,8 +1188,8 @@ def test_cached_origins_track_revisions_even_when_content_is_restored():
     ],
 )
 async def test_epd_export_import_renders_the_same_deployment(backend, mode, router):
-    from gpustack.server.recipes import evaluation_spec, spanned_workers
-    from gpustack.validation.pd.roles import validate_roles
+    from tokenflash.server.recipes import evaluation_spec, spanned_workers
+    from tokenflash.validation.pd.roles import validate_roles
 
     intent = {
         "mode": mode,
@@ -1299,7 +1299,7 @@ def test_disaggregation_requires_a_deployable_role_set(changes, extra, reason):
 
 @pytest.mark.asyncio
 async def test_motor_conductor_does_not_inherit_engine_settings_or_claim_a_gpu():
-    from gpustack.server.recipes import spanned_workers
+    from tokenflash.server.recipes import spanned_workers
 
     roles = [
         {"name": "prefill"},
@@ -1336,7 +1336,7 @@ async def test_motor_conductor_does_not_inherit_engine_settings_or_claim_a_gpu()
 
 def test_role_cache_service_ids_are_not_portable():
     from pydantic import ValidationError
-    from gpustack.schemas.recipes import RecipeRole
+    from tokenflash.schemas.recipes import RecipeRole
 
     with pytest.raises(ValidationError):
         RecipeRole(

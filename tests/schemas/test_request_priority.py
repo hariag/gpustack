@@ -11,8 +11,8 @@ from datetime import datetime
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.api_keys import ApiKey, ApiKeyCreate, ApiKeyPublic, ApiKeyUpdate
-from gpustack.schemas.principals import (
+from tokenflash.schemas.api_keys import ApiKey, ApiKeyCreate, ApiKeyPublic, ApiKeyUpdate
+from tokenflash.schemas.principals import (
     REQUEST_PRIORITY_MAX,
     REQUEST_PRIORITY_MIN,
     Principal,
@@ -22,7 +22,7 @@ from gpustack.schemas.principals import (
     key_class_selection_allowed,
     resolve_request_priority,
 )
-from gpustack.schemas.users import (
+from tokenflash.schemas.users import (
     UserCreate,
     UserPublic,
     UserSelfUpdate,

@@ -13,11 +13,11 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.k8s.manifest_template import TemplateConfig
-from gpustack.routes import clusters, me_orgs
-from gpustack.schemas.clusters import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.k8s.manifest_template import TemplateConfig
+from tokenflash.routes import clusters, me_orgs
+from tokenflash.schemas.clusters import (
     Cluster,
     ClusterProvider,
     ImageCredential,
@@ -25,10 +25,10 @@ from gpustack.schemas.clusters import (
     OperatorOptions,
     build_data_dir_mount,
 )
-from gpustack.schemas.config import PredefinedConfigNoDefaults
-from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-from gpustack.server.bus import Event, EventType
-from gpustack.server.db import get_session
+from tokenflash.schemas.config import PredefinedConfigNoDefaults
+from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.db import get_session
 
 
 def _context(scope):
@@ -604,7 +604,7 @@ def test_storage_and_registration_keep_real_credentials(monkeypatch, cluster, di
         assert "**********" not in encoded
 
     monkeypatch.setattr(
-        clusters, "get_cluster_image_name", lambda *_: "gpustack/test:dev"
+        clusters, "get_cluster_image_name", lambda *_: "tokenflash/test:dev"
     )
     registration = clusters.get_registration_from_cluster(
         SimpleNamespace(url=SimpleNamespace(scheme="http", netloc="server")), cluster

@@ -4,13 +4,13 @@ translation_status: translated
 
 # MCP-сервер { #mcp-server }
 
-GPUStack предоставляет встроенный сервер [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) без сохранения состояния и **только для чтения** по адресу `/mcp` поверх Streamable HTTP. Внешние ИИ-агенты и IDE-клиенты могут подключаться к `/mcp` для инспекции ресурсов кластера, планирования автономных и разделённых развёртываний Prefill/Decode (PD), предварительного просмотра диффов конфигурации, анализа журналов, метрик и трассировок запросов, а также поиска по встроенной документации GPUStack — независимо от встроенного [Ассистента](../user-guide/assistant.md).
+TokenFlash предоставляет встроенный сервер [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) без сохранения состояния и **только для чтения** по адресу `/mcp` поверх Streamable HTTP. Внешние ИИ-агенты и IDE-клиенты могут подключаться к `/mcp` для инспекции ресурсов кластера, планирования автономных и разделённых развёртываний Prefill/Decode (PD), предварительного просмотра диффов конфигурации, анализа журналов, метрик и трассировок запросов, а также поиска по встроенной документации TokenFlash — независимо от встроенного [Ассистента](../user-guide/assistant.md).
 
 ## Обзор { #overview }
 
-- **Конечная точка**: `<gpustack-server-url>/mcp`
+- **Конечная точка**: `<tokenflash-server-url>/mcp`
 - **Транспорт**: Streamable HTTP (`stateless=True`, ответы в формате JSON)
-- **Гарантия безопасности**: каждый инструмент MCP помечен аннотациями `readOnlyHint: true`, `destructiveHint: false` и `openWorldHint: false`. Инструменты MCP никогда не создают, не изменяют, не перезапускают, не масштабируют и не удаляют ресурсы. Чтобы выполнять подтверждённые операции записи из внешнего агента, сочетайте `/mcp` с REST API GPUStack и встроенными [Навыками агентов](agent-skills.md).
+- **Гарантия безопасности**: каждый инструмент MCP помечен аннотациями `readOnlyHint: true`, `destructiveHint: false` и `openWorldHint: false`. Инструменты MCP никогда не создают, не изменяют, не перезапускают, не масштабируют и не удаляют ресурсы. Чтобы выполнять подтверждённые операции записи из внешнего агента, сочетайте `/mcp` с REST API TokenFlash и встроенными [Навыками агентов](agent-skills.md).
 - **Динамическая фильтрация прав**: `tools/list` возвращает только те инструменты, которые разрешены для роли вызывающей стороны и активной организации.
 
 ## Аутентификация и область арендатора { #authentication-and-tenant-scope }
@@ -28,7 +28,7 @@ GPUStack предоставляет встроенный сервер [Model Con
 
 ## Безопасность транспорта (Host и Origin) { #transport-security-host-and-origin }
 
-GPUStack проверяет заголовки `Host` и `Origin` в запросах к `/mcp` для защиты от DNS rebinding и междоменных злоупотреблений:
+TokenFlash проверяет заголовки `Host` и `Origin` в запросах к `/mcp` для защиты от DNS rebinding и междоменных злоупотреблений:
 
 - **Проверка `Host`**: если `--trusted-hosts` не задан (по умолчанию `*`), нативные MCP-клиенты могут подключаться с любым хостом. Если настроен `--trusted-hosts` (или `--server-external-url`), заголовок `Host` запроса должен совпадать с одним из настроенных доверенных хостов.
 - **Проверка `Origin` браузера**: нативные небраузерные клиенты не отправляют заголовок `Origin` и работают сразу. Браузерные MCP-клиенты отправляют заголовок `Origin`, который должен совпадать с одним из следующих вариантов:
@@ -41,51 +41,51 @@ GPUStack проверяет заголовки `Host` и `Origin` в запро�
 
 ## Настройка клиентов { #client-configuration }
 
-Замените `https://gpustack.example.com` на URL вашего сервера GPUStack, а `gpustack_...` — на ключ API с областью `management` (или `*`).
+Замените `https://tokenflash.example.com` на URL вашего сервера TokenFlash, а `tokenflash_...` — на ключ API с областью `management` (или `*`).
 
 ### Claude Code { #claude-code }
 
-Зарегистрируйте GPUStack как MCP-сервер Streamable HTTP с помощью CLI Claude Code:
+Зарегистрируйте TokenFlash как MCP-сервер Streamable HTTP с помощью CLI Claude Code:
 
 ```bash
-claude mcp add --transport http gpustack https://gpustack.example.com/mcp \
-  --header "Authorization: Bearer gpustack_your_management_api_key"
+claude mcp add --transport http tokenflash https://tokenflash.example.com/mcp \
+  --header "Authorization: Bearer tokenflash_your_management_api_key"
 ```
 
 Если вы используете ключ администратора платформы без фиксированной организации и хотите ограничить сеанс конкретной организацией, добавьте `--header "X-Organization-Id: <org-id>"`.
 
 ### Codex { #codex }
 
-Зарегистрируйте GPUStack как MCP-сервер Streamable HTTP с помощью CLI Codex (передайте **имя** переменной среды, содержащей ваш ключ API):
+Зарегистрируйте TokenFlash как MCP-сервер Streamable HTTP с помощью CLI Codex (передайте **имя** переменной среды, содержащей ваш ключ API):
 
 ```bash
-export GPUSTACK_API_KEY="gpustack_your_management_api_key"
-codex mcp add gpustack \
-  --url https://gpustack.example.com/mcp \
-  --bearer-token-env-var GPUSTACK_API_KEY
+export TOKENFLASH_API_KEY="tokenflash_your_management_api_key"
+codex mcp add tokenflash \
+  --url https://tokenflash.example.com/mcp \
+  --bearer-token-env-var TOKENFLASH_API_KEY
 ```
 
 Либо добавьте сервер напрямую в `~/.codex/config.toml` (или `.codex/config.toml` в корне проекта):
 
 ```toml
-[mcp_servers.gpustack]
-url = "https://gpustack.example.com/mcp"
-bearer_token_env_var = "GPUSTACK_API_KEY"
+[mcp_servers.tokenflash]
+url = "https://tokenflash.example.com/mcp"
+bearer_token_env_var = "TOKENFLASH_API_KEY"
 ```
 
-Чтобы ограничить ключ администратора платформы без фиксированной организации конкретной организацией, добавьте `http_headers = { "X-Organization-Id" = "<org-id>" }` в раздел `[mcp_servers.gpustack]`.
+Чтобы ограничить ключ администратора платформы без фиксированной организации конкретной организацией, добавьте `http_headers = { "X-Organization-Id" = "<org-id>" }` в раздел `[mcp_servers.tokenflash]`.
 
 ### Antigravity { #antigravity }
 
-Добавьте GPUStack в `~/.gemini/config/mcp_config.json` (или `.agents/mcp_config.json` для рабочего пространства, либо откройте исходный файл через **MCP Servers** > **Manage MCP Servers** > **View raw config** или `/mcp` в CLI):
+Добавьте TokenFlash в `~/.gemini/config/mcp_config.json` (или `.agents/mcp_config.json` для рабочего пространства, либо откройте исходный файл через **MCP Servers** > **Manage MCP Servers** > **View raw config** или `/mcp` в CLI):
 
 ```json
 {
   "mcpServers": {
-    "gpustack": {
-      "serverUrl": "https://gpustack.example.com/mcp",
+    "tokenflash": {
+      "serverUrl": "https://tokenflash.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer gpustack_your_management_api_key"
+        "Authorization": "Bearer tokenflash_your_management_api_key"
       }
     }
   }
@@ -99,11 +99,11 @@ bearer_token_env_var = "GPUSTACK_API_KEY"
 ```json
 {
   "mcpServers": {
-    "gpustack": {
+    "tokenflash": {
       "type": "http",
-      "url": "https://gpustack.example.com/mcp",
+      "url": "https://tokenflash.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer gpustack_your_management_api_key"
+        "Authorization": "Bearer tokenflash_your_management_api_key"
       }
     }
   }
@@ -115,8 +115,8 @@ bearer_token_env_var = "GPUSTACK_API_KEY"
 Вы можете проверить аутентификацию и получить список разрешённых инструментов напрямую через Streamable HTTP:
 
 ```bash
-curl -sS https://gpustack.example.com/mcp \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl -sS https://tokenflash.example.com/mcp \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
@@ -124,13 +124,13 @@ curl -sS https://gpustack.example.com/mcp \
 
 ## Доступные инструменты { #available-tools }
 
-`/mcp` предоставляет **30** инструментов только для чтения из набора инструментов Ассистента GPUStack. Интерактивные инструменты, предназначенные только для веб-интерфейса (`ask_user_questions`, `propose_deployment`, `propose_benchmark` и `enable_capabilities`), исключены из `/mcp`.
+`/mcp` предоставляет **30** инструментов только для чтения из набора инструментов Ассистента TokenFlash. Интерактивные инструменты, предназначенные только для веб-интерфейса (`ask_user_questions`, `propose_deployment`, `propose_benchmark` и `enable_capabilities`), исключены из `/mcp`.
 
 ### Документация и конфигурация { #documentation-and-configuration }
 
 | Инструмент | Требуемая роль | Описание |
 | --- | --- | --- |
-| `search_docs` | Любой аутентифицированный | Поиск по встроенной офлайн-документации GPUStack (`/help/`). |
+| `search_docs` | Любой аутентифицированный | Поиск по встроенной офлайн-документации TokenFlash (`/help/`). |
 | `read_doc` | Любой аутентифицированный | Чтение раздела офлайн-документации по расположению или URL `/help/` (до 6 144 байт за вызов). |
 | `lookup_runtime_config` | Любой аутентифицированный | Поиск статических полей конфигурации среды выполнения, переменных среды и определений флагов CLI из установленного пакета (маскирует секретные значения по умолчанию; не раскрывает живые секреты сервера). |
 | `get_deployment_guide` | Любой аутентифицированный | Чтение встроенного руководства по развёртыванию по теме (`standard_deploy`, `pd_disaggregation`, `compatibility_rules`, `backend_parameters`). |
@@ -182,11 +182,11 @@ curl -sS https://gpustack.example.com/mcp \
 | Инструмент | Требуемая роль | Описание |
 | --- | --- | --- |
 | `inspect_system_health` | Администратор платформы | Проверка состояния плоскости управления: задержка проверки базы данных, заполненность очередей шины событий (Event Bus), неисправные воркеры и экземпляры моделей, а также доступность журналирования и трассировки. |
-| `query_system_logs` | Администратор платформы | Запрос экспортированных журналов платформы (`gpustack.server`, `gpustack.worker`, `higress`, `gpustack.engine`) со структурированными фильтрами при настроенной `GPUSTACK_LOG_QUERY_URL`. См. [Наблюдаемость](../user-guide/observability.md#system-health-and-exported-log-queries). |
-| `inspect_gpustack_source` | Администратор платформы | Просмотр ограниченных фрагментов исходного кода пакета GPUStack из разрешённого списка по расположению, тексту ошибки или ключевому слову для локализации трассировок стека. Произвольный доступ к файлам хоста не допускается. |
+| `query_system_logs` | Администратор платформы | Запрос экспортированных журналов платформы (`tokenflash.server`, `tokenflash.worker`, `higress`, `tokenflash.engine`) со структурированными фильтрами при настроенной `TOKENFLASH_LOG_QUERY_URL`. См. [Наблюдаемость](../user-guide/observability.md#system-health-and-exported-log-queries). |
+| `inspect_tokenflash_source` | Администратор платформы | Просмотр ограниченных фрагментов исходного кода пакета TokenFlash из разрешённого списка по расположению, тексту ошибки или ключевому слову для локализации трассировок стека. Произвольный доступ к файлам хоста не допускается. |
 
 ## Связанная документация { #related-documentation }
 
 - [Запрос для подключения агента](agent-skills.md#one-prompt-bootstrap) поможет найти `/mcp` через `/llms.txt` и прочитать или установить встроенный навык.
 - [Ассистент](../user-guide/assistant.md) — используйте встроенного Ассистента веб-интерфейса с интерактивными карточками подтверждения.
-- [Наблюдаемость](../user-guide/observability.md) — настройте Prometheus, Tempo и Loki (`GPUSTACK_LOG_QUERY_URL`) для работы диагностических инструментов.
+- [Наблюдаемость](../user-guide/observability.md) — настройте Prometheus, Tempo и Loki (`TOKENFLASH_LOG_QUERY_URL`) для работы диагностических инструментов.

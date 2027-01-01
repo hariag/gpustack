@@ -7,16 +7,16 @@ its own image only needs a Worker its platform runs on.
 
 import pytest
 
-from gpustack.policies.worker_filters.backend_framework_filter import (
+from tokenflash.policies.worker_filters.backend_framework_filter import (
     BackendFrameworkFilter,
 )
-from gpustack.policies.worker_filters.local_path_filter import LocalPathFilter
-from gpustack.policies.worker_filters.pd_mode_filter import PDModeRuntimeFilter
-from gpustack.scheduler.scheduler import (
+from tokenflash.policies.worker_filters.local_path_filter import LocalPathFilter
+from tokenflash.policies.worker_filters.pd_mode_filter import PDModeRuntimeFilter
+from tokenflash.scheduler.scheduler import (
     placement_worker_filters,
     router_image_is_standalone,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     Model,
@@ -24,7 +24,7 @@ from gpustack.schemas.models import (
     RoleSpec,
     role_effective_model,
 )
-from gpustack.schemas.pd_mode_resolution import PDResolvedRole
+from tokenflash.schemas.pd_mode_resolution import PDResolvedRole
 
 
 def _router_model(mode=PDModeEnum.VLLM_NIXL, *, encoder: bool = False, **router):
@@ -147,7 +147,7 @@ def test_a_bound_router_follows_its_frozen_image_source(
 def test_a_standalone_router_reading_the_tokenizer_needs_the_local_path(
     monkeypatch, backend, files, required
 ):
-    from gpustack.utils import pd_router_launch
+    from tokenflash.utils import pd_router_launch
 
     projected = _router_model(backend=backend, image_name="corp/router@x")
     projected._frozen_pd_router = PDResolvedRole(
@@ -169,9 +169,9 @@ def test_a_standalone_router_reading_the_tokenizer_needs_the_local_path(
 async def test_mindie_motor_filter_honors_role_image_catalog_override(monkeypatch):
     from contextlib import asynccontextmanager
     from types import SimpleNamespace
-    from gpustack.policies.worker_filters import backend_framework_filter as bff
-    from gpustack.schemas.motor_artifacts import MotorVariant
-    from gpustack.schemas.role_images import (
+    from tokenflash.policies.worker_filters import backend_framework_filter as bff
+    from tokenflash.schemas.motor_artifacts import MotorVariant
+    from tokenflash.schemas.role_images import (
         RoleImage,
         RoleImageCatalog,
         RoleProgram,

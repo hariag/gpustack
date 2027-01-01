@@ -3,12 +3,12 @@ hide:
   - toc
 ---
 
-# gpustack reload-config { #gpustack-reload-config }
+# tokenflash reload-config { #tokenflash-reload-config }
 
 実行時に安全に変更できる構成値を再読み込みします。
 
 ```bash
-gpustack reload-config [OPTIONS]
+tokenflash reload-config [OPTIONS]
 ```
 
 ## 構成 { #configurations }
@@ -19,5 +19,5 @@ gpustack reload-config [OPTIONS]
 | `--file` 値 | （空） | YAML ファイルから構成を読み込みます。許可リスト内のフィールドのみ適用されます。キーは snake_case に正規化されます。`--set` で指定した値はファイルの値を上書きします。 |
 | `--list` | `False` | 許可リスト内のフィールドと値を表示します。指定すると、その他のオプションは無視されます。 |
 | `--api-key` 値 | （空） | 管理者ユーザーとして Server 側の認証を行うための API キーを指定します。 |
-| `--server-port` 値 | `30080` | 実行時構成の適用または一覧表示の対象となる GPUStack API Server のポート。省略した場合は `GPUSTACK_API_PORT` の設定値を使用し、未設定なら `30080` を使用します。 |
-| `--worker-port` 値 | `10150` | 実行時構成の適用または一覧表示の対象となる GPUStack Worker のポート。省略した場合は `GPUSTACK_WORKER_PORT` の設定値を使用し、未設定なら `10150` を使用します。 |
+| `--server-port` 値 | `30080` | 実行時構成の適用または一覧表示の対象となる TokenFlash API Server のポート。省略した場合は `TOKENFLASH_API_PORT` の設定値を使用し、未設定なら `30080` を使用します。 |
+| `--worker-port` 値 | `10150` | 実行時構成の適用または一覧表示の対象となる TokenFlash Worker のポート。省略した場合は `TOKENFLASH_WORKER_PORT` の設定値を使用し、未設定なら `10150` を使用します。 |

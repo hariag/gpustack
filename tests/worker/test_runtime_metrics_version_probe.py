@@ -2,7 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-import gpustack.worker.runtime_metrics_aggregator as agg
+import tokenflash.worker.runtime_metrics_aggregator as agg
 
 
 class _Client:

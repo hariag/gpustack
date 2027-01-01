@@ -6,18 +6,18 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import model_instances as routes
-from gpustack.routes.routes import model_routers
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import model_instances as routes
+from tokenflash.routes.routes import model_routers
+from tokenflash.schemas.models import (
     ModelConfigSnapshot,
     ModelInstance,
     ModelInstancePublic,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.server.bus import Event, EventType
 
 
 @pytest.fixture
@@ -172,7 +172,7 @@ async def test_org_member_cannot_write_instances(api, method):
     ],
 )
 async def test_privileged_identity_scope(api, monkeypatch, identity, method, expected):
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     api.parent.owner_principal_id = 20
     api.instance.owner_principal_id = 20
@@ -363,7 +363,7 @@ async def test_user_status_update_preserves_private_snapshot(api):
 
 @pytest.mark.asyncio
 async def test_cluster_system_can_write_snapshot_without_exposing_it(api, monkeypatch):
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     api.instance.worker_id = 11
     live_worker = SimpleNamespace(
@@ -408,11 +408,11 @@ async def test_cluster_system_can_write_snapshot_without_exposing_it(api, monkey
 async def test_multi_node_worker_update_allows_primary_and_subordinate_only(
     api, monkeypatch, target_state, caller_worker_id, deleted, expected
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     api.instance.worker_id = 10
     api.instance.distributed_servers = DistributedServers(
@@ -541,7 +541,7 @@ async def test_worker_conditional_delete_preserves_412_on_reschedule(
 async def test_worker_delete_requires_own_assignment(
     api, monkeypatch, caller_worker_id, deleted, instance_worker_id, expected
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
@@ -679,8 +679,8 @@ async def test_instance_watch_hides_private_configuration_and_change_values(
 async def test_checked_get_validates_visible_instance_configuration(
     api, monkeypatch, change
 ):
-    from gpustack.schemas.models import Model
-    from gpustack.server.controllers import model_spec_digest, model_members_stale
+    from tokenflash.schemas.models import Model
+    from tokenflash.server.controllers import model_spec_digest, model_members_stale
 
     session = MagicMock(info={})
     model = Model(
@@ -1156,7 +1156,7 @@ async def test_put_subordinate_refresh_persists_in_sqlalchemy_for_managed_instan
     from sqlalchemy.orm import sessionmaker
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         DPRankPlacement,
         ModelInstance,

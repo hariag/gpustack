@@ -1,0 +1,3 @@
+Plugin Name: tokenflash-token-usage
+Size: 9860617 bytes
+SHA256: 973d57d48d42331307a401f79097bf0fa4b74bc2e74d802e409eb2e7a76d10cb

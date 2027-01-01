@@ -15,8 +15,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.routes import workers as workers_route
-from gpustack.schemas.workers import Worker
+from tokenflash.routes import workers as workers_route
+from tokenflash.schemas.workers import Worker
 
 
 def _session():

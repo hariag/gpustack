@@ -2,8 +2,8 @@ import pytest
 from sqlalchemy import create_engine, event
 from sqlmodel import select
 
-from gpustack.routes.usage import _exclude_incomplete_api_key_identity
-from gpustack.schemas.model_usage import ModelUsage
+from tokenflash.routes.usage import _exclude_incomplete_api_key_identity
+from tokenflash.schemas.model_usage import ModelUsage
 
 
 @pytest.mark.parametrize(

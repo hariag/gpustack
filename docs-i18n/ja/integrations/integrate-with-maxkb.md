@@ -4,11 +4,11 @@ translation_status: translated
 
 # MaxKB との連携 { #integrate-with-maxkb }
 
-MaxKB を GPUStack と連携させると、ローカルにデプロイした **LLM、埋め込みモデル、リランキングモデル**を使って、ナレッジに基づく AI アシスタントを構築できます。
+MaxKB を TokenFlash と連携させると、ローカルにデプロイした **LLM、埋め込みモデル、リランキングモデル**を使って、ナレッジに基づく AI アシスタントを構築できます。
 
 ## モデルのデプロイ { #deploying-models }
 
-1. GPUStack UI の `Deployments` ページで `Deploy Model` をクリックし、必要なモデルをデプロイします。モデルの例：
+1. TokenFlash UI の `Deployments` ページで `Deploy Model` をクリックし、必要なモデルをデプロイします。モデルの例：
 
 * `qwen3.5-35b-a3b`
 
@@ -33,7 +33,7 @@ MaxKB を GPUStack と連携させると、ローカルにデプロイした **L
 
 ## モデルのアクセス情報の取得 { #obtain-model-access-information }
 
-1. GPUStack のサイドバーから **Routes** ページを開きます。
+1. TokenFlash のサイドバーから **Routes** ページを開きます。
 
 2. ルートの横の **More actions menu** をクリックし、**API Access Info** を選択します。
 
@@ -51,7 +51,7 @@ API Key
 例：
 
 ```
-Base URL: http://your-gpustack-url/v1
+Base URL: http://your-tokenflash-url/v1
 
 Model Name:
 qwen3.5-35b-a3b
@@ -59,7 +59,7 @@ qwen3-embedding-4b
 qwen3-reranker-4b
 
 API Key:
-gpustack_xxxxxxxxxxxxx
+tokenflash_xxxxxxxxxxxxx
 ```
 
 !!! note
@@ -89,7 +89,7 @@ admin / MaxKB@123..
 
 初回ログイン後、案内に従ってパスワードを変更します。
 
-## MaxKB への GPUStack の統合 { #integrating-gpustack-into-maxkb }
+## MaxKB への TokenFlash の統合 { #integrating-tokenflash-into-maxkb }
 
 1. MaxKB UI の上部ナビゲーションで **Model** を開きます。
 
@@ -103,9 +103,9 @@ admin / MaxKB@123..
 
 モデル設定時の注意点：
 
-* **Base Model**：GPUStack にデプロイしたモデル名と一致させます。
-* **API URL**: `http://your-gpustack-url/v1`
-* **API Key**：GPUStack で作成した API キー。
+* **Base Model**：TokenFlash にデプロイしたモデル名と一致させます。
+* **API URL**: `http://your-tokenflash-url/v1`
+* **API Key**：TokenFlash で作成した API キー。
 
 !!! note
 
@@ -177,4 +177,4 @@ admin / MaxKB@123..
 ![](../assets/integrations/maxkb/65.png)
 ![](../assets/integrations/maxkb/66.png)
 
-接続したナレッジベースと GPUStack にデプロイしたモデルに基づき、アシスタントが質問に回答できるようになります。
+接続したナレッジベースと TokenFlash にデプロイしたモデルに基づき、アシスタントが質問に回答できるようになります。

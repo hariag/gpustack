@@ -4,22 +4,22 @@ translation_status: translated
 
 # Интеграция с Dify { #integrate-with-dify }
 
-Dify может интегрироваться с GPUStack для использования локально развернутых LLM, эмбеддингов, переранжирования, генерации изображений, возможностей преобразования речи в текст и текста в речь.
+Dify может интегрироваться с TokenFlash для использования локально развернутых LLM, эмбеддингов, переранжирования, генерации изображений, возможностей преобразования речи в текст и текста в речь.
 
 ## Развертывание моделей { #deploying-models }
 
-1. В пользовательском интерфейсе GPUStack перейдите на страницу `Deployments` и нажмите `Deploy Model`, чтобы развернуть нужные вам модели. Вот несколько примеров моделей:
+1. В пользовательском интерфейсе TokenFlash перейдите на страницу `Deployments` и нажмите `Deploy Model`, чтобы развернуть нужные вам модели. Вот несколько примеров моделей:
 
 - qwen3-8b
 - qwen2.5-vl-3b-instruct
 - bge-m3
 - bge-reranker-v2-m3
 
-![gpustack-models](../assets/integrations/integration-gpustack-models.png)
+![tokenflash-models](../assets/integrations/integration-tokenflash-models.png)
 
 2. В разделе «Операции» модели откройте `API Access Info`, чтобы узнать, как интегрироваться с этой моделью.
 
-![gpustack-api-access-info](../assets/integrations/integration-gpustack-api-access-info.png)
+![tokenflash-api-access-info](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## Создайте ключ API. { #create-an-api-key }
 
@@ -29,19 +29,19 @@ Dify может интегрироваться с GPUStack для использ
 
 3. Скопируйте ключ API и сохраните его для дальнейшего использования.
 
-## Интеграция GPUStack в Dify { #integrating-gpustack-into-dify }
+## Интеграция TokenFlash в Dify { #integrating-tokenflash-into-dify }
 
-1. Откройте пользовательский интерфейс Dify, перейдите в верхний правый угол и нажмите `PLUGINS`, выберите `Install from Marketplace`, найдите плагин GPUStack и выберите его установку.
+1. Откройте пользовательский интерфейс Dify, перейдите в верхний правый угол и нажмите `PLUGINS`, выберите `Install from Marketplace`, найдите плагин TokenFlash и выберите его установку.
 
-![dify-install-gpustack-plugin](../assets/integrations/integration-dify-install-gpustack-plugin.png)
+![dify-install-tokenflash-plugin](../assets/integrations/integration-dify-install-tokenflash-plugin.png)
 
-2. После установки перейдите к `Settings > Model Provider > GPUStack`, затем выберите `Add Model` и заполните:
+2. После установки перейдите к `Settings > Model Provider > TokenFlash`, затем выберите `Add Model` и заполните:
 
 - Тип модели: выберите тип модели на основе модели.
 
-- Имя модели: имя должно соответствовать названию модели, развернутой в GPUStack.
+- Имя модели: имя должно соответствовать названию модели, развернутой в TokenFlash.
 
-- URL-адрес сервера: `http://your-gpustack-url`, не используйте `localhost`, так как он относится к внутренней сети контейнера. Если вы используете собственный порт, обязательно включите его. Также убедитесь, что URL-адрес доступен изнутри контейнера Dify (вы можете проверить это с помощью `curl`).
+- URL-адрес сервера: `http://your-tokenflash-url`, не используйте `localhost`, так как он относится к внутренней сети контейнера. Если вы используете собственный порт, обязательно включите его. Также убедитесь, что URL-адрес доступен изнутри контейнера Dify (вы можете проверить это с помощью `curl`).
 
 - Ключ API: введите ключ API, который вы скопировали на предыдущих шагах.
 

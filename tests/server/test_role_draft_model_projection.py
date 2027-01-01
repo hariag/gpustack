@@ -24,15 +24,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.schemas.catalog_source import _pinned_draft_names
-from gpustack.schemas.models import (
+from tokenflash.schemas.catalog_source import _pinned_draft_names
+from tokenflash.schemas.models import (
     Model,
     RoleSpec,
     SourceEnum,
     SpeculativeAlgorithmEnum,
     SpeculativeConfig,
 )
-from gpustack.server.controllers import _build_instance_create
+from tokenflash.server.controllers import _build_instance_create
 
 
 def _eagle3(draft_model):
@@ -64,7 +64,7 @@ async def _create_for(model, role_name):
     # the name against the main model's source — which is what makes the
     # returned repository id a direct readout of the config it was given.
     with patch(
-        "gpustack.utils.model_source.get_catalog_draft_models",
+        "tokenflash.utils.model_source.get_catalog_draft_models",
         AsyncMock(return_value=[]),
     ):
         return await _build_instance_create(

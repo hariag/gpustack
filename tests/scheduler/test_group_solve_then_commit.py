@@ -17,23 +17,23 @@ assert the commit produces exactly as many members as the solve promised, on
 disjoint cards.
 """
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import ComputedResourceClaim, Model, RoleSpec
-from gpustack.scheduler.group_capacity import GroupCapacity, _RoleProjection
-from gpustack.policies.scorers.group_placement_scorer import group_scorer
-from gpustack.scheduler.group_solver import (
+from tokenflash.schemas.models import ComputedResourceClaim, Model, RoleSpec
+from tokenflash.scheduler.group_capacity import GroupCapacity, _RoleProjection
+from tokenflash.policies.scorers.group_placement_scorer import group_scorer
+from tokenflash.scheduler.group_solver import (
     GroupPlacement,
     RoleDemand,
     solve_group_placement,
 )
-from gpustack.topology.tree import TopologyLayerSpec, build_topology, layer_names
+from tokenflash.topology.tree import TopologyLayerSpec, build_topology, layer_names
 
 GIB = 1024**3
-RACK = "topology.gpustack.ai/rack"
+RACK = "topology.tokenflash.ai/rack"
 
 
 def _worker(worker_id: int, rack: str, cards: int = 2):

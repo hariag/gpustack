@@ -15,10 +15,10 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import ConflictException, InvalidException
-from gpustack.routes import gpu_instances as routes
-from gpustack.schemas.clusters import GpuInstanceOptions, K8sOptions
-from gpustack.schemas.gpu_instances import (
+from tokenflash.api.exceptions import ConflictException, InvalidException
+from tokenflash.routes import gpu_instances as routes
+from tokenflash.schemas.clusters import GpuInstanceOptions, K8sOptions
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstanceCreate,
     GPUInstanceEphemeralVolume,
@@ -32,19 +32,19 @@ from gpustack.schemas.gpu_instances import (
     GPUInstanceUpdate,
     GPUInstanceVolume,
 )
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeSpec,
     GPUInstancePersistentVolumeStatus,
 )
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.schemas.gpu_instance_types import (
     GPUInstanceType,
     GPUInstanceTypeSpec,
     GPUInstanceTypeUnitResources,
 )
-from gpustack.server.bus import EventType
+from tokenflash.server.bus import EventType
 
-NAMESPACE = "gpustack-user-1"
+NAMESPACE = "tokenflash-user-1"
 CTX = SimpleNamespace(user=SimpleNamespace(id=1))
 
 

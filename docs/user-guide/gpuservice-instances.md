@@ -6,21 +6,21 @@ This gives you a virtual-machine-like environment — containing a single device
 
 Under the hood, each GPU Service Instance is backed by a Kubernetes Pod, so mixing GPU instances and CPU-only instances improves the resource utilization of the whole machine (VM or bare metal).
 
-GPUStack manages multiple Kubernetes clusters and provides a unified interface for launching GPU Service Instances on any of them.
+TokenFlash manages multiple Kubernetes clusters and provides a unified interface for launching GPU Service Instances on any of them.
 
-!!! note "Upgrading from GPUStack 2.2?"
+!!! note "Upgrading from TokenFlash 2.2?"
 
-    GPUStack 2.3 ships the latest GPUStack Operator, which converges the in-place upgrade itself: the worker Deployment is replaced rather than overlapped (`Recreate`), the worker gets a 900s startup budget, and the worker adopts the legacy per-application Helm releases left behind by v0.5.x.
+    TokenFlash 2.3 ships the latest TokenFlash Operator, which converges the in-place upgrade itself: the worker Deployment is replaced rather than overlapped (`Recreate`), the worker gets a 900s startup budget, and the worker adopts the legacy per-application Helm releases left behind by v0.5.x.
 
     After the upgraded worker is healthy, remove the orphaned v0.5.x scheduling objects with the operator's cleanup script:
 
     ```bash
-    curl -fsSLO https://raw.githubusercontent.com/gpustack/gpustack-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
+    curl -fsSLO https://raw.githubusercontent.com/tokenflash/tokenflash-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
     bash cleanup-v0.5-orphans.sh --dry-run   # preview, changes nothing
     bash cleanup-v0.5-orphans.sh             # delete the orphans
     ```
 
-    If an earlier upgrade attempt already wedged (Kueue CRDs stuck `Terminating`, the worker never becoming Ready), see the operator's [migration troubleshooting](https://docs.gpustack.ai/gpustack-operator/main/docs/operate/migration/troubleshooting/). For the full procedure, follow the operator's [migration guide](https://docs.gpustack.ai/gpustack-operator/main/docs/operate/migration/from-v0.5/).
+    If an earlier upgrade attempt already wedged (Kueue CRDs stuck `Terminating`, the worker never becoming Ready), see the operator's [migration troubleshooting](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/troubleshooting/). For the full procedure, follow the operator's [migration guide](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/from-v0.5/).
 
 ## Prerequisites
 
@@ -75,21 +75,21 @@ In this case, set an address in `GPU Service Static Access Address` (for example
 
 ![Screenshot: Configuring the GPU Service static access address](../assets/gpuservice/instances/cluster-access-address-configure.png)
 
-#### Ensure the GPUStack Worker Is Reachable
+#### Ensure the TokenFlash Worker Is Reachable
 
 Most of the time, GPU Service needs to (reverse-)reach the Kubernetes cluster to manage instances — creating, deleting, and monitoring them.
 
-If the GPUStack server is deployed outside the Kubernetes cluster, set `proxy_mode=tunnel` in the `Worker Configuration` to enable the GPUStack Worker **Tunnel** mode. This keeps a long-lived connection from the worker to the GPUStack server and provides a tunnel for GPU Service to reach the cluster.
+If the TokenFlash server is deployed outside the Kubernetes cluster, set `proxy_mode=tunnel` in the `Worker Configuration` to enable the TokenFlash Worker **Tunnel** mode. This keeps a long-lived connection from the worker to the TokenFlash server and provides a tunnel for GPU Service to reach the cluster.
 
 ![Screenshot: Setting proxy_mode to tunnel in the Worker Configuration](../assets/gpuservice/instances/cluster-worker-proxy-mode-configure.png)
 
-You can verify connectivity between the GPUStack server and worker on the `Resources` > `Workers` page by checking the worker's `Status` column.
+You can verify connectivity between the TokenFlash server and worker on the `Resources` > `Workers` page by checking the worker's `Status` column.
 
 ![Screenshot: Checking worker connectivity status](../assets/gpuservice/instances/cluster-worker-connectivity-state-check.png)
 
 ## Automatic Discovery of Instance Types
 
-After you add a `GPU Service`-enabled Kubernetes cluster, the [GPUStack Operator](https://github.com/gpustack/gpustack-operator) automatically discovers the GPU devices in the cluster, gathers their information, and generates the corresponding instance types for GPU Service.
+After you add a `GPU Service`-enabled Kubernetes cluster, the [TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) automatically discovers the GPU devices in the cluster, gathers their information, and generates the corresponding instance types for GPU Service.
 
 To manage instance types, see [GPU Service Instance Types](gpuservice-instance-types.md). The rest of this page covers deploying and managing instances.
 
@@ -116,7 +116,7 @@ Each instance type card shows the following information:
 
 #### Unit Resources of an Instance Type
 
-The unit resources are the host CPU and RAM granted per unit of a type — for an accelerator type, per whole device. Types derived from nodes are sized from per-product presets maintained by the operator (see the [unit resources reference](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/)); a logical slice or physical partition is then sized from the preset by its VRAM share. You can also [author your own types](gpuservice-instance-types.md#adding-an-instance-type) with custom unit resources.
+The unit resources are the host CPU and RAM granted per unit of a type — for an accelerator type, per whole device. Types derived from nodes are sized from per-product presets maintained by the operator (see the [unit resources reference](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)); a logical slice or physical partition is then sized from the preset by its VRAM share. You can also [author your own types](gpuservice-instance-types.md#adding-an-instance-type) with custom unit resources.
 
 #### Selecting a Whole, Sliced, or Partitioned Device
 
@@ -135,7 +135,7 @@ For an accelerator type, the `Configuration` panel offers up to three allocation
 
 To improve overall resource utilization, GPU Service also supports CPU-only instance types.
 
-Initially, the GPUStack Operator provides a fixed profile for the CPU-only instance type: `1 CPU + 2 GB RAM`. To customize it, see [GPU Service Instance Types](gpuservice-instance-types.md).
+Initially, the TokenFlash Operator provides a fixed profile for the CPU-only instance type: `1 CPU + 2 GB RAM`. To customize it, see [GPU Service Instance Types](gpuservice-instance-types.md).
 
 ### Instance Template Selection
 
@@ -177,7 +177,7 @@ The `GPU`, `VRAM`, `CPU`, `RAM`, and `Storage` columns show live utilization gau
 
 A figure that cannot be measured is shown as empty rather than zero — for example, a MIG partition reports no GPU core utilization (the driver cannot measure it), so its `GPU` gauge stays `--` while its `VRAM` gauge still works.
 
-The figures come from the operator's instance metrics subresource and node exporter; see the [Instance Metrics reference](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-metrics/) for every field, its source, and its limits.
+The figures come from the operator's instance metrics subresource and node exporter; see the [Instance Metrics reference](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-metrics/) for every field, its source, and its limits.
 
 !!! note "About the gauges above"
 

@@ -1,12 +1,12 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 import pytest
 
-from gpustack.policies.base import Allocatable, ModelInstanceScheduleCandidate
-from gpustack.policies.scorers.placement_scorer import PlacementScorer, ScaleTypeEnum
-from gpustack.schemas.models import (
+from tokenflash.policies.base import Allocatable, ModelInstanceScheduleCandidate
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer, ScaleTypeEnum
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     ModelInstanceSubordinateWorker,
     PlacementStrategyEnum,
@@ -119,11 +119,11 @@ async def test_binpack_weighs_subordinate_workers_by_their_mean_score():
     workers = [SimpleNamespace(id=i) for i in range(1, 5)]
     with (
         patch(
-            "gpustack.policies.scorers.placement_scorer.async_session",
+            "tokenflash.policies.scorers.placement_scorer.async_session",
             return_value=session,
         ),
         patch(
-            "gpustack.policies.scorers.placement_scorer.Worker.all_by_ids",
+            "tokenflash.policies.scorers.placement_scorer.Worker.all_by_ids",
             AsyncMock(return_value=workers),
         ),
     ):

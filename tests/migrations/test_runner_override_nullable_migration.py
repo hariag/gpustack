@@ -23,7 +23,7 @@ def _migration_config(url=None):
     config = Config()
     config.set_main_option(
         'script_location',
-        str(Path(__file__).resolve().parents[2] / 'gpustack/migrations'),
+        str(Path(__file__).resolve().parents[2] / 'tokenflash/migrations'),
     )
     if url is not None:
         config.set_main_option('sqlalchemy.url', url)
@@ -94,7 +94,7 @@ def test_upgrade_and_downgrade_are_idempotent_and_backfill_nulls():
                 '(id, backend, backend_version, original_backend_version, '
                 'backend_variant, service, service_version, platform, docker_image) '
                 'VALUES (1, \'corex\', NULL, NULL, NULL, \'vllm\', \'0.8.3\', '
-                '\'linux/amd64\', \'gpustack/runner:corex4.2-vllm0.8.3\')'
+                '\'linux/amd64\', \'tokenflash/runner:corex4.2-vllm0.8.3\')'
             )
         )
 

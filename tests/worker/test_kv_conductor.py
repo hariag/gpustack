@@ -4,31 +4,31 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from gpustack.schemas.model_revisions import PDExecutionConfig
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_revisions import PDExecutionConfig
+from tokenflash.schemas.models import (
     ModelInstanceStateEnum,
     ModelPublic,
     ModelSpecBase,
     RoleResources,
 )
-from gpustack.server.pd.mode_resolver import resolve_pd_deployment
-from gpustack.utils.motor_kv_conductor import (
+from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
+from tokenflash.utils.motor_kv_conductor import (
     KV_CONDUCTOR_ROLE,
     MOTOR_IMAGE,
     kv_conductor_role_plan,
     motor_kv_event_port,
     ready_kv_conductor,
 )
-from gpustack.utils.model_instance_workers import (
+from tokenflash.utils.model_instance_workers import (
     model_instance_metrics_source_inventory,
 )
-from gpustack.worker.backends.kv_conductor import (
+from tokenflash.worker.backends.kv_conductor import (
     KVConductorServer,
     build_kv_conductor_workload,
     kv_conductor_ready,
 )
-from gpustack.worker.model_meta import get_meta_from_running_instance
-from gpustack.worker.pd_execution import project_pd_execution_model
+from tokenflash.worker.model_meta import get_meta_from_running_instance
+from tokenflash.worker.pd_execution import project_pd_execution_model
 from tests.pd_role_catalog import role_catalog
 
 
@@ -148,19 +148,21 @@ def test_conductor_server_launches_with_saved_resources(
     executable.artifact.image_name = 'example/conductor:0.1.0'
     executable.image_name = executable.artifact.image_name
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.transform_workload_plan',
+        'tokenflash.worker.backends.kv_conductor.transform_workload_plan',
         lambda config, workload, registry: workload,
     )
     factory = Mock(return_value=deployer)
-    monkeypatch.setattr('gpustack.worker.motor_deployer.private_cpu_deployer', factory)
+    monkeypatch.setattr(
+        'tokenflash.worker.motor_deployer.private_cpu_deployer', factory
+    )
 
     config = SimpleNamespace(
         debug=False,
         system_default_container_registry='mirror.example.org',
-        log_pod_release='gpustack',
+        log_pod_release='tokenflash',
     )
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.set_global_config', Mock()
+        'tokenflash.worker.backends.kv_conductor.set_global_config', Mock()
     )
     KVConductorServer(clientset, instance, config, worker_id=1).start()
 
@@ -173,9 +175,9 @@ def test_conductor_server_launches_with_saved_resources(
     assert limits['cpu'] == expected_cpu
     assert limits['memory'] == expected_memory
     assert factory.call_args.args[0]['RUST_LOG'] == 'debug'
-    assert workload.labels['gpustack.ai/log-release'] == 'gpustack'
-    assert workload.labels['gpustack.ai/log-role'] == KV_CONDUCTOR_ROLE
-    assert workload.labels['gpustack.ai/model-instance-id'] == str(instance.id)
+    assert workload.labels['tokenflash.ai/log-release'] == 'tokenflash'
+    assert workload.labels['tokenflash.ai/log-role'] == KV_CONDUCTOR_ROLE
+    assert workload.labels['tokenflash.ai/model-instance-id'] == str(instance.id)
 
 
 @pytest.mark.parametrize('stale', [False, True])
@@ -190,7 +192,7 @@ def test_conductor_reports_only_a_current_launch_failure(monkeypatch, stale):
         'private data'
     )
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.set_global_config', Mock()
+        'tokenflash.worker.backends.kv_conductor.set_global_config', Mock()
     )
 
     with pytest.raises(RuntimeError, match='KV Conductor launch failed') as raised:
@@ -260,7 +262,7 @@ def test_conductor_does_not_get_queried_for_model_metadata(monkeypatch):
     def unexpected_request(*args, **kwargs):
         pytest.fail('KV Conductor does not expose model metadata')
 
-    monkeypatch.setattr('gpustack.worker.model_meta.requests.get', unexpected_request)
+    monkeypatch.setattr('tokenflash.worker.model_meta.requests.get', unexpected_request)
     assert get_meta_from_running_instance(_instance(), 'KV Conductor', None) == {}
 
 
@@ -406,7 +408,7 @@ def test_explicit_conductor_keeps_its_worker_selector_and_frozen_resources():
 
 
 def test_ascend_runner_respects_the_detected_cann_variant(monkeypatch):
-    from gpustack.server.pd import mode_resolver as pd_mode_resolver
+    from tokenflash.server.pd import mode_resolver as pd_mode_resolver
 
     worker = SimpleNamespace(
         status=SimpleNamespace(
@@ -526,15 +528,15 @@ def test_custom_mode_mindie_motor_projects_and_launches_kv_conductor(monkeypatch
     )
     deployer = Mock()
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.transform_workload_plan',
+        'tokenflash.worker.backends.kv_conductor.transform_workload_plan',
         lambda config, workload, registry: workload,
     )
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer.private_cpu_deployer',
+        'tokenflash.worker.motor_deployer.private_cpu_deployer',
         Mock(return_value=deployer),
     )
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.set_global_config', Mock()
+        'tokenflash.worker.backends.kv_conductor.set_global_config', Mock()
     )
     KVConductorServer(
         clientset,
@@ -576,13 +578,13 @@ def test_custom_mode_mindie_motor_projects_and_launches_kv_conductor(monkeypatch
             'registry.internal:5000',
             'corp-mirror',
             'quay.io',
-            f'registry.internal:5000/corp-mirror/{MOTOR_IMAGE.removeprefix("gpustack/")}',
+            f'registry.internal:5000/corp-mirror/{MOTOR_IMAGE.removeprefix("tokenflash/")}',
         ),
         (
             None,
             'corp-mirror',
             'quay.io',
-            f'quay.io/corp-mirror/{MOTOR_IMAGE.removeprefix("gpustack/")}',
+            f'quay.io/corp-mirror/{MOTOR_IMAGE.removeprefix("tokenflash/")}',
         ),
     ],
 )
@@ -604,15 +606,15 @@ def test_conductor_server_applies_registry_and_namespace_overrides_to_mirrored_m
     )
     deployer = Mock()
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.transform_workload_plan',
+        'tokenflash.worker.backends.kv_conductor.transform_workload_plan',
         lambda config, workload, reg: workload,
     )
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer.private_cpu_deployer',
+        'tokenflash.worker.motor_deployer.private_cpu_deployer',
         Mock(return_value=deployer),
     )
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.set_global_config', Mock()
+        'tokenflash.worker.backends.kv_conductor.set_global_config', Mock()
     )
     config = SimpleNamespace(
         debug=False,
@@ -643,7 +645,7 @@ def test_conductor_launch_failure_logs_report_error_details(monkeypatch, caplog)
         'server unreachable'
     )
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.set_global_config', Mock()
+        'tokenflash.worker.backends.kv_conductor.set_global_config', Mock()
     )
     config = SimpleNamespace(
         debug=False,
@@ -675,7 +677,7 @@ def test_conductor_launch_failure_logs_report_error_details(monkeypatch, caplog)
 def test_conductor_rejects_host_and_port_override_flags(params):
     executable = _conductor_execution()
     executable.backend_parameters = params
-    with pytest.raises(ValueError, match='address and port are assigned by GPUStack'):
+    with pytest.raises(ValueError, match='address and port are assigned by TokenFlash'):
         build_kv_conductor_workload(_instance(), RoleResources(), executable)
 
 
@@ -683,7 +685,7 @@ def test_conductor_rejects_host_and_port_override_flags(params):
 def test_conductor_exits_before_watch_when_instance_missing_or_inactive(
     monkeypatch, reason
 ):
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     instance = _instance(state='scheduled', pd_revision_id=1, restart_count=0)
     clientset = Mock()
@@ -698,7 +700,7 @@ def test_conductor_exits_before_watch_when_instance_missing_or_inactive(
             state='error', pd_revision_id=1, restart_count=0
         )
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.set_global_config', Mock()
+        'tokenflash.worker.backends.kv_conductor.set_global_config', Mock()
     )
 
     KVConductorServer(
@@ -730,15 +732,15 @@ def test_conductor_watches_until_starting_when_initially_initializing(monkeypatc
     )
     deployer = Mock()
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.transform_workload_plan',
+        'tokenflash.worker.backends.kv_conductor.transform_workload_plan',
         lambda config, workload, registry: workload,
     )
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer.private_cpu_deployer',
+        'tokenflash.worker.motor_deployer.private_cpu_deployer',
         Mock(return_value=deployer),
     )
     monkeypatch.setattr(
-        'gpustack.worker.backends.kv_conductor.set_global_config', Mock()
+        'tokenflash.worker.backends.kv_conductor.set_global_config', Mock()
     )
     config = SimpleNamespace(
         debug=False,

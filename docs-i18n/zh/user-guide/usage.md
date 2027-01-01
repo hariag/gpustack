@@ -4,7 +4,7 @@ translation_status: translated
 
 # 用量 { #usage }
 
-**Usage** 页面报告 GPUStack 资源随时间变化的消耗情况，包括 LLM token、GPU/CPU 实例运行时长和存储容量，便于跟踪使用情况、将消耗归属到用户，并评估成本。
+**Usage** 页面报告 TokenFlash 资源随时间变化的消耗情况，包括 LLM token、GPU/CPU 实例运行时长和存储容量，便于跟踪使用情况、将消耗归属到用户，并评估成本。
 
 ## 访问用量页面 { #accessing-the-usage-page }
 
@@ -30,7 +30,7 @@ translation_status: translated
 
 ## 可见范围 { #visibility }
 
-GPUStack 有两种角色：**Admin** 和 **User**（参见[用户管理](user-management.md)）：
+TokenFlash 有两种角色：**Admin** 和 **User**（参见[用户管理](user-management.md)）：
 
 - **Admin**——可以查看所有用户的用量，并通过 **Filter by user** 控件缩小查看范围。
 - **User**——只能查看自己的用量，无法使用按用户细分的视图。
@@ -124,15 +124,15 @@ Summary 选项卡依次展示 **Tokens**、**Compute** 和 **Storage** 三个部
 
 ## 时区 { #timezone }
 
-Usage 页面中的所有日期和时间，包括趋势时间桶、**Last Active** 和资源事件时间，都采用统一且可配置的**汇总时区**显示，确保每个选项卡使用相同的日历边界。它由 GPUStack Server 环境变量 `GPUSTACK_TIMEZONE` 控制（旧版 `GPUSTACK_USAGE_ROLLUP_TIMEZONE` 仍作为已弃用的别名生效），默认使用 GPUStack Server 操作系统的本地时区。详情及夏令时说明参见[环境变量](../environment-variables.md#usage-tracking-configuration)。
+Usage 页面中的所有日期和时间，包括趋势时间桶、**Last Active** 和资源事件时间，都采用统一且可配置的**汇总时区**显示，确保每个选项卡使用相同的日历边界。它由 TokenFlash Server 环境变量 `TOKENFLASH_TIMEZONE` 控制（旧版 `TOKENFLASH_USAGE_ROLLUP_TIMEZONE` 仍作为已弃用的别名生效），默认使用 TokenFlash Server 操作系统的本地时区。详情及夏令时说明参见[环境变量](../environment-variables.md#usage-tracking-configuration)。
 
 ## 数据保留 { #data-retention }
 
-Token、计算和存储汇总数据保留约 13 个月，之后由后台任务迁移到归档表。保留时间和归档计划可通过 `GPUSTACK_*_RETENTION_MONTHS` 和 `GPUSTACK_*_ARCHIVE_CRON` 环境变量配置。
+Token、计算和存储汇总数据保留约 13 个月，之后由后台任务迁移到归档表。保留时间和归档计划可通过 `TOKENFLASH_*_RETENTION_MONTHS` 和 `TOKENFLASH_*_ARCHIVE_CRON` 环境变量配置。
 
 ## 异步视频用量来源 { #asynchronous-video-quantity-sources }
 
-网关审计与我的请求展示已结算视频段数、总时长（秒）和分辨率（像素）的来源。上游报告表示完成回执提供了该数量，不代表 GPUStack 独立测量了视频字节。请求回退包括创建时参数或协议默认值；混合时长分别表示上游报告的单段时长乘以请求段数，或请求单段时长乘以上游报告段数。未知时长或分辨率不是已知的零；无来源记录的历史或同步用量显示来源未记录，不根据结果数值推断。审计与个人请求导出也附加来源及存储上限字段，不改变数量、价格或汇总。
+网关审计与我的请求展示已结算视频段数、总时长（秒）和分辨率（像素）的来源。上游报告表示完成回执提供了该数量，不代表 TokenFlash 独立测量了视频字节。请求回退包括创建时参数或协议默认值；混合时长分别表示上游报告的单段时长乘以请求段数，或请求单段时长乘以上游报告段数。未知时长或分辨率不是已知的零；无来源记录的历史或同步用量显示来源未记录，不根据结果数值推断。审计与个人请求导出也附加来源及存储上限字段，不改变数量、价格或汇总。
 
 达到存储上限时，原始数量可能更大。极大数字在浏览器或 XLSX 数值单元格中可能为近似值；准确的已登记整数段数请核对原始 CSV，并结合来源及上限字段解读。
 

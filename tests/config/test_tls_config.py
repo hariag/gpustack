@@ -1,7 +1,7 @@
 import certifi
 import pytest
 
-from gpustack.config.config import Config
+from tokenflash.config.config import Config
 
 
 @pytest.mark.parametrize(

@@ -11,13 +11,13 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import group_capacity, port_budget
-from gpustack.scheduler.group_capacity import GroupCapacity
-from gpustack.scheduler.offer_slot import OfferSlot
-from gpustack.schemas.models import BackendEnum
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.utils.model_ports import port_accelerator_counts
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import group_capacity, port_budget
+from tokenflash.scheduler.group_capacity import GroupCapacity
+from tokenflash.scheduler.offer_slot import OfferSlot
+from tokenflash.schemas.models import BackendEnum
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.utils.model_ports import port_accelerator_counts
 
 
 def _model():

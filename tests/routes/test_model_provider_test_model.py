@@ -12,8 +12,8 @@ from typing import Callable, Dict, List
 import httpx
 import pytest
 
-from gpustack.routes import model_provider as route_module
-from gpustack.schemas.model_provider import (
+from tokenflash.routes import model_provider as route_module
+from tokenflash.schemas.model_provider import (
     ModelProviderTypeEnum,
     OpenAIConfig,
     QwenConfig,
@@ -239,7 +239,7 @@ class TestProviderChatCompletionPaths:
         self, monkeypatch, provider_type, expected_path
     ):
         from pydantic import TypeAdapter
-        from gpustack.schemas.model_provider import ProviderConfigType
+        from tokenflash.schemas.model_provider import ProviderConfigType
 
         asked = _stub_upstream(monkeypatch, lambda _request: _ok())
         config = TypeAdapter(ProviderConfigType).validate_python(

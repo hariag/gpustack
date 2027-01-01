@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.utils.source_revision import (
+from tokenflash.utils.source_revision import (
     REVISION,
     file_revision,
     model_revision,
@@ -16,10 +16,10 @@ SHA = "ab" * 20
 
 @pytest.mark.parametrize("mirrored", [False, True])
 def test_pinned_mount_exposes_just_the_verified_snapshot(monkeypatch, mirrored):
-    from gpustack.worker.backends import base
+    from tokenflash.worker.backends import base
 
     monkeypatch.setattr(
-        base.runtime_envs, "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", mirrored
+        base.runtime_envs, "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", mirrored
     )
     monkeypatch.setattr(base, "_chat_templates_mount", lambda *args: None)
     server = SimpleNamespace(
@@ -34,8 +34,8 @@ def test_pinned_mount_exposes_just_the_verified_snapshot(monkeypatch, mirrored):
 
 
 def _file(hf=True):
-    from gpustack.schemas.model_files import ModelFile
-    from gpustack.schemas.models import SourceEnum
+    from tokenflash.schemas.model_files import ModelFile
+    from tokenflash.schemas.models import SourceEnum
 
     obj = ModelFile(
         id=8,
@@ -50,7 +50,7 @@ def _file(hf=True):
 
 @pytest.mark.parametrize("hf", [False, True])
 def test_snapshot_locks_source_worker_and_commit(tmp_path, monkeypatch, hf):
-    from gpustack.worker import downloaders
+    from tokenflash.worker import downloaders
 
     obj = _file(hf)
     calls = []
@@ -104,7 +104,7 @@ def test_revision_rejects_unsupported_source_or_topology(changes):
 
 
 def test_failed_snapshot_is_not_published(tmp_path, monkeypatch):
-    from gpustack.worker import downloaders
+    from tokenflash.worker import downloaders
 
     obj = _file()
 
@@ -122,8 +122,8 @@ def test_failed_snapshot_is_not_published(tmp_path, monkeypatch):
 async def test_delayed_file_cleanup_cannot_delete_reacquired_snapshot(
     tmp_path, monkeypatch
 ):
-    from gpustack.worker import downloaders
-    from gpustack.worker.model_file_manager import ModelFileManager
+    from tokenflash.worker import downloaders
+    from tokenflash.worker.model_file_manager import ModelFileManager
 
     def snapshot(**kwargs):
         (Path(kwargs["local_dir"]) / "config.json").write_text("{}")
@@ -154,7 +154,7 @@ def test_different_revisions_or_workers_do_not_reuse_an_index():
 
 
 def test_controller_rejects_legacy_worker_and_drops_stale_links():
-    from gpustack.server.controllers import _prepare_managed_artifacts
+    from tokenflash.server.controllers import _prepare_managed_artifacts
 
     current = _file()
     current.cluster_id = 7

@@ -33,10 +33,10 @@ Every assertion names **which worker and which cards**, because "a placement
 was returned" is the one thing all three defects above also did.
 """
 
-from gpustack.client.worker_filesystem_client import WorkerFilesystemClient
-from gpustack.policies import lookup_table, utils as policy_utils
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.worker_filters.local_path_filter import (
+from tokenflash.client.worker_filesystem_client import WorkerFilesystemClient
+from tokenflash.policies import lookup_table, utils as policy_utils
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.worker_filters.local_path_filter import (
     cached_path_diagnostics,
     reuse_path_checks,
 )
@@ -48,8 +48,8 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.schemas.clusters import GatherStrategyEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.clusters import GatherStrategyEnum
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     GatherSpec,
@@ -61,12 +61,12 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.schemas.workers import CPUInfo, KernelInfo
-from gpustack.scheduler import calculator, group_schedule
-from gpustack.scheduler.group_capacity import GroupCapacity
-from gpustack.topology.tree import NODE_LAYER
-from gpustack.scheduler.group_schedule import schedule_group
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.schemas.workers import CPUInfo, KernelInfo
+from tokenflash.scheduler import calculator, group_schedule
+from tokenflash.scheduler.group_capacity import GroupCapacity
+from tokenflash.topology.tree import NODE_LAYER
+from tokenflash.scheduler.group_schedule import schedule_group
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_22_H100_80gx8,
     linux_nvidia_23_H100_80gx8,
@@ -80,7 +80,7 @@ from tests.utils.topology_layers import layer_obj, lid
 
 GIB = 1024**3
 
-RACK_KEY = "topology.gpustack.ai/rack"
+RACK_KEY = "topology.tokenflash.ai/rack"
 # A layer is addressed by its resolved id everywhere the scheduler touches it —
 # `gather.layer`, `view.nodes()`, the solver's scope names. Spelling "rack"
 # into a `GatherSpec` would match no domain at all and the requirement would be
@@ -111,7 +111,7 @@ def hf_config_loader(monkeypatch):
 @pytest.fixture(autouse=True)
 def llama_weight_bytes(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.policies.utils.get_model_weight_size",
+        "tokenflash.policies.utils.get_model_weight_size",
         lambda model, token=None: 16_060_522_496,
     )
 
@@ -144,15 +144,15 @@ def _session_cm():
 def _offline(weight_size=None):
     """Replace remote reads for both the group solver and direct capacity tests."""
     weight_patch = (
-        patch("gpustack.policies.utils.get_model_weight_size", new=weight_size)
+        patch("tokenflash.policies.utils.get_model_weight_size", new=weight_size)
         if weight_size is not None
         else patch(
-            "gpustack.policies.utils.get_model_weight_size", return_value=16 * GIB
+            "tokenflash.policies.utils.get_model_weight_size", return_value=16 * GIB
         )
     )
     return (
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.async_session",
+            "tokenflash.policies.worker_filters.backend_framework_filter.async_session",
             side_effect=_session_cm,
         ),
         weight_patch,
@@ -597,7 +597,7 @@ async def test_group_preserves_outer_path_check_diagnostics(config, monkeypatch)
 async def test_group_capacity_memoizes_worker_offers_across_layers_and_roles(
     monkeypatch, config
 ):
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         VLLMResourceFitSelector,
     )
 
@@ -669,7 +669,7 @@ async def test_group_capacity_does_not_share_offers_across_different_role_overri
 async def test_group_capacity_reprobes_when_cached_offer_hit_lower_limit(
     monkeypatch, config
 ):
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         VLLMResourceFitSelector,
     )
 
@@ -706,7 +706,7 @@ async def test_group_placement_quiets_selector_info_logs_and_preserves_refusals(
     caplog, config
 ):
     import logging
-    from gpustack.policies.event_recorder.recorder import (
+    from tokenflash.policies.event_recorder.recorder import (
         EventCollector,
         EventLevelEnum,
     )
@@ -724,13 +724,13 @@ async def test_group_placement_quiets_selector_info_logs_and_preserves_refusals(
         r
         for r in caplog.records
         if r.levelno == logging.INFO
-        and r.name.startswith("gpustack.policies.candidate_selectors")
+        and r.name.startswith("tokenflash.policies.candidate_selectors")
     ]
     summary_info = [
         r
         for r in caplog.records
         if r.levelno == logging.INFO
-        and r.name == "gpustack.scheduler.group_capacity"
+        and r.name == "tokenflash.scheduler.group_capacity"
         and "Calculated resource claim for model" in r.getMessage()
     ]
     assert selector_info == []
@@ -744,12 +744,12 @@ async def test_group_placement_quiets_selector_info_logs_and_preserves_refusals(
     assert any("requires approximately" in m for m in refusal_messages)
 
     caplog.clear()
-    direct_logger = logging.getLogger("gpustack.test.direct_selector")
+    direct_logger = logging.getLogger("tokenflash.test.direct_selector")
     collector = EventCollector(_pd_model(1, 1, router=0), event_logger=direct_logger)
     collector.add(EventLevelEnum.INFO, "direct_msg", "direct event")
     assert any(
         r.levelno == logging.INFO
-        and r.name == "gpustack.test.direct_selector"
+        and r.name == "tokenflash.test.direct_selector"
         and "direct event" in r.getMessage()
         for r in caplog.records
     )
@@ -1242,7 +1242,7 @@ async def test_f_manual_sglang_decode_replicas_take_disjoint_worker_pairs(
     config, monkeypatch
 ):
     monkeypatch.setattr(
-        "gpustack.schemas.inference_backend.InferenceBackend.cached_all",
+        "tokenflash.schemas.inference_backend.InferenceBackend.cached_all",
         AsyncMock(return_value=[]),
     )
     decode_workers = _fleet("H100x8", 4)
@@ -1418,9 +1418,9 @@ async def test_g_the_tree_is_built_over_one_cluster_not_the_whole_fleet(config):
 @pytest.mark.asyncio
 async def test_group_capacity_caches_unavailable_zero_slot_worker(config):
     """A persistently unavailable worker (slots=0) is probed once across retries."""
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.scheduler.group_capacity import GroupCapacity
-    from gpustack.scheduler.offer_slot import OfferSlot
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.scheduler.group_capacity import GroupCapacity
+    from tokenflash.scheduler.offer_slot import OfferSlot
 
     worker = _fleet("H100x8", 1)[0]
     model = _pd_model(1, 1)
@@ -1468,17 +1468,17 @@ async def test_group_capacity_marks_partial_unavailable_offer_as_incomplete_and_
     config,
 ):
     """A partial unavailable offer during sizing marks the worker incomplete and retries."""
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.scheduler.group_capacity import GroupCapacity, role_demands
-    from gpustack.scheduler.group_solver import (
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.scheduler.group_capacity import GroupCapacity, role_demands
+    from tokenflash.scheduler.group_solver import (
         GatherRequest,
         GroupPlacement,
         RoleDemand,
         solve_group_placement,
     )
-    from gpustack.scheduler.offer_slot import OfferSlot
-    from gpustack.topology.tree import TopologyLayerSpec, build_topology, layer_names
+    from tokenflash.scheduler.offer_slot import OfferSlot
+    from tokenflash.topology.tree import TopologyLayerSpec, build_topology, layer_names
 
     w1, w2 = _fleet("H100x8", 2)
     w1.labels = {"rack": "rack-a"}
@@ -1567,15 +1567,15 @@ async def test_group_capacity_marks_partial_unavailable_offer_as_incomplete_and_
 @pytest.mark.asyncio
 async def test_group_capacity_offer_cache_distinguishes_subordinate_gpu_type(config):
     """Offer cache keys include effective subordinate gpu_type on mixed-type Workers."""
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.schemas.models import (
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.schemas.models import (
         ComputedResourceClaim,
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
-    from gpustack.schemas.workers import GPUDeviceStatus, MemoryInfo, SystemReserved
-    from gpustack.scheduler.group_capacity import _placed_by_worker
-    from gpustack.scheduler.offer_slot import OfferSlot
+    from tokenflash.schemas.workers import GPUDeviceStatus, MemoryInfo, SystemReserved
+    from tokenflash.scheduler.group_capacity import _placed_by_worker
+    from tokenflash.scheduler.offer_slot import OfferSlot
 
     worker = _fleet("H100x8", 1)[0]
     worker.system_reserved = SystemReserved(ram=0, vram=0)

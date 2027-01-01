@@ -31,10 +31,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
-from gpustack.server import worker_status_buffer as buffer
-from gpustack.server.services import WorkerService
-from gpustack.utils import observation
+from tokenflash.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
+from tokenflash.server import worker_status_buffer as buffer
+from tokenflash.server.services import WorkerService
+from tokenflash.utils import observation
 
 T0 = datetime.datetime(2026, 1, 1, 0, 0, 5, tzinfo=datetime.timezone.utc)
 T1 = T0 + datetime.timedelta(seconds=5)
@@ -43,7 +43,7 @@ T2 = T1 + datetime.timedelta(seconds=5)
 
 @pytest_asyncio.fixture(autouse=True)
 async def _empty_buffers():
-    from gpustack.server.cache import cache
+    from tokenflash.server.cache import cache
 
     buffer.heartbeat_flush_buffer.clear()
     buffer.heartbeat_retry_buffer.clear()
@@ -394,7 +394,7 @@ async def test_status_flush_never_moves_the_heartbeat_back(
 async def test_status_flush_defers_existing_status_column_when_overwritten(
     monkeypatch, engine
 ):
-    from gpustack.schemas.workers import CPUInfo
+    from tokenflash.schemas.workers import CPUInfo
 
     (received,) = _recent_times(1)
     await _add_workers(engine, 1, 2)
@@ -470,8 +470,8 @@ async def test_status_flush_write_through_preserves_utc_timestamps_and_ttl(
     monkeypatch, engine, distributed, expected_ttl
 ):
     import json
-    from gpustack.schemas.workers import WorkerPublic
-    from gpustack.server import cache as cache_module
+    from tokenflash.schemas.workers import WorkerPublic
+    from tokenflash.server import cache as cache_module
 
     (received,) = _recent_times(1)
     await _add_workers(engine, 1)
@@ -527,7 +527,7 @@ async def test_status_flush_write_through_preserves_utc_timestamps_and_ttl(
         await buffer.flush_worker_status()
         from sqlalchemy.orm import defer
 
-        from gpustack.server.cluster_load import _cached_ts_not_older
+        from tokenflash.server.cluster_load import _cached_ts_not_older
 
         async with AsyncSession(engine, expire_on_commit=False) as verify_session:
             lights = await Worker.all_by_fields(
@@ -547,7 +547,7 @@ async def test_status_flush_write_through_preserves_utc_timestamps_and_ttl(
 async def test_status_flush_write_through_detaches_without_deepcopying_status(
     monkeypatch, engine
 ):
-    from gpustack.server import cache as cache_module
+    from tokenflash.server import cache as cache_module
 
     (received,) = _recent_times(1)
     await _add_workers(engine, 1)
@@ -587,8 +587,8 @@ async def test_status_flush_write_through_detaches_without_deepcopying_status(
 async def test_status_flush_skips_write_through_on_concurrent_commit(
     monkeypatch, engine
 ):
-    from gpustack.server import cache as cache_module
-    from gpustack.server import services as services_module
+    from tokenflash.server import cache as cache_module
+    from tokenflash.server import services as services_module
 
     (received,) = _recent_times(1)
     await _add_workers(engine, 1)
@@ -627,9 +627,9 @@ async def test_status_only_flush_skips_control_plane_event_and_reaches_ui_watch(
     monkeypatch, engine
 ):
     import asyncio
-    from gpustack.mixins import active_record as ar
-    from gpustack.schemas.workers import CPUInfo
-    from gpustack.server.bus import WORKER_STATUS_TOPIC, EventBus, EventType
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.schemas.workers import CPUInfo
+    from tokenflash.server.bus import WORKER_STATUS_TOPIC, EventBus, EventType
 
     bus = EventBus()
     monkeypatch.setattr(ar, "event_bus", bus)
@@ -668,8 +668,8 @@ async def test_control_plane_change_during_status_flush_emits_worker_event(
     monkeypatch, engine
 ):
     import asyncio
-    from gpustack.mixins import active_record as ar
-    from gpustack.server.bus import WORKER_STATUS_TOPIC, EventBus, EventType
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.server.bus import WORKER_STATUS_TOPIC, EventBus, EventType
 
     bus = EventBus()
     monkeypatch.setattr(ar, "event_bus", bus)
@@ -710,10 +710,10 @@ async def test_distributed_worker_status_topic_lazy_subscribe_and_metrics(
     monkeypatch, engine
 ):
     import asyncio
-    from gpustack.exporter import bus_metrics
-    from gpustack.schemas.workers import CPUInfo
-    from gpustack.server.bus import WORKER_STATUS_TOPIC, Event, EventBus, EventType
-    from gpustack.server.coordinator.base import Coordinator
+    from tokenflash.exporter import bus_metrics
+    from tokenflash.schemas.workers import CPUInfo
+    from tokenflash.server.bus import WORKER_STATUS_TOPIC, Event, EventBus, EventType
+    from tokenflash.server.coordinator.base import Coordinator
 
     class _FakeDistributedCoordinator(Coordinator):
         def __init__(self):
@@ -745,7 +745,7 @@ async def test_distributed_worker_status_topic_lazy_subscribe_and_metrics(
     monkeypatch.setattr(buffer, "event_bus", bus)
     monkeypatch.setattr(bus_metrics, "event_bus", bus)
     monkeypatch.setattr(
-        "gpustack.server.db.async_session",
+        "tokenflash.server.db.async_session",
         lambda: AsyncSession(engine, expire_on_commit=False),
     )
 
@@ -784,7 +784,7 @@ async def test_distributed_worker_status_topic_lazy_subscribe_and_metrics(
     assert remote_ev.data.status.cpu.total == 64
 
     # BusMetricsCollector accounts the subscriber only under its primary topic.
-    from gpustack.utils.name import metric_name
+    from tokenflash.utils.name import metric_name
 
     families = {m.name: m for m in bus_metrics.BusMetricsCollector().collect()}
     sub_topics = {
@@ -806,9 +806,9 @@ async def test_non_ready_or_maintenance_worker_keeps_emitting_control_plane_even
     monkeypatch, engine, case
 ):
     import asyncio
-    from gpustack.mixins import active_record as ar
-    from gpustack.schemas.workers import Maintenance
-    from gpustack.server.bus import EventBus, EventType
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.schemas.workers import Maintenance
+    from tokenflash.server.bus import EventBus, EventType
 
     bus = EventBus()
     monkeypatch.setattr(ar, "event_bus", bus)
@@ -849,8 +849,8 @@ async def test_slow_distributed_coordinator_does_not_block_status_flush(
     monkeypatch, engine
 ):
     import asyncio
-    from gpustack.server.bus import WORKER_STATUS_TOPIC, EventBus
-    from gpustack.server.coordinator.base import Coordinator
+    from tokenflash.server.bus import WORKER_STATUS_TOPIC, EventBus
+    from tokenflash.server.coordinator.base import Coordinator
 
     class _HangingCoordinator(Coordinator):
         def __init__(self):
@@ -901,8 +901,8 @@ async def test_slow_distributed_coordinator_does_not_block_status_flush(
 
 @pytest.mark.asyncio
 async def test_subscribe_use_cache_false_bypasses_cached_all(monkeypatch):
-    from gpustack.mixins import active_record as ar
-    from gpustack.server.bus import EventBus
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.server.bus import EventBus
 
     bus = EventBus()
     monkeypatch.setattr(ar, "event_bus", bus)
@@ -933,8 +933,8 @@ async def test_subscribe_use_cache_false_bypasses_cached_all(monkeypatch):
 async def test_maintenance_worker_status_flush_does_not_broadcast_cache_invalidation(
     monkeypatch, engine
 ):
-    from gpustack.schemas.workers import Maintenance
-    from gpustack.server import services as services_module
+    from tokenflash.schemas.workers import Maintenance
+    from tokenflash.server import services as services_module
 
     (received,) = _recent_times(1)
     await _add_workers(engine, 1)

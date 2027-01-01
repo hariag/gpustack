@@ -10,17 +10,17 @@ from unittest.mock import AsyncMock, MagicMock, call
 import pytest
 from sqlalchemy import true
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import model_routes, models
-from gpustack.routes.model_common import (
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import model_routes, models
+from tokenflash.routes.model_common import (
     ModelStateFilterEnum,
     categories_filter,
     state_stream_filter,
 )
-from gpustack.schemas.common import Pagination
-from gpustack.schemas.model_files import ModelFile
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.common import Pagination
+from tokenflash.schemas.model_files import ModelFile
+from tokenflash.schemas.model_routes import (
     AccessPolicyEnum,
     ModelRoute,
     ModelRouteCreate,
@@ -34,9 +34,9 @@ from gpustack.schemas.model_routes import (
     MyModel,
     TargetStateEnum,
 )
-from gpustack.schemas.models import SourceEnum
-from gpustack.schemas.principals import Principal, PrincipalType
-import gpustack.server.lora_adapters_discovery as discovery
+from tokenflash.schemas.models import SourceEnum
+from tokenflash.schemas.principals import Principal, PrincipalType
+import tokenflash.server.lora_adapters_discovery as discovery
 
 
 def _ctx(
@@ -1389,7 +1389,7 @@ async def test_set_fallback_clear_restores_weight_for_lb_split(monkeypatch):
     # an LB candidate. With weighted siblings, keeping weight 0 would be a
     # mix LB cannot render — the endpoint must restore the default weight
     # rather than reject the update that turns the fallback off.
-    from gpustack.schemas.model_routes import SetFallbackTargetInput
+    from tokenflash.schemas.model_routes import SetFallbackTargetInput
 
     existing = ModelRouteTarget(
         id=1,
@@ -1444,7 +1444,7 @@ async def test_set_fallback_clear_with_empty_list_normalizes(monkeypatch):
     # it to None, so the clearing path (weight restore included) runs
     # rather than storing a falsy-but-present value that later trips the
     # weight consistency check.
-    from gpustack.schemas.model_routes import SetFallbackTargetInput
+    from tokenflash.schemas.model_routes import SetFallbackTargetInput
 
     assert (
         SetFallbackTargetInput(fallback_status_codes=[]).fallback_status_codes is None
@@ -1843,7 +1843,7 @@ async def test_update_target_recounts_route_counters(monkeypatch, caplog):
     monkeypatch.setattr(model_routes, "_apply_target_plugin_sections", AsyncMock())
     monkeypatch.setattr(model_routes, "assert_resource_visible", lambda *a, **k: None)
 
-    caplog.set_level(logging.INFO, logger="gpustack.api.management_audit")
+    caplog.set_level(logging.INFO, logger="tokenflash.api.management_audit")
     await model_routes.update_model_route_target(
         id=2,
         session=MagicMock(commit=AsyncMock()),
@@ -1858,7 +1858,7 @@ async def test_update_target_recounts_route_counters(monkeypatch, caplog):
         next(
             record.getMessage()
             for record in caplog.records
-            if record.name == "gpustack.api.management_audit"
+            if record.name == "tokenflash.api.management_audit"
         )
     )
     assert event["action"] == "model_route_target.update"
@@ -2009,13 +2009,13 @@ async def test_delete_target_recounts_route_counters(monkeypatch):
 
 
 class TestValidateTargetsDecisionProvider:
-    """A gpustack-lb-typesafe (Jev decision service) provider is a valid
+    """A tokenflash-lb-typesafe (Jev decision service) provider is a valid
     inference route target: the decision contract is served through the
     route as a passthrough provider, so only the ordinary checks (model
     name, tenant alignment) apply."""
 
     def _provider(self):
-        from gpustack.schemas.model_provider import (
+        from tokenflash.schemas.model_provider import (
             ModelProvider,
             ModelProviderTypeEnum,
             ProviderModel,
@@ -2027,7 +2027,7 @@ class TestValidateTargetsDecisionProvider:
             name="jev",
             owner_principal_id=None,
             config=TypesafeConfig.model_validate(
-                {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value}
+                {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value}
             ),
             models=[ProviderModel(name="jev-latest", category="decision")],
         )
@@ -2077,7 +2077,7 @@ class TestValidateTargetsDecisionProvider:
 
     @staticmethod
     def _vllm_decision_model():
-        from gpustack.schemas.models import Model
+        from tokenflash.schemas.models import Model
 
         return Model(
             id=5,
@@ -2091,7 +2091,7 @@ class TestValidateTargetsDecisionProvider:
     def _backend_only_decision_model(backend):
         """A decision deployment whose row predates the declaration: no
         meta key, the backend alone decides what it accepts."""
-        from gpustack.schemas.models import Model
+        from tokenflash.schemas.models import Model
 
         return Model(
             id=5,

@@ -13,8 +13,8 @@ process would take.
 
 import pytest
 
-from gpustack.policies.utils import get_computed_ram_claim, get_model_ram_claim
-from gpustack.schemas.models import (
+from tokenflash.policies.utils import get_computed_ram_claim, get_model_ram_claim
+from tokenflash.schemas.models import (
     ExtendedKVCacheConfig,
     KVCacheModeEnum,
     Model,

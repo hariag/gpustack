@@ -4,11 +4,11 @@ translation_status: translated
 
 # Обновление развертывания кластера { #upgrade-a-cluster-deployment }
 
-GPUStack организует рабочие узлы в [кластеры](../user-guide/cluster-management.md). На этой странице описано обновление рабочего развертывания кластера после обновления сервера GPUStack.
+TokenFlash организует рабочие узлы в [кластеры](../user-guide/cluster-management.md). На этой странице описано обновление рабочего развертывания кластера после обновления сервера TokenFlash.
 
 !!! note
 
-    1. Сначала обновите GPUStack **сервер** (см. [Обновление через Docker](docker.md) или [Обновление через Helm](helm.md)), затем обновите развертывания кластера.
+    1. Сначала обновите TokenFlash **сервер** (см. [Обновление через Docker](docker.md) или [Обновление через Helm](helm.md)), затем обновите развертывания кластера.
 
     2. Обновите работника до **той же версии**, что и сервер. Не смешивайте рабочий образ `main`(dev) или релиз-кандидат(rc) со стабильным сервером.
 
@@ -19,34 +19,34 @@ GPUStack организует рабочие узлы в [кластеры](../u
 Воркеры в кластере Docker запускаются как контейнеры, запущенные командой `docker run` с шага `Add Worker` кластера. Обновите каждого рабочего, вытащив новый образ, удалив старый контейнер и воссоздав его с **теми же аргументами и томами**, что и раньше:
 
 ```bash
-docker pull gpustack/gpustack:vx.y.z   # match the server version
+docker pull tokenflash/tokenflash:vx.y.z   # match the server version
 
-docker stop gpustack-worker
-docker rm gpustack-worker
+docker stop tokenflash-worker
+docker rm tokenflash-worker
 
-docker run -d --name gpustack-worker \
+docker run -d --name tokenflash-worker \
   ... \
-  gpustack/gpustack:vx.y.z \
-  --server-url http://your_gpustack_server_url \
+  tokenflash/tokenflash:vx.y.z \
+  --server-url http://your_tokenflash_server_url \
   --token your_cluster_registration_token \
   --advertise-address your_worker_ip
 ```
 
 !!! tip
 
-    Вы можете получить актуальную команду `docker run` для целевой версии из пользовательского интерфейса GPUStack: на странице `Clusters` откройте шаг `Add Worker` кластера и скопируйте сгенерированный `Run command`.
+    Вы можете получить актуальную команду `docker run` для целевой версии из пользовательского интерфейса TokenFlash: на странице `Clusters` откройте шаг `Add Worker` кластера и скопируйте сгенерированный `Run command`.
 
 ### Включение трассировки на существующих воркерах Docker { #enable-tracing-on-existing-docker-workers }
 
 Когда на сервере включён встроенный Tempo, обновлённые воркеры Docker автоматически пересылают трассировки через API сервера с аутентификацией без публикации порта `4317`. Для связи сервера со встроенным Tempo требуется взаимный TLS.
 
-Чтобы перейти на внешний приёмник, сначала пересоздайте контейнер сервера с `GPUSTACK_TRACE_OTLP_ENDPOINT=<server-reachable-host>:<port>` и оставьте `GPUSTACK_TRACE_INGEST_URL` незаданной. Затем пересоздайте контейнер каждого воркера с `-e GPUSTACK_TRACE_OTLP_ENDPOINT=<worker-reachable-host>:<port>`, сохранив прежнее имя воркера и том данных, чтобы сохранить его идентификатор.
+Чтобы перейти на внешний приёмник, сначала пересоздайте контейнер сервера с `TOKENFLASH_TRACE_OTLP_ENDPOINT=<server-reachable-host>:<port>` и оставьте `TOKENFLASH_TRACE_INGEST_URL` незаданной. Затем пересоздайте контейнер каждого воркера с `-e TOKENFLASH_TRACE_OTLP_ENDPOINT=<worker-reachable-host>:<port>`, сохранив прежнее имя воркера и том данных, чтобы сохранить его идентификатор.
 
 После обновления перезапустите существующие экземпляры моделей, чтобы они получили собственные учётные данные трассировки.
 
 ## Кластер Kubernetes { #kubernetes-cluster }
 
-Рабочие процессы в кластере Kubernetes развертываются как наборы DaemonSet, управляемые оператором GPUStack, из манифестов, применяемых во время регистрации кластера. Для обновления повторно примените манифесты, созданные для новой версии:
+Рабочие процессы в кластере Kubernetes развертываются как наборы DaemonSet, управляемые оператором TokenFlash, из манифестов, применяемых во время регистрации кластера. Для обновления повторно примените манифесты, созданные для новой версии:
 
 1. Перейдите на страницу `Clusters` и найдите кластер Kubernetes, который вы хотите обновить.
 2. Нажмите кнопку с многоточием в столбце операций, затем выберите `Register Cluster`.
@@ -59,25 +59,25 @@ docker run -d --name gpustack-worker \
 
 ## Кластер облачных провайдеров { #cloud-provider-cluster }
 
-Для облачных кластеров (например, DigitalOcean) каждый рабочий узел загружается с помощью Cloud-init, который записывает рабочую конфигурацию в `/var/lib/gpustack/config.yaml` и запускает контейнер `gpustack-worker` через `/opt/gpustack-run-worker.sh`. Чтобы обновить существующий узел, подключитесь к нему по SSH и заново создайте контейнер с новым образом, повторно используя ту же конфигурацию и тома:
+Для облачных кластеров (например, DigitalOcean) каждый рабочий узел загружается с помощью Cloud-init, который записывает рабочую конфигурацию в `/var/lib/tokenflash/config.yaml` и запускает контейнер `tokenflash-worker` через `/opt/tokenflash-run-worker.sh`. Чтобы обновить существующий узел, подключитесь к нему по SSH и заново создайте контейнер с новым образом, повторно используя ту же конфигурацию и тома:
 
 ```bash
 # SSH into the worker node, then:
-NEW_IMAGE=gpustack/gpustack:vx.y.z   # match the server version
+NEW_IMAGE=tokenflash/tokenflash:vx.y.z   # match the server version
 
 docker pull "$NEW_IMAGE"
 
-docker rm -f gpustack-worker
+docker rm -f tokenflash-worker
 
-docker run -d --name gpustack-worker \
-  -e "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME=gpustack-worker" \
+docker run -d --name tokenflash-worker \
+  -e "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME=tokenflash-worker" \
   --restart=unless-stopped \
   --privileged \
   --network=host \
-  -v /var/lib/gpustack:/var/lib/gpustack \
+  -v /var/lib/tokenflash:/var/lib/tokenflash \
   -v /var/run/docker.sock:/var/run/docker.sock \
   "$NEW_IMAGE" \
-  --config-file=/var/lib/gpustack/config.yaml
+  --config-file=/var/lib/tokenflash/config.yaml
 ```
 
 !!! note

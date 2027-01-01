@@ -3,11 +3,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from gpustack.routes import cacerts
+from tokenflash.routes import cacerts
 
 
 def test_ca_certificates_route_is_public_but_hidden_from_schema():
-    from gpustack.routes.routes import api_router
+    from tokenflash.routes.routes import api_router
 
     route = next(route for route in api_router.routes if route.path == "/v2/cacerts")
     assert route.include_in_schema is False

@@ -10,17 +10,17 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.scorers.placement_scorer import PlacementScorer
-from gpustack.policies.scorers.status_scorer import StatusScorer
-from gpustack.scheduler.group_schedule import _eligible_port_probe_workers
-from gpustack.scheduler.scheduler import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer
+from tokenflash.policies.scorers.status_scorer import StatusScorer
+from tokenflash.scheduler.group_schedule import _eligible_port_probe_workers
+from tokenflash.scheduler.scheduler import (
     _load_scheduling_workers,
     _needs_remote_worker_evaluation,
     clear_light_worker_summary_cache,
 )
-from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     DistributedServers,
     GPUSelector,
@@ -32,8 +32,8 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.workers import (
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceStatus,
@@ -317,9 +317,9 @@ async def test_load_scheduling_workers_defers_non_matching_and_hydrates_candidat
 async def test_must_gather_topology_preserves_layers_from_non_matching_workers():
     """Topology resolution must include non-matching/non-READY cluster workers so
     a MustGather tier present elsewhere in the cluster is not silently dropped."""
-    from gpustack.scheduler.group_schedule import schedule_group
-    from gpustack.schemas.clusters import GatherStrategyEnum
-    from gpustack.schemas.models import DisaggregationSpec, GatherSpec
+    from tokenflash.scheduler.group_schedule import schedule_group
+    from tokenflash.schemas.clusters import GatherStrategyEnum
+    from tokenflash.schemas.models import DisaggregationSpec, GatherSpec
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
@@ -345,7 +345,7 @@ async def test_must_gather_topology_preserves_layers_from_non_matching_workers()
             # w1 and w2 match the selector but have NO rack label; w3 does NOT match
             # the selector and carries a rack fact in status.topology_facts.
             w3_status = _gpu_status()
-            w3_status.topology_facts = {"topology.gpustack.ai/rack": "rack-a"}
+            w3_status.topology_facts = {"topology.tokenflash.ai/rack": "rack-a"}
             session.add_all(
                 [
                     Worker(
@@ -441,7 +441,7 @@ async def test_must_gather_topology_preserves_layers_from_non_matching_workers()
             # Capture the TopologyView built inside schedule_group: rack (builtin-000003)
             # must be present when built from topology_workers so MustGather refuses
             # placing unclassified w1+w2 together, whereas filtered workers drop it.
-            from gpustack.topology.view import build_view
+            from tokenflash.topology.view import build_view
 
             filtered_view = build_view(None, loaded.workers)
             assert "builtin-000003" not in filtered_view.tiers()
@@ -476,11 +476,11 @@ async def test_must_gather_topology_preserves_layers_from_non_matching_workers()
 
             with (
                 patch(
-                    "gpustack.scheduler.group_schedule.worker_port_snapshots",
+                    "tokenflash.scheduler.group_schedule.worker_port_snapshots",
                     AsyncMock(return_value={}),
                 ),
                 patch(
-                    "gpustack.scheduler.group_schedule.GroupCapacity",
+                    "tokenflash.scheduler.group_schedule.GroupCapacity",
                     return_value=OneSlotPerWorkerCapacity(),
                 ),
             ):
@@ -504,7 +504,7 @@ async def test_load_topology_workers_strict_raises_and_non_strict_warns(caplog):
     """MustGather topology loading must fail closed on DB query errors instead of
     dropping discovered topology_facts, while non-strict callers degrade with a warning.
     """
-    from gpustack.scheduler.scheduler import _load_topology_workers
+    from tokenflash.scheduler.scheduler import _load_topology_workers
 
     light_workers = [
         SimpleNamespace(id=1, name="w1", cluster_id=1, labels={"pool": "target"}),
@@ -512,7 +512,7 @@ async def test_load_topology_workers_strict_raises_and_non_strict_warns(caplog):
             id=2,
             name="w2",
             cluster_id=1,
-            labels={"pool": "other", "topology.gpustack.ai/zone": "z1"},
+            labels={"pool": "other", "topology.tokenflash.ai/zone": "z1"},
         ),
     ]
     hydrated_by_id = {1: light_workers[0]}
@@ -525,12 +525,12 @@ async def test_load_topology_workers_strict_raises_and_non_strict_warns(caplog):
             failing_session, light_workers, hydrated_by_id, strict=True
         )
 
-    with caplog.at_level("WARNING", logger="gpustack.scheduler.scheduler"):
+    with caplog.at_level("WARNING", logger="tokenflash.scheduler.scheduler"):
         result = await _load_topology_workers(
             failing_session, light_workers, hydrated_by_id, strict=False
         )
     assert len(result) == 2
-    assert result[1].labels == {"pool": "other", "topology.gpustack.ai/zone": "z1"}
+    assert result[1].labels == {"pool": "other", "topology.tokenflash.ai/zone": "z1"}
     assert "Falling back to worker labels for cluster topology view" in caplog.text
 
 
@@ -538,7 +538,7 @@ async def test_load_topology_workers_strict_raises_and_non_strict_warns(caplog):
 async def test_find_candidate_metadata_workers_preserve_not_ready_diagnostics(config):
     """When NOT_READY workers are pre-filtered out before status hydration,
     find_candidate still reports full-cluster READY/GPU diagnostics."""
-    from gpustack.scheduler.scheduler import find_candidate
+    from tokenflash.scheduler.scheduler import find_candidate
 
     w_ready = Worker(
         id=1,
@@ -579,11 +579,11 @@ async def test_find_candidate_metadata_workers_preserve_not_ready_diagnostics(co
 
     with (
         patch(
-            "gpustack.scheduler.scheduler.load_resource_view",
+            "tokenflash.scheduler.scheduler.load_resource_view",
             AsyncMock(return_value=ResourceView([])),
         ),
         patch(
-            "gpustack.scheduler.scheduler.BackendFrameworkFilter.filter",
+            "tokenflash.scheduler.scheduler.BackendFrameworkFilter.filter",
             AsyncMock(return_value=([], ["no runner"])),
         ),
     ):
@@ -702,11 +702,11 @@ async def test_status_and_placement_scorers_fetch_only_referenced_worker_ids():
     status_fetch = AsyncMock(return_value=[w5])
     with (
         patch(
-            "gpustack.policies.scorers.status_scorer.async_session",
+            "tokenflash.policies.scorers.status_scorer.async_session",
             session_ctx,
         ),
         patch(
-            "gpustack.policies.scorers.status_scorer.Worker.all_by_ids",
+            "tokenflash.policies.scorers.status_scorer.Worker.all_by_ids",
             status_fetch,
         ),
     ):
@@ -726,7 +726,7 @@ async def test_status_and_placement_scorers_fetch_only_referenced_worker_ids():
     )
     status_fetch.reset_mock()
     with patch(
-        "gpustack.policies.scorers.status_scorer.Worker.all_by_ids", status_fetch
+        "tokenflash.policies.scorers.status_scorer.Worker.all_by_ids", status_fetch
     ):
         scores = await StatusScorer(model).score_instances([unassigned])
     assert scores[0].score == 0
@@ -735,11 +735,11 @@ async def test_status_and_placement_scorers_fetch_only_referenced_worker_ids():
     placement_fetch = AsyncMock(return_value=[w5, w8])
     with (
         patch(
-            "gpustack.policies.scorers.placement_scorer.async_session",
+            "tokenflash.policies.scorers.placement_scorer.async_session",
             session_ctx,
         ),
         patch(
-            "gpustack.policies.scorers.placement_scorer.Worker.all_by_ids",
+            "tokenflash.policies.scorers.placement_scorer.Worker.all_by_ids",
             placement_fetch,
         ),
     ):

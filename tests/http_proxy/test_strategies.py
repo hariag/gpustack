@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.http_proxy.strategies import RoundRobinStrategy
-from gpustack.schemas.models import ModelInstance
+from tokenflash.http_proxy.strategies import RoundRobinStrategy
+from tokenflash.schemas.models import ModelInstance
 
 
 def make_instances(ids, model_id=10, restart_count=0):

@@ -3,7 +3,7 @@
 Isolated and default closed. There are no new HTTP routes, feature flags,
 migrations, production writes or billing outputs. This is a real storage and
 standard audit-reader test, not yet an authenticated native chat-to-remote
-GPUStack Worker demonstration. Model/instance/worker dispatch identity and the
+TokenFlash Worker demonstration. Model/instance/worker dispatch identity and the
 authorization callback for the local CPU call are test fixtures. Users,
 organizations, route grants, review visibility and membership revocation use
 the normal app routes and actual login cookies. The Worker response body and
@@ -31,7 +31,7 @@ rollups, billing, or a public quota endpoint.
 
 ## Reproduce on a private CPU environment
 
-Install the exact GPUStack review package with these three modules loaded,
+Install the exact TokenFlash review package with these three modules loaded,
 PostgreSQL 17.12 on loopback port 55432 (fresh database `pair_cli`, disposable
 user `qa_local`, local socket `/state/pgsock`, data `/state/pg`), llama.cpp
 b10362 at `/engine` and Qwen GGUF at `/model.gguf`, both read-only. Use a fresh
@@ -39,9 +39,9 @@ writable `/state` owned by the disposable user and no published ports, GPU,
 enterprise credentials or production target. The fixture executes a PostgreSQL
 CHECK change and immediate restart; **never point it at a real database**.
 
-1. Start a normal GPUStack Server on loopback port 55659 against the disposable
+1. Start a normal TokenFlash Server on loopback port 55659 against the disposable
    PostgreSQL, with gateway, Worker, usage ingest and unrelated services off.
-   Use generated local bootstrap credentials in `GPUSTACK_BOOTSTRAP_PASSWORD`
+   Use generated local bootstrap credentials in `TOKENFLASH_BOOTSTRAP_PASSWORD`
    and a generated `G4_USERS_PASSWORD`. Set `PAIR_API_PID` to this process.
 2. Run `python probe.py seed`. This uses actual API logins, standard users,
    organization/member/owner operations and model-route grant writes. Stop

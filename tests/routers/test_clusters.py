@@ -8,17 +8,17 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import selectinload
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import AlreadyExistsException
-from gpustack.api.tenant import TenantContext
-from gpustack.cloud_providers.abstract import CloudInstance, InstanceState
-from gpustack.config.config import Config
-from gpustack.routes.clusters import (
+from tokenflash.api.exceptions import AlreadyExistsException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.cloud_providers.abstract import CloudInstance, InstanceState
+from tokenflash.config.config import Config
+from tokenflash.routes.clusters import (
     get_server_url,
     set_default_cluster,
     update_cluster,
 )
-from gpustack.routes import worker_pools as worker_pools_route
-from gpustack.schemas.clusters import (
+from tokenflash.routes import worker_pools as worker_pools_route
+from tokenflash.schemas.clusters import (
     CloudOptions,
     Cluster,
     ClusterPublic,
@@ -28,19 +28,19 @@ from gpustack.schemas.clusters import (
     WorkerPoolPublic,
     WorkerPoolUpdate,
 )
-from gpustack.schemas.models import Model, SourceEnum
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.workers import (
+from tokenflash.schemas.models import Model, SourceEnum
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.workers import (
     GPUDeviceStatus,
     MemoryInfo,
     Worker,
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server.bus import EventType, event_bus
-from gpustack.server.cluster_load import populate_cluster_summary_counts
-from gpustack.server.controllers import WorkerProvisioningController
-from gpustack.server.services import WorkerService
+from tokenflash.server.bus import EventType, event_bus
+from tokenflash.server.cluster_load import populate_cluster_summary_counts
+from tokenflash.server.controllers import WorkerProvisioningController
+from tokenflash.server.services import WorkerService
 
 
 def _request(url):
@@ -66,7 +66,7 @@ def test_get_server_url_strips_trailing_slash_from_cluster_override():
 def test_get_server_url_strips_trailing_slash_from_external_url():
     config = SimpleNamespace(server_external_url="http://example.com:30080/")
 
-    with patch("gpustack.routes.clusters.get_global_config", return_value=config):
+    with patch("tokenflash.routes.clusters.get_global_config", return_value=config):
         server_url = get_server_url(_request(_url()), None)
 
     assert server_url == "http://example.com:30080"
@@ -82,7 +82,7 @@ def test_get_server_url_falls_back_to_request_host():
     # anything reaching here is either trusted or the unconfigured pass-through.
     config = SimpleNamespace(server_external_url=None)
     with patch(
-        "gpustack.routes.clusters.get_global_config",
+        "tokenflash.routes.clusters.get_global_config",
         return_value=config,
     ):
         server_url = get_server_url(
@@ -111,25 +111,25 @@ def test_get_trusted_hosts_resolution(tmp_path):
 
     # Derived from server_external_url when trusted_hosts is unset.
     derived = Config(
-        data_dir=data_dir, server_external_url="https://gpustack.example:30080"
+        data_dir=data_dir, server_external_url="https://tokenflash.example:30080"
     )
-    assert derived.get_trusted_hosts() == ["gpustack.example"]
+    assert derived.get_trusted_hosts() == ["tokenflash.example"]
 
     # An explicit empty list behaves like unset: derive from server_external_url.
     empty = Config(
         data_dir=data_dir,
         trusted_hosts=[],
-        server_external_url="https://gpustack.example:30080",
+        server_external_url="https://tokenflash.example:30080",
     )
-    assert empty.get_trusted_hosts() == ["gpustack.example"]
+    assert empty.get_trusted_hosts() == ["tokenflash.example"]
 
     # Blank/whitespace-only entries drop out and fall through like the empty list.
     blank = Config(
         data_dir=data_dir,
         trusted_hosts=["", "   "],
-        server_external_url="https://gpustack.example:30080",
+        server_external_url="https://tokenflash.example:30080",
     )
-    assert blank.get_trusted_hosts() == ["gpustack.example"]
+    assert blank.get_trusted_hosts() == ["tokenflash.example"]
 
     # Surrounding whitespace on a real host is trimmed.
     padded = Config(data_dir=data_dir, trusted_hosts=[" a.example "])
@@ -200,7 +200,7 @@ async def test_rename_keeps_cluster_names_unique_within_the_org(engine):
             server_external_url="http://example.com:30080",
             system_default_container_registry=None,
         )
-        with patch("gpustack.routes.clusters.get_global_config", return_value=config):
+        with patch("tokenflash.routes.clusters.get_global_config", return_value=config):
             # Another Org holding the name is no obstacle, and a cluster does
             # not collide with itself.
             crossing = await update_cluster(session, ctx, 3, ClusterUpdate(name="beta"))
@@ -249,7 +249,7 @@ async def test_cluster_and_pool_updates_preserve_summary_counts(engine):
                     owner_principal_id=1,
                     instance_type="gpu-1",
                     os_image="ubuntu-22.04",
-                    image_name="gpustack/gpustack:dev",
+                    image_name="tokenflash/tokenflash:dev",
                 ),
                 Worker(
                     id=101,
@@ -309,7 +309,7 @@ async def test_cluster_and_pool_updates_preserve_summary_counts(engine):
         await session.commit()
 
     with (
-        patch("gpustack.routes.clusters.get_global_config", return_value=config),
+        patch("tokenflash.routes.clusters.get_global_config", return_value=config),
         patch.object(event_bus, "publish", side_effect=capture_publish),
     ):
         async with AsyncSession(engine, expire_on_commit=False) as session:
@@ -421,7 +421,7 @@ async def test_populate_counts_does_not_autoflush_pending_cluster_or_worker_chan
                     owner_principal_id=1,
                     instance_type="gpu-1",
                     os_image="ubuntu-22.04",
-                    image_name="gpustack/gpustack:dev",
+                    image_name="tokenflash/tokenflash:dev",
                     cloud_options=CloudOptions(),
                 ),
                 Worker(

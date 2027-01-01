@@ -4,11 +4,11 @@
 
 ## Deploy the Model
 
-Please refer to the [**Model Deployment**](../user-guide/model-deployment-management.md#deploy-model) section in the GPUStack documentation to complete model deployment.
+Please refer to the [**Model Deployment**](../user-guide/model-deployment-management.md#deploy-model) section in the TokenFlash documentation to complete model deployment.
 
 ## API Access Info
 
-1. Log in to the GPUStack Web UI
+1. Log in to the TokenFlash Web UI
 2. Navigate to the **Routes** page
 3. From the menu on the right side of the target model, select **API Access Info**
 
@@ -27,7 +27,7 @@ Record the following information (if an API Key has not been created yet, follow
 Follow the official OpenClaw documentation to complete the installation:
 [https://docs.openclaw.ai/install](https://docs.openclaw.ai/install)
 
-## Configure GPUStack in OpenClaw
+## Configure TokenFlash in OpenClaw
 
 1. Start the interactive configuration wizard:
 
@@ -39,7 +39,7 @@ Follow the official OpenClaw documentation to complete the installation:
 
    ![](../assets/integrations/openclaw-03.png)
 
-3. Fill in the information provided by GPUStack as prompted:
+3. Fill in the information provided by TokenFlash as prompted:
 
     * **API Base URL**: Access URL
     * **API Key**: API Key
@@ -47,7 +47,7 @@ Follow the official OpenClaw documentation to complete the installation:
 
    ![](../assets/integrations/openclaw-04.png)
 
-After completing these steps, OpenClaw will use GPUStack to invoke the corresponding model for inference.
+After completing these steps, OpenClaw will use TokenFlash to invoke the corresponding model for inference.
 
 ## Configure Channels
 

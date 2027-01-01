@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from gpustack.utils import ephemeral_ports
+from tokenflash.utils import ephemeral_ports
 
 
 def test_parse_ranges_mixed():

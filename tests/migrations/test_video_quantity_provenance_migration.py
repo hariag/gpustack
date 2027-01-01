@@ -9,7 +9,7 @@ from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.schema import CreateColumn
 
 migration = import_module(
-    "gpustack.migrations.versions.2026_12_31_0630-a5c9d0e3b7f1_video_quantity_provenance"
+    "tokenflash.migrations.versions.2026_12_31_0630-a5c9d0e3b7f1_video_quantity_provenance"
 )
 TABLES = ("model_usage_details", "model_usage_details_archive")
 

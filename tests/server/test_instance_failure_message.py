@@ -1,12 +1,12 @@
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DPRankPlacement,
     ModelInstanceComponent,
     ModelInstanceWorkload,
     ModelInstanceWorkloadStateEnum,
 )
-from gpustack.server.services import format_workload_failure
+from tokenflash.server.services import format_workload_failure
 
 WORKLOAD = "qwen3-0.6b-sgl-za5ze"
 HINT = "Check the workload logs on that worker."

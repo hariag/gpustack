@@ -4,12 +4,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.scheduler import calculator
-from gpustack.scheduler.calculator import (
+from tokenflash.scheduler import calculator
+from tokenflash.scheduler.calculator import (
     GGUFParserCommandMutableParameters,
     GPUOffloadEnum,
 )
-from gpustack.schemas.models import SourceEnum
+from tokenflash.schemas.models import SourceEnum
 
 
 def _parse(backend_parameters):

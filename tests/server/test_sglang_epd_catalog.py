@@ -2,13 +2,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import ModelCreate
-from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-from gpustack.server.pd.mode_resolver import (
+from tokenflash.schemas.models import ModelCreate
+from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+from tokenflash.server.pd.mode_resolver import (
     resolution_can_commit,
     resolve_pd_deployment,
 )
-from gpustack.validation.pd.roles import validate_roles
+from tokenflash.validation.pd.roles import validate_roles
 
 
 @pytest.fixture(autouse=True)
@@ -16,7 +16,7 @@ def _isolate_embedded_role_images(monkeypatch):
     # Bundled-router EPD tests exercise engine-image fallback when no
     # standalone router catalog is supplied.
     monkeypatch.setattr(
-        'gpustack.schemas.role_images.embedded_role_images', lambda: None
+        'tokenflash.schemas.role_images.embedded_role_images', lambda: None
     )
 
 

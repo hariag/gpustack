@@ -18,18 +18,18 @@ from kubernetes_asyncio import client
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.gpu_instances.controllers import GPUInstancePersistentVolumeController
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.gpu_instances import GPUInstance
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.gpu_instances.controllers import GPUInstancePersistentVolumeController
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.gpu_instances import GPUInstance
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeSpec,
     GPUInstancePersistentVolumeStatus,
 )
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.workers import Worker, WorkerStateEnum
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.workers import Worker, WorkerStateEnum
 
-NAMESPACE = "gpustack-acme"
+NAMESPACE = "tokenflash-acme"
 
 
 class FakeOps:
@@ -67,7 +67,7 @@ async def engine():
 @pytest.fixture
 def controller(engine, monkeypatch):
     monkeypatch.setattr(
-        "gpustack.gpu_instances.controllers.async_session",
+        "tokenflash.gpu_instances.controllers.async_session",
         lambda: AsyncSession(engine, expire_on_commit=False),
     )
     return GPUInstancePersistentVolumeController(

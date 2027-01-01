@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from gpustack.cmd.start import set_server_options, setup_start_cmd
-from gpustack.config.config import Config
-from gpustack.observability.log_query import (
+from tokenflash.cmd.start import set_server_options, setup_start_cmd
+from tokenflash.config.config import Config
+from tokenflash.observability.log_query import (
     SystemLogQuery,
     build_logql,
     query_system_logs,
@@ -29,7 +29,7 @@ def test_logql_treats_punctuation_as_literal():
     )
     escaped = r'"x\" |~ \".*\\[]\ny☃"'
     assert build_logql(filters) == (
-        '{service_name=~"higress|gpustack[.](server|worker|engine)"}'
+        '{service_name=~"higress|tokenflash[.](server|worker|engine)"}'
         f" |= {escaped}"
         ' | severity_text=~"(?i)WARNING|WARN|ERROR|CRITICAL|FATAL"'
         f" | request_id={escaped}"
@@ -38,8 +38,10 @@ def test_logql_treats_punctuation_as_literal():
 
 
 def test_logql_selects_exact_service_and_severity():
-    assert build_logql(SystemLogQuery(service="gpustack.worker", severity="ERROR")) == (
-        '{service_name="gpustack.worker"} | severity_text=~"(?i)ERROR|CRITICAL|FATAL"'
+    assert build_logql(
+        SystemLogQuery(service="tokenflash.worker", severity="ERROR")
+    ) == (
+        '{service_name="tokenflash.worker"} | severity_text=~"(?i)ERROR|CRITICAL|FATAL"'
     )
 
 
@@ -82,7 +84,7 @@ def test_query_rejects_invalid_time_ranges(params):
 
 def test_query_accepts_exact_24_hour_span_and_subsecond_range(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.observability.log_query.time.time_ns", lambda: 86401_000_000_000
+        "tokenflash.observability.log_query.time.time_ns", lambda: 86401_000_000_000
     )
     assert SystemLogQuery(window="24h").time_range() == (
         1_000_000_000,
@@ -122,9 +124,9 @@ def test_config_rejects_invalid_queries_without_echoing_credentials(params):
 
 
 def test_config_reads_env_and_cli_overrides(monkeypatch, tmp_path):
-    monkeypatch.setenv("GPUSTACK_LOG_QUERY_URL", "https://loki/env/")
-    monkeypatch.setenv("GPUSTACK_LOG_QUERY_AUTHORIZATION", "Bearer query-credential")
-    monkeypatch.setenv("GPUSTACK_LOG_QUERY_CA_FILE", "/env/ca.pem")
+    monkeypatch.setenv("TOKENFLASH_LOG_QUERY_URL", "https://loki/env/")
+    monkeypatch.setenv("TOKENFLASH_LOG_QUERY_AUTHORIZATION", "Bearer query-credential")
+    monkeypatch.setenv("TOKENFLASH_LOG_QUERY_CA_FILE", "/env/ca.pem")
     parser = argparse.ArgumentParser()
     setup_start_cmd(parser.add_subparsers())
     options = {}
@@ -162,7 +164,7 @@ def test_config_reads_env_and_cli_overrides(monkeypatch, tmp_path):
 )
 def test_loki_settings_override_yaml_as_a_group(monkeypatch, tmp_path, env, expected):
     for name in ("URL", "AUTHORIZATION", "CA_FILE"):
-        key = f"GPUSTACK_LOG_QUERY_{name}"
+        key = f"TOKENFLASH_LOG_QUERY_{name}"
         monkeypatch.delenv(key, raising=False)
         if name in env:
             monkeypatch.setenv(key, env[name])
@@ -274,7 +276,7 @@ def test_loki_resolves_three_layer_credential_origins(
     monkeypatch, tmp_path, yaml_fields, env_fields, cli_fields, expected
 ):
     for field in ("url", "authorization", "ca_file"):
-        key = f"GPUSTACK_LOG_QUERY_{field.upper()}"
+        key = f"TOKENFLASH_LOG_QUERY_{field.upper()}"
         monkeypatch.delenv(key, raising=False)
         if field in env_fields:
             monkeypatch.setenv(key.lower(), env_fields[field])
@@ -313,11 +315,11 @@ def test_loki_rejects_credential_reuse_across_origins(monkeypatch, url, source):
         options.update(
             log_query_url="https://old", log_query_authorization="yaml-token"
         )
-        monkeypatch.setenv("GPUSTACK_LOG_QUERY_URL", url)
+        monkeypatch.setenv("TOKENFLASH_LOG_QUERY_URL", url)
         argv = ["start"]
     else:
-        monkeypatch.setenv("GPUSTACK_LOG_QUERY_URL", "https://old")
-        monkeypatch.setenv("GPUSTACK_LOG_QUERY_AUTHORIZATION", "env-token")
+        monkeypatch.setenv("TOKENFLASH_LOG_QUERY_URL", "https://old")
+        monkeypatch.setenv("TOKENFLASH_LOG_QUERY_AUTHORIZATION", "env-token")
         argv = ["start", "--log-query-url", url]
     parser = argparse.ArgumentParser()
     setup_start_cmd(parser.add_subparsers())
@@ -327,8 +329,8 @@ def test_loki_rejects_credential_reuse_across_origins(monkeypatch, url, source):
 
 
 def test_loki_origin_check_includes_case_insensitive_settings(monkeypatch):
-    monkeypatch.setenv("gpustack_log_query_url", "https://old")
-    monkeypatch.setenv("gpustack_log_query_authorization", "env-token")
+    monkeypatch.setenv("tokenflash_log_query_url", "https://old")
+    monkeypatch.setenv("tokenflash_log_query_authorization", "env-token")
     parser = argparse.ArgumentParser()
     setup_start_cmd(parser.add_subparsers())
     args = parser.parse_args(["start", "--log-query-url", "https://new"])
@@ -338,7 +340,7 @@ def test_loki_origin_check_includes_case_insensitive_settings(monkeypatch):
 
 def test_loki_requires_explicit_ca_override_when_changing_origin(monkeypatch):
     options = {"log_query_url": "https://old", "log_query_ca_file": "/yaml.pem"}
-    monkeypatch.setenv("GPUSTACK_LOG_QUERY_URL", "https://new")
+    monkeypatch.setenv("TOKENFLASH_LOG_QUERY_URL", "https://new")
     parser = argparse.ArgumentParser()
     setup_start_cmd(parser.add_subparsers())
     with pytest.raises(ValueError, match="log_query_ca_file"):
@@ -349,7 +351,7 @@ def test_loki_requires_explicit_ca_override_when_changing_origin(monkeypatch):
 def client(monkeypatch):
     constructor = MagicMock()
     monkeypatch.setattr(
-        "gpustack.observability.log_query.aiohttp.ClientSession", constructor
+        "tokenflash.observability.log_query.aiohttp.ClientSession", constructor
     )
     session = constructor.return_value.__aenter__.return_value
     session.get = MagicMock()
@@ -377,13 +379,16 @@ async def test_query_parses_metadata_and_enforces_http_bounds(
     client.response.content.iter_chunked.return_value = _chunks(
         _response(
             {
-                "stream": {"service_name": "gpustack.server", "severity_text": "INFO"},
+                "stream": {
+                    "service_name": "tokenflash.server",
+                    "severity_text": "INFO",
+                },
                 "values": [["1000000000", "older"]],
             },
             {
                 "stream": {
-                    "service_name": "gpustack.worker",
-                    "logger": "gpustack.worker.worker",
+                    "service_name": "tokenflash.worker",
+                    "logger": "tokenflash.worker.worker",
                     "authorization": "must-not-appear",
                 },
                 "values": [
@@ -395,7 +400,7 @@ async def test_query_parses_metadata_and_enforces_http_bounds(
     tls = object()
     ssl_context = MagicMock(return_value=tls)
     monkeypatch.setattr(
-        "gpustack.observability.log_query.ssl.create_default_context", ssl_context
+        "tokenflash.observability.log_query.ssl.create_default_context", ssl_context
     )
     cfg = config.model_copy(
         update={
@@ -412,7 +417,7 @@ async def test_query_parses_metadata_and_enforces_http_bounds(
     assert result.entries[0].timestamp.isoformat() == "1970-01-01T00:00:02+00:00"
     assert result.entries[0].severity == "ERROR"
     assert result.entries[0].attributes == {
-        "logger": "gpustack.worker.worker",
+        "logger": "tokenflash.worker.worker",
         "worker_id": "7",
     }
     assert client.constructor.call_args.kwargs["timeout"].total == 5
@@ -431,7 +436,7 @@ async def test_query_redacts_credentials_in_log_entries(client, config):
     client.response.content.iter_chunked.return_value = _chunks(
         _response(
             {
-                "stream": {"service_name": "gpustack.server", "request_id": "req-42"},
+                "stream": {"service_name": "tokenflash.server", "request_id": "req-42"},
                 "values": [
                     [
                         "1000000000",
@@ -465,7 +470,7 @@ async def test_query_preserves_http_and_runtime_attributes_with_redaction(
                     "response_code": "401",
                     "response_flags": "-",
                     "duration": "2",
-                    "upstream_cluster": "outbound|80||gpustack.static",
+                    "upstream_cluster": "outbound|80||tokenflash.static",
                     "upstream_host": "127.0.0.1:30080",
                     "request_id": "req-9",
                     "trace_id": "5630e602b8138982b369228addf90974",
@@ -486,7 +491,7 @@ async def test_query_preserves_http_and_runtime_attributes_with_redaction(
         "response_code": "401",
         "response_flags": "-",
         "duration": "2",
-        "upstream_cluster": "outbound|80||gpustack.static",
+        "upstream_cluster": "outbound|80||tokenflash.static",
         "upstream_host": "127.0.0.1:30080",
     }
 
@@ -496,7 +501,7 @@ async def test_query_clamps_limit_and_indicates_limit_reached(client, config):
     client.response.content.iter_chunked.return_value = _chunks(
         _response(
             {
-                "stream": {"service_name": "gpustack.server"},
+                "stream": {"service_name": "tokenflash.server"},
                 "values": [["1000000000", "hit"]],
             }
         )
@@ -552,8 +557,8 @@ async def test_query_skips_streams_without_service_identity(client, config):
 @pytest.mark.parametrize(
     "value",
     [
-        "gpustack_session=private-value",
-        "gpustack_oidc_id_token=private-value",
+        "tokenflash_session=private-value",
+        "tokenflash_oidc_id_token=private-value",
         "https://private-value@host/path",
         "https://user:private-value:part@host/path",
         "Authorization: Basic private-value",

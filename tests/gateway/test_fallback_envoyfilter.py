@@ -2,24 +2,24 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.gateway import transformer_plugin
-from gpustack.gateway.client.networking_istio_io_v1alpha3_api import (
+from tokenflash.gateway import transformer_plugin
+from tokenflash.gateway.client.networking_istio_io_v1alpha3_api import (
     DEFAULT_MAX_INTERNAL_REDIRECTS,
     LB_REJECTION_HEADER,
     LB_REJECTION_REASONS,
     get_4xx_5xx_fallback_value,
     get_ingress_fallback_envoyfilter,
 )
-from gpustack.gateway.utils import (
+from tokenflash.gateway.utils import (
     cleanup_orphaned_fallback_filters,
     ensure_fallback_filter,
-    gpustack_fallback_path_header,
-    gpustack_original_path_header,
+    tokenflash_fallback_path_header,
+    tokenflash_original_path_header,
 )
-from gpustack.schemas.model_routes import FallbackStatusEnum
-from gpustack.server.bus import EventType
+from tokenflash.schemas.model_routes import FallbackStatusEnum
+from tokenflash.server.bus import EventType
 
-FALLBACK_PATH_VALUE_EXPR = f"%REQ({gpustack_original_path_header.upper()})%"
+FALLBACK_PATH_VALUE_EXPR = f"%REQ({tokenflash_original_path_header.upper()})%"
 
 
 def _redirect_policy(typed_per_filter_config):
@@ -95,7 +95,7 @@ def test_get_4xx_5xx_fallback_value_default():
             "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput",
             "header_name": LB_REJECTION_HEADER,
         }
-        assert typed["header_name"] == "x-gpustack-lb-reject"
+        assert typed["header_name"] == "x-tokenflash-lb-reject"
 
 
 def test_get_4xx_5xx_fallback_value_max_internal_redirects():
@@ -126,7 +126,9 @@ def test_get_4xx_5xx_fallback_value_with_extra_req_headers():
         get_4xx_5xx_fallback_value(
             "ingress-x",
             fallback_header="x-custom-from",
-            extra_req_headers={gpustack_fallback_path_header: FALLBACK_PATH_VALUE_EXPR},
+            extra_req_headers={
+                tokenflash_fallback_path_header: FALLBACK_PATH_VALUE_EXPR
+            },
         )
     )
 
@@ -140,13 +142,13 @@ def test_get_4xx_5xx_fallback_value_with_extra_req_headers():
         {
             "append": False,
             "header": {
-                "key": gpustack_fallback_path_header,
+                "key": tokenflash_fallback_path_header,
                 "value": FALLBACK_PATH_VALUE_EXPR,
             },
         },
     ]
 
-    # Guard against leaking the internal x-gpustack-fallback-path header back
+    # Guard against leaking the internal x-tokenflash-fallback-path header back
     # to the downstream client via the response.
     assert policy["response_headers_to_add"] == [
         {
@@ -160,13 +162,13 @@ def test_get_ingress_fallback_envoyfilter_shape():
     ef = get_ingress_fallback_envoyfilter(
         ingress_name="ai-route-route-41.internal",
         namespace="higress-system",
-        labels={"gpustack.ai/managed": "true"},
-        extra_req_headers={gpustack_fallback_path_header: FALLBACK_PATH_VALUE_EXPR},
+        labels={"tokenflash.ai/managed": "true"},
+        extra_req_headers={tokenflash_fallback_path_header: FALLBACK_PATH_VALUE_EXPR},
     )
 
     assert ef.metadata["name"] == "ai-route-route-41.internal"
     assert ef.metadata["namespace"] == "higress-system"
-    assert ef.metadata["labels"] == {"gpustack.ai/managed": "true"}
+    assert ef.metadata["labels"] == {"tokenflash.ai/managed": "true"}
 
     patch = ef.spec.configPatches[0]
     # The patch must target the exact route by name so fallback only fires
@@ -178,7 +180,7 @@ def test_get_ingress_fallback_envoyfilter_shape():
     # extra_req_headers must flow through to the nested redirect policy.
     policy = _redirect_policy(patch.patch.value)
     req_keys = [h["header"]["key"] for h in policy["request_headers_to_add"]]
-    assert gpustack_fallback_path_header in req_keys
+    assert tokenflash_fallback_path_header in req_keys
 
 
 @pytest.mark.parametrize(
@@ -261,7 +263,7 @@ def test_lb_reentry_predicate_triggers_on_503_and_excludes_max_inflight_reject(
 ):
     # The LB redirect variant omits response headers, intercepts upstream and
     # Envoy-synthesised 503s via the configured predicate, and excludes
-    # x-gpustack-lb-reject (including max_inflight) so a 429 cap rejection on
+    # x-tokenflash-lb-reject (including max_inflight) so a 429 cap rejection on
     # the fallback tier never loops back into the route.
     value = get_4xx_5xx_fallback_value(
         "ai-route-route-41.internal",
@@ -347,8 +349,8 @@ def test_get_4xx_5xx_fallback_value_rejects_empty_or_invalid_codes(bad_codes):
 async def test_ensure_fallback_filter_updates_existing_filter_on_status_code_change():
     existing = get_ingress_fallback_envoyfilter(
         ingress_name="ai-route-route-4.internal",
-        namespace="gpustack",
-        extra_req_headers={gpustack_fallback_path_header: FALLBACK_PATH_VALUE_EXPR},
+        namespace="tokenflash",
+        extra_req_headers={tokenflash_fallback_path_header: FALLBACK_PATH_VALUE_EXPR},
         fallback_status_codes=["4xx", "5xx"],
     )
     api = MagicMock()
@@ -359,7 +361,7 @@ async def test_ensure_fallback_filter_updates_existing_filter_on_status_code_cha
     await ensure_fallback_filter(
         event_type=EventType.UPDATED,
         ingress_name="ai-route-route-4.internal",
-        namespace="gpustack",
+        namespace="tokenflash",
         networking_istio_api=api,
         fallback_status_codes=["5xx"],
     )
@@ -381,9 +383,9 @@ async def test_orphan_cleanup_prunes_lb_filters_of_removed_routes():
     names = [
         "ai-route-route-1.internal",
         "ai-route-route-9.internal",
-        "gpustack-lb-ai-route-route-1.internal",
-        "gpustack-lb-ai-route-route-9.internal",
-        "gpustack-lb-unrelated",
+        "tokenflash-lb-ai-route-route-1.internal",
+        "tokenflash-lb-ai-route-route-9.internal",
+        "tokenflash-lb-unrelated",
     ]
 
     async def list_envoyfilters(namespace, label_selector):
@@ -395,7 +397,7 @@ async def test_orphan_cleanup_prunes_lb_filters_of_removed_routes():
     api.delete_envoyfilter = AsyncMock()
 
     await cleanup_orphaned_fallback_filters(
-        resource_namespace="gpustack",
+        resource_namespace="tokenflash",
         gateway_namespace="higress-system",
         expected_names=["ai-route-route-1.internal"],
         networking_istio_api=api,
@@ -403,13 +405,13 @@ async def test_orphan_cleanup_prunes_lb_filters_of_removed_routes():
 
     assert sorted(
         call.kwargs["name"] for call in api.delete_envoyfilter.await_args_list
-    ) == ["ai-route-route-9.internal", "gpustack-lb-ai-route-route-9.internal"]
+    ) == ["ai-route-route-9.internal", "tokenflash-lb-ai-route-route-9.internal"]
 
 
 def test_transformer_plugin_fallback_path_req_rules():
     # fix-4890: ai-proxy rewrites :path before upstream, so `use_original_request_uri`
-    # is not enough. We snapshot :path into x-gpustack-original-path first, then on
-    # redirect the EnvoyFilter injects x-gpustack-fallback-path=%REQ(...)% which this
+    # is not enough. We snapshot :path into x-tokenflash-original-path first, then on
+    # redirect the EnvoyFilter injects x-tokenflash-fallback-path=%REQ(...)% which this
     # plugin renames back to :path — so the ordering below is load-bearing.
     cfg = MagicMock()
     cfg.gateway_plugin = {}
@@ -424,20 +426,21 @@ def test_transformer_plugin_fallback_path_req_rules():
         i
         for i, r in enumerate(rules)
         if r["operate"] == "rename"
-        and {"oldKey": gpustack_fallback_path_header, "newKey": ":path"} in r["headers"]
+        and {"oldKey": tokenflash_fallback_path_header, "newKey": ":path"}
+        in r["headers"]
     )
     map_idx = next(
         i
         for i, r in enumerate(rules)
         if r["operate"] == "map"
         and r["headers"]
-        == [{"fromKey": ":path", "toKey": gpustack_original_path_header}]
+        == [{"fromKey": ":path", "toKey": tokenflash_original_path_header}]
     )
     remove_idx = next(
         i
         for i, r in enumerate(rules)
         if r["operate"] == "remove"
-        and any(h.get("key") == gpustack_fallback_path_header for h in r["headers"])
+        and any(h.get("key") == tokenflash_fallback_path_header for h in r["headers"])
     )
 
     # rename must run before map so the redirect's fallback-path value lands in

@@ -4,12 +4,12 @@ translation_status: translated
 
 # 与 Claude Code 集成 { #integrate-with-claude-code }
 
-Claude Code 是 Anthropic 提供的智能体编程工具。GPUStack 上的模型部署兼容 Anthropic API，因此可以将 Claude Code 连接到 GPUStack，用于代码生成。本指南通过让 Claude Code 创建一个 Flappy Bird 游戏，介绍接入步骤并验证集成结果。
+Claude Code 是 Anthropic 提供的智能体编程工具。TokenFlash 上的模型部署兼容 Anthropic API，因此可以将 Claude Code 连接到 TokenFlash，用于代码生成。本指南通过让 Claude Code 创建一个 Flappy Bird 游戏，介绍接入步骤并验证集成结果。
 
 ## 前提条件 { #prerequisites }
 
 - 一张或多张 GPU，总显存至少 100 GB。
-- GPUStack 已安装并运行。
+- TokenFlash 已安装并运行。
 - 可以访问 Hugging Face 或 ModelScope，以下载模型文件。
 
 !!! note
@@ -18,7 +18,7 @@ Claude Code 是 Anthropic 提供的智能体编程工具。GPUStack 上的模型
 
 ## 部署模型 { #deploy-the-model }
 
-1. 在 GPUStack 界面中打开 **Model Catalog** 页面。
+1. 在 TokenFlash 界面中打开 **Model Catalog** 页面。
 2. 搜索 `Qwen3-Coder-Next`，使用默认配置部署。
 
    ![模型目录](../assets/integrations/claude-code/catalog.png)
@@ -45,12 +45,12 @@ Claude Code 是 Anthropic 提供的智能体编程工具。GPUStack 上的模型
 
 按照 [CC-Switch 文档](https://github.com/farion1231/cc-switch)完成安装。
 
-## 为 Claude Code 配置 GPUStack { #configure-claude-code-with-gpustack }
+## 为 Claude Code 配置 TokenFlash { #configure-claude-code-with-tokenflash }
 
 1. 打开 CC-Switch，添加自定义提供商，填写：
 
-   - **Provider Name**：`GPUStack`
-   - **API Endpoint**：GPUStack Server 的 URL
+   - **Provider Name**：`TokenFlash`
+   - **API Endpoint**：TokenFlash Server 的 URL
    - **API Key**：前面创建的 API 密钥
 
 2. 将所有模型配置为使用 `qwen3-coder-next`。
@@ -81,4 +81,4 @@ Claude Code 是 Anthropic 提供的智能体编程工具。GPUStack 上的模型
 
 ## 总结 { #conclusion }
 
-本指南介绍了将 Claude Code 接入 GPUStack，并使用它生成 Flappy Bird 游戏的完整流程。可以继续尝试更复杂的编程任务，并通过 GPUStack 提供模型推理服务。
+本指南介绍了将 Claude Code 接入 TokenFlash，并使用它生成 Flappy Bird 游戏的完整流程。可以继续尝试更复杂的编程任务，并通过 TokenFlash 提供模型推理服务。

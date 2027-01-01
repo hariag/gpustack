@@ -1,12 +1,12 @@
-from gpustack.utils.api_keys import get_masked_api_key_value
+from tokenflash.utils.api_keys import get_masked_api_key_value
 
 
 def test_get_masked_api_key_value_shows_access_key_prefix():
-    assert get_masked_api_key_value("abcd1234") == "gpustack_abcd***"
+    assert get_masked_api_key_value("abcd1234") == "tokenflash_abcd***"
 
 
 def test_get_masked_api_key_value_handles_short_access_key():
-    assert get_masked_api_key_value("abcd") == "gpustack_***"
+    assert get_masked_api_key_value("abcd") == "tokenflash_***"
 
 
 def test_get_masked_api_key_value_handles_custom_key():

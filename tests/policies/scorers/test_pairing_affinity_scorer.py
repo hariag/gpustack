@@ -3,13 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack import envs
-from gpustack.policies.base import ModelInstanceScheduleCandidate
-from gpustack.policies.scorers.pairing_affinity_scorer import (
+from tokenflash import envs
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.policies.scorers.pairing_affinity_scorer import (
     PairingAffinityScorer,
     PairingRetentionScorer,
 )
-from gpustack.schemas.models import ComputedResourceClaim, RoleNameEnum
+from tokenflash.schemas.models import ComputedResourceClaim, RoleNameEnum
 
 GROUP = "g-1"
 
@@ -102,7 +102,7 @@ async def test_one_more_sibling_outweighs_every_other_scale_up_scorer():
     part -- this one only pins that the scorer alone clears the two resource
     scorers summed here.
     """
-    import gpustack.envs as envs
+    import tokenflash.envs as envs
 
     members = [
         _member(1, RoleNameEnum.DECODE.value),

@@ -4,9 +4,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from gpustack.routes import probes
-from gpustack.routes.routes import api_router
-from gpustack.server import db
+from tokenflash.routes import probes
+from tokenflash.routes.routes import api_router
+from tokenflash.server import db
 
 
 def _client(router) -> TestClient:

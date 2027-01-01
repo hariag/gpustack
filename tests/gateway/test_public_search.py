@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.gateway import public_search
-from gpustack.gateway.mcp_transport import McpError
+from tokenflash.gateway import public_search
+from tokenflash.gateway.mcp_transport import McpError
 
 pytestmark = pytest.mark.asyncio
 

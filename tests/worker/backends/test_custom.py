@@ -5,12 +5,12 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import DisaggregationSpec, RoleSpec
-from gpustack.server.pd.mode_catalog import get_pd_mode, load_pd_modes
-from gpustack.utils.model_instance_workers import WORKLOAD_RESTART_COUNT_LABEL
-from gpustack.utils.pd_router_launch import resolve_router_launch
-from gpustack.worker.backends.custom import CustomServer
-from gpustack.worker.pd_router import PeerAddress, render_router
+from tokenflash.schemas.models import DisaggregationSpec, RoleSpec
+from tokenflash.server.pd.mode_catalog import get_pd_mode, load_pd_modes
+from tokenflash.utils.model_instance_workers import WORKLOAD_RESTART_COUNT_LABEL
+from tokenflash.utils.pd_router_launch import resolve_router_launch
+from tokenflash.worker.backends.custom import CustomServer
+from tokenflash.worker.pd_router import PeerAddress, render_router
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def create_custom_workload(monkeypatch):
         user_provided=False,
         command=None,
         arguments=None,
-        image="gpustack/runner:test",
+        image="tokenflash/runner:test",
         router_image=None,
         model_image=None,
         router_command=None,
@@ -95,7 +95,7 @@ def create_custom_workload(monkeypatch):
         backend._transform_workload_plan = lambda plan, **_: plan
         workloads = []
         monkeypatch.setattr(
-            "gpustack.worker.backends.custom.create_workload", workloads.append
+            "tokenflash.worker.backends.custom.create_workload", workloads.append
         )
         backend._create_workload(
             deployment_metadata=SimpleNamespace(name="test-router"),
@@ -130,7 +130,7 @@ def test_managed_router_wraps_the_original_command(create_custom_workload, comma
     assert execution.command_script is None
     router_command = execution.command or execution.args[:4]
     assert router_command[:2] == ["/bin/sh", "-c"]
-    assert router_command[3] == "gpustack-pd-router"
+    assert router_command[3] == "tokenflash-pd-router"
     actual_args = execution.args if command else execution.args[4:]
     assert actual_args == (command or []) + [
         "vllm-router",
@@ -163,11 +163,11 @@ def test_bound_router_wraps_only_the_bundled_engine_image(
         ({"mode": "vllm-nixl"}, False),
         ({"mode": "sglang-nixl"}, False),
         ({"role": "prefill"}, False),
-        ({"image": "gpustack/runner:cuda13.0-sglang0.5.21"}, True),
+        ({"image": "tokenflash/runner:cuda13.0-sglang0.5.21"}, True),
         ({"image": "mirror.example/team/sglang:custom"}, True),
         (
             {
-                "router_image": "gpustack/runner@sha256:" + "a" * 64,
+                "router_image": "tokenflash/runner@sha256:" + "a" * 64,
                 "frozen_image_source": "engine",
             },
             True,
@@ -209,7 +209,7 @@ def test_bound_router_wraps_only_the_bundled_engine_image(
 def test_managed_sglang_router_request_logging(
     create_custom_workload, options, json_logs
 ):
-    image = "gpustack/runner:cuda13.0-sglang0.5.22"
+    image = "tokenflash/runner:cuda13.0-sglang0.5.22"
     plan = render_router(
         get_pd_mode("sglang-mooncake"),
         {
@@ -251,8 +251,8 @@ def test_managed_sglang_router_request_logging(
     "image",
     [
         "mirror.example/team/runner:cuda13.0-vllm0.32.0",
-        "gpustack/runner:cuda13.0-vllm0.31.0",
-        "gpustack/runner:cuda13.0-vllm0.33.0",
+        "tokenflash/runner:cuda13.0-vllm0.31.0",
+        "tokenflash/runner:cuda13.0-vllm0.33.0",
         "mirror.example/team/vllm:custom",
     ],
 )
@@ -276,7 +276,7 @@ def test_managed_vllm_router_launches_native_tracing(
         local_trace_proxy=local_proxy,
         log_collection=log_collection,
         env={
-            "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment=qa,gpustack.model_id=1",
+            "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment=qa,tokenflash.model_id=1",
             "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
             "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": "grpc",
             "OTEL_EXPORTER_OTLP_TRACES_INSECURE": "false",
@@ -288,9 +288,9 @@ def test_managed_vllm_router_launches_native_tracing(
         "true" if local_proxy else "false"
     )
     assert env["OTEL_RESOURCE_ATTRIBUTES"] == (
-        "deployment.environment=qa,gpustack.engine_instance_id=7,"
-        "gpustack.engine_instance_name=test-router,"
-        "gpustack.model_id=42,gpustack.engine_role=router"
+        "deployment.environment=qa,tokenflash.engine_instance_id=7,"
+        "tokenflash.engine_instance_name=test-router,"
+        "tokenflash.model_id=42,tokenflash.engine_role=router"
     )
     execution = container.execution
     assert execution.args[:2] == ["/bin/sh", "-c"]
@@ -332,7 +332,7 @@ def test_managed_vllm_router_tracing_falls_back_on_missing_python_entrypoint(
 ):
     router_args = ["--vllm-pd-disaggregation", "--enable-igw"]
     container = create_custom_workload(
-        image="gpustack/runner:cuda13.0-vllm0.32.0",
+        image="tokenflash/runner:cuda13.0-vllm0.32.0",
         arguments=["vllm-router", *router_args],
         trace_endpoint="collector:4317",
         return_container=True,
@@ -385,7 +385,7 @@ def test_managed_vllm_router_tracing_falls_back_on_missing_python_entrypoint(
     "overrides",
     [
         {"trace_endpoint": None},
-        {"deployment_env": {"GPUSTACK_DISABLE_ENGINE_TRACING": "1"}},
+        {"deployment_env": {"TOKENFLASH_DISABLE_ENGINE_TRACING": "1"}},
         {"router_command": "vllm-router"},
         {"command": ["tini", "--"]},
         {"arguments": ["custom-launcher", "vllm-router"]},
@@ -405,7 +405,7 @@ def test_router_retains_existing_command_when_tracing_is_not_injected(
     create_custom_workload, overrides, local_proxy
 ):
     options = {
-        "image": "gpustack/runner:cuda13.0-vllm0.32.0",
+        "image": "tokenflash/runner:cuda13.0-vllm0.32.0",
         "trace_endpoint": "collector:4317",
         "local_trace_proxy": local_proxy,
         "arguments": ["vllm-router", "--enable-igw"],
@@ -431,8 +431,8 @@ def test_router_keeps_the_image_entrypoint(create_custom_workload):
 @pytest.mark.parametrize(
     "image",
     [
-        "quay.io/gpustack/runner:cuda12.9-vllm0.27.1",
-        "registry.example.com:5000/mirror/gpustack/runner@sha256:abcdef",
+        "quay.io/tokenflash/runner:cuda12.9-vllm0.27.1",
+        "registry.example.com:5000/mirror/tokenflash/runner@sha256:abcdef",
     ],
 )
 def test_runner_mirrors_receive_the_router_wrapper(create_custom_workload, image):
@@ -445,8 +445,8 @@ def test_runner_mirrors_receive_the_router_wrapper(create_custom_workload, image
     "image",
     [
         "custom/router:latest",
-        "ghcr.io/gpustack/vllm-router:0.1.15",
-        "gpustack/gpustack:v2.3.0",
+        "ghcr.io/tokenflash/vllm-router:0.1.15",
+        "tokenflash/tokenflash:v2.3.0",
         "registry.example.com:5000/team/renamed-router:latest",
     ],
 )
@@ -541,7 +541,7 @@ def _run_router(execution, soft, hard):
     "router_image",
     [
         "custom/router:distroless",
-        "registry.example.com:5000/mirror/gpustack/runner@sha256:abcdef",
+        "registry.example.com:5000/mirror/tokenflash/runner@sha256:abcdef",
     ],
 )
 def test_image_override_runs_directly_without_a_shell(
@@ -746,7 +746,7 @@ def test_independent_router_startup_ignores_the_parent_image(
     )
     assert changed.command == baseline.command
     assert changed.args == baseline.args
-    assert "gpustack-pd-router" in (changed.command or changed.args)
+    assert "tokenflash-pd-router" in (changed.command or changed.args)
 
 
 def test_role_router_argv_uses_the_source_template_for_command_ownership():
@@ -850,7 +850,7 @@ def _custom_env_server(
 
 def test_custom_configured_env_ascend_single_node_sets_defaults(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = _custom_env_server(
         gpu_devices=[_ascend_device()],
@@ -872,7 +872,7 @@ def test_custom_configured_env_ascend_single_node_sets_defaults(monkeypatch):
 
 def test_custom_configured_env_ascend_310p_omits_910_only_defaults(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = _custom_env_server(
         gpu_devices=[_ascend_device(arch_family="Ascend310P1")],
@@ -894,7 +894,7 @@ def test_custom_configured_env_ascend_310p_omits_910_only_defaults(monkeypatch):
 
 def test_custom_configured_env_preserves_ascend_user_overrides(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = _custom_env_server(
         gpu_devices=[_ascend_device()],
@@ -921,7 +921,7 @@ def test_custom_configured_env_distributed_ascend_derives_per_worker_env(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     worker1 = _custom_env_server(
         gpu_devices=[_ascend_device()],
@@ -958,7 +958,7 @@ def test_custom_configured_env_distributed_ascend_respects_user_overrides(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     suppressed = _custom_env_server(
         gpu_devices=[_ascend_device()],
@@ -990,7 +990,7 @@ def test_custom_configured_env_distributed_non_ascend_sets_nccl_and_gloo(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = _custom_env_server(
         gpu_devices=[_nvidia_device()],
@@ -1035,7 +1035,7 @@ def test_custom_configured_env_single_node_non_ascend_or_cpu_sets_no_defaults(
     monkeypatch, gpu_devices, gpu_indexes
 ):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = _custom_env_server(
         gpu_devices=gpu_devices,
@@ -1051,7 +1051,7 @@ def test_custom_configured_env_distributed_skips_missing_ifname(
     monkeypatch, missing_ifname
 ):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     ascend_server = _custom_env_server(
         gpu_devices=[_ascend_device()],

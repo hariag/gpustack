@@ -18,15 +18,15 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.routes import gpu_instance_persistent_volumes as pv_routes
-from gpustack.schemas.gpu_instances import GPUInstance
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.routes import gpu_instance_persistent_volumes as pv_routes
+from tokenflash.schemas.gpu_instances import GPUInstance
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumePublic,
     GPUInstancePersistentVolumeSpec,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.bus import Event, EventType
 
 CTX = SimpleNamespace(
     user=SimpleNamespace(kind=PrincipalType.SYSTEM, id=1),

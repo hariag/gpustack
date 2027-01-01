@@ -4,12 +4,12 @@ hide:
   - toc
 ---
 
-# gpustack download-tools { #gpustack-download-tools }
+# tokenflash download-tools { #tokenflash-download-tools }
 
 下载依赖工具，包括 gguf-parser 和 fastfetch。
 
 ```bash
-gpustack download-tools [OPTIONS]
+tokenflash download-tools [OPTIONS]
 ```
 
 ## 配置 { #configurations }

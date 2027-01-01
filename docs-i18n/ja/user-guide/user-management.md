@@ -1,6 +1,6 @@
 # ユーザー管理 { #user-management }
 
-GPUStack には `Admin` と `User` の 2 つのユーザーロールがあります。
+TokenFlash には `Admin` と `User` の 2 つのユーザーロールがあります。
 
 管理者は、クラスター、リソース、モデル、ユーザー、システム設定を管理できます。
 
@@ -8,13 +8,13 @@ GPUStack には `Admin` と `User` の 2 つのユーザーロールがありま
 
 ## 既定の管理者 { #default-admin }
 
-GPUStack は初回起動時に、既定の管理者ユーザーを作成します。
+TokenFlash は初回起動時に、既定の管理者ユーザーを作成します。
 
 初期パスワードは `<data-dir>/initial_admin_password` に保存されます。
 
-既定の構成では、このファイルは Server コンテナ内の `/var/lib/gpustack/initial_admin_password` にあります。
+既定の構成では、このファイルは Server コンテナ内の `/var/lib/tokenflash/initial_admin_password` にあります。
 
-`GPUStack` の起動時に `--bootstrap-password` フラグを使用すると、既定の管理者のパスワードを指定できます。
+`TokenFlash` の起動時に `--bootstrap-password` フラグを使用すると、既定の管理者のパスワードを指定できます。
 
 ## パスワードの要件 { #password-requirements }
 

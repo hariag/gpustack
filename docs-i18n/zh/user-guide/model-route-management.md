@@ -4,7 +4,7 @@ translation_status: translated
 
 # 模型路由管理 { #model-route-management }
 
-GPUStack 提供模型路由管理能力。通过模型路由，可以实现模型别名、流量分配、容灾，以及公共模型和私有模型的统一入口。
+TokenFlash 提供模型路由管理能力。通过模型路由，可以实现模型别名、流量分配、容灾，以及公共模型和私有模型的统一入口。
 
 ## 创建路由 { #create-route }
 
@@ -24,11 +24,11 @@ GPUStack 提供模型路由管理能力。通过模型路由，可以实现模�
 
 ## 负载均衡 { #load-balancing }
 
-模型路由包含多个目标时，GPUStack 网关侧的 LB 插件会决定每个请求由哪个目标处理。路由行为由路由配置推导：目标权重与已启用的策略插件（Session Affinity、Least Inflight Request、Decision Service Routing）共同决定路由上显示的 `Route By` 模式。
+模型路由包含多个目标时，TokenFlash 网关侧的 LB 插件会决定每个请求由哪个目标处理。路由行为由路由配置推导：目标权重与已启用的策略插件（Session Affinity、Least Inflight Request、Decision Service Routing）共同决定路由上显示的 `Route By` 模式。
 
 ### Route By { #route-by }
 
-路由列表中的 `Route By` 列显示请求在路由目标间的分配方式。它由 GPUStack 在每次路由变更时，根据配置中的目标权重和已启用策略插件计算得出，绝不是客户端输入。
+路由列表中的 `Route By` 列显示请求在路由目标间的分配方式。它由 TokenFlash 在每次路由变更时，根据配置中的目标权重和已启用策略插件计算得出，绝不是客户端输入。
 
 | Route By | 配置形式 | 路由行为 |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ GPUStack 提供模型路由管理能力。通过模型路由，可以实现模�
 - `match`——各条件按 AND 组合；第一个所有条件都满足的分组胜出，只有列出其名字的目标保留为候选。条件包括：
     - `headers[]`——请求头 `name`，带 `exact` 或 `prefix` 二者之一。
     - `context_length`——请求体长度（字节）位于 `min` / `max` 之内。无法测量的边界永不匹配，请求因此留在完整候选池。
-    - `context_tokens`——请求的**估算** prompt token 数位于 `min` / `max` 之内：由网关的代理路由器对请求文本做真实分词统计，而不是按字节折算。路由器未测量的请求两个边界都不匹配。与 `context_length` 互斥（插件只按字节求值并丢弃 token 边界）；需要支持该条件的 LB 插件版本以及 `gpustack-generic-proxy-router` 1.3.0 及以上。路由器默认即测量，无需额外开启任何网关配置。
+    - `context_tokens`——请求的**估算** prompt token 数位于 `min` / `max` 之内：由网关的代理路由器对请求文本做真实分词统计，而不是按字节折算。路由器未测量的请求两个边界都不匹配。与 `context_length` 互斥（插件只按字节求值并丢弃 token 边界）；需要支持该条件的 LB 插件版本以及 `tokenflash-generic-proxy-router` 1.3.0 及以上。路由器默认即测量，无需额外开启任何网关配置。
     - `has_image`——`true` / `false`：请求是否携带图片内容部分。`false` 是一个真实的条件（“该池不支持视觉”），不是“未设置”。与 `context_tokens` 要求相同的插件版本。
     - 空的 `match` 是兜底：所有请求都收窄到该分组的成员。
 
@@ -99,7 +99,7 @@ GPUStack 提供模型路由管理能力。通过模型路由，可以实现模�
 
 它们统计的是重选次数而不是重试次数：同一个 cluster 永远不会被派发两次，因此三个 cluster 的池无论预算多大都最多尝试三次。显式的 `max_reselections: 0` 即使在没有 fallback 层的路由上也会关闭主层重选——首次失败直接到达客户端（或 fallback 层）。两层预算独立计算——主层预算是否用尽不影响能否到达 fallback 目标。两层都耗尽时，LB 插件当场返回 `no_candidate` 503，不再产生重定向。
 
-什么算可重试取决于池：没有 fallback 层的路由只在 `503` 上重新进入——即请求从未到达引擎时 Envoy 产生的状态码（找不到 cluster、连接失败、没有健康上游）。其他任何错误——超长 prompt 的 `400`、引擎的 `500`、提供方的 `401` 或 `429`——都在首次尝试后原样到达客户端。由于该匹配器无法区分上游返回的 `503` 与合成的 `503`，默认耗尽池只对全部为 GPUStack 管理实例的池启用：在那里 `503` 意味着引擎不可用，切到健康副本正是正确答案。提供方候选的 `503` 是真实的卸流应答，往往还带有应当遵守的 `Retry-After` 提示，因此包含提供方的池保持显式启用：手动设置 `max_reselections` 才会对它执行耗尽重选。有 fallback 层的路由按配置的 `fallback_status_codes` 进入该层——从 UI 设置 fallback 时为 4xx 和 5xx 两类——因为进入该层正是对这些失败的回应。单 cluster 路由无论预算多大都不会安装重定向策略：请求无处可移。
+什么算可重试取决于池：没有 fallback 层的路由只在 `503` 上重新进入——即请求从未到达引擎时 Envoy 产生的状态码（找不到 cluster、连接失败、没有健康上游）。其他任何错误——超长 prompt 的 `400`、引擎的 `500`、提供方的 `401` 或 `429`——都在首次尝试后原样到达客户端。由于该匹配器无法区分上游返回的 `503` 与合成的 `503`，默认耗尽池只对全部为 TokenFlash 管理实例的池启用：在那里 `503` 意味着引擎不可用，切到健康副本正是正确答案。提供方候选的 `503` 是真实的卸流应答，往往还带有应当遵守的 `Retry-After` 提示，因此包含提供方的池保持显式启用：手动设置 `max_reselections` 才会对它执行耗尽重选。有 fallback 层的路由按配置的 `fallback_status_codes` 进入该层——从 UI 设置 fallback 时为 4xx 和 5xx 两类——因为进入该层正是对这些失败的回应。单 cluster 路由无论预算多大都不会安装重定向策略：请求无处可移。
 
 fallback 目标（`fallback_status_codes`）构成路由 LB 候选池的 fallback 层：它们不参与正常流量分配，只在主层以配置的状态码应答、或主层耗尽或其预算用尽后才会被进入。
 ## 授权路由访问 { #authorize-route-access }

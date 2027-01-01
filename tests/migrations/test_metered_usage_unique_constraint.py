@@ -12,7 +12,7 @@ from alembic.operations import Operations
 
 MIGRATION = (
     Path(__file__).resolve().parents[2]
-    / 'gpustack/migrations/versions'
+    / 'tokenflash/migrations/versions'
     / '2026_07_15_1600-367a3982fcde_v2_3_0_database_changes.py'
 )
 spec = importlib.util.spec_from_file_location('v2_3_0_database_changes', MIGRATION)

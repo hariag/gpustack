@@ -6,7 +6,7 @@ import pytest
 import uuid
 from unittest.mock import MagicMock
 
-from gpustack.websocket_proxy.authenticator import (
+from tokenflash.websocket_proxy.authenticator import (
     Authenticator,
     HMACAuthenticator,
     NoOpAuthenticator,

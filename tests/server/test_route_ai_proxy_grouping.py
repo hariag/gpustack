@@ -3,18 +3,22 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
-from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget, TargetStateEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+from tokenflash.schemas.model_routes import (
+    ModelRoute,
+    ModelRouteTarget,
+    TargetStateEnum,
+)
+from tokenflash.schemas.models import (
     LoraListEntry,
     ModelInstanceStateEnum,
     RoleNameEnum,
     RoleSpec,
 )
-from gpustack.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import (
+from tokenflash.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import (
     WorkerController,
     calculate_model_ai_proxy_services,
     calculate_destinations,
@@ -102,23 +106,23 @@ async def _run_sync(monkeypatch, model, targets, destinations_by_override=None):
 
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=targets),
         ),
         patch(
-            "gpustack.server.controllers.calculate_model_ai_proxy_services",
+            "tokenflash.server.controllers.calculate_model_ai_proxy_services",
             fake_services,
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.mcp_handler.ensure_wasm_plugin",
+            "tokenflash.server.controllers.mcp_handler.ensure_wasm_plugin",
             side_effect=fake_ensure,
         ),
     ):
@@ -144,11 +148,11 @@ async def test_lora_names_never_enter_the_rule(monkeypatch):
     captured = await _run_sync(monkeypatch, model, targets)
 
     (rule,) = captured["kwargs"]["expected_match_rules"]
-    assert rule.config["activeProviderId"] == "gpustack-model-5"
+    assert rule.config["activeProviderId"] == "tokenflash-model-5"
     assert set(rule.service) == {"model-5-1.static"}
     # legacy per-route ids never ride this write — the startup cleanup
     # pass owns their retirement
-    assert captured["kwargs"]["owned_provider_ids"] == {"gpustack-model-5"}
+    assert captured["kwargs"]["owned_provider_ids"] == {"tokenflash-model-5"}
     (provider,) = captured["kwargs"]["expected_providers"]
     assert provider["apiTokens"] == ["cluster-token"]
 
@@ -226,7 +230,7 @@ async def test_deleted_reference_strips_the_rule(monkeypatch):
 
     assert captured["kwargs"]["expected_match_rules"] == []
     assert captured["kwargs"]["expected_providers"] == []
-    assert captured["kwargs"]["owned_provider_ids"] == {"gpustack-model-5"}
+    assert captured["kwargs"]["owned_provider_ids"] == {"tokenflash-model-5"}
 
 
 @pytest.mark.asyncio
@@ -247,31 +251,31 @@ async def test_starting_instance_is_scheduled_before_the_target_is_active():
 
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=[unavailable]),
         ),
         patch(
-            "gpustack.server.controllers.get_cluster_registry",
+            "tokenflash.server.controllers.get_cluster_registry",
             AsyncMock(return_value=None),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[starting]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.mcp_handler.ensure_wasm_plugin",
+            "tokenflash.server.controllers.mcp_handler.ensure_wasm_plugin",
             side_effect=fake_ensure,
         ),
     ):
@@ -285,7 +289,7 @@ async def test_starting_instance_is_scheduled_before_the_target_is_active():
 
     (rule,) = captured["kwargs"]["expected_match_rules"]
     assert rule.service == ["model-5-1.static"]
-    assert rule.config["activeProviderId"] == "gpustack-model-5"
+    assert rule.config["activeProviderId"] == "tokenflash-model-5"
     (provider,) = captured["kwargs"]["expected_providers"]
     assert provider["apiTokens"] == ["cluster-token"]
 
@@ -296,7 +300,7 @@ async def test_starting_managed_instance_gets_prospective_ai_proxy_services():
     path cannot name its services; ai-proxy must derive them from the
     workload manifest or the ingress can expose them before the rule exists.
     The ingress still waits for RUNNING."""
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
     from tests.utils.model import new_model_instance_workload
 
     model = _model()
@@ -338,15 +342,15 @@ async def test_starting_managed_instance_gets_prospective_ai_proxy_services():
 
     with (
         patch(
-            "gpustack.server.controllers.get_cluster_registry",
+            "tokenflash.server.controllers.get_cluster_registry",
             AsyncMock(return_value=None),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[starting]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(return_value=[worker]),
         ),
     ):
@@ -360,8 +364,8 @@ async def test_starting_managed_instance_gets_prospective_ai_proxy_services():
 def test_prospective_service_names_match_running_endpoints():
     """The prospective derivation must name exactly the services a RUNNING
     generation publishes, so the pre-written rule is the one routing uses."""
-    from gpustack.gateway.utils import prospective_model_instance_service_names
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.gateway.utils import prospective_model_instance_service_names
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
     from tests.routes.test_worker_proxy import (
         hybrid_instance,
         rank_instance,
@@ -422,10 +426,10 @@ async def test_notify_model_ai_proxy_change_publishes_model_events(monkeypatch):
 
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             new=fake_one_by_id,
         ),
-        patch("gpustack.server.controllers.event_bus.publish", publish),
+        patch("tokenflash.server.controllers.event_bus.publish", publish),
     ):
         await notify_model_ai_proxy_change(session=None, model_ids={MODEL_ID, 404})
 
@@ -446,23 +450,23 @@ async def test_all_zero_weight_targets_still_yield_destinations():
 
     with (
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=[_target(1, weight=0), _target(2, weight=0)]),
         ),
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[_running_instance(1), _running_instance(2)]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -501,23 +505,23 @@ async def test_fallback_target_stays_out_of_main_destinations():
 
     with (
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=[main_target, fallback_target]),
         ),
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(side_effect=model_by_id),
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(side_effect=instances_by_model),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -558,14 +562,14 @@ async def test_native_anthropic_api_edit_reaches_the_route(
     publish = AsyncMock()
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=hydrated),
         ),
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_fields",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_fields",
             AsyncMock(return_value=[_target(1)]),
         ),
-        patch("gpustack.server.controllers.event_bus.publish", publish),
+        patch("tokenflash.server.controllers.event_bus.publish", publish),
     ):
         await notify_model_route_target(
             session=None,
@@ -618,26 +622,26 @@ async def test_worker_recovery_fanout_wakes_models_and_rebuilds_tunnel_routes(fi
     publish = AsyncMock()
     with (
         patch(
-            "gpustack.server.controllers.async_session",
+            "tokenflash.server.controllers.async_session",
             return_value=_NullSession(),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_fields",
+            "tokenflash.server.controllers.ModelInstance.all_by_fields",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            'gpustack.server.controllers.Model.all_by_fields',
+            'tokenflash.server.controllers.Model.all_by_fields',
             AsyncMock(return_value=[_model()]),
         ),
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=_model()),
         ),
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_fields",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_fields",
             AsyncMock(return_value=[_target(1)]),
         ),
-        patch("gpustack.server.controllers.event_bus.publish", publish),
+        patch("tokenflash.server.controllers.event_bus.publish", publish),
     ):
         controller = WorkerController.__new__(WorkerController)
         await controller._notify_relatives(
@@ -694,23 +698,23 @@ async def test_pd_group_weights_only_the_router():
 
     with (
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=[_target(1)]),
         ),
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[prefill, decode, router]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -745,23 +749,23 @@ async def test_group_without_a_running_router_weights_nothing():
 
     with (
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=[_target(1)]),
         ),
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[prefill, decode]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -778,7 +782,7 @@ async def test_legacy_registry_failure_does_not_block_existing_target_notificati
     monkeypatch,
 ):
     from unittest.mock import MagicMock
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     order = []
     monkeypatch.setattr(
@@ -844,8 +848,8 @@ async def test_missing_cluster_token_warns_without_exposing_credentials(
 ):
     from types import SimpleNamespace
     from unittest.mock import MagicMock
-    from gpustack.server.controllers import cluster_registration_tokens
-    from gpustack.schemas.clusters import Cluster
+    from tokenflash.server.controllers import cluster_registration_tokens
+    from tokenflash.schemas.clusters import Cluster
 
     monkeypatch.setattr(
         Cluster,
@@ -885,31 +889,31 @@ async def test_sync_model_ai_proxy_retains_rule_during_worker_to_tunnel_switch()
 
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=[_target(1)]),
         ),
         patch(
-            "gpustack.server.controllers.get_cluster_registry",
+            "tokenflash.server.controllers.get_cluster_registry",
             AsyncMock(return_value=None),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(return_value=[worker]),
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.mcp_handler.ensure_wasm_plugin",
+            "tokenflash.server.controllers.mcp_handler.ensure_wasm_plugin",
             side_effect=fake_ensure,
         ),
     ):
@@ -928,7 +932,7 @@ async def test_sync_model_ai_proxy_retains_rule_during_worker_to_tunnel_switch()
 async def test_pending_tunnel_ai_proxy_skips_maintenance_and_stopped_instances():
     """Maintenance-drained workers and non-running instances must not keep an
     ai-proxy rule alive while waiting for a tunnel address."""
-    from gpustack.schemas.workers import Maintenance
+    from tokenflash.schemas.workers import Maintenance
 
     model = _model()
     running = _running_instance(1)
@@ -964,15 +968,15 @@ async def test_pending_tunnel_ai_proxy_skips_maintenance_and_stopped_instances()
 
     with (
         patch(
-            "gpustack.server.controllers.get_cluster_registry",
+            "tokenflash.server.controllers.get_cluster_registry",
             AsyncMock(return_value=None),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[running, starting]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(return_value=[maint_worker, starting_worker]),
         ),
     ):
@@ -983,7 +987,7 @@ def test_pending_tunnel_service_names_preserves_multi_workload_endpoints():
     """When one endpoint of a multi-workload instance is on a pending TUNNEL
     worker, ai-proxy keeps both that endpoint's static service and sibling
     ready endpoints."""
-    from gpustack.gateway.utils import pending_tunnel_service_names
+    from tokenflash.gateway.utils import pending_tunnel_service_names
     from tests.routes.test_worker_proxy import hybrid_instance, rank_instance
 
     instance = hybrid_instance.__wrapped__(rank_instance.__wrapped__())
@@ -1028,8 +1032,8 @@ async def test_a_versioned_pd_target_is_read_from_the_frozen_plan(monkeypatch):
     the live definitions -- a default changed after the commit (SGLang's
     direction among them) must not move the translation out from under the
     running engines."""
-    from gpustack.schemas.models import RequestPriorityModeEnum
-    from gpustack.server import controllers
+    from tokenflash.schemas.models import RequestPriorityModeEnum
+    from tokenflash.server import controllers
 
     model = _model()
     model.request_priority_mode = RequestPriorityModeEnum.AUTO
@@ -1062,39 +1066,39 @@ async def test_a_versioned_pd_target_is_read_from_the_frozen_plan(monkeypatch):
 
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=[_target(1)]),
         ),
         patch(
-            "gpustack.server.controllers.calculate_model_ai_proxy_services",
+            "tokenflash.server.controllers.calculate_model_ai_proxy_services",
             AsyncMock(return_value={"model-5-1.static"}),
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[_running_instance(1)]),
         ),
         patch(
-            "gpustack.server.controllers.execution_revision_id",
+            "tokenflash.server.controllers.execution_revision_id",
             return_value=42,
         ),
         patch(
-            "gpustack.server.controllers.load_pd_execution_model",
+            "tokenflash.server.controllers.load_pd_execution_model",
             AsyncMock(side_effect=fake_execution),
         ),
         patch(
-            "gpustack.server.controllers.load_model_backend_families",
+            "tokenflash.server.controllers.load_model_backend_families",
             AsyncMock(side_effect=fake_families),
         ),
         patch(
-            "gpustack.server.controllers.load_model_backend_seeds",
+            "tokenflash.server.controllers.load_model_backend_seeds",
             AsyncMock(side_effect=seeds_never_loaded),
         ),
         patch.object(
@@ -1120,9 +1124,9 @@ async def test_a_versioned_pd_target_is_read_from_the_frozen_plan(monkeypatch):
 async def test_a_plain_priority_target_still_reads_the_live_seed(monkeypatch):
     """The frozen-plan read is a PD-deployment concern only: a deployment with
     no bound execution keeps composing its seed from the live definitions."""
-    from gpustack.schemas.models import RequestPriorityModeEnum
-    from gpustack.utils.command import BackendSeed
-    from gpustack.server import controllers
+    from tokenflash.schemas.models import RequestPriorityModeEnum
+    from tokenflash.utils.command import BackendSeed
+    from tokenflash.server import controllers
 
     model = _model()
     model.request_priority_mode = RequestPriorityModeEnum.AUTO
@@ -1140,27 +1144,27 @@ async def test_a_plain_priority_target_still_reads_the_live_seed(monkeypatch):
 
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_field",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_field",
             AsyncMock(return_value=[_target(1)]),
         ),
         patch(
-            "gpustack.server.controllers.calculate_model_ai_proxy_services",
+            "tokenflash.server.controllers.calculate_model_ai_proxy_services",
             AsyncMock(return_value={"model-5-1.static"}),
         ),
         patch(
-            "gpustack.server.controllers.Cluster.one_by_id",
+            "tokenflash.server.controllers.Cluster.one_by_id",
             AsyncMock(return_value=_cluster()),
         ),
         patch(
-            "gpustack.server.controllers.load_model_backend_families",
+            "tokenflash.server.controllers.load_model_backend_families",
             AsyncMock(return_value={}),
         ),
         patch(
-            "gpustack.server.controllers.load_model_backend_seeds",
+            "tokenflash.server.controllers.load_model_backend_seeds",
             AsyncMock(return_value=seeds),
         ),
         patch.object(

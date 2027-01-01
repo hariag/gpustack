@@ -3,17 +3,17 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
-from gpustack.schemas.benchmark import BenchmarkStateEnum
+from tokenflash.schemas.benchmark import BenchmarkStateEnum
 
-from gpustack.schemas.cache_services import CacheServiceInstance
-from gpustack.schemas.models import (
+from tokenflash.schemas.cache_services import CacheServiceInstance
+from tokenflash.schemas.models import (
     DistributedServers,
     ModelInstanceSubordinateWorker,
     ModelInstanceWorkload,
 )
 from tests.utils.model import new_model_instance, new_model_instance_workload
-from gpustack.worker.workload_cleaner import WorkloadCleaner
-from gpustack_runtime.deployer import WorkloadStatusStateEnum
+from tokenflash.worker.workload_cleaner import WorkloadCleaner
+from tokenflash_runtime.deployer import WorkloadStatusStateEnum
 
 
 def _build_cleaner(worker_id: int = 1):
@@ -54,9 +54,9 @@ def test_cleanup_preserves_existing_follower_at_name_length_limit(index):
     )
     with (
         patch(
-            "gpustack.worker.workload_cleaner.list_workloads", return_value=[workload]
+            "tokenflash.worker.workload_cleaner.list_workloads", return_value=[workload]
         ),
-        patch("gpustack.worker.workload_cleaner.delete_workload") as delete,
+        patch("tokenflash.worker.workload_cleaner.delete_workload") as delete,
     ):
         cleaner.cleanup_orphan_workloads()
     delete.assert_not_called()
@@ -81,9 +81,9 @@ def test_cleanup_preserves_every_registered_local_managed_workload(worker_id):
     workload = SimpleNamespace(name=name, labels={}, created_at="2020-01-01T00:00:00Z")
     with (
         patch(
-            "gpustack.worker.workload_cleaner.list_workloads", return_value=[workload]
+            "tokenflash.worker.workload_cleaner.list_workloads", return_value=[workload]
         ),
-        patch("gpustack.worker.workload_cleaner.delete_workload") as delete,
+        patch("tokenflash.worker.workload_cleaner.delete_workload") as delete,
     ):
         cleaner.cleanup_orphan_workloads()
     delete.assert_not_called()
@@ -108,9 +108,9 @@ def test_reconnected_worker_removes_retired_tasks_and_preserves_replacements(wor
     ]
     with (
         patch(
-            'gpustack.worker.workload_cleaner.list_workloads', return_value=workloads
+            'tokenflash.worker.workload_cleaner.list_workloads', return_value=workloads
         ),
-        patch('gpustack.worker.workload_cleaner.delete_workload') as delete,
+        patch('tokenflash.worker.workload_cleaner.delete_workload') as delete,
     ):
         cleaner.cleanup_orphan_workloads()
     delete.assert_called_once_with(retired_name)
@@ -129,9 +129,9 @@ def test_empty_managed_manifest_does_not_protect_a_legacy_workload_name():
     )
     with (
         patch(
-            "gpustack.worker.workload_cleaner.list_workloads", return_value=[workload]
+            "tokenflash.worker.workload_cleaner.list_workloads", return_value=[workload]
         ),
-        patch("gpustack.worker.workload_cleaner.delete_workload") as delete,
+        patch("tokenflash.worker.workload_cleaner.delete_workload") as delete,
     ):
         cleaner.cleanup_orphan_workloads()
     delete.assert_called_once_with("model")
@@ -154,10 +154,10 @@ def test_cleanup_keeps_workloads_of_this_workers_instances():
     ]
     with (
         patch(
-            "gpustack.worker.workload_cleaner.list_workloads",
+            "tokenflash.worker.workload_cleaner.list_workloads",
             return_value=workloads,
         ),
-        patch("gpustack.worker.workload_cleaner.delete_workload") as delete,
+        patch("tokenflash.worker.workload_cleaner.delete_workload") as delete,
     ):
         cleaner.cleanup_orphan_workloads()
 
@@ -176,14 +176,14 @@ def test_cleanup_spares_recent_cache_service_workloads():
     workload = _cache_workload("cache-svc-5-i99")
     with (
         patch(
-            "gpustack.worker.workload_cleaner.list_workloads",
+            "tokenflash.worker.workload_cleaner.list_workloads",
             return_value=[workload],
         ),
         patch(
-            "gpustack.worker.workload_cleaner.network.is_offline",
+            "tokenflash.worker.workload_cleaner.network.is_offline",
             return_value=(False, None),
         ),
-        patch("gpustack.worker.workload_cleaner.delete_workload") as delete,
+        patch("tokenflash.worker.workload_cleaner.delete_workload") as delete,
     ):
         cleaner.cleanup_orphan_workloads()
 
@@ -209,9 +209,9 @@ def test_cleanup_only_lists_resources_for_local_workload_types(kinds):
         workloads.append(workload)
     with (
         patch(
-            "gpustack.worker.workload_cleaner.list_workloads", return_value=workloads
+            "tokenflash.worker.workload_cleaner.list_workloads", return_value=workloads
         ),
-        patch("gpustack.worker.workload_cleaner.delete_workload") as delete,
+        patch("tokenflash.worker.workload_cleaner.delete_workload") as delete,
     ):
         cleaner.cleanup_orphan_workloads()
 
@@ -251,9 +251,9 @@ def test_cleanup_preserves_live_benchmarks_and_failed_reads(fail_read):
         )
     with (
         patch(
-            "gpustack.worker.workload_cleaner.list_workloads", return_value=[workload]
+            "tokenflash.worker.workload_cleaner.list_workloads", return_value=[workload]
         ),
-        patch("gpustack.worker.workload_cleaner.delete_workload") as delete,
+        patch("tokenflash.worker.workload_cleaner.delete_workload") as delete,
     ):
         cleaner.cleanup_orphan_workloads()
     delete.assert_not_called()

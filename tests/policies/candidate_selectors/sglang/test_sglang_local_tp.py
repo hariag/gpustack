@@ -6,13 +6,13 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import evaluator, scheduler
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.models import BackendEnum, GPUSelector, Model
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.utils.command import find_last_int_parameter
-from gpustack.utils.model_instance_workers import SGLANG_MULTI_NODE_DP_ERROR
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import evaluator, scheduler
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.models import BackendEnum, GPUSelector, Model
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.utils.command import find_last_int_parameter
+from tokenflash.utils.model_instance_workers import SGLANG_MULTI_NODE_DP_ERROR
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_4_4080_16gx4,
     linux_nvidia_5_a100_80gx2,
@@ -37,15 +37,15 @@ def catalog(monkeypatch):
     lookup = AsyncMock(return_value=[definition])
     monkeypatch.setattr(InferenceBackend, "cached_all", lookup)
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.base_candidate_selector."
+        "tokenflash.policies.candidate_selectors.base_candidate_selector."
         "get_pretrained_config_with_workers",
         AsyncMock(return_value=SimpleNamespace(num_attention_heads=8)),
     )
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.CacheServiceInstance.all_by_fields",
+        "tokenflash.scheduler.port_budget.CacheServiceInstance.all_by_fields",
         AsyncMock(return_value=[]),
     )
-    monkeypatch.setattr("gpustack.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
+    monkeypatch.setattr("tokenflash.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
     return lookup
 
 
@@ -88,7 +88,7 @@ async def _select(
         for worker in workers
     }
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.worker_port_snapshots",
+        "tokenflash.scheduler.port_budget.worker_port_snapshots",
         AsyncMock(return_value=snapshots),
     )
     if manual:
@@ -108,7 +108,7 @@ async def _select(
         backend=BackendEnum.SGLANG,
         distributed_inference_across_workers=distributed,
         env={
-            "GPUSTACK_MODEL_VRAM_CLAIM": str(gib << 30),
+            "TOKENFLASH_MODEL_VRAM_CLAIM": str(gib << 30),
             "gpu_count": "7",
             "PP": "3",
             "LOCAL_TP": "{{gpu_count}}",
@@ -140,8 +140,8 @@ async def _select(
 @pytest.mark.parametrize(
     "image,overrides,managed",
     [
-        ("gpustack/runner:cuda13.0-sglang1.0.0", [], True),
-        ("gpustack/runner:cuda13.0-sglang1.0.0", ["--dp=1"], False),
+        ("tokenflash/runner:cuda13.0-sglang1.0.0", [], True),
+        ("tokenflash/runner:cuda13.0-sglang1.0.0", ["--dp=1"], False),
         ("vendor/sglang:unknown", [], False),
     ],
 )
@@ -254,7 +254,7 @@ async def test_sglang_graph_budget_respects_explicit_fraction(
 async def test_sglang_graph_budget_keeps_larger_gpus(
     config, catalog, sizes, small_index, selection, expected
 ):
-    from gpustack.policies.candidate_selectors import SGLangResourceFitSelector
+    from tokenflash.policies.candidate_selectors import SGLangResourceFitSelector
     from tests.policies.candidate_selectors.sglang.test_sglang_free_vram_budget import (
         _gpu_ids,
         _placement,
@@ -285,7 +285,7 @@ async def test_sglang_graph_budget_keeps_larger_gpus(
             if selection != "auto"
             else None
         ),
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(2 << 30)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 << 30)},
     )
     selector = SGLangResourceFitSelector(
         config, model, [], resource_view=ResourceView([])
@@ -332,8 +332,8 @@ async def test_sglang_memory_budget_for_legacy_command(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("bound", [False, True])
 async def test_sglang_pd_role_budget(config, monkeypatch, catalog, bound):
-    from gpustack.scheduler.group_capacity import GroupCapacity
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.scheduler.group_capacity import GroupCapacity
+    from tokenflash.schemas.models import RoleSpec
 
     worker = linux_nvidia_4_4080_16gx4()
     for gpu in worker.status.gpu_devices:
@@ -349,7 +349,7 @@ async def test_sglang_pd_role_budget(config, monkeypatch, catalog, bound):
         categories=["llm"],
         backend=BackendEnum.SGLANG,
         backend_version="1.0.0",
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(2 << 30)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 << 30)},
         backend_parameters=["--tp=4", "--attn-dp-size=4"],
         roles=[RoleSpec(name="prefill"), RoleSpec(name="decode")],
     )
@@ -658,8 +658,8 @@ async def test_legacy_command_dp_is_the_attention_width(
 async def test_bound_attention_uses_role_command_and_entrypoint(
     config, catalog, command, parameters, reason
 ):
-    from gpustack.schemas.models import RoleEffectiveModel
-    from gpustack.validation.scheduler import EngineCompatibilityError
+    from tokenflash.schemas.models import RoleEffectiveModel
+    from tokenflash.validation.scheduler import EngineCompatibilityError
 
     prefill = RoleEffectiveModel(
         name="bound",
@@ -978,7 +978,7 @@ async def test_manual_width_defers_local_tp_dp_refusal_to_selection(catalog):
     )
     assert "--dp-size=1" in " ".join(errors)
 
-    model.env = {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"}
+    model.env = {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"}
     _, stages, errors = await scheduler._sglang_selector_model(
         session, model, BackendEnum.SGLANG, None
     )
@@ -995,7 +995,7 @@ async def test_standalone_selector_infers_local_stages(config, catalog):
         huggingface_repo_id="test/model",
         categories=["llm"],
         run_command=COMMAND,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(2 << 30)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 << 30)},
     )
     selector = scheduler.build_candidate_selector(
         config, model, [], resource_view=ResourceView([])
@@ -1016,7 +1016,7 @@ async def test_family_pp_override_survives_selector_construction(
         huggingface_repo_id="test/model",
         categories=["llm"],
         run_command="--tp={{LOCAL_TP}} --pp-size=2 {{EXTRA}}",
-        env={"LOCAL_TP": "{{gpu_count}}", "GPUSTACK_MODEL_VRAM_CLAIM": str(2 << 30)},
+        env={"LOCAL_TP": "{{gpu_count}}", "TOKENFLASH_MODEL_VRAM_CLAIM": str(2 << 30)},
     )
     definition = InferenceBackend(
         backend_name=model.backend, default_env={"EXTRA": "--pp-size=1"}
@@ -1450,8 +1450,8 @@ async def test_stage_pool_prefers_workers_with_enough_ram(
         run_command=COMMAND,
         gpu_selector=_stage_pool([2, 2, 2], 2),
         env={
-            "GPUSTACK_MODEL_VRAM_CLAIM": str(2 << 30),
-            "GPUSTACK_MODEL_RAM_CLAIM": str(30 << 30),
+            "TOKENFLASH_MODEL_VRAM_CLAIM": str(2 << 30),
+            "TOKENFLASH_MODEL_RAM_CLAIM": str(30 << 30),
         },
     )
     selector = scheduler.build_candidate_selector(
@@ -1502,7 +1502,7 @@ async def test_stage_pool_prefers_gpus_with_enough_vram(config, catalog, replica
 async def test_default_stage_width_respects_distributed_instance_limit(
     config, catalog, monkeypatch, count
 ):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
     from tests.utils.model import new_model, new_model_instance
 
     workers = _stage_workers()[:count]
@@ -1514,7 +1514,7 @@ async def test_default_stage_width_respects_distributed_instance_limit(
         replicas=2,
         run_command=COMMAND,
         gpu_selector=_stage_pool([2] * count, None),
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(2 << 30)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 << 30)},
     )
     monkeypatch.setattr(
         evaluator, "get_catalog_spec_by_source_key", AsyncMock(return_value=None)
@@ -1593,22 +1593,22 @@ async def test_stage_pool_excludes_gpus_without_usable_memory(
 async def test_command_ranks_plan_and_launch_smg(
     config, monkeypatch, catalog, source, policy, attention, widths
 ):
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.routes import models
-    from gpustack.routes.model_instances import _validate_sglang_component_layout
-    from gpustack.schemas.models import (
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.routes import models
+    from tokenflash.routes.model_instances import _validate_sglang_component_layout
+    from tokenflash.schemas.models import (
         ModelInstance,
         ROUTER_DEFAULT_MEMORY,
         SourceEnum,
     )
-    from gpustack.utils import network
-    from gpustack.worker.serve_manager import ServeManager
+    from tokenflash.utils import network
+    from tokenflash.worker.serve_manager import ServeManager
     from tests.server.test_sync_replicas_roles import _run as sync_replicas
     from tests.worker.backends.test_backend import _sglang_launch_backend
 
     definition = catalog.return_value[0]
     version = definition.version_configs.root[VERSION]
-    version.image_name = "gpustack/runner:cuda13.0-sglang1.0.0"
+    version.image_name = "tokenflash/runner:cuda13.0-sglang1.0.0"
     option = "--attn-dp-size=2 --tp=2" if attention else "--dp-size=2"
     version.entrypoint = "sglang serve" + (
         " " + option if source == "entrypoint" else ""
@@ -1688,8 +1688,8 @@ async def test_command_ranks_plan_and_launch_smg(
 
 @pytest.mark.asyncio
 async def test_sglang_placement_respects_instance_routing_generation(catalog):
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.utils.sglang_port_layout import sglang_port_layout
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.utils.sglang_port_layout import sglang_port_layout
     from tests.utils.model import new_model, new_model_instance
 
     model = new_model(
@@ -1700,7 +1700,7 @@ async def test_sglang_placement_respects_instance_routing_generation(catalog):
         backend_version=VERSION,
     )
     version = catalog.return_value[0].version_configs.root[VERSION]
-    version.image_name = "gpustack/runner:cuda13.0-sglang1.0.0"
+    version.image_name = "tokenflash/runner:cuda13.0-sglang1.0.0"
     version.run_command = "--dp-size=2"
     instance = new_model_instance(1, "engine", 1)
     session = AsyncMock()
@@ -1768,7 +1768,7 @@ async def test_manual_fixed_tp_in_run_command_selects_equal_subset(
         for worker in workers
     }
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.worker_port_snapshots",
+        "tokenflash.scheduler.port_budget.worker_port_snapshots",
         AsyncMock(return_value=snapshots),
     )
     model = Model(
@@ -1782,8 +1782,8 @@ async def test_manual_fixed_tp_in_run_command_selects_equal_subset(
         backend_parameters=["--mem-fraction-static=0.5"],
         gpu_selector=GPUSelector(gpu_ids=ids, gpus_per_replica=4),
         env={
-            "GPUSTACK_MODEL_VRAM_CLAIM": str(2 << 30),
-            "GPUSTACK_MODEL_RAM_CLAIM": str(1 << 30),
+            "TOKENFLASH_MODEL_VRAM_CLAIM": str(2 << 30),
+            "TOKENFLASH_MODEL_RAM_CLAIM": str(1 << 30),
         },
     )
     session = AsyncMock()

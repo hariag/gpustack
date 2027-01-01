@@ -1,6 +1,6 @@
 """Report pairing factors with unresolved effective values."""
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     DegradationReasonEnum,
     DisaggregationSpec,
@@ -9,7 +9,7 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.server.controllers import _pairing_unverified
+from tokenflash.server.controllers import _pairing_unverified
 
 NIXL = PDModeEnum.VLLM_NIXL
 
@@ -48,14 +48,14 @@ def test_a_window_on_one_role_only_is_unverified():
 
 def test_a_skipped_pairing_does_not_report_unverified_factors():
     model = _model(prefill=_role("prefill", ["--max-model-len=8192"]))
-    model.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}
+    model.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}
 
     assert _pairing_unverified(model) is False
 
 
 def test_explicit_policy_restores_unverified_factors_despite_legacy_skip():
     model = _model(prefill=_role("prefill", ["--max-model-len=8192"]))
-    model.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}
+    model.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}
     model.scheduler_validation = "warn"
 
     assert _pairing_unverified(model) is True
@@ -164,7 +164,7 @@ def test_two_unreadable_windows_are_not_taken_for_silence():
     a prefill at 128k beside a decode at 32k in the branch that means "neither
     said anything, so both take the window from the model config" — and called
     them agreed. That is the mismatch this comparison exists for."""
-    from gpustack.validation.pd.parameters import (
+    from tokenflash.validation.pd.parameters import (
         AGREE,
         UNDECIDABLE,
         compare_max_model_len,
@@ -189,7 +189,7 @@ def test_one_unreadable_window_beside_a_silent_role_is_not_agreement():
     """A role that wrote `128k` and one that wrote nothing are not the same
     deployment: the second takes whatever the model config says, and nothing
     here knows that the first resolves to it."""
-    from gpustack.validation.pd.parameters import UNDECIDABLE, compare_max_model_len
+    from tokenflash.validation.pd.parameters import UNDECIDABLE, compare_max_model_len
 
     verdict, _, _ = compare_max_model_len(["--max-model-len=128k"], [])
 
@@ -199,6 +199,6 @@ def test_one_unreadable_window_beside_a_silent_role_is_not_agreement():
 def test_both_silent_still_agree():
     """The ordinary case, unchanged: neither role names a window, so both take
     it from the same model config."""
-    from gpustack.validation.pd.parameters import AGREE, compare_max_model_len
+    from tokenflash.validation.pd.parameters import AGREE, compare_max_model_len
 
     assert compare_max_model_len([], [])[0] == AGREE

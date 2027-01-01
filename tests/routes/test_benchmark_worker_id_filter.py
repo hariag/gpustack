@@ -21,8 +21,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.routes import benchmarks as route
-from gpustack.schemas.benchmark import BenchmarkStateEnum
+from tokenflash.routes import benchmarks as route
+from tokenflash.schemas.benchmark import BenchmarkStateEnum
 
 
 def _params(watch=False):

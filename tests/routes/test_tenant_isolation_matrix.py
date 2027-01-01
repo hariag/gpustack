@@ -24,11 +24,11 @@ import httpx
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.mixins import active_record
-from gpustack.routes import (
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.mixins import active_record
+from tokenflash.routes import (
     api_keys,
     benchmarks,
     cache_services,
@@ -49,40 +49,40 @@ from gpustack.routes import (
     worker_pools,
     workers,
 )
-from gpustack.routes.routes import v1_base_router
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.benchmark import Benchmark
-from gpustack.schemas.cache_services import CacheService, CacheServiceConfig
-from gpustack.schemas.clusters import (
+from tokenflash.routes.routes import v1_base_router
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.benchmark import Benchmark
+from tokenflash.schemas.cache_services import CacheService, CacheServiceConfig
+from tokenflash.schemas.clusters import (
     CloudCredential,
     Cluster,
     ClusterProvider,
     WorkerPool,
 )
-from gpustack.schemas.common import PaginatedList, Pagination
-from gpustack.schemas.custom_recipes import CustomRecipe
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+from tokenflash.schemas.common import PaginatedList, Pagination
+from tokenflash.schemas.custom_recipes import CustomRecipe
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeType,
 )
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
 )
-from gpustack.schemas.gpu_instance_ssh_public_keys import GPUInstanceSSHPublicKey
-from gpustack.schemas.gpu_instance_templates import GPUInstanceTemplate
-from gpustack.schemas.gpu_instances import GPUInstance, GPUInstanceSpec
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.model_files import ModelFile
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.gpu_instance_ssh_public_keys import GPUInstanceSSHPublicKey
+from tokenflash.schemas.gpu_instance_templates import GPUInstanceTemplate
+from tokenflash.schemas.gpu_instances import GPUInstance, GPUInstanceSpec
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.model_files import ModelFile
+from tokenflash.schemas.model_provider import (
     ModelProvider,
     ModelProviderTypeEnum,
     OpenAIConfig,
 )
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.schemas.models import Model, ModelInstance, SourceEnum
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.workers import Worker
-from gpustack.server.bus import Event, EventType
-from gpustack.server.db import get_session
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.schemas.models import Model, ModelInstance, SourceEnum
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.workers import Worker
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.db import get_session
 
 ORG_A_ID = 101
 ORG_B_ID = 202
@@ -207,7 +207,7 @@ def _make_worker_pool() -> WorkerPool:
         cluster_id=ORG_A_CLUSTER_ID,
         instance_type="g4dn.xlarge",
         os_image="ubuntu-22.04",
-        image_name="gpustack/worker:latest",
+        image_name="tokenflash/worker:latest",
         owner_principal_id=ORG_A_ID,
         created_at=NOW,
         updated_at=NOW,
@@ -335,7 +335,7 @@ def _make_api_key() -> ApiKey:
     return ApiKey(
         id=1,
         name=ORG_A_MARKER,
-        access_key="gpustack_org_a_key",
+        access_key="tokenflash_org_a_key",
         hashed_secret_key="hashed-org-a-secret",
         user_id=ORG_A_USER_ID,
         owner_principal_id=ORG_A_ID,
@@ -1162,7 +1162,7 @@ async def test_personal_scope_cannot_mutate_org_resources(
                 "name": "member-pool",
                 "instance_type": "g4dn.xlarge",
                 "os_image": "ubuntu-22.04",
-                "image_name": "gpustack/worker:latest",
+                "image_name": "tokenflash/worker:latest",
             },
         ),
         (

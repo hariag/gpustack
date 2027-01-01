@@ -5,9 +5,9 @@ from unittest.mock import Mock
 import pytest
 from prometheus_client import CollectorRegistry
 
-from gpustack.exporter import gc_metrics
+from tokenflash.exporter import gc_metrics
 
-METRIC = "gpustack:server_gc_full_duration_seconds"
+METRIC = "tokenflash:server_gc_full_duration_seconds"
 
 
 @pytest.mark.asyncio

@@ -5,12 +5,12 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import scheduler
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.models import BackendEnum, CategoryEnum, GPUSelector, Model
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.utils.command import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import scheduler
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.models import BackendEnum, CategoryEnum, GPUSelector, Model
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.utils.command import (
     has_sglang_diffusion_parallelism,
     sglang_diffusion_width,
 )
@@ -45,15 +45,15 @@ def _stub_catalog(
         InferenceBackend, "cached_all", AsyncMock(return_value=[definition])
     )
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.sglang_resource_fit_selector."
+        "tokenflash.policies.candidate_selectors.sglang_resource_fit_selector."
         "estimate_diffusion_model_vram",
         AsyncMock(return_value=2 * GIB),
     )
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.CacheServiceInstance.all_by_fields",
+        "tokenflash.scheduler.port_budget.CacheServiceInstance.all_by_fields",
         AsyncMock(return_value=[]),
     )
-    monkeypatch.setattr("gpustack.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
+    monkeypatch.setattr("tokenflash.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
 
 
 async def _find(config, monkeypatch, worker, model):
@@ -68,7 +68,7 @@ async def _find(config, monkeypatch, worker, model):
         )
     }
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.worker_port_snapshots",
+        "tokenflash.scheduler.port_budget.worker_port_snapshots",
         AsyncMock(return_value=snapshots),
     )
     session = AsyncMock()
@@ -273,7 +273,7 @@ async def test_diffusion_auto_refusal_handles_missing_worker_status(
     _stub_catalog(monkeypatch)
     worker = linux_nvidia_1_4090_24gx1()
     model = _diffusion_model(CategoryEnum.IMAGE, backend_parameters=["--num-gpus=2"])
-    from gpustack.policies.candidate_selectors.sglang_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.sglang_resource_fit_selector import (
         SGLangResourceFitSelector,
     )
 
@@ -282,7 +282,7 @@ async def test_diffusion_auto_refusal_handles_missing_worker_status(
     )
     statusless = worker.model_copy(update={"status": None})
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.sglang_resource_fit_selector."
+        "tokenflash.policies.candidate_selectors.sglang_resource_fit_selector."
         "group_workers_by_gpu_type",
         lambda _workers: {"cuda": [statusless]},
     )

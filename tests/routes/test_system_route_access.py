@@ -9,21 +9,21 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user, require_system_route_access
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import cache_providers, model_instances
-from gpustack.routes.routes import (
+from tokenflash.api.auth import get_current_user, require_system_route_access
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import cache_providers, model_instances
+from tokenflash.routes.routes import (
     CLUSTER_SYSTEM_ROUTES,
     SYSTEM_ROUTES,
     management_router,
     worker_client_router,
 )
-from gpustack.schemas.api_keys import PermissionScope
-from gpustack.schemas.cache_providers import CacheProvider
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.db import get_session
-from gpustack.worker.cache_provider_manager import CacheProviderManager
+from tokenflash.schemas.api_keys import PermissionScope
+from tokenflash.schemas.cache_providers import CacheProvider
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.db import get_session
+from tokenflash.worker.cache_provider_manager import CacheProviderManager
 
 
 def _principal(kind):

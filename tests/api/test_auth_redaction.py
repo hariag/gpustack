@@ -4,12 +4,12 @@ from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 
-from gpustack.api import auth as auth_module
-from gpustack.api.auth import get_user_from_api_token, worker_auth, worker_proxy_auth
-from gpustack.api.exceptions import UnauthorizedException
-from gpustack.logging import TRACE_LEVEL
-from gpustack.security import LEGACY_TOKEN_ACCESS_KEY
-from gpustack.server.cache import cache, delete_cache_by_key
+from tokenflash.api import auth as auth_module
+from tokenflash.api.auth import get_user_from_api_token, worker_auth, worker_proxy_auth
+from tokenflash.api.exceptions import UnauthorizedException
+from tokenflash.logging import TRACE_LEVEL
+from tokenflash.security import LEGACY_TOKEN_ACCESS_KEY
+from tokenflash.server.cache import cache, delete_cache_by_key
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +75,7 @@ async def test_api_key_authentication_logs_no_credentials(
     token = (
         secret
         if access_key == LEGACY_TOKEN_ACCESS_KEY
-        else f"gpustack_{access_key}_{secret}"
+        else f"tokenflash_{access_key}_{secret}"
     )
     caplog.set_level(TRACE_LEVEL)
     session = _Session()
@@ -94,7 +94,7 @@ async def test_api_key_authentication_logs_no_credentials(
     finally:
         await cache.clear()
 
-    assert any(record.name == "gpustack.server.cache" for record in caplog.records)
+    assert any(record.name == "tokenflash.server.cache" for record in caplog.records)
     if access_key:
         assert access_key not in caplog.text
     assert token not in caplog.text and secret not in caplog.text

@@ -4,14 +4,14 @@ from aiohttp import web
 from cryptography.fernet import Fernet
 import pytest
 
-from gpustack.config.config import Config, worker_trace_endpoint
-from gpustack.logging import log_export_configured
-from gpustack.observability import managed_export
-from gpustack.server import app as server_app, server
-from gpustack.schemas.system_settings import SystemSetting
-from gpustack.server.settings import service, storage
-from gpustack.server.settings.authentication import resolve_authentication
-from gpustack.server.settings.observability import TRACE_EXPORT
+from tokenflash.config.config import Config, worker_trace_endpoint
+from tokenflash.logging import log_export_configured
+from tokenflash.observability import managed_export
+from tokenflash.server import app as server_app, server
+from tokenflash.schemas.system_settings import SystemSetting
+from tokenflash.server.settings import service, storage
+from tokenflash.server.settings.authentication import resolve_authentication
+from tokenflash.server.settings.observability import TRACE_EXPORT
 
 
 @pytest.mark.asyncio
@@ -59,9 +59,9 @@ async def test_startup_suspends_only_deployment_managed_groups(
 async def test_address_load_precedes_gateway_setup_then_cleanup_and_serving(
     monkeypatch, config, tmp_path
 ):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path))
     # Server.start opens a process-wide heartbeat grace window.
-    monkeypatch.setattr("gpustack.utils.observation._observation_started_at", None)
+    monkeypatch.setattr("tokenflash.utils.observation._observation_started_at", None)
     pid_file = tmp_path / "server.pid"
     address = "https://console.example:8443"
     original = config.model_copy()
@@ -98,7 +98,7 @@ async def test_address_load_precedes_gateway_setup_then_cleanup_and_serving(
     monkeypatch.setattr(server, "init_db", AsyncMock())
     monkeypatch.setattr(server, "async_session", lambda: session)
     monkeypatch.setattr(server, "initialize_settings_key", AsyncMock())
-    monkeypatch.setattr("gpustack.config.config._config", original)
+    monkeypatch.setattr("tokenflash.config.config._config", original)
     gateway = Mock()
     monkeypatch.setattr(server, "initialize_gateway", gateway)
     instance._cleanup_orphaned_gateway_data = AsyncMock(
@@ -111,7 +111,7 @@ async def test_address_load_precedes_gateway_setup_then_cleanup_and_serving(
 
     instance._serve = AsyncMock(side_effect=serve)
     await instance.start()
-    from gpustack.config.config import get_global_config
+    from tokenflash.config.config import get_global_config
 
     assert handlers.call_args.kwargs["on_shutdown"] == instance._graceful_shutdown
     assert not pid_file.exists()
@@ -124,9 +124,9 @@ async def test_address_load_precedes_gateway_setup_then_cleanup_and_serving(
 
 
 def test_managed_receiver_preserves_tempo_and_worker_auth(monkeypatch, tmp_path):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
-    monkeypatch.setenv("GPUSTACK_MANAGED_TRACE_EXPORT", "true")
+    monkeypatch.setenv("TOKENFLASH_MANAGED_TRACE_EXPORT", "true")
     cfg = Config(data_dir=str(tmp_path), gateway_mode="disabled")
 
     assert cfg.use_builtin_tempo()
@@ -149,9 +149,9 @@ def test_chart_receiver_does_not_take_over_the_external_destination(
         managed_trace_export=True,
         trace_otlp_endpoint=f"{host}:4317",
         trace_ingest_url=f"https://{host}:4318/v1/traces",
-        trace_otlp_tls_dir="/etc/gpustack/alloy-tls",
+        trace_otlp_tls_dir="/etc/tokenflash/alloy-tls",
         trace_query_url="https://platform-tempo.gpu.svc.cluster.local:3200",
-        trace_query_tls_dir="/etc/gpustack/tempo-query-tls",
+        trace_query_tls_dir="/etc/tokenflash/tempo-query-tls",
     )
     assert not service._deployment_managed(cfg, TRACE_EXPORT)
     assert cfg.effective_trace_otlp_endpoint == f"{host}:4317"
@@ -177,7 +177,7 @@ def test_reject_ambiguous_managed_exports(tmp_path, conflict):
 
 @pytest.mark.asyncio
 async def test_log_only_bridge_follows_server_lifespan(monkeypatch, tmp_path):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path))
     token = tmp_path / "logging" / "managed-token"
     token.parent.mkdir()
     token.write_text("test-bridge-token")
@@ -209,7 +209,7 @@ async def test_log_only_bridge_follows_server_lifespan(monkeypatch, tmp_path):
 async def test_frozen_startup_never_writes_shared_settings(
     monkeypatch, tmp_path, suspended
 ):
-    monkeypatch.setenv("GPUSTACK_SYSTEM_SETTINGS_READ_ONLY", "true")
+    monkeypatch.setenv("TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY", "true")
     monkeypatch.setattr(storage, "_deployment_key", Fernet.generate_key().decode())
     old = Config.model_construct(data_dir=str(tmp_path))
     new = Config.model_construct(

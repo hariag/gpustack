@@ -2,10 +2,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.tenant import TenantContext
-from gpustack.routes.recipes import list_recipe_variants
-from gpustack.schemas.recipes import Recipe, RecipeVariantListParams
-from gpustack.server import recipes
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes.recipes import list_recipe_variants
+from tokenflash.schemas.recipes import Recipe, RecipeVariantListParams
+from tokenflash.server import recipes
 
 
 @pytest.mark.asyncio

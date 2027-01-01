@@ -11,7 +11,7 @@ hand; this test is what stops that list from growing.
 
 import sqlalchemy as sa
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     Model,
     ModelCreate,
     ModelInstance,

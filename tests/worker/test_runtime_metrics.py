@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from prometheus_client.core import GaugeMetricFamily
 
-from gpustack.utils.metrics import get_builtin_metrics_config
-from gpustack.worker.exporter import MetricExporter
-from gpustack.worker.runtime_metrics_aggregator import (
+from tokenflash.utils.metrics import get_builtin_metrics_config
+from tokenflash.worker.exporter import MetricExporter
+from tokenflash.worker.runtime_metrics_aggregator import (
     RuntimeMetricsAggregator,
     create_prom_metric_family,
 )
-from gpustack.worker.runtime_metrics_client import parse_metrics_text
+from tokenflash.worker.runtime_metrics_client import parse_metrics_text
 
 # vLLM serving OpenMetrics (the Rust frontend) declares a counter by its base
 # name and suffixes the samples with _total.
@@ -151,10 +151,10 @@ def test_mooncake_receive_failures_reach_the_unified_counter(
         'vllm:mooncake_num_failed_recvs_total{model_name="m",engine="0"} 7.0\n' + eof
     )
     unified, raw = _aggregate(_families(text, content_type))
-    family = unified["gpustack:pd_kv_receive_failed"]
+    family = unified["tokenflash:pd_kv_receive_failed"]
     assert family.type == "counter"
     assert [(sample.name, sample.value) for sample in family.samples] == [
-        ("gpustack:pd_kv_receive_failed_total", 7.0)
+        ("tokenflash:pd_kv_receive_failed_total", 7.0)
     ]
     assert family.samples[0].labels == {
         "worker_id": "1",
@@ -180,8 +180,8 @@ def test_created_samples_do_not_duplicate_counter_series():
     assert [(s.name, s.value) for s in raw["vllm:prompt_tokens"].samples] == [
         ("vllm:prompt_tokens_total", 1234.0)
     ]
-    assert [(s.name, s.value) for s in unified["gpustack:prompt_tokens"].samples] == [
-        ("gpustack:prompt_tokens_total", 1234.0)
+    assert [(s.name, s.value) for s in unified["tokenflash:prompt_tokens"].samples] == [
+        ("tokenflash:prompt_tokens_total", 1234.0)
     ]
 
 
@@ -267,7 +267,7 @@ def test_unsupported_family_does_not_drop_the_endpoint():
 
     assert "broken" not in raw
     assert [s.value for s in raw["vllm:num_requests_running"].samples] == [3.0]
-    assert "gpustack:num_requests_running" in unified
+    assert "tokenflash:num_requests_running" in unified
 
 
 def _metrics_config_aggregator(response_get):
@@ -287,7 +287,7 @@ def _metrics_config_aggregator(response_get):
 
 @pytest.mark.parametrize("failure", ["503", "network"])
 def test_metrics_config_keeps_last_config_on_transient_failure(monkeypatch, failure):
-    import gpustack.worker.runtime_metrics_aggregator as rma
+    import tokenflash.worker.runtime_metrics_aggregator as rma
 
     now = [100.0]
     monkeypatch.setattr(rma, "monotonic", lambda: now[0])
@@ -324,7 +324,7 @@ def test_metrics_config_keeps_last_config_on_transient_failure(monkeypatch, fail
 
 
 def test_metrics_config_uses_builtin_without_cache_or_on_404(monkeypatch):
-    import gpustack.worker.runtime_metrics_aggregator as rma
+    import tokenflash.worker.runtime_metrics_aggregator as rma
 
     now = [100.0]
     monkeypatch.setattr(rma, "monotonic", lambda: now[0])
@@ -354,7 +354,7 @@ def test_metrics_config_uses_builtin_without_cache_or_on_404(monkeypatch):
 
 
 def test_metrics_config_empty_response_uses_builtin(caplog):
-    import gpustack.worker.runtime_metrics_aggregator as rma
+    import tokenflash.worker.runtime_metrics_aggregator as rma
 
     response = Mock(status_code=200)
     response.json.return_value = {}
@@ -374,7 +374,7 @@ def test_metrics_config_empty_response_uses_builtin(caplog):
 # ---------------------------------------------------------------------------
 
 _RUNTIME_ENDPOINT = "10.0.0.1:40034"
-_WAITING_METRIC = "gpustack:num_requests_waiting"
+_WAITING_METRIC = "tokenflash:num_requests_waiting"
 _SOURCE_WAITING_METRIC = "sglang:num_queue_reqs"
 
 
@@ -421,8 +421,8 @@ def _gauge(name, value):
 
 
 def _active_endpoints(instance, model):
-    from gpustack.utils.model_instance_workers import ModelInstanceMetricsSource
-    from gpustack.worker.runtime_metrics_aggregator import _RuntimeMetricsEndpoint
+    from tokenflash.utils.model_instance_workers import ModelInstanceMetricsSource
+    from tokenflash.worker.runtime_metrics_aggregator import _RuntimeMetricsEndpoint
 
     return (
         {_RUNTIME_ENDPOINT},
@@ -478,7 +478,7 @@ def test_aggregate_fills_cache_for_an_active_instance():
     exported = list(MetricExporter.collect_runtime_metrics(_ExporterProbe(cache)))
     assert {family.name for family in exported} == {
         _WAITING_METRIC,
-        'gpustack:runtime_metrics_scrape_status',
+        'tokenflash:runtime_metrics_scrape_status',
     }
 
 
@@ -503,7 +503,7 @@ def test_runtime_metrics_use_the_inventory_cluster_on_samples_and_scrape_status(
         assert sample.labels["native_cluster_id"] == "stale-backend-cluster"
         assert sample.labels["model_instance_id"] == str(instance.id)
         assert sample.labels["role"] == "prefill"
-    status = cache["unified"]["gpustack:runtime_metrics_scrape_status"].samples[0]
+    status = cache["unified"]["tokenflash:runtime_metrics_scrape_status"].samples[0]
     assert status.labels["cluster_id"] == "4"
     assert status.labels["status"] == "success"
 
@@ -540,8 +540,8 @@ def test_runtime_cache_and_both_exporters_expire_when_aggregation_stops(
     monkeypatch, value
 ):
     from prometheus_client import CollectorRegistry, generate_latest
-    from gpustack.worker.exporter import RawCollector
-    import gpustack.worker.runtime_metrics_aggregator as module
+    from tokenflash.worker.exporter import RawCollector
+    import tokenflash.worker.runtime_metrics_aggregator as module
 
     clock = [100.0]
     monkeypatch.setattr(module, 'monotonic', lambda: clock[0], raising=False)
@@ -583,8 +583,8 @@ def test_runtime_cache_and_both_exporters_expire_when_aggregation_stops(
 
 
 def test_failed_aggregation_attempt_does_not_refresh_successful_cache(monkeypatch):
-    import gpustack.worker.runtime_metrics_aggregator as module
-    from gpustack.worker.exporter import RawCollector
+    import tokenflash.worker.runtime_metrics_aggregator as module
+    from tokenflash.worker.exporter import RawCollector
 
     clock = [100.0]
     monkeypatch.setattr(module, 'monotonic', lambda: clock[0], raising=False)
@@ -612,8 +612,8 @@ def test_failed_aggregation_attempt_does_not_refresh_successful_cache(monkeypatc
 def test_failed_or_empty_runtime_scrape_drops_old_samples_without_zero(
     monkeypatch, result
 ):
-    from gpustack.worker.exporter import RawCollector
-    import gpustack.worker.runtime_metrics_aggregator as module
+    from tokenflash.worker.exporter import RawCollector
+    import tokenflash.worker.runtime_metrics_aggregator as module
 
     clock = [100.0]
     monkeypatch.setattr(module, 'monotonic', lambda: clock[0])
@@ -627,18 +627,18 @@ def test_failed_or_empty_runtime_scrape_drops_old_samples_without_zero(
     }
     clock[0] += 1
     aggregator.aggregate()
-    assert set(cache['unified']) == {'gpustack:runtime_metrics_scrape_status'}
-    assert set(cache['raw']) == {'gpustack:runtime_metrics_scrape_status'}
+    assert set(cache['unified']) == {'tokenflash:runtime_metrics_scrape_status'}
+    assert set(cache['raw']) == {'tokenflash:runtime_metrics_scrape_status'}
     assert [
         f.name for f in MetricExporter.collect_runtime_metrics(_ExporterProbe(cache))
-    ] == ['gpustack:runtime_metrics_scrape_status']
+    ] == ['tokenflash:runtime_metrics_scrape_status']
     assert [f.name for f in RawCollector(cache).collect()] == [
-        'gpustack:runtime_metrics_scrape_status'
+        'tokenflash:runtime_metrics_scrape_status'
     ]
 
 
 def _managed_instance(workloads=None, **changes):
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
 
     values = dict(
         id=999,
@@ -740,7 +740,7 @@ def _source_aggregator(instance, *, worker_id=2, model=None):
 
 @pytest.mark.asyncio
 async def test_worker_shares_backend_watch_with_runtime_metrics(monkeypatch):
-    from gpustack.worker import worker
+    from tokenflash.worker import worker
 
     runtime = object.__new__(worker.Worker)
     runtime._worker_manager = Mock(check_server_version=AsyncMock())
@@ -790,7 +790,7 @@ async def test_worker_shares_backend_watch_with_runtime_metrics(monkeypatch):
 
 
 def test_bound_vendor_metrics_keep_the_launch_engine_and_ignore_image_keys():
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
     from tests.utils.model import make_model
 
     name = "vendor-custom"
@@ -832,7 +832,7 @@ def test_bound_vendor_metrics_keep_the_launch_engine_and_ignore_image_keys():
 
 
 def test_bound_router_metrics_ignore_pending_switch_to_builtin_engine():
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
     from tests.utils.model import make_model
 
     instance = _managed_instance(
@@ -864,9 +864,9 @@ def test_bound_router_metrics_ignore_pending_switch_to_builtin_engine():
 
 
 def test_independent_role_metrics_follow_scoped_backend_watch():
-    from gpustack.schemas.models import ModelInstanceStateEnum, RoleSpec
-    from gpustack.server.bus import Event, EventType
-    from gpustack.worker.inference_backend_manager import InferenceBackendManager
+    from tokenflash.schemas.models import ModelInstanceStateEnum, RoleSpec
+    from tokenflash.server.bus import Event, EventType
+    from tokenflash.worker.inference_backend_manager import InferenceBackendManager
     from tests.utils.model import make_model, new_model_instance
 
     backend = 'nightly-inference'
@@ -921,7 +921,9 @@ def test_independent_role_metrics_follow_scoped_backend_watch():
             )
         aggregator.aggregate()
         probe.assert_called_with('10.0.0.1:40000', family)
-        samples = aggregator._cache['unified']['gpustack:num_requests_waiting'].samples
+        samples = aggregator._cache['unified'][
+            'tokenflash:num_requests_waiting'
+        ].samples
         assert [(s.value, s.labels['runtime'], s.labels['role']) for s in samples] == [
             (value, backend, 'decode')
         ]
@@ -963,7 +965,7 @@ def test_managed_metrics_discovery_uses_cluster_all_rows_and_real_local_owner():
 
 @pytest.mark.parametrize('workloads, expected', [(None, [40020]), ([], [])])
 def test_metrics_source_manifest_empty_is_not_legacy(workloads, expected):
-    from gpustack.utils.model_instance_workers import model_instance_metrics_sources
+    from tokenflash.utils.model_instance_workers import model_instance_metrics_sources
 
     instance = _managed_instance(workloads, port=40020, ports=[40020])
     assert [
@@ -972,7 +974,7 @@ def test_metrics_source_manifest_empty_is_not_legacy(workloads, expected):
 
 
 def test_sglang_shared_engine_survives_starting_smg_and_is_not_logical_dp_sources():
-    from gpustack.utils.model_instance_workers import model_instance_metrics_sources
+    from tokenflash.utils.model_instance_workers import model_instance_metrics_sources
 
     instance = _managed_instance(
         [
@@ -1010,7 +1012,10 @@ def test_native_heterogeneous_labels_and_platform_collisions_are_preserved():
     assert samples[0].labels['worker_id'] == '1'
     assert samples[0].labels['native_worker_id'] == 'native'
     assert samples[1].labels['priority'] == 'high'
-    assert [s.value for s in unified['gpustack:num_requests_running'].samples] == [0, 3]
+    assert [s.value for s in unified['tokenflash:num_requests_running'].samples] == [
+        0,
+        3,
+    ]
 
 
 def test_native_platform_collision_does_not_swallow_existing_native_label():
@@ -1046,14 +1051,14 @@ def test_global_engine_owner_filter_keeps_equal_values_and_unknown_raw_scope():
         ep: metrics for ep in endpoints
     }
     aggregator.aggregate()
-    samples = aggregator._cache['unified']['gpustack:prompt_tokens'].samples
+    samples = aggregator._cache['unified']['tokenflash:prompt_tokens'].samples
     assert sorted((s.labels['engine'], s.value) for s in samples) == [
         ('0', 5),
         ('1', 5),
     ]
     assert all(s.labels['worker_id'] == '2' for s in samples)
     assert all(s.labels['restart_count'] == '3' for s in samples)
-    assert 'gpustack:num_requests_running' not in aggregator._cache['unified']
+    assert 'tokenflash:num_requests_running' not in aggregator._cache['unified']
     unknown = aggregator._cache['raw']['vllm:num_requests_running'].samples
     assert all(s.labels['exposition_scope'] == 'unknown' for s in unknown)
     assert all('endpoint_dp_rank' not in s.labels for s in unknown)
@@ -1107,10 +1112,10 @@ def test_late_scrape_is_discarded_after_fresh_source_identity_changes(change):
 def test_scrape_outcomes_distinguish_zero_empty_parse_and_http_error(
     monkeypatch, body, status_code, status
 ):
-    from gpustack.worker.runtime_metrics_client import Client, Config
+    from tokenflash.worker.runtime_metrics_client import Client, Config
 
     monkeypatch.setattr(
-        'gpustack.worker.runtime_metrics_client.requests.get',
+        'tokenflash.worker.runtime_metrics_client.requests.get',
         lambda *a, **kw: SimpleNamespace(
             text=body, status_code=status_code, headers={}
         ),
@@ -1151,7 +1156,7 @@ def test_sglang_native_ranks_shared_source_and_smg_raw_are_separate():
     aggregator.aggregate()
     probe.assert_called_once_with('10.0.0.1:40000', 'SGLang')
     assert not hasattr(client.model_instances, 'update')
-    samples = aggregator._cache['unified']['gpustack:num_requests_waiting'].samples
+    samples = aggregator._cache['unified']['tokenflash:num_requests_waiting'].samples
     assert len(samples) == 2
     assert samples[0].labels['dp_rank'] == '0'
     assert samples[0].labels['tp_rank'] == '1'
@@ -1198,7 +1203,7 @@ def test_smg_only_success_does_not_probe_an_engine_version():
 def test_pd_router_metrics_are_collected_without_version_probes(
     fallback, parent_backend, router_backend
 ):
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
     from tests.utils.model import make_model
 
     instance = _managed_instance(
@@ -1243,7 +1248,7 @@ def test_pd_router_metrics_are_collected_without_version_probes(
     client.model_instances.update.assert_not_called()
     for kind, name in (
         ('raw', 'vllm_router_pd_requests'),
-        ('unified', 'gpustack:pd_router_requests'),
+        ('unified', 'tokenflash:pd_router_requests'),
     ):
         samples = aggregator._cache[kind][name].samples
         assert len(samples) == 1
@@ -1360,7 +1365,7 @@ def test_conflicting_socket_ownership_is_rejected_instead_of_overwritten():
     ],
 )
 def test_inactive_or_draining_managed_sources_are_not_scraped(state, ready, draining):
-    from gpustack.utils.model_instance_workers import model_instance_metrics_sources
+    from tokenflash.utils.model_instance_workers import model_instance_metrics_sources
 
     task = _rank_task(2, 0, state=state)
     task['dp_rank_placements'][0]['ready'] = ready
@@ -1370,7 +1375,7 @@ def test_inactive_or_draining_managed_sources_are_not_scraped(state, ready, drai
 
 @pytest.mark.parametrize('status', ['success', 'error', 'parse_error', 'empty'])
 def test_source_status_is_bounded_and_business_failure_never_becomes_zero(status):
-    from gpustack.worker.runtime_metrics_client import MetricsScrapeResult
+    from tokenflash.worker.runtime_metrics_client import MetricsScrapeResult
 
     instance = _managed_instance([_rank_task(2, 0)])
     aggregator, _ = _source_aggregator(instance)
@@ -1379,21 +1384,21 @@ def test_source_status_is_bounded_and_business_failure_never_becomes_zero(status
         ep: MetricsScrapeResult(payload, status=status) for ep in endpoints
     }
     aggregator.aggregate()
-    sample = aggregator._cache['raw']['gpustack:runtime_metrics_scrape_status'].samples[
-        0
-    ]
+    sample = aggregator._cache['raw'][
+        'tokenflash:runtime_metrics_scrape_status'
+    ].samples[0]
     assert sample.labels['status'] == status
     assert sample.value == 1
-    assert ('gpustack:prompt_tokens' in aggregator._cache['unified']) == (
+    assert ('tokenflash:prompt_tokens' in aggregator._cache['unified']) == (
         status == 'success'
     )
     assert aggregator._cache['unified'][
-        'gpustack:runtime_metrics_scrape_status'
+        'tokenflash:runtime_metrics_scrape_status'
     ].samples == [sample]
 
 
 def test_legacy_pd_metrics_port_and_role_are_unchanged():
-    from gpustack.utils.model_instance_workers import model_instance_metrics_sources
+    from tokenflash.utils.model_instance_workers import model_instance_metrics_sources
 
     instance = _managed_instance(
         None,
@@ -1485,7 +1490,7 @@ def test_shared_three_rank_payload_exports_only_native_owner_without_duplicates(
     failed_rank,
 ):
     from prometheus_client import CollectorRegistry, generate_latest
-    from gpustack.worker.exporter import RawCollector
+    from tokenflash.worker.exporter import RawCollector
 
     task = _rank_task(2, 0)
     for rank in (1, 2):
@@ -1511,7 +1516,7 @@ def test_shared_three_rank_payload_exports_only_native_owner_without_duplicates(
     raw = aggregator._cache['raw']['vllm:prompt_tokens'].samples
     assert len(raw) == len(expected_ranks)
     assert {s.labels['engine'] for s in raw} == expected_ranks
-    unified = aggregator._cache['unified']['gpustack:prompt_tokens'].samples
+    unified = aggregator._cache['unified']['tokenflash:prompt_tokens'].samples
     assert {s.labels['engine'] for s in unified} == expected_ranks
     for collector in (
         RawCollector(aggregator._cache),
@@ -1530,15 +1535,18 @@ def test_counter_mapping_total_suffix_uses_canonical_prometheus_family_name(
     target_type,
 ):
     from prometheus_client import CollectorRegistry, generate_latest
-    from gpustack.worker.exporter import RawCollector
+    from tokenflash.worker.exporter import RawCollector
 
     aggregator = RuntimeMetricsAggregator(cache={}, worker_id_getter=lambda: 1)
     config = {
         'runtime_mapping': {
-            'custom': {'*': {'requests_total': 'gpustack:requests_total'}}
+            'custom': {'*': {'requests_total': 'tokenflash:requests_total'}}
         },
-        'gpustack_metrics': {
-            'gpustack:requests_total': {'type': target_type, 'description': 'requests'}
+        'tokenflash_metrics': {
+            'tokenflash:requests_total': {
+                'type': target_type,
+                'description': 'requests',
+            }
         },
     }
     unified, raw = {}, {}
@@ -1557,7 +1565,7 @@ def test_counter_mapping_total_suffix_uses_canonical_prometheus_family_name(
     )
     for key, metrics, expected in (
         ('raw', raw, 'requests_total'),
-        ('unified', unified, 'gpustack:requests_total'),
+        ('unified', unified, 'tokenflash:requests_total'),
     ):
         registry = CollectorRegistry()
         collector = (
@@ -1572,7 +1580,7 @@ def test_counter_mapping_total_suffix_uses_canonical_prometheus_family_name(
 
 
 def test_source_inventory_keeps_registered_pending_and_failed_components():
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         model_instance_metrics_source_inventory,
         model_instance_metrics_sources,
     )
@@ -1642,12 +1650,12 @@ def test_default_metrics_include_exact_smg_domain_and_scrape_status():
     ]
     values = {s.name: s for s in samples if not s.name.endswith('scrape_status')}
     assert {k: v.value for k, v in values.items()} == {
-        'gpustack:smg_router_requests_total': 7,
-        'gpustack:smg_worker_selections_total': 9,
-        'gpustack:smg_worker_requests_active': 0,
+        'tokenflash:smg_router_requests_total': 7,
+        'tokenflash:smg_worker_selections_total': 9,
+        'tokenflash:smg_worker_requests_active': 0,
     }
     assert (
-        values['gpustack:smg_worker_requests_active'].labels['worker']
+        values['tokenflash:smg_worker_requests_active'].labels['worker']
         == 'opaque-engine@2'
     )
     assert all(v.labels['component_attempt'] == '2' for v in values.values())
@@ -1695,16 +1703,16 @@ def test_native_sgl_router_scrapes_api_and_unifies_only_inference_intake():
     assert dispatch.labels['native_model_id'] == 'native'
     assert dispatch.labels['model_id'] == '26'
     assert set(unified) == {
-        'gpustack:runtime_metrics_scrape_status',
-        'gpustack:smg_router_requests',
-        'gpustack:smg_worker_requests_active',
+        'tokenflash:runtime_metrics_scrape_status',
+        'tokenflash:smg_router_requests',
+        'tokenflash:smg_worker_requests_active',
     }
-    requests = unified['gpustack:smg_router_requests'].samples
+    requests = unified['tokenflash:smg_router_requests'].samples
     assert [(s.labels['endpoint'], s.value) for s in requests] == [
         ('chat', 7),
         ('generate', 3),
     ]
-    active = unified['gpustack:smg_worker_requests_active'].samples[0]
+    active = unified['tokenflash:smg_worker_requests_active'].samples[0]
     assert active.value == 4
     assert active.labels['worker'] == 'http://10.0.0.1:40000'
     assert active.labels['component_attempt'] == '2'
@@ -1756,21 +1764,21 @@ def test_native_pd_router_maps_only_router_metrics_on_its_api_port():
     assert len(raw['sgl_router_requests'].samples) == 3
     assert 'sgl_router_worker_requests' in raw
     assert set(unified) == {
-        'gpustack:runtime_metrics_scrape_status',
-        'gpustack:pd_router_requests',
-        'gpustack:pd_router_worker_requests_active',
-        'gpustack:pd_router_worker_health',
-        'gpustack:pd_router_request_duration_seconds',
+        'tokenflash:runtime_metrics_scrape_status',
+        'tokenflash:pd_router_requests',
+        'tokenflash:pd_router_worker_requests_active',
+        'tokenflash:pd_router_worker_health',
+        'tokenflash:pd_router_request_duration_seconds',
     }
-    (intake,) = unified['gpustack:pd_router_requests'].samples
+    (intake,) = unified['tokenflash:pd_router_requests'].samples
     assert (intake.labels['endpoint'], intake.value) == ('chat', 7)
     assert intake.labels['role'] == intake.labels['exposition_scope'] == 'router'
     assert intake.labels['runtime'] == 'SGLang'
     for name, value in [('worker_health', 0), ('worker_requests_active', 4)]:
-        (sample,) = unified[f'gpustack:pd_router_{name}'].samples
+        (sample,) = unified[f'tokenflash:pd_router_{name}'].samples
         assert sample.labels['worker'] == 'http://10.0.0.1:40000'
         assert sample.value == value
-    duration = 'gpustack:pd_router_request_duration_seconds'
+    duration = 'tokenflash:pd_router_request_duration_seconds'
     assert {s.name: s.value for s in unified[duration].samples} == {
         f'{duration}_bucket': 7,
         f'{duration}_count': 7,
@@ -1791,7 +1799,7 @@ def test_native_pd_router_uses_custom_mapping_for_discovery_and_export(domain):
     aggregator, _ = _source_aggregator(
         instance, worker_id=1, model=make_model(backend='SGLang')
     )
-    name = 'gpustack:pd_router_worker_health'
+    name = 'tokenflash:pd_router_worker_health'
     config = aggregator._metrics_config_cache['config']
     config['runtime_mapping'] = {domain: {'*': {'sgl_router_worker_health': name}}}
     payload = _families(
@@ -1833,19 +1841,19 @@ def test_legacy_pd_mapping_and_engine_metrics_keep_their_domain():
         get_builtin_metrics_config(),
     )
     assert set(unified) == {
-        'gpustack:pd_router_requests',
-        'gpustack:pd_router_worker_selections',
-        'gpustack:pd_router_worker_requests_active',
-        'gpustack:num_requests_waiting',
+        'tokenflash:pd_router_requests',
+        'tokenflash:pd_router_worker_selections',
+        'tokenflash:pd_router_worker_requests_active',
+        'tokenflash:num_requests_waiting',
     }
     assert all(
         s.labels['role'] == 'router' for f in unified.values() for s in f.samples
     )
     assert {s.name for f in unified.values() for s in f.samples} == {
-        'gpustack:pd_router_requests_total',
-        'gpustack:pd_router_worker_selections_total',
-        'gpustack:pd_router_worker_requests_active',
-        'gpustack:num_requests_waiting',
+        'tokenflash:pd_router_requests_total',
+        'tokenflash:pd_router_worker_selections_total',
+        'tokenflash:pd_router_worker_requests_active',
+        'tokenflash:num_requests_waiting',
     }
 
 
@@ -1868,7 +1876,7 @@ def test_managed_version_probe_cache_is_fenced_by_generation():
 def test_scrape_batch_deadline_preserves_completed_endpoints_and_bounds_threads():
     import threading
     import time
-    from gpustack.worker.runtime_metrics_client import (
+    from tokenflash.worker.runtime_metrics_client import (
         Client,
         Config,
         MetricsScrapeResult,
@@ -1901,11 +1909,11 @@ def test_scrape_batch_deadline_preserves_completed_endpoints_and_bounds_threads(
 
 
 def test_discovery_reads_full_watch_snapshots_without_list_http():
-    from gpustack.client.generated_model_client import ModelClient
-    from gpustack.client.generated_model_instance_client import ModelInstanceClient
+    from tokenflash.client.generated_model_client import ModelClient
+    from tokenflash.client.generated_model_instance_client import ModelInstanceClient
 
     from tests.utils.model import new_model_instance
-    from gpustack.schemas.models import ModelInstancePublic, ModelPublic, SourceEnum
+    from tokenflash.schemas.models import ModelInstancePublic, ModelPublic, SourceEnum
     from datetime import datetime, timezone
 
     instance = new_model_instance(1, 'mi', 26, worker_id=2)
@@ -1934,7 +1942,7 @@ def test_discovery_reads_full_watch_snapshots_without_list_http():
 
 def test_late_batch_results_cannot_be_relabelled_as_a_new_generation():
     import threading
-    from gpustack.worker.runtime_metrics_client import (
+    from tokenflash.worker.runtime_metrics_client import (
         Client,
         Config,
         MetricsScrapeResult,
@@ -2002,7 +2010,7 @@ def test_hybrid_scrapes_each_shared_api_once_and_preserves_all_native_engines(
     aggregator._metrics_client.fetch_metrics_from_endpoints = fetch
     aggregator.aggregate()
     assert calls == ([f'10.0.0.{worker_id}:40000'] if expected else [])
-    samples = aggregator._cache['unified'].get('gpustack:prompt_tokens')
+    samples = aggregator._cache['unified'].get('tokenflash:prompt_tokens')
     if not expected:
         assert samples is None
         return
@@ -2042,21 +2050,25 @@ def test_hybrid_late_metrics_cannot_relabel_replaced_shared_api(change):
 @pytest.mark.parametrize(
     "runtime,series,unified_name",
     [
-        ("Dynamo", "vllm:nixl_num_failed_transfers", "gpustack:pd_kv_transfer_failed"),
-        ("Dynamo SGLang", "sglang:num_running_reqs", "gpustack:num_requests_running"),
-        ("Dynamo", "vllm:prefix_cache_hits", "gpustack:prefix_cache_hits"),
-        ("Dynamo", "vllm:prefix_cache_queries", "gpustack:prefix_cache_queries"),
+        (
+            "Dynamo",
+            "vllm:nixl_num_failed_transfers",
+            "tokenflash:pd_kv_transfer_failed",
+        ),
+        ("Dynamo SGLang", "sglang:num_running_reqs", "tokenflash:num_requests_running"),
+        ("Dynamo", "vllm:prefix_cache_hits", "tokenflash:prefix_cache_hits"),
+        ("Dynamo", "vllm:prefix_cache_queries", "tokenflash:prefix_cache_queries"),
         (
             "Dynamo",
             "vllm:external_prefix_cache_hits",
-            "gpustack:external_prefix_cache_hits",
+            "tokenflash:external_prefix_cache_hits",
         ),
         (
             "Dynamo",
             "vllm:external_prefix_cache_queries",
-            "gpustack:external_prefix_cache_queries",
+            "tokenflash:external_prefix_cache_queries",
         ),
-        ("Dynamo SGLang", "sglang:cache_hit_rate", "gpustack:prefix_cache_hit_rate"),
+        ("Dynamo SGLang", "sglang:cache_hit_rate", "tokenflash:prefix_cache_hit_rate"),
     ],
 )
 def test_dynamo_engine_metrics_are_not_counted_twice_on_router(
@@ -2096,7 +2108,7 @@ def test_dynamo_engine_metrics_are_not_counted_twice_on_router(
 def test_worker_identity_forced_refresh_works_when_monotonic_is_below_ttl(monkeypatch):
     """Resetting the worker-identity cache before verification must force a
     fresh GET even on freshly booted containers where monotonic() < 30s."""
-    import gpustack.worker.runtime_metrics_aggregator as rma
+    import tokenflash.worker.runtime_metrics_aggregator as rma
 
     monkeypatch.setattr(rma, "monotonic", lambda: 5.0)
     instance = _managed_instance(_hybrid_tasks())
@@ -2116,7 +2128,7 @@ def test_worker_identity_forced_refresh_works_when_monotonic_is_below_ttl(monkey
 
 
 def test_worker_identity_reuses_shared_snapshot_and_forces_post_scrape_get(monkeypatch):
-    import gpustack.worker.runtime_metrics_aggregator as rma
+    import tokenflash.worker.runtime_metrics_aggregator as rma
 
     now = [100.0]
     monkeypatch.setattr(rma, "monotonic", lambda: now[0])

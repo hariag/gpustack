@@ -1,12 +1,12 @@
-# Upstream hardware id -> how GPUStack recognizes that card.
+# Upstream hardware id -> how TokenFlash recognizes that card.
 #
 # The ids are vLLM recipes' `hardware_profiles` keys; the SGLang cookbook's ids
 # are the same, but for the few hack/import_recipes.py maps (SGLANG_HARDWARE). A
-# card not listed here is not imported: it is either a vendor GPUStack does not
+# card not listed here is not imported: it is either a vendor TokenFlash does not
 # run on (TPU, Intel, Apple) or one nobody has mapped yet.
 #
 # Matching, all conditions ANDed:
-#   vendor              GPUDeviceInfo.vendor (gpustack_runtime ManufacturerEnum)
+#   vendor              GPUDeviceInfo.vendor (tokenflash_runtime ManufacturerEnum)
 #   vendor_variant      Ascend CANN variant (get_ascend_cann_variant)
 #   gpu_names           globs over GPUDeviceInfo.name, case-insensitive, any one,
 #                       matched after a leading "NVIDIA", "GeForce", "AMD",

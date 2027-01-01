@@ -9,16 +9,16 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import pytest_asyncio
 
-from gpustack.api.tenant import TenantContext
-from gpustack.mixins import active_record
-from gpustack.routes import model_routes
-from gpustack.schemas.model_routes import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.mixins import active_record
+from tokenflash.routes import model_routes
+from tokenflash.schemas.model_routes import (
     ModelRoute,
     ModelRouteTarget,
     ModelRouteTargetListParams,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.bus import Event, EventBus, EventType, Subscriber
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.bus import Event, EventBus, EventType, Subscriber
 
 
 def _ctx(scope):
@@ -59,7 +59,7 @@ async def parents(monkeypatch):
     monkeypatch.setattr(
         ModelRoute, "one_by_id", AsyncMock(side_effect=lambda session, i: rows.get(i))
     )
-    monkeypatch.setattr("gpustack.server.cache._coordinator", None)
+    monkeypatch.setattr("tokenflash.server.cache._coordinator", None)
     monkeypatch.setattr(
         ModelRoute,
         "_do_cached_all_query",

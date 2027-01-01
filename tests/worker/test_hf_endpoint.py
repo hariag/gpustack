@@ -2,7 +2,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from gpustack.utils import source_revision as sr
+from tokenflash.utils import source_revision as sr
 
 URL = "https://hf-mirror.com"
 SHA = "a" * 40
@@ -78,7 +78,7 @@ def test_public_mirror_rejects_credentials_and_sdk_endpoint_overrides(key):
 @pytest.mark.asyncio
 async def test_catalog_hook_strips_credentials_including_after_redirects():
     import httpx
-    from gpustack.routes.external_catalog import _anonymous
+    from tokenflash.routes.external_catalog import _anonymous
 
     request = httpx.Request(
         "GET", URL, headers={"Cookie": "session=example", "Authorization": "example"}
@@ -90,7 +90,7 @@ async def test_catalog_hook_strips_credentials_including_after_redirects():
 
 @pytest.mark.asyncio
 async def test_public_catalog_mirror_is_opt_in_and_only_for_hf(monkeypatch):
-    from gpustack.routes import external_catalog as routes
+    from tokenflash.routes import external_catalog as routes
 
     seen = []
 

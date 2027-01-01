@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.model_routes import ModelRouteUpdateBase
-from gpustack.schemas.models import CategoryEnum
+from tokenflash.schemas.model_routes import ModelRouteUpdateBase
+from tokenflash.schemas.models import CategoryEnum
 
 
 @pytest.mark.parametrize("category", [v.value for v in CategoryEnum])

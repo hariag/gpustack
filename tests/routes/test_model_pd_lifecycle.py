@@ -7,11 +7,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import ConflictException, ForbiddenException
-from gpustack.routes import model_revisions as revision_routes
-from gpustack.routes import models as routes
-from gpustack.schemas.model_revisions import ModelRevision, ModelRollbackRequest
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import ConflictException, ForbiddenException
+from tokenflash.routes import model_revisions as revision_routes
+from tokenflash.routes import models as routes
+from tokenflash.schemas.model_revisions import ModelRevision, ModelRollbackRequest
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     Model,
     ModelCreate,
@@ -20,8 +20,8 @@ from gpustack.schemas.models import (
     PDRevisionState,
     RoleSpec,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.model_revisions import deployment_spec
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.model_revisions import deployment_spec
 
 PLAN = {"schema_version": 1, "recipe_revision": 1}
 
@@ -525,8 +525,8 @@ def test_non_pd_edit_preserves_frozen_plan_without_preview():
 async def test_update_model_runs_pd_probe_before_acquiring_for_update_lock(
     monkeypatch,
 ):
-    from gpustack.schemas.models import PDPlanCommit
-    from gpustack.server.pd.mode_resolver import PDModelProbe
+    from tokenflash.schemas.models import PDPlanCommit
+    from tokenflash.server.pd.mode_resolver import PDModelProbe
 
     model = _pd_model(replicas=1)
     model_in = ModelUpdate.model_validate(
@@ -579,12 +579,12 @@ async def test_update_model_runs_pd_probe_before_acquiring_for_update_lock(
 
 @pytest.mark.asyncio
 async def test_import_persist_deployments_probes_before_locking_models(monkeypatch):
-    from gpustack.schemas.deployment_document import (
+    from tokenflash.schemas.deployment_document import (
         DeploymentActionEnum,
         DeploymentPlanEntry,
     )
-    from gpustack.schemas.models import PDPlanCommit
-    from gpustack.server.pd.mode_resolver import PDModelProbe
+    from tokenflash.schemas.models import PDPlanCommit
+    from tokenflash.server.pd.mode_resolver import PDModelProbe
 
     existing = _pd_model(replicas=0)
     entry = ModelCreate.model_validate(existing.model_dump())
@@ -638,12 +638,12 @@ async def test_import_persist_deployments_probes_before_locking_models(monkeypat
 
 @pytest.mark.asyncio
 async def test_import_persist_deployments_rolls_back_before_locking_models(monkeypatch):
-    from gpustack.schemas.deployment_document import (
+    from tokenflash.schemas.deployment_document import (
         DeploymentActionEnum,
         DeploymentPlanEntry,
     )
-    from gpustack.schemas.models import PDPlanCommit
-    from gpustack.server.pd.mode_resolver import PDModelProbe
+    from tokenflash.schemas.models import PDPlanCommit
+    from tokenflash.server.pd.mode_resolver import PDModelProbe
 
     locked_existing = _pd_model(replicas=0)
     entry = ModelCreate.model_validate(locked_existing.model_dump())

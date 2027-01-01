@@ -16,7 +16,7 @@ MindIE.
 
 from types import SimpleNamespace
 
-from gpustack.schemas.models import member_worker_ids
+from tokenflash.schemas.models import member_worker_ids
 
 
 def _subordinate(worker_id):

@@ -1,5 +1,5 @@
 name: Contribute a recipe
-description: Share a deployment recipe exported from GPUStack.
+description: Share a deployment recipe exported from TokenFlash.
 title: "[Recipe] "
 type: Enhancement
 labels: ["recipe"]
@@ -17,7 +17,7 @@ body:
     id: submission
     attributes:
       label: Recipe YAML
-      description: Paste the complete GPUStack export, including schema_version and recipes. No Markdown fences are needed.
+      description: Paste the complete TokenFlash export, including schema_version and recipes. No Markdown fences are needed.
       render: yaml
       placeholder: |
         schema_version: 1
@@ -58,8 +58,8 @@ body:
   - type: dropdown
     id: credit
     attributes:
-      label: Credit in GPUStack
-      description: Choose No to hide your username and contribution link in GPUStack. The GitHub issue and its author remain public.
+      label: Credit in TokenFlash
+      description: Choose No to hide your username and contribution link in TokenFlash. The GitHub issue and its author remain public.
       options:
         - "Yes"
         - "No"
@@ -69,7 +69,7 @@ body:
     attributes:
       label: Public contribution
       options:
-        - label: I have reviewed the submission and agree to share it publicly for inclusion in GPUStack.
+        - label: I have reviewed the submission and agree to share it publicly for inclusion in TokenFlash.
           required: true
   - type: markdown
     attributes:

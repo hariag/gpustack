@@ -10,14 +10,14 @@ from typing import List, Optional
 import pytest
 import yaml
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes.cache_providers import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes.cache_providers import (
     CACHE_PROVIDER_SOURCE_SPEC,
     _reject_taking_away_a_provider_in_use,
 )
-from gpustack.schemas.cache_providers import CacheProvider, with_runner_versions
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack_runner import list_runners
+from tokenflash.schemas.cache_providers import CacheProvider, with_runner_versions
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash_runner import list_runners
 
 
 def _provider(name: str, version: str = "v1", **overrides) -> dict:
@@ -64,7 +64,7 @@ def _no_runner_overrides(monkeypatch):
         return []
 
     monkeypatch.setattr(
-        "gpustack.routes.cache_providers.RunnerOverrideEntry.all",
+        "tokenflash.routes.cache_providers.RunnerOverrideEntry.all",
         staticmethod(none),
     )
 
@@ -78,7 +78,7 @@ def services(monkeypatch):
             return list(rows)
 
         monkeypatch.setattr(
-            "gpustack.routes.cache_providers.CacheService.all",
+            "tokenflash.routes.cache_providers.CacheService.all",
             staticmethod(all_services),
         )
 

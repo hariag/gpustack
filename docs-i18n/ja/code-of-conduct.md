@@ -64,7 +64,7 @@ translation_status: translated
 
 虐待的、嫌がらせ、その他の受け入れられない行動は、
 施行を担当するコミュニティのリーダーに、次のアドレスで報告できます。
-<contact@gpustack.ai>.
+<contact@tokenflash.ai>.
 すべての申し立てを迅速かつ公正に審査・調査します。
 
 すべてのコミュニティリーダーは、事案を報告した人の

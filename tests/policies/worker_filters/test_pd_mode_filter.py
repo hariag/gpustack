@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.policies.worker_filters.pd_mode_filter import PDModeRuntimeFilter
-from gpustack.schemas.models import DisaggregationSpec, Model, PDModeEnum
+from tokenflash.policies.worker_filters.pd_mode_filter import PDModeRuntimeFilter
+from tokenflash.schemas.models import DisaggregationSpec, Model, PDModeEnum
 from tests.fixtures.workers.fixtures import (
     linux_ascend_1_910b_64gx8,
     linux_cpu_1,

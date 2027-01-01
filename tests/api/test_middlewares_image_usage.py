@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api import middlewares
-from gpustack.schemas.images import ImageRequestParams
-from gpustack.schemas.model_usage import OperationEnum
+from tokenflash.api import middlewares
+from tokenflash.schemas.images import ImageRequestParams
+from tokenflash.schemas.model_usage import OperationEnum
 
 
 def _state(params, *, stream=False):
@@ -566,7 +566,7 @@ async def test_final_frame_items_with_finish_reason_count_once(captured_metrics)
 @pytest.mark.asyncio
 async def test_request_without_any_size_meters_no_pixels(captured_metrics):
     # SGLang renders 1024x1024 here, other backends differ; the response's
-    # size is the reliable source (gpustack-higress-plugin#84).
+    # size is the reliable source (tokenflash-higress-plugin#84).
     await _meter(
         ImageRequestParams.from_mapping({"n": 2}),
         [_omni_final_frame(2), "[DONE]"],

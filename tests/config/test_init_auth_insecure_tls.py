@@ -8,8 +8,8 @@ context cache from being seeded with a verifying context first.
 
 from unittest import mock
 
-from gpustack.config import config as config_module
-from gpustack.config.config import Config
+from tokenflash.config import config as config_module
+from tokenflash.config.config import Config
 
 
 def _config(**overrides) -> Config:

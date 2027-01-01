@@ -4,12 +4,12 @@ hide:
 translation_status: translated
 ---
 
-# gpustack download-tools { #gpustack-download-tools }
+# tokenflash download-tools { #tokenflash-download-tools }
 
 gguf-parser ve fastfetch dahil bağımlılık araçlarını indirir.
 
 ```bash
-gpustack download-tools [OPTIONS]
+tokenflash download-tools [OPTIONS]
 ```
 
 ## Yapılandırma { #configurations }

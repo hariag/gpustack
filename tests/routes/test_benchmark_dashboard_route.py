@@ -13,9 +13,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.routes import benchmarks as route
-from gpustack.schemas.benchmark import BenchmarkStateEnum
-from gpustack.schemas.models import DisaggregationSpec, Model, PDModeEnum
+from tokenflash.routes import benchmarks as route
+from tokenflash.schemas.benchmark import BenchmarkStateEnum
+from tokenflash.schemas.models import DisaggregationSpec, Model, PDModeEnum
 
 _STARTED = datetime(2026, 9, 7, 11, 0, tzinfo=timezone.utc)
 _ENDED = _STARTED + timedelta(minutes=30)
@@ -24,8 +24,8 @@ _ENDED = _STARTED + timedelta(minutes=30)
 def _cfg():
     return SimpleNamespace(
         get_grafana_url=lambda: "http://grafana:3000",
-        grafana_model_dashboard_uid="gpustack-model",
-        grafana_pd_dashboard_uid="gpustack-pd",
+        grafana_model_dashboard_uid="tokenflash-model",
+        grafana_pd_dashboard_uid="tokenflash-pd",
     )
 
 
@@ -65,7 +65,7 @@ async def _redirect(benchmark, model, cfg=None):
         patch.object(
             route, "resolve_grafana_base_url", lambda *_: "http://grafana:3000"
         ),
-        patch("gpustack.server.pd.mode_catalog.get_pd_mode", lambda _: None),
+        patch("tokenflash.server.pd.mode_catalog.get_pd_mode", lambda _: None),
     ):
         response = await route.get_benchmark_dashboard(
             session=None, ctx=None, id=1, request=None
@@ -76,7 +76,7 @@ async def _redirect(benchmark, model, cfg=None):
 @pytest.mark.asyncio
 async def test_a_group_is_sent_to_the_pd_dashboard():
     location = await _redirect(_benchmark(), _model(pd=True))
-    assert "/d/gpustack-pd/gpustack-pd" in location
+    assert "/d/tokenflash-pd/tokenflash-pd" in location
     # Without this the reader gets request counters that are 2x reality.
     assert "var-counted_role=" in location
 
@@ -84,7 +84,7 @@ async def test_a_group_is_sent_to_the_pd_dashboard():
 @pytest.mark.asyncio
 async def test_a_plain_model_is_sent_to_the_model_dashboard():
     location = await _redirect(_benchmark(), _model())
-    assert "/d/gpustack-model/gpustack-model" in location
+    assert "/d/tokenflash-model/tokenflash-model" in location
     assert "var-selected_model_id=1" in location
     assert "var-selected_cluster_id=1" in location
     assert 'var-model_name=m' in location
@@ -112,7 +112,7 @@ async def test_a_running_benchmark_keeps_the_right_edge_open():
 
 @pytest.mark.asyncio
 async def test_an_unconfigured_grafana_says_so():
-    from gpustack.api.exceptions import InternalServerErrorException
+    from tokenflash.api.exceptions import InternalServerErrorException
 
     cfg = SimpleNamespace(
         get_grafana_url=lambda: "",
@@ -125,7 +125,7 @@ async def test_an_unconfigured_grafana_says_so():
 
 @pytest.mark.asyncio
 async def test_a_deleted_model_is_refused_rather_than_guessed():
-    from gpustack.api.exceptions import BadRequestException
+    from tokenflash.api.exceptions import BadRequestException
 
     with pytest.raises(BadRequestException):
         await _redirect(_benchmark(), None)
@@ -160,7 +160,7 @@ async def test_external_grafana_benchmark_retains_request_root_and_time_window(p
             AsyncMock(return_value=SimpleNamespace(name='cluster')),
         ),
         patch.object(route, 'get_global_config', lambda: cfg),
-        patch('gpustack.server.pd.mode_catalog.get_pd_mode', lambda _: None),
+        patch('tokenflash.server.pd.mode_catalog.get_pd_mode', lambda _: None),
     ):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url='https://api.example'
@@ -176,6 +176,6 @@ async def test_external_grafana_benchmark_retains_request_root_and_time_window(p
     assert params['to'] == [
         str(int((_ENDED + route._DASHBOARD_PADDING).timestamp() * 1000))
     ]
-    assert params['var-gpustack_base_url'] == ['https://api.example/platform']
+    assert params['var-tokenflash_base_url'] == ['https://api.example/platform']
     if pd:
         assert 'var-counted_role' in params

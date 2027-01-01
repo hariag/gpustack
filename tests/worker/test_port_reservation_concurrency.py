@@ -2,10 +2,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gpustack.schemas.cache_services import CacheServiceInstance
-from gpustack.schemas.common import ItemList
-from gpustack.schemas.models import ModelInstance
-from gpustack.worker.port_reservations import WorkerPortReservations
+from tokenflash.schemas.cache_services import CacheServiceInstance
+from tokenflash.schemas.common import ItemList
+from tokenflash.schemas.models import ModelInstance
+from tokenflash.worker.port_reservations import WorkerPortReservations
 from tests.utils.model import new_model_instance
 
 

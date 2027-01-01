@@ -4,11 +4,11 @@ translation_status: translated
 
 # Установка через Helm { #installation-via-helm }
 
-Начиная с версии 2.2.0, GPUStack можно развертывать в Kubernetes с помощью внутрикластерного API-шлюза [Higress](https://higress.io/) с использованием официального чарта Helm.
+Начиная с версии 2.2.0, TokenFlash можно развертывать в Kubernetes с помощью внутрикластерного API-шлюза [Higress](https://higress.io/) с использованием официального чарта Helm.
 
 !!! note
 
-    Развертывание GPUStack в Kubernetes с помощью Higress в настоящее время считается **экспериментальным**. Прежде чем продолжить, ознакомьтесь с [ограничениями](#limitations).
+    Развертывание TokenFlash в Kubernetes с помощью Higress в настоящее время считается **экспериментальным**. Прежде чем продолжить, ознакомьтесь с [ограничениями](#limitations).
 
 ## Предварительные условия { #prerequisites }
 
@@ -16,7 +16,7 @@ translation_status: translated
 | ---------- | ---------- |
 | Helm       | >= v3.18.4 |
 | Kubernetes | >= v1.30.0 |
-| GPUStack   | >= v2.2.0  |
+| TokenFlash   | >= v2.2.0  |
 
 Кроме того:
 
@@ -25,9 +25,9 @@ translation_status: translated
 
 ## Ограничения { #limitations }
 
-- Сервер GPUStack развернут как `StatefulSet` и в настоящее время **не** поддерживает более одной реплики.
+- Сервер TokenFlash развернут как `StatefulSet` и в настоящее время **не** поддерживает более одной реплики.
 - По умолчанию используется встроенная база данных `PostgreSQL`. Для производства рекомендуется указать внешнюю базу данных через `server.externalDatabaseURL`.
-- Плагины Higress обслуживаются специальным развертыванием (Deployment), установленным вместе с GPUStack; по умолчанию оно работает на образе сервера GPUStack, поэтому версии модулей плагинов синхронизированы с сервером. Шлюз Higress загружает плагины из этого сервиса при перезапуске; если сервис недоступен, запуск шлюза блокируется до тех пор, пока плагины не станут доступны. Каждая реплика шлюза при запуске одновременно загружает из этого сервиса каждый модуль плагина, поэтому ресурсы сервиса (`higressPlugins.resources`) должны выдерживать этот всплеск: если загрузка не завершается в пределах тайм-аута агента шлюза, Pod шлюза остаётся неготовым до перезапуска.
+- Плагины Higress обслуживаются специальным развертыванием (Deployment), установленным вместе с TokenFlash; по умолчанию оно работает на образе сервера TokenFlash, поэтому версии модулей плагинов синхронизированы с сервером. Шлюз Higress загружает плагины из этого сервиса при перезапуске; если сервис недоступен, запуск шлюза блокируется до тех пор, пока плагины не станут доступны. Каждая реплика шлюза при запуске одновременно загружает из этого сервиса каждый модуль плагина, поэтому ресурсы сервиса (`higressPlugins.resources`) должны выдерживать этот всплеск: если загрузка не завершается в пределах тайм-аута агента шлюза, Pod шлюза остаётся неготовым до перезапуска.
 - Входящий в комплект субчарт `higress-core` развертывает Higress в качестве входного контроллера кластера. Если другой входящий контроллер уже запущен, установите `higress-core.enabled=false` и укажите `gateway.ingressClassname` на существующий экземпляр Higress.
 
 ## Установите k3s (необязательно) { #install-k3s-optional }
@@ -46,36 +46,36 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.30.11+k3s1 INSTALL_K3S_EXE
 kubectl version
 ```
 
-## Установите GPUStack с помощью Helm. { #install-gpustack-with-helm }
+## Установите TokenFlash с помощью Helm. { #install-tokenflash-with-helm }
 
-Чарт публикуется как артефакт OCI в Docker Hub по адресу `oci://registry-1.docker.io/gpustack/gpustack-chart`. Версия чарта отслеживает выпуск GPUStack (например, чарт `2.2.0` поставляется с GPUStack `v2.2.0`).
+Чарт публикуется как артефакт OCI в Docker Hub по адресу `oci://registry-1.docker.io/tokenflash/tokenflash-chart`. Версия чарта отслеживает выпуск TokenFlash (например, чарт `2.2.0` поставляется с TokenFlash `v2.2.0`).
 
 Установите последнюю стабильную версию. Если `--version` опущено, Helm автоматически обрабатывает новейшую стабильную версию чарта и пропускает сборки для разработчиков и предварительные версии:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace
 ```
 
 !!! note
 
-    Имя выпуска намеренно `gpustack-server`, а не `gpustack`: при регистрации собственного кластера сервера как рабочего (через **Register Cluster**) в том же пространстве имен `gpustack-system` устанавливается рабочий выпуск Helm с фиксированным именем `gpustack`. Отдельное имя для выпуска сервера позволяет избежать этого конфликта, поэтому регистрация кластера в том же пространстве имен и последующее обновление его воркеров не несут риска конфликта имен выпусков. Существующая установка с выпуском `gpustack` продолжает работать; команду `helm upgrade gpustack-server …` выполняйте только при установке с именем, указанным выше.
+    Имя выпуска намеренно `tokenflash-server`, а не `tokenflash`: при регистрации собственного кластера сервера как рабочего (через **Register Cluster**) в том же пространстве имен `tokenflash-system` устанавливается рабочий выпуск Helm с фиксированным именем `tokenflash`. Отдельное имя для выпуска сервера позволяет избежать этого конфликта, поэтому регистрация кластера в том же пространстве имен и последующее обновление его воркеров не несут риска конфликта имен выпусков. Существующая установка с выпуском `tokenflash` продолжает работать; команду `helm upgrade tokenflash-server …` выполняйте только при установке с именем, указанным выше.
 
     Это справедливо для значения по умолчанию `worker.enabled=false`. Если вы включите управляемые чартом воркеры в выпуске сервера (`worker.enabled=true`), выпуск сервера также отрендерит объекты с фиксированными именами — ConfigMap `worker-config`, Service `worker` и Secret `registration-token` — и регистрация того же пространства имен будет отклонена предварительной проверкой bootstrap (после того как манифест регистрации уже заменит Secret `registration-token`, который читает pod сервера). В этом случае зарегистрируйте кластер в другом пространстве имен.
 
-Чтобы закрепить конкретную версию, добавьте `--version <chart-version>` (версия чарта соответствует выпуску GPUStack, например `2.2.0`):
+Чтобы закрепить конкретную версию, добавьте `--version <chart-version>` (версия чарта соответствует выпуску TokenFlash, например `2.2.0`):
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --version <chart-version>
 ```
 
-По умолчанию субчарт `higress-core` включён и развертывается вместе с GPUStack. Если в вашем кластере уже установлен Higress, отключите встроенный Higress и укажите GPUStack на существующий экземпляр:
+По умолчанию субчарт `higress-core` включён и развертывается вместе с TokenFlash. Если в вашем кластере уже установлен Higress, отключите встроенный Higress и укажите TokenFlash на существующий экземпляр:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
   --set gateway.ingressClassname=<your-higress-ingressclass>
 ```
@@ -87,22 +87,22 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 Альтернативно клонируйте репозиторий и установите его из локального каталога чарта (полезно для изолированных сред или при изменении чарта):
 
 ```bash
-git clone https://github.com/gpustack/gpustack.git
-cd gpustack/charts
-helm dependency update ./gpustack-chart
-helm install gpustack-server ./gpustack-chart \
-  --namespace gpustack-system --create-namespace
+git clone https://github.com/tokenflash/tokenflash.git
+cd tokenflash/charts
+helm dependency update ./tokenflash-chart
+helm install tokenflash-server ./tokenflash-chart \
+  --namespace tokenflash-system --create-namespace
 ```
 
 ### Установка Higress отдельно { #installing-higress-separately }
 
-Если вы установили `higress-core.enabled=false`, установите совместимый экземпляр Higress перед развертыванием GPUStack:
+Если вы установили `higress-core.enabled=false`, установите совместимый экземпляр Higress перед развертыванием TokenFlash:
 
 ```bash
 # Add the Higress Helm repository
 helm repo add higress.io https://higress.io/helm-charts
 
-# Install higress-core (match the version pinned by the GPUStack chart)
+# Install higress-core (match the version pinned by the TokenFlash chart)
 helm install higress higress.io/higress-core \
   --namespace higress-system --create-namespace \
   --version 2.2.8
@@ -118,25 +118,25 @@ kubectl get ingressclass higress
 
 Для настройки Higress обратитесь к [документации Higress](https://higress.cn/en/docs/latest/ops/deploy-by-helm).
 
-## Доступ к GPUStack { #accessing-gpustack }
+## Доступ к TokenFlash { #accessing-tokenflash }
 
 Подождите, пока серверный модуль будет готов:
 
 ```bash
-kubectl get pods -n gpustack-system -w
+kubectl get pods -n tokenflash-system -w
 ```
 
-Получите первоначальный пароль администратора. Pod сервера называется `<release-name>-server-0` (`gpustack-server-server-0` для выпуска по умолчанию `gpustack-server`):
+Получите первоначальный пароль администратора. Pod сервера называется `<release-name>-server-0` (`tokenflash-server-server-0` для выпуска по умолчанию `tokenflash-server`):
 
 ```bash
-kubectl exec -it -n gpustack-system gpustack-server-server-0 -- \
-  cat /var/lib/gpustack/initial_admin_password
+kubectl exec -it -n tokenflash-system tokenflash-server-server-0 -- \
+  cat /var/lib/tokenflash/initial_admin_password
 ```
 
-Если вы не установили `server.ingress.hostname`, получите адрес пользовательского интерфейса GPUStack из входа, имя которого совпадает с именем выпуска (`gpustack-server` по умолчанию):
+Если вы не установили `server.ingress.hostname`, получите адрес пользовательского интерфейса TokenFlash из входа, имя которого совпадает с именем выпуска (`tokenflash-server` по умолчанию):
 
 ```bash
-kubectl get ingress -n gpustack-system gpustack-server \
+kubectl get ingress -n tokenflash-system tokenflash-server \
   -o jsonpath="{.status.loadBalancer.ingress[0].ip}"
 ```
 
@@ -149,8 +149,8 @@ kubectl get ingress -n gpustack-system gpustack-server \
 Worker DaemonSet по умолчанию отключены (`worker.enabled=false`). При включении чарт создаёт DaemonSet для CPU-воркеров (`<release>-worker`) и по одному DaemonSet для каждого производителя GPU из `worker.gpuVendors` (с именем `<release>-worker-<vendor>`).
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
 ```
@@ -161,15 +161,15 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 
     Каждый набор демонов графического процессора получает автоматическую метку присутствия PCI `nodeSelector` (например, `feature.node.kubernetes.io/pci-10de.present: "true"` для NVIDIA), рекламируемую Node Feature Discovery. **NFD должен быть установлен** в кластере, иначе ни один узел не будет нести необходимые метки и все рабочие модули останутся `Pending`.
 
-    Производитель `intel` является исключением: идентификатор PCI-производителя Intel (`8086`) используется также сетевыми картами и встроенными GPU, поэтому чарт устанавливает правило NFD `NodeFeatureRule`, которое публикует метку `feature.node.kubernetes.io/pci-03_8086.present` для устройств Intel класса дисплея (`03xx`), и выбирает узлы по ней вместе с `feature.gpustack.ai/acceleratable=true`. Для этого требуется CRD `NodeFeatureRule` из NFD. Чтобы вместо этого использовать собственные метки (это также отключает встроенное правило), задайте `worker.intel.nodeSelector`, например `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`. Узлы только со встроенным GPU помечаются оператором как `acceleratable=false` и запускают CPU-воркер; однако узел рабочей станции со встроенным GPU Intel и дискретным GPU другого производителя (например, NVIDIA) получает `acceleratable=true` от другого производителя, поэтому при включении нескольких производителей (например, `worker.gpuVendors={nvidia,intel}`) соответствует обоим DaemonSet и вызывает гонку из-за podAntiAffinity по имени хоста — задайте `worker.intel.nodeSelector`, чтобы привязать Intel-воркер к узлам с дискретными Intel GPU. Pod-ы моделей получают карты Intel через `worker.intel.injectionPolicy` (по умолчанию пусто, что передаёт выбор рантайму `Auto`: KDP при управлении картами Intel оператором и откат к `Env` в остальных случаях); см. [требования к Intel GPU](requirements.md#intel-gpu).
+    Производитель `intel` является исключением: идентификатор PCI-производителя Intel (`8086`) используется также сетевыми картами и встроенными GPU, поэтому чарт устанавливает правило NFD `NodeFeatureRule`, которое публикует метку `feature.node.kubernetes.io/pci-03_8086.present` для устройств Intel класса дисплея (`03xx`), и выбирает узлы по ней вместе с `feature.tokenflash.ai/acceleratable=true`. Для этого требуется CRD `NodeFeatureRule` из NFD. Чтобы вместо этого использовать собственные метки (это также отключает встроенное правило), задайте `worker.intel.nodeSelector`, например `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`. Узлы только со встроенным GPU помечаются оператором как `acceleratable=false` и запускают CPU-воркер; однако узел рабочей станции со встроенным GPU Intel и дискретным GPU другого производителя (например, NVIDIA) получает `acceleratable=true` от другого производителя, поэтому при включении нескольких производителей (например, `worker.gpuVendors={nvidia,intel}`) соответствует обоим DaemonSet и вызывает гонку из-за podAntiAffinity по имени хоста — задайте `worker.intel.nodeSelector`, чтобы привязать Intel-воркер к узлам с дискретными Intel GPU. Pod-ы моделей получают карты Intel через `worker.intel.injectionPolicy` (по умолчанию пусто, что передаёт выбор рантайму `Auto`: KDP при управлении картами Intel оператором и откат к `Env` в остальных случаях); см. [требования к Intel GPU](requirements.md#intel-gpu).
 
 Всякий раз, когда в списке указан хотя бы один поставщик графического процессора (т. е. `worker.gpuVendors` не пусто), каждый рабочий модуль дополнительно получает обязательный `podAntiAffinity` (topologyKey=hostname), поэтому два рабочих не могут совместно использовать узел — это защищает порты `hostNetwork: true` от коллизий.
 
-Рабочий DaemonSet ЦП охватывает узлы, на которые не претендует ни один поставщик графического процессора, через `nodeSelector` `feature.gpustack.ai/acceleratable: "false"`. Установите `worker.cpuEnabled=false`, чтобы оставить эти узлы в покое — обычно, когда плоскость управления разделяет кластер с узлами графического процессора и не должна привлекать рабочих:
+Рабочий DaemonSet ЦП охватывает узлы, на которые не претендует ни один поставщик графического процессора, через `nodeSelector` `feature.tokenflash.ai/acceleratable: "false"`. Установите `worker.cpuEnabled=false`, чтобы оставить эти узлы в покое — обычно, когда плоскость управления разделяет кластер с узлами графического процессора и не должна привлекать рабочих:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
   --set 'worker.gpuVendors={nvidia}'
@@ -181,11 +181,11 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 
 ### Использование внешней базы данных { #using-an-external-database }
 
-По умолчанию GPUStack использует встроенную базу данных PostgreSQL. Чтобы использовать внешнюю базу данных PostgreSQL или MySQL, установите `server.externalDatabaseURL`:
+По умолчанию TokenFlash использует встроенную базу данных PostgreSQL. Чтобы использовать внешнюю базу данных PostgreSQL или MySQL, установите `server.externalDatabaseURL`:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
 ```
 
@@ -197,7 +197,7 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 # values.yaml
 server:
   ingress:
-    hostname: gpustack.example.com
+    hostname: tokenflash.example.com
     tls:
       cert: |-
         -----BEGIN CERTIFICATE-----
@@ -210,14 +210,14 @@ server:
 ```
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
 
 ### Настройка ресурсов шлюза Higress { #sizing-the-higress-gateway }
 
-Шлюз Higress (Envoy) обрабатывает весь клиентский трафик инференса. Его потребление памяти растет с частотой изменения маршрутов/конфигурации и числом одновременных соединений, а LLM-нагрузки долго удерживают соединения из-за потоковых ответов — поэтому при постоянной нагрузке память продолжает расти. Входящий в комплект субчарт `higress-core` по умолчанию задает и requests, и limits `2` CPU / `2Gi`, чего недостаточно для длительной эксплуатации; поэтому чарт GPUStack повышает **limits** шлюза до `4` CPU / `4096Mi` (requests остаются значениями субчарта по умолчанию — `2` CPU / `2048Mi`).
+Шлюз Higress (Envoy) обрабатывает весь клиентский трафик инференса. Его потребление памяти растет с частотой изменения маршрутов/конфигурации и числом одновременных соединений, а LLM-нагрузки долго удерживают соединения из-за потоковых ответов — поэтому при постоянной нагрузке память продолжает расти. Входящий в комплект субчарт `higress-core` по умолчанию задает и requests, и limits `2` CPU / `2Gi`, чего недостаточно для длительной эксплуатации; поэтому чарт TokenFlash повышает **limits** шлюза до `4` CPU / `4096Mi` (requests остаются значениями субчарта по умолчанию — `2` CPU / `2048Mi`).
 
 !!! warning
 
@@ -253,7 +253,7 @@ higress-core:
 
 Нагрузка от маршрутов и соединений — постоянная часть потребления; резкий рост даёт размер запроса. Плагины шлюза, которые просматривают или переписывают запрос, буферизуют тело запроса целиком, поэтому память растёт вместе с байтами запросов в обработке — число одновременных запросов, умноженное на размер тела. Чаще всего до этого доходят запросы с картинками в base64: в JSON каждая картинка занимает в 1,33 раза больше своего размера.
 
-Цифры ниже получены на одном Pod шлюза (2 CPU / 4Gi) со стандартной цепочкой плагинов GPUStack и mock-апстриром: по 60 секунд стриминговой нагрузки на случай, каждый случай — с только что запущенного Pod. Это ориентир по порядку величины, а не формула для расчёта:
+Цифры ниже получены на одном Pod шлюза (2 CPU / 4Gi) со стандартной цепочкой плагинов TokenFlash и mock-апстриром: по 60 секунд стриминговой нагрузки на случай, каждый случай — с только что запущенного Pod. Это ориентир по порядку величины, а не формула для расчёта:
 
 | Картинки | Тело запроса | Одновременно | В обработке | Память сверх холостого хода |
 |---|---|---|---|---|
@@ -276,7 +276,7 @@ higress-core:
 
 - Все воркеры одновременно теряют соединения с сервером. В режиме `tunnel` обрываются все инференс-потоки, передаваемые через туннели, а туннельный клиент переподключается с экспоненциальной задержкой (от 1 до 60 секунд с джиттером). В режимах `direct`/`worker` туннеля нет, но watch моделей и экземпляров — долгоживущие HTTP-потоки, они тоже обрываются, после чего происходит массовое переподключение и повторное получение списков; хартбиты — периодические вызовы, которые просто завершаются ошибкой и повторяются в следующем цикле.
 
-- Если простой превышает льготный период хартбитов (`GPUSTACK_WORKER_HEARTBEAT_GRACE_PERIOD`, по умолчанию 150 с), воркеры помечаются офлайн и их маршруты моделей отзываются — модельные сервисы становятся недоступны, хотя процессы инференса продолжают работать.
+- Если простой превышает льготный период хартбитов (`TOKENFLASH_WORKER_HEARTBEAT_GRACE_PERIOD`, по умолчанию 150 с), воркеры помечаются офлайн и их маршруты моделей отзываются — модельные сервисы становятся недоступны, хотя процессы инференса продолжают работать.
 
 Чтобы отвязать плоскость управления от шлюза, направьте воркеры на адрес, который достигает сервера напрямую:
 
@@ -297,7 +297,7 @@ imagePullSecret:
 registrationTokenSecretName: registration-token
 worker:
   enabled: true
-  serverURL: http://gpustack-server-server-cluster-ip.gpustack-system.svc:30080
+  serverURL: http://tokenflash-server-server-cluster-ip.tokenflash-system.svc:30080
 ```
 
 Тогда шлюз несёт только клиентский инференс-трафик, и его перезапуск больше не затрагивает регистрацию, хартбиты и watch воркеров. О самих режимах прокси см. [Режимы подключения воркеров](../user-guide/cluster-management.md#worker-connection-modes).
@@ -306,7 +306,7 @@ worker:
 
 Длительные потоки Watch к API сервера `/v2` раньше шли по маршруту `/` шлюза, где каждый запрос создаёт контекст в каждом Wasm-фильтре инференса. Контекст удерживает поколение Wasm VM, в котором был создан, поэтому Higress не мог освобождать старые VM, пока поток оставался открыт. Теперь сервер по умолчанию изолирует `GET`-запросы к префиксу `/v2` от этих фильтров: рядом с основным Ingress он создаёт Ingress `<release>-api` (`/v2`, `pathType: Prefix`) и EnvoyFilter, отключающий Wasm-фильтры инференса на этом маршруте. Аутентификация и очистка заголовков запросов остаются включёнными; существующие потоки используют прежний маршрут до переподключения.
 
-Этим управляет настройка сервера `gateway_watch_isolation` (`--gateway-watch-isolation`, `GPUSTACK_GATEWAY_WATCH_ISOLATION`):
+Этим управляет настройка сервера `gateway_watch_isolation` (`--gateway-watch-isolation`, `TOKENFLASH_GATEWAY_WATCH_ISOLATION`):
 
 - `auto` (по умолчанию): включено, если шлюз — Higress 2.2.8 или новее. Версия читается из метки `app.kubernetes.io/version` на ConfigMap `higress-config`, затем на Deployment `higress-gateway`, в пространстве имён шлюза; встроенный шлюз использует свою версию из образа. Если версию определить не удалось, изоляция выключена, и сервер записывает причину в журнал.
 - `on`: включено независимо от версии шлюза. Используйте только на шлюзе, для которого известно, что он учитывает `FilterConfig.disabled` для отдельного маршрута; старый Envoy отклоняет всю конфигурацию маршрутов.
@@ -316,23 +316,23 @@ worker:
 
 ### Получение образов из частного реестра { #pulling-images-from-a-private-registry }
 
-Чтобы загружать образы сервера/воркера GPUStack, higress-plugins и входящих в комплект компонентов higress-core (gateway/controller/pilot) из зеркального частного реестра, переопределите `global.hub`:
+Чтобы загружать образы сервера/воркера TokenFlash, higress-plugins и входящих в комплект компонентов higress-core (gateway/controller/pilot) из зеркального частного реестра, переопределите `global.hub`:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set global.hub=myregistry.example.com
 ```
 
-`global.hub` также передается на сервер как `GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY`, гарантируя, что образы механизма вывода (например, vLLM, llama.cpp) извлекаются из одного и того же реестра.
+`global.hub` также передается на сервер как `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`, гарантируя, что образы механизма вывода (например, vLLM, llama.cpp) извлекаются из одного и того же реестра.
 
 Если вы включаете Promtail или встроенный Higress Plugin Server, [настройте их частные репозитории образов отдельно](./air-gapped.md#optional-higress-images-for-helm).
 
-Чтобы предоставить учетные данные извлечения для рабочих нагрузок GPUStack, чарт может создать секрет `docker-registry` с именем `gpustack-image-pull-secret`:
+Чтобы предоставить учетные данные извлечения для рабочих нагрузок TokenFlash, чарт может создать секрет `docker-registry` с именем `tokenflash-image-pull-secret`:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set imagePullSecret.credentials.registry=registry.example.com \
   --set imagePullSecret.credentials.username=myuser \
   --set imagePullSecret.credentials.password=mypassword
@@ -348,7 +348,7 @@ global:
 
 ## Параметры чарта { #chart-parameters }
 
-Ниже перечислены наиболее часто используемые параметры. Полный и авторитетный список см. в [`values.yaml`](https://github.com/gpustack/gpustack/blob/main/charts/gpustack-chart/values.yaml) и [README](https://github.com/gpustack/gpustack/blob/main/charts/gpustack-chart/README.md) таблицы.
+Ниже перечислены наиболее часто используемые параметры. Полный и авторитетный список см. в [`values.yaml`](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/values.yaml) и [README](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/README.md) таблицы.
 
 | Параметр | По умолчанию | Описание |
 | -------------------------------------- | ------------------------ | -------------------------------------------------------------------------- |
@@ -356,9 +356,9 @@ global:
 | `registrationToken`                    | `null`                   | Регистрационный жетон работника; случайный генерируется и используется повторно, если `null`. |
 | `clusterDomain`                        | `cluster.local`          | Kubernetes суффикс домена службы кластера. |
 | `global.hub`                           | `docker.io`              | Хост реестра контейнеров; переопределить для частного реестра. |
-| `global.imagePullSecrets`              | `[gpustack-image-pull-secret]` | Секреты извлечения образов, прикрепленные ко всем модулям и распространяемые на субчарты. |
+| `global.imagePullSecrets`              | `[tokenflash-image-pull-secret]` | Секреты извлечения образов, прикрепленные ко всем модулям и распространяемые на субчарты. |
 | `global.nodeSelector`                  | `{}`                     | NodeSelector по умолчанию для каждого компонента; заменено значением на уровне компонента. |
-| `image.repository`                     | `gpustack/gpustack`      | Репозиторий образов с пространством имен; итоговая ссылка — `{global.hub}/{repository}:{tag}`. |
+| `image.repository`                     | `tokenflash/tokenflash`      | Репозиторий образов с пространством имен; итоговая ссылка — `{global.hub}/{repository}:{tag}`. |
 | `image.tag`                            | `null`                   | Тег образа; по умолчанию используется значение `appVersion` чарта. |
 | `image.pullPolicy`                     | `IfNotPresent`           | Политика получения образов. |
 | `imagePullSecret.credentials.registry` | `docker.io`              | Хост реестра, используемый, когда чарт создает секрет извлечения. |
@@ -372,7 +372,7 @@ global:
 | `server.dataVolume.size`               | `100Gi`                  | Размер тома данных сервера (PVC). |
 | `server.apiPort`                       | `30080`                  | Порт службы API. |
 | `server.metricsPort`                   | `10161`                  | Порт метрик сервера. |
-| `server.environmentConfig`             | `{}`                     | Дополнительные переменные среды для сервера GPUStack. |
+| `server.environmentConfig`             | `{}`                     | Дополнительные переменные среды для сервера TokenFlash. |
 | `server.nodeSelector`                  | `{}`                     | Серверный модуль nodeSelector; заменяет `global.nodeSelector`, если не пусто. |
 | `gateway.ingressClassname`             | `higress`                | Higress Имя IngressClass; при обнаружении включает режим шлюза внутри кластера. |
 | `gateway.watchIsolation.enabled`       | `false`                  | Ручная изоляция Watch для версий сервера, которые не изолируют маршрут `/v2` самостоятельно; см. [Изоляция запросов Watch в Higress](#isolating-watch-requests-in-higress). |
@@ -388,39 +388,39 @@ global:
 | `worker.nodeSelector`                  | `{}`                     | Базовый nodeSelector воркеров; заменяет `global.nodeSelector`, если не пусто. |
 | `worker.port`                          | `10150`                  | Рабочий порт обслуживания. |
 | `worker.metricsPort`                   | `10151`                  | Порт рабочих метрик. |
-| `worker.dataDir`                       | `/var/lib/gpustack`      | Путь к хосту установлен в точке `/var/lib/gpustack` внутри каждого рабочего модуля. |
-| `worker.environmentConfig`             | `{}`                     | Дополнительные переменные среды для работника GPUStack. |
+| `worker.dataDir`                       | `/var/lib/tokenflash`      | Путь к хосту установлен в точке `/var/lib/tokenflash` внутри каждого рабочего модуля. |
+| `worker.environmentConfig`             | `{}`                     | Дополнительные переменные среды для работника TokenFlash. |
 
 ## Удаление { #uninstallation }
 
-В выпуске развертывается больше, чем просто сервер: субчарт `gpustack-operator` содержит контроллеры Kueue и Node Feature Discovery, а оператор создает пользовательские ресурсы, содержащие финализаторы. `helm uninstall` удаляет контроллеры вместе со всем остальным, поэтому пользовательские ресурсы должны быть удалены **сначала** — удалены, пока контроллеры еще работают — иначе объекты останутся в `Terminating` навсегда, а пространство имен `gpustack-system` никогда не покинет его. По порядку:
+В выпуске развертывается больше, чем просто сервер: субчарт `tokenflash-operator` содержит контроллеры Kueue и Node Feature Discovery, а оператор создает пользовательские ресурсы, содержащие финализаторы. `helm uninstall` удаляет контроллеры вместе со всем остальным, поэтому пользовательские ресурсы должны быть удалены **сначала** — удалены, пока контроллеры еще работают — иначе объекты останутся в `Terminating` навсегда, а пространство имен `tokenflash-system` никогда не покинет его. По порядку:
 
 1. Сбросьте рабочие нагрузки, пока **каждый** контроллер все еще работает. Оператор очищает финализаторы своих объектов `Instance`, а Kueue отказывается освобождать `ClusterQueue`, пока допущенные `Workload` все еще занимают его — поэтому они должны удалиться, прежде чем что-либо будет отключено. `Instance` находятся в пространстве имен и живут в пространствах имен арендаторов, поэтому перечислите их все с помощью `-A`. Удалить модели с сервера (или их экземпляры напрямую); модуль каждого экземпляра завершается вместе с ним, и рабочая нагрузка отправляется вместе с экземпляром. Не удаляйте поды пространства имен целиком — это уничтожит оператора, контроллеры Kueue и NFD, и именно они завершат очистку:
 
     ```bash
-    kubectl delete instances.worker.gpustack.ai --all -A
-    kubectl get instances.worker.gpustack.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
+    kubectl delete instances.worker.tokenflash.ai --all -A
+    kubectl get instances.worker.tokenflash.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
     ```
 
-    Если Kueue используется совместно с другими приложениями, не используйте `--all` здесь или на шаге 3 — удалите только объекты GPUStack. Все, что оператор создает в Kueue, имеет префикс `gpustack` (`clusterqueue/gpustack--…`, `admissioncheck/gpustack-node-devices`). Виды в области кластера выбираются только по имени; для пространств имен необходимо, чтобы пространство имен сохранялось, потому что `-o name` его опускает:
+    Если Kueue используется совместно с другими приложениями, не используйте `--all` здесь или на шаге 3 — удалите только объекты TokenFlash. Все, что оператор создает в Kueue, имеет префикс `tokenflash` (`clusterqueue/tokenflash--…`, `admissioncheck/tokenflash-node-devices`). Виды в области кластера выбираются только по имени; для пространств имен необходимо, чтобы пространство имен сохранялось, потому что `-o name` его опускает:
 
     ```bash
-    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/gpustack' \
+    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/tokenflash' \
       | xargs -I {} kubectl delete {}                # clusterqueues, resourceflavors, admissionchecks
     kubectl get localqueues.kueue.x-k8s.io -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | awk '$2 ~ /^gpustack/' | while read ns name; do \
+      | awk '$2 ~ /^tokenflash/' | while read ns name; do \
         kubectl -n "$ns" delete localqueues.kueue.x-k8s.io "$name"; done
     ```
 
-2. Остановите собственные контроллеры оператора, но оставьте версию установленной, чтобы контроллеры Kueue продолжали работать — именно они завершают удаление на следующем этапе. Пока `gpustack-operator-worker` и `gpustack-operator-device-manager-*` DaemonSets работают, они воссоздают `LocalQueue`, `ClusterQueue` и `gpustack-node-devices` AdmissionCheck, как только вы их удаляете, поэтому счетчики никогда не достигают нуля:
+2. Остановите собственные контроллеры оператора, но оставьте версию установленной, чтобы контроллеры Kueue продолжали работать — именно они завершают удаление на следующем этапе. Пока `tokenflash-operator-worker` и `tokenflash-operator-device-manager-*` DaemonSets работают, они воссоздают `LocalQueue`, `ClusterQueue` и `tokenflash-node-devices` AdmissionCheck, как только вы их удаляете, поэтому счетчики никогда не достигают нуля:
 
     ```bash
-    kubectl -n gpustack-system scale deploy -l app.kubernetes.io/part-of=gpustack-operator,app.kubernetes.io/component=operator --replicas=0
-    kubectl -n gpustack-system get ds -l app.kubernetes.io/part-of=gpustack-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
-      kubectl -n gpustack-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"gpustack.ai/uninstall-pause":"true"}}}}}'
+    kubectl -n tokenflash-system scale deploy -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=operator --replicas=0
+    kubectl -n tokenflash-system get ds -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
+      kubectl -n tokenflash-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"tokenflash.ai/uninstall-pause":"true"}}}}}'
     ```
 
-3. Удалите ресурсы Kueue в порядке зависимости — `LocalQueue`s, затем `ClusterQueue`s, затем `AdmissionCheck`s, затем `ResourceFlavor`s. Kueue удерживает финализатор `kueue.x-k8s.io/resource-in-use` для объекта, пользователи которого все еще присутствуют: AdmissionCheck `gpustack-node-devices` остается в состоянии удаления до тех пор, пока не исчезнут все ClusterQueue, и каждый ClusterQueue до тех пор, пока не исчезнут его LocalQueues и допущенные рабочие нагрузки. Подождите, пока каждый вид опустеет, прежде чем переходить к следующему. В общем кластере примените к каждой команде префикс `gpustack` из шага 1 вместо `--all`:
+3. Удалите ресурсы Kueue в порядке зависимости — `LocalQueue`s, затем `ClusterQueue`s, затем `AdmissionCheck`s, затем `ResourceFlavor`s. Kueue удерживает финализатор `kueue.x-k8s.io/resource-in-use` для объекта, пользователи которого все еще присутствуют: AdmissionCheck `tokenflash-node-devices` остается в состоянии удаления до тех пор, пока не исчезнут все ClusterQueue, и каждый ClusterQueue до тех пор, пока не исчезнут его LocalQueues и допущенные рабочие нагрузки. Подождите, пока каждый вид опустеет, прежде чем переходить к следующему. В общем кластере примените к каждой команде префикс `tokenflash` из шага 1 вместо `--all`:
 
     ```bash
     kubectl delete localqueues.kueue.x-k8s.io --all -A
@@ -429,37 +429,37 @@ global:
     kubectl delete resourceflavors.kueue.x-k8s.io --all
     ```
 
-4. Удалите **все** выпуски GPUStack в пространстве имен. В конфигурации, которую рекомендует эта страница — сервер установлен как `gpustack-server` со значением по умолчанию `worker.enabled=false`, а тот же кластер зарегистрирован через **Register Cluster**, что устанавливает рабочий выпуск с именем `gpustack` в `gpustack-system` — оператор, Kueue и Node Feature Discovery принадлежат рабочему выпуску, а не выпуску сервера, поэтому удаление только выпуска сервера оставляет рабочий выпуск и его контроллеры запущенными. Проверьте `helm list -n gpustack-system` и удалите каждый показанный выпуск GPUStack. Если вы зарегистрировали кластер в другом пространстве имен (например, при включенном `worker.enabled=true` в выпуске сервера — см. примечание выше), повторите удаление и в том пространстве имен: его рабочий выпуск несет собственные оператор, Kueue и Node Feature Discovery. Не передавайте `--wait`: хук очистки Node Feature Discovery после удаления блокирует ожидание завершения дольше, чем задано в `--timeout`. Если принудительно завершить Helm, созданные для очистки ресурсы RBAC останутся без владельца (на шаге 5 они удаляются вручную — выполните шаг 5 и в случае, когда `--wait` не использовался):
+4. Удалите **все** выпуски TokenFlash в пространстве имен. В конфигурации, которую рекомендует эта страница — сервер установлен как `tokenflash-server` со значением по умолчанию `worker.enabled=false`, а тот же кластер зарегистрирован через **Register Cluster**, что устанавливает рабочий выпуск с именем `tokenflash` в `tokenflash-system` — оператор, Kueue и Node Feature Discovery принадлежат рабочему выпуску, а не выпуску сервера, поэтому удаление только выпуска сервера оставляет рабочий выпуск и его контроллеры запущенными. Проверьте `helm list -n tokenflash-system` и удалите каждый показанный выпуск TokenFlash. Если вы зарегистрировали кластер в другом пространстве имен (например, при включенном `worker.enabled=true` в выпуске сервера — см. примечание выше), повторите удаление и в том пространстве имен: его рабочий выпуск несет собственные оператор, Kueue и Node Feature Discovery. Не передавайте `--wait`: хук очистки Node Feature Discovery после удаления блокирует ожидание завершения дольше, чем задано в `--timeout`. Если принудительно завершить Helm, созданные для очистки ресурсы RBAC останутся без владельца (на шаге 5 они удаляются вручную — выполните шаг 5 и в случае, когда `--wait` не использовался):
 
     ```bash
-    helm list -n gpustack-system -q | grep -E '^gpustack(-server)?$' \
-      | xargs -r -n 1 helm uninstall -n gpustack-system
+    helm list -n tokenflash-system -q | grep -E '^tokenflash(-server)?$' \
+      | xargs -r -n 1 helm uninstall -n tokenflash-system
     ```
 
 5. Удалите то, что не удаляет `helm uninstall`. Helm никогда не удаляет CRD, а оператор регистрирует admission webhooks и APIServices, не принадлежащие ни одному релизу. После исчезновения Service оператора оба механизма блокируют запросы при ошибке обращения к нему (fail closed), а webhooks не позволяют снять финализаторы приведённой ниже командой, пока сами не будут удалены:
 
     ```bash
-    kubectl delete mutatingwebhookconfiguration gpustack-worker-mutation --ignore-not-found
-    kubectl delete validatingwebhookconfiguration gpustack-worker-validation --ignore-not-found
-    kubectl delete apiservice v1.gpustack.ai v1.worker.gpustack.ai --ignore-not-found
-    kubectl get instances.worker.gpustack.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.gpustack.ai "$name" \
+    kubectl delete mutatingwebhookconfiguration tokenflash-worker-mutation --ignore-not-found
+    kubectl delete validatingwebhookconfiguration tokenflash-worker-validation --ignore-not-found
+    kubectl delete apiservice v1.tokenflash.ai v1.worker.tokenflash.ai --ignore-not-found
+    kubectl get instances.worker.tokenflash.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
+      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.tokenflash.ai "$name" \
         --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null; done
-    kubectl get instancetypes.worker.gpustack.ai -o name | xargs -I {} \
+    kubectl get instancetypes.worker.tokenflash.ai -o name | xargs -I {} \
       kubectl patch {} --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null
-    kubectl delete crd devices.worker.gpustack.ai instances.worker.gpustack.ai \
-      instancetypes.worker.gpustack.ai --ignore-not-found
+    kubectl delete crd devices.worker.tokenflash.ai instances.worker.tokenflash.ai \
+      instancetypes.worker.tokenflash.ai --ignore-not-found
     kubectl delete clusterrole node-feature-discovery-prune --ignore-not-found
     kubectl delete clusterrolebinding node-feature-discovery-prune --ignore-not-found
     ```
 
-    Группа `worker.gpustack.ai` всегда принадлежит GPUStack — ни один другой компонент ее не использует — поэтому ее CRD можно безопасно удалить без каких-либо условий.
+    Группа `worker.tokenflash.ai` всегда принадлежит TokenFlash — ни один другой компонент ее не использует — поэтому ее CRD можно безопасно удалить без каких-либо условий.
 
-6. Удалите CRD, оставшиеся после выпуска — **только те, которые установлены в этом выпуске**. При удалении CRD удаляются все объекты такого типа во всем кластере, поэтому, если в кластере уже выполнялись Kueue, Node Feature Discovery или Higress до GPUStack (см. `higress-core.enabled` выше) и что-то еще все еще использует их, оставьте их CRD на месте и пропустите этот шаг для этих групп. Узнайте, что есть в этом выпуске, а не гадайте:
+6. Удалите CRD, оставшиеся после выпуска — **только те, которые установлены в этом выпуске**. При удалении CRD удаляются все объекты такого типа во всем кластере, поэтому, если в кластере уже выполнялись Kueue, Node Feature Discovery или Higress до TokenFlash (см. `higress-core.enabled` выше) и что-то еще все еще использует их, оставьте их CRD на месте и пропустите этот шаг для этих групп. Узнайте, что есть в этом выпуске, а не гадайте:
 
     ```bash
     kubectl get crd -o json | jq -r '.items[]
-      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^gpustack(-server)?$"))
+      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^tokenflash(-server)?$"))
       | .metadata.name'
     ```
 
@@ -473,12 +473,12 @@ global:
       mcpbridges.networking.higress.io wasmplugins.extensions.higress.io --ignore-not-found
     ```
 
-    Собственные CRD провайдера кластера никогда не являются объектами GPUStack для удаления — например, `*.k3s.cattle.io` и `helm.cattle.io` в кластере k3s принадлежат кластеру.
+    Собственные CRD провайдера кластера никогда не являются объектами TokenFlash для удаления — например, `*.k3s.cattle.io` и `helm.cattle.io` в кластере k3s принадлежат кластеру.
 
-7. *(Необязательно)* Удалите пространство имен, которое включает в себя объекты Higress, загрузочную карту ConfigMap, ServiceAccount и регистрационный токен Secret. Знайте, что с этим связано: пространство имен содержит PVC сервера (с именем `gpustack-data-dir-<release-name>-server-0`, например `gpustack-data-dir-gpustack-server-server-0` для выпуска по умолчанию `gpustack-server`), в котором хранятся постоянные данные сервера — встроенная база данных PostgreSQL с ее пользователями, моделями и кластерами. В политике возврата `Delete` (по умолчанию `local-path`) базовый том также удаляется. Сохраните пространство имен, если вам нужны данные для переустановки; в противном случае удалите пространство имен (и сначала PVC, если политика восстановления еще не удалила его):
+7. *(Необязательно)* Удалите пространство имен, которое включает в себя объекты Higress, загрузочную карту ConfigMap, ServiceAccount и регистрационный токен Secret. Знайте, что с этим связано: пространство имен содержит PVC сервера (с именем `tokenflash-data-dir-<release-name>-server-0`, например `tokenflash-data-dir-tokenflash-server-server-0` для выпуска по умолчанию `tokenflash-server`), в котором хранятся постоянные данные сервера — встроенная база данных PostgreSQL с ее пользователями, моделями и кластерами. В политике возврата `Delete` (по умолчанию `local-path`) базовый том также удаляется. Сохраните пространство имен, если вам нужны данные для переустановки; в противном случае удалите пространство имен (и сначала PVC, если политика восстановления еще не удалила его):
 
     ```bash
-    kubectl get pvc -n gpustack-system -o name | grep -E '^persistentvolumeclaim/gpustack-data-dir-.*-server-0$' \
-      | xargs -r -n 1 kubectl delete -n gpustack-system
-    kubectl delete namespace gpustack-system
+    kubectl get pvc -n tokenflash-system -o name | grep -E '^persistentvolumeclaim/tokenflash-data-dir-.*-server-0$' \
+      | xargs -r -n 1 kubectl delete -n tokenflash-system
+    kubectl delete namespace tokenflash-system
     ```

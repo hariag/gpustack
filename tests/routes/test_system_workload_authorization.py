@@ -10,16 +10,16 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy.orm.evaluator import _EvaluatorCompiler
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import model_instances
-from gpustack.routes.routes import management_router
-from gpustack.schemas.common import Pagination
-from gpustack.schemas.models import ModelInstance, ModelInstancesPublic
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server import services
-from gpustack.server.db import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import model_instances
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.common import Pagination
+from tokenflash.schemas.models import ModelInstance, ModelInstancesPublic
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server import services
+from tokenflash.server.db import get_session
 
 PAYLOAD = dict(
     name="instance",
@@ -252,8 +252,8 @@ def test_worker_reports_require_bound_identity_and_resource_scope(
     workload_api, monkeypatch, endpoint, identity
 ):
     from uuid import uuid4
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.schemas.workers import Worker
 
     api = workload_api
     instance = api.lookup.return_value

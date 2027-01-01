@@ -3,9 +3,9 @@ from typing import Callable, List
 import httpx
 import pytest
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.routes import model_provider as route_module
-from gpustack.schemas.model_provider import (
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.routes import model_provider as route_module
+from tokenflash.schemas.model_provider import (
     ClaudeConfig,
     CloudflareConfig,
     DoubaoConfig,
@@ -66,7 +66,7 @@ class TestJevDecisionModels:
     def _systemone(self, endpoint=None) -> TypesafeConfig:
         return TypesafeConfig.model_validate(
             {
-                "type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value,
+                "type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value,
                 **({"endpoint": endpoint} if endpoint else {}),
             }
         )
@@ -347,7 +347,7 @@ class TestModelListShape:
         # A 200 body whose data/models is not an array must surface as the
         # documented failed candidate (ValueError), never flow through to
         # get_model_name and an uncaught AttributeError.
-        from gpustack.routes.model_provider import _model_list
+        from tokenflash.routes.model_provider import _model_list
 
         with pytest.raises(ValueError):
             _model_list(httpx.Response(200, json=body))

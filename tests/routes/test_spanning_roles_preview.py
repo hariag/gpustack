@@ -18,8 +18,8 @@ def _worker(gpus: int):
 def _ctx(is_admin=True, accessible_cluster_ids=None):
     from unittest.mock import MagicMock
 
-    from gpustack.api.tenant import TenantContext
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.schemas.principals import PrincipalType
 
     user = MagicMock()
     user.id = 99
@@ -35,7 +35,7 @@ def _ctx(is_admin=True, accessible_cluster_ids=None):
 
 
 def _create(**kwargs):
-    from gpustack.schemas.models import ModelCreateDraft, SourceEnum
+    from tokenflash.schemas.models import ModelCreateDraft, SourceEnum
 
     return ModelCreateDraft(
         name="m1",
@@ -47,8 +47,8 @@ def _create(**kwargs):
 
 @pytest.mark.asyncio
 async def test_preview_without_a_cluster_returns_unknown_for_a_custom_role():
-    from gpustack.routes.models import preview_spanning_roles
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.routes.models import preview_spanning_roles
+    from tokenflash.schemas.models import RoleSpec
 
     draft = _create(
         roles=[
@@ -63,12 +63,12 @@ async def test_preview_without_a_cluster_returns_unknown_for_a_custom_role():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("env", [None, {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}])
+@pytest.mark.parametrize("env", [None, {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}])
 async def test_the_route_answers_with_both_numbers(env):
     """Both are needed by the one sentence the form writes, so both cross the
     wire — the form must not have to hold half the comparison."""
-    from gpustack.routes.models import preview_spanning_roles
-    from gpustack.schemas.models import DisaggregationSpec, RoleSpec
+    from tokenflash.routes.models import preview_spanning_roles
+    from tokenflash.schemas.models import DisaggregationSpec, RoleSpec
 
     model_in = _create(
         cluster_id=1,
@@ -82,11 +82,11 @@ async def test_the_route_answers_with_both_numbers(env):
     )
     with (
         patch(
-            "gpustack.schemas.clusters.Cluster.one_by_id",
+            "tokenflash.schemas.clusters.Cluster.one_by_id",
             new=AsyncMock(return_value=SimpleNamespace(id=1, owner_principal_id=1)),
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all_by_field",
+            "tokenflash.schemas.workers.Worker.all_by_field",
             new=AsyncMock(return_value=[_worker(8)]),
         ),
     ):
@@ -97,14 +97,14 @@ async def test_the_route_answers_with_both_numbers(env):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("env", [None, {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}])
+@pytest.mark.parametrize("env", [None, {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}])
 async def test_a_cluster_the_caller_cannot_see_is_not_answered_about(env):
     """The answer describes someone else's machines. It is a small fact — the
     widest card count in a fleet — but it is still a fact about a cluster the
     caller was not given."""
-    from gpustack.api.exceptions import NotFoundException
-    from gpustack.routes.models import preview_spanning_roles
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.api.exceptions import NotFoundException
+    from tokenflash.routes.models import preview_spanning_roles
+    from tokenflash.schemas.models import RoleSpec
 
     model_in = _create(
         cluster_id=1,
@@ -114,7 +114,7 @@ async def test_a_cluster_the_caller_cannot_see_is_not_answered_about(env):
         roles=[RoleSpec(name="prefill", replicas=1)],
     )
     with patch(
-        "gpustack.schemas.clusters.Cluster.one_by_id",
+        "tokenflash.schemas.clusters.Cluster.one_by_id",
         new=AsyncMock(return_value=SimpleNamespace(id=1, owner_principal_id=1)),
     ):
         with pytest.raises(NotFoundException):

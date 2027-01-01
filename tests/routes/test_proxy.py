@@ -10,11 +10,11 @@ from fastapi.responses import JSONResponse
 from httpx import ASGITransport, AsyncClient
 from multidict import CIMultiDict
 
-import gpustack.routes.proxy as proxy_module
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes.proxy import (
+import tokenflash.routes.proxy as proxy_module
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes.proxy import (
     canonicalize_hf_url,
     match_proxy_rule,
     may_attach_hf_token,
@@ -22,8 +22,8 @@ from gpustack.routes.proxy import (
     proxy_rule_header_func,
     router,
 )
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.users import User
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.users import User
 
 
 def make_user(is_admin: bool = False) -> User:

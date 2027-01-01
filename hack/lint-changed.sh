@@ -10,10 +10,10 @@ source "${ROOT_DIR}/hack/lib/init.sh"
 function require_flake8_bugbear() {
   local version_out
   if ! version_out="$(uv run flake8 --version 2>&1)"; then
-    gpustack::log::fatal "flake8 is required for bugbear checks: ${version_out}"
+    tokenflash::log::fatal "flake8 is required for bugbear checks: ${version_out}"
   fi
   if [[ "${version_out}" != *"flake8-bugbear"* ]]; then
-    gpustack::log::fatal "flake8-bugbear plugin is not installed in the active environment (${version_out})"
+    tokenflash::log::fatal "flake8-bugbear plugin is not installed in the active environment (${version_out})"
   fi
 }
 
@@ -38,11 +38,11 @@ function lint_changed() {
   done <<< "${changed_output}"
 
   if (( ${#changed_files[@]} == 0 )); then
-    gpustack::log::info "no changed files to lint"
+    tokenflash::log::info "no changed files to lint"
     return 0
   fi
 
-  gpustack::log::info "running pre-commit on ${#changed_files[@]} changed file(s)"
+  tokenflash::log::info "running pre-commit on ${#changed_files[@]} changed file(s)"
   uv run pre-commit run --show-diff-on-failure --files "${changed_files[@]}"
 
   local py_output
@@ -60,7 +60,7 @@ function lint_changed() {
 
   if (( ${#py_files[@]} > 0 )); then
     require_flake8_bugbear
-    gpustack::log::info "running flake8-bugbear on ${#py_files[@]} changed Python file(s)"
+    tokenflash::log::info "running flake8-bugbear on ${#py_files[@]} changed Python file(s)"
     uv run flake8 --select=B --ignore=B008,B950 "${py_files[@]}"
   fi
 }
@@ -69,6 +69,6 @@ function lint_changed() {
 # main
 #
 
-gpustack::log::info "+++ LINT CHANGED +++"
+tokenflash::log::info "+++ LINT CHANGED +++"
 lint_changed
-gpustack::log::info "--- LINT CHANGED ---"
+tokenflash::log::info "--- LINT CHANGED ---"

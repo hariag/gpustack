@@ -3,10 +3,10 @@ import sys
 from unittest.mock import Mock
 
 import pytest
-from gpustack_runtime import detector, envs
+from tokenflash_runtime import detector, envs
 
-from gpustack.cmd import info
-from gpustack.main import main
+from tokenflash.cmd import info
+from tokenflash.main import main
 
 
 def test_info_reports_local_devices_without_identifiers(monkeypatch, capsys):
@@ -23,10 +23,10 @@ def test_info_reports_local_devices_without_identifiers(monkeypatch, capsys):
     probe.detect.return_value = [device]
     monkeypatch.setattr(detector, "supported_list", lambda: [probe])
     monkeypatch.setattr(info, "resolve_version_info", lambda: ("build", "commit"))
-    monkeypatch.setattr(sys, "argv", ["gpustack", "info"])
+    monkeypatch.setattr(sys, "argv", ["tokenflash", "info"])
     main()
     report = json.loads(capsys.readouterr().out)
-    assert report["gpustack"] == "build"
+    assert report["tokenflash"] == "build"
     assert report["git_commit"] == "commit"
     assert report["accelerators"] == [
         {
@@ -58,7 +58,7 @@ def test_info_preserves_partial_device_results(monkeypatch, capsys, devices, ven
     probe = Mock()
     probe.detect.return_value = devices
     monkeypatch.setattr(detector, "supported_list", lambda: [probe])
-    monkeypatch.setattr(sys, "argv", ["gpustack", "info"])
+    monkeypatch.setattr(sys, "argv", ["tokenflash", "info"])
     main()
     report = json.loads(capsys.readouterr().out)
     assert [item["vendor"] for item in report["accelerators"]] == vendors
@@ -69,8 +69,8 @@ def test_info_preserves_partial_device_results(monkeypatch, capsys, devices, ven
 def test_info_reports_failed_probe_without_losing_devices(
     monkeypatch, capsys, mode, vendors
 ):
-    monkeypatch.setattr(envs, "GPUSTACK_RUNTIME_DETECT", mode)
-    monkeypatch.setattr(envs, "GPUSTACK_RUNTIME_DETECT_INFO_CACHE_TTL", 0)
+    monkeypatch.setattr(envs, "TOKENFLASH_RUNTIME_DETECT", mode)
+    monkeypatch.setattr(envs, "TOKENFLASH_RUNTIME_DETECT_INFO_CACHE_TTL", 0)
     nvidia = detector.NVIDIADetector()
     nvidia.is_supported = Mock(return_value=True)
     nvidia.detect_info = Mock(side_effect=OSError("private detail"))
@@ -78,7 +78,7 @@ def test_info_reports_failed_probe_without_losing_devices(
     amd.is_supported = Mock(return_value=mode == "Auto")
     amd.detect_info = Mock(return_value=[detector.Device(manufacturer="amd")])
     monkeypatch.setattr(detector, "_DETECTORS", [nvidia, amd])
-    monkeypatch.setattr(sys, "argv", ["gpustack", "info"])
+    monkeypatch.setattr(sys, "argv", ["tokenflash", "info"])
     main()
     output = capsys.readouterr().out
     report = json.loads(output)
@@ -92,7 +92,7 @@ def test_info_reports_all_probe_errors_without_messages(monkeypatch, capsys):
     probes[0].detect.side_effect = RuntimeError("sensitive detail")
     probes[1].detect.side_effect = OSError("private detail")
     monkeypatch.setattr(detector, "supported_list", lambda: probes)
-    monkeypatch.setattr(sys, "argv", ["gpustack", "info"])
+    monkeypatch.setattr(sys, "argv", ["tokenflash", "info"])
     main()
     output = capsys.readouterr().out
     report = json.loads(output)
@@ -105,7 +105,7 @@ def test_info_preserves_system_details_on_detection_error(monkeypatch, capsys):
     monkeypatch.setattr(
         detector, "supported_list", Mock(side_effect=OSError("private detail"))
     )
-    monkeypatch.setattr(sys, "argv", ["gpustack", "info"])
+    monkeypatch.setattr(sys, "argv", ["tokenflash", "info"])
     main()
     output = capsys.readouterr().out
     report = json.loads(output)

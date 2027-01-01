@@ -29,10 +29,10 @@ from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.gpu_instance_types import GPUInstanceType, GPUInstanceTypeSpec
-from gpustack.schemas.workers import Worker
-from gpustack.server.bus import Event, EventType
-from gpustack.mixins import active_record
+from tokenflash.schemas.gpu_instance_types import GPUInstanceType, GPUInstanceTypeSpec
+from tokenflash.schemas.workers import Worker
+from tokenflash.server.bus import Event, EventType
+from tokenflash.mixins import active_record
 
 
 @pytest_asyncio.fixture
@@ -513,7 +513,7 @@ async def test_refresh_keeps_load_hooks_without_using_application_cache(
     engine, monkeypatch, multiple
 ):
     await _seed(engine, "original")
-    from gpustack.server import cache as cache_module
+    from tokenflash.server import cache as cache_module
 
     monkeypatch.setattr(
         cache_module.cache,

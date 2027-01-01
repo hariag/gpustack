@@ -17,22 +17,22 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.gpu_instances.cluster_apis_util import get_persistent_volume_type_name
-from gpustack.gpu_instances.controllers import (
+from tokenflash.gpu_instances.cluster_apis_util import get_persistent_volume_type_name
+from tokenflash.gpu_instances.controllers import (
     GPUInstancePersistentVolumeTypeController,
 )
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeSpec,
 )
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeType,
     GPUInstancePersistentVolumeTypeSpec,
     GPUInstancePersistentVolumeTypeStatus,
 )
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.workers import Worker, WorkerStateEnum
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.workers import Worker, WorkerStateEnum
 
 # Owner ORG "acme" -> principal identifier "acme" -> this downstream PVT name.
 CLUSTER_NAME = get_persistent_volume_type_name("pvt-1", principal_identifier="acme")
@@ -71,7 +71,7 @@ async def engine():
 @pytest.fixture
 def controller(engine, monkeypatch):
     monkeypatch.setattr(
-        "gpustack.gpu_instances.controllers.async_session",
+        "tokenflash.gpu_instances.controllers.async_session",
         lambda: AsyncSession(engine, expire_on_commit=False),
     )
     return GPUInstancePersistentVolumeTypeController(

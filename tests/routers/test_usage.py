@@ -5,15 +5,15 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from pydantic import ValidationError
 
-from gpustack.api.exceptions import ForbiddenException, InvalidException
-from gpustack.routes.usage import (
+from tokenflash.api.exceptions import ForbiddenException, InvalidException
+from tokenflash.routes.usage import (
     _self_scope_consumer_condition,
     get_usage_breakdown,
     get_usage_meta,
 )
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.users import User
-from gpustack.schemas.usage import (
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.users import User
+from tokenflash.schemas.usage import (
     UsageBreakdownRequest,
     UsageFilterItem,
     UsageFilterRequest,
@@ -418,7 +418,7 @@ async def test_get_usage_breakdown_no_pagination_rejects_oversized(monkeypatch):
     # page=-1 over a result larger than the configured cap is rejected before
     # the items are fetched — never silently truncated.
     monkeypatch.setattr(
-        "gpustack.routes.usage.envs.USAGE_BREAKDOWN_MAX_NO_PAGINATION_ROWS", 2
+        "tokenflash.routes.usage.envs.USAGE_BREAKDOWN_MAX_NO_PAGINATION_ROWS", 2
     )
     session = MagicMock()
     session.exec = AsyncMock(

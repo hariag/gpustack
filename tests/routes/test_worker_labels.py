@@ -6,13 +6,13 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.api.exceptions import ConflictException, register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import workers
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.workers import Worker, WorkerUpdate
-from gpustack.server.db import get_session
-from gpustack.server.services import WorkerService
+from tokenflash.api.exceptions import ConflictException, register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import workers
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.workers import Worker, WorkerUpdate
+from tokenflash.server.db import get_session
+from tokenflash.server.services import WorkerService
 
 
 def _worker(id, labels=None, owner=10, cluster_id=1):
@@ -31,7 +31,7 @@ def _worker(id, labels=None, owner=10, cluster_id=1):
 @pytest.fixture
 def batch(monkeypatch):
     rows = [
-        _worker(1, {"env": "old", "topology.gpustack.ai/rack": "r1"}),
+        _worker(1, {"env": "old", "topology.tokenflash.ai/rack": "r1"}),
         _worker(2, {"team": "inference"}, cluster_id=2),
     ]
     ctx = TenantContext(
@@ -74,7 +74,7 @@ def test_batch_merges_each_workers_labels_in_one_save(batch):
     assert response.content == b""
     assert batch.rows[0].labels == {
         "env": "prod",
-        "topology.gpustack.ai/rack": "r1",
+        "topology.tokenflash.ai/rack": "r1",
     }
     assert batch.rows[1].labels == {"team": "inference", "env": "prod"}
     batch.save.assert_awaited_once_with(batch.rows)
@@ -218,8 +218,8 @@ def test_worker_delete_checks_tenant_before_stop_barrier(batch, monkeypatch):
 
 
 def test_cloud_worker_delete_locks_before_changing_state(batch, monkeypatch):
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     worker = batch.rows[0]
     worker.external_id = 'acceptance-cloud-instance'
@@ -243,7 +243,7 @@ def test_cloud_worker_delete_locks_before_changing_state(batch, monkeypatch):
     monkeypatch.setattr(ModelInstance, 'all_by_field', AsyncMock(return_value=[]))
     deleted = AsyncMock()
     monkeypatch.setattr(Worker, 'delete', deleted)
-    monkeypatch.setattr('gpustack.server.services.delete_cache_by_key', AsyncMock())
+    monkeypatch.setattr('tokenflash.server.services.delete_cache_by_key', AsyncMock())
     response = batch.client.delete('/v2/workers/1')
     assert response.status_code == 200, response.text
     deleted.assert_awaited_once_with(batch.session, soft=True)

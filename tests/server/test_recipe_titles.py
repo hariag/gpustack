@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.schemas.recipes import RecipeVariant
-from gpustack.server.recipe_titles import capability_title, title_variants
+from tokenflash.schemas.recipes import RecipeVariant
+from tokenflash.server.recipe_titles import capability_title, title_variants
 
 H200 = {"id": "h200", "label": "H200", "vendor": "nvidia", "gpu_names": ["H200*"]}
 
@@ -63,17 +63,21 @@ def titled(*variants):
                 "repo": "Qwen/Qwen3-8B",
                 "gpu_filters": {"vendor": "nvidia", "compute_capability": ">=9.0"},
                 "mode": "standard",
-                "source": "gpustack-catalog",
+                "source": "tokenflash-catalog",
             },
             "Qwen3-8B · NVIDIA Hopper+ · vLLM · Standard",
         ),
         (
-            {"repo": "Qwen/Qwen3-8B", "mode": "standard", "source": "gpustack-catalog"},
+            {
+                "repo": "Qwen/Qwen3-8B",
+                "mode": "standard",
+                "source": "tokenflash-catalog",
+            },
             "Qwen3-8B · Any hardware · vLLM · Standard",
         ),
         # A local copy is named by its directory.
         (
-            {"repo": "/data/models/Qwen3-8B/", "source": "gpustack-catalog"},
+            {"repo": "/data/models/Qwen3-8B/", "source": "tokenflash-catalog"},
             "Qwen3-8B · Any hardware · vLLM",
         ),
         # One of your own ends in the name it was given, not its tuning.
@@ -128,7 +132,7 @@ def test_local_copies_named_alike_are_not_told_apart_by_their_parent_directory()
             repo_id=path,
             source="local_path",
             hardware={**H200, "gpu_count": 8},
-            origin={"source": "gpustack-catalog"},
+            origin={"source": "tokenflash-catalog"},
         )
 
     data, backup = local("a", "/data/Qwen3-8B"), local("b", "/backup/Qwen3-8B")

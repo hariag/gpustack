@@ -4,7 +4,7 @@ Based on [GPU Service Storage Types](gpuservice-storage-types.md), GPU Service S
 
 This is useful for data, models, and other files that need to be shared between instances.
 
-GPUStack manages multiple Kubernetes clusters and provides a unified interface for sharing GPU Service Storage across them.
+TokenFlash manages multiple Kubernetes clusters and provides a unified interface for sharing GPU Service Storage across them.
 
 Under the hood, each storage item is realized as a Kubernetes `PersistentVolumeClaim` on the target cluster.
 

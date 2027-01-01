@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import pytest
 
-from gpustack.policies.omni_profiles import (
+from tokenflash.policies.omni_profiles import (
     DEFAULT_OMNI_LLM_GPU_MEMORY_UTILIZATION,
     DEFAULT_OMNI_TTS_GPU_MEMORY_UTILIZATION,
     has_advanced_omni_parallel_flags,
@@ -11,7 +11,7 @@ from gpustack.policies.omni_profiles import (
     resolve_omni_memory_plan,
     resolve_omni_platform,
 )
-from gpustack.schemas.models import BackendEnum, CategoryEnum, Model, SourceEnum
+from tokenflash.schemas.models import BackendEnum, CategoryEnum, Model, SourceEnum
 
 
 def _make_omni_model(
@@ -232,7 +232,7 @@ def test_env_vram_claim_disables_default_fraction_without_cli_override():
     model = _make_omni_model(
         "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
         categories=[CategoryEnum.TEXT_TO_SPEECH],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(12 * 1024**3)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(12 * 1024**3)},
     )
     plan = resolve_omni_memory_plan(
         model, profiles["qwen3_tts"], declared_arguments=model.backend_parameters
@@ -241,11 +241,11 @@ def test_env_vram_claim_disables_default_fraction_without_cli_override():
     assert not plan.uses_card_fraction
     assert plan.source == "env-vram-claim"
 
-    # Multi-GPU topology is preserved even when GPUSTACK_MODEL_VRAM_CLAIM is set.
+    # Multi-GPU topology is preserved even when TOKENFLASH_MODEL_VRAM_CLAIM is set.
     omni_model = _make_omni_model(
         "Qwen/Qwen2.5-Omni-7B",
         categories=[CategoryEnum.LLM],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(24 * 1024**3)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(24 * 1024**3)},
     )
     omni_plan = resolve_omni_memory_plan(
         omni_model,
@@ -399,7 +399,7 @@ def test_device_strings_with_leading_zeros_accumulate_on_same_slot():
     ],
 )
 def test_unmodeled_advanced_omni_configs_skip_auto_tp_and_flag_approximate(params):
-    from gpustack.policies.omni_profiles import (
+    from tokenflash.policies.omni_profiles import (
         has_unmodeled_omni_config,
         should_skip_auto_omni_tp,
     )
@@ -453,7 +453,7 @@ def test_non_gmu_stage_overrides_preserve_env_vram_claim(override_json, expected
         "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
         categories=[CategoryEnum.TEXT_TO_SPEECH],
         backend_parameters=["--omni", f"--stage-overrides={override_json}"],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(12 * 1024**3)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(12 * 1024**3)},
     )
     plan = resolve_omni_memory_plan(
         model, profiles["qwen3_tts"], declared_arguments=model.backend_parameters
@@ -497,7 +497,7 @@ def test_overcommitted_slot_above_one_is_not_capped():
 
 
 def test_architecture_disambiguation_uses_basename():
-    from gpustack.policies.omni_profiles import OmniProfileEntry, OmniStageSpec
+    from tokenflash.policies.omni_profiles import OmniProfileEntry, OmniStageSpec
 
     synthetic = {
         "alpha_multi": OmniProfileEntry(
@@ -597,7 +597,7 @@ def test_advanced_bool_flag_respects_last_wins_negation(flags, expected):
         (
             "qwen3_tts",
             [CategoryEnum.TEXT_TO_SPEECH],
-            {"GPUSTACK_MODEL_VRAM_CLAIM": str(12 * 1024**3)},
+            {"TOKENFLASH_MODEL_VRAM_CLAIM": str(12 * 1024**3)},
             False,
         ),
     ],
@@ -632,7 +632,7 @@ def test_stage_id_partial_filter_disables_full_model_budget_cap():
         "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
         categories=[CategoryEnum.TEXT_TO_SPEECH],
         backend_parameters=["--omni", "--stage-id=1", "--gpu-memory-utilization=0.3"],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(2 * 1024**3)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 * 1024**3)},
     )
     plan_with_claim = resolve_omni_memory_plan(
         model_with_claim,

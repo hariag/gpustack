@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.policies.base import MemberResourceClaim
-from gpustack.policies.resource_view import compute_worker_allocated
-from gpustack.scheduler.offer_slot import count_offer_slots
+from tokenflash.policies.base import MemberResourceClaim
+from tokenflash.policies.resource_view import compute_worker_allocated
+from tokenflash.scheduler.offer_slot import count_offer_slots
 
 
 def worker(id_=1, name="w1"):
@@ -273,9 +273,9 @@ async def test_a_distributed_placement_keeps_its_other_halves_visible():
 )
 @pytest.mark.parametrize("backend", ["builtin", "community", "role", "generic"])
 async def test_distributed_capacity_keeps_backend_and_managed_identity(mode, backend):
-    from gpustack.policies.candidate_selectors import VLLMResourceFitSelector
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.schemas.models import (
+    from tokenflash.policies.candidate_selectors import VLLMResourceFitSelector
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.schemas.models import (
         BackendEnum,
         Model,
         RoleSpec,
@@ -349,7 +349,7 @@ async def test_the_stand_in_is_readable_by_the_real_allocation_function():
     """The load-bearing claim of this module: the pretence is exact because it
     goes through the same accounting the scheduler will. Asserted against the
     real `compute_worker_allocated`, not a stub of it."""
-    from gpustack.scheduler.offer_slot import _stand_in_for
+    from tokenflash.scheduler.offer_slot import _stand_in_for
 
     result = await count_offer_slots(
         selector_factory(free_gpus=[0, 1]), [worker()], [], limit=2

@@ -6,17 +6,17 @@ template: overview.html
 <br>
 
 <p align="center">
-    <img alt="GPUStack" src="https://raw.githubusercontent.com/gpustack/gpustack/main/docs/assets/gpustack-logo.png" width="300px"/>
+    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
 </p>
 
 <br>
 
 <p align="center">
-  <a href="https://github.com/gpustack/gpustack/blob/main/LICENSE" target="_blank">
-    <img alt="ライセンス" src="https://img.shields.io/github/license/gpustack/gpustack?logo=github&logoColor=white&label=License&color=blue">
+  <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
+    <img alt="ライセンス" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue">
   </a>
   <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-    <img alt="Discord" src="https://img.shields.io/badge/Discord-GPUStack-blue?logo=discord&logoColor=white">
+    <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white">
   </a>
 </p>
 
@@ -24,7 +24,7 @@ template: overview.html
 
 # 概要 { #overview }
 
-GPUStack は、AI モデルサービングと GPU インスタンスのプロビジョニングのためのオープンソース GPU クラスターマネージャーです。vLLM、SGLang、TensorRT-LLM、独自の推論エンジンを構成・オーケストレーションし、SSH でアクセスできる GPU インスタンスをオンデマンドで起動できます。
+TokenFlash は、AI モデルサービングと GPU インスタンスのプロビジョニングのためのオープンソース GPU クラスターマネージャーです。vLLM、SGLang、TensorRT-LLM、独自の推論エンジンを構成・オーケストレーションし、SSH でアクセスできる GPU インスタンスをオンデマンドで起動できます。
 
 <div class="grid cards" markdown>
 
@@ -68,33 +68,33 @@ GPUStack は、AI モデルサービングと GPU インスタンスのプロビ
 
 ## アーキテクチャ { #architecture }
 
-GPUStack は、開発チーム、IT 組織、サービスプロバイダーが Model-as-a-Service を大規模に提供できるようにします。LLM、音声、画像、動画モデル向けの業界標準 API に対応しています。ユーザー認証とアクセス制御、GPU 性能・使用率のリアルタイム監視、トークン使用量と API リクエストレートの詳細な計測機能を内蔵しています。
+TokenFlash は、開発チーム、IT 組織、サービスプロバイダーが Model-as-a-Service を大規模に提供できるようにします。LLM、音声、画像、動画モデル向けの業界標準 API に対応しています。ユーザー認証とアクセス制御、GPU 性能・使用率のリアルタイム監視、トークン使用量と API リクエストレートの詳細な計測機能を内蔵しています。
 
-下図は、1 台の GPUStack サーバーでオンプレミスとクラウドにまたがる複数の GPU クラスターを管理する構成を示しています。GPUStack スケジューラーは GPU を割り当ててリソース使用率を最大化し、適切な推論エンジンを選択して性能を最適化します。管理者は、統合された Grafana と Prometheus のダッシュボードからシステムの健全性とメトリクスを把握できます。
+下図は、1 台の TokenFlash サーバーでオンプレミスとクラウドにまたがる複数の GPU クラスターを管理する構成を示しています。TokenFlash スケジューラーは GPU を割り当ててリソース使用率を最大化し、適切な推論エンジンを選択して性能を最適化します。管理者は、統合された Grafana と Prometheus のダッシュボードからシステムの健全性とメトリクスを把握できます。
 
-![GPUStack v2 アーキテクチャ](assets/gpustack-v2-architecture.png)
+![TokenFlash v2 アーキテクチャ](assets/tokenflash-v2-architecture.png)
 
 ## クラスター全体をひと目で把握 { #cluster-visibility-at-a-glance }
 
-[GPUStack Enterprise](https://gpustack.ai/enterprise/) の GPU クラスタートポロジービューでは、すべてのワーカー、GPU、モデルデプロイメントを 1 か所で俯瞰できます。使用率、割り当て、健全性の状態がリアルタイムに表示されます。
+[TokenFlash Enterprise](https://tokenflash.ai/enterprise/) の GPU クラスタートポロジービューでは、すべてのワーカー、GPU、モデルデプロイメントを 1 か所で俯瞰できます。使用率、割り当て、健全性の状態がリアルタイムに表示されます。
 
-![GPUStack クラスタートポロジー](assets/cluster-topology.png)
+![TokenFlash クラスタートポロジー](assets/cluster-topology.png)
 
 ## 最適化された推論性能 { #optimized-inference-performance }
 
-GPUStack はエンジンの自動選択とパラメーターの最適化により、導入直後から優れた推論性能を提供します。下図は、vLLM のデフォルト設定に対するスループットの向上を示しています。
+TokenFlash はエンジンの自動選択とパラメーターの最適化により、導入直後から優れた推論性能を提供します。下図は、vLLM のデフォルト設定に対するスループットの向上を示しています。
 
 ![H200 スループット比較](assets/h200-throughput-comparison.png)
 
 ベンチマーク手法と結果の詳細は、[推論性能ラボ](performance-lab/overview.md)をご覧ください。
 
-GPUStack の組み込みベンチマークで、デプロイメントが処理できる負荷を把握できます。**Auto Tune** が負荷を適応的に調整し、ピークスループット、またはサービスレベル目標（SLO）を満たす最大同時実行数を自動的に探索します。詳細なスループットとレイテンシのグラフがキャパシティプランニングを支援します。
+TokenFlash の組み込みベンチマークで、デプロイメントが処理できる負荷を把握できます。**Auto Tune** が負荷を適応的に調整し、ピークスループット、またはサービスレベル目標（SLO）を満たす最大同時実行数を自動的に探索します。詳細なスループットとレイテンシのグラフがキャパシティプランニングを支援します。
 
-![gpustack-benchmark](assets/benchmark.png)
+![tokenflash-benchmark](assets/benchmark.png)
 
 ## 対応アクセラレーター { #supported-accelerators }
 
-GPUStack は、AI 推論用のさまざまなアクセラレーターに対応しています。
+TokenFlash は、AI 推論用のさまざまなアクセラレーターに対応しています。
 
 <div class="logo-tile-grid">
     <div class="logo-tile" data-tooltip="NVIDIA GPU">

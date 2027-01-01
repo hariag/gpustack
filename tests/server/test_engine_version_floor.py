@@ -7,7 +7,7 @@ accepted.
 The `>=0.5.7` on the SGLang recipes is a correctness floor. A member's id
 became a registry-minted UUID at that version (2a098200), so an older build
 answers 400 to `DELETE /workers/{url}` — a scaled-down member stays in the
-router's registry and keeps taking traffic while GPUStack reports it gone.
+router's registry and keeps taking traffic while TokenFlash reports it gone.
 
 Reported and not refused, which is the deliberate difference from the cache
 provider's `versions` next door in `create_model`: that one rejects with a 400
@@ -19,14 +19,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     DegradationReasonEnum,
     DisaggregationSpec,
     PDModeEnum,
     RoleSpec,
 )
-from gpustack.server.controllers import _engine_version_below_recipe_floor
+from tokenflash.server.controllers import _engine_version_below_recipe_floor
 
 
 def _model(mode, backend_version=None, roles=None):

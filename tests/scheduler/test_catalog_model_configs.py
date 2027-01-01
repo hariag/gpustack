@@ -9,19 +9,19 @@ import yaml
 from transformers import dynamic_module_utils
 from transformers.models.auto import configuration_auto
 
-from gpustack.policies import utils as policy_utils
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies import utils as policy_utils
+from tokenflash.policies.candidate_selectors import (
     SGLangResourceFitSelector,
     VLLMResourceFitSelector,
 )
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     ModelParameters,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import calculator, evaluator, scheduler
-from gpustack.schemas.models import Model, SourceEnum, is_omni_model
-from gpustack.utils.model_config import safe_pretrained_config_from_dict
-from gpustack.utils.hybrid_attention import is_hybrid_attention
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import calculator, evaluator, scheduler
+from tokenflash.schemas.models import Model, SourceEnum, is_omni_model
+from tokenflash.utils.model_config import safe_pretrained_config_from_dict
+from tokenflash.utils.hybrid_attention import is_hybrid_attention
 from tests.fixtures.workers.fixtures import linux_nvidia_22_H100_80gx8
 
 ROOT = Path(__file__).parents[2]

@@ -20,9 +20,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gpustack_runtime.deployer import WorkloadStatusStateEnum
+from tokenflash_runtime.deployer import WorkloadStatusStateEnum
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DistributedServers,
     DPRankPlacement,
     ModelInstanceComponent,
@@ -33,7 +33,7 @@ from gpustack.schemas.models import (
     PortBand,
     SourceEnum,
 )
-from gpustack.worker.serve_manager import ServeManager
+from tokenflash.worker.serve_manager import ServeManager
 from tests.utils.model import new_model_instance
 
 
@@ -191,7 +191,7 @@ def test_the_newest_container_log_is_read(tmp_path):
 
 
 def test_container_exit_diagnoses_memory_from_current_segmented_archive(tmp_path):
-    from gpustack.worker.log_sources import container_log_path
+    from tokenflash.worker.log_sources import container_log_path
 
     manager = _manager(tmp_path)
     mi = _instance()
@@ -281,7 +281,7 @@ def test_append_log_diagnosis_surfaces_enospc_guidance(tmp_path):
     message = manager._append_log_diagnosis(mi, "Error (exit code 1)")
 
     assert "ENOSPC" in message
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in message
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in message
     assert "Log: shm-alloc: FAILED after 31 GiB" in message
 
 
@@ -292,7 +292,7 @@ def test_append_log_diagnosis_surfaces_sigbus_without_log_file(tmp_path):
     message = manager._append_log_diagnosis(mi, "Error (exit code 135)")
 
     assert "SIGBUS" in message
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in message
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in message
     assert "Log:" not in message
 
 
@@ -309,12 +309,12 @@ def test_crash_loop_surfaces_sigbus_without_log_file(tmp_path):
     _, kwargs = manager._update_model_instance.call_args
     assert kwargs["state"] == ModelInstanceStateEnum.ERROR
     assert "SIGBUS" in kwargs["state_message"]
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in kwargs["state_message"]
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in kwargs["state_message"]
     assert "Log:" not in kwargs["state_message"]
 
 
 def test_managed_workload_diagnostic_surfaces_enospc_without_raw_log(tmp_path):
-    from gpustack.worker.log_sources import container_log_path
+    from tokenflash.worker.log_sources import container_log_path
 
     manager = _manager(tmp_path)
     mi = _instance()
@@ -345,7 +345,7 @@ def test_managed_workload_diagnostic_surfaces_enospc_without_raw_log(tmp_path):
 
     assert diagnostic["state"] == ModelInstanceStateEnum.ERROR
     assert "ENOSPC" in diagnostic["state_message"]
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in diagnostic["state_message"]
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in diagnostic["state_message"]
     assert "shm-alloc: FAILED" not in diagnostic["state_message"]
 
 
@@ -380,7 +380,7 @@ def test_managed_workload_diagnostic_surfaces_sigbus_from_runtime_exit_code(tmp_
 
     assert diagnostic["state"] == ModelInstanceStateEnum.ERROR
     assert "SIGBUS" in diagnostic["state_message"]
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in diagnostic["state_message"]
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in diagnostic["state_message"]
 
 
 @pytest.mark.parametrize(
@@ -394,7 +394,7 @@ def test_managed_workload_diagnostic_surfaces_sigbus_from_runtime_exit_code(tmp_
 def test_managed_workload_diagnostic_surfaces_sigbus_past_startup_warning(
     tmp_path, warning_line
 ):
-    from gpustack.worker.log_sources import container_log_path
+    from tokenflash.worker.log_sources import container_log_path
 
     manager = _manager(tmp_path)
     mi = _instance()
@@ -432,7 +432,7 @@ def test_managed_workload_diagnostic_surfaces_sigbus_past_startup_warning(
 
 
 def test_image_pull_block_ignores_stale_sigbus_exit_code_and_logs(tmp_path):
-    from gpustack.worker.log_sources import container_log_path
+    from tokenflash.worker.log_sources import container_log_path
 
     manager = _manager(tmp_path)
     mi = _instance()
@@ -545,7 +545,7 @@ def test_subordinate_group_recovery_appends_log_diagnosis(tmp_path):
     manager._is_provisioning = MagicMock(return_value=False)
     manager._report_model_instance = MagicMock()
 
-    with patch("gpustack.worker.serve_manager.get_workload", return_value=workload):
+    with patch("tokenflash.worker.serve_manager.get_workload", return_value=workload):
         manager._start_or_restart_subordinate(mi)
 
     manager._report_model_instance.assert_called_once()
@@ -553,7 +553,7 @@ def test_subordinate_group_recovery_appends_log_diagnosis(tmp_path):
     subordinate = kwargs["distributed_servers.subordinate_workers.0"]
     assert subordinate.state == ModelInstanceStateEnum.ERROR
     assert "ENOSPC" in subordinate.state_message
-    assert "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB" in subordinate.state_message
+    assert "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB" in subordinate.state_message
 
 
 @pytest.mark.parametrize(
@@ -634,7 +634,7 @@ def test_sglang_components_diagnose_only_failed_engine(
     [
         (
             "RuntimeError: aclrtHostRegisterV2 failed: rc=107017 size=24576643584\n",
-            "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB",
+            "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB",
         ),
         (
             "RuntimeError: aclrtHostRegisterV2 failed: rc=207001 size=98308270592\n",

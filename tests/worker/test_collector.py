@@ -3,8 +3,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gpustack.detectors.runtime import runtime as runtime_module
-from gpustack.schemas.workers import (
+from tokenflash.detectors.runtime import runtime as runtime_module
+from tokenflash.schemas.workers import (
     GPUCoreInfo,
     GPUDeviceStatus,
     MemoryInfo,
@@ -13,8 +13,8 @@ from gpustack.schemas.workers import (
     WorkerStatus,
     WorkerTopology,
 )
-from gpustack.worker import collector as collector_module
-from gpustack.worker.collector import (
+from tokenflash.worker import collector as collector_module
+from tokenflash.worker.collector import (
     TOPOLOGY_CACHE_TTL_SECONDS,
     WorkerStatusCollector,
 )
@@ -128,7 +128,7 @@ def test_worker_status_backward_compatibility_and_rdma_topology_serialization():
     assert "rx_bytes" not in RDMAPortStatus.model_fields
 
 
-def test_runtime_helpers_degrade_cleanly_on_older_gpustack_runtime(monkeypatch):
+def test_runtime_helpers_degrade_cleanly_on_older_tokenflash_runtime(monkeypatch):
     monkeypatch.setattr(runtime_module, "detect_rdma_ports", None)
     monkeypatch.setattr(runtime_module, "collect_rdma_port_counters", None)
     monkeypatch.setattr(runtime_module, "get_devices_topologies", None)
@@ -209,10 +209,10 @@ def test_runtime_gather_rdma_ports_and_counters_mapping(monkeypatch):
 
 def test_runtime_gather_node_topology_with_real_runtime_topology(monkeypatch):
     if runtime_module.normalize_topology is None:
-        pytest.skip("requires gpustack-runtime with normalize_topology support")
+        pytest.skip("requires tokenflash-runtime with normalize_topology support")
 
-    from gpustack_runtime.detector import ManufacturerEnum, Topology
-    from gpustack_runtime.detector.__types__ import TopologyDistanceEnum
+    from tokenflash_runtime.detector import ManufacturerEnum, Topology
+    from tokenflash_runtime.detector.__types__ import TopologyDistanceEnum
 
     topo = Topology(
         manufacturer=ManufacturerEnum.NVIDIA,
@@ -571,10 +571,10 @@ def test_runtime_gather_node_topology_prefers_discrete_multi_gpu_over_onboard_ig
     monkeypatch,
 ):
     if runtime_module.normalize_topology is None:
-        pytest.skip("requires gpustack-runtime with normalize_topology support")
+        pytest.skip("requires tokenflash-runtime with normalize_topology support")
 
-    from gpustack_runtime.detector import ManufacturerEnum, Topology
-    from gpustack_runtime.detector.__types__ import TopologyDistanceEnum
+    from tokenflash_runtime.detector import ManufacturerEnum, Topology
+    from tokenflash_runtime.detector.__types__ import TopologyDistanceEnum
 
     igpu_topo = Topology(manufacturer=ManufacturerEnum.AMD, devices_count=1)
     igpu_topo.appendices[0] = {

@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from gpustack.schemas.cache_services import CacheServiceStateEnum
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.cache_services import CacheServiceStateEnum
+from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+from tokenflash.schemas.models import (
     DistributedServerCoordinateModeEnum,
     DistributedServers,
     ModelInstanceSubordinateWorker,
@@ -18,13 +18,13 @@ from gpustack.schemas.models import (
     ModelInstanceComponent,
     ComputedResourceClaim,
 )
-from gpustack.schemas.workers import Maintenance, Worker, WorkerStateEnum
-from gpustack.server.bus import Event, EventType, Subscriber
-from gpustack.server.controllers import WorkerController
-from gpustack.server.worker_syncer import WorkerSyncer
-from gpustack.server.services import WorkerService, ModelInstanceService
-from gpustack.api.exceptions import ConflictException
-from gpustack.utils.model_instance_workers import (
+from tokenflash.schemas.workers import Maintenance, Worker, WorkerStateEnum
+from tokenflash.server.bus import Event, EventType, Subscriber
+from tokenflash.server.controllers import WorkerController
+from tokenflash.server.worker_syncer import WorkerSyncer
+from tokenflash.server.services import WorkerService, ModelInstanceService
+from tokenflash.api.exceptions import ConflictException
+from tokenflash.utils.model_instance_workers import (
     get_model_instance_worker_match,
     model_instance_endpoints,
 )
@@ -134,15 +134,16 @@ async def test_managed_worker_loss_retains_the_complete_instance(
             state.instance if cls is ModelInstance else None
         )
     with (
-        patch("gpustack.server.controllers.async_session", return_value=state.cm),
+        patch("tokenflash.server.controllers.async_session", return_value=state.cm),
         patch.object(
             ModelInstance, "all_by_field", AsyncMock(return_value=[state.instance])
         ),
         patch(
-            "gpustack.server.controllers.ModelInstanceService.update", AsyncMock()
+            "tokenflash.server.controllers.ModelInstanceService.update", AsyncMock()
         ) as update,
         patch(
-            "gpustack.server.controllers.ModelInstanceService.batch_delete", AsyncMock()
+            "tokenflash.server.controllers.ModelInstanceService.batch_delete",
+            AsyncMock(),
         ) as delete,
     ):
         await WorkerController(MagicMock())._reconcile(
@@ -215,7 +216,7 @@ async def test_worker_sync_persists_reachability_changes_during_maintenance(
 
     syncer = WorkerSyncer(lambda: MagicMock(), lambda: MagicMock())
     with (
-        patch("gpustack.server.worker_syncer.async_session", return_value=state.cm),
+        patch("tokenflash.server.worker_syncer.async_session", return_value=state.cm),
         patch.object(Worker, "all", AsyncMock(return_value=[worker])),
         patch.object(syncer, "_should_check_unreachable", return_value=True),
         patch.object(syncer, "_set_worker_unreachable", AsyncMock(side_effect=probe)),
@@ -250,7 +251,7 @@ async def test_worker_identity_is_kept_until_managed_tasks_stop(
     state.session.exec.return_value.all.return_value = [state.instance]
     with (
         patch.object(Worker, "delete", AsyncMock()) as delete,
-        patch("gpustack.server.services.delete_cache_by_key", AsyncMock()),
+        patch("tokenflash.server.services.delete_cache_by_key", AsyncMock()),
     ):
         if manifest and location != "unrelated":
             with pytest.raises(ConflictException):
@@ -265,7 +266,7 @@ async def test_worker_identity_is_kept_until_managed_tasks_stop(
 def cache_instances(monkeypatch):
     lookup = AsyncMock(return_value=[])
     monkeypatch.setattr(
-        "gpustack.server.controllers.CacheServiceInstance.all_by_field", lookup
+        "tokenflash.server.controllers.CacheServiceInstance.all_by_field", lookup
     )
     return lookup
 
@@ -315,15 +316,15 @@ async def test_worker_offline_marks_cache_instances_without_model_dependency(
     event = Event(type=EventType.UPDATED, data=worker, changed_fields=changed_fields)
     with (
         patch(
-            "gpustack.server.controllers.async_session",
+            "tokenflash.server.controllers.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=models),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstanceService.update",
+            "tokenflash.server.controllers.ModelInstanceService.update",
             new_callable=AsyncMock,
         ) as update_model,
     ):
@@ -371,11 +372,11 @@ async def test_worker_offline_preserves_non_running_cache_instances(
     )
     with (
         patch(
-            "gpustack.server.controllers.async_session",
+            "tokenflash.server.controllers.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -412,11 +413,11 @@ async def test_worker_events_leave_cache_lifecycle_to_its_controllers(
     event = Event(type=event_type, data=worker, changed_fields=changed_fields)
     with (
         patch(
-            "gpustack.server.controllers.async_session",
+            "tokenflash.server.controllers.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -486,11 +487,11 @@ async def test_cache_availability_uses_latest_coalesced_worker_snapshot(
     cache_instances.return_value = [instance]
     with (
         patch(
-            "gpustack.server.controllers.async_session",
+            "tokenflash.server.controllers.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -543,15 +544,15 @@ async def test_worker_controller_marks_distributed_subordinate_unreachable_when_
 
     with (
         patch(
-            "gpustack.server.controllers.async_session",
+            "tokenflash.server.controllers.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstanceService.update",
+            "tokenflash.server.controllers.ModelInstanceService.update",
             update,
         ),
     ):
@@ -577,7 +578,7 @@ def legacy_worker(managed_worker, monkeypatch):
     state.instance.distributed_servers.subordinate_workers[0].state = (
         ModelInstanceStateEnum.RUNNING
     )
-    monkeypatch.setattr("gpustack.server.controllers.async_session", lambda: state.cm)
+    monkeypatch.setattr("tokenflash.server.controllers.async_session", lambda: state.cm)
     monkeypatch.setattr(
         ModelInstance, "all_by_field", AsyncMock(return_value=[state.instance])
     )
@@ -797,15 +798,15 @@ async def test_worker_controller_deletes_distributed_instance_when_subordinate_w
 
     with (
         patch(
-            "gpustack.server.controllers.async_session",
+            "tokenflash.server.controllers.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstanceService.batch_delete",
+            "tokenflash.server.controllers.ModelInstanceService.batch_delete",
             batch_delete,
         ),
     ):
@@ -830,7 +831,7 @@ async def test_managed_loss_uses_current_generation_and_worker_state(
     if case == "new_generation":
         state.instance.restart_count += 1
     with patch(
-        "gpustack.server.controllers.ModelInstanceService.update", AsyncMock()
+        "tokenflash.server.controllers.ModelInstanceService.update", AsyncMock()
     ) as update:
         await WorkerController(MagicMock())._mark_managed_instance_unreachable(
             state.session, hint, old_worker, deleted=case == "stale_delete"
@@ -870,7 +871,7 @@ async def test_worker_loss_preserves_known_failure_and_stop_confirmation(
     if task.dp_rank_placements:
         task.dp_rank_placements[0].ready = False
     with patch(
-        "gpustack.server.controllers.ModelInstanceService.update", AsyncMock()
+        "tokenflash.server.controllers.ModelInstanceService.update", AsyncMock()
     ) as update:
         await WorkerController(MagicMock())._mark_managed_instance_unreachable(
             state.session, state.instance, state.main
@@ -894,12 +895,12 @@ async def test_worker_ready_does_not_promote_unknown_managed_tasks(managed_worke
         ModelInstanceWorkloadStateEnum.UNKNOWN
     )
     with (
-        patch("gpustack.server.controllers.async_session", return_value=state.cm),
+        patch("tokenflash.server.controllers.async_session", return_value=state.cm),
         patch.object(
             ModelInstance, "all_by_field", AsyncMock(return_value=[state.instance])
         ),
         patch(
-            "gpustack.server.controllers.ModelInstanceService.update", AsyncMock()
+            "tokenflash.server.controllers.ModelInstanceService.update", AsyncMock()
         ) as update,
     ):
         await WorkerController(MagicMock())._reconcile(
@@ -926,7 +927,7 @@ async def test_repeated_worker_loss_does_not_republish_unchanged_state(managed_w
             setattr(row, key, value)
 
     with patch(
-        "gpustack.server.controllers.ModelInstanceService.update",
+        "tokenflash.server.controllers.ModelInstanceService.update",
         AsyncMock(side_effect=apply),
     ) as update:
         controller = WorkerController(MagicMock())
@@ -946,12 +947,12 @@ async def test_stale_ready_event_still_observes_current_worker_loss(managed_work
     hint = state.main.model_copy(deep=True)
     state.main.unreachable = True
     with (
-        patch("gpustack.server.controllers.async_session", return_value=state.cm),
+        patch("tokenflash.server.controllers.async_session", return_value=state.cm),
         patch.object(
             ModelInstance, "all_by_field", AsyncMock(return_value=[state.instance])
         ),
         patch(
-            "gpustack.server.controllers.ModelInstanceService.update", AsyncMock()
+            "tokenflash.server.controllers.ModelInstanceService.update", AsyncMock()
         ) as update,
     ):
         await WorkerController(MagicMock())._reconcile(
@@ -984,7 +985,7 @@ async def test_maintenance_keeps_observed_running_workloads(managed_worker, head
     worker.unreachable = True
     before = state.instance.model_dump()
     with (
-        patch("gpustack.server.controllers.async_session", return_value=state.cm),
+        patch("tokenflash.server.controllers.async_session", return_value=state.cm),
         patch.object(
             ModelInstance, "all_by_field", AsyncMock(return_value=[state.instance])
         ),
@@ -1040,7 +1041,7 @@ async def test_managed_maintenance_partial_loss_then_last_path_disconnects(
         )
 
     with (
-        patch("gpustack.server.controllers.async_session", return_value=s.cm),
+        patch("tokenflash.server.controllers.async_session", return_value=s.cm),
         patch.object(
             ModelInstance, "all_by_field", AsyncMock(return_value=[s.instance])
         ),
@@ -1081,10 +1082,10 @@ async def test_managed_maintenance_partial_loss_then_last_path_disconnects(
             await reconnect()
             assert s.instance.state == ModelInstanceStateEnum.UNREACHABLE
 
-        from gpustack.gateway.utils import model_instances_registry_list
-        from gpustack.routes.model_instances import _merge_workload_report
-        from gpustack.schemas.principals import PrincipalType
-        from gpustack.utils.model_instance_workers import worker_workload_report
+        from tokenflash.gateway.utils import model_instances_registry_list
+        from tokenflash.routes.model_instances import _merge_workload_report
+        from tokenflash.schemas.principals import PrincipalType
+        from tokenflash.utils.model_instance_workers import worker_workload_report
 
         observed = servers.workloads[0].model_copy(deep=True)
         observed.dp_rank_placements[0].ready = True
@@ -1118,7 +1119,7 @@ async def test_guarded_legacy_worker_loss_cannot_retire_the_stop_barrier(
     managed_worker, event_type, recovering
 ):
     from uuid import uuid4
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     s = managed_worker
     s.instance.distributed_servers.workloads = None
@@ -1135,7 +1136,7 @@ async def test_guarded_legacy_worker_loss_cannot_retire_the_stop_barrier(
     before = s.instance.model_dump()
     s.main.state, s.main.unreachable = WorkerStateEnum.UNREACHABLE, True
     with (
-        patch('gpustack.server.controllers.async_session', return_value=s.cm),
+        patch('tokenflash.server.controllers.async_session', return_value=s.cm),
         patch.object(
             ModelInstance, 'all_by_field', AsyncMock(return_value=[s.instance])
         ),
@@ -1160,7 +1161,7 @@ async def test_guarded_legacy_worker_loss_cannot_retire_the_stop_barrier(
 
 
 def test_worker_status_does_not_expose_orchestration_admission_fields():
-    from gpustack.schemas.workers import WorkerStatus
+    from tokenflash.schemas.workers import WorkerStatus
 
     status = WorkerStatus.model_validate(
         {'orchestration': {'protocol_version': 1, 'admission_blocked': True}}
@@ -1173,7 +1174,7 @@ def test_worker_status_does_not_expose_orchestration_admission_fields():
 @pytest.mark.parametrize('maintenance', [False, True])
 def test_version_mismatch_keeps_normal_state_rules(version, maintenance, monkeypatch):
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1-ent1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1-ent1', 'test')
     )
     worker = linux_nvidia_1_4090_24gx1()
     worker.worker_version = version
@@ -1191,7 +1192,7 @@ def test_version_mismatch_keeps_normal_state_rules(version, maintenance, monkeyp
 @pytest.mark.parametrize('version', [None, 'unknown', '2.3.0', '2.3.1', '2.3.1-ent2'])
 @pytest.mark.parametrize('bound', [None, 11])
 def test_managed_worker_requires_identity_regardless_of_version(version, bound):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         worker_supports_model_instance_workloads,
     )
 
@@ -1202,7 +1203,7 @@ def test_managed_worker_requires_identity_regardless_of_version(version, bound):
 
 
 def test_managed_protocol_cohort_distinguishes_unassigned_pending_and_assigned_router():
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         model_requires_managed_worker_binding,
         assigned_managed_workload_worker_ids,
     )
@@ -1225,7 +1226,7 @@ def test_managed_protocol_cohort_distinguishes_unassigned_pending_and_assigned_r
 @pytest.mark.parametrize('maintenance', [False, True])
 def test_matching_worker_version_keeps_normal_state_rules(maintenance, monkeypatch):
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1', 'test')
     )
     worker = linux_nvidia_1_4090_24gx1()
     worker.worker_version = '2.3.1'
@@ -1244,7 +1245,7 @@ def test_matching_worker_version_keeps_normal_state_rules(maintenance, monkeypat
 )
 def test_worker_provisioning_states_ignore_version(state, monkeypatch):
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1', 'test')
     )
     worker = linux_nvidia_1_4090_24gx1()
     worker.worker_version = None
@@ -1256,8 +1257,8 @@ def test_worker_provisioning_states_ignore_version(state, monkeypatch):
 
 def test_assigned_legacy_stop_requires_the_complete_model_cohort():
     from uuid import uuid4
-    from gpustack.schemas.models import ModelInstanceLegacyStop
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.utils.model_instance_workers import (
         assigned_managed_workload_worker_ids,
         model_requires_managed_worker_binding,
     )
@@ -1283,7 +1284,7 @@ async def test_worker_sync_ignores_late_identity_and_preserves_registered_versio
     managed_worker, changed_identity, monkeypatch
 ):
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1', 'test')
     )
 
     s = managed_worker
@@ -1315,7 +1316,7 @@ async def test_worker_sync_ignores_late_identity_and_preserves_registered_versio
 
     syncer = WorkerSyncer(lambda: MagicMock(), lambda: MagicMock())
     with (
-        patch('gpustack.server.worker_syncer.async_session', return_value=s.cm),
+        patch('tokenflash.server.worker_syncer.async_session', return_value=s.cm),
         patch.object(Worker, 'all', AsyncMock(return_value=[probed])),
         patch.object(Worker, 'all_by_ids', AsyncMock(return_value=[stored])) as locked,
         patch.object(
@@ -1366,7 +1367,7 @@ async def test_worker_sync_locks_and_changes_whole_batch_before_single_save(
 
     syncer = WorkerSyncer(lambda: MagicMock(), lambda: MagicMock())
     with (
-        patch('gpustack.server.worker_syncer.async_session', return_value=s.cm),
+        patch('tokenflash.server.worker_syncer.async_session', return_value=s.cm),
         patch.object(Worker, 'all', AsyncMock(return_value=probed)),
         patch.object(Worker, 'all_by_ids', AsyncMock(return_value=current)) as locked,
         patch.object(
@@ -1408,7 +1409,7 @@ async def test_worker_sync_preserves_concurrent_provisioning_states(
 
     syncer = WorkerSyncer(lambda: MagicMock(), lambda: MagicMock())
     with (
-        patch('gpustack.server.worker_syncer.async_session', return_value=s.cm),
+        patch('tokenflash.server.worker_syncer.async_session', return_value=s.cm),
         patch.object(Worker, 'all', AsyncMock(return_value=probed)),
         patch.object(Worker, 'all_by_ids', AsyncMock(return_value=current)) as locked,
         patch.object(WorkerService, 'batch_update', AsyncMock()) as saved,
@@ -1431,7 +1432,7 @@ async def test_mixed_router_worker_deletion_requires_its_own_stop_proof(
     managed_worker, stopped
 ):
     from uuid import uuid4
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     s = managed_worker
     engine = s.instance
@@ -1458,7 +1459,7 @@ async def test_mixed_router_worker_deletion_requires_its_own_stop_proof(
             AsyncMock(return_value=[engine, router]),
         ),
         patch.object(Worker, 'delete', AsyncMock()) as deleted,
-        patch('gpustack.server.services.delete_cache_by_key', AsyncMock()),
+        patch('tokenflash.server.services.delete_cache_by_key', AsyncMock()),
     ):
         if stopped:
             await WorkerService(s.session).delete(s.sub)
@@ -1473,7 +1474,7 @@ async def test_mixed_router_worker_deletion_requires_its_own_stop_proof(
 @pytest.mark.parametrize('batch', [False, True])
 async def test_worker_cache_keys_invalidate_old_and_new_cluster_name(batch):
     from sqlalchemy.orm.attributes import set_committed_value
-    from gpustack.schemas.workers import WorkerStatus
+    from tokenflash.schemas.workers import WorkerStatus
 
     worker = Worker(
         id=7,
@@ -1492,7 +1493,7 @@ async def test_worker_cache_keys_invalidate_old_and_new_cluster_name(batch):
             setattr(worker, key, value)
 
     with patch(
-        'gpustack.server.services.delete_cache_by_key', AsyncMock()
+        'tokenflash.server.services.delete_cache_by_key', AsyncMock()
     ) as invalidated:
         if batch:
             worker.name, worker.cluster_id = 'new', 2
@@ -1544,7 +1545,7 @@ async def test_worker_delete_locks_worker_before_instances_and_invalidates_after
         patch.object(ModelInstance, 'all_by_field', side_effect=lock_instances),
         patch.object(Worker, 'delete', side_effect=delete),
         patch(
-            'gpustack.server.services.delete_cache_by_key', side_effect=invalidate
+            'tokenflash.server.services.delete_cache_by_key', side_effect=invalidate
         ) as invalidated,
     ):
         await WorkerService(s.session).delete(s.main, soft=soft)
@@ -1561,7 +1562,7 @@ async def test_worker_delete_locks_worker_before_instances_and_invalidates_after
 
 @pytest.mark.asyncio
 async def test_worker_state_after_bare_update_notifies_relatives(managed_worker):
-    from gpustack.schemas.clusters import Cluster, WorkerPool
+    from tokenflash.schemas.clusters import Cluster, WorkerPool
 
     s = managed_worker
     s.sub.worker_pool_id = 13
@@ -1581,7 +1582,7 @@ async def test_worker_state_after_bare_update_notifies_relatives(managed_worker)
     )
     assert subscriber.queue.qsize() == 1
     with (
-        patch("gpustack.server.controllers.async_session", return_value=s.cm),
+        patch("tokenflash.server.controllers.async_session", return_value=s.cm),
         patch.object(
             WorkerPool, "one_by_id", AsyncMock(return_value=WorkerPool(id=13))
         ),
@@ -1592,7 +1593,9 @@ async def test_worker_state_after_bare_update_notifies_relatives(managed_worker)
             ModelInstance, "all_by_fields", AsyncMock(return_value=[s.instance])
         ),
         patch.object(Model, "all_by_fields", AsyncMock(return_value=[model])),
-        patch("gpustack.server.controllers.event_bus.publish", AsyncMock()) as publish,
+        patch(
+            "tokenflash.server.controllers.event_bus.publish", AsyncMock()
+        ) as publish,
     ):
         await WorkerController(MagicMock())._notify_relatives(
             await subscriber.receive()
@@ -1618,14 +1621,16 @@ async def test_worker_notifications_load_models_only_for_matched_instances(
     duplicate = new_model_instance(2, 'same-model', model.id, worker_id=s.sub.id)
     instances = [unrelated] + ([instance, duplicate] if matched else [])
     with (
-        patch('gpustack.server.controllers.async_session', return_value=s.cm),
+        patch('tokenflash.server.controllers.async_session', return_value=s.cm),
         patch.object(
             ModelInstance, 'all_by_fields', AsyncMock(return_value=instances)
         ) as rows,
         patch.object(Model, 'all_by_fields', AsyncMock(return_value=[model])) as models,
-        patch('gpustack.server.controllers.event_bus.publish', AsyncMock()) as publish,
         patch(
-            'gpustack.server.controllers.notify_model_route_target', AsyncMock()
+            'tokenflash.server.controllers.event_bus.publish', AsyncMock()
+        ) as publish,
+        patch(
+            'tokenflash.server.controllers.notify_model_route_target', AsyncMock()
         ) as notify,
     ):
         await WorkerController(MagicMock())._notify_relatives(
@@ -1657,14 +1662,14 @@ async def test_maintenance_path_refreshes_routes_after_coalesced_update(
     s.main.proxy_mode = ModelInstanceProxyModeEnum.TUNNEL
     model = new_model(s.instance.model_id, "model", huggingface_repo_id="org/model")
     with (
-        patch("gpustack.server.controllers.async_session", return_value=s.cm),
+        patch("tokenflash.server.controllers.async_session", return_value=s.cm),
         patch.object(
             ModelInstance, "all_by_fields", AsyncMock(return_value=[s.instance])
         ),
         patch.object(Model, "all_by_fields", AsyncMock(return_value=[model])),
-        patch("gpustack.server.controllers.event_bus.publish", AsyncMock()),
+        patch("tokenflash.server.controllers.event_bus.publish", AsyncMock()),
         patch(
-            "gpustack.server.controllers.notify_model_route_target", AsyncMock()
+            "tokenflash.server.controllers.notify_model_route_target", AsyncMock()
         ) as notify,
     ):
         await WorkerController(MagicMock())._notify_relatives(
@@ -1683,7 +1688,7 @@ async def test_worker_delete_failure_does_not_invalidate_name_caches(managed_wor
             Worker, 'delete', AsyncMock(side_effect=RuntimeError('commit failed'))
         ),
         patch(
-            'gpustack.server.services.delete_cache_by_key', AsyncMock()
+            'tokenflash.server.services.delete_cache_by_key', AsyncMock()
         ) as invalidated,
     ):
         with pytest.raises(RuntimeError, match='commit failed'):
@@ -1737,7 +1742,7 @@ async def test_worker_ready_rechecks_tasks_that_reported_before_the_worker(
             setattr(instance, key, value)
 
     with (
-        patch('gpustack.server.controllers.async_session', return_value=state.cm),
+        patch('tokenflash.server.controllers.async_session', return_value=state.cm),
         patch.object(
             Worker,
             'all_by_ids',
@@ -1771,7 +1776,7 @@ async def test_worker_ready_rechecks_tasks_that_reported_before_the_worker(
 async def test_hybrid_worker_loss_withdraws_four_node_group_without_confirming_stop(
     managed_worker, worker_id
 ):
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
     from tests.utils.model import new_hybrid_workload
 
     state = managed_worker
@@ -1835,7 +1840,7 @@ async def test_hybrid_worker_loss_withdraws_four_node_group_without_confirming_s
 
 def test_managed_worker_unavailable_ignores_the_servers_own_downtime(monkeypatch):
     """A stale heartbeat from before the server started is not a worker outage."""
-    from gpustack.utils import observation
+    from tokenflash.utils import observation
 
     worker = linux_nvidia_1_4090_24gx1()
     worker.state = WorkerStateEnum.READY
@@ -1870,14 +1875,14 @@ def test_managed_worker_unavailable_ignores_the_servers_own_downtime(monkeypatch
     ],
 )
 def test_raw_gpu_device_count(raw_status, expected):
-    from gpustack.server.controllers import _raw_gpu_device_count
+    from tokenflash.server.controllers import _raw_gpu_device_count
 
     assert _raw_gpu_device_count(raw_status) == expected
 
 
 @pytest.mark.asyncio
 async def test_load_worker_pool_and_cluster_summary_counts():
-    from gpustack.server.controllers import (
+    from tokenflash.server.controllers import (
         _load_cluster_summary_counts,
         _load_worker_pool_counts,
     )
@@ -1906,8 +1911,8 @@ async def test_load_worker_pool_and_cluster_summary_counts():
 
 @pytest.mark.asyncio
 async def test_cluster_controller_sync_cluster_state_skips_docker_and_counts_cloud():
-    from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-    from gpustack.server.controllers import ClusterController
+    from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+    from tokenflash.server.controllers import ClusterController
 
     controller = ClusterController.__new__(ClusterController)
 
@@ -1915,7 +1920,7 @@ async def test_cluster_controller_sync_cluster_state_skips_docker_and_counts_clo
     docker_cluster = Cluster(
         id=1, name="d", provider=ClusterProvider.Docker, state=ClusterStateEnum.READY
     )
-    with patch("gpustack.server.controllers.async_session") as mock_session:
+    with patch("tokenflash.server.controllers.async_session") as mock_session:
         await controller._sync_cluster_state(
             Event(type=EventType.UPDATED, data=docker_cluster)
         )
@@ -1938,7 +1943,7 @@ async def test_cluster_controller_sync_cluster_state_skips_docker_and_counts_clo
     update_mock = AsyncMock()
 
     with (
-        patch("gpustack.server.controllers.async_session", return_value=cm),
+        patch("tokenflash.server.controllers.async_session", return_value=cm),
         patch.object(Cluster, "one_by_id", AsyncMock(return_value=cloud_cluster)),
         patch.object(Cluster, "update", update_mock),
     ):
@@ -1963,7 +1968,7 @@ async def test_worker_controller_reconcile_skips_session_on_healthy_status_updat
         data=worker,
         changed_fields={"status": ([], [worker.status])},
     )
-    with patch("gpustack.server.controllers.async_session") as mock_session:
+    with patch("tokenflash.server.controllers.async_session") as mock_session:
         await controller._reconcile(event)
         mock_session.assert_not_called()
 
@@ -1972,7 +1977,7 @@ async def test_worker_controller_reconcile_skips_session_on_healthy_status_updat
 async def test_worker_controller_debounces_parent_notifications_across_burst():
     """Rapid Worker state changes for the same cluster/pool coalesce into one
     parent summary refresh and event publish instead of scanning per worker."""
-    from gpustack.schemas.clusters import Cluster, WorkerPool
+    from tokenflash.schemas.clusters import Cluster, WorkerPool
 
     controller = WorkerController(MagicMock())
     controller._parent_notify_debounce_seconds = 0.02
@@ -1985,18 +1990,18 @@ async def test_worker_controller_debounces_parent_notifications_across_burst():
     publish = AsyncMock()
 
     with (
-        patch("gpustack.server.controllers.async_session", return_value=cm),
+        patch("tokenflash.server.controllers.async_session", return_value=cm),
         patch.object(WorkerPool, "one_by_id", AsyncMock(return_value=WorkerPool(id=5))),
         patch.object(Cluster, "one_by_id", AsyncMock(return_value=Cluster(id=1))),
         patch(
-            "gpustack.server.controllers._load_worker_pool_counts",
+            "tokenflash.server.controllers._load_worker_pool_counts",
             pool_counts,
         ),
         patch(
-            "gpustack.server.controllers._load_cluster_summary_counts",
+            "tokenflash.server.controllers._load_cluster_summary_counts",
             cluster_counts,
         ),
-        patch("gpustack.server.controllers.event_bus.publish", publish),
+        patch("tokenflash.server.controllers.event_bus.publish", publish),
         patch.object(ModelInstance, "all_by_fields", AsyncMock(return_value=[])),
     ):
         for idx in range(10):
@@ -2029,9 +2034,9 @@ async def test_worker_controller_debounces_parent_notifications_across_burst():
 
 @pytest.mark.asyncio
 async def test_cluster_controller_mcp_bridge_skips_updated_events():
-    from gpustack.config.config import GatewayModeEnum
-    from gpustack.schemas.clusters import Cluster
-    from gpustack.server.controllers import ClusterController
+    from tokenflash.config.config import GatewayModeEnum
+    from tokenflash.schemas.clusters import Cluster
+    from tokenflash.server.controllers import ClusterController
 
     controller = ClusterController.__new__(ClusterController)
     controller._cfg = SimpleNamespace(
@@ -2041,7 +2046,7 @@ async def test_cluster_controller_mcp_bridge_skips_updated_events():
     ensure = AsyncMock()
     cluster = Cluster(id=1, name="default")
 
-    with patch("gpustack.server.controllers.mcp_handler.ensure_mcp_bridge", ensure):
+    with patch("tokenflash.server.controllers.mcp_handler.ensure_mcp_bridge", ensure):
         await controller._ensure_worker_mcp_bridge(
             Event(type=EventType.UPDATED, data=cluster)
         )
@@ -2060,7 +2065,7 @@ async def test_cluster_controller_mcp_bridge_skips_updated_events():
 async def test_worker_controller_parent_notify_failure_isolates_siblings_and_retries():
     """A failure publishing one pool must not drop sibling pools/clusters in
     the same batch, and the failed pool is re-queued until it succeeds."""
-    from gpustack.schemas.clusters import Cluster, WorkerPool
+    from tokenflash.schemas.clusters import Cluster, WorkerPool
 
     controller = WorkerController(MagicMock())
     controller._parent_notify_debounce_seconds = 0.005
@@ -2084,7 +2089,7 @@ async def test_worker_controller_parent_notify_failure_isolates_siblings_and_ret
         published.append((topic, ev.id))
 
     with (
-        patch("gpustack.server.controllers.async_session", return_value=cm),
+        patch("tokenflash.server.controllers.async_session", return_value=cm),
         patch.object(
             WorkerPool,
             "one_by_id",
@@ -2096,15 +2101,15 @@ async def test_worker_controller_parent_notify_failure_isolates_siblings_and_ret
             AsyncMock(side_effect=lambda _s, cid: Cluster(id=cid)),
         ),
         patch(
-            "gpustack.server.controllers._load_worker_pool_counts",
+            "tokenflash.server.controllers._load_worker_pool_counts",
             side_effect=fake_pool_counts,
         ),
         patch(
-            "gpustack.server.controllers._load_cluster_summary_counts",
+            "tokenflash.server.controllers._load_cluster_summary_counts",
             AsyncMock(return_value=(10, 8, 80, 2)),
         ),
         patch(
-            "gpustack.server.controllers.event_bus.publish", side_effect=fake_publish
+            "tokenflash.server.controllers.event_bus.publish", side_effect=fake_publish
         ),
     ):
         controller._schedule_parent_notify(1, 10)
@@ -2128,7 +2133,7 @@ async def test_worker_controller_parent_notify_failure_isolates_siblings_and_ret
 async def test_worker_controller_parent_notify_stops_after_max_retries():
     """A persistently failing parent notification retries up to the bounded
     limit and then exits cleanly instead of looping forever."""
-    from gpustack.schemas.clusters import WorkerPool
+    from tokenflash.schemas.clusters import WorkerPool
 
     controller = WorkerController(MagicMock())
     controller._parent_notify_debounce_seconds = 0.005
@@ -2140,14 +2145,14 @@ async def test_worker_controller_parent_notify_stops_after_max_retries():
     pool_counts = AsyncMock(side_effect=RuntimeError("persistent db error"))
 
     with (
-        patch("gpustack.server.controllers.async_session", return_value=cm),
+        patch("tokenflash.server.controllers.async_session", return_value=cm),
         patch.object(
             WorkerPool,
             "one_by_id",
             AsyncMock(side_effect=lambda _s, pid: WorkerPool(id=pid)),
         ),
         patch(
-            "gpustack.server.controllers._load_worker_pool_counts",
+            "tokenflash.server.controllers._load_worker_pool_counts",
             pool_counts,
         ),
     ):

@@ -6,9 +6,9 @@ translation_status: translated
 
 !!! note
 
-    v2.0.0 以降、GPUStack ワーカーが正式にサポートする OS は Linux のみです。Windows または macOS を使用している場合は、データディレクトリを Linux システムに移して移行を実行してください。
+    v2.0.0 以降、TokenFlash ワーカーが正式にサポートする OS は Linux のみです。Windows または macOS を使用している場合は、データディレクトリを Linux システムに移して移行を実行してください。
 
-    Windows と macOS では、Docker Desktop を使用して GPUStack サーバー（組み込みワーカーなし）を引き続き実行できます。
+    Windows と macOS では、Docker Desktop を使用して TokenFlash サーバー（組み込みワーカーなし）を引き続き実行できます。
 
 ## 移行前の準備 { #before-migration }
 
@@ -16,7 +16,7 @@ translation_status: translated
 
 #### 1. Ollama モデルソースの削除（v0.7.x 以降） { #1-removal-of-ollama-model-source-since-v07x }
 
-- **変更：** バージョン 0.7 以降、GPUStack はモデルソースとして `ollama` をサポートしていません。
+- **変更：** バージョン 0.7 以降、TokenFlash はモデルソースとして `ollama` をサポートしていません。
 - **影響：** ソースが `ollama` のモデル、モデルファイル、モデルインスタンスは、アップグレード時に保持されません。
 - **必要な対応：** v0.7 より前のバージョンから更新し、現在 `ollama` ソースからデプロイしたモデルがある場合は、アップグレード前に手動で移行する必要があります。  
   影響を受けるモデルは、次の対応ソースのいずれかを使用して再デプロイすることを推奨します。
@@ -24,7 +24,7 @@ translation_status: translated
     - ModelScope
     - ローカルパス
 
-    アップグレードを開始する前に、**GPUStack UI** からモデルを再デプロイして移行できます。
+    アップグレードを開始する前に、**TokenFlash UI** からモデルを再デプロイして移行できます。
 
 ### データのバックアップ { #backup-your-data }
 
@@ -32,29 +32,29 @@ translation_status: translated
 
       **最初にバックアップ：** サーバーの移行を始める前に、データベースのバックアップを強く推奨します。
 
-      v0.7 以前のデフォルトの構成では、GPUStack サーバーを停止し、コンテナー内の次のデータディレクトリをバックアップします。
+      v0.7 以前のデフォルトの構成では、TokenFlash サーバーを停止し、コンテナー内の次のデータディレクトリをバックアップします。
 
       ```
-      /var/lib/gpustack
+      /var/lib/tokenflash
       ```
 
 移行を開始する前に、[インストール要件](./installation/requirements.md)を確認してください。
 
-v0.7.1 より前に **Docker を使用せずに** GPUStack を導入した場合（pip install やインストールスクリプトなど）は、移行前に Docker Engine の[インストールガイド](https://docs.docker.com/engine/install/)に従って Docker をインストールしてください。
+v0.7.1 より前に **Docker を使用せずに** TokenFlash を導入した場合（pip install やインストールスクリプトなど）は、移行前に Docker Engine の[インストールガイド](https://docs.docker.com/engine/install/)に従って Docker をインストールしてください。
 
-v0.7.1 より前の GPUStack で GPU による推論を使用していた場合、Docker のインストール後に、対応するアクセラレーターランタイムの Container Toolkit または Container Runtime が必要か確認してください。**インストール要件**の手順で確認・インストールできます。
+v0.7.1 より前の TokenFlash で GPU による推論を使用していた場合、Docker のインストール後に、対応するアクセラレーターランタイムの Container Toolkit または Container Runtime が必要か確認してください。**インストール要件**の手順で確認・インストールできます。
 
 ## 移行手順 { #migration-steps }
 
 ### 既存のデータディレクトリの確認 { #identify-your-legacy-data-directory }
 
-以前の GPUStack インストールで使用していたデータディレクトリを探します。デフォルトのパスは次のとおりです。
+以前の TokenFlash インストールで使用していたデータディレクトリを探します。デフォルトのパスは次のとおりです。
 
 ```
-/var/lib/gpustack
+/var/lib/tokenflash
 ```
 
-ほかのインストール方法では、[こちら](faq.md/#where-are-gpustacks-data-stored)を参照してデータディレクトリを確認してください。以下の手順では、このパスを `${your-data-dir}` と表記します。
+ほかのインストール方法では、[こちら](faq.md/#where-are-tokenflashs-data-stored)を参照してデータディレクトリを確認してください。以下の手順では、このパスを `${your-data-dir}` と表記します。
 
 v2.0.0 のアーキテクチャ変更により、`postgres` や `s6-supervisor` などの新しいコンポーネントが、root 以外のユーザーで `${your-data-dir}` 内のファイルを読み書きする場合があります。必要なすべてのユーザーが `${your-data-dir}` にアクセスできるようにしてください。次のスクリプトで権限を調整できますが、実行前にセキュリティ上のリスクとスクリプトの動作を十分に理解してください。
 
@@ -70,52 +70,52 @@ done
 
 ### Docker によるサーバーの移行 { #migrate-server-using-docker }
 
-v2.0.0 以降は、サーバーやワーカーのイメージに GPU コンピューティングプラットフォームやバージョン（`-cpu`、`-cuda12.8`、`-rocm` など）を指定する必要がありません。共通イメージ `gpustack/gpustack:latest` を使用します。
+v2.0.0 以降は、サーバーやワーカーのイメージに GPU コンピューティングプラットフォームやバージョン（`-cpu`、`-cuda12.8`、`-rocm` など）を指定する必要がありません。共通イメージ `tokenflash/tokenflash:latest` を使用します。
 
 #### 組み込みデータベースの移行（SQLite → PostgreSQL） { #embedded-database-migration-sqlite-postgresql }
 
-v0.7 以前では、GPUStack は管理データの保存に組み込み SQLite データベースをデフォルトで使用していました。v2.0.0 以降は SQLite のサポートを終了し、性能と拡張性を高めるため、デフォルトで組み込み PostgreSQL を使用します。
+v0.7 以前では、TokenFlash は管理データの保存に組み込み SQLite データベースをデフォルトで使用していました。v2.0.0 以降は SQLite のサポートを終了し、性能と拡張性を高めるため、デフォルトで組み込み PostgreSQL を使用します。
 
-`GPUSTACK_DATA_MIGRATION=true` を指定して GPUStack を起動すると、組み込みデータベースの移行が有効になります。`${your-data-dir}` を、元の SQLite データベースと関連ファイルを含む既存のデータディレクトリに置き換えてください。
+`TOKENFLASH_DATA_MIGRATION=true` を指定して TokenFlash を起動すると、組み込みデータベースの移行が有効になります。`${your-data-dir}` を、元の SQLite データベースと関連ファイルを含む既存のデータディレクトリに置き換えてください。
 
 ```bash
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
   --restart=unless-stopped \
   --privileged \
   --network=host \
-  --env GPUSTACK_DATA_MIGRATION=true \
+  --env TOKENFLASH_DATA_MIGRATION=true \
   --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/gpustack \
+  --volume ${your-data-dir}:/var/lib/tokenflash \
   --runtime nvidia \
-  gpustack/gpustack:latest
+  tokenflash/tokenflash:latest
 ```
 
 Docker から `docker: Error response from daemon: unknown or invalid runtime name: nvidia` が返る場合は、まず[アクセラレーターランタイム要件](./installation/requirements.md#accelerator-runtime-requirements)を確認し、[ほかの GPU アーキテクチャ](#other-gpu-architectures)に従って `--runtime nvidia` を使用環境のランタイムに変更してください。
 
-データベース移行時も、`--data-dir` または `GPUSTACK_DATA_DIR` によるデータディレクトリの変更に対応しています。コマンドを次のように調整します。
+データベース移行時も、`--data-dir` または `TOKENFLASH_DATA_DIR` によるデータディレクトリの変更に対応しています。コマンドを次のように調整します。
 
 ```diff
 ...
--  --volume ${your-data-dir}:/var/lib/gpustack
+-  --volume ${your-data-dir}:/var/lib/tokenflash
 +  --volume ${your-data-dir}:${your-data-dir}
 ...
-+   gpustack/gpustack:latest \
++   tokenflash/tokenflash:latest \
 +   --data-dir ${your-data-dir}
 ```
 
 #### 外部データベースの移行 { #external-database-migration }
 
-GPUStack は管理データの保存に外部データベースを使用できます。以前に外部データベースを使用していた場合は、次のコマンドでサーバーを起動します。
+TokenFlash は管理データの保存に外部データベースを使用できます。以前に外部データベースを使用していた場合は、次のコマンドでサーバーを起動します。
 
 ```bash
-sudo docker run -d --name gpustack-server \
+sudo docker run -d --name tokenflash-server \
   --restart=unless-stopped \
   --privileged \
   --network=host \
   --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/gpustack \
+  --volume ${your-data-dir}:/var/lib/tokenflash \
   --runtime nvidia \
-  gpustack/gpustack \
+  tokenflash/tokenflash \
   --database-url ${your-database-url}
 ```
 
@@ -124,21 +124,21 @@ sudo docker run -d --name gpustack-server \
 ワーカーノードでは、`${your-data-dir}` を既存のワーカーデータディレクトリのパスに置き換え、次のコマンドを使用します。
 
 ```bash
-sudo docker run -d --name gpustack-worker \
+sudo docker run -d --name tokenflash-worker \
   --restart=unless-stopped \
   --privileged \
   --network=host \
-  --volume ${your-data-dir}:/var/lib/gpustack \
+  --volume ${your-data-dir}:/var/lib/tokenflash \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --runtime nvidia \
-  gpustack/gpustack \
+  tokenflash/tokenflash \
   --server-url ${server-url} \
   --token ${token}
 ```
 
 Docker コマンドには `--volume /var/run/docker.sock:/var/run/docker.sock` と `--runtime nvidia` の両方を必ず追加してください。以前のバージョンではこれらは不要でした。別のアクセラレーターランタイムでは、[ほかの GPU アーキテクチャ](#other-gpu-architectures)を参照し、`--runtime nvidia` の代わりに適切なオプションを使用します。
 
-これにより、既存のデータを使用して GPUStack ワーカーが起動し、指定したサーバーに接続します。
+これにより、既存のデータを使用して TokenFlash ワーカーが起動し、指定したサーバーに接続します。
 
 ### ほかの GPU アーキテクチャ { #other-gpu-architectures }
 
@@ -147,7 +147,7 @@ NVIDIA 以外のアーキテクチャ（AMD、Ascend など）でも移行手順
 たとえば、AMD GPU を搭載したホストでサーバーとワーカーを実行する場合は、docker run コマンドを次のように変更します。
 
 ```diff
-  sudo docker run -d --name gpustack \
+  sudo docker run -d --name tokenflash \
   ...
 - --runtime nvidia \
 + --runtime amd \
@@ -172,13 +172,13 @@ NVIDIA 以外のアーキテクチャ（AMD、Ascend など）でも移行手順
 
 ### カスタムバックエンドバージョンからの移行 { #migration-from-custom-backend-versions }
 
-GPUStack v2.0.0 より前にカスタムバックエンドバージョンを使用していた場合、それらは Python 仮想環境に依存しており、v2.0.0 以降では**サポートされない**ことに注意してください。現在、すべての推論バックエンドはコンテナー環境で動作します。
+TokenFlash v2.0.0 より前にカスタムバックエンドバージョンを使用していた場合、それらは Python 仮想環境に依存しており、v2.0.0 以降では**サポートされない**ことに注意してください。現在、すべての推論バックエンドはコンテナー環境で動作します。
 
 モデルを引き続き使用するには、次のいずれかの方法で**再作成する**必要があります。
 
 **方法 1 - 組み込みバックエンドバージョンを使用：**
 
-GPUStack v2.0.0 以降は、組み込み推論バックエンドに事前設定された複数のバージョンを提供します。モデルのデプロイメントを再作成し、モデルの要件に最も合う組み込みバージョンを選択してください。
+TokenFlash v2.0.0 以降は、組み込み推論バックエンドに事前設定された複数のバージョンを提供します。モデルのデプロイメントを再作成し、モデルの要件に最も合う組み込みバージョンを選択してください。
 
 **方法 2 - 組み込みバックエンドにカスタムバージョンを追加：**
 

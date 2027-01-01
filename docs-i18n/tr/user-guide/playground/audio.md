@@ -4,7 +4,7 @@ translation_status: translated
 
 # Ses Deneme Alanı { #audio-playground }
 
-Ses Deneme Alanı, GPUStack'in Metinden Konuşmaya (TTS) ve Konuşmadan Metne (STT) API'lerini test etmek ve denemek için ayrılmıştır. Metni sese ve sesi metne etkileşimli biçimde dönüştürmenizi, parametreleri özelleştirmenizi ve API entegrasyonu için kod örneklerini incelemenizi sağlar.
+Ses Deneme Alanı, TokenFlash'in Metinden Konuşmaya (TTS) ve Konuşmadan Metne (STT) API'lerini test etmek ve denemek için ayrılmıştır. Metni sese ve sesi metne etkileşimli biçimde dönüştürmenizi, parametreleri özelleştirmenizi ve API entegrasyonu için kod örneklerini incelemenizi sağlar.
 
 ## Metinden Konuşmaya { #text-to-speech }
 
@@ -18,7 +18,7 @@ Dönüştürmek istediğiniz metni girin, ardından konuşma üretmek için `Sub
 
 ### Model Seçimi { #select-model }
 
-Deneme alanının sağ üst köşesindeki model açılır menüsünden GPUStack'teki kullanılabilir bir TTS modelini seçin.
+Deneme alanının sağ üst köşesindeki model açılır menüsünden TokenFlash'teki kullanılabilir bir TTS modelini seçin.
 
 ### Parametreleri Özelleştirme { #customize-parameters }
 
@@ -51,7 +51,7 @@ Yazıya dönüştürmek için sesi iki şekilde sağlayabilirsiniz:
     2. `http://{host IP}` üzerinden erişirken URL, tarayıcınızın güvenilir adresler listesine eklenmelidir.
 
           **Örnek:**
-          Chrome'da `chrome://flags/` adresini açın, GPUStack URL'sini "Insecure origins treated as secure" ayarına ekleyin ve bu seçeneği etkinleştirin.
+          Chrome'da `chrome://flags/` adresini açın, TokenFlash URL'sini "Insecure origins treated as secure" ayarına ekleyin ve bu seçeneği etkinleştirin.
 
 ![Konuşmadan metne](../../assets/playground/audio-permission.png)
 
@@ -59,7 +59,7 @@ Yazıya dönüştürmek için sesi iki şekilde sağlayabilirsiniz:
 
 ### Model Seçimi { #select-model_1 }
 
-Deneme alanının sağ üst köşesindeki model açılır menüsünden GPUStack'teki kullanılabilir bir STT modelini seçin.
+Deneme alanının sağ üst köşesindeki model açılır menüsünden TokenFlash'teki kullanılabilir bir STT modelini seçin.
 
 ### Metni Kopyalama { #copy-text }
 

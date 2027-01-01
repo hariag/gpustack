@@ -6,22 +6,22 @@ translation_status: translated
 
 **Karar modelleri**, metin üretmek yerine yapılandırılmış, tiplendirilmiş soruları yanıtlar. Bir *state* (kararın verildiği durum) ve bir dizi *question* verildiğinde karar modeli her soru için tiplendirilmiş bir sonuç döndürür: seçilen seçenek, bir düzey puanı veya evet/hayır yanıtı; genellikle güven değerleriyle birlikte. Tam bir üretimin israf olduğu durumlarda, örneğin model seçimi ve yönlendirme, sınıflandırma ve hafif değerlendirme görevlerinde kullanılır.
 
-GPUStack'te karar modelleri, `/v1/systemone` uç noktasındaki System One (Jev) karar sözleşmesiyle sunulur. Bu kılavuzda GPUStack'te karar modellerinin nasıl dağıtılacağı ve kullanılacağı gösterilmektedir.
+TokenFlash'te karar modelleri, `/v1/systemone` uç noktasındaki System One (Jev) karar sözleşmesiyle sunulur. Bu kılavuzda TokenFlash'te karar modellerinin nasıl dağıtılacağı ve kullanılacağı gösterilmektedir.
 
 ## Önkoşullar { #prerequisites }
 
 Başlamadan önce şunlara sahip olduğunuzdan emin olun:
 
-- GPUStack kurulu ve çalışıyor. Değilse [Hızlı Başlangıç Kılavuzu](../quickstart.md)'na bakın.
+- TokenFlash kurulu ve çalışıyor. Değilse [Hızlı Başlangıç Kılavuzu](../quickstart.md)'na bakın.
 - Model dosyalarını indirmek için Hugging Face erişimi.
 
 ## Adım 1: Modeli Dağıtın { #step-1-deploy-the-model }
 
-GPUStack şu anda karar API'sini sunan iki tür dağıtımı desteklemektedir:
+TokenFlash şu anda karar API'sini sunan iki tür dağıtımı desteklemektedir:
 
 ### vLLM: Metin Üretim Modelini Yeniden Kullanma { #vllm-repurpose-a-text-generation-model }
 
-vLLM `0.32.0` ve sonrası, System One karar sözleşmesini normal servis portlarında sunar. Herhangi bir metin üretim modelini her zamanki gibi `vLLM` arka ucuyla dağıtın, ardından modelin kategorisini `Decision` olarak değiştirin — GPUStack'e bu dağıtımın bir karar hizmeti olduğunu bildiren şey kategoridir.
+vLLM `0.32.0` ve sonrası, System One karar sözleşmesini normal servis portlarında sunar. Herhangi bir metin üretim modelini her zamanki gibi `vLLM` arka ucuyla dağıtın, ardından modelin kategorisini `Decision` olarak değiştirin — TokenFlash'e bu dağıtımın bir karar hizmeti olduğunu bildiren şey kategoridir.
 
 1. `vLLM` arka ucuyla (`0.32.0` veya üzeri sürüm) bir metin üretim modeli dağıtın. [Model Dağıtım Yönetimi](../user-guide/model-deployment-management.md)'ne bakın.
 2. Modeli düzenleyin ve model ayarlarında `Category` değerini `Decision` yapın.
@@ -30,7 +30,7 @@ vLLM `0.32.0` ve sonrası, System One karar sözleşmesini normal servis portlar
 
 ### llama.cpp: Laya Karar GGUF'ini Sunma { #llamacpp-serve-a-laya-decision-gguf }
 
-Laya karar GGUF dosyaları, genel bir omurga (modern-bert, qwen, llama) üzerinde bir karar meta verisi anahtarı taşır. GGUF'ü diğer GGUF modelleri gibi dağıtın; llama.cpp tarafından sunulur. GPUStack dağıtım sırasında karar meta verisini algılar ve modeli otomatik olarak `decision` kategorisine yerleştirir — bu anahtar olmasaydı aynı dosya yeniden sıralama veya gömme modeli olarak yanlış okunacaktı.
+Laya karar GGUF dosyaları, genel bir omurga (modern-bert, qwen, llama) üzerinde bir karar meta verisi anahtarı taşır. GGUF'ü diğer GGUF modelleri gibi dağıtın; llama.cpp tarafından sunulur. TokenFlash dağıtım sırasında karar meta verisini algılar ve modeli otomatik olarak `decision` kategorisine yerleştirir — bu anahtar olmasaydı aynı dosya yeniden sıralama veya gömme modeli olarak yanlış okunacaktı.
 
 ![Model Listesi](../assets/using-models/using-decision-models/model-list.png)
 
@@ -56,10 +56,10 @@ Modele bir state ve soruları `POST /v1/systemone` ile gönderin (`API Keys` say
 `curl` kullanan örnek bir betik:
 ```bash
 export SERVER_URL=<your-server-url>
-export GPUSTACK_API_KEY=<your-api-key>
+export TOKENFLASH_API_KEY=<your-api-key>
 curl $SERVER_URL/v1/systemone \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+    -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
     -d '{
         "model": "qwen3-decision-8b",
         "state": {
@@ -80,7 +80,7 @@ curl $SERVER_URL/v1/systemone \
     }' | jq
 ```
 
-`<your-server-url>` değerini GPUStack sunucunuzun URL'si ile, `<your-api-key>` değerini `API Keys` sayfasında oluşturulan bir API anahtarı ile değiştirin.
+`<your-server-url>` değerini TokenFlash sunucunuzun URL'si ile, `<your-api-key>` değerini `API Keys` sayfasında oluşturulan bir API anahtarı ile değiştirin.
 
 Örnek yanıt:
 
@@ -113,7 +113,7 @@ curl $SERVER_URL/v1/systemone \
 | `score` | Durumu sıralı düzeylere göre puanlayın | Düzey açıklamalarının sıralı listesi | `score` — düzey dizini |
 | `noul` | İkili (evet/hayır) soru | `true` / `false` taraflarının isteğe bağlı açıklamaları | `noul` — bir boole değeri |
 
-GPUStack `model` alanını çözer ve istek gövdesinin geri kalanını ve tüm yanıtı, karar motoruna dokunulmadan olduğu gibi iletir — sözleşmedeki soru seti açıktır ve motorlar başka alanlar kabul edebilir.
+TokenFlash `model` alanını çözer ve istek gövdesinin geri kalanını ve tüm yanıtı, karar motoruna dokunulmadan olduğu gibi iletir — sözleşmedeki soru seti açıktır ve motorlar başka alanlar kabul edebilir.
 
 ## Sonraki Adımlar { #next-steps }
 

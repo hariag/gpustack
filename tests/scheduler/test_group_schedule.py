@@ -12,18 +12,18 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.schemas.clusters import ClusterTopology, GatherStrategyEnum
-from gpustack.schemas.models import GatherSpec, Model, RoleSpec
-from gpustack.scheduler import group_schedule
-from gpustack.scheduler.group_schedule import (
+from tokenflash.schemas.clusters import ClusterTopology, GatherStrategyEnum
+from tokenflash.schemas.models import GatherSpec, Model, RoleSpec
+from tokenflash.scheduler import group_schedule
+from tokenflash.scheduler.group_schedule import (
     gather_request,
     is_group_forming,
     schedule_group,
 )
-from gpustack.scheduler.group_solver import GroupInfeasible, GroupPlacement
+from tokenflash.scheduler.group_solver import GroupInfeasible, GroupPlacement
 from tests.utils.topology_layers import layer_dict, layer_obj
 
-RACK = "topology.gpustack.ai/rack"
+RACK = "topology.tokenflash.ai/rack"
 
 
 def _instance(id: int, role: str, worker_id=None, group_id="g1"):

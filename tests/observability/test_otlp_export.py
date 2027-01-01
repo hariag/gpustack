@@ -13,8 +13,8 @@ from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
     ExportTraceServiceResponse,
 )
 
-from gpustack.observability import otlp_export as otlp
-from gpustack.utils import url_security
+from tokenflash.observability import otlp_export as otlp
+from tokenflash.utils import url_security
 from tests.worker import test_tls
 
 tls_material = test_tls.tls_material

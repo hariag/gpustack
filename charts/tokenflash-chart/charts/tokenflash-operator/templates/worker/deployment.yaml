@@ -1,0 +1,243 @@
+{{- if .Values.worker.enabled }}
+{{- $certmanager := eq (include "tokenflash-operator.certmanager.enabled" .) "true" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tokenflash-operator.worker.fullname" . }}
+  namespace: {{ include "tokenflash-operator.namespace" . }}
+  labels:
+    {{- include "tokenflash-operator.worker.labels" . | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  strategy:
+    type: {{ .Values.worker.strategyType }}
+  selector:
+    matchLabels:
+      {{- include "tokenflash-operator.worker.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tokenflash-operator.worker.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "tokenflash-operator.worker.fullname" . }}
+      restartPolicy: Always
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- range . }}
+        - name: {{ if kindIs "string" . }}{{ . }}{{ else }}{{ .name }}{{ end }}
+        {{- end }}
+      {{- end }}
+      {{- with (.Values.worker.nodeSelector | default .Values.global.nodeSelector) }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- range . }}
+        - {{- toYaml . | nindent 10 }}
+          {{- if not .labelSelector }}
+          labelSelector:
+            matchLabels:
+              {{- include "tokenflash-operator.worker.selectorLabels" $ | nindent 14 }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+      {{- with .Values.worker.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- else }}
+      # Deliberately `preferred`: spreading replicas across nodes must never leave one
+      # unschedulable on a cluster with fewer nodes than replicas. Node spread that has to hold
+      # belongs in `worker.topologySpreadConstraints`.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "tokenflash-operator.worker.selectorLabels" . | nindent 20 }}
+      {{- end }}
+      containers:
+        - name: main
+          image: {{ include "tokenflash-operator.image" (dict "root" . "overrides" .Values.worker.image) | quote }}
+          imagePullPolicy: {{ include "tokenflash-operator.imagePullPolicy" (dict "root" . "overrides" .Values.worker.image) }}
+          args:
+            - tokenflash-operator
+            - worker
+            - -v=2
+            - --secure-port={{ .Values.worker.securePort }}
+            {{- if $certmanager }}
+            - --cert-dir=/var/run/tokenflash/certs
+            {{- end }}
+            {{- if .Values.global.manufacturers }}
+            - --manufacturer={{ keys .Values.global.manufacturers | sortAlpha | join "," }}
+            {{- end }}
+            # The only identity whose NodeModelStore status writes the worker's webhook admits.
+            - --model-manager-service-account={{ include "tokenflash-operator.modelManager.fullname" . }}
+            {{- with .Values.worker.disableApplications }}
+            # One flag carrying the whole list: the flag accumulates across occurrences, so a
+            # second one could only ever disable more.
+            - --disable-applications={{ join "," . }}
+            {{- end }}
+            {{- with .Values.worker.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          env:
+            # User-supplied env first, so a misconfiguration can never shadow the
+            # managed downward-API variables below (last value wins).
+            {{- range $key, $value := .Values.worker.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            - name: KUBERNETES_POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: KUBERNETES_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: KUBERNETES_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: KUBERNETES_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: KUBERNETES_SERVICE_NAME
+              value: {{ include "tokenflash-operator.worker.fullname" . | quote }}
+            # Propagate the chart's image configuration so the applications the worker
+            # installs at runtime (Kueue/NFD/CSI/device-manager) share the same registry,
+            # namespace, pull secrets and pull policy.
+            - name: TOKENFLASH_CONTAINER_REGISTRY
+              value: {{ coalesce .Values.global.imageRegistry .Values.global.hub | default "" | trimSuffix "/" | quote }}
+            - name: TOKENFLASH_CONTAINER_NAMESPACE
+              value: {{ .Values.global.imageNamespace | quote }}
+            - name: TOKENFLASH_IMAGE_PULL_SECRETS
+              value: "{{ range $i, $s := .Values.global.imagePullSecrets }}{{ if $i }},{{ end }}{{ if kindIs "string" $s }}{{ $s }}{{ else }}{{ $s.name }}{{ end }}{{ end }}"
+            - name: TOKENFLASH_IMAGE_PULL_POLICY
+              value: {{ include "tokenflash-operator.imagePullPolicy" (dict "root" . "overrides" .Values.worker.image) | quote }}
+            # Cross-namespace workload isolation (Instances and ForgeSandboxes) is opt-in: the Setting
+            # admits only IPv4 CIDRs, and a blank value renders no isolation policies at all.
+            {{- with .Values.worker.networkIsolationPodCIDRs }}
+            - name: TOKENFLASH_NETWORK_ISOLATION_POD_CIDRS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            # Read by the node-devices check, which rebuilds the ledger the device-managers publish;
+            # the two must agree on what a finished Pod still holds.
+            - name: TOKENFLASH_LEDGER_RELEASE_TERMINATED_PODS
+              value: {{ .Values.ledgerReleaseTerminatedPods | quote }}
+            {{- if .Values.modelManager.enabled }}
+            # Declares the chart-owned delivery mode; the worker asserts it on every start, reverting
+            # any stored value that differs from this declaration at the next worker start.
+            - name: TOKENFLASH_MODEL_ARTIFACT_DELIVERY_MODE
+              value: Node
+            {{- end }}
+            {{- if not .Values.modelTransfer.enabled }}
+            # Remote weight delivery is disabled in the chart: declare Disabled so the
+            # worker overrides its built-in Prefer default on every start.
+            - name: TOKENFLASH_MODEL_ARTIFACT_REMOTE_DELIVERY_POLICY
+              value: "Disabled"
+            {{- end }}
+            # Propagate each manufacturer's identity, so the worker reads the same facts the
+            # chart states: its NodeFeatureRule, its resource accounting and the RuntimeClass
+            # it attaches to a workload all come from these.
+            {{- $omitRuntime := eq (include "tokenflash-operator.deviceManager.omitRuntimeClass" .) "true" }}
+            {{- range $manu := (keys .Values.global.manufacturers | sortAlpha) }}
+            {{- include "tokenflash-operator.manufacturer.env"
+                  (dict "name" $manu "identity" (index $.Values.global.manufacturers $manu) "omitRuntimeName" $omitRuntime)
+                  | trim | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: https
+              containerPort: {{ .Values.worker.securePort }}
+          # The startup budget has to cover everything Prepare() does before the server serves,
+          # because none of it answers this probe. That is, in the worst case: an image-mode
+          # install of the bundled chart, which can also self-heal a stranded Kueue (reap
+          # orphaned finalizers, then a Kueue upgrade that recreates its controller), plus the
+          # two custom resources it then installs — each of which polls for a CRD another
+          # component owns, for up to cpuInfoNodeFeatureRuleTimeout and
+          # nodeDevicesAdmissionCheckTimeout respectively (5 minutes each, sequential, in
+          # pkg/worker/kuberess). 180 x 5s = 900s leaves 300s for the install on top of those
+          # 600s. Raising either timeout means raising this too: a budget below their sum turns
+          # "the worker waits for whatever provides the CRD" into a CrashLoopBackOff whose
+          # cause never prints, since the poll's own error only surfaces when it gives up.
+          startupProbe:
+            failureThreshold: 180
+            periodSeconds: 5
+            httpGet:
+              scheme: HTTPS
+              port: https
+              path: /readyz
+          readinessProbe:
+            failureThreshold: 3
+            timeoutSeconds: 5
+            periodSeconds: 5
+            httpGet:
+              scheme: HTTPS
+              port: https
+              path: /readyz
+          livenessProbe:
+            failureThreshold: 10
+            timeoutSeconds: 5
+            periodSeconds: 10
+            httpGet:
+              scheme: HTTPS
+              port: https
+              path: /livez
+          volumeMounts:
+            - name: tokenflash-data-dir
+              mountPath: /var/lib/tokenflash
+            - name: tokenflash-model-ingest-token
+              mountPath: /var/run/secrets/tokenflash-model-ingest
+              readOnly: true
+            {{- if .Values.modelManager.enabled }}
+            - name: tokenflash-model-manager-certs
+              mountPath: /var/run/tokenflash/model-manager-certs
+              readOnly: true
+            {{- end }}
+            {{- if $certmanager }}
+            - name: tokenflash-cert-dir
+              mountPath: /var/run/tokenflash/certs
+            {{- end }}
+      volumes:
+        - name: tokenflash-data-dir
+          hostPath:
+            path: {{ .Values.worker.dataDir }}
+            type: DirectoryOrCreate
+        - name: tokenflash-model-ingest-token
+          projected:
+            defaultMode: 420
+            sources:
+              - serviceAccountToken:
+                  audience: tokenflash-model-ingest
+                  expirationSeconds: 3600
+                  path: token
+        {{- if .Values.modelManager.enabled }}
+        - name: tokenflash-model-manager-certs
+          secret:
+            secretName: {{ include "tokenflash-operator.modelManager.fullname" . }}-cert
+            optional: true
+            items:
+              - key: ca.crt
+                path: ca.crt
+        {{- end }}
+        {{- if $certmanager }}
+        - name: tokenflash-cert-dir
+          secret:
+            secretName: {{ include "tokenflash-operator.worker.fullname" . }}-cert
+        {{- end }}
+{{- end }}

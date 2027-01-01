@@ -28,11 +28,11 @@ function test_changed() {
   done <<< "${targets_output}"
 
   if (( ${#targets[@]} == 0 )); then
-    gpustack::log::info "no mapped unit tests for changed files"
+    tokenflash::log::info "no mapped unit tests for changed files"
     return 0
   fi
 
-  gpustack::log::info "running focused tests: ${targets[*]}"
+  tokenflash::log::info "running focused tests: ${targets[*]}"
   "${ROOT_DIR}/hack/test.sh" "$@" "${targets[@]}"
 }
 
@@ -40,6 +40,6 @@ function test_changed() {
 # main
 #
 
-gpustack::log::info "+++ TEST CHANGED +++"
+tokenflash::log::info "+++ TEST CHANGED +++"
 test_changed "$@"
-gpustack::log::info "--- TEST CHANGED ---"
+tokenflash::log::info "--- TEST CHANGED ---"

@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.search import rank_matches
+from tokenflash.utils.search import rank_matches
 
 # A slice of real catalog names, in catalog order, so ranking assertions
 # reflect what the /model-sets endpoint actually has to sort through.

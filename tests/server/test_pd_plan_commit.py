@@ -3,15 +3,15 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import ConflictException
-from gpustack.schemas.models import ModelCreate, PDCommitContext, PDPlanCommit
-from gpustack.schemas.pd_mode_resolution import (
+from tokenflash.api.exceptions import ConflictException
+from tokenflash.schemas.models import ModelCreate, PDCommitContext, PDPlanCommit
+from tokenflash.schemas.pd_mode_resolution import (
     PDDeploymentPlan,
     PDDeploymentResolution,
     PDResolutionReason,
 )
-from gpustack.server.pd import plan_commit as pd_plan_commit
-from gpustack.server.pd import mode_resolver as pd_mode_resolver
+from tokenflash.server.pd import plan_commit as pd_plan_commit
+from tokenflash.server.pd import mode_resolver as pd_mode_resolver
 
 
 @pytest.fixture
@@ -169,9 +169,9 @@ async def test_commit_never_accepts_image_warning_with_a_blocker(
 async def test_confirm_pd_plan_uses_pre_probed_epd_image_input_without_remote_probe(
     monkeypatch,
 ):
-    from gpustack.scheduler import calculator
-    from gpustack.schemas.models import ModelCreate
-    from gpustack.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
+    from tokenflash.scheduler import calculator
+    from tokenflash.schemas.models import ModelCreate
+    from tokenflash.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
     from tests.pd_role_catalog import role_catalog
 
     monkeypatch.setattr(
@@ -301,9 +301,9 @@ async def test_confirm_pd_plan_uses_pre_probed_epd_image_input_without_remote_pr
 async def test_confirm_pd_plan_uses_pre_probed_layout_config_without_remote_probe(
     monkeypatch,
 ):
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.models import ModelCreate
-    from gpustack.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.models import ModelCreate
+    from tokenflash.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
     from tests.pd_role_catalog import role_catalog
 
     monkeypatch.setattr(
@@ -478,8 +478,8 @@ async def test_commit_rejects_resolution_without_plan(draft, preview):
 @pytest.mark.parametrize("for_update", [False, True])
 async def test_pd_commit_context_respects_for_update(monkeypatch, for_update):
     from sqlalchemy.dialects import mysql, postgresql
-    from gpustack.schemas.models import Model, PDRevisionState
-    from gpustack.server.model_revisions import pd_revision_status
+    from tokenflash.schemas.models import Model, PDRevisionState
+    from tokenflash.server.model_revisions import pd_revision_status
 
     model = Model(
         id=9,

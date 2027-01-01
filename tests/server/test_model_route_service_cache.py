@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.server import services
-from gpustack.server.services import ModelRouteService
+from tokenflash.server import services
+from tokenflash.server.services import ModelRouteService
 
 
 @pytest.mark.asyncio

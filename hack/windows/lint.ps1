@@ -18,33 +18,33 @@ function Lint {
         [string]$path
     )
 
-    GPUStack.Log.Info "linting $path"
+    TokenFlash.Log.Info "linting $path"
 
     $result = Invoke-ScriptAnalyzer -Path $ROOT_DIR -Recurse -EnableExit -ExcludeRule PSUseBOMForUnicodeEncodedFile,PSAvoidUsingPlainTextForPassword,PSAvoidUsingInvokeExpression, PSReviewUnusedParameter, PSUseApprovedVerbs, PSAvoidGlobalVars, PSUseShouldProcessForStateChangingFunctions, PSAvoidUsingWriteHost
     $result | Format-Table -AutoSize
     if ($result.Length -ne 0) {
-        GPUStack.Log.Fatal "failed with Invoke-ScriptAnalyzer lint."
+        TokenFlash.Log.Fatal "failed with Invoke-ScriptAnalyzer lint."
     }
 
     uv run pre-commit run flake8 --all-files
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed with flake8 lint."
+        TokenFlash.Log.Fatal "failed with flake8 lint."
     }
     uv run pre-commit run black --all-files
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed with black lint."
+        TokenFlash.Log.Fatal "failed with black lint."
     }
     uv run pre-commit run check-yaml --all-files
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed with check-yaml lint."
+        TokenFlash.Log.Fatal "failed with check-yaml lint."
     }
     uv run pre-commit run debug-statements --all-files
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed with debug-statements lint."
+        TokenFlash.Log.Fatal "failed with debug-statements lint."
     }
     uv run pre-commit run end-of-file-fixer --all-files
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed with end-of-file-fixer lint."
+        TokenFlash.Log.Fatal "failed with end-of-file-fixer lint."
     }
 }
 
@@ -62,13 +62,13 @@ function Remove-BOM {
 # main
 #
 
-GPUStack.Log.Info "+++ LINT +++"
+TokenFlash.Log.Info "+++ LINT +++"
 try {
     Get-PSScriptAnalyzer
-    Lint "gpustack"
+    Lint "tokenflash"
     Remove-BOM
 }
 catch {
-    GPUStack.Log.Fatal "failed to lint: $($_.Exception.Message)"
+    TokenFlash.Log.Fatal "failed to lint: $($_.Exception.Message)"
 }
-GPUStack.Log.Info "--- LINT ---"
+TokenFlash.Log.Info "--- LINT ---"

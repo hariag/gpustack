@@ -6,7 +6,7 @@ guards (DELETING sticky / refresh) and no mutation of ``self``; those live in
 the controller's write path (``_write_status``).
 """
 
-from gpustack.schemas.gpu_instances import (
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstanceSpec,
     GPUInstanceStatus,
@@ -51,12 +51,12 @@ def test_merge_from_kuberes_takes_namespace_from_metadata():
 
     status = inst.merge_from_kuberes(
         {
-            "metadata": {"namespace": "gpustack-user-9"},
+            "metadata": {"namespace": "tokenflash-user-9"},
             "status": {"phase": "Ready", "namespace": "stale"},
         }
     )
 
-    assert status.namespace == "gpustack-user-9"
+    assert status.namespace == "tokenflash-user-9"
 
 
 def test_merge_from_kuberes_without_metadata_leaves_namespace_default():

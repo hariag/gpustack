@@ -1,4 +1,4 @@
-"""The gpustack-operator dependency pin must track ``__operator_version__``.
+"""The tokenflash-operator dependency pin must track ``__operator_version__``.
 
 The pin in ``Chart.yaml`` is the only thing that selects an operator version: the
 operator chart keeps its ``version`` and ``appVersion`` equal and defaults its
@@ -16,15 +16,15 @@ import re
 import pytest
 import yaml
 
-from gpustack import __operator_version__
+from tokenflash import __operator_version__
 
 CHART_YAML = (
     pathlib.Path(__file__).resolve().parents[2]
     / "charts"
-    / "gpustack-chart"
+    / "tokenflash-chart"
     / "Chart.yaml"
 )
-DEPENDENCY_NAME = "gpustack-operator"
+DEPENDENCY_NAME = "tokenflash-operator"
 
 
 @pytest.fixture(scope="module")
@@ -40,10 +40,10 @@ def test_pinned_version_matches_operator_version(operator_dependency):
     # A Helm dependency version is SemVer, so the `v` prefix carried by
     # __operator_version__ is stripped rather than compared.
     assert operator_dependency["version"] == __operator_version__.lstrip("v"), (
-        "Chart.yaml pins gpustack-operator "
-        f"{operator_dependency['version']} but gpustack.__operator_version__ is "
+        "Chart.yaml pins tokenflash-operator "
+        f"{operator_dependency['version']} but tokenflash.__operator_version__ is "
         f"{__operator_version__}. Update the dependency version in "
-        "charts/gpustack-chart/Chart.yaml (without the 'v' prefix)."
+        "charts/tokenflash-chart/Chart.yaml (without the 'v' prefix)."
     )
 
 
@@ -57,7 +57,7 @@ def test_operator_is_gated_on_worker_enabled(operator_dependency):
 def test_docker_build_default_matches_operator_version():
     dockerfile = CHART_YAML.parents[2] / "pack" / "Dockerfile"
     match = re.search(
-        r"^ARG GPUSTACK_OPERATOR_VERSION=(\S+)$",
+        r"^ARG TOKENFLASH_OPERATOR_VERSION=(\S+)$",
         dockerfile.read_text(),
         re.MULTILINE,
     )
@@ -66,15 +66,15 @@ def test_docker_build_default_matches_operator_version():
 
 
 def test_exported_images_include_operator_model_delivery_dependencies():
-    from gpustack_runtime.cmds import list_images
+    from tokenflash_runtime.cmds import list_images
 
-    importlib.import_module("gpustack.cmd.images")
+    importlib.import_module("tokenflash.cmd.images")
     exported = {image.name for image in list_images()}
 
     assert {
-        f"gpustack/gpustack-operator:{__operator_version__}",
-        "gpustack/model-transfer:v0.1.2-cuda12.9",
-        "gpustack/model-transfer:v0.1.2-rocm7.2",
-        "gpustack/model-transfer:v0.1.2-cann9.3-a5",
-        "gpustack/mirrored-modelexpress-server:v0.9.0",
+        f"tokenflash/tokenflash-operator:{__operator_version__}",
+        "tokenflash/model-transfer:v0.1.2-cuda12.9",
+        "tokenflash/model-transfer:v0.1.2-rocm7.2",
+        "tokenflash/model-transfer:v0.1.2-cann9.3-a5",
+        "tokenflash/mirrored-modelexpress-server:v0.9.0",
     } <= exported

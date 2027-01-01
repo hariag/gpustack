@@ -3,18 +3,18 @@
 $log_level = $env:LOG_LEVEL -or "debug"
 $log_colorful = $env:LOG_COLORFUL -or $true
 
-function GPUStack.Log.Errexit {
+function TokenFlash.Log.Errexit {
     trap {
         $ErrorMessage = $_.Exception.Message
         $ErrorCode = $_.Exception.HResult
 
-        GPUStack.Log.Panic -message $ErrorMessage -code $ErrorCode
+        TokenFlash.Log.Panic -message $ErrorMessage -code $ErrorCode
         continue
     }
 }
 
 # Debug level logging.
-function GPUStack.Log.Debug {
+function TokenFlash.Log.Debug {
     param (
         [Parameter(Position = 0)]
         [string]$message
@@ -27,7 +27,7 @@ function GPUStack.Log.Debug {
 }
 
 # Info level logging.
-function GPUStack.Log.Info {
+function TokenFlash.Log.Info {
     param (
         [Parameter(Position = 0)]
         [string]$message
@@ -47,7 +47,7 @@ function GPUStack.Log.Info {
 }
 
 # Warn level logging.
-function GPUStack.Log.Warn {
+function TokenFlash.Log.Warn {
     param (
         [Parameter(Position = 0)]
         [string]$message
@@ -64,7 +64,7 @@ function GPUStack.Log.Warn {
 }
 
 # Error level logging, log an error but keep going, don't dump the stack or exit.
-function GPUStack.Log.Error {
+function TokenFlash.Log.Error {
     param (
         [Parameter(Position = 0)]
         [string]$message
@@ -81,7 +81,7 @@ function GPUStack.Log.Error {
 }
 
 # Fatal level logging, log an error but exit with 1, don't dump the stack or exit.
-function GPUStack.Log.Fatal {
+function TokenFlash.Log.Fatal {
     param (
         [Parameter(Position = 0)]
         [string]$message
@@ -99,7 +99,7 @@ function GPUStack.Log.Fatal {
 }
 
 # Panic level logging, dump the error stack and exit.
-function GPUStack.Log.Panic {
+function TokenFlash.Log.Panic {
     param (
         [string]$message,
         [int]$code = 1

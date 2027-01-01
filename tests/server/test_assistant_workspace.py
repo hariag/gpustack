@@ -11,27 +11,31 @@ import pytest
 from fastapi import FastAPI, Request
 from pydantic import ValidationError
 
-from gpustack.api.auth import SESSION_COOKIE_NAME
-from gpustack.api.exceptions import ConflictException, ForbiddenException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes.assistant import match_assistant_action
-from gpustack.schemas.assistant import AssistantChatRequest, InspectionKind
-from gpustack.schemas.assistant_workspace import Preferences, RunInspection, SaveMemory
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.security import JWTManager
-from gpustack.server import assistant_workspace as aw
-from gpustack.server.assistant import Assistant
-from gpustack.server.assistant_findings import Findings
-from gpustack.server.assistant_inspection import _present, direct_check, run_check
-from gpustack.server.assistant_router import _DomainStickinessCache
-from gpustack.server.assistant_runtime import _caller_key
-from gpustack.server.assistant_skills import (
+from tokenflash.api.auth import SESSION_COOKIE_NAME
+from tokenflash.api.exceptions import ConflictException, ForbiddenException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes.assistant import match_assistant_action
+from tokenflash.schemas.assistant import AssistantChatRequest, InspectionKind
+from tokenflash.schemas.assistant_workspace import (
+    Preferences,
+    RunInspection,
+    SaveMemory,
+)
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.security import JWTManager
+from tokenflash.server import assistant_workspace as aw
+from tokenflash.server.assistant import Assistant
+from tokenflash.server.assistant_findings import Findings
+from tokenflash.server.assistant_inspection import _present, direct_check, run_check
+from tokenflash.server.assistant_router import _DomainStickinessCache
+from tokenflash.server.assistant_runtime import _caller_key
+from tokenflash.server.assistant_skills import (
     _health,
     _readiness,
     _replica_readiness,
     _statuses,
 )
-from gpustack.server.assistant_tools import (
+from tokenflash.server.assistant_tools import (
     _TOOLS,
     ADMIN_ONLY_TOOLS,
     PERSONAL_CHAT_TOOLS,
@@ -63,7 +67,7 @@ def _request(ctx, app=None, scope=None, sid=_LOGIN):
     headers = [
         (b"cookie", (SESSION_COOKIE_NAME + "=" + token).encode()),
         (aw.HEADER.lower().encode(), (scope or workspace.scope).encode()),
-        (b"x-gpustack-source", b"assistant"),
+        (b"x-tokenflash-source", b"assistant"),
     ]
     if ctx.current_principal_id:
         headers.append((b"x-organization-id", str(ctx.current_principal_id).encode()))

@@ -16,7 +16,7 @@ import time
 
 import pytest
 
-from gpustack.server.workqueue import (
+from tokenflash.server.workqueue import (
     ExponentialBackoff,
     WorkEvent,
     WorkEventType,

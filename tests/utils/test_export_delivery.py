@@ -11,7 +11,7 @@ import zipfile
 
 import pytest
 
-from gpustack.utils.export_delivery import ExportSheetPlan, split_export_response
+from tokenflash.utils.export_delivery import ExportSheetPlan, split_export_response
 
 
 def _rows_factory(total: int, state: dict):

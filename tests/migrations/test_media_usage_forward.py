@@ -16,14 +16,18 @@ def test_media_forward_carries_image_counts_and_keeps_video_ledger(already_creat
     cfg = Config()
     cfg.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     script = ScriptDirectory.from_config(cfg)
     revision = script.get_revision("b1d0e634a7c2")
     assert revision.down_revision == "9d4a2b7c6e10"
     provenance = script.get_revision("a5c9d0e3b7f1")
     assert provenance.down_revision == revision.revision
-    assert script.get_heads() == [provenance.revision]
+    # New features may extend this chain. Require a single head and verify
+    # that the installed schema still passes through both media migrations.
+    (head,) = script.get_heads()
+    chain = {step.revision for step in script.iterate_revisions(head, "base")}
+    assert {revision.revision, provenance.revision} <= chain
     engine = sa.create_engine("sqlite://")
     tables = ("model_usages", "model_usage_details", "model_usage_details_archive")
     with engine.begin() as conn:

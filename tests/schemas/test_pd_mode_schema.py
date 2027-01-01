@@ -3,7 +3,7 @@ import time
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.pd_modes import PDMode, iter_placeholders
+from tokenflash.schemas.pd_modes import PDMode, iter_placeholders
 
 
 @pytest.mark.parametrize("default", [None, "", "unknown"])

@@ -15,9 +15,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.api.exceptions import InternalServerErrorException
-from gpustack.routes import models as route
-from gpustack.schemas.models import DisaggregationSpec, Model, PDModeEnum
+from tokenflash.api.exceptions import InternalServerErrorException
+from tokenflash.routes import models as route
+from tokenflash.schemas.models import DisaggregationSpec, Model, PDModeEnum
 
 
 def _model(**kwargs) -> Model:
@@ -31,8 +31,8 @@ def _model(**kwargs) -> Model:
 
 def _cfg(**overrides):
     base = {
-        "grafana_model_dashboard_uid": "gpustack-model",
-        "grafana_pd_dashboard_uid": "gpustack-pd",
+        "grafana_model_dashboard_uid": "tokenflash-model",
+        "grafana_pd_dashboard_uid": "tokenflash-pd",
         "get_grafana_url": lambda: "http://grafana:3000",
     }
     base.update(overrides)
@@ -54,7 +54,7 @@ async def _redirect(model, cfg=None, mode=None):
         # Patched at its source, not on a route module: the dashboard link is
         # built in `utils.grafana` now, shared with the benchmark report, and
         # it reads the catalog through a deferred import.
-        patch("gpustack.server.pd.mode_catalog.get_pd_mode", lambda _: mode),
+        patch("tokenflash.server.pd.mode_catalog.get_pd_mode", lambda _: mode),
     ):
         response = await route.get_model_dashboard(
             session=None, ctx=None, id=1, request=None
@@ -65,7 +65,7 @@ async def _redirect(model, cfg=None, mode=None):
 @pytest.mark.asyncio
 async def test_a_plain_model_goes_to_the_model_dashboard():
     location = await _redirect(_model())
-    assert "/d/gpustack-model/gpustack-model" in location
+    assert "/d/tokenflash-model/tokenflash-model" in location
     assert "var-selected_model_id=10" in location
     assert "var-selected_cluster_id=1" in location
     # No role variable: the model dashboard has none, and a stray one would
@@ -77,7 +77,7 @@ async def test_a_plain_model_goes_to_the_model_dashboard():
 async def test_a_disaggregated_group_goes_to_the_pd_dashboard():
     model = _model(disaggregation=DisaggregationSpec(mode=PDModeEnum.VLLM_NIXL))
     location = await _redirect(model)
-    assert "/d/gpustack-pd/gpustack-pd" in location
+    assert "/d/tokenflash-pd/tokenflash-pd" in location
     assert "var-model_name=m" in location
     assert "var-cluster_name=x1" in location
 
@@ -113,13 +113,13 @@ async def test_a_group_is_refused_when_only_the_pd_uid_is_missing():
 
     # The same deployment still serves a plain model.
     location = await _redirect(_model(), cfg=_cfg(grafana_pd_dashboard_uid=None))
-    assert "/d/gpustack-model/" in location
+    assert "/d/tokenflash-model/" in location
 
 
 def test_ascii_dashboard_digits_can_exceed_the_runtime_integer_limit():
     import sys
-    from gpustack.routes.model_instances import _dashboard_query_target
-    from gpustack.api.exceptions import BadRequestException
+    from tokenflash.routes.model_instances import _dashboard_query_target
+    from tokenflash.api.exceptions import BadRequestException
 
     limit = sys.get_int_max_str_digits()
     if not limit:
@@ -128,7 +128,7 @@ def test_ascii_dashboard_digits_can_exceed_the_runtime_integer_limit():
         _dashboard_query_target({'dp_rank': '9' * (limit + 1)})
 
 
-def _dashboard(filename='gpustack-model.json'):
+def _dashboard(filename='tokenflash-model.json'):
     return json.loads(
         (
             Path(__file__).parents[2]
@@ -184,7 +184,7 @@ def test_instance_panels_count_each_model_once_across_server_replicas(tmp_path):
             for kind, value in zip(('desired', 'running', 'unready'), counts):
                 inputs.append(
                     dict(
-                        series=f'gpustack:model_{kind}_instances{{{labels}}}',
+                        series=f'tokenflash:model_{kind}_instances{{{labels}}}',
                         values=str(value),
                     )
                 )
@@ -214,7 +214,7 @@ def test_instance_panels_count_each_model_once_across_server_replicas(tmp_path):
 def test_pd_instance_panels_deduplicate_and_keep_role_shortfalls(
     tmp_path, decode_ready
 ):
-    dashboard = _dashboard('gpustack-pd.json')
+    dashboard = _dashboard('tokenflash-pd.json')
     panels = {p['id']: p for p in dashboard['panels']}
     inputs = []
     # A newer ready snapshot must not mask the other server's shortfall.
@@ -227,7 +227,7 @@ def test_pd_instance_panels_deduplicate_and_keep_role_shortfalls(
             for kind, value in [('desired', 1), ('ready', ready)]:
                 inputs.append(
                     dict(
-                        series=f'gpustack:model_role_{kind}_instances{{{labels}}}',
+                        series=f'tokenflash:model_role_{kind}_instances{{{labels}}}',
                         values=str(value),
                     )
                 )
@@ -251,7 +251,7 @@ def test_pd_instance_panels_deduplicate_and_keep_role_shortfalls(
     'value', ['.*', 'engine.[0]"\\💃', ' leading\ntrailing ', "x'y/$1"]
 )
 def test_fixed_dashboard_scope_quotes_literal_re2_without_changing_all(value):
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     params = model_dashboard_scope_params(
         cluster_id=1,
@@ -278,7 +278,7 @@ def test_fixed_dashboard_scope_quotes_literal_re2_without_changing_all(value):
 
 
 def test_sglang_rank_scope_uses_native_dp_without_treating_attention_or_ep_as_dp():
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     values = model_dashboard_scope_params(
         source_kind='sglang_engine', restart_count=3, dp_rank=2
@@ -325,11 +325,13 @@ def test_real_template_has_fixed_scopes_and_scopes_every_business_expression():
                     'component_attempt',
                 ):
                     assert '${scope_' + name + ':raw}' in expr
-                assert 'gpustack:runtime_metrics_scrape_status' in expr
-                assert 'gpustack:model_instance_source_info' in expr
+                assert 'tokenflash:runtime_metrics_scrape_status' in expr
+                assert 'tokenflash:model_instance_source_info' in expr
                 assert 'source_kind=""' in expr
                 assert '${scope_legacy_enabled:raw}' in expr
-                assert 'count_over_time(gpustack:runtime_metrics_scrape_status' in expr
+                assert (
+                    'count_over_time(tokenflash:runtime_metrics_scrape_status' in expr
+                )
                 if panel['type'] == 'stat':
                     assert target['instant'] is True
                     assert target['range'] is False
@@ -343,10 +345,10 @@ def test_real_template_has_fixed_scopes_and_scopes_every_business_expression():
         t.get('expr', '') for p in dashboard['panels'] for t in p.get('targets', [])
     )
     for metric in (
-        'gpustack:smg_router_requests_total',
-        'gpustack:smg_worker_selections_total',
-        'gpustack:smg_worker_requests_active',
-        'gpustack:model_instance_placement_info',
+        'tokenflash:smg_router_requests_total',
+        'tokenflash:smg_worker_selections_total',
+        'tokenflash:smg_worker_requests_active',
+        'tokenflash:model_instance_placement_info',
     ):
         assert metric in all_exprs
 
@@ -410,7 +412,7 @@ def test_model_dashboard_selectors_are_visible_cascading_and_scope_aware():
 
 
 def test_fixed_instance_dashboard_preselects_ids_and_keeps_source_fences():
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     params = model_dashboard_scope_params(
         cluster_id=1,
@@ -460,7 +462,7 @@ def test_model_dashboard_selection_filters_real_prometheus_queries(
     import shutil
     import subprocess
     import yaml
-    from gpustack.utils.grafana import (
+    from tokenflash.utils.grafana import (
         build_model_dashboard_url,
         model_dashboard_scope_params,
     )
@@ -557,12 +559,14 @@ def test_model_dashboard_selection_filters_real_prometheus_queries(
             )
 
         inputs.append(
-            dict(series=series('gpustack:num_requests_running'), values=f'{value}+0x5')
+            dict(
+                series=series('tokenflash:num_requests_running'), values=f'{value}+0x5'
+            )
         )
         if not legacy:
             for metric, extra in [
-                ('gpustack:runtime_metrics_scrape_status', {'status': 'success'}),
-                ('gpustack:model_instance_source_info', {}),
+                ('tokenflash:runtime_metrics_scrape_status', {'status': 'success'}),
+                ('tokenflash:model_instance_source_info', {}),
             ]:
                 inputs.append(dict(series=series(metric, extra), values='1+0x5'))
     expr = next(
@@ -600,7 +604,7 @@ def test_model_dashboard_selection_filters_real_prometheus_queries(
 
 
 def test_compatibility_names_are_literal_patterns_separate_from_display_names():
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     name = '引擎.[x]"\\path💃'
     params = model_dashboard_scope_params(
@@ -628,7 +632,7 @@ def test_compatibility_names_are_literal_patterns_separate_from_display_names():
     ],
 )
 def test_template_name_matchers_remain_quoted_after_grafana_interpolation(name):
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     dashboard = _dashboard()
     values = {
@@ -684,7 +688,7 @@ def test_template_name_matchers_remain_quoted_after_grafana_interpolation(name):
     ],
 )
 def test_fixed_scope_helper_rejects_invalid_internal_binding(kwargs):
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     with pytest.raises(ValueError):
         model_dashboard_scope_params(**kwargs)
@@ -739,11 +743,11 @@ async def test_worker_link_uses_actual_server_request_root_not_grafana_origin(
     assert response.status_code == 302
     location = response.headers['location']
     values = parse_qs(urlsplit(location).query)
-    assert values['var-gpustack_base_url'] == [expected_server]
+    assert values['var-tokenflash_base_url'] == [expected_server]
     placement = next(p for p in _dashboard()['panels'] if p['id'] == 66)
     link = placement['fieldConfig']['overrides'][0]['properties'][0]['value'][0]['url']
     actual_worker_url = link.replace(
-        '${gpustack_base_url:raw}', values['var-gpustack_base_url'][0]
+        '${tokenflash_base_url:raw}', values['var-tokenflash_base_url'][0]
     ).replace('${__value.raw}', '2')
     assert actual_worker_url == expected_server + '/v2/workers/2/dashboard'
     assert location.startswith((grafana_url or expected_server + '/grafana') + '/d/')
@@ -759,7 +763,7 @@ async def test_worker_link_uses_actual_server_request_root_not_grafana_origin(
 def test_pure_dashboard_helper_uses_only_configured_server_without_request(
     server_url, expected
 ):
-    from gpustack.utils.grafana import build_model_dashboard_url
+    from tokenflash.utils.grafana import build_model_dashboard_url
     from urllib.parse import parse_qs, urlsplit
 
     location = build_model_dashboard_url(
@@ -769,9 +773,9 @@ def test_pure_dashboard_helper_uses_only_configured_server_without_request(
     )
     params = parse_qs(urlsplit(location).query)
     if expected is None:
-        assert 'var-gpustack_base_url' not in params
+        assert 'var-tokenflash_base_url' not in params
     else:
-        assert params['var-gpustack_base_url'] == [expected]
+        assert params['var-tokenflash_base_url'] == [expected]
 
 
 def _render_dashboard_legend(panel, target, labels, prefix=''):
@@ -876,7 +880,7 @@ def _render_dashboard_legend(panel, target, labels, prefix=''):
 def test_dashboard_legends_keep_instance_names_in_browsable_and_fixed_views(
     panel_id, ref, labels, expected, fixed_instance
 ):
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     panel = next(p for p in _dashboard()['panels'] if p['id'] == panel_id)
     target = next(t for t in panel['targets'] if t['refId'] == ref)
@@ -958,11 +962,11 @@ def test_aggregated_dashboard_queries_return_instance_names(tmp_path, kind):
     metrics = {
         metric
         for t in targets
-        for metric in re.findall(r'gpustack:[\w:]+', t['expr'])
+        for metric in re.findall(r'tokenflash:[\w:]+', t['expr'])
         if metric
         not in (
-            'gpustack:runtime_metrics_scrape_status',
-            'gpustack:model_instance_source_info',
+            'tokenflash:runtime_metrics_scrape_status',
+            'tokenflash:model_instance_source_info',
         )
     }
     inputs = {}
@@ -1002,9 +1006,9 @@ def test_aggregated_dashboard_queries_return_instance_names(tmp_path, kind):
                     )
                 else:
                     labels['dp_rank'] = str(rank)
-                add('gpustack:model_instance_source_info', source_labels)
+                add('tokenflash:model_instance_source_info', source_labels)
                 add(
-                    'gpustack:runtime_metrics_scrape_status',
+                    'tokenflash:runtime_metrics_scrape_status',
                     {**source_labels, 'status': 'success'},
                 )
             for metric in metrics:
@@ -1061,7 +1065,7 @@ def test_aggregated_dashboard_queries_return_instance_names(tmp_path, kind):
     [(None, '[{{model_instance_name}}] · [{{model_instance_id}}] · '), (70, '')],
 )
 def test_fixed_instance_scope_sets_native_legend_prefix(instance_id, expected):
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     params = model_dashboard_scope_params(model_instance_id=instance_id)
     assert params['var-legend_instance_prefix'] == expected
@@ -1070,7 +1074,7 @@ def test_fixed_instance_scope_sets_native_legend_prefix(instance_id, expected):
 @pytest.mark.asyncio
 async def test_pd_dashboard_names_cannot_break_quoted_promql():
     from urllib.parse import parse_qs, urlsplit
-    from gpustack.utils.grafana import build_model_dashboard_url
+    from tokenflash.utils.grafana import build_model_dashboard_url
 
     name = 'm.[x]"\\path\nnext'
     model = _model(
@@ -1097,13 +1101,13 @@ def test_manifest_dashboard_legends_use_exported_labels():
 
 @pytest.mark.parametrize('worker_id', [1, 3])
 def test_hybrid_dashboard_binds_shared_api_and_never_synthetic_rank(worker_id):
-    from gpustack.routes.model_instances import (
+    from tokenflash.routes.model_instances import (
         _dashboard_query_target,
         _dashboard_source_scope,
     )
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
     from tests.worker.test_runtime_metrics import _managed_instance, _hybrid_tasks
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     instance = _managed_instance(_hybrid_tasks())
     raw = dict(component='vllm_hybrid', worker_id=str(worker_id), restart_count='3')
@@ -1122,9 +1126,9 @@ def test_hybrid_dashboard_binds_shared_api_and_never_synthetic_rank(worker_id):
 
 @pytest.mark.parametrize('filters', [{'dp_rank': '0'}, {'attempt': '0'}])
 def test_hybrid_dashboard_rejects_rank_and_smg_attempt(filters):
-    from gpustack.routes.model_instances import _dashboard_query_target
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.routes.model_instances import _dashboard_query_target
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     with pytest.raises(BadRequestException):
         _dashboard_query_target(dict(component='vllm_hybrid', **filters))
@@ -1140,8 +1144,8 @@ def test_hybrid_dashboard_rejects_rank_and_smg_attempt(filters):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('change', ['deleted', 'cluster', 'missing', 'identity'])
 async def test_hybrid_dashboard_refuses_changed_api_owner(monkeypatch, change):
-    from gpustack.routes import model_instances as instances_route
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.routes import model_instances as instances_route
+    from tokenflash.api.exceptions import NotFoundException
     from tests.routes.test_model_instance_log_download import _hybrid_log_instance
 
     worker = SimpleNamespace(id=3, cluster_id=1, deleted_at=None)
@@ -1162,8 +1166,8 @@ async def test_hybrid_dashboard_refuses_changed_api_owner(monkeypatch, change):
 
 @pytest.mark.asyncio
 async def test_hybrid_dashboard_checks_tenant_before_resolving_listener(monkeypatch):
-    from gpustack.routes import model_instances as instances_route
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.routes import model_instances as instances_route
+    from tokenflash.api.exceptions import NotFoundException
     from tests.routes.test_model_instance_log_download import _hybrid_log_instance
     from unittest.mock import Mock
 
@@ -1189,15 +1193,15 @@ async def test_hybrid_dashboard_checks_tenant_before_resolving_listener(monkeypa
 @pytest.mark.asyncio
 async def test_pd_dashboard_propagates_server_base_for_instance_links():
     from urllib.parse import parse_qs, urlsplit
-    from gpustack.utils.grafana import build_model_dashboard_url
+    from tokenflash.utils.grafana import build_model_dashboard_url
 
     location = build_model_dashboard_url(
-        _cfg(server_external_url='https://gpustack.example/prefix'),
+        _cfg(server_external_url='https://tokenflash.example/prefix'),
         'https://grafana.example',
         _model(disaggregation=DisaggregationSpec(mode=PDModeEnum.VLLM_NIXL)),
     )
-    assert parse_qs(urlsplit(location).query)['var-gpustack_base_url'] == [
-        'https://gpustack.example/prefix'
+    assert parse_qs(urlsplit(location).query)['var-tokenflash_base_url'] == [
+        'https://tokenflash.example/prefix'
     ]
 
 
@@ -1210,7 +1214,7 @@ def test_pd_endpoint_links_preserve_identity_and_shared_api_semantics(
     dashboard = json.loads(
         (
             Path(__file__).parents[2]
-            / 'docker-compose/grafana/grafana_dashboards/gpustack-pd.json'
+            / 'docker-compose/grafana/grafana_dashboards/tokenflash-pd.json'
         ).read_text()
     )
     panel = next(p for p in dashboard['panels'] if p['id'] == panel_id)
@@ -1251,7 +1255,7 @@ def test_pd_queries_aggregate_normalized_rank_metrics_once(tmp_path, kind, rank_
         _managed_instance,
         _families,
     )
-    from gpustack.schemas.models import BackendEnum
+    from tokenflash.schemas.models import BackendEnum
 
     promtool = os.environ.get('PROMTOOL') or shutil.which('promtool')
     if not promtool:
@@ -1342,7 +1346,7 @@ def test_pd_queries_aggregate_normalized_rank_metrics_once(tmp_path, kind, rank_
     dashboard = json.loads(
         (
             Path(__file__).parents[2]
-            / 'docker-compose/grafana/grafana_dashboards/gpustack-pd.json'
+            / 'docker-compose/grafana/grafana_dashboards/tokenflash-pd.json'
         ).read_text()
     )
     checks = []
@@ -1422,7 +1426,7 @@ def test_all_pd_dashboard_expressions_parse_in_prometheus(tmp_path):
     dashboard = json.loads(
         (
             Path(__file__).parents[2]
-            / 'docker-compose/grafana/grafana_dashboards/gpustack-pd.json'
+            / 'docker-compose/grafana/grafana_dashboards/tokenflash-pd.json'
         ).read_text()
     )
     rules = []

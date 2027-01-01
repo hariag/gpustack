@@ -1,12 +1,12 @@
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, patch
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 import pytest
 
-from gpustack.policies.base import ModelInstanceScheduleCandidate
-from gpustack.policies.scorers.placement_scorer import PlacementScorer, ScaleTypeEnum
-from gpustack.schemas.models import ComputedResourceClaim, PlacementStrategyEnum
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer, ScaleTypeEnum
+from tokenflash.schemas.models import ComputedResourceClaim, PlacementStrategyEnum
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_1_4090_24gx1,
     linux_nvidia_2_4080_16gx2,
@@ -169,11 +169,11 @@ async def test_spread_scale_down_scopes_stats_to_hosting_workers():
     )
     with (
         patch(
-            "gpustack.policies.scorers.placement_scorer.async_session",
+            "tokenflash.policies.scorers.placement_scorer.async_session",
             _fake_session,
         ),
         patch(
-            "gpustack.policies.scorers.placement_scorer.Worker.all_by_ids",
+            "tokenflash.policies.scorers.placement_scorer.Worker.all_by_ids",
             AsyncMock(return_value=[w1, w2]),
         ) as mock_all_by_ids,
     ):

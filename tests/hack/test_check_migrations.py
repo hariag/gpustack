@@ -61,17 +61,17 @@ def test_collect_released_files_covers_diverged_maintenance_tags(tmp_path):
 
 def test_released_immutability_blocks_modified_and_deleted_released_files():
     released = {
-        "gpustack/migrations/versions/2026_10_30_1600-c8d3e6f1a902_v2_3_1_database_changes.py"
+        "tokenflash/migrations/versions/2026_10_30_1600-c8d3e6f1a902_v2_3_1_database_changes.py"
     }
     errors = check_released_immutability(
         [
             (
                 "M",
-                "gpustack/migrations/versions/2026_10_30_1600-c8d3e6f1a902_v2_3_1_database_changes.py",
+                "tokenflash/migrations/versions/2026_10_30_1600-c8d3e6f1a902_v2_3_1_database_changes.py",
             ),
             (
                 "A",
-                "gpustack/migrations/versions/2026_12_15_0100-111111111111_new_change.py",
+                "tokenflash/migrations/versions/2026_12_15_0100-111111111111_new_change.py",
             ),
         ],
         released,

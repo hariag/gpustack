@@ -28,22 +28,22 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import SpanKind
 from starlette.datastructures import State
 
-from gpustack.api import middlewares
-from gpustack.api.auth import GATEWAY_HOP_HEADER, get_current_user
-from gpustack.api.exceptions import (
+from tokenflash.api import middlewares
+from tokenflash.api.auth import GATEWAY_HOP_HEADER, get_current_user
+from tokenflash.api.exceptions import (
     GatewayTimeoutException,
     ServiceUnavailableException,
 )
-from gpustack.api.middlewares import (
+from tokenflash.api.middlewares import (
     ModelUsageMiddleware,
     RefreshTokenMiddleware,
     RequestTimeMiddleware,
 )
-from gpustack.routes import openai as openai_route
-from gpustack.server import app as server_app, worker_request
-from gpustack.server.app import create_app
-from gpustack.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
-from gpustack.server.services import RouteTargetResolution
+from tokenflash.routes import openai as openai_route
+from tokenflash.server import app as server_app, worker_request
+from tokenflash.server.app import create_app
+from tokenflash.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
+from tokenflash.server.services import RouteTargetResolution
 from tests.utils.mock import mock_async_session
 
 
@@ -88,7 +88,7 @@ def _request():
 
 def test_gateway_hop_header_is_never_forwarded():
     headers = {
-        "X-GPUStack-Gateway-Hop": "gateway-hop-marker",
+        "X-TokenFlash-Gateway-Hop": "gateway-hop-marker",
         "Accept": "application/json",
     }
 
@@ -205,7 +205,7 @@ def test_native_request_id_matches_worker_and_access_log(
     monkeypatch.setattr(app, "dependency_overrides", {})
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=1)
     _stub_pipeline(monkeypatch)
-    returned_headers = {"x-gpustack-request-id": "upstream-id"}
+    returned_headers = {"x-tokenflash-request-id": "upstream-id"}
     body = b'data: [DONE]\n\n' if stream and status_code == 200 else b'{"id":"engine"}'
     outbound = {}
     error = (
@@ -230,13 +230,13 @@ def test_native_request_id_matches_worker_and_access_log(
 
         monkeypatch.setattr(openai_route, "stream_to_worker", stream_to_worker)
 
-    with caplog.at_level(logging.INFO, logger="gpustack.inference.access"):
+    with caplog.at_level(logging.INFO, logger="tokenflash.inference.access"):
         response = TestClient(app).post(
             "/v1/chat/completions",
             json={"model": "qwen3", "stream": stream},
             headers={
                 "X-Request-Id": "client-id",
-                "X-GPUStack-Request-Id": "client-platform-id",
+                "X-TokenFlash-Request-Id": "client-platform-id",
             },
         )
     if not stream:
@@ -248,14 +248,14 @@ def test_native_request_id_matches_worker_and_access_log(
         assert response.content == body
     else:
         assert response.json()["error"]["code"] == expected_status
-    (request_id,) = response.headers.get_list("X-GPUStack-Request-Id")
+    (request_id,) = response.headers.get_list("X-TokenFlash-Request-Id")
     assert request_id not in {"client-id", "client-platform-id", "upstream-id"}
     assert outbound["x-request-id"] == request_id
-    assert "x-gpustack-request-id" not in outbound
+    assert "x-tokenflash-request-id" not in outbound
     (record,) = (
         record
         for record in caplog.records
-        if record.name == "gpustack.inference.access"
+        if record.name == "tokenflash.inference.access"
     )
     assert record.request_id == request_id
     assert record.model_route_id == 3
@@ -269,7 +269,7 @@ def test_native_request_id_matches_worker_and_access_log(
 def test_public_worker_proxy_context_and_model_usage(
     _native_proxy_apps, monkeypatch, trace_enabled, stream
 ):
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     app = _native_proxy_apps(
         trace_otlp_endpoint="collector:4317" if trace_enabled else None,
         log_otlp_endpoint=None,
@@ -320,7 +320,7 @@ def test_public_worker_proxy_context_and_model_usage(
         json={"model": "qwen3", "stream": stream},
         headers={
             "X-Request-Id": "client-id",
-            "X-GPUStack-Request-Id": "client-platform-id",
+            "X-TokenFlash-Request-Id": "client-platform-id",
             "traceparent": f"00-{caller_trace_id}-{'b' * 16}-01",
             "tracestate": "vendor=client",
         },
@@ -329,12 +329,12 @@ def test_public_worker_proxy_context_and_model_usage(
 
     assert response.status_code == 200
     outbound = app.state.http_client.request.await_args.kwargs["headers"]
-    assert "x-gpustack-request-id" not in outbound
+    assert "x-tokenflash-request-id" not in outbound
     assert "tracestate" not in outbound
     collect.assert_awaited_once()
     (metric,) = collect.await_args.args[0]
     assert (metric.input_token, metric.output_token) == (10, 5)
-    request_id = response.headers.get("X-GPUStack-Request-Id")
+    request_id = response.headers.get("X-TokenFlash-Request-Id")
     assert request_id is not None
     assert request_id != "client-id"
     assert metric.request_id == request_id
@@ -414,7 +414,7 @@ def test_native_unavailable_route_span_uses_create_app_wiring(config, monkeypatc
 
     assert response.status_code == 503
     spans = {span.kind: span for span in exporter.get_finished_spans()}
-    assert spans[SpanKind.SERVER].attributes["gpustack.model_id"] == 42
+    assert spans[SpanKind.SERVER].attributes["tokenflash.model_id"] == 42
 
 
 def _stub_unavailable_route(monkeypatch):
@@ -490,18 +490,18 @@ def test_gateway_unavailable_route_trusts_only_the_hop_marker(
 
     assert response.status_code == 503
     (span,) = exporter.get_finished_spans()
-    assert span.attributes["gpustack.model_id"] == 42
+    assert span.attributes["tokenflash.model_id"] == 42
     assert not span.context.trace_state
     assert (
-        response.headers["X-GPUStack-Request-Id"]
-        == span.attributes["gpustack.request_id"]
+        response.headers["X-TokenFlash-Request-Id"]
+        == span.attributes["tokenflash.request_id"]
     )
     if marker == "valid":
-        assert span.attributes["gpustack.request_id"] == "gateway-request-id"
+        assert span.attributes["tokenflash.request_id"] == "gateway-request-id"
         assert f"{span.context.trace_id:032x}" == trace_id
         assert f"{span.parent.span_id:016x}" == parent_span_id
     else:
-        assert span.attributes["gpustack.request_id"] != "gateway-request-id"
+        assert span.attributes["tokenflash.request_id"] != "gateway-request-id"
         assert f"{span.context.trace_id:032x}" != trace_id
         assert span.parent is None
 
@@ -772,16 +772,16 @@ def test_filter_headers_strips_credentials_internal_and_hop_by_hop_headers():
     headers = {
         "Authorization": "Bearer user-key",
         "Proxy-Authorization": "Basic cHJveHk=",
-        "Cookie": "gpustack_session=admin-jwt",
-        "X-API-Key": "gpustack_abc_secret",
+        "Cookie": "tokenflash_session=admin-jwt",
+        "X-API-Key": "tokenflash_abc_secret",
         "X-Hi-Original-Auth": "Bearer copied-key",
-        "X-GPUStack-Auth-Token": "gateway-secret",
-        "X-GPUStack-Auth-Cache": "signed-marker",
-        "X-GPUStack-Access-Key": "access-key",
-        "X-GPUStack-Key-Ref": "key-ref",
-        "X-GPUStack-Gateway-Hop": "hop-marker",
-        "X-GPUStack-Model-Instance": "spoofed.static",
-        "X-GPUStack-Request-Id": "req-123",
+        "X-TokenFlash-Auth-Token": "gateway-secret",
+        "X-TokenFlash-Auth-Cache": "signed-marker",
+        "X-TokenFlash-Access-Key": "access-key",
+        "X-TokenFlash-Key-Ref": "key-ref",
+        "X-TokenFlash-Gateway-Hop": "hop-marker",
+        "X-TokenFlash-Model-Instance": "spoofed.static",
+        "X-TokenFlash-Request-Id": "req-123",
         "Connection": "X-Hop-Only",
         "X-Hop-Only": "hop-value",
         "Accept": "application/json",
@@ -797,7 +797,7 @@ def test_filter_headers_strips_credentials_internal_and_hop_by_hop_headers():
         "OpenAI-Beta": "assistants=v2",
     }
     assert openai_route.filter_headers(headers, internal_inference=True) == {
-        "X-GPUStack-Request-Id": "req-123",
+        "X-TokenFlash-Request-Id": "req-123",
         "Accept": "application/json",
         "X-SMG-Routing-Key": "conv-42",
         "X-Data-Parallel-Rank": "3",
@@ -814,7 +814,7 @@ def test_native_inference_proxy_does_not_forward_caller_credentials_to_worker(
 ):
     """Caller session cookies, API keys, and gateway auth headers must never
     reach the worker host on the native (--gateway-mode disabled) proxy path."""
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     app = _native_proxy_apps(trace_otlp_endpoint=None, log_otlp_endpoint=None)
     monkeypatch.setattr(app, "dependency_overrides", {})
 
@@ -842,11 +842,11 @@ def test_native_inference_proxy_does_not_forward_caller_credentials_to_worker(
         path,
         json={"model": "qwen3", "stream": stream},
         headers={
-            "Cookie": "gpustack_session=admin-jwt-secret",
-            "X-API-Key": "gpustack_user_api_key",
+            "Cookie": "tokenflash_session=admin-jwt-secret",
+            "X-API-Key": "tokenflash_user_api_key",
             "Proxy-Authorization": "Basic cHJveHk=",
-            "X-GPUStack-Auth-Token": "derived-gateway-token",
-            "X-GPUStack-Gateway-Hop": "derived-hop-marker",
+            "X-TokenFlash-Auth-Token": "derived-gateway-token",
+            "X-TokenFlash-Gateway-Hop": "derived-hop-marker",
             "Connection": "X-Hop-Only",
             "X-Hop-Only": "drop-me",
             "X-SMG-Routing-Key": "session-1",
@@ -858,14 +858,14 @@ def test_native_inference_proxy_does_not_forward_caller_credentials_to_worker(
     outbound = app.state.http_client.request.await_args.kwargs["headers"]
     outbound_lower = {k.lower(): v for k, v in outbound.items()}
     assert outbound_lower["authorization"] == "Bearer worker-token"
-    assert outbound_lower["x-gpustack-model-instance"] == "model-1-11.static"
+    assert outbound_lower["x-tokenflash-model-instance"] == "model-1-11.static"
     assert outbound_lower["x-smg-routing-key"] == "session-1"
     for forbidden in (
         "cookie",
         "x-api-key",
         "proxy-authorization",
-        "x-gpustack-auth-token",
-        "x-gpustack-gateway-hop",
+        "x-tokenflash-auth-token",
+        "x-tokenflash-gateway-hop",
         "x-hop-only",
     ):
         assert forbidden not in outbound_lower
@@ -876,7 +876,7 @@ def test_connection_header_cannot_strip_server_assigned_request_id(
 ):
     """A client-supplied ``Connection: X-Request-Id`` header must not strip the
     server-assigned X-Request-Id needed to correlate server and worker spans."""
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     app = _native_proxy_apps(
         trace_otlp_endpoint="collector:4317",
         log_otlp_endpoint="http://collector:4318/v1/logs",
@@ -910,7 +910,7 @@ def test_connection_header_cannot_strip_server_assigned_request_id(
     )
 
     assert response.status_code == 200
-    request_id = response.headers["X-GPUStack-Request-Id"]
+    request_id = response.headers["X-TokenFlash-Request-Id"]
     assert request_id != "client-spoofed-id"
     outbound = app.state.http_client.request.await_args.kwargs["headers"]
     outbound_lower = {k.lower(): v for k, v in outbound.items()}

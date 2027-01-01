@@ -23,37 +23,38 @@ from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.datastructures import State
 
-from gpustack.api.exceptions import ForbiddenException, NotFoundException
-from gpustack.config.config import Config
-from gpustack.routes import openai as openai_route
-from gpustack.routes import token as token_routes
-from gpustack.schemas import principals as principals_mod
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.benchmark import (
+from tokenflash.gateway import tool_store
+from tokenflash.api.exceptions import ForbiddenException, NotFoundException
+from tokenflash.config.config import Config
+from tokenflash.routes import openai as openai_route
+from tokenflash.routes import token as token_routes
+from tokenflash.schemas import principals as principals_mod
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.benchmark import (
     Benchmark,
     BenchmarkSnapshot,
     BenchmarkStateEnum,
     BenchmarkTargetModeEnum,
 )
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.config import GatewayModeEnum
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.config import GatewayModeEnum
+from tokenflash.schemas.model_provider import (
     ModelProvider,
     ModelProviderTypeEnum,
     OpenAIConfig,
     ProviderModel,
 )
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.model_routes import (
     AccessPolicyEnum,
     ModelRoute,
     ModelRouteTarget,
     TargetStateEnum,
 )
-from gpustack.schemas.models import Model, SourceEnum
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.users import User
-from gpustack.schemas.workers import Worker
-from gpustack.security import (
+from tokenflash.schemas.models import Model, SourceEnum
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.users import User
+from tokenflash.schemas.workers import Worker
+from tokenflash.security import (
     API_KEY_PREFIX,
     JWTManager,
     generate_access_key,
@@ -61,8 +62,8 @@ from gpustack.security import (
     get_secret_hash,
     new_secret_key_digest,
 )
-from gpustack.server.cache import cache
-from gpustack.server.services import ModelRouteService, UserService
+from tokenflash.server.cache import cache
+from tokenflash.server.services import ModelRouteService, UserService
 
 OWN_ROUTE = "org-a/own-llm"
 OTHER_ORG_NAMES = [
@@ -118,6 +119,7 @@ async def env(monkeypatch):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+        await conn.run_sync(tool_store.metadata.create_all)
 
     async with AsyncSession(engine, expire_on_commit=False) as session:
         platform = Principal(name="default", kind=PrincipalType.ORG)
@@ -259,7 +261,7 @@ def _token_auth_request(token: str, model_name: str) -> Request:
     headers = {
         "authorization": f"Bearer {token}",
         "x-higress-llm-model": model_name,
-        "x-gpustack-downstream-conn": "10.0.0.10:55555",
+        "x-tokenflash-downstream-conn": "10.0.0.10:55555",
     }
     return Request(
         {

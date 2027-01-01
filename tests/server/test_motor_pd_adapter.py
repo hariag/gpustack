@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.schemas.models import PortBand
-from gpustack.utils.motor_kv_conductor import (
+from tokenflash.schemas.models import PortBand
+from tokenflash.utils.motor_kv_conductor import (
     MOTOR_ENTRYPOINT,
     MOTOR_IMAGE,
     MOTOR_IMAGE_PLATFORM,
@@ -35,7 +35,7 @@ def _router(**changes):
 
 
 def test_motor_config_uses_platform_ports_and_launch_fences_private_key():
-    from gpustack.server.pd.motor_config import coordinator_config, management_key
+    from tokenflash.server.pd.motor_config import coordinator_config, management_key
 
     router = _router()
     config = coordinator_config(router)["motor_coordinator_config"]
@@ -52,7 +52,7 @@ def test_motor_config_uses_platform_ports_and_launch_fences_private_key():
 
 
 def test_motor_preserves_unchanged_member_ids_and_never_reuses_retired_ids():
-    from gpustack.server.pd.motor_membership import allocate_ids
+    from tokenflash.server.pd.motor_membership import allocate_ids
 
     sources = {"p1": {"role": "prefill"}, "d1": {"role": "decode"}}
     state, desired = allocate_ids(None, sources)
@@ -67,7 +67,7 @@ def test_motor_preserves_unchanged_member_ids_and_never_reuses_retired_ids():
 
 @pytest.mark.parametrize('port', [None, 0, 65536, 40100])
 def test_motor_membership_rejects_invalid_prefill_event_port(port):
-    from gpustack.server.pd.motor_membership import desired_sources
+    from tokenflash.server.pd.motor_membership import desired_sources
 
     router = _router()
     prefill = _router(
@@ -88,8 +88,8 @@ def test_motor_membership_rejects_invalid_prefill_event_port(port):
 async def test_motor_reconcile_updates_only_its_namespace(monkeypatch):
     from unittest.mock import Mock
 
-    from gpustack.schemas.motor import MotorMembershipState
-    from gpustack.server.pd import motor_membership
+    from tokenflash.schemas.motor import MotorMembershipState
+    from tokenflash.server.pd import motor_membership
 
     router = _router(
         adapter_state={
@@ -141,9 +141,9 @@ async def test_motor_records_failed_outcome_and_continues_after_router_database_
 
     from sqlalchemy.exc import OperationalError
 
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.server.pd import motor_membership, membership as pd_membership
-    from gpustack.server.pd.motor_config import launch_fence
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.server.pd import motor_membership, membership as pd_membership
+    from tokenflash.server.pd.motor_config import launch_fence
 
     eligible = dict(
         role='router', state='running', deleted_at=None, draining_since=None
@@ -199,12 +199,15 @@ async def test_motor_records_failed_outcome_and_continues_after_router_database_
 
 @pytest.mark.asyncio
 async def test_motor_ctl_requires_readback_before_ready():
-    from gpustack.server.pd.motor_membership import control_ready, reconcile_membership
+    from tokenflash.server.pd.motor_membership import (
+        control_ready,
+        reconcile_membership,
+    )
 
     members = [
         {
             "id": 1,
-            "job_name": "gpustack-p",
+            "job_name": "tokenflash-p",
             "model_name": "m",
             "role": "prefill",
             "endpoints": {
@@ -254,8 +257,8 @@ async def test_motor_ctl_requires_readback_before_ready():
 def test_motor_recipe_resolves_the_verified_cpu_image_and_management_ports(
     selection, version, platform, failure
 ):
-    from gpustack.schemas.models import ModelCreate
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.models import ModelCreate
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
     from tests.pd_role_catalog import role_catalog
 
     builtin_name = 'MindIE-Motor'
@@ -326,7 +329,7 @@ def test_motor_recipe_resolves_the_verified_cpu_image_and_management_ports(
 
 
 def test_motor_tuning_rejects_an_empty_value_before_a_valid_token():
-    from gpustack.utils.motor_parameters import parse_motor_parameters
+    from tokenflash.utils.motor_parameters import parse_motor_parameters
 
     with pytest.raises(ValueError, match="--log-level requires"):
         parse_motor_parameters(["--log-level", "", "debug"])
@@ -340,7 +343,7 @@ def test_motor_tuning_rejects_an_empty_value_before_a_valid_token():
     ],
 )
 def test_motor_tuning_accepts_padded_tokens_in_saved_plans(argv):
-    from gpustack.utils.motor_parameters import parse_motor_parameters
+    from tokenflash.utils.motor_parameters import parse_motor_parameters
 
     expected = {"log_level": "INFO", "kv_affinity_hit_rate_threshold": 0.7}
     assert parse_motor_parameters(argv) == expected
@@ -352,11 +355,11 @@ async def test_private_motor_launch_requires_worker_and_exact_fence(
 ):
     from fastapi import Response
 
-    from gpustack.api.exceptions import ConflictException, ForbiddenException
-    from gpustack.routes import model_instances
-    from gpustack.schemas.models import Model, ModelInstance
-    from gpustack.schemas.principals import PrincipalType
-    from gpustack.server.pd.motor_config import launch_fence, management_key
+    from tokenflash.api.exceptions import ConflictException, ForbiddenException
+    from tokenflash.routes import model_instances
+    from tokenflash.schemas.models import Model, ModelInstance
+    from tokenflash.schemas.principals import PrincipalType
+    from tokenflash.server.pd.motor_config import launch_fence, management_key
 
     instance = _router(
         state="starting",
@@ -424,7 +427,7 @@ async def test_private_motor_launch_requires_worker_and_exact_fence(
 
 
 def test_motor_counts_claimed_devices_when_gpu_indexes_are_not_reported():
-    from gpustack.server.pd.motor_membership import desired_sources
+    from tokenflash.server.pd.motor_membership import desired_sources
 
     router = _router()
     prefill = _router(
@@ -450,9 +453,9 @@ async def test_motor_router_without_an_address_waits_without_committing_the_call
 ):
     from unittest.mock import MagicMock
 
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.server.pd import motor_membership, membership as pd_membership
-    from gpustack.server.pd.motor_config import launch_fence
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.server.pd import motor_membership, membership as pd_membership
+    from tokenflash.server.pd.motor_config import launch_fence
 
     router = _router(
         role='router', state='running', deleted_at=None, draining_since=None
@@ -494,8 +497,8 @@ async def test_motor_router_without_an_address_waits_without_committing_the_call
 def test_motor_kv_events_arm64_runner_without_manifest_digest_is_not_mismatch(
     backend_version, manifest_digest, expected_status
 ):
-    from gpustack.schemas.models import ModelCreate
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.models import ModelCreate
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
@@ -523,7 +526,7 @@ def test_motor_kv_events_arm64_runner_without_manifest_digest_is_not_mismatch(
         backend='cann',
         backend_variant='910b',
         service_version='0.32.0',
-        docker_image='gpustack/runner:cann8.3-910b-vllm0.32.0',
+        docker_image='tokenflash/runner:cann8.3-910b-vllm0.32.0',
         platform='linux/arm64',
         image_manifest_digest=manifest_digest,
         dependencies={
@@ -551,15 +554,15 @@ def test_motor_kv_events_arm64_runner_without_manifest_digest_is_not_mismatch(
 
 
 def test_motor_kv_events_reports_accurate_engine_unverified_reasons():
-    from gpustack.schemas.models import ModelCreate
-    from gpustack.schemas.pd_mode_resolution import PDImageArtifact, PDResolvedRole
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.models import ModelCreate
+    from tokenflash.schemas.pd_mode_resolution import PDImageArtifact, PDResolvedRole
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
-    from gpustack.server.pd.recipe_features import resolve_motor_conductor
-    from gpustack.validation.pd.effective import PDRoleConflict
+    from tokenflash.server.pd.recipe_features import resolve_motor_conductor
+    from tokenflash.validation.pd.effective import PDRoleConflict
     from tests.pd_role_catalog import role_catalog
 
     # 1. Wrong platform on official runner (linux/amd64)
@@ -848,18 +851,18 @@ def test_motor_kv_events_reports_accurate_engine_unverified_reasons():
 async def test_motor_control_inputs_locks_instances_in_pk_order_without_one_by_id(
     monkeypatch,
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         Model,
         ModelInstance,
         PDRevisionState,
     )
-    from gpustack.server.pd import (
+    from tokenflash.server.pd import (
         motor_membership,
         mode_catalog as pd_mode_catalog,
         router_membership as pd_router_membership,
     )
-    from gpustack.server.pd import runtime as pd_runtime
+    from tokenflash.server.pd import runtime as pd_runtime
 
     model = SimpleNamespace(
         id=12,
@@ -964,7 +967,7 @@ async def test_motor_control_inputs_locks_instances_in_pk_order_without_one_by_i
     ],
 )
 def test_motor_standalone_artifact_accepts_mirrored_and_upstream_references(image):
-    from gpustack.server.pd.role_resolution import _standalone_router_artifact
+    from tokenflash.server.pd.role_resolution import _standalone_router_artifact
 
     artifact = _standalone_router_artifact(image, "linux/arm64")
     assert artifact.image_name == image
@@ -975,9 +978,9 @@ def test_motor_standalone_artifact_accepts_mirrored_and_upstream_references(imag
 
 
 def test_motor_image_tag_matches_pd_modes_catalog_and_single_source_of_truth():
-    from gpustack.server.pd import motor_config
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.utils import motor_kv_conductor
+    from tokenflash.server.pd import motor_config
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.utils import motor_kv_conductor
 
     assert motor_config.MOTOR_IMAGE is motor_kv_conductor.MOTOR_IMAGE
     assert (
@@ -1004,10 +1007,10 @@ def test_motor_image_tag_matches_pd_modes_catalog_and_single_source_of_truth():
 
 
 def test_motor_events_engine_requirement_falls_back_to_mode_spec_backend_versions():
-    from gpustack.schemas.models import ModelCreate
-    from gpustack.schemas.pd_mode_resolution import PDImageArtifact, PDResolvedRole
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.server.pd.recipe_features import resolve_motor_conductor
+    from tokenflash.schemas.models import ModelCreate
+    from tokenflash.schemas.pd_mode_resolution import PDImageArtifact, PDResolvedRole
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.recipe_features import resolve_motor_conductor
     from tests.pd_role_catalog import role_catalog
 
     catalog = load_pd_mode_catalog()
@@ -1122,9 +1125,9 @@ def test_motor_events_engine_requirement_falls_back_to_mode_spec_backend_version
 async def test_reserve_membership_rolls_back_read_lock_before_deleting_moved_motor(
     monkeypatch,
 ):
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.server.pd import motor_membership
-    from gpustack.server.services import ModelInstanceService
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.server.pd import motor_membership
+    from tokenflash.server.services import ModelInstanceService
 
     router = _router(role="router", state="running")
     reloaded = _router(id=router.id, role="router", state="running")

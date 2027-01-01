@@ -10,10 +10,10 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.api_keys import ApiKey, PermissionScope
-from gpustack.security import new_secret_key_digest
-from gpustack.server.cache import delete_cache_by_key
-from gpustack.server.services import APIKeyService
+from tokenflash.schemas.api_keys import ApiKey, PermissionScope
+from tokenflash.security import new_secret_key_digest
+from tokenflash.server.cache import delete_cache_by_key
+from tokenflash.server.services import APIKeyService
 
 NOW = datetime(2026, 5, 26, 12, 0, 0)
 
@@ -91,7 +91,7 @@ async def test_soft_deleting_a_key_stops_it_authenticating(session, monkeypatch)
     Nothing drops the cache entry by hand here. ``ApiKey.delete`` owns that, so
     a caller that deletes the row without going through ``APIKeyService`` still
     converges instead of leaving the credential live for a cache TTL."""
-    from gpustack.api.auth import get_user_from_api_token
+    from tokenflash.api.auth import get_user_from_api_token
 
     principal = type("User", (), {"is_active": True, "id": 7})()
 
@@ -99,9 +99,9 @@ async def test_soft_deleting_a_key_stops_it_authenticating(session, monkeypatch)
         assert user_id == 7
         return principal
 
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
 
-    token = f"gpustack_{LIVE_ACCESS_KEY}_{SECRET_KEY}"
+    token = f"tokenflash_{LIVE_ACCESS_KEY}_{SECRET_KEY}"
     user, api_key = await get_user_from_api_token(session, token)
     assert user is principal and api_key is not None
 

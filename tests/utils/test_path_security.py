@@ -2,7 +2,7 @@
 
 import pytest
 
-from gpustack.utils.path_security import (
+from tokenflash.utils.path_security import (
     InvalidPathError,
     PathTraversalError,
     is_path_within,

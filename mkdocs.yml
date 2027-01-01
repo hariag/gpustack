@@ -1,9 +1,9 @@
 # Project information
-site_name: GPUStack
-site_url: https://docs.gpustack.ai
-site_author: GPUStack.ai
+site_name: TokenFlash
+site_url: https://docs.tokenflash.ai
+site_author: TokenFlash.ai
 site_description: >-
-  GPUStack is an open-source GPU cluster manager designed for efficient AI model deployment.
+  TokenFlash is an open-source GPU cluster manager designed for efficient AI model deployment.
   It lets you run models efficiently on your own GPU hardware by choosing the best inference engines,
   scheduling GPU resources, analyzing model architectures, and automatically configuring deployment parameters.
 
@@ -13,11 +13,11 @@ hooks:
   - hack/mkdocs_multilingual.py
 
 # Repository
-repo_name: gpustack/gpustack
-repo_url: https://github.com/gpustack/gpustack
+repo_name: tokenflash/tokenflash
+repo_url: https://github.com/tokenflash/tokenflash
 
 # Copyright
-copyright: Copyright &copy; 2026 GPUStack.ai
+copyright: TokenFlash · Fanttec
 
 theme:
   name: material
@@ -75,7 +75,7 @@ theme:
   icon:
     repo: fontawesome/brands/github
   # `false` stops Material from emitting the fonts.googleapis.com link.
-  # Inter and JetBrains Mono — the pair gpustack.ai uses — are served from
+  # Inter and JetBrains Mono — the pair tokenflash.ai uses — are served from
   # docs/assets/fonts/ instead; see the @font-face block at the top of
   # stylesheets/extra.css, which also sets --md-text-font/--md-code-font
   # so Material builds its stacks around them.
@@ -111,11 +111,11 @@ extra:
     provider: mike
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/gpustack
+      link: https://github.com/tokenflash
     - icon: fontawesome/brands/docker
-      link: https://hub.docker.com/u/gpustack
+      link: https://hub.docker.com/u/tokenflash
     - icon: fontawesome/brands/python
-      link: https://pypi.org/project/gpustack/
+      link: https://pypi.org/project/tokenflash/
     - icon: fontawesome/brands/discord
       link: https://discord.gg/VXYJzuaqwD
 extra_javascript:

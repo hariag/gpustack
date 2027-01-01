@@ -2,7 +2,7 @@ import zlib
 
 import pytest
 
-from gpustack.utils.convert import inflate_data
+from tokenflash.utils.convert import inflate_data
 
 
 def deflate(data: bytes) -> bytes:

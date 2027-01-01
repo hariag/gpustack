@@ -9,8 +9,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-from gpustack.utils.certificates import read_server_ca_bundle, server_ca_checksum
-from gpustack.utils import certificates
+from tokenflash.utils.certificates import read_server_ca_bundle, server_ca_checksum
+from tokenflash.utils import certificates
 
 
 @pytest.fixture

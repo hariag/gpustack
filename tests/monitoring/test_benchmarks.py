@@ -7,8 +7,8 @@ import pytest
 
 
 def _ctx(owner=4, kind=None):
-    from gpustack.api.tenant import TenantContext
-    from gpustack.schemas.principals import OrgRole, PrincipalType
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.schemas.principals import OrgRole, PrincipalType
 
     return TenantContext(
         user=SimpleNamespace(kind=kind or PrincipalType.USER),
@@ -19,7 +19,7 @@ def _ctx(owner=4, kind=None):
 
 
 def _recorded():
-    from gpustack.schemas.benchmark_monitoring import BenchmarkRunSnapshot
+    from tokenflash.schemas.benchmark_monitoring import BenchmarkRunSnapshot
 
     return BenchmarkRunSnapshot(
         captured_at=900,
@@ -73,8 +73,8 @@ def _recorded():
 
 
 def _history():
-    from gpustack.schemas.benchmark_monitoring import BenchmarkMonitoringContext
-    from gpustack.schemas.model_metrics import ModelMonitoringCapabilities
+    from tokenflash.schemas.benchmark_monitoring import BenchmarkMonitoringContext
+    from tokenflash.schemas.model_metrics import ModelMonitoringCapabilities
 
     module = _module()
     snapshot = _recorded()
@@ -101,7 +101,7 @@ def _history():
 
 
 def _module():
-    from gpustack.monitoring import benchmarks
+    from tokenflash.monitoring import benchmarks
 
     return benchmarks
 
@@ -173,7 +173,7 @@ def test_missing_timing_never_infers_phase_time(timing):
 
 
 def test_stage_statistics_use_half_open_window_and_keep_zero():
-    from gpustack.schemas.model_metrics import MetricSeries
+    from tokenflash.schemas.model_metrics import MetricSeries
 
     series = MetricSeries(
         name='gpu',
@@ -190,7 +190,7 @@ def test_stage_statistics_use_half_open_window_and_keep_zero():
 
 
 def test_exact_interval_does_not_change_public_model_minimum():
-    from gpustack.monitoring.time_range import monitoring_interval
+    from tokenflash.monitoring.time_range import monitoring_interval
 
     module = _module()
     interval = module.exact_interval(1000.25, 1040.75)
@@ -218,22 +218,22 @@ def test_exact_interval_preserves_benchmark_validation_messages(
 
 
 def test_fractional_summary_duration_is_rendered_as_milliseconds():
-    from gpustack.monitoring.queries import (
+    from tokenflash.monitoring.queries import (
         MetricQueryScope,
         build_histogram_components,
     )
 
     scope = MetricQueryScope(1, 9, (12,), ('',))
-    query = build_histogram_components('gpustack:latency_seconds', scope, 40.5)
+    query = build_histogram_components('tokenflash:latency_seconds', scope, 40.5)
     assert '[40500ms]' in query['sum']
     assert '[40.5s]' not in query['sum']
 
 
 @pytest.mark.asyncio
 async def test_unknown_history_does_not_query_current_model(monkeypatch):
-    from gpustack.schemas.benchmark import Benchmark
-    from gpustack.schemas.principals import OrgRole, PrincipalType
-    from gpustack.api.tenant import TenantContext
+    from tokenflash.schemas.benchmark import Benchmark
+    from tokenflash.schemas.principals import OrgRole, PrincipalType
+    from tokenflash.api.tenant import TenantContext
 
     module = _module()
     benchmark = Benchmark(id=7, name='legacy', model_id=9, owner_principal_id=4)
@@ -262,8 +262,8 @@ async def test_unknown_history_does_not_query_current_model(monkeypatch):
 async def test_preloaded_benchmark_reuses_only_the_requested_visible_row(
     monkeypatch, supplied_id, owner
 ):
-    from gpustack.api.exceptions import NotFoundException
-    from gpustack.schemas.benchmark import Benchmark
+    from tokenflash.api.exceptions import NotFoundException
+    from tokenflash.schemas.benchmark import Benchmark
 
     module = _module()
     requested = Benchmark(id=7, name='run', model_id=9, owner_principal_id=4)
@@ -288,7 +288,7 @@ async def test_preloaded_benchmark_reuses_only_the_requested_visible_row(
 
 @pytest.mark.asyncio
 async def test_visible_benchmark_does_not_expose_hidden_hardware(monkeypatch):
-    from gpustack.schemas.benchmark import Benchmark, BenchmarkSnapshot
+    from tokenflash.schemas.benchmark import Benchmark, BenchmarkSnapshot
 
     module = _module()
     benchmark = Benchmark(
@@ -341,7 +341,7 @@ async def test_visible_benchmark_does_not_expose_hidden_hardware(monkeypatch):
 
 def test_internal_run_snapshot_is_persisted_but_not_public():
     from datetime import datetime
-    from gpustack.schemas.benchmark import (
+    from tokenflash.schemas.benchmark import (
         Benchmark,
         BenchmarkFullPublic,
         BenchmarkPublic,
@@ -368,7 +368,7 @@ def test_internal_run_snapshot_is_persisted_but_not_public():
 async def test_hidden_per_source_observation_is_restricted_without_source_count(
     monkeypatch, phase_id
 ):
-    from gpustack.schemas.model_metrics import (
+    from tokenflash.schemas.model_metrics import (
         MetricSeries,
         MetricDimensions,
         ModelMetric,
@@ -416,8 +416,8 @@ async def test_hidden_per_source_observation_is_restricted_without_source_count(
 
 
 def test_phase_projection_drops_bounds_of_masked_points():
-    from gpustack.schemas.model_metrics import MetricSeries, ModelMetric
-    from gpustack.schemas.benchmark_monitoring import BenchmarkModelMetrics
+    from tokenflash.schemas.model_metrics import MetricSeries, ModelMetric
+    from tokenflash.schemas.benchmark_monitoring import BenchmarkModelMetrics
 
     result = BenchmarkModelMetrics(
         model_id=9,
@@ -465,8 +465,8 @@ def test_phase_projection_drops_bounds_of_masked_points():
 async def test_live_phase_availability_follows_visible_bounds(
     monkeypatch, bounded, available, reason
 ):
-    from gpustack.monitoring.time_range import MonitoringInterval
-    from gpustack.schemas.model_metrics import MetricSeries, ModelMetric, ModelMetrics
+    from tokenflash.monitoring.time_range import MonitoringInterval
+    from tokenflash.schemas.model_metrics import MetricSeries, ModelMetric, ModelMetrics
 
     module, history = _module(), _history()
     monkeypatch.setattr(
@@ -539,8 +539,12 @@ async def test_live_phase_availability_follows_visible_bounds(
     ids=['upper', 'lower', 'value', 'nothing', 'query-failed', 'bounds-unavailable'],
 )
 def test_phase_reason_matches_the_remaining_observations(at, initial, p99, expected):
-    from gpustack.schemas.model_metrics import MetricSeries, MetricSummary, ModelMetric
-    from gpustack.schemas.benchmark_monitoring import BenchmarkModelMetrics
+    from tokenflash.schemas.model_metrics import (
+        MetricSeries,
+        MetricSummary,
+        ModelMetric,
+    )
+    from tokenflash.schemas.benchmark_monitoring import BenchmarkModelMetrics
 
     metric = ModelMetric(
         kind='histogram',
@@ -575,8 +579,12 @@ def test_phase_reason_matches_the_remaining_observations(at, initial, p99, expec
 
 
 def test_short_phase_masks_rolling_points_and_retains_real_summary():
-    from gpustack.schemas.model_metrics import MetricSeries, MetricSummary, ModelMetric
-    from gpustack.schemas.benchmark_monitoring import BenchmarkModelMetrics
+    from tokenflash.schemas.model_metrics import (
+        MetricSeries,
+        MetricSummary,
+        ModelMetric,
+    )
+    from tokenflash.schemas.benchmark_monitoring import BenchmarkModelMetrics
 
     history = _history()
     result = BenchmarkModelMetrics(
@@ -646,7 +654,7 @@ async def test_archived_resource_capture_retains_its_explicit_frozen_grid(
 
 @pytest.mark.asyncio
 async def test_stage_end_resource_value_excludes_next_stage_start(monkeypatch):
-    from gpustack.schemas.model_metrics import (
+    from tokenflash.schemas.model_metrics import (
         MetricSeries,
         MetricSummary,
         ModelMetric,
@@ -691,7 +699,11 @@ async def test_stage_end_resource_value_excludes_next_stage_start(monkeypatch):
 async def test_next_phase_only_sample_does_not_make_selected_phase_available(
     monkeypatch,
 ):
-    from gpustack.schemas.model_metrics import ModelMetric, MetricSeries, MetricSummary
+    from tokenflash.schemas.model_metrics import (
+        ModelMetric,
+        MetricSeries,
+        MetricSummary,
+    )
 
     module, history = _module(), _history()
     monkeypatch.setattr(
@@ -723,7 +735,7 @@ async def test_next_phase_only_sample_does_not_make_selected_phase_available(
 async def test_run_verification_batches_resources_and_records_missing_generations(
     monkeypatch,
 ):
-    from gpustack.schemas.benchmark import Benchmark, BenchmarkSnapshot
+    from tokenflash.schemas.benchmark import Benchmark, BenchmarkSnapshot
 
     module, recorded = _module(), _recorded()
     member = recorded.instances[0]
@@ -768,7 +780,7 @@ async def test_run_verification_batches_resources_and_records_missing_generation
 async def test_run_verification_records_source_or_worker_generation_change(
     monkeypatch, change
 ):
-    from gpustack.schemas.benchmark import Benchmark, BenchmarkSnapshot
+    from tokenflash.schemas.benchmark import Benchmark, BenchmarkSnapshot
 
     module, recorded = _module(), _recorded()
     current = SimpleNamespace(id=12, pid=400, worker_id=3, restart_count=0)
@@ -803,7 +815,10 @@ async def test_run_verification_records_source_or_worker_generation_change(
 
 
 def test_scope_guards_freeze_all_source_worker_and_attempt_identities():
-    from gpustack.monitoring.queries import MetricQueryScope, build_histogram_components
+    from tokenflash.monitoring.queries import (
+        MetricQueryScope,
+        build_histogram_components,
+    )
 
     first = _recorded().instances[0].source_identities[0]
     second = {
@@ -814,21 +829,21 @@ def test_scope_guards_freeze_all_source_worker_and_attempt_identities():
         'component_attempt': '2',
     }
     scope = MetricQueryScope(1, 9, (12,), ('',), source_identities=(first, second))
-    query = build_histogram_components('gpustack:latency_seconds', scope, 40)['sum']
+    query = build_histogram_components('tokenflash:latency_seconds', scope, 40)['sum']
     assert 'worker_id="3"' in query and 'worker_id="8"' in query
     assert 'component_attempt="2"' in query and 'source_name="router-task"' in query
     assert ')[40s]' not in query
 
 
 def test_benchmark_gauges_reject_samples_stored_before_phase():
-    from gpustack.monitoring.queries import MetricQueryScope, build_gauge_query
-    from gpustack.monitoring.hardware import _fresh
+    from tokenflash.monitoring.queries import MetricQueryScope, build_gauge_query
+    from tokenflash.monitoring.hardware import _fresh
 
     scope = MetricQueryScope(1, 9, (12,), ('',), sample_start=1000.25)
-    query = build_gauge_query('gpustack:running_requests', scope)
-    assert 'timestamp(gpustack:running_requests' in query
+    query = build_gauge_query('tokenflash:running_requests', scope)
+    assert 'timestamp(tokenflash:running_requests' in query
     assert '>= 1000.25' in query
-    assert '>= 1000.25' in _fresh('gpustack:gpu_utilization{}', not_before=1000.25)
+    assert '>= 1000.25' in _fresh('tokenflash:gpu_utilization{}', not_before=1000.25)
 
 
 @pytest.mark.asyncio
@@ -861,10 +876,10 @@ async def test_valid_phase_can_query_when_another_phase_has_no_timing(monkeypatc
 
 @pytest.mark.asyncio
 async def test_benchmark_records_vendor_identity_and_engine_at_capture(monkeypatch):
-    from gpustack.schemas.benchmark import BenchmarkSnapshot
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import Model, DisaggregationSpec, RoleSpec
-    from gpustack.monitoring import models
+    from tokenflash.schemas.benchmark import BenchmarkSnapshot
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import Model, DisaggregationSpec, RoleSpec
+    from tokenflash.monitoring import models
 
     module = _module()
     model = Model(
@@ -900,8 +915,8 @@ async def test_benchmark_records_vendor_identity_and_engine_at_capture(monkeypat
 async def test_capture_preserves_allocations_when_inventory_identity_is_ambiguous(
     monkeypatch,
 ):
-    from gpustack.schemas.benchmark import Benchmark, BenchmarkSnapshot
-    from gpustack.schemas.models import Model, ModelInstance
+    from tokenflash.schemas.benchmark import Benchmark, BenchmarkSnapshot
+    from tokenflash.schemas.models import Model, ModelInstance
     from tests.monitoring.test_hardware import _worker
 
     module = _module()
@@ -965,7 +980,7 @@ def _short_slo_history():
 async def test_short_slo_run_keeps_engine_context_separate_from_window_summaries(
     monkeypatch, phase_id, summary_count
 ):
-    from gpustack.monitoring import models
+    from tokenflash.monitoring import models
     from tests.monitoring.test_models import _entry, _histogram_data, _prometheus
 
     module, history = _module(), _short_slo_history()
@@ -973,8 +988,8 @@ async def test_short_slo_run_keeps_engine_context_separate_from_window_summaries
 
     def instant(query):
         histogram = query.replace(
-            'gpustack:time_per_output_token_seconds',
-            'gpustack:time_to_first_token_seconds',
+            'tokenflash:time_per_output_token_seconds',
+            'tokenflash:time_to_first_token_seconds',
         )
         if '[75s]' in query:
             return _histogram_data(histogram)
@@ -1042,7 +1057,7 @@ async def test_short_slo_run_keeps_engine_context_separate_from_window_summaries
 
 @pytest.mark.asyncio
 async def test_short_run_context_rejects_incompatible_histogram_quantiles(monkeypatch):
-    from gpustack.monitoring import models
+    from tokenflash.monitoring import models
     from tests.monitoring.test_models import _entry, _prometheus
 
     history = _short_slo_history()
@@ -1081,7 +1096,7 @@ async def test_short_run_context_rejects_incompatible_histogram_quantiles(monkey
 
 @pytest.mark.asyncio
 async def test_short_slo_rolling_context_does_not_invent_zero_latency(monkeypatch):
-    from gpustack.monitoring import models
+    from tokenflash.monitoring import models
     from tests.monitoring.test_models import _histogram_data, _prometheus
 
     calls = _prometheus(
@@ -1115,7 +1130,7 @@ async def test_short_slo_rolling_context_does_not_invent_zero_latency(monkeypatc
 def test_benchmark_evaluation_grid_stays_inside_exact_runner_bounds(
     start, end, expected_start, expected_end, samples
 ):
-    from gpustack.schemas.model_metrics import MetricSeries
+    from tokenflash.schemas.model_metrics import MetricSeries
 
     module = _module()
     grid = module.benchmark_query_interval(module.exact_interval(start, end))
@@ -1134,7 +1149,7 @@ async def test_short_benchmark_queries_inner_millisecond_grid_and_preserves_miss
     monkeypatch, span, raw_samples
 ):
     import math
-    from gpustack.monitoring import models
+    from tokenflash.monitoring import models
     from tests.monitoring.test_models import _entry, _histogram_data, _prometheus
 
     module, history = _module(), _history()
@@ -1205,8 +1220,8 @@ async def test_pd_additive_metrics_keep_recorded_owners_phase_bounds_and_priorit
 
     from prometheus_client.parser import text_string_to_metric_families
 
-    from gpustack.monitoring import models
-    from gpustack.schemas.benchmark_monitoring import BenchmarkRunMember
+    from tokenflash.monitoring import models
+    from tokenflash.schemas.benchmark_monitoring import BenchmarkRunMember
 
     history, module = _history(), _module()
     history.model.backend = 'SGLang'
@@ -1236,7 +1251,7 @@ sglang:num_prefill_bootstrap_queue_reqs{priority="0"} 5
 sglang:num_prefill_bootstrap_queue_reqs{priority="1"} 2
 '''
     samples = next(text_string_to_metric_families(native)).samples
-    family = 'gpustack:pd_prefill_bootstrap_queue_requests'
+    family = 'tokenflash:pd_prefill_bootstrap_queue_requests'
     requests = []
     labels = {
         **history.instances[0].source_identities[0],
@@ -1310,7 +1325,7 @@ sglang:num_prefill_bootstrap_queue_reqs{priority="1"} 2
             assert 'model_instance_id=~"12"' in query
             assert 'component_attempt=""' in query
             assert 'worker_id="3"' in query
-    assert not any('gpustack:service_' in query for _, query, _ in requests)
+    assert not any('tokenflash:service_' in query for _, query, _ in requests)
 
 
 @pytest.mark.asyncio
@@ -1390,7 +1405,7 @@ async def test_short_resource_grid_counts_evaluations_and_never_borrows_old_gaug
 async def test_benchmark_ingress_requires_its_recorded_gateway_path(
     monkeypatch, mode, gateway, expected
 ):
-    from gpustack.monitoring import models
+    from tokenflash.monitoring import models
 
     module = _module()
     history = _history()

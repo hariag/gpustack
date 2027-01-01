@@ -12,9 +12,9 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes.models import validate_model_in
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes.models import validate_model_in
+from tokenflash.schemas.gpu_instance_types import (
     GPUInstanceType,
     GPUInstanceTypeAcceleratorSlicedDetail,
     GPUInstanceTypeAcceleratorSlicedPhysicalDetail,
@@ -23,7 +23,7 @@ from gpustack.schemas.gpu_instance_types import (
     GPUInstanceTypeSpec,
     GPUInstanceTypeStatusPublic,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     GPUSelector,
     GPUTypeSelector,
     ModelCreate,

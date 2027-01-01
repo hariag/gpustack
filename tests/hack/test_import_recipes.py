@@ -6,8 +6,8 @@ import pytest
 import yaml
 from PIL import Image
 
-from gpustack.schemas.recipes import RecipeHardware
-from gpustack.server.recipes import gpu_matches
+from tokenflash.schemas.recipes import RecipeHardware
+from tokenflash.server.recipes import gpu_matches
 from hack import import_recipes as importer
 from tests.fixtures.workers.fixtures import linux_nvidia_26_H200_141gx8
 
@@ -697,7 +697,7 @@ def test_multi_node_strategies_for_a_model_one_node_holds_are_left_out(tmp_path)
     )
 
 
-def test_a_pd_launch_is_the_gpustack_mode_with_each_roles_own_parameters(tmp_path):
+def test_a_pd_launch_is_the_tokenflash_mode_with_each_roles_own_parameters(tmp_path):
     documents = upstream(model={"min_vllm_version": "0.20.0"})
     document, _ = run(documents, tmp_path / "recipes.yaml")
     (recipe,) = document["recipes"]
@@ -717,7 +717,7 @@ def test_a_pd_launch_is_the_gpustack_mode_with_each_roles_own_parameters(tmp_pat
     assert (roles["prefill"]["gpu_count"], roles["decode"]["gpu_count"]) == (8, 8)
     # One worker per role.
     assert (pd["hardware"]["gpu_count"], pd["hardware"]["worker_count"]) == (8, 2)
-    # GPUStack's mode runs from vLLM 0.27.1, above what the recipe needs.
+    # TokenFlash's mode runs from vLLM 0.27.1, above what the recipe needs.
     assert pd["backend_version"] == ">=0.27.1"
     assert pd["mode"] == "production"
 
@@ -753,11 +753,11 @@ def test_pd_roles_sharing_one_node_split_its_cards(tmp_path):
     [
         (
             {"hardware": "mi300x"},
-            "no GPUStack PD mode for nixl with the vllm router on amd",
+            "no TokenFlash PD mode for nixl with the vllm router on amd",
         ),
         (
             {"connector": "mooncake_ascend", "router": "ascend"},
-            "no GPUStack PD mode for mooncake_ascend with the ascend router on nvidia",
+            "no TokenFlash PD mode for mooncake_ascend with the ascend router on nvidia",
         ),
         (
             {"prefill": {"poolGpus": 4}},
@@ -765,7 +765,7 @@ def test_pd_roles_sharing_one_node_split_its_cards(tmp_path):
         ),
     ],
 )
-def test_a_pd_launch_gpustack_cannot_set_up_as_written_is_left_out(
+def test_a_pd_launch_tokenflash_cannot_set_up_as_written_is_left_out(
     tmp_path, launch, reason
 ):
     documents = upstream()
@@ -802,7 +802,7 @@ def test_a_model_one_node_does_not_hold_spans_workers_with_the_heads_command(
 
     assert spanning["hardware"]["gpu_count"] == 8
     assert spanning["hardware"]["worker_count"] == 2
-    # GPUStack wires the nodes together; upstream's placeholders go with that.
+    # TokenFlash wires the nodes together; upstream's placeholders go with that.
     assert spanning["backend_parameters"] == ["--tensor-parallel-size=16"]
     assert spanning["env"] == {}
     assert spanning["default_features"] == ["tool_calling"]
@@ -1308,7 +1308,7 @@ OMNI_FLOORS = {"nvidia": "0.27.1", "amd": "0.29.0"}
 
 @pytest.fixture
 def omni_floors(monkeypatch):
-    """The lowest vLLM version GPUStack's runner images ship vLLM-Omni in."""
+    """The lowest vLLM version TokenFlash's runner images ship vLLM-Omni in."""
     monkeypatch.setattr(importer, "omni_floors", lambda: dict(OMNI_FLOORS))
 
 
@@ -1386,7 +1386,7 @@ def test_an_omni_model_takes_each_task_the_site_renders_on_its_hardware(
     assert t2v["strategy_short"] == "Text to Video"
     assert t2v["hardware"]["id"] == "h200"
     assert t2v["verification"] == importer.VERIFIED
-    # The recipe's own floor is above the first GPUStack image with vLLM-Omni.
+    # The recipe's own floor is above the first TokenFlash image with vLLM-Omni.
     assert t2v["backend_version"] == ">=0.28.0"
     # A path left to the operator is the recipe's checkpoint.
     first_frame = variants["first_frame"]
@@ -1459,7 +1459,7 @@ def test_an_omni_model_declaring_no_hardware_takes_its_default_rendering_on_any(
         ),
     ],
 )
-def test_an_omni_configuration_gpustack_cannot_run_as_rendered_is_left_out(
+def test_an_omni_configuration_tokenflash_cannot_run_as_rendered_is_left_out(
     tmp_path, omni_floors, command, overrides, selected, reason
 ):
     documents = omni_upstream(hardware={"h200": "verified"}, tasks=["t2v"], **overrides)
@@ -1470,7 +1470,7 @@ def test_an_omni_configuration_gpustack_cannot_run_as_rendered_is_left_out(
     assert report.skipped["org/Video-14B:default:h200:t2v"] == reason
 
 
-def test_an_omni_model_on_hardware_no_gpustack_image_serves_it_on_is_left_out(
+def test_an_omni_model_on_hardware_no_tokenflash_image_serves_it_on_is_left_out(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(importer, "omni_floors", lambda: {"amd": "0.29.0"})
@@ -1479,7 +1479,7 @@ def test_an_omni_model_on_hardware_no_gpustack_image_serves_it_on_is_left_out(
     _, report = run(documents, tmp_path / "recipes.yaml")
 
     assert report.skipped["org/Video-14B:default:h200:t2v"] == (
-        "no GPUStack vLLM image with vLLM-Omni on nvidia"
+        "no TokenFlash vLLM image with vLLM-Omni on nvidia"
     )
 
 
@@ -1488,7 +1488,7 @@ def test_a_speech_to_speech_model_is_left_out(tmp_path, omni_floors):
     document, report = run(documents, tmp_path / "recipes.yaml")
 
     assert document["recipes"] == []
-    assert report.skipped["org/Video-14B"] == "no omni task GPUStack serves"
+    assert report.skipped["org/Video-14B"] == "no omni task TokenFlash serves"
 
 
 @pytest.mark.parametrize("omni_window_days, added", [(None, False), (365, True)])

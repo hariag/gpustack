@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from gpustack.utils.file import getsize
+from tokenflash.utils.file import getsize
 
 
 def _cyclic_link(tmp_path: Path, kind: str) -> Path:

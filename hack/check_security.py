@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic AST security guardrails for gpustack Python code.
+"""Deterministic AST security guardrails for tokenflash Python code.
 
 Checks:
 - SEC-001: Reject jwt.decode() calls that disable signature/expiry/issuer/
@@ -8,7 +8,7 @@ Checks:
 - SEC-002: Reject shell=True subprocess invocations, os.system(), eval(),
   exec(), and unsafe yaml.load()/load_all()/unsafe_load()/unsafe_load_all()
   (recognizing module-level SafeLoader/CSafeLoader subclasses and aliases).
-- SEC-003: Reject trust_remote_code=True anywhere in gpustack/.
+- SEC-003: Reject trust_remote_code=True anywhere in tokenflash/.
 - SEC-004: Reject unbounded UploadFile.read() calls (omitted size, None, or
   negative size) in handlers, respecting shadowed inner parameter names.
 - SEC-005: Reject unbounded decompression helpers (zlib/gzip/bz2/lzma
@@ -29,7 +29,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE_DIR = ROOT / "gpustack"
+PACKAGE_DIR = ROOT / "tokenflash"
 
 NOSEC_RE = re.compile(r"#\s*nosec:\s*\S", re.IGNORECASE)
 
@@ -397,8 +397,8 @@ def check_source(rel_path: str, source: str) -> List[str]:
 
 
 def iter_default_files(repo_root: Path) -> List[Path]:
-    """Return all non-migration, non-generated Python files under gpustack/."""
-    pkg = repo_root / "gpustack"
+    """Return all non-migration, non-generated Python files under tokenflash/."""
+    pkg = repo_root / "tokenflash"
     if not pkg.is_dir():
         return []
     return sorted(
@@ -410,7 +410,7 @@ def iter_default_files(repo_root: Path) -> List[Path]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Run deterministic AST security guardrails on gpustack Python files."
+        description="Run deterministic AST security guardrails on tokenflash Python files."
     )
     parser.add_argument(
         "files",
@@ -420,7 +420,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Scan all non-migration, non-generated Python files under gpustack/.",
+        help="Scan all non-migration, non-generated Python files under tokenflash/.",
     )
     args = parser.parse_args(argv)
 

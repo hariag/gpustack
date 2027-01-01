@@ -6,31 +6,31 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.schemas.inference_backend import get_built_in_backend
-from gpustack.schemas.model_revisions import PDExecutionConfig
-from gpustack.schemas.models import ModelCreate, ModelPublic, role_effective_model
-from gpustack.server.pd.mode_resolver import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.schemas.inference_backend import get_built_in_backend
+from tokenflash.schemas.model_revisions import PDExecutionConfig
+from tokenflash.schemas.models import ModelCreate, ModelPublic, role_effective_model
+from tokenflash.server.pd.mode_resolver import (
     resolution_can_commit,
     resolve_pd_deployment,
     resolve_pd_mode,
 )
-from gpustack.utils.dynamo import (
+from tokenflash.utils.dynamo import (
     DYNAMO_ENDPOINTS_ENV,
     DYNAMO_PREFIX_ENV,
     dynamo_service_port_range,
 )
-from gpustack.validation.pd import _validate_legacy_pd_options
-from gpustack.validation.pd.roles import validate_roles
-from gpustack.worker.backends.dynamo import (
+from tokenflash.validation.pd import _validate_legacy_pd_options
+from tokenflash.validation.pd.roles import validate_roles
+from tokenflash.worker.backends.dynamo import (
     DynamoServer,
     discovery_namespace,
     discovery_settings,
     frontend_has_model,
 )
-from gpustack.worker.pd_execution import project_pd_execution_model
-from gpustack.worker.pd_injection import render_pd_injection
-from gpustack.worker.pd_router import render_router
+from tokenflash.worker.pd_execution import project_pd_execution_model
+from tokenflash.worker.pd_injection import render_pd_injection
+from tokenflash.worker.pd_router import render_router
 
 
 def _draft(**overrides):
@@ -97,10 +97,10 @@ def test_catalog_and_plan_bind_all_three_roles():
         {"roles": [{"name": "prefill"}, {"name": "decode"}]},
         {"env": {"ETCD_ENDPOINTS": "http://untrusted.test:2379"}},
         {"env": {"LMCACHE_REMOTE_URL": "redis://untrusted.test:6379"}},
-        {"env": {"GPUSTACK_DYNAMO_SERVICE_PORT_RANGE": "30001-30100"}},
+        {"env": {"TOKENFLASH_DYNAMO_SERVICE_PORT_RANGE": "30001-30100"}},
         {
             "env": {
-                "GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE": (
+                "TOKENFLASH_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE": (
                     "registry.example.test/dynamo/running@sha256:" + "a" * 64
                 )
             }
@@ -237,7 +237,7 @@ def test_discovery_config_fails_closed_and_scope_changes(etcd, monkeypatch):
 
 def test_frontend_requires_the_exact_registered_model(monkeypatch):
     http = Mock(return_value=Mock(status_code=200))
-    monkeypatch.setattr("gpustack.worker.backends.dynamo.requests.get", http)
+    monkeypatch.setattr("tokenflash.worker.backends.dynamo.requests.get", http)
     for data in ([], [{"id": "another-model"}], [{"id": "qwen-pd"}]):
         http.return_value.json.return_value = {"data": data}
         assert frontend_has_model("192.0.2.20", 30100, "qwen-pd", 1) is (
@@ -265,8 +265,8 @@ def test_lmcache_rejects_stock_prefill_runtime():
 
 
 def test_sglang_binds_own_runtime_and_port_bands(etcd):
-    from gpustack.server.pd.launch_preview import populate_pd_launch_previews
-    from gpustack.utils.dynamo import DYNAMO_SGLANG_IMAGE
+    from tokenflash.server.pd.launch_preview import populate_pd_launch_previews
+    from tokenflash.utils.dynamo import DYNAMO_SGLANG_IMAGE
 
     draft = _draft(
         backend="Dynamo SGLang",
@@ -331,7 +331,7 @@ def test_sglang_binds_own_runtime_and_port_bands(etcd):
         launcher._model_path = draft.local_path
         launcher._model = role_effective_model(model, role)
         launcher._pd_arguments = Mock(return_value=env.args)
-        from gpustack.utils.command import flatten_to_argv
+        from tokenflash.utils.command import flatten_to_argv
 
         launcher._flatten_backend_param = Mock(
             return_value=flatten_to_argv(plan_role.backend_parameters)
@@ -383,7 +383,7 @@ def test_invalid_dynamo_tuning_does_not_make_it_to_a_worker(argument):
 
 @pytest.mark.asyncio
 async def test_worker_filter_blocks_invalid_discovery_but_not_older_reports():
-    from gpustack.policies.worker_filters.pd_mode_filter import DynamoDiscoveryFilter
+    from tokenflash.policies.worker_filters.pd_mode_filter import DynamoDiscoveryFilter
 
     workers = [
         SimpleNamespace(status=SimpleNamespace(dynamo_discovery_configured=value))
@@ -406,8 +406,8 @@ async def test_worker_filter_blocks_invalid_discovery_but_not_older_reports():
 async def test_placement_charges_cpu_cache_only_on_lmcache_prefill(
     config, monkeypatch, mode, role, expected
 ):
-    import gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector as fit
-    from gpustack.policies.resource_view import ResourceView
+    import tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector as fit
+    from tokenflash.policies.resource_view import ResourceView
 
     draft = _draft(disaggregation={"mode": mode})
     monkeypatch.setattr(fit, "estimate_model_vram", lambda *_: _estimated_vram())

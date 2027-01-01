@@ -7,13 +7,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import InvalidException, register_handlers
-from gpustack.routes import workers
-from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.workers import Worker, WorkerCreate, WorkerStatus
-from gpustack.server import services
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import InvalidException, register_handlers
+from tokenflash.routes import workers
+from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.workers import Worker, WorkerCreate, WorkerStatus
+from tokenflash.server import services
 
 
 def _principal(kind, worker_row_id=20):
@@ -43,7 +43,7 @@ def _payload(cluster_id, existing):
         port=10150,
         worker_uuid="",
         status=WorkerStatus.get_default_status(),
-        labels={"gpustack.existence-check": "true"} if existing else {},
+        labels={"tokenflash.existence-check": "true"} if existing else {},
     ).model_dump(mode="json")
 
 
@@ -202,7 +202,7 @@ def test_registration_allows_authorized_cluster(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        "gpustack.extension.resolve_version_info", lambda: ("2.3.1-ent1", "test")
+        "tokenflash.extension.resolve_version_info", lambda: ("2.3.1-ent1", "test")
     )
     registration.app.dependency_overrides[get_current_user] = lambda: _principal(
         principal_kind
@@ -313,7 +313,7 @@ def test_reregistration_rechecks_cluster_after_worker_lock(registration):
 async def test_reregistration_locks_only_complete_related_model_cohorts(
     monkeypatch, binding
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
@@ -469,21 +469,21 @@ async def test_version_mismatch_reregistration_preserves_identity_and_assignment
     monkeypatch, version
 ):
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1-ent1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1-ent1', 'test')
     )
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlmodel.ext.asyncio.session import AsyncSession
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         Model,
         ModelInstance,
         DistributedServers,
         SourceEnum,
         BackendEnum,
     )
-    from gpustack.schemas.workers import WorkerStateEnum
-    from gpustack.server import worker_status_buffer as buffer
-    from gpustack.mixins import active_record
-    from gpustack.server import services
+    from tokenflash.schemas.workers import WorkerStateEnum
+    from tokenflash.server import worker_status_buffer as buffer
+    from tokenflash.mixins import active_record
+    from tokenflash.server import services
     from unittest.mock import patch
 
     engine = create_async_engine('sqlite+aiosqlite://')
@@ -600,14 +600,14 @@ async def test_version_mismatch_reregistration_preserves_identity_and_assignment
             assert stored.state == WorkerStateEnum.READY
         compatible = WorkerCreate.model_validate(_payload(100, True))
         compatible.worker_version = '2.3.1'
-        from gpustack.api.exceptions import ForbiddenException
+        from tokenflash.api.exceptions import ForbiddenException
 
         with pytest.raises(ForbiddenException):
             await workers.create_worker(
                 _principal('worker', worker_row_id=99), compatible
             )
         import asyncio
-        from gpustack.api.exceptions import InternalServerErrorException
+        from tokenflash.api.exceptions import InternalServerErrorException
 
         await asyncio.sleep(0)
         publish.reset_mock()
@@ -651,7 +651,7 @@ async def test_version_mismatch_reregistration_preserves_identity_and_assignment
 def test_registration_repair_binding_obeys_only_assigned_managed_cohort(
     registration, monkeypatch, cohort
 ):
-    from gpustack.schemas.models import DistributedServers, ModelInstanceLegacyStop
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceLegacyStop
     from tests.utils.model import new_model_instance
     from uuid import uuid4
 
@@ -710,7 +710,7 @@ async def test_registration_candidate_lookup_skips_unrelated_workers_and_defers_
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
-    from gpustack.schemas.principals import Principal
+    from tokenflash.schemas.principals import Principal
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
@@ -813,7 +813,7 @@ async def test_registration_candidate_lookup_skips_unrelated_workers_and_defers_
 
             # Cross-cluster same-name conflict (gpu-node lives in c2) must
             # still be caught when registering a new worker in c1.
-            from gpustack.api.exceptions import AlreadyExistsException
+            from tokenflash.api.exceptions import AlreadyExistsException
 
             conflict_payload = WorkerCreate(
                 name="gpu-node",

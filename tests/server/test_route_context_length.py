@@ -15,21 +15,21 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.config.config import Config, GatewayModeEnum
-from gpustack.routes import models as models_module
-from gpustack.routes.model_routes import _refresh_route_lb_mode
-from gpustack.routes.plugins.capability_policy import CapabilityPolicy
-from gpustack.schemas.model_provider import (
+from tokenflash.config.config import Config, GatewayModeEnum
+from tokenflash.routes import models as models_module
+from tokenflash.routes.model_routes import _refresh_route_lb_mode
+from tokenflash.routes.plugins.capability_policy import CapabilityPolicy
+from tokenflash.schemas.model_provider import (
     ModelProvider,
     ModelProviderTypeEnum,
     OpenAIConfig,
 )
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.model_routes import (
     ModelRoute,
     ModelRouteTarget,
     TargetStateEnum,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     Model,
     ModelInstance,
@@ -38,13 +38,13 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import (
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import (
     ModelRouteController,
     sync_categories_and_meta,
 )
-from gpustack.server.route_context_length import (
+from tokenflash.server.route_context_length import (
     derive_route_context_length,
     refresh_route_context_length,
     sync_target_routes_context_length,
@@ -468,7 +468,7 @@ async def test_sync_target_routes_context_length_skips_excluded_routes(db):
     )
 
     with patch(
-        "gpustack.server.route_context_length.refresh_route_context_length",
+        "tokenflash.server.route_context_length.refresh_route_context_length",
         wraps=refresh_route_context_length,
     ) as spy:
         await sync_target_routes_context_length(db, model_id=1, exclude_route_ids={1})

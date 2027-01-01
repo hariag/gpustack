@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.api.exceptions import InvalidException, NotFoundException
-from gpustack.schemas.workers import MountPoint, WorkerStatus
+from tokenflash.api.exceptions import InvalidException, NotFoundException
+from tokenflash.schemas.workers import MountPoint, WorkerStatus
 from tests.monitoring.test_hardware import _worker, _context, _instance
 
 
@@ -23,7 +23,7 @@ from tests.monitoring.test_hardware import _worker, _context, _instance
 async def test_fixed_hardware_inspection_is_detailed_without_changing_relative_grids(
     monkeypatch, seconds, fixed, step
 ):
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     end = 1700000000
     monkeypatch.setattr(resources.time, 'time', lambda: end)
@@ -48,7 +48,7 @@ async def test_fixed_hardware_inspection_is_detailed_without_changing_relative_g
 @pytest.mark.asyncio
 async def test_short_hardware_inspection_retains_a_brief_cpu_peak(monkeypatch):
     import math
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     worker = _worker()
     labels = resources.hardware._worker_identity(worker)
@@ -94,7 +94,7 @@ async def test_short_hardware_inspection_retains_a_brief_cpu_peak(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_direct_worker_denies_foreign_owner_before_prometheus(monkeypatch):
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.routes import resource_monitoring as routes
 
     query = AsyncMock()
     monkeypatch.setattr(routes, 'collect_resource_metrics', query)
@@ -107,8 +107,8 @@ async def test_direct_worker_denies_foreign_owner_before_prometheus(monkeypatch)
 
 
 def test_associations_include_distributed_gpu_and_exclude_other_worker():
-    from gpustack.monitoring.resources import instance_gpu_indexes
-    from gpustack.schemas.models import (
+    from tokenflash.monitoring.resources import instance_gpu_indexes
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
@@ -129,12 +129,12 @@ def test_associations_include_distributed_gpu_and_exclude_other_worker():
 async def test_association_placements_include_all_visible_workers_and_gpus(
     selected_gpu,
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         Model,
         ModelInstanceSubordinateWorker,
     )
-    from gpustack.monitoring.resources import inventory_devices, resource_associations
+    from tokenflash.monitoring.resources import inventory_devices, resource_associations
     from tests.monitoring.test_hardware import _device
 
     worker = _worker(devices=[_device(1), _device(2)])
@@ -186,8 +186,8 @@ async def test_association_placements_include_all_visible_workers_and_gpus(
 
 @pytest.mark.asyncio
 async def test_local_multi_gpu_placement_does_not_query_unrelated_workers():
-    from gpustack.schemas.models import Model
-    from gpustack.monitoring.resources import inventory_devices, resource_associations
+    from tokenflash.schemas.models import Model
+    from tokenflash.monitoring.resources import inventory_devices, resource_associations
 
     worker = _worker()
     instance = _instance(gpu_indexes=[8, 9])
@@ -207,12 +207,12 @@ async def test_local_multi_gpu_placement_does_not_query_unrelated_workers():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('dialect', [postgresql.dialect(), mysql.dialect()])
 async def test_subordinate_worker_view_keeps_main_worker_and_cpu_placement(dialect):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         Model,
         ModelInstanceSubordinateWorker,
     )
-    from gpustack.monitoring.resources import inventory_devices, resource_associations
+    from tokenflash.monitoring.resources import inventory_devices, resource_associations
 
     worker = _worker()
     instance = _instance(gpu_indexes=[])
@@ -252,7 +252,7 @@ async def test_subordinate_worker_view_keeps_main_worker_and_cpu_placement(diale
 
 @pytest.mark.asyncio
 async def test_filesystem_queries_use_owner_uuid_and_mountpoint(monkeypatch):
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     worker = _worker()
     worker.status = WorkerStatus(
@@ -296,7 +296,7 @@ async def test_filesystem_queries_use_owner_uuid_and_mountpoint(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_cpu_only_worker_has_host_history_without_gpu(monkeypatch):
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     worker = _worker(devices=[])
     monkeypatch.setattr(
@@ -312,7 +312,7 @@ async def test_cpu_only_worker_has_host_history_without_gpu(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_gpu_metrics_reject_inventory_uuid_replacement_before_query(monkeypatch):
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.routes import resource_monitoring as routes
 
     gpu = SimpleNamespace(
         worker_id=7,
@@ -334,7 +334,7 @@ async def test_gpu_metrics_reject_inventory_uuid_replacement_before_query(monkey
 
 @pytest.mark.asyncio
 async def test_gpu_metrics_require_visible_parent_worker(monkeypatch):
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.routes import resource_monitoring as routes
 
     gpu = SimpleNamespace(
         worker_id=7,
@@ -358,8 +358,8 @@ async def test_gpu_metrics_require_visible_parent_worker(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_visible_worker_does_not_expose_foreign_models_or_instances():
-    from gpustack.schemas.models import Model
-    from gpustack.monitoring.resources import (
+    from tokenflash.schemas.models import Model
+    from tokenflash.monitoring.resources import (
         inventory_devices,
         resource_associations,
     )
@@ -386,8 +386,8 @@ async def test_visible_worker_does_not_expose_foreign_models_or_instances():
 
 @pytest.mark.asyncio
 async def test_read_only_resource_role_cannot_enumerate_deployments():
-    from gpustack.schemas.principals import OrgRole
-    from gpustack.monitoring.resources import (
+    from tokenflash.schemas.principals import OrgRole
+    from tokenflash.monitoring.resources import (
         inventory_devices,
         resource_associations,
     )
@@ -405,7 +405,7 @@ async def test_read_only_resource_role_cannot_enumerate_deployments():
 
 @pytest.mark.asyncio
 async def test_unbound_or_removed_opaque_gpu_is_not_replaced_with_first_gpu():
-    from gpustack.monitoring.resources import (
+    from tokenflash.monitoring.resources import (
         collect_resource_metrics,
         inventory_devices,
     )
@@ -423,7 +423,7 @@ async def test_unbound_or_removed_opaque_gpu_is_not_replaced_with_first_gpu():
 @pytest.mark.asyncio
 async def test_gpu_history_contains_only_the_selected_current_identity(monkeypatch):
     from tests.monitoring.test_hardware import _device, _environment
-    from gpustack.monitoring.resources import (
+    from tokenflash.monitoring.resources import (
         collect_resource_metrics,
         inventory_devices,
     )
@@ -463,7 +463,7 @@ async def test_resource_phase_queries_keep_exact_bounds_and_owner_identity(
     monkeypatch, selected_gpu, start, end, query_start, query_end
 ):
     from tests.monitoring.test_hardware import _device, _environment
-    from gpustack.monitoring.resources import (
+    from tokenflash.monitoring.resources import (
         collect_resource_metrics,
         inventory_devices,
     )
@@ -518,7 +518,7 @@ async def test_fixed_phase_excludes_boundary_and_old_samples_without_requiring_n
     monkeypatch, fixed_range, observed, selected_gpu, start, end
 ):
     import math
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     worker = _worker()
     labels = {
@@ -621,7 +621,7 @@ async def test_fixed_phase_excludes_boundary_and_old_samples_without_requiring_n
 
 @pytest.mark.asyncio
 async def test_fixed_phase_never_replaces_a_removed_opaque_gpu(monkeypatch):
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
     from tests.monitoring.test_hardware import _device
 
     worker = _worker(devices=[_device(1, 'GPU-old', 0)])
@@ -648,7 +648,7 @@ async def test_fixed_phase_never_replaces_a_removed_opaque_gpu(monkeypatch):
 async def test_invalid_resource_fixed_range_is_not_replaced_by_relative_window(
     monkeypatch, start, end
 ):
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     query = AsyncMock()
     monkeypatch.setattr(resources.hardware, '_collect_all_history', query)
@@ -667,7 +667,7 @@ async def test_invalid_resource_fixed_range_is_not_replaced_by_relative_window(
 
 @pytest.mark.asyncio
 async def test_resource_capabilities_authorize_before_storage_policy(monkeypatch):
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.routes import resource_monitoring as routes
 
     monkeypatch.setattr(routes.Worker, 'one_by_id', AsyncMock(return_value=_worker(99)))
     policy = AsyncMock()
@@ -680,8 +680,8 @@ async def test_resource_capabilities_authorize_before_storage_policy(monkeypatch
 
 
 def test_owner_qualified_filesystem_export_retains_zero_and_drops_duplicate_mounts():
-    from gpustack.worker.exporter import _stable_filesystems
-    from gpustack.schemas.workers import MountPoint
+    from tokenflash.worker.exporter import _stable_filesystems
+    from tokenflash.schemas.workers import MountPoint
 
     mount = MountPoint(name='ext4', mount_point='/data', total=100, used=0)
     families = list(
@@ -700,8 +700,8 @@ def test_owner_qualified_filesystem_export_retains_zero_and_drops_duplicate_moun
 @pytest.mark.asyncio
 async def test_grafana_redirect_preserves_time_and_legacy_inventory_slot(monkeypatch):
     from urllib.parse import parse_qs, urlparse
-    from gpustack.routes import resource_monitoring as routes
-    from gpustack.monitoring.resources import inventory_devices
+    from tokenflash.routes import resource_monitoring as routes
+    from tokenflash.monitoring.resources import inventory_devices
 
     worker = _worker()
     monkeypatch.setattr(routes.Worker, 'one_by_id', AsyncMock(return_value=worker))
@@ -742,8 +742,8 @@ async def test_grafana_redirect_preserves_time_and_legacy_inventory_slot(monkeyp
 @pytest.mark.asyncio
 @pytest.mark.parametrize('id', [-1, 0, 2**63])
 async def test_invalid_worker_identifiers_do_not_reach_database(monkeypatch, id):
-    from gpustack.api.exceptions import InvalidException
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.api.exceptions import InvalidException
+    from tokenflash.routes import resource_monitoring as routes
 
     lookup = AsyncMock()
     monkeypatch.setattr(routes.Worker, 'one_by_id', lookup)
@@ -755,8 +755,8 @@ async def test_invalid_worker_identifiers_do_not_reach_database(monkeypatch, id)
 
 
 def test_worker_edit_hint_respects_global_and_member_read_only_access():
-    from gpustack.schemas.principals import OrgRole
-    from gpustack.routes.resource_monitoring import can_edit_worker
+    from tokenflash.schemas.principals import OrgRole
+    from tokenflash.routes.resource_monitoring import can_edit_worker
 
     ctx = _context()
     assert can_edit_worker(ctx, _worker())
@@ -768,7 +768,7 @@ def test_worker_edit_hint_respects_global_and_member_read_only_access():
 
 @pytest.mark.asyncio
 async def test_dashboard_redirect_does_not_reveal_an_unreadable_cluster(monkeypatch):
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.routes import resource_monitoring as routes
 
     monkeypatch.setattr(routes.Worker, 'one_by_id', AsyncMock(return_value=_worker()))
     monkeypatch.setattr(
@@ -796,7 +796,7 @@ async def test_dashboard_redirect_does_not_reveal_an_unreadable_cluster(monkeypa
 async def test_legacy_empty_inventory_fields_allow_current_detail_without_fabricating_identity(
     monkeypatch,
 ):
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.routes import resource_monitoring as routes
     from tests.monitoring.test_hardware import _device
 
     worker = _worker(devices=[_device(0, '', 0)])
@@ -825,7 +825,7 @@ def _rdma_port(
     pci_bdf='0000:10:00.0',
     numa_node=0,
 ):
-    from gpustack.schemas.workers import RDMAPortStatus
+    from tokenflash.schemas.workers import RDMAPortStatus
 
     return RDMAPortStatus(
         adapter=adapter,
@@ -847,7 +847,7 @@ def _rdma_port(
 
 
 def _sample_topology():
-    from gpustack.schemas.workers import TopologyDeviceInfo, WorkerTopology
+    from tokenflash.schemas.workers import TopologyDeviceInfo, WorkerTopology
 
     return WorkerTopology(
         manufacturer='NVIDIA',
@@ -888,7 +888,7 @@ def _sample_topology():
 
 
 def test_rdma_port_targets_filters_invalid_and_ambiguous_ports():
-    from gpustack.monitoring.resources import rdma_port_targets
+    from tokenflash.monitoring.resources import rdma_port_targets
 
     worker = _worker()
     worker.status.rdma_ports = [
@@ -920,8 +920,8 @@ def test_rdma_port_targets_filters_invalid_and_ambiguous_ports():
 
 
 def test_rdma_port_targets_enforces_max_resource_targets():
-    from gpustack.monitoring import hardware
-    from gpustack.monitoring.resources import rdma_port_targets
+    from tokenflash.monitoring import hardware
+    from tokenflash.monitoring.resources import rdma_port_targets
 
     worker = _worker()
     worker.status.rdma_ports = [
@@ -936,8 +936,8 @@ def test_rdma_port_targets_enforces_max_resource_targets():
 async def test_collect_resource_metrics_short_circuits_rdma_when_zero_ports(
     monkeypatch,
 ):
-    from gpustack.monitoring import resources
-    from gpustack.monitoring.catalog import RDMA_HARDWARE_KEYS
+    from tokenflash.monitoring import resources
+    from tokenflash.monitoring.catalog import RDMA_HARDWARE_KEYS
 
     worker = _worker()
     worker.status.rdma_ports = []
@@ -968,8 +968,8 @@ async def test_collect_resource_metrics_short_circuits_rdma_when_zero_ports(
 async def test_collect_resource_metrics_short_circuits_rdma_for_selected_gpu(
     monkeypatch,
 ):
-    from gpustack.monitoring import resources
-    from gpustack.monitoring.catalog import RDMA_HARDWARE_KEYS
+    from tokenflash.monitoring import resources
+    from tokenflash.monitoring.catalog import RDMA_HARDWARE_KEYS
 
     worker = _worker()
     worker.status.rdma_ports = [_rdma_port()]
@@ -1005,7 +1005,7 @@ async def test_collect_resource_metrics_merges_rdma_concurrently_and_preserves_s
     monkeypatch,
 ):
     import asyncio
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     worker = _worker()
     worker.status.rdma_ports = [
@@ -1171,7 +1171,7 @@ async def test_collect_resource_metrics_merges_rdma_concurrently_and_preserves_s
 async def test_collect_resource_metrics_rdma_passes_fixed_window_query_interval(
     monkeypatch,
 ):
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     worker = _worker()
     worker.status.rdma_ports = [_rdma_port(supported_counters=['link_down'])]
@@ -1196,7 +1196,7 @@ async def test_collect_resource_metrics_rdma_passes_fixed_window_query_interval(
 async def test_collect_resource_metrics_rdma_handles_prometheus_unavailable(
     monkeypatch,
 ):
-    from gpustack.monitoring import resources
+    from tokenflash.monitoring import resources
 
     worker = _worker()
     worker.status.rdma_ports = [_rdma_port(supported_counters=['link_down'])]
@@ -1221,8 +1221,8 @@ async def test_worker_detail_projects_topology_and_rdma_ports_while_gpu_detail_o
     monkeypatch,
 ):
     from datetime import datetime, timezone
-    from gpustack.routes import resource_monitoring as routes
-    from gpustack.schemas.clusters import Cluster
+    from tokenflash.routes import resource_monitoring as routes
+    from tokenflash.schemas.clusters import Cluster
 
     worker = _worker()
     worker.status.gpu_devices[0].core.total = 80
@@ -1253,7 +1253,7 @@ async def test_worker_detail_projects_topology_and_rdma_ports_while_gpu_detail_o
         'one_by_id',
         AsyncMock(return_value=Cluster(id=1, name='cluster', owner_principal_id=17)),
     )
-    from gpustack.policies.resource_view import Allocated
+    from tokenflash.policies.resource_view import Allocated
 
     monkeypatch.setattr(
         routes.worker_routes,
@@ -1295,10 +1295,10 @@ async def test_worker_public_and_watch_events_strip_topology_without_mutating_or
     monkeypatch,
 ):
     from datetime import datetime, timezone
-    from gpustack.policies.resource_view import Allocated
-    from gpustack.routes import workers as worker_routes
-    from gpustack.schemas.workers import WorkerPublic
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.policies.resource_view import Allocated
+    from tokenflash.routes import workers as worker_routes
+    from tokenflash.schemas.workers import WorkerPublic
+    from tokenflash.server.bus import Event, EventType
 
     worker = _worker()
     worker.status.gpu_devices[0].core.total = 80

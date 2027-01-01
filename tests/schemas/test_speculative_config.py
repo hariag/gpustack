@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.schemas.models import SpeculativeAlgorithmEnum, SpeculativeConfig
+from tokenflash.schemas.models import SpeculativeAlgorithmEnum, SpeculativeConfig
 
 
 @pytest.mark.parametrize(

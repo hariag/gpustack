@@ -19,5 +19,5 @@ for file in "${ROOT_DIR}/hack/lib/"*; do
   fi
 done
 
-gpustack::log::install_errexit
-gpustack::version::get_version_vars
+tokenflash::log::install_errexit
+tokenflash::version::get_version_vars

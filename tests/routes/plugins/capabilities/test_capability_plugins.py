@@ -3,15 +3,15 @@ import asyncio
 import pytest
 from pydantic import ValidationError
 
-from gpustack.routes.plugins.least_load.config import LeastLoadConfig
-from gpustack.routes.plugins.least_load.plugin import least_load_plugin
-from gpustack.routes.plugins.session_affinity.config import (
+from tokenflash.routes.plugins.least_load.config import LeastLoadConfig
+from tokenflash.routes.plugins.least_load.plugin import least_load_plugin
+from tokenflash.routes.plugins.session_affinity.config import (
     SessionAffinityConfig,
     SessionKey,
 )
-from gpustack.routes.plugins.session_affinity.plugin import session_affinity_plugin
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.routes.plugins.capability_policy import CapabilityPolicy
+from tokenflash.routes.plugins.session_affinity.plugin import session_affinity_plugin
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.routes.plugins.capability_policy import CapabilityPolicy
 
 
 def _route(meta=None):
@@ -243,7 +243,7 @@ class TestHooks:
         assert store.row("session-affinity") is not None
 
     def test_empty_session_keys_chain_rejected(self):
-        from gpustack.routes.plugins.session_affinity.config import (
+        from tokenflash.routes.plugins.session_affinity.config import (
             SessionAffinityConfig,
         )
 
@@ -306,7 +306,7 @@ class TestGatewayEntries:
         # disappears from the gateway (nothing publishes its CR). The
         # CR must be chain-stable: instantiated everywhere, inert where
         # no matchRule enables it.
-        import gpustack.routes.plugins as plugins_pkg
+        import tokenflash.routes.plugins as plugins_pkg
 
         for plugin in plugins_pkg.route_plugins():
             if plugin.name not in ("session-affinity", "least-load"):

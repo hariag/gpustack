@@ -1,9 +1,9 @@
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from typing import Dict, Tuple
 import pytest
-from gpustack.policies.candidate_selectors import GGUFResourceFitSelector
+from tokenflash.policies.candidate_selectors import GGUFResourceFitSelector
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     GPUSelector,
     PlacementStrategyEnum,
 )

@@ -7,24 +7,24 @@ import httpx
 import pytest
 import requests
 
-from gpustack.policies import utils as policy_utils
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies import utils as policy_utils
+from tokenflash.policies.candidate_selectors import (
     AscendMindIEResourceFitSelector,
     SGLangResourceFitSelector,
     VLLMResourceFitSelector,
     base_candidate_selector,
 )
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     ModelParameters,
 )
-from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (
     CustomBackendResourceFitSelector,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import calculator, scheduler
-from gpustack.scheduler.metadata_errors import transient_metadata_error
-from gpustack.schemas.models import BackendEnum, GPUSelector, Model, SourceEnum
-from gpustack.validation.scheduler import EngineCompatibilityError
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import calculator, scheduler
+from tokenflash.scheduler.metadata_errors import transient_metadata_error
+from tokenflash.schemas.models import BackendEnum, GPUSelector, Model, SourceEnum
+from tokenflash.validation.scheduler import EngineCompatibilityError
 from tests.fixtures.workers.fixtures import (
     linux_ascend_1_910b_64gx8,
     linux_nvidia_1_4090_24gx1,
@@ -73,8 +73,8 @@ def legacy_vllm_model(partial_model):
     partial_model.backend = None
     partial_model.categories = ["llm"]
     partial_model.env = {
-        "GPUSTACK_SKIP_MODEL_EVALUATION": "1",
-        "GPUSTACK_MODEL_VRAM_CLAIM": str(4 * 1024**3),
+        "TOKENFLASH_SKIP_MODEL_EVALUATION": "1",
+        "TOKENFLASH_MODEL_VRAM_CLAIM": str(4 * 1024**3),
     }
     return partial_model
 
@@ -91,7 +91,7 @@ async def test_legacy_vllm_reserves_memory_without_metadata(
     legacy_vllm_model.backend = backend
     if not classified:
         legacy_vllm_model.categories = []
-        del legacy_vllm_model.env["GPUSTACK_SKIP_MODEL_EVALUATION"]
+        del legacy_vllm_model.env["TOKENFLASH_SKIP_MODEL_EVALUATION"]
     monkeypatch.setattr(
         base_candidate_selector,
         "get_pretrained_config_with_workers",
@@ -145,7 +145,7 @@ async def test_legacy_multicategory_hub_config(config, monkeypatch, category, er
         huggingface_repo_id="example/legacy-multicategory",
         categories=["llm", category],
         backend=None,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(claim)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(claim)},
     )
 
     def read_config(*args, **kwargs):
@@ -171,7 +171,7 @@ async def test_legacy_multicategory_hub_config(config, monkeypatch, category, er
 def worker_only_model(legacy_vllm_model, monkeypatch, tmp_path):
     model = legacy_vllm_model
     model.local_path = str(tmp_path / "worker-only")
-    del model.env["GPUSTACK_SKIP_MODEL_EVALUATION"]
+    del model.env["TOKENFLASH_SKIP_MODEL_EVALUATION"]
 
     async def read(self, worker, path, *, missing_ok=False):
         if worker.name == "unavailable":
@@ -249,7 +249,7 @@ async def test_worker_missing_config_requires_eligible_legacy_model(
     elif case == "no-claim":
         model.env = {}
     else:
-        model.env["GPUSTACK_MODEL_VRAM_CLAIM"] = {
+        model.env["TOKENFLASH_MODEL_VRAM_CLAIM"] = {
             "zero": "0",
             "negative": "-1",
             "invalid": "invalid",
@@ -268,7 +268,7 @@ async def test_legacy_pooling_fallback_requires_positive_vram(
 ):
     legacy_vllm_model.categories = ["embedding"]
     legacy_vllm_model.env = (
-        {} if claim is None else {"GPUSTACK_MODEL_VRAM_CLAIM": claim}
+        {} if claim is None else {"TOKENFLASH_MODEL_VRAM_CLAIM": claim}
     )
     monkeypatch.setattr(
         base_candidate_selector,
@@ -296,7 +296,7 @@ async def test_legacy_vllm_propagates_transient_metadata_errors(
     config, legacy_vllm_model, monkeypatch, transport_error, wrapped, category
 ):
     legacy_vllm_model.categories = [category]
-    del legacy_vllm_model.env["GPUSTACK_SKIP_MODEL_EVALUATION"]
+    del legacy_vllm_model.env["TOKENFLASH_SKIP_MODEL_EVALUATION"]
 
     def read_config(model):
         error = transport_error("https://hub.example/model/config.json")
@@ -364,7 +364,9 @@ async def test_legacy_vllm_can_estimate_from_weights_without_config(
         AsyncMock(side_effect=ValueError("Missing config.json")),
     )
     weights = AsyncMock(return_value=5 * 1024**3)
-    monkeypatch.setattr("gpustack.policies.utils.get_local_model_weight_size", weights)
+    monkeypatch.setattr(
+        "tokenflash.policies.utils.get_local_model_weight_size", weights
+    )
     selector = scheduler.build_candidate_selector(
         config, legacy_vllm_model, [], resource_view=ResourceView([])
     )
@@ -482,7 +484,7 @@ async def test_mindie_requires_kv_estimation_dimensions(config, partial_model):
         await selector._estimate_usage([])
     with pytest.raises(ValueError, match="explicit resource claims"):
         await selector.select_candidates([linux_ascend_1_910b_64gx8()])
-    model.env = {"GPUSTACK_MODEL_VRAM_CLAIM": "123456"}
+    model.env = {"TOKENFLASH_MODEL_VRAM_CLAIM": "123456"}
     assert (await selector._estimate_usage([])).vram == 123456
     assert await selector.select_candidates([linux_ascend_1_910b_64gx8()])
     selector._serving_params.world_size = 2
@@ -551,7 +553,7 @@ async def test_mindie_unknown_kv_layout_uses_full_multi_head_estimate(
     model.backend = BackendEnum.ASCEND_MINDIE
     model.categories = ["llm"]
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_local_model_weight_size",
+        "tokenflash.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_local_model_weight_size",
         AsyncMock(return_value=4 * 1024**3),
     )
     selector = AscendMindIEResourceFitSelector(
@@ -578,7 +580,7 @@ async def test_internvl_mindie_estimate_includes_multimodal_memory(
     model.backend_version = "2.2.rc1"
     model.categories = ["llm"]
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_local_model_weight_size",
+        "tokenflash.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_local_model_weight_size",
         AsyncMock(return_value=8 * 1024**3),
     )
     selector = AscendMindIEResourceFitSelector(

@@ -10,7 +10,7 @@ Add multiple text entries to the document for reranking.
 
 For multimodal reranker models, you can attach up to one image to the query and to each document by uploading a file, pasting from the clipboard, or entering an image URL (`PNG`, `JPG`, `JPEG`, or `WEBP`, up to `1 MB`).
 
-When images are included, the Playground sends the multimodal payload format described in [Multimodal Rerank](../../integrations/inference-apis.md#multimodal-rerank) (requires vLLM `>= 0.16.0`, or SGLang through the GPUStack gateway).
+When images are included, the Playground sends the multimodal payload format described in [Multimodal Rerank](../../integrations/inference-apis.md#multimodal-rerank) (requires vLLM `>= 0.16.0`, or SGLang through the TokenFlash gateway).
 
 ## Batch Input Text
 
@@ -28,7 +28,7 @@ Input a query and click the `Submit` button to get a ranked list of texts based 
 
 ## Select Model
 
-Select an available reranker model in GPUStack by clicking the model dropdown at the top-right corner of the playground UI.
+Select an available reranker model in TokenFlash by clicking the model dropdown at the top-right corner of the playground UI.
 
 ## Customize Parameters
 

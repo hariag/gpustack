@@ -8,10 +8,10 @@ import pytest
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm import Session
 
-from gpustack.mixins.active_record import send_post_commit_events
-from gpustack.schemas.cache_services import CacheService, CacheServiceInstance
-from gpustack.server.bus import EventType, event_bus
-from gpustack.server import services
+from tokenflash.mixins.active_record import send_post_commit_events
+from tokenflash.schemas.cache_services import CacheService, CacheServiceInstance
+from tokenflash.server.bus import EventType, event_bus
+from tokenflash.server import services
 
 
 @pytest.mark.asyncio

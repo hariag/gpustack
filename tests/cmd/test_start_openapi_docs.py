@@ -2,9 +2,9 @@ import argparse
 
 import pytest
 
-from gpustack.cmd.start import set_server_options, setup_start_cmd
-from gpustack.config.config import Config
-from gpustack.schemas.config import PredefinedConfigNoDefaults
+from tokenflash.cmd.start import set_server_options, setup_start_cmd
+from tokenflash.config.config import Config
+from tokenflash.schemas.config import PredefinedConfigNoDefaults
 
 
 @pytest.mark.parametrize(
@@ -24,9 +24,9 @@ from gpustack.schemas.config import PredefinedConfigNoDefaults
 def test_openapi_setting_reaches_standalone_worker_config(
     monkeypatch, tmp_path, argv, environment, file_value, expected
 ):
-    monkeypatch.delenv("GPUSTACK_DISABLE_OPENAPI_DOCS", raising=False)
+    monkeypatch.delenv("TOKENFLASH_DISABLE_OPENAPI_DOCS", raising=False)
     if environment is not None:
-        monkeypatch.setenv("GPUSTACK_DISABLE_OPENAPI_DOCS", environment)
+        monkeypatch.setenv("TOKENFLASH_DISABLE_OPENAPI_DOCS", environment)
     parser = argparse.ArgumentParser()
     setup_start_cmd(parser.add_subparsers(dest="command"))
     args = parser.parse_args(["start", *argv])

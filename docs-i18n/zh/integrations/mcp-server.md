@@ -4,13 +4,13 @@ translation_status: translated
 
 # MCP 服务器 { #mcp-server }
 
-GPUStack 在 `/mcp` 路径上通过 Streamable HTTP 内置了一个无状态、**只读**的 [Model Context Protocol（MCP）](https://modelcontextprotocol.io/)服务器。外部 AI Agent 与 IDE 客户端可以连接 `/mcp`，用于检查集群资源、规划常规或预填充/解码（PD）分离部署、预览配置差异、分析日志/指标与请求链路追踪，以及检索 GPUStack 内置离线文档——该能力完全独立于内置的[智能助手](../user-guide/assistant.md)。
+TokenFlash 在 `/mcp` 路径上通过 Streamable HTTP 内置了一个无状态、**只读**的 [Model Context Protocol（MCP）](https://modelcontextprotocol.io/)服务器。外部 AI Agent 与 IDE 客户端可以连接 `/mcp`，用于检查集群资源、规划常规或预填充/解码（PD）分离部署、预览配置差异、分析日志/指标与请求链路追踪，以及检索 TokenFlash 内置离线文档——该能力完全独立于内置的[智能助手](../user-guide/assistant.md)。
 
 ## 概述 { #overview }
 
-- **端点**：`<gpustack-server-url>/mcp`
+- **端点**：`<tokenflash-server-url>/mcp`
 - **传输协议**：Streamable HTTP（`stateless=True`，JSON 响应）
-- **安全保证**：每个 MCP 工具均标注了 `readOnlyHint: true`、`destructiveHint: false` 和 `openWorldHint: false`。MCP 工具绝不会创建、修改、重启、扩缩容或删除任何资源。如需通过外部 Agent 执行经批准的写操作，请将 `/mcp` 与 GPUStack REST API 及内置的 [Agent Skills](agent-skills.md) 配合使用。
+- **安全保证**：每个 MCP 工具均标注了 `readOnlyHint: true`、`destructiveHint: false` 和 `openWorldHint: false`。MCP 工具绝不会创建、修改、重启、扩缩容或删除任何资源。如需通过外部 Agent 执行经批准的写操作，请将 `/mcp` 与 TokenFlash REST API 及内置的 [Agent Skills](agent-skills.md) 配合使用。
 - **动态权限过滤**：`tools/list` 仅返回调用者角色与当前组织有权使用的工具。
 
 ## 认证与租户范围 { #authentication-and-tenant-scope }
@@ -28,7 +28,7 @@ GPUStack 在 `/mcp` 路径上通过 Streamable HTTP 内置了一个无状态、*
 
 ## 传输安全（Host 与 Origin） { #transport-security-host-and-origin }
 
-GPUStack 会校验 `/mcp` 请求的 `Host` 与 `Origin` 请求头，以防范 DNS 重绑定与跨站滥用：
+TokenFlash 会校验 `/mcp` 请求的 `Host` 与 `Origin` 请求头，以防范 DNS 重绑定与跨站滥用：
 
 - **Host 校验**：未设置 `--trusted-hosts`（默认 `*`）时，原生 MCP 客户端可使用任意主机名连接。配置了 `--trusted-hosts`（或 `--server-external-url`）后，请求的 `Host` 必须匹配已配置的可信主机列表。
 - **浏览器 `Origin` 校验**：非浏览器原生客户端不发送 `Origin` 头，可直接使用。基于浏览器的 MCP 客户端发送的 `Origin` 必须匹配以下之一：
@@ -41,51 +41,51 @@ GPUStack 会校验 `/mcp` 请求的 `Host` 与 `Origin` 请求头，以防范 DN
 
 ## 客户端配置 { #client-configuration }
 
-将下方示例中的 `https://gpustack.example.com` 替换为你的 GPUStack 服务地址，将 `gpustack_...` 替换为具备 `management`（或 `*`）范围的 API 密钥。
+将下方示例中的 `https://tokenflash.example.com` 替换为你的 TokenFlash 服务地址，将 `tokenflash_...` 替换为具备 `management`（或 `*`）范围的 API 密钥。
 
 ### Claude Code { #claude-code }
 
-使用 Claude Code CLI 将 GPUStack 注册为 Streamable HTTP MCP 服务器：
+使用 Claude Code CLI 将 TokenFlash 注册为 Streamable HTTP MCP 服务器：
 
 ```bash
-claude mcp add --transport http gpustack https://gpustack.example.com/mcp \
-  --header "Authorization: Bearer gpustack_your_management_api_key"
+claude mcp add --transport http tokenflash https://tokenflash.example.com/mcp \
+  --header "Authorization: Bearer tokenflash_your_management_api_key"
 ```
 
 如果使用未绑定固定组织的平台管理员密钥并希望将会话限定到特定组织，请额外添加 `--header "X-Organization-Id: <org-id>"`。
 
 ### Codex { #codex }
 
-使用 Codex CLI 将 GPUStack 注册为 Streamable HTTP MCP 服务器（传入保存 API 密钥的环境变量**名称**）：
+使用 Codex CLI 将 TokenFlash 注册为 Streamable HTTP MCP 服务器（传入保存 API 密钥的环境变量**名称**）：
 
 ```bash
-export GPUSTACK_API_KEY="gpustack_your_management_api_key"
-codex mcp add gpustack \
-  --url https://gpustack.example.com/mcp \
-  --bearer-token-env-var GPUSTACK_API_KEY
+export TOKENFLASH_API_KEY="tokenflash_your_management_api_key"
+codex mcp add tokenflash \
+  --url https://tokenflash.example.com/mcp \
+  --bearer-token-env-var TOKENFLASH_API_KEY
 ```
 
 或者，直接将服务器配置添加到 `~/.codex/config.toml`（或项目根目录下的 `.codex/config.toml`）：
 
 ```toml
-[mcp_servers.gpustack]
-url = "https://gpustack.example.com/mcp"
-bearer_token_env_var = "GPUSTACK_API_KEY"
+[mcp_servers.tokenflash]
+url = "https://tokenflash.example.com/mcp"
+bearer_token_env_var = "TOKENFLASH_API_KEY"
 ```
 
-如果使用未绑定固定组织的平台管理员密钥并希望限定到特定组织，请在 `[mcp_servers.gpustack]` 下添加 `http_headers = { "X-Organization-Id" = "<org-id>" }`。
+如果使用未绑定固定组织的平台管理员密钥并希望限定到特定组织，请在 `[mcp_servers.tokenflash]` 下添加 `http_headers = { "X-Organization-Id" = "<org-id>" }`。
 
 ### Antigravity { #antigravity }
 
-将 GPUStack 添加到 `~/.gemini/config/mcp_config.json`（或工作区级的 `.agents/mcp_config.json`，也可在界面中通过 **MCP Servers** > **Manage MCP Servers** > **View raw config** 或在 CLI 中运行 `/mcp` 打开配置文件）：
+将 TokenFlash 添加到 `~/.gemini/config/mcp_config.json`（或工作区级的 `.agents/mcp_config.json`，也可在界面中通过 **MCP Servers** > **Manage MCP Servers** > **View raw config** 或在 CLI 中运行 `/mcp` 打开配置文件）：
 
 ```json
 {
   "mcpServers": {
-    "gpustack": {
-      "serverUrl": "https://gpustack.example.com/mcp",
+    "tokenflash": {
+      "serverUrl": "https://tokenflash.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer gpustack_your_management_api_key"
+        "Authorization": "Bearer tokenflash_your_management_api_key"
       }
     }
   }
@@ -99,11 +99,11 @@ bearer_token_env_var = "GPUSTACK_API_KEY"
 ```json
 {
   "mcpServers": {
-    "gpustack": {
+    "tokenflash": {
       "type": "http",
-      "url": "https://gpustack.example.com/mcp",
+      "url": "https://tokenflash.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer gpustack_your_management_api_key"
+        "Authorization": "Bearer tokenflash_your_management_api_key"
       }
     }
   }
@@ -115,8 +115,8 @@ bearer_token_env_var = "GPUSTACK_API_KEY"
 你可以直接通过 Streamable HTTP 测试认证并列出已授权的工具：
 
 ```bash
-curl -sS https://gpustack.example.com/mcp \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl -sS https://tokenflash.example.com/mcp \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
@@ -124,13 +124,13 @@ curl -sS https://gpustack.example.com/mcp \
 
 ## 可用工具 { #available-tools }
 
-`/mcp` 暴露了来自 GPUStack 助手工具集的 **30** 个只读工具。仅用于 Web 界面交互的工具（`ask_user_questions`、`propose_deployment`、`propose_benchmark` 和 `enable_capabilities`）不包含在 `/mcp` 中。
+`/mcp` 暴露了来自 TokenFlash 助手工具集的 **30** 个只读工具。仅用于 Web 界面交互的工具（`ask_user_questions`、`propose_deployment`、`propose_benchmark` 和 `enable_capabilities`）不包含在 `/mcp` 中。
 
 ### 文档与配置 { #documentation-and-configuration }
 
 | 工具 | 所需角色 | 说明 |
 | --- | --- | --- |
-| `search_docs` | 任意已认证用户 | 检索 GPUStack 内置的离线文档（`/help/`）。 |
+| `search_docs` | 任意已认证用户 | 检索 TokenFlash 内置的离线文档（`/help/`）。 |
 | `read_doc` | 任意已认证用户 | 按路径位置或 `/help/` URL 读取离线文档章节（单次调用最多返回 6,144 字节）。 |
 | `lookup_runtime_config` | 任意已认证用户 | 查询当前安装包中的静态运行时配置字段、环境变量与 CLI 参数定义（对敏感默认值脱敏，不暴露线上密钥）。 |
 | `get_deployment_guide` | 任意已认证用户 | 按主题读取内置部署指南（`standard_deploy`、`pd_disaggregation`、`compatibility_rules`、`backend_parameters`）。 |
@@ -182,11 +182,11 @@ curl -sS https://gpustack.example.com/mcp \
 | 工具 | 所需角色 | 说明 |
 | --- | --- | --- |
 | `inspect_system_health` | 平台管理员 | 检查控制面健康状态：数据库探测延迟、Event Bus 队列饱和度、异常 Worker 与模型实例，以及日志/追踪能力配置状态。 |
-| `query_system_logs` | 平台管理员 | 在配置 `GPUSTACK_LOG_QUERY_URL` 后，通过结构化过滤条件查询导出的平台日志（`gpustack.server`、`gpustack.worker`、`higress`、`gpustack.engine`）。详见[可观测性](../user-guide/observability.md#system-health-and-exported-log-queries)。 |
-| `inspect_gpustack_source` | 平台管理员 | 按代码位置、报错文本或关键词查看白名单范围内 GPUStack 安装包源码的有界片段，用于定位异常堆栈；禁止访问宿主机任意文件。 |
+| `query_system_logs` | 平台管理员 | 在配置 `TOKENFLASH_LOG_QUERY_URL` 后，通过结构化过滤条件查询导出的平台日志（`tokenflash.server`、`tokenflash.worker`、`higress`、`tokenflash.engine`）。详见[可观测性](../user-guide/observability.md#system-health-and-exported-log-queries)。 |
+| `inspect_tokenflash_source` | 平台管理员 | 按代码位置、报错文本或关键词查看白名单范围内 TokenFlash 安装包源码的有界片段，用于定位异常堆栈；禁止访问宿主机任意文件。 |
 
 ## 相关文档 { #related-documentation }
 
 - 使用 [Agent Skills 接入提示词](agent-skills.md#one-prompt-bootstrap)，通过 `/llms.txt` 发现 `/mcp`，在线阅读或在本地安装内置 Skill。
 - [智能助手](../user-guide/assistant.md) — 使用内置 Web 界面智能助手与交互式确认卡片。
-- [可观测性](../user-guide/observability.md) — 配置 Prometheus、Tempo 与 Loki（`GPUSTACK_LOG_QUERY_URL`）以支撑诊断工具。
+- [可观测性](../user-guide/observability.md) — 配置 Prometheus、Tempo 与 Loki（`TOKENFLASH_LOG_QUERY_URL`）以支撑诊断工具。

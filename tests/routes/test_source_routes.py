@@ -18,23 +18,28 @@ import pytest
 import pytest_asyncio
 import yaml
 from fastapi import FastAPI
-from gpustack_runner.runner import Runner
+from tokenflash_runner.runner import Runner
 from pydantic import ValidationError
 from sqlalchemy import event as sa_event, select
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.auth import get_admin_user
-from gpustack.api.tenant import get_tenant_context
-from gpustack.api.exceptions import (
+from tokenflash.api.auth import get_admin_user
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.api.exceptions import (
     BadRequestException,
     NotFoundException,
     ServiceUnavailableException,
 )
-from gpustack.routes import cache_providers, inference_backend, model_sets, ota_sources
-from gpustack.routes.source_probe import run_source_probe, source_probe_status
-from gpustack.schemas.catalog_source import (
+from tokenflash.routes import (
+    cache_providers,
+    inference_backend,
+    model_sets,
+    ota_sources,
+)
+from tokenflash.routes.source_probe import run_source_probe, source_probe_status
+from tokenflash.schemas.catalog_source import (
     BUILTIN_CATALOG_SOURCE_NAME,
     CUSTOM_CATALOG_SOURCE_NAME,
     CatalogModelEntry,
@@ -42,47 +47,46 @@ from gpustack.schemas.catalog_source import (
     normalize_catalog_yaml,
     reconcile_catalog,
 )
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.inference_backend_source import (
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.inference_backend_source import (
     BUILTIN_BACKEND_SOURCE_NAME,
     CUSTOM_BACKEND_SOURCE_NAME,
     InferenceBackendSource,
     normalize_backend_yaml,
     reconcile_backend,
 )
-from gpustack.schemas.models import BackendEnum, BackendSourceEnum, Model, SourceEnum
-from gpustack.schemas import role_images, router_source, runner_source
-from gpustack.schemas.router_source import (
+from tokenflash.schemas.models import BackendEnum, BackendSourceEnum, Model, SourceEnum
+from tokenflash.schemas import role_images, router_source, runner_source
+from tokenflash.schemas.router_source import (
     CUSTOM_ROUTER_SOURCE_NAME,
     RouterImageSource,
     RouterOverrideEntry,
     reconcile_router_overrides,
 )
-from gpustack.schemas.runner_source import (
+from tokenflash.schemas.runner_source import (
     CUSTOM_RUNNER_SOURCE_NAME,
     InferenceRunnerSource,
     RunnerOverrideEntry,
     reconcile_runner_overrides,
 )
-from gpustack.server import controllers
-from gpustack.server.db import get_session
-from gpustack.server.sources import core as core_module
-from gpustack.server.sources import probe as probe_module
-from gpustack.server.sources import routes as routes_module
-from gpustack.schemas.source import SourceTypeEnum
-from gpustack.server.sources.core import (
+from tokenflash.server import controllers
+from tokenflash.server.db import get_session
+from tokenflash.server.sources import core as core_module
+from tokenflash.server.sources import probe as probe_module
+from tokenflash.server.sources import routes as routes_module
+from tokenflash.schemas.source import SourceTypeEnum
+from tokenflash.server.sources.core import (
     OFFICIAL_SOURCE_NAME,
     gather_and_merge,
     sha256_of,
 )
-from gpustack.server.sources.probe import (
+from tokenflash.server.sources.probe import (
     OFFICIAL_DEFAULT_HOURS,
-    OTA_SERVER_URL,
     OfficialRef,
     RefreshRound,
     SourceRefresher,
 )
-from gpustack.server.sources.routes import (
+from tokenflash.server.sources.routes import (
     CustomSourceUpsert,
     OfficialSourceUpsert,
     SourceConfigUpsert,
@@ -92,14 +96,14 @@ from gpustack.server.sources.routes import (
     reload_source_config,
     update_source_config,
 )
-from gpustack.schemas.cache_provider_source import (
+from tokenflash.schemas.cache_provider_source import (
     BUILTIN_CACHE_PROVIDER_SOURCE_NAME,
     CacheProviderEntry,
     CacheProviderSource,
     reconcile_cache_providers,
 )
-from gpustack.schemas.cache_services import CacheService
-from gpustack.server.cache_provider_catalog import (
+from tokenflash.schemas.cache_services import CacheService
+from tokenflash.server.cache_provider_catalog import (
     builtin_catalog_text,
     get_cache_providers,
 )
@@ -193,7 +197,7 @@ def test_the_ota_endpoints_are_one_admin_only_family_outside_any_id_namespace():
     client router too), and the point of moving them out is that no fixed segment
     sits in a ``/{id}`` namespace where it resolves only by mount order.
     """
-    from gpustack.routes.routes import api_router
+    from tokenflash.routes.routes import api_router
 
     # Filtered before reading ``methods``: the assembled tree also carries
     # websocket routes, which have no such attribute.
@@ -290,7 +294,7 @@ class TestCatalogSourceConfig:
     @pytest_asyncio.fixture
     async def session(self):
         # The model-set list joins deployment recipes, which read the backend
-        # versions GPUStack runs.
+        # versions TokenFlash runs.
         async with _make_source_session(
             CatalogSource, CatalogModelEntry, InferenceBackend, RunnerOverrideEntry
         ) as session:
@@ -838,6 +842,8 @@ class TestCatalogSourceConfig:
         the other one means that file, not whichever one this deployment
         resolved to.
         """
+        mirror = "https://mirror.example.test/official"
+        monkeypatch.setattr(probe_module, "OTA_SERVER_URL", mirror)
         monkeypatch.setattr(
             probe_module,
             "_packaged_catalog_filename",
@@ -852,7 +858,7 @@ class TestCatalogSourceConfig:
             _CATALOG_SPEC,
             _upsert(
                 source_type=SourceTypeEnum.URL,
-                url=f"{OTA_SERVER_URL}/model-catalog-modelscope.yaml",
+                url=f"{mirror}/model-catalog-modelscope.yaml",
             ),
         )
         assert config.custom is None
@@ -871,7 +877,7 @@ class TestCatalogSourceConfig:
             _CATALOG_SPEC,
             _upsert(
                 source_type=SourceTypeEnum.URL,
-                url=f"{OTA_SERVER_URL}/model-catalog.yaml",
+                url=f"{mirror}/model-catalog.yaml",
             ),
         )
         assert config.custom is not None
@@ -1242,7 +1248,7 @@ class TestBackendSourceConfig:
 
 
 def _packaged_runners(*service_versions) -> list:
-    """Stands in for the packaged gpustack-runner catalog."""
+    """Stands in for the packaged tokenflash-runner catalog."""
     return [
         Runner(
             backend="cuda",
@@ -1316,7 +1322,7 @@ class TestRunnerSourceConfig:
     @pytest.fixture(autouse=True)
     def _fakes(self, monkeypatch):
         """Pin the packaged catalog so assertions don't ride on the installed
-        gpustack-runner release, and serve URL fetches from ``_REMOTE``."""
+        tokenflash-runner release, and serve URL fetches from ``_REMOTE``."""
         monkeypatch.setattr(
             runner_source,
             "list_runners",
@@ -1594,7 +1600,7 @@ class TestSourceProbe:
         # this cluster reads, joined with the file each kind is published as. It
         # is resolved, not read off the last round, so it is right before any
         # round has run at all.
-        assert status.ota_server_url == "https://ota.gpustack.ai/latest"
+        assert status.ota_server_url == ""
         assert status.kinds["catalog"].filename == "model-catalog-modelscope.yaml"
         assert status.kinds["built-in-backend"].filename == "runner.py.json"
         assert status.kinds["router"].filename == "router.py.json"
@@ -1891,7 +1897,7 @@ class TestCacheProviderSourceConfig:
             CacheProviderSource, CacheProviderEntry, CacheService, RunnerOverrideEntry
         ) as session:
             monkeypatch.setattr(
-                "gpustack.server.cache_provider_catalog.async_session",
+                "tokenflash.server.cache_provider_catalog.async_session",
                 lambda: AsyncSession(session.bind, expire_on_commit=False),
             )
             yield session
@@ -2061,7 +2067,7 @@ def _router_document(*versions: str) -> str:
                 "service_version": version,
                 "variant": "",
                 "platform": "linux/amd64",
-                "docker_image": f"gpustack/mirrored-vllm-router:v{version}",
+                "docker_image": f"tokenflash/mirrored-vllm-router:v{version}",
                 "image_manifest_digest": "sha256:" + "a" * 64,
             }
             for version in versions
@@ -2087,7 +2093,7 @@ async def _materialize_routers(session) -> None:
 
 
 async def _deploy_pd_router(session, name: str, version: str) -> Model:
-    from gpustack.schemas.models import DisaggregationSpec, RoleSpec
+    from tokenflash.schemas.models import DisaggregationSpec, RoleSpec
 
     return await Model.create(
         session,

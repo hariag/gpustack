@@ -4,11 +4,11 @@ translation_status: translated
 
 # 模型文件管理 { #model-file-management }
 
-GPUStack 允许管理员下载和管理模型文件。
+TokenFlash 允许管理员下载和管理模型文件。
 
 ## 添加模型文件 { #add-model-file }
 
-GPUStack 目前支持来自 [Hugging Face](https://huggingface.co)、[ModelScope](https://modelscope.cn) 和本地路径的模型。要添加模型文件，请进入 `Model Files` 页面。
+TokenFlash 目前支持来自 [Hugging Face](https://huggingface.co)、[ModelScope](https://modelscope.cn) 和本地路径的模型。要添加模型文件，请进入 `Model Files` 页面。
 
 ### 添加 Hugging Face 模型 { #add-a-hugging-face-model }
 
@@ -16,7 +16,7 @@ GPUStack 目前支持来自 [Hugging Face](https://huggingface.co)、[ModelScope
 2. 使用左上角的搜索栏按名称查找模型，例如 `Qwen/Qwen3-0.6B`。
 3. _（可选）_ 对于 GGUF 模型，从 `Available Files` 中选择所需量化格式。
 4. 选择用于下载模型文件的目标 Worker。
-5. _（可选）_ 指定 `Local Directory`，将模型下载到自定义路径，而不是 GPUStack 缓存目录。
+5. _（可选）_ 指定 `Local Directory`，将模型下载到自定义路径，而不是 TokenFlash 缓存目录。
 6. 单击 `Save` 按钮。
 
 ### 添加 ModelScope 模型 { #add-a-modelscope-model }
@@ -25,7 +25,7 @@ GPUStack 目前支持来自 [Hugging Face](https://huggingface.co)、[ModelScope
 2. 使用左上角的搜索栏按名称查找模型，例如 `Qwen/Qwen3-0.6B`。
 3. _（可选）_ 对于 GGUF 模型，从 `Available Files` 中选择所需量化格式。
 4. 选择用于下载模型文件的目标 Worker。
-5. _（可选）_ 指定 `Local Directory`，将模型下载到自定义路径，而不是 GPUStack 缓存目录。
+5. _（可选）_ 指定 `Local Directory`，将模型下载到自定义路径，而不是 TokenFlash 缓存目录。
 6. 单击 `Save` 按钮。
 
 ### 添加本地路径模型 { #add-a-local-path-model }
@@ -44,11 +44,11 @@ GPUStack 目前支持来自 [Hugging Face](https://huggingface.co)、[ModelScope
 1. 进入 `Model Files` 页面。
 2. 找到模型文件。
 3. 单击 `Operations` 列中的省略号按钮，选择 `Retry Download`。
-4. GPUStack 会尝试从指定来源重新下载模型文件。
+4. TokenFlash 会尝试从指定来源重新下载模型文件。
 
 ## 部署模型 { #deploy-model }
 
-可以从模型文件部署模型。由于模型存储在指定 Worker 上，GPUStack 会添加使用 `worker-name` 键的 Worker 选择器，以确保正确调度。
+可以从模型文件部署模型。由于模型存储在指定 Worker 上，TokenFlash 会添加使用 `worker-name` 键的 Worker 选择器，以确保正确调度。
 
 !!! tip
 

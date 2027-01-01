@@ -9,12 +9,12 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.schema import CreateTable
 
-from gpustack.schemas.system_settings import SystemSetting
+from tokenflash.schemas.system_settings import SystemSetting
 
 
 @pytest.mark.parametrize("dialect", [postgresql.dialect(), mysql.dialect()])
 def test_system_settings_schema_and_reruns(dialect):
-    revisions = Path(__file__).resolve().parents[2] / "gpustack/migrations/versions"
+    revisions = Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions"
     (path,) = revisions.glob("*_v2_4_0_database_changes.py")
     spec = importlib.util.spec_from_file_location("settings_migration", path)
     migration = importlib.util.module_from_spec(spec)

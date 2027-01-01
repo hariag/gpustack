@@ -8,7 +8,7 @@ A gateway cache marker, access log, or client header is not quota authorization.
 
 ## Isolated verification
 
-Use an offline container with an exact GPUStack candidate checkout/environment,
+Use an offline container with an exact TokenFlash candidate checkout/environment,
 PostgreSQL 17.12 and no published ports, GPUs, or credentials. Prefer starting a
 fresh database `org_adapter_qa` on the container's loopback port 55432, for the
 isolated role `qa_local`. The tests recreate only the private quota-prototype
@@ -17,7 +17,7 @@ metadata in that database. Never point this harness to a real database.
 Mount a known CPU-only llama.cpp b10362 installation at `/engine` and a compatible
 Qwen GGUF at `/model.gguf`, read-only; mount a fresh writable `/state`. The test
 starts its own model on a random in-container loopback port, detaches no persistent
-service, and runs an actual direct GPUStack worker HTTP client against it. Run from
+service, and runs an actual direct TokenFlash worker HTTP client against it. Run from
 the checkout with installed project and pytest dependencies:
 
 ```sh

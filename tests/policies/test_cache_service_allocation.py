@@ -2,11 +2,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.base import Allocated
-from gpustack.schemas.cache_services import CacheServiceInstance, CacheServiceStateEnum
-from gpustack.schemas.workers import Worker, WorkerStatus, MemoryInfo, SystemReserved
-from gpustack.server.cache_service_resources import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.base import Allocated
+from tokenflash.schemas.cache_services import (
+    CacheServiceInstance,
+    CacheServiceStateEnum,
+)
+from tokenflash.schemas.workers import Worker, WorkerStatus, MemoryInfo, SystemReserved
+from tokenflash.server.cache_service_resources import (
     cache_ram_by_worker,
     cache_resource_reservations,
 )
@@ -72,8 +75,8 @@ def test_cache_ram_is_not_filtered_by_accelerator_type(gpu_type):
 
 @pytest.mark.asyncio
 async def test_cpu_candidate_requires_room_after_cache_reservation():
-    from gpustack.scheduler.scheduler import build_candidate_selector
-    from gpustack.schemas.models import Model
+    from tokenflash.scheduler.scheduler import build_candidate_selector
+    from tokenflash.schemas.models import Model
 
     worker = Worker(
         id=1,
@@ -127,8 +130,8 @@ def test_unified_memory_caps_gpu_availability_after_cache_reservation():
 
 
 def test_evaluation_cache_key_includes_reservations():
-    from gpustack.scheduler.evaluator import make_hashable_key
-    from gpustack.schemas.models import Model, SourceEnum
+    from tokenflash.scheduler.evaluator import make_hashable_key
+    from tokenflash.schemas.models import Model, SourceEnum
 
     model = Model(
         name="cache-aware", source=SourceEnum.LOCAL_PATH, local_path="/models/model"

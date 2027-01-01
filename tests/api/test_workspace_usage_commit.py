@@ -5,8 +5,8 @@ import httpx
 import pytest
 from fastapi import FastAPI, Request, Response
 
-from gpustack.api import middlewares
-from gpustack.api.workspace_usage_commit import note_native_usage_commit
+from tokenflash.api import middlewares
+from tokenflash.api.workspace_usage_commit import note_native_usage_commit
 
 
 @pytest.mark.asyncio

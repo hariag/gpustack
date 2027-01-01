@@ -26,15 +26,15 @@ from pydantic_ai.models.function import DeltaThinkingPart, DeltaToolCall, Functi
 from pydantic_ai.models import ModelRequestContext, ModelRequestParameters
 from starlette.requests import Request
 
-from gpustack.api.tenant import TenantContext
-from gpustack.schemas.assistant import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.schemas.assistant import (
     AssistantBenchmarkAction,
     AssistantChatRequest,
     AssistantSource,
 )
-from gpustack.schemas.model_provider import DeepseekConfig
-from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-from gpustack.server import (
+from tokenflash.schemas.model_provider import DeepseekConfig
+from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+from tokenflash.server import (
     assistant_config,
     assistant_docs,
     assistant_optimization,
@@ -42,10 +42,10 @@ from gpustack.server import (
     assistant_runtime,
     assistant_source,
 )
-from gpustack.server.assistant_model import AssistantModelSession
-from gpustack.server.assistant_runtime import run_assistant_chat
-from gpustack.server.assistant_stream import _tool_step_result
-from gpustack.server.assistant_tools import AssistantTools, UI_ONLY_TOOLS
+from tokenflash.server.assistant_model import AssistantModelSession
+from tokenflash.server.assistant_runtime import run_assistant_chat
+from tokenflash.server.assistant_stream import _tool_step_result
+from tokenflash.server.assistant_tools import AssistantTools, UI_ONLY_TOOLS
 
 _SELECTION = {"source": "provider", "provider_id": 1, "model": "fixture"}
 
@@ -375,7 +375,7 @@ async def test_domain_guards_owner_only_tools_for_members(tool, args):
 async def test_member_doc_tools_enforce_independent_turn_budgets(monkeypatch, tmp_path):
     index = tmp_path / "search" / "search_index.json"
     index.parent.mkdir()
-    content = "GPUStack latency and throughput reference. " * 200
+    content = "TokenFlash latency and throughput reference. " * 200
     locations = ["faq/", "faq/#one", "faq/#two"]
     index.write_text(
         json.dumps(
@@ -1073,7 +1073,8 @@ def test_activity_preserves_partial_log_failures_and_reports_unavailable_metrics
     assert not metrics["ok"]
     assert metrics["error_kind"] == "unavailable"
     denied = _tool_step_result(
-        "get_model_metrics", {"error": "GPUStack API returned HTTP 403: token=private"}
+        "get_model_metrics",
+        {"error": "TokenFlash API returned HTTP 403: token=private"},
     )
     assert denied["error_kind"] == "forbidden"
     assert "private" not in str(denied)
@@ -1196,7 +1197,7 @@ async def test_history_preserves_receipts_images_and_only_verified_log_evidence(
             },
             {
                 "role": "assistant",
-                "content": "Previous operation gpustack_example_fixturekey token=fixture-token",
+                "content": "Previous operation tokenflash_example_fixturekey token=fixture-token",
                 "receipt": {"model_id": 1, "operation": "restart", "state": "accepted"},
             },
             {
@@ -1381,7 +1382,7 @@ async def test_enable_capabilities_expands_next_turn_and_persists(
             )
         active = ("optimize", "admin_ops") if admin else ("optimize",)
         assert "get_model_metrics" in names
-        assert ("inspect_gpustack_source" in names) == admin
+        assert ("inspect_tokenflash_source" in names) == admin
         assert names == assistant_router.select_domain_tools(active)
         if requests == 2:
             assert _returns(messages)[0].content["active_domains"] == list(active)
@@ -1468,7 +1469,7 @@ async def test_compaction_keeps_latest_two_rounds_and_history(monkeypatch):
 @pytest.mark.parametrize(
     "name,field",
     [
-        ("inspect_gpustack_source", "keyword"),
+        ("inspect_tokenflash_source", "keyword"),
         ("search_docs", "query"),
         ("read_doc", "location"),
     ],
@@ -1479,7 +1480,7 @@ async def test_budgets_and_dedup_reserved_before_await(monkeypatch, name, field)
     owner.ctx.current_principal_id = None
     owner.ctx.org_role = None
     handler = AsyncMock(return_value={"available": True})
-    if name == "inspect_gpustack_source":
+    if name == "inspect_tokenflash_source":
         monkeypatch.setattr(assistant_source, name, handler)
     else:
         monkeypatch.setattr(assistant_docs, f"{name}_async", handler)
@@ -1488,7 +1489,7 @@ async def test_budgets_and_dedup_reserved_before_await(monkeypatch, name, field)
             name,
             str(i),
             **{field: word},
-            **({"mode": "keyword"} if name == "inspect_gpustack_source" else {}),
+            **({"mode": "keyword"} if name == "inspect_tokenflash_source" else {}),
         )
         for i, word in enumerate(["one", "one", "two", "three"])
     ]
@@ -1515,7 +1516,7 @@ async def test_budgets_and_dedup_reserved_before_await(monkeypatch, name, field)
     assert "Duplicate tool call" in results[1]["error"]
     assert results[-1] == (
         assistant_runtime._SOURCE_BUDGET_RESULT
-        if name == "inspect_gpustack_source"
+        if name == "inspect_tokenflash_source"
         else assistant_runtime._DOC_BUDGET_RESULT
     )
 
@@ -1623,7 +1624,7 @@ async def test_real_classifier_request_is_separate_from_main_model(
         if not info.function_tools:
             phases.append("classifier")
             assert (
-                "Classify the user's current GPUStack task"
+                "Classify the user's current TokenFlash task"
                 in messages[0].parts[0].content
             )
             return ModelResponse(parts=[TextPart(json.dumps({"domains": domains}))])

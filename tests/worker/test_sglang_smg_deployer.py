@@ -6,8 +6,8 @@ import pytest
 from kubernetes import client as k
 from requests import Response
 
-from gpustack_runtime import envs as runtime_envs
-from gpustack_runtime.deployer import (
+from tokenflash_runtime import envs as runtime_envs
+from tokenflash_runtime.deployer import (
     ContainerFile,
     ContainerMount,
     DockerDeployer,
@@ -15,14 +15,17 @@ from gpustack_runtime.deployer import (
     KubernetesDeployer,
 )
 
-from gpustack.schemas.models import ModelInstanceComponent, SGLANG_NATIVE_ROUTER_VERSION
-from gpustack.utils.model_instance_workers import parse_sglang_routing
-from gpustack.worker.backends.sglang import build_sglang_smg_workload
-from gpustack.worker.sglang_smg_deployer import (
+from tokenflash.schemas.models import (
+    ModelInstanceComponent,
+    SGLANG_NATIVE_ROUTER_VERSION,
+)
+from tokenflash.utils.model_instance_workers import parse_sglang_routing
+from tokenflash.worker.backends.sglang import build_sglang_smg_workload
+from tokenflash.worker.sglang_smg_deployer import (
     SGLangSMGConflict,
     create_sglang_smg_workload,
 )
-from gpustack.worker.tokenizer_assets import SGLANG_TOKENIZER_DIR, TokenizerAssetError
+from tokenflash.worker.tokenizer_assets import SGLANG_TOKENIZER_DIR, TokenizerAssetError
 
 TOKENIZER = Path('/cache/_tokenizers/sglang-smg/1/2-r0/assets')
 
@@ -30,7 +33,7 @@ TOKENIZER = Path('/cache/_tokenizers/sglang-smg/1/2-r0/assets')
 @pytest.fixture
 def plan(monkeypatch):
     monkeypatch.setattr(
-        runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', False
+        runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', False
     )
     _, routing = parse_sglang_routing(
         ['--dp-size=2', '--policy=cache_aware'], native=True
@@ -45,7 +48,7 @@ def plan(monkeypatch):
         router_version=SGLANG_NATIVE_ROUTER_VERSION,
         model_name='model',
     )
-    plan.labels = {'gpustack.ai/component-attempt': '0'}
+    plan.labels = {'tokenflash.ai/component-attempt': '0'}
     return plan
 
 
@@ -129,7 +132,7 @@ def test_docker_isolates_pause_and_run_and_binds_only_tokenizer(docker_client, p
         assert options['cap_drop'] == ['ALL']
         assert options['device_requests'] == options['devices'] == []
         assert options['privileged'] is False
-        assert options['labels']['gpustack.ai/component-attempt'] == '0'
+        assert options['labels']['tokenflash.ai/component-attempt'] == '0'
         assert not options['volumes']
     assert pause['network_mode'] == 'host'
     assert not pause['mounts']
@@ -154,7 +157,7 @@ def test_docker_denied_claim_does_not_create_pause(docker_client, plan):
 @pytest.mark.parametrize('race', [False, True])
 def test_docker_conflict_never_replaces_container(docker_client, plan, suffix, race):
     name = f'{plan.name}-{suffix}'
-    other = Mock(labels={'gpustack.ai/component-attempt': '1'})
+    other = Mock(labels={'tokenflash.ai/component-attempt': '1'})
     created = {}
 
     def get(container):
@@ -217,7 +220,7 @@ def test_docker_unmapped_worker_cache_blocks_before_create(
     docker_client, plan, monkeypatch
 ):
     monkeypatch.setattr(
-        runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
+        runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
     )
     monkeypatch.setattr(
         DockerDeployer, '_find_self_container', lambda self: Mock(attrs={})
@@ -235,7 +238,7 @@ def kube_client(monkeypatch):
     monkeypatch.setattr(DockerDeployer, 'is_supported', staticmethod(lambda: False))
     monkeypatch.setattr(KubernetesDeployer, 'is_supported', staticmethod(lambda: True))
     monkeypatch.setattr(KubernetesDeployer, '_get_client', staticmethod(lambda: client))
-    monkeypatch.setattr(runtime_envs, 'GPUSTACK_RUNTIME_KUBERNETES_NODE_NAME', 'node')
+    monkeypatch.setattr(runtime_envs, 'TOKENFLASH_RUNTIME_KUBERNETES_NODE_NAME', 'node')
     return client
 
 
@@ -258,7 +261,7 @@ def test_kubernetes_creates_only_isolated_host_network_pod(kube_client, plan):
         if call.args[1] == 'POST'
     ]
     assert pod.spec.node_name == 'node' and pod.spec.host_network
-    assert pod.metadata.labels['gpustack.ai/component-attempt'] == '0'
+    assert pod.metadata.labels['tokenflash.ai/component-attempt'] == '0'
     (container,) = pod.spec.containers
     assert container.security_context.run_as_user == 1000
     assert container.security_context.run_as_group == 1000
@@ -281,12 +284,12 @@ def test_kubernetes_pull_secret_and_pod_wait_for_claim(
 ):
     monkeypatch.setattr(
         runtime_envs,
-        'GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME',
+        'TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME',
         'test',
     )
     monkeypatch.setattr(
         runtime_envs,
-        'GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD',
+        'TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD',
         'test',
     )
     writes = []
@@ -341,7 +344,7 @@ def test_kubernetes_rejects_unverified_node_without_writing(
     kube_client, plan, monkeypatch
 ):
     kube_client.call_api.side_effect = _kube_request
-    monkeypatch.setattr(runtime_envs, 'GPUSTACK_RUNTIME_KUBERNETES_NODE_NAME', '')
+    monkeypatch.setattr(runtime_envs, 'TOKENFLASH_RUNTIME_KUBERNETES_NODE_NAME', '')
     monkeypatch.setattr(
         KubernetesDeployer, '_get_default_node_name', lambda self: 'node'
     )

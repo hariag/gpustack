@@ -22,8 +22,8 @@ from typing import (
 from pydantic import BaseModel, SecretStr
 import pytest
 
-import gpustack.schemas
-from gpustack.schemas.model_provider import MaskedAPIToken
+import tokenflash.schemas
+from tokenflash.schemas.model_provider import MaskedAPIToken
 
 
 SECRET_FIELD_RE = re.compile(
@@ -44,28 +44,37 @@ LLM_TOKEN_METRIC_RE = re.compile(
 # its type or explicitly auditing and documenting it here.
 AUDITED_PUBLIC_SECRET_LIKE_FIELDS: FrozenSet[Tuple[str, str]] = frozenset(
     {
+        # Boolean configuration indicator, never the channel credentials.
+        ("tokenflash.schemas.alerts.AlertChannelPublic", "has_secrets"),
+        # Billing and audit expose integer IDs and a display label only.
+        ("tokenflash.schemas.billing.BillingLineItemPublic", "api_key_id"),
+        ("tokenflash.schemas.management_audit.ManagementAuditLogPublic", "api_key_id"),
+        (
+            "tokenflash.schemas.management_audit.ManagementAuditLogPublic",
+            "api_key_name",
+        ),
         # Foreign-key integer identifier referencing CloudCredential.
-        ("gpustack.schemas.clusters.ClusterPublic", "credential_id"),
+        ("tokenflash.schemas.clusters.ClusterPublic", "credential_id"),
         # Dedicated one-time cluster registration token response.
-        ("gpustack.schemas.clusters.ClusterRegistrationTokenPublic", "token"),
+        ("tokenflash.schemas.clusters.ClusterRegistrationTokenPublic", "token"),
         # Container for ImageCredentialPublic (whose password field is SecretStr).
-        ("gpustack.schemas.clusters.K8sOptionsPublic", "image_credentials"),
+        ("tokenflash.schemas.clusters.K8sOptionsPublic", "image_credentials"),
         # Helm values map on Cluster k8s_options (stripped for non-managers by cluster projection).
-        ("gpustack.schemas.clusters.K8sOptionsPublic", "helm_values"),
+        ("tokenflash.schemas.clusters.K8sOptionsPublic", "helm_values"),
         # S3 PV-type public model secret_key (redacted by route/model projection).
         (
-            "gpustack.schemas.gpu_instance_persistent_volume_types."
+            "tokenflash.schemas.gpu_instance_persistent_volume_types."
             "GPUInstancePersistentVolumeS3Public",
             "secret_key",
         ),
         # Usage-details metadata summary list of API key IDs and names (no secrets).
-        ("gpustack.schemas.usage_details.UsageDetailsMetaResponse", "api_keys"),
+        ("tokenflash.schemas.usage_details.UsageDetailsMetaResponse", "api_keys"),
         # Settings exposes only the names of configured credential fields.
-        ("gpustack.schemas.system_settings.SettingPublic", "secrets_set"),
+        ("tokenflash.schemas.system_settings.SettingPublic", "secrets_set"),
         # Boolean flag indicating whether the user must rotate their password.
-        ("gpustack.schemas.users.UserPublic", "require_password_change"),
+        ("tokenflash.schemas.users.UserPublic", "require_password_change"),
         # Dedicated worker registration credential response.
-        ("gpustack.schemas.workers.WorkerRegistrationPublic", "token"),
+        ("tokenflash.schemas.workers.WorkerRegistrationPublic", "token"),
     }
 )
 
@@ -126,7 +135,7 @@ def test_public_and_response_models_audit_secret_like_fields():
     unmasked_discovered = set()
 
     for modinfo in pkgutil.walk_packages(
-        gpustack.schemas.__path__, gpustack.schemas.__name__ + "."
+        tokenflash.schemas.__path__, tokenflash.schemas.__name__ + "."
     ):
         mod = importlib.import_module(modinfo.name)
         for name, obj in inspect.getmembers(mod, inspect.isclass):

@@ -1,4 +1,4 @@
-from gpustack.gateway import generic_proxy_router_spec_diff, supported_openai_routes
+from tokenflash.gateway import generic_proxy_router_spec_diff, supported_openai_routes
 import re
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -6,9 +6,9 @@ import pytest
 from kubernetes_asyncio import client as k8s_client
 from kubernetes_asyncio.client import ApiException
 
-from gpustack import envs
-from gpustack.gateway.labels_annotations import managed_labels
-from gpustack.gateway.utils import (
+from tokenflash import envs
+from tokenflash.gateway.labels_annotations import managed_labels
+from tokenflash.gateway.utils import (
     RoutePrefix,
     ai_proxy_model_deny_sentinel,
     async_video_regexes,
@@ -34,13 +34,13 @@ from gpustack.gateway.utils import (
     route_rule_ingress_names,
     video_category,
 )
-from gpustack.schemas.models import ModelInstance
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.gateway.client.extensions_higress_io_v1_api import (
+from tokenflash.schemas.models import ModelInstance
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.gateway.client.extensions_higress_io_v1_api import (
     WasmPluginMatchRule,
     WasmPluginSpec,
 )
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.model_provider import (
     ClaudeConfig,
     ModelProvider,
     ModelProviderTypeEnum,
@@ -48,11 +48,11 @@ from gpustack.schemas.model_provider import (
     OllamaConfig,
     ProviderModel,
 )
-from gpustack.gateway.client.networking_higress_io_v1_api import (
+from tokenflash.gateway.client.networking_higress_io_v1_api import (
     McpBridgeProxy,
     McpBridgeRegistry,
 )
-from gpustack.server.bus import EventType
+from tokenflash.server.bus import EventType
 
 
 def test_flattened_prefixes():
@@ -532,7 +532,7 @@ def _expected_router_spec() -> WasmPluginSpec:
         defaultConfigDisable=False,
         phase="AUTHN",
         priority=900,
-        url="http://plugin-server/gpustack-generic-proxy-router/1.0.0/plugin.wasm",
+        url="http://plugin-server/tokenflash-generic-proxy-router/1.0.0/plugin.wasm",
     )
 
 
@@ -698,9 +698,9 @@ def _ingress_matches(path: str) -> bool:
     "path",
     [
         "/v1/videos",  # async create
-        "/v1/videos/gpustack_2-7_video_abc",  # status / cancel, as the client sends it
+        "/v1/videos/tokenflash_2-7_video_abc",  # status / cancel, as the client sends it
         "/v1/videos/video_abc",  # status / cancel, as the router rewrites it
-        "/v1/videos/gpustack_2-provider-5_video_abc/content",
+        "/v1/videos/tokenflash_2-provider-5_video_abc/content",
         "/v1/videos/video_abc/content",
         "/v1/videos/sync",  # synchronous generation
     ],
@@ -715,13 +715,13 @@ def test_model_ingress_routes_every_video_path(path):
     "path, target, origin, upstream",
     [
         (
-            "/v1/videos/gpustack_2-7_video_abc",
+            "/v1/videos/tokenflash_2-7_video_abc",
             "2-7",
             "video_abc",
             "/v1/videos/video_abc",
         ),
         (
-            "/v1/videos/gpustack_2-provider-5_video_abc/content",
+            "/v1/videos/tokenflash_2-provider-5_video_abc/content",
             "2-provider-5",
             "video_abc",
             "/v1/videos/video_abc/content",
@@ -748,9 +748,9 @@ def test_video_regexes_split_the_id_and_render_the_native_path(
     [
         "/v1/videos",  # the create: body-driven, never a follow-up
         "/v1/videos/sync",
-        "/v1/videos/gpustack_2-7_video_abc/extra",  # no operation this shape names
-        "/v1/videos/gpustack_2-7_",  # no native id
-        "/model/proxy/2/v1/videos/gpustack_2-7_video_abc",  # the alias spelling
+        "/v1/videos/tokenflash_2-7_video_abc/extra",  # no operation this shape names
+        "/v1/videos/tokenflash_2-7_",  # no native id
+        "/model/proxy/2/v1/videos/tokenflash_2-7_video_abc",  # the alias spelling
     ],
 )
 def test_video_regexes_leave_everything_else_alone(path):
@@ -808,8 +808,8 @@ async def test_cleanup_keeps_a_video_route_alias_without_generic_proxy():
     ]
 
     ensure = AsyncMock()
-    with patch("gpustack.gateway.utils.ensure_wasm_plugin", ensure):
-        await cleanup_generic_proxy_router(routes, api=object(), namespace="gpustack")
+    with patch("tokenflash.gateway.utils.ensure_wasm_plugin", ensure):
+        await cleanup_generic_proxy_router(routes, api=object(), namespace="tokenflash")
 
     assert ensure.await_count == 1
     spec_diff = ensure.await_args.kwargs["spec_diff"]
@@ -928,13 +928,13 @@ async def test_ensure_model_ingress_with_no_destinations_and_no_existing_ingress
         ingress_name="model-route-1",
         ingress_class_name="higress",
         route_name="route-1",
-        namespace="gpustack",
+        namespace="tokenflash",
         destinations=[],
         event_type=EventType.CREATED,
         networking_api=api,
     )
     api.delete_namespaced_ingress.assert_awaited_once_with(
-        name="model-route-1", namespace="gpustack"
+        name="model-route-1", namespace="tokenflash"
     )
     api.create_namespaced_ingress.assert_not_awaited()
     api.replace_namespaced_ingress.assert_not_awaited()
@@ -947,13 +947,13 @@ async def test_ensure_model_ingress_with_no_destinations_deletes_existing():
         ingress_name="model-route-1",
         ingress_class_name="higress",
         route_name="route-1",
-        namespace="gpustack",
+        namespace="tokenflash",
         destinations=[],
         event_type=EventType.UPDATED,
         networking_api=api,
     )
     api.delete_namespaced_ingress.assert_awaited_once_with(
-        name="model-route-1", namespace="gpustack"
+        name="model-route-1", namespace="tokenflash"
     )
     api.create_namespaced_ingress.assert_not_awaited()
     api.replace_namespaced_ingress.assert_not_awaited()
@@ -964,13 +964,13 @@ async def test_ensure_model_ingress_with_destinations_still_creates():
     api = _model_ingress_api(existing_status=404)
     registry = MagicMock()
     registry.get_service_name_with_port.return_value = (
-        "svc.gpustack.svc.cluster.local:80"
+        "svc.tokenflash.svc.cluster.local:80"
     )
     await ensure_model_ingress(
         ingress_name="model-route-1",
         ingress_class_name="higress",
         route_name="route-1",
-        namespace="gpustack",
+        namespace="tokenflash",
         destinations=[(100, "downstream-model", registry)],
         event_type=EventType.CREATED,
         networking_api=api,
@@ -979,7 +979,7 @@ async def test_ensure_model_ingress_with_destinations_still_creates():
     body = api.create_namespaced_ingress.await_args.kwargs["body"]
     assert (
         body.metadata.annotations["higress.io/destination"]
-        == "100% svc.gpustack.svc.cluster.local:80"
+        == "100% svc.tokenflash.svc.cluster.local:80"
     )
 
 
@@ -1081,10 +1081,10 @@ async def test_anchor_mirroring_reads_hostname_tls_and_bounds():
             }
         ),
         spec=k8s_client.V1IngressSpec(
-            rules=[k8s_client.V1IngressRule(host="gpustack.example.com")],
+            rules=[k8s_client.V1IngressRule(host="tokenflash.example.com")],
             tls=[
                 k8s_client.V1IngressTLS(
-                    hosts=["gpustack.example.com"], secret_name="tls-x"
+                    hosts=["tokenflash.example.com"], secret_name="tls-x"
                 )
             ],
         ),
@@ -1095,12 +1095,12 @@ async def test_anchor_mirroring_reads_hostname_tls_and_bounds():
     settings = await mirror_from_anchor_ingress(
         network_v1_client=api,
         gateway_namespace="higress-system",
-        target_ingress_name="gpustack",
+        target_ingress_name="tokenflash",
     )
 
-    assert settings.hostname == "gpustack.example.com"
+    assert settings.hostname == "tokenflash.example.com"
     assert settings.tls[0].secret_name == "tls-x"
-    assert settings.hosts == ["gpustack.example.com"]
+    assert settings.hosts == ["tokenflash.example.com"]
     # Only the TLS bounds are mirrored; the anchor's own routing annotations
     # would send every generated route to the control plane.
     assert settings.tls_protocol_annotations == {
@@ -1117,7 +1117,7 @@ async def test_anchor_mirroring_keeps_every_rule_host_in_order():
         spec=k8s_client.V1IngressSpec(
             rules=[
                 k8s_client.V1IngressRule(host=None),
-                k8s_client.V1IngressRule(host="gpustack.example.com"),
+                k8s_client.V1IngressRule(host="tokenflash.example.com"),
             ],
         ),
     )
@@ -1127,11 +1127,11 @@ async def test_anchor_mirroring_keeps_every_rule_host_in_order():
     settings = await mirror_from_anchor_ingress(
         network_v1_client=api,
         gateway_namespace="higress-system",
-        target_ingress_name="gpustack",
+        target_ingress_name="tokenflash",
     )
 
-    assert settings.hosts == [None, "gpustack.example.com"]
-    assert settings.hostname == "gpustack.example.com"
+    assert settings.hosts == [None, "tokenflash.example.com"]
+    assert settings.hostname == "tokenflash.example.com"
 
 
 @pytest.mark.asyncio
@@ -1145,7 +1145,7 @@ async def test_an_anchor_without_metadata_or_spec_mirrors_nothing():
     settings = await mirror_from_anchor_ingress(
         network_v1_client=api,
         gateway_namespace="higress-system",
-        target_ingress_name="gpustack",
+        target_ingress_name="tokenflash",
     )
 
     assert settings.hostname is None
@@ -1164,7 +1164,7 @@ async def test_a_missing_anchor_mirrors_nothing():
     settings = await mirror_from_anchor_ingress(
         network_v1_client=api,
         gateway_namespace="higress-system",
-        target_ingress_name="gpustack",
+        target_ingress_name="tokenflash",
     )
 
     assert settings.hostname is None
@@ -1247,7 +1247,7 @@ class TestRouteRuleIngressNames:
     @pytest.mark.parametrize(
         ("resource_ns", "gateway_ns", "prefix"),
         [
-            ("gpustack-system", "higress-system", "gpustack-system/"),
+            ("tokenflash-system", "higress-system", "tokenflash-system/"),
             ("higress-system", "higress-system", ""),
         ],
     )
@@ -1262,7 +1262,7 @@ class TestRouteRuleIngressNames:
     @pytest.mark.parametrize(
         ("resource_ns", "gateway_ns", "prefix"),
         [
-            ("gpustack-system", "higress-system", "gpustack-system/"),
+            ("tokenflash-system", "higress-system", "tokenflash-system/"),
             ("higress-system", "higress-system", ""),
         ],
     )
@@ -1298,7 +1298,7 @@ async def test_startup_prune_keeps_cross_namespace_rules():
             rule.model_dump()
             for rule in get_expected_match_list(
                 route_name="tmp1",
-                ingress_prefix="gpustack-system/",
+                ingress_prefix="tokenflash-system/",
                 ingress_name="ai-route-route-6.internal",
                 fallback_model_name_to_registries={"qwen3-0.6b": ["model-1-1.static"]},
             )
@@ -1306,7 +1306,7 @@ async def test_startup_prune_keeps_cross_namespace_rules():
         + [
             WasmPluginMatchRule(
                 config={"modelMapping": {"gone": "x"}},
-                ingress=["gpustack-system/ai-route-route-404.internal"],
+                ingress=["tokenflash-system/ai-route-route-404.internal"],
                 configDisable=False,
             ).model_dump()
         ],
@@ -1315,7 +1315,7 @@ async def test_startup_prune_keeps_cross_namespace_rules():
     api.get_wasmplugin = AsyncMock(
         return_value={
             "metadata": {
-                "name": "gpustack-model-mapper",
+                "name": "tokenflash-model-mapper",
                 # ensure_wasm_plugin only rewrites a CR it manages
                 "labels": dict(managed_labels),
             },
@@ -1325,13 +1325,13 @@ async def test_startup_prune_keeps_cross_namespace_rules():
     api.edit_wasmplugin = AsyncMock()
 
     with (
-        patch("gpustack.gateway.utils.ExtensionsHigressIoV1Api", return_value=api),
-        patch("gpustack.gateway.utils.k8s_client.ApiClient"),
+        patch("tokenflash.gateway.utils.ExtensionsHigressIoV1Api", return_value=api),
+        patch("tokenflash.gateway.utils.k8s_client.ApiClient"),
     ):
         await cleanup_model_mapper(
             namespace="higress-system",
             expected_ingresses=route_rule_ingress_names(
-                [6], "gpustack-system", "higress-system"
+                [6], "tokenflash-system", "higress-system"
             ),
             config=MagicMock(),
         )
@@ -1339,8 +1339,8 @@ async def test_startup_prune_keeps_cross_namespace_rules():
     body = api.edit_wasmplugin.await_args.kwargs["body"]
     assert [rule.ingress for rule in body.spec.matchRules] == [
         [
-            "gpustack-system/ai-route-route-6.internal",
-            "gpustack-system/ai-route-route-6.fallback.internal",
+            "tokenflash-system/ai-route-route-6.internal",
+            "tokenflash-system/ai-route-route-6.fallback.internal",
         ]
     ]
 
@@ -1354,7 +1354,7 @@ def managed_rank_instance():
 
 @pytest.fixture
 def rank_workers():
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.workers import Worker
 
     return {
         worker_id: Worker(
@@ -1371,7 +1371,7 @@ def rank_workers():
 @pytest.fixture(params=['rank', 'hybrid'])
 def independent_api_instance(managed_rank_instance, request):
     from tests.routes.test_worker_proxy import hybrid_instance
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     if request.param == 'hybrid':
         return hybrid_instance.__wrapped__(managed_rank_instance)
@@ -1401,7 +1401,7 @@ def independent_api_instance(managed_rank_instance, request):
 def test_maintenance_withdraws_only_unavailable_api_owner(
     independent_api_instance, rank_workers, mode, unreachable, address, count
 ):
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     worker = rank_workers[2]
     worker.state = WorkerStateEnum.MAINTENANCE
@@ -1421,7 +1421,7 @@ def test_maintenance_withdraws_only_unavailable_api_owner(
 def test_hybrid_without_serving_apis_has_no_endpoints(
     managed_rank_instance, rank_workers
 ):
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
     from tests.routes.test_worker_proxy import hybrid_instance
 
     instance = hybrid_instance.__wrapped__(managed_rank_instance)
@@ -1439,8 +1439,8 @@ def test_maintenance_does_not_bypass_generation_readiness(
     independent_api_instance, rank_workers, failure
 ):
     from datetime import datetime, timezone
-    from gpustack.schemas.models import ModelInstanceWorkloadStateEnum
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.models import ModelInstanceWorkloadStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     worker = rank_workers[2]
     worker.state, worker.proxy_mode = WorkerStateEnum.MAINTENANCE, 'tunnel'
@@ -1462,11 +1462,11 @@ def test_maintenance_does_not_bypass_generation_readiness(
 
 @pytest.mark.parametrize('mode,count', [('direct', 1), ('worker', 0), ('tunnel', 0)])
 def test_legacy_registry_uses_only_its_inference_owner(rank_workers, mode, count):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     rank_workers[2].state = WorkerStateEnum.MAINTENANCE
     rank_workers[2].proxy_mode = 'tunnel'
@@ -1493,9 +1493,9 @@ async def test_tunnel_resolver_rechecks_maintenance_path(
 ):
     from types import SimpleNamespace
     from fastapi import HTTPException
-    from gpustack.gateway import utils
-    from gpustack.schemas.principals import PrincipalType
-    from gpustack.schemas.workers import Worker, WorkerStateEnum
+    from tokenflash.gateway import utils
+    from tokenflash.schemas.principals import PrincipalType
+    from tokenflash.schemas.workers import Worker, WorkerStateEnum
     from tests.utils.mock import mock_async_session
 
     worker = rank_workers[1]
@@ -1504,7 +1504,7 @@ async def test_tunnel_resolver_rechecks_maintenance_path(
     principal = SimpleNamespace(kind=PrincipalType.SYSTEM)
     monkeypatch.setattr(utils, 'async_session', lambda: mock_async_session())
     monkeypatch.setattr(
-        'gpustack.api.auth.authenticate_worker_by_request_headers',
+        'tokenflash.api.auth.authenticate_worker_by_request_headers',
         AsyncMock(return_value=principal),
     )
     monkeypatch.setattr(utils, '_assert_rank_destination_visible', AsyncMock())
@@ -1549,8 +1549,8 @@ def test_registry_list_expands_ranks_and_keeps_lora_identity(
 async def test_managed_registry_reconciliation_uses_same_rank_set(
     managed_rank_instance, rank_workers, monkeypatch, operation
 ):
-    from gpustack.gateway import utils
-    from gpustack.server.bus import EventType
+    from tokenflash.gateway import utils
+    from tokenflash.server.bus import EventType
 
     ensure = AsyncMock()
     monkeypatch.setattr(utils, 'ensure_mcp_bridge', ensure)
@@ -1586,12 +1586,12 @@ async def test_managed_registry_reconciliation_uses_same_rank_set(
 async def test_model_destinations_collects_all_rank_owners_without_primary_api(
     managed_rank_instance, rank_workers, monkeypatch
 ):
-    from gpustack.server import controllers
-    from gpustack.schemas.models import (
+    from tokenflash.server import controllers
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.workers import Worker
     from tests.utils.model import new_model
 
     instance = managed_rank_instance
@@ -1640,8 +1640,8 @@ async def test_managed_instance_endpoint_change_refreshes_route_targets(
     managed_rank_instance, monkeypatch, field
 ):
     import asyncio
-    from gpustack.server import controllers
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.server import controllers
+    from tokenflash.server.bus import Event, EventType
     from tests.utils.mock import mock_async_session
     from tests.utils.model import new_model
 
@@ -1673,9 +1673,9 @@ async def test_managed_instance_endpoint_change_refreshes_route_targets(
 async def test_rank_owner_proxy_change_notifies_primary_model(
     managed_rank_instance, rank_workers, monkeypatch, field
 ):
-    from gpustack.server import controllers
-    from gpustack.server.bus import Event, EventType
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.server import controllers
+    from tokenflash.server.bus import Event, EventType
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
     from tests.utils.mock import mock_async_session
     from tests.utils.model import new_model
 
@@ -1740,7 +1740,7 @@ def test_rank_registry_withdraws_complete_instance(
     elif change == 'draining':
         instance.draining_since = datetime.now(timezone.utc)
     elif change in ('missing_owner', 'tunnel_offline'):
-        from gpustack.schemas.models import ModelInstanceSubordinateWorker
+        from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
         first = instance.distributed_servers.workloads[0]
         second = first.model_copy(deep=True)
@@ -1822,10 +1822,10 @@ async def test_model_registry_controller_collects_secondary_workers(
     managed_rank_instance, rank_workers, monkeypatch
 ):
     from types import SimpleNamespace
-    from gpustack.server import controllers
-    from gpustack.server.bus import EventType
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
-    from gpustack.schemas.workers import Worker
+    from tokenflash.server import controllers
+    from tokenflash.server.bus import EventType
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.workers import Worker
     from tests.utils.model import new_model
 
     instance = managed_rank_instance
@@ -1852,7 +1852,7 @@ async def test_model_registry_controller_collects_secondary_workers(
 
 @pytest.mark.asyncio
 async def test_remote_cluster_gateway_is_selected_before_rank_expansion(monkeypatch):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
     from tests.utils.model import new_model
 
     gateway = model_instance_registry(
@@ -1875,8 +1875,8 @@ def test_hybrid_registries_keep_owners_and_lora_mapping_across_restart(
     rank_workers, mode
 ):
     from tests.routes.test_worker_proxy import hybrid_instance, rank_instance
-    from gpustack.schemas.workers import ModelInstanceProxyModeEnum
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.schemas.workers import ModelInstanceProxyModeEnum
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     instance = hybrid_instance.__wrapped__(rank_instance.__wrapped__())
     for worker in rank_workers.values():
@@ -1913,8 +1913,8 @@ def test_hybrid_registries_keep_owners_and_lora_mapping_across_restart(
 
 
 def test_smg_endpoint_rejects_a_missing_component(managed_rank_instance):
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
     from tests.routes.test_model_instance_progress import _sg_component
 
     instance = managed_rank_instance
@@ -1931,8 +1931,8 @@ def test_smg_endpoint_rejects_a_missing_component(managed_rank_instance):
 
 @pytest.mark.parametrize("api_port, expected", [(40000, 40000), (None, 30000)])
 def test_unmanaged_instance_uses_api_port_before_reserved_ports(api_port, expected):
-    from gpustack.schemas.models import ModelInstanceStateEnum
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.schemas.models import ModelInstanceStateEnum
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     instance = ModelInstance(
         id=7,
@@ -2057,9 +2057,9 @@ def test_one_providers_refusal_does_not_cost_the_others_their_gate():
     ],
 )
 def test_worker_registry_skips_disallowed_addresses(address, port):
-    from gpustack.gateway.utils import _worker_reserve_proxy_registry
-    from gpustack.schemas.config import ModelInstanceProxyModeEnum
-    from gpustack.schemas.workers import Worker
+    from tokenflash.gateway.utils import _worker_reserve_proxy_registry
+    from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+    from tokenflash.schemas.workers import Worker
 
     worker = Worker(
         id=1,

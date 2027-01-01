@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   bundle:
-    if: github.repository == 'gpustack/gpustack' && github.ref == 'refs/heads/main'
+    if: github.repository == 'tokenflash/tokenflash' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         id: source
         with:
-          repository: gpustack/community-inference-backends
+          repository: tokenflash/community-inference-backends
           ref: main
           path: community
           persist-credentials: false
@@ -70,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          file=gpustack/assets/community-inference-backends.yaml
+          file=tokenflash/assets/community-inference-backends.yaml
           cp "$RUNNER_TEMP/catalog/community-inference-backends.yaml" "$file"
           diff=$(git diff --name-only -- "$file")
           if [ -z "$diff" ]; then
@@ -100,8 +100,8 @@ jobs:
         with:
           app-id: ${{ secrets.CI_PRT_GENERATOR_ID }}
           private-key: ${{ secrets.CI_PRT_GENERATOR_KEY }}
-          owner: gpustack
-          repositories: gpustack
+          owner: tokenflash
+          repositories: tokenflash
           permission-contents: write
           permission-pull-requests: write
       - name: Open, refresh or retire the catalog PR
@@ -111,10 +111,10 @@ jobs:
           token: ${{ steps.app.outputs.token }}
           branch: ${{ env.SYNC_BRANCH }}
           base: main
-          add-paths: gpustack/assets/community-inference-backends.yaml
+          add-paths: tokenflash/assets/community-inference-backends.yaml
           commit-message: "chore(backends): refresh community inference backends"
           title: "chore(backends): refresh community inference backends"
           body: |
-            Update the packaged catalog from [the community repository](https://github.com/gpustack/community-inference-backends/commit/${{ needs.bundle.outputs.revision }}).
+            Update the packaged catalog from [the community repository](https://github.com/tokenflash/community-inference-backends/commit/${{ needs.bundle.outputs.revision }}).
             Review image references, launch commands and any removed versions before merging.
           delete-branch: true

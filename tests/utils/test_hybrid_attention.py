@@ -12,8 +12,8 @@ import types
 import pytest
 from transformers import PretrainedConfig
 
-from gpustack.utils.hybrid_attention import has_qwen3_gdn_state, is_hybrid_attention
-from gpustack.utils.model_config import safe_pretrained_config_from_dict
+from tokenflash.utils.hybrid_attention import has_qwen3_gdn_state, is_hybrid_attention
+from tokenflash.utils.model_config import safe_pretrained_config_from_dict
 
 
 def _config(**fields):
@@ -264,7 +264,7 @@ def test_qwen3_gdn_empty_inputs(empty_config):
 
 
 def test_qwen3_gdn_nested_config_priority_matches_text_config_paths():
-    from gpustack.utils.model_config import get_hf_text_config
+    from tokenflash.utils.model_config import get_hf_text_config
 
     llm_gdn_with_plain_text = {
         "model_type": "custom_vlm",
@@ -320,7 +320,7 @@ def test_qwen3_gdn_nested_config_priority_matches_text_config_paths():
 def test_qwen3_gdn_prefers_complete_thinker_text_path_or_language(
     as_pretrained, thinker, language_type, expected
 ):
-    from gpustack.utils.model_config import get_hf_text_config
+    from tokenflash.utils.model_config import get_hf_text_config
 
     raw = {
         "model_type": "custom_vlm",

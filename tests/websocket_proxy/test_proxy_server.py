@@ -17,27 +17,27 @@ from fastapi import HTTPException
 import httpx
 import pytest
 
-from gpustack.api.auth import ProxyAuthContext, resolve_proxy_request_auth
-from gpustack.gateway import utils as gateway_utils
-from gpustack.gateway.utils import (
+from tokenflash.api.auth import ProxyAuthContext, resolve_proxy_request_auth
+from tokenflash.gateway import utils as gateway_utils
+from tokenflash.gateway.utils import (
     authorize_proxy_request_target,
     resolve_instance_address_from_model_header,
 )
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.models import PortBand
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.workers import Worker
-from gpustack.server import server as server_module
-from gpustack.utils.network import format_url_host
-from gpustack.websocket_proxy import proxy_server as proxy_server_module
-from gpustack.websocket_proxy.connection import AsyncIOConnection
-from gpustack.websocket_proxy.connection_manager import (
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.models import PortBand
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.workers import Worker
+from tokenflash.server import server as server_module
+from tokenflash.utils.network import format_url_host
+from tokenflash.websocket_proxy import proxy_server as proxy_server_module
+from tokenflash.websocket_proxy.connection import AsyncIOConnection
+from tokenflash.websocket_proxy.connection_manager import (
     ConnectionManager,
     RemoteConnectionManager,
 )
-from gpustack.websocket_proxy.message_client import MessageClient
-from gpustack.websocket_proxy.message_server import MessageServerHandler
-from gpustack.websocket_proxy.proxy_server import (
+from tokenflash.websocket_proxy.message_client import MessageClient
+from tokenflash.websocket_proxy.message_server import MessageServerHandler
+from tokenflash.websocket_proxy.proxy_server import (
     HTTPSProxyServer,
     ProxyTarget,
     _handle_connect,
@@ -813,7 +813,7 @@ class TestMetricsAuthentication:
             assert response.startswith(
                 b"HTTP/1.1 200"
             ), f"Expected relayed 200, got: {response!r}"
-            assert b"gpustack_worker_up 1" in response
+            assert b"tokenflash_worker_up 1" in response
         finally:
             proxy_task.cancel()
             try:
@@ -834,7 +834,7 @@ class TestMetricsAuthentication:
             if not line or line in (b"\r\n", b"\n"):
                 break
 
-        body = b"gpustack_worker_up 1\n"
+        body = b"tokenflash_worker_up 1\n"
         response = (
             f"HTTP/1.1 200 OK\r\n"
             f"Content-Length: {len(body)}\r\n"
@@ -854,7 +854,7 @@ class TestHeaderRedaction:
     @pytest.mark.parametrize("allowed", [True, False])
     async def test_request_metadata_only(self, caplog, allowed):
         from unittest.mock import AsyncMock, MagicMock
-        from gpustack.logging import TRACE_LEVEL
+        from tokenflash.logging import TRACE_LEVEL
 
         reader = asyncio.StreamReader()
         reader.feed_data(
@@ -874,7 +874,7 @@ class TestHeaderRedaction:
         proxy = HTTPSProxyServer(
             "127.0.0.1", 0, lambda host: manager, authenticator=authenticate
         )
-        with caplog.at_level(TRACE_LEVEL, logger="gpustack.websocket_proxy"):
+        with caplog.at_level(TRACE_LEVEL, logger="tokenflash.websocket_proxy"):
             await proxy._handle_client(reader, writer)
 
         headers = authenticate.await_args.args[0]
@@ -904,7 +904,7 @@ async def test_model_target_is_resolved_once_without_uri_fallback(monkeypatch, c
     reader = asyncio.StreamReader()
     method = 'CONNECT' if case == 'connect' else 'GET'
     reader.feed_data(
-        f'{method} http://other-worker:49999/v1/models HTTP/1.1\r\nX-GPUStack-Model-Instance: model-1-7-dp1.static\r\n\r\n'.encode()
+        f'{method} http://other-worker:49999/v1/models HTTP/1.1\r\nX-TokenFlash-Model-Instance: model-1-7-dp1.static\r\n\r\n'.encode()
     )
     reader.feed_eof()
     connection = MagicMock(send_error=AsyncMock(), close=AsyncMock())

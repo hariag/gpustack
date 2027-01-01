@@ -10,9 +10,9 @@ from sqlalchemy.orm import undefer
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.monitoring import benchmark_payload as storage
-from gpustack.schemas.artifact_storage import ArtifactStorageCapacity as Capacity
-from gpustack.schemas.benchmark_monitoring_payload import (
+from tokenflash.monitoring import benchmark_payload as storage
+from tokenflash.schemas.artifact_storage import ArtifactStorageCapacity as Capacity
+from tokenflash.schemas.benchmark_monitoring_payload import (
     BenchmarkMonitoringPayload as Payload,
 )
 

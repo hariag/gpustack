@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from gpustack.server.external_catalog import (
+from tokenflash.server.external_catalog import (
     browse,
     details,
     import_yaml,

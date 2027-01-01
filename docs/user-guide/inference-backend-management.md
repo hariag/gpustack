@@ -1,6 +1,6 @@
 # Inference Backend Management
 
-GPUStack allows admins to configure inference backends and backend versions.
+TokenFlash allows admins to configure inference backends and backend versions.
 
 This article serves as an operational guide for the Inference Backend page. For supported built-in backends and their capabilities, see [Built-in Inference Backends](built-in-inference-backends.md).
 
@@ -8,13 +8,13 @@ For guidelines for configuring custom backends and examples of custom backends t
 
 ## Backend Sources
 
-GPUStack supports three types of inference backends:
+TokenFlash supports three types of inference backends:
 
-- **Built-in**: Pre-configured backends maintained by GPUStack (e.g., vLLM, MindIE, VoxBox). These cannot be deleted.
+- **Built-in**: Pre-configured backends maintained by TokenFlash (e.g., vLLM, MindIE, VoxBox). These cannot be deleted.
 - **Community**: Backends shared by the Community Backend Marketplace. You can enable them as needed.
 - **Custom**: Backends you create with your own configurations. These can be freely added, edited, and deleted.
 
-The Built-in and Community lists are updated over the air, without upgrading GPUStack. You can also point either list at a document of your own. See [OTA Content Updates](ota-content-updates.md).
+The Built-in and Community lists are updated over the air, without upgrading TokenFlash. You can also point either list at a document of your own. See [OTA Content Updates](ota-content-updates.md).
 
 ## Parameter Description
 
@@ -22,7 +22,7 @@ The Built-in and Community lists are updated over the air, without upgrading GPU
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | Name                          | Inference backend name                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Yes      |
 | Compatible Engine | Optional compatibility declaration for custom and community backends. See [Compatible Engine](#compatible-engine). | No |
-| Health Check Path | Optional endpoint for checking readiness. If omitted, GPUStack uses the applicable engine's readiness policy. | No |
+| Health Check Path | Optional endpoint for checking readiness. If omitted, TokenFlash uses the applicable engine's readiness policy. | No |
 | Default Execution Command     | Container startup command/args. For example (vLLM): `vllm serve {{model_path}} --port {{port}} --served-model-name {{model_name}} --host {{worker_ip}}`. The placeholders `{{model_path}}`, `{{model_name}}`, `{{port}}`, `{{worker_ip}}`, `{{gpu_count}}`, `{{gpu_ids}}`, and `{{VAR_NAME}}` (for environment variables) are automatically substituted when the deployment is scheduled to a worker; after placeholder substitution, arguments are split using POSIX-style. `{{gpu_count}}` and `{{gpu_ids}}` reflect the GPUs assigned on the Worker running the command. Quote values with spaces and avoid shell operators. | No       |
 | Default Entrypoint            | Container entrypoint override. If set, it replaces the image entrypoint for this backend. Arguments are split using POSIX-style.                                                                                                                                                                                                                                                                                                                                                                 | No       |
 | Default Environment Variables | Environment variables to set for all versions of this backend. Can be referenced in commands using `{{VAR_NAME}}` syntax. Version-specific environment variables take precedence.                                                                                                                                                                                                                                                                                                                | No       |
@@ -35,13 +35,13 @@ The Built-in and Community lists are updated over the air, without upgrading GPU
 
 ## Compatible Engine { #compatible-engine }
 
-Set **Compatible Engine** (`backend_family` in YAML and JSON) on a custom or community backend to use the corresponding built-in engine's compatibility checks, scheduling, and startup behavior. Use the case-sensitive values `vLLM` or `SGLang`, or leave the field unspecified (`null`). The declaration applies to every version of the backend. GPUStack still selects the backend by its own name and uses its configured versions, images, commands, and environment. Built-in backends have a fixed engine. The gateway resolves the deployment's engine from the same declaration, so request-priority delivery and the translation of multimodal embeddings and rerank payloads follow the declared family.
+Set **Compatible Engine** (`backend_family` in YAML and JSON) on a custom or community backend to use the corresponding built-in engine's compatibility checks, scheduling, and startup behavior. Use the case-sensitive values `vLLM` or `SGLang`, or leave the field unspecified (`null`). The declaration applies to every version of the backend. TokenFlash still selects the backend by its own name and uses its configured versions, images, commands, and environment. Built-in backends have a fixed engine. The gateway resolves the deployment's engine from the same declaration, so request-priority delivery and the translation of multimodal embeddings and rerank payloads follow the declared family.
 
 Each configured image must support the engine's startup arguments, distributed runtime, and readiness checks. OpenAI API compatibility alone is insufficient. The family declaration does not establish that the image includes Ray, SGLang Model Gateway (SMG), or a KV cache connector. Use compatible Server, Worker, and UI versions when enabling the feature.
 
-Custom and community backend versions are configuration keys for selecting images and commands, not upstream engine versions, even when a key looks like a version number. GPUStack does not use these keys for engine-version comparisons or automatically add optional version-dependent arguments. Image authors can configure supported arguments in `default_backend_param`. When local or shared KV cache is explicitly enabled, GPUStack attempts the requested integration without an engine-version gate, while retaining hardware, provider, framework, role, and placement checks. If the image lacks the connector or required arguments, engine startup can fail. Built-in backend version rules remain unchanged, including advisory engine-version ranges for prefill/decode (PD) deployments.
+Custom and community backend versions are configuration keys for selecting images and commands, not upstream engine versions, even when a key looks like a version number. TokenFlash does not use these keys for engine-version comparisons or automatically add optional version-dependent arguments. Image authors can configure supported arguments in `default_backend_param`. When local or shared KV cache is explicitly enabled, TokenFlash attempts the requested integration without an engine-version gate, while retaining hardware, provider, framework, role, and placement checks. If the image lacks the connector or required arguments, engine startup can fail. Built-in backend version rules remain unchanged, including advisory engine-version ranges for prefill/decode (PD) deployments.
 
-Community source authors can include `backend_family` in the backend YAML. GPUStack does not infer it from existing backend names. An Org's non-null value overrides the Platform value for the same backend name. An Org value of `null` inherits the Platform value.
+Community source authors can include `backend_family` in the backend YAML. TokenFlash does not infer it from existing backend names. An Org's non-null value overrides the Platform value for the same backend name. An Org value of `null` inherits the Platform value.
 
 See the [vLLM example](../tutorials/using-custom-backends.md#example-independent-vllm-backend) and [SGLang example](../tutorials/using-custom-backends.md#example-independent-sglang-backend).
 
@@ -52,7 +52,7 @@ You can define environment variables at two levels:
 - **Backend level** (`Default Environment Variables`): Applied to all versions of the backend
 - **Version level** (`Environment Variables`): Specific to a version, overrides backend-level variables
 
-Use `{{VAR_NAME}}` to reference an environment variable in a command. For example, set `TP` to `{{gpu_count}}` and use `--tp={{TP}}` in the command. On a Worker assigned two GPUs, this produces `--tp=2`. Starting with v2.4.0, GPUStack expands deployment placeholders in the referenced value once. Environment variables cannot reference one another, and deployment variables take precedence over environment variables with the same name.
+Use `{{VAR_NAME}}` to reference an environment variable in a command. For example, set `TP` to `{{gpu_count}}` and use `--tp={{TP}}` in the command. On a Worker assigned two GPUs, this produces `--tp=2`. Starting with v2.4.0, TokenFlash expands deployment placeholders in the referenced value once. Environment variables cannot reference one another, and deployment variables take precedence over environment variables with the same name.
 
 **Example:**
 
@@ -90,7 +90,7 @@ Version Configs parameter description:
 
 ## Flag Format
 
-`Flag Format` controls how GPUStack renders each `--key value` pair when assembling the backend's launch command. It is configured at the backend level, applies to all model deployments that use this backend, and takes effect when the worker assembles the container launch command.
+`Flag Format` controls how TokenFlash renders each `--key value` pair when assembling the backend's launch command. It is configured at the backend level, applies to all model deployments that use this backend, and takes effect when the worker assembles the container launch command.
 
 Available values:
 
@@ -167,7 +167,7 @@ You can edit **Compatible Engine** on an independent backend that is already in 
 
 !!! note
 
-    vLLM has changed the entrypoint of its Docker image since v0.11.1. Therefore, when adding a custom version for vLLM v0.11.1 or later, you must specify the `Override Image Entrypoint` and `Execution Command` field; otherwise, the model will fail to start. If you use newer versions of `gpustack/runner` images, you don't need to set the `Execution Command` field.
+    vLLM has changed the entrypoint of its Docker image since v0.11.1. Therefore, when adding a custom version for vLLM v0.11.1 or later, you must specify the `Override Image Entrypoint` and `Execution Command` field; otherwise, the model will fail to start. If you use newer versions of `tokenflash/runner` images, you don't need to set the `Execution Command` field.
 
     For backends that supply the executable through `Override Image Entrypoint` (such as vLLM and SGLang), the `Execution Command` must contain arguments only. Do not put the executable (e.g. `vllm serve` or `python -m vllm ...`) in the `Execution Command`, otherwise it would be appended after the entrypoint and produce a duplicated prefix like `vllm serve python -m vllm ...`.
 

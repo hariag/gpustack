@@ -20,12 +20,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.routes.model_common import (
+from tokenflash.routes.model_common import (
     ModelStateFilterEnum,
     model_state_condition,
     model_state_stream_filter,
 )
-from gpustack.schemas.models import Model, ModelStateEnum, SourceEnum
+from tokenflash.schemas.models import Model, ModelStateEnum, SourceEnum
 
 # (name, state, replicas, ready_replicas) — one row per interesting shape,
 # including the pre-backfill rows that carry no state at all.

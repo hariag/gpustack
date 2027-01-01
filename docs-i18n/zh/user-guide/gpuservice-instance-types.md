@@ -6,7 +6,7 @@ translation_status: translated
 
 GPU 服务实例类型描述用于创建 [GPU 服务实例](gpuservice-instances.md)的计算规格，可以是纯 CPU，也可以配备加速器。
 
-[GPUStack Operator](https://github.com/gpustack/gpustack-operator) 支持多个厂商的加速器，包括 AMD、昇腾、寒武纪、海光、天数智芯、沐曦、摩尔线程、NVIDIA 和平头哥。各厂商的加速器均可按**独占**（整块设备）、**共享**或**逻辑切分**（通过软件拆分，具有独立的 VRAM 和计算资源配额）方式分配。NVIDIA、平头哥和海光还支持**物理分区**（MIG），由硬件对设备进行分割。各厂商的详细支持情况参见 Operator 的[加速器支持矩阵](https://github.com/gpustack/gpustack-operator#accelerator-support)。
+[TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) 支持多个厂商的加速器，包括 AMD、昇腾、寒武纪、海光、天数智芯、沐曦、摩尔线程、NVIDIA 和平头哥。各厂商的加速器均可按**独占**（整块设备）、**共享**或**逻辑切分**（通过软件拆分，具有独立的 VRAM 和计算资源配额）方式分配。NVIDIA、平头哥和海光还支持**物理分区**（MIG），由硬件对设备进行分割。各厂商的详细支持情况参见 Operator 的[加速器支持矩阵](https://github.com/tokenflash/tokenflash-operator#accelerator-support)。
 
 ## 浏览实例类型 { #browsing-instance-types }
 
@@ -20,7 +20,7 @@ GPU 服务实例类型描述用于创建 [GPU 服务实例](gpuservice-instances
 - **Cluster**：该类型所属的集群。
 - **Status**：`Active` 类型可在 *Add GPU Instance* 表单中选择；`Inactive` 类型不可选择。
 
-使用工具栏中的 `Filter by cluster` 选择器可将列表限制为单个集群；使用搜索框可按显示名称或名称匹配类型，即 `Name` 列可能显示的任意一个值。筛选、排序和分页都在 GPUStack Server 端执行；对 `Name` 列排序时，按实际显示的标签排序。停用、启用、删除等行操作始终作用于该行 Cluster 列所指明的集群。
+使用工具栏中的 `Filter by cluster` 选择器可将列表限制为单个集群；使用搜索框可按显示名称或名称匹配类型，即 `Name` 列可能显示的任意一个值。筛选、排序和分页都在 TokenFlash Server 端执行；对 `Name` 列排序时，按实际显示的标签排序。停用、启用、删除等行操作始终作用于该行 Cluster 列所指明的集群。
 
 此列表是控制平面中的记录，并非每次都从各集群实时读取；集群不可达时，行中显示的是最后一次观测到的状态。以下实时容量视图仍是判断当前剩余容量的依据。
 
@@ -32,9 +32,9 @@ kubectl get instancetypes
 
 ```
 NAME                                          ENTRANCE                          UNIT(CPU/RAM)/STORAGE   ACCELERATOR(EX/SH/SL/PT)   CPU     PHASE
-gpustack--generic-linux-amd64                 gpustack-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
-gpustack--nvidia-h100-80gb-hbm3-linux-amd64   gpustack-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
-gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
+tokenflash--generic-linux-amd64                 tokenflash-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
+tokenflash--nvidia-h100-80gb-hbm3-linux-amd64   tokenflash-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
+tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
 ```
 
 在上述新添加集群的输出中，H100 类型提供一块可独占使用的完整设备（`EX 1/1`）、十个共享槽位（`SH 10/10`）、完整逻辑切片配额（`SL 100/100`），以及七个 MIG 分区槽位（`PT 1/7`，来自第二个启用 MIG 的 H100 节点）。L40S 类型以同样方式提供其单块设备，但不支持分区（`PT 0/0`，L40S 没有 MIG）；通用纯 CPU 类型则完全不包含加速器容量。
@@ -43,7 +43,7 @@ gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   
 
 当 GPU 服务集群上的 `Derive Instance Types from Nodes` 为 **Enabled**（默认值）时，Operator 会发现各节点的设备并自动创建匹配的实例类型：每种加速器型号对应一个类型，另加一个纯 CPU 类型。上面的列表就是这样的派生集合。
 
-派生类型的每单位 CPU/RAM 来自 Operator 维护的各产品预设，详见[实例类型单位资源参考](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/)。存储容量始终为 100 GiB，派生纯 CPU 类型始终为 1 CPU / 2 GiB RAM。
+派生类型的每单位 CPU/RAM 来自 Operator 维护的各产品预设，详见[实例类型单位资源参考](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)。存储容量始终为 100 GiB，派生纯 CPU 类型始终为 1 CPU / 2 GiB RAM。
 
 派生类型由 Operator 管理：
 
@@ -112,11 +112,11 @@ Operator 支持 NVIDIA、平头哥和海光加速器上的 MIG。MIG 模式本�
 # On the node, per GPU or for all GPUs:
 sudo nvidia-smi -i <id> -mig 1
 # Then, from anywhere with cluster access:
-kubectl -n gpustack-system rollout restart ds/gpustack-operator-device-manager-nvidia
+kubectl -n tokenflash-system rollout restart ds/tokenflash-operator-device-manager-nvidia
 ```
 
 各厂商的完整流程、前提条件和限制参见 Operator 的 MIG 运维手册，其中包括 MIG 实例无法跨节点重启保留的限制：
 
-- [NVIDIA MIG 操作](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/nvidia-mig/)
-- [平头哥 MIG 操作](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/thead-mig/)
-- [海光 MIG 操作](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/hygon-mig/)——海光的模式作用于整个节点，启用分区的节点只提供分区。
+- [NVIDIA MIG 操作](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/nvidia-mig/)
+- [平头哥 MIG 操作](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/thead-mig/)
+- [海光 MIG 操作](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/hygon-mig/)——海光的模式作用于整个节点，启用分区的节点只提供分区。

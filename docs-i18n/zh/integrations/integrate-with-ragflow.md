@@ -4,15 +4,15 @@ translation_status: translated
 
 # 与 RAGFlow 集成 { #integrate-with-ragflow }
 
-RAGFlow 可接入 GPUStack，使用本地部署的 LLM、视觉模型、向量嵌入、重排序、语音转文本和文本转语音能力。RAGFlow 会自动发现 GPUStack 中正在运行的模型，只需连接一次，再选择要添加的模型即可。
+RAGFlow 可接入 TokenFlash，使用本地部署的 LLM、视觉模型、向量嵌入、重排序、语音转文本和文本转语音能力。RAGFlow 会自动发现 TokenFlash 中正在运行的模型，只需连接一次，再选择要添加的模型即可。
 
 !!! note
 
-    本指南需要 RAGFlow v1.0.0-rc3 之后的版本，该版本新增了 GPUStack 配置卡片。
+    本指南需要 RAGFlow v1.0.0-rc3 之后的版本，该版本新增了 TokenFlash 配置卡片。
 
 ## 部署模型 { #deploying-models }
 
-1. 在 GPUStack 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型。请保持勾选 `Enable Model Route`，因为 RAGFlow 只能发现正在运行且已配置路由的模型。模型示例如下：
+1. 在 TokenFlash 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型。请保持勾选 `Enable Model Route`，因为 RAGFlow 只能发现正在运行且已配置路由的模型。模型示例如下：
 
     | 模型 | 在 RAGFlow 中的类型 |
     | --- | --- |
@@ -25,7 +25,7 @@ RAGFlow 可接入 GPUStack，使用本地部署的 LLM、视觉模型、向量�
 
 2. 等待每个模型的副本都就绪：
 
-    ![GPUStack 部署列表](../assets/integrations/integration-ragflow-gpustack-deployments.png)
+    ![TokenFlash 部署列表](../assets/integrations/integration-ragflow-tokenflash-deployments.png)
 
 ## 创建 API 密钥 { #create-an-api-key }
 
@@ -33,38 +33,38 @@ RAGFlow 可接入 GPUStack，使用本地部署的 LLM、视觉模型、向量�
 
 2. 填写名称，在 `Access Permissions` 下保持勾选 `Model Access` 并选择 `All models`。`Expiration` 默认为 `1 month`，如果 RAGFlow 需要长期使用该密钥，请选择更长的有效期。然后点击 `Save`。
 
-    ![GPUStack API 密钥](../assets/integrations/integration-ragflow-gpustack-api-key.png)
+    ![TokenFlash API 密钥](../assets/integrations/integration-ragflow-tokenflash-api-key.png)
 
 3. 复制 API 密钥并保存，供后续使用。之后 `API Keys` 页面只会显示脱敏后的值。
 
-## 在 RAGFlow 中接入 GPUStack { #integrating-gpustack-into-ragflow }
+## 在 RAGFlow 中接入 TokenFlash { #integrating-tokenflash-into-ragflow }
 
-1. 打开 RAGFlow 界面，点击右上角头像进入 `Model providers`，然后在 `Available models` 下选择 `GPUStack`。
+1. 打开 RAGFlow 界面，点击右上角头像进入 `Model providers`，然后在 `Available models` 下选择 `TokenFlash`。
 
 2. 填写以下字段，然后点击 `Connect`：
 
-    - Instance name：用于在 RAGFlow 中标识该 GPUStack 服务器的任意名称，例如 `gpustack`。
-    - GPUStack server URL：`http://your-gpustack-url`，不要附加 `/v1` 路径。如使用自定义端口，请包含端口号。不要使用 `localhost`，因为它指向 RAGFlow 容器。如果 GPUStack 与 RAGFlow 运行在同一台主机上，可以使用 `http://host.docker.internal:<port>`。
+    - Instance name：用于在 RAGFlow 中标识该 TokenFlash 服务器的任意名称，例如 `tokenflash`。
+    - TokenFlash server URL：`http://your-tokenflash-url`，不要附加 `/v1` 路径。如使用自定义端口，请包含端口号。不要使用 `localhost`，因为它指向 RAGFlow 容器。如果 TokenFlash 与 RAGFlow 运行在同一台主机上，可以使用 `http://host.docker.internal:<port>`。
     - API key：填写前面复制的 API 密钥。
 
-3. RAGFlow 会按类型分组列出正在运行的模型及其上下文长度。取消勾选不需要添加的模型。GPUStack 不会报告模型是否支持图片输入，因此请将 `qwen2.5-vl-3b-instruct` 这类视觉模型设为 `Chat + Vision`：
+3. RAGFlow 会按类型分组列出正在运行的模型及其上下文长度。取消勾选不需要添加的模型。TokenFlash 不会报告模型是否支持图片输入，因此请将 `qwen2.5-vl-3b-instruct` 这类视觉模型设为 `Chat + Vision`：
 
-    ![在 RAGFlow 中连接 GPUStack](../assets/integrations/integration-ragflow-connect-gpustack.png)
+    ![在 RAGFlow 中连接 TokenFlash](../assets/integrations/integration-ragflow-connect-tokenflash.png)
 
     如果连接失败，RAGFlow 会在表单下方显示原因：
 
-    - `GPUStack rejected this API key.`：请在 `Access Control` > `API Keys` 中检查 API 密钥。
+    - `TokenFlash rejected this API key.`：请在 `Access Control` > `API Keys` 中检查 API 密钥。
     - `Cannot reach this server from RAGFlow.`：请在 RAGFlow 容器内检查 URL 和端口。例如，在 RAGFlow 的 `docker` 目录下运行以下命令，应返回 `"ok"`：
 
         ```bash
-        docker compose exec ragflow-cpu curl http://your-gpustack-url/healthz
+        docker compose exec ragflow-cpu curl http://your-tokenflash-url/healthz
         ```
 
 4. 点击列表底部的 `Add 6 models`（数字随所选模型数量变化）。添加的模型会显示在实例中：
 
     ![在 RAGFlow 中添加模型](../assets/integrations/integration-ragflow-add-model.png)
 
-    之后如果在 GPUStack 中部署了新模型，点击实例上的 `Refresh` 即可发现并添加。
+    之后如果在 TokenFlash 中部署了新模型，点击实例上的 `Refresh` 即可发现并添加。
 
 5. 点击 `Set default models`，为每种类型选择模型。每项选择都会立即保存：
 

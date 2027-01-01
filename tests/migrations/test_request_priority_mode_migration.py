@@ -8,11 +8,11 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
-import gpustack.schemas
+import tokenflash.schemas
 
 # Match by revision id rather than file name so timestamp renames do not break the test.
 _PATH = next(
-    (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
+    (Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions").glob(
         "*f7915ed4d2a6*.py"
     )
 )
@@ -24,7 +24,7 @@ _spec.loader.exec_module(migration)
 @pytest.fixture
 def db(tmp_path):
     """Minimal pre-priority tables; use actual Alembic inspector and operations."""
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'gpustack.db'}")
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'tokenflash.db'}")
     with engine.begin() as connection:
         connection.exec_driver_sql(
             "CREATE TABLE models (id INTEGER PRIMARY KEY, name TEXT)"

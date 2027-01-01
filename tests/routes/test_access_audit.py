@@ -7,12 +7,12 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.tenant import get_tenant_context
-from gpustack.routes.audit_common import utc_time
-from gpustack.schemas.management_audit import ManagementAuditLog
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.deps import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.routes.audit_common import utc_time
+from tokenflash.schemas.management_audit import ManagementAuditLog
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.deps import get_session
 
 
 def _ctx(scope=None, admin=True, role=None, kind=PrincipalType.USER):

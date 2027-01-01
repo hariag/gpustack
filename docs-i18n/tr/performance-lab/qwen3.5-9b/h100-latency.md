@@ -36,7 +36,7 @@ Optimizasyon öncesi ve sonrası benchmark sonuçlarının karşılaştırması:
     4. Nicemleme doğruluğu etkileyebilir; ancak FP8 nicemleme çoğu modelde %1'den az doğruluk kaybı sağlayabilir. Ayrıntılar için [değerlendirme sonuçlarına](https://github.com/Tencent/AngelSlim/blob/main/README_en.md#-benchmark) bakın. Bu nedenle düşük gecikmeli sunum senaryolarında FP8 nicemleme önemle önerilir.
     5. Spekülatif kod çözme, düşük eş zamanlılıktaki isteklerin gecikmesini önemli ölçüde azaltabilir. Ancak hızlanma, benchmark veri dağılımına ve taslak model seçimine bağlıdır. Örneğin burada seçilen taslak model İngilizce verilerle eğitilmiştir; diğer dillerde en iyi performansı vermeyebilir.
 
-Eksik noktalar veya yeni değişiklikleri yansıtacak güncellemeler varsa [bize bildirin](https://github.com/gpustack/gpustack/issues/new/choose).
+Eksik noktalar veya yeni değişiklikleri yansıtacak güncellemeler varsa [bize bildirin](https://github.com/tokenflash/tokenflash/issues/new/choose).
 
 ## Deney kurulumu { #experimental-setup }
 
@@ -55,11 +55,11 @@ NVIDIA H100 80GB HBM3
 
 ### Benchmark yöntemi { #benchmark-method }
 
-Bu projede model sunum iş yükleri için GPUStack'in tek tıklamalı benchmark özelliği kullanılır. Bu belgedeki benchmark testleri bu akışla yürütülmüştür.
+Bu projede model sunum iş yükleri için TokenFlash'in tek tıklamalı benchmark özelliği kullanılır. Bu belgedeki benchmark testleri bu akışla yürütülmüştür.
 
-GPUStack'in benchmark uygulaması [guidellm](https://github.com/vllm-project/guidellm) üzerine, sarmalayıcı [benchmark-runner](https://github.com/gpustack/benchmark-runner) projesi aracılığıyla kurulmuştur.
+TokenFlash'in benchmark uygulaması [guidellm](https://github.com/vllm-project/guidellm) üzerine, sarmalayıcı [benchmark-runner](https://github.com/tokenflash/benchmark-runner) projesi aracılığıyla kurulmuştur.
 
-Aşağıda listelenen benchmark yapılandırmalarında model dağıtımı, benchmark işinin gönderilmesi ve sonuçların toplanması GPUStack tarafından yapılır.
+Aşağıda listelenen benchmark yapılandırmalarında model dağıtımı, benchmark işinin gönderilmesi ve sonuçların toplanması TokenFlash tarafından yapılır.
 
 #### Benchmark profilleri { #benchmark-profiles }
 
@@ -97,7 +97,7 @@ total_requests: 1000
 
 ### Açık kaynak araçlarla değiştirme { #open-source-replacement }
 
-GPUStack kullanmıyorsanız GPUStack benchmark akışını doğrudan `guidellm benchmark` komutlarıyla değiştirebilirsiniz.
+TokenFlash kullanmıyorsanız TokenFlash benchmark akışını doğrudan `guidellm benchmark` komutlarıyla değiştirebilirsiniz.
 
 `dataset_name: ShareGPT` kullanılan profiller için:
 

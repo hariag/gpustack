@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     DistributedServers,
@@ -17,10 +17,10 @@ from gpustack.schemas.models import (
     SourceEnum,
     role_effective_model,
 )
-from gpustack.server.pd.mode_catalog import get_pd_mode, load_pd_modes
-from gpustack.utils.pd_router_membership import membership_update_policy
-from gpustack.validation.pd.roles import validate_roles
-from gpustack.worker.pd_router import (
+from tokenflash.server.pd.mode_catalog import get_pd_mode, load_pd_modes
+from tokenflash.utils.pd_router_membership import membership_update_policy
+from tokenflash.validation.pd.roles import validate_roles
+from tokenflash.worker.pd_router import (
     PeerAddress,
     apply_managed_router,
     is_managed_router,
@@ -273,7 +273,7 @@ def test_router_commands_keep_rendered_catalog_env_defaults(
         'ADVERTISE': '{{worker_ip}}',
         'CHOICE': 'catalog',
     }
-    monkeypatch.setattr('gpustack.server.pd.mode_catalog.get_pd_mode', lambda _: mode)
+    monkeypatch.setattr('tokenflash.server.pd.mode_catalog.get_pd_mode', lambda _: mode)
     model = model_for('vllm-nixl', command)
     model.roles[-1].backend = 'vLLM'
     model.roles[-1].image_name = image
@@ -300,8 +300,8 @@ def test_router_templates_accept_declared_environment_values(
     model = model_for('vllm-nixl', source)
     value = "/etc/router config 'quoted'.json;$(literal)"
     mode = get_pd_mode('vllm-nixl').model_copy(deep=True)
-    monkeypatch.setattr('gpustack.server.pd.mode_catalog.get_pd_mode', lambda _: mode)
-    monkeypatch.setattr('gpustack.validation.pd.roles.get_pd_mode', lambda _: mode)
+    monkeypatch.setattr('tokenflash.server.pd.mode_catalog.get_pd_mode', lambda _: mode)
+    monkeypatch.setattr('tokenflash.validation.pd.roles.get_pd_mode', lambda _: mode)
     if env_source == 'catalog':
         mode.router.env = {'ROUTER_CONFIG': value}
     elif env_source == 'role':
@@ -376,7 +376,7 @@ def test_builtin_router_does_not_inherit_the_deployments_inference_command():
     ],
 )
 def test_pd_runner_image_uses_the_selected_original_backend(role, expected_backend):
-    from gpustack.worker.backends.custom import CustomServer
+    from tokenflash.worker.backends.custom import CustomServer
 
     model = model_for('vllm-nixl', None)
     model.backend = 'vendor-vllm'
@@ -404,9 +404,9 @@ def test_pd_runner_image_uses_the_selected_original_backend(role, expected_backe
 async def test_independent_external_pd_role_uses_allocated_rank_ports(
     monkeypatch, compatible
 ):
-    from gpustack.server import controllers
-    from gpustack.utils.model_ports import model_port_requests
-    from gpustack.worker.pd_injection import PDInjectionError, render_pd_injection
+    from tokenflash.server import controllers
+    from tokenflash.utils.model_ports import model_port_requests
+    from tokenflash.worker.pd_injection import PDInjectionError, render_pd_injection
 
     model = model_for('vllm-mooncake', None)
     model.backend = 'SGLang'
@@ -459,7 +459,7 @@ async def test_independent_external_pd_role_uses_allocated_rank_ports(
     descriptor = json.loads(
         injection.args[injection.args.index('--kv-transfer-config') + 1]
     )
-    assert descriptor['engine_id'] == 'gpustack-1-r0-dp1'
+    assert descriptor['engine_id'] == 'tokenflash-1-r0-dp1'
     assert model.backend == 'SGLang'
     assert model.backend_parameters is None
 
@@ -470,7 +470,7 @@ async def test_independent_external_pd_role_uses_allocated_rank_ports(
 def test_pd_version_writeback_uses_original_model_only_for_inheriting_engines(
     role, backend
 ):
-    from gpustack.worker.backends.custom import CustomServer
+    from tokenflash.worker.backends.custom import CustomServer
 
     model = model_for('vllm-nixl', None)
     model.backend = 'vendor-vllm'
@@ -512,7 +512,7 @@ def test_pd_version_writeback_uses_original_model_only_for_inheriting_engines(
 def test_engine_inherited_peer_templates_are_rejected_before_scheduling(
     command, sparse_update
 ):
-    from gpustack.schemas.models import ModelUpdate
+    from tokenflash.schemas.models import ModelUpdate
 
     model = model_for('vllm-nixl', None)
     model.run_command = command

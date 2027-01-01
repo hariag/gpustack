@@ -1,5 +1,5 @@
-site_name: GPUStack
-site_description: GPUStack, GPU kümelerini yönetmek ve yapay zekâ modellerini verimli biçimde dağıtmak için açık kaynaklı bir platformdur.
+site_name: TokenFlash
+site_description: TokenFlash, GPU kümelerini yönetmek ve yapay zekâ modellerini verimli biçimde dağıtmak için açık kaynaklı bir platformdur.
 theme_translations:
   Switch to light mode: Açık temaya geç
   Switch to dark mode: Koyu temaya geç

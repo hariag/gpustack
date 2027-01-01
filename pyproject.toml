@@ -1,8 +1,8 @@
 [project]
-name = "gpustack"
+name = "tokenflash"
 version = "v0.0.0"
-description = "GPUStack"
-authors = [{name = "GPUStack Authors", email = "contact@gpustack.ai"}]
+description = "TokenFlash inference and compute management platform"
+authors = [{name = "TokenFlash Contributors"}]
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
@@ -69,9 +69,6 @@ dependencies = [
     "kubernetes-asyncio>=33.1.0,<34.0.0",
     "msgpack>=1.1.2",
     "cachetools>=6.0.0",
-    "gpustack-runner==0.1.35.post2",
-    "gpustack-runtime==0.2.14.post2",
-    "gpustack-higress-plugins==0.7.5",
     "websockets==16.0",
     "py-radix>=1.1.0",
     # Usage export, xlsx path only (CSV needs nothing beyond the stdlib).
@@ -96,6 +93,14 @@ dependencies = [
     "loguru>=0.7.0",
     "mineru-vl-utils==1.0.5",
     "pillow>=13.0.0",
+    # Runtime, hardware discovery and image management
+    "argcomplete>=3.6.3",
+    "docker>=7.1.0",
+    "mthreads-ml-py>=2.2.10",
+    "nvidia-ml-py>=13.580.65",
+    "podman==5.6.0",
+    "pyzes>=0.1.5",
+    "tqdm",
 ]
 
 [dependency-groups]
@@ -129,21 +134,24 @@ docs = [
 ]
 
 [project.scripts]
-gpustack = "gpustack.main:main"
+tokenflash = "tokenflash.main:main"
+tokenflash-runner = "tokenflash_runner.__main__:main"
+tokenflash-runtime = "tokenflash_runtime.__main__:main"
 
 [build-system]
 requires = ["hatchling<1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build]
-only-include = ["gpustack"]
+only-include = ["tokenflash", "tokenflash_runner", "tokenflash_runtime", "tokenflash_higress_plugins"]
 artifacts = [
-    "gpustack/ui",
-    "gpustack/third_party"
+    "tokenflash/ui",
+    "tokenflash/third_party",
+    "tokenflash_higress_plugins/plugins"
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
-"skills" = "gpustack/skills"
+"skills" = "tokenflash/skills"
 
 [tool.hatch.build.targets.sdist.force-include]
 "skills" = "skills"

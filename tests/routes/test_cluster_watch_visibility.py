@@ -6,11 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.tenant import TenantContext
-from gpustack.routes.clusters import _cluster_manageable_conditions, get_clusters
-from gpustack.schemas.clusters import Cluster, ClusterListParams
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.bus import Event, EventType
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes.clusters import _cluster_manageable_conditions, get_clusters
+from tokenflash.schemas.clusters import Cluster, ClusterListParams
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.bus import Event, EventType
 
 
 @pytest.mark.asyncio

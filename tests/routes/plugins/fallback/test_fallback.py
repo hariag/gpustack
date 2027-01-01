@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from kubernetes_asyncio.client import ApiException
 
-from gpustack.routes.plugins.fallback.plugin import fallback_plugin
+from tokenflash.routes.plugins.fallback.plugin import fallback_plugin
 
 
 class _Registry:
@@ -30,7 +30,7 @@ class _Cfg:
     gateway_mode = "external"
 
     def get_namespace(self):
-        return "gpustack"
+        return "tokenflash"
 
 
 class _Ctx:
@@ -52,7 +52,7 @@ class _Ctx:
 
 
 def _route(fallback_codes=None):
-    from gpustack.schemas.model_routes import (
+    from tokenflash.schemas.model_routes import (
         ModelRoute,
         ModelRouteTarget,
         TargetStateEnum,
@@ -79,8 +79,8 @@ async def _run(monkeypatch, targets, ctx, lb_enabled=False):
     async def fake_filter(**kwargs):
         filter_calls.append(kwargs)
 
-    import gpustack.routes.plugins.fallback.plugin as plugin_mod
-    import gpustack.routes.plugins.lb.reconciler as lb_rec
+    import tokenflash.routes.plugins.fallback.plugin as plugin_mod
+    import tokenflash.routes.plugins.lb.reconciler as lb_rec
 
     monkeypatch.setattr(plugin_mod, "_fallback_targets", _has_targets(targets))
 
@@ -90,11 +90,11 @@ async def _run(monkeypatch, targets, ctx, lb_enabled=False):
     monkeypatch.setattr(lb_rec, "route_lb_enabled", fake_lb_enabled)
     with (
         patch(
-            "gpustack.gateway.utils.ensure_model_ingress",
+            "tokenflash.gateway.utils.ensure_model_ingress",
             side_effect=fake_ingress,
         ),
         patch(
-            "gpustack.gateway.utils.ensure_fallback_filter",
+            "tokenflash.gateway.utils.ensure_fallback_filter",
             side_effect=fake_filter,
         ),
     ):
@@ -128,9 +128,9 @@ class TestMapperRuleDeclaration:
         ingress_calls, _ = await _run(monkeypatch, [target], ctx)
 
         kwargs = _declarations(ctx)
-        assert kwargs["cr_name"] == "gpustack-model-mapper"
+        assert kwargs["cr_name"] == "tokenflash-model-mapper"
         assert kwargs["owner"] == "mapper"
-        assert kwargs["ingresses"] == ["gpustack/ai-route-route-1.internal"]
+        assert kwargs["ingresses"] == ["tokenflash/ai-route-route-1.internal"]
         # The expected fallback rule itself is delegated to
         # get_expected_match_list; what the plugin owns is the declaration.
         assert kwargs["rules"]  # non-empty when fallback destinations exist
@@ -150,7 +150,7 @@ class TestMapperRuleDeclaration:
         # modelMapping rule is the only rewrite left — the mapper CR
         # must carry it or the upstream sees the route name.
         monkeypatch.setattr(
-            "gpustack.routes.plugins.lb.gateway.lb_module_available",
+            "tokenflash.routes.plugins.lb.gateway.lb_module_available",
             lambda cfg: False,
         )
         route, target = _route()
@@ -165,7 +165,7 @@ class TestMapperRuleDeclaration:
         rules = kwargs["rules"]
         assert len(rules) == 1
         assert rules[0].config == {"modelMapping": {"org1/route": "real-model"}}
-        assert rules[0].ingress == ["gpustack/ai-route-route-1.internal"]
+        assert rules[0].ingress == ["tokenflash/ai-route-route-1.internal"]
         assert rules[0].service == ["svc-a.static"]
 
     @pytest.mark.asyncio
@@ -185,7 +185,7 @@ class TestMapperRuleDeclaration:
         rules = kwargs["rules"]
         assert len(rules) == 1
         assert rules[0].config == {"modelMapping": {"org1/route": "real-model"}}
-        assert rules[0].ingress == ["gpustack/ai-route-route-1.internal"]
+        assert rules[0].ingress == ["tokenflash/ai-route-route-1.internal"]
         assert rules[0].service == ["svc-a.static"]
 
     @pytest.mark.asyncio
@@ -193,7 +193,7 @@ class TestMapperRuleDeclaration:
         # A route whose model already answers to the route name needs no
         # rewrite rule even in degraded mode.
         monkeypatch.setattr(
-            "gpustack.routes.plugins.lb.gateway.lb_module_available",
+            "tokenflash.routes.plugins.lb.gateway.lb_module_available",
             lambda cfg: False,
         )
         route, target = _route()
@@ -221,9 +221,9 @@ class TestMapperRuleDeclaration:
         await fallback_plugin._declare_mapper_rules(ctx, ctx.collector)
 
         kwargs = _declarations(ctx)
-        assert kwargs["cr_name"] == "gpustack-model-mapper"
+        assert kwargs["cr_name"] == "tokenflash-model-mapper"
         assert kwargs["owner"] == "mapper"
-        assert kwargs["ingresses"] == ["gpustack/ai-route-route-1.internal"]
+        assert kwargs["ingresses"] == ["tokenflash/ai-route-route-1.internal"]
         assert kwargs["rules"] == []
 
 
@@ -248,8 +248,8 @@ class TestFallbackIngressAndFilter:
     @pytest.mark.parametrize(
         ("gateway_namespace", "expected_route"),
         [
-            ("higress-system", "gpustack/ai-route-route-1.internal"),
-            ("gpustack", "ai-route-route-1.internal"),
+            ("higress-system", "tokenflash/ai-route-route-1.internal"),
+            ("tokenflash", "ai-route-route-1.internal"),
         ],
     )
     async def test_filter_addresses_the_route_the_gateway_serves(
@@ -269,10 +269,10 @@ class TestFallbackIngressAndFilter:
         ctx.istio_networking_api = api
 
         monkeypatch.setattr(
-            "gpustack.routes.plugins.fallback.plugin._fallback_targets",
+            "tokenflash.routes.plugins.fallback.plugin._fallback_targets",
             _has_targets([target]),
         )
-        with patch("gpustack.gateway.utils.ensure_model_ingress", AsyncMock()) as ing:
+        with patch("tokenflash.gateway.utils.ensure_model_ingress", AsyncMock()) as ing:
             await fallback_plugin._ensure_fallback_path(ctx, lb_enabled=False)
 
         created = api.create_envoyfilter.await_args.kwargs
@@ -293,7 +293,7 @@ class TestFallbackIngressAndFilter:
             "key": "x-higress-fallback-from",
             "value": "ai-route-route-1.internal",
         }
-        assert ing.await_args.kwargs["namespace"] == "gpustack"
+        assert ing.await_args.kwargs["namespace"] == "tokenflash"
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -321,7 +321,7 @@ class TestFallbackIngressAndFilter:
         # is this plugin's redirect filter under the bare route name -- the
         # redirect policy rides the LB reconciler's per-route filter, and a
         # second filter patching the same route would be ambiguous.
-        from gpustack.server.bus import EventType
+        from tokenflash.server.bus import EventType
 
         route, target = _route(fallback_codes=["5xx"])
         ctx = _Ctx(route)
@@ -359,16 +359,16 @@ class TestFallbackIngressAndFilter:
         # is weighted and whose fallback target carries max_running_requests=1
         # renders cleanly under LB, so the fallback plugin must tear down the
         # legacy .fallback ingress, legacy filter, and legacy mapper rules so
-        # redirected traffic cannot bypass gpustack-lb concurrency enforcement.
+        # redirected traffic cannot bypass tokenflash-lb concurrency enforcement.
         from types import SimpleNamespace
 
-        from gpustack.routes.plugins.lb import reconciler as lb_rec
-        from gpustack.schemas.model_routes import (
+        from tokenflash.routes.plugins.lb import reconciler as lb_rec
+        from tokenflash.schemas.model_routes import (
             ModelRoute,
             ModelRouteTarget,
             TargetStateEnum,
         )
-        from gpustack.server.bus import EventType
+        from tokenflash.server.bus import EventType
 
         route = ModelRoute(id=1, name="r", targets=2, ready_targets=2)
         primary = ModelRouteTarget(
@@ -427,11 +427,11 @@ class TestFallbackIngressAndFilter:
         )
         with (
             patch(
-                "gpustack.gateway.utils.ensure_model_ingress",
+                "tokenflash.gateway.utils.ensure_model_ingress",
                 side_effect=fake_ingress,
             ),
             patch(
-                "gpustack.gateway.utils.ensure_fallback_filter",
+                "tokenflash.gateway.utils.ensure_fallback_filter",
                 side_effect=fake_filter,
             ),
         ):
@@ -448,7 +448,7 @@ class TestFallbackIngressAndFilter:
 
     @pytest.mark.asyncio
     async def test_no_fallback_target_tears_down(self, monkeypatch):
-        from gpustack.server.bus import EventType
+        from tokenflash.server.bus import EventType
 
         route, target = _route()  # no fallback codes
         ctx = _Ctx(route)
@@ -464,7 +464,7 @@ class TestFallbackIngressAndFilter:
         # request would have no cluster to go to and loop on
         # cluster_not_found instead of passing the upstream response
         # through.
-        from gpustack.server.bus import EventType
+        from tokenflash.server.bus import EventType
 
         route, target = _route(fallback_codes=["5xx"])
         ctx = _Ctx(route, fallback_destinations=[])
@@ -475,7 +475,7 @@ class TestFallbackIngressAndFilter:
 
     @pytest.mark.asyncio
     async def test_delete_event_tears_down_even_with_targets(self, monkeypatch):
-        from gpustack.server.bus import EventType
+        from tokenflash.server.bus import EventType
 
         route, target = _route(fallback_codes=["5xx"])
         ctx = _Ctx(route, fallback_destinations=[], delete=True)

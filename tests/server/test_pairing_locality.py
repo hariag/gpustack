@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import ModelInstanceStateEnum
-from gpustack.server.controllers import _pairing_remote, pairing_locality
+from tokenflash.schemas.models import ModelInstanceStateEnum
+from tokenflash.server.controllers import _pairing_remote, pairing_locality
 
 
 def _model(roles=("prefill", "decode")):

@@ -6,8 +6,8 @@ from prometheus_client.core import GaugeMetricFamily
 import pytest
 import pytest_asyncio
 
-from gpustack.worker import exporter as exporter_module
-from gpustack.worker import worker as worker_module
+from tokenflash.worker import exporter as exporter_module
+from tokenflash.worker import worker as worker_module
 
 DOC_PATHS = [
     "/docs",

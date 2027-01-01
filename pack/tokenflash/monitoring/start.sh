@@ -7,7 +7,7 @@ src=$(realpath "$here/../../../docker-compose/grafana/grafana_dashboards")
 base="${TF_MONITORING_DIR:-$HOME/tokenflash-monitoring}"
 img="${TF_SERVER_IMAGE:?set TF_SERVER_IMAGE to the released server image}"
 : "${TF_CLUSTER_ID:?set TF_CLUSTER_ID}" "${TF_WORKER_ID:?set TF_WORKER_ID}" "${TF_WORKER_IP:?set TF_WORKER_IP}" "${TF_WORKER_NAME:?set TF_WORKER_NAME}"
-test -s "$src/gpustack-worker.json"
+test -s "$src/tokenflash-worker.json"
 mkdir -p "$base"
 cd "$base"
 mkdir -p conf prometheus-data
@@ -101,12 +101,12 @@ providers:
 EOF
 python3 - "$src" <<'PY'
 import sys, json, pathlib
-for path in pathlib.Path(sys.argv[1]).glob('gpustack-*.json'):
+for path in pathlib.Path(sys.argv[1]).glob('tokenflash-*.json'):
     d = json.loads(path.read_text())
     def rename(row):
         for key in ('title','description','name'):
             if key in row and isinstance(row[key],str):
-                row[key] = row[key].replace('GPUStack','TokenFlash')
+                row[key] = row[key].replace('TokenFlash','TokenFlash')
         for item in row.get('panels',[]):rename(item)
     rename(d)
     pathlib.Path('grafana-config/dashboards',path.name).write_text(json.dumps(d,ensure_ascii=False))

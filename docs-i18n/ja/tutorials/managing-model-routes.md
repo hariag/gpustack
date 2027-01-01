@@ -14,7 +14,7 @@ translation_status: translated
 
 新バージョンが公開された際、モデル名を維持したまま更新したい場合があります。その場合はモデルルートを無効にして新バージョンをデプロイし、既存のルートを編集してトラフィックを切り替えます。
 
-1. 新バージョンに十分な GPU リソースを GPUStack に追加します。
+1. 新バージョンに十分な GPU リソースを TokenFlash に追加します。
 2. デプロイ画面の `Enable Model Route` をオフにして、新バージョンをデプロイします。
 3. `Routes` ページで、旧バージョンを対象とするルートを探します。
 4. そのルートを編集し、対象を新バージョンのモデルデプロイメントに置き換えます。
@@ -28,7 +28,7 @@ translation_status: translated
 2. 必要なプロバイダーを追加し、利用するモデルを選択します。
 3. `Routes` ページで編集するモデルを探します。
 4. モデルを編集し、ルートの対象を追加します。
-5. 同じルートに GPUStack の `Deployments` と `Providers` の両方のモデルを指定できます。
+5. 同じルートに TokenFlash の `Deployments` と `Providers` の両方のモデルを指定できます。
 6. 各対象の重み（デフォルトは 100）がトラフィックの割合を決めます。たとえば対象 A が 100、B が 200 なら、要求の 33% を A、67% を B に振り分けます。
 
 ## モデルルートのフォールバック { #model-route-fallback }
@@ -41,7 +41,7 @@ translation_status: translated
 
 ## モデルルートによる OpenAI 互換推論サービスのプロキシ { #proxy-openai-compatible-inference-service-via-model-route }
 
-稼働中の推論サービス（ollama や lm-studio など）に GPUStack のプロキシ、アクセス制御、トークン使用量の統計を利用するには、カスタムパスの `OpenAI` モデルプロバイダーを作成します。
+稼働中の推論サービス（ollama や lm-studio など）に TokenFlash のプロキシ、アクセス制御、トークン使用量の統計を利用するには、カスタムパスの `OpenAI` モデルプロバイダーを作成します。
 
 1. `Providers` ページで `Add Provider` をクリックします。
 2. 種類に `OpenAI` を選び、`Custom Base URL` に推論サーバーの `http://<ip>:<port>/v1` 形式の URL を設定します。名前、API キー、説明を必要に応じて入力します。
@@ -49,5 +49,5 @@ translation_status: translated
 4. `Save` をクリックします。
 5. プロバイダーの `Operations` 列で `Add Route` をクリックします。
 6. 最初のモデルがルートの初期設定に使われます。必要に応じて変更します。
-7. `Save` をクリックしてルートを適用すると、GPUStack でモデルがプロキシされます。
+7. `Save` をクリックしてルートを適用すると、TokenFlash でモデルがプロキシされます。
 8. `Operations` 列の `Access Setting` で、このルートへのアクセスを許可します。

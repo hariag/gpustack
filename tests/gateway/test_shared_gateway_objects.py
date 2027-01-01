@@ -7,22 +7,22 @@ from kubernetes_asyncio.client import ApiException
 from kubernetes_asyncio import client as k8s_client
 from tenacity import stop_after_attempt, wait_none
 
-from gpustack.gateway import utils
-from gpustack.gateway.client.extensions_higress_io_v1_api import (
+from tokenflash.gateway import utils
+from tokenflash.gateway.client.extensions_higress_io_v1_api import (
     ExtensionsHigressIoV1Api,
 )
-from gpustack.gateway.client.networking_higress_io_v1_api import (
+from tokenflash.gateway.client.networking_higress_io_v1_api import (
     McpBridgeRegistry,
     NetworkingHigressIoV1Api,
 )
-from gpustack.gateway.labels_annotations import managed_labels
-from gpustack.gateway.utils import (
+from tokenflash.gateway.labels_annotations import managed_labels
+from tokenflash.gateway.utils import (
     cleanup_ai_proxy_config,
     ensure_mcp_bridge,
     ensure_wasm_plugin,
     model_ai_proxy_provider_id,
 )
-from gpustack.schemas.config import GatewayModeEnum
+from tokenflash.schemas.config import GatewayModeEnum
 
 
 @pytest.mark.asyncio
@@ -177,7 +177,7 @@ async def test_conflict_releases_bridge_during_backoff_and_reloads_on_retry():
 async def test_concurrent_plugin_writers_keep_every_entry():
     """Two writers of one WasmPlugin must not lose each other's entry."""
     plugin = {
-        "metadata": {"name": "gpustack-ai-proxy", "labels": dict(managed_labels)},
+        "metadata": {"name": "tokenflash-ai-proxy", "labels": dict(managed_labels)},
         "spec": {"defaultConfig": {"providers": []}},
     }
 
@@ -208,7 +208,7 @@ async def test_concurrent_plugin_writers_keep_every_entry():
         *(
             ensure_wasm_plugin(
                 api=api,
-                name="gpustack-ai-proxy",
+                name="tokenflash-ai-proxy",
                 namespace="higress-system",
                 spec_diff=add_provider(f"provider-{index}"),
             )
@@ -224,7 +224,7 @@ async def test_concurrent_plugin_writers_keep_every_entry():
 async def test_two_plugin_writers_do_not_interleave():
     """Two writers of one CR must not replace the body underneath each other."""
     plugin = {
-        "metadata": {"name": "gpustack-ai-proxy", "labels": dict(managed_labels)},
+        "metadata": {"name": "tokenflash-ai-proxy", "labels": dict(managed_labels)},
         "spec": {"defaultConfig": {"providers": []}},
     }
     reading = asyncio.Event()
@@ -253,7 +253,7 @@ async def test_two_plugin_writers_do_not_interleave():
 
         await ensure_wasm_plugin(
             api=api,
-            name="gpustack-ai-proxy",
+            name="tokenflash-ai-proxy",
             namespace="higress-system",
             spec_diff=spec_diff,
         )
@@ -275,7 +275,7 @@ async def test_two_plugin_writers_do_not_interleave():
 async def test_ai_proxy_cleanup_waits_for_a_concurrent_writer(monkeypatch):
     """The leader prune and a per-deployment writer share one CR."""
     plugin = {
-        "metadata": {"name": "gpustack-ai-proxy", "labels": dict(managed_labels)},
+        "metadata": {"name": "tokenflash-ai-proxy", "labels": dict(managed_labels)},
         "spec": {"defaultConfig": {"providers": [{"id": "provider-legacy"}]}},
     }
     reading = asyncio.Event()
@@ -315,7 +315,7 @@ async def test_ai_proxy_cleanup_waits_for_a_concurrent_writer(monkeypatch):
 
         await ensure_wasm_plugin(
             api=api,
-            name="gpustack-ai-proxy",
+            name="tokenflash-ai-proxy",
             namespace="higress-system",
             spec_diff=spec_diff,
         )
@@ -392,7 +392,7 @@ async def test_retry_exhaustion_reports_the_original_error():
 @pytest.mark.asyncio
 async def test_startup_bridge_write_and_model_update_share_one_lock(monkeypatch):
     """On one event loop both writers serialize updates to the default bridge."""
-    from gpustack import gateway
+    from tokenflash import gateway
 
     bridge = {"spec": {"registries": []}}
     reading = asyncio.Event()
@@ -421,7 +421,7 @@ async def test_startup_bridge_write_and_model_update_share_one_lock(monkeypatch)
     cfg.redis_url = None
     cfg.usage_ingest_enabled.return_value = False
     monkeypatch.setattr(
-        gateway, "get_gpustack_higress_registry", lambda cfg: McpBridgeRegistry()
+        gateway, "get_tokenflash_higress_registry", lambda cfg: McpBridgeRegistry()
     )
 
     async with asyncio.timeout(2):

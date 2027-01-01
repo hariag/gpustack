@@ -6,14 +6,14 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.policies.resource_view import ResourceView
-from gpustack.routes import models
-from gpustack.scheduler import evaluator, group_schedule, port_budget, scheduler
-from gpustack.scheduler.group_capacity import GroupCapacity, _RoleProjection
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.model_revisions import PDExecutionConfig
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.routes import models
+from tokenflash.scheduler import evaluator, group_schedule, port_budget, scheduler
+from tokenflash.scheduler.group_capacity import GroupCapacity, _RoleProjection
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.model_revisions import PDExecutionConfig
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     DistributedServers,
@@ -23,11 +23,11 @@ from gpustack.schemas.models import (
     PortBand,
     role_effective_model,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.server.pd.mode_catalog import get_pd_mode
-from gpustack.utils.command import SGLangPDLaunch, find_last_int_parameter
-from gpustack.validation.scheduler import EngineValidation
-from gpustack.worker.pd_execution import project_pd_execution_model
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.server.pd.mode_catalog import get_pd_mode
+from tokenflash.utils.command import SGLangPDLaunch, find_last_int_parameter
+from tokenflash.validation.scheduler import EngineValidation
+from tokenflash.worker.pd_execution import project_pd_execution_model
 from tests.scheduler.test_pd_group_placement import (
     _fleet,
     _members,
@@ -45,7 +45,7 @@ def deployment(monkeypatch):
     model.owner_principal_id = 17
     model.categories = ["llm"]
     model.disaggregation = DisaggregationSpec(mode="sglang-mooncake")
-    model.env = {"GPUSTACK_MODEL_VRAM_CLAIM": str(2 << 30), "WIDTH": "2"}
+    model.env = {"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 << 30), "WIDTH": "2"}
     definition = InferenceBackend(
         backend_name=model.backend,
         is_built_in=True,
@@ -84,13 +84,14 @@ def deployment(monkeypatch):
         AsyncMock(side_effect=lambda fleet: (fleet, [])),
     )
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.base_candidate_selector."
+        "tokenflash.policies.candidate_selectors.base_candidate_selector."
         "get_pretrained_config_with_workers",
         AsyncMock(return_value=SimpleNamespace(num_attention_heads=8)),
     )
-    monkeypatch.setattr("gpustack.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
+    monkeypatch.setattr("tokenflash.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
     monkeypatch.setattr(
-        "gpustack.validation.pd.runtime.cluster_vendors", AsyncMock(return_value=set())
+        "tokenflash.validation.pd.runtime.cluster_vendors",
+        AsyncMock(return_value=set()),
     )
     return model, workers, lookup
 
@@ -252,7 +253,7 @@ async def test_pd_capacity_notes_do_not_count_one_worker_as_the_fleet(
     model, _, _ = deployment
     workers = _fleet("A100x2", 2, cards=1)
     model.distributed_inference_across_workers = True
-    model.env["GPUSTACK_MODEL_VRAM_CLAIM"] = str(claim_gib << 30)
+    model.env["TOKENFLASH_MODEL_VRAM_CLAIM"] = str(claim_gib << 30)
     prefill = model.roles[0]
     prefill.replicas = 2
     prefill.backend_parameters = ["--tp=1", "--pp-size=2"]

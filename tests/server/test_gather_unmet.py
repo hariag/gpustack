@@ -16,18 +16,18 @@ from unittest.mock import patch
 
 import pytest
 
-from gpustack.schemas.clusters import ClusterTopology
-from gpustack.schemas.models import (
+from tokenflash.schemas.clusters import ClusterTopology
+from tokenflash.schemas.models import (
     DegradationReasonEnum,
     GatherSpec,
     GatherStrategyEnum,
     ModelInstanceStateEnum,
 )
-from gpustack.server.controllers import _gather_blocked_scale_out, _gather_unmet
+from tokenflash.server.controllers import _gather_blocked_scale_out, _gather_unmet
 from tests.utils.topology_layers import layer_dict, lid
 
-RACK = "topology.gpustack.ai/rack"
-ZONE = "topology.gpustack.ai/zone"
+RACK = "topology.tokenflash.ai/rack"
+ZONE = "topology.tokenflash.ai/zone"
 
 
 def _worker(id_, labels):
@@ -53,11 +53,11 @@ async def _check(gather, workers, instances, topology=None):
     )
     with (
         patch(
-            "gpustack.schemas.clusters.Cluster.one_by_id",
+            "tokenflash.schemas.clusters.Cluster.one_by_id",
             return_value=cluster,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all_by_field",
+            "tokenflash.schemas.workers.Worker.all_by_field",
             return_value=workers,
         ),
     ):

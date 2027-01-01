@@ -2,15 +2,15 @@
 
 The method folds the former ``cluster_apis_util.spec_instance`` transforms into
 the schema and now returns the *full* worker CR body (``metadata`` + ``spec``),
-with the ``gpustack.ai/instance-id`` label on ``metadata.labels``. These lock:
+with the ``tokenflash.ai/instance-id`` label on ``metadata.labels``. These lock:
 the spec portion stays byte-for-byte the old ``spec_instance`` output, and the
 metadata envelope (name + id label) is added.
 """
 
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolumeSpec,
 )
-from gpustack.schemas.gpu_instances import (
+from tokenflash.schemas.gpu_instances import (
     KUBERES_INSTANCE_ID_LABEL,
     GPUInstance,
     GPUInstancePort,
@@ -138,4 +138,4 @@ def test_convert_to_kuberes_strips_access_params():
 
 
 def test_kuberes_instance_id_label_key():
-    assert KUBERES_INSTANCE_ID_LABEL == "gpustack.ai/instance-id"
+    assert KUBERES_INSTANCE_ID_LABEL == "tokenflash.ai/instance-id"

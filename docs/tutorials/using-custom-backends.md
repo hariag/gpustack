@@ -1,14 +1,14 @@
 # Using Custom Inference Backends
 
-This guide explains how to add custom inference backends in GPUStack, including using verified community configurations and creating your own from scratch.
+This guide explains how to add custom inference backends in TokenFlash, including using verified community configurations and creating your own from scratch.
 
 For parameter descriptions, see the [User Guide](../user-guide/inference-backend-management.md).
 
 ## Backend Types
 
-GPUStack supports three types of inference backends:
+TokenFlash supports three types of inference backends:
 
-- **Built-in**: Pre-configured backends (vLLM, MindIE, VoxBox, SGLang...) maintained by GPUStack, automatically optimized for different hardware.
+- **Built-in**: Pre-configured backends (vLLM, MindIE, VoxBox, SGLang...) maintained by TokenFlash, automatically optimized for different hardware.
 - **Community**: Pre-verified custom backend configurations. These are essentially CustomBackends labeled "community" to simplify manual setup.
 - **Custom**: Backends you configure yourself with custom Docker images and commands.
 
@@ -59,7 +59,7 @@ You can engage in conversations in the Playground.
 
 ### Custom Backends With a Compatible Engine { #custom-backends-with-a-compatible-engine }
 
-Import each YAML example as a separate custom backend. Replace the example image with a compatible image that every participating Worker can pull. The keys in `version_configs` identify image configurations; `default_version` selects one of those keys and does not declare the upstream engine version. When deploying, select the backend by its configured name. To use multiple Workers, enable **Allow Distributed Inference Across Workers**, then use automatic scheduling or manually select GPUs across Workers. GPUStack adds the serving and topology arguments for the selected engine.
+Import each YAML example as a separate custom backend. Replace the example image with a compatible image that every participating Worker can pull. The keys in `version_configs` identify image configurations; `default_version` selects one of those keys and does not declare the upstream engine version. When deploying, select the backend by its configured name. To use multiple Workers, enable **Allow Distributed Inference Across Workers**, then use automatic scheduling or manually select GPUs across Workers. TokenFlash adds the serving and topology arguments for the selected engine.
 
 See the [compatible engine requirements](../user-guide/inference-backend-management.md#compatible-engine).
 
@@ -93,7 +93,7 @@ version_configs:
     run_command: '--model-path "{{model_path}}"'
 ```
 
-Use an image that supports SGLang's native multi-node startup arguments, including `--nnodes`, `--node-rank`, and `--dist-init-addr`. For managed routing, include `sglang-router` 0.3.2 in the image. GPUStack verifies the `sglang-router` version when dependency metadata is available and attempts startup when metadata is unavailable.
+Use an image that supports SGLang's native multi-node startup arguments, including `--nnodes`, `--node-rank`, and `--dist-init-addr`. For managed routing, include `sglang-router` 0.3.2 in the image. TokenFlash verifies the `sglang-router` version when dependency metadata is available and attempts startup when metadata is unavailable.
 
 ## Advanced Configuration
 
@@ -120,7 +120,7 @@ In this example:
 - Version `v1` overrides `LOG_LEVEL` to `debug`
 - Both variables are referenced in the command using `{{VAR_NAME}}` syntax
 
-In GPUStack v2.4.0 and later, environment values can also contain deployment
+In TokenFlash v2.4.0 and later, environment values can also contain deployment
 placeholders. For example, set `TP_SIZE` to `{{gpu_count}}` in the deployment
 environment and use `--tp-size {{TP_SIZE}}` in `run_command`. On a worker assigned
 two GPUs, the command receives `--tp-size 2`. Environment values cannot reference

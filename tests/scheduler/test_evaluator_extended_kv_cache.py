@@ -11,12 +11,16 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.scheduler.evaluator import (
+from tokenflash.scheduler.evaluator import (
     evaluate_environment,
     evaluate_local_extended_kv_cache,
 )
-from gpustack.schemas.model_evaluations import ModelSpec
-from gpustack.schemas.models import BackendEnum, ExtendedKVCacheConfig, KVCacheModeEnum
+from tokenflash.schemas.model_evaluations import ModelSpec
+from tokenflash.schemas.models import (
+    BackendEnum,
+    ExtendedKVCacheConfig,
+    KVCacheModeEnum,
+)
 
 
 def _worker(*gpus, name="worker-1", labels=None):
@@ -70,10 +74,10 @@ def _local():
 async def test_local_cache_skips_310p_before_scoring_or_group_capacity(
     config, monkeypatch, mode, grouped
 ):
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.scheduler.group_capacity import GroupCapacity
-    from gpustack.scheduler.scheduler import find_candidate
-    from gpustack.schemas.models import DisaggregationSpec, RoleSpec
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.scheduler.group_capacity import GroupCapacity
+    from tokenflash.scheduler.scheduler import find_candidate
+    from tokenflash.schemas.models import DisaggregationSpec, RoleSpec
     from tests.fixtures.workers.fixtures import (
         linux_ascend_1_910b_64gx8,
         linux_ascend_2_910b_64gx8,
@@ -94,10 +98,10 @@ async def test_local_cache_skips_310p_before_scoring_or_group_capacity(
         backend_version="0.23.0",
         cluster_id=first.cluster_id,
         scheduler_validation=mode,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(2 * 1024**3)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 * 1024**3)},
         extended_kv_cache=None if grouped else _local(),
     )
-    monkeypatch.setattr("gpustack.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
+    monkeypatch.setattr("tokenflash.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
     metadata = types.SimpleNamespace(
         architectures=["LlamaForCausalLM"],
         num_hidden_layers=2,
@@ -109,7 +113,7 @@ async def test_local_cache_skips_310p_before_scoring_or_group_capacity(
         torch_dtype="bfloat16",
     )
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         AsyncMock(return_value=metadata),
     )
     view = ResourceView([])
@@ -160,12 +164,12 @@ async def test_local_cache_skips_310p_before_scoring_or_group_capacity(
 async def test_local_cache_narrows_mixed_worker_using_auto_runner_snapshot(
     monkeypatch, mode, command, params, expected, reads
 ):
-    from gpustack.policies.base import WorkerFilterChain
-    from gpustack.policies.worker_filters.backend_framework_filter import (
+    from tokenflash.policies.base import WorkerFilterChain
+    from tokenflash.policies.worker_filters.backend_framework_filter import (
         BackendFrameworkFilter,
     )
-    from gpustack.scheduler import evaluator, scheduler
-    from gpustack.schemas.runner_source import RunnerOverrideEntry
+    from tokenflash.scheduler import evaluator, scheduler
+    from tokenflash.schemas.runner_source import RunnerOverrideEntry
     from tests.fixtures.workers.fixtures import linux_nvidia_4_4080_16gx4
     from tests.utils.mock import mock_async_session
     from tests.utils.model import new_model
@@ -186,7 +190,7 @@ async def test_local_cache_narrows_mixed_worker_using_auto_runner_snapshot(
         extended_kv_cache=_local(),
     )
     monkeypatch.setattr(
-        "gpustack.policies.worker_filters.backend_framework_filter.async_session",
+        "tokenflash.policies.worker_filters.backend_framework_filter.async_session",
         mock_async_session,
     )
     monkeypatch.setattr(
@@ -252,7 +256,7 @@ def test_ascend_backend_version_below_floor_is_reported():
 
 
 def test_warn_allows_ascend_version_floor_but_requires_prefix_caching():
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.validation.scheduler import EngineValidation
 
     model = _model(_local(), "0.20.2-custom")
     workers = [_worker(("ascend", "Ascend910B3"))]
@@ -464,7 +468,7 @@ def test_cache_not_locally_enabled_reports_nothing(extended_kv_cache):
 )
 @pytest.mark.parametrize("version", ["0.20.2", "0.20.2-custom", None])
 def test_pd_explicit_engine_range_is_advisory_for_local_cache(mode, gpu, version):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     model = _model(_local(), version)
     model.disaggregation = DisaggregationSpec(mode=mode)
@@ -472,7 +476,7 @@ def test_pd_explicit_engine_range_is_advisory_for_local_cache(mode, gpu, version
 
 
 def test_pd_advisory_engine_range_keeps_accelerator_incompatibility():
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     model = _model(_local(), "0.20.2")
     model.disaggregation = DisaggregationSpec(mode="vllm-ascend-mooncake")
@@ -485,7 +489,7 @@ def test_pd_advisory_engine_range_keeps_accelerator_incompatibility():
 
 @pytest.mark.parametrize("version", ["0.32.0", "0.33.0", "0.34.0", "nightly-custom"])
 def test_ascend_pd_allows_pipeline_parallelism(version):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     model = _model(_local(), version, backend_parameters=["--pp=3"])
     model.disaggregation = DisaggregationSpec(mode="vllm-ascend-mooncake")
@@ -501,8 +505,8 @@ def test_auto_runner_resolution_falls_back_when_runtime_version_is_missing(
     """When a worker does not report runtime_version, Auto still resolves the
     available runner the same way InferenceServer._resolve_image does."""
     from types import SimpleNamespace
-    import gpustack.schemas.runner_source as runner_source
-    from gpustack.utils.vllm_kv_cache import resolve_auto_vllm_version
+    import tokenflash.schemas.runner_source as runner_source
+    from tokenflash.utils.vllm_kv_cache import resolve_auto_vllm_version
 
     single_runner = SimpleNamespace(
         versions=[
@@ -535,8 +539,8 @@ async def test_blank_backend_version_loads_runner_overrides_as_auto(monkeypatch)
     """An empty-string backend_version is equivalent to Auto (None) and must
     load RunnerOverrideEntry rows during evaluation."""
     from unittest.mock import AsyncMock, MagicMock
-    from gpustack.scheduler.evaluator import _load_vllm_local_cache_runner_overrides
-    from gpustack.schemas.runner_source import RunnerOverrideEntry
+    from tokenflash.scheduler.evaluator import _load_vllm_local_cache_runner_overrides
+    from tokenflash.schemas.runner_source import RunnerOverrideEntry
 
     sentinel = [object()]
     fetch = AsyncMock(return_value=sentinel)

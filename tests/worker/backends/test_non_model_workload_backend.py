@@ -4,13 +4,13 @@ from unittest.mock import MagicMock
 import docker
 import pytest
 
-from gpustack_runtime import envs as runtime_envs
-from gpustack_runtime.deployer.docker import DockerDeployer, DockerWorkloadPlan
-from gpustack_runtime.deployer import kubernetes as kubernetes_runtime
+from tokenflash_runtime import envs as runtime_envs
+from tokenflash_runtime.deployer.docker import DockerDeployer, DockerWorkloadPlan
+from tokenflash_runtime.deployer import kubernetes as kubernetes_runtime
 
-from gpustack.policies.base import ModelInstanceScheduleCandidate
-from gpustack.scheduler.scheduler import _snapshot_container_resources
-from gpustack.schemas.models import (
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.scheduler.scheduler import _snapshot_container_resources
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     DistributedServers,
     GPUTypeSelector,
@@ -21,7 +21,7 @@ from gpustack.schemas.models import (
     ROUTER_DEFAULT_CPU,
     ROUTER_DEFAULT_MEMORY,
 )
-from gpustack.worker.backends import custom
+from tokenflash.worker.backends import custom
 from tests.utils.model import new_model_instance
 
 GIB = 1024**3
@@ -37,7 +37,7 @@ def frontend(config, monkeypatch):
         backend="Custom",
         image_name="test:frontend",
         run_command="python -m frontend",
-        env={"GPUSTACK_NON_MODEL_WORKLOAD": "true"},
+        env={"TOKENFLASH_NON_MODEL_WORKLOAD": "true"},
     )
     backend._model_instance = new_model_instance(1, "frontend", 1, worker_id=1)
     backend._model_instance.backend = "Custom"
@@ -53,11 +53,11 @@ def frontend(config, monkeypatch):
     backend._get_configured_ports = lambda: []
     backend._host_ipc_enabled = lambda: False
     monkeypatch.setattr(
-        "gpustack.utils.runtime.DockerDeployer.is_supported", lambda *_: False
+        "tokenflash.utils.runtime.DockerDeployer.is_supported", lambda *_: False
     )
     monkeypatch.setattr(DockerDeployer, "_get_client", lambda *_: None)
     monkeypatch.setattr(
-        runtime_envs, "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", False
+        runtime_envs, "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", False
     )
     return backend
 
@@ -90,9 +90,9 @@ def test_get_model_reads_non_model_resources(frontend, expected_resources):
 def expected_resources(frontend, request):
     for resource, value in request.param.items():
         key = (
-            "GPUSTACK_MODEL_CPU_CLAIM"
+            "TOKENFLASH_MODEL_CPU_CLAIM"
             if resource == "cpu"
-            else "GPUSTACK_MODEL_RAM_CLAIM"
+            else "TOKENFLASH_MODEL_RAM_CLAIM"
         )
         frontend._model.env[key] = str(value)
     expected = {"memory": 2 * GIB, **request.param}
@@ -176,12 +176,14 @@ def test_docker_conversion_preserves_cpu_resources_and_gpu_visibility(
     monkeypatch, frontend, mirrored, device_env, expected_resources
 ):
     monkeypatch.setattr(
-        "gpustack.utils.runtime.DockerDeployer.is_supported", lambda *_: True
+        "tokenflash.utils.runtime.DockerDeployer.is_supported", lambda *_: True
     )
     monkeypatch.setattr(
-        runtime_envs, "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", mirrored
+        runtime_envs, "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", mirrored
     )
-    monkeypatch.setattr(runtime_envs, "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME", "worker")
+    monkeypatch.setattr(
+        runtime_envs, "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME", "worker"
+    )
     workload = capture_workload(monkeypatch, frontend, env=device_env)
     assert isinstance(workload, DockerWorkloadPlan)
     assert workload.containers[0].resources == expected_resources
@@ -292,9 +294,9 @@ def test_model_placement_keeps_custom_resources_after_flag_change(
 
     frontend._model.backend = "Custom"
     frontend._model.env = {
-        "GPUSTACK_NON_MODEL_WORKLOAD": enabled,
-        "GPUSTACK_MODEL_CPU_CLAIM": "invalid",
-        "GPUSTACK_MODEL_RAM_CLAIM": "invalid",
+        "TOKENFLASH_NON_MODEL_WORKLOAD": enabled,
+        "TOKENFLASH_MODEL_CPU_CLAIM": "invalid",
+        "TOKENFLASH_MODEL_RAM_CLAIM": "invalid",
     }
     frontend._model.gpu_type_selector = (
         GPUTypeSelector(type="desired-slice", accelerator_sliced_memory_percentage=80)
@@ -306,7 +308,7 @@ def test_model_placement_keeps_custom_resources_after_flag_change(
     )
     frontend._clientset = MagicMock()
     frontend._clientset.models.get.return_value = frontend._model
-    key = runtime_envs.GPUSTACK_RUNTIME_DETECT_BACKEND_MAP_RESOURCE_KEY["cuda"]
+    key = runtime_envs.TOKENFLASH_RUNTIME_DETECT_BACKEND_MAP_RESOURCE_KEY["cuda"]
     for _ in range(2):
         frontend._model_instance.computed_resource_claim = (
             ComputedResourceClaim.model_validate_json(stored_claim)
@@ -330,17 +332,17 @@ def test_model_placement_keeps_custom_resources_after_flag_change(
     [
         None,
         {},
-        {"GPUSTACK_NON_MODEL_WORKLOAD": "false"},
-        {"GPUSTACK_NON_MODEL_WORKLOAD": "true"},
+        {"TOKENFLASH_NON_MODEL_WORKLOAD": "false"},
+        {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"},
         {
-            "GPUSTACK_NON_MODEL_WORKLOAD": "true",
-            "GPUSTACK_MODEL_CPU_CLAIM": "9",
-            "GPUSTACK_MODEL_RAM_CLAIM": str(16 * GIB),
+            "TOKENFLASH_NON_MODEL_WORKLOAD": "true",
+            "TOKENFLASH_MODEL_CPU_CLAIM": "9",
+            "TOKENFLASH_MODEL_RAM_CLAIM": str(16 * GIB),
         },
         {
-            "GPUSTACK_NON_MODEL_WORKLOAD": "true",
-            "GPUSTACK_MODEL_CPU_CLAIM": "invalid",
-            "GPUSTACK_MODEL_RAM_CLAIM": "invalid",
+            "TOKENFLASH_NON_MODEL_WORKLOAD": "true",
+            "TOKENFLASH_MODEL_CPU_CLAIM": "invalid",
+            "TOKENFLASH_MODEL_RAM_CLAIM": "invalid",
         },
     ],
 )
@@ -395,7 +397,7 @@ def test_legacy_gpu_allocation_takes_priority_over_current_flag(
 
     plan = capture_workload(monkeypatch, frontend)
 
-    key = runtime_envs.GPUSTACK_RUNTIME_DETECT_BACKEND_MAP_RESOURCE_KEY["cuda"]
+    key = runtime_envs.TOKENFLASH_RUNTIME_DETECT_BACKEND_MAP_RESOURCE_KEY["cuda"]
     assert plan.containers[0].resources == {key: "1"}
     assert instance.model_dump_json() == stored_instance
 
@@ -406,9 +408,9 @@ def test_legacy_cpu_placement_keeps_existing_flag_behavior(
     frontend, enabled, with_claim
 ):
     frontend._model.env = {
-        "GPUSTACK_NON_MODEL_WORKLOAD": str(enabled).lower(),
-        "GPUSTACK_MODEL_CPU_CLAIM": "1.5",
-        "GPUSTACK_MODEL_RAM_CLAIM": str(4 * GIB),
+        "TOKENFLASH_NON_MODEL_WORKLOAD": str(enabled).lower(),
+        "TOKENFLASH_MODEL_CPU_CLAIM": "1.5",
+        "TOKENFLASH_MODEL_RAM_CLAIM": str(4 * GIB),
     }
     frontend._model_instance.computed_resource_claim = (
         ComputedResourceClaim(ram=2 * GIB, vram={}) if with_claim else None
@@ -505,9 +507,9 @@ def test_gpu_type_placement_keeps_resources_and_instance_type_after_selector_edi
         )
     )
     frontend._model.env = {
-        "GPUSTACK_NON_MODEL_WORKLOAD": enabled,
-        "GPUSTACK_MODEL_CPU_CLAIM": "invalid",
-        "GPUSTACK_MODEL_RAM_CLAIM": "invalid",
+        "TOKENFLASH_NON_MODEL_WORKLOAD": enabled,
+        "TOKENFLASH_MODEL_CPU_CLAIM": "invalid",
+        "TOKENFLASH_MODEL_RAM_CLAIM": "invalid",
     }
     frontend._clientset = MagicMock()
     frontend._clientset.models.get.return_value = frontend._model

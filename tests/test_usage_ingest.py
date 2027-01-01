@@ -7,10 +7,10 @@ from unittest.mock import AsyncMock
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.auth import GATEWAY_AUTH_TOKEN_HEADER
-from gpustack.routes import gateway_metrics
-from gpustack.server import metrics_collector
-from gpustack.usage_ingest import FailedRequestAccessFilter, create_usage_ingest_app
+from tokenflash.api.auth import GATEWAY_AUTH_TOKEN_HEADER
+from tokenflash.routes import gateway_metrics
+from tokenflash.server import metrics_collector
+from tokenflash.usage_ingest import FailedRequestAccessFilter, create_usage_ingest_app
 
 _REPORT = {"model": "qwen3-4b", "input_token": 10, "output_token": 5}
 
@@ -19,8 +19,8 @@ _REPORT = {"model": "qwen3-4b", "input_token": 10, "output_token": 5}
 def ingest(config, monkeypatch):
     connect_db = AsyncMock()
     flush = AsyncMock()
-    monkeypatch.setattr("gpustack.usage_ingest.connect_db", connect_db)
-    monkeypatch.setattr("gpustack.usage_ingest.flush_gateway_metrics", flush)
+    monkeypatch.setattr("tokenflash.usage_ingest.connect_db", connect_db)
+    monkeypatch.setattr("tokenflash.usage_ingest.flush_gateway_metrics", flush)
     app = create_usage_ingest_app(config)
 
     @asynccontextmanager
@@ -62,8 +62,8 @@ async def test_shutdown_lets_an_in_flight_flush_finish(config, monkeypatch):
     """The periodic flush drains the buffers before it writes; stopping the
     loop must wait for that write rather than cancel it, or the drained batch
     is lost before the final flush runs."""
-    monkeypatch.setattr("gpustack.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
-    monkeypatch.setattr("gpustack.usage_ingest.connect_db", AsyncMock())
+    monkeypatch.setattr("tokenflash.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
+    monkeypatch.setattr("tokenflash.usage_ingest.connect_db", AsyncMock())
     writing = asyncio.Event()
     release = asyncio.Event()
     calls = []
@@ -74,7 +74,7 @@ async def test_shutdown_lets_an_in_flight_flush_finish(config, monkeypatch):
         await release.wait()
         calls.append("done")
 
-    monkeypatch.setattr("gpustack.usage_ingest.flush_gateway_metrics", slow_flush)
+    monkeypatch.setattr("tokenflash.usage_ingest.flush_gateway_metrics", slow_flush)
     app = create_usage_ingest_app(config)
 
     async with app.router.lifespan_context(app):
@@ -89,13 +89,13 @@ async def test_shutdown_lets_an_in_flight_flush_finish(config, monkeypatch):
 async def test_shutdown_reports_reports_it_could_not_write(config, monkeypatch, caplog):
     """A shutdown flush that fails cannot retry; the count of what was not
     written is the only trace of it, so it has to be in the log."""
-    monkeypatch.setattr("gpustack.usage_ingest.connect_db", AsyncMock())
-    monkeypatch.setattr("gpustack.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
+    monkeypatch.setattr("tokenflash.usage_ingest.connect_db", AsyncMock())
+    monkeypatch.setattr("tokenflash.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
 
     async def failing_flush():
         raise RuntimeError("database gone")
 
-    monkeypatch.setattr("gpustack.usage_ingest.flush_gateway_metrics", failing_flush)
+    monkeypatch.setattr("tokenflash.usage_ingest.flush_gateway_metrics", failing_flush)
     app = create_usage_ingest_app(config)
     # The buffers are process-wide; other tests may have left reports in them.
     async with metrics_collector.gateway_buffers_lock:
@@ -104,7 +104,7 @@ async def test_shutdown_reports_reports_it_could_not_write(config, monkeypatch, 
             metrics_collector.ModelUsageMetrics(model="qwen3-4b")
         )
     try:
-        with caplog.at_level("ERROR", logger="gpustack.usage_ingest"):
+        with caplog.at_level("ERROR", logger="tokenflash.usage_ingest"):
             async with app.router.lifespan_context(app):
                 pass
     finally:
@@ -120,9 +120,9 @@ async def test_shutdown_does_not_wait_forever_for_a_wedged_flush(
 ):
     """A flush stuck on a dead peer must not stall s6's stop sequence until
     the supervisor kills the process; shutdown gives up after a bound."""
-    monkeypatch.setattr("gpustack.usage_ingest.connect_db", AsyncMock())
-    monkeypatch.setattr("gpustack.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
-    monkeypatch.setattr("gpustack.usage_ingest._SHUTDOWN_BUDGET_SECONDS", 0.2)
+    monkeypatch.setattr("tokenflash.usage_ingest.connect_db", AsyncMock())
+    monkeypatch.setattr("tokenflash.usage_ingest.FLUSH_INTERVAL_SECONDS", 0.01)
+    monkeypatch.setattr("tokenflash.usage_ingest._SHUTDOWN_BUDGET_SECONDS", 0.2)
     writing = asyncio.Event()
     calls = []
 
@@ -132,10 +132,10 @@ async def test_shutdown_does_not_wait_forever_for_a_wedged_flush(
         writing.set()
         await asyncio.Event().wait()
 
-    monkeypatch.setattr("gpustack.usage_ingest.flush_gateway_metrics", wedged_flush)
+    monkeypatch.setattr("tokenflash.usage_ingest.flush_gateway_metrics", wedged_flush)
     app = create_usage_ingest_app(config)
 
-    with caplog.at_level("ERROR", logger="gpustack.usage_ingest"):
+    with caplog.at_level("ERROR", logger="tokenflash.usage_ingest"):
         async with app.router.lifespan_context(app):
             await writing.wait()
 
@@ -149,7 +149,7 @@ async def test_shutdown_does_not_wait_forever_for_a_wedged_flush(
 async def test_serve_exits_nonzero_when_the_server_never_started(config, monkeypatch):
     """uvicorn only logs a failed lifespan and returns; a zero exit would tell
     s6 not to restart while the gateway keeps routing reports here."""
-    import gpustack.usage_ingest as usage_ingest
+    import tokenflash.usage_ingest as usage_ingest
 
     class _Server:
         started = False
@@ -171,7 +171,7 @@ async def test_serve_exits_nonzero_when_the_server_never_started(config, monkeyp
 async def test_serve_configures_graceful_shutdown_timeout(config, monkeypatch):
     """Uvicorn request draining must be bounded so request draining plus
     lifespan flush draining stay within usage-ingest's s6 timeout-kill."""
-    import gpustack.usage_ingest as usage_ingest
+    import tokenflash.usage_ingest as usage_ingest
 
     captured = {}
 
@@ -225,7 +225,7 @@ async def test_a_received_report_is_logged_at_debug_only(ingest, monkeypatch, ca
     token = ingest.app.state.server_config.get_derived_gateway_metrics_token()
 
     async with ingest.client() as client:
-        with caplog.at_level(logging.INFO, logger="gpustack.routes.gateway_metrics"):
+        with caplog.at_level(logging.INFO, logger="tokenflash.routes.gateway_metrics"):
             await client.post(
                 "/v2/usage/gateway-metrics",
                 json=[_REPORT],
@@ -233,7 +233,7 @@ async def test_a_received_report_is_logged_at_debug_only(ingest, monkeypatch, ca
             )
         assert "usage ingest received report" not in caplog.text
 
-        with caplog.at_level(logging.DEBUG, logger="gpustack.routes.gateway_metrics"):
+        with caplog.at_level(logging.DEBUG, logger="tokenflash.routes.gateway_metrics"):
             await client.post(
                 "/v2/usage/gateway-metrics",
                 json=[_REPORT],

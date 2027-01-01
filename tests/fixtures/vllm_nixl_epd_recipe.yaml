@@ -18,7 +18,7 @@ mode_spec:
     inject_to: connector_extra_config
     settable: true
     engine_default: 30
-    gpustack_default: 60
+    tokenflash_default: 60
     expired_metric: vllm:nixl_num_kv_expired_reqs
   roles:
     encoder:
@@ -56,7 +56,7 @@ mode_spec:
         UCX_NET_DEVICES: "{{net_device}}"
   router:
     protocol: two_hop
-    image: gpustack/mirrored-vllm-router:v0.1.17
+    image: tokenflash/mirrored-vllm-router:v0.1.17
     entrypoint: [/usr/local/bin/vllm-router]
     connection_args: [--vllm-pd-disaggregation, --kv-connector, nixl, --host, "{{worker_ip}}", --port, "{{port}}", --prometheus-host, "{{worker_ip}}", --prometheus-port, "{{ports.prometheus}}"]
     membership_update: restart

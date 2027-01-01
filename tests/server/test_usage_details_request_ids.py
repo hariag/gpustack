@@ -19,15 +19,15 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.model_provider import ModelProvider
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.schemas.model_usage import ModelUsage
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.server.metrics_collector import ModelUsageMetrics, store_usage_metrics
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.model_provider import ModelProvider
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.schemas.model_usage import ModelUsage
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.server.metrics_collector import ModelUsageMetrics, store_usage_metrics
 
 NOW = datetime(2026, 9, 11, 12, 0, 0)
 # 1757548800000 ms = 2026-09-11 UTC.
@@ -78,7 +78,9 @@ async def session(monkeypatch):
         async def _session(bind=None):
             yield s
 
-        monkeypatch.setattr("gpustack.server.metrics_collector.async_session", _session)
+        monkeypatch.setattr(
+            "tokenflash.server.metrics_collector.async_session", _session
+        )
         yield s
     await engine.dispose()
 
@@ -264,8 +266,8 @@ async def test_bulk_insert_persists_chunked_rows_with_mixed_optional_fields(
     """Core table bulk inserts must emit one batched INSERT per chunk even
     when rows carry staggered NULLs across optional fields."""
     from sqlalchemy import event
-    from gpustack.schemas.model_usage import OperationEnum
-    import gpustack.server.metrics_collector as mc
+    from tokenflash.schemas.model_usage import OperationEnum
+    import tokenflash.server.metrics_collector as mc
 
     monkeypatch.setattr(mc, "_DETAIL_INSERT_BATCH_SIZE", batch_size)
     metrics = [
@@ -330,8 +332,8 @@ async def test_bulk_insert_covers_all_detail_columns_and_snapshot_keys(
     """Every non-PK column on ``ModelUsageDetails`` must be populated in the
     Core bulk insert payload, and ``_build_metric_snapshot`` must never emit
     keys outside the table schema."""
-    from gpustack.schemas.model_usage import OperationEnum
-    import gpustack.server.metrics_collector as mc
+    from tokenflash.schemas.model_usage import OperationEnum
+    import tokenflash.server.metrics_collector as mc
 
     table_columns = {c.name for c in ModelUsageDetails.__table__.columns}
     captured_snapshots = []
@@ -395,7 +397,7 @@ async def test_rollup_write_lock_is_taken_only_when_rollups_are_written(
 ):
     """Details are append-only, so a details-only flush needs no cross-process
     lock; both lock paths run for exactly the transactions that upsert rollups."""
-    import gpustack.server.metrics_collector as mc
+    import tokenflash.server.metrics_collector as mc
 
     mysql_acquire = AsyncMock(return_value=None)
     session_acquire = AsyncMock()
@@ -417,7 +419,7 @@ async def test_a_report_that_is_not_stored_is_logged_at_info(session, caplog):
     """A report that fails validation leaves no row behind, and the line keyed
     on its request id is the only trace of it -- so it cannot wait for DEBUG,
     which is off in a running deployment."""
-    with caplog.at_level(logging.INFO, logger="gpustack.server.metrics_collector"):
+    with caplog.at_level(logging.INFO, logger="tokenflash.server.metrics_collector"):
         await store_usage_metrics([], [_metric(model_id=999, request_id="lost-1")])
 
     assert await _details(session) == []
@@ -428,7 +430,7 @@ async def test_a_report_that_is_not_stored_is_logged_at_info(session, caplog):
 async def test_a_clean_flush_logs_nothing_at_info(session, caplog):
     """A flush runs on a fixed interval for the life of the process, so the
     tally of a flush that stored everything is DEBUG."""
-    with caplog.at_level(logging.INFO, logger="gpustack.server.metrics_collector"):
+    with caplog.at_level(logging.INFO, logger="tokenflash.server.metrics_collector"):
         await store_usage_metrics([], [_metric()])
 
     assert "usage ingest" not in caplog.text

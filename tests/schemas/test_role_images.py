@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.schemas import role_images, router_source
-from gpustack.schemas.role_images import RoleImageCatalog
-from gpustack.schemas.router_source import (
+from tokenflash.schemas import role_images, router_source
+from tokenflash.schemas.role_images import RoleImageCatalog
+from tokenflash.schemas.router_source import (
     RouterOverrideEntry,
     _decode_router_rows,
     _parse_router_json,
@@ -16,7 +16,7 @@ from gpustack.schemas.router_source import (
     role_images_from_router_json,
     router_entries_from_sources,
 )
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
 
 
 def motor_image(chip='a2', *, platform='linux/arm64', digest='a', priority=0):
@@ -77,7 +77,7 @@ def router_row(**overrides):
         'service': 'vllm-router',
         'service_version': '0.1.17',
         'platform': 'linux/amd64',
-        'docker_image': 'gpustack/mirrored-vllm-router:v0.1.17',
+        'docker_image': 'tokenflash/mirrored-vllm-router:v0.1.17',
         'image_manifest_digest': 'sha256:' + 'a' * 64,
         **overrides,
     }
@@ -97,7 +97,7 @@ def router_row(**overrides):
                 service='sgl-router',
                 service_version='0.1.0',
                 platform='linux/arm64',
-                docker_image='gpustack/mirrored-sgl-router:v0.1.0',
+                docker_image='tokenflash/mirrored-sgl-router:v0.1.0',
             ),
             'sgl-router',
             '/usr/local/bin/sgl-router',
@@ -172,7 +172,7 @@ def test_bad_official_router_shorthand_rejects_strict_and_skips_lenient(override
         service='sgl-router',
         service_version='0.1.0',
         platform='linux/arm64',
-        docker_image='gpustack/mirrored-sgl-router:v0.1.0',
+        docker_image='tokenflash/mirrored-sgl-router:v0.1.0',
     )
     lenient = normalize_router_json(json.dumps([good, router_row(**overrides)]))
     assert [row['service'] for row in json.loads(lenient)] == ['sgl-router']
@@ -181,8 +181,8 @@ def test_bad_official_router_shorthand_rejects_strict_and_skips_lenient(override
 @pytest.mark.parametrize(
     'image',
     [
-        'mirror.corp/gpustack/mirrored-vllm-router:v0.1.17',
-        'localhost:5000/gpustack/mirrored-vllm-router:v0.1.17',
+        'mirror.corp/tokenflash/mirrored-vllm-router:v0.1.17',
+        'localhost:5000/tokenflash/mirrored-vllm-router:v0.1.17',
         'mirror.corp/vllm/vllm-router:v0.1.17',
         'localhost:5000/vllm/vllm-router:v0.1.17',
     ],
@@ -444,7 +444,7 @@ async def test_remote_role_catalog_four_tier_fallback(monkeypatch):
     assert deprecated == catalog({**motor_image('a3'), 'deprecated': True})
     assert deprecated.programs('MindIE-Motor') == []
 
-    # Tier 4: no remote and no embedded (e.g. older gpustack_runner wheel) ->
+    # Tier 4: no remote and no embedded (e.g. older tokenflash_runner wheel) ->
     # empty catalog so callers fall back to pd-modes.yaml defaults.
     read.return_value = []
     monkeypatch.setattr(role_images, 'embedded_role_images', lambda: None)
@@ -453,7 +453,7 @@ async def test_remote_role_catalog_four_tier_fallback(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_directory_cannot_remove_explicit_live_role_version(monkeypatch):
-    from gpustack.schemas.models import Model
+    from tokenflash.schemas.models import Model
 
     current = catalog(motor_image())
     next_catalog = catalog()
@@ -478,7 +478,7 @@ async def test_directory_cannot_remove_explicit_live_role_version(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_refresh_keeps_pinned_router_platform_and_updates_other_rows(monkeypatch):
-    from gpustack.schemas.models import Model
+    from tokenflash.schemas.models import Model
 
     amd64, arm64 = _parse_router_json(
         json.dumps([router_row(), router_row(platform='linux/arm64')])
@@ -514,7 +514,7 @@ async def test_refresh_keeps_pinned_router_platform_and_updates_other_rows(monke
         service='sgl-router',
         service_version='0.1.0',
         platform='linux/amd64',
-        docker_image='gpustack/mirrored-sgl-router:v0.1.0',
+        docker_image='tokenflash/mirrored-sgl-router:v0.1.0',
     )
     source = SourceContent(
         'official', SourceTypeEnum.OFFICIAL, json.dumps([router_row(), sgl])
@@ -584,7 +584,7 @@ def _plan(image_name, platform):
 
 @pytest.mark.asyncio
 async def test_role_image_in_use_follows_the_bound_image_and_platform(monkeypatch):
-    from gpustack.schemas.models import Model, PDRevisionState
+    from tokenflash.schemas.models import Model, PDRevisionState
 
     amd64, arm64 = role_images_from_router_json(
         json.dumps(
@@ -691,7 +691,7 @@ async def test_reconcile_keeps_deprecated_live_role_image_resolvable(monkeypatch
 async def test_role_images_in_use_protects_auto_unpinned_router_and_kv_conductor(
     monkeypatch,
 ):
-    from gpustack.schemas.models import Model, PDRevisionState
+    from tokenflash.schemas.models import Model, PDRevisionState
 
     amd64, arm64 = role_images_from_router_json(
         json.dumps(
@@ -758,7 +758,7 @@ async def test_role_images_in_use_protects_auto_unpinned_router_and_kv_conductor
 async def test_reject_removing_live_role_versions_is_tag_and_platform_aware(
     monkeypatch,
 ):
-    from gpustack.schemas.models import Model, PDRevisionState
+    from tokenflash.schemas.models import Model, PDRevisionState
 
     amd64_row = router_row()
     arm64_row = router_row(
@@ -842,7 +842,7 @@ def test_router_entries_from_sources_later_source_wins_under_different_variant()
     # Overwriting a key with a new tag releases the old tag cleanly.
     mirror_row = router_row(
         variant='',
-        docker_image='mirror.corp/gpustack/mirrored-vllm-router:v0.1.17',
+        docker_image='mirror.corp/tokenflash/mirrored-vllm-router:v0.1.17',
         image_manifest_digest='sha256:' + 'c' * 64,
     )
     three_sources = [
@@ -852,6 +852,6 @@ def test_router_entries_from_sources_later_source_wins_under_different_variant()
     ]
     merged = router_entries_from_sources(three_sources)
     assert {(e.docker_image, e.variant) for e in merged} == {
-        ('mirror.corp/gpustack/mirrored-vllm-router:v0.1.17', ''),
-        ('gpustack/mirrored-vllm-router:v0.1.17', 'standalone'),
+        ('mirror.corp/tokenflash/mirrored-vllm-router:v0.1.17', ''),
+        ('tokenflash/mirrored-vllm-router:v0.1.17', 'standalone'),
     }

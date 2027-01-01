@@ -10,7 +10,7 @@ from typing import Literal, Optional
 import pytest
 from pydantic import BaseModel, Field
 
-from gpustack.server import assistant_source as source
+from tokenflash.server import assistant_source as source
 
 SOURCE = '''
 """GPU scheduling utilities."""
@@ -76,7 +76,7 @@ def fresh_indexes(monkeypatch):
 
 @pytest.fixture
 def package(tmp_path, monkeypatch):
-    root = tmp_path / "gpustack"
+    root = tmp_path / "tokenflash"
     _write(root, "policies/filter.py", SOURCE)
     _write(
         root,
@@ -128,16 +128,16 @@ def package(tmp_path, monkeypatch):
         import os
         # TLS validation escape hatch.
         # Only for trusted private networks.
-        INSECURE_TLS_ENV = "GPUSTACK_INSECURE_TLS"
+        INSECURE_TLS_ENV = "TOKENFLASH_INSECURE_TLS"
         INSECURE_TLS = os.getenv(INSECURE_TLS_ENV, "false").lower() == "true"
         # The pool size bounds database connections.
-        DB_POOL_SIZE = int(os.getenv("GPUSTACK_DB_POOL_SIZE", 30))
-        WINDOW = int(os.getenv("GPUSTACK_WINDOW", 8 * 3600))
-        API_TOKEN = os.getenv("GPUSTACK_API_TOKEN", "static-env-secret")
+        DB_POOL_SIZE = int(os.getenv("TOKENFLASH_DB_POOL_SIZE", 30))
+        WINDOW = int(os.getenv("TOKENFLASH_WINDOW", 8 * 3600))
+        API_TOKEN = os.getenv("TOKENFLASH_API_TOKEN", "static-env-secret")
         IGNORED = os.getenv("OTHER_APPLICATION_SETTING", "not cataloged")
     ''',
     )
-    monkeypatch.setattr(source.gpustack, "__file__", str(root / "__init__.py"))
+    monkeypatch.setattr(source.tokenflash, "__file__", str(root / "__init__.py"))
 
     def forbidden_factory():
         pytest.fail("A runtime default factory was executed")
@@ -152,13 +152,13 @@ def package(tmp_path, monkeypatch):
         nested: dict = {"password": "nested-secret", "port": 80}
 
     monkeypatch.setitem(
-        sys.modules, "gpustack.config.config", SimpleNamespace(Config=Metadata)
+        sys.modules, "tokenflash.config.config", SimpleNamespace(Config=Metadata)
     )
     return root
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("query", ["port", "--port", "GPUSTACK_PORT"])
+@pytest.mark.parametrize("query", ["port", "--port", "TOKENFLASH_PORT"])
 async def test_config_fields_are_static_and_rank_exact_matches(package, query):
     result = await source.lookup_runtime_config(query)
     row = result["items"][0]
@@ -168,10 +168,10 @@ async def test_config_fields_are_static_and_rank_exact_matches(package, query):
     assert row["constraints"] == {"ge": 1, "le": 65535}
     assert "int" in row["type"]
     assert row["cli_flag"] == "--port"
-    assert row["env_var"] == "GPUSTACK_PORT"
+    assert row["env_var"] == "TOKENFLASH_PORT"
     assert "Port to bind" in row["description"]
     assert "Listener socket" in row["description"]
-    assert row["source"].startswith("gpustack/config/config.py:")
+    assert row["source"].startswith("tokenflash/config/config.py:")
 
 
 @pytest.mark.asyncio
@@ -187,14 +187,14 @@ async def test_config_required_literal_and_runtime_defaults(package):
     assert dynamic["default"] == "<runtime default>"
     assert dynamic["required"] is False
     inherited = (await source.lookup_runtime_config("cache_dir"))["items"][0]
-    assert inherited["source"].startswith("gpustack/schemas/config.py:")
+    assert inherited["source"].startswith("tokenflash/schemas/config.py:")
 
 
 @pytest.mark.asyncio
 async def test_env_constants_comments_and_static_expressions(package, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_DB_POOL_SIZE", "999999")
-    monkeypatch.setenv("GPUSTACK_API_TOKEN", "live-secret-must-not-appear")
-    result = await source.lookup_runtime_config("GPUSTACK_INSECURE_TLS", kind="env")
+    monkeypatch.setenv("TOKENFLASH_DB_POOL_SIZE", "999999")
+    monkeypatch.setenv("TOKENFLASH_API_TOKEN", "live-secret-must-not-appear")
+    result = await source.lookup_runtime_config("TOKENFLASH_INSECURE_TLS", kind="env")
     row = result["items"][0]
     assert row["module_variable"] == "INSECURE_TLS"
     assert row["default"] == "false"
@@ -202,9 +202,9 @@ async def test_env_constants_comments_and_static_expressions(package, monkeypatc
     pool = (await source.lookup_runtime_config("database connections", kind="env"))[
         "items"
     ][0]
-    assert pool["name"] == "GPUSTACK_DB_POOL_SIZE"
+    assert pool["name"] == "TOKENFLASH_DB_POOL_SIZE"
     assert pool["default"] == 30
-    window = (await source.lookup_runtime_config("GPUSTACK_WINDOW"))["items"][0]
+    window = (await source.lookup_runtime_config("TOKENFLASH_WINDOW"))["items"][0]
     assert window["default"] == "8 * 3600"
     assert (await source.lookup_runtime_config("OTHER_APPLICATION_SETTING"))[
         "items"
@@ -213,7 +213,7 @@ async def test_env_constants_comments_and_static_expressions(package, monkeypatc
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "query", ["bootstrap_password", "database_url", "GPUSTACK_API_TOKEN", "nested"]
+    "query", ["bootstrap_password", "database_url", "TOKENFLASH_API_TOKEN", "nested"]
 )
 async def test_defaults_are_redacted(package, query):
     result = await source.lookup_runtime_config(query)
@@ -238,9 +238,9 @@ async def test_no_environment_reads_config_instances_or_cli_execution(
     monkeypatch.setattr(source, "os", isolated_os)
     assert (await source.lookup_runtime_config("port"))["items"]
     source._INDEX_TASKS.pop("config")
-    monkeypatch.delitem(sys.modules, "gpustack.config.config")
+    monkeypatch.delitem(sys.modules, "tokenflash.config.config")
     assert (await source.lookup_runtime_config("port"))["items"][0]["default"] == 1234
-    assert "gpustack.config.config" not in sys.modules
+    assert "tokenflash.config.config" not in sys.modules
 
 
 @pytest.mark.asyncio
@@ -260,16 +260,16 @@ async def test_config_kinds_and_limits(package, kind):
 @pytest.mark.parametrize(
     "location",
     [
-        "gpustack/policies/filter.py:{line}",
+        "tokenflash/policies/filter.py:{line}",
         "policies/filter.py:{line}",
-        "/usr/local/lib/python3.11/dist-packages/gpustack/policies/filter.py:{line}",
-        "/opt/python/site-packages/gpustack/policies/filter.py:{line}",
-        "gpustack.policies.filter:GPUMatchingFilter.filter",
+        "/usr/local/lib/python3.11/dist-packages/tokenflash/policies/filter.py:{line}",
+        "/opt/python/site-packages/tokenflash/policies/filter.py:{line}",
+        "tokenflash.policies.filter:GPUMatchingFilter.filter",
         "policies/filter.py:filter",
     ],
 )
 async def test_location_formats_extract_tightest_function(package, location):
-    result = await source.inspect_gpustack_source(
+    result = await source.inspect_tokenflash_source(
         mode="location", location=location.format(line=_line("Failed to schedule {"))
     )
     assert result["available"] is True
@@ -277,7 +277,7 @@ async def test_location_formats_extract_tightest_function(package, location):
     assert row["symbol"] == "GPUMatchingFilter.filter"
     assert "async def filter" in row["snippet"]
     assert "def other" not in row["snippet"]
-    assert row["file"] == "gpustack/policies/filter.py"
+    assert row["file"] == "tokenflash/policies/filter.py"
     assert str(package) not in json.dumps(result)
 
 
@@ -294,7 +294,7 @@ async def test_location_formats_extract_tightest_function(package, location):
     ],
 )
 async def test_class_nested_module_and_decorated_scopes(package, target, expected):
-    result = await source.inspect_gpustack_source(
+    result = await source.inspect_tokenflash_source(
         mode="location", location=f"{package}/policies/filter.py:{target}"
     )
     assert result["items"][0]["symbol"] == expected
@@ -310,7 +310,7 @@ async def test_long_function_centers_line_window(package):
         "def long_function():\n"
         + "".join(f"    value = {number}\n" for number in range(100)),
     )
-    result = await source.inspect_gpustack_source(
+    result = await source.inspect_tokenflash_source(
         mode="location", location="utils/long.py:50", max_lines=5
     )
     lines = result["items"][0]["snippet"].splitlines()
@@ -327,8 +327,8 @@ async def test_long_function_centers_line_window(package):
         "../config/config.py:1",
         "policies/../config/config.py:1",
         "/tmp/private.py:1",
-        "/tmp/gpustack/policies/filter.py:1",
-        "gpustack/server/assistant.py:1",
+        "/tmp/tokenflash/policies/filter.py:1",
+        "tokenflash/server/assistant.py:1",
         "cmd/start.py:1",
         "policies/filter.txt:1",
         "policies/filter.py",
@@ -339,11 +339,11 @@ async def test_long_function_centers_line_window(package):
         "policies/filter.py\x00:1",
         "policies\\filter.py:1",
         "policies/%2e%2e/config/config.py:1",
-        "gpustack..policies.filter:1",
+        "tokenflash..policies.filter:1",
     ],
 )
 async def test_invalid_paths_return_clean_errors(package, location):
-    result = await source.inspect_gpustack_source(mode="location", location=location)
+    result = await source.inspect_tokenflash_source(mode="location", location=location)
     assert result["available"] is False
     assert "error" in result
     assert str(package) not in json.dumps(result)
@@ -368,11 +368,11 @@ async def test_escape_symlinks_and_nonallowlisted_targets_are_never_read(
 
     monkeypatch.setattr(source.tokenize, "open", guarded_open)
     for name in ("escape", "cli"):
-        result = await source.inspect_gpustack_source(
+        result = await source.inspect_tokenflash_source(
             mode="location", location=f"policies/{name}.py:1"
         )
         assert result["available"] is False
-    result = await source.inspect_gpustack_source(error_text="outside-secret")
+    result = await source.inspect_tokenflash_source(error_text="outside-secret")
     assert result["items"] == []
 
 
@@ -392,7 +392,7 @@ async def test_escape_symlinks_and_nonallowlisted_targets_are_never_read(
     ],
 )
 async def test_error_templates_and_specificity(package, message, template):
-    result = await source.inspect_gpustack_source(error_text=message, limit=2)
+    result = await source.inspect_tokenflash_source(error_text=message, limit=2)
     row = result["items"][0]
     assert row["template"] == template
     assert row["score"] > 0
@@ -414,7 +414,7 @@ async def test_error_templates_and_specificity(package, message, template):
 async def test_keyword_symbols_docstrings_and_technical_literals(
     package, keyword, symbol
 ):
-    result = await source.inspect_gpustack_source(mode="keyword", keyword=keyword)
+    result = await source.inspect_tokenflash_source(mode="keyword", keyword=keyword)
     assert result["items"][0]["symbol"] == symbol
     assert all(row["snippet"] for row in result["items"])
     assert len(result["items"]) <= 3
@@ -422,7 +422,7 @@ async def test_keyword_symbols_docstrings_and_technical_literals(
 
 @pytest.mark.asyncio
 async def test_no_matches_are_distinct_from_unavailable_source(package):
-    result = await source.inspect_gpustack_source(error_text="xyzzynotpresent")
+    result = await source.inspect_tokenflash_source(error_text="xyzzynotpresent")
     assert result == {
         "available": True,
         "mode": "error_text",
@@ -436,23 +436,25 @@ async def test_no_matches_are_distinct_from_unavailable_source(package):
 async def test_prebuilt_error_index_is_validated(package):
     rows = [
         {
-            "file": "gpustack/policies/filter.py",
+            "file": "tokenflash/policies/filter.py",
             "line": _line("Invalid GPU selection"),
             "template": "Prebuilt error <expr>",
             "symbol": "untrusted-symbol",
         },
         {"file": "/tmp/private.py", "line": 1, "template": "forbidden"},
-        {"file": "gpustack/policies/filter.py", "line": -1, "template": "forbidden"},
-        {"file": "gpustack/policies/filter.py", "line": 1, "template": {}},
+        {"file": "tokenflash/policies/filter.py", "line": -1, "template": "forbidden"},
+        {"file": "tokenflash/policies/filter.py", "line": 1, "template": {}},
         [],
     ]
     _write(
         package, "source_error_index.json", json.dumps({"version": 1, "errors": rows})
     )
-    result = await source.inspect_gpustack_source(error_text="Prebuilt error 123")
+    result = await source.inspect_tokenflash_source(error_text="Prebuilt error 123")
     assert result["items"][0]["template"] == "Prebuilt error <expr>"
     assert result["items"][0]["symbol"] == "recover"
-    assert (await source.inspect_gpustack_source(error_text="forbidden"))["items"] == []
+    assert (await source.inspect_tokenflash_source(error_text="forbidden"))[
+        "items"
+    ] == []
 
 
 @pytest.mark.asyncio
@@ -461,7 +463,7 @@ async def test_prebuilt_error_index_is_validated(package):
 )
 async def test_invalid_prebuilt_index_falls_back_to_source(package, payload):
     _write(package, "source_error_index.json", payload)
-    result = await source.inspect_gpustack_source(error_text="Invalid GPU selection")
+    result = await source.inspect_tokenflash_source(error_text="Invalid GPU selection")
     assert result["items"][0]["template"] == "Invalid GPU selection"
 
 
@@ -475,16 +477,16 @@ async def test_response_byte_and_line_limits(package, budget):
     )
     results = [
         await source.lookup_runtime_config("port " + "配置" * 100, max_bytes=budget),
-        await source.inspect_gpustack_source(
+        await source.inspect_tokenflash_source(
             mode="location",
             location="policies/filter.py:1",
             max_bytes=budget,
             max_lines=5,
         ),
-        await source.inspect_gpustack_source(
+        await source.inspect_tokenflash_source(
             error_text="Failed", max_bytes=budget, max_lines=3
         ),
-        await source.inspect_gpustack_source(
+        await source.inspect_tokenflash_source(
             mode="keyword", keyword="GPU", max_bytes=budget, max_lines=3
         ),
     ]
@@ -507,11 +509,11 @@ async def test_response_byte_and_line_limits(package, budget):
         (source.lookup_runtime_config, {"query": "x", "limit": 0}),
         (source.lookup_runtime_config, {"query": "x", "max_bytes": 12}),
         (source.lookup_runtime_config, {"query": "x", "max_bytes": "4096"}),
-        (source.inspect_gpustack_source, {"mode": "invalid"}),
-        (source.inspect_gpustack_source, {"mode": "location"}),
-        (source.inspect_gpustack_source, {"mode": "keyword", "keyword": ""}),
-        (source.inspect_gpustack_source, {"error_text": None}),
-        (source.inspect_gpustack_source, {"error_text": "x", "max_lines": 0}),
+        (source.inspect_tokenflash_source, {"mode": "invalid"}),
+        (source.inspect_tokenflash_source, {"mode": "location"}),
+        (source.inspect_tokenflash_source, {"mode": "keyword", "keyword": ""}),
+        (source.inspect_tokenflash_source, {"error_text": None}),
+        (source.inspect_tokenflash_source, {"error_text": "x", "max_lines": 0}),
     ],
 )
 async def test_invalid_inputs_do_not_initialize_indexes(
@@ -551,7 +553,7 @@ async def test_all_io_ast_and_tokenization_run_off_event_loop(package, monkeypat
     ]:
         monkeypatch.setattr(owner, name, wrap(getattr(owner, name), name))
     await source.lookup_runtime_config("port")
-    await source.inspect_gpustack_source(error_text="Failed to schedule test: none")
+    await source.inspect_tokenflash_source(error_text="Failed to schedule test: none")
     assert called == {
         "_package_root",
         "parse",
@@ -570,7 +572,7 @@ async def test_all_io_ast_and_tokenization_run_off_event_loop(package, monkeypat
         ("_build_catalog", source.lookup_runtime_config, {"query": "port"}),
         (
             "_build_source_index",
-            source.inspect_gpustack_source,
+            source.inspect_tokenflash_source,
             {"error_text": "Invalid GPU selection"},
         ),
     ],
@@ -637,14 +639,14 @@ async def test_bad_python_file_is_skipped_and_empty_installation_is_unavailable(
     package, monkeypatch, tmp_path
 ):
     _write(package, "utils/broken.py", "def syntax error")
-    assert (await source.inspect_gpustack_source(error_text="Invalid GPU selection"))[
+    assert (await source.inspect_tokenflash_source(error_text="Invalid GPU selection"))[
         "items"
     ]
     source._INDEX_TASKS.pop("source")
     monkeypatch.setattr(
-        source.gpustack, "__file__", str(tmp_path / "missing/__init__.py")
+        source.tokenflash, "__file__", str(tmp_path / "missing/__init__.py")
     )
-    assert (await source.inspect_gpustack_source(error_text="anything"))[
+    assert (await source.inspect_tokenflash_source(error_text="anything"))[
         "available"
     ] is False
     assert (await source.lookup_runtime_config("port"))["available"] is False
@@ -655,11 +657,11 @@ async def test_installed_config_and_source_smoke():
     config = await source.lookup_runtime_config("--worker-port", kind="cli")
     assert config["items"][0]["name"] == "worker_port"
     assert config["items"][0]["default"] == 10150
-    env = await source.lookup_runtime_config("GPUSTACK_DB_POOL_SIZE", kind="env")
+    env = await source.lookup_runtime_config("TOKENFLASH_DB_POOL_SIZE", kind="env")
     assert env["items"][0]["default"] == 30
-    result = await source.inspect_gpustack_source(
+    result = await source.inspect_tokenflash_source(
         mode="location",
-        location="gpustack.policies.worker_filters.gpu_matching_filter:GPUMatchingFilter",
+        location="tokenflash.policies.worker_filters.gpu_matching_filter:GPUMatchingFilter",
     )
     assert result["available"] is True
     assert result["items"][0]["symbol"] == "GPUMatchingFilter"
@@ -677,10 +679,10 @@ async def test_response_mutation_cannot_change_cached_defaults(package):
 async def test_symbolic_env_inside_function_is_not_executed(package):
     with (package / "envs/__init__.py").open("a", encoding="utf-8") as stream:
         stream.write(
-            '\ndef late_value():\n    return os.getenv("GPUSTACK_LATE_VALUE", "static")\n'
+            '\ndef late_value():\n    return os.getenv("TOKENFLASH_LATE_VALUE", "static")\n'
         )
-    result = await source.lookup_runtime_config("GPUSTACK_LATE_VALUE", kind="env")
-    assert result["items"][0]["name"] == "GPUSTACK_LATE_VALUE"
+    result = await source.lookup_runtime_config("TOKENFLASH_LATE_VALUE", kind="env")
+    assert result["items"][0]["name"] == "TOKENFLASH_LATE_VALUE"
     assert result["items"][0]["default"] == "static"
 
 
@@ -701,7 +703,7 @@ async def test_cancellation_does_not_duplicate_source_build(package, monkeypatch
 
     monkeypatch.setattr(source, "_build_source_index", blocked_builder)
     first = asyncio.create_task(
-        source.inspect_gpustack_source(error_text="Invalid GPU selection")
+        source.inspect_tokenflash_source(error_text="Invalid GPU selection")
     )
     try:
         await asyncio.wait_for(entered.wait(), timeout=1)
@@ -709,7 +711,7 @@ async def test_cancellation_does_not_duplicate_source_build(package, monkeypatch
         with pytest.raises(asyncio.CancelledError):
             await first
         second = asyncio.create_task(
-            source.inspect_gpustack_source(error_text="Invalid GPU selection")
+            source.inspect_tokenflash_source(error_text="Invalid GPU selection")
         )
         await asyncio.sleep(0)
     finally:
@@ -721,7 +723,7 @@ async def test_cancellation_does_not_duplicate_source_build(package, monkeypatch
 
 @pytest.mark.asyncio
 async def test_literal_constraints_without_loaded_config(package, monkeypatch):
-    monkeypatch.delitem(sys.modules, "gpustack.config.config")
+    monkeypatch.delitem(sys.modules, "tokenflash.config.config")
     row = (await source.lookup_runtime_config("mode"))["items"][0]
     assert row["constraints"]["choices"] == ["auto", "external"]
 
@@ -749,7 +751,7 @@ async def test_installed_numeric_constraint_values_and_token_lifetime():
 async def test_symlink_loop_is_unavailable_without_host_path(package):
     (package / "policies/loop.py").symlink_to(package / "policies/loop.py")
     (package / "gateway").symlink_to(package / "gateway")
-    result = await source.inspect_gpustack_source(
+    result = await source.inspect_tokenflash_source(
         mode="location", location="policies/loop.py:1"
     )
     assert result["available"] is False
@@ -761,7 +763,7 @@ async def test_byte_truncation_keeps_target_line(package):
     lines = ["def lengthy():"] + ["    " + "# padding " * 12 for _ in range(100)]
     lines[50] = '    raise ValueError("Target failure")'
     _write(package, "utils/lengthy.py", "\n".join(lines))
-    result = await source.inspect_gpustack_source(
+    result = await source.inspect_tokenflash_source(
         error_text="Target failure", max_bytes=512
     )
     assert "51:     raise ValueError" in result["items"][0]["snippet"]
@@ -770,7 +772,7 @@ async def test_byte_truncation_keeps_target_line(package):
 
 @pytest.mark.asyncio
 async def test_source_snippets_omit_secret_defaults(package):
-    result = await source.inspect_gpustack_source(
+    result = await source.inspect_tokenflash_source(
         mode="location", location="config/config.py:Config"
     )
     snippet = result["items"][0]["snippet"]
@@ -782,21 +784,21 @@ async def test_source_snippets_omit_secret_defaults(package):
 
 @pytest.mark.asyncio
 async def test_allowlisted_single_module_controllers_is_indexed_while_siblings_stay_denied():
-    located = await source.inspect_gpustack_source(
-        mode="location", location="gpustack/server/controllers.py:1"
+    located = await source.inspect_tokenflash_source(
+        mode="location", location="tokenflash/server/controllers.py:1"
     )
     assert located["available"] is True
-    assert located["items"][0]["file"] == "gpustack/server/controllers.py"
+    assert located["items"][0]["file"] == "tokenflash/server/controllers.py"
 
-    matched = await source.inspect_gpustack_source(
+    matched = await source.inspect_tokenflash_source(
         mode="keyword", keyword="ModelController"
     )
     assert matched["available"] is True
     assert any(
-        item["file"] == "gpustack/server/controllers.py" for item in matched["items"]
+        item["file"] == "tokenflash/server/controllers.py" for item in matched["items"]
     )
 
-    denied = await source.inspect_gpustack_source(
-        mode="location", location="gpustack/server/db.py:1"
+    denied = await source.inspect_tokenflash_source(
+        mode="location", location="tokenflash/server/db.py:1"
     )
     assert denied["available"] is False

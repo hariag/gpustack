@@ -12,15 +12,15 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.scheduler import evaluator
-from gpustack.schemas.cache_providers import (
+from tokenflash.scheduler import evaluator
+from tokenflash.schemas.cache_providers import (
     CacheProvider,
     CacheProviderComponent,
     CacheProviderIntegration,
 )
-from gpustack.schemas.cache_services import CacheServiceConfig
-from gpustack.schemas.model_evaluations import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.schemas.cache_services import CacheServiceConfig
+from tokenflash.schemas.model_evaluations import ModelSpec
+from tokenflash.schemas.models import (
     BackendEnum,
     ExtendedKVCacheConfig,
     KVCacheModeEnum,
@@ -286,7 +286,7 @@ async def test_local_mode_auto_without_runtime_version_uses_runner_fallback(
     """Missing runtime_version still resolves via runner fallback so hybrid
     models targeting a single 0.32.0 runner cannot bypass the LMCache check."""
     from types import SimpleNamespace
-    import gpustack.schemas.runner_source as runner_source
+    import tokenflash.schemas.runner_source as runner_source
 
     _patch_config(monkeypatch)
     single_runner = SimpleNamespace(
@@ -462,7 +462,7 @@ async def test_role_cache_service_configuration_invalidates_the_evaluation(monke
 @pytest.mark.asyncio
 @pytest.mark.parametrize("pd", [False, True])
 async def test_grouped_cache_preview_uses_role_policy_and_version(monkeypatch, pd):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     service = _service()
     provider = _provider()
@@ -518,7 +518,7 @@ async def test_grouped_cache_preview_uses_role_policy_and_version(monkeypatch, p
 
 @pytest.mark.asyncio
 async def test_shared_cache_preview_checks_the_framework_of_each_replica(monkeypatch):
-    from gpustack.policies.base import (
+    from tokenflash.policies.base import (
         ComputedResourceClaim,
         ModelInstanceScheduleCandidate,
     )
@@ -573,7 +573,9 @@ async def test_shared_cache_preview_checks_the_framework_of_each_replica(monkeyp
 
 @pytest.mark.asyncio
 async def test_catalog_rewrite_refreshes_cached_engine_version_warning(monkeypatch):
-    from gpustack.server.cache_provider_catalog import invalidate_cache_provider_catalog
+    from tokenflash.server.cache_provider_catalog import (
+        invalidate_cache_provider_catalog,
+    )
 
     service = _service()
     _patch_query(monkeypatch, service)
@@ -823,12 +825,12 @@ async def test_a_failed_service_lookup_reports_the_spec_not_the_request(monkeypa
 async def test_scheduler_rechecks_local_cache_on_placement(
     config, monkeypatch, vendor, grouped, violation, mandate
 ):
-    from gpustack.policies.base import (
+    from tokenflash.policies.base import (
         ComputedResourceClaim,
         ModelInstanceScheduleCandidate,
     )
-    from gpustack.scheduler.scheduler import _validate_placements
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.scheduler.scheduler import _validate_placements
+    from tokenflash.schemas.models import DisaggregationSpec
 
     monkeypatch.setattr(config, "scheduler_validation", mandate)
     model = _model(None if grouped else _local(), backend_version="0.20.0")
@@ -878,7 +880,7 @@ async def test_placed_check_refuses_hybrid_model_landed_on_legacy_cuda_in_mixed_
     CUDA 13.0 and passes, but if placement lands on CUDA 12.9 (e.g. via
     worker_selector or gpu_type_selector), post-placement verification must
     refuse the hybrid model."""
-    from gpustack.policies.base import (
+    from tokenflash.policies.base import (
         ComputedResourceClaim,
         ModelInstanceScheduleCandidate,
     )
@@ -935,7 +937,7 @@ async def test_placed_check_refuses_prefix_caching_conflict_on_placed_cuda_13():
     """In a mixed CUDA 12.9 + CUDA 13.0 cluster with --no-enable-prefix-caching,
     placement onto CUDA 13.0 (0.34.0, SimpleCPUOffloadConnector) must be
     refused even though CUDA 12.9 exists elsewhere in the cluster."""
-    from gpustack.policies.base import (
+    from tokenflash.policies.base import (
         ComputedResourceClaim,
         ModelInstanceScheduleCandidate,
     )
@@ -984,11 +986,11 @@ async def test_local_cache_checks_each_allocated_gpu_on_a_mixed_worker(
     mode,
     blocked,
 ):
-    from gpustack.policies.base import (
+    from tokenflash.policies.base import (
         ComputedResourceClaim,
         ModelInstanceScheduleCandidate,
     )
-    from gpustack.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
+    from tokenflash.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
 
     _patch_config(monkeypatch, config={"architectures": ["LlamaForCausalLM"]})
     worker = Worker(
@@ -1038,12 +1040,12 @@ async def test_placed_check_narrows_mixed_device_subordinate_by_gpu_type_and_ind
     """A subordinate worker holding both cuda:0 (12.9) and rocm:0 (7.2) must
     filter by (gpu_type, index) so an unselected rocm:0 does not mask the
     incompatible cuda:0 for a hybrid-attention model."""
-    from gpustack.policies.base import (
+    from tokenflash.policies.base import (
         ComputedResourceClaim,
         ModelInstanceScheduleCandidate,
     )
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
-    from gpustack.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
 
     _patch_config(monkeypatch)
     main_worker = Worker(
@@ -1125,12 +1127,12 @@ async def test_placed_cache_check_allows_multinode_parallelism(
     backend_parameters, backend_version
 ):
     """Ray can derive PP at launch without invalidating the placement."""
-    from gpustack.policies.base import (
+    from tokenflash.policies.base import (
         ComputedResourceClaim,
         ModelInstanceScheduleCandidate,
     )
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
-    from gpustack.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
 
     def _ascend_worker(wid: int) -> Worker:
         return Worker(
@@ -1235,11 +1237,11 @@ async def test_placed_check_inspects_run_command_with_user_last_wins(
 ):
     """Startup flags inside run_command must be checked alongside
     backend_parameters in worker launch order (user params win last)."""
-    from gpustack.policies.base import (
+    from tokenflash.policies.base import (
         ComputedResourceClaim,
         ModelInstanceScheduleCandidate,
     )
-    from gpustack.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
+    from tokenflash.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
 
     worker = Worker(
         id=1,
@@ -1287,7 +1289,7 @@ def test_narrow_worker_gpus_prefers_strict_intersection_then_index_fallback():
     """Strict (gpu_type, index) intersection isolates same-index devices of
     another type, while a mismatched type falls back to index rather than
     exposing unselected devices of gpu_type."""
-    from gpustack.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
+    from tokenflash.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
 
     worker = Worker(
         id=1,

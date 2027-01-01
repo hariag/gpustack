@@ -1,8 +1,8 @@
 import pytest
 
-from gpustack.routes.models import _engine_command_changed
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.routes.models import _engine_command_changed
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     BackendEnum,
     ModelCreate,
     ModelUpdate,

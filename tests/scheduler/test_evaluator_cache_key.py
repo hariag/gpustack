@@ -1,8 +1,8 @@
 """The evaluation cache key follows the Worker facts a verdict depends on."""
 
-from gpustack.scheduler.evaluator import make_hashable_key
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.workers import KernelInfo
+from tokenflash.scheduler.evaluator import make_hashable_key
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.workers import KernelInfo
 from tests.fixtures.workers.fixtures import linux_cpu_1
 
 

@@ -9,11 +9,11 @@ from pathlib import Path
 
 import yaml
 
-from gpustack.schemas.custom_recipes import CustomRecipeIn, model_key
-from gpustack.server.custom_recipes import validate_custom_recipe
-from gpustack.server.recipes import _with_features
-from gpustack.utils.recipes import encoder_parameters
-from gpustack.utils.redaction import redact_text
+from tokenflash.schemas.custom_recipes import CustomRecipeIn, model_key
+from tokenflash.server.custom_recipes import validate_custom_recipe
+from tokenflash.server.recipes import _with_features
+from tokenflash.utils.recipes import encoder_parameters
+from tokenflash.utils.redaction import redact_text
 from hack.recipe_tuning import explicit_gpu_count, private_text, setting_errors
 
 # Only the original submission can supply YAML, evidence, credit and consent.
@@ -21,7 +21,7 @@ _TRANSLATION_DIVIDER = (
     "\n<!--This is a translation content dividing line, the content below is generated "
     "by machine, please do not modify the content below-->\n---\n"
 )
-_CONSENT = "I have reviewed the submission and agree to share it publicly for inclusion in GPUStack."
+_CONSENT = "I have reviewed the submission and agree to share it publicly for inclusion in TokenFlash."
 _EXPORT = "Paste the complete file from **Recipes → Export YAML**, including `schema_version: 1` and a nonempty `recipes` list."
 _PRIVACY = "Remove credentials, internal addresses, private model references and local paths before sharing."
 _REPO = re.compile(r"[\w-][\w.-]*/[\w-][\w.-]*")
@@ -284,7 +284,7 @@ def parse_submission(body: str) -> dict:
             "results": _excerpt(sections.get("Validation Results", "")),
             "notes": _excerpt(sections.get("Additional Notes", "")),
         },
-        "credit": sections.get("Credit in GPUStack", "").lower() == "yes",
+        "credit": sections.get("Credit in TokenFlash", "").lower() == "yes",
     }
 
 

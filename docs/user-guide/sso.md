@@ -1,10 +1,10 @@
 # Single Sign-On (SSO) Authentication
 
-GPUStack supports Single Sign-On (SSO) authentication methods such as OIDC, SAML, and CAS. This allows users to log in using their existing credentials from an external identity provider.
+TokenFlash supports Single Sign-On (SSO) authentication methods such as OIDC, SAML, and CAS. This allows users to log in using their existing credentials from an external identity provider.
 
 One SSO method is active at a time, and the login page labels its SSO button with the protocol in use, e.g. `Log in with OIDC`. To name the identity provider instead, e.g. `Log in with Okta`, set `--external-auth-provider-name`.
 
-Platform administrators configure OIDC, SAML or CAS and attribute mappings in **Settings > Authentication & SSO**. Use the HTTPS callback registered with your identity provider. When accessing the console through an SSH tunnel, enter the registered domain instead of a loopback address. For CAS, allow the dynamic `gpustack_cas_state` parameter in the service URL. Saving client secrets or private keys requires a [Settings encryption key (automatic or `GPUSTACK_SYSTEM_SETTINGS_KEY`)](../environment-variables.md#authentication-security).
+Platform administrators configure OIDC, SAML or CAS and attribute mappings in **Settings > Authentication & SSO**. Use the HTTPS callback registered with your identity provider. When accessing the console through an SSH tunnel, enter the registered domain instead of a loopback address. For CAS, allow the dynamic `tokenflash_cas_state` parameter in the service URL. Saving client secrets or private keys requires a [Settings encryption key (automatic or `TOKENFLASH_SYSTEM_SETTINGS_KEY`)](../environment-variables.md#authentication-security).
 
 Before enabling or switching SSO, verify local administrator access in a separate browser session. Test the configuration, save it, then verify sign-in and sign-out. A connection check alone cannot verify a user's identity or permissions. Existing accounts can prevent a change to the identity provider or username mapping. If the deployment specifies SSO options, the entire SSO group is read-only. Removing those options does not automatically reactivate settings suspended by the deployment.
 
@@ -14,17 +14,17 @@ Keep managing SSO through deployment options if you rely on group sync, disabled
 
 During a read-only upgrade, keep the identity provider, username mapping, OIDC client ID (`--oidc-client-id`), UserInfo behavior (`--oidc-skip-userinfo`) and SAML SP entity ID (`--saml-sp-entity-id`) unchanged. If any of these conflict with the recorded identity, the Server refuses to start. Restore the original options and restart the Server to continue the upgrade. For an intentional change, finish the upgrade and lift read-only mode first.
 
-1. Keep the existing SSO options and start the new GPUStack version at least once **before removing them**. For a rolling upgrade, finish upgrading all Servers and lift `GPUSTACK_SYSTEM_SETTINGS_READ_ONLY` with those options still in place. GPUStack records the active provider and username mapping without copying deployment secrets.
+1. Keep the existing SSO options and start the new TokenFlash version at least once **before removing them**. For a rolling upgrade, finish upgrading all Servers and lift `TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY` with those options still in place. TokenFlash records the active provider and username mapping without copying deployment secrets.
 2. Sign in as a local administrator. Remove all SSO options from the deployment and restart the Servers. New SSO sign-ins are unavailable until you enable SSO in Settings.
 3. In **Settings > Authentication & SSO**, enter or review the same configuration, supply any missing credentials, and enable and save it. Verify sign-in with an existing account.
 
-If accounts already exist for this protocol, GPUStack rejects a different or unrecorded identity with HTTP 409. If you skipped step 1, restore the original options, restart and repeat the steps. If the deployment temporarily took over an existing Settings configuration, you can re-enable it only when its identity matches the last one used by the deployment.
+If accounts already exist for this protocol, TokenFlash rejects a different or unrecorded identity with HTTP 409. If you skipped step 1, restore the original options, restart and repeat the steps. If the deployment temporarily took over an existing Settings configuration, you can re-enable it only when its identity matches the last one used by the deployment.
 
 ## OIDC
 
 Any authentication provider that supports OIDC can be configured. The `email`, `name`, and `picture` claims are used if available. The allowed redirect URI should include `<server-url>/auth/oidc/callback`.
 
-If your OIDC provider uses a certificate issued by a private or corporate CA, see [Additional Trusted CAs](../installation/installation.md#additional-trusted-cas) for how to mount CA certificates into the GPUStack container.
+If your OIDC provider uses a certificate issued by a private or corporate CA, see [Additional Trusted CAs](../installation/installation.md#additional-trusted-cas) for how to mount CA certificates into the TokenFlash container.
 
 The following CLI flags are available for OIDC configuration:
 
@@ -45,23 +45,23 @@ The following CLI flags are available for OIDC configuration:
 You can also set these options via environment variables instead of CLI flags:
 
 ```bash
-GPUSTACK_OIDC_ISSUER="your-oidc-issuer-url"
-GPUSTACK_OIDC_CLIENT_ID="your-client-id"
-GPUSTACK_OIDC_CLIENT_SECRET="your-client-secret"
-GPUSTACK_OIDC_REDIRECT_URI="{your-server-url}/auth/oidc/callback"
+TOKENFLASH_OIDC_ISSUER="your-oidc-issuer-url"
+TOKENFLASH_OIDC_CLIENT_ID="your-client-id"
+TOKENFLASH_OIDC_CLIENT_SECRET="your-client-secret"
+TOKENFLASH_OIDC_REDIRECT_URI="{your-server-url}/auth/oidc/callback"
 # Optional
-GPUSTACK_OIDC_PKCE=true
-GPUSTACK_EXTERNAL_AUTH_PROVIDER_NAME="Okta"
-GPUSTACK_EXTERNAL_AUTH_NAME="email"
-GPUSTACK_EXTERNAL_AUTH_FULL_NAME="name"
-GPUSTACK_EXTERNAL_AUTH_AVATAR_URL="picture"
-GPUSTACK_EXTERNAL_AUTH_DEFAULT_INACTIVE="true"
-GPUSTACK_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # e.g., for Auth0
+TOKENFLASH_OIDC_PKCE=true
+TOKENFLASH_EXTERNAL_AUTH_PROVIDER_NAME="Okta"
+TOKENFLASH_EXTERNAL_AUTH_NAME="email"
+TOKENFLASH_EXTERNAL_AUTH_FULL_NAME="name"
+TOKENFLASH_EXTERNAL_AUTH_AVATAR_URL="picture"
+TOKENFLASH_EXTERNAL_AUTH_DEFAULT_INACTIVE="true"
+TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # e.g., for Auth0
 ```
 
 ### Example: Integrate with Auth0 OIDC
 
-To configure GPUStack with Auth0 as the OIDC provider:
+To configure TokenFlash with Auth0 as the OIDC provider:
 
 1. Go to [auth0](https://auth0.com) and create a new application with type `Regular Web Applications`.
 
@@ -77,22 +77,22 @@ To configure GPUStack with Auth0 as the OIDC provider:
 
 ![auth0-callback](../assets/sso/auth0-callback.png)
 
-Then, run GPUStack with relevant OIDC configuration. The following example uses Docker with CUDA:
+Then, run TokenFlash with relevant OIDC configuration. The following example uses Docker with CUDA:
 
 ```bash
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     --restart=unless-stopped \
     --privileged \
     --network=host \
     --volume /var/run/docker.sock:/var/run/docker.sock \
-    --volume gpustack-data:/var/lib/gpustack \
+    --volume tokenflash-data:/var/lib/tokenflash \
     --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
     --runtime nvidia \
-    -e GPUSTACK_OIDC_ISSUER="https://<your-auth0-domain>" \
-    -e GPUSTACK_OIDC_CLIENT_ID="<your-client-id>" \
-    -e GPUSTACK_OIDC_CLIENT_SECRET="<your-client-secret>" \
-    -e GPUSTACK_OIDC_REDIRECT_URI="<your-server-url>/auth/oidc/callback" \
-    gpustack/gpustack
+    -e TOKENFLASH_OIDC_ISSUER="https://<your-auth0-domain>" \
+    -e TOKENFLASH_OIDC_CLIENT_ID="<your-client-id>" \
+    -e TOKENFLASH_OIDC_CLIENT_SECRET="<your-client-secret>" \
+    -e TOKENFLASH_OIDC_REDIRECT_URI="<your-server-url>/auth/oidc/callback" \
+    tokenflash/tokenflash
 ```
 
 !!! note
@@ -101,7 +101,7 @@ sudo docker run -d --name gpustack \
 
 ## SAML
 
-GPUStack supports SAML authentication for Single Sign-On (SSO). This allows users to log in using their existing credentials from an external identity provider that supports SAML.
+TokenFlash supports SAML authentication for Single Sign-On (SSO). This allows users to log in using their existing credentials from an external identity provider that supports SAML.
 
 The following CLI flags are available for SAML configuration:
 
@@ -111,7 +111,7 @@ The following CLI flags are available for SAML configuration:
 | `--saml-idp-entity-id`                        | SAML Identity Provider entity ID.                                                                                                                                                                                                                              |
 | `--saml-idp-x509-cert`                        | SAML Identity Provider X.509 certificate.                                                                                                                                                                                                                      |
 | `--saml-sp-entity-id`                         | SAML Service Provider entity ID.                                                                                                                                                                                                                               |
-| `--saml-sp-acs-url`                           | SAML Service Provider Assertion Consumer Service URL. It should be set to `<gpustack-server-url>/auth/saml/callback`.                                                                                                                                          |
+| `--saml-sp-acs-url`                           | SAML Service Provider Assertion Consumer Service URL. It should be set to `<tokenflash-server-url>/auth/saml/callback`.                                                                                                                                          |
 | `--saml-sp-x509-cert`                         | SAML Service Provider X.509 certificate.                                                                                                                                                                                                                       |
 | `--saml-sp-private-key`                       | SAML Service Provider private key.                                                                                                                                                                                                                             |
 | `--saml-idp-logout-url` (Optional)            | SAML Identity Provider Single Logout endpoint URL.                                                                                                                                                                                                             |
@@ -127,29 +127,29 @@ The following CLI flags are available for SAML configuration:
 You can also set these options via environment variables instead of CLI flags:
 
 ```bash
-GPUSTACK_SAML_IDP_SERVER_URL="https://idp.example.com"
-GPUSTACK_SAML_IDP_ENTITY_ID="your-idp-entity-id"
-GPUSTACK_SAML_IDP_X509_CERT="your-idp-x509-cert"
-GPUSTACK_SAML_SP_ENTITY_ID="your-sp-entity-id"
-GPUSTACK_SAML_SP_ACS_URL="{your-server-url}/auth/saml/callback"
-GPUSTACK_SAML_SP_X509_CERT="your-sp-x509-cert"
-GPUSTACK_SAML_SP_PRIVATE_KEY="your-sp-private-key"
+TOKENFLASH_SAML_IDP_SERVER_URL="https://idp.example.com"
+TOKENFLASH_SAML_IDP_ENTITY_ID="your-idp-entity-id"
+TOKENFLASH_SAML_IDP_X509_CERT="your-idp-x509-cert"
+TOKENFLASH_SAML_SP_ENTITY_ID="your-sp-entity-id"
+TOKENFLASH_SAML_SP_ACS_URL="{your-server-url}/auth/saml/callback"
+TOKENFLASH_SAML_SP_X509_CERT="your-sp-x509-cert"
+TOKENFLASH_SAML_SP_PRIVATE_KEY="your-sp-private-key"
 # Optional
-GPUSTACK_SAML_SP_ATTRIBUTE_PREFIX="http://schemas.auth0.com/"
-GPUSTACK_SAML_SECURITY="{}"
-GPUSTACK_EXTERNAL_AUTH_PROVIDER_NAME="Okta"
-GPUSTACK_EXTERNAL_AUTH_NAME="emailaddress"
-GPUSTACK_EXTERNAL_AUTH_FULL_NAME="name"
-GPUSTACK_EXTERNAL_AUTH_AVATAR_URL="picture"
-GPUSTACK_EXTERNAL_AUTH_DEFAULT_INACTIVE="true"
-GPUSTACK_SAML_IDP_LOGOUT_URL="https://idp.example.com/saml/slo"  # if IdP supports SLO
-GPUSTACK_SAML_SP_SLO_URL="{your-server-url}/auth/saml/logout/callback"
-GPUSTACK_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # optional, adds a post-logout parameter for compatible IdPs
+TOKENFLASH_SAML_SP_ATTRIBUTE_PREFIX="http://schemas.auth0.com/"
+TOKENFLASH_SAML_SECURITY="{}"
+TOKENFLASH_EXTERNAL_AUTH_PROVIDER_NAME="Okta"
+TOKENFLASH_EXTERNAL_AUTH_NAME="emailaddress"
+TOKENFLASH_EXTERNAL_AUTH_FULL_NAME="name"
+TOKENFLASH_EXTERNAL_AUTH_AVATAR_URL="picture"
+TOKENFLASH_EXTERNAL_AUTH_DEFAULT_INACTIVE="true"
+TOKENFLASH_SAML_IDP_LOGOUT_URL="https://idp.example.com/saml/slo"  # if IdP supports SLO
+TOKENFLASH_SAML_SP_SLO_URL="{your-server-url}/auth/saml/logout/callback"
+TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # optional, adds a post-logout parameter for compatible IdPs
 ```
 
 ### Example: Integrate with Auth0 SAML
 
-To configure GPUStack with Auth0 as the SAML provider:
+To configure TokenFlash with Auth0 as the SAML provider:
 
 1. Go to [auth0](https://auth0.com) and create a new application with type `Regular Web Applications`.
 
@@ -177,37 +177,37 @@ openssl req -x509 -newkey rsa:2048 -keyout myservice.key -out myservice.cert -da
 
     myservice.cert and myservice.key will be used for the SP configuration.
 
-6. Run GPUStack with relevant SAML configuration. The following example uses Docker with CUDA:
+6. Run TokenFlash with relevant SAML configuration. The following example uses Docker with CUDA:
 
 ```bash
 SP_CERT="$(cat myservice.cert)"
 SP_PRIVATE_KEY="$(cat myservice.key)"
 SP_ATTRIBUTE_PREFIX="http://schemas.auth0.com/"
 
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     --restart=unless-stopped \
     --privileged \
     --network=host \
     --volume /var/run/docker.sock:/var/run/docker.sock \
-    --volume gpustack-data:/var/lib/gpustack \
+    --volume tokenflash-data:/var/lib/tokenflash \
     --runtime nvidia \
-    -e GPUSTACK_SAML_IDP_SERVER_URL="<auth0-saml-protocol-url>" \
-    -e GPUSTACK_SAML_IDP_ENTITY_ID="urn:<auth0-domain>" \
-    -e GPUSTACK_SAML_IDP_X509_CERT="<auth0-x509-cert>" \
-    -e GPUSTACK_SAML_SP_ENTITY_ID="urn:gpustack:sp" \
-    -e GPUSTACK_SAML_SP_ACS_URL="<your-gpustack-server-url>/auth/saml/callback" \
-    -e GPUSTACK_SAML_SP_X509_CERT="$SP_CERT" \
-    -e GPUSTACK_SAML_SP_PRIVATE_KEY="$SP_PRIVATE_KEY" \
-    -e GPUSTACK_SAML_SP_ATTRIBUTE_PREFIX="$SP_ATTRIBUTE_PREFIX" \
-    -e GPUSTACK_SAML_IDP_LOGOUT_URL="<idp-slo-url-if-available>" \
-    -e GPUSTACK_SAML_SP_SLO_URL="<your-gpustack-server-url>/auth/saml/logout/callback" \
-    -e GPUSTACK_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo" \
-    gpustack/gpustack
+    -e TOKENFLASH_SAML_IDP_SERVER_URL="<auth0-saml-protocol-url>" \
+    -e TOKENFLASH_SAML_IDP_ENTITY_ID="urn:<auth0-domain>" \
+    -e TOKENFLASH_SAML_IDP_X509_CERT="<auth0-x509-cert>" \
+    -e TOKENFLASH_SAML_SP_ENTITY_ID="urn:tokenflash:sp" \
+    -e TOKENFLASH_SAML_SP_ACS_URL="<your-tokenflash-server-url>/auth/saml/callback" \
+    -e TOKENFLASH_SAML_SP_X509_CERT="$SP_CERT" \
+    -e TOKENFLASH_SAML_SP_PRIVATE_KEY="$SP_PRIVATE_KEY" \
+    -e TOKENFLASH_SAML_SP_ATTRIBUTE_PREFIX="$SP_ATTRIBUTE_PREFIX" \
+    -e TOKENFLASH_SAML_IDP_LOGOUT_URL="<idp-slo-url-if-available>" \
+    -e TOKENFLASH_SAML_SP_SLO_URL="<your-tokenflash-server-url>/auth/saml/logout/callback" \
+    -e TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo" \
+    tokenflash/tokenflash
 ```
 
 !!! note
 
-    Not all IdPs provide standard SAML Single Logout (SLO). Auth0 SAML connections commonly do not expose `singleLogoutService`. If unavailable, GPUStack will still clear local sessions on logout; for full browser sign-out with Auth0, consider using its OIDC `v2/logout` with `client_id` and `returnTo` allowed.
+    Not all IdPs provide standard SAML Single Logout (SLO). Auth0 SAML connections commonly do not expose `singleLogoutService`. If unavailable, TokenFlash will still clear local sessions on logout; for full browser sign-out with Auth0, consider using its OIDC `v2/logout` with `client_id` and `returnTo` allowed.
 
 ## CAS
 
@@ -217,7 +217,7 @@ For CAS configured in Settings, start sign-in from the HTTPS host that receives 
 
     Modern Apereo CAS servers ship modules for OIDC and SAML2 alongside the native CAS protocol. If your CAS server has either enabled, you can also wire it up via the [OIDC](#oidc) or [SAML](#saml) section above — capability is the same; pick whichever matches what your server actually exposes. The native CAS protocol below is the right choice when only CAS is available (common in older Apereo / education / government deployments) or when you want the smallest integration surface.
 
-GPUStack supports CAS (Central Authentication Service) protocol versions 2.0 and 3.0. The login flow redirects the browser to `<cas-server-url>/login?service=<gpustack-callback>`; on success, GPUStack exchanges the returned service ticket via the standard `/serviceValidate` endpoint and provisions the user from the XML response. The callback URL registered with the CAS server should point to `<server-url>/auth/cas/callback`.
+TokenFlash supports CAS (Central Authentication Service) protocol versions 2.0 and 3.0. The login flow redirects the browser to `<cas-server-url>/login?service=<tokenflash-callback>`; on success, TokenFlash exchanges the returned service ticket via the standard `/serviceValidate` endpoint and provisions the user from the XML response. The callback URL registered with the CAS server should point to `<server-url>/auth/cas/callback`.
 
 CAS responses are parsed with or without the `cas:` XML namespace, so most servers in the wild work without extra tuning. CAS Single Sign-Out is wired into `/auth/logout` and sends the browser to `<cas-server-url>/logout?service=<server-external-url>` when the active session originated from CAS.
 
@@ -228,7 +228,7 @@ The following CLI flags are available for CAS configuration:
 | `--cas-server-url`                            | CAS server base URL, e.g., `https://cas.example.com/cas`. Setting this enables CAS login and requires `--cas-callback-url` or `--server-external-url`.                                                                     |
 | `--cas-callback-url` (Conditional)            | CAS callback URL registered with the CAS server. Required when CAS is enabled unless `--server-external-url` is set, in which case it defaults to `<server-external-url>/auth/cas/callback`.                               |
 | `--cas-validate-endpoint` (Optional)          | CAS ticket validation endpoint, relative to `--cas-server-url`. Default: `/p3/serviceValidate` (CAS 3.0, returns user attributes). Use `/serviceValidate` only when targeting a pre-CAS-3.0 server. |
-| `--cas-username-attribute` (Optional)         | CAS XML attribute name to use as the GPUStack username. Defaults to the CAS `cas:user` element when unset.                                                                                 |
+| `--cas-username-attribute` (Optional)         | CAS XML attribute name to use as the TokenFlash username. Defaults to the CAS `cas:user` element when unset.                                                                                 |
 | `--cas-full-name-attribute` (Optional)        | CAS XML attribute name to use as the user's full name, e.g., `displayName`. Falls back to a `displayName` attribute if present, otherwise the username.                                    |
 | `--cas-avatar-attribute` (Optional)           | CAS XML attribute name to use as the user's avatar URL.                                                                                                                                    |
 | `--external-auth-provider-name` (Optional)    | Name of the identity provider shown on the login page's SSO button, e.g., `Campus SSO`. Defaults to `CAS` when unset.                                                                       |
@@ -237,40 +237,40 @@ The following CLI flags are available for CAS configuration:
 You can also set these options via environment variables instead of CLI flags:
 
 ```bash
-GPUSTACK_CAS_SERVER_URL="https://cas.example.com/cas"
-# Required: set either GPUSTACK_SERVER_EXTERNAL_URL or GPUSTACK_CAS_CALLBACK_URL
-GPUSTACK_SERVER_EXTERNAL_URL="https://gpustack.example.com"
+TOKENFLASH_CAS_SERVER_URL="https://cas.example.com/cas"
+# Required: set either TOKENFLASH_SERVER_EXTERNAL_URL or TOKENFLASH_CAS_CALLBACK_URL
+TOKENFLASH_SERVER_EXTERNAL_URL="https://tokenflash.example.com"
 # Optional
-GPUSTACK_CAS_CALLBACK_URL="{your-server-url}/auth/cas/callback"
-GPUSTACK_CAS_VALIDATE_ENDPOINT="/p3/serviceValidate"
-GPUSTACK_CAS_USERNAME_ATTRIBUTE="uid"
-GPUSTACK_CAS_FULL_NAME_ATTRIBUTE="displayName"
-GPUSTACK_CAS_AVATAR_ATTRIBUTE=""
-GPUSTACK_EXTERNAL_AUTH_PROVIDER_NAME="Campus SSO"
-GPUSTACK_EXTERNAL_AUTH_DEFAULT_INACTIVE="true"
+TOKENFLASH_CAS_CALLBACK_URL="{your-server-url}/auth/cas/callback"
+TOKENFLASH_CAS_VALIDATE_ENDPOINT="/p3/serviceValidate"
+TOKENFLASH_CAS_USERNAME_ATTRIBUTE="uid"
+TOKENFLASH_CAS_FULL_NAME_ATTRIBUTE="displayName"
+TOKENFLASH_CAS_AVATAR_ATTRIBUTE=""
+TOKENFLASH_EXTERNAL_AUTH_PROVIDER_NAME="Campus SSO"
+TOKENFLASH_EXTERNAL_AUTH_DEFAULT_INACTIVE="true"
 ```
 
 ### Example: Integrate with an Apereo CAS server
 
-1. Register GPUStack as a service on the CAS server with `serviceId` matching `<your-server-url>/auth/cas/callback`. Allow the attributes you intend to map (e.g., `uid`, `displayName`).
+1. Register TokenFlash as a service on the CAS server with `serviceId` matching `<your-server-url>/auth/cas/callback`. Allow the attributes you intend to map (e.g., `uid`, `displayName`).
 
-2. Run GPUStack with the CAS configuration. The following example uses Docker with CUDA:
+2. Run TokenFlash with the CAS configuration. The following example uses Docker with CUDA:
 
 ```bash
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     --restart=unless-stopped \
     --privileged \
     --network=host \
     --volume /var/run/docker.sock:/var/run/docker.sock \
-    --volume gpustack-data:/var/lib/gpustack \
+    --volume tokenflash-data:/var/lib/tokenflash \
     --runtime nvidia \
-    -e GPUSTACK_SERVER_EXTERNAL_URL="https://gpustack.example.com" \
-    -e GPUSTACK_CAS_SERVER_URL="https://cas.example.com/cas" \
-    -e GPUSTACK_CAS_USERNAME_ATTRIBUTE="uid" \
-    -e GPUSTACK_CAS_FULL_NAME_ATTRIBUTE="displayName" \
-    gpustack/gpustack
+    -e TOKENFLASH_SERVER_EXTERNAL_URL="https://tokenflash.example.com" \
+    -e TOKENFLASH_CAS_SERVER_URL="https://cas.example.com/cas" \
+    -e TOKENFLASH_CAS_USERNAME_ATTRIBUTE="uid" \
+    -e TOKENFLASH_CAS_FULL_NAME_ATTRIBUTE="displayName" \
+    tokenflash/tokenflash
 ```
 
 !!! note
 
-    If your CAS server uses a certificate issued by a private or corporate CA, see [Additional Trusted CAs](../installation/installation.md#additional-trusted-cas) for how to mount CA certificates into the GPUStack container.
+    If your CAS server uses a certificate issued by a private or corporate CA, see [Additional Trusted CAs](../installation/installation.md#additional-trusted-cas) for how to mount CA certificates into the TokenFlash container.

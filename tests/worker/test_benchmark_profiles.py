@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from gpustack.routes.benchmark_profiles import get_builtin_profiles_config_file_path
-from gpustack.routes.benchmarks import _validate_load_config
-from gpustack.schemas.benchmark import (
+from tokenflash.routes.benchmark_profiles import get_builtin_profiles_config_file_path
+from tokenflash.routes.benchmarks import _validate_load_config
+from tokenflash.schemas.benchmark import (
     Benchmark,
     BenchmarkCreate,
     BenchmarkDeploymentMetadata,
@@ -17,7 +17,7 @@ from gpustack.schemas.benchmark import (
     SLO_THRESHOLDS,
     benchmark_load_mode,
 )
-from gpustack.worker.benchmark.runner import BenchmarkRunner
+from tokenflash.worker.benchmark.runner import BenchmarkRunner
 
 
 def _presets():
@@ -158,12 +158,12 @@ def test_custom_shapes_preserve_load_axis_and_per_stage_constraints(axis, mode):
 @pytest.mark.parametrize(
     ('reference', 'digest', 'reject'),
     [
-        ('quay.io/gpustack/benchmark-runner:v0.0.4.post1', False, True),
-        ('quay.io/gpustack/benchmark-runner:v0.0.11', False, True),
-        ('quay.io/gpustack/benchmark-runner:v0.0.12', False, True),
-        ('quay.io/gpustack/benchmark-runner:v0.0.13', False, True),
-        ('registry.example:5000/gpustack/benchmark-runner:v0.0.11', True, True),
-        ('registry.example:5000/gpustack/benchmark-runner', True, False),
+        ('quay.io/tokenflash/benchmark-runner:v0.0.4.post1', False, True),
+        ('quay.io/tokenflash/benchmark-runner:v0.0.11', False, True),
+        ('quay.io/tokenflash/benchmark-runner:v0.0.12', False, True),
+        ('quay.io/tokenflash/benchmark-runner:v0.0.13', False, True),
+        ('registry.example:5000/tokenflash/benchmark-runner:v0.0.11', True, True),
+        ('registry.example:5000/tokenflash/benchmark-runner', True, False),
         ('registry.example:5000/custom/benchmark-runner:v0.0.11', True, False),
     ],
 )
@@ -173,7 +173,7 @@ def test_image_workload_checks_stock_runner_versions_before_deploying(
     digest,
     reject,
 ):
-    from gpustack.worker.benchmark import runner as module
+    from tokenflash.worker.benchmark import runner as module
 
     subject = object.__new__(BenchmarkRunner)
     image = f"{reference}@sha256:{'a' * 64}" if digest else reference

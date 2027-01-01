@@ -11,13 +11,13 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeNFS,
     GPUInstancePersistentVolumeType,
     GPUInstancePersistentVolumeTypeSpec,
 )
-from gpustack.schemas.metered_usage import MeteredUsage, MeteredUsageArchive
-from gpustack.schemas.resource_events import (
+from tokenflash.schemas.metered_usage import MeteredUsage, MeteredUsageArchive
+from tokenflash.schemas.resource_events import (
     EVENT_TYPE_CREATED,
     EVENT_TYPE_DELETED,
     EVENT_TYPE_PHASE_LEFT_METERED,
@@ -28,9 +28,9 @@ from gpustack.schemas.resource_events import (
     ResourceEvent,
     ResourceEventArchive,
 )
-from gpustack.server import resource_usage_collector as instances
-from gpustack.server import storage_usage_collector as storage
-from gpustack.server.bus import Event, EventBus, EventType
+from tokenflash.server import resource_usage_collector as instances
+from tokenflash.server import storage_usage_collector as storage
+from tokenflash.server.bus import Event, EventBus, EventType
 
 START = datetime(2026, 5, 26, 10)
 CHECKPOINT = START + timedelta(minutes=10)

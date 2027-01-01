@@ -4,12 +4,12 @@ hide:
 translation_status: translated
 ---
 
-# gpustack load-images { #gpustack-load-images }
+# tokenflash load-images { #tokenflash-load-images }
 
 Загрузка образов из OCI/Docker Archive в локальное хранилище образов контейнеров с помощью https://github.com/containers/skopeo.
 
 ```bash
-gpustack load-images [OPTIONS] [input]
+tokenflash load-images [OPTIONS] [input]
 
 ```
 
@@ -22,8 +22,8 @@ gpustack load-images [OPTIONS] [input]
 | `--deprecated`                                                        |                                                                 | Включить устаревшие образы в список |
 | `--max-workers` `MAX_WORKERS`                                         | `1`                                                             | Максимальное число рабочих потоков для параллельного копирования образов |
 | `--max-retries` `MAX_RETRIES`                                         | `1`                                                             | Максимальное число повторных попыток копирования образа |
-| `--destination`, `--dest` `DESTINATION`                               | `docker.io` (переменная среды: `GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) | Переопределить целевой реестр |
-| `--destination-namespace`, `--dest-namespace` `DESTINATION_NAMESPACE` | (переменная среды: `GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE`)    | Переопределить пространство имён в целевом реестре |
+| `--destination`, `--dest` `DESTINATION`                               | `docker.io` (переменная среды: `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) | Переопределить целевой реестр |
+| `--destination-namespace`, `--dest-namespace` `DESTINATION_NAMESPACE` | (переменная среды: `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE`)    | Переопределить пространство имён в целевом реестре |
 | `--archive-format` `{oci,docker}`                                     | `oci`                                                           | Формат сохраняемого архива |
 | `--storage` `{docker,podman}`                                         | `docker`                                                        | Хранилище образов контейнеров, в которое загружаются образы |
 | `input`                                                               | (текущий рабочий каталог) | Входной каталог для загрузки образов |

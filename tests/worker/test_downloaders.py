@@ -13,7 +13,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.schemas.models import SourceEnum
+from tokenflash.schemas.models import SourceEnum
 
 
 class _NullLock:
@@ -28,7 +28,7 @@ class _NullLock:
 
 
 def test_hf_download_file_keeps_main_file_first(monkeypatch, tmp_path):
-    from gpustack.worker import downloaders
+    from tokenflash.worker import downloaders
 
     # Simulate a user pattern that matches both the projector and the main
     # weights, with the projector leading (alphabetical sort would keep it).
@@ -71,7 +71,7 @@ def test_hf_download_file_keeps_main_file_first(monkeypatch, tmp_path):
 def test_tokenizer_download_uses_only_whitelisted_files_and_reuses_cache(
     monkeypatch, tmp_path, source
 ):
-    from gpustack.worker import downloaders
+    from tokenflash.worker import downloaders
 
     model = _tokenizer_model_file(source)
     contents = {
@@ -164,8 +164,8 @@ def test_tokenizer_download_uses_only_whitelisted_files_and_reuses_cache(
 def test_tokenizer_download_without_repository_listing_is_reported(
     monkeypatch, tmp_path
 ):
-    from gpustack.utils.model_tokenizer import TokenizerAssetError
-    from gpustack.worker import downloaders
+    from tokenflash.utils.model_tokenizer import TokenizerAssetError
+    from tokenflash.worker import downloaders
 
     api = Mock()
     api.repo_info.return_value = SimpleNamespace(sha="commit", siblings=None)
@@ -178,7 +178,7 @@ def test_tokenizer_download_without_repository_listing_is_reported(
 
 
 def _tokenizer_model_file(source=SourceEnum.HUGGING_FACE):
-    from gpustack.schemas.model_files import (
+    from tokenflash.schemas.model_files import (
         TOKENIZER_ONLY_SOURCE_INDEX_PREFIX,
         ModelFile,
     )
@@ -205,8 +205,11 @@ def _tokenizer_model_file(source=SourceEnum.HUGGING_FACE):
 
 @pytest.mark.parametrize('failure', ['symlink', 'size_limit', 'cancelled'])
 def test_failed_tokenizer_download_does_not_publish(monkeypatch, tmp_path, failure):
-    from gpustack.utils.model_tokenizer import MAX_TOKENIZER_BYTES, TokenizerAssetError
-    from gpustack.worker import downloaders
+    from tokenflash.utils.model_tokenizer import (
+        MAX_TOKENIZER_BYTES,
+        TokenizerAssetError,
+    )
+    from tokenflash.worker import downloaders
 
     filenames = [
         f'quantized/{name}' for name in ('tokenizer.json', 'tokenizer_config.json')
@@ -257,8 +260,8 @@ def test_failed_tokenizer_download_does_not_publish(monkeypatch, tmp_path, failu
 def test_modelscope_tokenizer_download_rejects_sha256_mismatch_with_same_size(
     monkeypatch, tmp_path
 ):
-    from gpustack.utils.model_tokenizer import TokenizerAssetError
-    from gpustack.worker import downloaders
+    from tokenflash.utils.model_tokenizer import TokenizerAssetError
+    from tokenflash.worker import downloaders
 
     expected_tokenizer = b'{"version":"1.0"}'
     drifted_tokenizer = b'{"version":"2.0"}'

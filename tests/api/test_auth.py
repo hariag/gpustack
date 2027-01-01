@@ -13,8 +13,8 @@ from fastapi import FastAPI
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
 from starlette.datastructures import QueryParams
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.auth import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.auth import (
     GATEWAY_AUTH_TOKEN_HEADER,
     OIDC_ID_TOKEN_COOKIE_NAME,
     ProxyAuthContext,
@@ -28,21 +28,21 @@ from gpustack.api.auth import (
     resolve_proxy_request_auth,
     worker_auth,
 )
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     ConflictException,
     ForbiddenException,
     InternalServerErrorException,
     UnauthorizedException,
 )
-from gpustack.extension import Plugin, PluginContext
-from gpustack.schemas.config import GatewayModeEnum
-from gpustack.schemas.principals import PrincipalType
-from gpustack.security import JWTManager, LEGACY_TOKEN_ACCESS_KEY, generate_secret_key
-from gpustack.schemas.users import AuthProviderEnum
-from gpustack.routes import auth as auth_route
-from gpustack.routes.auth import oidc_callback
-from gpustack.websocket_proxy.proxy_server import _filter_headers
+from tokenflash.extension import Plugin, PluginContext
+from tokenflash.schemas.config import GatewayModeEnum
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.security import JWTManager, LEGACY_TOKEN_ACCESS_KEY, generate_secret_key
+from tokenflash.schemas.users import AuthProviderEnum
+from tokenflash.routes import auth as auth_route
+from tokenflash.routes.auth import oidc_callback
+from tokenflash.websocket_proxy.proxy_server import _filter_headers
 
 
 class DummyWorkerConfig:
@@ -67,13 +67,13 @@ async def test_get_current_user_accepts_x_api_key(monkeypatch):
     expected_key = object()
 
     auth_mock = AsyncMock(return_value=(expected_user, expected_key))
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_api_token", auth_mock)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_api_token", auth_mock)
 
     @asynccontextmanager
     async def fake_async_session():
         yield session
 
-    monkeypatch.setattr("gpustack.api.auth.async_session", fake_async_session)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", fake_async_session)
 
     user = await get_current_user(
         request=request,
@@ -92,7 +92,7 @@ async def test_authenticate_request_reuses_provided_session(monkeypatch):
     caller's session (not open a fresh one) and still populate
     ``request.state.user`` / ``request.state.api_key``. Covers the
     session-reuse path used by ``/token-auth``."""
-    from gpustack.api.auth import authenticate_request
+    from tokenflash.api.auth import authenticate_request
 
     provided_session = object()
     request = _make_request()
@@ -108,7 +108,7 @@ async def test_authenticate_request_reuses_provided_session(monkeypatch):
         return expected_user, expected_key
 
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token", fake_get_user_from_api_token
+        "tokenflash.api.auth.get_user_from_api_token", fake_get_user_from_api_token
     )
 
     # If a fresh session were opened, this fires — proving the provided one
@@ -120,7 +120,7 @@ async def test_authenticate_request_reuses_provided_session(monkeypatch):
             "async_session() must not be called when a session is provided"
         )
 
-    monkeypatch.setattr("gpustack.api.auth.async_session", _no_fresh_session)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", _no_fresh_session)
 
     user = await authenticate_request(
         request, x_api_key="sk_test_value", session=provided_session
@@ -134,7 +134,7 @@ async def test_authenticate_request_reuses_provided_session(monkeypatch):
 
 
 def _principal_double(**overrides):
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.schemas.principals import PrincipalType
 
     fields = {"id": 7, "is_active": True, "kind": PrincipalType.USER}
     fields.update(overrides)
@@ -168,7 +168,7 @@ async def test_get_user_from_api_token_skips_verify_for_expired_key(monkeypatch)
     """An expired key must be rejected *before* the argon2 verify runs."""
     from datetime import datetime, timedelta, timezone
 
-    from gpustack.api.auth import get_user_from_api_token
+    from tokenflash.api.auth import get_user_from_api_token
 
     expired = _api_token_double(
         expires_at=datetime.now(timezone.utc) - timedelta(seconds=1)
@@ -184,13 +184,13 @@ async def test_get_user_from_api_token_skips_verify_for_expired_key(monkeypatch)
         return True
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", fake_verify)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", fake_verify)
 
     session = _RollbackRecordingSession([])
     user, api_key = await get_user_from_api_token(
-        session, "gpustack_abcd1234_c11c75ed6334ea9505da4ad9"
+        session, "tokenflash_abcd1234_c11c75ed6334ea9505da4ad9"
     )
 
     assert user is None and api_key is None
@@ -202,8 +202,8 @@ async def test_get_user_from_api_token_rollback_before_verify_via_thread(monkeyp
     """Valid key: the pooled connection is released (``rollback``) *before*
     the argon2 verify, and the verify runs off the event loop via
     ``asyncio.to_thread``."""
-    import gpustack.api.auth as auth_module
-    from gpustack.api.auth import get_user_from_api_token
+    import tokenflash.api.auth as auth_module
+    from tokenflash.api.auth import get_user_from_api_token
 
     events = []
     valid = _api_token_double()
@@ -222,10 +222,10 @@ async def test_get_user_from_api_token_rollback_before_verify_via_thread(monkeyp
         return True
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", fake_verify)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", fake_verify)
 
     real_to_thread = auth_module.asyncio.to_thread
     used_thread = {"n": 0}
@@ -238,7 +238,7 @@ async def test_get_user_from_api_token_rollback_before_verify_via_thread(monkeyp
 
     session = _RollbackRecordingSession(events)
     user, api_key = await get_user_from_api_token(
-        session, "gpustack_abcd1234_c11c75ed6334ea9505da4ad9"
+        session, "tokenflash_abcd1234_c11c75ed6334ea9505da4ad9"
     )
 
     assert user is expected_user
@@ -252,9 +252,9 @@ async def test_get_user_from_api_token_prefers_the_digest(monkeypatch):
     """A key that has a digest must not touch argon2 at all — that is the whole
     point of the column — and must not need a worker thread either.
     """
-    import gpustack.api.auth as auth_module
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import generate_access_key, new_secret_key_digest
+    import tokenflash.api.auth as auth_module
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import generate_access_key, new_secret_key_digest
 
     access_key = generate_access_key()
     secret_key = "c11c75ed6334ea9505da4ad9c11c75ed"
@@ -276,10 +276,10 @@ async def test_get_user_from_api_token_prefers_the_digest(monkeypatch):
         raise AssertionError("argon2 must not run for a key that has a digest")
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", fail_verify)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", fail_verify)
 
     thread_calls = {"n": 0}
 
@@ -290,7 +290,7 @@ async def test_get_user_from_api_token_prefers_the_digest(monkeypatch):
     monkeypatch.setattr(auth_module.asyncio, "to_thread", spy_to_thread)
 
     user, api_key = await get_user_from_api_token(
-        _RollbackRecordingSession([]), f"gpustack_{access_key}_{secret_key}"
+        _RollbackRecordingSession([]), f"tokenflash_{access_key}_{secret_key}"
     )
 
     assert user is expected_user
@@ -305,12 +305,12 @@ async def test_standard_format_token_falls_back_to_the_legacy_cluster_row(
 ):
     """A whole-token hash remains reachable through either legacy marker when
     a standard-shaped token has no row under its parsed access key."""
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import generate_access_key, generate_secret_key
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import generate_access_key, generate_secret_key
 
     access_key = generate_access_key()
     secret_key = generate_secret_key()
-    token = f"gpustack_{access_key}_{secret_key}"
+    token = f"tokenflash_{access_key}_{secret_key}"
     legacy_row = _api_token_double(
         access_key=stored_access, hashed_secret_key="stored-hash"
     )
@@ -330,10 +330,10 @@ async def test_standard_format_token_falls_back_to_the_legacy_cluster_row(
         return secret == token
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", fake_verify)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", fake_verify)
 
     user, api_key = await get_user_from_api_token(_RollbackRecordingSession([]), token)
 
@@ -347,9 +347,9 @@ async def test_standard_format_token_falls_back_to_the_legacy_cluster_row(
 async def test_legacy_row_still_accepts_the_secret_portion(monkeypatch, stored_access):
     """A UUID-wrapped worker token verifies its secret against either legacy
     access-key representation."""
-    from gpustack.api.auth import get_user_from_api_token
+    from tokenflash.api.auth import get_user_from_api_token
 
-    wrapped = "gpustack_3192253c-c11c-75ed-6334-ea9505da4ad9_raw-secret"
+    wrapped = "tokenflash_3192253c-c11c-75ed-6334-ea9505da4ad9_raw-secret"
     row = _api_token_double(access_key=stored_access, hashed_secret_key="stored-hash")
     expected_user = type("User", (), {"is_active": True, "id": 7})()
 
@@ -367,10 +367,10 @@ async def test_legacy_row_still_accepts_the_secret_portion(monkeypatch, stored_a
         return secret == "raw-secret"
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", fake_verify)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", fake_verify)
 
     user, api_key = await get_user_from_api_token(
         _RollbackRecordingSession([]), wrapped
@@ -404,13 +404,13 @@ async def test_coexisting_legacy_rows_verify_each_live_candidate(
     expected_access,
 ):
     """A legacy marker must not shadow another live deployment credential."""
-    from gpustack.api.auth import get_user_from_api_token
+    from tokenflash.api.auth import get_user_from_api_token
 
     secret = "deployment-secret"
     if shape.startswith("uuid"):
-        token = f"gpustack_3192253c-c11c-75ed-6334-ea9505da4ad9_{secret}"
+        token = f"tokenflash_3192253c-c11c-75ed-6334-ea9505da4ad9_{secret}"
     elif shape == "standard":
-        token = f"gpustack_3192253c1f4a9b7e_{secret}"
+        token = f"tokenflash_3192253c1f4a9b7e_{secret}"
     else:
         token = secret
     plaintext = secret if shape in ("opaque", "uuid-secret") else token
@@ -450,9 +450,9 @@ async def test_coexisting_legacy_rows_verify_each_live_candidate(
         return expected_plaintexts[hashed] == presented
 
     get_user = AsyncMock(side_effect=lambda user_id: _principal_double(id=user_id))
-    monkeypatch.setattr("gpustack.api.auth.APIKeyService.get_by_access_key", lookup)
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", get_user)
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", verify)
+    monkeypatch.setattr("tokenflash.api.auth.APIKeyService.get_by_access_key", lookup)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", get_user)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", verify)
 
     user, key = await get_user_from_api_token(_RollbackRecordingSession(events), token)
 
@@ -472,8 +472,8 @@ async def test_coexisting_legacy_rows_verify_each_live_candidate(
 async def test_existing_standard_row_skips_the_empty_key_fallback(monkeypatch, valid):
     """A token whose parsed access key resolves pays no extra lookup: the
     fallback exists for misses only."""
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import generate_access_key, generate_secret_key
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import generate_access_key, generate_secret_key
 
     access_key = generate_access_key()
     secret_key = generate_secret_key()
@@ -493,13 +493,13 @@ async def test_existing_standard_row_skips_the_empty_key_fallback(monkeypatch, v
         return valid and secret == secret_key
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", fake_verify)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", fake_verify)
 
     user, api_key = await get_user_from_api_token(
-        _RollbackRecordingSession([]), f"gpustack_{access_key}_{secret_key}"
+        _RollbackRecordingSession([]), f"tokenflash_{access_key}_{secret_key}"
     )
 
     if valid:
@@ -515,10 +515,10 @@ async def test_existing_standard_row_skips_the_empty_key_fallback(monkeypatch, v
 async def test_standard_format_guess_pays_a_single_verify(monkeypatch, stored_access):
     """An invalid standard-format token reaching a deployment-token row pays
     only one argon2 verify, against the whole string."""
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import generate_access_key, generate_secret_key
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import generate_access_key, generate_secret_key
 
-    token = f"gpustack_{generate_access_key()}_{generate_secret_key()}"
+    token = f"tokenflash_{generate_access_key()}_{generate_secret_key()}"
     row = _api_token_double(access_key=stored_access, hashed_secret_key="stored-hash")
 
     async def fake_get_by_access_key(self, candidate):
@@ -531,9 +531,9 @@ async def test_standard_format_guess_pays_a_single_verify(monkeypatch, stored_ac
         return False
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", fake_verify)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", fake_verify)
 
     user, api_key = await get_user_from_api_token(_RollbackRecordingSession([]), token)
 
@@ -552,8 +552,8 @@ async def test_migrated_row_authenticates_the_presentation_workers_send(
     """Reader/writer agreement: the row ``_migrate_legacy_token`` builds
     (security.migrated_token_key_pair) authenticates the presentation the
     worker client actually sends for that token shape."""
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import (
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import (
         generate_access_key,
         generate_secret_key,
         get_secret_hash,
@@ -563,13 +563,13 @@ async def test_migrated_row_authenticates_the_presentation_workers_send(
 
     uuid_form = "3192253c-c11c-75ed-6334-ea9505da4ad9"
     if shape == "standard":
-        config_token = f"gpustack_{generate_access_key()}_{generate_secret_key()}"
+        config_token = f"tokenflash_{generate_access_key()}_{generate_secret_key()}"
         presented = config_token
     elif shape == "uuid-wrapped":
-        config_token = f"gpustack_{uuid_form}_{generate_secret_key()}"
+        config_token = f"tokenflash_{uuid_form}_{generate_secret_key()}"
         presented = config_token
     elif shape == "empty-access":
-        config_token = "gpustack__secret"
+        config_token = "tokenflash__secret"
         presented = config_token
     elif shape == "opaque-raw":
         config_token = "123456"
@@ -578,7 +578,7 @@ async def test_migrated_row_authenticates_the_presentation_workers_send(
         config_token = "deployment-supplied-secret"
         # The worker client wraps an unprefixed token before sending it
         # (config.registration.registration_client).
-        presented = f"gpustack_{uuid_form}_{config_token}"
+        presented = f"tokenflash_{uuid_form}_{config_token}"
 
     if not valid:
         presented += "-wrong"
@@ -600,9 +600,9 @@ async def test_migrated_row_authenticates_the_presentation_workers_send(
         return expected_user
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
 
     user, api_key = await get_user_from_api_token(
         _RollbackRecordingSession([]), presented
@@ -621,8 +621,8 @@ async def test_digest_mismatch_is_rejected_without_falling_back_to_argon2(monkey
     secret is simply wrong — falling back to argon2 would only pay 30 ms to reach
     the same answer.
     """
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import generate_access_key, new_secret_key_digest
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import generate_access_key, new_secret_key_digest
 
     access_key = generate_access_key()
     key = _api_token_double(
@@ -638,10 +638,10 @@ async def test_digest_mismatch_is_rejected_without_falling_back_to_argon2(monkey
         return key
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
     monkeypatch.setattr(
-        "gpustack.api.auth.verify_hashed_secret",
+        "tokenflash.api.auth.verify_hashed_secret",
         lambda hashed, secret: (_ for _ in ()).throw(
             AssertionError("no argon2 fallback on digest mismatch")
         ),
@@ -649,7 +649,7 @@ async def test_digest_mismatch_is_rejected_without_falling_back_to_argon2(monkey
 
     user, api_key = await get_user_from_api_token(
         _RollbackRecordingSession([]),
-        f"gpustack_{access_key}_ffffffffffffffffffffffffffffffff",
+        f"tokenflash_{access_key}_ffffffffffffffffffffffffffffffff",
     )
 
     assert user is None and api_key is None
@@ -670,8 +670,8 @@ async def test_unusable_digest_falls_back_to_argon2(monkeypatch, stored_digest):
     the permanent fallback verifier, so bad column data must cost the slow path
     rather than lock a valid key out.
     """
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import generate_access_key
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import generate_access_key
 
     access_key = generate_access_key()
     key = _api_token_double(access_key=access_key, secret_key_digest=stored_digest)
@@ -690,21 +690,21 @@ async def test_unusable_digest_falls_back_to_argon2(monkeypatch, stored_digest):
         return True
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
-    monkeypatch.setattr("gpustack.api.auth.verify_hashed_secret", fake_verify)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.verify_hashed_secret", fake_verify)
     # An unusable digest is non-NULL, so the ``WHERE secret_key_digest IS NULL``
     # backfill would not repair it -- assert we do not silently rewrite it either.
     scheduled = {"n": 0}
     monkeypatch.setattr(
-        "gpustack.api.auth._schedule_secret_key_digest_backfill",
+        "tokenflash.api.auth._schedule_secret_key_digest_backfill",
         lambda api_key, secret: scheduled.__setitem__("n", scheduled["n"] + 1),
     )
 
     user, api_key = await get_user_from_api_token(
         _RollbackRecordingSession([]),
-        f"gpustack_{access_key}_c11c75ed6334ea9505da4ad9c11c75ed",
+        f"tokenflash_{access_key}_c11c75ed6334ea9505da4ad9c11c75ed",
     )
 
     assert user is expected_user
@@ -717,9 +717,9 @@ async def test_successful_argon2_verify_backfills_the_digest(monkeypatch):
     """A key created before the column converges on first use, and the write stays
     off the request path.
     """
-    import gpustack.api.auth as auth_module
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import generate_access_key
+    import tokenflash.api.auth as auth_module
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import generate_access_key
 
     access_key = generate_access_key()
     secret_key = "c11c75ed6334ea9505da4ad9c11c75ed"
@@ -732,11 +732,11 @@ async def test_successful_argon2_verify_backfills_the_digest(monkeypatch):
         return type("User", (), {"is_active": True, "id": 7})()
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
     monkeypatch.setattr(
-        "gpustack.api.auth.verify_hashed_secret", lambda hashed, secret: True
+        "tokenflash.api.auth.verify_hashed_secret", lambda hashed, secret: True
     )
 
     written = []
@@ -749,7 +749,7 @@ async def test_successful_argon2_verify_backfills_the_digest(monkeypatch):
     auth_module._backfill_in_flight.clear()
 
     user, _ = await get_user_from_api_token(
-        _RollbackRecordingSession([]), f"gpustack_{access_key}_{secret_key}"
+        _RollbackRecordingSession([]), f"tokenflash_{access_key}_{secret_key}"
     )
     await asyncio.sleep(0)  # let the background task run
 
@@ -760,7 +760,7 @@ async def test_successful_argon2_verify_backfills_the_digest(monkeypatch):
     # NULL guard: this row predates the column, so the write must not clobber a
     # value another process may have set in the meantime.
     assert expected_current is None
-    from gpustack.security import verify_secret_key_digest
+    from tokenflash.security import verify_secret_key_digest
 
     assert verify_secret_key_digest(written_digest, secret_key)
 
@@ -770,8 +770,8 @@ async def test_custom_key_is_never_backfilled(monkeypatch):
     """Custom keys stay on argon2 permanently — a fast hash over a user-chosen
     secret is the one outcome this design must not produce.
     """
-    import gpustack.api.auth as auth_module
-    from gpustack.api.auth import get_user_from_api_token
+    import tokenflash.api.auth as auth_module
+    from tokenflash.api.auth import get_user_from_api_token
 
     key = _api_token_double(
         is_custom=True,
@@ -786,11 +786,11 @@ async def test_custom_key_is_never_backfilled(monkeypatch):
         return type("User", (), {"is_active": True, "id": 7})()
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
     monkeypatch.setattr(
-        "gpustack.api.auth.verify_hashed_secret", lambda hashed, secret: True
+        "tokenflash.api.auth.verify_hashed_secret", lambda hashed, secret: True
     )
 
     scheduled = []
@@ -814,8 +814,8 @@ def test_concurrent_verifications_schedule_one_backfill(monkeypatch):
     """The first wave after an upgrade hits the same keys repeatedly; only one
     write should be in flight per key.
     """
-    import gpustack.api.auth as auth_module
-    from gpustack.security import generate_access_key
+    import tokenflash.api.auth as auth_module
+    from tokenflash.security import generate_access_key
 
     access_key = generate_access_key()
     key = _api_token_double(access_key=access_key, secret_key_digest=None)
@@ -868,7 +868,7 @@ async def test_backfill_writes_only_the_digest_column(monkeypatch):
     plaintext. ``updated_at`` must not move either: it carries ``onupdate``, which
     fires on bulk UPDATEs, and the API sorts on it.
     """
-    import gpustack.api.auth as auth_module
+    import tokenflash.api.auth as auth_module
 
     cm, session = _mock_backfill_session()
     monkeypatch.setattr(auth_module, "async_session", lambda: cm)
@@ -899,7 +899,7 @@ async def test_backfill_is_a_compare_and_set(monkeypatch, expected_current, guar
     """Concurrent authentications of one key collapse into a single effective
     write, and a value another process wrote meanwhile is never clobbered.
     """
-    import gpustack.api.auth as auth_module
+    import tokenflash.api.auth as auth_module
 
     cm, session = _mock_backfill_session()
     monkeypatch.setattr(auth_module, "async_session", lambda: cm)
@@ -922,9 +922,9 @@ async def test_backfill_invalidates_the_key_the_read_path_reads(monkeypatch):
     that ever changes, every request keeps paying argon2 and rescheduling this
     backfill, with correct behaviour and no warning anywhere.
     """
-    import gpustack.api.auth as auth_module
-    from gpustack.server.cache import build_cache_key
-    from gpustack.server.services import APIKeyService
+    import tokenflash.api.auth as auth_module
+    from tokenflash.server.cache import build_cache_key
+    from tokenflash.server.services import APIKeyService
 
     cm, _ = _mock_backfill_session()
     monkeypatch.setattr(auth_module, "async_session", lambda: cm)
@@ -948,7 +948,7 @@ async def test_backfill_failure_is_swallowed_and_releases_the_marker(monkeypatch
     """A failed optimization must not surface anywhere, and must not cost the key
     its next attempt.
     """
-    import gpustack.api.auth as auth_module
+    import tokenflash.api.auth as auth_module
 
     cm, _ = _mock_backfill_session(execute=AsyncMock(side_effect=RuntimeError("no db")))
     monkeypatch.setattr(auth_module, "async_session", lambda: cm)
@@ -966,8 +966,8 @@ async def test_scheduling_failure_never_reaches_the_caller(monkeypatch):
     throw from scheduling would turn an already-authenticated request into an
     error over a missed optimization.
     """
-    import gpustack.api.auth as auth_module
-    from gpustack.security import generate_access_key
+    import tokenflash.api.auth as auth_module
+    from tokenflash.security import generate_access_key
 
     key = _api_token_double(access_key=generate_access_key(), secret_key_digest=None)
 
@@ -989,8 +989,8 @@ async def test_failed_create_task_does_not_strand_the_marker(monkeypatch):
     """A stranded id would cost that key its backfill for the process's lifetime,
     since nothing else ever clears the set.
     """
-    import gpustack.api.auth as auth_module
-    from gpustack.security import generate_access_key
+    import tokenflash.api.auth as auth_module
+    from tokenflash.security import generate_access_key
 
     key = _api_token_double(access_key=generate_access_key(), secret_key_digest=None)
 
@@ -1015,9 +1015,9 @@ async def test_unusable_digest_warns_once_per_key(monkeypatch, caplog):
     """
     import logging
 
-    import gpustack.api.auth as auth_module
-    from gpustack.api.auth import get_user_from_api_token
-    from gpustack.security import generate_access_key
+    import tokenflash.api.auth as auth_module
+    from tokenflash.api.auth import get_user_from_api_token
+    from tokenflash.security import generate_access_key
 
     access_key = generate_access_key()
     key = _api_token_double(access_key=access_key, secret_key_digest="garbage")
@@ -1029,11 +1029,11 @@ async def test_unusable_digest_warns_once_per_key(monkeypatch, caplog):
         return type("User", (), {"is_active": True, "id": 7})()
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
     monkeypatch.setattr(
-        "gpustack.api.auth.verify_hashed_secret", lambda hashed, secret: True
+        "tokenflash.api.auth.verify_hashed_secret", lambda hashed, secret: True
     )
     monkeypatch.setattr(
         auth_module,
@@ -1042,11 +1042,11 @@ async def test_unusable_digest_warns_once_per_key(monkeypatch, caplog):
     )
     auth_module._warned_unusable_digest.clear()
 
-    with caplog.at_level(logging.WARNING, logger="gpustack.api.auth"):
+    with caplog.at_level(logging.WARNING, logger="tokenflash.api.auth"):
         for _ in range(3):
             await get_user_from_api_token(
                 _RollbackRecordingSession([]),
-                f"gpustack_{access_key}_c11c75ed6334ea9505da4ad9c11c75ed",
+                f"tokenflash_{access_key}_c11c75ed6334ea9505da4ad9c11c75ed",
             )
 
     warnings = [r for r in caplog.records if "unusable secret_key_digest" in r.message]
@@ -1057,7 +1057,7 @@ async def test_unusable_digest_warns_once_per_key(monkeypatch, caplog):
 @pytest.mark.asyncio
 async def test_get_user_from_api_token_rejects_wrong_secret(monkeypatch):
     """A key whose secret fails argon2 verification yields no user."""
-    from gpustack.api.auth import get_user_from_api_token
+    from tokenflash.api.auth import get_user_from_api_token
 
     valid = _api_token_double()
 
@@ -1071,16 +1071,16 @@ async def test_get_user_from_api_token_rejects_wrong_secret(monkeypatch):
         return type("User", (), {"is_active": True, "id": 7})()
 
     monkeypatch.setattr(
-        "gpustack.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
+        "tokenflash.api.auth.APIKeyService.get_by_access_key", fake_get_by_access_key
     )
-    monkeypatch.setattr("gpustack.api.auth.UserService.get_by_id", fake_get_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.UserService.get_by_id", fake_get_by_id)
     monkeypatch.setattr(
-        "gpustack.api.auth.verify_hashed_secret", lambda hashed, secret: False
+        "tokenflash.api.auth.verify_hashed_secret", lambda hashed, secret: False
     )
 
     session = _RollbackRecordingSession([])
     user, api_key = await get_user_from_api_token(
-        session, "gpustack_abcd1234_c11c75ed6334ea9505da4ad9"
+        session, "tokenflash_abcd1234_c11c75ed6334ea9505da4ad9"
     )
 
     assert user is None and api_key is None
@@ -1156,13 +1156,13 @@ async def test_get_current_user_falls_back_to_x_api_key_when_bearer_empty(
     expected_key = object()
 
     auth_mock = AsyncMock(return_value=(expected_user, expected_key))
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_api_token", auth_mock)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_api_token", auth_mock)
 
     @asynccontextmanager
     async def fake_async_session():
         yield session
 
-    monkeypatch.setattr("gpustack.api.auth.async_session", fake_async_session)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", fake_async_session)
 
     user = await get_current_user(
         request=request,
@@ -1214,12 +1214,12 @@ def _make_request(headers=None, client_host="127.0.0.1"):
         # Reverse-proxy-fronted remote attacker arriving with TCP peer 127.0.0.1.
         (
             "127.0.0.1",
-            {"host": "gpustack.example.com", "x-forwarded-for": "8.8.8.8"},
+            {"host": "tokenflash.example.com", "x-forwarded-for": "8.8.8.8"},
         ),
         # IPv6 loopback.
         ("::1", {"host": "[::1]:30080"}),
         # External IP.
-        ("10.0.0.1", {"host": "gpustack.example.com"}),
+        ("10.0.0.1", {"host": "tokenflash.example.com"}),
     ],
 )
 async def test_get_current_user_requires_credentials(monkeypatch, client_host, headers):
@@ -1230,9 +1230,9 @@ async def test_get_current_user_requires_credentials(monkeypatch, client_host, h
 
     first_by_field = AsyncMock()
     get_by_username = AsyncMock()
-    monkeypatch.setattr("gpustack.api.auth.User.first_by_field", first_by_field)
+    monkeypatch.setattr("tokenflash.api.auth.User.first_by_field", first_by_field)
     monkeypatch.setattr(
-        "gpustack.api.auth.UserService.get_by_username", get_by_username
+        "tokenflash.api.auth.UserService.get_by_username", get_by_username
     )
 
     with pytest.raises(UnauthorizedException):
@@ -1276,7 +1276,7 @@ async def test_oidc_callback_uses_system_trust_store(monkeypatch):
             "oidc_client_id": "client-id",
             "oidc_client_secret": "client-secret",
             "oidc_pkce": False,
-            "oidc_redirect_uri": "https://gpustack.example.com/auth/oidc/callback",
+            "oidc_redirect_uri": "https://tokenflash.example.com/auth/oidc/callback",
             "openid_configuration": {
                 "token_endpoint": "https://issuer.example.com/token"
             },
@@ -1295,22 +1295,24 @@ async def test_oidc_callback_uses_system_trust_store(monkeypatch):
         secret_key=generate_secret_key(), expires_delta=timedelta(minutes=7)
     )
     request.query_params = {"code": "auth-code", "state": "test-state"}
-    request.cookies = {"gpustack_oidc_state": "test-state"}
+    request.cookies = {"tokenflash_oidc_state": "test-state"}
     # Read by the session-cookie hardening (``secure=request.url.scheme
     # == "https"``). Pretend the inbound request was HTTPS so the
     # ``secure`` flag would have flipped on in production.
     request.url = type("URL", (), {"scheme": "https"})()
 
-    monkeypatch.setattr("gpustack.routes.auth.httpx.AsyncClient", FakeAsyncClient)
-    monkeypatch.setattr("gpustack.routes.auth.use_proxy_env_for_url", lambda url: False)
+    monkeypatch.setattr("tokenflash.routes.auth.httpx.AsyncClient", FakeAsyncClient)
     monkeypatch.setattr(
-        "gpustack.routes.auth.get_oidc_user_data",
+        "tokenflash.routes.auth.use_proxy_env_for_url", lambda url: False
+    )
+    monkeypatch.setattr(
+        "tokenflash.routes.auth.get_oidc_user_data",
         AsyncMock(return_value={"email": "user@example.com", "name": "Test User"}),
     )
     # Return an existing user already tagged as the OIDC source so the
     # cross-provider-takeover guard treats this as a legitimate repeat
     # login rather than a username collision from a different IdP.
-    from gpustack.schemas.users import AuthProviderEnum
+    from tokenflash.schemas.users import AuthProviderEnum
 
     existing_oidc_user = type(
         "User",
@@ -1323,7 +1325,7 @@ async def test_oidc_callback_uses_system_trust_store(monkeypatch):
         },
     )()
     monkeypatch.setattr(
-        "gpustack.routes.auth.User.first_by_fields",
+        "tokenflash.routes.auth.User.first_by_fields",
         AsyncMock(return_value=existing_oidc_user),
     )
 
@@ -1347,13 +1349,13 @@ async def test_legacy_server_token_principal_authenticates():
     is_admin-on-non-USER guard and pass the worker / cluster gates."""
     from fastapi.security import HTTPBasicCredentials
 
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         authenticate_system_principal,
         get_cluster_principal,
         get_worker_principal,
         is_server_token_principal,
     )
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.schemas.principals import PrincipalType
 
     config = type("Config", (), {"token": "server-token"})()
     principal = await authenticate_system_principal(
@@ -1382,9 +1384,9 @@ async def test_persisted_system_principal_without_links_hits_admin_gate():
     """A persisted SYSTEM principal (id set) with neither worker nor
     cluster back-reference is NOT the server-token principal and must
     fall through to the admin gate."""
-    from gpustack.api.auth import get_worker_principal, is_server_token_principal
-    from gpustack.api.exceptions import ForbiddenException
-    from gpustack.schemas.principals import Principal, PrincipalType
+    from tokenflash.api.auth import get_worker_principal, is_server_token_principal
+    from tokenflash.api.exceptions import ForbiddenException
+    from tokenflash.schemas.principals import Principal, PrincipalType
 
     principal = Principal(name="system/worker-orphan", kind=PrincipalType.SYSTEM)
     principal.id = 123
@@ -1828,7 +1830,7 @@ async def test_saml_callback_derives_current_url_from_configured_acs(monkeypatch
 
     request = _saml_callback_request(
         "dummy-b64",
-        saml_sp_acs_url="https://gpustack.example.com:8443/auth/saml/callback",
+        saml_sp_acs_url="https://tokenflash.example.com:8443/auth/saml/callback",
     )
     # Whatever the *request* URL looks like (a UI dev server on 9000
     # proxying to a backend on some other port, TLS termination
@@ -1843,7 +1845,7 @@ async def test_saml_callback_derives_current_url_from_configured_acs(monkeypatch
 
     await auth_route.saml_callback.__wrapped__(request=request, session=MagicMock())
 
-    assert captured["req"]["http_host"] == "gpustack.example.com"
+    assert captured["req"]["http_host"] == "tokenflash.example.com"
     assert captured["req"]["server_port"] == "8443"
     assert captured["req"]["https"] == "on"
     assert captured["req"]["script_name"] == "/auth/saml/callback"
@@ -1895,7 +1897,7 @@ async def test_saml_callback_unsigned_escape_hatch_skips_toolkit(monkeypatch, ca
     )
     request.app.state.jwt_manager.create_jwt_token = MagicMock(return_value="fake-jwt")
 
-    with caplog.at_level(logging.WARNING, logger="gpustack.routes.auth"):
+    with caplog.at_level(logging.WARNING, logger="tokenflash.routes.auth"):
         await auth_route.saml_callback.__wrapped__(request=request, session=MagicMock())
 
     # Loud, unmissable warning fired on the request that took this path.
@@ -2214,15 +2216,15 @@ def _install_key_lookups(monkeypatch, api_key=None, user=None):
         calls["by_id"].append(key_id)
         return api_key
 
-    monkeypatch.setattr("gpustack.api.auth.APIKeyService", _APIKeyService)
-    monkeypatch.setattr("gpustack.api.auth.UserService", _UserService)
-    monkeypatch.setattr("gpustack.api.auth.ApiKey.one_by_id", _one_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.APIKeyService", _APIKeyService)
+    monkeypatch.setattr("tokenflash.api.auth.UserService", _UserService)
+    monkeypatch.setattr("tokenflash.api.auth.ApiKey.one_by_id", _one_by_id)
     return calls
 
 
 @pytest.mark.asyncio
 async def test_asserted_access_key_resolves_identity(monkeypatch):
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -2257,11 +2259,11 @@ async def test_a_system_principal_is_never_accepted_as_asserted(monkeypatch):
     that credential as the system identity and assert it here. Refusing it on
     this side means a lapse over there cannot escalate to the platform's own
     subject."""
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
         authenticate_gateway_asserted_identity,
     )
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.schemas.principals import PrincipalType
 
     api_key = _api_token_double(access_key="3192253c1f4a9b7e", deleted_at=None)
     _install_key_lookups(
@@ -2291,7 +2293,7 @@ async def test_an_unusable_key_ref_is_ignored_rather_than_queried(monkeypatch, k
     """api_keys.id is a 32-bit serial, so an oversized value parses fine as a
     Python int and only fails at the driver -- as a DataError this endpoint
     would surface as a 500. Range is part of "is this a key ref"."""
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_KEY_REF_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -2314,7 +2316,7 @@ async def test_an_unusable_key_ref_is_ignored_rather_than_queried(monkeypatch, k
 
 @pytest.mark.asyncio
 async def test_asserted_key_ref_resolves_identity(monkeypatch):
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_KEY_REF_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -2349,7 +2351,7 @@ async def test_asserted_identity_needs_a_valid_gateway_token(
     to ordinary credential authentication. Without this the assertion would be
     a self-service identity header, and authentication no longer happens
     anywhere behind it."""
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -2376,7 +2378,7 @@ async def test_asserted_identity_needs_a_valid_gateway_token(
 
 @pytest.mark.asyncio
 async def test_no_assertion_headers_is_a_no_op(monkeypatch):
-    from gpustack.api.auth import authenticate_gateway_asserted_identity
+    from tokenflash.api.auth import authenticate_gateway_asserted_identity
 
     calls = _install_key_lookups(
         monkeypatch,
@@ -2418,7 +2420,7 @@ async def test_asserted_identity_is_rejected_when_the_key_is_not_usable(
     unauthenticated here, which on a non-PUBLIC route is a 401 and on a PUBLIC
     route is the 'none' consumer -- the same outcome the credential path
     produces."""
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -2443,7 +2445,7 @@ async def test_asserted_identity_is_rejected_when_the_key_is_not_usable(
 
 @pytest.mark.asyncio
 async def test_asserted_key_ref_must_be_an_id(monkeypatch):
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_KEY_REF_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -2472,7 +2474,7 @@ async def test_no_gateway_means_no_gateway_assertions(monkeypatch):
     """Defence in depth rather than the boundary itself -- the gateway token is
     that. But with the gateway disabled these headers can only have come from a
     client, so there is no reason for the branch to be reachable at all."""
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -2533,7 +2535,7 @@ def _auth_hook_session(monkeypatch):
     async def fake_async_session():
         yield session
 
-    monkeypatch.setattr("gpustack.api.auth.async_session", fake_async_session)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", fake_async_session)
     return session
 
 
@@ -2541,7 +2543,7 @@ def _auth_hook_session(monkeypatch):
     "outcome, status", [("allow", 200), ("deny", 403), ("crash", 500), ("invalid", 401)]
 )
 def test_local_login_checks_policy_before_issuing_session(monkeypatch, outcome, status):
-    from gpustack.server.db import get_session
+    from tokenflash.server.db import get_session
 
     user = SimpleNamespace(id=1, name="alice", is_active=True)
     session = object()
@@ -2717,7 +2719,7 @@ async def test_on_authenticated_observes_successful_api_key_auth(monkeypatch):
     user = type("User", (), {"is_active": True})()
     api_key = object()
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(user, api_key)),
     )
 
@@ -2747,7 +2749,7 @@ async def test_on_authenticated_observes_basic_auth_without_api_key(monkeypatch)
 
     user = type("User", (), {"is_active": True})()
     monkeypatch.setattr(
-        "gpustack.api.auth.authenticate_basic_user",
+        "tokenflash.api.auth.authenticate_basic_user",
         AsyncMock(return_value=user),
     )
 
@@ -2775,7 +2777,7 @@ async def test_on_authenticated_observes_failed_resolution(monkeypatch):
     )
 
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(None, None)),
     )
 
@@ -2803,7 +2805,7 @@ async def test_on_authenticated_observes_deactivated_user(monkeypatch):
 
     user = type("User", (), {"is_active": False})()
     monkeypatch.setattr(
-        "gpustack.api.auth.authenticate_basic_user",
+        "tokenflash.api.auth.authenticate_basic_user",
         AsyncMock(return_value=user),
     )
 
@@ -2837,7 +2839,7 @@ async def test_on_authenticated_rejection_refuses_the_request(monkeypatch):
     )
 
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(type("User", (), {"is_active": True})(), object())),
     )
 
@@ -2863,7 +2865,7 @@ async def test_on_authenticated_crash_fails_closed(monkeypatch, caplog):
     )
 
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(type("User", (), {"is_active": True})(), object())),
     )
 
@@ -2891,7 +2893,7 @@ async def test_on_authenticated_crash_never_masks_auth_error(monkeypatch):
     )
 
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(None, None)),
     )
 
@@ -2930,7 +2932,7 @@ async def test_on_authenticated_skipped_without_override_or_for_legacy(monkeypat
 
     user = type("User", (), {"is_active": True})()
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(user, None)),
     )
 
@@ -2964,7 +2966,7 @@ async def test_on_authenticated_runs_for_gateway_asserted_identity(monkeypatch):
     """The gateway verified the credential, not the policy: an asserted
     identity settles through the same funnel as a presented one, so the
     hooks observe it with the identity already attached."""
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -3002,7 +3004,7 @@ async def test_on_authenticated_runs_for_gateway_asserted_identity(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_on_authenticated_rejection_refuses_an_asserted_identity(monkeypatch):
-    from gpustack.api.auth import (
+    from tokenflash.api.auth import (
         GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
         authenticate_gateway_asserted_identity,
     )
@@ -3038,7 +3040,7 @@ async def test_a_401_from_a_hook_is_marked_as_a_policy_rejection(monkeypatch):
     """``/token-auth`` maps a plain 401 onto anonymous access, so a 401 a
     hook *chose* carries a marker telling it apart from the 401 of a missing
     or invalid credential."""
-    from gpustack.api.auth import authenticate_request, is_policy_rejection
+    from tokenflash.api.auth import authenticate_request, is_policy_rejection
 
     class RejectingWith401Plugin(Plugin):
         @classmethod
@@ -3057,7 +3059,7 @@ async def test_a_401_from_a_hook_is_marked_as_a_policy_rejection(monkeypatch):
         }
     )
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(type("User", (), {"is_active": True})(), object())),
     )
 
@@ -3069,12 +3071,12 @@ async def test_a_401_from_a_hook_is_marked_as_a_policy_rejection(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_credential_failure_401_is_not_a_policy_rejection(monkeypatch):
-    from gpustack.api.auth import authenticate_request, is_policy_rejection
+    from tokenflash.api.auth import authenticate_request, is_policy_rejection
 
     _auth_hook_session(monkeypatch)
     request = _auth_hook_request({})
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(None, None)),
     )
 
@@ -3090,11 +3092,11 @@ async def test_a_credential_failure_401_is_not_a_policy_rejection(monkeypatch):
     [('worker-token', True), ('registration-token', True), ('user-token', False)],
 )
 async def test_rank_proxy_requires_internal_credentials(monkeypatch, token, allowed):
-    from gpustack.api.auth import worker_proxy_auth
+    from tokenflash.api.auth import worker_proxy_auth
 
     request = SimpleNamespace(
         headers={
-            'X-GPUStack-Model-Instance': 'model-1-7-dp1.static',
+            'X-TokenFlash-Model-Instance': 'model-1-7-dp1.static',
             'X-Higress-Llm-Model': 'my-model',
         },
         app=SimpleNamespace(
@@ -3113,7 +3115,7 @@ async def test_rank_proxy_requires_internal_credentials(monkeypatch, token, allo
 @pytest.mark.parametrize('target', ['model-1-7.static', 'model-2-8.static'])
 @pytest.mark.parametrize('header', ['Authorization', 'X-API-Key'])
 async def test_legacy_proxy_rejects_user_credentials_for_any_target(target, header):
-    from gpustack.api.auth import worker_proxy_auth
+    from tokenflash.api.auth import worker_proxy_auth
 
     http_client = MagicMock()
     request = SimpleNamespace(
@@ -3121,7 +3123,7 @@ async def test_legacy_proxy_rejects_user_credentials_for_any_target(target, head
             model_instance_endpoint=SimpleNamespace(restart_count=None)
         ),
         headers={
-            'X-GPUStack-Model-Instance': target,
+            'X-TokenFlash-Model-Instance': target,
             'X-Higress-Llm-Model': 'model-a',
         },
         app=SimpleNamespace(
@@ -3157,14 +3159,14 @@ _PROXY_GATEWAY_TOKEN = "derived-gateway-token"
 
 def _proxy_token_config(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.api.auth.get_global_config",
+        "tokenflash.api.auth.get_global_config",
         lambda: SimpleNamespace(get_derived_gateway_token=lambda: _PROXY_GATEWAY_TOKEN),
     )
 
 
 def _proxy_api_key_lookup(monkeypatch, principal):
     monkeypatch.setattr(
-        "gpustack.api.auth.authenticate_worker_by_request_headers",
+        "tokenflash.api.auth.authenticate_worker_by_request_headers",
         AsyncMock(return_value=principal),
     )
 
@@ -3307,7 +3309,7 @@ async def test_proxy_auth_rejects_missing_or_non_bearer_credentials(
     _proxy_token_config(monkeypatch)
     lookup = AsyncMock(return_value=object())
     monkeypatch.setattr(
-        "gpustack.api.auth.authenticate_worker_by_request_headers", lookup
+        "tokenflash.api.auth.authenticate_worker_by_request_headers", lookup
     )
 
     assert not await authenticate_proxy_request_headers(headers)
@@ -3339,15 +3341,15 @@ async def test_resolve_proxy_request_auth_returns_structured_identity(
 
 @pytest.mark.asyncio
 async def test_api_key_auth_skips_session_when_cached_and_no_hooks(monkeypatch):
-    from gpustack.schemas.api_keys import ApiKey
-    from gpustack.schemas.users import User
-    from gpustack.security import new_secret_key_digest
-    from gpustack.server.cache import cache as global_cache, delete_cache_by_key
-    from gpustack.server.services import APIKeyService, UserService
+    from tokenflash.schemas.api_keys import ApiKey
+    from tokenflash.schemas.users import User
+    from tokenflash.security import new_secret_key_digest
+    from tokenflash.server.cache import cache as global_cache, delete_cache_by_key
+    from tokenflash.server.services import APIKeyService, UserService
 
     access_key = "0123456789abcdef"
     secret_key = "0123456789abcdef0123456789abcdef"
-    token = f"gpustack_{access_key}_{secret_key}"
+    token = f"tokenflash_{access_key}_{secret_key}"
     digest = new_secret_key_digest(
         secret_key=secret_key, is_custom=False, access_key=access_key
     )
@@ -3379,8 +3381,8 @@ async def test_api_key_auth_skips_session_when_cached_and_no_hooks(monkeypatch):
         session_opened = True
         raise AssertionError("cached API-key auth should not open a DB session")
 
-    monkeypatch.setattr("gpustack.api.auth.async_session", _fail_session)
-    monkeypatch.setattr("gpustack.server.services.async_session", _fail_session)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", _fail_session)
+    monkeypatch.setattr("tokenflash.server.services.async_session", _fail_session)
 
     request = _make_request()
     try:
@@ -3418,8 +3420,8 @@ async def test_api_key_auth_opens_session_when_authenticated_hook_registered(
     expected_user = type("User", (), {"is_active": True})()
     expected_key = object()
     auth_mock = AsyncMock(return_value=(expected_user, expected_key))
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_api_token", auth_mock)
-    monkeypatch.setattr("gpustack.api.auth.async_session", fake_async_session)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_api_token", auth_mock)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", fake_async_session)
 
     request = _make_request()
     request.app.state.plugin_contexts = {
@@ -3446,15 +3448,15 @@ async def test_api_key_auth_opens_session_when_authenticated_hook_registered(
 async def test_api_key_auth_cache_miss_opens_lazy_sessions(monkeypatch):
     """When API-key auth misses in-memory caches with ``session=None``, each
     service lookup opens its own short-lived DB session and succeeds."""
-    from gpustack.schemas.api_keys import ApiKey
-    from gpustack.schemas.users import User
-    from gpustack.security import new_secret_key_digest
-    from gpustack.server.cache import delete_cache_by_key
-    from gpustack.server.services import APIKeyService, UserService
+    from tokenflash.schemas.api_keys import ApiKey
+    from tokenflash.schemas.users import User
+    from tokenflash.security import new_secret_key_digest
+    from tokenflash.server.cache import delete_cache_by_key
+    from tokenflash.server.services import APIKeyService, UserService
 
     access_key = "miss0123456789ab"
     secret = "0123456789abcdef0123456789abcdef"
-    token = f"gpustack_{access_key}_{secret}"
+    token = f"tokenflash_{access_key}_{secret}"
     api_key = ApiKey(
         id=9101,
         name="miss-key",
@@ -3475,7 +3477,9 @@ async def test_api_key_auth_cache_miss_opens_lazy_sessions(monkeypatch):
         sessions_opened.append(s)
         yield s
 
-    monkeypatch.setattr("gpustack.server.services.async_session", fake_service_session)
+    monkeypatch.setattr(
+        "tokenflash.server.services.async_session", fake_service_session
+    )
     monkeypatch.setattr(ApiKey, "one_by_fields", AsyncMock(return_value=api_key))
     monkeypatch.setattr(User, "one_by_id", AsyncMock(return_value=user))
 
@@ -3508,7 +3512,7 @@ async def test_system_principal_basic_auth_wrong_password_returns_401_without_se
     def _no_session():
         raise AssertionError("system-principal Basic auth should not open a DB session")
 
-    monkeypatch.setattr("gpustack.api.auth.async_session", _no_session)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", _no_session)
     request = _make_request()
     request.app.state.server_config.token = "expected-token"
 
@@ -3534,17 +3538,17 @@ async def test_explicit_api_key_takes_precedence_over_session_cookie(
     )
     api_token_mock = AsyncMock(return_value=(key_user, api_key))
 
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_jwt_token", cookie_spy)
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_api_token", api_token_mock)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_jwt_token", cookie_spy)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_api_token", api_token_mock)
 
     request = _make_request()
     kwargs = {"cookie_token": "valid-session-jwt", "session": object()}
     if header_mode == "bearer":
         kwargs["bearer_token"] = HTTPAuthorizationCredentials(
-            scheme="Bearer", credentials="gpustack_abcd1234_secret"
+            scheme="Bearer", credentials="tokenflash_abcd1234_secret"
         )
     else:
-        kwargs["x_api_key"] = "gpustack_abcd1234_secret"
+        kwargs["x_api_key"] = "tokenflash_abcd1234_secret"
 
     user = await authenticate_request(request, **kwargs)
 
@@ -3566,17 +3570,17 @@ async def test_invalid_explicit_api_key_does_not_fall_back_to_session_cookie(
     )
     api_token_mock = AsyncMock(return_value=(None, None))
 
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_jwt_token", cookie_spy)
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_api_token", api_token_mock)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_jwt_token", cookie_spy)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_api_token", api_token_mock)
 
     request = _make_request()
     kwargs = {"cookie_token": "valid-session-jwt", "session": object()}
     if header_mode == "bearer":
         kwargs["bearer_token"] = HTTPAuthorizationCredentials(
-            scheme="Bearer", credentials="gpustack_invalid_secret"
+            scheme="Bearer", credentials="tokenflash_invalid_secret"
         )
     else:
-        kwargs["x_api_key"] = "gpustack_invalid_secret"
+        kwargs["x_api_key"] = "tokenflash_invalid_secret"
 
     with pytest.raises(UnauthorizedException):
         await authenticate_request(request, **kwargs)
@@ -3602,20 +3606,20 @@ async def test_api_key_with_session_cookie_uses_session_free_fast_path(monkeypat
     )
     api_token_mock = AsyncMock(return_value=(key_user, api_key))
 
-    monkeypatch.setattr("gpustack.api.auth.async_session", _no_session)
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_jwt_token", cookie_spy)
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_api_token", api_token_mock)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", _no_session)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_jwt_token", cookie_spy)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_api_token", api_token_mock)
 
     request = _make_request()
     user = await authenticate_request(
         request,
         bearer_token=HTTPAuthorizationCredentials(
-            scheme="Bearer", credentials="gpustack_abcd1234_secret"
+            scheme="Bearer", credentials="tokenflash_abcd1234_secret"
         ),
         cookie_token="valid-session-jwt",
     )
 
     assert user is key_user
     assert request.state.api_key is api_key
-    api_token_mock.assert_awaited_once_with(None, "gpustack_abcd1234_secret")
+    api_token_mock.assert_awaited_once_with(None, "tokenflash_abcd1234_secret")
     cookie_spy.assert_not_awaited()

@@ -4,13 +4,13 @@ translation_status: translated
 
 # MultiProcessing バックエンドによる分散 vLLM の実行 { #running-distributed-vllm-with-the-multiprocessing-backend }
 
-1 台のワーカーではモデルを動かす GPU メモリーや計算能力が足りない場合、vLLM はモデルインスタンスを複数のワーカーに分割して協調推論できます。GPUStack はノードをまたぐプロセスを**単一**のモデルインスタンスとして管理し、1 つの OpenAI 互換エンドポイントだけを公開します。vLLM は `--distributed-executor-backend` で `ray` と `mp`（MultiProcessing）の実行方式を選べます。この例では **MP バックエンド**で、テンソル並列（TP）とデータ並列（DP）を組み合わせて複数ワーカーで分散推論します。
+1 台のワーカーではモデルを動かす GPU メモリーや計算能力が足りない場合、vLLM はモデルインスタンスを複数のワーカーに分割して協調推論できます。TokenFlash はノードをまたぐプロセスを**単一**のモデルインスタンスとして管理し、1 つの OpenAI 互換エンドポイントだけを公開します。vLLM は `--distributed-executor-backend` で `ray` と `mp`（MultiProcessing）の実行方式を選べます。この例では **MP バックエンド**で、テンソル並列（TP）とデータ並列（DP）を組み合わせて複数ワーカーで分散推論します。
 
-このチュートリアルでは、GPUStack でワーカー間の分散推論を有効化し、MP バックエンドを明示的に選び、テンソル並列とデータ並列を組み合わせて単一モデルインスタンスを 2 ノードに配置します。
+このチュートリアルでは、TokenFlash でワーカー間の分散推論を有効化し、MP バックエンドを明示的に選び、テンソル並列とデータ並列を組み合わせて単一モデルインスタンスを 2 ノードに配置します。
 
 !!! note
 
-    - MP バックエンドは、`Backend Parameters` に `--distributed-executor-backend=mp` を明示指定した場合、または vLLM ≥ `0.18.0` のカスタムイメージ（`-custom` 接尾辞のバックエンドバージョン）で有効です。`0.18.0` 以降の vLLM はデフォルトで Ray に依存しないため、GPUStack は起動失敗を避けて自動で `mp` に切り替えます。
+    - MP バックエンドは、`Backend Parameters` に `--distributed-executor-backend=mp` を明示指定した場合、または vLLM ≥ `0.18.0` のカスタムイメージ（`-custom` 接尾辞のバックエンドバージョン）で有効です。`0.18.0` 以降の vLLM はデフォルトで Ray に依存しないため、TokenFlash は起動失敗を避けて自動で `mp` に切り替えます。
     - Ray と MP の違い、headless のフォロワー、`dp_only` / `mp_only` / `nested` トポロジーについては、[組み込み推論バックエンド](../user-guide/built-in-inference-backends.md)の `Distributed Inference Across Workers` をご覧ください。
     - この機能は現在実験的です。
 
@@ -18,7 +18,7 @@ translation_status: translated
 
 開始前に、次の条件を満たしていることを確認します。
 
-- GPUStack がインストール済みで稼働していること。
+- TokenFlash がインストール済みで稼働していること。
 - **同じ型・同じ数**の GPU を持つ **Linux ノードが 2 台以上**あること。この例は **2 ノード ×8 GPU**（合計 16 GPU）で、NVIDIA、AMD、Ascend など各ベンダーのアクセラレーターに適用できます。
 - 高性能を得るため、NVLink や InfiniBand などの高速なノード間接続を推奨します。
 - **すべての参加ノードで同じパス**からモデルファイルにアクセスできること。共有ファイルシステムを使用するか、各ノードの同じパスに事前取得します。
@@ -28,11 +28,11 @@ translation_status: translated
 
     この例では、各 DP レプリカ（`tensor-parallel-size=8`）が 8 GPU ノード全体を占有します。モデルとハードウェアに応じて `--tensor-parallel-size` と `--data-parallel-size` を調整します。
 
-## 手順 1：GPUStack ワーカーの追加 { #step-1-add-gpustack-workers }
+## 手順 1：TokenFlash ワーカーの追加 { #step-1-add-tokenflash-workers }
 
-[インストール](../installation/installation.md)に従って各ノードで参加コマンドを実行し、同じ GPUStack クラスターに追加します。
+[インストール](../installation/installation.md)に従って各ノードで参加コマンドを実行し、同じ TokenFlash クラスターに追加します。
 
-参加後、GPUStack UI の `Workers` ページで両ノードが Ready で、GPU が表示されていることを確認します。
+参加後、TokenFlash UI の `Workers` ページで両ノードが Ready で、GPU が表示されていることを確認します。
 
 ![2 ノードが Ready のワーカーページ](../assets/tutorials/running-distributed-vllm-with-multiprocessing/1-workers-ready.png)
 
@@ -56,7 +56,7 @@ translation_status: translated
 
 !!! tip "分散インスタンス全体を単一のデプロイメントとして配置する"
 
-    ノードをまたぐ分散インスタンスは、**単一**のデプロイメントとして作成することを推奨します。上記のように 1 つだけ作成すると、GPUStack は次を行います。
+    ノードをまたぐ分散インスタンスは、**単一**のデプロイメントとして作成することを推奨します。上記のように 1 つだけ作成すると、TokenFlash は次を行います。
 
     - 両ワーカーの GPU（この例では 16 基）を選択し、ノードごとの `--data-parallel-size-local` を自動計算するため、`--data-parallel-size-local` の手動設定は**不要**です。
     - 複数ノードのトポロジーパラメーター `--nnodes`、`--node-rank`、`--master-addr`、`--master-port` を注入します。
@@ -69,10 +69,10 @@ translation_status: translated
 
 !!! note "複数の独立したデプロイメントによる手動 DP"
 
-    GPUStack 2.3.1 より後に追加された `GPUSTACK_MANUAL_DP` を使用すると、新しい vLLM MP バージョンでも複数のデプロイメントで DP グループを手動構成できます。各デプロイメントの `Environment Variables` に次を設定します。
+    TokenFlash 2.3.1 より後に追加された `TOKENFLASH_MANUAL_DP` を使用すると、新しい vLLM MP バージョンでも複数のデプロイメントで DP グループを手動構成できます。各デプロイメントの `Environment Variables` に次を設定します。
 
     ```bash
-    GPUSTACK_MANUAL_DP=1
+    TOKENFLASH_MANUAL_DP=1
     ```
 
     例えば、各ノードに 8 基の GPU がある 2 ノード構成では、デプロイメントを 2 つ作成します。それぞれのノードの 8 基の GPU を手動選択し、次の `Backend Parameters` を設定します。
@@ -88,7 +88,7 @@ translation_status: translated
     --data-parallel-rpc-port=13345
     ```
 
-    `<your-dp-coordinator-ip>` を最初のノードの IP に置き換えます。2 つ目のデプロイメントでは同じパラメーターを使用し、`--data-parallel-rank` を `1` に変更します。`GPUSTACK_SKIP_GPU_COUNT_CHECK` を追加で設定する必要はありません。
+    `<your-dp-coordinator-ip>` を最初のノードの IP に置き換えます。2 つ目のデプロイメントでは同じパラメーターを使用し、`--data-parallel-rank` を `1` に変更します。`TOKENFLASH_SKIP_GPU_COUNT_CHECK` を追加で設定する必要はありません。
 
 ## 手順 3：デプロイの監視 { #step-3-monitor-deployment }
 
@@ -103,7 +103,7 @@ translation_status: translated
 
 ## 手順 4：プレイグラウンドでの確認 { #step-4-verify-via-the-playground }
 
-実行中になったら、GPUStack Playground で直接確認します。すべての外部要求はリーダーに入り、そこからフォロワーへ振り分けられるため、単一ワーカーのデプロイメントと同じ方法で利用できます。
+実行中になったら、TokenFlash Playground で直接確認します。すべての外部要求はリーダーに入り、そこからフォロワーへ振り分けられるため、単一ワーカーのデプロイメントと同じ方法で利用できます。
 
 1. `Playground` > `Chat` に移動します。
 2. モデルが 1 つだけならデフォルトで選択されます。複数ある場合は、右上のドロップダウンから対象を選択します。
@@ -111,6 +111,6 @@ translation_status: translated
 
 ![プレイグラウンドで分散モデルとチャット](../assets/tutorials/running-distributed-vllm-with-multiprocessing/4-playground-chat.png)
 
-以上で、GPUStack クラスター上で vLLM の MP バックエンドを使用した複数ノードの分散推論のデプロイと実行が完了しました。
+以上で、TokenFlash クラスター上で vLLM の MP バックエンドを使用した複数ノードの分散推論のデプロイと実行が完了しました。
 
-さらに支援が必要な場合は、GPUStack コミュニティまたはサポートチームにお問い合わせください。
+さらに支援が必要な場合は、TokenFlash コミュニティまたはサポートチームにお問い合わせください。

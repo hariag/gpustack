@@ -6,13 +6,13 @@ import pytest
 from fastapi import APIRouter, Depends, FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.auth import get_current_user, inference_scope
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import openai as openai_route
-from gpustack.schemas.api_keys import PermissionScope
-from gpustack.server.db import get_session
-from gpustack.server.services import UserService
+from tokenflash.api.auth import get_current_user, inference_scope
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import openai as openai_route
+from tokenflash.schemas.api_keys import PermissionScope
+from tokenflash.server.db import get_session
+from tokenflash.server.services import UserService
 
 
 @pytest.mark.asyncio

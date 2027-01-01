@@ -8,18 +8,18 @@
 # this the logs grow unbounded (issue #5774). Resolve LOG_DIR exactly the way
 # the postgres longrun service does — sourcing base.sh, the postgres .env, then
 # default-variables.sh — so a custom --data-dir / log dir is honoured rather
-# than a hardcoded /var/lib/gpustack path.
+# than a hardcoded /var/lib/tokenflash path.
 
 SCRIPT_ROOT=/etc/s6-overlay/scripts
 source "$SCRIPT_ROOT/base.sh"
-# base.sh exports GPUSTACK_POSTGRES_CONFIG; fall back to its default path so a
+# base.sh exports TOKENFLASH_POSTGRES_CONFIG; fall back to its default path so a
 # custom --data-dir written into that file is still honoured even if the var is
 # somehow unset. The file is written by prerun only when the embedded database
 # is enabled; it is absent for external databases, where there are no
 # embedded-Postgres logs to clean.
-GPUSTACK_POSTGRES_CONFIG="${GPUSTACK_POSTGRES_CONFIG:-${GPUSTACK_RUN_DIR:-/run/gpustack}/postgresql/.env}"
-if [ -f "$GPUSTACK_POSTGRES_CONFIG" ]; then
-	source "$GPUSTACK_POSTGRES_CONFIG"
+TOKENFLASH_POSTGRES_CONFIG="${TOKENFLASH_POSTGRES_CONFIG:-${TOKENFLASH_RUN_DIR:-/run/tokenflash}/postgresql/.env}"
+if [ -f "$TOKENFLASH_POSTGRES_CONFIG" ]; then
+	source "$TOKENFLASH_POSTGRES_CONFIG"
 fi
 source "$SCRIPT_ROOT/default-variables.sh"
 

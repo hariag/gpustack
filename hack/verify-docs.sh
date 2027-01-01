@@ -13,5 +13,5 @@ bash hack/build-docs.sh --offline
 uv build --wheel --out-dir "${wheel_dir}"
 docker build \
   --build-context "wheel=${wheel_dir}" \
-  --build-context "help=${ROOT_DIR}/gpustack/help" \
-  --file pack/Dockerfile.verify --tag gpustack-help-verify .
+  --build-context "help=${ROOT_DIR}/tokenflash/help" \
+  --file pack/Dockerfile.verify --tag tokenflash-help-verify .

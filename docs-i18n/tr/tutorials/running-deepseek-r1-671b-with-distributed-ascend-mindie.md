@@ -4,11 +4,11 @@ translation_status: translated
 
 # DeepSeek R1 671B'yi Dağıtılmış Ascend MindIE ile Çalıştırma { #running-deepseek-r1-671b-with-distributed-ascend-mindie }
 
-Bu eğitim, bir GPUStack kümesinde **Distributed Ascend MindIE** kullanarak orijinal **DeepSeek R1 671B**'yi yapılandırma ve çalıştırma sürecinde size rehberlik eder.
+Bu eğitim, bir TokenFlash kümesinde **Distributed Ascend MindIE** kullanarak orijinal **DeepSeek R1 671B**'yi yapılandırma ve çalıştırma sürecinde size rehberlik eder.
 
 Modelin son derece büyük boyutundan dolayı, genellikle birden fazla çalışana dağıtılmış çıkarım yapılması gerekir.
 
-GPUStack, Ascend MindIE'yi kullanarak dağıtılmış çıkarımın kolay kurulumunu ve orkestrasyonunu sağlayarak DeepSeek R1 gibi büyük modellerin minimum manuel yapılandırmayla çalıştırılmasını mümkün kılar.
+TokenFlash, Ascend MindIE'yi kullanarak dağıtılmış çıkarımın kolay kurulumunu ve orkestrasyonunu sağlayarak DeepSeek R1 gibi büyük modellerin minimum manuel yapılandırmayla çalıştırılmasını mümkün kılar.
 
 ## Önkoşullar { #prerequisites }
 
@@ -25,65 +25,65 @@ Başlamadan önce aşağıdaki gereksinimlerin karşılandığından emin olun:
 </div>
 
 - Tüm düğümlerin Huawei Toplu İletişim uyarlamalı Protokolünü (HCCP), yüklü Huawei Toplu İletişim Kitaplığını (HCCL) ve etkin Huawei Önbellek Tutarlılık Sistemini (HCCS) desteklemesi gerekir.
-- Model dosyaları her düğümde aynı yola indirilmelidir. GPUStack anında model indirmeyi desteklerken, ağ hızına bağlı olarak zaman alıcı olabileceğinden ön indirme önerilir.
+- Model dosyaları her düğümde aynı yola indirilmelidir. TokenFlash anında model indirmeyi desteklerken, ağ hızına bağlı olarak zaman alıcı olabileceğinden ön indirme önerilir.
 
 !!! note
 
     - Bu eğitimde, her biri 8 910B3 NPU ile donatılmış ve 200G Huawei Cache Conherence Network (HCCN) aracılığıyla bağlanan 4 düğümden oluşan bir kurulum varsayıyoruz.
     - Atlas NPU'ları orijinal olarak DeepSeek R1 tarafından kullanılan FP8 hassasiyetini desteklemez. Bu nedenle [Unsloth](https://huggingface.co/unsloth/DeepSeek-R1-BF16)'in BF16 versiyonunu kullanıyoruz.
 
-## Adım 1: GPUStack Sunucusunu Kurun { #step-1-install-gpustack-server }
+## Adım 1: TokenFlash Sunucusunu Kurun { #step-1-install-tokenflash-server }
 
-[Installation](../installation/installation.md)'e göre GPUStack sunucusunu başlatmak için aşağıdaki komutu kullanabilirsiniz:
+[Installation](../installation/installation.md)'e göre TokenFlash sunucusunu başlatmak için aşağıdaki komutu kullanabilirsiniz:
 
 ```bash
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     -p 80:80 \
-    --volume gpustack-data:/var/lib/gpustack \
+    --volume tokenflash-data:/var/lib/tokenflash \
     --volume /path/to/your/model:/path/to/your/model \
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 !!! note
 
     - `/path/to/your/model`'i, sisteminizde DeepSeek R1 model dosyalarının depolandığı gerçek yolla değiştirin.
 
-GPUStack sunucusu açıldıktan ve çalışmaya başladıktan sonra, başlangıç yönetici şifresini almak için aşağıdaki komutları çalıştırın:
+TokenFlash sunucusu açıldıktan ve çalışmaya başladıktan sonra, başlangıç yönetici şifresini almak için aşağıdaki komutları çalıştırın:
 
 ```bash
-sudo docker exec gpustack \
-    cat /var/lib/gpustack/initial_admin_password
+sudo docker exec tokenflash \
+    cat /var/lib/tokenflash/initial_admin_password
 
 ```
 
-## Adım 2: GPUStack Kullanıcı Arayüzü'ne erişin { #step-2-access-gpustack-ui }
+## Adım 2: TokenFlash Kullanıcı Arayüzü'ne erişin { #step-2-access-tokenflash-ui }
 
-`admin` kullanıcısını ve elde edilen şifreyi kullanarak GPUStack kullanıcı arayüzünde oturum açın.
+`admin` kullanıcısını ve elde edilen şifreyi kullanarak TokenFlash kullanıcı arayüzünde oturum açın.
 
 ```
-http://your_gpustack_server_ip_or_hostname
+http://your_tokenflash_server_ip_or_hostname
 ```
 
-## Adım 3: GPUStack Workers'ı yükleyin { #step-3-install-gpustack-workers }
+## Adım 3: TokenFlash Workers'ı yükleyin { #step-3-install-tokenflash-workers }
 
-GPUStack kullanıcı arayüzünde `Workers` sayfasına gidin, işçi ekleme komutunu almak için `Add Worker` düğmesine tıklayın.
+TokenFlash kullanıcı arayüzünde `Workers` sayfasına gidin, işçi ekleme komutunu almak için `Add Worker` düğmesine tıklayın.
 
-Ve ardından **her çalışan düğümünde**, bir GPUStack çalışanını başlatmak için çalışan ekleme komutunu çalıştırın:
+Ve ardından **her çalışan düğümünde**, bir TokenFlash çalışanını başlatmak için çalışan ekleme komutunu çalıştırın:
 
 ```bash
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --privileged \
     --env "ASCEND_VISIBLE_DEVICES=$(sudo ls /dev/davinci* | head -1 | grep -o '[0-9]\+' || echo "0")" \
     --network host \
     --volume /var/run/docker.sock:/var/run/docker.sock \
-    --volume gpustack-data:/var/lib/gpustack \
+    --volume tokenflash-data:/var/lib/tokenflash \
     --volume /path/to/your/model:/path/to/your/model \
     --runtime ascend \
-    gpustack/gpustack \
-    --server-url http://your_gpustack_server_ip_or_hostname \
-    --token your_gpustack_cluster_token
+    tokenflash/tokenflash \
+    --server-url http://your_tokenflash_server_ip_or_hostname \
+    --token your_tokenflash_cluster_token
 
 ```
 
@@ -93,7 +93,7 @@ sudo docker run -d --name gpustack \
     - `/path/to/your/model`'i, sisteminizde DeepSeek R1 model dosyalarının depolandığı gerçek yolla değiştirin.
     - `hccn_tool`'in sisteminizde doğru şekilde kurulduğundan ve yapılandırıldığından emin olun. Bu, HCCN ağ iletişimini keşfetmek için gereklidir.
 
-Tüm çalışanlar eklendikten sonra GPUStack kullanıcı arayüzüne geri dönün.
+Tüm çalışanlar eklendikten sonra TokenFlash kullanıcı arayüzüne geri dönün.
 
 Tüm çalışanların Hazır durumda olduğunu ve GPU'larının listelendiğini doğrulamak için `Workers` sayfasına gidin.
 
@@ -130,7 +130,7 @@ Model çalıştıktan sonra GPU kullanımını kontrol etmek için `Workers` say
 
 ## Adım 6: Çıkarımı Oyun Alanı Aracılığıyla Çalıştırın { #step-6-run-inference-via-playground }
 
-Model dağıtıldıktan ve çalıştırıldıktan sonra GPUStack Playground'u kullanarak test edebilirsiniz.
+Model dağıtıldıktan ve çalıştırıldıktan sonra TokenFlash Playground'u kullanarak test edebilirsiniz.
 
 1. `Playground` -> `Chat` seçeneğine gidin.
 2. Yalnızca bir model dağıtılırsa varsayılan olarak seçilecektir. Aksi takdirde, `DeepSeek-R1` seçeneğini seçmek için açılır menüyü kullanın.
@@ -142,6 +142,6 @@ Eşzamanlı çıkarım senaryolarını test etmek için `Compare` sekmesini de k
 
 ![oyun alanı karşılaştırması](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-compare.png)
 
-Artık DeepSeek R1 671B'yi Distributed Ascend MindIE kullanarak GPUStack kümesinde başarıyla dağıttınız ve çalıştırdınız. Modelin performansını ve yeteneklerini kendi uygulamalarınızda keşfedin.
+Artık DeepSeek R1 671B'yi Distributed Ascend MindIE kullanarak TokenFlash kümesinde başarıyla dağıttınız ve çalıştırdınız. Modelin performansını ve yeteneklerini kendi uygulamalarınızda keşfedin.
 
-Daha fazla yardım için GPUStack topluluğu veya destek ekibiyle iletişime geçmekten çekinmeyin.
+Daha fazla yardım için TokenFlash topluluğu veya destek ekibiyle iletişime geçmekten çekinmeyin.

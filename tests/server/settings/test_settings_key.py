@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.config.config import Config
-from gpustack.server.settings import storage
+from tokenflash.config.config import Config
+from tokenflash.server.settings import storage
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ async def test_only_local_docker_server_uses_key_file(local, monkeypatch, mode):
     if mode == "kubernetes":
         monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "kubernetes")
     elif mode == "external":
-        cfg.database_url = "postgresql://db/gpustack"
+        cfg.database_url = "postgresql://db/tokenflash"
     elif mode == "worker":
         cfg.server_url = "https://server.test"
     else:
@@ -72,7 +72,7 @@ async def test_explicit_key_never_falls_back_to_local_file(
     path.write_text(local_key)
     path.chmod(0o600)
     key = Fernet.generate_key().decode() if explicit == "valid" else explicit
-    monkeypatch.setenv("GPUSTACK_SYSTEM_SETTINGS_KEY", key)
+    monkeypatch.setenv("TOKENFLASH_SYSTEM_SETTINGS_KEY", key)
     storage.load_deployment_key()
     await storage.initialize_settings_key(session, cfg)
     assert storage.key_ready() is (explicit == "valid")
@@ -81,7 +81,7 @@ async def test_explicit_key_never_falls_back_to_local_file(
     if key:
         assert key not in caplog.text
     if explicit != "valid":
-        assert "GPUSTACK_SYSTEM_SETTINGS_KEY" in caplog.text
+        assert "TOKENFLASH_SYSTEM_SETTINGS_KEY" in caplog.text
     session.exec.assert_not_called()
 
 

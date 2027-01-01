@@ -5,13 +5,13 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes import benchmarks
-from gpustack.routes.benchmarks import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes import benchmarks
+from tokenflash.routes.benchmarks import (
     _validate_benchmark_dataset,
     _validate_load_config,
 )
-from gpustack.schemas.benchmark import (
+from tokenflash.schemas.benchmark import (
     DATASET_IMAGE_TEXT,
     DATASET_RANDOM,
     Benchmark,

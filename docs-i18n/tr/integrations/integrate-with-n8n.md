@@ -8,11 +8,11 @@ translation_status: translated
 
 ## Modeli Dağıt { #deploy-the-model }
 
-Model dağıtımını tamamlamak için lütfen GPUStack belgelerindeki **[Model Dağıtımı](../user-guide/model-deployment-management.md#deploy-model)** bölümüne bakın.
+Model dağıtımını tamamlamak için lütfen TokenFlash belgelerindeki **[Model Dağıtımı](../user-guide/model-deployment-management.md#deploy-model)** bölümüne bakın.
 
 ## API Erişim Bilgisi { #api-access-info }
 
-1. GPUStack Web Kullanıcı Arayüzü'nde oturum açın
+1. TokenFlash Web Kullanıcı Arayüzü'nde oturum açın
 2. **Routes** sayfasına gidin
 3. Hedef modelin sağ tarafındaki menüden **API Erişim Bilgisi** seçeneğini seçin.
 
@@ -28,9 +28,9 @@ Aşağıdaki bilgileri kaydedin (henüz bir API Anahtarı oluşturulmadıysa, ol
 
 Kendi kendine barındırılan kurulumu tamamlamak için resmi n8n belgelerini izleyin veya doğrudan n8n Bulut hizmetini kullanın: [https://docs.n8n.io/hosting/](https://docs.n8n.io/hosting/)
 
-## GPUStack'i n8n'ye entegre etme { #integrating-gpustack-in-n8n }
+## TokenFlash'i n8n'ye entegre etme { #integrating-tokenflash-in-n8n }
 
-GPUStack, OpenAI uyumlu bir API sağladığından, yapılandırma için doğrudan n8n'deki OpenAI düğümlerini kullanabilirsiniz:
+TokenFlash, OpenAI uyumlu bir API sağladığından, yapılandırma için doğrudan n8n'deki OpenAI düğümlerini kullanabilirsiniz:
 
 1. n8n'ye **Kimlik Bilgisi** ekleyin
 
@@ -42,7 +42,7 @@ GPUStack, OpenAI uyumlu bir API sağladığından, yapılandırma için doğruda
 
    ![](../assets/integrations/n8n-05-02.png)
 
-2. GPUStack Kimlik Bilgisini Kullanın
+2. TokenFlash Kimlik Bilgisini Kullanın
 
    ![](../assets/integrations/n8n-06.png)
    ![](../assets/integrations/n8n-07.png)

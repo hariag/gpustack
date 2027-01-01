@@ -12,10 +12,10 @@ from aiohttp import web
 from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api import middlewares
-from gpustack.api.responses import StreamingResponseWithStatusCode, StreamInterrupted
-from gpustack.routes.openai import _stream_response
-from gpustack.schemas.model_usage import OperationEnum
+from tokenflash.api import middlewares
+from tokenflash.api.responses import StreamingResponseWithStatusCode, StreamInterrupted
+from tokenflash.routes.openai import _stream_response
+from tokenflash.schemas.model_usage import OperationEnum
 
 _SPEECH = "/v1/audio/speech"
 _CHAT = "/v1/chat/completions"

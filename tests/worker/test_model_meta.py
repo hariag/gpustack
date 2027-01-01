@@ -2,7 +2,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     Model,
@@ -13,7 +13,7 @@ from gpustack.schemas.models import (
     get_backend,
     role_effective_model,
 )
-from gpustack.worker.model_meta import get_meta_from_running_instance
+from tokenflash.worker.model_meta import get_meta_from_running_instance
 
 
 @pytest.mark.parametrize(
@@ -46,7 +46,9 @@ def test_metadata_uses_effective_backend_family(backend, role, category, skip):
     )
     response = Mock()
     response.json.return_value = {"data": [{"max_model_len": 4096}]}
-    with patch("gpustack.worker.model_meta.requests.get", return_value=response) as get:
+    with patch(
+        "tokenflash.worker.model_meta.requests.get", return_value=response
+    ) as get:
         metadata = get_meta_from_running_instance(
             instance,
             get_backend(effective),
@@ -83,7 +85,9 @@ def test_mindie_metadata_uses_info_endpoint():
         "models": [{"model_id": "test-model"}],
         "max_input_length": 1024,
     }
-    with patch("gpustack.worker.model_meta.requests.get", return_value=response) as get:
+    with patch(
+        "tokenflash.worker.model_meta.requests.get", return_value=response
+    ) as get:
         metadata = get_meta_from_running_instance(instance, get_backend(model), model)
 
     get.assert_called_once_with("http://127.0.0.1:8080/info", timeout=1)
@@ -116,7 +120,9 @@ def test_metadata_fetch_skips_roles_without_model_metadata(role, should_fetch):
     response = Mock()
     response.json.return_value = {"data": [{"max_model_len": 4096}]}
 
-    with patch("gpustack.worker.model_meta.requests.get", return_value=response) as get:
+    with patch(
+        "tokenflash.worker.model_meta.requests.get", return_value=response
+    ) as get:
         metadata = get_meta_from_running_instance(instance, get_backend(model), model)
 
     if should_fetch:
@@ -131,7 +137,7 @@ def test_metadata_fetch_skips_roles_without_model_metadata(role, should_fetch):
 def test_metadata_fetch_skips_raw_string_roles(role):
     instance = Mock(role=role)
 
-    with patch("gpustack.worker.model_meta.requests.get") as get:
+    with patch("tokenflash.worker.model_meta.requests.get") as get:
         metadata = get_meta_from_running_instance(instance, BackendEnum.VLLM, None)
 
     get.assert_not_called()

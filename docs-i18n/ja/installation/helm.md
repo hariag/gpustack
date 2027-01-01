@@ -4,11 +4,11 @@ translation_status: translated
 
 # Helm によるインストール { #installation-via-helm }
 
-v2.2.0 以降、公式 Helm チャートを使用し、クラスター内の [Higress](https://higress.io/) API ゲートウェイとともに Kubernetes 上へ GPUStack をデプロイできます。
+v2.2.0 以降、公式 Helm チャートを使用し、クラスター内の [Higress](https://higress.io/) API ゲートウェイとともに Kubernetes 上へ TokenFlash をデプロイできます。
 
 !!! note
 
-    Higress を使用した Kubernetes 上での GPUStack のデプロイは、現在**実験的機能**です。実行前に[制限事項](#limitations)を確認してください。
+    Higress を使用した Kubernetes 上での TokenFlash のデプロイは、現在**実験的機能**です。実行前に[制限事項](#limitations)を確認してください。
 
 ## 前提条件 { #prerequisites }
 
@@ -16,7 +16,7 @@ v2.2.0 以降、公式 Helm チャートを使用し、クラスター内の [Hi
 | ---------- | ---------- |
 | Helm       | >= v3.18.4 |
 | Kubernetes | >= v1.30.0 |
-| GPUStack   | >= v2.2.0  |
+| TokenFlash   | >= v2.2.0  |
 
 さらに、次の条件が必要です。
 
@@ -25,9 +25,9 @@ v2.2.0 以降、公式 Helm チャートを使用し、クラスター内の [Hi
 
 ## 制限事項 { #limitations }
 
-- GPUStack サーバーは `StatefulSet` としてデプロイされ、現在は複数のレプリカに**対応していません**。
+- TokenFlash サーバーは `StatefulSet` としてデプロイされ、現在は複数のレプリカに**対応していません**。
 - デフォルトでは、同梱の組み込み `PostgreSQL` データベースを使用します。本番環境では、`server.externalDatabaseURL` で外部データベースを指定することを推奨します。
-- Higress プラグインは、GPUStack とともにインストールされる専用 Deployment から配信されます。デフォルトでは GPUStack サーバーイメージ上で動作し、プラグインモジュールのバージョンはサーバーと一致します。Higress ゲートウェイは再起動時にこのサービスからプラグインを取得します。サービスを利用できない場合は、取得できるまでゲートウェイの起動がブロックされます。各ゲートウェイレプリカは起動時に、参照する各プラグインモジュールをこのサービスから同時にダウンロードします。そのためこのサービスのリソース（`higressPlugins.resources`）はこの突発負荷に耐えられる必要があります。ゲートウェイエージェントのタイムアウト内にダウンロードを完了できないと、そのゲートウェイ Pod は再起動されるまで Ready になりません。
+- Higress プラグインは、TokenFlash とともにインストールされる専用 Deployment から配信されます。デフォルトでは TokenFlash サーバーイメージ上で動作し、プラグインモジュールのバージョンはサーバーと一致します。Higress ゲートウェイは再起動時にこのサービスからプラグインを取得します。サービスを利用できない場合は、取得できるまでゲートウェイの起動がブロックされます。各ゲートウェイレプリカは起動時に、参照する各プラグインモジュールをこのサービスから同時にダウンロードします。そのためこのサービスのリソース（`higressPlugins.resources`）はこの突発負荷に耐えられる必要があります。ゲートウェイエージェントのタイムアウト内にダウンロードを完了できないと、そのゲートウェイ Pod は再起動されるまで Ready になりません。
 - 同梱の `higress-core` サブチャートは、Higress をクラスターの Ingress コントローラーとしてデプロイします。別の Ingress コントローラーが稼働している場合は、`higress-core.enabled=false` とし、`gateway.ingressClassname` に既存の Higress インスタンスを指定します。
 
 ## k3s のインストール（任意） { #install-k3s-optional }
@@ -46,36 +46,36 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.30.11+k3s1 INSTALL_K3S_EXE
 kubectl version
 ```
 
-## Helm による GPUStack のインストール { #install-gpustack-with-helm }
+## Helm による TokenFlash のインストール { #install-tokenflash-with-helm }
 
-チャートは Docker Hub 上の `oci://registry-1.docker.io/gpustack/gpustack-chart` に OCI アーティファクトとして公開されています。チャートのバージョンは GPUStack のリリースに対応します（例：チャート `2.2.0` は GPUStack `v2.2.0` を含みます）。
+チャートは Docker Hub 上の `oci://registry-1.docker.io/tokenflash/tokenflash-chart` に OCI アーティファクトとして公開されています。チャートのバージョンは TokenFlash のリリースに対応します（例：チャート `2.2.0` は TokenFlash `v2.2.0` を含みます）。
 
 最新の安定版をインストールします。`--version` を省略すると、Helm は開発版やプレリリースを除く最新の安定版チャートを自動的に選択します。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace
 ```
 
 !!! note
 
-    リリース名は意図的に `gpustack` ではなく `gpustack-server` としています。**Register Cluster** でサーバー自身のクラスターをワーカーとして登録すると、同じ `gpustack-system` 名前空間に `gpustack` という固定名のワーカー専用 Helm リリースがインストールされます。サーバーリリースに別の名前を使うことでこの競合を回避でき、同一名前空間へのクラスター登録やワーカーのアップグレードにリリース名の競合リスクはありません。既存の `gpustack` という名前のリリースはそのまま動作します。上記の名前でインストールした場合のみ `helm upgrade gpustack-server …` を実行してください。
+    リリース名は意図的に `tokenflash` ではなく `tokenflash-server` としています。**Register Cluster** でサーバー自身のクラスターをワーカーとして登録すると、同じ `tokenflash-system` 名前空間に `tokenflash` という固定名のワーカー専用 Helm リリースがインストールされます。サーバーリリースに別の名前を使うことでこの競合を回避でき、同一名前空間へのクラスター登録やワーカーのアップグレードにリリース名の競合リスクはありません。既存の `tokenflash` という名前のリリースはそのまま動作します。上記の名前でインストールした場合のみ `helm upgrade tokenflash-server …` を実行してください。
 
     これはデフォルトの `worker.enabled=false` を前提とします。サーバーリリースでチャート管理のワーカーを有効にした場合（`worker.enabled=true`）、サーバーリリースも固定名のオブジェクト（`worker-config` ConfigMap、`worker` Service、`registration-token` Secret）をレンダリングし、同じ名前空間への登録は bootstrap の事前チェックで拒否されます（その前に登録 manifest が、サーバー Pod が読み取る `registration-token` Secret を置き換えてしまいます）。この場合は、クラスターを別の名前空間に登録してください。
 
-バージョンを固定するには、`--version <chart-version>` を追加します（チャートのバージョンは GPUStack のリリースに対応し、例として `2.2.0` があります）。
+バージョンを固定するには、`--version <chart-version>` を追加します（チャートのバージョンは TokenFlash のリリースに対応し、例として `2.2.0` があります）。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --version <chart-version>
 ```
 
-デフォルトでは `higress-core` サブチャートが有効で、GPUStack とともにデプロイされます。既存の Higress を使用する場合は、同梱の Higress を無効にし、既存インスタンスを GPUStack に指定します。
+デフォルトでは `higress-core` サブチャートが有効で、TokenFlash とともにデプロイされます。既存の Higress を使用する場合は、同梱の Higress を無効にし、既存インスタンスを TokenFlash に指定します。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
   --set gateway.ingressClassname=<your-higress-ingressclass>
 ```
@@ -87,22 +87,22 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 リポジトリをクローンしてローカルのチャートディレクトリからインストールすることもできます（エアギャップ環境やチャートを変更する場合に便利です）。
 
 ```bash
-git clone https://github.com/gpustack/gpustack.git
-cd gpustack/charts
-helm dependency update ./gpustack-chart
-helm install gpustack-server ./gpustack-chart \
-  --namespace gpustack-system --create-namespace
+git clone https://github.com/tokenflash/tokenflash.git
+cd tokenflash/charts
+helm dependency update ./tokenflash-chart
+helm install tokenflash-server ./tokenflash-chart \
+  --namespace tokenflash-system --create-namespace
 ```
 
 ### Higress の個別インストール { #installing-higress-separately }
 
-`higress-core.enabled=false` にする場合は、GPUStack のデプロイ前に互換性のある Higress をインストールします。
+`higress-core.enabled=false` にする場合は、TokenFlash のデプロイ前に互換性のある Higress をインストールします。
 
 ```bash
 # Add the Higress Helm repository
 helm repo add higress.io https://higress.io/helm-charts
 
-# Install higress-core (match the version pinned by the GPUStack chart)
+# Install higress-core (match the version pinned by the TokenFlash chart)
 helm install higress higress.io/higress-core \
   --namespace higress-system --create-namespace \
   --version 2.2.8
@@ -118,25 +118,25 @@ kubectl get ingressclass higress
 
 Higress のカスタマイズについては、[Higress ドキュメント](https://higress.cn/en/docs/latest/ops/deploy-by-helm)をご覧ください。
 
-## GPUStack へのアクセス { #accessing-gpustack }
+## TokenFlash へのアクセス { #accessing-tokenflash }
 
 サーバー Pod が Ready になるまで待ちます。
 
 ```bash
-kubectl get pods -n gpustack-system -w
+kubectl get pods -n tokenflash-system -w
 ```
 
-初期管理者パスワードを取得します。サーバー Pod の名前は `<release-name>-server-0` で、デフォルトの `gpustack-server` リリースでは `gpustack-server-server-0` です。
+初期管理者パスワードを取得します。サーバー Pod の名前は `<release-name>-server-0` で、デフォルトの `tokenflash-server` リリースでは `tokenflash-server-server-0` です。
 
 ```bash
-kubectl exec -it -n gpustack-system gpustack-server-server-0 -- \
-  cat /var/lib/gpustack/initial_admin_password
+kubectl exec -it -n tokenflash-system tokenflash-server-server-0 -- \
+  cat /var/lib/tokenflash/initial_admin_password
 ```
 
-`server.ingress.hostname` を設定していない場合は、Ingress から GPUStack UI のアドレスを取得します。Ingress 名はリリース名と同じです（デフォルトは `gpustack-server`）。
+`server.ingress.hostname` を設定していない場合は、Ingress から TokenFlash UI のアドレスを取得します。Ingress 名はリリース名と同じです（デフォルトは `tokenflash-server`）。
 
 ```bash
-kubectl get ingress -n gpustack-system gpustack-server \
+kubectl get ingress -n tokenflash-system tokenflash-server \
   -o jsonpath="{.status.loadBalancer.ingress[0].ip}"
 ```
 
@@ -149,8 +149,8 @@ kubectl get ingress -n gpustack-system gpustack-server \
 ワーカー DaemonSet はデフォルトで無効です（`worker.enabled=false`）。有効にすると、CPU ワーカーの DaemonSet（`<release>-worker`）と、`worker.gpuVendors` に指定した各 GPU ベンダーの DaemonSet（`<release>-worker-<vendor>`）が生成されます。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
 ```
@@ -161,15 +161,15 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 
     各 GPU DaemonSet には、Node Feature Discovery が通知する PCI デバイス存在確認用の `nodeSelector` ラベル（NVIDIA では `feature.node.kubernetes.io/pci-10de.present: "true"` など）が自動付与されます。クラスターに **NFD が必要です**。ない場合は必要なラベルを持つノードがなく、すべてのワーカー Pod が `Pending` のままになります。
 
-    `intel` ベンダーは例外です。Intel の PCI ベンダー ID（`8086`）は NIC や統合 GPU と共有されているため、チャートは Intel のディスプレイクラス（`03xx`）デバイス向けに `feature.node.kubernetes.io/pci-03_8086.present` を公開する NFD `NodeFeatureRule` をインストールし、`feature.gpustack.ai/acceleratable=true` と合わせて選択します。これには NFD の `NodeFeatureRule` CRD が必要です。代わりに独自のラベルを使用する場合（同梱のルールもスキップされます）は、`worker.intel.nodeSelector` を設定します（例：`--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`）。統合 GPU のみを搭載したノードはオペレーターにより `acceleratable=false` とマークされ、代わりに CPU ワーカーが動作します。ただし、Intel 統合 GPU と他ベンダーのディスクリート GPU（例：NVIDIA）を併載するワークステーションノードは他ベンダー側で `acceleratable=true` となるため、複数ベンダー有効時（例：`worker.gpuVendors={nvidia,intel}`）に両方の DaemonSet に一致しホスト名アンチアフィニティで競合します。`worker.intel.nodeSelector` で Intel ディスクリート GPU ノードに固定してください。モデル Pod は `worker.intel.injectionPolicy`（デフォルトは空で、ランタイムの `Auto` に委任：オペレーターが Intel カードを管理している場合は KDP、それ以外は `Env` にフォールバック）を通じて Intel カードを取得します。詳細は [Intel GPU 要件](requirements.md#intel-gpu) を参照してください。
+    `intel` ベンダーは例外です。Intel の PCI ベンダー ID（`8086`）は NIC や統合 GPU と共有されているため、チャートは Intel のディスプレイクラス（`03xx`）デバイス向けに `feature.node.kubernetes.io/pci-03_8086.present` を公開する NFD `NodeFeatureRule` をインストールし、`feature.tokenflash.ai/acceleratable=true` と合わせて選択します。これには NFD の `NodeFeatureRule` CRD が必要です。代わりに独自のラベルを使用する場合（同梱のルールもスキップされます）は、`worker.intel.nodeSelector` を設定します（例：`--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`）。統合 GPU のみを搭載したノードはオペレーターにより `acceleratable=false` とマークされ、代わりに CPU ワーカーが動作します。ただし、Intel 統合 GPU と他ベンダーのディスクリート GPU（例：NVIDIA）を併載するワークステーションノードは他ベンダー側で `acceleratable=true` となるため、複数ベンダー有効時（例：`worker.gpuVendors={nvidia,intel}`）に両方の DaemonSet に一致しホスト名アンチアフィニティで競合します。`worker.intel.nodeSelector` で Intel ディスクリート GPU ノードに固定してください。モデル Pod は `worker.intel.injectionPolicy`（デフォルトは空で、ランタイムの `Auto` に委任：オペレーターが Intel カードを管理している場合は KDP、それ以外は `Env` にフォールバック）を通じて Intel カードを取得します。詳細は [Intel GPU 要件](requirements.md#intel-gpu) を参照してください。
 
 GPU ベンダーを 1 つ以上指定すると（`worker.gpuVendors` が空でない場合）、すべてのワーカー Pod に必須の `podAntiAffinity`（topologyKey=hostname）が追加されます。2 つのワーカーが同じノードを共有しないため、`hostNetwork: true` のポート競合を防止できます。
 
-CPU ワーカーの DaemonSet は、`nodeSelector` の `feature.gpustack.ai/acceleratable: "false"` により、どの GPU ベンダーにも選択されないノードを対象にします。これらのノードにワーカーを配置しない場合は `worker.cpuEnabled=false` にします。たとえば、GPU ノードと同じクラスターのコントロールプレーンにワーカーを追加したくない場合です。
+CPU ワーカーの DaemonSet は、`nodeSelector` の `feature.tokenflash.ai/acceleratable: "false"` により、どの GPU ベンダーにも選択されないノードを対象にします。これらのノードにワーカーを配置しない場合は `worker.cpuEnabled=false` にします。たとえば、GPU ノードと同じクラスターのコントロールプレーンにワーカーを追加したくない場合です。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
   --set 'worker.gpuVendors={nvidia}'
@@ -181,11 +181,11 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 
 ### 外部データベースの使用 { #using-an-external-database }
 
-GPUStack はデフォルトで組み込み PostgreSQL を使用します。外部 PostgreSQL または MySQL を使用するには、`server.externalDatabaseURL` を設定します。
+TokenFlash はデフォルトで組み込み PostgreSQL を使用します。外部 PostgreSQL または MySQL を使用するには、`server.externalDatabaseURL` を設定します。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
 ```
 
@@ -197,7 +197,7 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 # values.yaml
 server:
   ingress:
-    hostname: gpustack.example.com
+    hostname: tokenflash.example.com
     tls:
       cert: |-
         -----BEGIN CERTIFICATE-----
@@ -210,14 +210,14 @@ server:
 ```
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
 
 ### Higress ゲートウェイのリソースサイジング { #sizing-the-higress-gateway }
 
-Higress ゲートウェイ（Envoy）はすべてのクライアント推論トラフィックを処理します。そのメモリ使用量はルート/設定の変更頻度と同時接続数に比例して増加し、LLM ワークロードはストリーミング応答のため接続を長時間維持するので、継続的な負荷の下でメモリは上昇し続けます。同梱の `higress-core` サブチャートのデフォルトは requests・limits ともに `2` CPU / `2Gi` で、継続運用には不十分です。そのため GPUStack チャートはゲートウェイの **limits** を `4` CPU / `4096Mi` に引き上げています（requests はサブチャートのデフォルト `2` CPU / `2048Mi` のまま）。
+Higress ゲートウェイ（Envoy）はすべてのクライアント推論トラフィックを処理します。そのメモリ使用量はルート/設定の変更頻度と同時接続数に比例して増加し、LLM ワークロードはストリーミング応答のため接続を長時間維持するので、継続的な負荷の下でメモリは上昇し続けます。同梱の `higress-core` サブチャートのデフォルトは requests・limits ともに `2` CPU / `2Gi` で、継続運用には不十分です。そのため TokenFlash チャートはゲートウェイの **limits** を `4` CPU / `4096Mi` に引き上げています（requests はサブチャートのデフォルト `2` CPU / `2048Mi` のまま）。
 
 !!! warning
 
@@ -253,7 +253,7 @@ higress-core:
 
 ルートと接続の負荷はメモリ使用量の安定した部分です。スパイクの原因はリクエストサイズです。リクエストを検査・書き換えるゲートウェイプラグインはそれぞれリクエストボディ全体をバッファするため、メモリは処理中のリクエストバイト（同時リクエスト数 × ボディサイズ）に比例して増えます。base64 エンコードされた画像を含むリクエストが、最もよくある到達経路です。JSON 内では画像 1 枚がファイルサイズの 1.33 倍を占めます。
 
-下表は、GPUStack のデフォルト プラグイン チェーンと mock アップストリームを使い、1 つのゲートウェイ Pod（2 CPU / 4Gi）で各ケース 60 秒間のストリーミング負荷を、それぞれ新しい Pod から開始して測定したものです。容量の計算式ではなく、桁を判断するための参考値です:
+下表は、TokenFlash のデフォルト プラグイン チェーンと mock アップストリームを使い、1 つのゲートウェイ Pod（2 CPU / 4Gi）で各ケース 60 秒間のストリーミング負荷を、それぞれ新しい Pod から開始して測定したものです。容量の計算式ではなく、桁を判断するための参考値です:
 
 | 画像数 | リクエストボディ | 同時数 | 処理中 | アイドル時からの増分 |
 |---|---|---|---|---|
@@ -276,7 +276,7 @@ Chart 管理のワーカーは正しく構成されています。`worker.enable
 
 - すべてのワーカーがサーバーへの接続を同時に失います。`tunnel` モードではトンネル経由で中継される処理中の推論ストリームがすべて切断され、トンネル クライアントは指数バックオフ（1 秒から最大 60 秒、ジッター付き）で再接続します。`direct`/`worker` モードにトンネルはありませんが、モデルとインスタンスの watch は長時間維持される HTTP ストリームであり、同じく切断されて一斉再接続と再取得が発生します。ハートビートは周期的な呼び出しで、失敗しても次の周期で再試行するだけです。
 
-- 障害がハートビートの猶予期間（`GPUSTACK_WORKER_HEARTBEAT_GRACE_PERIOD`、デフォルト 150 秒）を超えると、ワーカーはオフラインと判定されモデルルートが取り下げられます。推論プロセスが動作し続けていても、モデルサービスは利用不能になります。
+- 障害がハートビートの猶予期間（`TOKENFLASH_WORKER_HEARTBEAT_GRACE_PERIOD`、デフォルト 150 秒）を超えると、ワーカーはオフラインと判定されモデルルートが取り下げられます。推論プロセスが動作し続けていても、モデルサービスは利用不能になります。
 
 制御プレーンのパスをゲートウェイから分離するには、ワーカーがサーバーに直接届くアドレスを指すようにします:
 
@@ -297,7 +297,7 @@ imagePullSecret:
 registrationTokenSecretName: registration-token
 worker:
   enabled: true
-  serverURL: http://gpustack-server-server-cluster-ip.gpustack-system.svc:30080
+  serverURL: http://tokenflash-server-server-cluster-ip.tokenflash-system.svc:30080
 ```
 
 これによりゲートウェイはクライアントの推論トラフィックのみを扱い、ゲートウェイの再起動はワーカーの登録、ハートビート、watch に影響しなくなります。プロキシモード自体は [ワーカー接続モード](../user-guide/cluster-management.md#worker-connection-modes) を参照してください。
@@ -306,7 +306,7 @@ worker:
 
 サーバーの `/v2` API への長時間接続する Watch ストリームは、これまでゲートウェイの `/` ルートを利用していました。このルートでは、リクエストごとに各推論用 Wasm フィルター内でコンテキストが作成されます。コンテキストは作成された Wasm VM 世代を保持するため、ストリームが開いている間は Higress が古い VM を解放できませんでした。サーバーは既定で `/v2` プレフィックスへの `GET` リクエストをこれらのフィルターから分離するようになりました。メインの Ingress の隣に `<release>-api` Ingress（`/v2`、`pathType: Prefix`）と、そのルートで推論用 Wasm フィルターを無効化する EnvoyFilter を作成します。認証とリクエストヘッダーのクリーンアップは引き続き有効で、既存のストリームは再接続まで元のルートを使います。
 
-サーバーの `gateway_watch_isolation` 設定（`--gateway-watch-isolation`、`GPUSTACK_GATEWAY_WATCH_ISOLATION`）で制御します。
+サーバーの `gateway_watch_isolation` 設定（`--gateway-watch-isolation`、`TOKENFLASH_GATEWAY_WATCH_ISOLATION`）で制御します。
 
 - `auto`（既定）: ゲートウェイが Higress 2.2.8 以降のときに有効です。バージョンは、ゲートウェイの名前空間にある `higress-config` ConfigMap、次に `higress-gateway` Deployment の `app.kubernetes.io/version` ラベルから読み取ります。組み込みゲートウェイは同梱バージョンを使います。バージョンを判定できない場合は分離は無効になり、サーバーがその理由をログに出力します。
 - `on`: ゲートウェイのバージョンにかかわらず有効にします。ルート単位の `FilterConfig.disabled` が機能することが分かっているゲートウェイでのみ使用してください。古い Envoy はルート設定全体を拒否します。
@@ -316,23 +316,23 @@ worker:
 
 ### プライベートレジストリからのイメージ取得 { #pulling-images-from-a-private-registry }
 
-GPUStack サーバー・ワーカー、higress-plugins、同梱の higress-core の gateway/controller/pilot のイメージをミラーリングされたプライベートレジストリから取得するには、`global.hub` を上書きします。
+TokenFlash サーバー・ワーカー、higress-plugins、同梱の higress-core の gateway/controller/pilot のイメージをミラーリングされたプライベートレジストリから取得するには、`global.hub` を上書きします。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set global.hub=myregistry.example.com
 ```
 
-`global.hub` は `GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY` としてサーバーにも渡され、推論エンジンのイメージ（vLLM、llama.cpp など）も同じレジストリから取得されます。
+`global.hub` は `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY` としてサーバーにも渡され、推論エンジンのイメージ（vLLM、llama.cpp など）も同じレジストリから取得されます。
 
 Promtail または Higress 内蔵の Plugin Server を有効にする場合は、[それらのプライベートイメージリポジトリを個別に設定](./air-gapped.md#optional-higress-images-for-helm)してください。
 
-GPUStack のワークロードの取得用認証情報を指定すると、チャートは `gpustack-image-pull-secret` という `docker-registry` Secret を作成できます。
+TokenFlash のワークロードの取得用認証情報を指定すると、チャートは `tokenflash-image-pull-secret` という `docker-registry` Secret を作成できます。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set imagePullSecret.credentials.registry=registry.example.com \
   --set imagePullSecret.credentials.username=myuser \
   --set imagePullSecret.credentials.password=mypassword
@@ -348,7 +348,7 @@ global:
 
 ## チャートパラメーター { #chart-parameters }
 
-よく使うパラメーターを以下に示します。完全かつ正式な一覧は、チャートの [`values.yaml`](https://github.com/gpustack/gpustack/blob/main/charts/gpustack-chart/values.yaml) と [README](https://github.com/gpustack/gpustack/blob/main/charts/gpustack-chart/README.md) をご覧ください。
+よく使うパラメーターを以下に示します。完全かつ正式な一覧は、チャートの [`values.yaml`](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/values.yaml) と [README](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/README.md) をご覧ください。
 
 | パラメーター | デフォルト | 説明 |
 | -------------------------------------- | ------------------------ | -------------------------------------------------------------------------- |
@@ -356,9 +356,9 @@ global:
 | `registrationToken`                    | `null`                   | ワーカー登録トークン。`null` の場合はランダムに生成して再利用。 |
 | `clusterDomain`                        | `cluster.local`          | Kubernetes クラスターサービスのドメイン接尾辞。 |
 | `global.hub`                           | `docker.io`              | コンテナーレジストリのホスト。プライベートレジストリでは上書き。 |
-| `global.imagePullSecrets`              | `[gpustack-image-pull-secret]` | 全 Pod に付与しサブチャートにも伝播するイメージ取得用 Secret。 |
+| `global.imagePullSecrets`              | `[tokenflash-image-pull-secret]` | 全 Pod に付与しサブチャートにも伝播するイメージ取得用 Secret。 |
 | `global.nodeSelector`                  | `{}`                     | 全コンポーネントのデフォルト nodeSelector。コンポーネント側の値で置換。 |
-| `image.repository`                     | `gpustack/gpustack`      | 名前空間を含むイメージリポジトリ。最終参照は `{global.hub}/{repository}:{tag}`。 |
+| `image.repository`                     | `tokenflash/tokenflash`      | 名前空間を含むイメージリポジトリ。最終参照は `{global.hub}/{repository}:{tag}`。 |
 | `image.tag`                            | `null`                   | イメージタグ。デフォルトはチャートの `appVersion`。 |
 | `image.pullPolicy`                     | `IfNotPresent`           | イメージ取得ポリシー。 |
 | `imagePullSecret.credentials.registry` | `docker.io`              | チャートが取得用 Secret を作る際のレジストリホスト。 |
@@ -372,7 +372,7 @@ global:
 | `server.dataVolume.size`               | `100Gi`                  | サーバーデータボリュームのサイズ（PVC）。 |
 | `server.apiPort`                       | `30080`                  | API サービスポート。 |
 | `server.metricsPort`                   | `10161`                  | サーバーメトリクスポート。 |
-| `server.environmentConfig`             | `{}`                     | GPUStack サーバーに渡す追加の環境変数。 |
+| `server.environmentConfig`             | `{}`                     | TokenFlash サーバーに渡す追加の環境変数。 |
 | `server.nodeSelector`                  | `{}`                     | サーバー Pod の nodeSelector。空でなければ `global.nodeSelector` を置換。 |
 | `gateway.ingressClassname`             | `higress`                | Higress IngressClass の名前。見つかるとクラスター内ゲートウェイモードを有効化。 |
 | `gateway.watchIsolation.enabled`       | `false`                  | `/v2` ルートを自ら分離しない旧バージョンのサーバー向けの手動 Watch 分離。[Higress で Watch リクエストを分離する](#isolating-watch-requests-in-higress) を参照してください。 |
@@ -388,39 +388,39 @@ global:
 | `worker.nodeSelector`                  | `{}`                     | 基本のワーカー nodeSelector。空でなければ `global.nodeSelector` を置換。 |
 | `worker.port`                          | `10150`                  | ワーカーのサービスポート。 |
 | `worker.metricsPort`                   | `10151`                  | ワーカーメトリクスポート。 |
-| `worker.dataDir`                       | `/var/lib/gpustack`      | 各ワーカー Pod の `/var/lib/gpustack` にマウントするホストパス。 |
-| `worker.environmentConfig`             | `{}`                     | GPUStack ワーカーに渡す追加の環境変数。 |
+| `worker.dataDir`                       | `/var/lib/tokenflash`      | 各ワーカー Pod の `/var/lib/tokenflash` にマウントするホストパス。 |
+| `worker.environmentConfig`             | `{}`                     | TokenFlash ワーカーに渡す追加の環境変数。 |
 
 ## アンインストール { #uninstallation }
 
-このリリースはサーバー以外もデプロイします。`gpustack-operator` サブチャートには Kueue と Node Feature Discovery のコントローラーが含まれ、Operator は finalizer 付きのカスタムリソースを作成します。`helm uninstall` はコントローラーも削除するため、コントローラーが動作しているうちにカスタムリソースを**先に**削除する必要があります。そうしないと、オブジェクトは `Terminating` のまま残り、`gpustack-system` 名前空間も終了しません。次の順序で実行します。
+このリリースはサーバー以外もデプロイします。`tokenflash-operator` サブチャートには Kueue と Node Feature Discovery のコントローラーが含まれ、Operator は finalizer 付きのカスタムリソースを作成します。`helm uninstall` はコントローラーも削除するため、コントローラーが動作しているうちにカスタムリソースを**先に**削除する必要があります。そうしないと、オブジェクトは `Terminating` のまま残り、`tokenflash-system` 名前空間も終了しません。次の順序で実行します。
 
 1. **すべての**コントローラーが稼働している間にワークロードを終了します。Operator は自身の `Instance` の finalizer を削除します。Kueue は、受け入れ済みの `Workload` がある `ClusterQueue` を解放しないため、何かを停止する前にこれらを削除します。`Instance` はテナントの名前空間内にあるため、`-A` ですべてを列挙します。サーバーからモデルを削除するか、インスタンスを直接削除します。各インスタンスの Pod は一緒に終了し、Workload も Instance とともに削除されます。名前空間内の Pod を一括削除しないでください。クリーンアップに必要な Operator、Kueue、NFD コントローラーも停止してしまいます。
 
     ```bash
-    kubectl delete instances.worker.gpustack.ai --all -A
-    kubectl get instances.worker.gpustack.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
+    kubectl delete instances.worker.tokenflash.ai --all -A
+    kubectl get instances.worker.tokenflash.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
     ```
 
-    Kueue をほかのアプリケーションと共有している場合は、ここや手順 3 で `--all` を使わず、GPUStack のオブジェクトだけを削除します。Operator が Kueue に作成するものはすべて `gpustack` 接頭辞を持ちます（`clusterqueue/gpustack--…`、`admissioncheck/gpustack-node-devices`）。クラスター全体のリソースは名前だけで選択できますが、名前空間付きのリソースでは名前空間も保持する必要があります。`-o name` では名前空間が省略されるためです。
+    Kueue をほかのアプリケーションと共有している場合は、ここや手順 3 で `--all` を使わず、TokenFlash のオブジェクトだけを削除します。Operator が Kueue に作成するものはすべて `tokenflash` 接頭辞を持ちます（`clusterqueue/tokenflash--…`、`admissioncheck/tokenflash-node-devices`）。クラスター全体のリソースは名前だけで選択できますが、名前空間付きのリソースでは名前空間も保持する必要があります。`-o name` では名前空間が省略されるためです。
 
     ```bash
-    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/gpustack' \
+    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/tokenflash' \
       | xargs -I {} kubectl delete {}                # clusterqueues, resourceflavors, admissionchecks
     kubectl get localqueues.kueue.x-k8s.io -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | awk '$2 ~ /^gpustack/' | while read ns name; do \
+      | awk '$2 ~ /^tokenflash/' | while read ns name; do \
         kubectl -n "$ns" delete localqueues.kueue.x-k8s.io "$name"; done
     ```
 
-2. Operator 自身のコントローラーを停止します。ただし、次の手順の削除を確定する Kueue コントローラーを稼働させるため、リリース自体はインストールしたままにします。`gpustack-operator-worker` と `gpustack-operator-device-manager-*` の DaemonSet が動作している限り、`LocalQueue`、`ClusterQueue`、`gpustack-node-devices` AdmissionCheck を削除してもすぐに再作成され、件数がゼロになりません。
+2. Operator 自身のコントローラーを停止します。ただし、次の手順の削除を確定する Kueue コントローラーを稼働させるため、リリース自体はインストールしたままにします。`tokenflash-operator-worker` と `tokenflash-operator-device-manager-*` の DaemonSet が動作している限り、`LocalQueue`、`ClusterQueue`、`tokenflash-node-devices` AdmissionCheck を削除してもすぐに再作成され、件数がゼロになりません。
 
     ```bash
-    kubectl -n gpustack-system scale deploy -l app.kubernetes.io/part-of=gpustack-operator,app.kubernetes.io/component=operator --replicas=0
-    kubectl -n gpustack-system get ds -l app.kubernetes.io/part-of=gpustack-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
-      kubectl -n gpustack-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"gpustack.ai/uninstall-pause":"true"}}}}}'
+    kubectl -n tokenflash-system scale deploy -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=operator --replicas=0
+    kubectl -n tokenflash-system get ds -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
+      kubectl -n tokenflash-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"tokenflash.ai/uninstall-pause":"true"}}}}}'
     ```
 
-3. Kueue リソースを依存順に削除します。`LocalQueue`、`ClusterQueue`、`AdmissionCheck`、`ResourceFlavor` の順です。Kueue は利用者が残っているオブジェクトの `kueue.x-k8s.io/resource-in-use` finalizer を保持します。`gpustack-node-devices` AdmissionCheck はすべての ClusterQueue、各 ClusterQueue はその LocalQueue と受け入れ済み Workload がなくなるまで削除待ちになります。種類ごとにゼロになったことを確認して次へ進んでください。共有クラスターでは、すべてのコマンドで `--all` の代わりに手順 1 の `gpustack` 接頭辞による絞り込みを適用します。
+3. Kueue リソースを依存順に削除します。`LocalQueue`、`ClusterQueue`、`AdmissionCheck`、`ResourceFlavor` の順です。Kueue は利用者が残っているオブジェクトの `kueue.x-k8s.io/resource-in-use` finalizer を保持します。`tokenflash-node-devices` AdmissionCheck はすべての ClusterQueue、各 ClusterQueue はその LocalQueue と受け入れ済み Workload がなくなるまで削除待ちになります。種類ごとにゼロになったことを確認して次へ進んでください。共有クラスターでは、すべてのコマンドで `--all` の代わりに手順 1 の `tokenflash` 接頭辞による絞り込みを適用します。
 
     ```bash
     kubectl delete localqueues.kueue.x-k8s.io --all -A
@@ -429,37 +429,37 @@ global:
     kubectl delete resourceflavors.kueue.x-k8s.io --all
     ```
 
-4. 名前空間内の**すべての** GPUStack リリースをアンインストールします。本ページが推奨する構成では、サーバーを `gpustack-server` としてデフォルトの `worker.enabled=false` でインストールし、同じクラスターを **Register Cluster** で登録すると、`gpustack-system` に `gpustack` という名前のワーカー専用リリースがインストールされます。operator、Kueue、Node Feature Discovery はすべてワーカー側のリリースに属し、サーバーリリースには含まれないため、サーバーリリースだけをアンインストールするとワーカーリリースとそのコントローラーが残ります。`helm list -n gpustack-system` で確認し、表示された GPUStack リリースをそれぞれアンインストールしてください。クラスターを別の名前空間に登録した場合（例：サーバーリリースで `worker.enabled=true` を有効にした場合。上記の注記を参照）、その名前空間でも同じアンインストールを実行してください。そこにあるワーカー専用リリースにも独自の operator、Kueue、Node Feature Discovery が含まれます。`--wait` は指定しないでください。Node Feature Discovery の post-delete prune フックが `--timeout` より長く削除の待機をブロックし、抜けるために Helm を強制終了すると prune 用 RBAC が所有者なしで残ります（手順 5 で手動削除します。`--wait` を使わなくても手順 5 を実行してください）。
+4. 名前空間内の**すべての** TokenFlash リリースをアンインストールします。本ページが推奨する構成では、サーバーを `tokenflash-server` としてデフォルトの `worker.enabled=false` でインストールし、同じクラスターを **Register Cluster** で登録すると、`tokenflash-system` に `tokenflash` という名前のワーカー専用リリースがインストールされます。operator、Kueue、Node Feature Discovery はすべてワーカー側のリリースに属し、サーバーリリースには含まれないため、サーバーリリースだけをアンインストールするとワーカーリリースとそのコントローラーが残ります。`helm list -n tokenflash-system` で確認し、表示された TokenFlash リリースをそれぞれアンインストールしてください。クラスターを別の名前空間に登録した場合（例：サーバーリリースで `worker.enabled=true` を有効にした場合。上記の注記を参照）、その名前空間でも同じアンインストールを実行してください。そこにあるワーカー専用リリースにも独自の operator、Kueue、Node Feature Discovery が含まれます。`--wait` は指定しないでください。Node Feature Discovery の post-delete prune フックが `--timeout` より長く削除の待機をブロックし、抜けるために Helm を強制終了すると prune 用 RBAC が所有者なしで残ります（手順 5 で手動削除します。`--wait` を使わなくても手順 5 を実行してください）。
 
     ```bash
-    helm list -n gpustack-system -q | grep -E '^gpustack(-server)?$' \
-      | xargs -r -n 1 helm uninstall -n gpustack-system
+    helm list -n tokenflash-system -q | grep -E '^tokenflash(-server)?$' \
+      | xargs -r -n 1 helm uninstall -n tokenflash-system
     ```
 
 5. `helm uninstall` が削除しないものを削除します。Helm は CRD を削除しません。また、Operator はどのリリースにも所有されない admission webhook と APIService を登録します。いずれも、削除済みの Operator Service に対して fail-closed となります。Webhook を削除しないと、以下の finalizer 除去も拒否されます。
 
     ```bash
-    kubectl delete mutatingwebhookconfiguration gpustack-worker-mutation --ignore-not-found
-    kubectl delete validatingwebhookconfiguration gpustack-worker-validation --ignore-not-found
-    kubectl delete apiservice v1.gpustack.ai v1.worker.gpustack.ai --ignore-not-found
-    kubectl get instances.worker.gpustack.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.gpustack.ai "$name" \
+    kubectl delete mutatingwebhookconfiguration tokenflash-worker-mutation --ignore-not-found
+    kubectl delete validatingwebhookconfiguration tokenflash-worker-validation --ignore-not-found
+    kubectl delete apiservice v1.tokenflash.ai v1.worker.tokenflash.ai --ignore-not-found
+    kubectl get instances.worker.tokenflash.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
+      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.tokenflash.ai "$name" \
         --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null; done
-    kubectl get instancetypes.worker.gpustack.ai -o name | xargs -I {} \
+    kubectl get instancetypes.worker.tokenflash.ai -o name | xargs -I {} \
       kubectl patch {} --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null
-    kubectl delete crd devices.worker.gpustack.ai instances.worker.gpustack.ai \
-      instancetypes.worker.gpustack.ai --ignore-not-found
+    kubectl delete crd devices.worker.tokenflash.ai instances.worker.tokenflash.ai \
+      instancetypes.worker.tokenflash.ai --ignore-not-found
     kubectl delete clusterrole node-feature-discovery-prune --ignore-not-found
     kubectl delete clusterrolebinding node-feature-discovery-prune --ignore-not-found
     ```
 
-    `worker.gpustack.ai` グループは常に GPUStack 専用で、ほかのコンポーネントは使用しません。その CRD は無条件に削除できます。
+    `worker.tokenflash.ai` グループは常に TokenFlash 専用で、ほかのコンポーネントは使用しません。その CRD は無条件に削除できます。
 
-6. リリースが残した CRD のうち、**このリリースがインストールしたものだけ**を削除します。CRD を削除すると、クラスター全体のその種類のオブジェクトがすべて削除されます。GPUStack 導入前から Kueue、Node Feature Discovery、Higress が動作しており（上記 `higress-core.enabled` を参照）、ほかでも使用中の場合は、それらのグループの CRD を残し、この手順では対象外にしてください。推測せず、このリリースの所有物を確認します。
+6. リリースが残した CRD のうち、**このリリースがインストールしたものだけ**を削除します。CRD を削除すると、クラスター全体のその種類のオブジェクトがすべて削除されます。TokenFlash 導入前から Kueue、Node Feature Discovery、Higress が動作しており（上記 `higress-core.enabled` を参照）、ほかでも使用中の場合は、それらのグループの CRD を残し、この手順では対象外にしてください。推測せず、このリリースの所有物を確認します。
 
     ```bash
     kubectl get crd -o json | jq -r '.items[]
-      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^gpustack(-server)?$"))
+      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^tokenflash(-server)?$"))
       | .metadata.name'
     ```
 
@@ -473,12 +473,12 @@ global:
       mcpbridges.networking.higress.io wasmplugins.extensions.higress.io --ignore-not-found
     ```
 
-    クラスタープロバイダー自身の CRD は GPUStack が削除すべきものではありません。たとえば k3s クラスターの `*.k3s.cattle.io` や `helm.cattle.io` はクラスターに属します。
+    クラスタープロバイダー自身の CRD は TokenFlash が削除すべきものではありません。たとえば k3s クラスターの `*.k3s.cattle.io` や `helm.cattle.io` はクラスターに属します。
 
-7. *（任意）* 名前空間を削除すると、Higress オブジェクト、ブートストラップ ConfigMap、ServiceAccount、登録トークン Secret も削除されます。削除されるデータを把握してください。この名前空間には、ユーザー、モデル、クラスターを格納する組み込み PostgreSQL などのサーバー永続データを持つ PVC（命名規則は `gpustack-data-dir-<release-name>-server-0`、デフォルトの `gpustack-server` リリースでは `gpustack-data-dir-gpustack-server-server-0`）があります。回収ポリシーが `Delete`（`local-path` のデフォルト）の場合、基盤のボリュームも削除されます。再インストール用にデータを残す場合は名前空間を保持し、不要なら名前空間を削除します（回収ポリシーで削除されない場合は、先に PVC も削除します）。
+7. *（任意）* 名前空間を削除すると、Higress オブジェクト、ブートストラップ ConfigMap、ServiceAccount、登録トークン Secret も削除されます。削除されるデータを把握してください。この名前空間には、ユーザー、モデル、クラスターを格納する組み込み PostgreSQL などのサーバー永続データを持つ PVC（命名規則は `tokenflash-data-dir-<release-name>-server-0`、デフォルトの `tokenflash-server` リリースでは `tokenflash-data-dir-tokenflash-server-server-0`）があります。回収ポリシーが `Delete`（`local-path` のデフォルト）の場合、基盤のボリュームも削除されます。再インストール用にデータを残す場合は名前空間を保持し、不要なら名前空間を削除します（回収ポリシーで削除されない場合は、先に PVC も削除します）。
 
     ```bash
-    kubectl get pvc -n gpustack-system -o name | grep -E '^persistentvolumeclaim/gpustack-data-dir-.*-server-0$' \
-      | xargs -r -n 1 kubectl delete -n gpustack-system
-    kubectl delete namespace gpustack-system
+    kubectl get pvc -n tokenflash-system -o name | grep -E '^persistentvolumeclaim/tokenflash-data-dir-.*-server-0$' \
+      | xargs -r -n 1 kubectl delete -n tokenflash-system
+    kubectl delete namespace tokenflash-system
     ```

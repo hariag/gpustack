@@ -9,12 +9,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.routes import workers as workers_route
-from gpustack.server.worker_status_buffer import (
+from tokenflash.routes import workers as workers_route
+from tokenflash.server.worker_status_buffer import (
     worker_status_flush_buffer,
     worker_status_flush_buffer_lock,
 )
-from gpustack.schemas.workers import WorkerStatus, WorkerStatusStored
+from tokenflash.schemas.workers import WorkerStatus, WorkerStatusStored
 
 
 def _user(worker_id: int = 1) -> SimpleNamespace:
@@ -91,7 +91,7 @@ async def test_status_report_buffers_operational_fields():
     ],
 )
 async def test_status_report_rejects_disallowed_network_fields(overrides):
-    from gpustack.api.exceptions import InvalidException
+    from tokenflash.api.exceptions import InvalidException
 
     worker_status_flush_buffer.pop(77, None)
     status = _status(**overrides)
@@ -105,7 +105,7 @@ async def test_status_report_rejects_disallowed_network_fields(overrides):
 
 @pytest.mark.asyncio
 async def test_status_report_rejects_null_status():
-    from gpustack.api.exceptions import InvalidException
+    from tokenflash.api.exceptions import InvalidException
 
     worker_status_flush_buffer.pop(77, None)
 
@@ -146,12 +146,12 @@ async def test_flush_keeps_registered_version_instead_of_late_packet(
     from contextlib import asynccontextmanager
     from datetime import datetime, timezone
     from unittest.mock import AsyncMock
-    from gpustack.server import worker_status_buffer as buffer
-    from gpustack.schemas.workers import (
+    from tokenflash.server import worker_status_buffer as buffer
+    from tokenflash.schemas.workers import (
         Worker,
         WorkerStateEnum,
     )
-    from gpustack.server.services import WorkerService
+    from tokenflash.server.services import WorkerService
 
     fresh = Worker(
         name='worker',
@@ -166,7 +166,7 @@ async def test_flush_keeps_registered_version_instead_of_late_packet(
     stale = fresh.model_copy(deep=True)
     stale.worker_version = '2.3.1'
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1', 'test')
     )
 
     @asynccontextmanager
@@ -197,7 +197,7 @@ async def test_flush_keeps_registered_version_instead_of_late_packet(
 async def test_status_report_include_identity_returns_public_identity(monkeypatch):
     import json
     from unittest.mock import AsyncMock
-    from gpustack.server.services import WorkerService
+    from tokenflash.server.services import WorkerService
 
     worker_row = SimpleNamespace(
         id=7,
@@ -256,7 +256,7 @@ async def test_status_report_include_identity_returns_204_when_unavailable(
     worker_row, monkeypatch
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server.services import WorkerService
+    from tokenflash.server.services import WorkerService
 
     monkeypatch.setattr(WorkerService, "get_by_id", AsyncMock(return_value=worker_row))
 

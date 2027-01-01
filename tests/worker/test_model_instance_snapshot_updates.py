@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from gpustack.client.model_instance_client import ModelInstanceClient
-from gpustack.schemas.models import (
+from tokenflash.client.model_instance_client import ModelInstanceClient
+from tokenflash.schemas.models import (
     DistributedServers,
     ModelConfigSnapshot,
     ModelInstancePublic,
@@ -15,9 +15,9 @@ from gpustack.schemas.models import (
     ModelInstanceSubordinateWorker,
     SourceEnum,
 )
-from gpustack.worker.backends.base import InferenceServer
-from gpustack.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
-from gpustack.worker.serve_manager import ServeManager
+from tokenflash.worker.backends.base import InferenceServer
+from tokenflash.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
+from tokenflash.worker.serve_manager import ServeManager
 
 
 def _client(snapshot):
@@ -103,7 +103,7 @@ def test_explicit_startup_update_includes_configuration_snapshot():
 
 
 def test_managed_startup_snapshot_uses_the_generation_fenced_report():
-    from gpustack.schemas.models import ModelInstanceMemberReport
+    from tokenflash.schemas.models import ModelInstanceMemberReport
 
     owner, http_client = _client(None)
     owner._worker.id = 1
@@ -127,7 +127,10 @@ def test_managed_startup_snapshot_uses_the_generation_fenced_report():
 def test_legacy_launch_checks_actual_configuration_against_server_policy(
     group_recovery, matching
 ):
-    from gpustack.schemas.models import BackendEnum, DistributedServerCoordinateModeEnum
+    from tokenflash.schemas.models import (
+        BackendEnum,
+        DistributedServerCoordinateModeEnum,
+    )
     from tests.utils.model import new_model
 
     owner, _ = _client(None)
@@ -160,7 +163,10 @@ def test_legacy_launch_checks_actual_configuration_against_server_policy(
 
 @pytest.mark.parametrize("declared_family", [None, "vLLM"])
 def test_generic_recovery_round_reads_instance_only_if_engine_changed(declared_family):
-    from gpustack.schemas.models import BackendEnum, DistributedServerCoordinateModeEnum
+    from tokenflash.schemas.models import (
+        BackendEnum,
+        DistributedServerCoordinateModeEnum,
+    )
     from tests.utils.model import new_model
 
     owner, _ = _client(None)
@@ -188,7 +194,10 @@ def test_generic_recovery_round_reads_instance_only_if_engine_changed(declared_f
 
 
 def test_same_round_cannot_launch_another_engine_with_the_same_recovery_policy():
-    from gpustack.schemas.models import BackendEnum, DistributedServerCoordinateModeEnum
+    from tokenflash.schemas.models import (
+        BackendEnum,
+        DistributedServerCoordinateModeEnum,
+    )
     from tests.utils.model import new_model
 
     owner, _ = _client(None)
@@ -209,8 +218,11 @@ def test_same_round_cannot_launch_another_engine_with_the_same_recovery_policy()
 
 @pytest.mark.parametrize('policy', [False, True])
 def test_starting_watch_preserves_the_confirmed_round_policy(policy):
-    from gpustack.schemas.models import BackendEnum, DistributedServerCoordinateModeEnum
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.schemas.models import (
+        BackendEnum,
+        DistributedServerCoordinateModeEnum,
+    )
+    from tokenflash.server.bus import Event, EventType
 
     owner, _ = _client(None)
     instance = owner._model_instance

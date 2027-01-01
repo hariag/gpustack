@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.network import format_url_host, host_cidr, normalize_route_path
+from tokenflash.utils.network import format_url_host, host_cidr, normalize_route_path
 
 
 def test_normalize_route_path():

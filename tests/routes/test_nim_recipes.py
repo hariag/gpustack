@@ -4,16 +4,16 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     ConflictException,
     ForbiddenException,
     NotFoundException,
 )
-from gpustack.routes import nim_recipes as routes
-from gpustack.schemas.nim_recipes import NimRecipeInput, NimRecipeState
-from gpustack.server.nim_recipes import check_nim_binding
-from gpustack.worker.nim_recipes import prepare_nim_launch
+from tokenflash.routes import nim_recipes as routes
+from tokenflash.schemas.nim_recipes import NimRecipeInput, NimRecipeState
+from tokenflash.server.nim_recipes import check_nim_binding
+from tokenflash.worker.nim_recipes import prepare_nim_launch
 
 
 def context(owner=12, user=3):
@@ -46,7 +46,7 @@ def model(spec=None, mode="vllm"):
 
 @pytest.mark.parametrize("profile", ["../profile", "a b", "a\nb", "x" * 257, ""])
 def test_nim_profile_is_an_identifier(profile):
-    from gpustack.server.nim_recipes import validate_runtime
+    from tokenflash.server.nim_recipes import validate_runtime
 
     spec = model()
     spec.env["NIM_MODEL_PROFILE"] = profile
@@ -78,7 +78,7 @@ def fake_session():
     ],
 )
 async def test_nim_private_mirror_keeps_image_command(mode, image):
-    from gpustack.worker.backends.custom import CustomServer
+    from tokenflash.worker.backends.custom import CustomServer
 
     selected = model(mode=mode)
     selected.image_name = "tgcr-gz.turing-agi.com/" + image
@@ -269,7 +269,7 @@ async def test_model_free_runtime_cannot_skip_binding_by_omitting_or_nesting_env
 
 @pytest.mark.asyncio
 async def test_import_revalidates_after_preview_transaction_ends(monkeypatch):
-    from gpustack.routes import models
+    from tokenflash.routes import models
 
     session, rows = fake_session()
     saved = await routes.create_nim_recipe(session, context(), recipe())
@@ -296,8 +296,8 @@ async def test_import_revalidates_after_preview_transaction_ends(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_evaluation_checks_each_artifact_before_cache_lookup(monkeypatch):
-    from gpustack.routes import model_evaluations as evaluations
-    from gpustack.schemas.model_evaluations import ModelEvaluationResult
+    from tokenflash.routes import model_evaluations as evaluations
+    from tokenflash.schemas.model_evaluations import ModelEvaluationResult
 
     session, _ = fake_session()
     private = await routes.create_nim_recipe(session, context(), recipe(temporary=True))
@@ -330,9 +330,9 @@ async def test_evaluation_checks_each_artifact_before_cache_lookup(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_model_free_admission_uses_effective_tenant_and_fixed_snapshot():
-    from gpustack.routes.models import validate_model_in
-    from gpustack.schemas.model_sets import ModelSpec
-    from gpustack.schemas.models import Model, ModelCreate, ModelUpdate
+    from tokenflash.routes.models import validate_model_in
+    from tokenflash.schemas.model_sets import ModelSpec
+    from tokenflash.schemas.models import Model, ModelCreate, ModelUpdate
 
     session, _ = fake_session()
     saved = await routes.create_nim_recipe(session, context(), recipe(temporary=True))

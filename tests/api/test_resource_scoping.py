@@ -13,25 +13,25 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     ForbiddenException,
     NotFoundException,
     ServiceUnavailableException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import cache_services as cache_services_route
-from gpustack.routes import clusters as clusters_route
-from gpustack.routes import cloud_credentials as cloud_credentials_route
-from gpustack.routes import gpu_instances as gpu_instances_route
-from gpustack.routes import model_instances as model_instances_route
-from gpustack.schemas.clusters import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import cache_services as cache_services_route
+from tokenflash.routes import clusters as clusters_route
+from tokenflash.routes import cloud_credentials as cloud_credentials_route
+from tokenflash.routes import gpu_instances as gpu_instances_route
+from tokenflash.routes import model_instances as model_instances_route
+from tokenflash.schemas.clusters import (
     ClusterProvider,
     GpuInstanceOptions,
     K8sOptions,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server import services as services_module
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server import services as services_module
 
 OWNER_PRINCIPAL = 999
 CALLER_PRINCIPAL = 7
@@ -120,7 +120,7 @@ async def test_apiserver_proxy_denies_cross_tenant(monkeypatch):
             request=MagicMock(),
             ctx=_user_ctx(),
             id=2,
-            path="apis/worker.gpustack.ai/v1/namespaces/gpustack-user-7/instances/x/log",
+            path="apis/worker.tokenflash.ai/v1/namespaces/tokenflash-user-7/instances/x/log",
         )
 
 
@@ -154,7 +154,7 @@ async def test_apiserver_proxy_denies_other_namespace(monkeypatch):
             request=request,
             ctx=_personal_ctx(6),
             id=1,
-            path="apis/worker.gpustack.ai/v1/namespaces/gpustack-user-999/instances/x/log",
+            path="apis/worker.tokenflash.ai/v1/namespaces/tokenflash-user-999/instances/x/log",
         )
 
 
@@ -170,7 +170,7 @@ async def test_apiserver_proxy_denies_member_write(monkeypatch):
             request=request,
             ctx=_personal_ctx(6),
             id=1,
-            path="apis/worker.gpustack.ai/v1/namespaces/gpustack-user-6/instances/x",
+            path="apis/worker.tokenflash.ai/v1/namespaces/tokenflash-user-6/instances/x",
         )
 
 
@@ -187,7 +187,7 @@ async def test_apiserver_proxy_allows_own_namespace_workload(monkeypatch):
             request=request,
             ctx=_personal_ctx(6),
             id=1,
-            path="apis/worker.gpustack.ai/v1/namespaces/gpustack-user-6/instances/x/events",
+            path="apis/worker.tokenflash.ai/v1/namespaces/tokenflash-user-6/instances/x/events",
         )
 
 
@@ -216,7 +216,7 @@ async def test_apiserver_proxy_allows_org_member_namespace(monkeypatch):
             request=request,
             ctx=member_ctx,
             id=1,
-            path="apis/worker.gpustack.ai/v1/namespaces/gpustack-acme/instances/x/events",
+            path="apis/worker.tokenflash.ai/v1/namespaces/tokenflash-acme/instances/x/events",
         )
 
 

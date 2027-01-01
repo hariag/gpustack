@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.websocket_proxy import connection
-from gpustack.websocket_proxy.connection import IOConnection, relay
+from tokenflash.websocket_proxy import connection
+from tokenflash.websocket_proxy.connection import IOConnection, relay
 
 
 class _Clock:

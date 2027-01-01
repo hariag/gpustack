@@ -16,27 +16,27 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack import envs
-from gpustack.api import exceptions, middlewares
-from gpustack.api.auth import (
+from tokenflash import envs
+from tokenflash.api import exceptions, middlewares
+from tokenflash.api.auth import (
     OIDC_ID_TOKEN_COOKIE_NAME,
     SESSION_COOKIE_NAME,
     SSO_LOGIN_COOKIE_NAME,
     get_current_user,
 )
-from gpustack.cmd.local_auth import mint_admin_jwt
-from gpustack.config.config import Config
-from gpustack.routes import auth as auth_route
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.revoked_sessions import RevokedSession
-from gpustack.schemas.system_settings import SystemSetting
-from gpustack.security import JWTManager, session_revocation_key
-from gpustack.server import cache as cache_module
-from gpustack.server import db as db_module
-from gpustack.server.coordinator.base import EventType
-from gpustack.server.db import get_session
-from gpustack.server.revoked_session_cleaner import RevokedSessionCleaner
-from gpustack.server.services import (
+from tokenflash.cmd.local_auth import mint_admin_jwt
+from tokenflash.config.config import Config
+from tokenflash.routes import auth as auth_route
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.revoked_sessions import RevokedSession
+from tokenflash.schemas.system_settings import SystemSetting
+from tokenflash.security import JWTManager, session_revocation_key
+from tokenflash.server import cache as cache_module
+from tokenflash.server import db as db_module
+from tokenflash.server.coordinator.base import EventType
+from tokenflash.server.db import get_session
+from tokenflash.server.revoked_session_cleaner import RevokedSessionCleaner
+from tokenflash.server.services import (
     RevokedSessionService,
     UserService,
     _HA_REVOKED_SESSION_CACHE_TTL_SECONDS,
@@ -87,7 +87,7 @@ def _make_test_app(monkeypatch, tmp_path, engine, *, expire_minutes: int = 120):
         return user if user_id == 1 else None
 
     async def fake_get_user_from_api_token(session, token):
-        if token == "gpustack_ak_test_secret":
+        if token == "tokenflash_ak_test_secret":
             return user, api_key
         return None, None
 
@@ -95,7 +95,7 @@ def _make_test_app(monkeypatch, tmp_path, engine, *, expire_minutes: int = 120):
     monkeypatch.setattr(UserService, "get_by_username", fake_get_by_username)
     monkeypatch.setattr(UserService, "get_by_id", fake_get_by_id)
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token", fake_get_user_from_api_token
+        "tokenflash.api.auth.get_user_from_api_token", fake_get_user_from_api_token
     )
 
     cfg = Config(
@@ -291,7 +291,7 @@ async def test_api_key_request_with_ambient_expiring_cookie_does_not_refresh_coo
         resp = client.get(
             "/v2/users/me",
             headers={
-                "Authorization": "Bearer gpustack_ak_test_secret",
+                "Authorization": "Bearer tokenflash_ak_test_secret",
                 **_cookie_header(expiring_token),
             },
         )
@@ -406,7 +406,7 @@ async def test_logout_ignores_unusable_cookies_without_db_writes(
         )
         headers = _cookie_header(expired)
     elif cookie_case == "missing_sub":
-        non_session = jwt_manager.create_token({"consumer": "gpustack-1"})
+        non_session = jwt_manager.create_token({"consumer": "tokenflash-1"})
         headers = _cookie_header(non_session)
     elif cookie_case == "missing_uid":
         missing_uid = pyjwt.encode(
@@ -659,7 +659,7 @@ async def test_logout_clears_cookies_and_returns_500_on_revocation_failure(
     )
 
     with (
-        caplog.at_level(logging.ERROR, logger="gpustack.routes.auth"),
+        caplog.at_level(logging.ERROR, logger="tokenflash.routes.auth"),
         TestClient(app, base_url="https://localhost") as client,
     ):
         resp = client.post(
@@ -711,7 +711,7 @@ async def test_saml_logout_callback_clears_cookies_and_redirects_on_revocation_f
     )
 
     with (
-        caplog.at_level(logging.ERROR, logger="gpustack.routes.auth"),
+        caplog.at_level(logging.ERROR, logger="tokenflash.routes.auth"),
         TestClient(app, base_url="https://localhost", follow_redirects=False) as client,
     ):
         resp = client.request(
@@ -791,7 +791,7 @@ async def test_refresh_middleware_skips_renewal_on_revocation_lookup_error(
     monkeypatch.setattr(RevokedSessionService, "is_revoked", flaky_is_revoked)
 
     with (
-        caplog.at_level(logging.WARNING, logger="gpustack.api.middlewares"),
+        caplog.at_level(logging.WARNING, logger="tokenflash.api.middlewares"),
         TestClient(app, base_url="https://localhost") as client,
     ):
         resp = client.get(

@@ -14,23 +14,26 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from gpustack.api.workspace_inference import CanonicalRoute, WorkspaceInferenceDecision
-from gpustack.api.workspace_target_lookup import CanonicalLocalTarget
-from gpustack.api.workspace_terminal_receipt import PilotAttempt
-from gpustack.api.workspace_worker_binding import VettedPilotTarget
-from gpustack.schemas.model_usage import OperationEnum
-from gpustack.server.organization_quota import org_quota_counter, quota_metadata
-from gpustack.server.workspace_quota_admission import (
+from tokenflash.api.workspace_inference import (
+    CanonicalRoute,
+    WorkspaceInferenceDecision,
+)
+from tokenflash.api.workspace_target_lookup import CanonicalLocalTarget
+from tokenflash.api.workspace_terminal_receipt import PilotAttempt
+from tokenflash.api.workspace_worker_binding import VettedPilotTarget
+from tokenflash.schemas.model_usage import OperationEnum
+from tokenflash.server.organization_quota import org_quota_counter, quota_metadata
+from tokenflash.server.workspace_quota_admission import (
     EnforcedChatTokenBound,
     WorkspaceQuotaStatus,
     admit_workspace_chat_quota,
 )
 
 
-from gpustack.api.workspace_terminal_receipt import ObservedWorkerReply
-from gpustack.server.workspace_quota_dispatch import open_bound_dispatch
-from gpustack.server.organization_quota import QuotaOutcome
-from gpustack.server.workspace_quota_settlement import (
+from tokenflash.api.workspace_terminal_receipt import ObservedWorkerReply
+from tokenflash.server.workspace_quota_dispatch import open_bound_dispatch
+from tokenflash.server.organization_quota import QuotaOutcome
+from tokenflash.server.workspace_quota_settlement import (
     settle_workspace_chat_quota,
     journal_workspace_chat_terminal,
     TerminalJournalOutcome,
@@ -607,7 +610,7 @@ async def test_actual_llama_worker_final_settlement(db):
 
 @pytest.mark.asyncio
 async def test_reconstructed_attempt_and_changed_bound_cannot_settle(db):
-    from gpustack.server.organization_quota import org_quota_dispatch_binding
+    from tokenflash.server.organization_quota import org_quota_dispatch_binding
     from sqlalchemy import delete
 
     attempt = pilot()
@@ -693,7 +696,7 @@ async def test_reconstructed_attempt_and_changed_bound_cannot_settle(db):
 
 @pytest.mark.asyncio
 async def test_concurrent_different_terminal_bodies_first_only(db):
-    from gpustack.server.organization_quota import org_quota_dispatch_binding
+    from tokenflash.server.organization_quota import org_quota_dispatch_binding
     from sqlalchemy import select
 
     attempt = pilot()
@@ -729,9 +732,9 @@ async def test_native_worker_http_actual_llama_terminal(db):
     import pathlib
     import socket
     import subprocess
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.workers import Worker
-    from gpustack.server.workspace_native_receipt import (
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.server.workspace_native_receipt import (
         dispatch_workspace_native_terminal,
     )
     import httpx
@@ -930,8 +933,8 @@ async def test_native_worker_http_actual_llama_terminal(db):
     ["redirect", "truncated", "oversize", "unframed", "encoded", "valid-chunked"],
 )
 async def test_native_worker_http_bounded_transport(mode):
-    from gpustack.server.worker_request import read_worker_terminal_json
-    from gpustack.schemas.workers import Worker
+    from tokenflash.server.worker_request import read_worker_terminal_json
+    from tokenflash.schemas.workers import Worker
     import aiohttp
 
     requests = []

@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 
-from gpustack.server.assistant_deployment import _gpu_summary
-from gpustack.server.assistant_diagnosis import (
+from tokenflash.server.assistant_deployment import _gpu_summary
+from tokenflash.server.assistant_diagnosis import (
     AUTO_LOG_MAX_BYTES,
     LOG_FETCH_TIMEOUT_SECONDS,
     MAX_LOG_LINE_CHARS,
@@ -20,12 +20,12 @@ from gpustack.server.assistant_diagnosis import (
     inspect_model_instance,
     summarize_page_instance,
 )
-from gpustack.server.assistant_stream import (
+from tokenflash.server.assistant_stream import (
     StreamingASGITransport,
     _tool_error,
 )
-from gpustack.server.assistant_tools import _worker_summary
-from gpustack.utils.redaction import redact_text
+from tokenflash.server.assistant_tools import _worker_summary
+from tokenflash.utils.redaction import redact_text
 
 _LOGS_PATH = "/v2/model-instances/7/logs"
 _OPTIONS_PATH = "/v2/model-instances/7/log-options"
@@ -322,7 +322,7 @@ async def test_fetch_log_http_status(status):
                 await fetch_model_instance_logs(api, 7, redact=redact_text)
             assert error.value.response.status_code == status
             assert _tool_error(error.value) == {
-                "error": f"GPUStack API returned HTTP {status}."
+                "error": f"TokenFlash API returned HTTP {status}."
             }
 
 

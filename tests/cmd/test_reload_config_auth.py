@@ -3,20 +3,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.auth import SESSION_COOKIE_NAME
-from gpustack.cmd.local_auth import (
+from tokenflash.api.auth import SESSION_COOKIE_NAME
+from tokenflash.cmd.local_auth import (
     mint_admin_jwt,
     read_local_jwt_secret,
 )
-from gpustack.cmd import reload_config
-from gpustack.cmd.reload_config import (
+from tokenflash.cmd import reload_config
+from tokenflash.cmd.reload_config import (
     apply_runtime_updates,
     build_runtime_update_payload,
     get_filtered_config_data,
     resolve_scope_headers,
 )
-from gpustack.config.config import Config
-from gpustack.security import JWTManager, LOCAL_ADMIN_JWT_PURPOSE
+from tokenflash.config.config import Config
+from tokenflash.security import JWTManager, LOCAL_ADMIN_JWT_PURPOSE
 
 
 def _args(data_dir, api_key=None, jwt_secret_key=None, admin_username="admin"):
@@ -159,8 +159,8 @@ def test_apply_runtime_updates_still_fails_when_only_endpoint_is_unauthorized(
 
 
 def test_reload_config_payload_only_contains_explicit_fields(monkeypatch, tmp_path):
-    monkeypatch.setenv("GPUSTACK_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("GPUSTACK_DEBUG", "true")
+    monkeypatch.setenv("TOKENFLASH_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_DEBUG", "true")
     args = argparse.Namespace(
         file=None,
         set=["system-default-container-registry=registry.example"],
@@ -175,7 +175,7 @@ def test_reload_config_payload_only_contains_explicit_fields(monkeypatch, tmp_pa
 
 
 def test_reload_config_payload_keeps_explicit_false_boolean(monkeypatch, tmp_path):
-    monkeypatch.setenv("GPUSTACK_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_DATA_DIR", str(tmp_path))
     args = argparse.Namespace(file=None, set=["debug=false"])
     config_data = get_filtered_config_data(args, {})
     cfg = Config(**config_data)
@@ -184,7 +184,7 @@ def test_reload_config_payload_keeps_explicit_false_boolean(monkeypatch, tmp_pat
 
 
 def test_reload_config_skips_empty_runtime_update(monkeypatch, tmp_path):
-    monkeypatch.setenv("GPUSTACK_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_DATA_DIR", str(tmp_path))
     events = []
     monkeypatch.setattr(
         reload_config, "setup_logging", lambda debug: events.append("setup_logging")

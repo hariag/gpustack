@@ -8,7 +8,7 @@ import sys
 import pytest
 import yaml
 
-from gpustack.usage_ingest import (
+from tokenflash.usage_ingest import (
     _GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS,
     _SHUTDOWN_BUDGET_SECONDS,
 )
@@ -27,7 +27,7 @@ HIGRESS_DEFAULT_CONFIGMAP = (
     / "pack"
     / "rootfs"
     / "etc"
-    / "gpustack"
+    / "tokenflash"
     / "data"
     / "defaultConfig"
     / "configmaps"
@@ -118,25 +118,29 @@ def test_every_s6_longrun_defines_bounded_timeout_kill():
     gateway_kill = _read_positive_int(S6_RC_DIR / "gateway" / "timeout-kill")
     usage_ingest_kill = _read_positive_int(S6_RC_DIR / "usage-ingest" / "timeout-kill")
     postgres_kill = _read_positive_int(S6_RC_DIR / "postgres" / "timeout-kill")
-    gpustack_stop_dir = S6_RC_DIR / "gpustack-stop"
-    assert (gpustack_stop_dir / "type").read_text(encoding="utf-8").strip() == "oneshot"
-    assert (gpustack_stop_dir / "up").read_text(encoding="utf-8").strip() == "/bin/true"
-    assert (gpustack_stop_dir / "down").read_text(
+    tokenflash_stop_dir = S6_RC_DIR / "tokenflash-stop"
+    assert (tokenflash_stop_dir / "type").read_text(
         encoding="utf-8"
-    ).strip() == "/etc/s6-overlay/scripts/gpustack-stop.sh"
-    gpustack_stop_script = (
+    ).strip() == "oneshot"
+    assert (tokenflash_stop_dir / "up").read_text(
+        encoding="utf-8"
+    ).strip() == "/bin/true"
+    assert (tokenflash_stop_dir / "down").read_text(
+        encoding="utf-8"
+    ).strip() == "/etc/s6-overlay/scripts/tokenflash-stop.sh"
+    tokenflash_stop_script = (
         REPO_ROOT
         / "pack"
         / "rootfs"
         / "etc"
         / "s6-overlay"
         / "scripts"
-        / "gpustack-stop.sh"
+        / "tokenflash-stop.sh"
     )
-    assert gpustack_stop_script.is_file()
+    assert tokenflash_stop_script.is_file()
     if sys.platform != "win32":
-        assert bool(gpustack_stop_script.stat().st_mode & stat.S_IXUSR)
-    gpustack_stop_down = _read_positive_int(gpustack_stop_dir / "timeout-down")
+        assert bool(tokenflash_stop_script.stat().st_mode & stat.S_IXUSR)
+    tokenflash_stop_down = _read_positive_int(tokenflash_stop_dir / "timeout-down")
     assert isinstance(_GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS, int)
     assert (
         _GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS + _SHUTDOWN_BUDGET_SECONDS
@@ -146,7 +150,7 @@ def test_every_s6_longrun_defines_bounded_timeout_kill():
     assert (
         supercronic_kill
         + gateway_kill
-        + max(usage_ingest_kill, gpustack_stop_down)
+        + max(usage_ingest_kill, tokenflash_stop_down)
         + postgres_kill
         + S6_KILL_GRACETIME_MS
         < DOCUMENTED_DOCKER_STOP_GRACE_MS
@@ -154,7 +158,7 @@ def test_every_s6_longrun_defines_bounded_timeout_kill():
     assert (
         supercronic_kill
         + gateway_kill
-        + max(usage_ingest_kill, gpustack_stop_down)
+        + max(usage_ingest_kill, tokenflash_stop_down)
         + S6_KILL_GRACETIME_MS
         < DOCUMENTED_DOCKER_STOP_GRACE_MS
     )
@@ -211,7 +215,7 @@ def test_drain_gateway_listeners_posts_graceful_then_stop(tmp_path):
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
-        "GPUSTACK_RUN_DIR": str(tmp_path / "run"),
+        "TOKENFLASH_RUN_DIR": str(tmp_path / "run"),
     }
 
     result = subprocess.run(
@@ -265,7 +269,7 @@ def test_run_gateway_with_drain_drains_then_forwards_term_and_waits(
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
-        "GPUSTACK_RUN_DIR": str(tmp_path / "run"),
+        "TOKENFLASH_RUN_DIR": str(tmp_path / "run"),
     }
     proc = subprocess.Popen(
         [
@@ -306,7 +310,7 @@ def test_run_gateway_with_drain_drains_then_forwards_term_and_waits(
 def test_run_gateway_with_drain_preserves_first_wait_exit_127(tmp_path):
     """A genuine exit code 127 on the initial wait (e.g. missing binary) must
     still be returned to s6-supervise rather than suppressed."""
-    env = {**os.environ, "GPUSTACK_RUN_DIR": str(tmp_path / "run")}
+    env = {**os.environ, "TOKENFLASH_RUN_DIR": str(tmp_path / "run")}
     result = subprocess.run(
         [
             "bash",
@@ -323,7 +327,7 @@ def test_run_gateway_with_drain_preserves_first_wait_exit_127(tmp_path):
 
 
 @_UNIX_ONLY
-def test_stop_gpustack_server_signals_and_waits_for_exit(tmp_path):
+def test_stop_tokenflash_server_signals_and_waits_for_exit(tmp_path):
     ready_file = tmp_path / "ready"
     term_file = tmp_path / "term"
     pid_file = tmp_path / "server.pid"
@@ -334,7 +338,7 @@ def test_stop_gpustack_server_signals_and_waits_for_exit(tmp_path):
             "-c",
             f"trap 'touch \"{term_file}\"; sleep 0.1; exit 0' TERM; "
             f"touch '{ready_file}'; while true; do sleep 0.05; done",
-            "gpustack",
+            "tokenflash",
             "start",
         ]
     )
@@ -345,12 +349,12 @@ def test_stop_gpustack_server_signals_and_waits_for_exit(tmp_path):
             subprocess.run(["sleep", "0.05"], check=False)
         assert ready_file.exists()
         pid_file.write_text(f"{child.pid}\n", encoding="utf-8")
-        env = {**os.environ, "GPUSTACK_RUN_DIR": str(tmp_path / "run")}
+        env = {**os.environ, "TOKENFLASH_RUN_DIR": str(tmp_path / "run")}
         result = subprocess.run(
             [
                 "bash",
                 "-c",
-                f'source "{BASE_SH}" && stopGPUStackServer "{pid_file}" 3',
+                f'source "{BASE_SH}" && stopTokenFlashServer "{pid_file}" 3',
             ],
             env=env,
             capture_output=True,
@@ -367,9 +371,9 @@ def test_stop_gpustack_server_signals_and_waits_for_exit(tmp_path):
 
     # Missing or non-numeric PID file is a clean no-op.
     pid_file.write_text("not-a-pid\n", encoding="utf-8")
-    env = {**os.environ, "GPUSTACK_RUN_DIR": str(tmp_path / "run")}
+    env = {**os.environ, "TOKENFLASH_RUN_DIR": str(tmp_path / "run")}
     noop = subprocess.run(
-        ["bash", "-c", f'source "{BASE_SH}" && stopGPUStackServer "{pid_file}" 1'],
+        ["bash", "-c", f'source "{BASE_SH}" && stopTokenFlashServer "{pid_file}" 1'],
         env=env,
         capture_output=True,
         text=True,
@@ -387,10 +391,10 @@ def test_stop_gpustack_server_signals_and_waits_for_exit(tmp_path):
     "argv_suffix",
     [
         ["other", "proc"],
-        ["gpustack", "serve-usage"],
+        ["tokenflash", "serve-usage"],
     ],
 )
-def test_stop_gpustack_server_skips_unexpected_cmdline(tmp_path, argv_suffix):
+def test_stop_tokenflash_server_skips_unexpected_cmdline(tmp_path, argv_suffix):
     ready_file = tmp_path / "ready"
     pid_file = tmp_path / "server.pid"
 
@@ -409,12 +413,12 @@ def test_stop_gpustack_server_skips_unexpected_cmdline(tmp_path, argv_suffix):
             subprocess.run(["sleep", "0.05"], check=False)
         assert ready_file.exists()
         pid_file.write_text(f"{child.pid}\n", encoding="utf-8")
-        env = {**os.environ, "GPUSTACK_RUN_DIR": str(tmp_path / "run")}
+        env = {**os.environ, "TOKENFLASH_RUN_DIR": str(tmp_path / "run")}
         result = subprocess.run(
             [
                 "bash",
                 "-c",
-                f'source "{BASE_SH}" && stopGPUStackServer "{pid_file}" 1',
+                f'source "{BASE_SH}" && stopTokenFlashServer "{pid_file}" 1',
             ],
             env=env,
             capture_output=True,
@@ -450,7 +454,7 @@ def test_http_readiness_check_succeeds_after_transient_failure(tmp_path):
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
-        "GPUSTACK_RUN_DIR": str(tmp_path / "run"),
+        "TOKENFLASH_RUN_DIR": str(tmp_path / "run"),
         "HTTP_PROXY": "http://proxy.invalid:3128",
         "http_proxy": "http://proxy.invalid:3128",
     }
@@ -484,7 +488,7 @@ def test_http_readiness_check_times_out_with_error(tmp_path):
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
-        "GPUSTACK_RUN_DIR": str(tmp_path / "run"),
+        "TOKENFLASH_RUN_DIR": str(tmp_path / "run"),
     }
 
     result = subprocess.run(
@@ -518,7 +522,7 @@ def test_trace_ingest_backoff_only_on_restart(tmp_path, wanted, expected):
             "1",
             "0",
         ],
-        env={**os.environ, "GPUSTACK_RUN_DIR": str(tmp_path)},
+        env={**os.environ, "TOKENFLASH_RUN_DIR": str(tmp_path)},
         capture_output=True,
         text=True,
         timeout=3,
@@ -557,7 +561,7 @@ def _run_base_sh_handler(
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
-        "GPUSTACK_RUN_DIR": str(run_dir),
+        "TOKENFLASH_RUN_DIR": str(run_dir),
         "S6_EXIT_CODE_FILE": str(exit_code_file),
         "S6_HALT_BIN": str(halt_bin),
     }

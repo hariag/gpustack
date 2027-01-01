@@ -14,7 +14,7 @@ GENERIC_MEDIA_IMAGE_COLUMNS = {"media_count", "media_pixels"}
 def migration(monkeypatch):
     path = (
         Path(__file__).resolve().parents[2]
-        / "gpustack/migrations/versions"
+        / "tokenflash/migrations/versions"
         / "2026_11_26_1000-b6e37a509d24_v2_4_0_database_changes.py"
     )
     spec = importlib.util.spec_from_file_location("image_usage_migration", path)

@@ -57,7 +57,7 @@ def test_prepared_single_language_build_needs_no_bilingual_helpers(build_source)
     result = invoke(root, env, "--offline")
 
     assert result.returncode == 0, result.stderr
-    assert (root / "gpustack/help/search/search_index.json.gz").is_file()
+    assert (root / "tokenflash/help/search/search_index.json.gz").is_file()
     commands = [json.loads(line) for line in log.read_text().splitlines()]
     assert any("mkdocs" in args and "--site-dir" in args for args in commands)
     assert not any("--group" in args for args in commands)

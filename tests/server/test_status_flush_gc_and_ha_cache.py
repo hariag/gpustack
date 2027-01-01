@@ -10,13 +10,13 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.mixins.active_record import _REPLAY_INDEX_CACHE
-from gpustack.schemas.common import (
+from tokenflash.mixins.active_record import _REPLAY_INDEX_CACHE
+from tokenflash.schemas.common import (
     PreSerializedJSON,
     has_non_finite_float,
     pydantic_column_type,
 )
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceStatus,
@@ -27,16 +27,16 @@ from gpustack.schemas.workers import (
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server import cache as cache_mod
-from gpustack.server import worker_status_buffer as buffer_mod
-from gpustack.server.bus import (
+from tokenflash.server import cache as cache_mod
+from tokenflash.server import worker_status_buffer as buffer_mod
+from tokenflash.server.bus import (
     WORKER_STATUS_TOPIC,
     Event,
     EventBus,
     EventType,
     event_bus,
 )
-from gpustack.server.cluster_load import (
+from tokenflash.server.cluster_load import (
     get_worker_status_snapshot,
     has_warm_worker_cache,
     invalidate_worker_status_snapshot,
@@ -46,7 +46,7 @@ from gpustack.server.cluster_load import (
     record_worker_status_snapshot,
     resolve_worker_statuses,
 )
-from gpustack.server.services import WorkerService
+from tokenflash.server.services import WorkerService
 
 
 def _sample_status(power_used: float = 120.0, util: float = 15.0) -> WorkerStatus:
@@ -286,7 +286,7 @@ async def test_resolve_worker_statuses_ha_snapshot_parity_and_invalidation():
 
         record_worker_status_snapshot(9101, ts_1, status_1)
         with patch(
-            "gpustack.server.cluster_load.is_distributed_cache_enabled",
+            "tokenflash.server.cluster_load.is_distributed_cache_enabled",
             return_value=True,
         ):
             assert has_warm_worker_cache() is True
@@ -349,7 +349,7 @@ async def test_event_bus_remote_listener_notifies_standby_replica_without_db_fet
     assert "worker" in coord.subscribed
     assert not bus.has_subscribers("worker")
 
-    with patch("gpustack.server.db.async_session") as mock_session:
+    with patch("tokenflash.server.db.async_session") as mock_session:
         await bus._process_coordinator_event(
             Event(type=EventType.UPDATED, data={"id": 77}, id=77), "worker"
         )
@@ -537,7 +537,7 @@ async def test_find_history_detects_in_place_relationship_mutation_without_attrs
     changed_fields without materializing state.attrs."""
     from sqlalchemy.orm import selectinload
 
-    from gpustack.schemas.clusters import Cluster, ClusterProvider, WorkerPool
+    from tokenflash.schemas.clusters import Cluster, ClusterProvider, WorkerPool
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
@@ -570,7 +570,7 @@ async def test_find_history_detects_in_place_relationship_mutation_without_attrs
                 cluster_id=loaded.id,
                 instance_type="g5.xlarge",
                 os_image="ubuntu",
-                image_name="gpustack/gpustack:latest",
+                image_name="tokenflash/tokenflash:latest",
             )
             loaded.cluster_worker_pools.append(pool)
             with patch.object(event_bus, "publish", side_effect=_capture_publish):

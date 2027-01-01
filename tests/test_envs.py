@@ -1,4 +1,4 @@
-"""How the GPUSTACK_* knobs in ``gpustack.envs`` read their environment.
+"""How the TOKENFLASH_* knobs in ``tokenflash.envs`` read their environment.
 
 The module resolves every value once at import, so varying the environment
 means re-executing it.
@@ -8,13 +8,13 @@ import importlib
 
 import pytest
 
-from gpustack import envs
-from gpustack.utils.envs import sanitize_env
+from tokenflash import envs
+from tokenflash.utils.envs import sanitize_env
 
 
 @pytest.fixture
 def envs_with(monkeypatch):
-    """Re-read ``gpustack.envs`` under a modified environment.
+    """Re-read ``tokenflash.envs`` under a modified environment.
 
     ``reload`` rebinds the attributes of the one shared module object, so the
     teardown reload restores what every importer of it sees.
@@ -51,7 +51,7 @@ def envs_with(monkeypatch):
     ],
 )
 def test_insecure_tls(envs_with, value, enabled):
-    assert envs_with(GPUSTACK_INSECURE_TLS=value).INSECURE_TLS is enabled
+    assert envs_with(TOKENFLASH_INSECURE_TLS=value).INSECURE_TLS is enabled
 
 
 @pytest.mark.parametrize(
@@ -60,7 +60,7 @@ def test_insecure_tls(envs_with, value, enabled):
 )
 def test_debug_enable_tracemalloc(envs_with, value, enabled):
     assert (
-        envs_with(GPUSTACK_DEBUG_ENABLE_TRACEMALLOC=value).DEBUG_ENABLE_TRACEMALLOC
+        envs_with(TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC=value).DEBUG_ENABLE_TRACEMALLOC
         is enabled
     )
 
@@ -78,7 +78,7 @@ def test_builtin_tempo_retention_is_validated_at_preparation(
     envs_with, value, expected
 ):
     assert (
-        envs_with(GPUSTACK_BUILTIN_TEMPO_RETENTION=value).BUILTIN_TEMPO_RETENTION
+        envs_with(TOKENFLASH_BUILTIN_TEMPO_RETENTION=value).BUILTIN_TEMPO_RETENTION
         == expected
     )
 
@@ -95,20 +95,22 @@ def test_builtin_tempo_retention_is_validated_at_preparation(
 def test_log_redaction_patterns_are_validated_at_preparation(
     envs_with, value, expected
 ):
-    assert envs_with(GPUSTACK_LOG_REDACT_PATTERNS=value).LOG_REDACT_PATTERNS == expected
+    assert (
+        envs_with(TOKENFLASH_LOG_REDACT_PATTERNS=value).LOG_REDACT_PATTERNS == expected
+    )
 
 
 def test_gpu_instance_finalizing_unreachable_tolerance(envs_with):
     """The finalizing tolerance defaults to 30 minutes and reads the environment."""
     assert (
         envs_with(
-            GPUSTACK_GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE=None
+            TOKENFLASH_GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE=None
         ).GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE
         == 1800
     )
     assert (
         envs_with(
-            GPUSTACK_GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE="60"
+            TOKENFLASH_GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE="60"
         ).GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE
         == 60
     )
@@ -116,7 +118,7 @@ def test_gpu_instance_finalizing_unreachable_tolerance(envs_with):
     # and the opposite of GPU_INSTANCE_UNREADABLE_CR_TOLERANCE's 0.
     assert (
         envs_with(
-            GPUSTACK_GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE="0"
+            TOKENFLASH_GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE="0"
         ).GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE
         == 0
     )
@@ -124,7 +126,7 @@ def test_gpu_instance_finalizing_unreachable_tolerance(envs_with):
 
 def test_sanitize_env_redacts_url_credentials_and_preserves_plain_urls():
     env = {
-        "GPUSTACK_TOKEN": "worker-token",
+        "TOKENFLASH_TOKEN": "worker-token",
         "HF_TOKEN": "hf_secret",
         "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Bearer secret",
         "PIP_INDEX_URL": "https://user:pass@private.pypi.local/simple",

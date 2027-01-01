@@ -9,18 +9,18 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     ConflictException,
     NotFoundException,
     register_handlers,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import model_instances as routes
-from gpustack.routes.model_instances import update_model_instance
-from gpustack.client.model_instance_client import ModelInstanceClient
-from gpustack.schemas.model_files import ModelFileStateEnum
-from gpustack.schemas.models import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import model_instances as routes
+from tokenflash.routes.model_instances import update_model_instance
+from tokenflash.client.model_instance_client import ModelInstanceClient
+from tokenflash.schemas.model_files import ModelFileStateEnum
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     DistributedServerCoordinateModeEnum,
@@ -38,15 +38,15 @@ from gpustack.schemas.models import (
     SGLangRoutingPlan,
     SourceEnum,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.workers import WorkerStatus
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.server.controllers import (
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.workers import WorkerStatus
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.server.controllers import (
     sync_instance_files_state,
     sync_main_worker_model_file_state,
 )
 from tests.server.test_model_file_state_sync import _distributed_instance, _patched
-from gpustack.utils.model_instance_workers import worker_workload_report
+from tokenflash.utils.model_instance_workers import worker_workload_report
 
 from tests.utils.model import (
     new_model,
@@ -118,8 +118,8 @@ async def test_instance_delete_distinguishes_pending_cleanup(report_api, deleted
 async def test_instance_error_condition_is_separate_from_operation_progress(
     report_api, draining
 ):
-    from gpustack.routes.model_instances import _strip_private_snapshot_changes
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.routes.model_instances import _strip_private_snapshot_changes
+    from tokenflash.server.bus import Event, EventType
 
     api = report_api
     api.instance.state = ModelInstanceStateEnum.ERROR
@@ -142,7 +142,7 @@ async def test_instance_error_condition_is_separate_from_operation_progress(
 @pytest.mark.asyncio
 @pytest.mark.parametrize('data', [{'id': 7}, SimpleNamespace(id=7)])
 async def test_instance_deleted_watch_filters_private_changes(data):
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.server.bus import Event, EventType
 
     event = Event(
         type=EventType.DELETED,
@@ -165,8 +165,8 @@ async def test_instance_deleted_watch_filters_private_changes(data):
 async def test_instance_deleted_watch_preserves_workload_observations(
     report_api, runtime
 ):
-    from gpustack.server.bus import Event, EventType
-    from gpustack.routes.model_instances import _strip_private_snapshot_changes
+    from tokenflash.server.bus import Event, EventType
+    from tokenflash.routes.model_instances import _strip_private_snapshot_changes
 
     instance = report_api.instance
     instance.distributed_servers = (
@@ -241,11 +241,12 @@ async def _apply_report(instance, report):
         patch.object(ModelInstance, "one_by_id", AsyncMock(return_value=instance)),
         patch.object(ModelInstance, "save", AsyncMock()),
         patch(
-            "gpustack.routes.model_instances.Worker.all_by_fields",
+            "tokenflash.routes.model_instances.Worker.all_by_fields",
             AsyncMock(return_value=workers),
         ),
         patch(
-            "gpustack.routes.model_instances.ModelInstanceService", return_value=service
+            "tokenflash.routes.model_instances.ModelInstanceService",
+            return_value=service,
         ),
     ):
         await update_model_instance(session, ctx, instance.id, report)
@@ -302,11 +303,12 @@ async def test_state_report_preserves_controller_download_progress(progress):
             ModelInstance, "one_by_id", AsyncMock(return_value=instance)
         ) as get,
         patch(
-            "gpustack.routes.model_instances.Worker.all_by_fields",
+            "tokenflash.routes.model_instances.Worker.all_by_fields",
             AsyncMock(return_value=workers),
         ),
         patch(
-            "gpustack.routes.model_instances.ModelInstanceService", return_value=service
+            "tokenflash.routes.model_instances.ModelInstanceService",
+            return_value=service,
         ),
     ):
         await update_model_instance(session, ctx, instance.id, report)
@@ -340,7 +342,7 @@ async def test_instance_update_rejects_another_tenants_instance():
     )
     with (
         patch.object(ModelInstance, "one_by_id", AsyncMock(return_value=instance)),
-        patch("gpustack.routes.model_instances.ModelInstanceService") as service,
+        patch("tokenflash.routes.model_instances.ModelInstanceService") as service,
         pytest.raises(NotFoundException),
     ):
         await update_model_instance(MagicMock(), ctx, instance.id, report)
@@ -670,7 +672,7 @@ def report_api(_report_app, monkeypatch):
             setattr(current, key, value)
 
     service.update = AsyncMock(side_effect=persist)
-    from gpustack.server.services import ModelInstanceService
+    from tokenflash.server.services import ModelInstanceService
 
     actual_service = ModelInstanceService(MagicMock())
 
@@ -817,7 +819,7 @@ async def test_pd_instance_delete_allows_bound_members_without_stale_check(
 
 
 async def put(api, items=None, generation=0, **fields):
-    from gpustack.utils.model_instance_workers import worker_workload_report
+    from tokenflash.utils.model_instance_workers import worker_workload_report
 
     items = items if items is not None else [new_model_instance_workload()]
     # Build the public wire contract from the facts this Worker intends to report.
@@ -863,9 +865,9 @@ def _legacy_report_instance(api):
 async def test_running_member_uses_launch_policy_after_model_edit(
     report_api, monkeypatch, worker_id, backend, flag, group_recovery
 ):
-    from gpustack.schemas.models import ModelConfigSnapshot
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.schemas.models import ModelConfigSnapshot
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.utils.model_instance_workers import (
         requires_group_recovery,
         build_member_state_report,
     )
@@ -1011,8 +1013,8 @@ async def test_worker_cannot_replace_the_recovery_engine(report_api):
 async def test_independent_sglang_snapshot_uses_scoped_family_and_launch_parameters(
     report_api, monkeypatch, elastic_launch, expected, role, recorded_engine
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import RoleSpec
 
     api = report_api
     _legacy_report_instance(api)
@@ -1117,8 +1119,8 @@ async def test_old_snapshot_cannot_erase_server_recovery_policy(
 async def test_legacy_recovery_backfill_uses_scoped_family_and_snapshot_round(
     report_api, monkeypatch, role, family, parameters, snapshot_round, stored, expected
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import (
         ModelConfigSnapshot,
         ModelInstanceLaunchIdentity,
         RoleSpec,
@@ -1187,7 +1189,7 @@ async def test_legacy_recovery_backfill_uses_scoped_family_and_snapshot_round(
 def test_unhydrated_independent_legacy_round_does_not_guess_vllm(
     report_api, role, stored
 ):
-    from gpustack.utils.model_instance_workers import requires_group_recovery
+    from tokenflash.utils.model_instance_workers import requires_group_recovery
 
     _legacy_report_instance(report_api)
     instance = report_api.instance
@@ -1500,7 +1502,7 @@ async def test_legacy_runtime_report_is_local_and_generation_fenced(
 
 @pytest.mark.asyncio
 async def test_legacy_primary_report_preserves_resource_snapshot(report_api):
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
 
     api = report_api
     _legacy_report_instance(api)
@@ -1602,8 +1604,8 @@ async def test_legacy_runtime_report_keeps_ownership_and_stop_fences(
 @pytest.mark.parametrize('preparing', [False, True])
 def test_legacy_client_reports_only_explicit_local_fields(report_api, preparing):
     import json
-    from gpustack.schemas.models import ModelInstancePublic
-    from gpustack.utils.model_instance_workers import build_member_state_report
+    from tokenflash.schemas.models import ModelInstancePublic
+    from tokenflash.utils.model_instance_workers import build_member_state_report
 
     api = report_api
     _legacy_report_instance(api)
@@ -1743,7 +1745,7 @@ async def test_observation_cannot_write_topology_or_server_intent(report_api, fi
 async def test_managed_snapshot_is_primary_only_fenced_and_private(
     report_api, worker_id, generation, code
 ):
-    from gpustack.schemas.models import ModelConfigSnapshot
+    from tokenflash.schemas.models import ModelConfigSnapshot
 
     api = report_api
     old = ModelConfigSnapshot(backend_parameters=['--old'])
@@ -2245,8 +2247,8 @@ async def test_managed_preparation_failure_before_manifest_is_reportable(report_
 async def test_external_rank_registration_matches_allocation(
     report_api, monkeypatch, backend
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import BackendEnum, PortBand
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import BackendEnum, PortBand
 
     if backend == 'vendor-vllm':
         monkeypatch.setattr(
@@ -2314,8 +2316,8 @@ async def test_external_rank_registration_matches_allocation(
 async def test_external_registration_rejects_a_removed_backend_family(
     report_api, monkeypatch
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import PortBand
 
     api = report_api
     backend = 'vendor-vllm'
@@ -2347,7 +2349,7 @@ async def test_external_registration_rejects_a_removed_backend_family(
 async def test_manager_and_backend_preparation_use_real_report_api(report_api):
     import asyncio
     from tests.worker.test_serve_manager import _build_serve_manager
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.worker.backends.base import InferenceServer
 
     api = report_api
     api.instance.state = ModelInstanceStateEnum.SCHEDULED
@@ -2434,7 +2436,7 @@ async def test_subordinate_preparation_cannot_change_shared_ports(report_api):
 async def test_multi_port_external_rank_registration_verifies_contiguous_worker_apis(
     report_api, monkeypatch
 ):
-    from gpustack.schemas.models import BackendEnum, PortBand
+    from tokenflash.schemas.models import BackendEnum, PortBand
 
     api = report_api
     api.instance.gpu_indexes = [0, 1, 2, 3]
@@ -2498,7 +2500,7 @@ async def test_multi_port_external_rank_registration_verifies_contiguous_worker_
 )
 async def test_guarded_legacy_stop_report_is_narrow_and_fenced(report_api, failure):
     from uuid import uuid4
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     api = report_api
     token = uuid4()
@@ -2564,7 +2566,7 @@ async def test_guarded_legacy_stop_report_is_narrow_and_fenced(report_api, failu
 )
 async def test_legacy_snapshot_cannot_erase_a_stop_barrier(report_api, change):
     from uuid import uuid4
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     api = report_api
     api.instance.distributed_servers.workloads = None
@@ -2603,7 +2605,7 @@ async def test_legacy_snapshot_cannot_erase_a_stop_barrier(report_api, change):
 @pytest.mark.parametrize('dialect', [mysql.dialect(), postgresql.dialect()])
 def test_legacy_stop_guard_round_trips_in_existing_json_column(dialect):
     from uuid import uuid4
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     servers = DistributedServers(
         legacy_stop=ModelInstanceLegacyStop(
@@ -2641,7 +2643,7 @@ def test_router_rejection_reads_single_worker_from_existing_json(dialect):
 
 
 def _sg_component(kind='sglang_engine', worker_id=1, **fields):
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
 
     component = {'kind': kind, **fields}
     return ModelInstanceWorkload(
@@ -2921,7 +2923,7 @@ def test_first_component_report_rejects_invalid_local_contract(report_api, chang
 async def test_first_component_registration_checks_model_and_reserved_ports(
     report_api, monkeypatch, backend, parameters, expected
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = new_model(
         1,
@@ -3002,7 +3004,7 @@ def test_component_registered_identity_is_immutable(report_api, change):
 
 
 def test_component_json_keeps_legacy_stop_exclusive_and_readiness_strict():
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
 
     item = _sg_component(api_port=40000, dp_size=4)
     with pytest.raises(ValidationError):
@@ -3076,7 +3078,7 @@ async def test_dashboard_preserves_visible_instance_redirect(
         api.ctx.scoped_cluster_id = None
     cfg = SimpleNamespace(
         grafana_url='http://grafana:3000',
-        grafana_model_dashboard_uid='gpustack-model',
+        grafana_model_dashboard_uid='tokenflash-model',
         get_grafana_url=lambda: 'http://grafana:3000',
     )
     monkeypatch.setattr(routes, 'get_global_config', lambda: cfg)
@@ -3092,8 +3094,8 @@ async def test_dashboard_preserves_visible_instance_redirect(
     assert response.status_code == 302
     location = urlsplit(response.headers['location'])
     assert location.netloc == 'grafana:3000'
-    assert location.path == '/d/gpustack-model/gpustack-model'
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    assert location.path == '/d/tokenflash-model/tokenflash-model'
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     expected = model_dashboard_scope_params(
         cluster_id=1,
@@ -3104,7 +3106,7 @@ async def test_dashboard_preserves_visible_instance_redirect(
         model_name='model /a',
         model_instance_name='instance',
     )
-    expected['var-gpustack_base_url'] = 'http://test'
+    expected['var-tokenflash_base_url'] = 'http://test'
     assert parse_qs(location.query, keep_blank_values=True) == {
         key: [value] for key, value in expected.items()
     }
@@ -3169,7 +3171,7 @@ async def test_engine_registration_persists_image_with_optional_router_version(
 ):
     api = report_api
     native = router_version == '0.1.0'
-    image = 'gpustack/runner:cuda13.0-sglang1.0.0' if native else 'vendor/sglang:ppu'
+    image = 'tokenflash/runner:cuda13.0-sglang1.0.0' if native else 'vendor/sglang:ppu'
     model = new_model(
         1,
         'sg',
@@ -3245,7 +3247,7 @@ def dashboard_api(report_api, monkeypatch):
     api = report_api
     api.cfg = SimpleNamespace(
         grafana_url='https://grafana.example/base',
-        grafana_model_dashboard_uid='gpustack-model',
+        grafana_model_dashboard_uid='tokenflash-model',
         server_external_url='https://gpu.example/stack',
         get_grafana_url=lambda: 'https://grafana.example/base',
     )
@@ -3327,7 +3329,7 @@ async def test_dashboard_empty_manifest_uses_current_identity_and_fixed_server_b
     dashboard_api,
 ):
     from urllib.parse import parse_qs, urlsplit
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     api = dashboard_api
     api.instance.restart_count = 3
@@ -3345,7 +3347,7 @@ async def test_dashboard_empty_manifest_uses_current_identity_and_fixed_server_b
         model_name=api.instance.model_name,
         model_instance_name=api.instance.name,
     )
-    expected['var-gpustack_base_url'] = 'https://gpu.example/stack'
+    expected['var-tokenflash_base_url'] = 'https://gpu.example/stack'
     assert actual == {key: [value] for key, value in expected.items()}
     assert actual['var-scope_legacy_enabled'] == ['0']
     assert actual['var-scope_source_kind'] == ['".*"']
@@ -3353,7 +3355,7 @@ async def test_dashboard_empty_manifest_uses_current_identity_and_fixed_server_b
 
 
 def _dashboard_sg(api):
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
 
     api.instance.restart_count = 3
     api.instance.state = ModelInstanceStateEnum.STARTING
@@ -3396,7 +3398,7 @@ async def test_dashboard_selects_registered_sg_sources_without_ready_gate(
     dashboard_api, params, kind, name, rank, attempt
 ):
     from urllib.parse import parse_qs, urlsplit
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     api = dashboard_api
     _dashboard_sg(api)
@@ -3419,7 +3421,7 @@ async def test_dashboard_selects_registered_sg_sources_without_ready_gate(
         model_name=api.instance.model_name,
         model_instance_name=api.instance.name,
     )
-    expected['var-gpustack_base_url'] = 'https://gpu.example/stack'
+    expected['var-tokenflash_base_url'] = 'https://gpu.example/stack'
     assert actual == {key: [value] for key, value in expected.items()}
 
 
@@ -3627,7 +3629,7 @@ async def test_dashboard_special_names_and_server_origin_are_encoded_once(
     dashboard_api,
 ):
     from urllib.parse import parse_qs, urlsplit
-    from gpustack.utils.grafana import model_dashboard_scope_params
+    from tokenflash.utils.grafana import model_dashboard_scope_params
 
     api = dashboard_api
     _dashboard_sg(api)
@@ -3655,7 +3657,7 @@ async def test_dashboard_special_names_and_server_origin_are_encoded_once(
         model_name=api.instance.model_name,
         model_instance_name=api.instance.name,
     )
-    expected['var-gpustack_base_url'] = 'http://test'
+    expected['var-tokenflash_base_url'] = 'http://test'
     assert parse_qs(location.query, keep_blank_values=True) == {
         key: [value] for key, value in expected.items()
     }
@@ -3773,8 +3775,8 @@ async def test_external_requests_cannot_claim_router_recovery_names(report_api, 
 
 @pytest.fixture
 def router_report_api(report_api, monkeypatch):
-    from gpustack.schemas.models import ComputedResourceClaim
-    from gpustack.server.services import ModelInstanceService
+    from tokenflash.schemas.models import ComputedResourceClaim
+    from tokenflash.server.services import ModelInstanceService
 
     api = report_api
     row = api.instance
@@ -3895,7 +3897,7 @@ async def test_conductor_snapshot_preserves_scheduler_cpu_claim(
 async def test_router_cpu_rejection_waits_for_stop_before_requeuing(
     router_report_api, restart_on_error, supports_recovery, subordinate_workers, state
 ):
-    from gpustack.server.controllers import ModelController
+    from tokenflash.server.controllers import ModelController
 
     api = router_report_api
     api.model.restart_on_error = restart_on_error
@@ -4231,9 +4233,9 @@ def test_hybrid_manifest_cannot_mix_families_or_duplicate_worker(other):
 async def test_hybrid_reports_merge_out_of_order_and_preserve_actual_apis(
     report_api, monkeypatch, headless, backend
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import BackendEnum
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import BackendEnum
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     if backend == 'vendor-vllm':
         monkeypatch.setattr(
@@ -4264,7 +4266,7 @@ async def test_hybrid_reports_merge_out_of_order_and_preserve_actual_apis(
     api.instance.distributed_servers.subordinate_workers[0].gpu_indexes = [0, 1]
     api.instance.port = 40000
     api.instance.ports = [40000]
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     api.instance.named_ports = {'_vllm_external_api': PortBand(base=40000, count=1)}
     api.instance.state = ModelInstanceStateEnum.RUNNING
@@ -4313,7 +4315,7 @@ async def test_hybrid_registration_checks_mode_and_reserved_api(
     monkeypatch.setattr(routes.Model, 'one_by_id', AsyncMock(return_value=model))
     report_api.instance.port = 40000
     report_api.instance.ports = [] if invalid == 'unreserved' else [40000, 40001]
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     report_api.instance.named_ports = {
         '_vllm_external_api': PortBand(base=40000, count=2 if invalid == 'band' else 1)
@@ -4331,7 +4333,7 @@ async def test_hybrid_registration_checks_mode_and_reserved_api(
 def test_hybrid_reports_preserve_owner_generation_and_registered_shape(
     report_api, change
 ):
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
 
     stored = ModelInstanceWorkload.model_validate(new_hybrid_workload())
     report_api.instance.distributed_servers.workloads = [stored]
@@ -4362,7 +4364,7 @@ def test_hybrid_reports_preserve_owner_generation_and_registered_shape(
     'blocked', ['api', 'task', 'member', 'headless', 'error', 'draining']
 )
 def test_hybrid_endpoints_require_complete_ready_instance(report_api, blocked):
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     tasks = [new_hybrid_workload(w, headless=w == 2, state='running') for w in (1, 2)]
     tasks[0]['component']['ready'] = blocked != 'api'
@@ -4508,7 +4510,7 @@ async def test_readiness_before_tunnel_reconnect_records_observation_and_holds_r
 
 
 def test_hybrid_error_observation_clears_api_readiness(report_api):
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
 
     task = ModelInstanceWorkload.model_validate(new_hybrid_workload(state='running'))
     task.component.ready = True
@@ -4526,7 +4528,7 @@ def test_hybrid_error_observation_clears_api_readiness(report_api):
 def test_hybrid_first_registration_matches_fragment_owner_and_local_dp(
     report_api, cross_worker, worker_id, wrong
 ):
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     instance = report_api.instance
     instance.gpu_indexes = [0, 1]
@@ -4580,7 +4582,7 @@ def test_hybrid_first_registration_matches_fragment_owner_and_local_dp(
 async def test_hybrid_first_registration_rejects_workload_report_format(
     report_api, monkeypatch, api_port
 ):
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     api = report_api
     api.instance.gpu_indexes = [0, 1, 2, 3]
@@ -4626,8 +4628,8 @@ async def test_hybrid_first_registration_rejects_workload_report_format(
 async def test_independent_pd_role_checks_first_workload_layout(
     report_api, monkeypatch, mode, valid
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import PortBand, RoleSpec
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import PortBand, RoleSpec
 
     api = report_api
     api.instance.backend = 'vendor-decode'
@@ -4692,8 +4694,8 @@ async def test_independent_pd_role_checks_first_workload_layout(
 async def test_sglang_elastic_snapshot_accepts_old_worker_payload(
     report_api, monkeypatch, restart_count
 ):
-    from gpustack.server import services
-    from gpustack.server.services import ModelInstanceService
+    from tokenflash.server import services
+    from tokenflash.server.services import ModelInstanceService
 
     api = report_api
     _legacy_report_instance(api)
@@ -4791,7 +4793,7 @@ async def test_stale_worker_non_running_snapshot_cannot_overwrite_unmanaged_inst
 async def test_status_put_preserves_resource_snapshot(
     report_api, monkeypatch, kind, snapshot, reported
 ):
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     api = report_api
     api.ctx.user.kind = kind
@@ -4825,7 +4827,7 @@ async def test_status_put_preserves_resource_snapshot(
 async def test_managed_snapshot_preserves_placement_fields_from_older_worker(
     report_api,
 ):
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     api = report_api
     stored = ComputedResourceClaim(
@@ -4848,7 +4850,7 @@ async def test_managed_snapshot_preserves_placement_fields_from_older_worker(
 
 @pytest.mark.asyncio
 async def test_active_worker_snapshot_preserves_unmanaged_binding_fields(report_api):
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     api = report_api
     api.instance.distributed_servers = DistributedServers(
@@ -4936,7 +4938,11 @@ async def test_active_worker_snapshot_preserves_unmanaged_binding_fields(report_
 async def test_active_worker_single_vgpu_rekey_put_is_accepted(
     report_api, monkeypatch, initial_indexes, role_level_selector
 ):
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector, RoleSpec
+    from tokenflash.schemas.models import (
+        ComputedResourceClaim,
+        GPUTypeSelector,
+        RoleSpec,
+    )
 
     api = report_api
     selector = GPUTypeSelector(type="a100-slice")
@@ -5033,7 +5039,7 @@ async def test_active_worker_single_vgpu_rekey_put_is_accepted(
 async def test_active_worker_cannot_rekey_physical_single_gpu_binding(
     report_api, monkeypatch
 ):
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     api = report_api
     model = new_model(
@@ -5100,7 +5106,7 @@ async def test_active_worker_cannot_rekey_physical_single_gpu_binding(
 async def test_active_worker_gpu_type_selector_still_isolates_cross_worker_and_identity(
     report_api, monkeypatch
 ):
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
 
     api = report_api
     model = new_model(
@@ -5205,7 +5211,7 @@ async def test_active_worker_gpu_type_selector_still_isolates_cross_worker_and_i
 async def test_active_worker_snapshot_clears_stale_subordinates_when_single_worker(
     report_api, stored_servers
 ):
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     api = report_api
     api.instance.gpu_type = "cuda"
@@ -5257,10 +5263,10 @@ async def test_active_worker_snapshot_clears_stale_subordinates_when_single_work
 async def test_active_worker_multi_card_gpu_type_selector_rekey_succeeds(
     report_api, monkeypatch, shape, placement
 ):
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
-    from gpustack.schemas.workers import (
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.schemas.workers import (
         GPUDeviceStatus,
         MemoryInfo,
         SystemReserved,
@@ -5387,7 +5393,7 @@ async def test_active_worker_multi_card_gpu_type_selector_rekey_succeeds(
 async def test_active_worker_physical_gpu_preserves_addresses_when_mutated(
     report_api, monkeypatch
 ):
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     api = report_api
     model = new_model(
@@ -5427,8 +5433,8 @@ async def test_active_worker_physical_gpu_preserves_addresses_when_mutated(
 async def test_active_worker_gpu_type_selector_ignores_delayed_preallocation_snapshot(
     report_api, monkeypatch
 ):
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
 
     api = report_api
     model = new_model(
@@ -5516,7 +5522,7 @@ async def test_active_worker_gpu_type_selector_ignores_delayed_preallocation_sna
 async def test_active_worker_gpu_type_selector_rejects_invalid_rekey_mutations(
     report_api, monkeypatch, target_role, mutation
 ):
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
 
     api = report_api
     model = new_model(
@@ -5612,7 +5618,7 @@ async def test_active_worker_gpu_type_selector_rejects_invalid_rekey_mutations(
 async def test_active_worker_multi_card_gpu_type_selector_second_rekey_succeeds(
     report_api, monkeypatch, stored_shape
 ):
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
 
     api = report_api
     model = new_model(
@@ -5678,7 +5684,11 @@ async def test_active_worker_multi_card_gpu_type_selector_second_rekey_succeeds(
 async def test_active_worker_gpu_type_selector_uses_bound_pd_revision(
     report_api, monkeypatch, revision_has_selector
 ):
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector, RoleSpec
+    from tokenflash.schemas.models import (
+        ComputedResourceClaim,
+        GPUTypeSelector,
+        RoleSpec,
+    )
 
     api = report_api
     selector = GPUTypeSelector(type="a100-slice")
@@ -5762,8 +5772,8 @@ async def test_active_worker_gpu_type_selector_uses_bound_pd_revision(
 async def test_active_worker_rejects_older_restart_count_and_allows_local_restart(
     report_api, monkeypatch
 ):
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
 
     api = report_api
     model = new_model(
@@ -5818,9 +5828,9 @@ async def test_active_worker_rejects_older_restart_count_and_allows_local_restar
 async def test_active_worker_direct_rekey_rejects_mismatched_or_unresolvable_device_indexes(
     report_api, monkeypatch, case
 ):
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
-    from gpustack.schemas.workers import (
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.schemas.workers import (
         GPUDeviceStatus,
         MemoryInfo,
         SystemReserved,
@@ -5914,10 +5924,10 @@ async def test_active_worker_direct_rekey_rejects_mismatched_or_unresolvable_dev
 async def test_active_worker_unchanged_legacy_collapsed_snapshot_repairs_both_cards(
     report_api, monkeypatch
 ):
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
-    from gpustack.schemas.workers import (
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.schemas.workers import (
         GPUDeviceStatus,
         MemoryInfo,
         SystemReserved,
@@ -6029,9 +6039,9 @@ async def test_active_worker_unchanged_legacy_collapsed_snapshot_repairs_both_ca
 async def test_active_worker_rekey_uses_fresh_worker_inventory_over_auth_cache(
     report_api, monkeypatch, report_kind
 ):
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.models import ComputedResourceClaim, GPUTypeSelector
-    from gpustack.schemas.workers import (
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.models import ComputedResourceClaim, GPUTypeSelector
+    from tokenflash.schemas.workers import (
         GPUDeviceStatus,
         MemoryInfo,
         SystemReserved,

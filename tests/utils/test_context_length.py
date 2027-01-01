@@ -3,8 +3,8 @@ from pathlib import Path
 from types import SimpleNamespace
 import pytest
 
-from gpustack.policies.base import ModelInstanceScheduleCandidate
-from gpustack.schemas.models import (
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     ComputedResourceClaim,
@@ -12,7 +12,7 @@ from gpustack.schemas.models import (
     ModelInstanceSubordinateWorker,
     SourceEnum,
 )
-from gpustack.utils.context_length import (
+from tokenflash.utils.context_length import (
     DEFAULT_MAX_CONTEXT_LENGTH,
     DEFAULT_SPEECH_TO_TEXT_MAX_CONTEXT_LENGTH,
     FALLBACK_CONTEXT_LENGTH,
@@ -26,7 +26,7 @@ from gpustack.utils.context_length import (
     resolve_candidate_parallelism,
     resolve_kv_cache_dtype_from_parameters,
 )
-from gpustack.utils.model_config import safe_pretrained_config_from_dict
+from tokenflash.utils.model_config import safe_pretrained_config_from_dict
 
 GIB = 1024**3
 
@@ -435,7 +435,7 @@ def test_estimate_available_kv_sglang_ep_size_not_treated_as_tp():
 
 
 def test_estimate_available_kv_deducts_env_vram_claim_directly():
-    # GPUSTACK_MODEL_VRAM_CLAIM already represents total non-KV model VRAM;
+    # TOKENFLASH_MODEL_VRAM_CLAIM already represents total non-KV model VRAM;
     # deduct it per model-parallel rank without inverting (x - 2 GiB) / 1.2.
     claim = 30 * GIB
     cand = _candidate(
@@ -445,7 +445,7 @@ def test_estimate_available_kv_deducts_env_vram_claim_directly():
         cand,
         [],
         BackendEnum.VLLM,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(claim)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(claim)},
     )
     assert (tp, pp) == (2, 1)
     assert avail == int(80 * GIB * 0.9) - 15 * GIB
@@ -1501,7 +1501,7 @@ def test_chunked_local_attention_disabled_by_default_on_vllm_and_sglang():
 
 
 def test_candidate_min_physical_gpu_total_filters_by_gpu_type_on_mixed_vendor_worker():
-    from gpustack.utils.context_length import _candidate_min_physical_gpu_total
+    from tokenflash.utils.context_length import _candidate_min_physical_gpu_total
 
     w1 = SimpleNamespace(
         id=1,

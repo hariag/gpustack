@@ -1,5 +1,5 @@
 {
-  "catalog": "gpustack/assets/model-catalog.yaml",
+  "catalog": "tokenflash/assets/model-catalog.yaml",
   "catalog_sha256": "acb2f094e0edc97315a7367287a89e78e517bfe98c043b6c46b5485a5277e9c2",
   "selection_date": "2026-10-29",
   "models": [

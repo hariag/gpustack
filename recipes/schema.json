@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "GPUStack deployment recipe",
+  "title": "TokenFlash deployment recipe",
   "$defs": {
     "MaintainedProfile": {
       "additionalProperties": false,
@@ -32,7 +32,7 @@
             }
           ],
           "default": null,
-          "description": "Submission issue number in gpustack/gpustack. Without contributor, show Community only.",
+          "description": "Submission issue number in tokenflash/tokenflash. Without contributor, show Community only.",
           "title": "Issue"
         },
         "contribution_url": {

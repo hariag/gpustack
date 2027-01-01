@@ -1,12 +1,12 @@
 import pytest
 
-from gpustack.schemas import ModelInstance
-from gpustack.schemas.models import (
+from tokenflash.schemas import ModelInstance
+from tokenflash.schemas.models import (
     DistributedServers,
     ModelInstanceSubordinateWorker,
     ModelInstanceStateEnum,
 )
-from gpustack.utils.attrs import get_attr, set_attr
+from tokenflash.utils.attrs import get_attr, set_attr
 
 
 @pytest.mark.parametrize(

@@ -5,17 +5,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.model_revisions import PDExecutionConfig
-from gpustack.schemas.models import ModelCreate, ModelPublic
-from gpustack.server.pd.mode_resolver import (
+from tokenflash.schemas.model_revisions import PDExecutionConfig
+from tokenflash.schemas.models import ModelCreate, ModelPublic
+from tokenflash.server.pd.mode_resolver import (
     prepare_pd_preview_token,
     resolve_pd_deployment,
     resolution_can_commit,
     verify_pd_preview_token,
 )
-from gpustack.worker.pd_execution import project_pd_execution_model
-from gpustack.worker.pd_injection import render_pd_injection
-from gpustack.worker.pd_router import PeerAddress, apply_managed_router
+from tokenflash.worker.pd_execution import project_pd_execution_model
+from tokenflash.worker.pd_injection import render_pd_injection
+from tokenflash.worker.pd_router import PeerAddress, apply_managed_router
 
 
 def _draft() -> ModelCreate:
@@ -144,7 +144,7 @@ def test_custom_epd_requires_explicit_encoder_and_router_roles(name):
 
 
 def test_custom_epd_preserves_authored_nixl_state_layout():
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     model = _draft()
     model.backend_version = "0.33.0"

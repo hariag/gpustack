@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.worker.benchmark import analysis
-from gpustack.worker.benchmark.request_stats import success_rate, unplanned_incomplete
-from gpustack.worker.benchmark_manager import BenchmarkManager, CollectedResults
-from gpustack.worker.schemas.benchmark_runner import GenerativeBenchmarksReport
+from tokenflash.worker.benchmark import analysis
+from tokenflash.worker.benchmark.request_stats import success_rate, unplanned_incomplete
+from tokenflash.worker.benchmark_manager import BenchmarkManager, CollectedResults
+from tokenflash.worker.schemas.benchmark_runner import GenerativeBenchmarksReport
 
 
 @pytest.fixture

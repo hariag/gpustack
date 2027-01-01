@@ -4,15 +4,15 @@ translation_status: translated
 
 # Docker によるアップグレード { #upgrade-via-docker }
 
-Docker ベースの GPUStack は、新しいイメージを取得してコンテナーを再作成することでアップグレードできます。
+Docker ベースの TokenFlash は、新しいイメージを取得してコンテナーを再作成することでアップグレードできます。
 
-以下のアップグレード手順は、GPUStack v2.0 以降にのみ適用されます。
+以下のアップグレード手順は、TokenFlash v2.0 以降にのみ適用されます。
 
 v0.7 より前のインストールについては、[移行ガイド](../migration.md)をご覧ください。
 
 !!! note
 
-    1. アップグレード時は、最初に GPUStack サーバー、次にワーカーをアップグレードします。
+    1. アップグレード時は、最初に TokenFlash サーバー、次にワーカーをアップグレードします。
 
     2. main（開発版）またはリリース候補（rc）版には破壊的変更が含まれる場合があるため、これらのバージョンから、またはこれらへのアップグレードは**行わないでください**。main 版や rc 版を試す場合は、新規にインストールしてください。
 
@@ -20,10 +20,10 @@ v0.7 より前のインストールについては、[移行ガイド](../migrat
 
     **最初にバックアップ：** アップグレードを始める前に、データベースのバックアップを強く推奨します。
 
-    組み込み PostgreSQL を使用するデフォルトの構成では、GPUStack サーバーを停止し、コンテナー内の次の PostgreSQL データベースディレクトリをバックアップします。
+    組み込み PostgreSQL を使用するデフォルトの構成では、TokenFlash サーバーを停止し、コンテナー内の次の PostgreSQL データベースディレクトリをバックアップします。
 
     ```
-    /var/lib/gpustack/postgresql/data
+    /var/lib/tokenflash/postgresql/data
     ```
 
     外部データベースを使用する場合は、そのデータベースプロバイダーのバックアップ手順に従ってください。
@@ -32,26 +32,26 @@ v0.7 より前のインストールについては、[移行ガイド](../migrat
 
 !!! note
 
-    デプロイ設定と `GPUSTACK_SYSTEM_SETTINGS_KEY` はデータベースとは別にバックアップしてください。Docker が生成したキーを使う場合は、データボリュームの `<data_dir>/system_settings_key` を保持します。
+    デプロイ設定と `TOKENFLASH_SYSTEM_SETTINGS_KEY` はデータベースとは別にバックアップしてください。Docker が生成したキーを使う場合は、データボリュームの `<data_dir>/system_settings_key` を保持します。
 
-    ローリングアップグレード中は、設定画面に対応するすべてのサーバーで [`GPUSTACK_SYSTEM_SETTINGS_READ_ONLY=true`](../environment-variables.md#authentication-security) を指定し、全レプリカで同じキーとデプロイ設定を維持してください。デプロイ設定が停止されていないオンライン設定グループを上書きする場合、新しいレプリカは準備完了になる前に起動を中止します。競合する設定を元に戻して再試行してください。全サーバーの更新後に UI を更新し、読み取り専用を解除します。
+    ローリングアップグレード中は、設定画面に対応するすべてのサーバーで [`TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY=true`](../environment-variables.md#authentication-security) を指定し、全レプリカで同じキーとデプロイ設定を維持してください。デプロイ設定が停止されていないオンライン設定グループを上書きする場合、新しいレプリカは準備完了になる前に起動を中止します。競合する設定を元に戻して再試行してください。全サーバーの更新後に UI を更新し、読み取り専用を解除します。
 
     Loki のクエリ URL だけに対応するバージョンに戻す場合、書き込み可能な状態で現行バージョンの設定画面からクエリ用の認証情報を削除してください。設定画面に対応しないバージョンに戻す場合は、ロールバック前に必要な連携をデプロイ設定に戻してください。
 
 ## サーバーのアップグレード { #upgrade-the-server }
 
-組み込みゲートウェイと組み込み Tempo を併用する場合、サーバーはループバックアドレスの TCP ポート `30082` で Worker からトレースを受信します。別のプロセスが使用中の場合は、Worker の認証情報を保護するためサーバーの起動を中止します。アップグレード前に `GPUSTACK_TRACE_INGEST_PORT` に空きポートを指定するか、`GPUSTACK_DISABLE_TRACING=true` で GPUStack が管理するトレースを無効にしてください。受信ポートは外部に公開しないでください。
+組み込みゲートウェイと組み込み Tempo を併用する場合、サーバーはループバックアドレスの TCP ポート `30082` で Worker からトレースを受信します。別のプロセスが使用中の場合は、Worker の認証情報を保護するためサーバーの起動を中止します。アップグレード前に `TOKENFLASH_TRACE_INGEST_PORT` に空きポートを指定するか、`TOKENFLASH_DISABLE_TRACING=true` で TokenFlash が管理するトレースを無効にしてください。受信ポートは外部に公開しないでください。
 
 ```bash
-docker pull gpustack/gpustack:latest  # or: docker pull gpustack/gpustack:vx.y.z
+docker pull tokenflash/tokenflash:latest  # or: docker pull tokenflash/tokenflash:vx.y.z
 
-docker stop -t 60 gpustack
-docker rm gpustack
+docker stop -t 60 tokenflash
+docker rm tokenflash
 
-docker run -d --name gpustack \
+docker run -d --name tokenflash \
   --stop-timeout 60 \
   ... \
-  gpustack/gpustack:latest
+  tokenflash/tokenflash:latest
   ...
 ```
 
@@ -70,7 +70,7 @@ DP Attention を使用する SGLang のデプロイメントでは、以前の�
 クローンしたリポジトリから Docker Compose でデプロイした場合は、新しいリリースタグをチェックアウトし、更新したイメージでコンテナーを再作成します。
 
 ```bash
-cd gpustack
+cd tokenflash
 
 # Fetch the tags and check out the target stable release
 git fetch --tags
@@ -85,4 +85,4 @@ sudo docker compose -f docker-compose.server.yaml up -d
 
 !!! note
 
-    同梱の `docker-compose.server.yaml` では、組み込みサービスが正常に終了できるよう GPUStack サーバーサービスに `stop_grace_period: 60s` を設定しています。カスタムの Docker Compose ファイルでも同様に `stop_grace_period: 60s` を設定し、単独の `docker run` デプロイメントでは `--stop-timeout 60` を指定してください。コンテナー内では組み込み PostgreSQL サービスに s6 の `timeout-kill` 上限（`40s`）が設定されているため、`--stop-timeout`、`docker stop -t`、または `stop_grace_period` を引き上げるだけではこの 40 秒の上限は延長されません。
+    同梱の `docker-compose.server.yaml` では、組み込みサービスが正常に終了できるよう TokenFlash サーバーサービスに `stop_grace_period: 60s` を設定しています。カスタムの Docker Compose ファイルでも同様に `stop_grace_period: 60s` を設定し、単独の `docker run` デプロイメントでは `--stop-timeout 60` を指定してください。コンテナー内では組み込み PostgreSQL サービスに s6 の `timeout-kill` 上限（`40s`）が設定されているため、`--stop-timeout`、`docker stop -t`、または `stop_grace_period` を引き上げるだけではこの 40 秒の上限は延長されません。

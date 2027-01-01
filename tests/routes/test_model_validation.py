@@ -8,12 +8,12 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
-from gpustack.api.exceptions import BadRequestException, register_handlers
-from gpustack.routes import models
-from gpustack.routes import models as models_routes
-from gpustack.routes.models import _validate_categories_update
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException, register_handlers
+from tokenflash.routes import models
+from tokenflash.routes import models as models_routes
+from tokenflash.routes.models import _validate_categories_update
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     BackendEnum,
     LoraListEntry,
     Model,
@@ -22,7 +22,7 @@ from gpustack.schemas.models import (
     RequestPriorityModeEnum,
     SourceEnum,
 )
-from gpustack.server.deps import get_session, get_tenant_context
+from tokenflash.server.deps import get_session, get_tenant_context
 
 
 @pytest.fixture(autouse=True)
@@ -396,7 +396,7 @@ def test_absent_categories_field_passes():
 def test_create_schema_still_rejects_unknown_category():
     # The create-side half of the boundary stays in the schema: fresh
     # values with no stored row to compare against.
-    from gpustack.schemas.models import ModelCreate
+    from tokenflash.schemas.models import ModelCreate
 
     with pytest.raises(ValidationError, match="Invalid category"):
         ModelCreate(backend="vLLM", **_payload(["Decision"]))
@@ -472,7 +472,7 @@ async def test_manual_dp_preserves_native_parameters_without_managed_validation(
         local_path='/models/moe',
         backend='vLLM',
         backend_parameters=[f'--data-parallel-{mode}-lb', '--uds=/tmp/model.sock'],
-        env={'GPUSTACK_MANUAL_DP': '1'},
+        env={'TOKENFLASH_MANUAL_DP': '1'},
     )
     await models.validate_model_in(MagicMock(), model)
 
@@ -484,7 +484,7 @@ def test_manual_dp_rejects_other_backends(backend):
         source='local_path',
         local_path='/models/moe',
         backend=backend,
-        env={'GPUSTACK_MANUAL_DP': '1'},
+        env={'TOKENFLASH_MANUAL_DP': '1'},
     )
     with pytest.raises(BadRequestException) as exc:
         models._validate_manual_dp_config(model)
@@ -493,17 +493,17 @@ def test_manual_dp_rejects_other_backends(backend):
 
 @pytest.mark.parametrize('role_env', [False, True])
 def test_manual_dp_rejects_pd_and_role_environment(role_env):
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     model = ModelCreate(
         name='manual',
         source='local_path',
         local_path='/models/moe',
         backend='vLLM',
-        env={} if role_env else {'GPUSTACK_MANUAL_DP': '1'},
+        env={} if role_env else {'TOKENFLASH_MANUAL_DP': '1'},
         roles=[
             RoleSpec(
-                name='prefill', env={'GPUSTACK_MANUAL_DP': '1'} if role_env else {}
+                name='prefill', env={'TOKENFLASH_MANUAL_DP': '1'} if role_env else {}
             )
         ],
     )
@@ -513,7 +513,9 @@ def test_manual_dp_rejects_pd_and_role_environment(role_env):
 
 
 def test_manual_dp_uses_merged_environment_for_sparse_updates():
-    stored = Model(id=1, name='manual', backend='vLLM', env={'GPUSTACK_MANUAL_DP': '1'})
+    stored = Model(
+        id=1, name='manual', backend='vLLM', env={'TOKENFLASH_MANUAL_DP': '1'}
+    )
     assert models._validate_manual_dp_config(
         ModelUpdate(
             name='manual', source='local_path', local_path='/models/moe', replicas=2
@@ -529,8 +531,8 @@ def test_manual_dp_uses_merged_environment_for_sparse_updates():
 
 
 def test_sparse_effective_spec_keeps_stored_values_for_omitted_fields():
-    from gpustack.schemas.models import PlacementStrategyEnum
-    from gpustack.validation.pd.common import effective_model_spec
+    from tokenflash.schemas.models import PlacementStrategyEnum
+    from tokenflash.validation.pd.common import effective_model_spec
 
     stored = Model(
         id=1,
@@ -556,7 +558,7 @@ def test_sparse_effective_spec_keeps_stored_values_for_omitted_fields():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('env', [{}, None, {'GPUSTACK_MANUAL_DP': '0'}])
+@pytest.mark.parametrize('env', [{}, None, {'TOKENFLASH_MANUAL_DP': '0'}])
 @pytest.mark.parametrize(
     'parameters,message',
     [
@@ -577,7 +579,7 @@ async def test_disabling_manual_dp_validates_stored_parameters(
         name='manual',
         backend='vLLM',
         backend_parameters=parameters,
-        env={'GPUSTACK_MANUAL_DP': '1'},
+        env={'TOKENFLASH_MANUAL_DP': '1'},
     )
     update = ModelUpdate(
         name='manual', source='local_path', local_path='/models/moe', env=env
@@ -590,7 +592,7 @@ async def test_disabling_manual_dp_validates_stored_parameters(
     assert message in exc.value.message
     assert update.model_fields_set == fields
     assert update.backend_parameters is None
-    assert stored.env == {'GPUSTACK_MANUAL_DP': '1'}
+    assert stored.env == {'TOKENFLASH_MANUAL_DP': '1'}
     assert stored.backend_parameters == parameters
 
 
@@ -607,7 +609,7 @@ async def test_manual_dp_updates_validate_the_effective_parameter_override(
         name='manual',
         backend='vLLM',
         backend_parameters=['--data-parallel-external-lb', '--uds=/tmp/model.sock'],
-        env={'GPUSTACK_MANUAL_DP': '1'},
+        env={'TOKENFLASH_MANUAL_DP': '1'},
     )
     update = ModelUpdate(
         name='manual', source='local_path', local_path='/models/moe', **patch
@@ -774,10 +776,10 @@ async def test_sglang_auto_rejects_incompatible_options(monkeypatch, options, me
 )
 @pytest.mark.parametrize(
     "version,image",
-    [("1.0.0", None), (None, "docker.io/gpustack/runner:cuda13.0-sglang1.0.0")],
+    [("1.0.0", None), (None, "docker.io/tokenflash/runner:cuda13.0-sglang1.0.0")],
 )
 def test_sglang_native_rank_policy(parallelism, options, expected, version, image):
-    from gpustack.utils.model_instance_workers import parse_sglang_routing
+    from tokenflash.utils.model_instance_workers import parse_sglang_routing
 
     parameters = parallelism + options
     model = ModelCreate(
@@ -827,7 +829,7 @@ def test_sglang_native_rank_policy(parallelism, options, expected, version, imag
     ],
 )
 def test_sglang_native_policy_and_rank_order(options, policy, rank, chat):
-    from gpustack.utils.model_instance_workers import parse_sglang_routing
+    from tokenflash.utils.model_instance_workers import parse_sglang_routing
 
     engine, routing = parse_sglang_routing(
         ["--dp=2", options, "--schedule-policy=lpm"], native=True
@@ -917,7 +919,7 @@ def test_sglang_native_rejects_incompatible_configuration(parameters, message):
 async def test_sglang_managed_routing_checks_effective_engine_command(
     version, policy, command, error
 ):
-    from gpustack.scheduler import evaluator
+    from tokenflash.scheduler import evaluator
 
     model = ModelCreate(
         **_payload(["llm"]),
@@ -1114,8 +1116,8 @@ _LEGACY_DPA = "--enable-dp-attention"
 async def test_sglang_create_and_preview_check_launch_order(
     monkeypatch, version, entry, seed, command, parameters, reason
 ):
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
 
     # Only a missing version entrypoint inherits the incompatible default.
     entrypoint = f"sglang serve {entry}" if entry is not None else None
@@ -1163,7 +1165,7 @@ async def test_sglang_create_and_preview_check_launch_order(
 
 @pytest.mark.asyncio
 async def test_sglang_create_defers_unavailable_catalog(monkeypatch):
-    from gpustack.scheduler import evaluator
+    from tokenflash.scheduler import evaluator
 
     lookup = AsyncMock(side_effect=RuntimeError("catalog unavailable"))
     monkeypatch.setattr(evaluator, "load_backend_definition", lookup)
@@ -1174,8 +1176,8 @@ async def test_sglang_create_defers_unavailable_catalog(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_sglang_invalid_entrypoint_rejected_at_create_and_preview(monkeypatch):
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
 
     definition = InferenceBackend(
         backend_name="SGLang",
@@ -1199,7 +1201,7 @@ async def test_sglang_invalid_entrypoint_rejected_at_create_and_preview(monkeypa
 
 @pytest.mark.parametrize("category", ["image", "video"])
 def test_diffusion_command_does_not_request_smg(category):
-    from gpustack.utils.model_instance_workers import validate_sglang_smg_policy
+    from tokenflash.utils.model_instance_workers import validate_sglang_smg_policy
 
     model = ModelCreate(
         **_payload([category]),
@@ -1217,7 +1219,7 @@ def test_diffusion_command_does_not_request_smg(category):
 
 def test_sglang_pd_policy_is_outside_ordinary_component_validation():
     from types import SimpleNamespace
-    from gpustack.utils.model_instance_workers import validate_sglang_smg_policy
+    from tokenflash.utils.model_instance_workers import validate_sglang_smg_policy
 
     model = SimpleNamespace(
         backend='SGLang',
@@ -1237,14 +1239,14 @@ def test_sglang_pd_policy_is_outside_ordinary_component_validation():
         (None, None, False),
         ('custom', None, False),
         ('0.5.21', 'custom/sglang:latest', False),
-        (None, 'gpustack/runner:cuda13.0-sglang0.5.21', True),
+        (None, 'tokenflash/runner:cuda13.0-sglang0.5.21', True),
     ],
 )
 @pytest.mark.parametrize('alias', ['--attn-dp-size', '--attention-data-parallel-size'])
 def test_sglang_dpa_version_is_checked_for_known_runner_images(
     version, image, rejected, alias
 ):
-    from gpustack.routes import models
+    from tokenflash.routes import models
     from tests.utils.model import new_model
 
     model = new_model(
@@ -1267,8 +1269,8 @@ def test_sglang_dpa_version_is_checked_for_known_runner_images(
 @pytest.mark.parametrize('alias', ['--attn-dp-size', '--attention-data-parallel-size'])
 @pytest.mark.parametrize('reported', [1, 8])
 def test_sglang_new_dpa_component_report_matches_effective_rank_count(alias, reported):
-    from gpustack.routes.model_instances import _validate_sglang_component_layout
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.routes.model_instances import _validate_sglang_component_layout
+    from tokenflash.schemas.models import ModelInstanceWorkload
     from tests.utils.model import new_model, new_model_instance
 
     model = new_model(
@@ -1399,7 +1401,7 @@ def test_update_keeps_a_stored_six_field_cron_round_tripping():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("gpu_ids", [None, []])
 async def test_validate_gpu_ids_rejects_gpus_per_replica_without_gpu_ids(gpu_ids):
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     model = ModelCreate(
         name="count-only",
@@ -1423,7 +1425,7 @@ async def test_validate_gpu_ids_rejects_gpus_per_replica_without_gpu_ids(gpu_ids
     ],
 )
 def test_gpu_selection_uses_final_layer_count(parameters, cpu_only):
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     model = ModelCreate(
         name="gguf",
@@ -1442,7 +1444,7 @@ def test_gpu_selection_uses_final_layer_count(parameters, cpu_only):
 
 
 def test_validate_platform_backend_parameters_handles_null_gpu_ids():
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     model = ModelCreate(
         name="cpu-only",
@@ -1459,7 +1461,7 @@ def test_validate_platform_backend_parameters_handles_null_gpu_ids():
 async def test_stored_count_only_gpu_selector_allows_sparse_updates_and_rejects_changes(
     monkeypatch,
 ):
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     monkeypatch.setattr(models, "validate_pd_config", AsyncMock())
     stored = Model(
@@ -1634,9 +1636,9 @@ async def test_the_seeded_commands_are_read_in_the_callers_scope_with_families_p
     ],
 )
 async def test_sglang_command_routing_order(monkeypatch, command, overrides, ranks):
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-    from gpustack.utils.sglang_port_layout import sglang_port_layout
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.utils.sglang_port_layout import sglang_port_layout
 
     definition = InferenceBackend(
         backend_name="SGLang",
@@ -1646,7 +1648,7 @@ async def test_sglang_command_routing_order(monkeypatch, command, overrides, ran
                 "release-custom": {
                     "entrypoint": "sglang serve --dp-size=8",
                     "run_command": "--dp-size={{RANKS}}",
-                    "image_name": "docker.io/gpustack/runner:cuda13.0-sglang1.0.0",
+                    "image_name": "docker.io/tokenflash/runner:cuda13.0-sglang1.0.0",
                 }
             }
         ),
@@ -1682,8 +1684,8 @@ async def test_sglang_command_routing_order(monkeypatch, command, overrides, ran
 
 @pytest.mark.asyncio
 async def test_unknown_sglang_image_does_not_gain_an_unverified_router(monkeypatch):
-    from gpustack.scheduler import evaluator
-    from gpustack.utils.model_instance_workers import SGLANG_UNKNOWN_COMMAND_ROUTER
+    from tokenflash.scheduler import evaluator
+    from tokenflash.utils.model_instance_workers import SGLANG_UNKNOWN_COMMAND_ROUTER
 
     model = ModelCreate(
         **_payload(["llm"]),
@@ -1707,8 +1709,8 @@ async def test_unknown_sglang_image_does_not_gain_an_unverified_router(monkeypat
 @pytest.mark.asyncio
 async def test_sglang_create_warns_when_command_router_is_unknown(monkeypatch):
     from fastapi import Response
-    from gpustack.scheduler import evaluator
-    from gpustack.utils.model_instance_workers import SGLANG_UNKNOWN_COMMAND_ROUTER
+    from tokenflash.scheduler import evaluator
+    from tokenflash.utils.model_instance_workers import SGLANG_UNKNOWN_COMMAND_ROUTER
 
     session = AsyncMock()
     ctx = SimpleNamespace(current_principal_id=1, user=None)
@@ -1741,13 +1743,13 @@ async def test_sglang_create_warns_when_command_router_is_unknown(monkeypatch):
     "image,warning",
     [
         ("vendor/sglang:unknown", True),
-        ("gpustack/runner:cuda13.0-sglang1.0.0", False),
+        ("tokenflash/runner:cuda13.0-sglang1.0.0", False),
     ],
 )
 async def test_sglang_update_warns_from_merged_command(monkeypatch, image, warning):
     from fastapi import Response
-    from gpustack.scheduler import evaluator
-    from gpustack.utils.model_instance_workers import SGLANG_UNKNOWN_COMMAND_ROUTER
+    from tokenflash.scheduler import evaluator
+    from tokenflash.utils.model_instance_workers import SGLANG_UNKNOWN_COMMAND_ROUTER
 
     session = AsyncMock()
     ctx = SimpleNamespace(current_principal_id=1, user=None)
@@ -1797,8 +1799,8 @@ async def test_sglang_update_warns_from_merged_command(monkeypatch, image, warni
 async def test_sglang_pd_admission_defers_unknowns_and_honors_overrides(
     monkeypatch, version, entrypoint, seed, command, parameters
 ):
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
 
     definition = InferenceBackend(
         backend_name="SGLang",
@@ -1811,7 +1813,8 @@ async def test_sglang_pd_admission_defers_unknowns_and_honors_overrides(
     lookup = AsyncMock(return_value=definition)
     monkeypatch.setattr(evaluator, "load_backend_definition", lookup)
     monkeypatch.setattr(
-        "gpustack.validation.pd.runtime.cluster_vendors", AsyncMock(return_value=set())
+        "tokenflash.validation.pd.runtime.cluster_vendors",
+        AsyncMock(return_value=set()),
     )
     model = ModelCreate(
         **_payload(["llm"]),
@@ -1839,12 +1842,13 @@ async def test_sglang_pd_admission_defers_unknowns_and_honors_overrides(
 async def test_sglang_pd_create_uses_own_command_when_catalog_is_unavailable(
     monkeypatch,
 ):
-    from gpustack.scheduler import evaluator
+    from tokenflash.scheduler import evaluator
 
     lookup = AsyncMock(side_effect=RuntimeError("catalog unavailable"))
     monkeypatch.setattr(evaluator, "load_backend_definition", lookup)
     monkeypatch.setattr(
-        "gpustack.validation.pd.runtime.cluster_vendors", AsyncMock(return_value=set())
+        "tokenflash.validation.pd.runtime.cluster_vendors",
+        AsyncMock(return_value=set()),
     )
     model = ModelCreate(
         **_payload(["llm"]),

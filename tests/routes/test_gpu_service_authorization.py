@@ -10,10 +10,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import (
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import (
     gpu_instance_persistent_volume_types,
     gpu_instance_persistent_volumes,
     gpu_instance_ssh_public_keys,
@@ -22,10 +22,10 @@ from gpustack.routes import (
     gpu_instance_types,
     gpu_instances,
 )
-from gpustack.routes.routes import management_router
-from gpustack.schemas.clusters import ClusterProvider, GpuInstanceOptions, K8sOptions
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.db import get_session
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.clusters import ClusterProvider, GpuInstanceOptions, K8sOptions
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.db import get_session
 
 GPU_ROUTERS = [
     (gpu_instances, "/gpu-instances", gpu_instances.GPUInstance),

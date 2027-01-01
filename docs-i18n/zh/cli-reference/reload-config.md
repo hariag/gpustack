@@ -4,12 +4,12 @@ hide:
   - toc
 ---
 
-# gpustack reload-config { #gpustack-reload-config }
+# tokenflash reload-config { #tokenflash-reload-config }
 
 重新加载可在运行时安全修改的配置值。
 
 ```bash
-gpustack reload-config [OPTIONS]
+tokenflash reload-config [OPTIONS]
 ```
 
 ## 配置 { #configurations }
@@ -20,5 +20,5 @@ gpustack reload-config [OPTIONS]
 | `--file` value                      | (empty)                                | 从 YAML 文件加载配置。仅应用白名单字段，键统一转换为 snake_case。通过 `--set` 提供的值覆盖文件中的值。                                                                                                                                                                         |
 | `--list`                            | `False`                                | 显示白名单字段及其值。指定此参数时，忽略其他选项。                                                                                                                                                                                                                                                                   |
 | `--api-key` value                   | (empty)                                | 提供 API key，以管理员用户身份在 Server 端进行身份认证。                                                                                                                                                                                                                                                                            |
-| `--server-port` value               | `30080`                                | 应用或列出运行时配置时使用的 GPUStack API Server 目标端口。省略时，优先使用已设置的 `GPUSTACK_API_PORT`，否则使用 `30080`。                                                                                                                                                                                        |
-| `--worker-port` value               | `10150`                                | 应用或列出运行时配置时使用的 GPUStack Worker 目标端口。省略时，优先使用已设置的 `GPUSTACK_WORKER_PORT`，否则使用 `10150`。                                                                                                                                                                                         |
+| `--server-port` value               | `30080`                                | 应用或列出运行时配置时使用的 TokenFlash API Server 目标端口。省略时，优先使用已设置的 `TOKENFLASH_API_PORT`，否则使用 `30080`。                                                                                                                                                                                        |
+| `--worker-port` value               | `10150`                                | 应用或列出运行时配置时使用的 TokenFlash Worker 目标端口。省略时，优先使用已设置的 `TOKENFLASH_WORKER_PORT`，否则使用 `10150`。                                                                                                                                                                                         |

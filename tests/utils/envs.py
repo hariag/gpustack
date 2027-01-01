@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.envs import filter_env_vars, sanitize_env
+from tokenflash.utils.envs import filter_env_vars, sanitize_env
 
 
 @pytest.mark.parametrize(
@@ -22,9 +22,9 @@ from gpustack.utils.envs import filter_env_vars, sanitize_env
             "Prefixes",
             {
                 "CUDA_VISIBLE_DEVICES": "0",
-                "GPUSTACK_WORKER_ID": "worker-1",
-                "GPUSTACK_WORKER_NAME": "worker-name",
-                "GPUSTACK_WORKER_TYPE": "worker-type",
+                "TOKENFLASH_WORKER_ID": "worker-1",
+                "TOKENFLASH_WORKER_NAME": "worker-name",
+                "TOKENFLASH_WORKER_TYPE": "worker-type",
             },
             {
                 "CUDA_VISIBLE_DEVICES": "0",

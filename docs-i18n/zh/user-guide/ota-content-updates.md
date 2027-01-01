@@ -4,9 +4,9 @@ translation_status: translated
 
 # OTA 内容更新 { #ota-content-updates }
 
-GPUStack 从官方 OTA 服务器获取模型目录、部署配方、社区后端市场内容和内置后端版本。无需升级或重启 GPUStack 服务，即可使用新模型和后端版本。
+TokenFlash 从官方 OTA 服务器获取模型目录、部署配方、社区后端市场内容和内置后端版本。无需升级或重启 TokenFlash 服务，即可使用新模型和后端版本。
 
-更新默认开启，内容来自单个主机 `https://ota.gpustack.ai/latest`。如果 GPUStack 服务运行在受限网络中，只需允许访问该主机。也可以切换到由你自行维护、在该网络中可访问的文件。第三种方式是部署自己的 OTA 服务器副本，并在启动 GPUStack 时使用 `--ota-server-url` 指向它。这三类内容仍会自动更新，只是改为从你的副本读取。参见 [start](../cli-reference/start.md)。
+更新默认开启，内容来自单个主机 `https://ota.tokenflash.ai/latest`。如果 TokenFlash 服务运行在受限网络中，只需允许访问该主机。也可以切换到由你自行维护、在该网络中可访问的文件。第三种方式是部署自己的 OTA 服务器副本，并在启动 TokenFlash 时使用 `--ota-server-url` 指向它。这三类内容仍会自动更新，只是改为从你的副本读取。参见 [start](../cli-reference/start.md)。
 
 来源在提供相应内容的页面上配置。模型目录位于 `Model Service > Catalog` 页面，两类后端内容位于 `Model Service > Inference Backends` 页面。它们都使用仅平台管理员可见的 `Manage Sources` 按钮。
 
@@ -22,11 +22,11 @@ GPUStack 从官方 OTA 服务器获取模型目录、部署配方、社区后端
 
 | 来源 | 提供的内容 | 自动更新 |
 | --- | --- | --- |
-| `URL` | GPUStack Server 获取并存储的文件。 | 可选 |
+| `URL` | TokenFlash Server 获取并存储的文件。 | 可选 |
 | `Yaml File` | 粘贴的文件，仅模型目录支持。 | 否 |
 | `Embedded` | 仅当前版本随包提供的内容，无需网络访问。 | 否 |
 
-来源留空时，GPUStack 继续从 OTA 服务器获取更新，界面中该来源标记为 `Official`。如果自定义目录设置了 `include_platform_entries: true` 或省略了 `recipes`，GPUStack 会继续检查官方来源。目录和配方文档独立更新。要同时替换两者，请保持 `include_platform_entries` 关闭并显式指定 `recipes`。空列表会禁用平台配方。要停止所有 OTA 网络请求，请为每个内容来源选择 **Embedded**。
+来源留空时，TokenFlash 继续从 OTA 服务器获取更新，界面中该来源标记为 `Official`。如果自定义目录设置了 `include_platform_entries: true` 或省略了 `recipes`，TokenFlash 会继续检查官方来源。目录和配方文档独立更新。要同时替换两者，请保持 `include_platform_entries` 关闭并显式指定 `recipes`。空列表会禁用平台配方。要停止所有 OTA 网络请求，请为每个内容来源选择 **Embedded**。
 
 自定义 `Source URL` 必须满足以下条件：
 
@@ -34,7 +34,7 @@ GPUStack 从官方 OTA 服务器获取模型目录、部署配方、社区后端
 - 必须直接指向文件本身，而不是仓库页面。
 - 文件必须采用 UTF-8 编码。每个文件经 HTTP 解压后的大小不能超过 16 MiB。此限制同样适用于官方 OTA 文档。
 
-文件由 GPUStack Server 获取，Worker 无需访问该地址。
+文件由 TokenFlash Server 获取，Worker 无需访问该地址。
 
 ## 配置目录来源 { #configure-the-catalog-source }
 
@@ -90,7 +90,7 @@ GPUStack 从官方 OTA 服务器获取模型目录、部署配方、社区后端
 
 !!! note
 
-    OTA 服务器暂时不可达不会影响服务。已获取的内容会继续提供，错误会被记录，并在一小时内进行下一次尝试。从未访问过 OTA 服务器的集群会提供内置内容。内置内容是完整的，只是不包含当前 GPUStack 版本发布之后新增的内容。
+    OTA 服务器暂时不可达不会影响服务。已获取的内容会继续提供，错误会被记录，并在一小时内进行下一次尝试。从未访问过 OTA 服务器的集群会提供内置内容。内置内容是完整的，只是不包含当前 TokenFlash 版本发布之后新增的内容。
 
 ## 停止更新并使用内置内容 { #stop-updates-and-serve-embedded-content }
 
@@ -100,7 +100,7 @@ GPUStack 从官方 OTA 服务器获取模型目录、部署配方、社区后端
 
 - **不会丢失配置。** 输入的 URL 和内容都会保留，只是不再使用。再次选择 `URL` 或 `Yaml File` 即可恢复。
 - **无需网络。** 即使不再想使用的文件已经无法访问，也可以切换到 `Embedded`。
-- 它仅影响这一类内容，在每个 GPUStack Server 上立即生效，无需重启。
+- 它仅影响这一类内容，在每个 TokenFlash Server 上立即生效，无需重启。
 - 单击 `Reset to Official Source` 可恢复跟随 OTA 服务器。这会清除你输入的内容。
 
 !!! warning

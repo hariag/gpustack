@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.version import major_version, pick_runtime_version
+from tokenflash.utils.version import major_version, pick_runtime_version
 
 
 def test_pick_newest_at_or_below_host():
@@ -58,6 +58,6 @@ def test_pick_tolerates_non_pep440_versions():
     ],
 )
 def test_feature_version_floor_uses_pep440(value, expected):
-    from gpustack.utils.version import version_in_range
+    from tokenflash.utils.version import version_in_range
 
     assert version_in_range(value, ">=0.17.0") is expected

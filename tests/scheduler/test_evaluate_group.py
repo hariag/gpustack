@@ -16,12 +16,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.base import MemberResourceClaim
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import ComputedResourceClaim, RoleSpec
-from gpustack.scheduler import evaluator
-from gpustack.scheduler.evaluator import evaluate_group
-from gpustack.scheduler.group_solver import GroupInfeasible, GroupPlacement
+from tokenflash.policies.base import MemberResourceClaim
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import ComputedResourceClaim, RoleSpec
+from tokenflash.scheduler import evaluator
+from tokenflash.scheduler.evaluator import evaluate_group
+from tokenflash.scheduler.group_solver import GroupInfeasible, GroupPlacement
 
 GIB = 1024**3
 

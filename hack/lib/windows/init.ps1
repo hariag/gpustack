@@ -13,5 +13,5 @@ Get-ChildItem -Path "$ROOT_DIR/hack/lib/windows" -File | ForEach-Object {
     }
 }
 
-GPUStack.Log.Errexit
-Get-GPUStackVersionVar
+TokenFlash.Log.Errexit
+Get-TokenFlashVersionVar

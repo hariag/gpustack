@@ -4,12 +4,12 @@ hide:
 translation_status: translated
 ---
 
-# gpustack reload-config { #gpustack-reload-config }
+# tokenflash reload-config { #tokenflash-reload-config }
 
 Çalışma sırasında güvenle değiştirilebilen yapılandırma değerlerini yeniden yükler.
 
 ```bash
-gpustack reload-config [OPTIONS]
+tokenflash reload-config [OPTIONS]
 ```
 
 ## Yapılandırma { #configurations }
@@ -20,5 +20,5 @@ gpustack reload-config [OPTIONS]
 | `--file` değer                      | (boş) | Yapılandırmayı YAML dosyasından yükler. Yalnızca izin verilen alanlar uygulanır. Anahtarlar snake_case biçimine dönüştürülür. `--set` ile verilen değerler dosyadaki değerleri geçersiz kılar. |
 | `--list`                            | `False`                                | İzin verilen alanları ve değerleri gösterir. Belirtildiğinde diğer seçenekler yok sayılır. |
 | `--api-key` değer                   | (boş) | Sunucu tarafında yönetici kullanıcı olarak kimlik doğrulamak için bir API anahtarı sağlar. |
-| `--server-port` değer               | `30080`                                | Çalışma zamanı yapılandırmasını uygulamak veya listelemek için GPUStack API sunucusunun hedef portu. Belirtilmezse ayarlanmış olan `GPUSTACK_API_PORT`, aksi takdirde `30080` kullanılır. |
-| `--worker-port` değer               | `10150`                                | Çalışma zamanı yapılandırmasını uygulamak veya listelemek için GPUStack worker hedef portu. Belirtilmezse ayarlanmış olan `GPUSTACK_WORKER_PORT`, aksi takdirde `10150` kullanılır. |
+| `--server-port` değer               | `30080`                                | Çalışma zamanı yapılandırmasını uygulamak veya listelemek için TokenFlash API sunucusunun hedef portu. Belirtilmezse ayarlanmış olan `TOKENFLASH_API_PORT`, aksi takdirde `30080` kullanılır. |
+| `--worker-port` değer               | `10150`                                | Çalışma zamanı yapılandırmasını uygulamak veya listelemek için TokenFlash worker hedef portu. Belirtilmezse ayarlanmış olan `TOKENFLASH_WORKER_PORT`, aksi takdirde `10150` kullanılır. |

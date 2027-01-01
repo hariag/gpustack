@@ -16,9 +16,9 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.schemas.common import Pagination
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.schemas.common import Pagination
+from tokenflash.schemas.gpu_instance_types import (
     GPUAggregatedInstanceTypeOverviewResource,
     GPUAggregatedInstanceTypePublic,
     GPUInstanceType,

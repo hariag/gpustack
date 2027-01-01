@@ -11,15 +11,15 @@ from pydantic import ValidationError
 from pydantic_ai.messages import ModelResponse, TextPart, ThinkingPart
 from pydantic_ai.models.function import FunctionModel
 
-from gpustack.schemas.assistant import AssistantChatRequest
-from gpustack.schemas.model_provider import ClaudeConfig, GeminiConfig
-from gpustack.server import assistant_router as router
-from gpustack.server.assistant_model import AssistantModelSession
+from tokenflash.schemas.assistant import AssistantChatRequest
+from tokenflash.schemas.model_provider import ClaudeConfig, GeminiConfig
+from tokenflash.server import assistant_router as router
+from tokenflash.server.assistant_model import AssistantModelSession
 
 CONVERSATION_ID = uuid4()
 
 
-def _chat(text="How does GPUStack work?", **kwargs):
+def _chat(text="How does TokenFlash work?", **kwargs):
     return AssistantChatRequest.model_validate(
         {
             "conversation_id": str(CONVERSATION_ID),
@@ -142,7 +142,7 @@ def test_base_prompt_keeps_shared_safety_rules(rule):
                 "get_model_metrics for aggregate",
                 "Do not scan trace pages",
                 "inspect_request_trace",
-                "X-GPUStack-Request-Id",
+                "X-TokenFlash-Request-Id",
                 "lookup_request_traces",
                 "only for model fixes",
             ],
@@ -184,7 +184,7 @@ def test_base_prompt_keeps_shared_safety_rules(rule):
             [
                 "inspect_system_health",
                 "query_system_logs",
-                "inspect_gpustack_source",
+                "inspect_tokenflash_source",
                 "traceback",
                 "never invent system-action cards",
             ],
@@ -276,7 +276,7 @@ async def test_explicit_mode_bypasses_router_and_stickiness(
     "text, is_admin, expected",
     [
         ("Inspect /request-traces/trace-1", False, ("troubleshoot",)),
-        ("X-GPUStack-Request-Id: abc", False, ("troubleshoot",)),
+        ("X-TokenFlash-Request-Id: abc", False, ("troubleshoot",)),
         ("Traceback (most recent call last)", False, ("troubleshoot",)),
         (
             "Traceback (most recent call last)",

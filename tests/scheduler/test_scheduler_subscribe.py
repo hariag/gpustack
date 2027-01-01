@@ -12,15 +12,15 @@ from asyncmy.errors import OperationalError as MySQLOperationalError
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 
-from gpustack.scheduler import scheduler as scheduling
-from gpustack.scheduler.scheduler import Scheduler
-from gpustack.schemas.models import (
+from tokenflash.scheduler import scheduler as scheduling
+from tokenflash.scheduler.scheduler import Scheduler
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     DistributedServers,
     ModelInstance,
     RouterCPURejection,
 )
-from gpustack.server.bus import Event, EventBus, EventType
+from tokenflash.server.bus import Event, EventBus, EventType
 from tests.utils.model import new_model, new_model_instance
 
 
@@ -66,9 +66,9 @@ async def test_managed_admission_message_distinguishes_offline_workers(
     state, bound, registration_needed, monkeypatch
 ):
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1', 'test')
     )
-    from gpustack.policies.worker_filters.status_filter import StatusFilter
+    from tokenflash.policies.worker_filters.status_filter import StatusFilter
 
     worker = SimpleNamespace(
         state=state,
@@ -99,14 +99,14 @@ async def test_scheduler_subscribes_to_creation_and_cpu_recovery_without_replay(
 
     with (
         patch(
-            "gpustack.scheduler.scheduler.ModelInstance.subscribe",
+            "tokenflash.scheduler.scheduler.ModelInstance.subscribe",
             side_effect=fake_subscribe,
         ),
         patch.object(scheduler, "_schedule_cycle", AsyncMock()),
         patch.object(
             scheduler, "_enqueue_pending_instances", AsyncMock()
         ) as mock_enqueue,
-        patch("gpustack.scheduler.scheduler.AsyncIOScheduler"),
+        patch("tokenflash.scheduler.scheduler.AsyncIOScheduler"),
     ):
         task = asyncio.create_task(scheduler.start())
         # Give start() a chance to set up the subscription.
@@ -150,14 +150,14 @@ async def test_restarted_scheduler_starts_its_cycle_and_periodic_job_once():
 
     with (
         patch(
-            "gpustack.scheduler.scheduler.ModelInstance.subscribe",
+            "tokenflash.scheduler.scheduler.ModelInstance.subscribe",
             side_effect=fake_subscribe,
         ),
         patch.object(scheduler, "_schedule_cycle", AsyncMock()) as schedule_cycle,
         patch.object(
             scheduler, "_enqueue_pending_instances", AsyncMock()
         ) as enqueue_pending,
-        patch("gpustack.scheduler.scheduler.AsyncIOScheduler") as periodic,
+        patch("tokenflash.scheduler.scheduler.AsyncIOScheduler") as periodic,
     ):
         with pytest.raises(OSError):
             await scheduler.start()
@@ -189,13 +189,13 @@ async def test_restarted_scheduler_retries_a_periodic_job_that_failed_to_start()
 
     with (
         patch(
-            "gpustack.scheduler.scheduler.ModelInstance.subscribe",
+            "tokenflash.scheduler.scheduler.ModelInstance.subscribe",
             side_effect=fake_subscribe,
         ),
         patch.object(scheduler, "_schedule_cycle", AsyncMock()) as schedule_cycle,
         patch.object(scheduler, "_enqueue_pending_instances", AsyncMock()),
         patch(
-            "gpustack.scheduler.scheduler.AsyncIOScheduler",
+            "tokenflash.scheduler.scheduler.AsyncIOScheduler",
             side_effect=[failing, working],
         ),
     ):
@@ -263,7 +263,7 @@ async def test_scheduler_handles_live_created_event_with_single_instance_path():
 
     with (
         patch(
-            "gpustack.scheduler.scheduler.ModelInstance.subscribe",
+            "tokenflash.scheduler.scheduler.ModelInstance.subscribe",
             side_effect=fake_subscribe,
         ),
         patch.object(scheduler, "_schedule_cycle", AsyncMock()),
@@ -274,7 +274,7 @@ async def test_scheduler_handles_live_created_event_with_single_instance_path():
             scheduler, "_enqueue_event_instance", AsyncMock()
         ) as mock_event_path,
     ):
-        with patch("gpustack.scheduler.scheduler.AsyncIOScheduler"):
+        with patch("tokenflash.scheduler.scheduler.AsyncIOScheduler"):
             task = asyncio.create_task(scheduler.start())
             for _ in range(100):
                 await asyncio.sleep(0)
@@ -312,7 +312,7 @@ async def test_recovery_event_survives_coordinator_enrichment(monkeypatch):
     async def session():
         yield SimpleNamespace()
 
-    monkeypatch.setattr('gpustack.server.db.async_session', session)
+    monkeypatch.setattr('tokenflash.server.db.async_session', session)
     monkeypatch.setattr(
         ModelInstance,
         'one_by_id',
@@ -535,17 +535,17 @@ async def test_periodic_retry_observes_current_worker_admission_without_generati
     monkeypatch,
 ):
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1', 'test')
     )
     from contextlib import asynccontextmanager
     from datetime import datetime, timedelta, timezone
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         Model,
         ModelInstance,
         ModelInstanceStateEnum,
         DistributedServers,
     )
-    from gpustack.policies.worker_filters.status_filter import StatusFilter
+    from tokenflash.policies.worker_filters.status_filter import StatusFilter
     from tests.utils.model import new_model_instance
 
     scheduler = Scheduler(SimpleNamespace(cache_dir=None), check_interval=180)
@@ -577,7 +577,7 @@ async def test_periodic_retry_observes_current_worker_admission_without_generati
         yield SimpleNamespace()
 
     with (
-        patch('gpustack.scheduler.scheduler.async_session', session),
+        patch('tokenflash.scheduler.scheduler.async_session', session),
         patch.object(ModelInstance, 'all', AsyncMock(return_value=[instance])),
         patch.object(
             scheduler, '_evaluate', AsyncMock(side_effect=evaluate)

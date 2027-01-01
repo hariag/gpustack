@@ -1,20 +1,20 @@
 services:
-  gpustack-server:
-    image: ${IMAGE_REGISTRY:-docker.io}/${GPUSTACK_IMAGE_NAMESPACE:-gpustack}/gpustack:${GPUSTACK_TAG:-latest}
-    container_name: gpustack-server
+  tokenflash-server:
+    image: ${IMAGE_REGISTRY:-docker.io}/${TOKENFLASH_IMAGE_NAMESPACE:-tokenflash}/tokenflash:${TOKENFLASH_TAG:-latest}
+    container_name: tokenflash-server
     restart: unless-stopped
     environment:
-      - GPUSTACK_DISABLE_BUILTIN_OBSERVABILITY=true
-      - GPUSTACK_GRAFANA_URL=${GPUSTACK_GRAFANA_URL:?set to browser-reachable Grafana URL}
+      - TOKENFLASH_DISABLE_BUILTIN_OBSERVABILITY=true
+      - TOKENFLASH_GRAFANA_URL=${TOKENFLASH_GRAFANA_URL:?set to browser-reachable Grafana URL}
     volumes:
-      - gpustack-data:/var/lib/gpustack
+      - tokenflash-data:/var/lib/tokenflash
     ports:
       - "80:80"
       - "10161:10161"
 
   prometheus:
     image: ${IMAGE_REGISTRY:-docker.io}/${PROMETHEUS_IMAGE_NAMESPACE:-prom}/prometheus:${PROMETHEUS_TAG:-latest}
-    container_name: gpustack-prometheus
+    container_name: tokenflash-prometheus
     restart: unless-stopped
     ports:
       - "9090:9090"
@@ -23,7 +23,7 @@ services:
       - '--web.enable-remote-write-receiver'
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      # Hop credential for the gpustack-proxy-worker-discovery job; see the
+      # Hop credential for the tokenflash-proxy-worker-discovery job; see the
       # comment on that job for what to put in it. Create the file before
       # starting, or Docker mounts a directory in its place.
       - ./prometheus/proxy-token:/etc/prometheus/proxy-token:ro
@@ -31,7 +31,7 @@ services:
 
   grafana:
     image: ${IMAGE_REGISTRY:-docker.io}/${GRAFANA_IMAGE_NAMESPACE:-grafana}/grafana:${GRAFANA_TAG:-latest}
-    container_name: gpustack-grafana
+    container_name: tokenflash-grafana
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -46,4 +46,4 @@ services:
 
 volumes:
   prom_data: {}
-  gpustack-data: {}
+  tokenflash-data: {}

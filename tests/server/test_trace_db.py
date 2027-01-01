@@ -8,8 +8,8 @@ import asyncpg
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from gpustack.api.exceptions import ServiceUnavailableException
-from gpustack.server import db, trace_db
+from tokenflash.api.exceptions import ServiceUnavailableException
+from tokenflash.server import db, trace_db
 
 
 @pytest.mark.asyncio

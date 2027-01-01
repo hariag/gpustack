@@ -19,7 +19,7 @@ import time
 import psutil
 import pytest
 
-from gpustack.client import ClientSet
+from tokenflash.client import ClientSet
 
 pytestmark = pytest.mark.skipif(
     not hasattr(psutil, "CONN_CLOSE_WAIT"), reason="psutil lacks CLOSE_WAIT status"

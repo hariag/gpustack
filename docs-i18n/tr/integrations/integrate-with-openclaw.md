@@ -8,11 +8,11 @@ translation_status: translated
 
 ## Modeli Dağıt { #deploy-the-model }
 
-Model dağıtımını tamamlamak için lütfen GPUStack belgelerindeki [**Model Dağıtımı**](../user-guide/model-deployment-management.md#deploy-model) bölümüne bakın.
+Model dağıtımını tamamlamak için lütfen TokenFlash belgelerindeki [**Model Dağıtımı**](../user-guide/model-deployment-management.md#deploy-model) bölümüne bakın.
 
 ## API Erişim Bilgisi { #api-access-info }
 
-1. GPUStack Web Kullanıcı Arayüzü'nde oturum açın
+1. TokenFlash Web Kullanıcı Arayüzü'nde oturum açın
 2. **Routes** sayfasına gidin
 3. Hedef modelin sağ tarafındaki menüden **API Erişim Bilgisi** seçeneğini seçin.
 
@@ -30,7 +30,7 @@ Aşağıdaki bilgileri kaydedin (henüz bir API Anahtarı oluşturulmadıysa, ol
 
 Kurulumu tamamlamak için resmi OpenClaw belgelerini takip edin: [https://docs.openclaw.ai/install](https://docs.openclaw.ai/install)
 
-## OpenClaw'da GPUStack'ı yapılandırma { #configure-gpustack-in-openclaw }
+## OpenClaw'da TokenFlash'ı yapılandırma { #configure-tokenflash-in-openclaw }
 
 1. Etkileşimli yapılandırma sihirbazını başlatın:
 
@@ -42,7 +42,7 @@ Kurulumu tamamlamak için resmi OpenClaw belgelerini takip edin: [https://docs.o
 
    ![](../assets/integrations/openclaw-03.png)
 
-3. GPUStack tarafından sağlanan bilgileri istendiği şekilde doldurun:
+3. TokenFlash tarafından sağlanan bilgileri istendiği şekilde doldurun:
 
     * **API Temel URL'si**: Erişim URL'si
     * **API Anahtarı**: API Anahtarı
@@ -50,7 +50,7 @@ Kurulumu tamamlamak için resmi OpenClaw belgelerini takip edin: [https://docs.o
 
    ![](../assets/integrations/openclaw-04.png)
 
-Bu adımları tamamladıktan sonra OpenClaw, çıkarım için ilgili modeli çağırmak üzere GPUStack'ı kullanacaktır.
+Bu adımları tamamladıktan sonra OpenClaw, çıkarım için ilgili modeli çağırmak üzere TokenFlash'ı kullanacaktır.
 
 ## Kanalları Yapılandır { #configure-channels }
 

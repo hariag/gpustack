@@ -17,16 +17,16 @@ import httpx
 import psutil
 import uvicorn
 
-from gpustack.api import exceptions
-from gpustack.config.config import Config
-from gpustack.logging import setup_logging
-from gpustack.routes.worker.proxy import WorkerProxyRoutingMiddleware, router
-from gpustack.utils.model_instance_workers import ModelInstanceEndpoint
-from gpustack.worker.workspace_protected_proxy import (
+from tokenflash.api import exceptions
+from tokenflash.config.config import Config
+from tokenflash.logging import setup_logging
+from tokenflash.routes.worker.proxy import WorkerProxyRoutingMiddleware, router
+from tokenflash.utils.model_instance_workers import ModelInstanceEndpoint
+from tokenflash.worker.workspace_protected_proxy import (
     PreparedWorkerCall,
     WorkspaceProtectedProxy,
 )
-from gpustack.worker.workspace_proxy_fence import (
+from tokenflash.worker.workspace_proxy_fence import (
     WorkspaceProxyFence,
     WorkspaceProxyTarget,
 )
@@ -96,9 +96,9 @@ async def run_proof(endpoint_url, gate, worker_token, expected, launch, seen):
     def hdrs(attempt, token=worker_token):
         return {
             "Authorization": "Bearer " + token,
-            "X-GPUStack-Model-Instance": "model-3-7.static",
+            "X-TokenFlash-Model-Instance": "model-3-7.static",
             "Content-Type": "application/json",
-            "X-GPUStack-Protected-Attempt": str(attempt.attempt_id),
+            "X-TokenFlash-Protected-Attempt": str(attempt.attempt_id),
             "X-API-KEY": marker,
             "Cookie": marker,
             "X-Request-ID": marker,
@@ -112,11 +112,18 @@ async def run_proof(endpoint_url, gate, worker_token, expected, launch, seen):
         assert unauthorized.status_code == 401 and not seen
         response = await c.post(path, headers=hdrs(call), content=body)
         assert response.status_code == 200, (response.status_code, response.text[:150])
-        assert response.headers["x-gpustack-completed-attempt"] == str(call.attempt_id)
+        assert response.headers["x-tokenflash-completed-attempt"] == str(
+            call.attempt_id
+        )
         assert response.json()["usage"]["completion_tokens"] > 0
         assert len(seen) == 1 and seen[0]["x-request-id"] == str(call.request_id)
         assert (
-            not {"authorization", "x-api-key", "cookie", "x-gpustack-protected-attempt"}
+            not {
+                "authorization",
+                "x-api-key",
+                "cookie",
+                "x-tokenflash-protected-attempt",
+            }
             & seen[0].keys()
         )
         replay = await c.post(path, headers=hdrs(call), content=body)

@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock
 import pytest
 import yaml
 
-from gpustack import envs, gateway
-from gpustack.config.config import Config
+from tokenflash import envs, gateway
+from tokenflash.config.config import Config
 
 
 @pytest.mark.parametrize(

@@ -25,7 +25,7 @@ make install
 `disabled` ağ geçidi modunu kullanın ve geliştirme için veritabanınıza bağlanın:
 
 ```bash
-uv run gpustack start --database-url postgresql://postgres:mysecretpassword@localhost:5432/postgres --gateway-mode disabled --api-port 80
+uv run tokenflash start --database-url postgresql://postgres:mysecretpassword@localhost:5432/postgres --gateway-mode disabled --api-port 80
 ```
 
 ## Derleme { #build }

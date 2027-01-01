@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     NotFoundException,
     PreconditionFailedException,
 )
-from gpustack.websocket_proxy.message_client import MessageClient
-from gpustack.worker import worker as worker_module
+from tokenflash.websocket_proxy.message_client import MessageClient
+from tokenflash.worker import worker as worker_module
 
 OLD_IP, NEW_IP = "192.0.2.4", "192.0.2.5"
 

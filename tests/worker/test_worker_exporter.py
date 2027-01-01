@@ -6,11 +6,11 @@ from prometheus_client import CollectorRegistry, generate_latest
 from prometheus_client.core import GaugeMetricFamily
 import pytest
 
-from gpustack.api.exceptions import ServiceUnavailableException
-from gpustack.policies.base import Allocated
-from gpustack.utils.task import run_periodically
-from gpustack.worker import exporter as exporter_module
-from gpustack.worker.exporter import MetricExporter
+from tokenflash.api.exceptions import ServiceUnavailableException
+from tokenflash.policies.base import Allocated
+from tokenflash.utils.task import run_periodically
+from tokenflash.worker import exporter as exporter_module
+from tokenflash.worker.exporter import MetricExporter
 from tests.utils.model import new_model_instance
 
 
@@ -55,8 +55,8 @@ def test_runtime_metric_failure_keeps_worker_metrics():
     assert [m.name for m in exporter.collect()] == ["w"]
 
 
-def test_worker_metric_families_use_the_gpustack_prefix():
-    """Every worker metric family is published under the ``gpustack:``
+def test_worker_metric_families_use_the_tokenflash_prefix():
+    """Every worker metric family is published under the ``tokenflash:``
     namespace the observability docs list, the GPU info family included."""
     gpu = SimpleNamespace(
         index=0,
@@ -93,9 +93,9 @@ def test_worker_metric_families_use_the_gpustack_prefix():
 
     families = {m.name: m for m in exporter.collect_worker_metrics()}
 
-    assert all(name.startswith("gpustack:") for name in families)
-    gpu_info = families["gpustack:worker_node_gpu"]
-    assert [s.name for s in gpu_info.samples] == ["gpustack:worker_node_gpu_info"]
+    assert all(name.startswith("tokenflash:") for name in families)
+    gpu_info = families["tokenflash:worker_node_gpu"]
+    assert [s.name for s in gpu_info.samples] == ["tokenflash:worker_node_gpu_info"]
     assert gpu_info.samples[0].labels["gpu_name"] == "NVIDIA A100"
 
 
@@ -151,7 +151,7 @@ def test_allocated_gpu_memory_is_exported_when_lookup_completes():
 
     families = {m.name: m for m in exporter.collect_worker_metrics()}
 
-    allocated = families["gpustack:worker_node_gram_allocated_bytes"]
+    allocated = families["tokenflash:worker_node_gram_allocated_bytes"]
     assert [s.value for s in allocated.samples] == [512]
     http_list.assert_not_called()
 
@@ -193,15 +193,16 @@ def test_unsynchronized_cache_omits_allocated_without_http_fallback():
 
     unavailable = {m.name: m for m in exporter.collect_worker_metrics()}
 
-    assert unavailable["gpustack:worker_node_cpu_cores"].samples[0].value == 8
-    assert unavailable["gpustack:worker_node_gram_used_bytes"].samples[0].value == 400
-    assert not unavailable["gpustack:worker_node_gram_allocated_bytes"].samples
+    assert unavailable["tokenflash:worker_node_cpu_cores"].samples[0].value == 8
+    assert unavailable["tokenflash:worker_node_gram_used_bytes"].samples[0].value == 400
+    assert not unavailable["tokenflash:worker_node_gram_allocated_bytes"].samples
 
     synced[0] = True
     recovered = {m.name: m for m in exporter.collect_worker_metrics()}
 
     assert [
-        s.value for s in recovered["gpustack:worker_node_gram_allocated_bytes"].samples
+        s.value
+        for s in recovered["tokenflash:worker_node_gram_allocated_bytes"].samples
     ] == [512]
     http_list.assert_not_called()
 
@@ -434,7 +435,7 @@ def test_rdma_metrics_exact_names_multi_port_single_family_and_unavailable_omiss
             samples_by_name.setdefault(sample.name, []).append(sample)
 
     # Exact port_info sample name and 10 labels.
-    info_samples = samples_by_name["gpustack:worker_rdma_port_info"]
+    info_samples = samples_by_name["tokenflash:worker_rdma_port_info"]
     assert len(info_samples) == 2
     assert all(s.value == 1.0 for s in info_samples)
     assert info_samples[0].labels == {
@@ -463,7 +464,7 @@ def test_rdma_metrics_exact_names_multi_port_single_family_and_unavailable_omiss
     }
 
     # Exact port_state with strictly immutable 6 labels (DOWN port stays present).
-    state_samples = samples_by_name["gpustack:worker_rdma_port_state"]
+    state_samples = samples_by_name["tokenflash:worker_rdma_port_state"]
     assert [
         (s.labels["adapter"], s.labels["port"], s.value) for s in state_samples
     ] == [
@@ -482,24 +483,24 @@ def test_rdma_metrics_exact_names_multi_port_single_family_and_unavailable_omiss
 
     # All 13 cumulative counters have exact _total sample names (never _total_total).
     expected_counters = {
-        "gpustack:worker_rdma_link_down_total": {
+        "tokenflash:worker_rdma_link_down_total": {
             ("mlx5_0", "1"): 2,
             ("mlx5_1", "2"): 7,
         },
-        "gpustack:worker_rdma_pcs_symbol_errors_total": {("mlx5_0", "1"): 5},
-        "gpustack:worker_rdma_fec_corrected_bits_total": {("mlx5_0", "1"): 100},
-        "gpustack:worker_rdma_fec_corrected_blocks_total": {("mlx5_0", "1"): 10},
-        "gpustack:worker_rdma_fec_uncorrectable_blocks_total": {("mlx5_0", "1"): 0},
-        "gpustack:worker_rdma_port_rcv_errors_total": {("mlx5_0", "1"): 1},
-        "gpustack:worker_rdma_port_xmit_discards_total": {("mlx5_0", "1"): 0},
-        "gpustack:worker_rdma_excessive_buffer_overrun_errors_total": {
+        "tokenflash:worker_rdma_pcs_symbol_errors_total": {("mlx5_0", "1"): 5},
+        "tokenflash:worker_rdma_fec_corrected_bits_total": {("mlx5_0", "1"): 100},
+        "tokenflash:worker_rdma_fec_corrected_blocks_total": {("mlx5_0", "1"): 10},
+        "tokenflash:worker_rdma_fec_uncorrectable_blocks_total": {("mlx5_0", "1"): 0},
+        "tokenflash:worker_rdma_port_rcv_errors_total": {("mlx5_0", "1"): 1},
+        "tokenflash:worker_rdma_port_xmit_discards_total": {("mlx5_0", "1"): 0},
+        "tokenflash:worker_rdma_excessive_buffer_overrun_errors_total": {
             ("mlx5_0", "1"): 0
         },
-        "gpustack:worker_rdma_np_cnp_sent_total": {("mlx5_1", "2"): 12},
-        "gpustack:worker_rdma_rp_cnp_handled_total": {("mlx5_1", "2"): 9},
-        "gpustack:worker_rdma_out_of_buffer_total": {("mlx5_0", "1"): 3},
-        "gpustack:worker_rdma_rx_bytes_total": {("mlx5_0", "1"): 4096},
-        "gpustack:worker_rdma_tx_bytes_total": {
+        "tokenflash:worker_rdma_np_cnp_sent_total": {("mlx5_1", "2"): 12},
+        "tokenflash:worker_rdma_rp_cnp_handled_total": {("mlx5_1", "2"): 9},
+        "tokenflash:worker_rdma_out_of_buffer_total": {("mlx5_0", "1"): 3},
+        "tokenflash:worker_rdma_rx_bytes_total": {("mlx5_0", "1"): 4096},
+        "tokenflash:worker_rdma_tx_bytes_total": {
             ("mlx5_0", "1"): 8192,
             ("mlx5_1", "2"): 0,
         },
@@ -516,9 +517,9 @@ def test_rdma_metrics_exact_names_multi_port_single_family_and_unavailable_omiss
     reg = CollectorRegistry()
     reg.register(exporter)
     text = generate_latest(reg).decode()
-    assert text.count("# TYPE gpustack:worker_rdma_link_down_total counter") == 1
-    assert text.count("# TYPE gpustack:worker_rdma_port_info gauge") == 1
-    assert text.count("# TYPE gpustack:worker_rdma_port_state gauge") == 1
+    assert text.count("# TYPE tokenflash:worker_rdma_link_down_total counter") == 1
+    assert text.count("# TYPE tokenflash:worker_rdma_port_info gauge") == 1
+    assert text.count("# TYPE tokenflash:worker_rdma_port_state gauge") == 1
 
 
 def test_rdma_counter_labels_stay_immutable_across_netdev_and_worker_name_renames(
@@ -537,7 +538,7 @@ def test_rdma_counter_labels_stay_immutable_across_netdev_and_worker_name_rename
         s.name: s.labels
         for m in exporter._collect_stable_hardware(status)
         for s in m.samples
-        if s.name.startswith("gpustack:worker_rdma_")
+        if s.name.startswith("tokenflash:worker_rdma_")
     }
 
     # Rename both netdev and server-verified worker_name.
@@ -553,23 +554,25 @@ def test_rdma_counter_labels_stay_immutable_across_netdev_and_worker_name_rename
         s.name: s.labels
         for m in exporter._collect_stable_hardware(status)
         for s in m.samples
-        if s.name.startswith("gpustack:worker_rdma_")
+        if s.name.startswith("tokenflash:worker_rdma_")
     }
 
-    assert before_samples["gpustack:worker_rdma_port_info"]["netdev"] == "ens3f0"
+    assert before_samples["tokenflash:worker_rdma_port_info"]["netdev"] == "ens3f0"
     assert (
-        before_samples["gpustack:worker_rdma_port_info"]["worker_name"] == "node-before"
+        before_samples["tokenflash:worker_rdma_port_info"]["worker_name"]
+        == "node-before"
     )
     assert (
-        after_samples["gpustack:worker_rdma_port_info"]["netdev"] == "eth_rdma_renamed"
+        after_samples["tokenflash:worker_rdma_port_info"]["netdev"]
+        == "eth_rdma_renamed"
     )
     assert (
-        after_samples["gpustack:worker_rdma_port_info"]["worker_name"] == "node-after"
+        after_samples["tokenflash:worker_rdma_port_info"]["worker_name"] == "node-after"
     )
 
     # State and every cumulative counter label set is 100% unchanged.
     for metric_name_key in before_samples:
-        if metric_name_key == "gpustack:worker_rdma_port_info":
+        if metric_name_key == "tokenflash:worker_rdma_port_info":
             continue
         assert after_samples[metric_name_key] == before_samples[metric_name_key]
         assert "netdev" not in after_samples[metric_name_key]
@@ -597,7 +600,7 @@ def test_rdma_global_worker_owner_and_expired_identity_suppression(monkeypatch):
         s
         for m in exporter._collect_stable_hardware(status)
         for s in m.samples
-        if s.name.startswith("gpustack:worker_rdma_")
+        if s.name.startswith("tokenflash:worker_rdma_")
     ]
     assert rdma_samples
     assert all(s.labels["owner_principal_id"] == "" for s in rdma_samples)
@@ -608,7 +611,7 @@ def test_rdma_global_worker_owner_and_expired_identity_suppression(monkeypatch):
 
 
 def test_rdma_counter_collection_error_does_not_block_host_metrics(monkeypatch):
-    from gpustack.detectors.runtime import runtime as runtime_module
+    from tokenflash.detectors.runtime import runtime as runtime_module
 
     monkeypatch.setattr(
         runtime_module,
@@ -620,8 +623,8 @@ def test_rdma_counter_collection_error_does_not_block_host_metrics(monkeypatch):
     exporter.refresh_worker_identity()
 
     emitted = {m.name: m for m in exporter._collect_stable_hardware(status)}
-    assert "gpustack:worker_host_cpu_utilization_percent" in emitted
-    assert not any(name.startswith("gpustack:worker_rdma_") for name in emitted)
+    assert "tokenflash:worker_host_cpu_utilization_percent" in emitted
+    assert not any(name.startswith("tokenflash:worker_rdma_") for name in emitted)
 
 
 def test_rdma_port_info_falls_back_to_worker_name_getter_and_keeps_init_port(
@@ -652,14 +655,14 @@ def test_rdma_port_info_falls_back_to_worker_name_getter_and_keeps_init_port(
         s.name: s
         for m in exporter._collect_stable_hardware(status)
         for s in m.samples
-        if s.name.startswith("gpustack:worker_rdma_")
+        if s.name.startswith("tokenflash:worker_rdma_")
     }
-    info = samples_by_name["gpustack:worker_rdma_port_info"]
+    info = samples_by_name["tokenflash:worker_rdma_port_info"]
     assert info.labels["worker_name"] == "fallback-node"
     assert info.labels["netdev"] == ""
     assert info.labels["pci_bdf"] == ""
     assert info.labels["rate_gbps"] == "200"
-    assert samples_by_name["gpustack:worker_rdma_port_state"].value == 2.0
+    assert samples_by_name["tokenflash:worker_rdma_port_state"].value == 2.0
 
 
 def test_cache_service_metrics_proxy_relays_loopback_metrics(monkeypatch):

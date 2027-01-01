@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.clusters import Cluster, ClusterLoadSummary, ClusterPublic
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.cluster_load import compute_cluster_load_summary
+from tokenflash.schemas.clusters import Cluster, ClusterLoadSummary, ClusterPublic
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.cluster_load import compute_cluster_load_summary
 
 
 def _make_worker(
@@ -310,7 +310,7 @@ def test_compute_cluster_load_excludes_mig_from_gpu_core_utilization():
 
 
 def test_sort_clusters_by_load_places_nulls_last_and_supports_multi_key():
-    from gpustack.routes.clusters import _sort_clusters
+    from tokenflash.routes.clusters import _sort_clusters
 
     c_high = SimpleNamespace(
         name="high",
@@ -356,13 +356,13 @@ async def test_populate_clusters_load_uses_load_only_and_computes_allocation():
 
     from sqlalchemy.dialects import postgresql
 
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ComputedResourceClaim,
         DistributedServers,
         ModelInstance,
         ModelInstanceSubordinateWorker,
     )
-    from gpustack.server.cluster_load import populate_clusters_load
+    from tokenflash.server.cluster_load import populate_clusters_load
 
     gib = 1024**3
     now = datetime.now(timezone.utc)
@@ -473,15 +473,15 @@ async def test_populate_clusters_summary_and_load_matches_orm_path():
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.schemas.clusters import ClusterProvider, ClusterStateEnum
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.clusters import ClusterProvider, ClusterStateEnum
+    from tokenflash.schemas.models import (
         ComputedResourceClaim,
         Model,
         ModelInstance,
         SourceEnum,
     )
-    from gpustack.schemas.principals import Principal, PrincipalType
-    from gpustack.schemas.workers import (
+    from tokenflash.schemas.principals import Principal, PrincipalType
+    from tokenflash.schemas.workers import (
         CPUInfo,
         GPUCoreInfo,
         GPUDeviceStatus,
@@ -489,7 +489,7 @@ async def test_populate_clusters_summary_and_load_matches_orm_path():
         Worker,
         WorkerStatus,
     )
-    from gpustack.server.cluster_load import populate_clusters_summary_and_load
+    from tokenflash.server.cluster_load import populate_clusters_summary_and_load
 
     gib = 1024**3
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")

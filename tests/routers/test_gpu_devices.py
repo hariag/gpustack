@@ -4,18 +4,22 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.policies.base import Allocated
-from gpustack.policies.resource_view import GPUVram
-from gpustack.routes import gpu_devices
-from gpustack.routes.gpu_devices import (
+from tokenflash.policies.base import Allocated
+from tokenflash.policies.resource_view import GPUVram
+from tokenflash.routes import gpu_devices
+from tokenflash.routes.gpu_devices import (
     _inject_allocated_into_event,
     to_gpu_device_public,
 )
-from gpustack.schemas.common import Pagination
-from gpustack.schemas.gpu_devices import GPUDevice, GPUDeviceListParams, GPUDevicePublic
-from gpustack.schemas.workers import MemoryInfo
-from gpustack.server.bus import Event, EventType
-from gpustack.server.services import WorkerService
+from tokenflash.schemas.common import Pagination
+from tokenflash.schemas.gpu_devices import (
+    GPUDevice,
+    GPUDeviceListParams,
+    GPUDevicePublic,
+)
+from tokenflash.schemas.workers import MemoryInfo
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.services import WorkerService
 
 _DEFAULT_MEMORY = "default"
 

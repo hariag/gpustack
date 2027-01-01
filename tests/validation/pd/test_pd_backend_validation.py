@@ -14,9 +14,9 @@ from contextlib import contextmanager
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.validation.pd.roles import validate_roles
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.validation.pd.roles import validate_roles
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     ModelCreate,

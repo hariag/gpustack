@@ -4,9 +4,9 @@ translation_status: translated
 
 # OTA İçerik Güncellemeleri { #ota-content-updates }
 
-GPUStack model kataloğunu, dağıtım tariflerini, Topluluk Arka Uç Pazaryeri içeriğini ve yerleşik arka uç sürümlerini resmi OTA sunucusundan alır. Yeni modeller ve arka uç sürümleri GPUStack hizmetini yükseltmeden veya yeniden başlatmadan kullanılabilir.
+TokenFlash model kataloğunu, dağıtım tariflerini, Topluluk Arka Uç Pazaryeri içeriğini ve yerleşik arka uç sürümlerini resmi OTA sunucusundan alır. Yeni modeller ve arka uç sürümleri TokenFlash hizmetini yükseltmeden veya yeniden başlatmadan kullanılabilir.
 
-Güncellemeler varsayılan olarak açıktır ve içerik tek bir ana bilgisayardan gelir, `https://ota.gpustack.ai/latest`. GPUStack hizmetiniz kısıtlı bir ağda çalışıyorsa, bu tek ana bilgisayara izin vermek yeterlidir. Ayrıca, kendi bakımını yaptığınız ve o ağdan erişilebilen bir dosyaya da geçebilirsiniz. Üçüncü seçenek, OTA sunucusunun kendi kopyasını barındırmak ve GPUStack'i başlangıçta `--ota-server-url` ile ona yönlendirmektir. Her üç içerik türü de otomatik olarak güncellenmektedir; yalnızca kopyanızdan okunurlar. Bakınız [start](../cli-reference/start.md).
+Güncellemeler varsayılan olarak açıktır ve içerik tek bir ana bilgisayardan gelir, `https://ota.tokenflash.ai/latest`. TokenFlash hizmetiniz kısıtlı bir ağda çalışıyorsa, bu tek ana bilgisayara izin vermek yeterlidir. Ayrıca, kendi bakımını yaptığınız ve o ağdan erişilebilen bir dosyaya da geçebilirsiniz. Üçüncü seçenek, OTA sunucusunun kendi kopyasını barındırmak ve TokenFlash'i başlangıçta `--ota-server-url` ile ona yönlendirmektir. Her üç içerik türü de otomatik olarak güncellenmektedir; yalnızca kopyanızdan okunurlar. Bakınız [start](../cli-reference/start.md).
 
 Kaynaklar içeriğin sunulduğu sayfada yapılandırılır. Katalog `Model Service > Catalog` sayfasındadır ve her iki tür arka uç içeriği de `Model Service > Inference Backends` sayfasındadır. Her ikisi de yalnızca platform yöneticilerinin görebileceği `Manage Sources` düğmesini kullanır.
 
@@ -26,13 +26,13 @@ Kaynaklar içeriğin sunulduğu sayfada yapılandırılır. Katalog `Model Servi
 | `Yaml File` | Yapıştırdığınız bir dosya. Yalnızca model kataloğu. | Hayır |
 | `Embedded` | Yalnızca bu sürümün paketlendiği şey. Ağ erişimi yok. | Hayır |
 
-Kaynağı boş bırakırsanız GPUStack güncellemeleri OTA sunucusundan almaya devam eder. Bu kaynak arayüzde `Official` olarak işaretlenir. Kataloğunuzda `include_platform_entries: true` ayarlanmışsa veya `recipes` alanı yoksa GPUStack resmi kaynağı kontrol etmeyi sürdürür. Katalog ve tarif belgeleri birbirinden bağımsız güncellenir. İkisini de değiştirmek için `include_platform_entries` ayarını kapalı bırakın ve `recipes` alanını belirtin. Boş liste platform tariflerini devre dışı bırakır. Tüm OTA ağ isteklerini durdurmak için her içerik kaynağında **Embedded** seçeneğini belirleyin.
+Kaynağı boş bırakırsanız TokenFlash güncellemeleri OTA sunucusundan almaya devam eder. Bu kaynak arayüzde `Official` olarak işaretlenir. Kataloğunuzda `include_platform_entries: true` ayarlanmışsa veya `recipes` alanı yoksa TokenFlash resmi kaynağı kontrol etmeyi sürdürür. Katalog ve tarif belgeleri birbirinden bağımsız güncellenir. İkisini de değiştirmek için `include_platform_entries` ayarını kapalı bırakın ve `recipes` alanını belirtin. Boş liste platform tariflerini devre dışı bırakır. Tüm OTA ağ isteklerini durdurmak için her içerik kaynağında **Embedded** seçeneğini belirleyin.
 
 Kendinize ait bir `Source URL` şu koşulları karşılamalıdır:
 
 - `http(s)` olmalı ve kimlik bilgisi taşımamalıdır.
 - Bir depo sayfasına değil, dosyanın kendisine işaret etmelidir.
-- Dosya UTF-8 kodlamasını kullanmalıdır. GPUStack, HTTP sıkıştırması açıldıktan sonra her dosyanın boyutunu 16 MiB ile sınırlar. Aynı sınır resmi OTA belgeleri için de geçerlidir.
+- Dosya UTF-8 kodlamasını kullanmalıdır. TokenFlash, HTTP sıkıştırması açıldıktan sonra her dosyanın boyutunu 16 MiB ile sınırlar. Aynı sınır resmi OTA belgeleri için de geçerlidir.
 
 Dosya sunucu tarafından alınır, dolayısıyla hiçbir çalışanın bu adrese erişmesine gerek yoktur.
 
@@ -90,7 +90,7 @@ Her kaynağın kendi güncelleme ayarları vardır:
 
 !!! note
 
-    Geçici olarak erişilemeyen bir OTA sunucusu hizmeti etkilemez. Halihazırda getirilen içerik sunulmaya devam eder, hata kaydedilir ve bir saat içinde bir sonraki deneme yapılır. OTA sunucusuna hiç ulaşmamış bir küme, gömülü içeriği sunar. Bu içerik tamdır, yalnızca mevcut GPUStack sürümünüzden sonra yayınlanan hiçbir şeyi içermez.
+    Geçici olarak erişilemeyen bir OTA sunucusu hizmeti etkilemez. Halihazırda getirilen içerik sunulmaya devam eder, hata kaydedilir ve bir saat içinde bir sonraki deneme yapılır. OTA sunucusuna hiç ulaşmamış bir küme, gömülü içeriği sunar. Bu içerik tamdır, yalnızca mevcut TokenFlash sürümünüzden sonra yayınlanan hiçbir şeyi içermez.
 
 ## Güncellemeleri Durdurun ve Gömülü İçerik Sunun { #stop-updates-and-serve-embedded-content }
 

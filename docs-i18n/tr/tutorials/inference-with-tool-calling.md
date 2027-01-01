@@ -6,7 +6,7 @@ translation_status: translated
 
 Araç çağırma, modelleri harici araçlara ve sistemlere bağlamanıza olanak tanır. Bu, AI asistanlarını yeteneklerle güçlendirmek veya uygulamalarınız ile modeller arasında derin entegrasyonlar oluşturmak gibi birçok şey için faydalıdır.
 
-Bu eğitimde, yapay zekanızın yeteneklerini genişletmek için GPUStack içinde araç çağırmayı nasıl ayarlayacağınızı ve kullanacağınızı öğreneceksiniz.
+Bu eğitimde, yapay zekanızın yeteneklerini genişletmek için TokenFlash içinde araç çağırmayı nasıl ayarlayacağınızı ve kullanacağınızı öğreneceksiniz.
 
 !!! note
 
@@ -17,7 +17,7 @@ Bu eğitimde, yapay zekanızın yeteneklerini genişletmek için GPUStack içind
 
 Devam etmeden önce aşağıdakilerden emin olun:
 
-- GPUStack kurulu ve çalışıyor.
+- TokenFlash kurulu ve çalışıyor.
 - GPU'lu bir Linux çalışan düğümü mevcuttur. Bu eğitim için model olarak [Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) kullanacağız. Model, en az 18 GB VRAM'e sahip bir GPU gerektirir.
 - Model dosyalarını indirmek için Hugging Face'e erişim.
 
@@ -31,7 +31,7 @@ Araç çağırmayı destekleyen LLM'ler katalogda `tools` özelliğiyle işaretl
 
 Llama-box kullanarak GGUF modellerini dağıttığınızda, onu destekleyen modeller için araç çağırma varsayılan olarak etkindir.
 
-1. GPUStack kullanıcı arayüzünde `Deployments` sayfasına gidin ve `Deploy Model` düğmesine tıklayın. Açılır menüde modelinizin kaynağı olarak `Hugging Face`'yi seçin.
+1. TokenFlash kullanıcı arayüzünde `Deployments` sayfasına gidin ve `Deploy Model` düğmesine tıklayın. Açılır menüde modelinizin kaynağı olarak `Hugging Face`'yi seçin.
 2. Modelleri GGUF formatına göre filtrelemek için `GGUF` onay kutusunu etkinleştirin.
 3. `Qwen/Qwen2.5-7B-Instruct-GGUF` modelini bulmak için arama çubuğunu kullanın.
 4. Modeli dağıtmak için `Save` düğmesine tıklayın.
@@ -42,7 +42,7 @@ Llama-box kullanarak GGUF modellerini dağıttığınızda, onu destekleyen mode
 
 Modelleri vLLM kullanarak dağıttığınızda, ek parametrelerle araç çağırmayı etkinleştirmeniz gerekir.
 
-1. GPUStack kullanıcı arayüzünde `Deployments` sayfasına gidin ve `Deploy Model` düğmesine tıklayın. Açılır menüde modelinizin kaynağı olarak `Hugging Face`'yi seçin.
+1. TokenFlash kullanıcı arayüzünde `Deployments` sayfasına gidin ve `Deploy Model` düğmesine tıklayın. Açılır menüde modelinizin kaynağı olarak `Hugging Face`'yi seçin.
 2. `Qwen/Qwen2.5-7B-Instruct` modelini bulmak için arama çubuğunu kullanın.
 3. Yapılandırmalarda `Advanced` bölümünü genişletin ve `Backend Parameters` bölümüne doğru aşağı kaydırın.
 4. `Add Parameter` düğmesine tıklayın ve aşağıdaki parametreleri ekleyin:
@@ -58,7 +58,7 @@ Dağıtımdan sonra modelin durumunu `Deployments` sayfasından izleyebilirsiniz
 
 ## Adım 2: API Anahtarı Oluşturun { #step-2-generate-an-api-key }
 
-Modelle etkileşim kurmak için GPUStack API'sini kullanacağız. Bunu yapmak için bir API anahtarı oluşturmanız gerekir:
+Modelle etkileşim kurmak için TokenFlash API'sini kullanacağız. Bunu yapmak için bir API anahtarı oluşturmanız gerekir:
 
 1. `Access Control` > `API Keys` sayfasına gidin.
 2. `New API Key` düğmesine tıklayın.
@@ -67,14 +67,14 @@ Modelle etkileşim kurmak için GPUStack API'sini kullanacağız. Bunu yapmak i�
 
 ## Adım 3: Çıkarım Yapın { #step-3-do-inference }
 
-Dağıtılan model ve bir API anahtarı ile modeli GPUStack API aracılığıyla çağırabilirsiniz. Burada `curl` kullanan örnek bir komut dosyası verilmiştir (`<your-server-url>`'i GPUStack sunucu URL'nizle ve `<your-api-key>`'yi önceki adımda oluşturulan API anahtarıyla değiştirin):
+Dağıtılan model ve bir API anahtarı ile modeli TokenFlash API aracılığıyla çağırabilirsiniz. Burada `curl` kullanan örnek bir komut dosyası verilmiştir (`<your-server-url>`'i TokenFlash sunucu URL'nizle ve `<your-api-key>`'yi önceki adımda oluşturulan API anahtarıyla değiştirin):
 
 ```bash
-export GPUSTACK_SERVER_URL=<your-server-url>
-export GPUSTACK_API_KEY=<your-api-key>
-curl $GPUSTACK_SERVER_URL/v1-openai/chat/completions \
+export TOKENFLASH_SERVER_URL=<your-server-url>
+export TOKENFLASH_API_KEY=<your-api-key>
+curl $TOKENFLASH_SERVER_URL/v1-openai/chat/completions \
 -H "Content-Type: application/json" \
--H "Authorization: Bearer $GPUSTACK_API_KEY" \
+-H "Authorization: Bearer $TOKENFLASH_API_KEY" \
 -d '{
   "model": "qwen2.5-7b-instruct",
   "messages": [

@@ -23,7 +23,7 @@ make install
 
 开发时使用 `disabled` 网关模式，并连接你的数据库：
 ```bash
-uv run gpustack start --database-url postgresql://postgres:mysecretpassword@localhost:5432/postgres --gateway-mode disabled --api-port 80
+uv run tokenflash start --database-url postgresql://postgres:mysecretpassword@localhost:5432/postgres --gateway-mode disabled --api-port 80
 ```
 
 ## 构建 { #build }

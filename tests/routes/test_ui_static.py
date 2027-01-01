@@ -10,9 +10,9 @@ from starlette.exceptions import HTTPException
 from starlette.routing import Mount
 from starlette.testclient import TestClient
 
-import gpustack
-from gpustack.routes import ui as ui_routes
-from gpustack.routes.ui import (
+import tokenflash
+from tokenflash.routes import ui as ui_routes
+from tokenflash.routes.ui import (
     CACHE_FOREVER,
     CACHE_REVALIDATE,
     PrecompressedStaticFiles,
@@ -39,7 +39,7 @@ SEARCH_INDEX = b'{"docs": []}\n' * 500
 # `hack/install.sh` downloads this, and skips it when UI_DOWNLOAD=false, so a
 # checkout can legitimately lack it. Only the test that builds the real app
 # needs it.
-UI_DIR = Path(gpustack.__file__).parent / "ui"
+UI_DIR = Path(tokenflash.__file__).parent / "ui"
 
 
 @pytest.fixture
@@ -395,7 +395,7 @@ def test_cache_control_for(path, expected):
 
 @pytest.mark.skipif(
     not UI_DIR.is_dir(),
-    reason="UI assets not downloaded; create_app requires gpustack/ui",
+    reason="UI assets not downloaded; create_app requires tokenflash/ui",
 )
 def test_static_mount_is_not_shadowed_by_the_docs_mount(config):
     """``/static`` must resolve to our mount, not fastapi_cdn_host's.
@@ -409,7 +409,7 @@ def test_static_mount_is_not_shadowed_by_the_docs_mount(config):
     """
     from starlette.routing import Mount
 
-    from gpustack.server.app import create_app
+    from tokenflash.server.app import create_app
 
     app = create_app(config)
     static_mounts = [
@@ -655,7 +655,7 @@ def test_missing_documentation_redirects_to_online_docs(no_help_app, path, suffi
     response = TestClient(no_help_app).get(path, follow_redirects=False)
 
     assert response.status_code == 307
-    assert response.headers["location"] == "https://docs.gpustack.ai/latest/" + suffix
+    assert response.headers["location"] == "https://www.fanttec.com/" + suffix
     assert response.headers["cache-control"] == CACHE_REVALIDATE
 
 
@@ -667,7 +667,7 @@ def test_bundled_documentation_never_redirects_missing_pages_online(help_client)
 
 
 def test_anonymous_console_links_to_public_agent_docs(tmp_path, monkeypatch, config):
-    from gpustack.server import app as server_app
+    from tokenflash.server import app as server_app
 
     _write_package_tree(tmp_path, with_help=False)
     monkeypatch.setattr(ui_routes, "PACKAGE_DIR", str(tmp_path))
@@ -677,7 +677,7 @@ def test_anonymous_console_links_to_public_agent_docs(tmp_path, monkeypatch, con
     assert response.status_code == 200
     assert response.headers["cache-control"] == CACHE_REVALIDATE
     assert response.headers["link"] == '</llms.txt>; rel="describedby"'
-    for path in ("/llms.txt", "/skills/gpustack-model-management/SKILL.md"):
+    for path in ("/llms.txt", "/skills/tokenflash-model-management/SKILL.md"):
         response = client.get(path, follow_redirects=False)
         assert response.status_code == 200
         assert response.headers["content-type"] == "text/markdown; charset=utf-8"

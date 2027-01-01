@@ -8,9 +8,9 @@ from aiohttp.client_exceptions import ClientPayloadError
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.auth import worker_auth
-from gpustack.api.exceptions import InvalidException
-from gpustack.routes.worker import cluster_proxy
+from tokenflash.api.auth import worker_auth
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.routes.worker import cluster_proxy
 
 
 @asynccontextmanager
@@ -195,17 +195,17 @@ async def test_cluster_proxy_surfaces_error_when_upstream_stream_fails_mid_read(
         # against the in-cluster API server. Tested against the guard
         # directly because HTTP clients normalize dot segments themselves,
         # so a raw traversal tail cannot be delivered through httpx.
-        "apis/worker.gpustack.ai/v1/namespaces/own/../kube-system/secrets",
-        "apis/worker.gpustack.ai/v1/namespaces/own/%2e%2e/kube-system/secrets",
-        "apis/worker.gpustack.ai/v1/namespaces/own/%252e%252e/kube-system/secrets",
-        "apis/worker.gpustack.ai/v1\x00/namespaces/own/secrets",
-        "apis\\worker.gpustack.ai\\v1",
+        "apis/worker.tokenflash.ai/v1/namespaces/own/../kube-system/secrets",
+        "apis/worker.tokenflash.ai/v1/namespaces/own/%2e%2e/kube-system/secrets",
+        "apis/worker.tokenflash.ai/v1/namespaces/own/%252e%252e/kube-system/secrets",
+        "apis/worker.tokenflash.ai/v1\x00/namespaces/own/secrets",
+        "apis\\worker.tokenflash.ai\\v1",
         # Decoded URL delimiters must not reach the forwarding URL library:
         # after the decode round these carry a literal '#' or '?'.
-        "apis/worker.gpustack.ai/v1/instances%23/namespaces/gpustack-user-6",
-        "apis/worker.gpustack.ai/v1/instances%3fnamespaces=gpustack-user-6",
-        "apis/worker.gpustack.ai/v1/instances#/namespaces/gpustack-user-6",
-        "apis/worker.gpustack.ai/v1/instances?namespaces=gpustack-user-6",
+        "apis/worker.tokenflash.ai/v1/instances%23/namespaces/tokenflash-user-6",
+        "apis/worker.tokenflash.ai/v1/instances%3fnamespaces=tokenflash-user-6",
+        "apis/worker.tokenflash.ai/v1/instances#/namespaces/tokenflash-user-6",
+        "apis/worker.tokenflash.ai/v1/instances?namespaces=tokenflash-user-6",
     ],
 )
 def test_traversal_shaped_paths_are_refused(path):
@@ -218,20 +218,20 @@ def test_traversal_shaped_paths_are_refused(path):
 
 def test_plain_paths_pass_the_worker_guard():
     cluster_proxy._assert_plain_api_path(
-        "apis/worker.gpustack.ai/v1/namespaces/own/gpuinstances"
+        "apis/worker.tokenflash.ai/v1/namespaces/own/gpuinstances"
     )
 
 
 def test_gateway_hop_header_is_not_forwarded_to_kubernetes():
-    assert "x-gpustack-gateway-hop" in cluster_proxy._REQUEST_HEADER_SKIP
+    assert "x-tokenflash-gateway-hop" in cluster_proxy._REQUEST_HEADER_SKIP
     assert "x-api-key" in cluster_proxy._REQUEST_HEADER_SKIP
     filtered = cluster_proxy.filter_proxy_request_headers(
         {
             "Authorization": "Bearer worker-token",
-            "Cookie": "gpustack_session=jwt",
-            "X-API-Key": "gpustack_secret",
-            "X-GPUStack-Auth-Token": "gateway-token",
-            "X-GPUStack-Gateway-Hop": "hop-marker",
+            "Cookie": "tokenflash_session=jwt",
+            "X-API-Key": "tokenflash_secret",
+            "X-TokenFlash-Auth-Token": "gateway-token",
+            "X-TokenFlash-Gateway-Hop": "hop-marker",
             "Connection": "X-Hop-Header",
             "X-Hop-Header": "drop",
             "Accept": "application/json",

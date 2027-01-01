@@ -5,12 +5,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.auth import get_user_from_api_token
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.security import LEGACY_TOKEN_ACCESS_KEY
-from gpustack.server import server as server_module
-from gpustack.server.services import APIKeyService, UserService
+from tokenflash.api.auth import get_user_from_api_token
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.security import LEGACY_TOKEN_ACCESS_KEY
+from tokenflash.server import server as server_module
+from tokenflash.server.services import APIKeyService, UserService
 
 
 @pytest.mark.asyncio
@@ -19,8 +19,8 @@ from gpustack.server.services import APIKeyService, UserService
     [
         "123456",
         "e10adc3949ba59abbe56e057f20f883e",
-        "gpustack_3192253c-c11c-75ed-6334-ea9505da4ad9_123456",
-        "gpustack__123456",
+        "tokenflash_3192253c-c11c-75ed-6334-ea9505da4ad9_123456",
+        "tokenflash__123456",
     ],
 )
 async def test_bootstrap_token_authenticates_when_empty_strings_become_null(
@@ -73,7 +73,7 @@ async def test_bootstrap_token_authenticates_when_empty_strings_become_null(
     monkeypatch.setattr(APIKeyService, "get_by_access_key", lookup)
     monkeypatch.setattr(UserService, "get_by_id", AsyncMock(return_value=principal))
     presentations = [token]
-    if not token.startswith("gpustack_"):
-        presentations.append(f"gpustack_3192253c-c11c-75ed-6334-ea9505da4ad9_{token}")
+    if not token.startswith("tokenflash_"):
+        presentations.append(f"tokenflash_3192253c-c11c-75ed-6334-ea9505da4ad9_{token}")
     for presented in presentations:
         assert await get_user_from_api_token(session, presented) == (principal, key)

@@ -65,7 +65,7 @@ def on_post_build(config):
     root = Path(__file__).resolve().parents[1]
     helpers = str(root / "hack")
     spec = importlib.util.spec_from_file_location(
-        "gpustack_documentation_builder", root / "hack/build_docs.py"
+        "tokenflash_documentation_builder", root / "hack/build_docs.py"
     )
     builder = importlib.util.module_from_spec(spec)
     sys.path.insert(0, helpers)

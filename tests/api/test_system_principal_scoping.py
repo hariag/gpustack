@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException, NotFoundException
-from gpustack.api.tenant import (
+from tokenflash.api.exceptions import ForbiddenException, NotFoundException
+from tokenflash.api.tenant import (
     TenantContext,
     assert_cluster_visible,
     assert_cluster_writable,
@@ -18,10 +18,10 @@ from gpustack.api.tenant import (
     tenant_list_conditions,
     resolve_tenant_context,
 )
-from gpustack.routes.inference_backend import _hybrid_backend_conditions
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.routes.inference_backend import _hybrid_backend_conditions
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import PrincipalType
 
 
 def _system_ctx(cluster_id=None, cluster_owner_id=42) -> TenantContext:
@@ -132,7 +132,7 @@ def test_assert_cluster_visible_scoped():
 
 @pytest.mark.parametrize("mine", [False, True])
 def test_cluster_list_and_watch_share_system_scope(mine):
-    from gpustack.routes.clusters import (
+    from tokenflash.routes.clusters import (
         _cluster_manageable_conditions,
         _is_cluster_manageable,
         _is_cluster_visible,
@@ -154,9 +154,9 @@ def test_cluster_list_and_watch_share_system_scope(mine):
 
 @pytest.mark.asyncio
 async def test_gpu_instance_list_scopes_cluster_bound_system(monkeypatch):
-    from gpustack.routes import gpu_instances
-    from gpustack.schemas.common import Pagination
-    from gpustack.schemas.gpu_instances import GPUInstance, GPUInstanceListParams
+    from tokenflash.routes import gpu_instances
+    from tokenflash.schemas.common import Pagination
+    from tokenflash.schemas.gpu_instances import GPUInstance, GPUInstanceListParams
 
     query = AsyncMock(
         return_value=SimpleNamespace(

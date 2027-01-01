@@ -1,21 +1,21 @@
 # Integrate with Cherry Studio
 
-Cherry Studio integrates with GPUStack to leverage locally hosted LLMs, embeddings, and reranking capabilities.
+Cherry Studio integrates with TokenFlash to leverage locally hosted LLMs, embeddings, and reranking capabilities.
 
 ## Deploying Models
 
-1. In GPUStack UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Here are some example models:
+1. In TokenFlash UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Here are some example models:
 
     - qwen3-instruct-2507
     - qwen2.5-vl-7b
     - bge-m3
     - bge-reranker-v2-m3
 
-   ![GPUStack models](../assets/integrations/integration-gpustack-models2.png)
+   ![TokenFlash models](../assets/integrations/integration-tokenflash-models2.png)
 
 2. In the model’s Operations, open `API Access Info` to see how to integrate with this model:
 
-   ![API Access Info](../assets/integrations/integration-gpustack-api-access-info2.png)
+   ![API Access Info](../assets/integrations/integration-tokenflash-api-access-info2.png)
 
 ## Create an API Key
 
@@ -25,17 +25,17 @@ Cherry Studio integrates with GPUStack to leverage locally hosted LLMs, embeddin
 
 3. Copy the API key and save it for later use.
 
-## Integrating GPUStack into Cherry Studio
+## Integrating TokenFlash into Cherry Studio
 
-1. Open Cherry Studio, go to `Settings` → `Model Provider`, find GPUStack, enable it, and configure it as shown:
+1. Open Cherry Studio, go to `Settings` → `Model Provider`, find TokenFlash, enable it, and configure it as shown:
 
     - `API Key`: Input the API key you copied from previous steps.
 
     - `API Host`: `Access URL` in the `API Access Info` panel.
 
-   ![Cherry Studio GPUStack setup](../assets/integrations/integration-cherrystudio-01.png)
+   ![Cherry Studio TokenFlash setup](../assets/integrations/integration-cherrystudio-01.png)
 
-2. In the GPUStack provider configuration, click "Manage" and enable the models you need:
+2. In the TokenFlash provider configuration, click "Manage" and enable the models you need:
 
    ![Manage models](../assets/integrations/integration-cherrystudio-02.png)
 

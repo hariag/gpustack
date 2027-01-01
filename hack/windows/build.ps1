@@ -12,12 +12,12 @@ function Build {
 
     uv build
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed to run uv build."
+        TokenFlash.Log.Fatal "failed to run uv build."
     }
 
     $whlFiles = Get-ChildItem -Path $distDir -Filter "*.whl" -File
     if ($whlFiles.Count -eq 0) {
-        GPUStack.Log.Fatal "no wheel files found in $distDir"
+        TokenFlash.Log.Fatal "no wheel files found in $distDir"
     }
 
     foreach ($whlFile in $whlFiles) {
@@ -27,7 +27,7 @@ function Build {
         $newFilePath = Join-Path -Path $distDir -ChildPath $newName
         Remove-Item -Path $newFilePath -Force -ErrorAction SilentlyContinue
         Rename-Item -Path $whlFile.FullName -NewName $newFilePath -Force
-        GPUStack.Log.Info "renamed $orginalName to $newName"
+        TokenFlash.Log.Info "renamed $orginalName to $newName"
     }
 }
 
@@ -36,14 +36,14 @@ function Install-Dependency {
 }
 
 function Set-Version {
-    $versionFile = Join-Path -Path $ROOT_DIR -ChildPath "gpustack\__init__.py"
+    $versionFile = Join-Path -Path $ROOT_DIR -ChildPath "tokenflash\__init__.py"
     $pyprojectFile = Join-Path -Path $ROOT_DIR -ChildPath "pyproject.toml"
     $version = if ($null -ne $global:GIT_VERSION) { $global:GIT_VERSION } else { "v0.0.0" }
     $gitCommit = if ($null -ne $global:GIT_COMMIT) { $global:GIT_COMMIT } else { "HEAD" }
     $gitCommitShort = $gitCommit.Substring(0, [Math]::Min(7, $gitCommit.Length))
 
-    GPUStack.Log.Info "setting version to $version"
-    GPUStack.Log.Info "setting git commit to $gitCommitShort"
+    TokenFlash.Log.Info "setting version to $version"
+    TokenFlash.Log.Info "setting git commit to $gitCommitShort"
 
     # Replace the __version__ variable in the __init__.py file
     $fileContent = Get-Content -Path $versionFile
@@ -58,12 +58,12 @@ function Set-Version {
 }
 
 function Restore-Version-File {
-    $versionFile = Join-Path -Path $ROOT_DIR -ChildPath "gpustack\__init__.py"
+    $versionFile = Join-Path -Path $ROOT_DIR -ChildPath "tokenflash\__init__.py"
     $pyprojectFile = Join-Path -Path $ROOT_DIR -ChildPath "pyproject.toml"
 
     git checkout -- $versionFile $pyprojectFile
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed restore version files."
+        TokenFlash.Log.Fatal "failed restore version files."
     }
 }
 
@@ -71,7 +71,7 @@ function Restore-Version-File {
 # main
 #
 
-GPUStack.Log.Info "+++ BUILD +++"
+TokenFlash.Log.Info "+++ BUILD +++"
 try {
     Install-Dependency
     Set-Version
@@ -79,6 +79,6 @@ try {
     Restore-Version-File
 }
 catch {
-    GPUStack.Log.Fatal "failed to build: $($_.Exception.Message)"
+    TokenFlash.Log.Fatal "failed to build: $($_.Exception.Message)"
 }
-GPUStack.Log.Info "--- BUILD ---"
+TokenFlash.Log.Info "--- BUILD ---"

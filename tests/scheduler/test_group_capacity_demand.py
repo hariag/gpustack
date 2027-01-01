@@ -7,21 +7,21 @@ which is what `demand_for` hands back, alongside how many of that role the
 cluster was measured to hold.
 """
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.base import MemberResourceClaim
-from gpustack.policies.candidate_selectors import VLLMResourceFitSelector
-from gpustack.schemas.models import (
+from tokenflash.policies.base import MemberResourceClaim
+from tokenflash.policies.candidate_selectors import VLLMResourceFitSelector
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     Model,
     ModelInstance,
     RoleSpec,
 )
-from gpustack.scheduler.group_capacity import GroupCapacity, _RoleProjection
+from tokenflash.scheduler.group_capacity import GroupCapacity, _RoleProjection
 from tests.fixtures.workers.fixtures import linux_nvidia_4_4080_16gx4
 from tests.utils.model import new_model
 
@@ -162,7 +162,7 @@ async def test_blocked_gpus_do_not_crowd_out_the_multi_worker_reason(config):
         "engine",
         huggingface_repo_id="deepseek-ai/DeepSeek-R1",
         backend="vLLM",
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(60 * GIB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(60 * GIB)},
         owner_principal_id=7,
     )
     cap = GroupCapacity(
@@ -175,7 +175,7 @@ async def test_blocked_gpus_do_not_crowd_out_the_multi_worker_reason(config):
     cap._projected["prefill"] = _RoleProjection(engine, False)
 
     with patch(
-        "gpustack.policies.candidate_selectors.base_candidate_selector"
+        "tokenflash.policies.candidate_selectors.base_candidate_selector"
         ".get_pretrained_config_with_workers",
         AsyncMock(
             return_value=SimpleNamespace(

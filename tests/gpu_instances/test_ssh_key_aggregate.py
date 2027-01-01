@@ -5,12 +5,12 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.gpu_instances.controllers import GPUInstanceController
-from gpustack.schemas.gpu_instance_ssh_public_keys import (
+from tokenflash.gpu_instances.controllers import GPUInstanceController
+from tokenflash.schemas.gpu_instance_ssh_public_keys import (
     GPUInstanceSSHPublicKey,
     GPUInstanceSSHPublicKeySpec,
 )
-from gpustack.schemas.gpu_instances import GPUInstance
+from tokenflash.schemas.gpu_instances import GPUInstance
 
 
 @pytest_asyncio.fixture

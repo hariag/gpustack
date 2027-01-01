@@ -10,14 +10,14 @@ from transformers import dynamic_module_utils
 from transformers.models.auto import configuration_auto
 from transformers.utils import hub as transformers_hub
 
-from gpustack.policies.candidate_selectors import VLLMResourceFitSelector
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies.candidate_selectors import VLLMResourceFitSelector
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     ModelParameters,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import calculator, scheduler
-from gpustack.schemas.models import BackendEnum, CategoryEnum, Model, SourceEnum
-from gpustack.utils import hub, model_config
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import calculator, scheduler
+from tokenflash.schemas.models import BackendEnum, CategoryEnum, Model, SourceEnum
+from tokenflash.utils import hub, model_config
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "model_configs"
 

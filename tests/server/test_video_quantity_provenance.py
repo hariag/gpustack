@@ -1,8 +1,8 @@
 import pytest
 
-from gpustack.schemas.model_usage import USAGE_QUANTITY_MAX
-from gpustack.schemas.videos import VideoUsageJob
-from gpustack.server.metrics_collector import (
+from tokenflash.schemas.model_usage import USAGE_QUANTITY_MAX
+from tokenflash.schemas.videos import VideoUsageJob
+from tokenflash.server.metrics_collector import (
     ModelUsageMetrics,
     _build_metered_video_metric,
 )

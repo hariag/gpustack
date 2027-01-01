@@ -3,12 +3,12 @@ hide:
   - toc
 ---
 
-# gpustack load-images { #gpustack-load-images }
+# tokenflash load-images { #tokenflash-load-images }
 
 https://github.com/containers/skopeo を使用して、OCI/Docker Archive からローカルのコンテナイメージストレージにイメージを読み込みます。
 
 ```bash
-gpustack load-images [OPTIONS] [input]
+tokenflash load-images [OPTIONS] [input]
 
 ```
 
@@ -21,8 +21,8 @@ gpustack load-images [OPTIONS] [input]
 | `--deprecated` |  | 非推奨のイメージも一覧に含めます |
 | `--max-workers` `MAX_WORKERS` | `1` | イメージの並列コピーに使用する Worker スレッドの最大数 |
 | `--max-retries` `MAX_RETRIES` | `1` | イメージコピーの最大再試行回数 |
-| `--destination`, `--dest` `DESTINATION` | `docker.io` (env: `GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) | 転送先レジストリを上書きします |
-| `--destination-namespace`, `--dest-namespace` `DESTINATION_NAMESPACE` | (env: `GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE`) | 転送先レジストリ内の名前空間を上書きします |
+| `--destination`, `--dest` `DESTINATION` | `docker.io` (env: `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) | 転送先レジストリを上書きします |
+| `--destination-namespace`, `--dest-namespace` `DESTINATION_NAMESPACE` | (env: `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE`) | 転送先レジストリ内の名前空間を上書きします |
 | `--archive-format` `{oci,docker}` | `oci` | 保存するアーカイブの形式 |
 | `--storage` `{docker,podman}` | `docker` | イメージの読み込み先となるコンテナイメージストレージ |
 | `input` | （現在の作業ディレクトリー） | イメージを読み込む入力ディレクトリ |

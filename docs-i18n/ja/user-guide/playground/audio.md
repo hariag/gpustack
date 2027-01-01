@@ -1,6 +1,6 @@
 # 音声 Playground { #audio-playground }
 
-音声 Playground は、GPUStack の Text-to-Speech（TTS）と Speech-to-Text（STT）API をテストして試すための専用の場所です。テキストから音声、音声からテキストへの変換を対話的に試し、パラメーターを調整し、API 連携用のコード例を確認できます。
+音声 Playground は、TokenFlash の Text-to-Speech（TTS）と Speech-to-Text（STT）API をテストして試すための専用の場所です。テキストから音声、音声からテキストへの変換を対話的に試し、パラメーターを調整し、API 連携用のコード例を確認できます。
 
 ## テキストから音声への変換 { #text-to-speech }
 
@@ -14,7 +14,7 @@
 
 ### モデルの選択 { #select-model }
 
-Playground UI の右上にあるモデルのドロップダウンをクリックして、GPUStack で利用可能な TTS モデルを選択します。
+Playground UI の右上にあるモデルのドロップダウンをクリックして、TokenFlash で利用可能な TTS モデルを選択します。
 
 ### パラメーターの調整 { #customize-parameters }
 
@@ -47,7 +47,7 @@ Playground UI の右上にあるモデルのドロップダウンをクリック
     2. `http://{host IP}` でアクセスする場合、URL をブラウザーの信頼済み一覧に追加する必要があります。
 
           **例：**
-          Chrome で `chrome://flags/` を開き、GPUStack の URL を「Insecure origins treated as secure」に追加して、このオプションを有効にします。
+          Chrome で `chrome://flags/` を開き、TokenFlash の URL を「Insecure origins treated as secure」に追加して、このオプションを有効にします。
 
 ![音声の権限](../../assets/playground/audio-permission.png)
 
@@ -55,7 +55,7 @@ Playground UI の右上にあるモデルのドロップダウンをクリック
 
 ### モデルの選択 { #select-model_1 }
 
-Playground UI の右上にあるモデルのドロップダウンをクリックして、GPUStack で利用可能な STT モデルを選択します。
+Playground UI の右上にあるモデルのドロップダウンをクリックして、TokenFlash で利用可能な STT モデルを選択します。
 
 ### テキストのコピー { #copy-text }
 

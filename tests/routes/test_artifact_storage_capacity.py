@@ -6,11 +6,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import get_tenant_context
-from gpustack.artifacts import capacity
-from gpustack.routes import artifact_storage
-from gpustack.schemas.artifact_storage import ArtifactStorageCapacity
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.artifacts import capacity
+from tokenflash.routes import artifact_storage
+from tokenflash.schemas.artifact_storage import ArtifactStorageCapacity
 
 
 def usage(maximum=0):

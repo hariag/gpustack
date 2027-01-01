@@ -1,0 +1,229 @@
+{{- if .Values.modelManager.enabled }}
+{{- $name := include "tokenflash-operator.modelManager.fullname" . }}
+{{- $image := include "tokenflash-operator.image" (dict "root" . "overrides" .Values.modelManager.image) }}
+{{- $imagePullPolicy := include "tokenflash-operator.imagePullPolicy" (dict "root" . "overrides" .Values.modelManager.image) }}
+{{- $registrarImage := include "tokenflash-operator.image" (dict "root" . "overrides" .Values.modelManager.registrar.image) }}
+{{- $registrarPullPolicy := include "tokenflash-operator.imagePullPolicy" (dict "root" . "overrides" .Values.modelManager.registrar.image) }}
+{{- $kubeletDir := .Values.modelManager.kubeletDir | trimSuffix "/" }}
+{{- $pluginDir := printf "%s/plugins/model.csi.tokenflash.ai" $kubeletDir }}
+{{- $podsDir := printf "%s/pods" $kubeletDir }}
+{{- $rootPath := .Values.modelManager.rootPath | trimSuffix "/" }}
+{{- $securePort := .Values.modelManager.securePort }}
+{{- $peerSync := and (kindIs "invalid" .Values.modelManager.port | not) (gt (.Values.modelManager.port | int) 0) }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "tokenflash-operator.namespace" . }}
+  labels:
+    {{- include "tokenflash-operator.modelManager.labels" . | nindent 4 }}
+spec:
+  {{- /*
+    One node at a time: a mounted Pod keeps its bind mount through a restart, and a mount asked
+    for while this node's plugin restarts is retried by kubelet until the new Pod serves.
+  */}}
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "tokenflash-operator.modelManager.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tokenflash-operator.modelManager.labels" . | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- range . }}
+        - name: {{ if kindIs "string" . }}{{ . }}{{ else }}{{ .name }}{{ end }}
+        {{- end }}
+      {{- end }}
+      {{- $nodeSelector := merge (deepCopy (.Values.modelManager.nodeSelector | default dict)) (deepCopy (.Values.global.nodeSelector | default dict)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ $name }}
+      priorityClassName: system-node-critical
+      {{- with .Values.modelManager.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: main
+          image: {{ $image | quote }}
+          imagePullPolicy: {{ $imagePullPolicy }}
+          args:
+            - tokenflash-operator
+            - model-manager
+            - -v=2
+            - --secure-port={{ $securePort }}
+            - --cert-dir=/var/run/tokenflash/certs
+            - --node-name=$(KUBERNETES_NODE_NAME)
+            - --kubelet-dir={{ $kubeletDir }}
+            - --cache-root={{ $rootPath }}
+            - --csi-socket={{ $pluginDir }}/csi.sock
+            - --ingest-service-account={{ include "tokenflash-operator.worker.fullname" . }}
+            {{- with .Values.modelTransfer.enabled }}
+            {{- /*
+              The source brokers' ledger parent, read-only: the reporter reads each vendor's
+              durable root beneath it to write the NodeModelStore's ModelTransfer status. The
+              brokers own every write; this plugin is the only path through which their state
+              reaches that status, and a read-only mount is the whole of its access.
+            */}}
+            - --model-transfer-state-root=/var/lib/tokenflash/model-transfer
+            {{- end }}
+            {{- if $peerSync }}
+            {{- /* The other nodes' plugins pull this node's published trees over the peer port,
+              each other authenticated by the plugin's projected ServiceAccount token. */}}
+            - --peer-sync-port={{ .Values.modelManager.port }}
+            - --peer-sync-auth=token
+            - --peer-sync-service-account={{ $name }}
+            {{- with .Values.modelManager.peerSync }}
+            - --peer-sync-max-serving-streams={{ .maxServingStreams }}
+            - --peer-sync-streams-per-source={{ .streamsPerSource }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.modelManager.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.modelManager.resources | nindent 12 }}
+          {{- /*
+            Privileged for the bind mounts it makes into kubelet's pods directory, which reach the
+            host only through Bidirectional propagation. It needs neither the host's PID nor its IPC
+            namespace, nor its network: it downloads over the Pod network, through the configured
+            proxy.
+          */}}
+          securityContext:
+            allowPrivilegeEscalation: true
+            privileged: true
+            readOnlyRootFilesystem: true
+            runAsNonRoot: false
+          env:
+            - name: KUBERNETES_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: KUBERNETES_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          ports:
+            - name: https
+              containerPort: {{ $securePort }}
+            {{- if $peerSync }}
+            - name: peer-sync
+              containerPort: {{ .Values.modelManager.port }}
+            {{- end }}
+          startupProbe:
+            failureThreshold: 10
+            periodSeconds: 5
+            httpGet:
+              port: https
+              path: /readyz
+              scheme: HTTPS
+          readinessProbe:
+            failureThreshold: 3
+            timeoutSeconds: 5
+            periodSeconds: 5
+            httpGet:
+              port: https
+              path: /readyz
+              scheme: HTTPS
+          livenessProbe:
+            failureThreshold: 10
+            timeoutSeconds: 5
+            periodSeconds: 10
+            httpGet:
+              port: https
+              path: /livez
+              scheme: HTTPS
+          volumeMounts:
+            - name: plugin-dir
+              mountPath: {{ $pluginDir }}
+            - name: pods-dir
+              mountPath: {{ $podsDir }}
+              mountPropagation: Bidirectional
+            - name: cache-root
+              mountPath: {{ $rootPath }}
+            {{- with .Values.modelTransfer.enabled }}
+            - name: model-transfer-state
+              mountPath: /var/lib/tokenflash/model-transfer
+              readOnly: true
+            {{- end }}
+            - name: tmp-dir
+              mountPath: /tmp
+            - name: tls-certs
+              mountPath: /var/run/tokenflash/certs
+              readOnly: true
+            {{- if $peerSync }}
+            - name: peer-token
+              mountPath: /var/run/secrets/tokenflash-model-peer
+              readOnly: true
+            {{- end }}
+        - name: registrar
+          image: {{ $registrarImage | quote }}
+          imagePullPolicy: {{ $registrarPullPolicy }}
+          args:
+            - --v=2
+            - --csi-address=/csi/csi.sock
+            - --kubelet-registration-path={{ $pluginDir }}/csi.sock
+          resources:
+            limits:
+              cpu: 100m
+              memory: 64Mi
+            requests:
+              cpu: 10m
+              memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: plugin-dir
+              mountPath: /csi
+            - name: registration-dir
+              mountPath: /registration
+      volumes:
+        - name: pods-dir
+          hostPath:
+            path: {{ $podsDir }}
+            type: Directory
+        - name: cache-root
+          hostPath:
+            path: {{ $rootPath }}
+            type: DirectoryOrCreate
+        {{- with .Values.modelTransfer.enabled }}
+        - name: model-transfer-state
+          hostPath:
+            path: /var/lib/tokenflash/model-transfer
+            type: DirectoryOrCreate
+        {{- end }}
+        - name: plugin-dir
+          hostPath:
+            path: {{ $pluginDir }}
+            type: DirectoryOrCreate
+        - name: registration-dir
+          hostPath:
+            path: {{ $kubeletDir }}/plugins_registry
+            type: Directory
+        - name: tmp-dir
+          emptyDir: {}
+        - name: tls-certs
+          secret:
+            secretName: {{ $name }}-cert
+        {{- if $peerSync }}
+        - name: peer-token
+          projected:
+            defaultMode: 420
+            sources:
+              - serviceAccountToken:
+                  audience: tokenflash-model-peer
+                  expirationSeconds: 3600
+                  path: token
+        {{- end }}
+{{- end }}

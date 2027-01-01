@@ -1,12 +1,12 @@
 # Running Distributed vLLM with the MultiProcessing Backend
 
-When a single worker does not have enough GPU memory or compute to host a model, vLLM can split one model instance across multiple workers for collaborative inference. GPUStack orchestrates these cross-node processes as a **single** model instance and exposes only one OpenAI-compatible endpoint. vLLM offers two execution paths through the `--distributed-executor-backend` parameter: `ray` and `mp` (MultiProcessing). This tutorial shows how to use the **MP backend** to run distributed inference across multiple workers with a combination of tensor parallelism (TP) and data parallelism (DP).
+When a single worker does not have enough GPU memory or compute to host a model, vLLM can split one model instance across multiple workers for collaborative inference. TokenFlash orchestrates these cross-node processes as a **single** model instance and exposes only one OpenAI-compatible endpoint. vLLM offers two execution paths through the `--distributed-executor-backend` parameter: `ray` and `mp` (MultiProcessing). This tutorial shows how to use the **MP backend** to run distributed inference across multiple workers with a combination of tensor parallelism (TP) and data parallelism (DP).
 
-In this tutorial, you will learn how to enable cross-worker distributed inference on GPUStack, explicitly select the MP backend, and combine tensor parallelism with data parallelism to deploy a single model instance across two nodes.
+In this tutorial, you will learn how to enable cross-worker distributed inference on TokenFlash, explicitly select the MP backend, and combine tensor parallelism with data parallelism to deploy a single model instance across two nodes.
 
 !!! note
 
-    - The MP backend takes effect when you explicitly set `--distributed-executor-backend=mp` in `Backend Parameters`, or when you use a custom image (a backend version with the `-custom` suffix) with vLLM ≥ `0.18.0`. Starting from `0.18.0`, vLLM no longer depends on Ray by default, so GPUStack automatically falls back to `mp` to avoid startup failures.
+    - The MP backend takes effect when you explicitly set `--distributed-executor-backend=mp` in `Backend Parameters`, or when you use a custom image (a backend version with the `-custom` suffix) with vLLM ≥ `0.18.0`. Starting from `0.18.0`, vLLM no longer depends on Ray by default, so TokenFlash automatically falls back to `mp` to avoid startup failures.
     - For the conceptual differences between the Ray and MP paths, the headless follower, and the `dp_only` / `mp_only` / `nested` topologies, see the `Distributed Inference Across Workers` section in [Built-in Inference Backends](../user-guide/built-in-inference-backends.md).
     - This feature is currently experimental.
 
@@ -14,7 +14,7 @@ In this tutorial, you will learn how to enable cross-worker distributed inferenc
 
 Before you begin, ensure that you have the following:
 
-- GPUStack is installed and running.
+- TokenFlash is installed and running.
 - At least **2 Linux nodes**, each with the **same number and the same model** of GPUs. This tutorial uses **2 nodes × 8 GPUs** (16 GPUs in total) as an example, applicable to accelerators from various vendors such as NVIDIA, AMD, and Ascend.
 - A high-speed interconnect between nodes (such as NVLink or InfiniBand) is recommended for better performance.
 - The model files must be accessible at the **same path on every participating node**. Use a shared filesystem, or download the model files to the same path on each node in advance.
@@ -24,11 +24,11 @@ Before you begin, ensure that you have the following:
 
     This tutorial assumes that each data-parallel replica (`tensor-parallel-size=8`) fully occupies one 8-GPU node. Adjust `--tensor-parallel-size` and `--data-parallel-size` according to your model and hardware.
 
-## Step 1: Add GPUStack Workers
+## Step 1: Add TokenFlash Workers
 
-Following [Installation](../installation/installation.md), run the join command on each node to add them to the same GPUStack cluster.
+Following [Installation](../installation/installation.md), run the join command on each node to add them to the same TokenFlash cluster.
 
-After they join, confirm on the `Workers` page in the GPUStack UI that both nodes are in the Ready state and that their GPUs are listed.
+After they join, confirm on the `Workers` page in the TokenFlash UI that both nodes are in the Ready state and that their GPUs are listed.
 
 ![Screenshot: Workers page showing two nodes ready](../assets/tutorials/running-distributed-vllm-with-multiprocessing/1-workers-ready.png)
 
@@ -52,7 +52,7 @@ After they join, confirm on the `Workers` page in the GPUStack UI that both node
 
 !!! tip "Deploy the entire distributed instance as a single deployment"
 
-    We recommend deploying a cross-node distributed instance as a **single** deployment. When you create only one deployment as described above, GPUStack will:
+    We recommend deploying a cross-node distributed instance as a **single** deployment. When you create only one deployment as described above, TokenFlash will:
 
     - select GPUs across both workers (16 in this example) and automatically derive the per-node `--data-parallel-size-local`, so you **do not need to set** `--data-parallel-size-local` manually;
     - inject the multi-node topology parameters `--nnodes`, `--node-rank`, `--master-addr`, and `--master-port`;
@@ -65,10 +65,10 @@ After they join, confirm on the `Workers` page in the GPUStack UI that both node
 
 !!! note "Manual DP across separate deployments"
 
-    Added after GPUStack 2.3.1, `GPUSTACK_MANUAL_DP` preserves the manual workflow of composing a DP group from multiple deployments with newer vLLM MP versions. Set the following in each deployment's `Environment Variables`:
+    Added after TokenFlash 2.3.1, `TOKENFLASH_MANUAL_DP` preserves the manual workflow of composing a DP group from multiple deployments with newer vLLM MP versions. Set the following in each deployment's `Environment Variables`:
 
     ```bash
-    GPUSTACK_MANUAL_DP=1
+    TOKENFLASH_MANUAL_DP=1
     ```
 
     For example, with two nodes of 8 GPUs each, create two deployments, manually select each node's 8 GPUs, and configure these `Backend Parameters`:
@@ -84,7 +84,7 @@ After they join, confirm on the `Workers` page in the GPUStack UI that both node
     --data-parallel-rpc-port=13345
     ```
 
-    Replace `<your-dp-coordinator-ip>` with the first node's IP. Use the same parameters for the second deployment, changing `--data-parallel-rank` to `1`. There is no need to additionally set `GPUSTACK_SKIP_GPU_COUNT_CHECK`.
+    Replace `<your-dp-coordinator-ip>` with the first node's IP. Use the same parameters for the second deployment, changing `--data-parallel-rank` to `1`. There is no need to additionally set `TOKENFLASH_SKIP_GPU_COUNT_CHECK`.
 
 ## Step 3: Monitor Deployment
 
@@ -99,7 +99,7 @@ Loading the model may take a few minutes.
 
 ## Step 4: Verify via the Playground
 
-Once the deployment is running, verify it directly in the GPUStack Playground. All external requests enter through the leader, which dispatches them to the followers, so the usage is identical to a single-worker deployment:
+Once the deployment is running, verify it directly in the TokenFlash Playground. All external requests enter through the leader, which dispatches them to the followers, so the usage is identical to a single-worker deployment:
 
 1. Navigate to `Playground` > `Chat`.
 2. If only one model is deployed, it is selected by default; otherwise, select your model from the drop-down menu in the top-right corner.
@@ -107,6 +107,6 @@ Once the deployment is running, verify it directly in the GPUStack Playground. A
 
 ![Screenshot: Chatting with the distributed model in the Playground](../assets/tutorials/running-distributed-vllm-with-multiprocessing/4-playground-chat.png)
 
-You have now successfully deployed and run distributed inference across multiple nodes on a GPUStack cluster using vLLM's MP backend.
+You have now successfully deployed and run distributed inference across multiple nodes on a TokenFlash cluster using vLLM's MP backend.
 
-If you need further assistance, feel free to reach out to the GPUStack community or support team.
+If you need further assistance, feel free to reach out to the TokenFlash community or support team.

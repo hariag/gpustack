@@ -30,16 +30,16 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import selectinload
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.model_provider import (
     ModelProvider,
     ModelProviderTypeEnum,
     TypesafeConfig,
 )
-from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
-from gpustack.schemas.models import Model, SourceEnum
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import (
+from tokenflash.schemas.model_routes import ModelRoute, ModelRouteTarget
+from tokenflash.schemas.models import Model, SourceEnum
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import (
     notify_model_route_target,
     sync_categories_and_meta,
 )
@@ -72,7 +72,7 @@ async def db():
                 writer.add(row)
             await writer.commit()
 
-    # ``expire_on_commit=False`` matches `gpustack.server.db.async_session`,
+    # ``expire_on_commit=False`` matches `tokenflash.server.db.async_session`,
     # and it matters: it keeps an already-loaded instance unexpired, so a
     # later `session.get` is answered from the identity map rather than
     # re-running the query.
@@ -177,7 +177,7 @@ async def test_loaded_model_notifies_its_live_route_targets(
         changed_fields={changed_field: ([1], [2])},
     )
     publish = AsyncMock()
-    with patch("gpustack.server.controllers.event_bus.publish", publish):
+    with patch("tokenflash.server.controllers.event_bus.publish", publish):
         await notify_model_route_target(db, attached, event)
 
     assert publish.await_count == len(expected_ids)
@@ -308,7 +308,7 @@ def _typesafe_provider() -> ModelProvider:
         name="jev",
         owner_principal_id=1,
         config=TypesafeConfig.model_validate(
-            {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value}
+            {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value}
         ),
     )
 
@@ -424,7 +424,7 @@ async def test_video_category_updates_only_automatically_created_route(db):
     )
     model = await _as_reconcile_does(db, 1)
     with patch(
-        "gpustack.server.controllers.ModelRouteService.update", new_callable=AsyncMock
+        "tokenflash.server.controllers.ModelRouteService.update", new_callable=AsyncMock
     ) as update:
         await sync_categories_and_meta(db, model, _updated(model))
     update.assert_awaited_once()

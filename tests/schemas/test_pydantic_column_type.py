@@ -6,8 +6,11 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.dialects import sqlite
 
-from gpustack.schemas.common import pydantic_column_type
-from gpustack.schemas.inference_backend import InferenceBackendCreate, VersionConfigDict
+from tokenflash.schemas.common import pydantic_column_type
+from tokenflash.schemas.inference_backend import (
+    InferenceBackendCreate,
+    VersionConfigDict,
+)
 
 
 @pytest.mark.parametrize("raw", [None, "null"], ids=["sql-null", "json-null"])

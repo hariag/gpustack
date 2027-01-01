@@ -4,22 +4,22 @@ translation_status: translated
 
 # Интеграция с Cherry Studio { #integrate-with-cherry-studio }
 
-Cherry Studio интегрируется с GPUStack для использования локально размещенных LLM, эмбеддингов и возможностей переранжирования.
+Cherry Studio интегрируется с TokenFlash для использования локально размещенных LLM, эмбеддингов и возможностей переранжирования.
 
 ## Развертывание моделей { #deploying-models }
 
-1. В пользовательском интерфейсе GPUStack перейдите на страницу `Deployments` и нажмите `Deploy Model`, чтобы развернуть нужные вам модели. Вот несколько примеров моделей:
+1. В пользовательском интерфейсе TokenFlash перейдите на страницу `Deployments` и нажмите `Deploy Model`, чтобы развернуть нужные вам модели. Вот несколько примеров моделей:
 
     - qwen3-instruct-2507
     - qwen2.5-vl-7b
     - bge-m3
     - bge-reranker-v2-m3
 
-   ![Модели GPUStack](../assets/integrations/integration-gpustack-models2.png)
+   ![Модели TokenFlash](../assets/integrations/integration-tokenflash-models2.png)
 
 2. В разделе «Операции» модели откройте `API Access Info`, чтобы увидеть, как интегрироваться с этой моделью:
 
-   ![Информация о доступе к API](../assets/integrations/integration-gpustack-api-access-info2.png)
+   ![Информация о доступе к API](../assets/integrations/integration-tokenflash-api-access-info2.png)
 
 ## Создайте ключ API. { #create-an-api-key }
 
@@ -29,9 +29,9 @@ Cherry Studio интегрируется с GPUStack для использова
 
 3. Скопируйте ключ API и сохраните его для дальнейшего использования.
 
-## Интеграция GPUStack в Cherry Studio { #integrating-gpustack-into-cherry-studio }
+## Интеграция TokenFlash в Cherry Studio { #integrating-tokenflash-into-cherry-studio }
 
-1. Откройте Cherry Studio, перейдите в `Settings` → `Model Provider`, найдите GPUStack, включите его и настройте, как показано:
+1. Откройте Cherry Studio, перейдите в `Settings` → `Model Provider`, найдите TokenFlash, включите его и настройте, как показано:
 
     - `API Key`: введите ключ API, который вы скопировали на предыдущих шагах.
 
@@ -39,7 +39,7 @@ Cherry Studio интегрируется с GPUStack для использова
 
    ![Настройка стека Cherry Studio GPU](../assets/integrations/integration-cherrystudio-01.png)
 
-2. В конфигурации провайдера GPUStack нажмите «Управление» и включите нужные вам модели:
+2. В конфигурации провайдера TokenFlash нажмите «Управление» и включите нужные вам модели:
 
    ![Управление моделями](../assets/integrations/integration-cherrystudio-02.png)
 

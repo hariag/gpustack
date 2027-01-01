@@ -7,15 +7,15 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 import pytest_asyncio
 
-from gpustack.policies.base import Allocated
-from gpustack.schemas.cache_services import (
+from tokenflash.policies.base import Allocated
+from tokenflash.schemas.cache_services import (
     CacheServiceInstance,
     CacheServiceInstanceUpdate,
     CacheServiceStateEnum,
 )
-from gpustack.server import cache as server_cache
-from gpustack.server import cache_service_resources, services, worker_allocated_cache
-from gpustack.server.services import CacheServiceInstanceService
+from tokenflash.server import cache as server_cache
+from tokenflash.server import cache_service_resources, services, worker_allocated_cache
+from tokenflash.server.services import CacheServiceInstanceService
 
 
 @pytest_asyncio.fixture(autouse=True)

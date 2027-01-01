@@ -7,7 +7,7 @@ from alembic.operations import Operations
 from alembic.script import ScriptDirectory
 
 REPAIR = import_module(
-    'gpustack.migrations.versions.'
+    'tokenflash.migrations.versions.'
     '2026_12_14_1836-ad0c2852d173_reconcile_gpu_configs_and_lb_groups'
 )
 COLUMNS = {'workers': 'gpu_device_configs', 'model_route_targets': 'groups'}
@@ -17,7 +17,7 @@ COLUMNS = {'workers': 'gpu_device_configs', 'model_route_targets': 'groups'}
 def test_reconcile_existing_database_without_discarding_configuration(
     original_columns,
 ):
-    script = ScriptDirectory('gpustack/migrations')
+    script = ScriptDirectory('tokenflash/migrations')
     # In particular, databases stamped on the previous fork head must receive
     # exactly this revision without replaying the bundled b6 upgrade.
     pending = list(script.iterate_revisions(REPAIR.revision, 'e4bb013a720b'))

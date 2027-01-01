@@ -5,9 +5,9 @@ import argparse
 
 import pytest
 
-from gpustack.cmd.start import set_server_options, setup_start_cmd
-from gpustack.config.config import Config
-from gpustack.schemas.config import GatewayWatchIsolationEnum
+from tokenflash.cmd.start import set_server_options, setup_start_cmd
+from tokenflash.config.config import Config
+from tokenflash.schemas.config import GatewayWatchIsolationEnum
 
 
 def _parse(argv):
@@ -18,7 +18,7 @@ def _parse(argv):
 
 @pytest.fixture(autouse=True)
 def no_ambient_env(monkeypatch):
-    monkeypatch.delenv("GPUSTACK_GATEWAY_WATCH_ISOLATION", raising=False)
+    monkeypatch.delenv("TOKENFLASH_GATEWAY_WATCH_ISOLATION", raising=False)
 
 
 @pytest.mark.parametrize("mode", ["auto", "on", "off"])
@@ -36,12 +36,12 @@ def test_flag_defaults_to_auto():
 
 
 def test_flag_default_comes_from_the_env_var(monkeypatch):
-    monkeypatch.setenv("GPUSTACK_GATEWAY_WATCH_ISOLATION", "off")
+    monkeypatch.setenv("TOKENFLASH_GATEWAY_WATCH_ISOLATION", "off")
     assert _parse([]).gateway_watch_isolation == "off"
 
 
 def test_flag_overrides_the_env_var(monkeypatch):
-    monkeypatch.setenv("GPUSTACK_GATEWAY_WATCH_ISOLATION", "off")
+    monkeypatch.setenv("TOKENFLASH_GATEWAY_WATCH_ISOLATION", "off")
     assert _parse(["--gateway-watch-isolation", "on"]).gateway_watch_isolation == "on"
 
 
@@ -51,13 +51,13 @@ def test_the_config_default_is_auto(tmp_path):
 
 
 def test_the_env_var_reaches_the_config(tmp_path, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_GATEWAY_WATCH_ISOLATION", "on")
+    monkeypatch.setenv("TOKENFLASH_GATEWAY_WATCH_ISOLATION", "on")
     cfg = Config(data_dir=str(tmp_path / "data"))
     assert cfg.gateway_watch_isolation is GatewayWatchIsolationEnum.on
 
 
 def test_an_unknown_env_value_is_refused(tmp_path, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_GATEWAY_WATCH_ISOLATION", "maybe")
+    monkeypatch.setenv("TOKENFLASH_GATEWAY_WATCH_ISOLATION", "maybe")
     with pytest.raises(ValueError):
         Config(data_dir=str(tmp_path / "data"))
 

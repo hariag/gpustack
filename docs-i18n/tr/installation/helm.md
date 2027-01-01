@@ -4,11 +4,11 @@ translation_status: translated
 
 # Helm Üzerinden Kurulum { #installation-via-helm }
 
-V2.2.0'dan bu yana GPUStack, resmi Helm chart'ı kullanılarak küme içi [Higress](https://higress.io/) API ağ geçidiyle Kubernetes'e dağıtılabilir.
+V2.2.0'dan bu yana TokenFlash, resmi Helm chart'ı kullanılarak küme içi [Higress](https://higress.io/) API ağ geçidiyle Kubernetes'e dağıtılabilir.
 
 !!! note
 
-    Higress ile GPUStack'i Kubernetes'e dağıtmak şu anda **deneysel** olarak kabul ediliyor. Devam etmeden önce [sınırlamaları](#limitations) inceleyin.
+    Higress ile TokenFlash'i Kubernetes'e dağıtmak şu anda **deneysel** olarak kabul ediliyor. Devam etmeden önce [sınırlamaları](#limitations) inceleyin.
 
 ## Önkoşullar { #prerequisites }
 
@@ -16,7 +16,7 @@ V2.2.0'dan bu yana GPUStack, resmi Helm chart'ı kullanılarak küme içi [Higre
 | ---------- | ---------- |
 | Helm       | >= v3.18.4 |
 | Kubernetes | >= v1.30.0 |
-| GPUStack   | >= v2.2.0  |
+| TokenFlash   | >= v2.2.0  |
 
 Ayrıca:
 
@@ -25,9 +25,9 @@ Ayrıca:
 
 ## Sınırlamalar { #limitations }
 
-- GPUStack sunucusu `StatefulSet` olarak dağıtılır ve şu anda birden fazla replikayı **desteklemez**.
+- TokenFlash sunucusu `StatefulSet` olarak dağıtılır ve şu anda birden fazla replikayı **desteklemez**.
 - Varsayılan olarak, paket halindeki gömülü `PostgreSQL` veritabanı kullanılır. Üretim için `server.externalDatabaseURL` üzerinden harici bir veritabanının belirtilmesi tavsiye edilir.
-- Higress eklentileri, GPUStack ile birlikte kurulan özel bir Dağıtım (Deployment) tarafından sunulur; varsayılan olarak GPUStack sunucu imajı üzerinde çalıştığından eklenti modülleri sunucu ile sürüm uyumlu kalır. Higress ağ geçidi yeniden başlatıldığında bu hizmetten eklentileri indirir; hizmet kullanılamıyorsa, eklentiler erişilebilir hale gelene kadar ağ geçidinin başlatılması engellenir. Her ağ geçidi replikası başlangıçta referans verdiği her eklenti modülünü bu hizmetten aynı anda indirir; bu yüzden hizmetin kaynakları (`higressPlugins.resources`) bu ani yükü karşılayabilmelidir. Bir indirme ağ geçidi ajanının zaman aşımı içinde tamamlanamazsa, o ağ geçidi Pod'u yeniden başlatılana kadar hazır olmaz.
+- Higress eklentileri, TokenFlash ile birlikte kurulan özel bir Dağıtım (Deployment) tarafından sunulur; varsayılan olarak TokenFlash sunucu imajı üzerinde çalıştığından eklenti modülleri sunucu ile sürüm uyumlu kalır. Higress ağ geçidi yeniden başlatıldığında bu hizmetten eklentileri indirir; hizmet kullanılamıyorsa, eklentiler erişilebilir hale gelene kadar ağ geçidinin başlatılması engellenir. Her ağ geçidi replikası başlangıçta referans verdiği her eklenti modülünü bu hizmetten aynı anda indirir; bu yüzden hizmetin kaynakları (`higressPlugins.resources`) bu ani yükü karşılayabilmelidir. Bir indirme ağ geçidi ajanının zaman aşımı içinde tamamlanamazsa, o ağ geçidi Pod'u yeniden başlatılana kadar hazır olmaz.
 - Paketlenmiş `higress-core` alt chart'ı, Higress'i kümenin giriş denetleyicisi olarak dağıtır. Başka bir giriş denetleyicisi zaten çalışıyorsa, `higress-core.enabled=false`'i ayarlayın ve `gateway.ingressClassname`'yi mevcut bir Higress örneğine yönlendirin.
 
 ## k3s'yi yükleyin (isteğe bağlı) { #install-k3s-optional }
@@ -46,36 +46,36 @@ Kurulumu doğrulayın:
 kubectl version
 ```
 
-## Helm ile GPUStack'ı yükleyin { #install-gpustack-with-helm }
+## Helm ile TokenFlash'ı yükleyin { #install-tokenflash-with-helm }
 
-Chart, Docker Hub'da `oci://registry-1.docker.io/gpustack/gpustack-chart`'da OCI yapısı olarak yayınlanır. Chart sürümü GPUStack sürümünü izler (örn. chart `2.2.0`, GPUStack `v2.2.0`'yi gönderir).
+Chart, Docker Hub'da `oci://registry-1.docker.io/tokenflash/tokenflash-chart`'da OCI yapısı olarak yayınlanır. Chart sürümü TokenFlash sürümünü izler (örn. chart `2.2.0`, TokenFlash `v2.2.0`'yi gönderir).
 
 En son kararlı sürümü yükleyin. `--version` atlandığında, Helm en yeni kararlı chart sürümünü otomatik olarak çözer ve geliştirme/yayın öncesi derlemeleri atlar:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace
 ```
 
 !!! note
 
-    Sürüm adı bilinçli olarak `gpustack` yerine `gpustack-server` olarak seçilmiştir: Sunucunun kendi kümesini **Register Cluster** aracılığıyla çalışan olarak kaydettiğinizde, aynı `gpustack-system` ad alanına `gpustack` adı sabitlenmiş yalnızca çalışan (worker-only) bir Helm sürümü yüklenir. Sunucu sürümü için farklı bir ad bu çakışmayı önler; böylece aynı ad alanına küme kaydetme ve çalışanları sonradan yükseltme işlemlerinde sürüm adı çakışması riski olmaz. `gpustack` adıyla kurulmuş mevcut bir kurulum çalışmaya devam eder; `helm upgrade gpustack-server …` komutunu yalnızca yukarıdaki adla kurulum yaptıysanız kullanın.
+    Sürüm adı bilinçli olarak `tokenflash` yerine `tokenflash-server` olarak seçilmiştir: Sunucunun kendi kümesini **Register Cluster** aracılığıyla çalışan olarak kaydettiğinizde, aynı `tokenflash-system` ad alanına `tokenflash` adı sabitlenmiş yalnızca çalışan (worker-only) bir Helm sürümü yüklenir. Sunucu sürümü için farklı bir ad bu çakışmayı önler; böylece aynı ad alanına küme kaydetme ve çalışanları sonradan yükseltme işlemlerinde sürüm adı çakışması riski olmaz. `tokenflash` adıyla kurulmuş mevcut bir kurulum çalışmaya devam eder; `helm upgrade tokenflash-server …` komutunu yalnızca yukarıdaki adla kurulum yaptıysanız kullanın.
 
     Bu, varsayılan `worker.enabled=false` değeri için geçerlidir. Sunucu sürümünde chart yönetimli çalışanları etkinleştirirseniz (`worker.enabled=true`), sunucu sürümü de sabit adlı nesneleri (`worker-config` ConfigMap'i, `worker` Service'i ve `registration-token` Secret'ı) işler ve aynı ad alanına kayıt, bootstrap ön kontrolü tarafından reddedilir (bu reddedilmeden önce kayıt manifesti, sunucu bölmesinin okuduğu `registration-token` Secret'ını zaten değiştirmiş olur). Bu durumda kümeyi farklı bir ad alanına kaydedin.
 
-Belirli bir sürümü sabitlemek için `--version <chart-version>` ekleyin (chart sürümü GPUStack sürümüyle eşleşir, örneğin `2.2.0`):
+Belirli bir sürümü sabitlemek için `--version <chart-version>` ekleyin (chart sürümü TokenFlash sürümüyle eşleşir, örneğin `2.2.0`):
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --version <chart-version>
 ```
 
-Varsayılan olarak `higress-core` alt chart'ı etkinleştirilir ve GPUStack ile birlikte dağıtılır. Kümenizde zaten Higress yüklüyse, birlikte verilen Higress'i devre dışı bırakın ve GPUStack'i mevcut örneğinize yönlendirin:
+Varsayılan olarak `higress-core` alt chart'ı etkinleştirilir ve TokenFlash ile birlikte dağıtılır. Kümenizde zaten Higress yüklüyse, birlikte verilen Higress'i devre dışı bırakın ve TokenFlash'i mevcut örneğinize yönlendirin:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
   --set gateway.ingressClassname=<your-higress-ingressclass>
 ```
@@ -87,22 +87,22 @@ Parametreleri özelleştirmek için kurulum sırasında `--set key=value` veya `
 Alternatif olarak, depoyu kopyalayın ve yerel chart dizininden yükleyin (ağdan yalıtılmış ortamlar için veya chart'ı değiştirirken kullanışlıdır):
 
 ```bash
-git clone https://github.com/gpustack/gpustack.git
-cd gpustack/charts
-helm dependency update ./gpustack-chart
-helm install gpustack-server ./gpustack-chart \
-  --namespace gpustack-system --create-namespace
+git clone https://github.com/tokenflash/tokenflash.git
+cd tokenflash/charts
+helm dependency update ./tokenflash-chart
+helm install tokenflash-server ./tokenflash-chart \
+  --namespace tokenflash-system --create-namespace
 ```
 
 ### Higress'i Ayrı Olarak Kurmak { #installing-higress-separately }
 
-`higress-core.enabled=false`'ı ayarlarsanız GPUStack'i dağıtmadan önce uyumlu bir Higress örneği yükleyin:
+`higress-core.enabled=false`'ı ayarlarsanız TokenFlash'i dağıtmadan önce uyumlu bir Higress örneği yükleyin:
 
 ```bash
 # Add the Higress Helm repository
 helm repo add higress.io https://higress.io/helm-charts
 
-# Install higress-core (match the version pinned by the GPUStack chart)
+# Install higress-core (match the version pinned by the TokenFlash chart)
 helm install higress higress.io/higress-core \
   --namespace higress-system --create-namespace \
   --version 2.2.8
@@ -118,25 +118,25 @@ kubectl get ingressclass higress
 
 Higress özelleştirmesi için [Higress belgelerine](https://higress.cn/en/docs/latest/ops/deploy-by-helm) bakın.
 
-## GPUStack'e erişim { #accessing-gpustack }
+## TokenFlash'e erişim { #accessing-tokenflash }
 
 Sunucu bölmesinin hazır olmasını bekleyin:
 
 ```bash
-kubectl get pods -n gpustack-system -w
+kubectl get pods -n tokenflash-system -w
 ```
 
-İlk yönetici şifresini alın. Sunucu bölmesinin adı `<release-name>-server-0` şeklindedir (varsayılan `gpustack-server` sürümü için `gpustack-server-server-0`):
+İlk yönetici şifresini alın. Sunucu bölmesinin adı `<release-name>-server-0` şeklindedir (varsayılan `tokenflash-server` sürümü için `tokenflash-server-server-0`):
 
 ```bash
-kubectl exec -it -n gpustack-system gpustack-server-server-0 -- \
-  cat /var/lib/gpustack/initial_admin_password
+kubectl exec -it -n tokenflash-system tokenflash-server-server-0 -- \
+  cat /var/lib/tokenflash/initial_admin_password
 ```
 
-`server.ingress.hostname` ayarlamadıysanız, girişten GPUStack UI adresini alın. Giriş adı sürüm adıyla aynıdır (varsayılan olarak `gpustack-server`):
+`server.ingress.hostname` ayarlamadıysanız, girişten TokenFlash UI adresini alın. Giriş adı sürüm adıyla aynıdır (varsayılan olarak `tokenflash-server`):
 
 ```bash
-kubectl get ingress -n gpustack-system gpustack-server \
+kubectl get ingress -n tokenflash-system tokenflash-server \
   -o jsonpath="{.status.loadBalancer.ingress[0].ip}"
 ```
 
@@ -149,8 +149,8 @@ Adresi bir tarayıcıda açın ve `admin` kullanıcı adı ve yukarıda alınan 
 Worker DaemonSet'ler varsayılan olarak devre dışıdır (`worker.enabled=false`). Etkinleştirildiğinde, chart bir CPU çalışan DaemonSet'i (`<release>-worker`) ve `worker.gpuVendors`'de listelenen GPU satıcısı başına bir DaemonSet'i (`<release>-worker-<vendor>` olarak adlandırılır) oluşturur.
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
 ```
@@ -161,15 +161,15 @@ Desteklenen `worker.gpuVendors` değerleri: `nvidia`, `mthreads`, `amd`, `ascend
 
     Her GPU DaemonSet, Node feature Discovery tarafından tanıtılan otomatik bir PCI varlığı `nodeSelector` etiketi (örneğin NVIDIA için `feature.node.kubernetes.io/pci-10de.present: "true"`) alır. Kümede **NFD kurulmalıdır**, aksi takdirde hiçbir düğüm gerekli etiketleri taşımaz ve tüm çalışan bölmeleri `Pending` kalır.
 
-    `intel` satıcısı bir istisnadır: Intel'in PCI satıcı kimliği (`8086`) NIC'ler ve tümleşik GPU'lar ile paylaşılır, bu nedenle chart, Intel görüntü sınıfı (`03xx`) cihazlar için `feature.node.kubernetes.io/pci-03_8086.present` etiketini yayınlayan bir NFD `NodeFeatureRule` kurar ve bunu `feature.gpustack.ai/acceleratable=true` ile birlikte seçer. Bunun için NFD `NodeFeatureRule` CRD gereklidir. Bunun yerine kendi etiketlerinizi kullanmak için (bu, yerleşik kuralı da atlar) `worker.intel.nodeSelector` ayarlayın, örneğin `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`. Yalnızca tümleşik GPU taşıyan düğümler operatör tarafından `acceleratable=false` olarak işaretlenir ve bunun yerine CPU çalışanını çalıştırır; ancak Intel tümleşik GPU'su ile başka bir satıcının ayrık GPU'sunu (örneğin NVIDIA) birlikte taşıyan bir iş istasyonu düğümü diğer satıcı üzerinden `acceleratable=true` olur, bu yüzden birden fazla satıcı etkinleştirildiğinde (örneğin `worker.gpuVendors={nvidia,intel}`) her iki DaemonSet ile de eşleşir ve ana bilgisayar adı anti-affinity kuralı altında yarış durumuna girer — Intel çalışanını ayrık Intel GPU düğümlerine sabitlemek için `worker.intel.nodeSelector` ayarlayın. Model Pod'ları Intel kartlarını `worker.intel.injectionPolicy` üzerinden alır (varsayılan olarak boştur ve seçimi çalışma zamanının `Auto` moduna bırakır: operatör Intel kartlarını yönettiğinde KDP, aksi halde `Env` kullanılır); bkz. [Intel GPU gereksinimleri](requirements.md#intel-gpu).
+    `intel` satıcısı bir istisnadır: Intel'in PCI satıcı kimliği (`8086`) NIC'ler ve tümleşik GPU'lar ile paylaşılır, bu nedenle chart, Intel görüntü sınıfı (`03xx`) cihazlar için `feature.node.kubernetes.io/pci-03_8086.present` etiketini yayınlayan bir NFD `NodeFeatureRule` kurar ve bunu `feature.tokenflash.ai/acceleratable=true` ile birlikte seçer. Bunun için NFD `NodeFeatureRule` CRD gereklidir. Bunun yerine kendi etiketlerinizi kullanmak için (bu, yerleşik kuralı da atlar) `worker.intel.nodeSelector` ayarlayın, örneğin `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`. Yalnızca tümleşik GPU taşıyan düğümler operatör tarafından `acceleratable=false` olarak işaretlenir ve bunun yerine CPU çalışanını çalıştırır; ancak Intel tümleşik GPU'su ile başka bir satıcının ayrık GPU'sunu (örneğin NVIDIA) birlikte taşıyan bir iş istasyonu düğümü diğer satıcı üzerinden `acceleratable=true` olur, bu yüzden birden fazla satıcı etkinleştirildiğinde (örneğin `worker.gpuVendors={nvidia,intel}`) her iki DaemonSet ile de eşleşir ve ana bilgisayar adı anti-affinity kuralı altında yarış durumuna girer — Intel çalışanını ayrık Intel GPU düğümlerine sabitlemek için `worker.intel.nodeSelector` ayarlayın. Model Pod'ları Intel kartlarını `worker.intel.injectionPolicy` üzerinden alır (varsayılan olarak boştur ve seçimi çalışma zamanının `Auto` moduna bırakır: operatör Intel kartlarını yönettiğinde KDP, aksi halde `Env` kullanılır); bkz. [Intel GPU gereksinimleri](requirements.md#intel-gpu).
 
 En az bir GPU satıcısı listelendiğinde (yani `worker.gpuVendors` boş değilse), her çalışan podu ayrıca gerekli bir `podAntiAffinity` (topologyKey=ana bilgisayar adı) alır, böylece iki çalışan bir düğümü paylaşamaz — bu, `hostNetwork: true` bağlantı noktalarını çarpışmaya karşı korur.
 
-CPU işçisi DaemonSet, `nodeSelector` `feature.gpustack.ai/acceleratable: "false"` aracılığıyla GPU satıcısının talep etmediği düğümleri kapsar. Bu düğümleri yalnız bırakmak için `worker.cpuEnabled=false`'yi ayarlayın; genellikle kontrol düzlemi kümeyi GPU düğümleriyle paylaştığında ve işçi kazanmaması gerektiğinde:
+CPU işçisi DaemonSet, `nodeSelector` `feature.tokenflash.ai/acceleratable: "false"` aracılığıyla GPU satıcısının talep etmediği düğümleri kapsar. Bu düğümleri yalnız bırakmak için `worker.cpuEnabled=false`'yi ayarlayın; genellikle kontrol düzlemi kümeyi GPU düğümleriyle paylaştığında ve işçi kazanmaması gerektiğinde:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
   --set 'worker.gpuVendors={nvidia}'
@@ -181,11 +181,11 @@ Alternatif olarak, kurulumdan sonra **Clusters** ve **Workers** sayfalarındaki 
 
 ### Harici Veritabanı Kullanma { #using-an-external-database }
 
-GPUStack varsayılan olarak yerleşik PostgreSQL veritabanını kullanır. Harici bir PostgreSQL veya MySQL veritabanı kullanmak için `server.externalDatabaseURL` değerini ayarlayın:
+TokenFlash varsayılan olarak yerleşik PostgreSQL veritabanını kullanır. Harici bir PostgreSQL veya MySQL veritabanı kullanmak için `server.externalDatabaseURL` değerini ayarlayın:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
 ```
 
@@ -197,7 +197,7 @@ Sertifikayı ve anahtar içeriklerini (PEM) `server.ingress.tls` aracılığıyl
 # values.yaml
 server:
   ingress:
-    hostname: gpustack.example.com
+    hostname: tokenflash.example.com
     tls:
       cert: |-
         -----BEGIN CERTIFICATE-----
@@ -210,14 +210,14 @@ server:
 ```
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
 
 ### Higress Ağ Geçidi Kaynak Boyutlandırma { #sizing-the-higress-gateway }
 
-Higress ağ geçidi (Envoy), tüm istemci çıkarım trafiğini taşır. Bellek kullanımı, rota/yapılandırma değişim sıklığı ve eşzamanlı bağlantı sayısıyla büyür; LLM iş yükleri akış yanıtları nedeniyle bağlantıları uzun süre açık tutar, bu yüzden sürekli yük altında bellek tırmanmaya devam eder. Paketlenen `higress-core` alt chart'ı hem requests hem limits için varsayılan olarak `2` CPU / `2Gi` verir; bu, sürekli işletim için yeterli değildir. Bu nedenle GPUStack chart'ı ağ geçidinin **limits** değerlerini `4` CPU / `4096Mi`'ye yükseltir (requests, alt chart'ın varsayılanları olan `2` CPU / `2048Mi`'de kalır).
+Higress ağ geçidi (Envoy), tüm istemci çıkarım trafiğini taşır. Bellek kullanımı, rota/yapılandırma değişim sıklığı ve eşzamanlı bağlantı sayısıyla büyür; LLM iş yükleri akış yanıtları nedeniyle bağlantıları uzun süre açık tutar, bu yüzden sürekli yük altında bellek tırmanmaya devam eder. Paketlenen `higress-core` alt chart'ı hem requests hem limits için varsayılan olarak `2` CPU / `2Gi` verir; bu, sürekli işletim için yeterli değildir. Bu nedenle TokenFlash chart'ı ağ geçidinin **limits** değerlerini `4` CPU / `4096Mi`'ye yükseltir (requests, alt chart'ın varsayılanları olan `2` CPU / `2048Mi`'de kalır).
 
 !!! warning
 
@@ -253,7 +253,7 @@ higress-core:
 
 Rota ve bağlantı yükü, bellek ayak izinin sabit kısmıdır; ani artışın nedeni istek boyutudur. İsteği inceleyen veya yeniden yazan ağ geçidi eklentileri isteğin gövdesinin tamamını arabelleğe alır; bu yüzden bellek işlemdeki istek baytlarıyla (eşzamanlılık × gövde boyutu) ölçeklenir. Buna en sık ulaşılan yol base64 kodlu resimler taşıyan isteklerdir: JSON içinde her resim dosya boyutunun 1,33 katı yer kaplar.
 
-Aşağıdaki rakamlar, GPUStack'in varsayılan eklenti zinciri ve bir mock upstream ile tek bir ağ geçidi pod'unda (2 CPU / 4Gi) her durum için 60 saniyelik akış yükü ölçülerek, her durum yeni başlatılan bir pod'dan başlatılarak elde edilmiştir. Bunlar bir boyutlandırma formülü değil, büyüklük düzenine dair bir referanstır:
+Aşağıdaki rakamlar, TokenFlash'in varsayılan eklenti zinciri ve bir mock upstream ile tek bir ağ geçidi pod'unda (2 CPU / 4Gi) her durum için 60 saniyelik akış yükü ölçülerek, her durum yeni başlatılan bir pod'dan başlatılarak elde edilmiştir. Bunlar bir boyutlandırma formülü değil, büyüklük düzenine dair bir referanstır:
 
 | Resim | İstek gövdesi | Eşzamanlı | İşlemde | Boşta çalışmaya göre bellek |
 |---|---|---|---|---|
@@ -276,7 +276,7 @@ Kontrol edilmesi gereken yol, **Register Cluster** ile kaydedilen bir kümedir (
 
 - Tüm çalışanlar sunucuya olan bağlantılarını aynı anda kaybeder. `tunnel` modunda tüneller üzerinden aktarılan tüm işlemdeki çıkarım akışları düşer ve tünel istemcisi üstel geri çekilmeyle (1 sn'den 60 sn'ye kadar, jitter'lı) yeniden bağlanır. `direct`/`worker` modlarında tünel yoktur; ancak model ve örnek watch'ları uzun ömürlü HTTP akışlarıdır, onlar da düşer ve toplu yeniden bağlanma ile yeniden listeleme gerçekleşir. Kalp atışları ise periyodik çağrılardır; sadece başarısız olurlar ve bir sonraki aralıkta yeniden denerler.
 
-- Kesinti, kalp atışı tolerans süresini (`GPUSTACK_WORKER_HEARTBEAT_GRACE_PERIOD`, varsayılan 150 sn) aşarsa çalışanlar çevrimdışı işaretlenir ve model rotaları geri çekilir — çıkarım süreçleri çalışmaya devam etse bile model hizmetleri kullanılamaz hale gelir.
+- Kesinti, kalp atışı tolerans süresini (`TOKENFLASH_WORKER_HEARTBEAT_GRACE_PERIOD`, varsayılan 150 sn) aşarsa çalışanlar çevrimdışı işaretlenir ve model rotaları geri çekilir — çıkarım süreçleri çalışmaya devam etse bile model hizmetleri kullanılamaz hale gelir.
 
 Kontrol yolunu ağ geçidinden ayırmak için çalışanları sunucuya doğrudan ulaşan bir adrese yönlendirin:
 
@@ -297,7 +297,7 @@ imagePullSecret:
 registrationTokenSecretName: registration-token
 worker:
   enabled: true
-  serverURL: http://gpustack-server-server-cluster-ip.gpustack-system.svc:30080
+  serverURL: http://tokenflash-server-server-cluster-ip.tokenflash-system.svc:30080
 ```
 
 Böylece ağ geçidi yalnızca istemci çıkarım trafiğini taşır ve ağ geçidinin yeniden başlatılması artık çalışan kaydını, kalp atışlarını ve watch'ları etkilemez. Vekil modlarının kendisi için [Çalışan Bağlantı Modları](../user-guide/cluster-management.md#worker-connection-modes) bölümüne bakın.
@@ -306,7 +306,7 @@ Böylece ağ geçidi yalnızca istemci çıkarım trafiğini taşır ve ağ geç
 
 Sunucunun `/v2` API'sine uzun süre açık kalan Watch akışları daha önce ağ geçidinin `/` rotasını kullanıyordu; bu rotada her istek her çıkarım Wasm filtresinde bir bağlam oluşturur. Bağlam, oluşturulduğu Wasm VM kuşağını sabit tutar, bu yüzden akış açık kaldığı sürece Higress eski VM'leri serbest bırakamazdı. Sunucu artık `/v2` önekine gelen `GET` isteklerini bu filtrelerden varsayılan olarak ayırır: ana Ingress'in yanına bir `<release>-api` Ingress (`/v2`, `pathType: Prefix`) ve bu rotada çıkarım Wasm filtrelerini devre dışı bırakan bir EnvoyFilter oluşturur. Kimlik doğrulama ve istek başlığı temizliği etkin kalır; mevcut akışlar yeniden bağlanana kadar özgün rotayı kullanır.
 
-Sunucunun `gateway_watch_isolation` ayarı (`--gateway-watch-isolation`, `GPUSTACK_GATEWAY_WATCH_ISOLATION`) bunu kontrol eder:
+Sunucunun `gateway_watch_isolation` ayarı (`--gateway-watch-isolation`, `TOKENFLASH_GATEWAY_WATCH_ISOLATION`) bunu kontrol eder:
 
 - `auto` (varsayılan): ağ geçidi Higress 2.2.8 veya daha yeniyse etkin. Sürüm, ağ geçidi ad alanındaki `higress-config` ConfigMap, ardından `higress-gateway` Deployment üzerindeki `app.kubernetes.io/version` etiketinden okunur; gömülü ağ geçidi paketlenen sürümünü kullanır. Sürüm belirlenemezse ayırma kapalıdır ve sunucu nedenini günlüğe yazar.
 - `on`: ağ geçidi sürümünden bağımsız olarak etkin. Yalnızca rotaya özgü `FilterConfig.disabled` değerini dikkate aldığı bilinen bir ağ geçidinde kullanın; eski bir Envoy rota yapılandırmasının tamamını reddeder.
@@ -316,23 +316,23 @@ Bundan daha eski bir sunucu için sunucu sürümünde `gateway.watchIsolation.en
 
 ### Özel Kayıttan İmaj Çekme { #pulling-images-from-a-private-registry }
 
-GPUStack sunucusu/çalışanı, higress eklentileri ve paket halindeki higress-core ağ geçidi/denetleyici/pilot imajlarını yansıtılmış özel bir kayıt defterinden çekmek için `global.hub`'i geçersiz kılın:
+TokenFlash sunucusu/çalışanı, higress eklentileri ve paket halindeki higress-core ağ geçidi/denetleyici/pilot imajlarını yansıtılmış özel bir kayıt defterinden çekmek için `global.hub`'i geçersiz kılın:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set global.hub=myregistry.example.com
 ```
 
-`global.hub` aynı zamanda sunucuya `GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY` olarak aktarılarak çıkarım motoru imajlarının (örn. vLLM, llama.cpp) aynı kayıt defterinden çekilmesi sağlanır.
+`global.hub` aynı zamanda sunucuya `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY` olarak aktarılarak çıkarım motoru imajlarının (örn. vLLM, llama.cpp) aynı kayıt defterinden çekilmesi sağlanır.
 
 Promtail veya Higress'in yerleşik Plugin Server'ını etkinleştirirseniz, [özel imaj depolarını ayrıca yapılandırın](./air-gapped.md#optional-higress-images-for-helm).
 
-GPUStack iş yükleri için çekme kimlik bilgilerini sağlamak üzere chart, `gpustack-image-pull-secret` adında bir `docker-registry` Sırrı oluşturabilir:
+TokenFlash iş yükleri için çekme kimlik bilgilerini sağlamak üzere chart, `tokenflash-image-pull-secret` adında bir `docker-registry` Sırrı oluşturabilir:
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set imagePullSecret.credentials.registry=registry.example.com \
   --set imagePullSecret.credentials.username=myuser \
   --set imagePullSecret.credentials.password=mypassword
@@ -348,7 +348,7 @@ global:
 
 ## Chart Parametreleri { #chart-parameters }
 
-En sık kullanılan parametreler aşağıda listelenmiştir. Tam ve yetkili liste için chart'ın [`values.yaml`](https://github.com/gpustack/gpustack/blob/main/charts/gpustack-chart/values.yaml) ve [README](https://github.com/gpustack/gpustack/blob/main/charts/gpustack-chart/README.md)'lerine bakın.
+En sık kullanılan parametreler aşağıda listelenmiştir. Tam ve yetkili liste için chart'ın [`values.yaml`](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/values.yaml) ve [README](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/README.md)'lerine bakın.
 
 | Parametre | Varsayılan | Açıklama |
 | -------------------------------------- | ------------------------ | -------------------------------------------------------------------------- |
@@ -356,9 +356,9 @@ En sık kullanılan parametreler aşağıda listelenmiştir. Tam ve yetkili list
 | `registrationToken`                    | `null`                   | İşçi kayıt jetonu; `null` ise rastgele bir tane oluşturulur ve yeniden kullanılır. |
 | `clusterDomain`                        | `cluster.local`          | Kubernetes küme hizmeti etki alanı son eki. |
 | `global.hub`                           | `docker.io`              | Konteyner kayıt defteri ana bilgisayarı; özel bir kayıt defteri için geçersiz kıl. |
-| `global.imagePullSecrets`              | `[gpustack-image-pull-secret]` | Görüntü çekme Sırları tüm bölmelere eklenir ve alt chart'lara yayılır. |
+| `global.imagePullSecrets`              | `[tokenflash-image-pull-secret]` | Görüntü çekme Sırları tüm bölmelere eklenir ve alt chart'lara yayılır. |
 | `global.nodeSelector`                  | `{}`                     | Her bileşen için varsayılan nodeSelector; bileşen düzeyindeki değerle değiştirilir. |
-| `image.repository`                     | `gpustack/gpustack`      | Ad alanına sahip imaj deposu; son referans `{global.hub}/{repository}:{tag}`. |
+| `image.repository`                     | `tokenflash/tokenflash`      | Ad alanına sahip imaj deposu; son referans `{global.hub}/{repository}:{tag}`. |
 | `image.tag`                            | `null`                   | İmaj etiketi; varsayılan olarak chart'ın `appVersion`'sine ayarlanır. |
 | `image.pullPolicy`                     | `IfNotPresent`           | İmaj çekme politikası. |
 | `imagePullSecret.credentials.registry` | `docker.io`              | Chart, imaj çekme Secret kaynağını oluşturduğunda kullanılan kayıt defteri ana bilgisayarı. |
@@ -372,7 +372,7 @@ En sık kullanılan parametreler aşağıda listelenmiştir. Tam ve yetkili list
 | `server.dataVolume.size`               | `100Gi`                  | Sunucu veri birimi boyutu (PVC). |
 | `server.apiPort`                       | `30080`                  | API hizmet bağlantı noktası. |
 | `server.metricsPort`                   | `10161`                  | Sunucu ölçümleri bağlantı noktası. |
-| `server.environmentConfig`             | `{}`                     | GPUStack sunucusu için ekstra ortam değişkenleri. |
+| `server.environmentConfig`             | `{}`                     | TokenFlash sunucusu için ekstra ortam değişkenleri. |
 | `server.nodeSelector`                  | `{}`                     | Sunucu bölmesi nodeSelector; boş olmadığında `global.nodeSelector`'in yerine geçer. |
 | `gateway.ingressClassname`             | `higress`                | Higress Giriş Sınıfı adı; bulunduğunda küme içi ağ geçidi modunu etkinleştirir. |
 | `gateway.watchIsolation.enabled`       | `false`                  | `/v2` rotasını kendisi ayırmayan eski sunucular için elle Watch ayırma; bkz. [Higress'te Watch İsteklerini Ayırma](#isolating-watch-requests-in-higress). |
@@ -388,39 +388,39 @@ En sık kullanılan parametreler aşağıda listelenmiştir. Tam ve yetkili list
 | `worker.nodeSelector`                  | `{}`                     | Temel çalışan nodeSelector; boş olmadığında `global.nodeSelector`'in yerine geçer. |
 | `worker.port`                          | `10150`                  | Worker hizmetinin bağlantı noktası. |
 | `worker.metricsPort`                   | `10151`                  | Çalışan ölçümleri bağlantı noktası. |
-| `worker.dataDir`                       | `/var/lib/gpustack`      | Ana makine yolu, her çalışan bölmesinin içinde `/var/lib/gpustack`'ye monte edilmiştir. |
-| `worker.environmentConfig`             | `{}`                     | GPUStack çalışanı için ekstra ortam değişkenleri. |
+| `worker.dataDir`                       | `/var/lib/tokenflash`      | Ana makine yolu, her çalışan bölmesinin içinde `/var/lib/tokenflash`'ye monte edilmiştir. |
+| `worker.environmentConfig`             | `{}`                     | TokenFlash çalışanı için ekstra ortam değişkenleri. |
 
 ## Kaldırma { #uninstallation }
 
-Bu Helm sürümü sunucudan fazlasını kurar: `gpustack-operator` alt chart'ı Kueue ve Node Feature Discovery denetleyicilerini getirir; operatör de finalizer içeren özel kaynaklar oluşturur. `helm uninstall` denetleyicileri de kaldırdığı için özel kaynaklar **önce**, denetleyiciler hâlâ çalışırken silinmelidir. Aksi hâlde nesneler sonsuza kadar `Terminating` durumunda kalır ve `gpustack-system` ad alanı da bu durumdan çıkamaz. Şu sırayı izleyin:
+Bu Helm sürümü sunucudan fazlasını kurar: `tokenflash-operator` alt chart'ı Kueue ve Node Feature Discovery denetleyicilerini getirir; operatör de finalizer içeren özel kaynaklar oluşturur. `helm uninstall` denetleyicileri de kaldırdığı için özel kaynaklar **önce**, denetleyiciler hâlâ çalışırken silinmelidir. Aksi hâlde nesneler sonsuza kadar `Terminating` durumunda kalır ve `tokenflash-system` ad alanı da bu durumdan çıkamaz. Şu sırayı izleyin:
 
 1. **her** denetleyici hala çalışırken iş yüklerini boşaltın. Operatör, `Instance` nesnelerindeki sonlandırıcıları temizliyor ve Kueue, kabul edilen `Workload`'lerin hala onu işgal etmesine rağmen `ClusterQueue`'i serbest bırakmayı reddediyor - bu nedenle herhangi bir şey kapatılmadan önce bunların gitmesi gerekiyor. `Instance`'ler ad alanına sahiptir ve kiracıların ad alanlarında yaşar, bu nedenle hepsini `-A` ile numaralandırın. Modelleri sunucudan (veya örneklerini doğrudan) silin; her bulut sunucusunun kapsülü onunla sona erer ve İş Yükü Bulut Sunucusu ile birlikte gider. Ad alanının bölmelerini toptan silmeyin; bu, operatörü, Kueue ve NFD denetleyicilerini de beraberinde getirir ve temizliği bitiren onlar olur:
 
     ```bash
-    kubectl delete instances.worker.gpustack.ai --all -A
-    kubectl get instances.worker.gpustack.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
+    kubectl delete instances.worker.tokenflash.ai --all -A
+    kubectl get instances.worker.tokenflash.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
     ```
 
-    Kueue diğer uygulamalarla paylaşılıyorsa burada veya 3. adımda `--all` kullanmayın; yalnızca GPUStack nesnelerini silin. Operatörün Kueue'de oluşturduğu her şey `gpustack` önekiyle (`clusterqueue/gpustack--…`, `admissioncheck/gpustack-node-devices`) adlandırılır. Küme kapsamlı türler yalnızca ada göre seçilir; ad alanı olanların ad alanının taşınmasına ihtiyacı vardır, çünkü `-o name` bunu atlar:
+    Kueue diğer uygulamalarla paylaşılıyorsa burada veya 3. adımda `--all` kullanmayın; yalnızca TokenFlash nesnelerini silin. Operatörün Kueue'de oluşturduğu her şey `tokenflash` önekiyle (`clusterqueue/tokenflash--…`, `admissioncheck/tokenflash-node-devices`) adlandırılır. Küme kapsamlı türler yalnızca ada göre seçilir; ad alanı olanların ad alanının taşınmasına ihtiyacı vardır, çünkü `-o name` bunu atlar:
 
     ```bash
-    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/gpustack' \
+    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/tokenflash' \
       | xargs -I {} kubectl delete {}                # clusterqueues, resourceflavors, admissionchecks
     kubectl get localqueues.kueue.x-k8s.io -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | awk '$2 ~ /^gpustack/' | while read ns name; do \
+      | awk '$2 ~ /^tokenflash/' | while read ns name; do \
         kubectl -n "$ns" delete localqueues.kueue.x-k8s.io "$name"; done
     ```
 
-2. Operatörün kendi denetleyicilerini durdurun, ancak sürümü kurulu bırakın, böylece Kueue denetleyicileri çalışmaya devam eder; bir sonraki adımda silme işlemlerini sonlandıranlar onlardır. `gpustack-operator-worker` ve `gpustack-operator-device-manager-*` DaemonSets çalıştığı sürece, `LocalQueue`'leri, `ClusterQueue`'leri ve `gpustack-node-devices` AdmissionCheck'i sildiğiniz anda yeniden oluştururlar, böylece sayılar asla sıfıra ulaşmaz:
+2. Operatörün kendi denetleyicilerini durdurun, ancak sürümü kurulu bırakın, böylece Kueue denetleyicileri çalışmaya devam eder; bir sonraki adımda silme işlemlerini sonlandıranlar onlardır. `tokenflash-operator-worker` ve `tokenflash-operator-device-manager-*` DaemonSets çalıştığı sürece, `LocalQueue`'leri, `ClusterQueue`'leri ve `tokenflash-node-devices` AdmissionCheck'i sildiğiniz anda yeniden oluştururlar, böylece sayılar asla sıfıra ulaşmaz:
 
     ```bash
-    kubectl -n gpustack-system scale deploy -l app.kubernetes.io/part-of=gpustack-operator,app.kubernetes.io/component=operator --replicas=0
-    kubectl -n gpustack-system get ds -l app.kubernetes.io/part-of=gpustack-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
-      kubectl -n gpustack-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"gpustack.ai/uninstall-pause":"true"}}}}}'
+    kubectl -n tokenflash-system scale deploy -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=operator --replicas=0
+    kubectl -n tokenflash-system get ds -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
+      kubectl -n tokenflash-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"tokenflash.ai/uninstall-pause":"true"}}}}}'
     ```
 
-3. Kueue kaynaklarını bağımlılık sırasına göre silin — `LocalQueue`s, sonra `ClusterQueue`s, sonra `AdmissionCheck`s, sonra `ResourceFlavor`s. Kueue, kullanıcıları hala mevcut olan bir nesne üzerinde `kueue.x-k8s.io/resource-in-use` sonlandırıcıyı tutar: `gpustack-node-devices` AdmissionCheck, her ClusterQueue bitene kadar ve her ClusterQueue, LocalQueue'ları ve kabul edilen İş Yükleri bitene kadar silinmiş durumda kalır. Bir sonrakine geçmeden önce her türün boş olmasını bekleyin. Paylaşılan bir kümede, 1. adımdaki `--all` yerine her komuta `gpustack` önek kapsamını uygulayın:
+3. Kueue kaynaklarını bağımlılık sırasına göre silin — `LocalQueue`s, sonra `ClusterQueue`s, sonra `AdmissionCheck`s, sonra `ResourceFlavor`s. Kueue, kullanıcıları hala mevcut olan bir nesne üzerinde `kueue.x-k8s.io/resource-in-use` sonlandırıcıyı tutar: `tokenflash-node-devices` AdmissionCheck, her ClusterQueue bitene kadar ve her ClusterQueue, LocalQueue'ları ve kabul edilen İş Yükleri bitene kadar silinmiş durumda kalır. Bir sonrakine geçmeden önce her türün boş olmasını bekleyin. Paylaşılan bir kümede, 1. adımdaki `--all` yerine her komuta `tokenflash` önek kapsamını uygulayın:
 
     ```bash
     kubectl delete localqueues.kueue.x-k8s.io --all -A
@@ -429,37 +429,37 @@ Bu Helm sürümü sunucudan fazlasını kurar: `gpustack-operator` alt chart'ı 
     kubectl delete resourceflavors.kueue.x-k8s.io --all
     ```
 
-4. Ad alanındaki **tüm** GPUStack sürümlerini kaldırın. Bu sayfanın önerdiği yapıda — sunucu `gpustack-server` adıyla varsayılan `worker.enabled=false` ile kurulur ve aynı küme **Register Cluster** aracılığıyla kaydedilerek `gpustack-system` içine `gpustack` adlı yalnızca çalışan bir sürüm yüklenir — operatör, Kueue ve Node Feature Discovery çalışan sürümüne aittir, sunucu sürümüne değil; bu nedenle yalnızca sunucu sürümünü kaldırmak, çalışan sürümünü ve denetleyicilerini çalışır durumda bırakır. `helm list -n gpustack-system` ile kontrol edin ve listelenen her GPUStack sürümünü kaldırın. Kümeyi farklı bir ad alanına kaydettiyseniz (örneğin sunucu sürümünde `worker.enabled=true` etkinken — yukarıdaki nota bakın), aynı kaldırma işlemini o ad alanında da yineleyin: oradaki yalnızca çalışan sürüm kendi operatörünü, Kueue'sunu ve Node Feature Discovery'sini taşır. `--wait` parametresini kullanmayın: Node Feature Discovery'nin silme sonrası temizleme hook'u, silme işleminin tamamlanmasını `--timeout` süresinden daha uzun süre bekletir. Bundan çıkmak için Helm'i zorla sonlandırmak, temizlemeye ait RBAC kaynaklarını sahipsiz bırakır (5. adımda bunlar elle kaldırılır; `--wait` kullanmasanız da 5. adımı uygulayın):
+4. Ad alanındaki **tüm** TokenFlash sürümlerini kaldırın. Bu sayfanın önerdiği yapıda — sunucu `tokenflash-server` adıyla varsayılan `worker.enabled=false` ile kurulur ve aynı küme **Register Cluster** aracılığıyla kaydedilerek `tokenflash-system` içine `tokenflash` adlı yalnızca çalışan bir sürüm yüklenir — operatör, Kueue ve Node Feature Discovery çalışan sürümüne aittir, sunucu sürümüne değil; bu nedenle yalnızca sunucu sürümünü kaldırmak, çalışan sürümünü ve denetleyicilerini çalışır durumda bırakır. `helm list -n tokenflash-system` ile kontrol edin ve listelenen her TokenFlash sürümünü kaldırın. Kümeyi farklı bir ad alanına kaydettiyseniz (örneğin sunucu sürümünde `worker.enabled=true` etkinken — yukarıdaki nota bakın), aynı kaldırma işlemini o ad alanında da yineleyin: oradaki yalnızca çalışan sürüm kendi operatörünü, Kueue'sunu ve Node Feature Discovery'sini taşır. `--wait` parametresini kullanmayın: Node Feature Discovery'nin silme sonrası temizleme hook'u, silme işleminin tamamlanmasını `--timeout` süresinden daha uzun süre bekletir. Bundan çıkmak için Helm'i zorla sonlandırmak, temizlemeye ait RBAC kaynaklarını sahipsiz bırakır (5. adımda bunlar elle kaldırılır; `--wait` kullanmasanız da 5. adımı uygulayın):
 
     ```bash
-    helm list -n gpustack-system -q | grep -E '^gpustack(-server)?$' \
-      | xargs -r -n 1 helm uninstall -n gpustack-system
+    helm list -n tokenflash-system -q | grep -E '^tokenflash(-server)?$' \
+      | xargs -r -n 1 helm uninstall -n tokenflash-system
     ```
 
 5. `helm uninstall` komutunun kaldırmadığı kaynakları kaldırın. Helm, CRD'leri hiçbir zaman silmez; operatör de hiçbir sürümün sahip olmadığı admission webhook'ları ve APIServices kaydeder. Operatörün Service'i artık bulunmadığından her ikisi de hata durumunda istekleri reddeder (fail closed); webhook'lar silinene kadar aşağıdaki finalizer kaldırma işlemini de reddeder:
 
     ```bash
-    kubectl delete mutatingwebhookconfiguration gpustack-worker-mutation --ignore-not-found
-    kubectl delete validatingwebhookconfiguration gpustack-worker-validation --ignore-not-found
-    kubectl delete apiservice v1.gpustack.ai v1.worker.gpustack.ai --ignore-not-found
-    kubectl get instances.worker.gpustack.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.gpustack.ai "$name" \
+    kubectl delete mutatingwebhookconfiguration tokenflash-worker-mutation --ignore-not-found
+    kubectl delete validatingwebhookconfiguration tokenflash-worker-validation --ignore-not-found
+    kubectl delete apiservice v1.tokenflash.ai v1.worker.tokenflash.ai --ignore-not-found
+    kubectl get instances.worker.tokenflash.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
+      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.tokenflash.ai "$name" \
         --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null; done
-    kubectl get instancetypes.worker.gpustack.ai -o name | xargs -I {} \
+    kubectl get instancetypes.worker.tokenflash.ai -o name | xargs -I {} \
       kubectl patch {} --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null
-    kubectl delete crd devices.worker.gpustack.ai instances.worker.gpustack.ai \
-      instancetypes.worker.gpustack.ai --ignore-not-found
+    kubectl delete crd devices.worker.tokenflash.ai instances.worker.tokenflash.ai \
+      instancetypes.worker.tokenflash.ai --ignore-not-found
     kubectl delete clusterrole node-feature-discovery-prune --ignore-not-found
     kubectl delete clusterrolebinding node-feature-discovery-prune --ignore-not-found
     ```
 
-    `worker.gpustack.ai` grubu her zaman GPUStack'e aittir — başka hiçbir bileşen onu kullanmaz — dolayısıyla CRD'lerinin koşulsuz olarak silinmesi güvenlidir.
+    `worker.tokenflash.ai` grubu her zaman TokenFlash'e aittir — başka hiçbir bileşen onu kullanmaz — dolayısıyla CRD'lerinin koşulsuz olarak silinmesi güvenlidir.
 
-6. Sürümün geride bıraktığı CRD'leri silin — **yalnızca bu sürümün yüklediği CRD'leri**. Bir CRD'nin silinmesi tüm kümedeki bu türden her nesneyi siler; dolayısıyla küme GPUStack'ten önce zaten Kueue, Node Özellik Keşfi veya Higress çalıştırıyorsa (yukarıdaki `higress-core.enabled`'e bakın) ve başka herhangi bir şey hala bunları kullanıyorsa, CRD'lerini yerinde bırakın ve bu gruplar için bu adımı atlayın. Tahmin etmek yerine bu sürümün neler içerdiğini keşfedin:
+6. Sürümün geride bıraktığı CRD'leri silin — **yalnızca bu sürümün yüklediği CRD'leri**. Bir CRD'nin silinmesi tüm kümedeki bu türden her nesneyi siler; dolayısıyla küme TokenFlash'ten önce zaten Kueue, Node Özellik Keşfi veya Higress çalıştırıyorsa (yukarıdaki `higress-core.enabled`'e bakın) ve başka herhangi bir şey hala bunları kullanıyorsa, CRD'lerini yerinde bırakın ve bu gruplar için bu adımı atlayın. Tahmin etmek yerine bu sürümün neler içerdiğini keşfedin:
 
     ```bash
     kubectl get crd -o json | jq -r '.items[]
-      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^gpustack(-server)?$"))
+      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^tokenflash(-server)?$"))
       | .metadata.name'
     ```
 
@@ -473,12 +473,12 @@ Bu Helm sürümü sunucudan fazlasını kurar: `gpustack-operator` alt chart'ı 
       mcpbridges.networking.higress.io wasmplugins.extensions.higress.io --ignore-not-found
     ```
 
-    Küme sağlayıcısının kendi CRD'leri hiçbir zaman GPUStack'in silinecekleri değildir — örneğin bir k3s kümesindeki `*.k3s.cattle.io` ve `helm.cattle.io` kümeye aittir.
+    Küme sağlayıcısının kendi CRD'leri hiçbir zaman TokenFlash'in silinecekleri değildir — örneğin bir k3s kümesindeki `*.k3s.cattle.io` ve `helm.cattle.io` kümeye aittir.
 
-7. *(İsteğe bağlı)* Higress nesnelerini, bootstrap ConfigMap'i, ServiceAccount'u ve Secret kayıt belirtecini kendisiyle birlikte alan ad alanını silin. Bununla birlikte ne olacağını bilin: Ad alanı, sunucunun kalıcı verilerini (kullanıcıları, modelleri ve kümeleriyle birlikte yerleşik PostgreSQL veritabanı) taşıyan sunucunun PVC'sini (`gpustack-data-dir-<release-name>-server-0` olarak adlandırılır, örneğin varsayılan `gpustack-server` sürümü için `gpustack-data-dir-gpustack-server-server-0`) tutar. `Delete` geri alma politikasında (`local-path` varsayılan) temeldeki birim de silinir. Verilerin yeniden yüklenmesini istiyorsanız ad alanını koruyun; aksi halde ad alanını silin (ve geri alma politikası zaten kaldırmıyorsa önce PVC'yi):
+7. *(İsteğe bağlı)* Higress nesnelerini, bootstrap ConfigMap'i, ServiceAccount'u ve Secret kayıt belirtecini kendisiyle birlikte alan ad alanını silin. Bununla birlikte ne olacağını bilin: Ad alanı, sunucunun kalıcı verilerini (kullanıcıları, modelleri ve kümeleriyle birlikte yerleşik PostgreSQL veritabanı) taşıyan sunucunun PVC'sini (`tokenflash-data-dir-<release-name>-server-0` olarak adlandırılır, örneğin varsayılan `tokenflash-server` sürümü için `tokenflash-data-dir-tokenflash-server-server-0`) tutar. `Delete` geri alma politikasında (`local-path` varsayılan) temeldeki birim de silinir. Verilerin yeniden yüklenmesini istiyorsanız ad alanını koruyun; aksi halde ad alanını silin (ve geri alma politikası zaten kaldırmıyorsa önce PVC'yi):
 
     ```bash
-    kubectl get pvc -n gpustack-system -o name | grep -E '^persistentvolumeclaim/gpustack-data-dir-.*-server-0$' \
-      | xargs -r -n 1 kubectl delete -n gpustack-system
-    kubectl delete namespace gpustack-system
+    kubectl get pvc -n tokenflash-system -o name | grep -E '^persistentvolumeclaim/tokenflash-data-dir-.*-server-0$' \
+      | xargs -r -n 1 kubectl delete -n tokenflash-system
+    kubectl delete namespace tokenflash-system
     ```

@@ -8,10 +8,10 @@ import pytest
 from jsonschema import Draft202012Validator
 import yaml
 
-from gpustack.schemas.model_sets import ModelSet
-from gpustack.schemas.recipes import RecipeDocument, RecipeHardware
-from gpustack.schemas.source import SourceTypeEnum
-from gpustack.server import recipes as service
+from tokenflash.schemas.model_sets import ModelSet
+from tokenflash.schemas.recipes import RecipeDocument, RecipeHardware
+from tokenflash.schemas.source import SourceTypeEnum
+from tokenflash.server import recipes as service
 from hack import import_recipes as importer
 
 
@@ -127,8 +127,8 @@ def test_omni_worker_limit_applies_to_effective_role_parameters(profile):
 
 
 def check_omni_runner(variant, version):
-    from gpustack_runner import list_runners
-    from gpustack_runtime.detector import ManufacturerEnum, manufacturer_to_backend
+    from tokenflash_runner import list_runners
+    from tokenflash_runtime.detector import ManufacturerEnum, manufacturer_to_backend
 
     hardware = variant.hardware
     runners = list_runners(
@@ -273,7 +273,7 @@ def test_packaged_profiles_rebuild_and_render_on_both_hubs():
         for r in document.recipes
         if r.home
         and r.variants
-        and all(v.origin.source == importer.SOURCE_GPUSTACK for v in r.variants)
+        and all(v.origin.source == importer.SOURCE_TOKENFLASH for v in r.variants)
     }
     assert service.RecipeIndex.build(document.recipes).recipes.keys() == (
         service.RecipeIndex.build(upstream.recipes).recipes.keys() | standalone
@@ -298,7 +298,7 @@ def test_packaged_profiles_rebuild_and_render_on_both_hubs():
             v.name
             for r in document.recipes
             for v in r.variants
-            if v.origin.source == importer.SOURCE_GPUSTACK
+            if v.origin.source == importer.SOURCE_TOKENFLASH
             and (
                 path == importer.HF_CATALOG
                 or v.source == "model_scope"
@@ -308,7 +308,7 @@ def test_packaged_profiles_rebuild_and_render_on_both_hubs():
         actual = set()
         for recipe in built.recipes.values():
             for variant in recipe.variants:
-                if variant.origin.source != importer.SOURCE_GPUSTACK:
+                if variant.origin.source != importer.SOURCE_TOKENFLASH:
                     continue
                 actual.add(variant.name)
                 hw = variant.hardware
@@ -347,7 +347,7 @@ def profile(tmp_path, monkeypatch):
     "credit,expected_url",
     [
         ({}, None),
-        ({"issue": 1234}, "https://github.com/gpustack/gpustack/issues/1234"),
+        ({"issue": 1234}, "https://github.com/tokenflash/tokenflash/issues/1234"),
         (
             {"issue": 1234, "contribution_url": "https://example.org/run#metrics"},
             "https://example.org/run#metrics",
@@ -374,7 +374,9 @@ def test_community_credit_is_scoped_to_the_contributed_profile(
     document = {"recipes": [recipe]}
     importer.add_maintained(document, tmp_path)
     community, default = RecipeDocument.model_validate(document).recipes[0].variants
-    assert community.origin.source == default.origin.source == importer.SOURCE_GPUSTACK
+    assert (
+        community.origin.source == default.origin.source == importer.SOURCE_TOKENFLASH
+    )
     assert community.origin.community
     assert not default.origin.community
     assert community.origin.contributor == "Example-Dev"
@@ -392,7 +394,7 @@ def test_uncredited_community_profile_publishes_no_identifying_link(profile):
     Draft202012Validator(importer.profile_schema()).validate([entry])
     origin = importer.MaintainedProfile.model_validate(entry).origin()
     assert origin.model_dump(exclude_defaults=True) == {
-        "source": importer.SOURCE_GPUSTACK,
+        "source": importer.SOURCE_TOKENFLASH,
         "community": True,
     }
 
@@ -481,7 +483,7 @@ def _disaggregated(topology="pd", mode="vllm-nixl"):
 
 
 def test_guide_examples_build_and_render_as_deployment_roles(profile):
-    from gpustack.validation.pd.roles import validate_roles
+    from tokenflash.validation.pd.roles import validate_roles
 
     guide = (importer.MAINTAINED_DIR / "CONTRIBUTING.md").read_text()
     guide = guide.split("## Multi-worker and disaggregated launches", 1)[1].split(
@@ -530,12 +532,12 @@ def test_upstream_only_suppresses_the_matching_layout_and_transport(profile):
     ]
     recipe = _build_profiles(profile, entries)
     names = [v.name for v in recipe.variants]
-    assert names[0] == "gpustack:vllm:Org/Model:h100"
+    assert names[0] == "tokenflash:vllm:Org/Model:h100"
     assert len(set(names)) == len(entries)
     index = service.RecipeIndex.build([recipe])
     published = index.recipes[service.recipe_id(recipe.name)]
     assert len({v.title for v in published.variants}) == len(entries)
-    assert all("gpustack:" not in v.title for v in published.variants)
+    assert all("tokenflash:" not in v.title for v in published.variants)
     upstream = {
         "name": "upstream",
         "repo_id": "Org/Model",
@@ -765,7 +767,7 @@ def test_parallel_switches_cannot_take_values(backend, flag):
 
 
 def test_role_parallel_aliases_use_the_same_spelling_as_shared_flags(profile):
-    from gpustack.utils.model_instance_workers import sglang_parallelism
+    from tokenflash.utils.model_instance_workers import sglang_parallelism
 
     entry = _disaggregated(mode="sglang-mooncake")
     entry.update(backend="SGLang", backend_parameters=["--tp_size=4"])

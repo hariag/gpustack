@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.benchmark import BenchmarkMetrics
-from gpustack.worker.benchmark import analysis
-from gpustack.worker.benchmark_manager import BenchmarkManager
+from tokenflash.schemas.benchmark import BenchmarkMetrics
+from tokenflash.worker.benchmark import analysis
+from tokenflash.worker.benchmark_manager import BenchmarkManager
 
 
 def point(rate, output, total=None, ttft=100.0, sequence=0, **extra):
@@ -311,7 +311,7 @@ def test_parent_metrics_belong_to_highest_passing_load(monkeypatch, auto_tune):
     rows = [point(128, 15000, ttft=300), point(256, 14000, ttft=450)]
     reports = {str(i): PointReport(row) for i, row in enumerate(rows)}
     monkeypatch.setattr(
-        "gpustack.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
+        "tokenflash.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
         reports.__getitem__,
     )
     benchmark = slo_benchmark()
@@ -331,7 +331,7 @@ def test_unmet_slo_keeps_results_and_empty_parent_metrics(monkeypatch):
     row = point(16, 5000, ttft=600)
     report = PointReport(row)
     monkeypatch.setattr(
-        "gpustack.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
+        "tokenflash.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
         lambda _path: report,
     )
     benchmark = slo_benchmark()
@@ -351,7 +351,7 @@ def test_unmet_slo_keeps_results_and_empty_parent_metrics(monkeypatch):
 def test_single_run_with_unmet_slo_keeps_empty_parent_metrics(monkeypatch, tmp_path):
     report = PointReport(point(16, 5000, ttft=600))
     monkeypatch.setattr(
-        "gpustack.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
+        "tokenflash.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
         lambda _path: report,
     )
     benchmark = slo_benchmark()
@@ -374,7 +374,7 @@ def test_slo_rate_shortfall_retains_stage_metrics_but_clears_parent(monkeypatch)
     row = point(64, 5000, requests_per_second_mean=23.6)
     report = PointReport(row)
     monkeypatch.setattr(
-        "gpustack.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
+        "tokenflash.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
         lambda _path: report,
     )
     benchmark = slo_benchmark(load_type="fixed_rate", dataset_input_tokens=128)
@@ -390,7 +390,7 @@ def test_unmet_slo_result_sync_preserves_grid_without_failing(monkeypatch):
     manager = object.__new__(BenchmarkManager)
     benchmark = SimpleNamespace(id=7, name="unmet")
     row = point(16, 5000, ttft=600)
-    from gpustack.worker.benchmark_manager import CollectedResults
+    from tokenflash.worker.benchmark_manager import CollectedResults
 
     collected = CollectedResults([row], BenchmarkMetrics(), None, 1, 0)
     monkeypatch.setattr(manager, "_collect_results", lambda _benchmark: collected)
@@ -412,7 +412,7 @@ def test_parent_metrics_follow_total_peak_even_when_output_is_lower(monkeypatch)
     rows = [point(16, 3000, total=20000), point(32, 4000, total=15000)]
     reports = {str(i): PointReport(row) for i, row in enumerate(rows)}
     monkeypatch.setattr(
-        "gpustack.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
+        "tokenflash.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
         reports.__getitem__,
     )
     benchmark = SimpleNamespace(dataset_input_tokens=128)
@@ -432,7 +432,7 @@ def test_duplicate_load_metrics_and_descriptor_select_the_same_stage(monkeypatch
     ]
     reports = {str(i): PointReport(row) for i, row in enumerate(rows)}
     monkeypatch.setattr(
-        "gpustack.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
+        "tokenflash.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
         reports.__getitem__,
     )
     benchmark = slo_benchmark()
@@ -456,7 +456,7 @@ def test_duplicate_load_metrics_and_descriptor_select_the_same_stage(monkeypatch
 def test_invalid_throughput_search_floor_has_no_parent_result_metrics(monkeypatch):
     report = PointReport(point(64, 5000, requests_per_second_mean=23.6))
     monkeypatch.setattr(
-        "gpustack.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
+        "tokenflash.worker.benchmark_manager.GenerativeBenchmarksReport.load_file",
         lambda _path: report,
     )
     benchmark = SimpleNamespace(

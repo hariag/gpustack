@@ -4,7 +4,7 @@ translation_status: translated
 
 # 云凭据管理 { #cloud-credential-management }
 
-GPUStack 支持云凭据管理，用于安全连接外部云提供商。云凭据包含访问 API 所需的提供商信息、密钥和选项。
+TokenFlash 支持云凭据管理，用于安全连接外部云提供商。云凭据包含访问 API 所需的提供商信息、密钥和选项。
 
 ## 支持的提供商 { #supported-providers }
 

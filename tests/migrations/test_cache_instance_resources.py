@@ -9,7 +9,7 @@ from sqlalchemy.dialects import mysql, postgresql
 
 def migration():
     path = next(
-        (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
+        (Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions").glob(
             "*d5e8f0a1b2c3*.py"
         )
     )

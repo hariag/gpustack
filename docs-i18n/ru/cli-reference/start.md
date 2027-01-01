@@ -4,29 +4,29 @@ hide:
 translation_status: translated
 ---
 
-# gpustack start { #gpustack-start }
+# tokenflash start { #tokenflash-start }
 
-Запуск сервера или воркера GPUStack.
+Запуск сервера или воркера TokenFlash.
 
 ```bash
-gpustack start [OPTIONS]
+tokenflash start [OPTIONS]
 ```
 
 !!! note "Расположение аргументов CLI"
 
     В Docker фактическая команда, выполняемая `docker run`, состоит из **ENTRYPOINT** и **COMMAND**.
 
-    В образе `gpustack/gpustack` задан `ENTRYPOINT`, который можно понимать как
+    В образе `tokenflash/tokenflash` задан `ENTRYPOINT`, который можно понимать как
     следующую команду (или считать ей эквивалентным):
 
-        gpustack start
+        tokenflash start
 
-    Поэтому аргументы CLI для `gpustack start` следует указывать после имени образа,
+    Поэтому аргументы CLI для `tokenflash start` следует указывать после имени образа,
     в конце команды `docker run`, а не как параметры самой команды `docker run`.
 
     Пример:
 
-        docker run [docker options] gpustack/gpustack <start-args>
+        docker run [docker options] tokenflash/tokenflash <start-args>
 
     В Kubernetes эти аргументы указываются в поле `args`
     спецификации контейнера.
@@ -43,19 +43,19 @@ gpustack start [OPTIONS]
 | `--data-dir` значение                          | (пусто)                                | Каталог хранения данных. Значение по умолчанию зависит от ОС. |
 | `--cache-dir` значение                         | (пусто)                                | Каталог хранения кэша, например файлов моделей. По умолчанию — <data-dir>/cache. |
 | `--huggingface-token` значение                 | (пусто)                                | Пользовательский токен доступа для аутентификации в Hugging Face Hub. Его также можно задать переменной среды `HF_TOKEN`. |
-| `--insecure-tls`                            | `False`                                | Пропустить проверку TLS в собственных HTTPS-соединениях GPUStack: от воркера к серверу и от сервера к IdP внешней аутентификации. Предназначено для доверенных сетей, где сертификат сервера нельзя проверить иначе. |
+| `--insecure-tls`                            | `False`                                | Пропустить проверку TLS в собственных HTTPS-соединениях TokenFlash: от воркера к серверу и от сервера к IdP внешней аутентификации. Предназначено для доверенных сетей, где сертификат сервера нельзя проверить иначе. |
 | `--bin-dir` значение                           | (пусто)                                | Каталог для дополнительных бинарных файлов, например исполняемых файлов бэкендов разных версий. |
 | `--pipx-path` значение                         | (пусто)                                | Путь к исполняемому файлу pipx для установки бэкендов разных версий. |
-| `--system-default-container-registry` значение | `docker.io`                            | Реестр контейнеров по умолчанию, из которого GPUStack загружает системные образы и образы инференса.<br/>Все рабочие образы GPUStack должны находиться в пространстве имён `gpustack`; при многоуровневом пространстве имён `gpustack` должен оставаться последним уровнем, например `awesome.com/amazing-group/amazing-subgroup/gpustack`. Затем задайте этому флагу (либо ключу конфигурации сервера/воркера `system_default_container_registry`, либо переменной среды `GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) родительский путь, например `awesome.com/amazing-group/amazing-subgroup`.<br/>Чтобы переместить стандартные образы воркера, раннера и среды выполнения GPUStack в другое пространство имён, задайте ключ конфигурации сервера/воркера `container_namespace`. Используйте `--image-repo` и `--benchmark-image-repo` для переопределения отдельных репозиториев. |
-| `--container-namespace` значение               | (пусто)                                | Пространство имён по умолчанию для образов воркера, раннера, среды выполнения, бенчмарка и кэш-сервиса GPUStack. Также можно задать ключом конфигурации `container_namespace` или переменной среды `GPUSTACK_CONTAINER_NAMESPACE`. |
-| `--image-repo` значение                        | `gpustack/gpustack`                    | Переопределить репозиторий образа контейнера GPUStack по умолчанию. Не включайте тег в значение: GPUStack добавляет тег версии автоматически.<br/>Если образ `gpustack/gpustack:<tag>` находится вне пространства имён `gpustack`, например `awesome.com/amazing-group/amazing-subgroup/gpustack-ai/gpustack:<tag>`, сначала задайте `--system-default-container-registry=awesome.com/amazing-group/amazing-subgroup`, указав реестр с родительским пространством имён, а затем задайте этому флагу (либо ключу конфигурации сервера/воркера `image_repo`, либо переменной среды `GPUSTACK_IMAGE_REPO`) значение `gpustack-ai/gpustack`. |
+| `--system-default-container-registry` значение | `docker.io`                            | Реестр контейнеров по умолчанию, из которого TokenFlash загружает системные образы и образы инференса.<br/>Все рабочие образы TokenFlash должны находиться в пространстве имён `tokenflash`; при многоуровневом пространстве имён `tokenflash` должен оставаться последним уровнем, например `awesome.com/amazing-group/amazing-subgroup/tokenflash`. Затем задайте этому флагу (либо ключу конфигурации сервера/воркера `system_default_container_registry`, либо переменной среды `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) родительский путь, например `awesome.com/amazing-group/amazing-subgroup`.<br/>Чтобы переместить стандартные образы воркера, раннера и среды выполнения TokenFlash в другое пространство имён, задайте ключ конфигурации сервера/воркера `container_namespace`. Используйте `--image-repo` и `--benchmark-image-repo` для переопределения отдельных репозиториев. |
+| `--container-namespace` значение               | (пусто)                                | Пространство имён по умолчанию для образов воркера, раннера, среды выполнения, бенчмарка и кэш-сервиса TokenFlash. Также можно задать ключом конфигурации `container_namespace` или переменной среды `TOKENFLASH_CONTAINER_NAMESPACE`. |
+| `--image-repo` значение                        | `tokenflash/tokenflash`                    | Переопределить репозиторий образа контейнера TokenFlash по умолчанию. Не включайте тег в значение: TokenFlash добавляет тег версии автоматически.<br/>Если образ `tokenflash/tokenflash:<tag>` находится вне пространства имён `tokenflash`, например `awesome.com/amazing-group/amazing-subgroup/tokenflash-ai/tokenflash:<tag>`, сначала задайте `--system-default-container-registry=awesome.com/amazing-group/amazing-subgroup`, указав реестр с родительским пространством имён, а затем задайте этому флагу (либо ключу конфигурации сервера/воркера `image_repo`, либо переменной среды `TOKENFLASH_IMAGE_REPO`) значение `tokenflash-ai/tokenflash`. |
 | `--gateway-mode` значение                      | `auto`                                 | Режим работы шлюза. Варианты: embedded, in-cluster, external, disabled или auto (по умолчанию). |
 | `--gateway-kubeconfig` значение                | (пусто)                                | Путь к kubeconfig для шлюза. Используется только при gateway-mode=external. |
 | `--gateway-namespace` значение                 | `higress-system`                       | Пространство имён, в котором развёрнут компонент шлюза. |
 | `--trusted-proxy-cidrs` значение               | (empty)                                | CIDR-сети прокси, развернутых перед шлюзом (можно указать несколько раз). При определении клиентского IP список `X-Forwarded-For` обходится справа налево через эти прокси; если не задано, используется только адрес, который наблюдал сам шлюз, поэтому клиентские заголовки пересылки не позволяют подделать исходный адрес. Указывайте подсеть, только если прокси впереди сам добавляет `X-Forwarded-For`. |
 | `--service-discovery-name` значение            | (пусто)                                | Имя сервиса обнаружения служб в DNS. Используется только при развёртывании в Kubernetes с обнаружением служб. |
-| `--namespace` значение                         | (пусто)                                | Пространство имён Kubernetes, в котором GPUStack развёртывает правила маршрутизации шлюза и экземпляры моделей. |
-| `--disable-tracing`                            | `False`                                | Отключить экспорт трассировок, управляемый GPUStack, и встроенный Tempo. |
+| `--namespace` значение                         | (пусто)                                | Пространство имён Kubernetes, в котором TokenFlash развёртывает правила маршрутизации шлюза и экземпляры моделей. |
+| `--disable-tracing`                            | `False`                                | Отключить экспорт трассировок, управляемый TokenFlash, и встроенный Tempo. |
 | `--trace-otlp-endpoint` значение               | (пусто)                                | Адрес OTLP/gRPC `host:port` для экспорта трассировок во внешний приёмник. При указании переопределяет встроенный Tempo. |
 | `--log-otlp-endpoint` значение                 | (пусто)                                | Полный URL OTLP/HTTP для журналов (например, `http://<collector-host>:4318/v1/logs`), включающий сбор и экспорт структурированных журналов. |
 
@@ -66,8 +66,8 @@ gpustack start [OPTIONS]
 | `--port` значение                                   | `80`                                             | Порт, на котором сервер принимает соединения. |
 | `-t` значение, `--token` значение                   | (пусто)                                          | При новой установке в режиме только сервера указание токена создаёт встроенный `Default Cluster`. С `--enable-worker` сервер генерирует токен, если он не задан. Встроенный рабочий узел использует тот же токен. Сервер сохраняет существующий токен и записывает действующее значение в `<data-dir>/token`. |
 | `--tls-port` значение                               | `443`                                            | Порт, на котором TLS-сервер принимает соединения. |
-| `--api-port` значение                               | `30080`                                          | Порт, на котором API-сервер GPUStack принимает соединения. |
-| `--proxy-port` значение                             | `30079`                                          | Порт, на котором прокси-сервер GPUStack принимает соединения. |
+| `--api-port` значение                               | `30080`                                          | Порт, на котором API-сервер TokenFlash принимает соединения. |
+| `--proxy-port` значение                             | `30079`                                          | Порт, на котором прокси-сервер TokenFlash принимает соединения. |
 | `--database-port` значение                          | `5432`                                           | Порт встроенной базы данных PostgresSQL. |
 | `--metrics-port` значение                           | `10161`                                          | Порт публикации метрик сервера. |
 | `--disable-metrics`                              | `False`                                          | Отключить метрики сервера. |
@@ -75,20 +75,20 @@ gpustack start [OPTIONS]
 | `--usage-ingest-port` значение                  | `30081`                                          | Порт, к которому привязывается служба приёма статистики использования шлюза. |
 | `--usage-ingest-address` значение               | (пусто)                                          | `host:port`, по которому шлюз отправляет отчёты об использовании, если служба приёма работает вне этого узла (например, Service в Kubernetes). Если не задано — loopback-служба для встроенного шлюза, иначе сервер API. |
 | `--disable-usage-ingest`                        | `False`                                          | Обрабатывать отчёты об использовании шлюза на сервере API, а не в отдельной службе приёма. |
-| `--disable-worker`                               | (пусто)                                          | (УСТАРЕЛО) Отключить встроенный воркер сервера GPUStack. В новых установках встроенный воркер по умолчанию отсутствует. При необходимости включите его флагом '--enable-worker'. Если ни один флаг не задан, ради обратной совместимости встроенный воркер по умолчанию включается в старых установках, созданных до v2.0.1. |
-| `--enable-worker`                                | `False`                                          | Включить встроенный воркер сервера GPUStack. |
+| `--disable-worker`                               | (пусто)                                          | (УСТАРЕЛО) Отключить встроенный воркер сервера TokenFlash. В новых установках встроенный воркер по умолчанию отсутствует. При необходимости включите его флагом '--enable-worker'. Если ни один флаг не задан, ради обратной совместимости встроенный воркер по умолчанию включается в старых установках, созданных до v2.0.1. |
+| `--enable-worker`                                | `False`                                          | Включить встроенный воркер сервера TokenFlash. |
 | `--bootstrap-password` значение                     | Автоматически.                                  | Начальный пароль пользователя-администратора по умолчанию. |
-| `--jwt-token-expire-minutes` значение | `120` | Срок действия каждого токена сеанса веб-интерфейса и его cookie в минутах (от 1 до 525600). Активный сеанс может продлеваться до истечения срока действия. Также настраивается через переменную окружения `GPUSTACK_JWT_TOKEN_EXPIRE_MINUTES`. |
-| `--log-stream-timeout-seconds` значение | `GPUSTACK_PROXY_TIMEOUT_SECONDS` (по умолчанию `1800`) | Общее время запроса потоковых логов к рабочему узлу в секундах. Применяется к экземплярам моделей, бенчмаркам и KV Cache. Значение `0` отключает ограничение общей длительности; простаивающие потоки без вывода по-прежнему закрываются по тайм-ауту простоя `GPUSTACK_PROXY_TIMEOUT_SECONDS` (по умолчанию `1800`). Также настраивается через переменную окружения `GPUSTACK_LOG_STREAM_TIMEOUT_SECONDS`. |
+| `--jwt-token-expire-minutes` значение | `120` | Срок действия каждого токена сеанса веб-интерфейса и его cookie в минутах (от 1 до 525600). Активный сеанс может продлеваться до истечения срока действия. Также настраивается через переменную окружения `TOKENFLASH_JWT_TOKEN_EXPIRE_MINUTES`. |
+| `--log-stream-timeout-seconds` значение | `TOKENFLASH_PROXY_TIMEOUT_SECONDS` (по умолчанию `1800`) | Общее время запроса потоковых логов к рабочему узлу в секундах. Применяется к экземплярам моделей, бенчмаркам и KV Cache. Значение `0` отключает ограничение общей длительности; простаивающие потоки без вывода по-прежнему закрываются по тайм-ауту простоя `TOKENFLASH_PROXY_TIMEOUT_SECONDS` (по умолчанию `1800`). Также настраивается через переменную окружения `TOKENFLASH_LOG_STREAM_TIMEOUT_SECONDS`. |
 | `--database-url` значение                           | Встроенная PostgreSQL.                             | URL базы данных. Поддерживаются PostgreSQL 13.0+, MySQL 8.0.36+ и совместимые базы данных, например openGauss (схема postgresql://) и OceanBase (схема mysql://). Пример: postgresql://username:password@host:port/dbname или mysql://username:password@host:port/dbname |
 | `--redis-url` значение                              | None                                             | URL внешнего Redis для функций, которым требуется быстрое общее состояние (бэкенд общего состояния плагина LB). Формат: `redis://host[:port][/db]`. Учётные данные не допускаются, поскольку они сохранялись бы в CR шлюза; TLS (`rediss://`) не поддерживается. |
 | `--ssl-keyfile` значение                            | (пусто)                                          | Путь к файлу SSL-ключа. |
 | `--ssl-certfile` значение                           | (пусто)                                          | Путь к файлу SSL-сертификата. |
-| `--ssl-ca-certfile` значение                        | (пусто)                                          | Путь к PEM-пакету CA, с помощью которого воркеры проверяют сервер GPUStack. Требуется, если сертификат сервера подписан частным CA. |
+| `--ssl-ca-certfile` значение                        | (пусто)                                          | Путь к PEM-пакету CA, с помощью которого воркеры проверяют сервер TokenFlash. Требуется, если сертификат сервера подписан частным CA. |
 | `--force-auth-localhost`                         | (не задано)                                          | (Устарело, не действует) Запросы с localhost всегда проходят аутентификацию. Сохранено для обратной совместимости и будет удалено в будущем выпуске. |
 | `--scheduler-validation` | (не задано) | Применять режим `strict` или `warn` для [проверки совместимости с движком](../environment-variables.md#engine-compatibility-checks) во всех развёртываниях. Чтобы использовать настройки модели и ролей, оставьте параметр незаданным. |
 | `--disable-update-check`                         | `False`                                          | Отключить проверку обновлений. |
-| `--ota-server-url` значение                         | (пусто)                                          | URL OTA-сервера, с которого читаются официальные источники содержимого: индекс и файлы находятся непосредственно под этим URL, например https://ota.example.com/gpustack. По умолчанию используется публичный OTA-сервер. Укажите собственную копию, если он недоступен из вашей сети, или чтобы обслуживать внутреннюю установку из собственного репозитория. Настройка охватывает все три вида содержимого: они сохраняют статус `Official` и автоматическое обновление; действие `Reset to Official Source` в интерфейсе возвращает к этому адресу. См. [Обновления содержимого OTA](../user-guide/ota-content-updates.md). |
+| `--ota-server-url` значение                         | (пусто)                                          | URL OTA-сервера, с которого читаются официальные источники содержимого: индекс и файлы находятся непосредственно под этим URL, например https://ota.example.com/tokenflash. По умолчанию используется публичный OTA-сервер. Укажите собственную копию, если он недоступен из вашей сети, или чтобы обслуживать внутреннюю установку из собственного репозитория. Настройка охватывает все три вида содержимого: они сохраняют статус `Official` и автоматическое обновление; действие `Reset to Official Source` в интерфейсе возвращает к этому адресу. См. [Обновления содержимого OTA](../user-guide/ota-content-updates.md). |
 | `--disable-openapi-docs`                         | `False`                                          | Отключить автоматически создаваемые конечные точки документации OpenAPI: Swagger UI на /docs, ReDoc на /redoc и исходную спецификацию на /openapi.json. |
 | `--model-catalog-file` значение                     | (пусто)                                          | Путь или URL файла каталога моделей. |
 | `--enable-cors`                                  | `False`                                          | Включить Cross-Origin Resource Sharing (CORS) на сервере. |
@@ -117,7 +117,7 @@ gpustack start [OPTIONS]
 | `--cas-server-url` значение                         | (пусто)                                          | Базовый URL сервера CAS (Central Authentication Service), например `https://cas.example.com/cas`. Его настройка включает вход через CAS и требует указания `--cas-callback-url` или `--server-external-url`. |
 | `--cas-callback-url` значение                       | (пусто)                                          | URL обратного вызова CAS, зарегистрированный на CAS-сервере. Обязателен при включённом CAS, если не задан `--server-external-url` (в этом случае используется `<server-external-url>/auth/cas/callback`). |
 | `--cas-validate-endpoint` значение                  | `/p3/serviceValidate`                            | Конечная точка проверки билетов CAS относительно `--cas-server-url`. Для серверов до CAS 3.0 используйте `/serviceValidate` (без поддержки атрибутов). |
-| `--cas-username-attribute` значение                 | (пусто)                                          | Имя XML-атрибута CAS, используемого как имя пользователя GPUStack. Если не задано, используется элемент CAS `cas:user`. |
+| `--cas-username-attribute` значение                 | (пусто)                                          | Имя XML-атрибута CAS, используемого как имя пользователя TokenFlash. Если не задано, используется элемент CAS `cas:user`. |
 | `--cas-full-name-attribute` значение                | (пусто)                                          | Имя XML-атрибута CAS, используемого как полное имя пользователя. |
 | `--cas-avatar-attribute` значение                   | (пусто)                                          | Имя XML-атрибута CAS, используемого как URL аватара пользователя. |
 | `--external-auth-provider-name` значение            | (пусто)                                          | Имя поставщика удостоверений, отображаемое на кнопке SSO страницы входа, например `Okta`. Если не задано, используется имя протокола (OIDC/SAML/CAS). |
@@ -133,7 +133,7 @@ gpustack start [OPTIONS]
 | `--gateway-watch-isolation` значение                | `auto`                                           | Не пропускать `GET`-запросы к `/v2` API сервера через Wasm-фильтры инференса, чтобы долгоживущие потоки Watch не удерживали старые Wasm VM. Варианты: auto (по умолчанию: включено, если шлюз — Higress >= 2.2.8), on, off. |
 | `--disable-builtin-observability`                | `False`                                          | Отключить встроенные сервисы Grafana и Prometheus. |
 | `--trace-query-url` value | (пусто) | Базовый URL HTTP(S) для запросов к Tempo из сведений о развёртывании. |
-| `--log-query-url` значение | (пусто) | Базовый URL HTTP(S) Loki для запросов к экспортированным системным журналам через `/v2/system/logs` и инструменты диагностики платформы. Задайте `GPUSTACK_LOG_QUERY_AUTHORIZATION` для аутентификации по HTTPS. |
+| `--log-query-url` значение | (пусто) | Базовый URL HTTP(S) Loki для запросов к экспортированным системным журналам через `/v2/system/logs` и инструменты диагностики платформы. Задайте `TOKENFLASH_LOG_QUERY_AUTHORIZATION` для аутентификации по HTTPS. |
 | `--log-query-ca-file` значение | (пусто) | Путь к пользовательскому пакету сертификатов CA для HTTPS-запросов к Loki (`--log-query-url` должен использовать `https://`). |
 | `--builtin-prometheus-port` значение                | `19090`                                          | Порт встроенного сервиса Prometheus. |
 | `--builtin-grafana-port` значение                   | `13000`                                          | Порт встроенного сервиса Grafana. |
@@ -161,7 +161,7 @@ gpustack start [OPTIONS]
 | `--disable-worker-metrics`               | `False`                                | Отключить метрики. |
 | `--worker-metrics-port` значение            | `10151`                                | Порт публикации метрик. |
 | `--worker-port` значение                    | `10150`                                | Порт, на котором воркер принимает соединения. Используйте одинаковое значение для всех воркеров. |
-| `--worker-trace-proxy-port` значение | (автоматически) | Порт локального OTLP-прокси трассировок Worker на петлевом интерфейсе. По умолчанию Worker сохраняет автоматически назначенный порт и использует его при перезапуске. (`GPUSTACK_WORKER_TRACE_PROXY_PORT`) |
+| `--worker-trace-proxy-port` значение | (автоматически) | Порт локального OTLP-прокси трассировок Worker на петлевом интерфейсе. По умолчанию Worker сохраняет автоматически назначенный порт и использует его при перезапуске. (`TOKENFLASH_WORKER_TRACE_PROXY_PORT`) |
 | `--service-port-range` значение             | `40000-40063`                          | Диапазон портов сервисов инференса в виде строки 'N1-N2'. Обе границы включаются. |
 | `--ray-port-range` значение                 | `41000-41999`                          | Диапазон портов сервисов Ray (для распределённого развёртывания vLLM) в виде строки 'N1-N2'. Обе границы включаются. |
 | `--log-dir` значение                        | (пусто)                                | Каталог хранения журналов. |
@@ -171,14 +171,14 @@ gpustack start [OPTIONS]
 | `--worker-ifname` значение                  | (пусто)                                | Имя сетевого интерфейса узла-воркера. По умолчанию определяется автоматически. |
 | `--kv-transfer-ifname` значение                      | (пусто)                                | Интерфейс передачи KV-кэша во встроенных режимах vLLM NIXL и SGLang NIXL. Примеры значений включают интерфейс Linux `ens5f0`, порт RDMA HCA `mlx5_2:1` и список устройств через запятую `ens5f0,ens6f0`. См. [Интерфейс передачи KV-кэша](../user-guide/pd-disaggregation.md#the-kv-transfer-interface). |
 | `--proxy-mode` значение                     | (пусто)                                | Режим проксирования для доступа к экземплярам моделей: `direct`, `worker` или `tunnel` (воркер сам соединяется с сервером; для воркеров за межсетевым экраном/NAT). По умолчанию — `direct` для встроенного и `worker` для отдельного воркера. |
-| `--benchmark-image-repo` значение           | `gpustack/benchmark-runner`            | Переопределить репозиторий образа контейнера бенчмарков GPUStack по умолчанию. В отличие от `--image-repo`, значение используется как есть, поэтому включайте тег.<br/>Если образ `gpustack/benchmark-runner:<tag>` находится вне пространства имён `gpustack`, например `awesome.com/amazing-group/amazing-subgroup/gpustack-ai/benchmark-runner:<tag>`, сначала укажите реестр с родительским пространством имён через `--system-default-container-registry=awesome.com/amazing-group/amazing-subgroup`, затем задайте этому флагу (либо ключу конфигурации воркера `benchmark_image_repo`, либо переменной среды `GPUSTACK_BENCHMARK_IMAGE_REPO`) значение `gpustack-ai/benchmark-runner:<tag>`. |
+| `--benchmark-image-repo` значение           | `tokenflash/benchmark-runner`            | Переопределить репозиторий образа контейнера бенчмарков TokenFlash по умолчанию. В отличие от `--image-repo`, значение используется как есть, поэтому включайте тег.<br/>Если образ `tokenflash/benchmark-runner:<tag>` находится вне пространства имён `tokenflash`, например `awesome.com/amazing-group/amazing-subgroup/tokenflash-ai/benchmark-runner:<tag>`, сначала укажите реестр с родительским пространством имён через `--system-default-container-registry=awesome.com/amazing-group/amazing-subgroup`, затем задайте этому флагу (либо ключу конфигурации воркера `benchmark_image_repo`, либо переменной среды `TOKENFLASH_BENCHMARK_IMAGE_REPO`) значение `tokenflash-ai/benchmark-runner:<tag>`. |
 | `--benchmark-dir` значение                  | `<data-dir>/benchmarks`                | Каталог хранения результатов бенчмарков. |
 | `--benchmark-max-duration-seconds` значение | (пусто)                                | Максимальная длительность бенчмарка до тайм-аута. Пустое значение отключает ограничение. |
 
 ### Доступные переменные среды { #available-environment-variables }
 
-Большинство параметров командной строки также можно задать переменными среды с префиксом `GPUSTACK_`, записанными
-в верхнем регистре (например, `--data-dir` можно задать через `GPUSTACK_DATA_DIR`).
+Большинство параметров командной строки также можно задать переменными среды с префиксом `TOKENFLASH_`, записанными
+в верхнем регистре (например, `--data-dir` можно задать через `TOKENFLASH_DATA_DIR`).
 
 Переменные среды, не соответствующие перечисленным выше параметрам командной строки, описаны
 в [документации по переменным среды](../environment-variables.md).
@@ -187,9 +187,9 @@ gpustack start [OPTIONS]
 
 !!! warning "Аутентификация отчётов шлюза об использовании"
 
-    Обновляйте сервер, модуль `gpustack-token-usage` 1.7.0 и созданную конфигурацию вместе. Пользовательский URL также должен указывать на эту версию. Указывайте учётные данные для отчётов только в `report_header_add`, не добавляйте их в `header_add` или заголовки внешней аутентификации. При смешении версий после исчерпания попыток отправки возможна потеря записей. Для отката остановите трафик инференса, закройте внешний доступ к внутренней точке приёма отчётов и восстановите все три компонента вместе. Миграция базы данных не требуется.
+    Обновляйте сервер, модуль `tokenflash-token-usage` 1.7.0 и созданную конфигурацию вместе. Пользовательский URL также должен указывать на эту версию. Указывайте учётные данные для отчётов только в `report_header_add`, не добавляйте их в `header_add` или заголовки внешней аутентификации. При смешении версий после исчерпания попыток отправки возможна потеря записей. Для отката остановите трафик инференса, закройте внешний доступ к внутренней точке приёма отчётов и восстановите все три компонента вместе. Миграция базы данных не требуется.
 
-При запуске сервера или воркера GPUStack параметры можно задать в YAML-файле конфигурации. Ниже приведён
+При запуске сервера или воркера TokenFlash параметры можно задать в YAML-файле конфигурации. Ниже приведён
 полный пример:
 
 ```yaml
@@ -199,8 +199,8 @@ debug: false
 data_dir: /path/to/data_dir
 cache_dir: /path/to/cache_dir
 benchmark_dir: /path/to/benchmark_dir
-benchmark_image_repo: gpustack/benchmark-runner
-container_namespace: gpustack
+benchmark_image_repo: tokenflash/benchmark-runner
+container_namespace: tokenflash
 token: your_token
 huggingface_token: your_huggingface_token
 insecure_tls: false
@@ -214,7 +214,7 @@ disable_metrics: false
 enable_worker: false
 bootstrap_password: your_admin_password
 jwt_token_expire_minutes: 120
-# If omitted, the log stream timeout inherits GPUSTACK_PROXY_TIMEOUT_SECONDS.
+# If omitted, the log stream timeout inherits TOKENFLASH_PROXY_TIMEOUT_SECONDS.
 # log_stream_timeout_seconds: 1800
 database_url: postgresql://username:password@host:port/dbname
 # database_url: mysql://username:password@host:port/dbname
@@ -232,12 +232,12 @@ allow_headers: [ "Authorization", "Content-Type", "X-API-Key" ]
 oidc_issuer: https://your_oidc_issuer
 oidc_client_id: your_oidc_client_id
 oidc_client_secret: your_oidc_client_secret
-oidc_redirect_uri: http://your_gpustack_server_url/auth/oidc/callback
+oidc_redirect_uri: http://your_tokenflash_server_url/auth/oidc/callback
 saml_idp_server_url: https://your_saml_idp_server_url
 saml_idp_entity_id: your_saml_idp_entity_id
 saml_idp_x509_cert: your_saml_idp_x509_cert_pem
 saml_sp_entity_id: your_saml_sp_entity_id
-saml_sp_acs_url: http://your_gpustack_server_url/auth/saml/callback
+saml_sp_acs_url: http://your_tokenflash_server_url/auth/saml/callback
 saml_sp_x509_cert: your_saml_sp_x509_cert_pem
 saml_sp_private_key: your_saml_sp_private_key_pem
 saml_security: '{"wantAssertionsSigned": true, "wantMessagesSigned": true}'
@@ -248,15 +248,15 @@ external_auth_provider_name: Okta
 external_auth_name: email
 external_auth_full_name: name
 external_auth_avatar_url: picture
-server_external_url: http://your_gpustack_server_url_for_external_access
+server_external_url: http://your_tokenflash_server_url_for_external_access
 trusted_hosts: [ "your_reverse_proxy_hostname" ]
 disable_builtin_observability: false
 builtin_prometheus_port: 19090
 builtin_grafana_port: 13000
 # Per-plugin overrides for the API gateway, keyed by the plugin's manifest name
 # -- which for several of them is not the name of the WasmPlugin resource they
-# are deployed as (`transformer` is deployed as `gpustack-header-transformer`,
-# `ai-statistics` as `gpustack-ai-statistics`). Keying by the wrong one matches
+# are deployed as (`transformer` is deployed as `tokenflash-header-transformer`,
+# `ai-statistics` as `tokenflash-ai-statistics`). Keying by the wrong one matches
 # nothing, silently.
 #
 # `url` / `sha256` / `image_pull_policy` say where Envoy pulls the module from,
@@ -264,7 +264,7 @@ builtin_grafana_port: 13000
 # the plugin's own settings and is validated against what that plugin accepts,
 # so a field it does not declare fails startup rather than being ignored.
 gateway_plugin:
-  gpustack-ext-auth:
+  tokenflash-ext-auth:
     config:
       local_auth:
         # Whether the gateway authenticates API keys itself. Turned off, every
@@ -287,14 +287,14 @@ gateway_plugin:
   # Fields are the plugin's own camelCase config keys; only whitelisted ones
   # are accepted, so a field the server does not vouch for fails startup
   # instead of being forwarded.
-  gpustack-ai-proxy:
+  tokenflash-ai-proxy:
     config:
       # Reject tool-call messages that arrive without the assistant message
       # that initiated them ("strict"), or the plugin's default ("off").
       toolCallValidation: strict
 
 # Worker Options
-server_url: http://your_gpustack_server_url
+server_url: http://your_tokenflash_server_url
 worker_name: your_worker_name
 worker_ip: 192.168.1.101
 disable_worker_metrics: false

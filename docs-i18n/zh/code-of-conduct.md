@@ -42,7 +42,7 @@ translation_status: translated
 ## 执行 { #enforcement }
 
 如遇到辱骂、骚扰或其他不可接受的行为，可向负责执行本准则的社区负责人举报：
-<contact@gpustack.ai>。
+<contact@tokenflash.ai>。
 所有投诉均会得到及时、公正的审查和调查。
 
 所有社区负责人都有义务尊重事件举报人的隐私和安全。

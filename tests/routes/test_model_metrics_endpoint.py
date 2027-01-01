@@ -6,17 +6,17 @@ from unittest.mock import AsyncMock
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import models as route
-from gpustack.routes.routes import SYSTEM_ROUTES
-from gpustack.schemas.model_metrics import (
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import models as route
+from tokenflash.routes.routes import SYSTEM_ROUTES
+from tokenflash.schemas.model_metrics import (
     ModelMetrics,
     ModelResourceMetrics,
     ModelMonitoringCapabilities,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.db import get_session
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.db import get_session
 
 
 @pytest.fixture
@@ -99,9 +99,9 @@ def monitoring_api(management_app, monkeypatch):
 def test_scoped_sglang_metrics_use_engine_queries_and_decode_ttft(
     monitoring_api, monkeypatch
 ):
-    from gpustack.monitoring import models as metrics
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import DisaggregationSpec, RoleSpec
+    from tokenflash.monitoring import models as metrics
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import DisaggregationSpec, RoleSpec
 
     api = monitoring_api
     api.model.backend = "nightly-custom"

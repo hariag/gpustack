@@ -8,7 +8,7 @@ translation_status: translated
 
 ### Hibrit Küme Desteği { #hybrid-cluster-support }
 
-GPUStack, NVIDIA, AMD, Ascend NPU'lar, Hygon DCU'lar, T-Head PPU'lar, MetaX, Moore Threads, Iluvatar, Cambricon, Intel GPU'lar ve Denglin GPU'ları kapsayan heterojen kümeleri destekler ve hem AMD64 hem de ARM64 mimarilerinde çalışır.
+TokenFlash, NVIDIA, AMD, Ascend NPU'lar, Hygon DCU'lar, T-Head PPU'lar, MetaX, Moore Threads, Iluvatar, Cambricon, Intel GPU'lar ve Denglin GPU'ları kapsayan heterojen kümeleri destekler ve hem AMD64 hem de ARM64 mimarilerinde çalışır.
 
 ### Dağıtılmış Çıkarım Desteği { #distributed-inference-support }
 
@@ -38,66 +38,66 @@ GPUStack, NVIDIA, AMD, Ascend NPU'lar, Hygon DCU'lar, T-Head PPU'lar, MetaX, Moo
 
 ### Kayıtlı işçi adını nasıl değiştirebilirim? { #how-can-i-change-the-registered-worker-name }
 
-GPUStack'i çalıştırırken `--worker-name` işaretini kullanarak bunu özel bir ad olarak ayarlayabilirsiniz:
+TokenFlash'i çalıştırırken `--worker-name` işaretini kullanarak bunu özel bir ad olarak ayarlayabilirsiniz:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-name New-Name
 ```
 
 ### Kayıtlı çalışan IP'sini nasıl değiştirebilirim? { #how-can-i-change-the-registered-worker-ip }
 
-GPUStack'i çalıştırırken `--worker-ip` işaretini kullanarak bunu özel bir IP'ye ayarlayabilirsiniz:
+TokenFlash'i çalıştırırken `--worker-ip` işaretini kullanarak bunu özel bir IP'ye ayarlayabilirsiniz:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-ip xx.xx.xx.xx
 ```
 
-### GPUStack'in verileri nerede saklanıyor? { #where-are-gpustacks-data-stored }
+### TokenFlash'in verileri nerede saklanıyor? { #where-are-tokenflashs-data-stored }
 
-GPUStack konteynerini çalıştırırken Docker birimi `--volume/-v` parametresi kullanılarak bağlanır. Varsayılan veri yolu Docker veri dizininin altındadır, özellikle de birimler alt dizinindedir ve varsayılan yol şöyledir:
+TokenFlash konteynerini çalıştırırken Docker birimi `--volume/-v` parametresi kullanılarak bağlanır. Varsayılan veri yolu Docker veri dizininin altındadır, özellikle de birimler alt dizinindedir ve varsayılan yol şöyledir:
 
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data
+/var/lib/docker/volumes/tokenflash-data/_data
 ```
 
 Aşağıdaki yöntemle kontrol edebilirsiniz:
 
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
-Özel bir yola değiştirmeniz gerekiyorsa, kapsayıcıyı çalıştırırken bağlama yapılandırmasını değiştirin. Örneğin, `/data/gpustack` ana bilgisayar dizinini bağlamak için:
+Özel bir yola değiştirmeniz gerekiyorsa, kapsayıcıyı çalıştırırken bağlama yapılandırmasını değiştirin. Örneğin, `/data/tokenflash` ana bilgisayar dizinini bağlamak için:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
     --volume /var/run/docker.sock:/var/run/docker.sock \
--    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/gpustack:/var/lib/gpustack \
+-    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/tokenflash:/var/lib/tokenflash \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ### Model dosyaları nerede saklanıyor? { #where-are-model-files-stored }
 
-GPUStack konteynerini çalıştırırken Docker birimi `--volume/-v` parametresi kullanılarak bağlanır. Varsayılan önbellek yolu Docker veri dizininin altındadır, özellikle de birimler alt dizinindedir ve varsayılan yol şöyledir:
+TokenFlash konteynerini çalıştırırken Docker birimi `--volume/-v` parametresi kullanılarak bağlanır. Varsayılan önbellek yolu Docker veri dizininin altındadır, özellikle de birimler alt dizinindedir ve varsayılan yol şöyledir:
 
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data/cache
+/var/lib/docker/volumes/tokenflash-data/_data/cache
 ```
 
 Aşağıdaki yöntemle kontrol edebilirsiniz:
 
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
 Özel bir yola değiştirmeniz gerekiyorsa, kapsayıcıyı çalıştırırken bağlama yapılandırmasını değiştirin.
@@ -105,17 +105,17 @@ docker volume inspect gpustack-data
 Örneğin, `/data/model-cache` ana bilgisayar dizinini bağlamak için:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/model-cache:/var/lib/gpustack/cache \
+    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/model-cache:/var/lib/tokenflash/cache \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
-### Aynı ana bilgisayarda birden fazla GPUStack Worker çalıştırabilir miyim? { #can-i-run-multiple-gpustack-workers-on-the-same-host }
+### Aynı ana bilgisayarda birden fazla TokenFlash Worker çalıştırabilir miyim? { #can-i-run-multiple-tokenflash-workers-on-the-same-host }
 
-Hayır. GPUStack ana bilgisayar başına yalnızca bir Worker destekler (Docker daemon veya Kubernetes düğümü başına bir adet). Aynı ana bilgisayarda birden fazla Worker çalıştırmak — `--enable-worker` ile başlatılmış bir sunucunun yanında bağımsız bir Worker çalıştırmak dahil — desteklenmez ve çakışmalara yol açar:
+Hayır. TokenFlash ana bilgisayar başına yalnızca bir Worker destekler (Docker daemon veya Kubernetes düğümü başına bir adet). Aynı ana bilgisayarda birden fazla Worker çalıştırmak — `--enable-worker` ile başlatılmış bir sunucunun yanında bağımsız bir Worker çalıştırmak dahil — desteklenmez ve çakışmalara yol açar:
 
 - **Sahipsiz iş yükü temizliği**: Her Worker ana bilgisayarda kendisine atanmamış çalışma zamanı iş yüklerini temizler; bu da başka bir Worker'ın çalışan model konteynerlerini silebilir.
 - **Kaynakların çift sayılması**: Her Worker ana bilgisayarın GPU, CPU, bellek ve disk kaynaklarını raporlar; bu da zamanlayıcının paylaşılan donanımı aşırı tahsis etmesine neden olur.
@@ -125,7 +125,7 @@ Sunucuyu ve bağımsız bir Worker'ı aynı makinede çalıştırmak için sunuc
 
 !!! note
 
-    Yalnızca test amaçlıdır: Otomatik sahipsiz iş yükü temizliğini geciktirmek için her Worker'da büyük bir `GPUSTACK_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD` değeri (örneğin `99999`) ayarlayabilir ve ayrı veri dizinleri, portlar ile `GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME` tanımlayabilirsiniz. Tanınan süreyi aşan iş yükleri yine silinir ve bu kurulum üretim ortamında desteklenmez.
+    Yalnızca test amaçlıdır: Otomatik sahipsiz iş yükü temizliğini geciktirmek için her Worker'da büyük bir `TOKENFLASH_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD` değeri (örneğin `99999`) ayarlayabilir ve ayrı veri dizinleri, portlar ile `TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME` tanımlayabilirsiniz. Tanınan süreyi aşan iş yükleri yine silinir ve bu kurulum üretim ortamında desteklenmez.
 
 ---
 
@@ -138,10 +138,10 @@ Modelleri Hugging Face'ten dağıtmak için, model örneklerinin planlandığı 
 Örneğin, `hf-mirror.com` aynasını yapılandırın:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
 +    -e HF_ENDPOINT=https://hf-mirror.com \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ---
@@ -182,7 +182,7 @@ Ayrılabilir GPU belleği %90'ın altındaysa ancak modelin daha düşük bir ay
 
 **Not**: Model çalıştırıldıktan sonra bir hatayla karşılaşırsa ve günlükler `CUDA: out of memory` gösteriyorsa, ayrılan GPU belleğinin yetersiz olduğu anlamına gelir. `--gpu-memory-utilization`'de daha fazla ayarlama yapmanız, daha fazla kaynak eklemeniz veya daha küçük bir model dağıtmanız gerekecek.
 
-Modelin bağlam boyutu aynı zamanda gerekli GPU belleğini de etkiler. Daha küçük bir bağlam ayarlamak için `--max-model-len` parametresini (SGLang için `--context-length`) ayarlayabilirsiniz. UI'daki dağıtım değerlendirmesi sırasında GPUStack, `131072`'ye kadar kaynak farkındalıklı bir varsayılan değer önerir (belleğin kısıtlı olduğu GPU'larda `8192`'ye geri döner) ve bunu arka uç parametrelerine önceden doldurur. CLI/API üzerinden dağıtılırken bu parametre belirtilmezse arka uç, modelin yerel maksimum bağlam uzunluğunu kullanır.
+Modelin bağlam boyutu aynı zamanda gerekli GPU belleğini de etkiler. Daha küçük bir bağlam ayarlamak için `--max-model-len` parametresini (SGLang için `--context-length`) ayarlayabilirsiniz. UI'daki dağıtım değerlendirmesi sırasında TokenFlash, `131072`'ye kadar kaynak farkındalıklı bir varsayılan değer önerir (belleğin kısıtlı olduğu GPU'larda `8192`'ye geri döner) ve bunu arka uç parametrelerine önceden doldurur. CLI/API üzerinden dağıtılırken bu parametre belirtilmezse arka uç, modelin yerel maksimum bağlam uzunluğunu kullanır.
 
 Gerektiğinde daha küçük bir bağlama göre ayarlayabilirsiniz, örneğin `--max-model-len=2048`. Ancak her çıkarım isteği için maksimum belirteçlerin `--max-model-len` değerini aşamayacağını unutmayın. Bu nedenle bağlamın çok küçük ayarlanması çıkarımların kesilmesine neden olabilir.
 
@@ -194,7 +194,7 @@ Gerektiğinde daha küçük bir bağlama göre ayarlayabilirsiniz, örneğin `--
 
 ### Model `Scheduled` durumunda takılı kalırsa ne yapmalıyım? { #what-should-i-do-if-the-model-is-stuck-in-scheduled-state }
 
-Modelin planlandığı GPUStack kapsayıcısını yeniden başlatmayı deneyin. Sorun devam ederse nedenini analiz etmek için [buradan](troubleshooting.md#view-gpustack-logs) çalışan günlüklerini kontrol edin.
+Modelin planlandığı TokenFlash kapsayıcısını yeniden başlatmayı deneyin. Sorun devam ederse nedenini analiz etmek için [buradan](troubleshooting.md#view-tokenflash-logs) çalışan günlüklerini kontrol edin.
 
 ### Model `Error` durumunda takılı kalırsa ne yapmalıyım? { #what-should-i-do-if-the-model-is-stuck-in-error-state }
 
@@ -207,7 +207,7 @@ Resmi vLLM görüntüsünü temel alan özel bir vLLM arka uç sürümünü kull
 Şuna benzer bir hata görebilirsiniz:
 
 ```bash
-/gpustack-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
+/tokenflash-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
 ```
 
 Bunun nedeni, kabın görüntünün varsayılan giriş noktası yerine özel bir komutla başlamasıdır.
@@ -232,16 +232,16 @@ Bu vLLM'nin bir sınırlamasıdır. `Edit Model → Advanced → Backend Paramet
 
 ---
 
-## GPUStack'i Yönetme { #managing-gpustack }
+## TokenFlash'i Yönetme { #managing-tokenflash }
 
-### GPUStack'i bir proxy arkasında nasıl kullanırım? { #how-do-i-use-gpustack-behind-a-proxy }
+### TokenFlash'i bir proxy arkasında nasıl kullanırım? { #how-do-i-use-tokenflash-behind-a-proxy }
 
-GPUStack'i çalıştırırken standart proxy ortam değişkenlerini aktarmanızı öneririz.
+TokenFlash'i çalıştırırken standart proxy ortam değişkenlerini aktarmanızı öneririz.
 
-Aşağıdaki örnekte GPUStack'in, NO_PROXY ortam değişkeninde belirtilen adreslere yapılan istekler dışında tüm istekleri hedef proxy'ye iletecek şekilde nasıl yapılandırılacağı gösterilmektedir.
+Aşağıdaki örnekte TokenFlash'in, NO_PROXY ortam değişkeninde belirtilen adreslere yapılan istekler dışında tüm istekleri hedef proxy'ye iletecek şekilde nasıl yapılandırılacağı gösterilmektedir.
 
 ```bash
-docker run -d --name gpustack \
+docker run -d --name tokenflash \
     -e HTTPS_PROXY="http://proxy-server:port" \
     -e HTTP_PROXY="http://proxy-server:port" \
     -e NO_PROXY="127.0.0.1,10.0.0.0/8,192.168.0.0/16,172.16.0.0/16,localhost,cluster.local" \

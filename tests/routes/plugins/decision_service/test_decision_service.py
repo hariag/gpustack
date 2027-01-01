@@ -5,31 +5,33 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
-from gpustack.gateway.client.extensions_higress_io_v1_api import (
+from tokenflash.gateway.client.extensions_higress_io_v1_api import (
     WasmPluginMatchRule,
     WasmPluginSpec,
 )
-from gpustack.routes.plugins.capability_policy import CapabilityPolicy
-from gpustack.routes.plugins.decision_service.config import DecisionServiceRouteConfig
-from gpustack.routes.plugins.decision_service.plugin import decision_service_plugin
-from gpustack.routes.plugins.decision_service.providers import (
+from tokenflash.routes.plugins.capability_policy import CapabilityPolicy
+from tokenflash.routes.plugins.decision_service.config import DecisionServiceRouteConfig
+from tokenflash.routes.plugins.decision_service.plugin import decision_service_plugin
+from tokenflash.routes.plugins.decision_service.providers import (
     decision_model_entries,
     decision_model_entry,
     decision_provider_entries,
 )
-from gpustack.routes.plugins.decision_service.spec_diff import decision_static_spec_diff
-from gpustack.schemas.models import (
+from tokenflash.routes.plugins.decision_service.spec_diff import (
+    decision_static_spec_diff,
+)
+from tokenflash.schemas.models import (
     Model,
     ModelInstance,
     ModelInstanceStateEnum,
 )
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.model_provider import (
     ModelProvider,
     ModelProviderTypeEnum,
     ProviderModel,
     TypesafeConfig,
 )
-from gpustack.schemas.model_routes import ModelRoute
+from tokenflash.schemas.model_routes import ModelRoute
 
 
 def _route(meta=None):
@@ -42,7 +44,7 @@ def _provider(provider_id=2, endpoint=None, api_tokens=None, model=None):
         name=f"jev-{provider_id}",
         config=TypesafeConfig.model_validate(
             {
-                "type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value,
+                "type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value,
                 **({"endpoint": endpoint} if endpoint else {}),
                 **({"model": model} if model else {}),
             }
@@ -251,7 +253,7 @@ class TestHooks:
         # providerId is a cross-resource reference from a tenant-owned
         # route; another Org's decision provider must not be selectable,
         # the same alignment the route-target path enforces.
-        from gpustack.api.exceptions import InvalidException
+        from tokenflash.api.exceptions import InvalidException
 
         provider = _provider(provider_id=9, endpoint="http://jev.internal:8010")
         provider.owner_principal_id = 42
@@ -449,7 +451,7 @@ class TestIsEffectiveOn:
         assert not await decision_service_plugin.is_effective_on(_route(), object())
 
     def test_referencing_route_ids_selects_policies_pointing_at_the_provider(self):
-        from gpustack.routes.plugins.decision_service.plugin import (
+        from tokenflash.routes.plugins.decision_service.plugin import (
             decision_referencing_route_ids,
         )
 
@@ -555,7 +557,7 @@ class TestProviderEntries:
         with pytest.raises(ValidationError):
             TypesafeConfig.model_validate(
                 {
-                    "type": "gpustack-lb-typesafe",
+                    "type": "tokenflash-lb-typesafe",
                     "endpoint": "http://jev.internal:8010",
                     "cluster": "outbound|9||custom.dns",
                 }
@@ -564,7 +566,7 @@ class TestProviderEntries:
     def test_provider_entry_carries_default_model(self):
         config = TypesafeConfig.model_validate(
             {
-                "type": "gpustack-lb-typesafe",
+                "type": "tokenflash-lb-typesafe",
                 "endpoint": "http://jev.internal:8010",
                 "model": "jev-preview",
             }
@@ -574,7 +576,7 @@ class TestProviderEntries:
         assert entry["model"] == "jev-preview"
 
     def test_non_systemone_providers_skipped(self):
-        from gpustack.schemas.model_provider import OpenAIConfig
+        from tokenflash.schemas.model_provider import OpenAIConfig
 
         other = ModelProvider(
             id=5, name="openai", config=OpenAIConfig.model_validate({"type": "openai"})
@@ -593,7 +595,7 @@ class TestStaticSpecDiff:
         return WasmPluginSpec(
             phase="AUTHN",
             priority=328,
-            url="http://plugins/gpustack-lb-decision-service/0.1.0/plugin.wasm",
+            url="http://plugins/tokenflash-lb-decision-service/0.1.0/plugin.wasm",
             defaultConfig={"enabled": False, "decisionTimeoutMs": 3000},
             matchRules=[],
         )
@@ -640,7 +642,7 @@ class TestScopedCatalogueMerge:
         return WasmPluginSpec(
             phase="AUTHN",
             priority=328,
-            url="http://plugins/gpustack-lb-decision-service/0.2.1/plugin.wasm",
+            url="http://plugins/tokenflash-lb-decision-service/0.2.1/plugin.wasm",
             sha256="abc123",
             defaultConfig={"enabled": False, "providers": list(providers)},
             matchRules=[
@@ -655,20 +657,20 @@ class TestScopedCatalogueMerge:
         # (url/sha256/phase/priority), the matchRules and every other
         # provider entry carry over — a rebuild from defaultConfig alone
         # would strip the module URL and leave Envoy nothing to fetch.
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             merge_decision_catalogue_entry,
         )
 
         current = self._spec(
             [
                 {"id": "provider-2", "type": "systemone"},
-                {"id": "gpustack-model-12", "clusters": ["old"]},
+                {"id": "tokenflash-model-12", "clusters": ["old"]},
             ]
         )
         merged, changed = merge_decision_catalogue_entry(
             current,
-            "gpustack-model-12",
-            {"id": "gpustack-model-12", "clusters": ["new"]},
+            "tokenflash-model-12",
+            {"id": "tokenflash-model-12", "clusters": ["new"]},
         )
         assert changed is True
         assert merged.url == current.url
@@ -678,17 +680,17 @@ class TestScopedCatalogueMerge:
         assert merged.matchRules == current.matchRules
         assert merged.defaultConfig["providers"] == [
             {"id": "provider-2", "type": "systemone"},
-            {"id": "gpustack-model-12", "clusters": ["new"]},
+            {"id": "tokenflash-model-12", "clusters": ["new"]},
         ]
         assert "activeProviderId" not in merged.defaultConfig
 
     def test_removal_and_absent_no_op_report_change(self):
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             merge_decision_catalogue_entry,
         )
 
         removed, changed = merge_decision_catalogue_entry(
-            self._spec([{"id": "gpustack-model-12"}]), "gpustack-model-12", None
+            self._spec([{"id": "tokenflash-model-12"}]), "tokenflash-model-12", None
         )
         assert changed is True
         assert removed.defaultConfig["providers"] == []
@@ -697,7 +699,7 @@ class TestScopedCatalogueMerge:
         # an id-only model DELETE at one entry instead of a whole-catalogue
         # rebuild over the surviving rows.
         _, unchanged = merge_decision_catalogue_entry(
-            self._spec([{"id": "provider-2"}]), "gpustack-model-12", None
+            self._spec([{"id": "provider-2"}]), "tokenflash-model-12", None
         )
         assert unchanged is False
 
@@ -705,15 +707,15 @@ class TestScopedCatalogueMerge:
         # The frequent ready-replica ticks re-render a byte-identical
         # entry; reporting it unchanged is what stops the per-tick route
         # re-notification churn.
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             merge_decision_catalogue_entry,
         )
 
-        current = self._spec([{"id": "gpustack-model-12", "clusters": ["c"]}])
+        current = self._spec([{"id": "tokenflash-model-12", "clusters": ["c"]}])
         _, changed = merge_decision_catalogue_entry(
             current,
-            "gpustack-model-12",
-            {"id": "gpustack-model-12", "clusters": ["c"]},
+            "tokenflash-model-12",
+            {"id": "tokenflash-model-12", "clusters": ["c"]},
         )
         assert changed is False
 
@@ -721,25 +723,25 @@ class TestScopedCatalogueMerge:
         # Provider entries before model entries, each by numeric id, so a
         # scoped write and the route plugin's full-render recreate base
         # agree on the list instead of fighting over its order.
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             merge_decision_catalogue_entry,
         )
 
         current = self._spec(
             [
-                {"id": "gpustack-model-12"},
+                {"id": "tokenflash-model-12"},
                 {"id": "provider-10"},
                 {"id": "provider-2"},
             ]
         )
         merged, _ = merge_decision_catalogue_entry(
-            current, "gpustack-model-9", {"id": "gpustack-model-9"}
+            current, "tokenflash-model-9", {"id": "tokenflash-model-9"}
         )
         assert [e["id"] for e in merged.defaultConfig["providers"]] == [
             "provider-2",
             "provider-10",
-            "gpustack-model-9",
-            "gpustack-model-12",
+            "tokenflash-model-9",
+            "tokenflash-model-12",
         ]
 
 
@@ -754,7 +756,9 @@ class TestScopedEntrySync:
         # the namespace the ensure call reads.
         from types import SimpleNamespace
 
-        from gpustack.routes.plugins.decision_service import providers as providers_mod
+        from tokenflash.routes.plugins.decision_service import (
+            providers as providers_mod,
+        )
 
         monkeypatch.setattr(
             providers_mod, "decision_module_available", lambda cfg: True
@@ -762,7 +766,7 @@ class TestScopedEntrySync:
         return SimpleNamespace(gateway_namespace="higress-system")
 
     def _capture_ensure(self, monkeypatch, captured, providers):
-        import gpustack.gateway.utils as gateway_utils
+        import tokenflash.gateway.utils as gateway_utils
 
         async def fake_ensure(api, name, namespace, spec_diff, extra_labels=None):
             current = WasmPluginSpec(
@@ -778,9 +782,11 @@ class TestScopedEntrySync:
 
     @pytest.mark.asyncio
     async def test_model_entry_sync_merges_its_own_id(self, monkeypatch):
-        from gpustack.routes.plugins.decision_service import providers as providers_mod
-        from gpustack.schemas.clusters import Cluster as ClusterRow
-        from gpustack.schemas.workers import Worker
+        from tokenflash.routes.plugins.decision_service import (
+            providers as providers_mod,
+        )
+        from tokenflash.schemas.clusters import Cluster as ClusterRow
+        from tokenflash.schemas.workers import Worker
 
         model = Model(id=12, name="d3-flash", categories=["decision"], cluster_id=1)
         served = ModelInstance(
@@ -819,7 +825,7 @@ class TestScopedEntrySync:
         )
         assert changed is True
         providers = captured["spec"].defaultConfig["providers"]
-        assert [e["id"] for e in providers] == ["provider-2", "gpustack-model-12"]
+        assert [e["id"] for e in providers] == ["provider-2", "tokenflash-model-12"]
         assert providers[1]["apiTokens"] == ["reg-token"]
 
     @pytest.mark.asyncio
@@ -828,9 +834,11 @@ class TestScopedEntrySync:
         # — the same destination its inference traffic is routed through —
         # not the workers' unreachable private addresses, and authenticate
         # with the cluster's registration token.
-        from gpustack.routes.plugins.decision_service import providers as providers_mod
-        from gpustack.schemas.clusters import Cluster as ClusterRow
-        from gpustack.schemas.users import Principal, PrincipalType
+        from tokenflash.routes.plugins.decision_service import (
+            providers as providers_mod,
+        )
+        from tokenflash.schemas.clusters import Cluster as ClusterRow
+        from tokenflash.schemas.users import Principal, PrincipalType
 
         model = Model(id=12, name="d3-remote", categories=["decision"], cluster_id=5)
         cluster = ClusterRow(
@@ -859,7 +867,7 @@ class TestScopedEntrySync:
 
         entry = await providers_mod.render_decision_model_entry(None, 12)
         assert entry == {
-            "id": "gpustack-model-12",
+            "id": "tokenflash-model-12",
             "type": "systemone",
             "endpoint": "http://10.9.8.7:9090",
             "model": "d3-remote",
@@ -871,7 +879,9 @@ class TestScopedEntrySync:
     async def test_gone_model_merges_to_removal(self, monkeypatch):
         # An id-only DELETE: the row is gone, so the entry merges to
         # removal — no decision-model knowledge needed up front.
-        from gpustack.routes.plugins.decision_service import providers as providers_mod
+        from tokenflash.routes.plugins.decision_service import (
+            providers as providers_mod,
+        )
 
         async def model_one(cls, session, model_id, for_update=False):
             return None
@@ -882,7 +892,7 @@ class TestScopedEntrySync:
         self._capture_ensure(
             monkeypatch,
             captured,
-            [{"id": "gpustack-model-12", "clusters": ["dead"]}, {"id": "provider-2"}],
+            [{"id": "tokenflash-model-12", "clusters": ["dead"]}, {"id": "provider-2"}],
         )
 
         changed = await providers_mod.sync_decision_model_entry(
@@ -900,9 +910,9 @@ class TestRenderAllEntries:
     rendered through the same helpers the scoped syncs use."""
 
     def _install(self, monkeypatch):
-        from gpustack.schemas.clusters import Cluster as ClusterRow
-        from gpustack.schemas.users import Principal, PrincipalType
-        from gpustack.schemas.workers import Worker
+        from tokenflash.schemas.clusters import Cluster as ClusterRow
+        from tokenflash.schemas.users import Principal, PrincipalType
+        from tokenflash.schemas.workers import Worker
 
         local = Model(id=12, name="d3-local", categories=["decision"])
         remote = Model(id=13, name="d3-remote", categories=["decision"], cluster_id=5)
@@ -960,13 +970,16 @@ class TestRenderAllEntries:
 
     @pytest.mark.asyncio
     async def test_mixed_local_and_remote_in_bounded_queries(self, monkeypatch):
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             render_all_decision_model_entries,
         )
 
         calls = self._install(monkeypatch)
         entries = await render_all_decision_model_entries(None)
-        assert [e["id"] for e in entries] == ["gpustack-model-12", "gpustack-model-13"]
+        assert [e["id"] for e in entries] == [
+            "tokenflash-model-12",
+            "tokenflash-model-13",
+        ]
         # The local deployment rides its instance registry; the remote one
         # the cluster gateway with the registration token.
         assert entries[0]["clusters"] == ["outbound|80||model-12-35.static"]
@@ -985,11 +998,11 @@ class TestRenderAllEntries:
         # The local (default) cluster's principal is not a remote gateway:
         # its token still resolves (worker-proxy auth) but no registry
         # does, so its deployments render through their instances.
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             decision_cluster_context,
         )
-        from gpustack.schemas.clusters import Cluster as ClusterRow
-        from gpustack.schemas.users import (
+        from tokenflash.schemas.clusters import Cluster as ClusterRow
+        from tokenflash.schemas.users import (
             Principal,
             PrincipalType,
             default_cluster_principal_name,
@@ -1019,7 +1032,7 @@ class TestRenderAllEntries:
 
 class TestAiproxyCatalogue:
     def test_systemone_providers_ride_the_aiproxy_catalogue_as_passthrough(self):
-        from gpustack.gateway.utils import provider_proxy_plugin_spec
+        from tokenflash.gateway.utils import provider_proxy_plugin_spec
 
         providers, match_rules = provider_proxy_plugin_spec(
             _provider(
@@ -1081,7 +1094,7 @@ def _target(provider_id=None, model_id=None, deleted_at=None):
 
 
 def _plain_provider(provider_id):
-    from gpustack.schemas.model_provider import OpenAIConfig
+    from tokenflash.schemas.model_provider import OpenAIConfig
 
     return ModelProvider(
         id=provider_id,
@@ -1106,9 +1119,9 @@ def _decision_model(declared, backend="undeclared-engine"):
 
 def _wire_route(monkeypatch, route, targets, providers=(), models=()):
     """Point every lookup the refresh performs at the given rows."""
-    from gpustack.schemas.model_provider import ModelProvider
-    from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
-    from gpustack.schemas.models import Model
+    from tokenflash.schemas.model_provider import ModelProvider
+    from tokenflash.schemas.model_routes import ModelRoute, ModelRouteTarget
+    from tokenflash.schemas.models import Model
 
     async def one_by_id(cls, session, route_id, **kw):
         assert route_id == route.id
@@ -1146,7 +1159,7 @@ class TestModelDecisionImageInput:
         ],
     )
     def test_meta_declaration_else_backend(self, model, expected):
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             model_decision_image_input,
         )
 
@@ -1222,7 +1235,7 @@ class TestRouteDecisionImageInput:
     async def test_derived_from_live_targets(
         self, monkeypatch, meta, targets, providers, models, expected
     ):
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             refresh_decision_image_input,
         )
 
@@ -1239,7 +1252,7 @@ class TestRouteDecisionImageInput:
     async def test_a_plain_provider_alongside_a_decision_one_still_declares(
         self, monkeypatch
     ):
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             refresh_decision_image_input,
         )
 
@@ -1278,8 +1291,8 @@ class TestMoveOntoDecisionContract:
     async def test_checked_against_the_live_targets(
         self, monkeypatch, targets, models, refused
     ):
-        from gpustack.api.exceptions import InvalidException
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.api.exceptions import InvalidException
+        from tokenflash.routes.plugins.decision_service.providers import (
             assert_routes_accept_decision_contract,
         )
 
@@ -1337,12 +1350,12 @@ class TestModelContractCheck:
     async def test_checked_against_the_referencing_routes(
         self, monkeypatch, declared, targets, providers, refused
     ):
-        from gpustack.api.exceptions import InvalidException
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.api.exceptions import InvalidException
+        from tokenflash.routes.plugins.decision_service.providers import (
             assert_model_routes_accept_contract,
         )
-        from gpustack.schemas.model_provider import ModelProvider
-        from gpustack.schemas.model_routes import ModelRouteTarget
+        from tokenflash.schemas.model_provider import ModelProvider
+        from tokenflash.schemas.model_routes import ModelRouteTarget
 
         model = _decision_model(declared)
         model.id = 9
@@ -1385,7 +1398,7 @@ class TestReviewHardening:
             with pytest.raises(ValidationError, match="endpoint"):
                 TypesafeConfig.model_validate(
                     {
-                        "type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value,
+                        "type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value,
                         "endpoint": bad,
                     }
                 )
@@ -1393,7 +1406,7 @@ class TestReviewHardening:
     def test_one_broken_entry_does_not_block_the_catalogue(self, monkeypatch):
         # The catalogue spans every organization: a provider whose entry
         # cannot be built is skipped with a warning, the rest still sync.
-        from gpustack.routes.plugins.decision_service import providers as mod
+        from tokenflash.routes.plugins.decision_service import providers as mod
 
         good = _provider(provider_id=2, endpoint="http://jev.internal:8010")
         bad = _provider(provider_id=1, endpoint="http://jev.other:8010")
@@ -1409,15 +1422,15 @@ class TestReviewHardening:
         assert [e["id"] for e in entries] == ["provider-2"]
 
     def test_decision_payload_detection(self):
-        from gpustack.server.controllers import _is_decision_payload
+        from tokenflash.server.controllers import _is_decision_payload
 
         assert _is_decision_payload(
-            {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value}
+            {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value}
         )
-        assert _is_decision_payload(ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE)
+        assert _is_decision_payload(ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE)
         assert _is_decision_payload(
             TypesafeConfig.model_validate(
-                {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value}
+                {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value}
             )
         )
         assert not _is_decision_payload({"type": "openai"})
@@ -1429,11 +1442,11 @@ class TestChangedFieldsShapes:
         "config_change",
         [
             # cross-instance detect_changes: flat (old, new)
-            ({"type": "openai"}, {"type": "gpustack-lb-typesafe"}),
+            ({"type": "openai"}, {"type": "tokenflash-lb-typesafe"}),
             # local find_history: nested ([old], [new])
-            ([{"type": "openai"}], [{"type": "gpustack-lb-typesafe"}]),
+            ([{"type": "openai"}], [{"type": "tokenflash-lb-typesafe"}]),
             # None side of a None<->value transition arrives as an empty seq
-            ((), [{"type": "gpustack-lb-typesafe"}]),
+            ((), [{"type": "tokenflash-lb-typesafe"}]),
         ],
         ids=["flat", "nested", "none-side"],
     )
@@ -1445,9 +1458,9 @@ class TestChangedFieldsShapes:
         import asyncio
         from contextlib import asynccontextmanager
 
-        from gpustack.server.coordinator.base import Event, EventType
-        from gpustack.server.controllers import ModelProviderController
-        import gpustack.server.controllers as controllers_mod
+        from tokenflash.server.coordinator.base import Event, EventType
+        from tokenflash.server.controllers import ModelProviderController
+        import tokenflash.server.controllers as controllers_mod
 
         controller = ModelProviderController.__new__(ModelProviderController)
         controller._decision_notify_owed = set()
@@ -1488,7 +1501,7 @@ class TestLocalDecisionModelConfig:
             }
         )
         rule = config.to_gateway_rule()
-        assert rule["activeProviderId"] == "gpustack-model-12"
+        assert rule["activeProviderId"] == "tokenflash-model-12"
 
     def test_both_targets_rejected(self):
         with pytest.raises(ValidationError):
@@ -1513,7 +1526,7 @@ class TestLocalDecisionModelConfig:
         assert config.to_gateway_rule()["activeProviderId"] == "provider-7"
 
     def test_model_referencing_route_ids_selects_policies_pointing_at_model(self):
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             decision_model_referencing_route_ids,
         )
 
@@ -1576,12 +1589,12 @@ class TestLocalDecisionModelEntries:
         entries = decision_model_entries([self._model()], [self._instance()])
         assert entries == [
             {
-                "id": "gpustack-model-12",
+                "id": "tokenflash-model-12",
                 "type": "systemone",
                 "endpoint": "http://192.168.1.20:40201",
                 "model": "d3-flash",
                 "clusters": ["outbound|80||model-12-35.static"],
-                "clusterNameHeader": "X-GPUStack-Model-Instance",
+                "clusterNameHeader": "X-TokenFlash-Model-Instance",
             }
         ]
 
@@ -1590,8 +1603,8 @@ class TestLocalDecisionModelEntries:
         # naming the header (not a per-cluster value mapping) is all the
         # entry needs — the plugin derives the value from the cluster it
         # picks per callout, so it follows the pick by construction.
-        from gpustack.schemas.config import ModelInstanceProxyModeEnum
-        from gpustack.schemas.workers import Worker
+        from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+        from tokenflash.schemas.workers import Worker
 
         worker = Worker(
             id=77,
@@ -1607,7 +1620,7 @@ class TestLocalDecisionModelEntries:
         second.worker_id = 77
 
         entry = decision_model_entry(self._model(), [first, second], {77: worker})
-        assert entry["clusterNameHeader"] == "X-GPUStack-Model-Instance"
+        assert entry["clusterNameHeader"] == "X-TokenFlash-Model-Instance"
         assert entry["clusters"] == [
             "outbound|10176||model-12-35.dns",
             "outbound|10176||model-12-41.dns",
@@ -1680,14 +1693,14 @@ class TestLocalDecisionModelEntries:
 
     def test_model_and_provider_entries_coexist(self):
         # Both halves of the catalogue in one render: providers keep their
-        # provider-{id} ids, models the gpustack-model-{id} ones, so a
+        # provider-{id} ids, models the tokenflash-model-{id} ones, so a
         # route's activeProviderId can never cross the two namespaces.
         entries = decision_provider_entries(
             [_provider(provider_id=7, endpoint="http://jev.internal:8010")]
         ) + decision_model_entries([self._model()], [self._instance()])
         assert [entry["id"] for entry in entries] == [
             "provider-7",
-            "gpustack-model-12",
+            "tokenflash-model-12",
         ]
 
     def test_worker_aware_cluster_matches_gateway_registration(self):
@@ -1696,8 +1709,8 @@ class TestLocalDecisionModelEntries:
         # worker's, so the catalogue must resolve the same worker-aware
         # registry. Worker-blind, the cluster encodes the instance's
         # address form and matches no registration in the bridge.
-        from gpustack.schemas.config import ModelInstanceProxyModeEnum
-        from gpustack.schemas.workers import Worker
+        from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+        from tokenflash.schemas.workers import Worker
 
         worker = Worker(
             id=77,
@@ -1721,8 +1734,8 @@ class TestLocalDecisionModelEntries:
         # registers nothing for the instance, so the catalogue must render
         # no cluster for it either — a worker-blind registry would point
         # the callout straight at an unreachable instance address.
-        from gpustack.schemas.config import ModelInstanceProxyModeEnum
-        from gpustack.schemas.workers import Worker
+        from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+        from tokenflash.schemas.workers import Worker
 
         worker = Worker(
             id=78,
@@ -1741,8 +1754,8 @@ class TestLocalDecisionModelEntries:
         # cluster: the worker-blind fallback would name the dead instance
         # address, and under the WORKER/TUNNEL proxy modes a registry the
         # bridge never registered. Surviving members still render.
-        from gpustack.schemas.config import ModelInstanceProxyModeEnum
-        from gpustack.schemas.workers import Worker
+        from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+        from tokenflash.schemas.workers import Worker
 
         live_worker = Worker(
             id=77,
@@ -1772,11 +1785,11 @@ class TestDecisionClusterContext:
 
     @pytest.mark.asyncio
     async def test_tokens_and_gateways_in_one_read(self, monkeypatch):
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             decision_cluster_context,
         )
-        from gpustack.schemas.clusters import Cluster
-        from gpustack.schemas.users import Principal, PrincipalType
+        from tokenflash.schemas.clusters import Cluster
+        from tokenflash.schemas.users import Principal, PrincipalType
 
         remote = Cluster(
             id=1,
@@ -1807,10 +1820,10 @@ class TestDecisionClusterContext:
 
     @pytest.mark.asyncio
     async def test_no_cluster_ids_queries_nothing(self, monkeypatch):
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             decision_cluster_context,
         )
-        from gpustack.schemas.clusters import Cluster
+        from tokenflash.schemas.clusters import Cluster
 
         async def all_by_fields(cls, session, fields=None, extra_conditions=None, **kw):
             raise AssertionError("no cluster to read")
@@ -1826,10 +1839,10 @@ class TestInstanceWorkers:
         # A soft-deleted worker is a gone worker: resolving it would render
         # a cluster against a bridge registration that no longer exists,
         # defeating the stale-instance skip in decision_model_entry.
-        from gpustack.routes.plugins.decision_service.providers import (
+        from tokenflash.routes.plugins.decision_service.providers import (
             instance_workers_by_id,
         )
-        from gpustack.schemas.workers import Worker
+        from tokenflash.schemas.workers import Worker
 
         captured = {}
 
@@ -1874,7 +1887,7 @@ class TestDecisionTargetResolvesParity:
 
     @pytest.mark.asyncio
     async def test_running_member_without_port_is_not_resolving(self, monkeypatch):
-        from gpustack.routes.plugins.decision_service.plugin import (
+        from tokenflash.routes.plugins.decision_service.plugin import (
             _decision_target_resolves,
         )
 
@@ -1892,7 +1905,7 @@ class TestDecisionTargetResolvesParity:
 
     @pytest.mark.asyncio
     async def test_renderable_member_resolves(self, monkeypatch):
-        from gpustack.routes.plugins.decision_service.plugin import (
+        from tokenflash.routes.plugins.decision_service.plugin import (
             _decision_target_resolves,
         )
 
@@ -1914,7 +1927,7 @@ class TestDecisionTargetResolvesParity:
         # move after the fact: the render gate re-checks it so a route
         # never keeps pointing its callout at a deployment another Org
         # now owns.
-        from gpustack.routes.plugins.decision_service.plugin import (
+        from tokenflash.routes.plugins.decision_service.plugin import (
             _decision_target_resolves,
         )
 
@@ -1947,7 +1960,7 @@ class TestDecisionTargetResolvesParity:
         # write-time alignment check can be invalidated by a later owner
         # move, and a provider owned by another Org carries its endpoint
         # and token on the shared CR.
-        from gpustack.routes.plugins.decision_service.plugin import (
+        from tokenflash.routes.plugins.decision_service.plugin import (
             _decision_target_resolves,
         )
 
@@ -1984,8 +1997,8 @@ class TestDecisionCatalogueAffects:
     leaves a stale catalogue entry behind."""
 
     def _affects(self, categories, change):
-        from gpustack.server.controllers import ModelController
-        from gpustack.server.coordinator.base import Event, EventType
+        from tokenflash.server.controllers import ModelController
+        from tokenflash.server.coordinator.base import Event, EventType
 
         controller = ModelController.__new__(ModelController)
         model = Model(id=12, name="d3", categories=list(categories))
@@ -2041,7 +2054,7 @@ class TestIdOnlyDeleteEntrySync:
     retry re-runs both halves."""
 
     def _controller(self):
-        from gpustack.server.controllers import ModelController
+        from tokenflash.server.controllers import ModelController
 
         controller = ModelController.__new__(ModelController)
         controller._disable_gateway = False
@@ -2053,7 +2066,7 @@ class TestIdOnlyDeleteEntrySync:
     def _install(self, monkeypatch, effects, entry=None, notify_error=None):
         from contextlib import asynccontextmanager
 
-        import gpustack.server.controllers as controllers_mod
+        import tokenflash.server.controllers as controllers_mod
 
         async def _render(session, model_id):
             effects.append(("render", model_id))
@@ -2096,7 +2109,7 @@ class TestIdOnlyDeleteEntrySync:
         monkeypatch.setattr(ModelRoute, "one_by_id", classmethod(one_by_id))
 
     def _event(self, event_type):
-        from gpustack.server.coordinator.base import Event
+        from tokenflash.server.coordinator.base import Event
 
         event = Event(type=event_type, data=None)
         event.id = 4245
@@ -2107,12 +2120,12 @@ class TestIdOnlyDeleteEntrySync:
         # The deleted model's entry was rendered before (cache holds it),
         # so the routes pinning it are re-reconciled BEFORE the entry is
         # removed from the CR.
-        from gpustack.server.coordinator.base import EventType
+        from tokenflash.server.coordinator.base import EventType
 
         effects = []
         self._install(monkeypatch, effects, entry=None)
         controller = self._controller()
-        controller._decision_entry_cache = {4245: {"id": "gpustack-model-4245"}}
+        controller._decision_entry_cache = {4245: {"id": "tokenflash-model-4245"}}
         await controller._reconcile(self._event(EventType.DELETED))
         assert effects == [
             ("render", 4245),
@@ -2122,7 +2135,7 @@ class TestIdOnlyDeleteEntrySync:
 
     @pytest.mark.asyncio
     async def test_id_only_update_skips_the_sync(self, monkeypatch):
-        from gpustack.server.coordinator.base import EventType
+        from tokenflash.server.coordinator.base import EventType
 
         effects = []
         self._install(monkeypatch, effects)
@@ -2131,7 +2144,7 @@ class TestIdOnlyDeleteEntrySync:
 
     @pytest.mark.asyncio
     async def test_disabled_gateway_skips_the_sync(self, monkeypatch):
-        from gpustack.server.coordinator.base import EventType
+        from tokenflash.server.coordinator.base import EventType
 
         effects = []
         self._install(monkeypatch, effects)
@@ -2145,10 +2158,10 @@ class TestIdOnlyDeleteEntrySync:
         # The per-tick shape: the entry re-rendered byte-identical, so the
         # routes are not re-reconciled — the churn the render cache exists
         # to stop. The CR merge still runs (its own diff decides the write).
-        from gpustack.server.coordinator.base import EventType
+        from tokenflash.server.coordinator.base import EventType
 
         effects = []
-        entry = {"id": "gpustack-model-4245", "clusters": ["c"]}
+        entry = {"id": "tokenflash-model-4245", "clusters": ["c"]}
         self._install(monkeypatch, effects, entry=entry)
         controller = self._controller()
         controller._decision_entry_cache = {4245: entry}
@@ -2165,7 +2178,7 @@ class TestIdOnlyDeleteEntrySync:
         # removal would leave referencing rules pointing at a catalogue id
         # nothing renders. Key membership, not a .get() None, is the
         # "never seen" signal.
-        from gpustack.server.coordinator.base import EventType
+        from tokenflash.server.coordinator.base import EventType
 
         effects = []
         self._install(monkeypatch, effects, entry=None)
@@ -2181,13 +2194,13 @@ class TestIdOnlyDeleteEntrySync:
         # Notify-first ordering: a failed notification leaves the CR write
         # undone, so the workqueue retry re-runs both halves instead of
         # stranding a written entry with stale rules.
-        from gpustack.server.coordinator.base import EventType
+        from tokenflash.server.coordinator.base import EventType
 
         effects = []
         self._install(
             monkeypatch,
             effects,
-            entry={"id": "gpustack-model-4245"},
+            entry={"id": "tokenflash-model-4245"},
             notify_error=RuntimeError("bus down"),
         )
         controller = self._controller()

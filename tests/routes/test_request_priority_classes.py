@@ -17,21 +17,21 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     AlreadyExistsException,
     ConflictException,
     InvalidException,
     NotFoundException,
 )
-from gpustack.routes import request_priority_classes as routes
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.principals import (
+from tokenflash.routes import request_priority_classes as routes
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.principals import (
     REQUEST_PRIORITY_MAX,
     REQUEST_PRIORITY_MIN,
     Principal,
     PrincipalType,
 )
-from gpustack.schemas.request_priority_classes import (
+from tokenflash.schemas.request_priority_classes import (
     REQUEST_PRIORITY_BUILTIN_CLASSES,
     _has_column,
     RequestPriorityClass,
@@ -109,7 +109,7 @@ async def test_a_conversion_racing_another_startup_is_retried(session, monkeypat
     error, not a uniqueness one. The retry re-inspects and the second pass finds
     the column gone, so startup carries on rather than failing on the sibling's
     committed DDL."""
-    from gpustack.schemas import request_priority_classes as module
+    from tokenflash.schemas import request_priority_classes as module
 
     calls = []
     once = module._sync_builtin_request_priority_classes_once
@@ -138,7 +138,7 @@ async def test_a_seed_racing_another_startup_is_retried(session, monkeypatch):
     loser: the loser's second pass reads the winner's rows as already seeded
     and startup carries on, rather than failing on rows it was itself about
     to add."""
-    from gpustack.schemas import request_priority_classes as module
+    from tokenflash.schemas import request_priority_classes as module
 
     calls = []
     once = module._sync_builtin_request_priority_classes_once

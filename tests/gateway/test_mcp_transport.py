@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from gpustack.gateway import mcp_transport as mcp
+from tokenflash.gateway import mcp_transport as mcp
 
 SLUG = "microsoft-learn"
 TARGET = mcp.SEARCH_TARGETS[SLUG]

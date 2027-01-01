@@ -17,10 +17,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
-from gpustack.schemas.workers import Worker
-from gpustack.server import controllers
-from gpustack.server.controllers import _router_dial
+from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+from tokenflash.schemas.workers import Worker
+from tokenflash.server import controllers
+from tokenflash.server.controllers import _router_dial
 
 
 def _instance(worker_id=1, worker_ip="10.0.0.37", port=40008):

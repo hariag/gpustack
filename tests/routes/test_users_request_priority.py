@@ -9,10 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.routes import users
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.users import UserSelfUpdate, UserUpdate
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.routes import users
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.users import UserSelfUpdate, UserUpdate
 
 NORMAL, HIGH, URGENT = 3, 2, 9
 _CLASSES = {NORMAL: "normal", HIGH: "high", URGENT: "urgent"}

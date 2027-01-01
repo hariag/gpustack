@@ -10,12 +10,12 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import httpx
 
-from gpustack.api.exceptions import NotFoundException
-from gpustack.schemas.model_files import ModelFile, ModelFileStateEnum
-from gpustack.schemas.models import SourceEnum
-from gpustack.worker import model_file_manager
-from gpustack.utils.hub import FileEntry
-from gpustack.worker import downloaders
+from tokenflash.api.exceptions import NotFoundException
+from tokenflash.schemas.model_files import ModelFile, ModelFileStateEnum
+from tokenflash.schemas.models import SourceEnum
+from tokenflash.worker import model_file_manager
+from tokenflash.utils.hub import FileEntry
+from tokenflash.worker import downloaders
 
 
 def test_model_file_info_keeps_hub_file_sizes(monkeypatch):

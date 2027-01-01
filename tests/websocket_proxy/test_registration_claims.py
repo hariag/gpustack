@@ -21,15 +21,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.utils.network import host_cidr
-from gpustack.websocket_proxy import message_server
-from gpustack.websocket_proxy.message import (
+from tokenflash.utils.network import host_cidr
+from tokenflash.websocket_proxy import message_server
+from tokenflash.websocket_proxy.message import (
     ClientUpdateInfo,
     ClientUpdateMessage,
     RegisteredClientInfo,
     parse_message,
 )
-from gpustack.websocket_proxy.message_server import (
+from tokenflash.websocket_proxy.message_server import (
     MessageServerHandler,
     websocket_endpoint,
 )
@@ -881,9 +881,9 @@ class TestWorkerAddressChange:
 
     @pytest.fixture
     def worker_rows(self, monkeypatch):
-        from gpustack.api import auth
-        from gpustack.schemas.workers import Worker
-        from gpustack.server.services import UserService
+        from tokenflash.api import auth
+        from tokenflash.schemas.workers import Worker
+        from tokenflash.server.services import UserService
 
         client_id = uuid.uuid4()
         principal_id = 4242
@@ -927,7 +927,7 @@ class TestWorkerAddressChange:
         )
 
     async def _connect(self, handler, rows, ip):
-        from gpustack.api.auth import BearerTokenAuthenticator
+        from tokenflash.api.auth import BearerTokenAuthenticator
 
         return await _register_through_endpoint(
             handler,
@@ -943,8 +943,8 @@ class TestWorkerAddressChange:
     async def test_reconnect_claims_the_stored_address_before_cache_expiry(
         self, worker_rows
     ):
-        from gpustack.server.cache import delete_cache_by_key
-        from gpustack.server.services import UserService, WorkerService
+        from tokenflash.server.cache import delete_cache_by_key
+        from tokenflash.server.services import UserService, WorkerService
 
         handler = _handler()
         handler._server_info_getter = lambda websocket: None

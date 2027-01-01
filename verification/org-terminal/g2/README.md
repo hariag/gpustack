@@ -14,12 +14,12 @@ enrolled by this native review, and no gateway policy is claimed.
 
 Use an isolated CPU-only application container, no ingress/production DB or
 credentials. Start a fresh PostgreSQL 17.12 database on isolated loopback, and
-install GPUStack including the review code at `/state/install`; provide a fresh
+install TokenFlash including the review code at `/state/install`; provide a fresh
 `/state` with its contents accessible only to the disposable app user. Use
-short-lived generated `GPUSTACK_BOOTSTRAP_PASSWORD` and `G2_USERS_PASSWORD`.
+short-lived generated `TOKENFLASH_BOOTSTRAP_PASSWORD` and `G2_USERS_PASSWORD`.
 Use the same isolated database/installation for both phases.
 
-1. Start `python launch.py start` using the ordinary GPUStack CLI flags:
+1. Start `python launch.py start` using the ordinary TokenFlash CLI flags:
    loopback port 55659, gateway disabled, worker/telemetry disabled and fresh
    data dir. `launch.py` is only a test harness and alters no credential or
    tenant resolution. It uses the ordinary app factory.

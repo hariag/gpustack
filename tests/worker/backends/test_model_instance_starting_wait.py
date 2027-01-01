@@ -3,10 +3,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gpustack.schemas.models import ModelInstance, ModelInstanceStateEnum, SourceEnum
-from gpustack.server.bus import Event, EventType
-from gpustack.worker.backends.base import ModelInstanceStateError
-from gpustack.worker.backends.vllm import VLLMServer
+from tokenflash.schemas.models import ModelInstance, ModelInstanceStateEnum, SourceEnum
+from tokenflash.server.bus import Event, EventType
+from tokenflash.worker.backends.base import ModelInstanceStateError
+from tokenflash.worker.backends.vllm import VLLMServer
 from tests.utils.model import new_model_instance
 
 
@@ -121,7 +121,7 @@ def test_router_backend_status_uses_the_launch_generation():
 
 
 def test_standalone_catalog_router_allows_starting_without_resolved_path(monkeypatch):
-    from gpustack.utils import pd_router_launch
+    from tokenflash.utils import pd_router_launch
 
     server = _router_server()
     server._model_spec = object()
@@ -142,7 +142,7 @@ def test_standalone_catalog_router_allows_starting_without_resolved_path(monkeyp
 
 
 def test_tokenizer_router_still_rejects_starting_without_resolved_path(monkeypatch):
-    from gpustack.utils import pd_router_launch
+    from tokenflash.utils import pd_router_launch
 
     server = _router_server()
     server._model_spec = object()

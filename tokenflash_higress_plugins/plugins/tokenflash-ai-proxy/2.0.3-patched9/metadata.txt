@@ -1,0 +1,3 @@
+Plugin Name: tokenflash-ai-proxy
+Size: 9605421 bytes
+SHA256: 785ee1d9c5988ab17e2add13189b0b48ce6b54998524f76fdd8480df525ec27b

@@ -54,7 +54,7 @@ def source_tree(tmp_path):
     shutil.copy2(REPOSITORY_ROOT / "hack/mkdocs_i18n.py", root / "hack/mkdocs_i18n.py")
     configs = {
         "mkdocs.yml": {
-            "site_name": "GPUStack",
+            "site_name": "TokenFlash",
             "site_url": "https://docs.example.test/latest/",
             "theme": {
                 "language": "en",
@@ -270,7 +270,7 @@ def test_source_action_follows_the_displayed_translation(
         url="user-guide/guide/",
         meta=metadata,
         edit_url=(
-            "https://github.com/example/gpustack/edit/main/docs/user-guide/guide.md"
+            "https://github.com/example/tokenflash/edit/main/docs/user-guide/guide.md"
             if has_edit_url
             else None
         ),
@@ -288,7 +288,7 @@ def test_source_action_follows_the_displayed_translation(
     assert i18n.on_page_context(context, page=page, config=config, nav=None) is context
 
     expected = (
-        "https://github.com/example/gpustack/edit/main/"
+        "https://github.com/example/tokenflash/edit/main/"
         f"{expected_directory}/user-guide/guide.md"
         if expected_directory
         else None
@@ -385,7 +385,7 @@ def test_material_edit_and_view_actions_point_to_the_displayed_source(
             "features": ["content.action.edit", "content.action.view"],
         }
     )
-    repository = "https://github.com/example/gpustack"
+    repository = "https://github.com/example/tokenflash"
     config.update(
         {"repo_url": repository, "edit_uri": "edit/main/docs/", "plugins": []}
     )

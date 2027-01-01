@@ -3,11 +3,11 @@
 import ast
 from pathlib import Path
 
-import gpustack.routes
+import tokenflash.routes
 
 
 def test_raw_resource_streaming_is_limited_to_platform_admin_routes():
-    routes_dir = Path(gpustack.routes.__file__).parent
+    routes_dir = Path(tokenflash.routes.__file__).parent
     # These two routers are mounted exclusively behind get_admin_user.
     platform_routes = {"users.py", "organizations.py"}
     violations = []
@@ -25,7 +25,7 @@ def test_raw_resource_streaming_is_limited_to_platform_admin_routes():
 
 
 def test_tenant_streaming_calls_explicitly_pass_context():
-    routes_dir = Path(gpustack.routes.__file__).parent
+    routes_dir = Path(tokenflash.routes.__file__).parent
     violations = []
     for path in routes_dir.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):

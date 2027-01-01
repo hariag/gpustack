@@ -3,8 +3,8 @@ from importlib.resources import files
 import pytest
 import yaml
 
-from gpustack.schemas.models import BackendEnum, PDModeEnum
-from gpustack.schemas.pd_modes import (
+from tokenflash.schemas.models import BackendEnum, PDModeEnum
+from tokenflash.schemas.pd_modes import (
     PDInjectTargetEnum,
     PDKVLeaseTargetEnum,
     PDMembershipAPI,
@@ -17,7 +17,7 @@ from gpustack.schemas.pd_modes import (
     PDRouterProtocolEnum,
     PDTensorParallelPairingEnum,
 )
-from gpustack.server.pd.mode_catalog import (
+from tokenflash.server.pd.mode_catalog import (
     PDModeCatalogError,
     get_composed_cache,
     get_kv_lease,
@@ -86,7 +86,7 @@ def _ascend_vllm_router_recipe(recipes):
 
 
 def _published_catalog_document():
-    asset = files("gpustack.assets").joinpath("pd-modes.yaml")
+    asset = files("tokenflash.assets").joinpath("pd-modes.yaml")
     return yaml.safe_load(asset.read_text(encoding="utf-8"))
 
 
@@ -245,7 +245,7 @@ def test_missing_and_extra_names_both_fail_the_load():
 def test_nothing_restates_which_engines_a_recipe_targets():
     """Request validation reads the recipe itself. A second list would have to
     be asserted equal at start-up, which is what this catalog used to do."""
-    import gpustack.schemas.models as models_schema
+    import tokenflash.schemas.models as models_schema
 
     assert not hasattr(models_schema, "PD_MODE_BACKENDS")
     # `custom` injects nothing, so it constrains nothing.
@@ -464,9 +464,9 @@ def test_files_is_a_declarable_injection_target():
         roles={
             "prefill": {
                 "ports": [{"name": "kv_port", "inject_to": "files"}],
-                "env": {"MOONCAKE_CONFIG_PATH": "/tmp/gpustack-pd-mooncake.json"},
+                "env": {"MOONCAKE_CONFIG_PATH": "/tmp/tokenflash-pd-mooncake.json"},
                 "files": {
-                    "/tmp/gpustack-pd-mooncake.json": '{"port": {{ports.kv_port}}}'
+                    "/tmp/tokenflash-pd-mooncake.json": '{"port": {{ports.kv_port}}}'
                 },
             }
         },
@@ -475,7 +475,7 @@ def test_files_is_a_declarable_injection_target():
     assert port.inject_to == PDInjectTargetEnum.FILES
     assert (
         "{{ports.kv_port}}"
-        in mode.role("prefill").files["/tmp/gpustack-pd-mooncake.json"]
+        in mode.role("prefill").files["/tmp/tokenflash-pd-mooncake.json"]
     )
 
 
@@ -741,7 +741,7 @@ def test_kv_lease_windows_are_per_connector():
     assert nixl.param == "kv_lease_duration"
     assert nixl.inject_to == PDKVLeaseTargetEnum.CONNECTOR_EXTRA_CONFIG
     assert nixl.engine_default == 30
-    assert nixl.gpustack_default == 60
+    assert nixl.tokenflash_default == 60
     assert nixl.expired_metric == "vllm:nixl_num_kv_expired_reqs"
     assert nixl.settable is True
 
@@ -750,7 +750,7 @@ def test_kv_lease_windows_are_per_connector():
     assert mooncake.param == "VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT"
     assert mooncake.inject_to == PDKVLeaseTargetEnum.ENV
     assert mooncake.engine_default == 480
-    assert mooncake.gpustack_default == 60
+    assert mooncake.tokenflash_default == 60
     assert mooncake.expired_metric == "vllm:mooncake_num_kv_expired_reqs"
 
     # Ascend has the same timeout but no connector Prometheus expiry counter.
@@ -758,7 +758,7 @@ def test_kv_lease_windows_are_per_connector():
     assert ascend_mooncake.param == "VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT"
     assert ascend_mooncake.inject_to == PDKVLeaseTargetEnum.ENV
     assert ascend_mooncake.engine_default == 480
-    assert ascend_mooncake.gpustack_default == 60
+    assert ascend_mooncake.tokenflash_default == 60
     assert ascend_mooncake.expired_metric is None
 
     # MoRIIO: the window that reclaims prefill's blocks is `defer_timeout`
@@ -772,7 +772,7 @@ def test_kv_lease_windows_are_per_connector():
     assert moriio.settable is True
     # No shipped mode uses MoRIIO, so nothing is injected and no platform
     # default is claimed.
-    assert moriio.gpustack_default is None
+    assert moriio.tokenflash_default is None
     assert all(mode.kv_lease is not moriio for mode in load_pd_modes())
 
     # Both SGLang backends share one window, because the timeout lives in
@@ -788,7 +788,7 @@ def test_kv_lease_windows_are_per_connector():
         # Deliberately unset: this is not a lease but "how long prefill
         # waits for decode's KV indices", so compressing it to the vLLM
         # connectors' 60s would fail healthy requests whose decode queued.
-        assert lease.gpustack_default is None, name
+        assert lease.tokenflash_default is None, name
         assert lease.expired_metric is None, name
 
 
@@ -891,7 +891,7 @@ def test_the_metric_names_are_gone_from_this_catalog():
     """The regression this pins, and it is about a *removal*.
 
     The names moved to `metrics_config.yaml`, where the aggregator normalizes
-    every engine's spelling and units onto one set of `gpustack:pd_*` series.
+    every engine's spelling and units onto one set of `tokenflash:pd_*` series.
     A second copy here would be two files to edit for one rename -- and worse,
     nothing reads this one any more, so it would look authoritative and change
     nothing. Adding a metric name back is the mistake this catches.
@@ -958,7 +958,7 @@ def test_the_denominator_names_left_this_catalog():
     """The router's request-counter names are not declared here.
 
     They live in `metrics_config.yaml`, where the worker's aggregator
-    normalizes every router's spelling onto `gpustack:pd_router_*`. A copy in
+    normalizes every router's spelling onto `tokenflash:pd_router_*`. A copy in
     this catalog would be read by nothing: a declaration that looks
     authoritative and changes nothing.
 
@@ -1177,7 +1177,7 @@ def test_every_shipped_router_classifies_its_invocation():
     one does not replace the injected peer: it adds one the router forwards to
     and cannot reach.
     """
-    from gpustack.schemas.pd_modes import PDRouterProtocolEnum
+    from tokenflash.schemas.pd_modes import PDRouterProtocolEnum
 
     for mode in load_pd_modes():
         router = mode.router
@@ -1209,7 +1209,7 @@ def test_the_composed_command_is_the_three_parts_in_order():
     appended after all of these, and appending only overrides a tunable
     default because repeated flags are last-wins.
     """
-    from gpustack.schemas.pd_modes import PDRouterProtocolEnum
+    from tokenflash.schemas.pd_modes import PDRouterProtocolEnum
 
     for mode in load_pd_modes():
         router = mode.router

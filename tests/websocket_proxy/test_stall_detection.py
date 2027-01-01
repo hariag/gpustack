@@ -16,8 +16,8 @@ from typing import List, Optional, Tuple, Union
 
 import pytest
 
-from gpustack.websocket_proxy.connection import IOConnection
-from gpustack.websocket_proxy.proxy_server import (
+from tokenflash.websocket_proxy.connection import IOConnection
+from tokenflash.websocket_proxy.proxy_server import (
     StallPolicy,
     _parse_response_head,
     wait_for_complete_response,

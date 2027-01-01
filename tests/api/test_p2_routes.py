@@ -11,21 +11,21 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy.dialects import mysql
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     AlreadyExistsException,
     ConflictException,
     ForbiddenException,
     InvalidException,
     NotFoundException,
 )
-from gpustack.routes import (
+from tokenflash.routes import (
     cluster_access as cluster_access_route,
     dashboard as dashboard_route,
     organization_members,
     organizations as organizations_route,
     user_groups as user_groups_route,
 )
-from gpustack.schemas.principals import (
+from tokenflash.schemas.principals import (
     OrgRole,
     Principal,
     PrincipalMembership,
@@ -46,6 +46,7 @@ def _ctx(
     ctx.user.id = user_id
     ctx.user.principal_id = user_principal_id
     ctx.is_platform_admin = is_admin
+    ctx.scoped_cluster_id = None
     ctx.current_principal_id = current_principal_id
     ctx.org_role = org_role
     return ctx

@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     ConflictException,
     ForbiddenException,
@@ -16,10 +16,10 @@ from gpustack.api.exceptions import (
     NotFoundException,
     register_handlers,
 )
-from gpustack.routes import model_revisions as routes
-from gpustack.routes import models as model_routes
-from gpustack.schemas.model_revisions import ModelRevision, ModelRollbackRequest
-from gpustack.schemas.models import (
+from tokenflash.routes import model_revisions as routes
+from tokenflash.routes import models as model_routes
+from tokenflash.schemas.model_revisions import ModelRevision, ModelRollbackRequest
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     Model,
     ModelCreate,
@@ -29,9 +29,9 @@ from gpustack.schemas.models import (
     PDRevisionStatus,
     RoleSpec,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.model_revisions import deployment_spec
-from gpustack.server.deps import get_session, get_tenant_context
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.model_revisions import deployment_spec
+from tokenflash.server.deps import get_session, get_tenant_context
 
 
 @pytest.fixture
@@ -370,7 +370,7 @@ async def test_revision_lookup_locks_only_when_requested(for_update):
 
 
 def test_history_is_mounted_only_in_user_management_routes():
-    from gpustack.routes.routes import model_routers, tenant_routers
+    from tokenflash.routes.routes import model_routers, tenant_routers
 
     assert all(item["router"] is not routes.router for item in model_routers)
     assert any(item["router"] is routes.router for item in tenant_routers)
@@ -609,7 +609,7 @@ async def test_bound_pd_cannot_change_clusters_without_new_preview(
 
 @pytest.mark.asyncio
 async def test_rollback_audits_the_actual_commit(setup, save_boundary, caplog):
-    caplog.set_level(logging.INFO, logger="gpustack.api.management_audit")
+    caplog.set_level(logging.INFO, logger="tokenflash.api.management_audit")
 
     async def commit():
         assert not caplog.records
@@ -623,7 +623,7 @@ async def test_rollback_audits_the_actual_commit(setup, save_boundary, caplog):
     events = [
         json.loads(record.getMessage())
         for record in caplog.records
-        if record.name == "gpustack.api.management_audit"
+        if record.name == "tokenflash.api.management_audit"
     ]
     assert len(events) == 1
     event = events[0]
@@ -670,7 +670,7 @@ async def test_failed_update_rolls_back_without_logging_payload(
 
 @pytest.mark.asyncio
 async def test_create_failure_logs_stack_without_payload(setup, monkeypatch, caplog):
-    caplog.set_level(logging.INFO, logger="gpustack.api.management_audit")
+    caplog.set_level(logging.INFO, logger="tokenflash.api.management_audit")
     monkeypatch.setattr(
         model_routes, "_resolve_target_org", AsyncMock(return_value=(5, None))
     )
@@ -695,7 +695,7 @@ async def test_create_failure_logs_stack_without_payload(setup, monkeypatch, cap
         next(
             record.getMessage()
             for record in caplog.records
-            if record.name == "gpustack.api.management_audit"
+            if record.name == "tokenflash.api.management_audit"
         )
     )
     assert event["action"] == "model.create"
@@ -710,7 +710,7 @@ async def test_rollback_passes_the_stored_plan_to_transactional_write(
     setup.target.spec = deepcopy(setup.latest.spec)
     setup.target.spec["disaggregation"] = {"mode": "vllm-nixl"}
     setup.target.plan = {"schema_version": 1, "recipe_revision": 1}
-    from gpustack.schemas.models import PDRevisionState
+    from tokenflash.schemas.models import PDRevisionState
 
     setup.latest.plan = {"schema_version": 1, "recipe_revision": 2}
     setup.model.disaggregation = DisaggregationSpec(mode="vllm-nixl")
@@ -728,7 +728,7 @@ async def test_rollback_passes_the_stored_plan_to_transactional_write(
 async def test_worker_runtime_write_does_not_create_history(
     setup, save_boundary, monkeypatch
 ):
-    from gpustack.schemas.models import ModelInstance
+    from tokenflash.schemas.models import ModelInstance
 
     setup.ctx.user.kind = PrincipalType.SYSTEM
     setup.ctx.user.worker = SimpleNamespace(id=5, cluster_id=setup.model.cluster_id)
@@ -772,7 +772,7 @@ async def test_non_pd_worker_metadata_requires_active_instance_membership(
     setup, save_boundary, monkeypatch, worker_id, deleted, allowed
 ):
     from datetime import datetime, timezone
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstance,
         ModelInstanceSubordinateWorker,
@@ -871,7 +871,7 @@ async def test_import_update_records_before_route_side_effects(
 async def test_worker_report_on_bound_plan_only_updates_metadata(
     setup, monkeypatch, member_revision
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DECISION_IMAGE_INPUT_META_KEY,
         ModelInstance,
         PDRevisionState,
@@ -934,7 +934,7 @@ async def test_worker_report_on_bound_plan_only_updates_metadata(
 @pytest.mark.asyncio
 async def test_pd_worker_metadata_rejects_deleted_worker(setup, monkeypatch):
     from datetime import datetime, timezone
-    from gpustack.schemas.models import ModelInstance, PDRevisionState
+    from tokenflash.schemas.models import ModelInstance, PDRevisionState
 
     setup.model.pd_revision_state = PDRevisionState(
         running_revision_id=2, execution_id="qa"
@@ -968,7 +968,7 @@ async def test_worker_metadata_merges_serialize_on_sqlite_without_lost_update(
     setup, monkeypatch
 ):
     import asyncio
-    from gpustack.schemas.models import ModelInstance, PDRevisionState
+    from tokenflash.schemas.models import ModelInstance, PDRevisionState
 
     setup.model.pd_revision_state = PDRevisionState(
         running_revision_id=2, target_revision_id=None, execution_id="qa"
@@ -1028,8 +1028,8 @@ async def test_worker_metadata_merges_serialize_on_sqlite_without_lost_update(
 async def test_update_model_rolls_back_pre_lock_probe_snapshot_before_locking(
     setup, monkeypatch
 ):
-    from gpustack.schemas.models import PDPlanCommit
-    from gpustack.server.pd.mode_resolver import PDModelProbe
+    from tokenflash.schemas.models import PDPlanCommit
+    from tokenflash.server.pd.mode_resolver import PDModelProbe
 
     events = []
     pre_probe = PDModelProbe(
@@ -1161,7 +1161,7 @@ async def test_an_edit_to_the_engine_command_restarts_with_the_mode_on(
 async def test_an_edit_to_a_roles_engine_command_restarts_with_the_mode_on(
     setup, save_boundary, monkeypatch, mode, edit, restarts
 ):
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     setup.model.replicas = 1
     setup.model.request_priority_mode = mode
@@ -1191,7 +1191,7 @@ async def test_an_edit_to_a_roles_engine_command_restarts_with_the_mode_on(
     [
         # A role that never wrote parameters inherits the deployment's own,
         # the FCFS policy included. An empty list does not inherit: it
-        # clears, the engine loses fcfs, GPUStack's injection takes over,
+        # clears, the engine loses fcfs, TokenFlash's injection takes over,
         # and the gateway follows -- the command changed, so restart.
         ([], True),
         # Naming the absence as it stands keeps the inheritance.
@@ -1204,7 +1204,7 @@ async def test_a_role_clearing_its_inherited_parameters_restarts(
     """The two spellings of nothing on a role differ where the deployment
     says something: unset inherits the deployment's parameters and an empty
     list opts out of them, which is an edit to the engine's command."""
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     setup.model.replicas = 1
     setup.model.request_priority_mode = RequestPriorityModeEnum.AUTO

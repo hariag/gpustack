@@ -2,8 +2,8 @@
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.schemas.models import DisaggregationSpec, PDModeEnum
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.schemas.models import DisaggregationSpec, PDModeEnum
 
 
 @pytest.mark.parametrize(
@@ -15,7 +15,7 @@ from gpustack.schemas.models import DisaggregationSpec, PDModeEnum
     ],
 )
 def test_unsupported_pd_cache_combination_is_refused(mode, provider, role):
-    from gpustack.validation.pd.roles import validate_pd_cache_provider
+    from tokenflash.validation.pd.roles import validate_pd_cache_provider
 
     with pytest.raises(BadRequestException) as error:
         validate_pd_cache_provider(DisaggregationSpec(mode=mode), provider, role=role)

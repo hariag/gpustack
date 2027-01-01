@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from gpustack.gateway.ai_proxy_types import AIProxyDefaultConfig
-from gpustack.schemas.model_provider import (
+from tokenflash.gateway.ai_proxy_types import AIProxyDefaultConfig
+from tokenflash.schemas.model_provider import (
     ANTHROPIC_API_VERSION,
     ClaudeConfig,
     ModelProvider,
@@ -540,7 +540,7 @@ class TestClaudeVersion:
     def test_the_route_layer_uses_the_same_constant(self):
         # The route layer must hold the same object, not its own copy of the
         # string: two definitions is what lets the two paths drift apart.
-        from gpustack.routes import model_provider as route_module
+        from tokenflash.routes import model_provider as route_module
 
         assert route_module.ANTHROPIC_API_VERSION is ANTHROPIC_API_VERSION
 

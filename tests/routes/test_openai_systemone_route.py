@@ -3,7 +3,7 @@ registers ``POST /v1/systemone`` on the main router (model-name resolution
 applies, body ``model`` is the route name) while the frozen legacy
 ``/v1-openai`` router stays untouched."""
 
-from gpustack.routes.openai import get_api_router, get_legacy_api_router
+from tokenflash.routes.openai import get_api_router, get_legacy_api_router
 
 
 def _paths(router):

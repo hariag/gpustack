@@ -6,15 +6,15 @@ import pytest
 import yaml
 from prometheus_client import CollectorRegistry, generate_latest
 
-from gpustack.utils.metrics import (
+from tokenflash.utils.metrics import (
     get_builtin_metrics_config,
     get_builtin_metrics_config_file_path,
 )
-from gpustack.worker.runtime_metrics_aggregator import (
+from tokenflash.worker.runtime_metrics_aggregator import (
     RuntimeMetricsAggregator,
     _parse_mapping_entry,
 )
-from gpustack.worker.runtime_metrics_client import parse_metrics_text
+from tokenflash.worker.runtime_metrics_client import parse_metrics_text
 
 FIXTURES = Path(__file__).resolve().parents[1] / 'fixtures' / 'runtime_metrics'
 BASE_LABELS = {
@@ -115,8 +115,12 @@ def test_builtin_runtime_mapping_targets_are_declared_metric_families():
                 resolved = _parse_mapping_entry(entry)
                 assert resolved is not None, (runtime, version, source, entry)
                 target, _ = resolved
-                assert target in config['gpustack_metrics'], (runtime, version, source)
-                assert config['gpustack_metrics'][target]['type'].lower() in {
+                assert target in config['tokenflash_metrics'], (
+                    runtime,
+                    version,
+                    source,
+                )
+                assert config['tokenflash_metrics'][target]['type'].lower() in {
                     'counter',
                     'gauge',
                     'histogram',
@@ -198,24 +202,24 @@ def test_vllm_iteration_tokens_and_request_preemptions_keep_histogram_semantics(
 ):
     unified, _ = audited_normalized_metrics['vllm_v0_33_0rc3']
 
-    for name in ('gpustack:iteration_tokens', 'gpustack:request_num_preemptions'):
+    for name in ('tokenflash:iteration_tokens', 'tokenflash:request_num_preemptions'):
         assert unified[name].type == 'histogram'
         assert [
             sample.value
             for sample in unified[name].samples
             if sample.name.endswith('_count')
         ] == [4]
-    cumulative = unified['gpustack:request_preemptions']
+    cumulative = unified['tokenflash:request_preemptions']
     assert cumulative.type == 'counter'
-    assert cumulative.samples[0].name == 'gpustack:request_preemptions_total'
+    assert cumulative.samples[0].name == 'tokenflash:request_preemptions_total'
 
 
 def test_vllm_cached_total_and_by_source_are_not_folded_together(
     audited_normalized_metrics,
 ):
     unified, _ = audited_normalized_metrics['vllm_v0_33_0rc3']
-    aggregate = unified['gpustack:prompt_tokens_cached']
-    breakdown = unified['gpustack:prompt_tokens_cached_by_source']
+    aggregate = unified['tokenflash:prompt_tokens_cached']
+    breakdown = unified['tokenflash:prompt_tokens_cached_by_source']
 
     assert aggregate.type == breakdown.type == 'counter'
     assert len(aggregate.samples) == len(breakdown.samples) == 1
@@ -227,8 +231,8 @@ def test_vllm_offload_bytes_and_cpu_allocation_chunks_are_separate_histograms(
     audited_normalized_metrics,
 ):
     unified, _ = audited_normalized_metrics['vllm_v0_33_0rc3']
-    byte_sizes = unified['gpustack:kv_offload_load_bytes_per_operation']
-    chunk_sizes = unified['gpustack:kv_offload_cpu_allocation_chunks']
+    byte_sizes = unified['tokenflash:kv_offload_load_bytes_per_operation']
+    chunk_sizes = unified['tokenflash:kv_offload_cpu_allocation_chunks']
 
     assert byte_sizes.type == chunk_sizes.type == 'histogram'
     assert [
@@ -243,8 +247,8 @@ def test_sglang_window_cache_and_swa_projection_keep_distinct_families(
     audited_normalized_metrics,
 ):
     unified, _ = audited_normalized_metrics['sglang_main_1be97a0']
-    window = unified['gpustack:window_kv_cache_usage_ratio']
-    projection = unified['gpustack:swa_kv_cache_usage_ratio']
+    window = unified['tokenflash:window_kv_cache_usage_ratio']
+    projection = unified['tokenflash:swa_kv_cache_usage_ratio']
 
     assert window.type == projection.type == 'gauge'
     assert len(window.samples) == len(projection.samples) == 1
@@ -270,8 +274,8 @@ def test_sglang_request_tpot_and_itl_remain_distinct_histograms(
         'Failed to parse OpenMetrics' in record.message for record in caplog.records
     )
 
-    tpot_name = 'gpustack:time_per_output_token_seconds'
-    itl_name = 'gpustack:inter_token_latency_seconds'
+    tpot_name = 'tokenflash:time_per_output_token_seconds'
+    itl_name = 'tokenflash:inter_token_latency_seconds'
     assert tpot_name in unified
     assert itl_name in unified
     assert unified[tpot_name].type == 'histogram'
@@ -320,7 +324,7 @@ def test_sglang_cached_token_sources_and_native_model_identity_survive_normaliza
 
     for family in (
         raw['sglang:cached_tokens'],
-        unified['gpustack:prompt_tokens_cached'],
+        unified['tokenflash:prompt_tokens_cached'],
     ):
         assert family.type == 'counter'
         assert len(family.samples) == 3
@@ -354,10 +358,10 @@ def test_sglang_prompt_and_generation_counters_keep_streaming_dimensions():
     unified, raw = _normalize(text, 'SGLang', '0.5.23')
 
     for source, target, expected in (
-        ('sglang:prompt_tokens', 'gpustack:prompt_tokens', {'true': 11, 'false': 19}),
+        ('sglang:prompt_tokens', 'tokenflash:prompt_tokens', {'true': 11, 'false': 19}),
         (
             'sglang:generation_tokens',
-            'gpustack:generation_tokens',
+            'tokenflash:generation_tokens',
             {'true': 7, 'false': 13},
         ),
     ):
@@ -375,8 +379,8 @@ def test_sglang_prompt_and_generation_counters_keep_streaming_dimensions():
 def test_sglang_current_retractions_and_cumulative_preemptions_stay_separate(
     runtime_version,
 ):
-    current_name = 'gpustack:num_requests_retracted'
-    total_name = 'gpustack:request_preemptions'
+    current_name = 'tokenflash:num_requests_retracted'
+    total_name = 'tokenflash:request_preemptions'
     for current, cumulative in ((4, 7), (1, 9)):
         text = (
             '# TYPE sglang:num_retracted_reqs gauge\n'
@@ -406,8 +410,8 @@ def test_sglang_retraction_gauge_does_not_create_an_absent_counter():
     )
     unified, _ = _normalize(text, 'SGLang', '0.5.6')
 
-    assert unified['gpustack:num_requests_retracted'].type == 'gauge'
-    assert 'gpustack:request_preemptions' not in unified
+    assert unified['tokenflash:num_requests_retracted'].type == 'gauge'
+    assert 'tokenflash:request_preemptions' not in unified
 
 
 def test_sglang_v0_5_2_cumulative_and_interval_gauges_keep_separate_families():
@@ -419,15 +423,15 @@ def test_sglang_v0_5_2_cumulative_and_interval_gauges_keep_separate_families():
     )
     unified, _ = _normalize(text, 'SGLang', '0.5.2')
 
-    snapshot = unified['gpustack:retracted_requests_total_snapshot']
+    snapshot = unified['tokenflash:retracted_requests_total_snapshot']
     assert snapshot.type == 'gauge'
     assert [(sample.name, sample.value) for sample in snapshot.samples] == [
-        ('gpustack:retracted_requests_total_snapshot', 17)
+        ('tokenflash:retracted_requests_total_snapshot', 17)
     ]
-    interval = unified['gpustack:num_requests_retracted']
+    interval = unified['tokenflash:num_requests_retracted']
     assert interval.type == 'gauge'
     assert [sample.value for sample in interval.samples] == [2]
-    assert 'gpustack:request_preemptions' not in unified
+    assert 'tokenflash:request_preemptions' not in unified
     _assert_exported_samples_are_unique(unified)
 
 
@@ -448,13 +452,13 @@ def test_sglang_cumulative_gauge_snapshot_is_raw_only_outside_verified_versions(
     [
         (
             'sglang:spec_num_draft_tokens',
-            'gpustack:spec_decode_configured_draft_tokens',
-            'gpustack:spec_decode_draft_tokens',
+            'tokenflash:spec_decode_configured_draft_tokens',
+            'tokenflash:spec_decode_draft_tokens',
         ),
         (
             'sglang:spec_num_steps',
-            'gpustack:spec_decode_configured_steps',
-            'gpustack:spec_decode_drafts',
+            'tokenflash:spec_decode_configured_steps',
+            'tokenflash:spec_decode_drafts',
         ),
     ],
 )
@@ -488,10 +492,10 @@ def _histogram_text(name):
 
 def test_vllm_legacy_per_token_histogram_is_itl_before_the_explicit_name():
     source_name = 'vllm:time_per_output_token_seconds'
-    target_name = 'gpustack:inter_token_latency_seconds'
+    target_name = 'tokenflash:inter_token_latency_seconds'
     unified, raw = _normalize(_histogram_text(source_name), 'vLLM', '0.10.1')
 
-    assert 'gpustack:time_per_output_token_seconds' not in unified
+    assert 'tokenflash:time_per_output_token_seconds' not in unified
     assert unified[target_name].type == 'histogram'
     assert [
         (sample.name, sample.labels, sample.value)
@@ -511,12 +515,12 @@ def test_vllm_explicit_itl_is_not_duplicated_by_its_legacy_alias(runtime_version
 
     assert legacy_name in raw
     assert set(unified) == {
-        'gpustack:inter_token_latency_seconds',
-        'gpustack:time_per_output_token_seconds',
+        'tokenflash:inter_token_latency_seconds',
+        'tokenflash:time_per_output_token_seconds',
     }
     for source_name, target_name in (
-        (explicit_name, 'gpustack:inter_token_latency_seconds'),
-        (tpot_name, 'gpustack:time_per_output_token_seconds'),
+        (explicit_name, 'tokenflash:inter_token_latency_seconds'),
+        (tpot_name, 'tokenflash:time_per_output_token_seconds'),
     ):
         samples = unified[target_name].samples
         assert [
@@ -533,7 +537,7 @@ def test_vllm_explicit_itl_is_not_duplicated_by_its_legacy_alias(runtime_version
 @pytest.mark.parametrize('runtime_version', ['0.4.4', '0.4.4.post1', '0.4.4.post3'])
 def test_sglang_legacy_per_token_histogram_keeps_its_e2e_semantics(runtime_version):
     source_name = 'sglang:time_per_output_token_seconds'
-    target_name = 'gpustack:e2e_time_per_output_token_seconds'
+    target_name = 'tokenflash:e2e_time_per_output_token_seconds'
     unified, raw = _normalize(_histogram_text(source_name), 'SGLang', runtime_version)
 
     assert set(unified) == {target_name}
@@ -562,36 +566,36 @@ def test_sglang_legacy_per_token_name_is_raw_only_outside_verified_versions(
             'vLLM',
             '0.32.0',
             'vllm:num_requests_running',
-            'gpustack:num_requests_running',
+            'tokenflash:num_requests_running',
             'gauge',
         ),
         (
             'SGLang',
             '0.5.23',
             'sglang:num_running_reqs',
-            'gpustack:num_requests_running',
+            'tokenflash:num_requests_running',
             'gauge',
         ),
-        ('vLLM', '0.32.0', 'vllm:prompt_tokens', 'gpustack:prompt_tokens', 'counter'),
+        ('vLLM', '0.32.0', 'vllm:prompt_tokens', 'tokenflash:prompt_tokens', 'counter'),
         (
             'SGLang',
             '0.5.23',
             'sglang:prompt_tokens',
-            'gpustack:prompt_tokens',
+            'tokenflash:prompt_tokens',
             'counter',
         ),
         (
             'vLLM',
             '0.32.0',
             'vllm:request_prompt_tokens',
-            'gpustack:request_prompt_tokens',
+            'tokenflash:request_prompt_tokens',
             'histogram',
         ),
         (
             'SGLang',
             '0.5.23',
             'sglang:prompt_tokens_histogram',
-            'gpustack:request_prompt_tokens',
+            'tokenflash:request_prompt_tokens',
             'histogram',
         ),
     ],
@@ -633,7 +637,7 @@ def test_normalization_preserves_zero_and_non_finite_samples_without_fabrication
         f'{source_name}{{model_name="fixture-model"}} {value}\n'
     )
     unified, raw = _normalize(text, runtime, runtime_version)
-    for family in (raw[source_name], unified['gpustack:num_requests_running']):
+    for family in (raw[source_name], unified['tokenflash:num_requests_running']):
         assert len(family.samples) == 1
         actual = family.samples[0].value
         if value == 'NaN':

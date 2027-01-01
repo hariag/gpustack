@@ -7,22 +7,22 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.catalog_source import (
+from tokenflash.schemas.catalog_source import (
     KIND_MODEL_SET,
     CatalogModelEntry,
     CatalogSource,
     normalize_catalog_yaml,
     reconcile_catalog,
 )
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.inference_backend_source import (
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.inference_backend_source import (
     InferenceBackendSource,
     normalize_backend_yaml,
     reconcile_backend,
 )
-from gpustack.schemas.source import SourceTypeEnum
-from gpustack.server.sources import core as core_module
-from gpustack.server.sources.core import fetch_source_text, gather_and_merge
+from tokenflash.schemas.source import SourceTypeEnum
+from tokenflash.server.sources import core as core_module
+from tokenflash.server.sources.core import fetch_source_text, gather_and_merge
 
 # --- fetching a source document by URL ---------------------------------------
 

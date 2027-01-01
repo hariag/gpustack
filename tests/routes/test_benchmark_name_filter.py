@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.routes import benchmarks as route
+from tokenflash.routes import benchmarks as route
 
 
 def _params(watch=False):

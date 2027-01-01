@@ -9,7 +9,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:corrupted_requests",
-          "canonical": "gpustack:corrupted_requests",
+          "canonical": "tokenflash:corrupted_requests",
           "type": "Counter",
           "unit": "requests",
           "scale": 1.0,
@@ -33,7 +33,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:diffusion_num_canvas_positions",
-          "canonical": "gpustack:diffusion_canvas_positions",
+          "canonical": "tokenflash:diffusion_canvas_positions",
           "type": "Counter",
           "unit": "canvas_positions",
           "scale": 1.0,
@@ -57,7 +57,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:diffusion_num_committed_tokens",
-          "canonical": "gpustack:diffusion_committed_tokens",
+          "canonical": "tokenflash:diffusion_committed_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1.0,
@@ -81,7 +81,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:diffusion_num_denoising_steps",
-          "canonical": "gpustack:diffusion_denoising_steps",
+          "canonical": "tokenflash:diffusion_denoising_steps",
           "type": "Counter",
           "unit": "steps",
           "scale": 1.0,
@@ -105,7 +105,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:engine_sleep_state",
-          "canonical": "gpustack:engine_sleep_state",
+          "canonical": "tokenflash:engine_sleep_state",
           "type": "Gauge",
           "unit": "one_hot_state",
           "scale": 1.0,
@@ -131,7 +131,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hf3fs_load_duration_seconds",
-          "canonical": "gpustack:hf3fs_load_duration_seconds",
+          "canonical": "tokenflash:hf3fs_load_duration_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -190,7 +190,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hf3fs_num_failed_load",
-          "canonical": "gpustack:hf3fs_num_failed_load",
+          "canonical": "tokenflash:hf3fs_num_failed_load",
           "type": "Counter",
           "unit": "load_operations",
           "scale": 1.0,
@@ -214,7 +214,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hf3fs_num_failed_save",
-          "canonical": "gpustack:hf3fs_num_failed_save",
+          "canonical": "tokenflash:hf3fs_num_failed_save",
           "type": "Counter",
           "unit": "save_operations",
           "scale": 1.0,
@@ -238,7 +238,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hf3fs_save_duration_seconds",
-          "canonical": "gpustack:hf3fs_save_duration_seconds",
+          "canonical": "tokenflash:hf3fs_save_duration_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -297,7 +297,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hisparse_cache_hits",
-          "canonical": "gpustack:hisparse_cache_hits",
+          "canonical": "tokenflash:hisparse_cache_hits",
           "type": "Counter",
           "unit": "hot_buffer_lookups",
           "scale": 1.0,
@@ -321,7 +321,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hisparse_cache_misses",
-          "canonical": "gpustack:hisparse_cache_misses",
+          "canonical": "tokenflash:hisparse_cache_misses",
           "type": "Counter",
           "unit": "hot_buffer_lookups",
           "scale": 1.0,
@@ -345,7 +345,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hisparse_host_block_idle_before_evict_seconds",
-          "canonical": "gpustack:hisparse_host_block_idle_before_evict_seconds",
+          "canonical": "tokenflash:hisparse_host_block_idle_before_evict_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -404,7 +404,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hisparse_host_block_lifetime_seconds",
-          "canonical": "gpustack:hisparse_host_block_lifetime_seconds",
+          "canonical": "tokenflash:hisparse_host_block_lifetime_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -463,7 +463,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hisparse_host_block_reuse_gap_seconds",
-          "canonical": "gpustack:hisparse_host_block_reuse_gap_seconds",
+          "canonical": "tokenflash:hisparse_host_block_reuse_gap_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -522,7 +522,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hisparse_host_cache_usage_perc",
-          "canonical": "gpustack:hisparse_host_cache_usage_ratio",
+          "canonical": "tokenflash:hisparse_host_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio_0_1",
           "scale": 1.0,
@@ -546,7 +546,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hisparse_host_to_device_bytes",
-          "canonical": "gpustack:hisparse_host_to_device_bytes",
+          "canonical": "tokenflash:hisparse_host_to_device_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1.0,
@@ -570,7 +570,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:hisparse_pending_page_transfers",
-          "canonical": "gpustack:hisparse_pending_page_transfers",
+          "canonical": "tokenflash:hisparse_pending_page_transfers",
           "type": "Gauge",
           "unit": "page_transfers",
           "scale": 1.0,
@@ -594,7 +594,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:iteration_tokens_total",
-          "canonical": "gpustack:iteration_tokens",
+          "canonical": "tokenflash:iteration_tokens",
           "type": "Histogram",
           "unit": "tokens",
           "scale": 1.0,
@@ -653,7 +653,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_block_idle_before_evict_seconds",
-          "canonical": "gpustack:kv_block_idle_before_evict_seconds",
+          "canonical": "tokenflash:kv_block_idle_before_evict_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -712,7 +712,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_block_lifetime_seconds",
-          "canonical": "gpustack:kv_block_lifetime_seconds",
+          "canonical": "tokenflash:kv_block_lifetime_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -771,7 +771,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_block_reuse_gap_seconds",
-          "canonical": "gpustack:kv_block_reuse_gap_seconds",
+          "canonical": "tokenflash:kv_block_reuse_gap_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -830,7 +830,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_allocation_failure",
-          "canonical": "gpustack:kv_offload_allocation_failure",
+          "canonical": "tokenflash:kv_offload_allocation_failure",
           "type": "Counter",
           "unit": "store_allocation_attempts",
           "scale": 1.0,
@@ -854,7 +854,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_cpu_allocation_size",
-          "canonical": "gpustack:kv_offload_cpu_allocation_chunks",
+          "canonical": "tokenflash:kv_offload_cpu_allocation_chunks",
           "type": "Histogram",
           "unit": "chunks",
           "scale": 1.0,
@@ -913,7 +913,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_cpu_cache_read_usage_perc",
-          "canonical": "gpustack:kv_offload_cpu_cache_read_usage_ratio",
+          "canonical": "tokenflash:kv_offload_cpu_cache_read_usage_ratio",
           "type": "Gauge",
           "unit": "ratio_0_1",
           "scale": 1.0,
@@ -937,7 +937,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_cpu_cache_usage_perc",
-          "canonical": "gpustack:kv_offload_cpu_cache_usage_ratio",
+          "canonical": "tokenflash:kv_offload_cpu_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio_0_1",
           "scale": 1.0,
@@ -961,7 +961,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_cpu_cache_write_usage_perc",
-          "canonical": "gpustack:kv_offload_cpu_cache_write_usage_ratio",
+          "canonical": "tokenflash:kv_offload_cpu_cache_write_usage_ratio",
           "type": "Gauge",
           "unit": "ratio_0_1",
           "scale": 1.0,
@@ -985,7 +985,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_load_bytes",
-          "canonical": "gpustack:kv_offload_load_bytes",
+          "canonical": "tokenflash:kv_offload_load_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1.0,
@@ -1009,7 +1009,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_load_size",
-          "canonical": "gpustack:kv_offload_load_bytes_per_operation",
+          "canonical": "tokenflash:kv_offload_load_bytes_per_operation",
           "type": "Histogram",
           "unit": "bytes",
           "scale": 1.0,
@@ -1068,7 +1068,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_load_time",
-          "canonical": "gpustack:kv_offload_load_seconds",
+          "canonical": "tokenflash:kv_offload_load_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1.0,
@@ -1092,7 +1092,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_lookup_async_delay_seconds",
-          "canonical": "gpustack:kv_offload_lookup_async_delay_seconds",
+          "canonical": "tokenflash:kv_offload_lookup_async_delay_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -1151,7 +1151,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_lookup_sync_delay_seconds",
-          "canonical": "gpustack:kv_offload_lookup_sync_delay_seconds",
+          "canonical": "tokenflash:kv_offload_lookup_sync_delay_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -1210,7 +1210,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_store_bytes",
-          "canonical": "gpustack:kv_offload_store_bytes",
+          "canonical": "tokenflash:kv_offload_store_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1.0,
@@ -1234,7 +1234,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_store_size",
-          "canonical": "gpustack:kv_offload_store_bytes_per_operation",
+          "canonical": "tokenflash:kv_offload_store_bytes_per_operation",
           "type": "Histogram",
           "unit": "bytes",
           "scale": 1.0,
@@ -1293,7 +1293,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_store_time",
-          "canonical": "gpustack:kv_offload_store_seconds",
+          "canonical": "tokenflash:kv_offload_store_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1.0,
@@ -1317,7 +1317,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_stores_skipped",
-          "canonical": "gpustack:kv_offload_stores_skipped",
+          "canonical": "tokenflash:kv_offload_stores_skipped",
           "type": "Counter",
           "unit": "store_operations",
           "scale": 1.0,
@@ -1341,7 +1341,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_active_cascade_jobs",
-          "canonical": "gpustack:kv_offload_tiering_active_cascade_jobs",
+          "canonical": "tokenflash:kv_offload_tiering_active_cascade_jobs",
           "type": "Gauge",
           "unit": "jobs",
           "scale": 1.0,
@@ -1367,7 +1367,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_active_promotion_jobs",
-          "canonical": "gpustack:kv_offload_tiering_active_promotion_jobs",
+          "canonical": "tokenflash:kv_offload_tiering_active_promotion_jobs",
           "type": "Gauge",
           "unit": "jobs",
           "scale": 1.0,
@@ -1393,7 +1393,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_backpressure_blocks_dropped",
-          "canonical": "gpustack:kv_offload_tiering_backpressure_blocks_dropped",
+          "canonical": "tokenflash:kv_offload_tiering_backpressure_blocks_dropped",
           "type": "Counter",
           "unit": "blocks",
           "scale": 1.0,
@@ -1419,7 +1419,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_backpressure_store_latency_ema",
-          "canonical": "gpustack:kv_offload_tiering_backpressure_store_seconds_per_mib_ema",
+          "canonical": "tokenflash:kv_offload_tiering_backpressure_store_seconds_per_mib_ema",
           "type": "Gauge",
           "unit": "seconds_per_MiB",
           "scale": 1.0,
@@ -1445,7 +1445,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_backpressure_stores_dropped",
-          "canonical": "gpustack:kv_offload_tiering_backpressure_stores_dropped",
+          "canonical": "tokenflash:kv_offload_tiering_backpressure_stores_dropped",
           "type": "Counter",
           "unit": "store_operations",
           "scale": 1.0,
@@ -1471,7 +1471,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_cascade_job_failures",
-          "canonical": "gpustack:kv_offload_tiering_cascade_job_failures",
+          "canonical": "tokenflash:kv_offload_tiering_cascade_job_failures",
           "type": "Counter",
           "unit": "jobs",
           "scale": 1.0,
@@ -1497,7 +1497,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_chunk_hits",
-          "canonical": "gpustack:kv_offload_tiering_chunk_hits",
+          "canonical": "tokenflash:kv_offload_tiering_chunk_hits",
           "type": "Counter",
           "unit": "chunk_lookups",
           "scale": 1.0,
@@ -1523,7 +1523,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_chunk_queries",
-          "canonical": "gpustack:kv_offload_tiering_chunk_queries",
+          "canonical": "tokenflash:kv_offload_tiering_chunk_queries",
           "type": "Counter",
           "unit": "chunk_lookups",
           "scale": 1.0,
@@ -1549,7 +1549,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_lookup_async_delay_seconds",
-          "canonical": "gpustack:kv_offload_tiering_lookup_async_delay_seconds",
+          "canonical": "tokenflash:kv_offload_tiering_lookup_async_delay_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -1614,7 +1614,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_lookup_sync_delay_seconds",
-          "canonical": "gpustack:kv_offload_tiering_lookup_sync_delay_seconds",
+          "canonical": "tokenflash:kv_offload_tiering_lookup_sync_delay_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -1679,7 +1679,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_primary_read_usage_perc",
-          "canonical": "gpustack:kv_offload_tiering_primary_read_usage_ratio",
+          "canonical": "tokenflash:kv_offload_tiering_primary_read_usage_ratio",
           "type": "Gauge",
           "unit": "ratio_0_1",
           "scale": 1.0,
@@ -1705,7 +1705,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_primary_write_usage_perc",
-          "canonical": "gpustack:kv_offload_tiering_primary_write_usage_ratio",
+          "canonical": "tokenflash:kv_offload_tiering_primary_write_usage_ratio",
           "type": "Gauge",
           "unit": "ratio_0_1",
           "scale": 1.0,
@@ -1731,7 +1731,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_promotion_allocation_failures",
-          "canonical": "gpustack:kv_offload_tiering_promotion_allocation_failures",
+          "canonical": "tokenflash:kv_offload_tiering_promotion_allocation_failures",
           "type": "Counter",
           "unit": "promotion_attempts",
           "scale": 1.0,
@@ -1755,7 +1755,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_promotion_job_failures",
-          "canonical": "gpustack:kv_offload_tiering_promotion_job_failures",
+          "canonical": "tokenflash:kv_offload_tiering_promotion_job_failures",
           "type": "Counter",
           "unit": "jobs",
           "scale": 1.0,
@@ -1781,7 +1781,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_promotion_latency_seconds",
-          "canonical": "gpustack:kv_offload_tiering_promotion_latency_seconds",
+          "canonical": "tokenflash:kv_offload_tiering_promotion_latency_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -1852,7 +1852,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_read_bytes",
-          "canonical": "gpustack:kv_offload_tiering_read_bytes",
+          "canonical": "tokenflash:kv_offload_tiering_read_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1.0,
@@ -1878,7 +1878,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_read_time",
-          "canonical": "gpustack:kv_offload_tiering_read_seconds",
+          "canonical": "tokenflash:kv_offload_tiering_read_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1.0,
@@ -1904,7 +1904,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_write_bytes",
-          "canonical": "gpustack:kv_offload_tiering_write_bytes",
+          "canonical": "tokenflash:kv_offload_tiering_write_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1.0,
@@ -1930,7 +1930,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:kv_offload_tiering_write_time",
-          "canonical": "gpustack:kv_offload_tiering_write_seconds",
+          "canonical": "tokenflash:kv_offload_tiering_write_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1.0,
@@ -1956,7 +1956,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:mm_cache_hits",
-          "canonical": "gpustack:mm_cache_hits",
+          "canonical": "tokenflash:mm_cache_hits",
           "type": "Counter",
           "unit": "multimodal_items",
           "scale": 1.0,
@@ -1980,7 +1980,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:mm_cache_queries",
-          "canonical": "gpustack:mm_cache_queries",
+          "canonical": "tokenflash:mm_cache_queries",
           "type": "Counter",
           "unit": "multimodal_items",
           "scale": 1.0,
@@ -2004,7 +2004,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:mooncake_store_operation",
-          "canonical": "gpustack:mooncake_store_operations",
+          "canonical": "tokenflash:mooncake_store_operations",
           "type": "Counter",
           "unit": "operations",
           "scale": 1.0,
@@ -2032,7 +2032,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:mooncake_store_operation_bytes",
-          "canonical": "gpustack:mooncake_store_operation_bytes",
+          "canonical": "tokenflash:mooncake_store_operation_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1.0,
@@ -2060,7 +2060,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:mooncake_store_operation_failed_keys",
-          "canonical": "gpustack:mooncake_store_operation_failed_keys",
+          "canonical": "tokenflash:mooncake_store_operation_failed_keys",
           "type": "Counter",
           "unit": "keys",
           "scale": 1.0,
@@ -2088,7 +2088,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:mooncake_store_operation_keys",
-          "canonical": "gpustack:mooncake_store_operation_keys",
+          "canonical": "tokenflash:mooncake_store_operation_keys",
           "type": "Counter",
           "unit": "keys",
           "scale": 1.0,
@@ -2116,7 +2116,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:mooncake_store_operation_time_seconds",
-          "canonical": "gpustack:mooncake_store_operation_time_seconds",
+          "canonical": "tokenflash:mooncake_store_operation_time_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -2187,7 +2187,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:nixl_num_notifications_after_expiry",
-          "canonical": "gpustack:pd_kv_notifications_after_expiry",
+          "canonical": "tokenflash:pd_kv_notifications_after_expiry",
           "type": "Counter",
           "unit": "notifications",
           "scale": 1.0,
@@ -2211,7 +2211,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:num_requests_kv_fetch_by_stage",
-          "canonical": "gpustack:num_requests_kv_fetch_by_stage",
+          "canonical": "tokenflash:num_requests_kv_fetch_by_stage",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1.0,
@@ -2237,7 +2237,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:prompt_tokens_cached_by_source",
-          "canonical": "gpustack:prompt_tokens_cached_by_source",
+          "canonical": "tokenflash:prompt_tokens_cached_by_source",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1.0,
@@ -2263,7 +2263,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:request_max_num_generation_tokens",
-          "canonical": "gpustack:request_max_generation_tokens",
+          "canonical": "tokenflash:request_max_generation_tokens",
           "type": "Histogram",
           "unit": "tokens",
           "scale": 1.0,
@@ -2322,7 +2322,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:request_num_preemptions",
-          "canonical": "gpustack:request_num_preemptions",
+          "canonical": "tokenflash:request_num_preemptions",
           "type": "Histogram",
           "unit": "preemptions_per_finished_request",
           "scale": 1.0,
@@ -2381,7 +2381,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:simple_kv_offload_load_blocks",
-          "canonical": "gpustack:simple_kv_offload_load_blocks",
+          "canonical": "tokenflash:simple_kv_offload_load_blocks",
           "type": "Counter",
           "unit": "blocks",
           "scale": 1.0,
@@ -2405,7 +2405,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:simple_kv_offload_pending_store_blocks",
-          "canonical": "gpustack:simple_kv_offload_pending_store_blocks",
+          "canonical": "tokenflash:simple_kv_offload_pending_store_blocks",
           "type": "Gauge",
           "unit": "blocks",
           "scale": 1.0,
@@ -2429,7 +2429,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:simple_kv_offload_save_outcomes",
-          "canonical": "gpustack:simple_kv_offload_save_outcomes",
+          "canonical": "tokenflash:simple_kv_offload_save_outcomes",
           "type": "Counter",
           "unit": "store_admission_decisions",
           "scale": 1.0,
@@ -2455,7 +2455,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:simple_kv_offload_used_blocks",
-          "canonical": "gpustack:simple_kv_offload_used_blocks",
+          "canonical": "tokenflash:simple_kv_offload_used_blocks",
           "type": "Gauge",
           "unit": "blocks",
           "scale": 1.0,
@@ -2479,7 +2479,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:spec_decode_num_accepted_tokens_per_pos",
-          "canonical": "gpustack:spec_decode_accepted_tokens_per_position",
+          "canonical": "tokenflash:spec_decode_accepted_tokens_per_position",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1.0,
@@ -2505,7 +2505,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:umbp_transfer_bytes",
-          "canonical": "gpustack:umbp_transfer_bytes",
+          "canonical": "tokenflash:umbp_transfer_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1.0,
@@ -2531,7 +2531,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:umbp_transfer_completed",
-          "canonical": "gpustack:umbp_transfer_completed",
+          "canonical": "tokenflash:umbp_transfer_completed",
           "type": "Counter",
           "unit": "objects",
           "scale": 1.0,
@@ -2557,7 +2557,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:umbp_transfer_failed",
-          "canonical": "gpustack:umbp_transfer_failed",
+          "canonical": "tokenflash:umbp_transfer_failed",
           "type": "Counter",
           "unit": "objects",
           "scale": 1.0,
@@ -2583,7 +2583,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:umbp_transfer_submitted",
-          "canonical": "gpustack:umbp_transfer_submitted",
+          "canonical": "tokenflash:umbp_transfer_submitted",
           "type": "Counter",
           "unit": "objects",
           "scale": 1.0,
@@ -2609,7 +2609,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:watermark_requests",
-          "canonical": "gpustack:watermark_requests",
+          "canonical": "tokenflash:watermark_requests",
           "type": "Counter",
           "unit": "requests",
           "scale": 1.0,
@@ -2635,7 +2635,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:prompt_tokens_cached",
-          "canonical": "gpustack:prompt_tokens_cached",
+          "canonical": "tokenflash:prompt_tokens_cached",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1.0,
@@ -2659,7 +2659,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:num_preemptions",
-          "canonical": "gpustack:request_preemptions",
+          "canonical": "tokenflash:request_preemptions",
           "type": "Counter",
           "unit": "preemptions",
           "scale": 1.0,
@@ -2683,7 +2683,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:request_time_per_output_token_seconds",
-          "canonical": "gpustack:time_per_output_token_seconds",
+          "canonical": "tokenflash:time_per_output_token_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -2742,7 +2742,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:inter_token_latency_seconds",
-          "canonical": "gpustack:inter_token_latency_seconds",
+          "canonical": "tokenflash:inter_token_latency_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1.0,
@@ -2801,7 +2801,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:prompt_tokens_by_source",
-          "canonical": "gpustack:pd_prompt_tokens_by_source",
+          "canonical": "tokenflash:pd_prompt_tokens_by_source",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1.0,
@@ -2827,7 +2827,7 @@
         {
           "runtime": "vLLM",
           "raw": "vllm:request_success",
-          "canonical": "gpustack:request_success",
+          "canonical": "tokenflash:request_success",
           "type": "Counter",
           "unit": "finished_requests",
           "scale": 1.0,
@@ -2866,7 +2866,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:failed_session_recoveries",
-          "canonical": "gpustack:pd_session_recoveries",
+          "canonical": "tokenflash:pd_session_recoveries",
           "type": "Counter",
           "unit": "recoveries",
           "scale": 1,
@@ -2884,7 +2884,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_dp_pending_requests",
-          "canonical": "gpustack:encoder_dp_pending_requests",
+          "canonical": "tokenflash:encoder_dp_pending_requests",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1,
@@ -2905,7 +2905,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:http_requests",
-          "canonical": "gpustack:engine_http_requests",
+          "canonical": "tokenflash:engine_http_requests",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -2926,7 +2926,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:http_responses",
-          "canonical": "gpustack:engine_http_responses",
+          "canonical": "tokenflash:engine_http_responses",
           "type": "Counter",
           "unit": "responses",
           "scale": 1,
@@ -2948,7 +2948,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:http_requests_active",
-          "canonical": "gpustack:engine_http_requests_active",
+          "canonical": "tokenflash:engine_http_requests_active",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1,
@@ -2969,7 +2969,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:routing_keys_active",
-          "canonical": "gpustack:engine_http_routing_keys_active",
+          "canonical": "tokenflash:engine_http_routing_keys_active",
           "type": "Gauge",
           "unit": "keys",
           "scale": 1,
@@ -2987,7 +2987,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:startup_latency_breakdown_seconds_max",
-          "canonical": "gpustack:startup_latency_max_seconds",
+          "canonical": "tokenflash:startup_latency_max_seconds",
           "type": "Gauge",
           "unit": "seconds",
           "scale": 1,
@@ -3007,7 +3007,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:process_cpu_seconds",
-          "canonical": "gpustack:component_process_cpu_seconds",
+          "canonical": "tokenflash:component_process_cpu_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1,
@@ -3027,7 +3027,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_grammar_queue_reqs",
-          "canonical": "gpustack:num_requests_grammar_waiting",
+          "canonical": "tokenflash:num_requests_grammar_waiting",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1,
@@ -3047,7 +3047,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:gen_throughput",
-          "canonical": "gpustack:generation_throughput_tokens_per_second",
+          "canonical": "tokenflash:generation_throughput_tokens_per_second",
           "type": "Gauge",
           "unit": "tokens/second",
           "scale": 1,
@@ -3067,7 +3067,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:decode_sum_seq_lens",
-          "canonical": "gpustack:decode_sequence_length_sum",
+          "canonical": "tokenflash:decode_sequence_length_sum",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3087,7 +3087,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:full_token_usage",
-          "canonical": "gpustack:full_kv_cache_usage_ratio",
+          "canonical": "tokenflash:full_kv_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -3107,7 +3107,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:swa_token_usage",
-          "canonical": "gpustack:swa_kv_cache_usage_ratio",
+          "canonical": "tokenflash:swa_kv_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -3127,7 +3127,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:mamba_usage",
-          "canonical": "gpustack:mamba_cache_usage_ratio",
+          "canonical": "tokenflash:mamba_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -3147,7 +3147,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_used_tokens",
-          "canonical": "gpustack:cache_pool_used_tokens",
+          "canonical": "tokenflash:cache_pool_used_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3167,7 +3167,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:kv_available_tokens",
-          "canonical": "gpustack:kv_cache_available_tokens",
+          "canonical": "tokenflash:kv_cache_available_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3187,7 +3187,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:kv_evictable_tokens",
-          "canonical": "gpustack:kv_cache_evictable_tokens",
+          "canonical": "tokenflash:kv_cache_evictable_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3207,7 +3207,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:kv_used_tokens",
-          "canonical": "gpustack:kv_cache_used_tokens",
+          "canonical": "tokenflash:kv_cache_used_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3227,7 +3227,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:swa_available_tokens",
-          "canonical": "gpustack:swa_cache_available_tokens",
+          "canonical": "tokenflash:swa_cache_available_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3247,7 +3247,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:swa_evictable_tokens",
-          "canonical": "gpustack:swa_cache_evictable_tokens",
+          "canonical": "tokenflash:swa_cache_evictable_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3267,7 +3267,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:swa_used_tokens",
-          "canonical": "gpustack:swa_cache_used_tokens",
+          "canonical": "tokenflash:swa_cache_used_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3287,7 +3287,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:mamba_available_tokens",
-          "canonical": "gpustack:mamba_cache_available_states",
+          "canonical": "tokenflash:mamba_cache_available_states",
           "type": "Gauge",
           "unit": "states",
           "scale": 1,
@@ -3307,7 +3307,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:mamba_evictable_tokens",
-          "canonical": "gpustack:mamba_cache_evictable_states",
+          "canonical": "tokenflash:mamba_cache_evictable_states",
           "type": "Gauge",
           "unit": "states",
           "scale": 1,
@@ -3327,7 +3327,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:mamba_used_tokens",
-          "canonical": "gpustack:mamba_cache_used_states",
+          "canonical": "tokenflash:mamba_cache_used_states",
           "type": "Gauge",
           "unit": "states",
           "scale": 1,
@@ -3347,7 +3347,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:weight_load_duration_seconds",
-          "canonical": "gpustack:weight_load_duration_seconds",
+          "canonical": "tokenflash:weight_load_duration_seconds",
           "type": "Gauge",
           "unit": "seconds",
           "scale": 1,
@@ -3368,7 +3368,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:spec_cap_length",
-          "canonical": "gpustack:spec_decode_cap_length",
+          "canonical": "tokenflash:spec_decode_cap_length",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3388,7 +3388,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:spec_block_accept_length",
-          "canonical": "gpustack:spec_decode_block_accept_length",
+          "canonical": "tokenflash:spec_decode_block_accept_length",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3408,7 +3408,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:spec_num_steps",
-          "canonical": "gpustack:spec_decode_configured_steps",
+          "canonical": "tokenflash:spec_decode_configured_steps",
           "type": "Gauge",
           "unit": "steps",
           "scale": 1,
@@ -3428,7 +3428,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:spec_num_draft_tokens",
-          "canonical": "gpustack:spec_decode_configured_draft_tokens",
+          "canonical": "tokenflash:spec_decode_configured_draft_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -3448,7 +3448,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_retracted_reqs",
-          "canonical": "gpustack:num_requests_retracted",
+          "canonical": "tokenflash:num_requests_retracted",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1,
@@ -3468,7 +3468,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_retracted_requests",
-          "canonical": "gpustack:request_preemptions",
+          "canonical": "tokenflash:request_preemptions",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -3488,7 +3488,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_retracted_input_tokens",
-          "canonical": "gpustack:retracted_input_tokens",
+          "canonical": "tokenflash:retracted_input_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -3508,7 +3508,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_retracted_output_tokens",
-          "canonical": "gpustack:retracted_output_tokens",
+          "canonical": "tokenflash:retracted_output_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -3528,7 +3528,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_paused_reqs",
-          "canonical": "gpustack:num_requests_paused",
+          "canonical": "tokenflash:num_requests_paused",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1,
@@ -3548,7 +3548,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_decode_host_receive_queue_reqs",
-          "canonical": "gpustack:pd_decode_host_receive_queue_requests",
+          "canonical": "tokenflash:pd_decode_host_receive_queue_requests",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1,
@@ -3568,7 +3568,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_decode_host_receive_reqs",
-          "canonical": "gpustack:pd_decode_host_received_requests",
+          "canonical": "tokenflash:pd_decode_host_received_requests",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -3588,7 +3588,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_decode_deferred_kv_release_reqs",
-          "canonical": "gpustack:pd_decode_deferred_kv_release_requests",
+          "canonical": "tokenflash:pd_decode_deferred_kv_release_requests",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1,
@@ -3608,7 +3608,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:decode_deferred_kv_release_seconds",
-          "canonical": "gpustack:pd_decode_deferred_kv_release_seconds",
+          "canonical": "tokenflash:pd_decode_deferred_kv_release_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -3659,7 +3659,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:decode_deferred_kv_release",
-          "canonical": "gpustack:pd_decode_deferred_kv_releases",
+          "canonical": "tokenflash:pd_decode_deferred_kv_releases",
           "type": "Counter",
           "unit": "releases",
           "scale": 1,
@@ -3680,7 +3680,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:kv_transfer_speed_gb_s",
-          "canonical": "gpustack:pd_kv_transfer_bandwidth_bytes_per_second",
+          "canonical": "tokenflash:pd_kv_transfer_bandwidth_bytes_per_second",
           "type": "Histogram",
           "unit": "bytes/second",
           "scale": 1073741824,
@@ -3731,7 +3731,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:prealloc_full_token_usage",
-          "canonical": "gpustack:pd_decode_prealloc_full_cache_usage_ratio",
+          "canonical": "tokenflash:pd_decode_prealloc_full_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -3751,7 +3751,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:prealloc_swa_token_usage",
-          "canonical": "gpustack:pd_decode_prealloc_swa_cache_usage_ratio",
+          "canonical": "tokenflash:pd_decode_prealloc_swa_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -3771,7 +3771,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:fwd_occupancy",
-          "canonical": "gpustack:forward_occupancy_ratio",
+          "canonical": "tokenflash:forward_occupancy_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 0.01,
@@ -3791,7 +3791,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:is_cuda_graph",
-          "canonical": "gpustack:cuda_graph_used",
+          "canonical": "tokenflash:cuda_graph_used",
           "type": "Gauge",
           "unit": "boolean",
           "scale": 1,
@@ -3811,7 +3811,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:cuda_graph_passes",
-          "canonical": "gpustack:cuda_graph_passes",
+          "canonical": "tokenflash:cuda_graph_passes",
           "type": "Counter",
           "unit": "passes",
           "scale": 1,
@@ -3832,7 +3832,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_unique_running_routing_keys",
-          "canonical": "gpustack:running_routing_keys",
+          "canonical": "tokenflash:running_routing_keys",
           "type": "Gauge",
           "unit": "keys",
           "scale": 1,
@@ -3852,7 +3852,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:per_stage_req_latency_seconds",
-          "canonical": "gpustack:request_stage_latency_seconds",
+          "canonical": "tokenflash:request_stage_latency_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -3908,7 +3908,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:grammar_compilation_time_seconds",
-          "canonical": "gpustack:grammar_compilation_time_seconds",
+          "canonical": "tokenflash:grammar_compilation_time_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -3959,7 +3959,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_grammar_cache_hit",
-          "canonical": "gpustack:grammar_cache_hits",
+          "canonical": "tokenflash:grammar_cache_hits",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -3979,7 +3979,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_grammar_aborted",
-          "canonical": "gpustack:grammar_aborted",
+          "canonical": "tokenflash:grammar_aborted",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -3999,7 +3999,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_grammar_timeout",
-          "canonical": "gpustack:grammar_timeouts",
+          "canonical": "tokenflash:grammar_timeouts",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -4019,7 +4019,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_grammar",
-          "canonical": "gpustack:grammar_requests",
+          "canonical": "tokenflash:grammar_requests",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -4039,7 +4039,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:realtime_tokens",
-          "canonical": "gpustack:scheduler_processed_tokens",
+          "canonical": "tokenflash:scheduler_processed_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4060,7 +4060,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:prefill_effective_tokens",
-          "canonical": "gpustack:prefill_effective_tokens",
+          "canonical": "tokenflash:prefill_effective_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4081,7 +4081,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:forward_execution_seconds",
-          "canonical": "gpustack:forward_execution_seconds",
+          "canonical": "tokenflash:forward_execution_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1,
@@ -4102,7 +4102,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:scheduler_idle_seconds",
-          "canonical": "gpustack:scheduler_idle_seconds",
+          "canonical": "tokenflash:scheduler_idle_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1,
@@ -4122,7 +4122,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:scheduler_process_cpu_seconds",
-          "canonical": "gpustack:scheduler_process_cpu_seconds",
+          "canonical": "tokenflash:scheduler_process_cpu_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1,
@@ -4142,7 +4142,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:scheduler_stage_seconds",
-          "canonical": "gpustack:scheduler_stage_seconds",
+          "canonical": "tokenflash:scheduler_stage_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1,
@@ -4164,7 +4164,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:dp_cooperation_realtime_tokens",
-          "canonical": "gpustack:dp_cooperation_processed_tokens",
+          "canonical": "tokenflash:dp_cooperation_processed_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4186,7 +4186,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:dp_cooperation_forward_execution_seconds",
-          "canonical": "gpustack:dp_cooperation_forward_execution_seconds",
+          "canonical": "tokenflash:dp_cooperation_forward_execution_seconds",
           "type": "Counter",
           "unit": "seconds",
           "scale": 1,
@@ -4208,7 +4208,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:dp_attention_tokens",
-          "canonical": "gpustack:dp_attention_tokens",
+          "canonical": "tokenflash:dp_attention_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4229,7 +4229,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:dp_attention_steps",
-          "canonical": "gpustack:dp_attention_steps",
+          "canonical": "tokenflash:dp_attention_steps",
           "type": "Counter",
           "unit": "steps",
           "scale": 1,
@@ -4250,7 +4250,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:dp_attention_pairs",
-          "canonical": "gpustack:dp_attention_pairs",
+          "canonical": "tokenflash:dp_attention_pairs",
           "type": "Counter",
           "unit": "pairs",
           "scale": 1,
@@ -4271,7 +4271,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:dp_attention_token_imbalance_ratio",
-          "canonical": "gpustack:dp_attention_token_imbalance_ratio",
+          "canonical": "tokenflash:dp_attention_token_imbalance_ratio",
           "type": "Histogram",
           "unit": "ratio",
           "scale": 1,
@@ -4322,7 +4322,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:dp_attention_sync_wait_seconds",
-          "canonical": "gpustack:dp_attention_sync_wait_seconds",
+          "canonical": "tokenflash:dp_attention_sync_wait_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -4373,7 +4373,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:max_total_num_tokens",
-          "canonical": "gpustack:kv_cache_capacity_tokens",
+          "canonical": "tokenflash:kv_cache_capacity_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -4393,7 +4393,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:max_total_num_tokens_swa",
-          "canonical": "gpustack:swa_cache_capacity_tokens",
+          "canonical": "tokenflash:swa_cache_capacity_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -4413,7 +4413,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:weight_memory_usage_gb",
-          "canonical": "gpustack:model_weights_memory_bytes",
+          "canonical": "tokenflash:model_weights_memory_bytes",
           "type": "Gauge",
           "unit": "bytes",
           "scale": 1073741824,
@@ -4433,7 +4433,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:kv_cache_memory_usage_gb",
-          "canonical": "gpustack:kv_cache_allocated_memory_bytes",
+          "canonical": "tokenflash:kv_cache_allocated_memory_bytes",
           "type": "Gauge",
           "unit": "bytes",
           "scale": 1073741824,
@@ -4453,7 +4453,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:graph_memory_usage_gb",
-          "canonical": "gpustack:device_graph_memory_bytes",
+          "canonical": "tokenflash:device_graph_memory_bytes",
           "type": "Gauge",
           "unit": "bytes",
           "scale": 1073741824,
@@ -4474,7 +4474,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:page_size",
-          "canonical": "gpustack:kv_cache_page_size_tokens",
+          "canonical": "tokenflash:kv_cache_page_size_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -4494,7 +4494,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_pages",
-          "canonical": "gpustack:kv_cache_pages",
+          "canonical": "tokenflash:kv_cache_pages",
           "type": "Gauge",
           "unit": "pages",
           "scale": 1,
@@ -4514,7 +4514,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:context_len",
-          "canonical": "gpustack:model_context_length_tokens",
+          "canonical": "tokenflash:model_context_length_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -4534,7 +4534,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:startup_available_gpu_memory_gb",
-          "canonical": "gpustack:startup_available_gpu_memory_bytes",
+          "canonical": "tokenflash:startup_available_gpu_memory_bytes",
           "type": "Gauge",
           "unit": "bytes",
           "scale": 1073741824,
@@ -4554,7 +4554,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:startup_time_seconds",
-          "canonical": "gpustack:startup_duration_seconds",
+          "canonical": "tokenflash:startup_duration_seconds",
           "type": "Gauge",
           "unit": "seconds",
           "scale": 1,
@@ -4575,7 +4575,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:startup_cuda_graph_time_seconds",
-          "canonical": "gpustack:startup_device_graph_duration_seconds",
+          "canonical": "tokenflash:startup_device_graph_duration_seconds",
           "type": "Gauge",
           "unit": "seconds",
           "scale": 1,
@@ -4596,7 +4596,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:spec_verify_calls",
-          "canonical": "gpustack:spec_decode_verify_calls",
+          "canonical": "tokenflash:spec_decode_verify_calls",
           "type": "Counter",
           "unit": "calls",
           "scale": 1,
@@ -4616,7 +4616,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:uncached_prompt_tokens_histogram",
-          "canonical": "gpustack:request_uncached_prompt_tokens",
+          "canonical": "tokenflash:request_uncached_prompt_tokens",
           "type": "Histogram",
           "unit": "tokens",
           "scale": 1,
@@ -4667,7 +4667,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_requests",
-          "canonical": "gpustack:requests_processed",
+          "canonical": "tokenflash:requests_processed",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -4688,7 +4688,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:get_loads_duration_seconds",
-          "canonical": "gpustack:load_query_duration_seconds",
+          "canonical": "tokenflash:load_query_duration_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -4739,7 +4739,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_so_requests",
-          "canonical": "gpustack:structured_output_requests",
+          "canonical": "tokenflash:structured_output_requests",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -4759,7 +4759,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_aborted_requests",
-          "canonical": "gpustack:requests_aborted",
+          "canonical": "tokenflash:requests_aborted",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -4779,7 +4779,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:request_time_per_output_token_seconds",
-          "canonical": "gpustack:time_per_output_token_seconds",
+          "canonical": "tokenflash:time_per_output_token_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -4835,7 +4835,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:prefetched_tokens",
-          "canonical": "gpustack:storage_prefetched_tokens",
+          "canonical": "tokenflash:storage_prefetched_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4855,7 +4855,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:backuped_tokens",
-          "canonical": "gpustack:storage_backup_tokens",
+          "canonical": "tokenflash:storage_backup_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4875,7 +4875,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:storage_prefetch_hit_tokens",
-          "canonical": "gpustack:storage_prefetch_hit_tokens",
+          "canonical": "tokenflash:storage_prefetch_hit_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4895,7 +4895,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:storage_prefetch_unfulfilled_tokens",
-          "canonical": "gpustack:storage_prefetch_unfulfilled_tokens",
+          "canonical": "tokenflash:storage_prefetch_unfulfilled_tokens",
           "type": "Counter",
           "unit": "token-attempts",
           "scale": 1,
@@ -4916,7 +4916,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:storage_prefetch_deferred_tokens",
-          "canonical": "gpustack:storage_prefetch_deferred_tokens",
+          "canonical": "tokenflash:storage_prefetch_deferred_tokens",
           "type": "Counter",
           "unit": "token-attempts",
           "scale": 1,
@@ -4937,7 +4937,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_backup_dropped_tokens",
-          "canonical": "gpustack:hicache_backup_dropped_tokens",
+          "canonical": "tokenflash:hicache_backup_dropped_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4957,7 +4957,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_prefetch_aux_alloc_failed_tokens",
-          "canonical": "gpustack:hicache_prefetch_aux_alloc_failed_tokens",
+          "canonical": "tokenflash:hicache_prefetch_aux_alloc_failed_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -4977,7 +4977,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:prefetch_pgs",
-          "canonical": "gpustack:storage_prefetch_pages",
+          "canonical": "tokenflash:storage_prefetch_pages",
           "type": "Histogram",
           "unit": "pages",
           "scale": 1,
@@ -5028,7 +5028,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:backup_pgs",
-          "canonical": "gpustack:storage_backup_pages",
+          "canonical": "tokenflash:storage_backup_pages",
           "type": "Histogram",
           "unit": "pages",
           "scale": 1,
@@ -5079,7 +5079,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:prefetch_bandwidth",
-          "canonical": "gpustack:storage_prefetch_bandwidth_bytes_per_second",
+          "canonical": "tokenflash:storage_prefetch_bandwidth_bytes_per_second",
           "type": "Histogram",
           "unit": "bytes/second",
           "scale": 1073741824,
@@ -5130,7 +5130,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:backup_bandwidth",
-          "canonical": "gpustack:storage_backup_bandwidth_bytes_per_second",
+          "canonical": "tokenflash:storage_backup_bandwidth_bytes_per_second",
           "type": "Histogram",
           "unit": "bytes/second",
           "scale": 1073741824,
@@ -5181,7 +5181,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:eviction_duration_seconds",
-          "canonical": "gpustack:kv_cache_eviction_seconds",
+          "canonical": "tokenflash:kv_cache_eviction_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -5232,7 +5232,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:evicted_tokens",
-          "canonical": "gpustack:kv_cache_evicted_tokens",
+          "canonical": "tokenflash:kv_cache_evicted_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -5252,7 +5252,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:load_back_duration_seconds",
-          "canonical": "gpustack:host_cache_loadback_seconds",
+          "canonical": "tokenflash:host_cache_loadback_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -5303,7 +5303,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:load_back_tokens",
-          "canonical": "gpustack:host_cache_loadback_tokens",
+          "canonical": "tokenflash:host_cache_loadback_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -5324,7 +5324,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_backup_duration_seconds",
-          "canonical": "gpustack:host_cache_backup_seconds",
+          "canonical": "tokenflash:host_cache_backup_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -5375,7 +5375,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_backup_bytes",
-          "canonical": "gpustack:host_cache_backup_bytes",
+          "canonical": "tokenflash:host_cache_backup_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1,
@@ -5395,7 +5395,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:load_back_bytes",
-          "canonical": "gpustack:host_cache_loadback_bytes",
+          "canonical": "tokenflash:host_cache_loadback_bytes",
           "type": "Counter",
           "unit": "bytes",
           "scale": 1,
@@ -5415,7 +5415,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_backup_tokens",
-          "canonical": "gpustack:host_cache_backup_tokens",
+          "canonical": "tokenflash:host_cache_backup_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -5436,7 +5436,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_dropped_tokens",
-          "canonical": "gpustack:kv_cache_dropped_tokens",
+          "canonical": "tokenflash:kv_cache_dropped_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -5458,7 +5458,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_cache_evictions",
-          "canonical": "gpustack:encoder_cache_evictions",
+          "canonical": "tokenflash:encoder_cache_evictions",
           "type": "Counter",
           "unit": "count",
           "scale": 1,
@@ -5479,7 +5479,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_cache_size_mb",
-          "canonical": "gpustack:encoder_cache_size_bytes",
+          "canonical": "tokenflash:encoder_cache_size_bytes",
           "type": "Gauge",
           "unit": "bytes",
           "scale": 1048576,
@@ -5499,7 +5499,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_cache_entries",
-          "canonical": "gpustack:encoder_cache_entries",
+          "canonical": "tokenflash:encoder_cache_entries",
           "type": "Gauge",
           "unit": "count",
           "scale": 1,
@@ -5519,7 +5519,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_cache_hit_tokens",
-          "canonical": "gpustack:encoder_cache_hit_tokens",
+          "canonical": "tokenflash:encoder_cache_hit_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -5540,7 +5540,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_cache_total_tokens",
-          "canonical": "gpustack:encoder_cache_total_tokens",
+          "canonical": "tokenflash:encoder_cache_total_tokens",
           "type": "Counter",
           "unit": "tokens",
           "scale": 1,
@@ -5561,7 +5561,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_cache_hit_files",
-          "canonical": "gpustack:encoder_cache_hit_files",
+          "canonical": "tokenflash:encoder_cache_hit_files",
           "type": "Counter",
           "unit": "files",
           "scale": 1,
@@ -5582,7 +5582,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_cache_total_files",
-          "canonical": "gpustack:encoder_cache_total_files",
+          "canonical": "tokenflash:encoder_cache_total_files",
           "type": "Counter",
           "unit": "files",
           "scale": 1,
@@ -5603,7 +5603,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_requests",
-          "canonical": "gpustack:encoder_requests",
+          "canonical": "tokenflash:encoder_requests",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -5625,7 +5625,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_requests_received",
-          "canonical": "gpustack:encoder_requests_received",
+          "canonical": "tokenflash:encoder_requests_received",
           "type": "Counter",
           "unit": "requests",
           "scale": 1,
@@ -5646,7 +5646,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_mm_items_per_batch",
-          "canonical": "gpustack:encoder_mm_items_per_batch",
+          "canonical": "tokenflash:encoder_mm_items_per_batch",
           "type": "Histogram",
           "unit": "items",
           "scale": 1,
@@ -5702,7 +5702,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_mm_items_per_request",
-          "canonical": "gpustack:encoder_mm_items_per_request",
+          "canonical": "tokenflash:encoder_mm_items_per_request",
           "type": "Histogram",
           "unit": "items",
           "scale": 1,
@@ -5758,7 +5758,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_request_e2e_latency_seconds",
-          "canonical": "gpustack:encoder_request_e2e_latency_seconds",
+          "canonical": "tokenflash:encoder_request_e2e_latency_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -5814,7 +5814,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_queue_wait_seconds",
-          "canonical": "gpustack:encoder_queue_wait_seconds",
+          "canonical": "tokenflash:encoder_queue_wait_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -5870,7 +5870,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_preprocess_seconds",
-          "canonical": "gpustack:encoder_preprocess_seconds",
+          "canonical": "tokenflash:encoder_preprocess_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -5926,7 +5926,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_model_forward_seconds",
-          "canonical": "gpustack:encoder_model_forward_seconds",
+          "canonical": "tokenflash:encoder_model_forward_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -5982,7 +5982,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:encoder_transfer_seconds",
-          "canonical": "gpustack:encoder_transfer_seconds",
+          "canonical": "tokenflash:encoder_transfer_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -6038,7 +6038,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:lora_pool_slots_used",
-          "canonical": "gpustack:lora_pool_slots_used",
+          "canonical": "tokenflash:lora_pool_slots_used",
           "type": "Gauge",
           "unit": "slots",
           "scale": 1,
@@ -6058,7 +6058,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:lora_pool_slots_total",
-          "canonical": "gpustack:lora_pool_slots_total",
+          "canonical": "tokenflash:lora_pool_slots_total",
           "type": "Gauge",
           "unit": "slots",
           "scale": 1,
@@ -6078,7 +6078,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:lora_pool_utilization",
-          "canonical": "gpustack:lora_pool_usage_ratio",
+          "canonical": "tokenflash:lora_pool_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -6098,7 +6098,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_host_used_tokens",
-          "canonical": "gpustack:host_cache_used_tokens",
+          "canonical": "tokenflash:host_cache_used_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6118,7 +6118,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_host_total_tokens",
-          "canonical": "gpustack:host_cache_capacity_tokens",
+          "canonical": "tokenflash:host_cache_capacity_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6138,7 +6138,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_host_mamba_used_states",
-          "canonical": "gpustack:host_mamba_cache_used_states",
+          "canonical": "tokenflash:host_mamba_cache_used_states",
           "type": "Gauge",
           "unit": "states",
           "scale": 1,
@@ -6158,7 +6158,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:hicache_host_mamba_total_states",
-          "canonical": "gpustack:host_mamba_cache_capacity_states",
+          "canonical": "tokenflash:host_mamba_cache_capacity_states",
           "type": "Gauge",
           "unit": "states",
           "scale": 1,
@@ -6178,7 +6178,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:num_streaming_sessions",
-          "canonical": "gpustack:streaming_sessions",
+          "canonical": "tokenflash:streaming_sessions",
           "type": "Gauge",
           "unit": "sessions",
           "scale": 1,
@@ -6198,7 +6198,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:streaming_session_held_tokens",
-          "canonical": "gpustack:streaming_session_held_tokens",
+          "canonical": "tokenflash:streaming_session_held_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6229,7 +6229,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:window_token_usage",
-          "canonical": "gpustack:window_kv_cache_usage_ratio",
+          "canonical": "tokenflash:window_kv_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -6249,7 +6249,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:window_available_tokens",
-          "canonical": "gpustack:window_kv_cache_available_tokens",
+          "canonical": "tokenflash:window_kv_cache_available_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6269,7 +6269,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:window_evictable_tokens",
-          "canonical": "gpustack:window_kv_cache_evictable_tokens",
+          "canonical": "tokenflash:window_kv_cache_evictable_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6289,7 +6289,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:window_used_tokens",
-          "canonical": "gpustack:window_kv_cache_used_tokens",
+          "canonical": "tokenflash:window_kv_cache_used_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6309,7 +6309,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:scheduler_iterations",
-          "canonical": "gpustack:scheduler_iterations",
+          "canonical": "tokenflash:scheduler_iterations",
           "type": "Counter",
           "unit": "iterations",
           "scale": 1,
@@ -6329,7 +6329,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:prealloc_window_token_usage",
-          "canonical": "gpustack:pd_decode_prealloc_window_cache_usage_ratio",
+          "canonical": "tokenflash:pd_decode_prealloc_window_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -6349,7 +6349,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:max_total_num_tokens_window",
-          "canonical": "gpustack:window_kv_cache_capacity_tokens",
+          "canonical": "tokenflash:window_kv_cache_capacity_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6369,7 +6369,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:swa_token_usage",
-          "canonical": "gpustack:swa_kv_cache_usage_ratio",
+          "canonical": "tokenflash:swa_kv_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -6389,7 +6389,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:swa_available_tokens",
-          "canonical": "gpustack:swa_cache_available_tokens",
+          "canonical": "tokenflash:swa_cache_available_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6409,7 +6409,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:swa_evictable_tokens",
-          "canonical": "gpustack:swa_cache_evictable_tokens",
+          "canonical": "tokenflash:swa_cache_evictable_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6429,7 +6429,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:swa_used_tokens",
-          "canonical": "gpustack:swa_cache_used_tokens",
+          "canonical": "tokenflash:swa_cache_used_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6449,7 +6449,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:max_total_num_tokens_swa",
-          "canonical": "gpustack:swa_cache_capacity_tokens",
+          "canonical": "tokenflash:swa_cache_capacity_tokens",
           "type": "Gauge",
           "unit": "tokens",
           "scale": 1,
@@ -6469,7 +6469,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:prealloc_swa_token_usage",
-          "canonical": "gpustack:pd_decode_prealloc_swa_cache_usage_ratio",
+          "canonical": "tokenflash:pd_decode_prealloc_swa_cache_usage_ratio",
           "type": "Gauge",
           "unit": "ratio",
           "scale": 1,
@@ -6500,7 +6500,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:time_per_output_token_seconds",
-          "canonical": "gpustack:e2e_time_per_output_token_seconds",
+          "canonical": "tokenflash:e2e_time_per_output_token_seconds",
           "type": "Histogram",
           "unit": "seconds",
           "scale": 1,
@@ -6562,7 +6562,7 @@
         {
           "runtime": "SGLang",
           "raw": "sglang:total_retracted_reqs",
-          "canonical": "gpustack:retracted_requests_total_snapshot",
+          "canonical": "tokenflash:retracted_requests_total_snapshot",
           "type": "Gauge",
           "unit": "requests",
           "scale": 1,

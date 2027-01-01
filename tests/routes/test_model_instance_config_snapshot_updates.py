@@ -3,15 +3,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.routes import model_instances as route
-from gpustack.schemas.models import (
+from tokenflash.routes import model_instances as route
+from tokenflash.schemas.models import (
     ModelConfigSnapshot,
     ModelInstance,
     ModelInstanceStateEnum,
     ModelInstanceUpdate,
     SourceEnum,
 )
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.schemas.principals import PrincipalType
 
 
 @pytest.mark.asyncio
@@ -57,7 +57,7 @@ async def test_instance_update_preserves_snapshot_unless_a_replacement_is_suppli
     monkeypatch.setattr(
         route, "ModelInstanceService", lambda _: SimpleNamespace(update=persist)
     )
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     live_worker = SimpleNamespace(
         id=1,

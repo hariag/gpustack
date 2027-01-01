@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.model_routes import TargetStateEnum
-from gpustack.schemas.models import ModelStateEnum
-from gpustack.server.controllers import derive_route_target_state
+from tokenflash.schemas.model_routes import TargetStateEnum
+from tokenflash.schemas.models import ModelStateEnum
+from tokenflash.server.controllers import derive_route_target_state
 
 
 def _target(**kwargs):

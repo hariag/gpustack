@@ -20,10 +20,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.server import worker_tunnel
-from gpustack.server.bus import Event, EventType, event_bus
-from gpustack.websocket_proxy.message import RegisteredClientInfo
-from gpustack.server.worker_tunnel import (
+from tokenflash.server import worker_tunnel
+from tokenflash.server.bus import Event, EventType, event_bus
+from tokenflash.websocket_proxy.message import RegisteredClientInfo
+from tokenflash.server.worker_tunnel import (
     WORKER_TUNNEL_RELEASE_TOPIC,
     publish_worker_tunnel_release,
     released_tunnel_client_id,
@@ -252,7 +252,7 @@ async def test_app_shutdown_joins_the_watcher_and_unsubscribes(monkeypatch):
     # The unsubscribe lives in the watcher's own cleanup. Shutdown has to
     # wait for it, or a stopped app leaves a subscriber behind that keeps
     # releasing on its handler.
-    from gpustack.server import app as server_app
+    from tokenflash.server import app as server_app
 
     monkeypatch.setattr(server_app.ui, "register", lambda _: None)
     monkeypatch.setattr(server_app, "patch_docs", lambda *_: None)
@@ -265,7 +265,7 @@ async def test_app_shutdown_joins_the_watcher_and_unsubscribes(monkeypatch):
 
 
 def config_for_app():
-    from gpustack.config.config import Config
+    from tokenflash.config.config import Config
 
     return Config(
         data_dir=tempfile.mkdtemp(),
@@ -284,7 +284,7 @@ class TestWorkerIsRegistered:
 
     @pytest.fixture
     def app_module(self, monkeypatch):
-        from gpustack.server import app as server_app
+        from tokenflash.server import app as server_app
 
         @contextlib.asynccontextmanager
         async def session():
@@ -335,7 +335,7 @@ class TestWorkerIsRegistered:
 
     @pytest.mark.asyncio
     async def test_product_handler_is_wired_with_the_guard(self, monkeypatch):
-        from gpustack.server import app as server_app
+        from tokenflash.server import app as server_app
 
         monkeypatch.setattr(server_app.ui, "register", lambda _: None)
         monkeypatch.setattr(server_app, "patch_docs", lambda *_: None)

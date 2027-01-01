@@ -2,22 +2,22 @@ import logging
 
 from pydantic import ValidationError
 
-from gpustack.gateway.client.extensions_higress_io_v1_api import (
+from tokenflash.gateway.client.extensions_higress_io_v1_api import (
     WasmPluginMatchRule,
     WasmPluginSpec,
 )
 import pytest
 
-from gpustack.routes.plugins.artifacts import apply_rule_updates
-from gpustack.routes.plugins.lb.config import LBPolicyConfig
-from gpustack.routes.plugins.lb.reconciler import (
+from tokenflash.routes.plugins.artifacts import apply_rule_updates
+from tokenflash.routes.plugins.lb.config import LBPolicyConfig
+from tokenflash.routes.plugins.lb.reconciler import (
     CONTEXT_CR_NAME,
     _build_candidate,
     lb_route_envoy_filter,
     envoy_filter_name,
     sync_model_route_lb,
 )
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.model_routes import (
     ModelRoute,
     ModelRouteTarget,
     TargetStateEnum,
@@ -215,7 +215,7 @@ class TestBuildCandidate:
         # the pass on which the plugin answers an exhausted request itself,
         # plus one per re-selection. A default route gets the deployment
         # default, not 2.
-        from gpustack.routes.plugins.lb.reconciler import _ensure_envoy_filter
+        from tokenflash.routes.plugins.lb.reconciler import _ensure_envoy_filter
 
         written = {}
 
@@ -289,7 +289,7 @@ class TestBuildCandidate:
     def test_cluster_name_uses_the_registrys_real_port(self):
         from types import SimpleNamespace
 
-        from gpustack.routes.plugins.lb.reconciler import candidate_cluster_name
+        from tokenflash.routes.plugins.lb.reconciler import candidate_cluster_name
 
         # A DNS-typed instance registry (worker hostname, real port) or
         # an https provider registry (443) must carry its port into the
@@ -312,8 +312,8 @@ class TestRenderRoute:
         # decision disagree as states flap.
         import asyncio
 
-        from gpustack.routes.plugins.lb.reconciler import render_route
-        from gpustack.schemas.model_routes import (
+        from tokenflash.routes.plugins.lb.reconciler import render_route
+        from tokenflash.schemas.model_routes import (
             ModelRoute,
             ModelRouteTarget,
             TargetStateEnum,
@@ -357,9 +357,9 @@ class TestRenderRoute:
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from gpustack.routes.plugins.lb import reconciler
-        from gpustack.routes.plugins.lb.reconciler import render_route
-        from gpustack.schemas.model_routes import (
+        from tokenflash.routes.plugins.lb import reconciler
+        from tokenflash.routes.plugins.lb.reconciler import render_route
+        from tokenflash.schemas.model_routes import (
             ModelRoute,
             ModelRouteTarget,
             TargetStateEnum,
@@ -419,9 +419,9 @@ class TestRenderRoute:
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from gpustack.routes.plugins.lb import reconciler
-        from gpustack.routes.plugins.lb.reconciler import render_route
-        from gpustack.schemas.model_routes import (
+        from tokenflash.routes.plugins.lb import reconciler
+        from tokenflash.routes.plugins.lb.reconciler import render_route
+        from tokenflash.schemas.model_routes import (
             ModelRoute,
             ModelRouteTarget,
             TargetStateEnum,
@@ -491,8 +491,8 @@ class TestRenderRoute:
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from gpustack.routes.plugins.lb import reconciler
-        from gpustack.routes.plugins.lb.reconciler import render_route
+        from tokenflash.routes.plugins.lb import reconciler
+        from tokenflash.routes.plugins.lb.reconciler import render_route
 
         def _registry(name):
             return SimpleNamespace(port=80, get_service_name=lambda: name)
@@ -571,12 +571,12 @@ class TestRenderRoute:
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from gpustack.gateway.utils import model_instances_registry_list
-        from gpustack.routes.plugins.lb import reconciler
-        from gpustack.routes.plugins.lb.reconciler import render_route
-        from gpustack.schemas.config import ModelInstanceProxyModeEnum
-        from gpustack.schemas.models import ModelInstance
-        from gpustack.schemas.workers import Worker
+        from tokenflash.gateway.utils import model_instances_registry_list
+        from tokenflash.routes.plugins.lb import reconciler
+        from tokenflash.routes.plugins.lb.reconciler import render_route
+        from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+        from tokenflash.schemas.models import ModelInstance
+        from tokenflash.schemas.workers import Worker
 
         worker = Worker(
             id=5,
@@ -673,8 +673,8 @@ class TestRenderRoute:
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from gpustack.routes.plugins.lb import reconciler
-        from gpustack.routes.plugins.lb.reconciler import render_route
+        from tokenflash.routes.plugins.lb import reconciler
+        from tokenflash.routes.plugins.lb.reconciler import render_route
 
         def _registry(name):
             return SimpleNamespace(port=80, get_service_name=lambda: name)
@@ -731,8 +731,8 @@ class TestRenderTargetGroups:
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from gpustack.routes.plugins.lb import reconciler
-        from gpustack.routes.plugins.lb.reconciler import render_route
+        from tokenflash.routes.plugins.lb import reconciler
+        from tokenflash.routes.plugins.lb.reconciler import render_route
 
         def _registry(name):
             return SimpleNamespace(port=80, get_service_name=lambda: name)
@@ -780,7 +780,7 @@ class TestRenderTargetGroups:
             self._target(2, groups=["vip"], fallback=True),
         ]
         with caplog.at_level(
-            logging.WARNING, logger="gpustack.routes.plugins.lb.reconciler"
+            logging.WARNING, logger="tokenflash.routes.plugins.lb.reconciler"
         ):
             candidates, _, _ = self._render(route, targets)
         by_id = {candidate["targetId"]: candidate for candidate in candidates}
@@ -798,8 +798,8 @@ class TestRenderTargetGroups:
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from gpustack.routes.plugins.lb import reconciler
-        from gpustack.routes.plugins.lb.reconciler import render_route
+        from tokenflash.routes.plugins.lb import reconciler
+        from tokenflash.routes.plugins.lb.reconciler import render_route
 
         def _registry(name):
             return SimpleNamespace(port=80, get_service_name=lambda: name)
@@ -855,7 +855,7 @@ class TestRenderTargetGroups:
         )
         targets = [self._target(1, groups=["vip", "ghost"])]
         with caplog.at_level(
-            logging.WARNING, logger="gpustack.routes.plugins.lb.reconciler"
+            logging.WARNING, logger="tokenflash.routes.plugins.lb.reconciler"
         ):
             candidates, _, _ = self._render(route, targets)
         assert candidates[0]["groups"] == ["vip"]
@@ -901,7 +901,7 @@ class _LiveFilterApi:
         metadata = {}
         if self.provider is not None:
             metadata["annotations"] = {
-                "gpustack.ai/lb-pool": "provider" if self.provider else "instances"
+                "tokenflash.ai/lb-pool": "provider" if self.provider else "instances"
             }
         if self.state == "plain":
             # cluster_header patch only: no custom_response yet.
@@ -984,9 +984,9 @@ class TestSyncModelRouteLb:
 
         from types import SimpleNamespace
 
-        from gpustack.routes.plugins.artifacts import RouteArtifactCollector
-        from gpustack.routes.plugins.lb import reconciler as rec
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.routes.plugins.artifacts import RouteArtifactCollector
+        from tokenflash.routes.plugins.lb import reconciler as rec
+        from tokenflash.schemas.model_routes import ModelRoute
 
         rendered_candidates = (
             candidates
@@ -1581,7 +1581,7 @@ class TestSyncModelRouteLb:
             fallback_codes=["4xx", "5xx"],
         )
         former_default = lb_route_envoy_filter(
-            name="gpustack-lb-ai-route-route-1.internal",
+            name="tokenflash-lb-ai-route-route-1.internal",
             namespace="ns",
             route_name="ai-route-route-1.internal",
             ingress_name="ai-route-route-1.internal",
@@ -1595,8 +1595,8 @@ class TestSyncModelRouteLb:
     ):
         # A route with a provider primary and a capped fallback model publishes
         # the fallback candidate with fallback=True and maxRunningRequests=1
-        # and installs a 5xx re-entry filter that excludes x-gpustack-lb-reject.
-        from gpustack.gateway.client.networking_istio_io_v1alpha3_api import (
+        # and installs a 5xx re-entry filter that excludes x-tokenflash-lb-reject.
+        from tokenflash.gateway.client.networking_istio_io_v1alpha3_api import (
             LB_REJECTION_HEADER,
             LB_REJECTION_REASONS,
         )
@@ -1963,7 +1963,7 @@ class TestEnvoyFilter:
     # its own tests).
     def test_names_and_shape(self):
         assert envoy_filter_name("ai-route-route-2.internal") == (
-            "gpustack-lb-ai-route-route-2.internal"
+            "tokenflash-lb-ai-route-route-2.internal"
         )
         body = lb_route_envoy_filter("n", "ns", "ai-route-route-2.internal")
         cluster_patch, redirect_patch = body.spec.configPatches
@@ -2062,7 +2062,7 @@ class TestEnvoyFilter:
         assert exacts == ["400", "503"]
 
     def test_budget_reaches_the_redirect_policy(self):
-        from gpustack.routes.plugins.lb.reconciler import _ensure_envoy_filter
+        from tokenflash.routes.plugins.lb.reconciler import _ensure_envoy_filter
 
         written = {}
 
@@ -2119,7 +2119,7 @@ class TestFilterUpdate:
 
         from kubernetes_asyncio.client import ApiException
 
-        from gpustack.routes.plugins.lb.reconciler import _ensure_envoy_filter
+        from tokenflash.routes.plugins.lb.reconciler import _ensure_envoy_filter
 
         desired = lb_route_envoy_filter(
             "n",
@@ -2165,7 +2165,8 @@ class TestFilterUpdate:
             )
         )
         assert (
-            edited["body"].metadata["annotations"]["gpustack.ai/lb-pool"] == "provider"
+            edited["body"].metadata["annotations"]["tokenflash.ai/lb-pool"]
+            == "provider"
         )
 
     def test_identical_filter_is_not_edited(self):
@@ -2175,7 +2176,7 @@ class TestFilterUpdate:
 
         from kubernetes_asyncio.client import ApiException
 
-        from gpustack.routes.plugins.lb.reconciler import _ensure_envoy_filter
+        from tokenflash.routes.plugins.lb.reconciler import _ensure_envoy_filter
 
         body = lb_route_envoy_filter(
             "n",
@@ -2224,7 +2225,7 @@ class TestFilterUpdate:
 
         from kubernetes_asyncio.client import ApiException
 
-        from gpustack.routes.plugins.lb.reconciler import _ensure_envoy_filter
+        from tokenflash.routes.plugins.lb.reconciler import _ensure_envoy_filter
 
         live = lb_route_envoy_filter(
             "n",
@@ -2283,12 +2284,12 @@ class TestStagingDecisionMatrix:
     narrow predicate, target after the flush)."""
 
     def _live(self, trigger, valve=0, provider=False):
-        from gpustack.routes.plugins.lb.reconciler import _LiveFilter
+        from tokenflash.routes.plugins.lb.reconciler import _LiveFilter
 
         return _LiveFilter(trigger, valve, provider)
 
     def _decision(self, live, new_trigger, new_valve=0, new_has_provider=False):
-        from gpustack.routes.plugins.lb.reconciler import _staging_decision
+        from tokenflash.routes.plugins.lb.reconciler import _staging_decision
 
         return _staging_decision(live, new_trigger, new_valve, new_has_provider)
 
@@ -2352,22 +2353,24 @@ class TestStagingDecisionMatrix:
 
 class TestGatewayEntriesDegrade:
     def test_unknown_module_degrades_to_plain_mapper(self, monkeypatch):
-        # A manifest that does not know gpustack-lb (dependency older
+        # A manifest that does not know tokenflash-lb (dependency older
         # than the version packaging it) must not crash server startup,
         # and the plain model-mapper CR must still be published so
         # model-name rewrite keeps working on non-LB routes.
-        from gpustack.routes.plugins.lb.gateway import (
+        from tokenflash.routes.plugins.lb.gateway import (
             LB_CONTEXT_CR_NAME,
             lb_gateway_entries,
             mapper_enable_on_path_suffixes,
         )
-        import gpustack.gateway.plugins as plugins_module
+        import tokenflash.gateway.plugins as plugins_module
 
         monkeypatch.setattr(plugins_module, "supported_plugins", [])
         assert lb_gateway_entries(None) == []
 
         mapper_only = [
-            plugins_module.HigressPlugin(name="gpustack-model-mapper", version="1.0.0")
+            plugins_module.HigressPlugin(
+                name="tokenflash-model-mapper", version="1.0.0"
+            )
         ]
         monkeypatch.setattr(plugins_module, "supported_plugins", mapper_only)
         entries = lb_gateway_entries(None)
@@ -2387,7 +2390,7 @@ class TestMapperPathSuffixes:
         # The synchronous video path is a routed OpenAI-style model path:
         # it must appear in the mapper's enableOnPathSuffix, or the body's
         # ``model`` field is left as the route name.
-        from gpustack.routes.plugins.lb.gateway import mapper_enable_on_path_suffixes
+        from tokenflash.routes.plugins.lb.gateway import mapper_enable_on_path_suffixes
 
         assert "/v1/videos/sync" in mapper_enable_on_path_suffixes
 
@@ -2395,18 +2398,18 @@ class TestMapperPathSuffixes:
     def test_tokenize_routes_are_mapped(self, path):
         # The bare worker-root spelling reaches the mapper too, so an alias
         # in body.model is rewritten before the request is forwarded.
-        from gpustack.routes.plugins.lb.gateway import mapper_enable_on_path_suffixes
+        from tokenflash.routes.plugins.lb.gateway import mapper_enable_on_path_suffixes
 
         assert path in mapper_enable_on_path_suffixes
 
     def test_context_role_carries_the_suffix_list(self, monkeypatch):
-        from gpustack.routes.plugins.lb.gateway import (
+        from tokenflash.routes.plugins.lb.gateway import (
             _lb_gateway_entries,
             mapper_enable_on_path_suffixes,
         )
 
         entries = _lb_gateway_entries(None)
-        context = next(e for e in entries if e.name == "gpustack-model-mapper")
+        context = next(e for e in entries if e.name == "tokenflash-model-mapper")
         assert context.spec.defaultConfig["enableOnPathSuffix"] == (
             mapper_enable_on_path_suffixes
         )
@@ -2414,11 +2417,11 @@ class TestMapperPathSuffixes:
     def test_suffix_list_covers_every_routed_model_path(self):
         # The explicit list replaces the plugin defaults, so it must be a
         # superset of every path the gateway actually routes for models.
-        from gpustack.gateway import (
+        from tokenflash.gateway import (
             supported_anthropic_routes,
             supported_openai_routes,
         )
-        from gpustack.routes.plugins.lb.gateway import mapper_enable_on_path_suffixes
+        from tokenflash.routes.plugins.lb.gateway import mapper_enable_on_path_suffixes
 
         for route in supported_openai_routes + supported_anthropic_routes:
             assert route in mapper_enable_on_path_suffixes
@@ -2426,7 +2429,7 @@ class TestMapperPathSuffixes:
 
 class TestRedisFromUrl:
     def test_ip_host_builds_static_registry_and_config(self):
-        from gpustack.routes.plugins.lb.gateway import (
+        from tokenflash.routes.plugins.lb.gateway import (
             _redis_config_from_url,
             redis_registry_from_url,
         )
@@ -2435,20 +2438,20 @@ class TestRedisFromUrl:
         # domain as host:port) and the plugin config points at the
         # registry's service name, never the raw host.
         registry = redis_registry_from_url("redis://192.168.32.199:30379/2")
-        assert registry.name == "gpustack-redis"
+        assert registry.name == "tokenflash-redis"
         assert registry.type == "static"
         assert registry.domain == "192.168.32.199:30379"
         # The static cluster listens on 80 whatever the backend port is;
         # 6379 here would name a cluster Envoy never creates.
         assert registry.port == 80
         assert _redis_config_from_url("redis://192.168.32.199:30379/2") == {
-            "service_name": "gpustack-redis.static",
+            "service_name": "tokenflash-redis.static",
             "service_port": 80,
             "database": 2,
         }
 
     def test_ip_host_without_port_defaults_domain_to_6379(self):
-        from gpustack.routes.plugins.lb.gateway import redis_registry_from_url
+        from tokenflash.routes.plugins.lb.gateway import redis_registry_from_url
 
         # A static registry encodes the real backend port in the
         # domain; an omitted port is Redis's own default, never 80.
@@ -2457,7 +2460,7 @@ class TestRedisFromUrl:
         assert registry.port == 80
 
     def test_credentialed_url_is_refused(self):
-        from gpustack.routes.plugins.lb.gateway import _redis_config_from_url
+        from tokenflash.routes.plugins.lb.gateway import _redis_config_from_url
 
         # Credentials would be materialized verbatim in the WasmPlugin
         # CR spec; until a secret-backed mechanism exists they are
@@ -2468,7 +2471,7 @@ class TestRedisFromUrl:
         assert _redis_config_from_url("redis://u@192.168.32.199:30379/2") is None
 
     def test_malformed_port_is_refused_not_degraded(self):
-        from gpustack.routes.plugins.lb.gateway import redis_registry_from_url
+        from tokenflash.routes.plugins.lb.gateway import redis_registry_from_url
 
         # urlparse raises ValueError on a non-numeric or out-of-range
         # port; the refusal must read as an unusable redis_url, not
@@ -2477,7 +2480,7 @@ class TestRedisFromUrl:
         assert redis_registry_from_url("redis://192.168.32.199:99999/") is None
 
     def test_ipv6_host_is_bracketed_in_the_static_domain(self):
-        from gpustack.routes.plugins.lb.gateway import redis_registry_from_url
+        from tokenflash.routes.plugins.lb.gateway import redis_registry_from_url
 
         # urlparse strips the brackets off an IPv6 literal; the
         # host:port domain must carry them again or Envoy reads the
@@ -2490,7 +2493,7 @@ class TestRedisFromUrl:
         )
 
     def test_bare_service_name_is_qualified_for_dns(self):
-        from gpustack.routes.plugins.lb.gateway import (
+        from tokenflash.routes.plugins.lb.gateway import (
             _redis_config_from_url,
             redis_registry_from_url,
         )
@@ -2498,23 +2501,23 @@ class TestRedisFromUrl:
         # A single-label host cannot resolve under Envoy STRICT_DNS, so
         # it is qualified to <host>.<namespace>.svc.
         registry = redis_registry_from_url(
-            "redis://gpustack-redis/0", namespace="higress-system"
+            "redis://tokenflash-redis/0", namespace="higress-system"
         )
         assert registry.type == "dns"
-        assert registry.domain == "gpustack-redis.higress-system.svc"
+        assert registry.domain == "tokenflash-redis.higress-system.svc"
         assert registry.port == 6379
         assert (
             _redis_config_from_url(
-                "redis://gpustack-redis/0", namespace="higress-system"
+                "redis://tokenflash-redis/0", namespace="higress-system"
             )["service_name"]
-            == "gpustack-redis.dns"
+            == "tokenflash-redis.dns"
         )
 
     def test_rediss_and_garbage_are_refused(self):
         # The plugin's redis block has no TLS knob and no way to report
         # a bad host at config time; both stay on shared data rather
         # than half-configuring the CRs.
-        from gpustack.routes.plugins.lb.gateway import (
+        from tokenflash.routes.plugins.lb.gateway import (
             _redis_config_from_url,
             redis_registry_from_url,
         )
@@ -2525,8 +2528,8 @@ class TestRedisFromUrl:
 
 class TestRedisOnBothCRs:
     def _entries(self, monkeypatch, redis_url):
-        import gpustack.routes.plugins.lb.gateway as lb_gateway
-        from gpustack.routes.plugins.lb.gateway import lb_gateway_entries
+        import tokenflash.routes.plugins.lb.gateway as lb_gateway
+        from tokenflash.routes.plugins.lb.gateway import lb_gateway_entries
 
         # Bypass module resolution: these tests pin the defaultConfig
         # shape, not where the wasm image comes from.
@@ -2545,13 +2548,14 @@ class TestRedisOnBothCRs:
         # The one knob that must never appear on a single role only:
         # one-sided redis fails silently in the data plane. The service
         # name is the McpBridge registry's, never the raw host.
-        assert by_name["gpustack-model-mapper"]["redis"] == {
-            "service_name": "gpustack-redis.static",
+        assert by_name["tokenflash-model-mapper"]["redis"] == {
+            "service_name": "tokenflash-redis.static",
             "service_port": 80,
             "database": 0,
         }
         assert (
-            by_name["gpustack-lb"]["redis"] == by_name["gpustack-model-mapper"]["redis"]
+            by_name["tokenflash-lb"]["redis"]
+            == by_name["tokenflash-model-mapper"]["redis"]
         )
 
     def test_no_redis_url_means_no_block(self, monkeypatch):
@@ -2562,8 +2566,8 @@ class TestRedisOnBothCRs:
 
 class TestFinisherPathSuffixes:
     def _finisher_default(self, monkeypatch):
-        import gpustack.routes.plugins.lb.gateway as lb_gateway
-        from gpustack.routes.plugins.lb.gateway import lb_gateway_entries
+        import tokenflash.routes.plugins.lb.gateway as lb_gateway
+        from tokenflash.routes.plugins.lb.gateway import lb_gateway_entries
 
         monkeypatch.setattr(
             lb_gateway,
@@ -2574,7 +2578,7 @@ class TestFinisherPathSuffixes:
             "Cfg", (), {"redis_url": None, "gateway_namespace": "higress-system"}
         )
         by_name = {e.name: e.spec.defaultConfig for e in lb_gateway_entries(cfg)}
-        return by_name["gpustack-lb"], by_name["gpustack-model-mapper"]
+        return by_name["tokenflash-lb"], by_name["tokenflash-model-mapper"]
 
     def test_finisher_gates_rewrite_on_the_full_suffix_list(self, monkeypatch):
         # The finisher's body rewrite is gated by enableOnPathSuffix; without
@@ -2591,8 +2595,8 @@ class TestHooks:
     def test_route_section_lands_in_meta(self):
         import asyncio
 
-        from gpustack.routes.plugins.lb.plugin import lb_plugin
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.routes.plugins.lb.plugin import lb_plugin
+        from tokenflash.schemas.model_routes import ModelRoute
 
         route = ModelRoute(id=1, name="r", targets=0, ready_targets=0, meta={"x": 1})
         asyncio.run(
@@ -2612,9 +2616,9 @@ class TestLbMode:
     def _mode(self, weights, capability_on=False, active=True, fallback_idx=()):
         import asyncio
 
-        import gpustack.routes.plugins as plugins_pkg
-        from gpustack.routes.plugins.lb.plugin import LBPlugin
-        from gpustack.schemas.model_routes import (
+        import tokenflash.routes.plugins as plugins_pkg
+        from tokenflash.routes.plugins.lb.plugin import LBPlugin
+        from tokenflash.schemas.model_routes import (
             ModelRoute,
             ModelRouteTarget,
             TargetStateEnum,
@@ -2686,9 +2690,9 @@ class TestLbMode:
         # retries instead of recording a wrong mode.
         import asyncio
 
-        import gpustack.routes.plugins as plugins_pkg
-        from gpustack.routes.plugins.lb.plugin import LBPlugin
-        from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
+        import tokenflash.routes.plugins as plugins_pkg
+        from tokenflash.routes.plugins.lb.plugin import LBPlugin
+        from tokenflash.schemas.model_routes import ModelRoute, ModelRouteTarget
 
         route = ModelRoute(id=1, name="r", targets=0, ready_targets=0)
 
@@ -2761,7 +2765,7 @@ class TestRefreshLbMode:
         # refresh_lb_mode re-loads the row: the event-carried instance is
         # detached and mutating it raises ObjectDereferencedError, so the
         # write must go through the session-loaded copy.
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.schemas.model_routes import ModelRoute
 
         async def fake_one_by_id(cls, session, id):
             return route
@@ -2769,7 +2773,7 @@ class TestRefreshLbMode:
         monkeypatch.setattr(ModelRoute, "one_by_id", classmethod(fake_one_by_id))
 
     def _patch_update(self, monkeypatch, updates):
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.schemas.model_routes import ModelRoute
 
         async def fake_update(self, session, source, auto_commit=True):
             updates.append(source)
@@ -2779,8 +2783,8 @@ class TestRefreshLbMode:
     def test_persists_derived_mode(self, monkeypatch):
         import asyncio
 
-        from gpustack.routes.plugins.lb.plugin import LBPlugin
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.routes.plugins.lb.plugin import LBPlugin
+        from tokenflash.schemas.model_routes import ModelRoute
 
         route = ModelRoute(id=1, name="r", targets=0, ready_targets=0)
         updates = []
@@ -2797,8 +2801,8 @@ class TestRefreshLbMode:
     def test_stale_key_is_removed_when_no_mode(self, monkeypatch):
         import asyncio
 
-        from gpustack.routes.plugins.lb.plugin import LBPlugin
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.routes.plugins.lb.plugin import LBPlugin
+        from tokenflash.schemas.model_routes import ModelRoute
 
         route = ModelRoute(
             id=1, name="r", targets=0, ready_targets=0, meta={"lb_mode": "weighted"}
@@ -2818,8 +2822,8 @@ class TestRefreshLbMode:
     def test_no_write_when_unchanged(self, monkeypatch):
         import asyncio
 
-        from gpustack.routes.plugins.lb.plugin import LBPlugin
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.routes.plugins.lb.plugin import LBPlugin
+        from tokenflash.schemas.model_routes import ModelRoute
 
         route = ModelRoute(
             id=1,
@@ -2844,8 +2848,8 @@ class TestEnrichFromMeta:
     def test_section_reads_stored_mode(self):
         import asyncio
 
-        from gpustack.routes.plugins.lb.plugin import LBPlugin
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.routes.plugins.lb.plugin import LBPlugin
+        from tokenflash.schemas.model_routes import ModelRoute
 
         route = ModelRoute(
             id=1,
@@ -2864,8 +2868,8 @@ class TestEnrichFromMeta:
         # to edit.
         import asyncio
 
-        from gpustack.routes.plugins.lb.plugin import LBPlugin
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.routes.plugins.lb.plugin import LBPlugin
+        from tokenflash.schemas.model_routes import ModelRoute
 
         config = {"groups": [{"name": "vip", "match": {}}]}
         route = ModelRoute(
@@ -2881,8 +2885,8 @@ class TestEnrichFromMeta:
     def test_no_section_without_stored_mode(self):
         import asyncio
 
-        from gpustack.routes.plugins.lb.plugin import LBPlugin
-        from gpustack.schemas.model_routes import ModelRoute
+        from tokenflash.routes.plugins.lb.plugin import LBPlugin
+        from tokenflash.schemas.model_routes import ModelRoute
 
         route = ModelRoute(id=1, name="r", targets=0, ready_targets=0)
         assert asyncio.run(LBPlugin().enrich_routes([route], session=None)) == {}
@@ -2893,15 +2897,15 @@ class TestEnrichFromMeta:
 async def test_rank_candidates_keep_deployment_weight_and_counter_identity(
     monkeypatch, hybrid
 ):
-    from gpustack.gateway.utils import model_instances_registry_list
-    from gpustack.routes.plugins.lb import reconciler
-    from gpustack.schemas.model_routes import (
+    from tokenflash.gateway.utils import model_instances_registry_list
+    from tokenflash.routes.plugins.lb import reconciler
+    from tokenflash.schemas.model_routes import (
         ModelRoute,
         ModelRouteTarget,
         TargetStateEnum,
     )
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.workers import Worker
     from tests.routes.test_worker_proxy import rank_instance
     from unittest.mock import AsyncMock
 

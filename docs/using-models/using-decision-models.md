@@ -2,22 +2,22 @@
 
 **Decision models** answer structured, typed questions instead of generating text. Given a *state* — the situation the decision is made against — and a set of *questions*, a decision model returns a typed verdict per question: a picked option, a level score, or a yes/no answer, usually with confidence values. They are used where a full generation is wasteful, such as model selection and routing, classification, and lightweight judging tasks.
 
-In GPUStack, decision models are served through the System One (Jev) decision contract at the `/v1/systemone` endpoint. In this guide, we will demonstrate how to deploy and use decision models in GPUStack.
+In TokenFlash, decision models are served through the System One (Jev) decision contract at the `/v1/systemone` endpoint. In this guide, we will demonstrate how to deploy and use decision models in TokenFlash.
 
 ## Prerequisites
 
 Before you begin, ensure that you have the following:
 
-- GPUStack is installed and running. If not, refer to the [Quickstart Guide](../quickstart.md).
+- TokenFlash is installed and running. If not, refer to the [Quickstart Guide](../quickstart.md).
 - Access to Hugging Face for downloading the model files.
 
 ## Step 1: Deploy the Model
 
-GPUStack currently supports two kinds of deployments serving the decision API:
+TokenFlash currently supports two kinds of deployments serving the decision API:
 
 ### vLLM: Repurpose a Text Generation Model
 
-vLLM `0.32.0` and later serve the System One decision contract on their regular serving port. Deploy any text generation model with the `vLLM` backend as usual, then change the model's category to `Decision` — the category is what tells GPUStack the deployment is a decision service.
+vLLM `0.32.0` and later serve the System One decision contract on their regular serving port. Deploy any text generation model with the `vLLM` backend as usual, then change the model's category to `Decision` — the category is what tells TokenFlash the deployment is a decision service.
 
 1. Deploy a text generation model with the `vLLM` backend (version `0.32.0` or later). See [Model Deployment Management](../user-guide/model-deployment-management.md).
 2. Edit the model, and set `Category` to `Decision` in the model's settings.
@@ -26,7 +26,7 @@ vLLM `0.32.0` and later serve the System One decision contract on their regular 
 
 ### llama.cpp: Serve a Laya Decision GGUF
 
-Laya decision GGUF files carry a decision metadata key on an otherwise generic backbone (modern-bert, qwen, llama). Deploy the GGUF like any other GGUF model and it is served by llama.cpp: GPUStack detects the decision metadata during deployment and files the model under the `decision` category automatically — without it, the same file would be misread as a reranker or embedding model.
+Laya decision GGUF files carry a decision metadata key on an otherwise generic backbone (modern-bert, qwen, llama). Deploy the GGUF like any other GGUF model and it is served by llama.cpp: TokenFlash detects the decision metadata during deployment and files the model under the `decision` category automatically — without it, the same file would be misread as a reranker or embedding model.
 
 ![Model List](../assets/using-models/using-decision-models/model-list.png)
 
@@ -53,10 +53,10 @@ Here is an example script using `curl`:
 
 ```bash
 export SERVER_URL=<your-server-url>
-export GPUSTACK_API_KEY=<your-api-key>
+export TOKENFLASH_API_KEY=<your-api-key>
 curl $SERVER_URL/v1/systemone \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+    -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
     -d '{
         "model": "qwen3-decision-8b",
         "state": {
@@ -77,7 +77,7 @@ curl $SERVER_URL/v1/systemone \
     }' | jq
 ```
 
-Replace `<your-server-url>` with the URL of your GPUStack server and `<your-api-key>` with an API key created on the `API Keys` page.
+Replace `<your-server-url>` with the URL of your TokenFlash server and `<your-api-key>` with an API key created on the `API Keys` page.
 
 Example response:
 
@@ -110,7 +110,7 @@ Each entry under `questions` maps a question id to one of three conventional typ
 | `score` | Score the state against ordered levels | Ordered list of level descriptions | `score` — the level index |
 | `noul` | Binary (yes/no) question | Optional descriptions for the `true` / `false` sides | `noul` — a boolean |
 
-GPUStack resolves the `model` field and passes the rest of the request body, and the whole response, through to the decision engine untouched — the question set is open in the contract and engines may accept further fields.
+TokenFlash resolves the `model` field and passes the rest of the request body, and the whole response, through to the decision engine untouched — the question set is open in the contract and engines may accept further fields.
 
 ## Next Steps
 

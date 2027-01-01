@@ -6,7 +6,7 @@ translation_status: translated
 
 Типы экземпляров службы графического процессора описывают формы вычислений — только с использованием ЦП или с поддержкой ускорителя — из которых создаются [Экземпляры службы графического процессора](gpuservice-instances.md).
 
-Оператор [GPUStack](https://github.com/gpustack/gpustack-operator) поддерживает ускорители нескольких производителей — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA и T-Head. Для каждого производителя ускоритель может быть выделен **эксклюзивно** (все устройство), **общий** или **логически нарезанный** (разделение программного обеспечения с независимыми бюджетами VRAM и вычислений). NVIDIA, T-Head и Hygon дополнительно поддерживают **физическое разделение** (MIG), при котором устройство разделяется аппаратно. Подробную информацию о каждом производителе см. в [матрице поддержки ускорителей](https://github.com/gpustack/gpustack-operator#accelerator-support) оператора.
+Оператор [TokenFlash](https://github.com/tokenflash/tokenflash-operator) поддерживает ускорители нескольких производителей — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA и T-Head. Для каждого производителя ускоритель может быть выделен **эксклюзивно** (все устройство), **общий** или **логически нарезанный** (разделение программного обеспечения с независимыми бюджетами VRAM и вычислений). NVIDIA, T-Head и Hygon дополнительно поддерживают **физическое разделение** (MIG), при котором устройство разделяется аппаратно. Подробную информацию о каждом производителе см. в [матрице поддержки ускорителей](https://github.com/tokenflash/tokenflash-operator#accelerator-support) оператора.
 
 ## Просмотр типов экземпляров { #browsing-instance-types }
 
@@ -32,9 +32,9 @@ kubectl get instancetypes
 
 ```
 NAME                                          ENTRANCE                          UNIT(CPU/RAM)/STORAGE   ACCELERATOR(EX/SH/SL/PT)   CPU     PHASE
-gpustack--generic-linux-amd64                 gpustack-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
-gpustack--nvidia-h100-80gb-hbm3-linux-amd64   gpustack-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
-gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
+tokenflash--generic-linux-amd64                 tokenflash-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
+tokenflash--nvidia-h100-80gb-hbm3-linux-amd64   tokenflash-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
+tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
 ```
 
 В этом прочтении недавно добавленного кластера тип H100 предлагает исключительно одно целое устройство (`EX 1/1`), десять общих слотов (`SH 10/10`), полный бюджет логических срезов (`SL 100/100`) и семь слотов разделов MIG (`PT 1/7`, от второго узла H100 с включенным MIG). Тип L40S предлагает одно устройство таким же образом, за исключением разделения на разделы (`PT 0/0` — L40S не имеет MIG), а общий тип только для ЦП вообще не имеет мощности ускорителя.
@@ -43,7 +43,7 @@ gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   
 
 Когда `Derive Instance Types from Nodes` имеет значение **Включено** (по умолчанию) в кластере службы графического процессора, оператор обнаруживает устройства каждого узла и автоматически создает соответствующие типы экземпляров — по одному на каждую модель ускорителя плюс тип только для ЦП. Список выше представляет собой такой производный набор.
 
-ЦП/ОЗУ устройства производного типа получаются из предустановок для каждого продукта, поддерживаемых оператором, как описано в [Справочнике по ресурсам единиц типа экземпляра](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/). Объем хранилища всегда составляет 100 ГиБ, а производный тип только для ЦП всегда равен 1 ЦП / 2 ГБ ОЗУ.
+ЦП/ОЗУ устройства производного типа получаются из предустановок для каждого продукта, поддерживаемых оператором, как описано в [Справочнике по ресурсам единиц типа экземпляра](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/). Объем хранилища всегда составляет 100 ГиБ, а производный тип только для ЦП всегда равен 1 ЦП / 2 ГБ ОЗУ.
 
 Производные типы принадлежат оператору:
 
@@ -112,11 +112,11 @@ gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   
 # On the node, per GPU or for all GPUs:
 sudo nvidia-smi -i <id> -mig 1
 # Then, from anywhere with cluster access:
-kubectl -n gpustack-system rollout restart ds/gpustack-operator-device-manager-nvidia
+kubectl -n tokenflash-system rollout restart ds/tokenflash-operator-device-manager-nvidia
 ```
 
 Полную процедуру, предварительные условия и ограничения каждого поставщика см. в справочниках операций MIG оператора, включая то, что экземпляры MIG никогда не переживают перезагрузку узла:
 
-- [Операции NVIDIA MIG](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/nvidia-mig/)
-- [МИГ-операции с Т-образной головкой](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/thead-mig/)
-- [Операции Hygon MIG](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/hygon-mig/) — на Hygon режим является общеузловым, а разделенный узел обслуживает только разделы.
+- [Операции NVIDIA MIG](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/nvidia-mig/)
+- [МИГ-операции с Т-образной головкой](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/thead-mig/)
+- [Операции Hygon MIG](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/hygon-mig/) — на Hygon режим является общеузловым, а разделенный узел обслуживает только разделы.

@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from gpustack.schemas.custom_recipes import RecipeVariantRef
-from gpustack.schemas.recipes import Recipe
-from gpustack.server.custom_recipes import export_recipe_document, read_recipe_import
-from gpustack.server.recipes import RecipeIndex, recipe_id
+from tokenflash.schemas.custom_recipes import RecipeVariantRef
+from tokenflash.schemas.recipes import Recipe
+from tokenflash.server.custom_recipes import export_recipe_document, read_recipe_import
+from tokenflash.server.recipes import RecipeIndex, recipe_id
 from hack import recipe_submission as submission
 
 FORM = yaml.safe_load(

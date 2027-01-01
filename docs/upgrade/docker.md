@@ -1,14 +1,14 @@
 # Upgrade via Docker
 
-You can upgrade a Docker-based GPUStack installation by pulling a newer image and recreating the containers.
+You can upgrade a Docker-based TokenFlash installation by pulling a newer image and recreating the containers.
 
-The following upgrade instructions apply only to GPUStack v2.0 and later.
+The following upgrade instructions apply only to TokenFlash v2.0 and later.
 
 For installations prior to v0.7, please refer to the [migration guide](../migration.md).
 
 !!! note
 
-    1. When upgrading, upgrade the GPUStack server first, then upgrade the workers.
+    1. When upgrading, upgrade the TokenFlash server first, then upgrade the workers.
 
     2. Please **DO NOT** upgrade from/to the main(dev) version or a release candidate(rc) version, as they may contain breaking changes. Use a fresh installation if you want to try the main or rc versions.
 
@@ -16,10 +16,10 @@ For installations prior to v0.7, please refer to the [migration guide](../migrat
 
     **Backup First:** Before proceeding with an upgrade, it’s strongly recommended to back up your database.
 
-    For default installations that use the embedded PostgreSQL database, stop the GPUStack server and create a backup of the PostgreSQL database directory located inside the container at:
+    For default installations that use the embedded PostgreSQL database, stop the TokenFlash server and create a backup of the PostgreSQL database directory located inside the container at:
 
     ```
-    /var/lib/gpustack/postgresql/data
+    /var/lib/tokenflash/postgresql/data
     ```
 
     If you use an external database, follow your database provider's backup procedure instead.
@@ -28,26 +28,26 @@ Upgrade the **server** first, then upgrade the **workers**. The server is upgrad
 
 !!! note
 
-    Back up the deployment configuration and `GPUSTACK_SYSTEM_SETTINGS_KEY` separately from the database. If Docker generated the key, preserve `<data_dir>/system_settings_key` on the data volume.
+    Back up the deployment configuration and `TOKENFLASH_SYSTEM_SETTINGS_KEY` separately from the database. If Docker generated the key, preserve `<data_dir>/system_settings_key` on the data volume.
 
-    During a rolling upgrade, set [`GPUSTACK_SYSTEM_SETTINGS_READ_ONLY=true`](../environment-variables.md#authentication-security) on all Servers that support Settings. Keep the same key and deployment options across replicas. If a deployment option would override an unsuspended settings group, the new replica stops before becoming ready. Revert the conflicting option and retry. Upgrade all Servers before updating the UI and lifting the freeze.
+    During a rolling upgrade, set [`TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY=true`](../environment-variables.md#authentication-security) on all Servers that support Settings. Keep the same key and deployment options across replicas. If a deployment option would override an unsuspended settings group, the new replica stops before becoming ready. Revert the conflicting option and retry. Upgrade all Servers before updating the UI and lifting the freeze.
 
     Before rolling back to a version that only supports a Loki query URL, clear the query credential in the current UI while writes are enabled. For versions without Settings, restore the required integrations in the deployment before rollback.
 
 ## Upgrade the Server
 
-With the embedded gateway and built-in Tempo, the Server needs TCP port `30082` on loopback for Worker trace uploads. If another process is listening there, the Server refuses to start to protect Worker credentials. In that case, set `GPUSTACK_TRACE_INGEST_PORT` to a free port or set `GPUSTACK_DISABLE_TRACING=true` to disable managed tracing. Do not publish the receiver port.
+With the embedded gateway and built-in Tempo, the Server needs TCP port `30082` on loopback for Worker trace uploads. If another process is listening there, the Server refuses to start to protect Worker credentials. In that case, set `TOKENFLASH_TRACE_INGEST_PORT` to a free port or set `TOKENFLASH_DISABLE_TRACING=true` to disable managed tracing. Do not publish the receiver port.
 
 ```bash
-docker pull gpustack/gpustack:latest  # or: docker pull gpustack/gpustack:vx.y.z
+docker pull tokenflash/tokenflash:latest  # or: docker pull tokenflash/tokenflash:vx.y.z
 
-docker stop -t 60 gpustack
-docker rm gpustack
+docker stop -t 60 tokenflash
+docker rm tokenflash
 
-docker run -d --name gpustack \
+docker run -d --name tokenflash \
   --stop-timeout 60 \
   ... \
-  gpustack/gpustack:latest
+  tokenflash/tokenflash:latest
   ...
 ```
 
@@ -66,7 +66,7 @@ For custom `run_command` templates, declare DP Attention options in the model or
 If you deployed with Docker Compose from a cloned repository, check out the new release tag and recreate the containers with the updated image:
 
 ```bash
-cd gpustack
+cd tokenflash
 
 # Fetch the tags and check out the target stable release
 git fetch --tags
@@ -81,4 +81,4 @@ sudo docker compose -f docker-compose.server.yaml up -d
 
 !!! note
 
-    The bundled `docker-compose.server.yaml` configures `stop_grace_period: 60s` on the GPUStack server service so embedded services have enough time to shut down cleanly; custom Docker Compose files should set `stop_grace_period: 60s` as well, and standalone `docker run` deployments should pass `--stop-timeout 60`. Inside the container, the embedded PostgreSQL service is capped by an s6 `timeout-kill` limit of `40s`, so raising `--stop-timeout`, `docker stop -t`, or `stop_grace_period` alone does not extend that 40-second PostgreSQL shutdown limit.
+    The bundled `docker-compose.server.yaml` configures `stop_grace_period: 60s` on the TokenFlash server service so embedded services have enough time to shut down cleanly; custom Docker Compose files should set `stop_grace_period: 60s` as well, and standalone `docker run` deployments should pass `--stop-timeout 60`. Inside the container, the embedded PostgreSQL service is capped by an s6 `timeout-kill` limit of `40s`, so raising `--stop-timeout`, `docker stop -t`, or `stop_grace_period` alone does not extend that 40-second PostgreSQL shutdown limit.

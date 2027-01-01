@@ -7,14 +7,14 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.routes.resource_usage import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.routes.resource_usage import (
     ResourceBreakdownRequest,
     ResourceExportRequest,
     router,
 )
-from gpustack.schemas.users import User
-from gpustack.server.deps import get_current_user, get_session, get_tenant_context
+from tokenflash.schemas.users import User
+from tokenflash.server.deps import get_current_user, get_session, get_tenant_context
 
 
 @pytest.fixture

@@ -12,31 +12,31 @@ from typing import Iterable, List, Optional, Sequence, Set
 ROOT = Path(__file__).resolve().parents[1]
 
 SPECIAL_TEST_MAP = {
-    "gpustack/api/auth.py": [
+    "tokenflash/api/auth.py": [
         "tests/api",
         "tests/routes/test_route_auth_invariants.py",
         "tests/routes/test_tenant_isolation_matrix.py",
     ],
-    "gpustack/api/route_invariants.py": [
+    "tokenflash/api/route_invariants.py": [
         "tests/routes/test_route_auth_invariants.py",
         "tests/routes/test_tenant_isolation_invariants.py",
     ],
-    "gpustack/api/tenant.py": [
+    "tokenflash/api/tenant.py": [
         "tests/api",
         "tests/routes/test_route_auth_invariants.py",
         "tests/routes/test_tenant_isolation_invariants.py",
         "tests/routes/test_tenant_isolation_matrix.py",
     ],
-    "gpustack/routes": ["tests/routes", "tests/routers"],
-    "gpustack/codegen": ["tests/client/test_codegen_freshness.py"],
-    "gpustack/client": ["tests/client"],
-    "gpustack/migrations": ["tests/migrations"],
-    "gpustack/schemas": [
+    "tokenflash/routes": ["tests/routes", "tests/routers"],
+    "tokenflash/codegen": ["tests/client/test_codegen_freshness.py"],
+    "tokenflash/client": ["tests/client"],
+    "tokenflash/migrations": ["tests/migrations"],
+    "tokenflash/schemas": [
         "tests/schemas",
         "tests/routes/test_tenant_isolation_invariants.py",
         "tests/routes/test_tenant_isolation_matrix.py",
     ],
-    "gpustack/mixins": ["tests/mixins"],
+    "tokenflash/mixins": ["tests/mixins"],
     "charts": ["tests/charts", "tests/k8s"],
     "pack": ["tests/pack"],
     "hack": ["tests/hack"],
@@ -174,7 +174,7 @@ def map_changed_to_test_targets(
             continue
 
         parts = Path(rel_path).parts
-        if len(parts) >= 2 and parts[0] == "gpustack":
+        if len(parts) >= 2 and parts[0] == "tokenflash":
             if len(parts) == 2 and parts[1].endswith(".py"):
                 stem = Path(parts[1]).stem
                 direct = f"tests/test_{stem}.py"

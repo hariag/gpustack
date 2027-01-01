@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.exceptions import UnauthorizedException
-from gpustack.schemas.principals import AuthProviderEnum
-from gpustack.server.ldap_auth import authenticate_ldap_sync, escape_ldap_filter
-from gpustack.server.settings.authentication import Authentication, _online_config
+from tokenflash.api.exceptions import UnauthorizedException
+from tokenflash.schemas.principals import AuthProviderEnum
+from tokenflash.server.ldap_auth import authenticate_ldap_sync, escape_ldap_filter
+from tokenflash.server.settings.authentication import Authentication, _online_config
 
 
 def test_escape_ldap_filter_neutralizes_rfc4515_metacharacters():

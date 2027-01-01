@@ -11,24 +11,24 @@ Covers:
   #6019).
 """
 
-from gpustack.schemas.models import BackendEnum
+from tokenflash.schemas.models import BackendEnum
 
 from unittest.mock import MagicMock
 import shlex
 
 import pytest
 
-from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
     VLLMResourceFitSelector,
 )
-from gpustack.utils.vllm_topology import (
+from tokenflash.utils.vllm_topology import (
     MultinodeUserParallelism,
     ValidatedTopology,
     validate_multinode_topology,
     vllm_lb_mode,
 )
-from gpustack.worker.backends.base import cal_distributed_parallelism_arguments
-from gpustack.worker.backends.vllm import (
+from tokenflash.worker.backends.base import cal_distributed_parallelism_arguments
+from tokenflash.worker.backends.vllm import (
     MultinodeTopology,
     VLLMServer,
     _VLLMArgsContext,
@@ -257,8 +257,8 @@ def _dp_only_mp_arguments(backend_parameters, is_follower=True):
 
 
 def _vllm_server(executor, worker_id, backend=BackendEnum.VLLM):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import (
         BackendEnum,
         DistributedServerCoordinateModeEnum,
         DistributedServers,
@@ -318,7 +318,7 @@ def _vllm_server(executor, worker_id, backend=BackendEnum.VLLM):
 @pytest.mark.parametrize('executor', [None, 'mp', 'ray'])
 @pytest.mark.parametrize('worker_id', [1, 2])
 def test_independent_vllm_family_builds_recoverable_argv(executor, worker_id):
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     server = _vllm_server(executor, worker_id, backend='vendor-vllm')
     mi = server._model_instance
@@ -330,7 +330,7 @@ def test_independent_vllm_family_builds_recoverable_argv(executor, worker_id):
         deployment_metadata=metadata,
         entrypoint=entrypoint,
     )
-    from gpustack.utils.vllm_topology import normalize_vllm_parameters
+    from tokenflash.utils.vllm_topology import normalize_vllm_parameters
 
     argv, _ = server._override_entrypoint(entrypoint, arguments, None)
     argv = normalize_vllm_parameters(argv, tokenized=True)
@@ -358,7 +358,7 @@ def test_independent_vllm_family_builds_recoverable_argv(executor, worker_id):
 def test_command_tp_drives_mp_rendezvous_and_env(
     worker_id, monkeypatch, entrypoint_only
 ):
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.worker.backends.base import InferenceServer
 
     server = _vllm_server("mp", worker_id)
     if entrypoint_only:
@@ -408,7 +408,7 @@ def test_command_tp_drives_mp_rendezvous_and_env(
     ],
 )
 def test_single_node_auto_tp_respects_command(command, parameters, expected):
-    from gpustack.utils.vllm_topology import parse_user_parallelism
+    from tokenflash.utils.vllm_topology import parse_user_parallelism
 
     server = _vllm_server(None, 1)
     server._model_instance.distributed_servers = None
@@ -422,7 +422,7 @@ def test_single_node_auto_tp_respects_command(command, parameters, expected):
 
 @pytest.mark.parametrize("mode", ["external", "hybrid", "multi-port-external"])
 def test_managed_vllm_keeps_parallel_aliases_for_workload_builder(mode):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     server = _vllm_server(None, 1)
     server._model_instance.distributed_servers = DistributedServers(workloads=[])
@@ -471,7 +471,7 @@ def test_legacy_vllm_parallel_options_keep_command_and_user_order(
     assert server._model.backend_parameters == [*options, override]
 
 
-@pytest.mark.parametrize("executable", ["/usr/bin/vllm", "gpustack-vllm-kv-events"])
+@pytest.mark.parametrize("executable", ["/usr/bin/vllm", "tokenflash-vllm-kv-events"])
 def test_legacy_vllm_only_expands_exact_double_dash_parallel_options(executable):
     server = _vllm_server(None, 1)
     server._model.run_command = (
@@ -508,7 +508,7 @@ def test_legacy_vllm_only_expands_exact_double_dash_parallel_options(executable)
     ],
 )
 def test_omni_custom_executable_respects_command_parallelism(layout, defaults):
-    from gpustack.schemas.models import CategoryEnum
+    from tokenflash.schemas.models import CategoryEnum
 
     server = _vllm_server(None, 1, backend="vendor-vllm")
     server._model_instance.gpu_indexes = [0, 1]
@@ -525,7 +525,7 @@ def test_omni_custom_executable_respects_command_parallelism(layout, defaults):
 
 @pytest.mark.parametrize("pcp", ["--pcp=2", "--prefill-context-parallel-size 2"])
 def test_omni_custom_executable_user_pcp_skips_auto_tp(pcp):
-    from gpustack.schemas.models import CategoryEnum
+    from tokenflash.schemas.models import CategoryEnum
 
     server = _vllm_server(None, 1, backend="vendor-vllm")
     server._model_instance.gpu_indexes = [0, 1]
@@ -562,7 +562,7 @@ def test_legacy_vllm_preserves_custom_executable_options(options):
     ],
 )
 def test_omni_command_parallelism_prevents_extra_auto_tp(command, expected):
-    from gpustack.schemas.models import CategoryEnum
+    from tokenflash.schemas.models import CategoryEnum
 
     server = _vllm_server(None, 1)
     server._model_instance.gpu_indexes = [0, 1]
@@ -601,7 +601,7 @@ def test_omni_template_and_local_replica_option_preserve_auto_tp():
 
 @pytest.mark.parametrize("reserved", [None, (40004, 1), (40005, 10), (40004, 10)])
 def test_command_cannot_enable_dp_without_its_reserved_ports(reserved):
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     server = _vllm_server("mp", 1)
     mi = server._model_instance
@@ -724,7 +724,7 @@ def test_mp_port_error_covers_templated_backend_parameters():
 
 @pytest.mark.parametrize("flag", ["--data-parallel-backend", "--dpb"])
 def test_ray_preserves_command_dp_backend(flag):
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     server = _vllm_server("ray", 1)
     server._model.run_command = "{{model_path}} " + flag + "=mp"
@@ -760,7 +760,7 @@ def test_mp_follower_uses_rendered_hybrid_lb(command, overrides, headless):
 
 
 def test_tokenized_executor_lookup_ignores_flags_inside_values():
-    from gpustack.worker.backends.vllm import get_auto_parallelism_arguments
+    from tokenflash.worker.backends.vllm import get_auto_parallelism_arguments
 
     mi = _vllm_server("mp", 1)._model_instance
     args = get_auto_parallelism_arguments(
@@ -1052,7 +1052,7 @@ def test_nested_dp_2_pp_2():
 
 @pytest.mark.parametrize("worker_id", [1, 2, 3, 4])
 def test_nested_mp_uses_leader_dp_address(worker_id):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     server = _vllm_server("mp", worker_id)
     mi = server._model_instance
@@ -1221,7 +1221,7 @@ def test_validate_default_tp_uses_gcd():
 
 
 def test_validate_returns_tp_for_inference_by_caller():
-    """selector can read out.tp to learn what GPUStack inferred."""
+    """selector can read out.tp to learn what TokenFlash inferred."""
     out = validate_multinode_topology([16, 16], MultinodeUserParallelism())
     assert out.tp == 16
     assert out.shape == "dp_only"
@@ -1324,7 +1324,7 @@ def _mock_model(backend_parameters=None, backend_version="0.18.0"):
 def test_create_candidate_returns_none_on_topology_failure():
     """Heterogeneous cluster requested for cross-node TP/PP → selector should
     skip the worker combination by returning None plus an explanatory reason."""
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1339,13 +1339,13 @@ def test_create_candidate_returns_none_on_topology_failure():
 
 
 def test_create_candidate_cross_node_tp_allowed():
-    """Cluster=[1,1] + tp=2 → cross-node TP is now allowed; GPUStack builds the
+    """Cluster=[1,1] + tp=2 → cross-node TP is now allowed; TokenFlash builds the
     candidate and leaves the launch-time go/no-go to vLLM.
 
-    Previously GPUStack pre-emptively rejected TP that spans nodes; that guard
+    Previously TokenFlash pre-emptively rejected TP that spans nodes; that guard
     was removed so users can opt into cross-node TP.
     """
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1357,7 +1357,7 @@ def test_create_candidate_cross_node_tp_allowed():
 
 
 def test_create_candidate_returns_a_reason_for_conflicting_lb_parameters():
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1370,7 +1370,7 @@ def test_create_candidate_returns_a_reason_for_conflicting_lb_parameters():
 
 def test_create_candidate_returns_candidate_when_topology_fits():
     """Homogeneous cluster with valid cross-node TP/PP → candidate created."""
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1386,7 +1386,7 @@ def test_create_candidate_returns_candidate_when_topology_fits():
 
 def test_create_candidate_skips_topology_check_for_ray_backend():
     """Ray-path candidates don't go through MP topology validation."""
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1402,7 +1402,7 @@ def test_create_candidate_skips_topology_check_for_ray_backend():
 
 def test_create_candidate_skips_topology_check_for_single_worker():
     """Single-worker schedule is not multi-node — no topology validation."""
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1485,7 +1485,7 @@ def test_ray_path_still_pins_vllm_port_to_connecting_port():
     ],
 )
 def test_external_topology_uniform_rank_slices(gpus, dp, tp, expected):
-    from gpustack.utils.vllm_topology import external_lb_parallelism
+    from tokenflash.utils.vllm_topology import external_lb_parallelism
 
     result = external_lb_parallelism(
         [f'--data-parallel-size={dp}', f'--tensor-parallel-size={tp}'], gpus
@@ -1495,7 +1495,7 @@ def test_external_topology_uniform_rank_slices(gpus, dp, tp, expected):
 
 @pytest.mark.parametrize('local', ['1', '2', '0', '-1', 'invalid'])
 def test_external_heterogeneous_allocation_rejects_uniform_local_dp_override(local):
-    from gpustack.utils.vllm_topology import external_lb_parallelism
+    from tokenflash.utils.vllm_topology import external_lb_parallelism
 
     with pytest.raises(ValueError, match='data-parallel-size-local'):
         external_lb_parallelism(
@@ -1507,7 +1507,7 @@ def test_external_heterogeneous_allocation_rejects_uniform_local_dp_override(loc
     'counts,accepted', [([4], True), ([8], False), ([4, 4], False)]
 )
 def test_external_selector_validates_rank_world_for_every_executor(counts, accepted):
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1527,7 +1527,7 @@ def test_external_selector_validates_rank_world_for_every_executor(counts, accep
 
 
 def test_external_selector_accepts_multiple_local_rank_fragments():
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1558,7 +1558,7 @@ def test_external_selector_accepts_multiple_local_rank_fragments():
     ],
 )
 def test_multi_port_external_complete_local_rank_topology(counts, params, expected):
-    from gpustack.utils.vllm_topology import multi_port_external_lb_parallelism
+    from tokenflash.utils.vllm_topology import multi_port_external_lb_parallelism
 
     topology = multi_port_external_lb_parallelism(['-dpm', *params], counts)
     assert (topology.dp, topology.tp, topology.pp) == expected
@@ -1587,7 +1587,7 @@ def test_multi_port_external_complete_local_rank_topology(counts, params, expect
     ],
 )
 def test_multi_port_external_rejects_unrepresentable_rank_layout(counts, params):
-    from gpustack.utils.vllm_topology import multi_port_external_lb_parallelism
+    from tokenflash.utils.vllm_topology import multi_port_external_lb_parallelism
 
     with pytest.raises(ValueError):
         multi_port_external_lb_parallelism(['-dpm', *params], counts)
@@ -1607,10 +1607,10 @@ def test_multi_port_external_rejects_unrepresentable_rank_layout(counts, params)
 def test_multi_port_external_selector_uses_worker_topology_contract(
     counts, params, accepted
 ):
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
-    from gpustack.utils.vllm_topology import managed_lb_parallelism
+    from tokenflash.utils.vllm_topology import managed_lb_parallelism
 
     parameters = ['-dpm', *params]
     model = _mock_model(parameters)
@@ -1633,7 +1633,7 @@ def test_multi_port_external_selector_uses_worker_topology_contract(
 def test_external_explicit_local_slices_preserve_cross_worker_ranks(
     counts, dp, tp, local, nodes
 ):
-    from gpustack.utils.vllm_topology import external_lb_parallelism
+    from tokenflash.utils.vllm_topology import external_lb_parallelism
 
     result = external_lb_parallelism(
         [f'--dp={dp}', f'--tp={tp}', f'--dpl={local}'], counts
@@ -1699,7 +1699,7 @@ def test_external_explicit_local_slices_preserve_cross_worker_ranks(
 def test_hybrid_topology_uses_complete_group_and_saved_node_order(
     counts, params, local, nodes, shape, coordinates
 ):
-    from gpustack.utils.vllm_topology import (
+    from tokenflash.utils.vllm_topology import (
         external_lb_fragments,
         hybrid_lb_parallelism,
         managed_lb_parallelism,
@@ -1729,7 +1729,7 @@ def test_hybrid_topology_uses_complete_group_and_saved_node_order(
     ['--tensor-parallel-size=4', '--pp=2', '--pcp=2', '--dp=4', '--dpl=2'],
 )
 def test_hybrid_topology_uses_last_parallelism_values(duplicate):
-    from gpustack.utils.vllm_topology import hybrid_lb_parallelism
+    from tokenflash.utils.vllm_topology import hybrid_lb_parallelism
 
     parameters = ['--tp=2', '--pp=1', '--pcp=1', '--dp=8', '--dpl=4']
     expected = hybrid_lb_parallelism(parameters, [8, 8])
@@ -1746,7 +1746,7 @@ def test_hybrid_topology_uses_last_parallelism_values(duplicate):
     ],
 )
 def test_hybrid_selector_rejects_incomplete_or_inconsistent_group(counts, params):
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1766,7 +1766,7 @@ def test_hybrid_selector_rejects_incomplete_or_inconsistent_group(counts, params
     ],
 )
 def test_hybrid_selector_preserves_cross_worker_rank_allocations(counts, params):
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
 
@@ -1783,7 +1783,7 @@ def test_hybrid_selector_preserves_cross_worker_rank_allocations(counts, params)
 @pytest.mark.parametrize('flag', ['headless', 'grpc'])
 @pytest.mark.parametrize('enabled', [False, True])
 def test_multi_port_validation_uses_effective_boolean_value(flag, enabled):
-    from gpustack.utils.vllm_topology import multi_port_external_lb_parallelism
+    from tokenflash.utils.vllm_topology import multi_port_external_lb_parallelism
 
     parameters = [
         '-dpm',
@@ -1811,7 +1811,7 @@ def test_multi_port_validation_uses_effective_boolean_value(flag, enabled):
     'uds', [['--uds', '/tmp/model.sock'], ['--uds=/tmp/model.sock'], ['--uds']]
 )
 def test_managed_http_modes_reject_unix_socket_parameters(flag, uds):
-    from gpustack.utils.vllm_topology import (
+    from tokenflash.utils.vllm_topology import (
         managed_lb_parallelism,
         validate_managed_lb_parameters,
     )
@@ -1833,7 +1833,7 @@ async def test_manual_dp_candidate_preserves_partial_global_world(
 ):
     from unittest.mock import AsyncMock
     from types import SimpleNamespace
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.validation.scheduler import EngineValidation
     from tests.utils.model import make_model
 
     flag = {
@@ -1847,7 +1847,7 @@ async def test_manual_dp_candidate_preserves_partial_global_world(
         gpus_per_replica=8,
         backend='vLLM',
         backend_parameters=[flag, '--tp=8', '--dp=2', '--dpl=1'],
-        env={'GPUSTACK_MANUAL_DP': '1' if manual else '0'},
+        env={'TOKENFLASH_MANUAL_DP': '1' if manual else '0'},
     )
     selector = VLLMResourceFitSelector.__new__(VLLMResourceFitSelector)
     selector._model = model
@@ -1859,13 +1859,13 @@ async def test_manual_dp_candidate_preserves_partial_global_world(
     selector._gpu_memory_utilization = 0
     selector._config = SimpleNamespace(huggingface_token=None)
     monkeypatch.setattr(
-        'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
+        'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
         AsyncMock(return_value=0),
     )
-    from gpustack.policies.lookup_table import LookupTableEstimate
+    from tokenflash.policies.lookup_table import LookupTableEstimate
 
     monkeypatch.setattr(
-        'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_offloaded_lookup_tables',
+        'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_offloaded_lookup_tables',
         AsyncMock(return_value=LookupTableEstimate()),
     )
     selector.should_skip_candidate_func = lambda fn: False
@@ -1895,7 +1895,7 @@ async def test_manual_dp_candidate_preserves_partial_global_world(
     ],
 )
 def test_legacy_parallelism_keeps_explicit_rank_parameters(parameters):
-    from gpustack.worker.backends.vllm import get_auto_parallelism_arguments
+    from tokenflash.worker.backends.vllm import get_auto_parallelism_arguments
     from tests.utils.model import new_model_instance
 
     parameters = [*parameters, '--tp=8', '--dp=2', '--dpl=1']
@@ -1919,7 +1919,7 @@ def test_legacy_parallelism_keeps_explicit_rank_parameters(parameters):
 )
 @pytest.mark.parametrize('manual', [False, True])
 def test_manual_dp_local_candidate_retains_only_its_selected_gpus(flag, manual):
-    from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
         _create_candidate,
     )
     from tests.fixtures.workers.fixtures import linux_nvidia_22_H100_80gx8
@@ -1930,7 +1930,7 @@ def test_manual_dp_local_candidate_retains_only_its_selected_gpus(flag, manual):
         gpus_per_replica=8,
         backend='vLLM',
         backend_parameters=[flag, '--tp=8', '--dp=2', '--dpl=1'],
-        env={'GPUSTACK_MANUAL_DP': '1' if manual else '0'},
+        env={'TOKENFLASH_MANUAL_DP': '1' if manual else '0'},
     )
     candidate, reason = _create_candidate(model, [worker])
     if manual:
@@ -1947,7 +1947,7 @@ def test_manual_dp_local_candidate_retains_only_its_selected_gpus(flag, manual):
 @pytest.mark.parametrize('mode', ['external', 'hybrid', 'multi-port-external'])
 @pytest.mark.parametrize('equal', [False, True])
 def test_vllm_underscore_options_keep_native_parallelism(mode, equal):
-    from gpustack.utils.vllm_topology import managed_lb_parallelism, vllm_lb_mode
+    from tokenflash.utils.vllm_topology import managed_lb_parallelism, vllm_lb_mode
 
     def option(key, value):
         return [f'{key}={value}'] if equal else [key, value]
@@ -1964,7 +1964,7 @@ def test_vllm_underscore_options_keep_native_parallelism(mode, equal):
 
 
 def test_vllm_mixed_parallelism_aliases_use_the_final_value():
-    from gpustack.utils.vllm_topology import external_lb_parallelism
+    from tokenflash.utils.vllm_topology import external_lb_parallelism
 
     topology = external_lb_parallelism(
         ['--tp=1', '--tensor_parallel_size=2', '--data_parallel_size=2'], [4]
@@ -1978,7 +1978,7 @@ def test_vllm_mixed_parallelism_aliases_use_the_final_value():
 
 
 def test_vllm_option_normalization_preserves_values_and_nested_fields():
-    from gpustack.utils.vllm_topology import normalize_vllm_parameters
+    from tokenflash.utils.vllm_topology import normalize_vllm_parameters
 
     parameters = [
         '/models/name_with_underscores',
@@ -2013,7 +2013,7 @@ def test_vllm_option_normalization_preserves_values_and_nested_fields():
     'mode', ['internal', 'external', 'hybrid', 'multi_port_external']
 )
 def test_vllm_topology_preserves_opaque_parameter_values(value, form, mode):
-    from gpustack.utils.vllm_topology import (
+    from tokenflash.utils.vllm_topology import (
         managed_lb_parallelism,
         managed_lb_port_requests,
         parse_user_parallelism,
@@ -2043,7 +2043,7 @@ def test_vllm_topology_preserves_opaque_parameter_values(value, form, mode):
 
 @pytest.mark.parametrize('option', ['ssl_keyfile', 'ssl_certfile'])
 def test_managed_http_validation_recognizes_native_tls_aliases(option):
-    from gpustack.utils.vllm_topology import validate_managed_lb_parameters
+    from tokenflash.utils.vllm_topology import validate_managed_lb_parameters
 
     with pytest.raises(ValueError, match='TLS is unsupported'):
         validate_managed_lb_parameters(

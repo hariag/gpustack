@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.schemas.models import CategoryEnum
-from gpustack.scheduler import scheduler
+from tokenflash.schemas.models import CategoryEnum
+from tokenflash.scheduler import scheduler
 from tests.scheduler.test_gguf_decision_detection import _claim, _model
 from tests.utils.model import new_model
 
@@ -94,7 +94,7 @@ async def test_gguf_decision_model_publishes_the_key():
     # vLLM deployment: the decision GGUF must reach its route with the key.
     model = _model(categories=[], backend="vLLM")
     with patch(
-        "gpustack.scheduler.scheduler.calculate_gguf_model_resource_claim",
+        "tokenflash.scheduler.scheduler.calculate_gguf_model_resource_claim",
         AsyncMock(return_value=_claim(model, reranking=True, decision=True)),
     ):
         changed = await scheduler.evaluate_gguf_model(model)
@@ -110,7 +110,7 @@ async def test_gguf_undeclared_backend_writes_no_key():
     # absence keeps the client's current request construction.
     model = _model(categories=[])
     with patch(
-        "gpustack.scheduler.scheduler.calculate_gguf_model_resource_claim",
+        "tokenflash.scheduler.scheduler.calculate_gguf_model_resource_claim",
         AsyncMock(return_value=_claim(model, reranking=False, decision=True)),
     ):
         changed = await scheduler.evaluate_gguf_model(model)

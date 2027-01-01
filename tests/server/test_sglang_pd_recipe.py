@@ -3,25 +3,25 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException, ConflictException
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException, ConflictException
+from tokenflash.schemas.models import (
     ModelCreate,
     ModelSpecBase,
     PDCommitContext,
     PDModeEnum,
     PDPlanCommit,
 )
-from gpustack.schemas.pd_mode_resolution import PDDeploymentPlan
-from gpustack.schemas.role_images import RoleImageCatalog
-from gpustack.server.pd import (
+from tokenflash.schemas.pd_mode_resolution import PDDeploymentPlan
+from tokenflash.schemas.role_images import RoleImageCatalog
+from tokenflash.server.pd import (
     mode_resolver as pd_mode_resolver,
     plan_commit as pd_plan_commit,
 )
-from gpustack.server.pd.mode_resolver import (
+from tokenflash.server.pd.mode_resolver import (
     resolution_can_commit,
     resolve_pd_deployment,
 )
-from gpustack.validation.pd import _validate_legacy_pd_options
+from tokenflash.validation.pd import _validate_legacy_pd_options
 
 
 @pytest.fixture(autouse=True)
@@ -30,7 +30,7 @@ def _isolate_embedded_role_images(monkeypatch):
     # standalone router catalog is supplied; tests covering standalone router
     # images pass role_catalog explicitly.
     monkeypatch.setattr(
-        'gpustack.schemas.role_images.embedded_role_images', lambda: None
+        'tokenflash.schemas.role_images.embedded_role_images', lambda: None
     )
 
 
@@ -108,14 +108,14 @@ def _engine(**changes):
 def test_bound_sglang_checks_only_runner_images(
     config, image_source, policy, version, categories, parameters, diagnostic
 ):
-    from gpustack.policies.candidate_selectors.sglang_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.sglang_resource_fit_selector import (
         SGLangResourceFitSelector,
     )
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.schemas.model_revisions import PDExecutionConfig
-    from gpustack.schemas.models import ModelPublic, role_effective_model
-    from gpustack.validation.scheduler import EngineCompatibilityError
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.schemas.model_revisions import PDExecutionConfig
+    from tokenflash.schemas.models import ModelPublic, role_effective_model
+    from tokenflash.validation.scheduler import EngineCompatibilityError
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     model = _deployment('SGLang Router')
     model.backend_version = version
@@ -164,7 +164,7 @@ def test_bound_sglang_checks_only_runner_images(
     ],
 )
 def test_sglang_admission_preserves_bound_role_values(role, parameters):
-    from gpustack.routes.models import _validate_sglang_smg_policy
+    from tokenflash.routes.models import _validate_sglang_smg_policy
 
     model = _deployment('SGLang Router')
     engine = next(r for r in model.roles if r.name == role)
@@ -183,7 +183,7 @@ def test_sglang_admission_preserves_bound_role_values(role, parameters):
     [("--tp=2", "must be divisible"), ("--dp=2", "cannot combine")],
 )
 def test_sglang_admission_preserves_real_parallelism_overrides(override, diagnostic):
-    from gpustack.routes.models import _validate_sglang_smg_policy
+    from tokenflash.routes.models import _validate_sglang_smg_policy
 
     model = _deployment('SGLang Router')
     model.roles[0].backend_parameters = [f'--chat-template="it\'s" {override}']
@@ -206,8 +206,8 @@ def test_sglang_admission_preserves_real_parallelism_overrides(override, diagnos
 
 
 def test_sglang_admission_uses_bound_role_command_and_entrypoint():
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.routes.models import _validate_sglang_smg_policy
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.routes.models import _validate_sglang_smg_policy
 
     model = _deployment('SGLang Router')
     model.backend_version = '1.0.0'
@@ -472,11 +472,11 @@ def test_sglang_catalog_backend_uses_the_engine_image_and_native_readiness():
 def test_sglang_kv_events_plan_matches_worker_ports(
     mode, command, parameters, ranks, attention
 ):
-    from gpustack.scheduler.port_budget import member_port_demand
-    from gpustack.schemas.model_revisions import PDExecutionConfig
-    from gpustack.schemas.models import ModelPublic, role_effective_model
-    from gpustack.utils.model_ports import model_port_requests
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.scheduler.port_budget import member_port_demand
+    from tokenflash.schemas.model_revisions import PDExecutionConfig
+    from tokenflash.schemas.models import ModelPublic, role_effective_model
+    from tokenflash.utils.model_ports import model_port_requests
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     model = _deployment('SGLang Router')
     model.disaggregation.mode = PDModeEnum(mode)
@@ -592,7 +592,7 @@ def test_sglang_kv_events_preserves_unverified_router_image(mode, source):
     ],
 )
 def test_sglang_kv_events_respects_explicit_rank_routing(override):
-    from gpustack.schemas.models import RoleDefaultSuppressions
+    from tokenflash.schemas.models import RoleDefaultSuppressions
 
     model = _deployment('SGLang Router')
     model.disaggregation.features = ['kv_event_routing']
@@ -633,7 +633,7 @@ def test_sglang_kv_events_checks_custom_router_command(option):
 
 @pytest.mark.parametrize('enabled', [True, False])
 def test_sglang_kv_events_version_entrypoint_and_command_precedence(enabled):
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
 
     model = _deployment('SGLang Router')
     model.backend_version = '1.0.0'
@@ -764,7 +764,7 @@ def test_sglang_epd_selects_an_event_capable_router_when_requested(kv_events):
 
 @pytest.mark.parametrize('kv_events', [False, True])
 def test_sglang_auto_uses_compact_standalone_catalog_image(kv_events):
-    image = 'gpustack/mirrored-sgl-router:v0.1.0'
+    image = 'tokenflash/mirrored-sgl-router:v0.1.0'
     digest = 'sha256:' + 'f' * 64
     roles = RoleImageCatalog.model_validate(
         {

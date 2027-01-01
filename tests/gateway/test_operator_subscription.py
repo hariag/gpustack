@@ -1,6 +1,6 @@
-"""Guards for the gpustack-operator worker-gateway subscription reconciler.
+"""Guards for the tokenflash-operator worker-gateway subscription reconciler.
 
-G1-G3 pin gpustack#5947: a cluster is subscribed only while it has a READY
+G1-G3 pin tokenflash#5947: a cluster is subscribed only while it has a READY
 worker. The operator reaches a subscribed cluster through this server's own
 ``/v2/clusters/{id}/proxy``, which 503s without a reachable worker, and the
 operator then retries its readiness probe forever — one ERROR every ~2s.
@@ -16,14 +16,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.gpu_instances import gateway, gateway_client
-from gpustack.schemas.clusters import (
+from tokenflash.gpu_instances import gateway, gateway_client
+from tokenflash.schemas.clusters import (
     ClusterProvider,
     GpuInstanceOptions,
     K8sOptions,
 )
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.bus import Event, EventType
 
 CLUSTER_ID = 7
 
@@ -143,8 +143,8 @@ async def test_subscription_carries_instance_and_instancetype_gvk(harness):
 
     harness.subscribe.assert_awaited_once()
     gvk = harness.subscribe.call_args.kwargs["gvk"]
-    assert ("worker.gpustack.ai", "v1", "InstanceType") in gvk
-    assert ("worker.gpustack.ai", "v1", "Instance") in gvk
+    assert ("worker.tokenflash.ai", "v1", "InstanceType") in gvk
+    assert ("worker.tokenflash.ai", "v1", "Instance") in gvk
 
 
 @pytest.mark.asyncio

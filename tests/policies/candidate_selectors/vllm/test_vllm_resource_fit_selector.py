@@ -1,4 +1,4 @@
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 import pytest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -6,19 +6,19 @@ from transformers import AutoConfig, PretrainedConfig
 
 from tests.utils.mock import mock_async_session
 
-from gpustack.policies.utils import (
+from tokenflash.policies.utils import (
     get_model_num_attention_heads,
     get_model_vision_num_attention_heads,
 )
 from tests.utils.model import make_model, new_model, new_model_instance
-from gpustack.policies.candidate_selectors import VLLMResourceFitSelector
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies.candidate_selectors import VLLMResourceFitSelector
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     ModelParameters,
 )
-from gpustack.policies.scorers.placement_scorer import PlacementScorer
-from gpustack.scheduler import scheduler
-from gpustack.scheduler.offer_slot import count_offer_slots
-from gpustack.schemas.models import (
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer
+from tokenflash.scheduler import scheduler
+from tokenflash.scheduler.offer_slot import count_offer_slots
+from tokenflash.schemas.models import (
     CategoryEnum,
     ComputedResourceClaim,
     DistributedServers,
@@ -55,8 +55,8 @@ from tests.fixtures.workers.fixtures import (
     linux_nvidia_26_H200_141gx8,
 )
 from tests.utils.scheduler import compare_candidates
-from gpustack.utils.unit import byte_to_gib
-from gpustack.utils.model_config import safe_pretrained_config_from_dict
+from tokenflash.utils.unit import byte_to_gib
+from tokenflash.utils.model_config import safe_pretrained_config_from_dict
 
 
 def expected_candidate(
@@ -110,11 +110,11 @@ async def test_reranker_candidate_vram_reservation(config, architecture, expecte
     weight_vram = 2 * 1024**3
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram",
+            "tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram",
             new=AsyncMock(return_value=weight_vram),
         ),
     ):
@@ -630,23 +630,23 @@ async def test_select_candidates(
 ):
     with (
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -895,23 +895,23 @@ async def test_select_candidates_headless(
     """
     with (
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1150,23 +1150,23 @@ async def test_select_candidates_from_different_gpu_types(
 ):
     with (
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1226,19 +1226,19 @@ async def test_auto_schedule_single_work_single_gpu(config):
 
     with (
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1321,19 +1321,19 @@ async def test_auto_schedule_single_work_multi_gpu(
 
     with (
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch.object(
@@ -1409,7 +1409,7 @@ def test_independent_vllm_manual_dp_preserves_selected_gpu_count(config, manual_
         gpu_ids=["worker:cuda:0", "worker:cuda:1"],
         backend="vendor-vllm",
         backend_parameters=["--tensor-parallel-size=2", "--data-parallel-size=4"],
-        env={"GPUSTACK_MANUAL_DP": "1"} if manual_dp else {},
+        env={"TOKENFLASH_MANUAL_DP": "1"} if manual_dp else {},
     )
 
     def build_selector():
@@ -1468,7 +1468,7 @@ async def test_vllm_family_selects_cross_worker_topology(
     monkeypatch.setattr(selector, '_init_model_parameters', AsyncMock())
     selector._set_gpu_memory_utilization()
     monkeypatch.setattr(
-        'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
+        'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
         AsyncMock(return_value=1),
     )
     candidates = await selector.select_candidates(workers)
@@ -1532,7 +1532,7 @@ async def test_manual_vllm_placement_checks_the_existing_distributed_engine(
     monkeypatch.setattr(selector, '_init_model_parameters', AsyncMock())
     selector._set_gpu_memory_utilization()
     monkeypatch.setattr(
-        'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
+        'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
         AsyncMock(return_value=1),
     )
 
@@ -1546,7 +1546,7 @@ async def test_manual_vllm_placement_checks_the_existing_distributed_engine(
 @pytest.fixture
 def distributed_selector(config, monkeypatch):
     monkeypatch.setattr(
-        'gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers',
+        'tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers',
         AsyncMock(
             return_value=SimpleNamespace(
                 num_attention_heads=8, max_position_embeddings=8192
@@ -1554,7 +1554,7 @@ def distributed_selector(config, monkeypatch):
         ),
     )
     monkeypatch.setattr(
-        'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
+        'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
         AsyncMock(return_value=1),
     )
 
@@ -1618,7 +1618,7 @@ async def test_manual_mp_uses_disjoint_worker_pairs(
     distributed_selector, monkeypatch, replicas
 ):
     monkeypatch.setattr(
-        'gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers',
+        'tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers',
         AsyncMock(
             return_value=SimpleNamespace(
                 num_attention_heads=32, max_position_embeddings=8192
@@ -1671,7 +1671,7 @@ async def test_distributed_capacity_respects_ray_ports(
     model = make_model(
         backend=BackendEnum.VLLM,
         backend_parameters=[*parameters, '--gpu-memory-utilization=0.4'],
-        env={'GPUSTACK_MANUAL_DP': '1'} if manual_dp else {},
+        env={'TOKENFLASH_MANUAL_DP': '1'} if manual_dp else {},
     )
     offer = await count_offer_slots(
         lambda instances: distributed_selector(model, instances), workers, [], limit=2
@@ -1820,19 +1820,19 @@ async def test_auto_schedule_multi_work_multi_gpu(config):
 
     with (
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1903,19 +1903,19 @@ async def test_manual_schedule_multi_work_multi_gpu(config):
 
     with (
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -2165,11 +2165,11 @@ async def test_heterogeneous_model_candidates(
     worker = linux_nvidia_1_4090_24gx1()
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram",
+            "tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram",
             new=AsyncMock(return_value=2 * 1024**3),
         ),
     ):
@@ -2314,7 +2314,7 @@ async def test_heterogeneous_attention_heads_tp_divisibility(
         resource_view=ResourceView([]),
     )
     with patch(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         new=AsyncMock(return_value=pretrained),
     ):
         await selector._init_model_parameters([])
@@ -2344,7 +2344,7 @@ async def test_model_parameters_preserve_unrelated_config_errors(config):
         resource_view=ResourceView([]),
     )
     with patch(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         new=AsyncMock(return_value=InvalidConfig()),
     ):
         with pytest.raises(ValueError, match="invalid configuration"):
@@ -2404,19 +2404,19 @@ async def test_output_schedule_msg(config, index, workers, model, expect_msg):
 
     with (
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -2480,27 +2480,27 @@ async def test_lora_vram_claim_in_output_schedule_msg(config):
 
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=mock_pretrained),
         ),
         patch(
-            "gpustack.policies.utils.get_model_weight_size",
+            "tokenflash.policies.utils.get_model_weight_size",
             side_effect=fake_get_model_weight_size,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all_by_ids",
+            "tokenflash.schemas.workers.Worker.all_by_ids",
             return_value=workers,
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.async_session",
+            "tokenflash.policies.worker_filters.backend_framework_filter.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.policies.scorers.placement_scorer.async_session",
+            "tokenflash.policies.scorers.placement_scorer.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session(),
         ),
     ):
@@ -2549,12 +2549,12 @@ async def test_a_shared_kv_cache_books_no_host_ram(config):
 
     with (
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
-        patch('gpustack.schemas.workers.Worker.all_by_ids', return_value=workers),
+        patch('tokenflash.schemas.workers.Worker.all_by_ids', return_value=workers),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -2597,12 +2597,12 @@ async def test_a_member_is_priced_by_what_it_reserves_not_by_its_weights(config)
 
     with (
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
-        patch('gpustack.schemas.workers.Worker.all_by_ids', return_value=workers),
+        patch('tokenflash.schemas.workers.Worker.all_by_ids', return_value=workers),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -2659,7 +2659,7 @@ async def test_managed_manual_and_auto_require_the_same_complete_group(
     with (
         patch.object(selector, '_init_model_parameters', new=AsyncMock()),
         patch(
-            'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
+            'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
             new=AsyncMock(return_value=1),
         ),
     ):
@@ -2692,7 +2692,7 @@ async def test_hybrid_global_group_does_not_fit_one_local_allocation(config):
     with (
         patch.object(selector, '_init_model_parameters', new=AsyncMock()),
         patch(
-            'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
+            'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
             new=AsyncMock(return_value=1),
         ),
     ):
@@ -2708,7 +2708,7 @@ async def test_hybrid_global_group_does_not_fit_one_local_allocation(config):
 async def test_external_pd_transport_checks_candidate_rank_locality(
     config, manual, cards_per_worker, mode
 ):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     workers = [
         linux_nvidia_22_H100_80gx8(),
@@ -2737,7 +2737,7 @@ async def test_external_pd_transport_checks_candidate_rank_locality(
     with (
         patch.object(selector, '_init_model_parameters', new=AsyncMock()),
         patch(
-            'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
+            'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
             new=AsyncMock(return_value=1),
         ),
     ):
@@ -2747,7 +2747,7 @@ async def test_external_pd_transport_checks_candidate_rank_locality(
 
 @pytest.mark.asyncio
 async def test_hybrid_offer_capacity_reserves_every_node_of_each_global_group(config):
-    from gpustack.scheduler.offer_slot import count_offer_slots
+    from tokenflash.scheduler.offer_slot import count_offer_slots
 
     workers = [
         linux_nvidia_22_H100_80gx8(),
@@ -2774,7 +2774,7 @@ async def test_hybrid_offer_capacity_reserves_every_node_of_each_global_group(co
             VLLMResourceFitSelector, '_init_model_parameters', new=AsyncMock()
         ),
         patch(
-            'gpustack.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
+            'tokenflash.policies.candidate_selectors.vllm_resource_fit_selector.estimate_model_vram',
             new=AsyncMock(return_value=1),
         ),
     ):
@@ -2810,10 +2810,10 @@ async def _select_tp2_candidates(config, model, worker, claimed):
 
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=1024**3),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=1024**3),
     ):
         return await selector.select_candidates([worker])
 

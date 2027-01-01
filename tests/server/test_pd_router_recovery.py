@@ -6,18 +6,18 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncio
 import pytest
 
-from gpustack.schemas.config import GatewayModeEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.config import GatewayModeEnum
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     Model,
     ModelInstanceStateEnum,
     RoleSpec,
     SourceEnum,
 )
-from gpustack.server import controllers, workqueue
-from gpustack.server.pd import membership as pd_membership
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import sync_model_status
+from tokenflash.server import controllers, workqueue
+from tokenflash.server.pd import membership as pd_membership
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import sync_model_status
 
 
 class RegistryResponse:
@@ -50,10 +50,10 @@ class RegistryResponse:
 async def test_controller_recovers_legacy_role_with_scoped_family(
     monkeypatch, parameters, persisted_policy, requires_stop
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import DistributedServers, ModelInstance
-    from gpustack.schemas.workers import Worker
-    from gpustack.server.services import ModelInstanceService
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import DistributedServers, ModelInstance
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.server.services import ModelInstanceService
     from tests.utils.model import make_model, new_model_instance
 
     backend = 'decode-nightly'
@@ -138,9 +138,9 @@ async def test_controller_recovers_legacy_role_with_scoped_family(
 async def test_managed_restart_resolves_family_before_rebinding_launch_inputs(
     monkeypatch, family
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.server.services import ModelInstanceService
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.server.services import ModelInstanceService
     from tests.utils.model import (
         make_model,
         new_model_instance,
@@ -465,8 +465,8 @@ def test_servable_registry_with_stale_entries_retries_before_periodic_check(reco
 async def test_bound_static_recipe_does_not_schedule_dynamic_membership_timer(
     monkeypatch, recovery
 ):
-    from gpustack.schemas.models import PDRevisionState
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.schemas.models import PDRevisionState
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
 
     model = recovery.model
     model.pd_revision_state = PDRevisionState(running_revision_id=7)
@@ -493,8 +493,8 @@ async def test_bound_static_recipe_does_not_schedule_dynamic_membership_timer(
 async def test_static_sglang_epd_retries_transient_encoder_registration(
     monkeypatch, recovery
 ):
-    from gpustack.server.pd import sglang_epd
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd import sglang_epd
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
 
     model = recovery.model
     model.disaggregation = DisaggregationSpec(mode="sglang-nixl", topology="epd")
@@ -696,8 +696,8 @@ async def test_router_restart_preserves_streak_when_delete_fails(monkeypatch):
 async def test_sglang_epd_prefill_dial_falls_back_when_worker_not_in_batch_map(
     monkeypatch, recovery
 ):
-    from gpustack.server.pd import sglang_epd
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd import sglang_epd
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
 
     model = recovery.model
     model.disaggregation = DisaggregationSpec(mode="sglang-nixl", topology="epd")

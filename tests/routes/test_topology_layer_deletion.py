@@ -10,10 +10,10 @@ from unittest.mock import patch
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes.clusters import check_topology_layers_not_stranded
-from gpustack.schemas.clusters import ClusterTopology, ClusterUpdate
-from gpustack.topology.tree import NODE_LAYER
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes.clusters import check_topology_layers_not_stranded
+from tokenflash.schemas.clusters import ClusterTopology, ClusterUpdate
+from tokenflash.topology.tree import NODE_LAYER
 from tests.utils.topology_layers import layer_dict, lid
 
 POD = "dc/pod"
@@ -33,7 +33,7 @@ async def _check(models, layers):
         name="c1", topology=ClusterTopology.model_validate({"layers": layers})
     )
     with patch(
-        "gpustack.schemas.models.Model.all_by_field",
+        "tokenflash.schemas.models.Model.all_by_field",
         return_value=models,
     ):
         await check_topology_layers_not_stranded(None, cluster, update)
@@ -91,7 +91,7 @@ async def test_a_save_that_does_not_mention_topology_is_not_a_delete():
     cluster = SimpleNamespace(id=1)
     update = ClusterUpdate(name="c1")
     with patch(
-        "gpustack.schemas.models.Model.all_by_field",
+        "tokenflash.schemas.models.Model.all_by_field",
         return_value=[_model("pd-a", lid("Pod"))],
     ):
         await check_topology_layers_not_stranded(None, cluster, update)

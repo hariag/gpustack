@@ -1,0 +1,41 @@
+{{- if .Values.cleanupOnUninstall }}
+{{- /*
+  Dedicated ServiceAccount shared by the uninstall hook Jobs. The pre-delete
+  ones delete custom resources in every namespace, and scale the worker down and
+  delete its Kueue objects; the post-delete one uninstalls
+  the worker's runtime sub-releases and deletes cluster-scoped CRDs/APIServices/
+  webhooks across the cluster. All are cluster-wide, so it is bound to
+  cluster-admin (the worker uses the same binding). Hook-managed and removed on
+  success, so the broad grant exists only for the duration of the uninstall.
+*/}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "tokenflash-operator.fullname" . }}-cleanup
+  namespace: {{ include "tokenflash-operator.namespace" . }}
+  labels:
+    {{- include "tokenflash-operator.commonLabels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-delete,post-delete
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": hook-succeeded,before-hook-creation
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "tokenflash-operator.fullname" . }}-cleanup
+  labels:
+    {{- include "tokenflash-operator.commonLabels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-delete,post-delete
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": hook-succeeded,before-hook-creation
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "tokenflash-operator.fullname" . }}-cleanup
+    namespace: {{ include "tokenflash-operator.namespace" . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+{{- end }}

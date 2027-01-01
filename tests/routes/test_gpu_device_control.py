@@ -7,22 +7,22 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.exceptions import BadRequestException, register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.policies.base import Allocated
-from gpustack.policies.resource_view import GPUVram
-from gpustack.routes import gpu_devices, models as model_routes
-from gpustack.schemas.common import Pagination, PaginatedList
-from gpustack.schemas.gpu_devices import GPUDevice, GPUDevicePublic
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException, register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.policies.base import Allocated
+from tokenflash.policies.resource_view import GPUVram
+from tokenflash.routes import gpu_devices, models as model_routes
+from tokenflash.schemas.common import Pagination, PaginatedList
+from tokenflash.schemas.gpu_devices import GPUDevice, GPUDevicePublic
+from tokenflash.schemas.models import (
     GPUSelector,
     GPUTypeSelector,
     ModelCreate,
     ModelUpdate,
     RoleSpec,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.workers import (
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.workers import (
     GPUDeviceConfig,
     GPUDeviceStatus,
     GPUMaintenance,
@@ -30,10 +30,10 @@ from gpustack.schemas.workers import (
     Worker,
     WorkerStatus,
 )
-from gpustack.server.bus import Event, EventType
-from gpustack.server.db import get_session
-from gpustack.server.services import WorkerService
-from gpustack.server.worker_allocated_cache import invalidate_worker_gpu_configs
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.db import get_session
+from tokenflash.server.services import WorkerService
+from tokenflash.server.worker_allocated_cache import invalidate_worker_gpu_configs
 
 
 def _gpu_status(index: int, uuid: str, gpu_type: str = "cuda") -> GPUDeviceStatus:
@@ -350,7 +350,7 @@ async def test_validate_gpu_type_selector_rejects_gpu_label_selector():
 
 
 def test_validate_gpu_selector_conflicts_rejects_sparse_update_role_conflicts():
-    from gpustack.validation.pd.common import effective_model_spec
+    from tokenflash.validation.pd.common import effective_model_spec
 
     stored_with_role_type = SimpleNamespace(
         gpu_type_selector=None,
@@ -606,7 +606,7 @@ def test_validate_platform_backend_parameters_handles_gpu_layers_zero_with_label
 
 
 def test_coordinator_model_registry_registers_gpudevice():
-    from gpustack.server.coordinator.models import _ModelRegistry
+    from tokenflash.server.coordinator.models import _ModelRegistry
 
     assert _ModelRegistry.get_model("gpudevice") is GPUDevice
 
@@ -745,7 +745,7 @@ async def test_watch_skips_event_and_preserves_membership_on_enrichment_failure(
 async def test_sparse_put_validates_gpu_layers_zero_with_label_selector_against_stored(
     monkeypatch,
 ):
-    from gpustack.schemas.models import Model, ModelUpdate
+    from tokenflash.schemas.models import Model, ModelUpdate
 
     stored = Model(
         id=10,
@@ -791,9 +791,14 @@ async def test_sparse_put_validates_gpu_layers_zero_with_label_selector_against_
 async def test_stopping_legacy_pd_deployment_bypasses_cluster_vendor_maintenance_check(
     monkeypatch,
 ):
-    from gpustack.schemas.models import DisaggregationSpec, Model, ModelUpdate, RoleSpec
-    from gpustack.validation.pd import placement as pd_placement
-    from gpustack.validation.pd import runtime as pd_runtime
+    from tokenflash.schemas.models import (
+        DisaggregationSpec,
+        Model,
+        ModelUpdate,
+        RoleSpec,
+    )
+    from tokenflash.validation.pd import placement as pd_placement
+    from tokenflash.validation.pd import runtime as pd_runtime
 
     stored = Model(
         id=20,
@@ -869,8 +874,8 @@ async def test_stopping_legacy_pd_deployment_bypasses_cluster_vendor_maintenance
 
 @pytest.mark.asyncio
 async def test_label_selector_with_gpus_per_replica_passes_model_and_pd_validation():
-    from gpustack.schemas.models import DisaggregationSpec, RoleSpec
-    from gpustack.validation.pd.roles import validate_roles
+    from tokenflash.schemas.models import DisaggregationSpec, RoleSpec
+    from tokenflash.validation.pd.roles import validate_roles
 
     model = ModelCreate(
         name="labeled-multi-gpu",

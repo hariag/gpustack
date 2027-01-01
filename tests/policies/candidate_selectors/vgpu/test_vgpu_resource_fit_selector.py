@@ -1,13 +1,13 @@
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.candidate_selectors import VGPUResourceFitSelector
-from gpustack.policies.candidate_selectors.vgpu_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors import VGPUResourceFitSelector
+from tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector import (
     _gpu_type_label,
 )
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.schemas.gpu_instance_types import (
     GPUInstanceType,
     GPUInstanceTypeAcceleratorSlicedDetail,
     GPUInstanceTypeAcceleratorSlicedPhysicalDetail,
@@ -15,8 +15,8 @@ from gpustack.schemas.gpu_instance_types import (
     GPUInstanceTypeDetail,
     GPUInstanceTypeStatusPublic,
 )
-from gpustack.schemas.models import GPUTypeSelector
-from gpustack.utils.resource_usage import parse_quantity_to_mib
+from tokenflash.schemas.models import GPUTypeSelector
+from tokenflash.utils.resource_usage import parse_quantity_to_mib
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_5_a100_80gx2,
     linux_nvidia_6_a100_80gx2,
@@ -28,18 +28,18 @@ from tests.utils.model import new_model
 _GIB = 1024**3
 
 _PATCH_SESSION = (
-    "gpustack.policies.candidate_selectors.vgpu_resource_fit_selector.async_session"
+    "tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector.async_session"
 )
 _PATCH_ALL_BY_FIELDS = (
-    "gpustack.policies.candidate_selectors.vgpu_resource_fit_selector."
+    "tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector."
     "GPUInstanceType.all_by_fields"
 )
 _PATCH_ESTIMATE = (
-    "gpustack.policies.candidate_selectors.vgpu_resource_fit_selector."
+    "tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector."
     "estimate_model_vram"
 )
 _PATCH_RAM = (
-    "gpustack.policies.candidate_selectors.vgpu_resource_fit_selector."
+    "tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector."
     "get_model_ram_claim"
 )
 
@@ -570,8 +570,8 @@ async def test_evaluation_spec_without_cluster_attr(config):
     """Evaluation-time ModelSpec carries gpu_type_selector but may have no
     cluster stamped: the selector must fall back to an unscoped projection
     read instead of raising AttributeError."""
-    from gpustack.schemas.model_sets import ModelSpec
-    from gpustack.schemas.models import SourceEnum
+    from tokenflash.schemas.model_sets import ModelSpec
+    from tokenflash.schemas.models import SourceEnum
 
     spec = ModelSpec(
         name="eval-spec",
@@ -611,8 +611,8 @@ async def test_evaluation_spec_without_cluster_attr(config):
 async def test_evaluation_spec_with_stamped_cluster(config):
     """The evaluation route stamps the request's cluster onto each spec;
     the selector must scope the InstanceType read by it."""
-    from gpustack.schemas.model_sets import ModelSpec
-    from gpustack.schemas.models import SourceEnum
+    from tokenflash.schemas.model_sets import ModelSpec
+    from tokenflash.schemas.models import SourceEnum
 
     spec = ModelSpec(
         name="eval-spec",
@@ -649,13 +649,13 @@ async def test_evaluation_spec_with_stamped_cluster(config):
 
 
 _PATCH_GGUF_CLAIM = (
-    "gpustack.policies.candidate_selectors.vgpu_resource_fit_selector."
+    "tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector."
     "calculate_gguf_model_resource_claim"
 )
 
 
 def _make_gguf_claim(model, vram_bytes: int, ram_bytes: int):
-    from gpustack.scheduler.calculator import (
+    from tokenflash.scheduler.calculator import (
         Estimate,
         LayerMemoryEstimate,
         MemoryEstimate,
@@ -696,7 +696,7 @@ def _make_gguf_vgpu_model(
     extended_kv_cache=None,
     env: dict = None,
 ):
-    from gpustack.schemas.models import CategoryEnum, Model, SourceEnum
+    from tokenflash.schemas.models import CategoryEnum, Model, SourceEnum
 
     if source is None:
         source = SourceEnum.LOCAL_PATH
@@ -782,7 +782,7 @@ async def test_gguf_local_file_sliced_fit(config):
 async def test_gguf_sliced_oversized_rejected(config):
     """A GGUF model whose parsed VRAM exceeds the slice size is rejected with
     the parsed VRAM requirement."""
-    from gpustack.schemas.models import SourceEnum
+    from tokenflash.schemas.models import SourceEnum
 
     selector_spec = GPUTypeSelector(
         type="pool-rtx4080",
@@ -831,7 +831,7 @@ async def test_gguf_sliced_oversized_rejected(config):
 
 @pytest.mark.asyncio
 async def test_gguf_declared_vram_and_ram_skip_parser(config):
-    """Declaring both GPUSTACK_MODEL_VRAM_CLAIM and GPUSTACK_MODEL_RAM_CLAIM
+    """Declaring both TOKENFLASH_MODEL_VRAM_CLAIM and TOKENFLASH_MODEL_RAM_CLAIM
     bypasses gguf-parser for GGUF vGPU placement."""
     selector_spec = GPUTypeSelector(
         type="pool-a100",
@@ -841,8 +841,8 @@ async def test_gguf_declared_vram_and_ram_skip_parser(config):
     model = _make_gguf_vgpu_model(
         selector_spec,
         env={
-            "GPUSTACK_MODEL_VRAM_CLAIM": str(2 * _GIB),
-            "GPUSTACK_MODEL_RAM_CLAIM": str(512 * 1024 * 1024),
+            "TOKENFLASH_MODEL_VRAM_CLAIM": str(2 * _GIB),
+            "TOKENFLASH_MODEL_RAM_CLAIM": str(512 * 1024 * 1024),
         },
     )
     workers = [linux_nvidia_5_a100_80gx2()]
@@ -875,7 +875,7 @@ async def test_gguf_declared_vram_and_ram_skip_parser(config):
 
 @pytest.mark.asyncio
 async def test_gguf_parser_failure_returns_message_without_override(config):
-    """When gguf-parser fails and GPUSTACK_MODEL_VRAM_CLAIM is unset, the
+    """When gguf-parser fails and TOKENFLASH_MODEL_VRAM_CLAIM is unset, the
     selector returns no candidates with a diagnostic message."""
     selector_spec = GPUTypeSelector(
         type="pool-a100",
@@ -913,7 +913,7 @@ async def test_gguf_parser_failure_returns_message_without_override(config):
 
 @pytest.mark.asyncio
 async def test_gguf_parser_failure_honors_declared_vram_claim(config):
-    """Explicit GPUSTACK_MODEL_VRAM_CLAIM still permits placement when
+    """Explicit TOKENFLASH_MODEL_VRAM_CLAIM still permits placement when
     gguf-parser fails."""
     selector_spec = GPUTypeSelector(
         type="pool-a100",
@@ -922,7 +922,7 @@ async def test_gguf_parser_failure_honors_declared_vram_claim(config):
     )
     model = _make_gguf_vgpu_model(
         selector_spec,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(2 * _GIB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 * _GIB)},
     )
     workers = [linux_nvidia_5_a100_80gx2()]
 
@@ -955,7 +955,7 @@ async def test_gguf_parser_failure_honors_declared_vram_claim(config):
 @pytest.mark.asyncio
 async def test_gguf_zero_vram_estimate_returns_message(config):
     """A zero VRAM GGUF estimate without an explicit override is rejected with
-    a message pointing to GPUSTACK_MODEL_VRAM_CLAIM."""
+    a message pointing to TOKENFLASH_MODEL_VRAM_CLAIM."""
     selector_spec = GPUTypeSelector(
         type="pool-a100",
         accelerator_sliced_memory_percentage=50,
@@ -987,7 +987,7 @@ async def test_gguf_zero_vram_estimate_returns_message(config):
         candidates = await selector.select_candidates(workers)
 
     assert candidates == []
-    assert any("GPUSTACK_MODEL_VRAM_CLAIM" in m for m in selector.get_messages())
+    assert any("TOKENFLASH_MODEL_VRAM_CLAIM" in m for m in selector.get_messages())
 
 
 @pytest.mark.asyncio
@@ -995,12 +995,12 @@ async def test_gguf_zero_vram_estimate_returns_message(config):
     "env,expected_vram,expected_ram",
     [
         (
-            {"GPUSTACK_MODEL_VRAM_CLAIM": str(2 * _GIB)},
+            {"TOKENFLASH_MODEL_VRAM_CLAIM": str(2 * _GIB)},
             2 * _GIB,
             420 * 1024 * 1024,
         ),
         (
-            {"GPUSTACK_MODEL_RAM_CLAIM": str(768 * 1024 * 1024)},
+            {"TOKENFLASH_MODEL_RAM_CLAIM": str(768 * 1024 * 1024)},
             3 * _GIB,
             768 * 1024 * 1024,
         ),
@@ -1051,7 +1051,7 @@ async def test_gguf_partial_env_override_keeps_other_parsed_claim(
 async def test_gguf_uma_only_fallback_for_vram_and_ram(config):
     """When gguf-parser reports only UMA values (nonuma=0), both VRAM and RAM
     fall back to the UMA figures."""
-    from gpustack.scheduler.calculator import (
+    from tokenflash.scheduler.calculator import (
         Estimate,
         LayerMemoryEstimate,
         MemoryEstimate,
@@ -1115,7 +1115,7 @@ async def test_gguf_uma_only_fallback_for_vram_and_ram(config):
 async def test_gguf_local_extended_kv_cache_adds_to_parsed_ram(config):
     """Host RAM claim includes both parsed GGUF RAM and local extended KV
     cache RAM when configured."""
-    from gpustack.schemas.models import ExtendedKVCacheConfig
+    from tokenflash.schemas.models import ExtendedKVCacheConfig
 
     selector_spec = GPUTypeSelector(
         type="pool-a100",
@@ -1171,7 +1171,7 @@ async def test_gguf_explicit_partial_gpu_layers_uses_matching_estimate(
 ):
     """An explicit --gpu-layers count selects the corresponding partial-offload
     VRAM and host RAM estimate instead of full offload."""
-    from gpustack.scheduler.calculator import (
+    from tokenflash.scheduler.calculator import (
         Estimate,
         GPUOffloadEnum,
         LayerMemoryEstimate,
@@ -1253,7 +1253,7 @@ async def test_gguf_explicit_partial_gpu_layers_uses_matching_estimate(
 async def test_gguf_explicit_partial_gpu_layers_rejected_without_cpu_offloading(config):
     """Requesting partial --gpu-layers with cpu_offloading disabled is
     rejected with a configuration message."""
-    from gpustack.scheduler.calculator import (
+    from tokenflash.scheduler.calculator import (
         Estimate,
         LayerMemoryEstimate,
         MemoryEstimate,
@@ -1325,7 +1325,7 @@ async def test_gguf_explicit_partial_gpu_layers_rejected_without_cpu_offloading(
 async def test_gguf_gpu_layers_zero_with_cpu_offloading_uses_disable(config, flag):
     """Explicit --gpu-layers 0 with cpu_offloading enabled queries
     GPUOffloadEnum.Disable and accepts a zero VRAM estimate."""
-    from gpustack.scheduler.calculator import (
+    from tokenflash.scheduler.calculator import (
         Estimate,
         GPUOffloadEnum,
         LayerMemoryEstimate,
@@ -1396,8 +1396,8 @@ async def test_gguf_gpu_layers_zero_with_cpu_offloading_uses_disable(config, fla
     [
         None,
         {
-            "GPUSTACK_MODEL_VRAM_CLAIM": str(2 * _GIB),
-            "GPUSTACK_MODEL_RAM_CLAIM": str(512 * 1024 * 1024),
+            "TOKENFLASH_MODEL_VRAM_CLAIM": str(2 * _GIB),
+            "TOKENFLASH_MODEL_RAM_CLAIM": str(512 * 1024 * 1024),
         },
     ],
 )
@@ -1446,7 +1446,7 @@ async def test_gguf_gpu_layers_zero_rejected_without_cpu_offloading(config, env)
 async def test_gguf_none_offload_layers_does_not_raise_with_gpu_layers_param(config):
     """Estimates with offloadLayers=None (such as diffusion GGUFs) fall back to
     the estimate item cleanly when --gpu-layers is configured."""
-    from gpustack.scheduler.calculator import (
+    from tokenflash.scheduler.calculator import (
         Estimate,
         LayerMemoryEstimate,
         MemoryEstimate,
@@ -1510,7 +1510,7 @@ async def test_gguf_none_offload_layers_does_not_raise_with_gpu_layers_param(con
 @pytest.mark.asyncio
 async def test_gguf_last_gpu_layers_flag_wins(config):
     """Repeated --gpu-layers flags follow llama.cpp last-flag-wins semantics."""
-    from gpustack.scheduler.calculator import GPUOffloadEnum
+    from tokenflash.scheduler.calculator import GPUOffloadEnum
 
     selector_spec = GPUTypeSelector(
         type="pool-a100",

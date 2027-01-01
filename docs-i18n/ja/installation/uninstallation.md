@@ -4,13 +4,13 @@ translation_status: translated
 
 # アンインストール { #uninstallation }
 
-GPUStack は通常コンテナーとしてインストールするため、
+TokenFlash は通常コンテナーとしてインストールするため、
 アンインストールでは主にコンテナーと関連するデータボリュームを削除します。
 
-たとえば、`gpustack` という名前の Docker コンテナーで GPUStack を実行している場合は、次を実行します。
+たとえば、`tokenflash` という名前の Docker コンテナーで TokenFlash を実行している場合は、次を実行します。
 
 ```bash
-docker rm -f gpustack
+docker rm -f tokenflash
 
 ```
 

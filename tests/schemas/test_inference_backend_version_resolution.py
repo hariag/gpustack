@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.models import BackendSourceEnum
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.models import BackendSourceEnum
 
 
 def test_legacy_community_runtime_uses_latest_config_when_a_version_disappears(caplog):

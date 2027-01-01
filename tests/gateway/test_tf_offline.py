@@ -4,7 +4,7 @@ from decimal import Inexact, localcontext
 
 import pytest
 
-from gpustack.gateway.offline_tools import TOOL_NAMES, run
+from tokenflash.gateway.offline_tools import TOOL_NAMES, run
 
 
 @pytest.mark.parametrize(

@@ -1,11 +1,11 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from gpustack.client.worker_manager_clients import WorkerStatusClient
-from gpustack.schemas.workers import WorkerStatus, WorkerStatusPublic
-from gpustack.utils.task import watch_reconnect_delay
-from gpustack.worker import worker as worker_module
-from gpustack.worker import worker_manager as worker_manager_module
+from tokenflash.client.worker_manager_clients import WorkerStatusClient
+from tokenflash.schemas.workers import WorkerStatus, WorkerStatusPublic
+from tokenflash.utils.task import watch_reconnect_delay
+from tokenflash.worker import worker as worker_module
+from tokenflash.worker import worker_manager as worker_manager_module
 
 
 def _status_payload() -> WorkerStatusPublic:
@@ -80,7 +80,7 @@ def test_worker_manager_sync_updates_timestamp_and_forwards_identity(monkeypatch
     assert received[-1] is None
 
     # Definitive auth/not-found rejection notifies callback immediately.
-    from gpustack.api.exceptions import ForbiddenException
+    from tokenflash.api.exceptions import ForbiddenException
 
     clock["now"] = 590.0
     manager._status_client.create.side_effect = ForbiddenException(message="deleted")

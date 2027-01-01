@@ -1,21 +1,21 @@
 # 安装要求 { #installation-requirements }
 
-本页介绍运行 GPUStack 的节点所需的软件和网络条件。
+本页介绍运行 TokenFlash 的节点所需的软件和网络条件。
 
 ## 操作系统要求 { #operating-system-requirements }
 
-GPUStack 支持 **AMD64** 和 **ARM64** 架构上的大多数现代 Linux 发行版。
+TokenFlash 支持 **AMD64** 和 **ARM64** 架构上的大多数现代 Linux 发行版。
 
 !!! note
 
-    - 不支持直接通过 PyPI 安装 GPUStack。为获得最佳兼容性，请使用提供的 Docker 镜像。
+    - 不支持直接通过 PyPI 安装 TokenFlash。为获得最佳兼容性，请使用提供的 Docker 镜像。
     - 必须安装 Network Time Protocol（NTP）软件包，确保节点之间的状态同步保持一致。
 
 ## 数据库要求 { #database-requirements }
 
-GPUStack Server 将状态存储在 SQL 数据库中。GPUStack Server 容器镜像包含内嵌 PostgreSQL 数据库，无需任何配置即可使用。
+TokenFlash Server 将状态存储在 SQL 数据库中。TokenFlash Server 容器镜像包含内嵌 PostgreSQL 数据库，无需任何配置即可使用。
 
-也可以通过 `--database-url` 参数或 `GPUSTACK_DATABASE_URL` 环境变量使用外部数据库。兼容以下数据库：
+也可以通过 `--database-url` 参数或 `TOKENFLASH_DATABASE_URL` 环境变量使用外部数据库。兼容以下数据库：
 
 | 数据库 | 已验证版本 | 数据库 URL 格式 |
 | ---------- | --------------------- | ------------------------------------------------ |
@@ -33,7 +33,7 @@ GPUStack Server 将状态存储在 SQL 数据库中。GPUStack Server 容器镜�
 
 ## 加速器运行时要求 { #accelerator-runtime-requirements }
 
-GPUStack 支持多种通用加速器作为推理后端，包括：
+TokenFlash 支持多种通用加速器作为推理后端，包括：
 
 - [x] NVIDIA GPU
 - [x] AMD GPU
@@ -47,7 +47,7 @@ GPUStack 支持多种通用加速器作为推理后端，包括：
 - [x] Intel GPU（实验性）
 - [x] 登临 GPU（实验性）
 
-运行 GPUStack 前，请确保已安装所有所需驱动和工具包。
+运行 TokenFlash 前，请确保已安装所有所需驱动和工具包。
 
 ### NVIDIA GPU { #nvidia-gpu }
 
@@ -58,7 +58,7 @@ GPUStack 支持多种通用加速器作为推理后端，包括：
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) 管理。如果已安装 NVIDIA GPU Operator，请禁用其 device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager 和 CDI 组件，因为它们会与 GPUStack 的设备管理冲突。详情见[厂商前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) 管理。如果已安装 NVIDIA GPU Operator，请禁用其 device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager 和 CDI 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)。
 
 运行以下命令验证：
 
@@ -75,7 +75,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 - [x] [vLLM](https://github.com/vllm-project/vllm)
 - [x] [SGLang](https://github.com/sgl-project/sglang)
-- [x] [VoxBox](https://github.com/gpustack/vox-box)
+- [x] [VoxBox](https://github.com/tokenflash/vox-box)
 - [x] 自定义
 
 ### AMD GPU { #amd-gpu }
@@ -87,7 +87,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动，或由 [AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) 管理。如果已安装 AMD GPU Operator，请禁用其 device plugin、node labeller、内置 Node Feature Discovery 和 Kernel Module Management 组件，因为它们会与 GPUStack 的设备管理冲突。详情见[厂商前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#amd)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动，或由 [AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) 管理。如果已安装 AMD GPU Operator，请禁用其 device plugin、node labeller、内置 Node Feature Discovery 和 Kernel Module Management 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#amd)。
 
 运行以下命令验证：
 
@@ -146,7 +146,7 @@ sudo docker info 2>/dev/null | grep -q "ascend" \
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 DCU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [海光 DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) 管理。如果已安装海光 DCU Operator，请禁用其 device plugin 和 node labeller 组件，因为它们会与 GPUStack 的设备管理冲突。详情见[厂商前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#hygon)。
+    如果 DCU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [海光 DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) 管理。如果已安装海光 DCU Operator，请禁用其 device plugin 和 node labeller 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#hygon)。
 
 运行以下命令验证：
 
@@ -191,7 +191,7 @@ sudo ppu-smi
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和 SDK，或由 [沐曦 GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) 管理。沐曦 GPU Operator 的 device plugin 无法禁用，因此如果已安装该 Operator，请在保留节点驱动和 SDK 的前提下将其卸载，再将节点添加到 GPUStack。详情见[厂商前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#metax)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和 SDK，或由 [沐曦 GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) 管理。沐曦 GPU Operator 的 device plugin 无法禁用，因此如果已安装该 Operator，请在保留节点驱动和 SDK 的前提下将其卸载，再将节点添加到 TokenFlash。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#metax)。
 
 运行以下命令验证：
 
@@ -214,7 +214,7 @@ sudo mx-smi
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) 管理。MT GPU Operator 在默认 `full` 模式下无法禁用 device plugin，因此如果已安装该 Operator，请切换到不包含 device plugin 的 `core` 模式，或在保留节点驱动和工具包的前提下卸载该 Operator，再将节点添加到 GPUStack。详情见[厂商前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) 管理。MT GPU Operator 在默认 `full` 模式下无法禁用 device plugin，因此如果已安装该 Operator，请切换到不包含 device plugin 的 `core` 模式，或在保留节点驱动和工具包的前提下卸载该 Operator，再将节点添加到 TokenFlash。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)。
 
 运行以下命令验证：
 
@@ -242,7 +242,7 @@ sudo docker info 2>/dev/null | grep -q "mthreads" \
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) 管理。如果已安装 ix-GPU-Operator，请禁用其 device plugin 和 feature discovery 组件，因为它们会与 GPUStack 的设备管理冲突。详情见[厂商前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) 管理。如果已安装 ix-GPU-Operator，请禁用其 device plugin 和 feature discovery 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)。
 
 运行以下命令验证：
 
@@ -284,14 +284,14 @@ sudo cnmon
 #### 要求 { #requirements_9 }
 
 - 暴露 `/dev/dri/card*` 和 `/dev/dri/renderD*` 的 [Intel GPU 内核驱动](https://dgpu-docs.intel.com/driver/installation.html)（`i915` 或 `xe`）。
-- **Docker**：已启用 [CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) 的 Docker（Docker < 28 需在 `/etc/docker/daemon.json` 中配置 `"features": {"cdi": true}`）。Intel 不提供专用容器运行时，设备通过 CDI（`intel.com/gpu`）注入。请传递 `-e GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI`，并将 CDI 规范目录绑定挂载到 Worker 容器中（默认 `/var/run/cdi:/var/run/cdi`）。Worker 使用与 Intel 官方 `intel-cdi-specs-generator` 相同的设备命名方式（`0000-2b-00-0-0xe211`）并写入同名文件（`intel.com-gpu.yaml`），因此二者会相互覆盖而不会冲突。
+- **Docker**：已启用 [CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) 的 Docker（Docker < 28 需在 `/etc/docker/daemon.json` 中配置 `"features": {"cdi": true}`）。Intel 不提供专用容器运行时，设备通过 CDI（`intel.com/gpu`）注入。请传递 `-e TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI`，并将 CDI 规范目录绑定挂载到 Worker 容器中（默认 `/var/run/cdi:/var/run/cdi`）。Worker 使用与 Intel 官方 `intel-cdi-specs-generator` 相同的设备命名方式（`0000-2b-00-0-0xe211`）并写入同名文件（`intel.com-gpu.yaml`），因此二者会相互覆盖而不会冲突。
 - **Kubernetes**：无需容器 `RuntimeClass`。Worker 通过按类别限定的 NFD `NodeFeatureRule`（`feature.node.kubernetes.io/pci-03_8086.present=true`）调度到 Intel GPU 节点。如果集群已经发布 Intel 自身的 NFD 标签（例如 `intel.feature.node.kubernetes.io/gpu=true`），可通过 `worker.intel.nodeSelector` 固定调度目标。
 
 !!! note "Kubernetes 隔离说明"
 
     默认情况下 `worker.intel.injectionPolicy` 留空，由运行时按 `Auto` 自动选择：当集群的 Operator 管理 Intel 显卡（v0.13.0+）时通过设备插件（`KDP`）注入显卡，否则回退到 `Env`。在 `Env` 模式下，模型 Pod 以特权模式运行，并通过 `ZE_AFFINITY_MASK` 和 `ZE_ENABLE_PCI_ID_DEVICE_ORDER=1` 选择显卡，Kubernetes 调度器并不知道 Pod 使用了哪张卡，因此不要与通过设备插件或 DRA 申请显卡的工作负载共享这些卡。如需覆盖默认行为，可将 `worker.intel.injectionPolicy` 显式设为 `Auto`、`KDP` 或 `Env`。
 
-Level Zero 加载器和 Intel GPU 用户态驱动已内置在 GPUStack Worker 镜像中，因此宿主机无需安装用户态驱动即可完成设备检测；推理后端镜像自带各自的用户态驱动副本。
+Level Zero 加载器和 Intel GPU 用户态驱动已内置在 TokenFlash Worker 镜像中，因此宿主机无需安装用户态驱动即可完成设备检测；推理后端镜像自带各自的用户态驱动副本。
 
 运行以下命令验证：
 
@@ -327,10 +327,10 @@ ls /dev/dri/card* /dev/dri/renderD*
 
 - 登临宿主机驱动套件，包括 DL-SMI（`dlsmi`）和 DLML（`libdlml.so`）。
 - 登临容器运行时（DLRT），在 Docker 或 containerd 中注册为 OCI 运行时 `dlrt`。
-- **Docker**：使用 `--runtime dlrt` 启动 Worker。GPUStack Worker 镜像声明了 `DENGLIN_DEVICES=all`，使 DLRT 能注入 DLML 和全部设备用于检测。模型容器仅获得其授权的设备。
-- **Kubernetes**：在每个登临节点的 containerd 中注册 `dlrt` 处理器。GPUStack Operator 发布 `dlrt` RuntimeClass，当 `worker.gpuVendors` 包含 `denglin` 时，Worker DaemonSet 会使用该 RuntimeClass。安装和冲突检查请参阅[登临厂商前提条件](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#denglin)。
+- **Docker**：使用 `--runtime dlrt` 启动 Worker。TokenFlash Worker 镜像声明了 `DENGLIN_DEVICES=all`，使 DLRT 能注入 DLML 和全部设备用于检测。模型容器仅获得其授权的设备。
+- **Kubernetes**：在每个登临节点的 containerd 中注册 `dlrt` 处理器。TokenFlash Operator 发布 `dlrt` RuntimeClass，当 `worker.gpuVendors` 包含 `denglin` 时，Worker DaemonSet 会使用该 RuntimeClass。安装和冲突检查请参阅[登临厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#denglin)。
 
-宿主机驱动和 DLRT 是厂商提供的前置组件，GPUStack 不会将它们打包到镜像中。
+宿主机驱动和 DLRT 是厂商提供的前置组件，TokenFlash 不会将它们打包到镜像中。
 
 运行以下命令验证宿主机驱动和 Docker 运行时：
 
@@ -357,26 +357,26 @@ kubectl get runtimeclass dlrt
 
 ### 连通性要求 { #connectivity-requirements }
 
-GPUStack 正常运行需要以下网络连通性：
+TokenFlash 正常运行需要以下网络连通性：
 
-**GPUStack Server 到 Worker：** GPUStack Server 必须能够访问 Worker，以代理推理请求。
+**TokenFlash Server 到 Worker：** TokenFlash Server 必须能够访问 Worker，以代理推理请求。
 
-**Worker 到 GPUStack Server：** Worker 必须能够访问 GPUStack Server，以注册和发送更新。
+**Worker 到 TokenFlash Server：** Worker 必须能够访问 TokenFlash Server，以注册和发送更新。
 
 **Worker 到 Worker：** 跨多个 Worker 进行分布式推理时需要。
 
 ### 端口要求 { #port-requirements }
 
-GPUStack 使用以下端口进行通信：
+TokenFlash 使用以下端口进行通信：
 
-#### GPUStack Server 端口 { #server-ports }
+#### TokenFlash Server 端口 { #server-ports }
 
 | 端口 | 说明 |
 | --------- | ------------------------------------------------------------ |
-| TCP 80 | GPUStack UI 和 API 端点的默认端口 |
-| TCP 443 | 启用 TLS 时，GPUStack UI 和 API 端点的默认端口 |
-| TCP 10161 | GPUStack Server 指标端点的默认端口 |
-| TCP 30080 | GPUStack Server 内部 API 的默认端口 |
+| TCP 80 | TokenFlash UI 和 API 端点的默认端口 |
+| TCP 443 | 启用 TLS 时，TokenFlash UI 和 API 端点的默认端口 |
+| TCP 10161 | TokenFlash Server 指标端点的默认端口 |
+| TCP 30080 | TokenFlash Server 内部 API 的默认端口 |
 | TCP 30082 | Worker 追踪上报的内部接收端口，请勿对外开放。 |
 | TCP 5432 | 内嵌 Postgres 数据库的默认端口 |
 
@@ -384,17 +384,17 @@ GPUStack 使用以下端口进行通信：
 
 | 端口 | 说明 |
 | --------------- | -------------------------------------------------------------- |
-| TCP 10150 | GPUStack Worker 的默认端口 |
+| TCP 10150 | TokenFlash Worker 的默认端口 |
 | TCP 10151 | Worker 指标端点的默认端口 |
 | TCP 40000-40063 | 推理服务端口范围 |
 | TCP 41000-41999 | Ray 服务端口范围，用于 vLLM 分布式部署 |
 
 ##### 使用 Ray 的分布式 vLLM 端口 { #distributed-vllm-with-ray-ports }
 
-使用分布式 vLLM 时，GPUStack 会解析上述 Ray 服务端口范围，并按以下顺序分配：
+使用分布式 vLLM 时，TokenFlash 会解析上述 Ray 服务端口范围，并按以下顺序分配：
 
 1. GCS Server 端口，范围内第一个端口
-2. Client Server 端口，保留以兼容旧版，已不再使用，见 https://github.com/gpustack/gpustack/issues/4171
+2. Client Server 端口，保留以兼容旧版，已不再使用，见 https://github.com/tokenflash/tokenflash/issues/4171
 3. Dashboard 端口
 4. Dashboard gRPC 端口，从 Ray 2.45.0 起不再使用，保留以兼容旧版
 5. Dashboard agent gRPC 端口
@@ -410,7 +410,7 @@ Ray 端口详情见 [Ray 文档](https://docs.ray.io/en/latest/ray-core/configur
 
 #### 内嵌网关端口 { #embedded-gateway-ports }
 
-GPUStack Server 和 Worker 的内嵌网关均使用以下端口进行内部通信。
+TokenFlash Server 和 Worker 的内嵌网关均使用以下端口进行内部通信。
 
 | 端口 | 主机 | 说明 |
 | --------- | --------- | ---------------------------------------------------- |

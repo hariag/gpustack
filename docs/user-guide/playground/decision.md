@@ -28,7 +28,7 @@ Each answer comes back under its question id, rendered as a card: the verdict (`
 
 ## Select Model
 
-Select an available decision model in GPUStack by clicking the model dropdown at the top-right corner of the playground UI. Only models in the `decision` category are listed — if a model is missing, make sure it is running and correctly categorized, and adjust the category in the model's settings if needed.
+Select an available decision model in TokenFlash by clicking the model dropdown at the top-right corner of the playground UI. Only models in the `decision` category are listed — if a model is missing, make sure it is running and correctly categorized, and adjust the category in the model's settings if needed.
 
 ## View Code
 

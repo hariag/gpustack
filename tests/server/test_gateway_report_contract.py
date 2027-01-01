@@ -9,10 +9,10 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.auth import gateway_metrics_token_auth
-from gpustack.routes import gateway_metrics
-from gpustack.schemas.model_usage import OperationEnum
-from gpustack.server.metrics_collector import (
+from tokenflash.api.auth import gateway_metrics_token_auth
+from tokenflash.routes import gateway_metrics
+from tokenflash.schemas.model_usage import OperationEnum
+from tokenflash.server.metrics_collector import (
     ModelUsageMetrics,
     _make_buffer_key,
     _rollups_from_details,
@@ -21,7 +21,7 @@ from gpustack.server.metrics_collector import (
     operation_from_path,
 )
 
-# Posted by gpustack-token-usage 1.5.0 (gpustack-higress-plugins 0.5.8) for
+# Posted by tokenflash-token-usage 1.5.0 (tokenflash-higress-plugins 0.5.8) for
 # ``POST /v1/images/generations`` with ``{"n": 2, "size": "512x512"}``,
 # captured from the plugin's host emulator. Not hand-written: the field set
 # and spelling are the contract under test.
@@ -71,7 +71,7 @@ async def test_plugin_image_report_is_stored_as_image_generation():
 
 @pytest.mark.asyncio
 async def test_legacy_pinned_plugin_0_7_0_image_report_aliases_to_media_fields():
-    """Backward compatibility with gpustack-higress-plugins==0.7.0 sending
+    """Backward compatibility with tokenflash-higress-plugins==0.7.0 sending
     ``image_count`` and ``image_pixel_count`` instead of ``media_count`` /
     ``media_pixels``."""
     app = FastAPI()
@@ -212,7 +212,7 @@ async def test_async_video_delivered_event_accepted_by_ingest_contract(monkeypat
         return None
 
     monkeypatch.setattr(
-        "gpustack.server.metrics_collector.process_video_job_event",
+        "tokenflash.server.metrics_collector.process_video_job_event",
         fake_process,
     )
     app = FastAPI()

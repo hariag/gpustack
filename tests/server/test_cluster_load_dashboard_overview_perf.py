@@ -6,17 +6,17 @@ import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import clusters as clusters_route
-from gpustack.routes import dashboard as dashboard_route
-from gpustack.schemas.clusters import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import clusters as clusters_route
+from tokenflash.routes import dashboard as dashboard_route
+from tokenflash.schemas.clusters import (
     Cluster,
     ClusterProvider,
     ClusterPublic,
     ClusterStateEnum,
     WorkerPool,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     DistributedServerCoordinateModeEnum,
     DistributedServers,
@@ -26,7 +26,7 @@ from gpustack.schemas.models import (
     ModelInstanceSubordinateWorker,
     ModelStateEnum,
 )
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceConfig,
@@ -37,12 +37,12 @@ from gpustack.schemas.workers import (
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server import cluster_accelerators
-from gpustack.server import cluster_load
-from gpustack.server import dashboard_overview
-from gpustack.server.bus import Event, EventType
-from gpustack.server.cache import cache
-from gpustack.server.worker_derived_cache import bump_worker_cache_version
+from tokenflash.server import cluster_accelerators
+from tokenflash.server import cluster_load
+from tokenflash.server import dashboard_overview
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.cache import cache
+from tokenflash.server.worker_derived_cache import bump_worker_cache_version
 
 
 def _make_worker(
@@ -332,7 +332,7 @@ async def test_dashboard_overview_raw_projection_tenant_isolation_and_version_gu
             )
             await session.commit()
 
-        from gpustack.schemas.principals import PrincipalType
+        from tokenflash.schemas.principals import PrincipalType
 
         admin_ctx = TenantContext(
             user=SimpleNamespace(id=1, kind=PrincipalType.USER),
@@ -532,7 +532,7 @@ async def test_dashboard_worker_summary_cache_isolated_by_tenant_and_version_gua
 async def test_redact_cluster_event_populates_counts_and_does_not_freeze_replay(
     monkeypatch,
 ):
-    from gpustack.server import db as server_db
+    from tokenflash.server import db as server_db
 
     monkeypatch.setattr(server_db, "engine", object())
 
@@ -583,7 +583,7 @@ async def test_cluster_streaming_replays_live_counts_and_recovers_after_count_fa
     monkeypatch,
 ):
     import json
-    from gpustack.server import db as server_db
+    from tokenflash.server import db as server_db
 
     await cache.clear()
     engine = create_async_engine("sqlite+aiosqlite://")
@@ -658,7 +658,7 @@ async def test_caches_do_not_pin_repeatable_read_snapshot_and_controller_bypasse
     monkeypatch, tmp_path
 ):
     from sqlalchemy import event as sa_event, text
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.schemas.principals import PrincipalType
 
     await cache.clear()
     monkeypatch.setattr(cluster_load, "_CLUSTER_LOAD_CACHE_MIN_WORKERS", 0)

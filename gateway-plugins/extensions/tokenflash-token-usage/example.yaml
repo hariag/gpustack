@@ -1,0 +1,69 @@
+apiVersion: extensions.higress.io/v1alpha1
+kind: WasmPlugin
+metadata:
+  name: tokenflash-token-usage
+  namespace: higress-system
+spec:
+  defaultConfig:
+    # Real client IP injected into the upstream request — only when the
+    # upstream cluster is a TokenFlash-trusted FQDN (see
+    # `additionalClusterNameRegexps` to extend the built-in matchers).
+    realIPHeader: x-tokenflash-real-ip
+    # Headers injected into forwarded requests to trusted clusters.
+    header_add:
+      X-TokenFlash-Auth-Token: forwarding-token
+    # Only for plugin-generated reports; never injected into client requests.
+    # TokenFlash generates a dedicated credential for this channel.
+    report_header_add:
+      X-TokenFlash-Auth-Token: dedicated-reporting-token
+    # Optional: extend the built-in cluster_name FQDN matchers.
+    # additionalClusterNameRegexps:
+    #   - "^my-internal-svc(\\.|$)"
+    # Optional: request header carrying the caller's organization id; if
+    # present on the inbound request it is forwarded as `organization_id`
+    # on the metrics-report payload. Defaults to X-Organization-Id.
+    # organizationIDHeader: X-Organization-Id
+    # Optional: response header echoing the reported `request_id` back to the
+    # caller, so a user has an id to quote when asking about a request. Envoy
+    # does not return x-request-id downstream on its own. Set to "" to switch
+    # the echo off. Defaults to X-TokenFlash-Request-Id.
+    # requestIDResponseHeader: X-TokenFlash-Request-Id
+    # Optional: byte cap for the non-streaming sniff path; bounds both the
+    # response buffer and the gzip-decoded size to guard against OOM and zip
+    # bombs. Over-cap bodies are not tracked for usage. Default 10485760 (10MiB).
+    # maxResponseBodyBytes: 10485760
+    # Optional: the proxy's own token estimate (estimated_input_token /
+    # estimated_output_token on the report): a real BPE count over o200k_base
+    # of the request text and of the generated text, times ratio. On by
+    # default; turn it off with `encoding: null`. The vocabulary is static
+    # tables in the module (~3 MB, nothing on the heap, nothing to load).
+    # tokenEstimation:
+    #   encoding: o200k_base   # null = estimation off
+    #   ratio: 1.0
+    # Optional: extra media path suffixes (added to built-in defaults).
+    # imageOnPathSuffix:
+    #   - "/images/generations"
+    #   - "/images/edits"
+    # videoOnPathSuffix:
+    #   - "/videos/sync"
+    #   - "/videos"
+    # audioOnPathSuffix:
+    #   - "/audio/speech"
+    #   - "/audio/transcriptions"
+    #   - "/audio/translations"
+    # Optional: metrics-report endpoint.
+    # endpoint:
+    #   service_name: tokenflash-server.tokenflash.svc.cluster.local
+    #   service_port: 80
+    #   path: /v2/usage/gateway-metrics
+    #   timeout_ms: 5000
+  defaultConfigDisable: false
+  failStrategy: FAIL_OPEN
+  phase: UNSPECIFIED_PHASE
+  # 400 puts this plugin after model-mapper (so cluster_name reflects the
+  # post-mapping selection) and before ext-auth (so the auth service sees
+  # the trust headers). The plugin does not publish `ai_log`, so lowering
+  # the priority does not affect tokenflash-rate-limit's token accounting.
+  priority: 400
+  url: http://localhost:8080/wasm-plugins/tokenflash-token-usage/1.7.0/plugin.wasm
+status: {}

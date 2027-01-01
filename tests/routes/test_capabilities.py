@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from gpustack.api.auth import get_current_user
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.api.auth import get_current_user
+from tokenflash.schemas.principals import PrincipalType
 
 
 def test_capabilities_returns_safe_flags(management_app, monkeypatch):

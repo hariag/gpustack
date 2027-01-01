@@ -4,21 +4,21 @@ translation_status: translated
 
 # Görüntü Oluşturma Modellerini Kullanma { #using-image-generation-models }
 
-GPUStack, **Görüntü Oluşturma Modellerinin** dağıtılmasını ve çalıştırılmasını destekler. Bu kılavuz, **Z-Image-Turbo** metinden görüntüye modelini dağıtma ve GPUStack kullanıcı arayüzündeki metin istemlerinden görüntüler oluşturma konusunda size yol gösterir.
+TokenFlash, **Görüntü Oluşturma Modellerinin** dağıtılmasını ve çalıştırılmasını destekler. Bu kılavuz, **Z-Image-Turbo** metinden görüntüye modelini dağıtma ve TokenFlash kullanıcı arayüzündeki metin istemlerinden görüntüler oluşturma konusunda size yol gösterir.
 
 ## Önkoşullar { #prerequisites }
 
 Başlamadan önce aşağıdakilere sahip olduğunuzdan emin olun:
 
 - En az 24 GB VRAM'e sahip bir GPU, örneğin NVIDIA RTX 4090.
-- GPUStack kurulu ve çalışıyor. Değilse, [Hızlı Başlangıç ​​Kılavuzu](../quickstart.md)'na bakın.
+- TokenFlash kurulu ve çalışıyor. Değilse, [Hızlı Başlangıç ​​Kılavuzu](../quickstart.md)'na bakın.
 - Model dosyalarını indirmek için Hugging Face veya ModelScope'a erişim.
 
 ## Adım 1: Z-Image-Turbo Modelini Dağıtın { #step-1-deploy-the-z-image-turbo-model }
 
 Modeli dağıtmak için şu adımları izleyin:
 
-1. GPUStack kullanıcı arayüzünde `Model Catalog` sayfasına gidin.
+1. TokenFlash kullanıcı arayüzünde `Model Catalog` sayfasına gidin.
 2. Kategori filtresinde `Image` seçeneğini seçin.
 3. Dağıtım sayfasını açmak için `Z-Image-Turbo` model kartına tıklayın.
 4. Varsayılan ayarları koruyun ve dağıtmak için `Save` düğmesine tıklayın.

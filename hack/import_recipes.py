@@ -1,15 +1,15 @@
 """Import deployment recipes from vLLM recipes and the SGLang cookbook.
 
-Writes ``gpustack/assets/model-recipes.yaml``, the packaged recipe document the
+Writes ``tokenflash/assets/model-recipes.yaml``, the packaged recipe document the
 server serves. Upstream configurations are reused as rendered: vLLM recipes'
 JSON API already expands every hardware x strategy x checkpoint into a launch
 command, and the SGLang cookbook exports the command each of its cells renders
-for `sglang serve`. The same build adds GPUStack profiles and standalone
+for `sglang serve`. The same build adds TokenFlash profiles and standalone
 models from ``recipes/``. Use ``--build-only`` to refresh
 those profiles offline. For upstream configurations:
 
 - the upstream hardware id becomes the GPU match in ``recipes/hardware.yaml``;
-- the flags GPUStack sets itself (model, host, port, rendezvous) are dropped;
+- the flags TokenFlash sets itself (model, host, port, rendezvous) are dropped;
 - a recipe's optional features are split out of the command, so they can be
   toggled;
 - every checkpoint gets the ``config.json`` fingerprint the server identifies
@@ -19,13 +19,13 @@ Filtering, recorded per entry in the report:
 
 - checkpoints in ``hack/recipes/excluded-checkpoints.yaml`` are omitted from
   both upstream imports and the configurations kept from previous syncs;
-- hardware GPUStack does not run on, or not mapped, is skipped;
+- hardware TokenFlash does not run on, or not mapped, is skipped;
 - configurations that need a nightly build or a non-release image are skipped:
-  an image tag carries the version a GPUStack backend version stands in for, and
+  an image tag carries the version a TokenFlash backend version stands in for, and
   ``latest`` the newest release when the upstream was read. A vLLM launch on a
   non-release image, as a model's first-day image, is taken when its recipe
   names the vLLM release it runs on (``min_vllm_version``), outside Ascend; it
-  asks for that release, and GPUStack offers it where it ships one;
+  asks for that release, and TokenFlash offers it where it ships one;
 - a model not yet in the document is added only when its Hugging Face repository
   was created within ``--window-days`` (``--omni-window-days`` for an image,
   video or speech model), or when a ``--catalog`` names one of its
@@ -88,16 +88,16 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from gpustack.schemas.recipes import (  # noqa: E402
+from tokenflash.schemas.recipes import (  # noqa: E402
     RecipeContributor,
     RecipeDisaggregation,
     RecipeOrigin,
     RecipeVariant,
     public_env,
 )
-from gpustack.server.sources.core import MAX_SOURCE_BYTES  # noqa: E402
-from gpustack.utils.recipes import (  # noqa: E402
-    MAINTAINED_RECIPE_SOURCE as SOURCE_GPUSTACK,
+from tokenflash.server.sources.core import MAX_SOURCE_BYTES  # noqa: E402
+from tokenflash.utils.recipes import (  # noqa: E402
+    MAINTAINED_RECIPE_SOURCE as SOURCE_TOKENFLASH,
     MODELSLIM_DESCRIPTION,
     declares_quantization,
     external_repos,
@@ -106,7 +106,7 @@ from gpustack.utils.recipes import (  # noqa: E402
     quantization_bases,
     quantization_key,
 )
-from gpustack.validation.recipe_disaggregation import (  # noqa: E402
+from tokenflash.validation.recipe_disaggregation import (  # noqa: E402
     validate_recipe_disaggregation,
     validate_recipe_document,
 )
@@ -120,8 +120,8 @@ from hack.recipe_tuning import (  # noqa: E402
 
 logger = logging.getLogger("import_recipes")
 
-DEFAULT_OUTPUT = REPOSITORY_ROOT / "gpustack" / "assets" / "model-recipes.yaml"
-PD_MODES_FILE = REPOSITORY_ROOT / "gpustack" / "assets" / "pd-modes.yaml"
+DEFAULT_OUTPUT = REPOSITORY_ROOT / "tokenflash" / "assets" / "model-recipes.yaml"
+PD_MODES_FILE = REPOSITORY_ROOT / "tokenflash" / "assets" / "pd-modes.yaml"
 HF_CATALOG = DEFAULT_OUTPUT.with_name("model-catalog.yaml")
 MS_CATALOG = DEFAULT_OUTPUT.with_name("model-catalog-modelscope.yaml")
 DEFAULT_CATALOGS = [HF_CATALOG, MS_CATALOG]
@@ -155,7 +155,7 @@ SINGLE_NODE = "single_node"
 MULTI_NODE = "multi_node"
 PD_CLUSTER = "pd_cluster"
 
-# Upstream's KV connector and router, as the GPUStack PD mode that sets the
+# Upstream's KV connector and router, as the TokenFlash PD mode that sets the
 # same pair up itself.
 PD_MODES = {
     ("nixl", "vllm"): "vllm-nixl",
@@ -173,7 +173,7 @@ PD_ENV = {
     "VLLM_MOONCAKE_BOOTSTRAP_PORT",
 }
 
-# Flags GPUStack sets for every deployment; a recipe's value would fight its own.
+# Flags TokenFlash sets for every deployment; a recipe's value would fight its own.
 # Mapped to whether the flag takes a value.
 PLATFORM_FLAGS = {
     "vLLM": {
@@ -211,9 +211,9 @@ PLATFORM_ENV = {
     "VLLM_HOST_IP",
 }
 
-# Release images only: the version in the tag is what a GPUStack backend
+# Release images only: the version in the tag is what a TokenFlash backend
 # version stands in for. Anything else (nightly, a model-named tag, another
-# registry) runs code no GPUStack backend version carries.
+# registry) runs code no TokenFlash backend version carries.
 RELEASE_IMAGES = (
     re.compile(
         r"^vllm/vllm-(?:openai|omni)(?:-rocm)?:(?:latest|v(?P<version>\d+\.\d+\.\d+\S*))$"
@@ -248,7 +248,7 @@ TASK_CATEGORIES = {
     "embedding": "embedding",
 }
 
-# What a vLLM-Omni task generates, as the GPUStack category serving it. One
+# What a vLLM-Omni task generates, as the TokenFlash category serving it. One
 # not listed, speech to speech (a2a), has none.
 OMNI_TASK_CATEGORIES = {
     "t2i": "image",
@@ -283,7 +283,7 @@ def is_omni(recipe: Dict[str, Any]) -> bool:
 
 
 def omni_tasks(recipe: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The tasks of an omni recipe GPUStack serves, each with the ``key``
+    """The tasks of an omni recipe TokenFlash serves, each with the ``key``
     upstream renders it by and its ``label``."""
     tasks = []
     for raw in (recipe.get("omni") or {}).get("tasks") or []:
@@ -324,11 +324,11 @@ def omni_images(
 
 
 def omni_floors() -> Dict[str, str]:
-    """The lowest vLLM version GPUStack runs vLLM-Omni with, per vendor: that
+    """The lowest vLLM version TokenFlash runs vLLM-Omni with, per vendor: that
     of the runner images that ship it. A vendor with none serves no omni
     model."""
-    from gpustack_runner import list_runners
-    from gpustack_runtime.detector import ManufacturerEnum, manufacturer_to_backend
+    from tokenflash_runner import list_runners
+    from tokenflash_runtime.detector import ManufacturerEnum, manufacturer_to_backend
     from packaging.version import Version
 
     versions: Dict[str, List[str]] = {}
@@ -353,7 +353,7 @@ class Fetcher:
         self._cache_dir = cache_dir
         self._hf_token = hf_token
         self._client = httpx.Client(
-            timeout=30, follow_redirects=True, headers={"User-Agent": "gpustack"}
+            timeout=30, follow_redirects=True, headers={"User-Agent": "tokenflash"}
         )
 
     def _cache_path(self, url: str) -> Optional[Path]:
@@ -504,7 +504,7 @@ def _is_flag(token: str) -> bool:
 
 
 def normalize_params(tokens: Iterable[str]) -> List[str]:
-    """Pair each flag with its value as ``--flag=value``, the form GPUStack
+    """Pair each flag with its value as ``--flag=value``, the form TokenFlash
     stores backend parameters in."""
     tokens = list(tokens)
     params: List[str] = []
@@ -593,7 +593,7 @@ def engine_image(
     """Whether a vLLM launch on ``image`` is imported, and the version its tag
     names. A non-release image, as upstream may keep from a model's first days,
     is taken when the recipe names the vLLM release it runs on: the variant
-    then asks for that release, and is offered where GPUStack ships a version
+    then asks for that release, and is offered where TokenFlash ships a version
     of it. Not on Ascend, whose versions are vllm-ascend's, a line the core
     release does not name."""
     release, version = release_image_version(image)
@@ -760,7 +760,7 @@ def load_hardware(path: Path = HARDWARE_FILE) -> Dict[str, Dict[str, Any]]:
 
 
 def load_pd_modes(path: Path = PD_MODES_FILE) -> Dict[str, Dict[str, Any]]:
-    """GPUStack's PD modes: the vendors each runs on and the lowest backend
+    """TokenFlash's PD modes: the vendors each runs on and the lowest backend
     version it needs."""
     document = yaml.safe_load(path.read_text()) or {}
     modes = {}
@@ -945,10 +945,10 @@ class VLLMImporter:
         if is_omni(recipe):
             # Most declare no hardware, and are taken for any (see _build_omni).
             if not omni_tasks(recipe):
-                return "no omni task GPUStack serves"
+                return "no omni task TokenFlash serves"
             return None
         if not self._declared_hardware(recipe):
-            return "no verified or supported hardware GPUStack runs on"
+            return "no verified or supported hardware TokenFlash runs on"
         return None
 
     def build(self, recipe: Dict[str, Any], taxonomy: Dict[str, Any]) -> RecipeDraft:
@@ -1149,7 +1149,7 @@ class VLLMImporter:
     def _pd_variant(  # noqa: C901
         self, draft, rendering, variant_key, variant, repo_id, model, source
     ) -> Optional[Dict[str, Any]]:
-        """A prefill/decode configuration, as the GPUStack PD mode deploying
+        """A prefill/decode configuration, as the TokenFlash PD mode deploying
         the same connector and router, with the parameters both roles run on
         the variant and each role's own beside them."""
         hf_id = draft.name
@@ -1161,7 +1161,7 @@ class VLLMImporter:
         if not mode or vendor not in self._pd_modes.get(mode, {}).get("vendors", []):
             self._report.skip(
                 key,
-                f"no GPUStack PD mode for {connector} with the {router} router on {vendor}",
+                f"no TokenFlash PD mode for {connector} with the {router} router on {vendor}",
             )
             return None
         release, image_version = engine_image(
@@ -1255,7 +1255,7 @@ class VLLMImporter:
         if deploy_type not in (SINGLE_NODE, MULTI_NODE):
             self._report.skip(key, f"{deploy_type} strategy")
             return None
-        # A multi-node launch is the head node's command: GPUStack starts the
+        # A multi-node launch is the head node's command: TokenFlash starts the
         # other workers itself, from the same parameters.
         workers = int(rendering.get("node_count") or 1)
         if deploy_type == MULTI_NODE and workers < 2:
@@ -1281,7 +1281,7 @@ class VLLMImporter:
         features = [f for f in draft.features if f["backend"] == "vLLM"]
         base, base_env, on, modes_on = split_features(params, env, features)
         # A value upstream leaves to the operator (`$HEAD_IP`) in a flag
-        # GPUStack does not set itself.
+        # TokenFlash does not set itself.
         if any("$" in p for p in base):
             self._report.skip(key, "parameter left to the operator")
             return None
@@ -1294,7 +1294,7 @@ class VLLMImporter:
         if hardware is None:
             return None
 
-        # An Ascend image carries vllm-ascend's version, which is what GPUStack's
+        # An Ascend image carries vllm-ascend's version, which is what TokenFlash's
         # vLLM versions on Ascend are numbered by; the core release the recipe
         # needs is a different line there.
         if hardware["vendor"] == "ascend":
@@ -1444,7 +1444,7 @@ class VLLMImporter:
             return None
         env = strip_platform_env(rendered.get("env") or {})
 
-        # vLLM-Omni takes the cards `--num-gpus` names; GPUStack schedules the
+        # vLLM-Omni takes the cards `--num-gpus` names; TokenFlash schedules the
         # ones the parallelism flags multiply to, as for any vLLM model.
         gpus = required_gpus("vLLM", params)
         named = next(
@@ -1475,14 +1475,14 @@ class VLLMImporter:
                 return None
             if vendor not in self._omni_floors:
                 self._report.skip(
-                    key, f"no GPUStack vLLM image with vLLM-Omni on {vendor}"
+                    key, f"no TokenFlash vLLM image with vLLM-Omni on {vendor}"
                 )
                 return None
             floor = self._omni_floors[vendor]
         else:
             # Any hardware: as recent as the vendor that ships it latest needs.
             floor = max_version(*self._omni_floors.values())
-        # An Ascend image carries vllm-ascend's version, which is what GPUStack's
+        # An Ascend image carries vllm-ascend's version, which is what TokenFlash's
         # vLLM versions on Ascend are numbered by.
         if vendor == "ascend":
             version = max_version(image_version, floor)
@@ -1762,7 +1762,7 @@ class SGLangImporter:
         self, repo_id: str, entry: Dict[str, Any]
     ) -> Optional[Tuple[Dict[str, Any], List[str], Optional[str]]]:
         """An exported command as the entry, its parameters and the SGLang
-        version it needs; None when GPUStack cannot run it as is."""
+        version it needs; None when TokenFlash cannot run it as is."""
         key = f"{repo_id}:{entry.get('hw')}:{entry.get('mode') or 'default'}"
         if SGLANG_HARDWARE.get(entry["hw"], entry["hw"]) not in self._hardware:
             self._report.skip(key, "hardware not mapped")
@@ -2554,7 +2554,7 @@ def strip_maintained(document: Dict[str, Any]) -> None:
     for recipe in document.get("recipes", []):
         variants = recipe["variants"]
         recipe["variants"] = [
-            v for v in variants if v["origin"]["source"] != SOURCE_GPUSTACK
+            v for v in variants if v["origin"]["source"] != SOURCE_TOKENFLASH
         ]
         if recipe["variants"] or not variants:
             retained.append(recipe)
@@ -2616,11 +2616,11 @@ def _check_launch_settings(
             name = flag
         normalized.append(name + sep + value)
     if flags.intersection(PLATFORM_FLAGS[backend]):
-        raise ValueError("GPUStack sets the deployment flags")
+        raise ValueError("TokenFlash sets the deployment flags")
     if public_env(env) != env:
         raise ValueError("Set credentials on the deployment, outside the recipe.")
     if strip_platform_env(env) != env or set(env).intersection(MODELSCOPE_ENV):
-        raise ValueError("GPUStack sets the deployment environment")
+        raise ValueError("TokenFlash sets the deployment environment")
     if references_external_repo(params):
         raise ValueError("a maintained profile cannot add another checkpoint")
     if disaggregated and (
@@ -2631,7 +2631,7 @@ def _check_launch_settings(
         )
         or set(env).intersection(_MANAGED_PD_ENV)
     ):
-        raise ValueError("GPUStack sets the disaggregation connection settings")
+        raise ValueError("TokenFlash sets the disaggregation connection settings")
     return normalized
 
 
@@ -2645,7 +2645,7 @@ class MaintainedProfile(BaseModel):
         default=None,
         gt=0,
         description=(
-            "Submission issue number in gpustack/gpustack. "
+            "Submission issue number in tokenflash/tokenflash. "
             "Without contributor, show Community only."
         ),
     )
@@ -2703,9 +2703,9 @@ class MaintainedProfile(BaseModel):
         if self.contribution_url:
             url = str(self.contribution_url)
         elif self.issue and self.contributor:
-            url = f"https://github.com/gpustack/gpustack/issues/{self.issue}"
+            url = f"https://github.com/tokenflash/tokenflash/issues/{self.issue}"
         return RecipeOrigin(
-            source=SOURCE_GPUSTACK,
+            source=SOURCE_TOKENFLASH,
             community=bool(self.issue or self.contributor),
             contributor=self.contributor,
             url=url,
@@ -2790,7 +2790,7 @@ def _named_parameters(repo: str) -> Tuple[Optional[int], Optional[int]]:
 
 
 def _context_length(config: dict) -> Optional[int]:
-    from gpustack.utils.model_config import get_max_model_len
+    from tokenflash.utils.model_config import get_max_model_len
 
     # Read only declared dimensions. Transformer defaults can invent a context
     # length when a repository publishes an incomplete text configuration.
@@ -2984,7 +2984,7 @@ def inspect_model(
     modelscope_id: Optional[str] = None,
 ) -> StandaloneModel:
     """Propose a card only when public weights and model metadata are available."""
-    from gpustack.scheduler.model_registry import detect_model_type
+    from tokenflash.scheduler.model_registry import detect_model_type
 
     info, config, task = _public_checkpoint(fetcher, repo, source)
     category = detect_model_type(config.get("architectures", [])).value
@@ -3034,8 +3034,8 @@ PROFILE_FILE = TypeAdapter(Union[ProfileList, StandaloneProfiles])
 
 def profile_schema() -> dict:
     """Offer hardware completion from the same mapping the importer reads."""
-    from gpustack.schemas.models import RoleNameEnum
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.schemas.models import RoleNameEnum
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
 
     schema = PROFILE_FILE.json_schema()
     definitions = schema["$defs"]
@@ -3063,7 +3063,7 @@ def profile_schema() -> dict:
     hardware["uniqueItems"] = True
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "GPUStack deployment recipe",
+        "title": "TokenFlash deployment recipe",
         **schema,
     }
 
@@ -3193,7 +3193,7 @@ def _maintained_variant(
 ) -> dict:
     repo = model["repo_id"]
     variant = {
-        "name": f"gpustack:{profile.backend.lower()}:{repo}:{entry['id']}",
+        "name": f"tokenflash:{profile.backend.lower()}:{repo}:{entry['id']}",
         "repo_id": repo,
         **({"source": source} if source == "model_scope" else {}),
         "quantization_key": model.get("quantization_key"),
@@ -3214,7 +3214,7 @@ def _maintained_variant(
     if topology != SINGLE_NODE:
         variant["name"] += f":{topology}"
     if pd := profile.disaggregation:
-        from gpustack.server.pd.mode_catalog import get_pd_mode
+        from tokenflash.server.pd.mode_catalog import get_pd_mode
 
         mode = get_pd_mode(pd.mode)
         if not mode or pd.mode == "custom":
@@ -3251,7 +3251,7 @@ def _launch_gpu_count(
     # Bundled stage devices are logical GPU slots local to one worker.
     if workers != 1:
         raise ValueError("a bundled Omni deploy config requires a single worker")
-    from gpustack.policies.omni_profiles import (
+    from tokenflash.policies.omni_profiles import (
         resolve_omni_memory_plan,
         resolve_omni_platform,
     )
@@ -3294,7 +3294,7 @@ def _validate_gpu_count(profile: MaintainedProfile, entry: dict) -> None:
 
 
 def _require_runner(profile: MaintainedProfile, entry: dict) -> None:
-    from gpustack.server.recipes import BackendCatalog, resolve_version
+    from tokenflash.server.recipes import BackendCatalog, resolve_version
 
     versions = BackendCatalog([], []).platform_versions(
         profile.backend, entry["vendor"], entry.get("vendor_variant")

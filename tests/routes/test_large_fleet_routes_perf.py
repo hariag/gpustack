@@ -14,19 +14,19 @@ from sqlalchemy.pool import AsyncAdaptedQueuePool
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import cluster_topology, gpu_devices, inference_backend
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.gpu_devices import GPUDeviceListParams
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import SourceEnum
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.recipes import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import cluster_topology, gpu_devices, inference_backend
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.gpu_devices import GPUDeviceListParams
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import SourceEnum
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.recipes import (
     RecipeHardware,
     RecipeOrigin,
     RecipeVariant,
 )
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceConfig,
@@ -39,9 +39,9 @@ from gpustack.schemas.workers import (
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server import cluster_load, recipes as recipe_service
-from gpustack.server.worker_derived_cache import bump_worker_cache_version
-from gpustack.topology.tree import TopologyLayerSpec, build_topology
+from tokenflash.server import cluster_load, recipes as recipe_service
+from tokenflash.server.worker_derived_cache import bump_worker_cache_version
+from tokenflash.topology.tree import TopologyLayerSpec, build_topology
 
 
 def _make_worker(
@@ -819,7 +819,7 @@ async def test_cold_cache_burst_does_not_exhaust_small_connection_pool(
                 cluster_topology, "_gather_references", new=AsyncMock(return_value={})
             ),
             patch(
-                "gpustack.server.worker_allocated_cache.get_workers_allocated",
+                "tokenflash.server.worker_allocated_cache.get_workers_allocated",
                 side_effect=_real_pool_allocations,
             ),
         ):
@@ -878,7 +878,7 @@ async def test_cluster_topology_does_not_cache_degraded_capacity_error(
                 cluster_topology, "_gather_references", new=AsyncMock(return_value={})
             ),
             patch(
-                "gpustack.server.worker_allocated_cache.get_workers_allocated",
+                "tokenflash.server.worker_allocated_cache.get_workers_allocated",
                 side_effect=_flaky_allocations,
             ),
         ):
@@ -1008,7 +1008,7 @@ async def test_topology_retained_snapshot_reuses_connection_for_capacity(
     tmp_path, monkeypatch, threshold
 ):
     """A retained session must not request another connection for allocations."""
-    from gpustack.schemas.models import ModelInstance
+    from tokenflash.schemas.models import ModelInstance
 
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{tmp_path / 'topology_retained.db'}",
@@ -1048,7 +1048,7 @@ async def test_topology_retained_snapshot_reuses_connection_for_capacity(
                 cluster_topology, "_gather_references", new=AsyncMock(return_value={})
             ),
             patch(
-                "gpustack.server.worker_allocated_cache.get_workers_allocated",
+                "tokenflash.server.worker_allocated_cache.get_workers_allocated",
                 side_effect=second_checkout,
             ) as cached_allocations,
         ):
@@ -1078,9 +1078,9 @@ async def test_topology_retained_snapshot_reuses_connection_for_capacity(
 async def test_gpu_page_allocations_do_not_hold_a_second_connection(
     tmp_path, retained, unified
 ):
-    from gpustack.schemas.cache_services import CacheServiceInstance
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.server.worker_allocated_cache import (
+    from tokenflash.schemas.cache_services import CacheServiceInstance
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.server.worker_allocated_cache import (
         get_workers_model_allocated_in_session,
     )
 

@@ -16,9 +16,9 @@ from unittest.mock import patch
 
 import pytest
 
-from gpustack.utils import tabular_export
+from tokenflash.utils import tabular_export
 
-from gpustack.utils.tabular_export import (
+from tokenflash.utils.tabular_export import (
     ExportStageTimer,
     build_xlsx,
     stream_csv,

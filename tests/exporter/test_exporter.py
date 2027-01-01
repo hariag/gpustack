@@ -5,26 +5,26 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.exporter.exporter import MetricExporter, _metrics_targets
-from gpustack.server.cache_provider_catalog import asset_providers
-from gpustack.schemas.cache_providers import (
+from tokenflash.exporter.exporter import MetricExporter, _metrics_targets
+from tokenflash.server.cache_provider_catalog import asset_providers
+from tokenflash.schemas.cache_providers import (
     CacheProvider,
     CacheProviderL2Backend,
     CacheProviderL2Field,
 )
-from gpustack.schemas.cache_services import (
+from tokenflash.schemas.cache_services import (
     CacheServiceConfig,
     CacheServiceL2Storage,
     CacheServiceStateEnum,
 )
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+from tokenflash.schemas.models import (
     ModelInstanceStateEnum,
     PDModeEnum,
     RoleSpec,
     RoleStatus,
 )
-from gpustack.schemas.workers import WorkerStateEnum
+from tokenflash.schemas.workers import WorkerStateEnum
 
 
 def _make_exporter(port):
@@ -61,7 +61,7 @@ def catalog_lookup(monkeypatch):
     async def catalog(_session):
         return asset_providers()
 
-    monkeypatch.setattr("gpustack.exporter.exporter.get_cache_providers", catalog)
+    monkeypatch.setattr("tokenflash.exporter.exporter.get_cache_providers", catalog)
 
 
 def _sample_value(metrics, metric_name):
@@ -136,25 +136,25 @@ async def test_model_instance_restart_metrics_are_collected(state):
     )
 
     with (
-        patch("gpustack.exporter.exporter.Cluster.all", return_value=[cluster]),
+        patch("tokenflash.exporter.exporter.Cluster.all", return_value=[cluster]),
         patch(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             return_value=[],
         ),
     ):
         metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
-    assert _sample_value(metrics, "gpustack:model_instance_restart_count") == 3
+    assert _sample_value(metrics, "tokenflash:model_instance_restart_count") == 3
     assert (
-        _sample_labels(metrics, "gpustack:model_instance_status")['model_instance_id']
+        _sample_labels(metrics, "tokenflash:model_instance_status")['model_instance_id']
         == '70'
     )
-    assert _sample_labels(metrics, "gpustack:model_instance_status")['state'] == state
+    assert _sample_labels(metrics, "tokenflash:model_instance_status")['state'] == state
     assert (
-        _sample_value(metrics, "gpustack:model_instance_latest_restart_time")
+        _sample_value(metrics, "tokenflash:model_instance_latest_restart_time")
         == latest_restart_time.timestamp()
     )
-    assert _sample_labels(metrics, "gpustack:model_instance_restart_count") == {
+    assert _sample_labels(metrics, "tokenflash:model_instance_restart_count") == {
         "cluster_id": "1",
         "cluster_name": "default",
         "worker_id": "2",
@@ -184,17 +184,17 @@ async def test_model_info_metric_includes_category_label():
 
     with (
         patch(
-            "gpustack.exporter.exporter.Cluster.all",
+            "tokenflash.exporter.exporter.Cluster.all",
             return_value=[_cluster_with_model(model)],
         ),
         patch(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             return_value=[],
         ),
     ):
         metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
-    assert _sample_labels(metrics, "gpustack:model") == {
+    assert _sample_labels(metrics, "tokenflash:model") == {
         "cluster_id": "1",
         "cluster_name": "default",
         "model_id": "10",
@@ -226,17 +226,17 @@ async def test_model_info_metric_uses_unknown_for_uncategorized_models():
 
     with (
         patch(
-            "gpustack.exporter.exporter.Cluster.all",
+            "tokenflash.exporter.exporter.Cluster.all",
             return_value=[_cluster_with_model(model)],
         ),
         patch(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             return_value=[],
         ),
     ):
         metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
-    labels = _sample_labels(metrics, "gpustack:model")
+    labels = _sample_labels(metrics, "tokenflash:model")
     assert labels["category"] == "unknown"
     assert labels["runtime_version"] == "unknown"
 
@@ -263,17 +263,17 @@ async def test_model_info_metric_uses_unknown_when_backend_unset(backend):
 
     with (
         patch(
-            "gpustack.exporter.exporter.Cluster.all",
+            "tokenflash.exporter.exporter.Cluster.all",
             return_value=[_cluster_with_model(model)],
         ),
         patch(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             return_value=[],
         ),
     ):
         metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
-    labels = _sample_labels(metrics, "gpustack:model")
+    labels = _sample_labels(metrics, "tokenflash:model")
     assert labels["runtime"] == "unknown"
     assert labels["runtime_version"] == "unknown"
 
@@ -317,9 +317,9 @@ async def test_generate_metrics_cache_survives_transient_db_error(monkeypatch):
 
     monkeypatch.setattr(exporter, "_collect_metrics", _boom)
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.async_session", lambda: _NoopSession()
+        "tokenflash.exporter.exporter.async_session", lambda: _NoopSession()
     )
-    monkeypatch.setattr("gpustack.exporter.exporter.asyncio.sleep", _sleep_then_stop)
+    monkeypatch.setattr("tokenflash.exporter.exporter.asyncio.sleep", _sleep_then_stop)
 
     # The transient error is swallowed; the loop proceeds to the sleep, where
     # our stand-in raises CancelledError to end the test. CancelledError itself
@@ -336,7 +336,7 @@ async def test_cache_service_attached_model_relation_metric():
     """A model whose extended_kv_cache attaches to a shared cache service
     yields the relation series dashboards join on; local-mode and
     dangling-service models yield none."""
-    from gpustack.schemas.models import ExtendedKVCacheConfig, KVCacheModeEnum
+    from tokenflash.schemas.models import ExtendedKVCacheConfig, KVCacheModeEnum
 
     exporter = _make_exporter(10163)
 
@@ -385,15 +385,15 @@ async def test_cache_service_attached_model_relation_metric():
     service = SimpleNamespace(id=3, name="shared-lmcache")
 
     with (
-        patch("gpustack.exporter.exporter.Cluster.all", return_value=[cluster]),
+        patch("tokenflash.exporter.exporter.Cluster.all", return_value=[cluster]),
         patch(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             return_value=[service],
         ),
     ):
         metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
-    assert _sample_labels(metrics, "gpustack:cache_service_attached_model") == {
+    assert _sample_labels(metrics, "tokenflash:cache_service_attached_model") == {
         "cluster_id": "1",
         "cluster_name": "default",
         "cache_service_id": "3",
@@ -460,18 +460,18 @@ def _patch_target_sources(
     if clusters is None:
         clusters = [SimpleNamespace(id=1, name="default")]
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.Worker.all", AsyncMock(return_value=workers)
+        "tokenflash.exporter.exporter.Worker.all", AsyncMock(return_value=workers)
     )
     services_mock = AsyncMock(return_value=services)
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.CacheService.all_by_fields", services_mock
+        "tokenflash.exporter.exporter.CacheService.all_by_fields", services_mock
     )
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.CacheServiceInstance.all_by_fields",
+        "tokenflash.exporter.exporter.CacheServiceInstance.all_by_fields",
         AsyncMock(return_value=instances or []),
     )
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.Cluster.all", AsyncMock(return_value=clusters)
+        "tokenflash.exporter.exporter.Cluster.all", AsyncMock(return_value=clusters)
     )
     return services_mock
 
@@ -480,7 +480,7 @@ def _cache_groups(targets):
     return [
         group
         for group in targets
-        if group["labels"].get("gpustack_target_type") == "cache-service"
+        if group["labels"].get("tokenflash_target_type") == "cache-service"
     ]
 
 
@@ -537,7 +537,7 @@ async def test_managed_cache_service_yields_direct_target_per_instance(monkeypat
                 "cache_service_id": "3",
                 "cache_service_name": "shared-lmcache",
                 "provider": "LMCache",
-                "gpustack_target_type": "cache-service",
+                "tokenflash_target_type": "cache-service",
                 "worker_name": "worker-2",
                 "cache_service_instance_id": "31",
                 "__metrics_path__": "/cache-service-metrics/31",
@@ -670,7 +670,7 @@ async def test_l2_metrics_target_field_adds_direct_scrape_target(monkeypatch):
     target group labeled with the backend, independent of the engine's
     per-instance targets."""
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.get_cache_providers",
+        "tokenflash.exporter.exporter.get_cache_providers",
         _fake_catalog(_l2_metrics_provider()),
     )
     service = _cache_service(
@@ -706,7 +706,7 @@ async def test_l2_metrics_target_field_adds_direct_scrape_target(monkeypatch):
 @pytest.mark.asyncio
 async def test_l2_metrics_target_accepts_full_url(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.get_cache_providers",
+        "tokenflash.exporter.exporter.get_cache_providers",
         _fake_catalog(_l2_metrics_provider()),
     )
     service = _cache_service(
@@ -797,10 +797,12 @@ async def _collect_model_metrics(model):
     exporter = _make_exporter(10161)
     with (
         patch(
-            "gpustack.exporter.exporter.Cluster.all",
+            "tokenflash.exporter.exporter.Cluster.all",
             return_value=[_cluster_with_model(model)],
         ),
-        patch("gpustack.exporter.exporter.CacheService.all_by_fields", return_value=[]),
+        patch(
+            "tokenflash.exporter.exporter.CacheService.all_by_fields", return_value=[]
+        ),
     ):
         return await exporter._collect_metrics(session=SimpleNamespace())
 
@@ -815,10 +817,10 @@ async def test_plain_model_ignores_previous_role_status_after_disabling_pd():
     model.disaggregation = None
     metrics = await _collect_model_metrics(model)
 
-    assert _sample_value(metrics, "gpustack:model_desired_instances") == 2
-    assert _sample_value(metrics, "gpustack:model_unready_instances") == 0
+    assert _sample_value(metrics, "tokenflash:model_desired_instances") == 2
+    assert _sample_value(metrics, "tokenflash:model_unready_instances") == 0
     for metric in metrics:
-        if metric.name.startswith("gpustack:model_role_"):
+        if metric.name.startswith("tokenflash:model_role_"):
             assert not metric.samples
 
 
@@ -853,14 +855,14 @@ async def test_metrics_follow_active_topology_until_restart(
     )
     metrics = await _collect_model_metrics(model)
 
-    assert _sample_value(metrics, "gpustack:model_desired_instances") == len(statuses)
-    assert _sample_value(metrics, "gpustack:model_running_instances") == 3
-    assert _sample_value(metrics, "gpustack:model_unready_instances") == int(
+    assert _sample_value(metrics, "tokenflash:model_desired_instances") == len(statuses)
+    assert _sample_value(metrics, "tokenflash:model_running_instances") == 3
+    assert _sample_value(metrics, "tokenflash:model_unready_instances") == int(
         active_encoder
     )
     for kind in ("desired", "ready"):
         metric = next(
-            m for m in metrics if m.name == f"gpustack:model_role_{kind}_instances"
+            m for m in metrics if m.name == f"tokenflash:model_role_{kind}_instances"
         )
         assert {s.labels["role"]: s.value for s in metric.samples} == {
             name: getattr(status, kind) for name, status in statuses.items()
@@ -907,9 +909,11 @@ async def test_model_instance_counts(replicas, running, targets, ready, expected
         model.disaggregation = None
     metrics = await _collect_model_metrics(model)
     desired, unready = expected
-    assert _sample_value(metrics, "gpustack:model_desired_instances") == desired
-    assert _sample_value(metrics, "gpustack:model_running_instances") == (running or 0)
-    assert _sample_value(metrics, "gpustack:model_unready_instances") == unready
+    assert _sample_value(metrics, "tokenflash:model_desired_instances") == desired
+    assert _sample_value(metrics, "tokenflash:model_running_instances") == (
+        running or 0
+    )
+    assert _sample_value(metrics, "tokenflash:model_unready_instances") == unready
     # Roles present only in the execution status have a single managed replica.
     expected_desired = dict.fromkeys(names[: len(ready)], 1)
     expected_desired.update(zip(names, targets))
@@ -922,7 +926,7 @@ async def test_model_instance_counts(replicas, running, targets, ready, expected
         ("ready", expected_ready),
     ]:
         metric = next(
-            m for m in metrics if m.name == f"gpustack:model_role_{kind}_instances"
+            m for m in metrics if m.name == f"tokenflash:model_role_{kind}_instances"
         )
         assert {s.labels["role"]: s.value for s in metric.samples} == expected_counts
 
@@ -952,17 +956,17 @@ async def test_pd_mode_info_carries_the_role_that_counts_kv_transfers(
 
     with (
         patch(
-            "gpustack.exporter.exporter.Cluster.all",
+            "tokenflash.exporter.exporter.Cluster.all",
             return_value=[_cluster_with_model(_pd_model(mode))],
         ),
         patch(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             return_value=[],
         ),
     ):
         metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
-    assert _sample_labels(metrics, "gpustack:pd_mode") == {
+    assert _sample_labels(metrics, "tokenflash:pd_mode") == {
         "cluster_id": "1",
         "cluster_name": "default",
         "model_id": "10",
@@ -982,17 +986,17 @@ async def test_aggregated_models_publish_no_pd_mode_series():
 
     with (
         patch(
-            "gpustack.exporter.exporter.Cluster.all",
+            "tokenflash.exporter.exporter.Cluster.all",
             return_value=[_cluster_with_model(model)],
         ),
         patch(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             return_value=[],
         ),
     ):
         metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
-    pd_mode = next(m for m in metrics if m.name == "gpustack:pd_mode")
+    pd_mode = next(m for m in metrics if m.name == "tokenflash:pd_mode")
     assert pd_mode.samples == []
 
 
@@ -1005,7 +1009,7 @@ async def test_aggregated_models_publish_no_pd_mode_series():
 async def test_pd_cache_metrics_follow_role_references(
     decode_service, injected, live, expected_attached
 ):
-    from gpustack.schemas.models import ExtendedKVCacheConfig, RoleSpec
+    from tokenflash.schemas.models import ExtendedKVCacheConfig, RoleSpec
 
     def shared(service_id):
         return ExtendedKVCacheConfig(
@@ -1048,11 +1052,11 @@ async def test_pd_cache_metrics_follow_role_references(
     )
     with (
         patch(
-            "gpustack.exporter.exporter.Cluster.all",
+            "tokenflash.exporter.exporter.Cluster.all",
             return_value=[_cluster_with_model(model)],
         ),
         patch(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             return_value=[
                 SimpleNamespace(id=3, name="cache-3"),
                 SimpleNamespace(id=4, name="cache-4"),
@@ -1063,7 +1067,7 @@ async def test_pd_cache_metrics_follow_role_references(
         metrics = await exporter._collect_metrics(session=SimpleNamespace())
 
     relations = next(
-        m for m in metrics if m.name == "gpustack:cache_service_attached_model"
+        m for m in metrics if m.name == "tokenflash:cache_service_attached_model"
     ).samples
     expected_services = {3, decode_service} if decode_service else {3}
     assert len(relations) == len(expected_services)
@@ -1071,7 +1075,7 @@ async def test_pd_cache_metrics_follow_role_references(
         str(service_id) for service_id in expected_services
     }
     attachments = next(
-        m for m in metrics if m.name == "gpustack:model_instance_cache_attached"
+        m for m in metrics if m.name == "tokenflash:model_instance_cache_attached"
     ).samples
     assert {
         sample.labels["model_instance_name"]: sample.value for sample in attachments
@@ -1082,7 +1086,7 @@ async def test_pd_cache_metrics_follow_role_references(
 
 
 def _runtime_instance(workloads, **overrides):
-    from gpustack.schemas.models import DistributedServers, ModelInstance
+    from tokenflash.schemas.models import DistributedServers, ModelInstance
 
     fields = dict(
         id=100,
@@ -1112,10 +1116,12 @@ async def _runtime_info(instance, **model_overrides):
     ]
     with (
         patch(
-            'gpustack.exporter.exporter.Cluster.all',
+            'tokenflash.exporter.exporter.Cluster.all',
             return_value=[cluster],
         ),
-        patch('gpustack.exporter.exporter.CacheService.all_by_fields', return_value=[]),
+        patch(
+            'tokenflash.exporter.exporter.CacheService.all_by_fields', return_value=[]
+        ),
     ):
         metrics = await exporter._collect_metrics(SimpleNamespace())
     return exporter, metrics
@@ -1130,10 +1136,10 @@ async def test_source_and_placement_info_separate_api_owner_and_headless_devices
     tasks[1]['dp_rank_placements'][0]['gpu_indexes'] = [7]
     _, metrics = await _runtime_info(_runtime_instance(tasks))
     source = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_source'
+        m for m in metrics if m.name == 'tokenflash:model_instance_source'
     ).samples
     placements = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_placement'
+        m for m in metrics if m.name == 'tokenflash:model_instance_placement'
     ).samples
     assert len(source) == 1
     assert source[0].labels['worker_id'] == '1'
@@ -1192,7 +1198,7 @@ async def test_source_and_placement_info_separate_api_owner_and_headless_devices
 
 @pytest.mark.asyncio
 async def test_sglang_shared_allocation_info_has_no_invented_native_ranks_or_smg_gpu():
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     instance = _runtime_instance(
         [
@@ -1228,10 +1234,10 @@ async def test_sglang_shared_allocation_info_has_no_invented_native_ranks_or_smg
     ]
     exporter, metrics = await _runtime_info(instance)
     source = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_source'
+        m for m in metrics if m.name == 'tokenflash:model_instance_source'
     ).samples
     placements = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_placement'
+        m for m in metrics if m.name == 'tokenflash:model_instance_placement'
     ).samples
     assert {(s.labels['source_kind'], s.labels['workload_state']) for s in source} == {
         ('sglang_engine', 'failed'),
@@ -1253,7 +1259,7 @@ async def test_sglang_shared_allocation_info_has_no_invented_native_ranks_or_smg
     from prometheus_client.parser import text_string_to_metric_families
 
     exporter._cache_metrics = (metrics, 100)
-    with patch('gpustack.exporter.exporter.monotonic', return_value=100):
+    with patch('tokenflash.exporter.exporter.monotonic', return_value=100):
         registry = CollectorRegistry()
         registry.register(exporter)
         samples = [
@@ -1269,7 +1275,7 @@ async def test_sglang_shared_allocation_info_has_no_invented_native_ranks_or_smg
 async def test_only_new_runtime_info_expires_when_server_snapshot_stops(monkeypatch):
     from tests.utils.model import new_model_instance_workload
     from prometheus_client import CollectorRegistry, generate_latest
-    import gpustack.exporter.exporter as module
+    import tokenflash.exporter.exporter as module
 
     exporter, metrics = await _runtime_info(
         _runtime_instance([new_model_instance_workload()])
@@ -1279,14 +1285,14 @@ async def test_only_new_runtime_info_expires_when_server_snapshot_stops(monkeypa
     exporter._cache_metrics = (metrics, clock[0])
     registry = CollectorRegistry()
     registry.register(exporter)
-    assert b'gpustack:model_instance_source_info{' in generate_latest(registry)
+    assert b'tokenflash:model_instance_source_info{' in generate_latest(registry)
     clock[0] = 129
-    assert b'gpustack:model_instance_placement_info{' in generate_latest(registry)
+    assert b'tokenflash:model_instance_placement_info{' in generate_latest(registry)
     clock[0] = 130
     rendered = generate_latest(registry)
-    assert b'gpustack:model_instance_source_info{' not in rendered
-    assert b'gpustack:model_instance_placement_info{' not in rendered
-    assert b'gpustack:model_instance_restart_count{' in rendered
+    assert b'tokenflash:model_instance_source_info{' not in rendered
+    assert b'tokenflash:model_instance_placement_info{' not in rendered
+    assert b'tokenflash:model_instance_restart_count{' in rendered
 
 
 @pytest.mark.asyncio
@@ -1294,7 +1300,7 @@ async def test_info_refresh_failure_does_not_renew_freshness_and_empty_refresh_c
     monkeypatch,
 ):
     from tests.utils.model import new_model_instance_workload
-    import gpustack.exporter.exporter as module
+    import tokenflash.exporter.exporter as module
 
     exporter, metrics = await _runtime_info(
         _runtime_instance([new_model_instance_workload()])
@@ -1354,14 +1360,14 @@ async def test_info_snapshot_replaces_epoch_attempt_and_empty_managed_inventory(
     )
     _, metrics = await _runtime_info(instance)
     before = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_source'
+        m for m in metrics if m.name == 'tokenflash:model_instance_source'
     ).samples
     assert {s.labels.get('component_attempt') for s in before} == {None, '3'}
     instance.restart_count = 5
     instance.distributed_servers.workloads[1].component.attempt = 4
     _, metrics = await _runtime_info(instance)
     after = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_source'
+        m for m in metrics if m.name == 'tokenflash:model_instance_source'
     ).samples
     assert {s.labels['restart_count'] for s in after} == {'5'}
     assert {s.labels.get('component_attempt') for s in after} == {None, '4'}
@@ -1372,7 +1378,7 @@ async def test_info_snapshot_replaces_epoch_attempt_and_empty_managed_inventory(
         not m.samples
         for m in metrics
         if m.name
-        in ('gpustack:model_instance_source', 'gpustack:model_instance_placement')
+        in ('tokenflash:model_instance_source', 'tokenflash:model_instance_placement')
     )
 
 
@@ -1387,7 +1393,7 @@ async def test_legacy_source_inventory_preserves_named_metrics_port_without_rank
     )
     _, metrics = await _runtime_info(instance)
     source = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_source'
+        m for m in metrics if m.name == 'tokenflash:model_instance_source'
     ).samples
     assert len(source) == 1
     assert source[0].labels['source_kind'] == 'legacy'
@@ -1409,19 +1415,19 @@ async def test_incomplete_new_info_does_not_discard_existing_instance_metrics():
         last_restart_time=None,
     )
     _, metrics = await _runtime_info(instance)
-    assert _sample_value(metrics, 'gpustack:model_instance_restart_count') == 4
+    assert _sample_value(metrics, 'tokenflash:model_instance_restart_count') == 4
     assert all(
         not m.samples
         for m in metrics
         if m.name
-        in ('gpustack:model_instance_source', 'gpustack:model_instance_placement')
+        in ('tokenflash:model_instance_source', 'tokenflash:model_instance_placement')
     )
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('cross_worker', [False, True])
 async def test_hybrid_shared_api_device_info_uses_existing_topology(cross_worker):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
     from tests.worker.test_runtime_metrics import _hybrid_tasks
 
     tasks = _hybrid_tasks()
@@ -1436,7 +1442,10 @@ async def test_hybrid_shared_api_device_info_uses_existing_topology(cross_worker
         for i, gpus in allocations.items()
         if cross_worker or i == 3
     ]
-    from gpustack.schemas.models import ModelConfigSnapshot, ModelInstanceLaunchIdentity
+    from tokenflash.schemas.models import (
+        ModelConfigSnapshot,
+        ModelInstanceLaunchIdentity,
+    )
 
     instance.pid = 123
     instance.model_config_snapshot = ModelConfigSnapshot(
@@ -1464,10 +1473,10 @@ async def test_hybrid_shared_api_device_info_uses_existing_topology(cross_worker
         ],
     )
     sources = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_source'
+        m for m in metrics if m.name == 'tokenflash:model_instance_source'
     ).samples
     placements = next(
-        m for m in metrics if m.name == 'gpustack:model_instance_placement'
+        m for m in metrics if m.name == 'tokenflash:model_instance_placement'
     ).samples
     assert {s.labels['worker_id'] for s in sources} == {'1', '3'}
     assert len(sources) == 2
@@ -1497,8 +1506,8 @@ async def test_hybrid_shared_api_device_info_uses_existing_topology(cross_worker
     [None, [], ['--data-parallel-hybrid-lb', '--tensor-parallel-size', '99']],
 )
 def test_hybrid_device_mapping_requires_model_and_valid_topology(parameters):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.utils.model_instance_workers import (
         model_instance_metrics_source_inventory,
         model_instance_metrics_placements,
     )
@@ -1525,8 +1534,8 @@ def test_hybrid_device_mapping_requires_model_and_valid_topology(parameters):
 
 @pytest.mark.parametrize("edited", [["--tensor-parallel-size", "4"], []])
 def test_hybrid_device_mapping_uses_launch_snapshot_after_role_edit(edited):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker, RoleSpec
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker, RoleSpec
+    from tokenflash.utils.model_instance_workers import (
         model_instance_metrics_source_inventory,
         model_instance_metrics_placements,
     )
@@ -1556,7 +1565,10 @@ def test_hybrid_device_mapping_uses_launch_snapshot_after_role_edit(edited):
         )
     ]
     sources = model_instance_metrics_source_inventory(instance)
-    from gpustack.schemas.models import ModelConfigSnapshot, ModelInstanceLaunchIdentity
+    from tokenflash.schemas.models import (
+        ModelConfigSnapshot,
+        ModelInstanceLaunchIdentity,
+    )
 
     instance.pid = 123
     instance.model_config_snapshot = ModelConfigSnapshot(
@@ -1576,8 +1588,11 @@ def test_hybrid_device_mapping_uses_launch_snapshot_after_role_edit(edited):
 
 @pytest.mark.parametrize('change', ['missing', 'generation', 'worker', 'pid'])
 def test_hybrid_mapping_rejects_unmatched_launch_snapshot(change):
-    from gpustack.schemas.models import ModelConfigSnapshot, ModelInstanceLaunchIdentity
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.schemas.models import (
+        ModelConfigSnapshot,
+        ModelInstanceLaunchIdentity,
+    )
+    from tokenflash.utils.model_instance_workers import (
         model_instance_metrics_source_inventory,
         model_instance_metrics_placements,
     )
@@ -1607,8 +1622,8 @@ def test_hybrid_mapping_rejects_unmatched_launch_snapshot(change):
 async def test_exporter_scalar_worker_projection_queries_real_session(monkeypatch):
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlmodel.ext.asyncio.session import AsyncSession
-    from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-    from gpustack.schemas.workers import Worker, WorkerStatus
+    from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+    from tokenflash.schemas.workers import Worker, WorkerStatus
 
     engine = create_async_engine("sqlite+aiosqlite://")
     try:
@@ -1646,11 +1661,11 @@ async def test_exporter_scalar_worker_projection_queries_real_session(monkeypatc
 
         async with AsyncSession(engine) as session:
             monkeypatch.setattr(
-                "gpustack.exporter.exporter.CacheService.all_by_fields",
+                "tokenflash.exporter.exporter.CacheService.all_by_fields",
                 AsyncMock(return_value=[]),
             )
             monkeypatch.setattr(
-                "gpustack.exporter.exporter.Cluster.all",
+                "tokenflash.exporter.exporter.Cluster.all",
                 AsyncMock(
                     return_value=[
                         SimpleNamespace(
@@ -1665,7 +1680,7 @@ async def test_exporter_scalar_worker_projection_queries_real_session(monkeypatc
             )
             exporter = _make_exporter(10161)
             metrics = await exporter._collect_metrics(session)
-            assert _sample_labels(metrics, "gpustack:worker_status") == {
+            assert _sample_labels(metrics, "tokenflash:worker_status") == {
                 "cluster_id": "1",
                 "cluster_name": "default",
                 "worker_id": "10",
@@ -1714,10 +1729,10 @@ async def test_worker_metrics_cache_reuses_and_invalidates_on_relevant_changes(
 ):
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlmodel.ext.asyncio.session import AsyncSession
-    from gpustack.exporter import exporter as exporter_mod
-    from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-    from gpustack.schemas.workers import Worker, WorkerStatus
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.exporter import exporter as exporter_mod
+    from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+    from tokenflash.schemas.workers import Worker, WorkerStatus
+    from tokenflash.server.bus import Event, EventType
 
     engine = create_async_engine("sqlite+aiosqlite://")
     try:
@@ -1757,11 +1772,11 @@ async def test_worker_metrics_cache_reuses_and_invalidates_on_relevant_changes(
         now_box = [100.0]
         monkeypatch.setattr(exporter_mod, "monotonic", lambda: now_box[0])
         monkeypatch.setattr(
-            "gpustack.exporter.exporter.CacheService.all_by_fields",
+            "tokenflash.exporter.exporter.CacheService.all_by_fields",
             AsyncMock(return_value=[]),
         )
         monkeypatch.setattr(
-            "gpustack.exporter.exporter.Cluster.all",
+            "tokenflash.exporter.exporter.Cluster.all",
             AsyncMock(
                 side_effect=lambda *_a, **_kw: [
                     SimpleNamespace(
@@ -1791,7 +1806,7 @@ async def test_worker_metrics_cache_reuses_and_invalidates_on_relevant_changes(
             # First collect populates the worker metrics cache.
             m1 = await exporter._collect_metrics(session)
             assert exec_calls == 1
-            assert _sample_labels(m1, "gpustack:worker_status")["state"] == (
+            assert _sample_labels(m1, "tokenflash:worker_status")["state"] == (
                 WorkerStateEnum.READY
             )
 
@@ -1835,7 +1850,7 @@ async def test_worker_metrics_cache_reuses_and_invalidates_on_relevant_changes(
             now_box[0] = 120.0
             m5 = await exporter._collect_metrics(session)
             assert exec_calls == 3
-            assert _sample_labels(m5, "gpustack:worker_status")["cluster_name"] == (
+            assert _sample_labels(m5, "tokenflash:worker_status")["cluster_name"] == (
                 "renamed"
             )
 
@@ -1849,16 +1864,16 @@ async def test_worker_metrics_cache_reuses_and_invalidates_on_relevant_changes(
 
 @pytest.mark.asyncio
 async def test_worker_metrics_cache_does_not_mask_mid_query_commit(monkeypatch):
-    from gpustack.exporter import exporter as exporter_mod
-    from gpustack.schemas.clusters import ClusterProvider, ClusterStateEnum
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.exporter import exporter as exporter_mod
+    from tokenflash.schemas.clusters import ClusterProvider, ClusterStateEnum
+    from tokenflash.server.bus import Event, EventType
 
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.CacheService.all_by_fields",
+        "tokenflash.exporter.exporter.CacheService.all_by_fields",
         AsyncMock(return_value=[]),
     )
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.Cluster.all",
+        "tokenflash.exporter.exporter.Cluster.all",
         AsyncMock(
             return_value=[
                 SimpleNamespace(
@@ -1899,13 +1914,13 @@ async def test_worker_metrics_cache_does_not_mask_mid_query_commit(monkeypatch):
     session = _Session()
 
     m1 = await exporter._collect_metrics(session)
-    assert _sample_labels(m1, "gpustack:worker_status")["state"] == (
+    assert _sample_labels(m1, "tokenflash:worker_status")["state"] == (
         WorkerStateEnum.READY
     )
     # Next collect must see the version mismatch and refresh to NOT_READY.
     m2 = await exporter._collect_metrics(session)
     assert call_idx == 2
-    assert _sample_labels(m2, "gpustack:worker_status")["state"] == (
+    assert _sample_labels(m2, "tokenflash:worker_status")["state"] == (
         WorkerStateEnum.NOT_READY
     )
 
@@ -1913,7 +1928,7 @@ async def test_worker_metrics_cache_does_not_mask_mid_query_commit(monkeypatch):
 def test_render_http_metrics_matches_registry_and_respects_runtime_ttl(monkeypatch):
     from prometheus_client import CollectorRegistry, generate_latest
     from prometheus_client.core import GaugeMetricFamily, InfoMetricFamily
-    from gpustack.exporter import exporter as exporter_mod
+    from tokenflash.exporter import exporter as exporter_mod
 
     now_box = [100.0]
     monkeypatch.setattr(exporter_mod, "monotonic", lambda: now_box[0])
@@ -1929,15 +1944,15 @@ def test_render_http_metrics_matches_registry_and_respects_runtime_ttl(monkeypat
     registry.register(_OtherCollector())
     registry.register(exporter)
 
-    worker_info = InfoMetricFamily("gpustack:worker", "Worker info")
+    worker_info = InfoMetricFamily("tokenflash:worker", "Worker info")
     worker_info.add_metric(["worker_id"], {"worker_id": "1"})
     worker_status = GaugeMetricFamily(
-        "gpustack:worker_status", "Worker status", labels=["worker_id"]
+        "tokenflash:worker_status", "Worker status", labels=["worker_id"]
     )
     worker_status.add_metric(["1"], 1)
-    model_info = InfoMetricFamily("gpustack:model", "Model info")
+    model_info = InfoMetricFamily("tokenflash:model", "Model info")
     model_info.add_metric(["model_id"], {"model_id": "2"})
-    source_info = InfoMetricFamily("gpustack:model_instance_source", "Runtime source")
+    source_info = InfoMetricFamily("tokenflash:model_instance_source", "Runtime source")
     source_info.add_metric(["model_instance_id"], {"model_instance_id": "3"})
 
     metrics = [worker_info, worker_status, model_info, source_info]
@@ -1958,18 +1973,18 @@ def test_render_http_metrics_matches_registry_and_respects_runtime_ttl(monkeypat
 
     before_expiry = exporter.render_http_metrics(registry).decode()
     assert "custom_other_gauge 42.0" in before_expiry
-    assert 'gpustack:worker_info{worker_id="1"} 1.0' in before_expiry
-    assert 'gpustack:worker_status{worker_id="1"} 1.0' in before_expiry
-    assert 'gpustack:model_info{model_id="2"} 1.0' in before_expiry
-    assert 'gpustack:model_instance_source_info{model_instance_id="3"} 1.0' in (
+    assert 'tokenflash:worker_info{worker_id="1"} 1.0' in before_expiry
+    assert 'tokenflash:worker_status{worker_id="1"} 1.0' in before_expiry
+    assert 'tokenflash:model_info{model_id="2"} 1.0' in before_expiry
+    assert 'tokenflash:model_instance_source_info{model_instance_id="3"} 1.0' in (
         before_expiry
     )
 
     now_box[0] = 100.0 + exporter_mod._RUNTIME_INFO_TTL_SECONDS + 1.0
     after_expiry = exporter.render_http_metrics(registry).decode()
     assert "custom_other_gauge 42.0" in after_expiry
-    assert 'gpustack:worker_status{worker_id="1"} 1.0' in after_expiry
-    assert "gpustack:model_instance_source_info" not in after_expiry
+    assert 'tokenflash:worker_status{worker_id="1"} 1.0' in after_expiry
+    assert "tokenflash:model_instance_source_info" not in after_expiry
 
 
 @pytest.mark.asyncio
@@ -1977,8 +1992,8 @@ async def test_metrics_targets_excludes_soft_deleted_workers_in_sql(monkeypatch)
     from datetime import datetime, timezone
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlmodel.ext.asyncio.session import AsyncSession
-    from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-    from gpustack.schemas.workers import Worker, WorkerStatus
+    from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+    from tokenflash.schemas.workers import Worker, WorkerStatus
 
     engine = create_async_engine("sqlite+aiosqlite://")
     try:
@@ -2032,7 +2047,7 @@ async def test_metrics_targets_excludes_soft_deleted_workers_in_sql(monkeypatch)
 
         async with AsyncSession(engine) as session:
             monkeypatch.setattr(
-                "gpustack.exporter.exporter.CacheService.all_by_fields",
+                "tokenflash.exporter.exporter.CacheService.all_by_fields",
                 AsyncMock(return_value=[]),
             )
             targets = await _metrics_targets(session, is_proxy=False)
@@ -2050,9 +2065,9 @@ async def test_metrics_targets_excludes_soft_deleted_workers_in_sql(monkeypatch)
 async def test_worker_metrics_cache_does_not_mask_commit_between_cluster_and_worker_queries(
     monkeypatch,
 ):
-    from gpustack.exporter import exporter as exporter_mod
-    from gpustack.schemas.clusters import ClusterProvider, ClusterStateEnum
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.exporter import exporter as exporter_mod
+    from tokenflash.schemas.clusters import ClusterProvider, ClusterStateEnum
+    from tokenflash.server.bus import Event, EventType
 
     cluster_call = 0
 
@@ -2082,10 +2097,10 @@ async def test_worker_metrics_cache_does_not_mask_commit_between_cluster_and_wor
         ]
 
     monkeypatch.setattr(
-        "gpustack.exporter.exporter.CacheService.all_by_fields",
+        "tokenflash.exporter.exporter.CacheService.all_by_fields",
         AsyncMock(return_value=[]),
     )
-    monkeypatch.setattr("gpustack.exporter.exporter.Cluster.all", _cluster_all)
+    monkeypatch.setattr("tokenflash.exporter.exporter.Cluster.all", _cluster_all)
 
     state_by_call = [WorkerStateEnum.READY, WorkerStateEnum.NOT_READY]
     exec_idx = 0
@@ -2103,13 +2118,13 @@ async def test_worker_metrics_cache_does_not_mask_commit_between_cluster_and_wor
     session = _Session()
 
     m1 = await exporter._collect_metrics(session)
-    assert _sample_labels(m1, "gpustack:worker_status")["state"] == (
+    assert _sample_labels(m1, "tokenflash:worker_status")["state"] == (
         WorkerStateEnum.READY
     )
     # Next collect must see the version mismatch and refresh to NOT_READY.
     m2 = await exporter._collect_metrics(session)
     assert exec_idx == 2
-    assert _sample_labels(m2, "gpustack:worker_status")["state"] == (
+    assert _sample_labels(m2, "tokenflash:worker_status")["state"] == (
         WorkerStateEnum.NOT_READY
     )
 
@@ -2119,16 +2134,16 @@ def test_render_http_metrics_lazily_formats_once_per_refresh_with_cached_worker_
 ):
     from prometheus_client import CollectorRegistry, generate_latest
     from prometheus_client.core import GaugeMetricFamily, InfoMetricFamily
-    from gpustack.exporter import exporter as exporter_mod
+    from tokenflash.exporter import exporter as exporter_mod
 
     registry = CollectorRegistry()
     exporter = _make_exporter(10161)
     registry.register(exporter)
 
-    worker_info = InfoMetricFamily("gpustack:worker", "Worker info")
+    worker_info = InfoMetricFamily("tokenflash:worker", "Worker info")
     worker_info.add_metric(["worker_id"], {"worker_id": "1"})
     worker_status = GaugeMetricFamily(
-        "gpustack:worker_status", "Worker status", labels=["worker_id"]
+        "tokenflash:worker_status", "Worker status", labels=["worker_id"]
     )
     worker_status.add_metric(["1"], 1)
     worker_bytes = generate_latest(
@@ -2146,7 +2161,7 @@ def test_render_http_metrics_lazily_formats_once_per_refresh_with_cached_worker_
     )
 
     instance_status_v1 = GaugeMetricFamily(
-        "gpustack:model_instance_status",
+        "tokenflash:model_instance_status",
         "Instance status",
         labels=["model_instance_id"],
     )
@@ -2169,8 +2184,8 @@ def test_render_http_metrics_lazily_formats_once_per_refresh_with_cached_worker_
     first = exporter.render_http_metrics(registry)
     assert len(render_calls) == 1
     assert render_calls[0] == worker_bytes
-    assert b'gpustack:worker_status{worker_id="1"} 1.0' in first
-    assert b'gpustack:model_instance_status{model_instance_id="1"} 1.0' in first
+    assert b'tokenflash:worker_status{worker_id="1"} 1.0' in first
+    assert b'tokenflash:model_instance_status{model_instance_id="1"} 1.0' in first
 
     # Subsequent scrapes within the same refresh reuse cached bytes.
     second = exporter.render_http_metrics(registry)
@@ -2179,7 +2194,7 @@ def test_render_http_metrics_lazily_formats_once_per_refresh_with_cached_worker_
 
     # A new refresh invalidates the lazy exposition cache on the next scrape.
     instance_status_v2 = GaugeMetricFamily(
-        "gpustack:model_instance_status",
+        "tokenflash:model_instance_status",
         "Instance status",
         labels=["model_instance_id"],
     )
@@ -2189,4 +2204,4 @@ def test_render_http_metrics_lazily_formats_once_per_refresh_with_cached_worker_
 
     third = exporter.render_http_metrics(registry)
     assert len(render_calls) == 2
-    assert b'gpustack:model_instance_status{model_instance_id="2"} 1.0' in third
+    assert b'tokenflash:model_instance_status{model_instance_id="2"} 1.0' in third

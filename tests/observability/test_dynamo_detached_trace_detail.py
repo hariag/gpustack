@@ -2,22 +2,22 @@ from dataclasses import replace
 
 import pytest
 
-from gpustack.observability.request_traces import _requests, _Span
-from gpustack.observability.tracing import DYNAMO_V1_TRACE_BRIDGE
+from tokenflash.observability.request_traces import _requests, _Span
+from tokenflash.observability.tracing import DYNAMO_V1_TRACE_BRIDGE
 
 
 def _scope():
     attrs = {
-        "gpustack.model_id": 7,
-        "gpustack.model_instance_id": 11,
-        "gpustack.request_id": "request-a",
+        "tokenflash.model_id": 7,
+        "tokenflash.model_instance_id": 11,
+        "tokenflash.request_id": "request-a",
         "http.route": "/v1/chat/completions",
     }
     ingress = _Span(
         "0000000000000001",
         None,
         "POST /v1/chat/completions",
-        "gpustack.server",
+        "tokenflash.server",
         0,
         140,
         "ok",
@@ -27,7 +27,7 @@ def _scope():
         ingress,
         id="0000000000000002",
         parent_id=ingress.id,
-        service="gpustack.worker",
+        service="tokenflash.worker",
         name="POST inference proxy",
         start=10,
         duration=110,
@@ -43,9 +43,9 @@ def _scope():
         "ok",
         {"gen_ai.request.id": "engine-id-not-the-ingress-id"},
         resource={
-            "gpustack.model_id": "7",
-            "gpustack.engine_instance_id": "15",
-            "gpustack.engine_role": "prefill",
+            "tokenflash.model_id": "7",
+            "tokenflash.engine_instance_id": "15",
+            "tokenflash.engine_role": "prefill",
         },
     )
     decode = replace(
@@ -56,8 +56,8 @@ def _scope():
         start=50,
         resource={
             **prefill.resource,
-            "gpustack.engine_instance_id": "16",
-            "gpustack.engine_role": "decode",
+            "tokenflash.engine_instance_id": "16",
+            "tokenflash.engine_role": "decode",
         },
     )
     return ingress, worker, prefill, decode
@@ -91,7 +91,7 @@ def test_two_platform_request_ids_do_not_share_engine_branches():
     other = replace(
         ingress,
         id="0000000000000005",
-        attrs={**ingress.attrs, "gpustack.request_id": "request-b"},
+        attrs={**ingress.attrs, "tokenflash.request_id": "request-b"},
     )
     assert _platform_branch([ingress, worker, prefill, decode, other]) == [
         ingress,
@@ -102,13 +102,13 @@ def test_two_platform_request_ids_do_not_share_engine_branches():
 def test_engine_identity_parent_and_worker_time_boundaries():
     ingress, worker, prefill, decode = _scope()
     invalid = (
-        replace(decode, resource={**decode.resource, "gpustack.model_id": "8"}),
+        replace(decode, resource={**decode.resource, "tokenflash.model_id": "8"}),
         replace(decode, start=worker.start + worker.duration + 1),
         replace(decode, parent_id=None),
         replace(decode, parent_id=decode.id),
         replace(decode, parent_id=prefill.id),
         replace(
-            decode, resource={**decode.resource, "gpustack.engine_role": "prefill"}
+            decode, resource={**decode.resource, "tokenflash.engine_role": "prefill"}
         ),
         replace(decode, service="unverified.decode"),
     )

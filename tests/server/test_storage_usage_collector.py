@@ -11,18 +11,18 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-import gpustack.server.storage_usage_collector as sc
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+import tokenflash.server.storage_usage_collector as sc
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeType,
     GPUInstancePersistentVolumeTypeSpec,
 )
-from gpustack.schemas.metered_usage import (
+from tokenflash.schemas.metered_usage import (
     METER_STORAGE_CAPACITY,
     UNIT_MIB_SECONDS,
     MeteredUsage,
     MeteredUsageArchive,
 )
-from gpustack.schemas.resource_events import (
+from tokenflash.schemas.resource_events import (
     EVENT_TYPE_ATTACHED,
     EVENT_TYPE_CREATED,
     EVENT_TYPE_DELETED,
@@ -30,7 +30,7 @@ from gpustack.schemas.resource_events import (
     ResourceEvent,
     ResourceEventArchive,
 )
-from gpustack.server.storage_usage_collector import (
+from tokenflash.server.storage_usage_collector import (
     StorageUsageCollector,
     _category_from_spec,
     _open_volume_from_event,

@@ -8,15 +8,15 @@ hosts as it can, which is the combination that empties the pool with cards
 still free.
 """
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from types import SimpleNamespace
 
 import pytest
 
-from gpustack.scheduler import port_budget
-from gpustack.scheduler.offer_slot import OfferSlot
-from gpustack.schemas.cache_services import CacheServiceInstanceBase
-from gpustack.schemas.models import BackendEnum, RoleNameEnum
+from tokenflash.scheduler import port_budget
+from tokenflash.scheduler.offer_slot import OfferSlot
+from tokenflash.schemas.cache_services import CacheServiceInstanceBase
+from tokenflash.schemas.models import BackendEnum, RoleNameEnum
 
 MOONCAKE = "vllm-ascend-mooncake"
 NIXL = "sglang-nixl"
@@ -395,7 +395,7 @@ class TestPortsCommittedDuringOneSolve:
 
     @staticmethod
     def _capacity(model):
-        from gpustack.scheduler.group_capacity import GroupCapacity
+        from tokenflash.scheduler.group_capacity import GroupCapacity
 
         cap = GroupCapacity(
             SimpleNamespace(), model, [], [], resource_view=ResourceView([])
@@ -507,7 +507,7 @@ class TestPortsCommittedDuringOneSolve:
     ):
         from unittest.mock import AsyncMock
 
-        from gpustack.scheduler import group_capacity
+        from tokenflash.scheduler import group_capacity
 
         model = _model(mode, ["--tp=2", "--distributed-executor-backend=mp"])
         model.distributed_inference_across_workers = True
@@ -596,7 +596,7 @@ def test_multi_port_nixl_budget_includes_global_side_channel_band(counts):
 
 def _snapshot(worker_id=1, port_range='40000-40063', busy=()):
     from uuid import uuid4
-    from gpustack.schemas.port_reservations import WorkerPortAvailability
+    from tokenflash.schemas.port_reservations import WorkerPortAvailability
 
     return WorkerPortAvailability(
         worker_id=worker_id,
@@ -699,7 +699,7 @@ def test_port_budget_import_does_not_require_worker_runtime_initialization():
         [
             sys.executable,
             '-c',
-            'from gpustack.scheduler.port_budget import member_port_requests',
+            'from tokenflash.scheduler.port_budget import member_port_requests',
         ],
         cwd=Path(__file__).resolve().parents[2],
         capture_output=True,
@@ -714,7 +714,7 @@ def test_port_budget_import_does_not_require_worker_runtime_initialization():
 @pytest.mark.parametrize('mode', ['external', 'hybrid'])
 async def test_candidate_admission_checks_ports_before_scoring(monkeypatch, role, mode):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
 
     workers = [SimpleNamespace(id=1), SimpleNamespace(id=2)]
     model = _model(
@@ -741,13 +741,13 @@ async def test_candidate_admission_checks_ports_before_scoring(monkeypatch, role
 @pytest.mark.asyncio
 async def test_role_scoped_band_rejects_candidates_with_a_diagnostic(monkeypatch):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.schemas.pd_modes import PDPortScopeEnum
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.schemas.pd_modes import PDPortScopeEnum
 
     worker = SimpleNamespace(id=1)
     candidate = ModelInstanceScheduleCandidate(worker, [0], None)
     monkeypatch.setattr(
-        'gpustack.worker.pd_injection.band_specs_for',
+        'tokenflash.worker.pd_injection.band_specs_for',
         lambda *args, **kwargs: [
             SimpleNamespace(scope=PDPortScopeEnum.ROLE, name='kv_port')
         ],
@@ -770,8 +770,8 @@ async def test_role_scoped_band_rejects_candidates_with_a_diagnostic(monkeypatch
 async def test_pooled_accelerator_claim_counts_toward_port_admission(monkeypatch):
     from unittest.mock import AsyncMock
 
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     worker = SimpleNamespace(id=1)
     model = _model(backend_parameters=['--data-parallel-external-lb', '--dp=2'])
@@ -793,7 +793,7 @@ async def test_pooled_accelerator_claim_counts_toward_port_admission(monkeypatch
 @pytest.mark.asyncio
 async def test_missing_worker_port_snapshot_does_not_admit_candidate(monkeypatch):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
 
     worker = SimpleNamespace(id=1)
     model = _model(backend_parameters=['--data-parallel-external-lb', '--dp', '4'])
@@ -843,7 +843,7 @@ async def test_port_admission_includes_persisted_reservations(
     monkeypatch, owner, cluster_id
 ):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
 
     worker = SimpleNamespace(id=1)
     model = _model(backend_parameters=['--data-parallel-external-lb', '--dp', '4'])
@@ -887,8 +887,8 @@ async def test_port_admission_includes_persisted_reservations(
 @pytest.mark.asyncio
 async def test_disjoint_port_ranges_do_not_block_other_candidates(monkeypatch):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     workers = [SimpleNamespace(id=worker_id) for worker_id in (1, 2, 3)]
     candidates = [
@@ -932,7 +932,7 @@ async def test_disjoint_port_ranges_do_not_block_other_candidates(monkeypatch):
 @pytest.mark.parametrize('role', ['prefill', 'router'])
 async def test_pd_single_listener_still_requires_a_free_port(monkeypatch, role):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
 
     worker = SimpleNamespace(id=1)
     candidate = ModelInstanceScheduleCandidate(worker, [], None)
@@ -953,8 +953,8 @@ async def test_spanning_hybrid_candidate_requires_common_contiguous_bands(
     monkeypatch, conflicting
 ):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     workers = [SimpleNamespace(id=1), SimpleNamespace(id=2)]
     candidate = ModelInstanceScheduleCandidate(
@@ -1001,7 +1001,7 @@ async def test_sglang_admission_selects_worker_with_complete_component_ports(
     monkeypatch, parameters, internal, backend, version, metrics_ports
 ):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
 
     model = _model(backend_parameters=parameters)
     model.backend = backend
@@ -1034,7 +1034,7 @@ async def test_sglang_admission_selects_worker_with_complete_component_ports(
 @pytest.mark.asyncio
 async def test_internal_pd_admission_preserves_the_connector_gap(monkeypatch):
     from unittest.mock import AsyncMock
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
 
     worker = SimpleNamespace(id=1)
     candidate = ModelInstanceScheduleCandidate(worker, list(range(4)), None)
@@ -1059,30 +1059,30 @@ async def test_internal_pd_admission_preserves_the_connector_gap(monkeypatch):
 
 @pytest.mark.parametrize('mode', ['external', 'hybrid', 'multi-port-external'])
 def test_manual_dp_port_budget_uses_single_legacy_entry(mode):
-    from gpustack.utils.model_ports import model_port_requests
+    from tokenflash.utils.model_ports import model_port_requests
 
     model = _model(
         backend_parameters=[f'--data-parallel-{mode}-lb', '--tp=8', '--dp=2', '--dpl=1']
     )
-    model.env = {'GPUSTACK_MANUAL_DP': '1'}
+    model.env = {'TOKENFLASH_MANUAL_DP': '1'}
     assert model_port_requests(model, None, [8]) == [('_api', 1, None)]
     assert port_budget.member_port_requests(model, None, [8]) == [(1, None)]
 
 
 def test_running_managed_port_plan_is_not_changed_by_manual_dp_edit():
-    from gpustack.utils.model_ports import model_port_requests
+    from tokenflash.utils.model_ports import model_port_requests
 
     model = _model(
         backend_parameters=['--data-parallel-external-lb', '--tp=2', '--dp=2']
     )
-    model.env = {'GPUSTACK_MANUAL_DP': '1'}
+    model.env = {'TOKENFLASH_MANUAL_DP': '1'}
     assert ('_vllm_external_api', 2, None) in model_port_requests(
         model, None, [4], managed=True
     )
 
 
 def test_multi_port_supervisor_alias_reserves_the_requested_fixed_port():
-    from gpustack.utils.model_ports import model_port_requests
+    from tokenflash.utils.model_ports import model_port_requests
 
     model = _model(
         backend_parameters=[

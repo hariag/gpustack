@@ -12,7 +12,7 @@ def _scripts():
     config = Config()
     config.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     return ScriptDirectory.from_config(config)
 

@@ -9,8 +9,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.utils import observation
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.utils import observation
 from tests.fixtures.workers.fixtures import linux_nvidia_1_4090_24gx1
 
 

@@ -24,9 +24,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 
-from gpustack.scheduler import scheduler
+from tokenflash.scheduler import scheduler
 
 TOTAL = 68719476736  # 64 GiB, one 910B2 die
 UTIL = 0.9
@@ -204,7 +204,7 @@ def harness():
 
 
 def _model():
-    from gpustack.schemas.models import BackendEnum, Model
+    from tokenflash.schemas.models import BackendEnum, Model
 
     return Model(
         id=1,
@@ -269,7 +269,7 @@ class TestFindCandidateDropsTheRowItIsPlacing:
 
 @pytest.mark.asyncio
 async def test_retry_preserves_reservations_from_the_supplied_view(harness):
-    from gpustack.policies.base import Allocated
+    from tokenflash.policies.base import Allocated
 
     stuck, sibling = _instance(404), _instance(500)
     resource_view = ResourceView([stuck, sibling], {3: Allocated(ram=123, vram={})})

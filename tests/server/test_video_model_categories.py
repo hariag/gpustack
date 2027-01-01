@@ -6,7 +6,7 @@ import pytest
 from cachetools import TTLCache
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.server import video_model_categories as module
+from tokenflash.server import video_model_categories as module
 from tests.utils.model import new_model
 
 
@@ -131,7 +131,7 @@ async def test_running_h3_receives_metadata_without_category_change(
         backend=backend,
         categories=["video"],
     )
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     fresh = model.model_copy(deep=True)
     monkeypatch.setattr(
@@ -318,7 +318,7 @@ async def test_metadata_refresh_does_not_overwrite_concurrent_changes(
 @pytest.mark.asyncio
 async def test_video_reclassification_preserves_the_instance_generation(monkeypatch):
     from types import SimpleNamespace
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     monkeypatch.setattr(
         controllers, "_instance_type_snapshots", AsyncMock(return_value={})

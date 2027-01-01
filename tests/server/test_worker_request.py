@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from yarl import URL
 
-from gpustack.server import worker_request
+from tokenflash.server import worker_request
 
 
 def _worker():
@@ -271,7 +271,7 @@ def test_build_url_brackets_ipv6_worker_address(
 def test_build_url_rejects_disallowed_worker_targets(
     ip, advertise_address, port, proxy_address
 ):
-    from gpustack.utils.url_security import URLSecurityError
+    from tokenflash.utils.url_security import URLSecurityError
 
     worker = SimpleNamespace(
         ip=ip,
@@ -392,7 +392,7 @@ async def test_safe_connector_prevents_dns_rebinding_to_loopback():
     import socket
     import aiohttp
     from aiohttp import web
-    from gpustack.utils.url_security import SafeWorkerResolver
+    from tokenflash.utils.url_security import SafeWorkerResolver
 
     hit = False
 
@@ -459,8 +459,8 @@ async def test_safe_connector_prevents_dns_rebinding_to_loopback():
 
 @pytest.mark.asyncio
 async def test_worker_filesystem_client_uses_safe_worker_resolver():
-    from gpustack.client.worker_filesystem_client import WorkerFilesystemClient
-    from gpustack.utils.url_security import uses_safe_worker_resolver
+    from tokenflash.client.worker_filesystem_client import WorkerFilesystemClient
+    from tokenflash.utils.url_security import uses_safe_worker_resolver
 
     async with WorkerFilesystemClient() as client:
         assert uses_safe_worker_resolver(client._http_client)
@@ -469,8 +469,8 @@ async def test_worker_filesystem_client_uses_safe_worker_resolver():
 
 @pytest.mark.asyncio
 async def test_port_budget_sessions_use_safe_worker_resolver(monkeypatch):
-    from gpustack.scheduler import port_budget
-    from gpustack.utils.url_security import uses_safe_worker_resolver
+    from tokenflash.scheduler import port_budget
+    from tokenflash.utils.url_security import uses_safe_worker_resolver
 
     seen = []
 
@@ -494,9 +494,9 @@ async def test_app_keeps_shared_http_client_open_for_localhost_prometheus(
     monkeypatch, tmp_path
 ):
     from aiohttp import web
-    from gpustack.config.config import Config
-    from gpustack.server import app as server_app
-    from gpustack.utils.url_security import uses_safe_worker_resolver
+    from tokenflash.config.config import Config
+    from tokenflash.server import app as server_app
+    from tokenflash.utils.url_security import uses_safe_worker_resolver
 
     async def prom_handler(_request):
         return web.json_response({"status": "success"})
@@ -964,20 +964,20 @@ async def test_request_to_worker_strips_caller_credentials_and_pins_worker_auth(
         no_proxy_client=client,
         headers={
             "authorization": "Bearer caller-token",
-            "Cookie": "gpustack_session=admin-jwt",
-            "X-API-Key": "gpustack_caller_key",
+            "Cookie": "tokenflash_session=admin-jwt",
+            "X-API-Key": "tokenflash_caller_key",
             "Proxy-Authorization": "Basic proxy",
-            "X-GPUStack-Auth-Token": "gateway-token",
-            "X-GPUStack-Gateway-Hop": "hop-marker",
-            "X-GPUStack-Trace-Token": "trace-secret",
-            "X-GPUStack-Request-Priority": "high",
-            "X-GPUStack-Future-Internal": "internal-value",
+            "X-TokenFlash-Auth-Token": "gateway-token",
+            "X-TokenFlash-Gateway-Hop": "hop-marker",
+            "X-TokenFlash-Trace-Token": "trace-secret",
+            "X-TokenFlash-Request-Priority": "high",
+            "X-TokenFlash-Future-Internal": "internal-value",
             "Connection": "X-Hop-Only, keep-alive",
             "X-Hop-Only": "drop-me",
             "Keep-Alive": "timeout=5",
             "Upgrade": "websocket",
-            "X-GPUStack-Model-Instance": "model-1-1.static",
-            "X-GPUStack-Request-Id": "internal-req-1",
+            "X-TokenFlash-Model-Instance": "model-1-1.static",
+            "X-TokenFlash-Request-Id": "internal-req-1",
             "X-Request-Id": "req-1",
         },
     )
@@ -986,18 +986,18 @@ async def test_request_to_worker_strips_caller_credentials_and_pins_worker_auth(
     sent_lower = {k.lower(): v for k, v in sent.items()}
     assert sent["Authorization"] == "Bearer secret-token"
     assert sum(1 for k in sent if k.lower() == "authorization") == 1
-    assert sent_lower["x-gpustack-model-instance"] == "model-1-1.static"
-    assert sent_lower["x-gpustack-request-id"] == "internal-req-1"
+    assert sent_lower["x-tokenflash-model-instance"] == "model-1-1.static"
+    assert sent_lower["x-tokenflash-request-id"] == "internal-req-1"
     assert sent_lower["x-request-id"] == "req-1"
     for forbidden in (
         "cookie",
         "x-api-key",
         "proxy-authorization",
-        "x-gpustack-auth-token",
-        "x-gpustack-gateway-hop",
-        "x-gpustack-trace-token",
-        "x-gpustack-request-priority",
-        "x-gpustack-future-internal",
+        "x-tokenflash-auth-token",
+        "x-tokenflash-gateway-hop",
+        "x-tokenflash-trace-token",
+        "x-tokenflash-request-priority",
+        "x-tokenflash-future-internal",
         "connection",
         "x-hop-only",
         "keep-alive",

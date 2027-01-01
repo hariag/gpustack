@@ -4,19 +4,19 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException
-from gpustack.schemas.clusters import ClusterStateEnum
-from gpustack.schemas.dashboard_overview import (
+from tokenflash.api.exceptions import ForbiddenException
+from tokenflash.schemas.clusters import ClusterStateEnum
+from tokenflash.schemas.dashboard_overview import (
     DashboardApiKey,
     DashboardDeploymentSummary,
     DashboardMetrics,
     DashboardRank,
     DashboardResourceSummary,
 )
-from gpustack.schemas.models import ModelInstanceStateEnum, ModelStateEnum
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server import dashboard_overview as service
+from tokenflash.schemas.models import ModelInstanceStateEnum, ModelStateEnum
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server import dashboard_overview as service
 
 
 def context(org=None, admin=True, role=OrgRole.OWNER):
@@ -361,7 +361,7 @@ def test_gpu_utilization_averages_only_ready_workers_with_reported_metrics():
 async def test_overview_active_models_rank_by_period_and_isolate_recreated_ids(
     monkeypatch,
 ):
-    from gpustack.server.dashboard_usage import DeploymentPeriodUsage
+    from tokenflash.server.dashboard_usage import DeploymentPeriodUsage
 
     monkeypatch.setattr(
         service.usage,
@@ -687,7 +687,7 @@ async def test_local_active_models_keep_scaled_to_zero_with_period_usage_and_hon
 
 @pytest.mark.asyncio
 async def test_overview_selector_matches_inventory_not_deployment_grants(monkeypatch):
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     ctx = context(org=7, admin=False)
     ctx.accessible_cluster_ids = {91}
@@ -709,7 +709,7 @@ async def test_overview_selector_matches_inventory_not_deployment_grants(monkeyp
 
 @pytest.mark.asyncio
 async def test_validate_cluster_rejects_soft_deleted_cluster(monkeypatch):
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     deleted_cluster = SimpleNamespace(
         id=9, deleted_at=datetime(2026, 10, 20, tzinfo=timezone.utc)
@@ -725,7 +725,7 @@ async def test_validate_cluster_rejects_soft_deleted_cluster(monkeypatch):
 async def test_overview_reuses_last_bucket_for_today_and_skips_snapshot_on_cache_hit(
     monkeypatch,
 ):
-    from gpustack.schemas.dashboard_overview import DashboardBucket
+    from tokenflash.schemas.dashboard_overview import DashboardBucket
 
     service._overview_cache.clear()
     now = datetime(2026, 10, 28, 4, 0, tzinfo=timezone.utc)

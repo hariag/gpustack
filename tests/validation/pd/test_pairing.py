@@ -4,9 +4,9 @@ from contextlib import contextmanager
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.validation.pd.pairing import validate_role_pairing
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.validation.pd.pairing import validate_role_pairing
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     GPUSelector,
     Model,
@@ -17,7 +17,7 @@ from gpustack.schemas.models import (
     SourceEnum,
     SpeculativeConfig,
 )
-from gpustack.validation.pd.pairing import undecidable_factors
+from tokenflash.validation.pd.pairing import undecidable_factors
 
 
 @contextmanager
@@ -62,8 +62,8 @@ async def test_one_sided_mtp_does_not_require_metadata_at_admission(
 ):
     from unittest.mock import AsyncMock
 
-    from gpustack.scheduler import calculator
-    from gpustack.validation.pd import validate_pd_config
+    from tokenflash.scheduler import calculator
+    from tokenflash.validation.pd import validate_pd_config
 
     fetch = AsyncMock(return_value={"layer_types": ["linear_attention"]})
     monkeypatch.setattr(calculator, "get_pretrained_config_with_workers", fetch)
@@ -537,12 +537,12 @@ def test_a_model_level_value_both_roles_inherit_is_not_reported():
 async def test_pair_waiver_requires_both_roles_and_cannot_skip_connector_structure(
     config, monkeypatch
 ):
-    from gpustack.scheduler.evaluator import evaluate_model_input
-    from gpustack.scheduler.scheduler import _validate_scheduled_pair
+    from tokenflash.scheduler.evaluator import evaluate_model_input
+    from tokenflash.scheduler.scheduler import _validate_scheduled_pair
     from types import SimpleNamespace
 
     model = _model_in(_roles(["--dtype=float16"], ["--dtype=bfloat16"]))
-    model.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}
+    model.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}
     model.scheduler_validation = "warn"
     model.roles[1].scheduler_validation = "strict"
     compatible, messages = await evaluate_model_input(None, model, backend_families={})
@@ -619,8 +619,11 @@ async def test_epd_placement_checks_and_records_only_participating_pairs(
     warning_roles,
 ):
     from types import SimpleNamespace
-    from gpustack.scheduler.scheduler import _validate_placements, _placement_validation
-    from gpustack.schemas.models import role_effective_model
+    from tokenflash.scheduler.scheduler import (
+        _validate_placements,
+        _placement_validation,
+    )
+    from tokenflash.schemas.models import role_effective_model
 
     monkeypatch.setattr(config, "scheduler_validation", mandate)
     model = _model_in(

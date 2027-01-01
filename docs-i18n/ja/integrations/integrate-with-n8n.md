@@ -8,11 +8,11 @@ translation_status: translated
 
 ## モデルのデプロイ { #deploy-the-model }
 
-GPUStack ドキュメントの**[モデルのデプロイ](../user-guide/model-deployment-management.md#deploy-model)**に従い、モデルをデプロイします。
+TokenFlash ドキュメントの**[モデルのデプロイ](../user-guide/model-deployment-management.md#deploy-model)**に従い、モデルをデプロイします。
 
 ## API アクセス情報 { #api-access-info }
 
-1. GPUStack Web UI にログインします。
+1. TokenFlash Web UI にログインします。
 2. **Routes** ページに移動します。
 3. 対象モデルの右側のメニューで **API Access Info** を選択します。
 
@@ -29,9 +29,9 @@ GPUStack ドキュメントの**[モデルのデプロイ](../user-guide/model-d
 n8n の公式ドキュメントに従って自己ホスト環境にインストールするか、n8n Cloud を直接使用します。
 [https://docs.n8n.io/hosting/](https://docs.n8n.io/hosting/)
 
-## n8n での GPUStack の統合 { #integrating-gpustack-in-n8n }
+## n8n での TokenFlash の統合 { #integrating-tokenflash-in-n8n }
 
-GPUStack は OpenAI 互換 API を提供するため、n8n の OpenAI ノードで直接設定できます。
+TokenFlash は OpenAI 互換 API を提供するため、n8n の OpenAI ノードで直接設定できます。
 
 1. n8n に **Credential** を追加します。
 
@@ -43,7 +43,7 @@ GPUStack は OpenAI 互換 API を提供するため、n8n の OpenAI ノード�
 
    ![](../assets/integrations/n8n-05-02.png)
 
-2. GPUStack の Credential を使用します。
+2. TokenFlash の Credential を使用します。
 
    ![](../assets/integrations/n8n-06.png)
    ![](../assets/integrations/n8n-07.png)

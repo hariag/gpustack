@@ -13,9 +13,9 @@ import asyncio
 import pytest
 import uuid
 
-from gpustack.websocket_proxy.message_server import MessageServerHandler
-from gpustack.websocket_proxy.message_client import MessageClient
-from gpustack.websocket_proxy.authenticator import create_authenticator
+from tokenflash.websocket_proxy.message_server import MessageServerHandler
+from tokenflash.websocket_proxy.message_client import MessageClient
+from tokenflash.websocket_proxy.authenticator import create_authenticator
 from tests.websocket_proxy.server_helper import (
     start_websocket_server as start_server,
     stop_websocket_server as stop_server,

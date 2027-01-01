@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import RoleSpec
-from gpustack.utils.pd_router_command import (
+from tokenflash.schemas.models import RoleSpec
+from tokenflash.utils.pd_router_command import (
     references_router_peers,
     render_router_command_template,
     router_command_management,

@@ -10,10 +10,10 @@ from starlette.requests import Request
 import pytest
 from pydantic import ValidationError
 
-from gpustack.cmd.prerun import prepare_observability_config, setup_prerun_cmd
-from gpustack.cmd.start import parse_args, set_common_options, setup_start_cmd
-from gpustack.config.config import Config
-from gpustack.routes import prometheus as prometheus_routes
+from tokenflash.cmd.prerun import prepare_observability_config, setup_prerun_cmd
+from tokenflash.cmd.start import parse_args, set_common_options, setup_start_cmd
+from tokenflash.config.config import Config
+from tokenflash.routes import prometheus as prometheus_routes
 
 
 def test_gateway_hop_marker_has_a_trace_only_derivation(config):
@@ -54,12 +54,12 @@ def test_builtin_prometheus_retention(tmp_path, retention, expected):
     config_file.touch()
     env = {
         "PATH": os.environ.get("PATH", os.defpath),
-        "GPUSTACK_RUN_DIR": str(tmp_path),
+        "TOKENFLASH_RUN_DIR": str(tmp_path),
         "PROMETHEUS_CONFIG_FILE": str(config_file),
         "DATA_DIR": str(tmp_path),
     }
     for name, value in retention.items():
-        env[f"GPUSTACK_BUILTIN_PROMETHEUS_RETENTION_{name}"] = value
+        env[f"TOKENFLASH_BUILTIN_PROMETHEUS_RETENTION_{name}"] = value
     result = subprocess.run(
         ["bash", "-c", run, "run", str(root / "scripts")],
         cwd=tmp_path,
@@ -194,10 +194,10 @@ def test_no_prometheus_at_all_is_a_first_class_answer(tmp_path):
 def test_effective_trace_endpoint(
     tmp_path, monkeypatch, environment, options, expected
 ):
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     if environment in {"docker", "kubernetes"}:
-        monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+        monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     if environment == "kubernetes":
         monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "kube-api")
     cfg = Config(
@@ -214,7 +214,7 @@ def test_effective_trace_endpoint(
 def test_effective_trace_endpoint_does_not_probe_advertise_address(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     cfg = Config(
         data_dir=str(tmp_path / "data"),
@@ -270,13 +270,13 @@ def _parse_cli(subcommand: str, argv: list[str]) -> argparse.Namespace:
 
 
 def test_worker_trace_proxy_port_uses_startup_configuration(monkeypatch, tmp_path):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     config_path = tmp_path / "worker.yaml"
     config_path.write_text("worker_trace_proxy_port: 45001\n")
     args = ["--data-dir", str(tmp_path), "--config-file", str(config_path)]
-    monkeypatch.delenv("GPUSTACK_WORKER_TRACE_PROXY_PORT", raising=False)
+    monkeypatch.delenv("TOKENFLASH_WORKER_TRACE_PROXY_PORT", raising=False)
     assert parse_args(_parse_cli("start", args)).worker_trace_proxy_port == 45001
-    monkeypatch.setenv("GPUSTACK_WORKER_TRACE_PROXY_PORT", "45002")
+    monkeypatch.setenv("TOKENFLASH_WORKER_TRACE_PROXY_PORT", "45002")
     assert parse_args(_parse_cli("start", args)).worker_trace_proxy_port == 45002
     args.extend(["--worker-trace-proxy-port", "45003"])
     assert parse_args(_parse_cli("start", args)).worker_trace_proxy_port == 45003
@@ -291,7 +291,7 @@ def test_worker_trace_proxy_rejects_invalid_port(tmp_path, port):
 def test_trace_query_settings_use_server_cli_and_disable_with_tracing(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     builtin = Config(data_dir=str(tmp_path / "builtin"), builtin_tempo_http_port=3320)
     assert builtin.get_trace_query_url() == "https://127.0.0.1:3320"
@@ -323,14 +323,14 @@ def test_trace_query_settings_use_server_cli_and_disable_with_tracing(
         (
             "--trace-otlp-endpoint",
             "trace_otlp_endpoint",
-            "GPUSTACK_TRACE_OTLP_ENDPOINT",
+            "TOKENFLASH_TRACE_OTLP_ENDPOINT",
             "collector.cli:4317",
             "collector.env:4317",
         ),
         (
             "--log-otlp-endpoint",
             "log_otlp_endpoint",
-            "GPUSTACK_LOG_OTLP_ENDPOINT",
+            "TOKENFLASH_LOG_OTLP_ENDPOINT",
             "http://collector.cli:4318/v1/logs",
             "http://collector.env:4318/v1/logs",
         ),
@@ -350,12 +350,12 @@ def test_otlp_endpoint_cli_flags_and_env_precedence(
 
 def test_otlp_endpoint_cli_flags_reach_config_and_preserve_yaml(tmp_path, monkeypatch):
     for name in (
-        "GPUSTACK_DISABLE_TRACING",
-        "GPUSTACK_TRACE_OTLP_ENDPOINT",
-        "GPUSTACK_LOG_OTLP_ENDPOINT",
+        "TOKENFLASH_DISABLE_TRACING",
+        "TOKENFLASH_TRACE_OTLP_ENDPOINT",
+        "TOKENFLASH_LOG_OTLP_ENDPOINT",
     ):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
 
     cfg = parse_args(
@@ -397,10 +397,10 @@ def test_incluster_gateway_scrape_job_uses_pod_discovery(tmp_path, monkeypatch):
     cfg = Config(
         data_dir=str(tmp_path / "data"),
         gateway_mode="incluster",
-        gateway_namespace="gpustack",
+        gateway_namespace="tokenflash",
     )
     prometheus_config = tmp_path / "prometheus" / "prometheus.yml"
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.setenv("PROMETHEUS_CONFIG_FILE", str(prometheus_config))
     monkeypatch.setenv("GF_PATHS_PROVISIONING", str(tmp_path / "grafana"))
 
@@ -412,7 +412,7 @@ def test_incluster_gateway_scrape_job_uses_pod_discovery(tmp_path, monkeypatch):
     assert job["metrics_path"] == "/stats/prometheus"
     sd = job["kubernetes_sd_configs"][0]
     assert sd["role"] == "pod"
-    assert sd["namespaces"]["names"] == ["gpustack"]
+    assert sd["namespaces"]["names"] == ["tokenflash"]
 
     # only higress-gateway pods are kept. Prometheus relabel regexes are RE2,
     # which has no backreferences, so a rule comparing the container port to
@@ -441,7 +441,7 @@ def test_incluster_gateway_scrape_job_uses_pod_discovery(tmp_path, monkeypatch):
     }
     assert ("namespace", None) in targets
     assert ("pod", None) in targets
-    assert ("higress", "gpustack-higress-gateway") in targets
+    assert ("higress", "tokenflash-higress-gateway") in targets
 
 
 def test_prepare_prometheus_config_writes_observability_env(tmp_path, monkeypatch):
@@ -454,7 +454,7 @@ def test_prepare_prometheus_config_writes_observability_env(tmp_path, monkeypatc
     )
     tmp_run = tmp_path / "run"
     observability_config_path = tmp_run / "observability" / ".env"
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_run))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_run))
 
     prometheus_config = tmp_path / "prometheus" / "prometheus.yml"
     grafana_provisioning_dir = tmp_path / "grafana" / "provisioning"
@@ -516,7 +516,7 @@ def test_builtin_proxy_scrape_job_presents_the_gateway_token(tmp_path, monkeypat
 
     cfg = Config(data_dir=str(tmp_path / "data"))
     prometheus_config = tmp_path / "prometheus" / "prometheus.yml"
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.setenv("PROMETHEUS_CONFIG_FILE", str(prometheus_config))
     monkeypatch.setenv("GF_PATHS_PROVISIONING", str(tmp_path / "grafana"))
 
@@ -524,11 +524,11 @@ def test_builtin_proxy_scrape_job_presents_the_gateway_token(tmp_path, monkeypat
 
     config = yaml.safe_load(prometheus_config.read_text())
     jobs = {job["job_name"]: job for job in config["scrape_configs"]}
-    proxy_job = jobs["gpustack-proxy-worker-discovery"]
+    proxy_job = jobs["tokenflash-proxy-worker-discovery"]
     assert proxy_job["authorization"]["credentials"] == cfg.get_derived_gateway_token()
 
     # Only the proxied job needs a credential; direct scrapes none.
-    for name in ("gpustack-worker-discovery", "gpustack-server"):
+    for name in ("tokenflash-worker-discovery", "tokenflash-server"):
         assert "authorization" not in jobs[name]
 
     mode = stat.S_IMODE(prometheus_config.stat().st_mode)
@@ -543,14 +543,14 @@ def test_cache_service_dashboard_json_matches_route_contract(tmp_path):
         / "docker-compose"
         / "grafana"
         / "grafana_dashboards"
-        / "gpustack-cache-service.json"
+        / "tokenflash-cache-service.json"
     )
     with dashboard_path.open() as f:
         dashboard = json.load(f)
 
     cfg = Config(data_dir=str(tmp_path / "data"))
     assert dashboard["uid"] == cfg.grafana_cache_service_dashboard_uid
-    assert dashboard["title"] == "GPUStack Cache Service"
+    assert dashboard["title"] == "TokenFlash Cache Service"
 
     # The redirect query string sets these two; further variables (worker
     # filter, attached-models chain) are dashboard-internal.
@@ -605,10 +605,10 @@ def test_pd_dashboard_derives_the_counted_role_from_the_model():
     transfer panels would report a flat zero on a healthy group whose
     connector moves bytes the other way.
     """
-    var = _variables("gpustack-pd.json")["counted_role"]
+    var = _variables("tokenflash-pd.json")["counted_role"]
 
     assert var["type"] == "query"
-    assert "gpustack:pd_mode_info" in var["definition"]
+    assert "tokenflash:pd_mode_info" in var["definition"]
     assert "$model_name" in var["definition"]
     assert var["regex"] == '/kv_counted_role="([^"]+)"/'
 
@@ -619,8 +619,8 @@ def test_provider_dashboard_json_matches_declaration():
     service page; a dashboard no provider claims is dead weight — what a
     provider moving to a package of its own leaves behind. Neither side
     is checked by the other's absence, so both are."""
-    from gpustack.config.config import Config
-    from gpustack.server.cache_provider_catalog import asset_providers
+    from tokenflash.config.config import Config
+    from tokenflash.server.cache_provider_catalog import asset_providers
 
     dashboards_dir = (
         Path(__file__).resolve().parents[2]
@@ -649,7 +649,7 @@ def test_provider_dashboard_json_matches_declaration():
         assert var_names[:2] == ["cluster_name", "cache_service_name"]
 
     # The platform's own dashboards answer to the config defaults rather
-    # than to a provider; a gpustack-prefixed one that neither claims is
+    # than to a provider; a tokenflash-prefixed one that neither claims is
     # a leftover.
     fields = Config.model_fields
     platform = {
@@ -670,7 +670,7 @@ def test_provider_dashboard_json_matches_declaration():
     orphans = sorted(
         uid
         for uid in dashboards_by_uid
-        if uid.startswith("gpustack-") and uid not in platform and uid not in declared
+        if uid.startswith("tokenflash-") and uid not in platform and uid not in declared
     )
     assert not orphans, f"dashboards nothing declares: {orphans}"
 
@@ -679,9 +679,9 @@ def test_provider_dashboard_json_matches_declaration():
 def test_external_trace_queries_preserve_the_worker_export_endpoint(
     tmp_path, monkeypatch, helm
 ):
-    from gpustack.config.config import worker_trace_endpoint
+    from tokenflash.config.config import worker_trace_endpoint
 
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     if helm:
         monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "kube-api")
     else:
@@ -700,16 +700,16 @@ def test_external_trace_queries_preserve_the_worker_export_endpoint(
 
 
 def test_worker_trace_port_only_changes_the_upload_destination(tmp_path, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
-    monkeypatch.setenv("GPUSTACK_WORKER_TRACE_INGEST_PORT", "31082")
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_WORKER_TRACE_INGEST_PORT", "31082")
     cfg = Config(
         data_dir=str(tmp_path / "worker-data"),
-        server_url="http://gpustack-server.default.svc:30080",
+        server_url="http://tokenflash-server.default.svc:30080",
         token="registration-token",
     )
     assert not cfg.use_trace_ingest_service()
-    assert cfg.get_worker_trace_url() == "http://gpustack-server.default.svc:31082"
-    assert cfg.get_server_url() == "http://gpustack-server.default.svc:30080"
+    assert cfg.get_worker_trace_url() == "http://tokenflash-server.default.svc:31082"
+    assert cfg.get_server_url() == "http://tokenflash-server.default.svc:30080"
     cfg.server_url = "https://control.example"
     assert cfg.get_worker_trace_url() == "https://control.example"
     cfg.worker_trace_ingest_port = None

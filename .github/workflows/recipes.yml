@@ -13,11 +13,11 @@ on:
       - '.github/workflows/recipe-submission.yml'
       - 'tests/hack/test_recipe_*.py'
       - 'hack/build-recipes.sh'
-      - 'gpustack/assets/model-recipes.yaml'
-      - 'gpustack/assets/pd-modes.yaml'
-      - 'gpustack/schemas/recipes.py'
-      - 'gpustack/validation/recipe_disaggregation.py'
-      - 'gpustack/assets/model-catalog*.yaml'
+      - 'tokenflash/assets/model-recipes.yaml'
+      - 'tokenflash/assets/pd-modes.yaml'
+      - 'tokenflash/schemas/recipes.py'
+      - 'tokenflash/validation/recipe_disaggregation.py'
+      - 'tokenflash/assets/model-catalog*.yaml'
       - 'tests/hack/test_maintained_recipes.py'
       - '.github/workflows/recipes.yml'
   workflow_dispatch: {}
@@ -56,7 +56,7 @@ jobs:
       - name: Check the packaged recipes and editor schema
         run: |
           make build-recipes
-          git ls-files --error-unmatch recipes/schema.json gpustack/assets/model-recipes.yaml
-          git diff --exit-code -- recipes/schema.json gpustack/assets/model-recipes.yaml
+          git ls-files --error-unmatch recipes/schema.json tokenflash/assets/model-recipes.yaml
+          git diff --exit-code -- recipes/schema.json tokenflash/assets/model-recipes.yaml
       - name: Check Runner compatibility and render both catalogs
         run: uv run --locked pytest tests/hack/test_maintained_recipes.py tests/hack/test_recipe_*.py

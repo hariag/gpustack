@@ -8,11 +8,11 @@ workers by this path.
 
 import pytest
 
-from gpustack.policies.candidate_selectors.instance_type_whole_card_selector import (
+from tokenflash.policies.candidate_selectors.instance_type_whole_card_selector import (
     InstanceTypeWholeCardSelector,
     is_whole_card_claim,
 )
-from gpustack.schemas.models import GPUTypeSelector
+from tokenflash.schemas.models import GPUTypeSelector
 
 
 def _selector(memory=0, cores=0, profile=None):
@@ -155,7 +155,7 @@ def test_a_members_capacity_is_every_card_it_takes():
 def test_the_parent_still_measures_a_vgpu_member_by_one_slice():
     """The override must not move placement for the deployments already using
     the parent: a vGPU member takes one slice and is measured by one."""
-    from gpustack.policies.candidate_selectors.vgpu_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector import (
         VGPUResourceFitSelector,
     )
 
@@ -188,7 +188,7 @@ def _pool_worker(cards, id=1, name="w"):
 
 
 def _pool_detail():
-    from gpustack.schemas.gpu_instance_types import GPUInstanceTypeDetail
+    from tokenflash.schemas.gpu_instance_types import GPUInstanceTypeDetail
 
     return GPUInstanceTypeDetail(manufacturer="NVIDIA", product="H100 80GB HBM3")
 
@@ -209,7 +209,7 @@ def test_a_host_short_of_cards_is_not_in_the_pool_for_this_member():
 def test_one_matching_card_is_still_enough_for_a_vgpu_member():
     """The parent is unchanged: a slice is one card's worth, so finding one of
     the pool's cards is the whole question there."""
-    from gpustack.policies.candidate_selectors.vgpu_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector import (
         VGPUResourceFitSelector,
     )
 
@@ -219,7 +219,7 @@ def test_one_matching_card_is_still_enough_for_a_vgpu_member():
 
 
 def test_a_host_with_none_of_the_pools_cards_is_refused_either_way():
-    from gpustack.policies.candidate_selectors.vgpu_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector import (
         VGPUResourceFitSelector,
     )
 

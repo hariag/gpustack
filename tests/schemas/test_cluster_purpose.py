@@ -17,7 +17,7 @@ while the GPU Service pages call it GPU Service.
 
 import pytest
 
-from gpustack.schemas.clusters import (
+from tokenflash.schemas.clusters import (
     Cluster,
     GpuInstanceOptions,
     K8sOptions,
@@ -72,7 +72,7 @@ def test_snake_and_camel_dicts_are_both_honoured():
 
 def test_absent_options_is_model_service():
     assert not is_gpu_service_k8s_options({})
-    assert not is_gpu_service_k8s_options({"namespace": "gpustack-system"})
+    assert not is_gpu_service_k8s_options({"namespace": "tokenflash-system"})
 
 
 def test_none_is_model_service():

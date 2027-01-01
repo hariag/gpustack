@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.schemas.models import DisaggregationSpec, Model, RoleSpec
-from gpustack.utils.pd_router_launch import resolve_router_launch
+from tokenflash.schemas.models import DisaggregationSpec, Model, RoleSpec
+from tokenflash.utils.pd_router_launch import resolve_router_launch
 
 
 def model_for(mode='vllm-nixl', **router):
@@ -51,8 +51,8 @@ def test_blank_commands_fall_back_without_reusing_parent_command():
 async def test_custom_mode_requires_its_own_command_instead_of_inheriting_parent(
     monkeypatch,
 ):
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.validation.pd import validate_pd_config
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.validation.pd import validate_pd_config
 
     with pytest.raises(BadRequestException) as exc:
         await validate_pd_config(None, model_for('custom'))
@@ -80,8 +80,8 @@ def test_is_isolated_catalog_router_matches_non_motor_catalog_cpu_routers(
 ):
     from types import SimpleNamespace
 
-    from gpustack.schemas.pd_modes import PDRouterProtocolEnum
-    from gpustack.utils.pd_router_launch import is_isolated_catalog_router
+    from tokenflash.schemas.pd_modes import PDRouterProtocolEnum
+    from tokenflash.utils.pd_router_launch import is_isolated_catalog_router
 
     frozen = SimpleNamespace(
         _frozen_pd_router=SimpleNamespace(backend=backend, image_source=image_source),

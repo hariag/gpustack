@@ -11,15 +11,15 @@ import pytest
 from aiohttp.http_exceptions import ContentLengthError, TransferEncodingError
 from fastapi import HTTPException
 
-from gpustack import envs
-from gpustack.api.exceptions import HTTPException as APIHTTPException
-from gpustack.api.responses import StreamInterrupted, StreamingResponseWithStatusCode
-from gpustack.routes import benchmarks, cache_services, model_instances
-from gpustack.schemas.benchmark import BenchmarkStateEnum
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
-from gpustack.schemas.models import BackendEnum, ModelInstanceStateEnum
-from gpustack.server import worker_request
-from gpustack.worker.logs import LogOptions
+from tokenflash import envs
+from tokenflash.api.exceptions import HTTPException as APIHTTPException
+from tokenflash.api.responses import StreamInterrupted, StreamingResponseWithStatusCode
+from tokenflash.routes import benchmarks, cache_services, model_instances
+from tokenflash.schemas.benchmark import BenchmarkStateEnum
+from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+from tokenflash.schemas.models import BackendEnum, ModelInstanceStateEnum
+from tokenflash.server import worker_request
+from tokenflash.worker.logs import LogOptions
 
 
 @pytest.mark.asyncio

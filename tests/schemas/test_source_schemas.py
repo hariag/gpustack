@@ -8,15 +8,15 @@ from importlib.resources import files
 
 import pytest
 import yaml
-from gpustack_runner.runner import Runner
+from tokenflash_runner.runner import Runner
 from pydantic import ValidationError
 from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas import runner_source
-from gpustack.schemas.catalog_source import (
+from tokenflash.schemas import runner_source
+from tokenflash.schemas.catalog_source import (
     CatalogModelEntry,
     CatalogSource,
     _load_catalog,
@@ -24,25 +24,25 @@ from gpustack.schemas.catalog_source import (
     normalize_catalog_yaml,
     reconcile_catalog,
 )
-from gpustack.schemas.inference_backend import (
+from tokenflash.schemas.inference_backend import (
     InferenceBackend,
     VersionConfig,
     VersionConfigDict,
 )
-from gpustack.schemas.inference_backend_source import (
+from tokenflash.schemas.inference_backend_source import (
     InferenceBackendSource,
     compute_disappearing_backend_versions,
     normalize_backend_yaml,
     reconcile_backend,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     BackendSourceEnum,
     Model,
     SourceEnum,
     SpeculativeConfig,
 )
-from gpustack.schemas.runner_source import (
+from tokenflash.schemas.runner_source import (
     InferenceRunnerSource,
     RunnerOverrideEntry,
     merged_runners,
@@ -52,8 +52,8 @@ from gpustack.schemas.runner_source import (
     runner_entries_from_sources,
     runner_versions,
 )
-from gpustack.schemas.router_source import RouterImageSource
-from gpustack.schemas.source import SourceContent, SourceTypeEnum, validate_icon
+from tokenflash.schemas.router_source import RouterImageSource
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum, validate_icon
 
 # --- the source model (source.py) -------------------------------------------
 
@@ -230,7 +230,7 @@ def test_normalize_catalog_yaml_wires_in_icon_validation():
 def test_packaged_catalog_normalizes(caplog):
     """The baseline the leader seeds must satisfy the validation it ships with —
     its icons are all ``/static/catalog_icons/...`` paths."""
-    raw = files("gpustack.assets").joinpath("model-catalog.yaml").read_text()
+    raw = files("tokenflash.assets").joinpath("model-catalog.yaml").read_text()
     caplog.set_level(logging.WARNING)
     text = normalize_catalog_yaml(raw)
     # Our own document is not from the future: the leader re-seeds it on every
@@ -252,7 +252,7 @@ def test_packaged_catalog_normalizes(caplog):
     assert ": null" not in text
     assert _load_catalog(text) == _load_catalog(raw)
 
-    modelscope = files("gpustack.assets").joinpath("model-catalog-modelscope.yaml")
+    modelscope = files("tokenflash.assets").joinpath("model-catalog-modelscope.yaml")
     caplog.clear()
     normalize_catalog_yaml(modelscope.read_text(), strict=True)
     assert not caplog.text
@@ -550,7 +550,7 @@ def test_normalize_backend_yaml_wires_in_icon_validation():
 def test_packaged_community_backends_normalize(caplog):
     """The baseline the leader seeds must satisfy the validation it ships with —
     its icons are all inline ``data:image/png`` URIs."""
-    raw = files("gpustack.assets").joinpath("community-inference-backends.yaml")
+    raw = files("tokenflash.assets").joinpath("community-inference-backends.yaml")
     caplog.set_level(logging.WARNING)
     configs = yaml.safe_load(normalize_backend_yaml(raw.read_text()))
     # Our own document is not from the future: it is dumped from the read API, so
@@ -631,7 +631,7 @@ async def test_reconcile_backend_smart_merge_and_cleanup():
                     "a",
                     # ``is_built_in`` is a field we recognize but never write: a
                     # community card claiming it would shortcut version resolution
-                    # and read as an engine GPUStack ships.
+                    # and read as an engine TokenFlash ships.
                     _backend(
                         "foo", {"v1": "img:v1"}, is_built_in=True, backend_family="vLLM"
                     ),
@@ -849,7 +849,7 @@ async def test_a_write_failure_is_not_mistaken_for_a_skippable_card(monkeypatch)
 
 # --- runner overrides (runner_source.py) -----------------------------------
 
-# A service the packaged gpustack-runner catalog never carries, so a reconcile
+# A service the packaged tokenflash-runner catalog never carries, so a reconcile
 # assertion never depends on whatever versions the installed package ships.
 _SYNTHETIC_SERVICE = "synthetic-service"
 
@@ -1324,7 +1324,7 @@ def test_parse_runner_json_coerces_null_optional_string_fields():
 async def test_runner_and_router_overrides_round_trip_null_as_empty_string_for_opengauss():
     """Simulate openGauss A-compat storing '' as NULL on optional string columns."""
     from sqlalchemy import text as sa_text
-    from gpustack.schemas.router_source import (
+    from tokenflash.schemas.router_source import (
         RouterOverrideEntry,
         reconcile_router_overrides,
     )
@@ -1383,7 +1383,7 @@ async def test_runner_and_router_overrides_round_trip_null_as_empty_string_for_o
                     "service_version": "0.1.0",
                     "variant": "",
                     "platform": "linux/amd64",
-                    "docker_image": "gpustack/mirrored-vllm-router:v0.1.0",
+                    "docker_image": "tokenflash/mirrored-vllm-router:v0.1.0",
                 }
             ]
         )
@@ -1450,7 +1450,7 @@ def test_runner_source_does_not_hide_cpu_engines_or_mix_role_image():
         "service": "voxbox",
         "service_version": "0.1.0",
         "platform": "linux/amd64",
-        "docker_image": "gpustack/runner:cpu-voxbox0.1.0",
+        "docker_image": "tokenflash/runner:cpu-voxbox0.1.0",
     }
     normalized = normalize_runner_json(json.dumps([cpu_engine]), strict=True)
     entries = runner_source._parse_runner_json(normalized, strict=True)
@@ -1535,7 +1535,7 @@ def test_a_non_string_yaml_key_is_an_unknown_field_not_a_crash():
         normalize_backend_yaml(backend, strict=True)
 
 
-def test_a_document_from_a_newer_gpustack_still_loads(caplog):
+def test_a_document_from_a_newer_tokenflash_still_loads(caplog):
     """A field or enum value added after this release must cost its own record,
     never the whole document — that would freeze updates on every older
     installation. All three kinds drop it, name it once, and serve the rest.

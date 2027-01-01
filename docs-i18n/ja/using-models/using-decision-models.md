@@ -6,22 +6,22 @@ translation_status: translated
 
 **判定モデル（Decision Models）**は、テキストを生成する代わりに構造化された型付きの質問に答えます。判定の対象となる *state* と一連の *questions* を渡すと、判定モデルは質問ごとに型付きの判定結果（選ばれた選択肢、レベルのスコア、はい/いいえの答え。多くの場合は信頼度付き）を返します。完全な生成が無駄になる場面、たとえばモデルの選択とルーティング、分類、軽量な判定タスクで利用されます。
 
-GPUStack では、判定モデルは System One（Jev）判定契約により `/v1/systemone` エンドポイントで提供されます。このガイドでは、GPUStack での判定モデルのデプロイと利用を説明します。
+TokenFlash では、判定モデルは System One（Jev）判定契約により `/v1/systemone` エンドポイントで提供されます。このガイドでは、TokenFlash での判定モデルのデプロイと利用を説明します。
 
 ## 前提条件 { #prerequisites }
 
 始める前に、以下を確認してください。
 
-- GPUStack がインストールされ稼働していること。未インストールの場合は[クイックスタートガイド](../quickstart.md)を参照してください。
+- TokenFlash がインストールされ稼働していること。未インストールの場合は[クイックスタートガイド](../quickstart.md)を参照してください。
 - モデルファイルのダウンロードのため Hugging Face にアクセスできること。
 
 ## 手順 1: モデルをデプロイする { #step-1-deploy-the-model }
 
-GPUStack は現在、判定 API を提供する 2 種類のデプロイをサポートしています。
+TokenFlash は現在、判定 API を提供する 2 種類のデプロイをサポートしています。
 
 ### vLLM: テキスト生成モデルを転用する { #vllm-repurpose-a-text-generation-model }
 
-vLLM `0.32.0` 以降は、通常のサービングポートで System One 判定契約を提供します。任意のテキスト生成モデルをいつも通り `vLLM` バックエンドでデプロイし、その後モデルのカテゴリを `Decision` に変更します。このカテゴリこそが、そのデプロイが判定サービスであることを GPUStack に伝えます。
+vLLM `0.32.0` 以降は、通常のサービングポートで System One 判定契約を提供します。任意のテキスト生成モデルをいつも通り `vLLM` バックエンドでデプロイし、その後モデルのカテゴリを `Decision` に変更します。このカテゴリこそが、そのデプロイが判定サービスであることを TokenFlash に伝えます。
 
 1. `vLLM` バックエンド（バージョン `0.32.0` 以上）でテキスト生成モデルをデプロイします。[モデルデプロイ管理](../user-guide/model-deployment-management.md)を参照してください。
 2. モデルを編集し、モデル設定で `Category` を `Decision` に設定します。
@@ -30,7 +30,7 @@ vLLM `0.32.0` 以降は、通常のサービングポートで System One 判定
 
 ### llama.cpp: Laya 判定 GGUF を提供する { #llamacpp-serve-a-laya-decision-gguf }
 
-Laya 判定 GGUF ファイルは、汎用バックボーン（modern-bert、qwen、llama）の上に判定メタデータキーを保持しています。他の GGUF モデルと同じようにデプロイすると llama.cpp で提供されます。GPUStack はデプロイ時に判定メタデータを検出し、モデルを自動的に `decision` カテゴリに分類します。このキーがなければ、同じファイルはリランカーや埋め込みモデルと誤認されます。
+Laya 判定 GGUF ファイルは、汎用バックボーン（modern-bert、qwen、llama）の上に判定メタデータキーを保持しています。他の GGUF モデルと同じようにデプロイすると llama.cpp で提供されます。TokenFlash はデプロイ時に判定メタデータを検出し、モデルを自動的に `decision` カテゴリに分類します。このキーがなければ、同じファイルはリランカーや埋め込みモデルと誤認されます。
 
 ![モデル一覧](../assets/using-models/using-decision-models/model-list.png)
 
@@ -57,10 +57,10 @@ Laya 判定 GGUF ファイルは、汎用バックボーン（modern-bert、qwen
 
 ```bash
 export SERVER_URL=<your-server-url>
-export GPUSTACK_API_KEY=<your-api-key>
+export TOKENFLASH_API_KEY=<your-api-key>
 curl $SERVER_URL/v1/systemone \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+    -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
     -d '{
         "model": "qwen3-decision-8b",
         "state": {
@@ -81,7 +81,7 @@ curl $SERVER_URL/v1/systemone \
     }' | jq
 ```
 
-`<your-server-url>` を GPUStack サーバーの URL に、`<your-api-key>` を `API Keys` ページで作成した API キーに置き換えてください。
+`<your-server-url>` を TokenFlash サーバーの URL に、`<your-api-key>` を `API Keys` ページで作成した API キーに置き換えてください。
 
 応答の例:
 
@@ -114,7 +114,7 @@ curl $SERVER_URL/v1/systemone \
 | `score` | 順序付きレベルで state を評価する | レベル説明の順序付きリスト | `score`——レベルのインデックス |
 | `noul` | 二値（はい/いいえ）の質問 | `true` / `false` 両側の任意の説明 | `noul`——真偽値 |
 
-GPUStack は `model` フィールドを解決し、リクエスト本文の残りとレスポンス全体を判定エンジンへそのまま透過します。契約上の質問セットはオープンであり、エンジンはさらに多くのフィールドを受け付けます。
+TokenFlash は `model` フィールドを解決し、リクエスト本文の残りとレスポンス全体を判定エンジンへそのまま透過します。契約上の質問セットはオープンであり、エンジンはさらに多くのフィールドを受け付けます。
 
 ## 次のステップ { #next-steps }
 

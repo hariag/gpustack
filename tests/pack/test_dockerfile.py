@@ -15,7 +15,7 @@ def test_the_image_excludes_mig_declarations_from_mirroring():
     # parses this variable with.
     content = DOCKERFILE.read_text(encoding="utf-8")
     match = re.search(
-        r'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS="([^"]*)"',
+        r'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS="([^"]*)"',
         content,
     )
     assert match is not None

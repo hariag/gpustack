@@ -13,13 +13,13 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from gpustack.cloud_providers.abstract import (
+from tokenflash.cloud_providers.abstract import (
     CloudInstanceCreate,
     InstanceProvisioningFailed,
     InstanceState,
 )
-from gpustack.cloud_providers.common import creation_idempotency_key
-from gpustack.cloud_providers.shuihua import (
+from tokenflash.cloud_providers.common import creation_idempotency_key
+from tokenflash.cloud_providers.shuihua import (
     MAX_IDEMPOTENCY_KEY_SIZE,
     MAX_INSTANCE_NAME_SIZE,
     MAX_USER_DATA_SIZE,

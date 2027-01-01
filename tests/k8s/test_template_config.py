@@ -2,12 +2,12 @@ import json
 
 from sqlalchemy.dialects import sqlite
 
-from gpustack.k8s.values import build_chart_values
-from gpustack.k8s.manifest_template import (
+from tokenflash.k8s.values import build_chart_values
+from tokenflash.k8s.manifest_template import (
     TemplateConfig,
 )
-from gpustack.schemas.clusters import ClusterRegistrationTokenPublic
-from gpustack.schemas.clusters import (
+from tokenflash.schemas.clusters import ClusterRegistrationTokenPublic
+from tokenflash.schemas.clusters import (
     Cluster,
     GpuInstanceOptions,
     K8sOptions,
@@ -22,8 +22,8 @@ def _registration():
     return ClusterRegistrationTokenPublic(
         token="t",
         server_url="http://server",
-        image="gpustack/gpustack:test",
-        env={"GPUSTACK_TOKEN": "t"},
+        image="tokenflash/tokenflash:test",
+        env={"TOKENFLASH_TOKEN": "t"},
         args=[],
     )
 
@@ -37,7 +37,7 @@ def _config(**kwargs):
 
 
 # ---------------------------------------------------------------------------
-# GPUSTACK_CONTAINER_NAMESPACE — derived from the gpustack image, not the
+# TOKENFLASH_CONTAINER_NAMESPACE — derived from the tokenflash image, not the
 # operator image (the operator image may live in a different namespace).
 # ---------------------------------------------------------------------------
 
@@ -47,7 +47,7 @@ def _config_with_image(image, **kwargs):
         token="t",
         server_url="http://server",
         image=image,
-        env={"GPUSTACK_TOKEN": "t"},
+        env={"TOKENFLASH_TOKEN": "t"},
         args=[],
     )
     return TemplateConfig(
@@ -57,33 +57,33 @@ def _config_with_image(image, **kwargs):
     )
 
 
-def test_container_namespace_default_gpustack_is_suppressed():
-    # gpustack/gpustack:test → namespace "gpustack" is the built-in default,
+def test_container_namespace_default_tokenflash_is_suppressed():
+    # tokenflash/tokenflash:test → namespace "tokenflash" is the built-in default,
     # so the operator already knows it and the env var is omitted.
-    cfg = _config_with_image("gpustack/gpustack:test")
+    cfg = _config_with_image("tokenflash/tokenflash:test")
     assert cfg.container_namespace is None
 
 
-def test_container_namespace_from_custom_gpustack_image():
-    cfg = _config_with_image("myorg/gpustack:test")
+def test_container_namespace_from_custom_tokenflash_image():
+    cfg = _config_with_image("myorg/tokenflash:test")
     assert cfg.container_namespace == "myorg"
 
 
 def test_container_namespace_strips_registry_and_keeps_deep_namespace():
     cfg = _config_with_image(
-        "reg.io/myorg/sub/gpustack:v1",
+        "reg.io/myorg/sub/tokenflash:v1",
         system_default_container_registry="reg.io",
     )
     assert cfg.container_namespace == "myorg/sub"
 
 
 def test_container_namespace_ignores_operator_image_namespace():
-    # The operator image lives in a different namespace than the gpustack
-    # image; the env var must follow the gpustack image so the operator
+    # The operator image lives in a different namespace than the tokenflash
+    # image; the env var must follow the tokenflash image so the operator
     # composes sibling references against the right namespace.
     cfg = _config_with_image(
-        "myorg/gpustack:test",
-        k8s_options=K8sOptions(operatorImage="otherns/gpustack-operator:test"),
+        "myorg/tokenflash:test",
+        k8s_options=K8sOptions(operatorImage="otherns/tokenflash-operator:test"),
     )
     assert cfg.container_namespace == "myorg"
 
@@ -91,14 +91,14 @@ def test_container_namespace_ignores_operator_image_namespace():
 def test_container_namespace_strips_embedded_registry_from_image_override():
     # image_name_override may carry a full reference with an embedded registry
     # and no system_default_container_registry set. The registry (first segment
-    # with a ".") must not leak into the namespace; quay.io/gpustack/gpustack
-    # resolves to the default "gpustack" namespace → suppressed.
-    cfg = _config_with_image("quay.io/gpustack/gpustack:dev")
+    # with a ".") must not leak into the namespace; quay.io/tokenflash/tokenflash
+    # resolves to the default "tokenflash" namespace → suppressed.
+    cfg = _config_with_image("quay.io/tokenflash/tokenflash:dev")
     assert cfg.container_namespace is None
 
 
 def test_container_namespace_strips_embedded_registry_with_port():
-    cfg = _config_with_image("myreg:5000/org/gpustack:dev")
+    cfg = _config_with_image("myreg:5000/org/tokenflash:dev")
     assert cfg.container_namespace == "org"
 
 
@@ -111,11 +111,12 @@ def test_container_namespace_strips_embedded_registry_with_port():
 
 def test_operator_image_gets_the_cluster_registry_when_it_carries_none():
     cfg = _config(
-        k8s_options=K8sOptions(operatorImage="gpustack/gpustack-operator:v1"),
+        k8s_options=K8sOptions(operatorImage="tokenflash/tokenflash-operator:v1"),
         system_default_container_registry="harbor.example.com/project",
     )
     assert (
-        cfg.operator_image == "harbor.example.com/project/gpustack/gpustack-operator:v1"
+        cfg.operator_image
+        == "harbor.example.com/project/tokenflash/tokenflash-operator:v1"
     )
 
 
@@ -123,14 +124,14 @@ def test_operator_image_naming_its_own_registry_is_left_alone():
     # Prefixing here would nest one registry inside another
     # (harbor.example.com/project/quay.io/acme/…); the explicit reference wins.
     cfg = _config(
-        k8s_options=K8sOptions(operatorImage="quay.io/acme/gpustack-operator:v1"),
+        k8s_options=K8sOptions(operatorImage="quay.io/acme/tokenflash-operator:v1"),
         system_default_container_registry="harbor.example.com/project",
     )
-    assert cfg.operator_image == "quay.io/acme/gpustack-operator:v1"
+    assert cfg.operator_image == "quay.io/acme/tokenflash-operator:v1"
 
 
 def test_operator_image_on_the_cluster_registry_is_untouched():
-    reference = "harbor.example.com/project/gpustack/gpustack-operator:v1"
+    reference = "harbor.example.com/project/tokenflash/tokenflash-operator:v1"
     cfg = _config(
         k8s_options=K8sOptions(operatorImage=reference),
         system_default_container_registry="harbor.example.com/project",
@@ -140,40 +141,40 @@ def test_operator_image_on_the_cluster_registry_is_untouched():
 
 def test_a_registry_with_a_port_is_still_a_registry():
     cfg = _config(
-        k8s_options=K8sOptions(operatorImage="localhost:5000/gpustack-operator:v1"),
+        k8s_options=K8sOptions(operatorImage="localhost:5000/tokenflash-operator:v1"),
         system_default_container_registry="harbor.example.com/project",
     )
-    assert cfg.operator_image == "localhost:5000/gpustack-operator:v1"
+    assert cfg.operator_image == "localhost:5000/tokenflash-operator:v1"
 
 
 def test_a_bare_name_with_a_tag_still_gets_the_prefix():
-    # The only colon in "gpustack-operator:v1" is the tag's, so the reference
+    # The only colon in "tokenflash-operator:v1" is the tag's, so the reference
     # carries no registry and the cluster default applies.
     cfg = _config(
-        k8s_options=K8sOptions(operatorImage="gpustack-operator:v1"),
+        k8s_options=K8sOptions(operatorImage="tokenflash-operator:v1"),
         system_default_container_registry="harbor.example.com/project",
     )
-    assert cfg.operator_image == "harbor.example.com/project/gpustack-operator:v1"
+    assert cfg.operator_image == "harbor.example.com/project/tokenflash-operator:v1"
 
 
 def test_a_namespace_matching_the_registry_is_not_duplicated():
     # "myorg" carries no dot or colon, so it is a namespace, not a registry —
     # but a reference already starting with it must not gain it twice.
     cfg = _config(
-        k8s_options=K8sOptions(operatorImage="myorg/gpustack-operator:v1"),
+        k8s_options=K8sOptions(operatorImage="myorg/tokenflash-operator:v1"),
         system_default_container_registry="myorg",
     )
-    assert cfg.operator_image == "myorg/gpustack-operator:v1"
+    assert cfg.operator_image == "myorg/tokenflash-operator:v1"
 
 
 # ---------------------------------------------------------------------------
-# GPU Service operator knobs — the three settings GPUStack manages on a GPU
-# Service cluster. Each is tri-state: unset means GPUStack does not manage it
+# GPU Service operator knobs — the three settings TokenFlash manages on a GPU
+# Service cluster. Each is tri-state: unset means TokenFlash does not manage it
 # and the cluster's own value stands, which is a different instruction from an
 # explicit off. Two things are under test here: that the tri-state survives
 # both the schema round trip and the persisted column (the column's presence
 # is the cluster-purpose signal), and that each *set* knob renders the
-# GPUSTACK_* env entry the operator seeds its Setting from on first deploy.
+# TOKENFLASH_* env entry the operator seeds its Setting from on first deploy.
 # ---------------------------------------------------------------------------
 
 
@@ -204,7 +205,7 @@ def _gpu_instance_env(**gpu_instance_options):
             )
         )
     )
-    return values["gpustack-operator"]["worker"]["env"]
+    return values["tokenflash-operator"]["worker"]["env"]
 
 
 def test_gpu_instance_options_round_trips_snake_keys():
@@ -242,7 +243,7 @@ def test_gpu_instance_options_round_trips_camel_keys():
 def test_unset_gpu_instance_knobs_are_none_not_false():
     """Tri-state at construction: an unset knob is ``None`` (unmanaged), never
     ``False``. The settings reconciler only ever writes a knob that is set, so
-    collapsing the two would make it assert a value nobody asked GPUStack to
+    collapsing the two would make it assert a value nobody asked TokenFlash to
     own — on a catalog that is also administered by ``kubectl``."""
     options = GpuInstanceOptions()
     assert options.gpu_instance_type_derived_from_node is None
@@ -296,8 +297,8 @@ def test_operator_env_seeds_set_gpu_instance_knobs():
         gpu_instance_type_derived_from_node=True,
         gpu_instance_type_mixed_on_node=True,
     )
-    assert env["GPUSTACK_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "true"
-    assert env["GPUSTACK_INSTANCE_TYPE_MIXED_ON_NODE"] == "true"
+    assert env["TOKENFLASH_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "true"
+    assert env["TOKENFLASH_INSTANCE_TYPE_MIXED_ON_NODE"] == "true"
 
 
 def test_operator_env_seeds_explicit_false_as_the_string_false():
@@ -308,26 +309,26 @@ def test_operator_env_seeds_explicit_false_as_the_string_false():
         gpu_instance_type_derived_from_node=False,
         gpu_instance_type_mixed_on_node=False,
     )
-    assert env["GPUSTACK_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "false"
-    assert env["GPUSTACK_INSTANCE_TYPE_MIXED_ON_NODE"] == "false"
-    assert isinstance(env["GPUSTACK_INSTANCE_TYPE_DERIVED_FROM_NODE"], str)
-    assert isinstance(env["GPUSTACK_INSTANCE_TYPE_MIXED_ON_NODE"], str)
+    assert env["TOKENFLASH_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "false"
+    assert env["TOKENFLASH_INSTANCE_TYPE_MIXED_ON_NODE"] == "false"
+    assert isinstance(env["TOKENFLASH_INSTANCE_TYPE_DERIVED_FROM_NODE"], str)
+    assert isinstance(env["TOKENFLASH_INSTANCE_TYPE_MIXED_ON_NODE"], str)
 
 
 def test_operator_env_omits_unset_gpu_instance_knobs():
     """A GPU Service cluster managing none of the three seeds none of them, so
     the operator's own defaults apply."""
     env = _gpu_instance_env()
-    assert "GPUSTACK_INSTANCE_TYPE_DERIVED_FROM_NODE" not in env
-    assert "GPUSTACK_INSTANCE_TYPE_MIXED_ON_NODE" not in env
-    assert "GPUSTACK_INSTANCE_ACCESS_STATIC_ADDRESS" not in env
+    assert "TOKENFLASH_INSTANCE_TYPE_DERIVED_FROM_NODE" not in env
+    assert "TOKENFLASH_INSTANCE_TYPE_MIXED_ON_NODE" not in env
+    assert "TOKENFLASH_INSTANCE_ACCESS_STATIC_ADDRESS" not in env
 
 
 def test_operator_env_seeds_one_knob_without_the_other():
     """The knobs are independent — managing one must not seed the other."""
     env = _gpu_instance_env(gpu_instance_type_derived_from_node=False)
-    assert env["GPUSTACK_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "false"
-    assert "GPUSTACK_INSTANCE_TYPE_MIXED_ON_NODE" not in env
+    assert env["TOKENFLASH_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "false"
+    assert "TOKENFLASH_INSTANCE_TYPE_MIXED_ON_NODE" not in env
 
 
 def test_operator_env_seeds_the_static_access_address():
@@ -336,8 +337,8 @@ def test_operator_env_seeds_the_static_access_address():
         gpu_instances_access_static_address="10.0.0.1",
         gpu_instance_type_derived_from_node=True,
     )
-    assert env["GPUSTACK_INSTANCE_ACCESS_STATIC_ADDRESS"] == "10.0.0.1"
-    assert env["GPUSTACK_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "true"
+    assert env["TOKENFLASH_INSTANCE_ACCESS_STATIC_ADDRESS"] == "10.0.0.1"
+    assert env["TOKENFLASH_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "true"
 
 
 def test_operator_env_static_address_survives_yaml_metacharacters():
@@ -360,4 +361,4 @@ def test_operator_env_static_address_survives_yaml_metacharacters():
         "back\\slash",
     ):
         env = _gpu_instance_env(gpu_instances_access_static_address=address)
-        assert env["GPUSTACK_INSTANCE_ACCESS_STATIC_ADDRESS"] == address, address
+        assert env["TOKENFLASH_INSTANCE_ACCESS_STATIC_ADDRESS"] == address, address

@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from gpustack.exporter.bus_metrics import BusMetricsCollector
-from gpustack.server.bus import (
+from tokenflash.exporter.bus_metrics import BusMetricsCollector
+from tokenflash.server.bus import (
     Event,
     EventCountKind,
     EventType,
@@ -54,7 +54,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         for source in ("test_a", "test_b"):
             sample = _sample_for(
                 metrics,
-                "gpustack:bus_subscribers",
+                "tokenflash:bus_subscribers",
                 {"topic": topic, "source": source},
             )
             assert sample.value == 1
@@ -62,7 +62,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         # sub_a — RECEIVED total = 3.
         sample = _sample_for(
             metrics,
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "test_a",
@@ -75,7 +75,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         # sub_a — second UPDATED merged into latest_by_key.
         sample = _sample_for(
             metrics,
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "test_a",
@@ -88,7 +88,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         # sub_a — first UPDATED actually entered the queue.
         sample = _sample_for(
             metrics,
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "test_a",
@@ -101,7 +101,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         # sub_a — CREATED enqueued.
         sample = _sample_for(
             metrics,
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "test_a",
@@ -114,7 +114,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         # sub_b — UPDATED received then filtered.
         sample = _sample_for(
             metrics,
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "test_b",
@@ -125,7 +125,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         assert sample.value == 1
         sample = _sample_for(
             metrics,
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "test_b",
@@ -135,7 +135,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         )
         assert sample.value == 1
         # Filter rejected before enqueue → no ENQUEUED for that event_type.
-        for sample in _all_samples(metrics, "gpustack:bus_events"):
+        for sample in _all_samples(metrics, "tokenflash:bus_events"):
             if (
                 sample.labels.get("topic") == topic
                 and sample.labels.get("source") == "test_b"
@@ -146,7 +146,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         # sub_b — CREATED received and enqueued.
         sample = _sample_for(
             metrics,
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "test_b",
@@ -157,7 +157,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         assert sample.value == 1
 
         # No backpressure samples expected — queues weren't full.
-        for sample in _all_samples(metrics, "gpustack:bus_events"):
+        for sample in _all_samples(metrics, "tokenflash:bus_events"):
             if sample.labels.get("topic") == topic:
                 assert sample.labels.get("kind") != EventCountKind.BACKPRESSURED.value
 
@@ -165,7 +165,7 @@ async def test_bus_metrics_collector_reflects_subscriber_state():
         for source in ("test_a", "test_b"):
             sample = _sample_for(
                 metrics,
-                "gpustack:bus_queue_full",
+                "tokenflash:bus_queue_full",
                 {
                     "topic": topic,
                     "source": source,
@@ -201,12 +201,12 @@ async def test_subscribers_sharing_source_collapse_to_one_series():
 
         # Exactly one series per metric for this label set — no duplicates.
         for metric_name in (
-            "gpustack:bus_subscribers",
-            "gpustack:bus_queue_depth",
-            "gpustack:bus_queue_capacity",
-            "gpustack:bus_queue_full",
-            "gpustack:bus_queue_saturation_ratio",
-            "gpustack:bus_subscriber_latest_keys",
+            "tokenflash:bus_subscribers",
+            "tokenflash:bus_queue_depth",
+            "tokenflash:bus_queue_capacity",
+            "tokenflash:bus_queue_full",
+            "tokenflash:bus_queue_saturation_ratio",
+            "tokenflash:bus_subscriber_latest_keys",
         ):
             matching = [
                 s
@@ -219,14 +219,14 @@ async def test_subscribers_sharing_source_collapse_to_one_series():
             )
 
         # bus_subscribers = 3 collapsed subscribers.
-        assert _sample_for(metrics, "gpustack:bus_subscribers", label).value == 3
+        assert _sample_for(metrics, "tokenflash:bus_subscribers", label).value == 3
         # queue_depth = max across subscribers (subs[1] has 2 queued).
-        assert _sample_for(metrics, "gpustack:bus_queue_depth", label).value == 2
+        assert _sample_for(metrics, "tokenflash:bus_queue_depth", label).value == 2
         # bus_events CREATED ENQUEUED summed across all three (1 + 2 + 0 = 3).
         assert (
             _sample_for(
                 metrics,
-                "gpustack:bus_events",
+                "tokenflash:bus_events",
                 {
                     **label,
                     "kind": EventCountKind.ENQUEUED.value,
@@ -256,7 +256,7 @@ async def test_bus_events_total_stays_monotonic_across_unsubscribe():
     def enqueued_total():
         return _sample_for(
             list(BusMetricsCollector().collect()),
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "streaming",
@@ -318,7 +318,7 @@ async def test_bus_metrics_collector_reports_backpressure_and_queue_full():
 
         sample = _sample_for(
             metrics,
-            "gpustack:bus_events",
+            "tokenflash:bus_events",
             {
                 "topic": topic,
                 "source": "slow",
@@ -330,7 +330,7 @@ async def test_bus_metrics_collector_reports_backpressure_and_queue_full():
 
         sample = _sample_for(
             metrics,
-            "gpustack:bus_queue_full",
+            "tokenflash:bus_queue_full",
             {
                 "topic": topic,
                 "source": "slow",
@@ -340,7 +340,7 @@ async def test_bus_metrics_collector_reports_backpressure_and_queue_full():
 
         sample = _sample_for(
             metrics,
-            "gpustack:bus_queue_saturation_ratio",
+            "tokenflash:bus_queue_saturation_ratio",
             {
                 "topic": topic,
                 "source": "slow",
@@ -350,7 +350,7 @@ async def test_bus_metrics_collector_reports_backpressure_and_queue_full():
 
         sample = _sample_for(
             metrics,
-            "gpustack:bus_queue_capacity",
+            "tokenflash:bus_queue_capacity",
             {
                 "topic": topic,
                 "source": "slow",

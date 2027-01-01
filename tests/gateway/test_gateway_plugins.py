@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 from unittest.mock import MagicMock, patch
-from gpustack.gateway.plugins import (
+from tokenflash.gateway.plugins import (
     HigressPlugin,
     get_plugin_url_prefix,
     get_plugin_url_with_name_and_version,
@@ -17,9 +17,9 @@ from gpustack.gateway.plugins import (
     published_plugin_urls,
     verify_published_plugin_modules,
 )
-from gpustack.config.config import GatewayPluginEntry
-from gpustack.schemas.config import GatewayModeEnum
-from gpustack.api.auth import (
+from tokenflash.config.config import GatewayPluginEntry
+from tokenflash.schemas.config import GatewayModeEnum
+from tokenflash.api.auth import (
     GATEWAY_API_KEY_ID_HEADER,
     GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
     GATEWAY_ASSERTED_KEY_REF_HEADER,
@@ -27,7 +27,7 @@ from gpustack.api.auth import (
     GATEWAY_HOP_HEADER,
     GATEWAY_REQUEST_PRIORITY_HEADER,
 )
-from gpustack.gateway import (
+from tokenflash.gateway import (
     ai_statistics_override,
     ai_statistics_plugin,
     ext_auth_plugin,
@@ -38,8 +38,8 @@ from gpustack.gateway import (
     token_estimation_config,
     transformer_plugin,
 )
-from gpustack.gateway.ext_auth import ext_auth_override
-from gpustack.gateway.utils import (
+from tokenflash.gateway.ext_auth import ext_auth_override
+from tokenflash.gateway.utils import (
     async_video_regexes,
     fallback_ingress_name,
     model_route_ingress_name,
@@ -140,7 +140,7 @@ class TestLocalPluginModules:
     def test_missing_module_falls_back_to_http_rather_than_publishing_a_dead_path(self):
         cfg = make_cfg("http://127.0.0.1:30080", gateway_mode=GatewayModeEnum.embedded)
         with patch(
-            "gpustack.gateway.plugins.get_local_plugin_url", return_value=None
+            "tokenflash.gateway.plugins.get_local_plugin_url", return_value=None
         ) as _:
             url = plugin_spec_overrides("transformer", cfg=cfg)["url"]
         assert url.startswith("http://127.0.0.1:30080/")
@@ -168,7 +168,7 @@ class TestVerifyPublishedPluginModules:
         # The embedded default. aiohttp cannot open a file:// URL, so treating
         # these as HTTP would report every module broken on every start.
         cfg = make_cfg("http://127.0.0.1:30080", gateway_mode=GatewayModeEnum.embedded)
-        with caplog.at_level(logging.INFO, logger="gpustack.gateway.plugins"):
+        with caplog.at_level(logging.INFO, logger="tokenflash.gateway.plugins"):
             assert await verify_published_plugin_modules(cfg) is True
         assert "transformer=local" in caplog.text
 
@@ -179,7 +179,7 @@ class TestVerifyPublishedPluginModules:
             {"transformer": {"url": "file:///nonexistent/plugin.wasm"}},
             gateway_mode=GatewayModeEnum.embedded,
         )
-        with caplog.at_level(logging.INFO, logger="gpustack.gateway.plugins"):
+        with caplog.at_level(logging.INFO, logger="tokenflash.gateway.plugins"):
             assert await verify_published_plugin_modules(cfg) is False
         assert "transformer=UNREADABLE" in caplog.text
         assert "will not be bound" in caplog.text
@@ -193,7 +193,7 @@ class TestVerifyPublishedPluginModules:
             {"transformer": {"url": "oci://registry.example/transformer:2.0.0"}},
             gateway_mode=GatewayModeEnum.embedded,
         )
-        with caplog.at_level(logging.INFO, logger="gpustack.gateway.plugins"):
+        with caplog.at_level(logging.INFO, logger="tokenflash.gateway.plugins"):
             assert await verify_published_plugin_modules(cfg) is True
         assert "transformer=unverified (oci scheme)" in caplog.text
 
@@ -205,7 +205,7 @@ class TestVerifyPublishedPluginModules:
             {"transformer": {"url": "http://127.0.0.1:1/plugin.wasm"}},
             gateway_mode=GatewayModeEnum.embedded,
         )
-        with caplog.at_level(logging.INFO, logger="gpustack.gateway.plugins"):
+        with caplog.at_level(logging.INFO, logger="tokenflash.gateway.plugins"):
             assert await verify_published_plugin_modules(cfg) is False
         assert "transformer=FAILED" in caplog.text
 
@@ -255,10 +255,10 @@ class TestGetPluginUrlWithNameAndVersion:
         )
 
     def test_the_version_is_optional_and_resolves_to_the_shipped_one(self):
-        """What every caller in gpustack.gateway does. The manifest carries one
+        """What every caller in tokenflash.gateway does. The manifest carries one
         version per plugin, so a pinned version could only assert what the
         package already shipped -- and pinning meant editing every call site on
-        a gpustack-higress-plugins bump."""
+        a tokenflash-higress-plugins bump."""
         known = supported_plugins[0]
         cfg = make_cfg("http://127.0.0.1:8080")
 
@@ -293,19 +293,19 @@ class TestSupportedPlugins:
     def test_known_plugins_present(self):
         names = {p.name for p in supported_plugins}
         for expected in [
-            "gpustack-ai-proxy",
+            "tokenflash-ai-proxy",
             "ai-statistics",
-            "gpustack-ext-auth",
-            "gpustack-generic-proxy-router",
-            # the standalone model-mapper module was folded into gpustack-lb
+            "tokenflash-ext-auth",
+            "tokenflash-generic-proxy-router",
+            # the standalone model-mapper module was folded into tokenflash-lb
             # (the context role reuses its CR name and behaviour), and the lb
             # capability band ships as separate modules.
-            "gpustack-lb",
-            "gpustack-lb-session-affinity",
-            "gpustack-lb-least-load",
+            "tokenflash-lb",
+            "tokenflash-lb-session-affinity",
+            "tokenflash-lb-least-load",
             "transformer",
-            "gpustack-token-usage",
-            "gpustack-set-header-pre-route",
+            "tokenflash-token-usage",
+            "tokenflash-set-header-pre-route",
         ]:
             assert expected in names, f"{expected} not found in supported_plugins"
 
@@ -313,13 +313,13 @@ class TestSupportedPlugins:
 class TestExtAuthPlugin:
     def _build(self, namespace, gateway_namespace):
         registry = MagicMock()
-        registry.get_service_name.return_value = "gpustack.static"
+        registry.get_service_name.return_value = "tokenflash.static"
         registry.port = 80
         cfg = MagicMock()
         # The plugin package carries no entry for this plugin, so its URL can
         # only come from config -- see test_a_missing_module_url_is_refused.
         cfg.gateway_plugin = {
-            "gpustack-ext-auth": GatewayPluginEntry.model_validate(
+            "tokenflash-ext-auth": GatewayPluginEntry.model_validate(
                 {"url": "oci://example.com/ext-auth:1", "sha256": "ab"}
             )
         }
@@ -328,7 +328,7 @@ class TestExtAuthPlugin:
         cfg.get_namespace.return_value = namespace
         cfg.gateway_namespace = gateway_namespace
         with patch(
-            "gpustack.gateway.get_gpustack_higress_registry", return_value=registry
+            "tokenflash.gateway.get_tokenflash_higress_registry", return_value=registry
         ):
             return ext_auth_plugin(cfg=cfg)
 
@@ -336,7 +336,7 @@ class TestExtAuthPlugin:
         """The plugin's own gate, not a rule. The SDK's matcher falls back to
         the global config when nothing matches, so "no rule matched" cannot
         mean "not ours" -- without this every route of every other tenant on a
-        shared gateway would have this plugin calling gpustack's /token-auth.
+        shared gateway would have this plugin calling tokenflash's /token-auth.
 
         Anchored explicitly: the plugin does not anchor for you, and an
         unanchored prefix matches a route that merely contains it."""
@@ -365,7 +365,7 @@ class TestExtAuthPlugin:
         _, spec = self._build(namespace="default", gateway_namespace="higress-system")
         auth_cache = spec.defaultConfig["auth_cache"]
         assert auth_cache["signing_key"] == "auth-cache-key"
-        assert auth_cache["header"] == "x-gpustack-auth-cache"
+        assert auth_cache["header"] == "x-tokenflash-auth-cache"
 
     def test_local_auth_starts_empty_and_enabled(self):
         # The tables are the reconciler's to fill; the static base only
@@ -390,21 +390,21 @@ class TestExtAuthPlugin:
         of the same problem, and the message names the config key that
         overrides it."""
         monkeypatch.setattr(
-            "gpustack.gateway.plugins.supported_plugins",
-            [p for p in supported_plugins if p.name != "gpustack-ext-auth"],
+            "tokenflash.gateway.plugins.supported_plugins",
+            [p for p in supported_plugins if p.name != "tokenflash-ext-auth"],
         )
         registry = MagicMock()
-        registry.get_service_name.return_value = "gpustack.static"
+        registry.get_service_name.return_value = "tokenflash.static"
         registry.port = 80
         cfg = make_cfg("http://127.0.0.1")
         cfg.get_namespace.return_value = "default"
         cfg.gateway_namespace = "higress-system"
 
         with patch(
-            "gpustack.gateway.get_gpustack_higress_registry", return_value=registry
+            "tokenflash.gateway.get_tokenflash_higress_registry", return_value=registry
         ):
             with pytest.raises(
-                ValueError, match="gateway_plugin.gpustack-ext-auth.url"
+                ValueError, match="gateway_plugin.tokenflash-ext-auth.url"
             ):
                 ext_auth_plugin(cfg=cfg)
 
@@ -485,19 +485,19 @@ class TestTransformerPlugin:
                 GatewayModeEnum.embedded,
                 "higress-system",
                 "higress-system",
-                "gpustack",
+                "tokenflash",
             ),
             (
                 GatewayModeEnum.external,
                 "higress-system",
                 "higress-system",
-                "gpustack",
+                "tokenflash",
             ),
             (
                 GatewayModeEnum.incluster,
-                "gpustack-system",
+                "tokenflash-system",
                 "higress-system",
-                "gpustack-system/gpustack",
+                "tokenflash-system/tokenflash",
             ),
         ],
     )
@@ -568,12 +568,12 @@ class TestGatewayPluginOverrides:
         assert spec.sha256 is None
 
     def test_the_key_is_the_manifest_name_not_the_resource_name(self):
-        # transformer is deployed as gpustack-header-transformer; keying by the
+        # transformer is deployed as tokenflash-header-transformer; keying by the
         # latter must not take effect, or an operator would silently get the
         # manifest URL while believing otherwise.
         cfg = make_cfg(
             "http://127.0.0.1",
-            {"gpustack-header-transformer": {"url": "oci://example.com/nope:1"}},
+            {"tokenflash-header-transformer": {"url": "oci://example.com/nope:1"}},
         )
 
         _, spec = transformer_plugin(cfg=cfg)
@@ -630,11 +630,11 @@ class TestExtAuthPluginOverrides:
         # never sees -- and would skip the extra="forbid" on url / sha256.
         entries = {
             "url": "oci://example.com/ext-auth:1",
-            **gateway_plugin.pop("gpustack-ext-auth", {}),
+            **gateway_plugin.pop("tokenflash-ext-auth", {}),
         }
         cfg = MagicMock()
         cfg.gateway_plugin = {
-            "gpustack-ext-auth": GatewayPluginEntry.model_validate(entries),
+            "tokenflash-ext-auth": GatewayPluginEntry.model_validate(entries),
             **{
                 name: GatewayPluginEntry.model_validate(entry)
                 for name, entry in gateway_plugin.items()
@@ -649,17 +649,17 @@ class TestExtAuthPluginOverrides:
 
     def _ext_auth(self, gateway_plugin):
         registry = MagicMock()
-        registry.get_service_name.return_value = "gpustack.static"
+        registry.get_service_name.return_value = "tokenflash.static"
         registry.port = 80
         with patch(
-            "gpustack.gateway.get_gpustack_higress_registry", return_value=registry
+            "tokenflash.gateway.get_tokenflash_higress_registry", return_value=registry
         ):
             return ext_auth_plugin(cfg=self._cfg(gateway_plugin))[1]
 
     def test_config_knobs_reach_the_default_config(self):
         spec = self._ext_auth(
             {
-                "gpustack-ext-auth": {
+                "tokenflash-ext-auth": {
                     "config": {
                         "local_auth": {"enabled": False},
                         "authz": {"timeout": 5000},
@@ -697,7 +697,7 @@ class TestExtAuthPluginOverrides:
             ),
             (
                 {"route_match_regexes": ["^"]},
-                "the gate that scopes this plugin to gpustack's own routes",
+                "the gate that scopes this plugin to tokenflash's own routes",
             ),
             (
                 {"auth_cache": {"signing_key": "attacker-chosen"}},
@@ -713,25 +713,25 @@ class TestExtAuthPluginOverrides:
             ),
             (
                 {"authz": {"endpoint": {"path": "/elsewhere"}}},
-                "the endpoint is gpustack's own /token-auth",
+                "the endpoint is tokenflash's own /token-auth",
             ),
         ],
     )
     def test_fields_that_would_grant_access_are_refused(self, config, why):
         with pytest.raises(ValueError, match="Invalid gateway_plugin"):
-            self._ext_auth({"gpustack-ext-auth": {"config": config}})
+            self._ext_auth({"tokenflash-ext-auth": {"config": config}})
 
     def test_a_typo_in_a_knob_is_refused_too(self):
         # Silently ignoring it would leave the plugin on a default the operator
         # believes they changed.
         with pytest.raises(ValueError, match="Invalid gateway_plugin"):
             self._ext_auth(
-                {"gpustack-ext-auth": {"config": {"local_auth": {"enable": False}}}}
+                {"tokenflash-ext-auth": {"config": {"local_auth": {"enable": False}}}}
             )
 
 
 class TestSetHeaderPreRouteVideo:
-    """The pre-route plugin writes X-GPUStack-Model-Instance only on paths
+    """The pre-route plugin writes X-TokenFlash-Model-Instance only on paths
     its suffix or prefix list matches; a Worker in WORKER/TUNNEL proxy mode
     needs that header to pick the local inference port. Mirror the plugin's
     match (``HasSuffix`` over ``enableOnPathSuffix``, ``HasPrefix`` over
@@ -751,7 +751,7 @@ class TestSetHeaderPreRouteVideo:
         [
             "/v1/videos",
             "/model/proxy/2/v1/videos",
-            "/v1/videos/gpustack_2-7_video_abc",
+            "/v1/videos/tokenflash_2-7_video_abc",
             "/v1/videos/video_abc",
             "/v1/videos/video_abc/content",
         ],
@@ -822,12 +822,12 @@ class TestGenericProxyRouterVideo:
 
 
 class TestGenericProxyRouterOverride:
-    """``gateway_plugin.gpustack-generic-proxy-router.config``: the one block
+    """``gateway_plugin.tokenflash-generic-proxy-router.config``: the one block
     an operator may set on the router's deployment-level defaultConfig, the
     token measurement behind the LB plugin's contextTokens / hasImage group
     conditions."""
 
-    ROUTER = "gpustack-generic-proxy-router"
+    ROUTER = "tokenflash-generic-proxy-router"
 
     def _default_config(self, config):
         cfg = make_cfg("http://127.0.0.1:30080", {self.ROUTER: {"config": config}})
@@ -948,9 +948,9 @@ class TestDeprecatedGatewayEnvs:
     """
 
     def test_the_old_env_supplies_the_default(self, monkeypatch):
-        monkeypatch.setenv("GPUSTACK_HIGRESS_EXT_AUTH_TIMEOUT_MS", "60000")
+        monkeypatch.setenv("TOKENFLASH_HIGRESS_EXT_AUTH_TIMEOUT_MS", "60000")
         monkeypatch.setenv(
-            "GPUSTACK_GATEWAY_AI_STATISTICS_PLUGIN_CONTENT_TYPES",
+            "TOKENFLASH_GATEWAY_AI_STATISTICS_PLUGIN_CONTENT_TYPES",
             "application/json, text/plain",
         )
 
@@ -963,11 +963,11 @@ class TestDeprecatedGatewayEnvs:
         ]
 
     def test_the_config_file_wins_over_the_old_env(self, monkeypatch):
-        monkeypatch.setenv("GPUSTACK_HIGRESS_EXT_AUTH_TIMEOUT_MS", "60000")
+        monkeypatch.setenv("TOKENFLASH_HIGRESS_EXT_AUTH_TIMEOUT_MS", "60000")
 
         cfg = make_cfg(
             "http://127.0.0.1",
-            {"gpustack-ext-auth": {"config": {"authz": {"timeout": 5000}}}},
+            {"tokenflash-ext-auth": {"config": {"authz": {"timeout": 5000}}}},
         )
 
         assert ext_auth_override(cfg).authz.timeout == 5000
@@ -975,20 +975,20 @@ class TestDeprecatedGatewayEnvs:
     def test_an_unparseable_old_env_falls_back_rather_than_failing(self, monkeypatch):
         """It governs a running gateway, so a bad value is worth a log line and
         the stock default -- not a server that refuses to start."""
-        monkeypatch.setenv("GPUSTACK_HIGRESS_EXT_AUTH_TIMEOUT_MS", "not-a-number")
+        monkeypatch.setenv("TOKENFLASH_HIGRESS_EXT_AUTH_TIMEOUT_MS", "not-a-number")
 
         assert ext_auth_override(make_cfg("http://127.0.0.1")).authz.timeout == 30000
 
     def test_the_deprecation_is_warned_once_not_per_render(self, monkeypatch, caplog):
         """It is read from a pydantic ``default_factory``, so it runs every time
         the plugin config is rendered -- which the reconciler does on a timer."""
-        from gpustack import envs
+        from tokenflash import envs
 
         monkeypatch.setattr(envs, "_warned_deprecated_envs", set())
-        monkeypatch.setenv("GPUSTACK_HIGRESS_EXT_AUTH_TIMEOUT_MS", "60000")
+        monkeypatch.setenv("TOKENFLASH_HIGRESS_EXT_AUTH_TIMEOUT_MS", "60000")
         cfg = make_cfg("http://127.0.0.1")
 
-        with caplog.at_level(logging.WARNING, logger="gpustack.envs"):
+        with caplog.at_level(logging.WARNING, logger="tokenflash.envs"):
             for _ in range(3):
                 ext_auth_override(cfg)
 

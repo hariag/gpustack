@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.schemas.cache_services import CacheServiceInstance
+from tokenflash.schemas.cache_services import CacheServiceInstance
 
 
 @pytest.mark.parametrize("name", ["test-server-ddo69", "shared-kv-master-a1b2c"])

@@ -1,10 +1,10 @@
 from sqlalchemy import ForeignKeyConstraint
 
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.model_usage import ModelUsage
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.users import User
-from gpustack.utils.usage_snapshots import build_model_usage_snapshot
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.model_usage import ModelUsage
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.users import User
+from tokenflash.utils.usage_snapshots import build_model_usage_snapshot
 from tests.utils.model import new_model
 
 

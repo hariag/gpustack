@@ -10,11 +10,11 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import ConflictException
-from gpustack.routes import quotas as quotas_routes
-from gpustack.schemas.alerts import AlertEvent, AlertRule
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.quotas import (
+from tokenflash.api.exceptions import ConflictException
+from tokenflash.routes import quotas as quotas_routes
+from tokenflash.schemas.alerts import AlertEvent, AlertRule
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.quotas import (
     QuotaActionEnum,
     QuotaPeriodEnum,
     QuotaPolicy,
@@ -24,8 +24,8 @@ from gpustack.schemas.quotas import (
     QuotaScopeEnum,
     QuotaUsageCounter,
 )
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.server.quota_service import (
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.server.quota_service import (
     check_token_quota_sync,
     invalidate_quota_cache,
     reconcile_expired_reservations,
@@ -40,7 +40,7 @@ from gpustack.server.quota_service import (
 
 async def _make_session_factory():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-    from gpustack.schemas.models import Model, ModelInstance
+    from tokenflash.schemas.models import Model, ModelInstance
 
     tables = [
         Model.__table__,
@@ -89,7 +89,7 @@ async def test_quota_reserve_settle_release_and_expiry():
             d2 = await reserve_quota(session, policy, attempt_id="a2", amount=50)
             assert d2.allowed is False
             assert d2.reason == "quota_exceeded"
-            assert d2.headers()["X-GPUStack-Quota-Remaining"] == "40"
+            assert d2.headers()["X-TokenFlash-Quota-Remaining"] == "40"
 
             # Settle a1 with actual usage 35.
             res = await settle_quota(session, policy.id, "a1", actual_value=35)

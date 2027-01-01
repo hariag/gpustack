@@ -2,11 +2,11 @@ import pytest
 from sqlalchemy.dialects import mysql
 from sqlalchemy.dialects.postgresql import asyncpg
 
-from gpustack.routes.model_common import (
+from tokenflash.routes.model_common import (
     build_mysql_category_condition,
     build_pg_category_condition,
 )
-from gpustack.schemas.models import Model
+from tokenflash.schemas.models import Model
 
 
 @pytest.mark.parametrize(

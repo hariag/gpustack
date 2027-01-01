@@ -4,7 +4,7 @@ translation_status: translated
 
 # DigitalOcean Kullanarak GPU Kümesi Ekleme { #adding-a-gpu-cluster-using-digitalocean }
 
-Bir küme oluştururken GPUStack, çalışanlar oluşturmak ve onları GPUStack kümesine eklemek için DigitalOcean'dan yararlanabilir.
+Bir küme oluştururken TokenFlash, çalışanlar oluşturmak ve onları TokenFlash kümesine eklemek için DigitalOcean'dan yararlanabilir.
 
 ## Hazırlık { #preparation }
 
@@ -14,7 +14,7 @@ DigitalOcean hesabına kaydolmanız ve API sayfasında Kişisel Erişim Tokenı 
 
 > Not: Belirteç kapsamı Tam Erişim olarak ayarlanmalıdır. Özel Kapsamları kullanarak izinleri seçerseniz Droplet örnekleri silerken sorunlarla karşılaşabilirsiniz.
 
-GPUStack Sunucusunu başlatırken `--server-external-url` parametresini belirtmeniz gerekmektedir. Bu parametre, Droplet oluşturulduktan ve çalışan başlatıldıktan sonra çalışanın `--server-url`'ini yapılandırmak için kullanılır. Sunucunuz bir proxy arkasında çalışıyorsa lütfen proxy adresini, genel ağda çalışan Droplet örneklerinin başlatma sonrasında bu adresi kullanarak GPUStack Sunucu API'sine erişebilmesini sağlayacak şekilde ayarlayın.
+TokenFlash Sunucusunu başlatırken `--server-external-url` parametresini belirtmeniz gerekmektedir. Bu parametre, Droplet oluşturulduktan ve çalışan başlatıldıktan sonra çalışanın `--server-url`'ini yapılandırmak için kullanılır. Sunucunuz bir proxy arkasında çalışıyorsa lütfen proxy adresini, genel ağda çalışan Droplet örneklerinin başlatma sonrasında bu adresi kullanarak TokenFlash Sunucu API'sine erişebilmesini sağlayacak şekilde ayarlayın.
 
 ## DigitalOcean Kümesi Oluşturun { #create-digitalocean-cluster }
 
@@ -54,7 +54,7 @@ AMD GPU Droplet örnekleri çoğu zaman mevcut olmadığından şu anda yalnızc
 - Debian dağıtımları için Droplet, cloud-init aracılığıyla `nvidia-open` sürücüsü, CUDA 12.8 ve nvidia-container-toolkit 1.17.8-1 ile önyüklenir.
 - Ubuntu dağıtımları için Droplet, cloud-init aracılığıyla `nvidia-driver-570` sürücüsü, CUDA 12.8 ve nvidia-container-toolkit 1.17.8-1 ile önyüklenir.
 
-Çalışan havuzunda çalışan sağlamak üzere etiketlerin ve birimlerin ayarlanması desteklenir. Droplet için oluşturulan ve eklenen birimler, çalışan kapsayıcısına otomatik olarak eklenmeyecektir. Birimleri gerektiği gibi bağlamak için çalıştırma çalışan komut dosyasını `/opt/gpustack-run-worker.sh`'da değiştirebilirsiniz.
+Çalışan havuzunda çalışan sağlamak üzere etiketlerin ve birimlerin ayarlanması desteklenir. Droplet için oluşturulan ve eklenen birimler, çalışan kapsayıcısına otomatik olarak eklenmeyecektir. Birimleri gerektiği gibi bağlamak için çalıştırma çalışan komut dosyasını `/opt/tokenflash-run-worker.sh`'da değiştirebilirsiniz.
 
 Her şey ayarlandıysa `Save`'a tıklayın.
 

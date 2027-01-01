@@ -6,14 +6,14 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.schemas.model_usage import ModelUsage
-from gpustack.schemas.dashboard_overview import DashboardMetrics
-from gpustack.schemas.model_usage_details import (
+from tokenflash.schemas.model_usage import ModelUsage
+from tokenflash.schemas.dashboard_overview import DashboardMetrics
+from tokenflash.schemas.model_usage_details import (
     ModelUsageDetails,
     ModelUsageDetailsArchive,
 )
-from gpustack.server import dashboard_usage as usage
-from gpustack.server.metrics_collector import (
+from tokenflash.server import dashboard_usage as usage
+from tokenflash.server.metrics_collector import (
     ModelUsageMetrics,
     _make_buffer_key,
     create_or_update_model_usage,
@@ -604,8 +604,8 @@ async def test_dst_spring_transition_counts_post_midnight_request_once(monkeypat
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.server import metrics_collector
-    from gpustack.utils import rollup_tz
+    from tokenflash.server import metrics_collector
+    from tokenflash.utils import rollup_tz
 
     monkeypatch.setenv('TZ', 'America/Los_Angeles')
     monkeypatch.setattr(rollup_tz.envs, 'TIMEZONE', '')

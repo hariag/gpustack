@@ -1,10 +1,10 @@
 import pytest
 
-from gpustack.policies.worker_filters.status_filter import (
+from tokenflash.policies.worker_filters.status_filter import (
     ReportedStatusFilter,
     StatusFilter,
 )
-from gpustack.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
+from tokenflash.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
 
 
 def _worker(worker_id: int, status):

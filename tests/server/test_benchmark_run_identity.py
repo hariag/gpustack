@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.exceptions import ConflictException
-from gpustack.server.benchmark_run_identity import assert_benchmark_run
+from tokenflash.api.exceptions import ConflictException
+from tokenflash.server.benchmark_run_identity import assert_benchmark_run
 
 
 @pytest.mark.parametrize('submitted', [None, 'old-run'])

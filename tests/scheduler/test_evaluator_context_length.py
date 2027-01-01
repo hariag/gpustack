@@ -3,12 +3,15 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from gpustack.policies.base import ModelInstanceScheduleCandidate
-from gpustack.scheduler import evaluator
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.model_evaluations import ModelEvaluationResult, RoleResourceClaim
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.scheduler import evaluator
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.model_evaluations import (
+    ModelEvaluationResult,
+    RoleResourceClaim,
+)
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     BackendEnum,
     BackendSourceEnum,
     CategoryEnum,
@@ -17,7 +20,7 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.utils.inference_backend import versioned_run_command
+from tokenflash.utils.inference_backend import versioned_run_command
 
 GIB = 1024**3
 
@@ -897,9 +900,9 @@ async def test_simulate_replica_candidates_preserves_spread_with_real_placement_
     # Unsaved ModelSpec has no id; _simulate_replica_candidates assigns a synthetic
     # id so PlacementScorer.score_spread spreads Replica 2 onto Worker 2 (24 GiB)
     # instead of tying and leaving both replicas on Worker 1 (2x80 GiB).
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.policies.scorers.placement_scorer import PlacementScorer
-    from gpustack.scheduler.scheduler import pick_highest_score_candidate
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.policies.scorers.placement_scorer import PlacementScorer
+    from tokenflash.scheduler.scheduler import pick_highest_score_candidate
 
     def _worker(worker_id: int, gpu_totals_gib: list[int]):
         return SimpleNamespace(
@@ -1111,7 +1114,7 @@ async def test_simulate_replica_candidates_homogeneous_multi_gpu_catches_tighter
     # Even on identical 80 GiB GPUs, node fragmentation can place Replica 1 at
     # TP8/PP2 ([8, 8] -> 16 GPUs) and Replica 2 at TP4/PP3 ([4, 4, 4] -> 12 GPUs),
     # which has tighter per-GPU KV headroom and must tighten the shared context.
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     def _worker(worker_id: int):
         return SimpleNamespace(
@@ -1211,8 +1214,8 @@ async def test_simulate_replica_candidates_homogeneous_multi_gpu_catches_tighter
     seen_cached = {}
 
     async def _fake_find_candidate(*args, **kwargs):
-        from gpustack.policies.utils import _CACHED_ESTIMATE_VRAM
-        from gpustack.scheduler.calculator import _CACHED_PRETRAINED_CONFIG
+        from tokenflash.policies.utils import _CACHED_ESTIMATE_VRAM
+        from tokenflash.scheduler.calculator import _CACHED_PRETRAINED_CONFIG
 
         seen_cached["cfg"] = _CACHED_PRETRAINED_CONFIG.get()
         seen_cached["vram"] = _CACHED_ESTIMATE_VRAM.get()
@@ -1449,7 +1452,7 @@ async def test_family_backend_default_version_env_merges_into_kv_sizing(monkeypa
     # into KV sizing so DeepSeek-V3 is sized as uncompressed MHA.
     import json
     from pathlib import Path
-    from gpustack.utils.model_config import safe_pretrained_config_from_dict
+    from tokenflash.utils.model_config import safe_pretrained_config_from_dict
 
     fixture_path = (
         Path(__file__).resolve().parents[1]
@@ -1582,8 +1585,8 @@ async def test_pd_role_run_command_runtime_placeholders_stay_resolvable():
 async def test_idle_homogeneous_full_node_cluster_guards_partial_and_reservations(
     monkeypatch,
 ):
-    from gpustack.policies.base import Allocated
-    from gpustack.policies.resource_view import ResourceView
+    from tokenflash.policies.base import Allocated
+    from tokenflash.policies.resource_view import ResourceView
 
     def _mixed_worker(wid: int):
         return SimpleNamespace(
@@ -1728,7 +1731,7 @@ async def test_idle_homogeneous_full_node_cluster_guards_partial_and_reservation
 
 @pytest.mark.parametrize("tp", ["{{gpu_count}}", "{{TP_SIZE}}"])
 def test_render_launch_args_uses_local_gpu_count_for_multinode_and_whole_card(tp):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     model = ModelSpec(
         source=SourceEnum.HUGGING_FACE,
@@ -2052,7 +2055,7 @@ async def test_candidate_single_gpu_info_filters_by_gpu_type_on_mixed_vendor_wor
 async def test_builtin_auto_version_honors_custom_default_version_run_command(
     monkeypatch,
 ):
-    from gpustack.schemas.inference_backend import BackendSourceEnum
+    from tokenflash.schemas.inference_backend import BackendSourceEnum
 
     cfg = _fake_config(max_pos=131072, layers=32, kv_heads=8, head_dim=128)
     cand = _candidate(vram_gib=80, weight_gib=8.5, pretrained_config=cfg)
@@ -2121,7 +2124,7 @@ async def test_builtin_auto_version_honors_custom_default_version_run_command(
 async def test_asymmetric_gpu_selector_disables_idle_full_node_short_circuit(
     monkeypatch,
 ):
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     def _worker_4gpu(wid: int):
         return SimpleNamespace(
@@ -2227,7 +2230,7 @@ async def test_pd_runtime_placeholders_quiet_and_preserves_none_owner(
         ],
     )
     result = ModelEvaluationResult()
-    with caplog.at_level(logging.WARNING, logger="gpustack.utils.template"):
+    with caplog.at_level(logging.WARNING, logger="tokenflash.utils.template"):
         await evaluator._apply_context_length_evaluation(
             model=model,
             result=result,
@@ -2433,8 +2436,8 @@ async def test_simulate_replica_candidates_truncation_caps_at_fallback(monkeypat
 async def test_builtin_auto_version_custom_default_uses_mp_parallelism(monkeypatch):
     # Built-in vLLM with Auto version whose custom default_version is 0.18.0-custom
     # launches MP dp_only on 2 nodes x 1 GPU (full weights per GPU), not Ray pp=2.
-    from gpustack.schemas.inference_backend import BackendSourceEnum
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.inference_backend import BackendSourceEnum
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     cfg = _fake_config(max_pos=131072, layers=32, kv_heads=8, head_dim=128)
     weight_gib = 16
@@ -2536,7 +2539,7 @@ async def test_apply_context_length_evaluation_populates_vllm_speech_to_text_def
 ):
     import json
     from pathlib import Path
-    from gpustack.utils.model_config import safe_pretrained_config_from_dict
+    from tokenflash.utils.model_config import safe_pretrained_config_from_dict
 
     fixture = (
         Path(__file__).resolve().parents[1]

@@ -4,20 +4,20 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack import envs
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
-from gpustack.schemas.models import ModelInstanceStateEnum
-from gpustack.schemas.workers import (
+from tokenflash import envs
+from tokenflash.schemas.config import ModelInstanceProxyModeEnum
+from tokenflash.schemas.models import ModelInstanceStateEnum
+from tokenflash.schemas.workers import (
     Maintenance,
     Worker,
     WorkerCreate,
     WorkerStateEnum,
     WorkerUpdate,
 )
-from gpustack.server.services import WorkerService
-from gpustack.server.worker_syncer import WorkerSyncer
-from gpustack.utils import network
-from gpustack.utils.model_instance_workers import (
+from tokenflash.server.services import WorkerService
+from tokenflash.server.worker_syncer import WorkerSyncer
+from tokenflash.utils import network
+from tokenflash.utils.model_instance_workers import (
     inference_proxy_unavailable,
     model_instance_endpoints,
 )
@@ -50,7 +50,7 @@ def proxy_liveness(monkeypatch):
     rows = [worker]
     writes = []
     cm = mock_async_session()
-    monkeypatch.setattr('gpustack.server.worker_syncer.async_session', lambda: cm)
+    monkeypatch.setattr('tokenflash.server.worker_syncer.async_session', lambda: cm)
     monkeypatch.setattr(
         Worker,
         'all',
@@ -210,7 +210,7 @@ def test_legacy_endpoint_without_distributed_servers():
 def test_worker_registration_preserves_only_server_liveness(
     proxy_liveness, existing_flag, incoming_flag
 ):
-    from gpustack.routes.workers import update_worker_data
+    from tokenflash.routes.workers import update_worker_data
 
     worker = proxy_liveness.worker
     worker.maintenance.worker_proxy_heartbeat_lost = existing_flag
@@ -237,7 +237,7 @@ def test_worker_registration_preserves_only_server_liveness(
 def test_reregistration_retires_derived_loss_after_fresh_heartbeat_or_mode_change(
     proxy_liveness, proxy_mode
 ):
-    from gpustack.routes.workers import update_worker_data
+    from tokenflash.routes.workers import update_worker_data
 
     worker = proxy_liveness.worker
     worker.maintenance.worker_proxy_heartbeat_lost = True
@@ -255,7 +255,7 @@ def test_reregistration_retires_derived_loss_after_fresh_heartbeat_or_mode_chang
 async def test_worker_update_cannot_inject_or_erase_server_liveness(
     proxy_liveness, monkeypatch, enabled
 ):
-    from gpustack.routes import workers as routes
+    from tokenflash.routes import workers as routes
 
     worker = proxy_liveness.worker
     worker.maintenance.worker_proxy_heartbeat_lost = True
@@ -300,8 +300,8 @@ def test_proxy_heartbeat_loss_respects_the_observation_window(
     the server's own downtime. Only once the observation window itself has
     outlived the heartbeat grace does the loss become real.
     """
-    from gpustack.server.worker_syncer import _set_maintenance_proxy_heartbeat
-    from gpustack.utils import observation
+    from tokenflash.server.worker_syncer import _set_maintenance_proxy_heartbeat
+    from tokenflash.utils import observation
 
     monkeypatch.setattr(
         observation,
@@ -339,8 +339,8 @@ def test_registration_proxy_liveness_respects_the_observation_window(
     monkeypatch, observed_for, expected_lost
 ):
     """The registration path applies the same observation floor."""
-    from gpustack.routes.workers import _maintenance_with_server_liveness
-    from gpustack.utils import observation
+    from tokenflash.routes.workers import _maintenance_with_server_liveness
+    from tokenflash.utils import observation
 
     monkeypatch.setattr(
         observation,

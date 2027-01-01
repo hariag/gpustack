@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock
 import pytest
 import yaml
 
-from gpustack.schemas.models import ModelCreate, PDCommitContext, PDPlanCommit
-from gpustack.schemas.role_images import RoleImageCatalog
-from gpustack.server.pd import (
+from tokenflash.schemas.models import ModelCreate, PDCommitContext, PDPlanCommit
+from tokenflash.schemas.role_images import RoleImageCatalog
+from tokenflash.server.pd import (
     mode_resolver as pd_mode_resolver,
     plan_commit as pd_plan_commit,
 )
-from gpustack.server.pd.mode_catalog import parse_pd_mode_catalog, search_pd_recipes
+from tokenflash.server.pd.mode_catalog import parse_pd_mode_catalog, search_pd_recipes
 from tests.pd_role_catalog import use_test_role_catalog  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures('use_test_role_catalog')
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.usefixtures('use_test_role_catalog')
 @pytest.fixture
 def epd_catalog(monkeypatch):
     path = Path(__file__).parents[2]
-    raw = yaml.safe_load((path / "gpustack/assets/pd-modes.yaml").read_text())
+    raw = yaml.safe_load((path / "tokenflash/assets/pd-modes.yaml").read_text())
     fixture = yaml.safe_load(
         (path / "tests/fixtures/vllm_nixl_epd_recipe.yaml").read_text()
     )
@@ -66,7 +66,7 @@ def _runner(tag="0.33.0", platform="linux/amd64", dependencies=None, digest=None
 
 
 def test_epd_keeps_independent_version_keys_without_comparing_them_as_releases():
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
 
     draft = _draft()
     draft.backend = 'vendor'
@@ -131,10 +131,10 @@ def test_published_mooncake_epd_uses_distinct_kv_and_ec_ports(
     import json
     import shlex
 
-    from gpustack.schemas.model_revisions import PDExecutionConfig
-    from gpustack.schemas.models import ModelPublic
-    from gpustack.worker.pd_execution import project_pd_execution_model
-    from gpustack.worker.pd_router import PeerAddress, apply_managed_router
+    from tokenflash.schemas.model_revisions import PDExecutionConfig
+    from tokenflash.schemas.models import ModelPublic
+    from tokenflash.worker.pd_execution import project_pd_execution_model
+    from tokenflash.worker.pd_router import PeerAddress, apply_managed_router
 
     draft = _draft(mode="vllm-mooncake")
     runner = _runner(dependencies={"mooncake-transfer-engine": "0.3.9"})
@@ -273,10 +273,10 @@ def test_published_ascend_epd_uses_npu_ec_and_ascend_kv(packaged):
 
 
 def test_published_nixl_epd_declares_dp_sized_kv_side_channel_ports():
-    from gpustack.schemas.model_revisions import PDExecutionConfig
-    from gpustack.schemas.models import ModelPublic, role_effective_model
-    from gpustack.utils.model_ports import connector_port_requests
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.schemas.model_revisions import PDExecutionConfig
+    from tokenflash.schemas.models import ModelPublic, role_effective_model
+    from tokenflash.utils.model_ports import connector_port_requests
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     draft = _draft(mode="vllm-nixl")
     for role in draft.roles:
@@ -341,14 +341,14 @@ def test_epd_selects_a_native_independent_router_and_every_engine(
     assert native.bundle.launch_mode == "native_binary"
     assert "--epd-config" in native.bundle.cli_flags
     assert native.artifact.platform == platform
-    assert native.image_name == f'gpustack/mirrored-vllm-router:{version_tag}'
+    assert native.image_name == f'tokenflash/mirrored-vllm-router:{version_tag}'
     assert native.artifact.manifest_digest
     assert native.entrypoint == ["/usr/local/bin/vllm-router"]
     assert native.image_name != result.plan.roles["prefill"].image_name
 
 
 def test_epd_recipe_cannot_select_an_image_withdrawn_from_the_role_catalog(epd_catalog):
-    from gpustack.schemas.role_images import RoleImageCatalog
+    from tokenflash.schemas.role_images import RoleImageCatalog
 
     result = pd_mode_resolver.resolve_pd_deployment(
         _draft(),
@@ -456,10 +456,10 @@ def test_epd_nixl_override_preserves_required_ec_configuration(epd_catalog):
 def test_epd_preview_and_bound_router_share_editable_defaults(epd_catalog):
     import shlex
 
-    from gpustack.schemas.model_revisions import PDExecutionConfig
-    from gpustack.schemas.models import ModelPublic
-    from gpustack.worker.pd_execution import project_pd_execution_model
-    from gpustack.worker.pd_router import PeerAddress, apply_managed_router
+    from tokenflash.schemas.model_revisions import PDExecutionConfig
+    from tokenflash.schemas.models import ModelPublic
+    from tokenflash.worker.pd_execution import project_pd_execution_model
+    from tokenflash.worker.pd_router import PeerAddress, apply_managed_router
 
     draft = _draft(
         router={
@@ -536,9 +536,9 @@ def test_epd_model_modality_is_advisory_in_preview(epd_catalog, metadata, adviso
 async def test_epd_independent_backend_reads_selected_worker_for_preview_and_save(
     monkeypatch, tmp_path
 ):
-    from gpustack.scheduler import calculator
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-    from gpustack.schemas.workers import Worker, WorkerStatus
+    from tokenflash.scheduler import calculator
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.schemas.workers import Worker, WorkerStatus
     from tests.pd_role_catalog import role_catalog
 
     draft = _draft(meta={})
@@ -595,9 +595,9 @@ async def test_epd_independent_backend_reads_selected_worker_for_preview_and_sav
 async def test_epd_negative_detection_allows_signed_admission(
     epd_catalog, monkeypatch, config
 ):
-    from gpustack.routes.models import validate_model_in
-    from gpustack.scheduler import calculator
-    from gpustack.validation.pd import runtime
+    from tokenflash.routes.models import validate_model_in
+    from tokenflash.scheduler import calculator
+    from tokenflash.validation.pd import runtime
 
     source_config = {"architectures": ["LlamaForCausalLM"]}
     monkeypatch.setattr(
@@ -647,7 +647,7 @@ async def test_epd_negative_detection_allows_signed_admission(
 def test_epd_does_not_inject_encoder_tp_when_the_operator_chooses_resources(
     epd_catalog, from_selector
 ):
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     draft = _draft()
     if from_selector:

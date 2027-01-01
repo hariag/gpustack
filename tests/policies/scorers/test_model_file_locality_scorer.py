@@ -3,12 +3,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.scorers.model_file_locality_scorer import (
+from tokenflash.policies.scorers.model_file_locality_scorer import (
     ModelFileLocalityScorer,
 )
-from gpustack.policies.base import ModelInstanceScheduleCandidate
-from gpustack.schemas.model_files import ModelFileStateEnum
-from gpustack.schemas.models import (
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.schemas.model_files import ModelFileStateEnum
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     Model,
     ModelInstanceSubordinateWorker,
@@ -43,15 +43,15 @@ async def test_locality_score_no_ready_files():
 
     with (
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):
@@ -78,15 +78,15 @@ async def test_locality_score_partial_ready_main_only():
 
     with (
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(return_value=[_mock_model_file(worker1.id)]),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):
@@ -112,15 +112,15 @@ async def test_locality_score_with_subordinate_workers():
 
     with (
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(return_value=[_mock_model_file(worker1.id)]),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):
@@ -146,11 +146,11 @@ async def test_locality_score_main_and_draft_average():
 
     with (
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(
                 side_effect=[
                     [_mock_model_file(worker1.id)],  # main
@@ -159,7 +159,7 @@ async def test_locality_score_main_and_draft_average():
             ),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):
@@ -181,11 +181,11 @@ async def test_locality_score_main_preferred_over_draft():
 
     with (
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(
                 side_effect=[
                     [_mock_model_file(worker1.id)],  # main ready
@@ -194,7 +194,7 @@ async def test_locality_score_main_preferred_over_draft():
             ),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):
@@ -205,11 +205,11 @@ async def test_locality_score_main_preferred_over_draft():
 
     with (
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(
                 side_effect=[
                     [],  # main not ready
@@ -218,7 +218,7 @@ async def test_locality_score_main_preferred_over_draft():
             ),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):

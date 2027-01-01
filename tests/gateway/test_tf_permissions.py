@@ -14,9 +14,9 @@ from unittest.mock import AsyncMock
 import pytest
 import sqlalchemy as sa
 
-from gpustack.gateway import mcp_registry as registry
-from gpustack.gateway import policies, public_search, tool_store
-from gpustack.schemas.principals import Principal, PrincipalType
+from tokenflash.gateway import mcp_registry as registry
+from tokenflash.gateway import policies, public_search, tool_store
+from tokenflash.schemas.principals import Principal, PrincipalType
 
 LEARN = "microsoft-learn"
 AWS = "aws-knowledge"
@@ -432,7 +432,7 @@ async def test_new_membership_does_not_restore_an_old_grant(workspace, monkeypat
 
 
 def test_catalog_network_and_adapter_contract():
-    from gpustack.gateway.service_catalog import CATALOG, PILOTS
+    from tokenflash.gateway.service_catalog import CATALOG, PILOTS
 
     assert len(CATALOG) == len({i["slug"] for i in CATALOG}) == 50
     offline = [i for i in CATALOG if i["network"] == "offline"]

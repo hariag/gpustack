@@ -2,9 +2,9 @@ from unittest.mock import patch
 
 import pytest
 
-from gpustack.schemas.models import BackendEnum, DisaggregationSpec
-from gpustack.utils.model_ports import model_port_requests
-from gpustack.utils.sglang_port_layout import sglang_port_layout
+from tokenflash.schemas.models import BackendEnum, DisaggregationSpec
+from tokenflash.utils.model_ports import model_port_requests
+from tokenflash.utils.sglang_port_layout import sglang_port_layout
 from tests.utils.model import new_model
 
 
@@ -56,7 +56,7 @@ def test_catalog_ports_are_combined_outside_native_sglang_layout(
 def test_catalog_band_sorting_is_owned_by_common_composition():
     model = _model()
     with patch(
-        'gpustack.utils.model_ports.connector_port_requests',
+        'tokenflash.utils.model_ports.connector_port_requests',
         return_value=[('small', 1), ('wide', 4)],
     ):
         assert model_port_requests(
@@ -97,7 +97,7 @@ def test_independent_sglang_dpa_uses_native_multinode_bands(managed):
     "version", [None, "0.5.10", "0.5.22", "0.5.10-custom", "26.0.0"]
 )
 def test_dpa_version_gate_only_interprets_builtin_versions(backend, version):
-    from gpustack.utils.model_instance_workers import validate_sglang_dpa_version
+    from tokenflash.utils.model_instance_workers import validate_sglang_dpa_version
 
     model = new_model(
         1,

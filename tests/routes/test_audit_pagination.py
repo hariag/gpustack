@@ -10,15 +10,15 @@ from fastapi import Response
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.routes.access_audit import (
+from tokenflash.routes.access_audit import (
     AuditExport,
     AuditQuery,
     export_access_audit,
     list_access_audit,
 )
-from gpustack.routes.management_audit import list_management_audit_logs
-from gpustack.schemas.management_audit import ManagementAuditLog as Log
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.routes.management_audit import list_management_audit_logs
+from tokenflash.schemas.management_audit import ManagementAuditLog as Log
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 
 
 def _log(

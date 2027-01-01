@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from gpustack.utils.model_tokenizer import MAX_TOKENIZER_BYTES, TokenizerAssetError
-from gpustack.worker.tokenizer_assets import (
+from tokenflash.utils.model_tokenizer import MAX_TOKENIZER_BYTES, TokenizerAssetError
+from tokenflash.worker.tokenizer_assets import (
     cleanup_sglang_tokenizer,
     prepare_sglang_tokenizer,
     validate_tokenizer_directory,

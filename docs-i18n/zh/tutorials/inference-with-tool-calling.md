@@ -6,7 +6,7 @@ translation_status: translated
 
 工具调用可以将模型连接到外部工具和系统，例如为 AI 助手扩展能力，或在应用与模型之间构建深度集成。
 
-本教程介绍如何在 GPUStack 中配置和使用工具调用，以扩展 AI 的能力。
+本教程介绍如何在 TokenFlash 中配置和使用工具调用，以扩展 AI 的能力。
 
 !!! note
 
@@ -17,7 +17,7 @@ translation_status: translated
 
 开始前，请确认：
 
-- GPUStack 已安装并运行。
+- TokenFlash 已安装并运行。
 - 有一个配备 GPU 的 Linux Worker。本教程使用 [Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct)，需要显存至少 18GB 的 GPU。
 - 可以访问 Hugging Face，以下载模型文件。
 
@@ -31,7 +31,7 @@ Catalog 中支持工具调用的 LLM 标记为 `tools` 能力。选择这类模�
 
 使用 llama-box 部署 GGUF 模型时，支持工具调用的模型会默认启用该能力。
 
-1. 在 GPUStack 界面中打开 `Deployments`，点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face` 作为模型来源。
+1. 在 TokenFlash 界面中打开 `Deployments`，点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face` 作为模型来源。
 2. 勾选 `GGUF`，按 GGUF 格式筛选模型。
 3. 搜索 `Qwen/Qwen2.5-7B-Instruct-GGUF`。
 4. 点击 `Save` 部署模型。
@@ -42,7 +42,7 @@ Catalog 中支持工具调用的 LLM 标记为 `tools` 能力。选择这类模�
 
 使用 vLLM 部署模型时，需要通过额外参数启用工具调用。
 
-1. 在 GPUStack 界面中打开 `Deployments`，点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face` 作为模型来源。
+1. 在 TokenFlash 界面中打开 `Deployments`，点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face` 作为模型来源。
 2. 搜索 `Qwen/Qwen2.5-7B-Instruct`。
 3. 展开配置中的 `Advanced`，滚动到 `Backend Parameters`。
 4. 点击 `Add Parameter`，添加以下参数：
@@ -58,7 +58,7 @@ Catalog 中支持工具调用的 LLM 标记为 `tools` 能力。选择这类模�
 
 ## 步骤 2：生成 API 密钥 { #step-2-generate-an-api-key }
 
-通过 GPUStack API 调用模型前，需要生成 API 密钥：
+通过 TokenFlash API 调用模型前，需要生成 API 密钥：
 
 1. 打开 `Access Control` > `API Keys` 页面。
 2. 点击 `New API Key`。
@@ -67,14 +67,14 @@ Catalog 中支持工具调用的 LLM 标记为 `tools` 能力。选择这类模�
 
 ## 步骤 3：执行推理 { #step-3-do-inference }
 
-部署模型并取得 API 密钥后，即可通过 GPUStack API 调用模型。以下是使用 `curl` 的示例；将 `<your-server-url>` 替换为 GPUStack Server 的 URL，将 `<your-api-key>` 替换为上一步生成的 API 密钥：
+部署模型并取得 API 密钥后，即可通过 TokenFlash API 调用模型。以下是使用 `curl` 的示例；将 `<your-server-url>` 替换为 TokenFlash Server 的 URL，将 `<your-api-key>` 替换为上一步生成的 API 密钥：
 
 ```bash
-export GPUSTACK_SERVER_URL=<your-server-url>
-export GPUSTACK_API_KEY=<your-api-key>
-curl $GPUSTACK_SERVER_URL/v1-openai/chat/completions \
+export TOKENFLASH_SERVER_URL=<your-server-url>
+export TOKENFLASH_API_KEY=<your-api-key>
+curl $TOKENFLASH_SERVER_URL/v1-openai/chat/completions \
 -H "Content-Type: application/json" \
--H "Authorization: Bearer $GPUSTACK_API_KEY" \
+-H "Authorization: Bearer $TOKENFLASH_API_KEY" \
 -d '{
   "model": "qwen2.5-7b-instruct",
   "messages": [

@@ -7,7 +7,7 @@ fields so invalid requests are rejected up front instead of at the CRD layer.
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.gpu_instances import GPUInstanceResources
+from tokenflash.schemas.gpu_instances import GPUInstanceResources
 
 
 @pytest.mark.parametrize("value", [0, 50, 100])

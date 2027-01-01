@@ -9,25 +9,25 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from gpustack.api.exceptions import ServiceUnavailableException, register_handlers
-from gpustack.client.distributed_port_client import DistributedPortClient
-from gpustack.routes import model_instance_ports as server_routes
-from gpustack.routes.worker import port_reservations as worker_routes
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import ServiceUnavailableException, register_handlers
+from tokenflash.client.distributed_port_client import DistributedPortClient
+from tokenflash.routes import model_instance_ports as server_routes
+from tokenflash.routes.worker import port_reservations as worker_routes
+from tokenflash.schemas.models import (
     BackendEnum,
     DistributedServerCoordinateModeEnum,
     DistributedServers,
     ModelInstanceSubordinateWorker,
 )
-from gpustack.schemas.port_reservations import ModelPortClaim
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.utils import network
-from gpustack.worker.cache_service_manager import CacheServiceManager
-from gpustack.worker.port_reservations import (
+from tokenflash.schemas.port_reservations import ModelPortClaim
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.utils import network
+from tokenflash.worker.cache_service_manager import CacheServiceManager
+from tokenflash.worker.port_reservations import (
     WorkerPortReservations,
     model_instance_ports,
 )
-from gpustack.worker.serve_manager import ServeManager
+from tokenflash.worker.serve_manager import ServeManager
 from tests.utils.model import new_model, new_model_instance
 from tests.worker.test_port_reservations import _cache_instance
 
@@ -145,7 +145,7 @@ def _allocate(cluster):
 @pytest.mark.parametrize('cluster', [1, 2], indirect=True)
 @pytest.mark.parametrize('role', ['prefill', 'decode'])
 def test_sglang_pd_dpa_claims_complete_internal_band_on_both_workers(cluster, role):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     cluster.model.backend = BackendEnum.SGLANG
     cluster.model.disaggregation = DisaggregationSpec(mode='sglang-mooncake')
@@ -446,7 +446,7 @@ def test_cleanup_preserves_ports_of_a_follower_until_its_workload_stops(cluster)
     ports = _allocate(cluster)
     follower._assigned_ports[7] = set(ports)
     with patch(
-        "gpustack.worker.serve_manager.delete_workload",
+        "tokenflash.worker.serve_manager.delete_workload",
         side_effect=RuntimeError("runtime unavailable"),
     ):
         with pytest.raises(RuntimeError, match="runtime unavailable"):
@@ -454,7 +454,7 @@ def test_cleanup_preserves_ports_of_a_follower_until_its_workload_stops(cluster)
     assert main._port_reservations.model_claims[7][1] == ports
     assert follower._port_reservations.model_claims[7][1] == ports
 
-    with patch("gpustack.worker.serve_manager.delete_workload"):
+    with patch("tokenflash.worker.serve_manager.delete_workload"):
         main._stop_model_instance(cluster.instance)
         assert not main._port_reservations.model_claims
         assert not follower._port_reservations.model_claims
@@ -525,7 +525,7 @@ def test_deleted_owner_cleanup_allows_a_waiting_distributed_allocation(
             manager._port_reservations.release_model(99)
 
     with patch(
-        "gpustack.worker.serve_manager.time.sleep", side_effect=finish_cleanup
+        "tokenflash.worker.serve_manager.time.sleep", side_effect=finish_cleanup
     ) as sleep:
         ports = _allocate(cluster)
 
@@ -546,7 +546,7 @@ def test_exhaustion_without_pending_cleanup_fails_without_waiting(cluster):
             items=[cluster.instance, old]
         )
 
-    with patch("gpustack.worker.serve_manager.time.sleep") as sleep:
+    with patch("tokenflash.worker.serve_manager.time.sleep") as sleep:
         with pytest.raises(network.PortRangeExhaustedError, match="No band of 10"):
             _allocate(cluster)
 
@@ -560,7 +560,7 @@ def test_pending_cleanup_wait_is_bounded_and_does_not_publish_partial_ports(clus
     main = cluster.managers[1]
     _hold_deleted_owner_ports(main, "model", old_ports)
 
-    with patch("gpustack.worker.serve_manager.time.sleep") as sleep:
+    with patch("tokenflash.worker.serve_manager.time.sleep") as sleep:
         with pytest.raises(network.PortRangeExhaustedError, match="No band of 10"):
             _allocate(cluster)
 

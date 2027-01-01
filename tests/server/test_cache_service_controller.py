@@ -14,21 +14,21 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.server.cache_provider_catalog import asset_providers
-from gpustack.schemas.cache_providers import CacheProvider
-from gpustack.schemas.cache_services import (
+from tokenflash.server.cache_provider_catalog import asset_providers
+from tokenflash.schemas.cache_providers import CacheProvider
+from tokenflash.schemas.cache_services import (
     CacheServiceConfig,
     CacheServiceStateEnum,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     ExtendedKVCacheConfig,
     ModelInstanceStateEnum,
     RoleSpec,
 )
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server import controllers as cache_service_controller
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import CacheServiceController
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server import controllers as cache_service_controller
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import CacheServiceController
 
 
 @pytest.fixture(autouse=True)
@@ -49,7 +49,7 @@ def catalog_lookup(monkeypatch):
             None,
         )
 
-    for target in ("gpustack.server.controllers.get_cache_provider",):
+    for target in ("tokenflash.server.controllers.get_cache_provider",):
         monkeypatch.setattr(target, lookup)
 
 
@@ -145,23 +145,23 @@ def _patch_reconcile(
     CacheServiceInstance.all_by_fields results (reconcile pass, then
     aggregate pass)."""
     monkeypatch.setattr(
-        "gpustack.server.controllers.get_cache_provider", _fake_lookup(provider)
+        "tokenflash.server.controllers.get_cache_provider", _fake_lookup(provider)
     )
     monkeypatch.setattr(
-        "gpustack.server.controllers.Worker.all_by_fields",
+        "tokenflash.server.controllers.Worker.all_by_fields",
         AsyncMock(return_value=workers or []),
     )
     monkeypatch.setattr(
-        "gpustack.server.controllers.Worker.one_by_id",
+        "tokenflash.server.controllers.Worker.one_by_id",
         AsyncMock(return_value=worker),
     )
     monkeypatch.setattr(
-        "gpustack.server.controllers.CacheServiceInstance.all_by_fields",
+        "tokenflash.server.controllers.CacheServiceInstance.all_by_fields",
         AsyncMock(side_effect=list(instance_lists or [[], []])),
     )
     create = AsyncMock()
     monkeypatch.setattr(
-        "gpustack.server.controllers.CacheServiceInstance.create", create
+        "tokenflash.server.controllers.CacheServiceInstance.create", create
     )
     return create
 
@@ -221,7 +221,7 @@ async def test_per_node_creates_instance_per_active_worker(monkeypatch):
 @pytest.mark.asyncio
 async def test_creation_records_ram_before_the_worker_can_start(monkeypatch):
     provider = _provider("per_node")
-    from gpustack.schemas.cache_providers import CacheProviderResourceProfile
+    from tokenflash.schemas.cache_providers import CacheProviderResourceProfile
 
     provider.resource_profile = CacheProviderResourceProfile(ram_gib="8")
     create = _patch_reconcile(
@@ -255,7 +255,7 @@ async def test_per_node_only_fills_missing_workers(monkeypatch):
 
 
 def _pool_provider() -> CacheProvider:
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     return CacheProvider(
         name="Pool",
@@ -280,7 +280,7 @@ def _pool_provider() -> CacheProvider:
 
 
 def _store_pool_provider(replicas: int) -> CacheProvider:
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     provider = _pool_provider()
     provider.components["store"] = CacheProviderComponent(
@@ -341,7 +341,7 @@ async def test_replicas_run_what_fits_when_the_cluster_is_smaller(monkeypatch):
 async def test_replica_sizing_follows_the_fields_gate(monkeypatch, fields, expected):
     """A count offered only with a feature resolves to its gated default
     while the feature is off, so the master runs alone until HA is on."""
-    from gpustack.schemas.cache_providers import (
+    from tokenflash.schemas.cache_providers import (
         CacheProviderComponent,
         CacheProviderField,
     )
@@ -385,7 +385,7 @@ async def test_dependents_address_a_pool_through_its_declared_template(monkeypat
     """A dependency that runs several replicas has no single endpoint, so
     the dependent is stamped with the component's rendered address
     instead of whichever replica was found running."""
-    from gpustack.schemas.cache_providers import (
+    from tokenflash.schemas.cache_providers import (
         CacheProviderComponent,
         CacheProviderField,
     )
@@ -440,7 +440,7 @@ async def test_dependents_address_a_pool_through_its_declared_template(monkeypat
 async def test_a_disabled_dependency_does_not_hold_a_dependent_back(monkeypatch):
     """A dependency a field turned off will never run, so waiting for its
     address would strand the dependent forever."""
-    from gpustack.schemas.cache_providers import (
+    from tokenflash.schemas.cache_providers import (
         CacheProviderComponent,
         CacheProviderField,
     )
@@ -913,13 +913,13 @@ async def test_resync_coalesces_requests_but_keeps_a_request_during_scan(monkeyp
 
 def _patch_aggregate_instances(monkeypatch, instances):
     monkeypatch.setattr(
-        "gpustack.server.controllers.CacheServiceInstance.all_by_fields",
+        "tokenflash.server.controllers.CacheServiceInstance.all_by_fields",
         AsyncMock(return_value=instances),
     )
     # These cover folding a single component's states; pin the provider so
     # they read that path rather than whatever the catalog declares.
     monkeypatch.setattr(
-        "gpustack.server.controllers.get_cache_provider",
+        "tokenflash.server.controllers.get_cache_provider",
         _fake_lookup(_provider("per_node")),
     )
 
@@ -1014,7 +1014,7 @@ async def test_the_dependency_address_does_not_depend_on_row_order(monkeypatch):
     two passes reads as the dependency having moved — and deletes and recreates
     them all while the pool is still up. Row order is not something to pick
     by."""
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     provider = _pool_provider()
     provider.components["master"] = CacheProviderComponent(
@@ -1042,7 +1042,7 @@ async def test_the_dependency_address_does_not_depend_on_row_order(monkeypatch):
 
     controller = CacheServiceController(MagicMock())
     monkeypatch.setattr(
-        "gpustack.server.controllers.Worker.one_by_id",
+        "tokenflash.server.controllers.Worker.one_by_id",
         AsyncMock(side_effect=lambda _s, worker_id: _worker(worker_id)),
     )
 
@@ -1061,7 +1061,7 @@ async def test_a_dependent_waits_out_a_dependency_that_is_not_up_yet(monkeypatch
     """The other reading of "no address to hand down": the dependency is
     enabled and still coming up. Deleting the dependent there would restart it
     on every pass until the master lands."""
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     provider = _pool_provider()
     provider.components["master"] = CacheProviderComponent(
@@ -1112,7 +1112,7 @@ async def test_a_dependent_drops_the_address_of_a_dependency_turned_off(monkeypa
     same as one that has not come up yet. A dependent already carrying its
     address is running against something that will never answer, so it is
     recreated rather than left pointing at it."""
-    from gpustack.schemas.cache_providers import (
+    from tokenflash.schemas.cache_providers import (
         CacheProviderComponent,
         CacheProviderField,
     )
@@ -1161,7 +1161,7 @@ async def test_aggregate_ignores_a_disabled_component_still_holding_rows(monkeyp
     """A component turned off keeps its rows until the next reconcile deletes
     them, and this aggregate also runs straight off an instance event. Counting
     them would let something the user switched off park the service in ERROR."""
-    from gpustack.schemas.cache_providers import (
+    from tokenflash.schemas.cache_providers import (
         CacheProviderComponent,
         CacheProviderField,
     )
@@ -1186,7 +1186,7 @@ async def test_aggregate_ignores_a_disabled_component_still_holding_rows(monkeyp
         config=CacheServiceConfig(fields={"enable_extra": False}),
     )
     monkeypatch.setattr(
-        "gpustack.server.controllers.CacheServiceInstance.all_by_fields",
+        "tokenflash.server.controllers.CacheServiceInstance.all_by_fields",
         AsyncMock(
             return_value=[
                 _instance(
@@ -1206,7 +1206,7 @@ async def test_aggregate_ignores_a_disabled_component_still_holding_rows(monkeyp
         ),
     )
     monkeypatch.setattr(
-        "gpustack.server.controllers.get_cache_provider", _fake_lookup(provider)
+        "tokenflash.server.controllers.get_cache_provider", _fake_lookup(provider)
     )
 
     controller = CacheServiceController(MagicMock())
@@ -1248,10 +1248,10 @@ async def _run_instance_events(monkeypatch, service, *events):
     """Drive instance events through the watch body by faking the
     subscription stream; returns the (reconcile, aggregate) mocks."""
     monkeypatch.setattr(
-        "gpustack.server.controllers.async_session", lambda: _FakeSessionCtx()
+        "tokenflash.server.controllers.async_session", lambda: _FakeSessionCtx()
     )
     monkeypatch.setattr(
-        "gpustack.server.controllers.CacheService.one_by_id",
+        "tokenflash.server.controllers.CacheService.one_by_id",
         AsyncMock(return_value=service),
     )
     controller = CacheServiceController(MagicMock())
@@ -1265,7 +1265,7 @@ async def _run_instance_events(monkeypatch, service, *events):
             yield event
 
     with patch(
-        "gpustack.server.controllers.CacheServiceInstance.subscribe",
+        "tokenflash.server.controllers.CacheServiceInstance.subscribe",
         side_effect=lambda **kwargs: fake_subscribe(**kwargs),
     ):
         await controller._watch_instances()
@@ -1324,7 +1324,7 @@ async def test_instance_delete_event_reconciles_parent_service(monkeypatch):
 
 
 def _attached_model(model_id=3, service_id=9, role=None):
-    from gpustack.schemas.models import KVCacheModeEnum
+    from tokenflash.schemas.models import KVCacheModeEnum
 
     model = SimpleNamespace(
         id=model_id,
@@ -1342,7 +1342,7 @@ def _attached_model(model_id=3, service_id=9, role=None):
 
 
 def _model_instance(state, injected=False, reason="not ready", worker_id=5):
-    from gpustack.schemas.models import CacheConfigSnapshot
+    from tokenflash.schemas.models import CacheConfigSnapshot
 
     return SimpleNamespace(
         id=31,
@@ -1375,7 +1375,7 @@ async def test_refresh_rewrites_snapshot_before_engine_start(state, role):
     """A cache instance turning RUNNING re-resolves degraded snapshots of
     instances whose engine has not started yet — closing the
     create-service-then-model window."""
-    from gpustack.schemas.models import CacheConfigSnapshot
+    from tokenflash.schemas.models import CacheConfigSnapshot
 
     mi = _model_instance(state)
     mi.role = role
@@ -1383,25 +1383,25 @@ async def test_refresh_rewrites_snapshot_before_engine_start(state, role):
     update_mock = AsyncMock()
     with (
         patch(
-            "gpustack.server.controllers.Model.all_by_fields",
+            "tokenflash.server.controllers.Model.all_by_fields",
             AsyncMock(return_value=[_attached_model(role=role)]),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_fields",
+            "tokenflash.server.controllers.ModelInstance.all_by_fields",
             AsyncMock(return_value=[mi]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(
                 return_value=[SimpleNamespace(id=5, ip="10.0.0.5", deleted_at=None)]
             ),
         ),
         patch(
-            "gpustack.server.controllers.resolve_instance_cache_config_safe",
+            "tokenflash.server.controllers.resolve_instance_cache_config_safe",
             AsyncMock(return_value=fresh),
         ) as resolve_mock,
         patch(
-            "gpustack.server.controllers.ModelInstanceService",
+            "tokenflash.server.controllers.ModelInstanceService",
             lambda session: SimpleNamespace(update=update_mock),
         ),
     ):
@@ -1419,7 +1419,7 @@ async def test_refresh_hints_running_degraded_instance_without_touching_config(r
     """A RUNNING engine's snapshot records what it actually started with:
     the refresher must not flip injected, only add a restart hint when a
     fresh resolve would now attach."""
-    from gpustack.schemas.models import CacheConfigSnapshot
+    from tokenflash.schemas.models import CacheConfigSnapshot
 
     mi = _model_instance(ModelInstanceStateEnum.RUNNING, reason="was not ready")
     mi.role = role
@@ -1427,25 +1427,25 @@ async def test_refresh_hints_running_degraded_instance_without_touching_config(r
     update_mock = AsyncMock()
     with (
         patch(
-            "gpustack.server.controllers.Model.all_by_fields",
+            "tokenflash.server.controllers.Model.all_by_fields",
             AsyncMock(return_value=[_attached_model(role=role)]),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_fields",
+            "tokenflash.server.controllers.ModelInstance.all_by_fields",
             AsyncMock(return_value=[mi]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(
                 return_value=[SimpleNamespace(id=5, ip="10.0.0.5", deleted_at=None)]
             ),
         ),
         patch(
-            "gpustack.server.controllers.resolve_instance_cache_config_safe",
+            "tokenflash.server.controllers.resolve_instance_cache_config_safe",
             AsyncMock(return_value=fresh),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstanceService",
+            "tokenflash.server.controllers.ModelInstanceService",
             lambda session: SimpleNamespace(update=update_mock),
         ),
     ):
@@ -1466,7 +1466,7 @@ async def test_refresh_skips_takeover_and_starting_instances():
     """No hint when a fresh resolve stays degraded (e.g. user takeover —
     a restart would not fix it), and no rewrite once the engine is
     launching (STARTING races the container create)."""
-    from gpustack.schemas.models import CacheConfigSnapshot
+    from tokenflash.schemas.models import CacheConfigSnapshot
 
     running = _model_instance(ModelInstanceStateEnum.RUNNING, reason="taken over")
     starting = _model_instance(ModelInstanceStateEnum.STARTING)
@@ -1476,25 +1476,25 @@ async def test_refresh_skips_takeover_and_starting_instances():
     update_mock = AsyncMock()
     with (
         patch(
-            "gpustack.server.controllers.Model.all_by_fields",
+            "tokenflash.server.controllers.Model.all_by_fields",
             AsyncMock(return_value=[_attached_model()]),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_fields",
+            "tokenflash.server.controllers.ModelInstance.all_by_fields",
             AsyncMock(return_value=[running, starting]),
         ),
         patch(
-            "gpustack.server.controllers.Worker.all_by_fields",
+            "tokenflash.server.controllers.Worker.all_by_fields",
             AsyncMock(
                 return_value=[SimpleNamespace(id=5, ip="10.0.0.5", deleted_at=None)]
             ),
         ),
         patch(
-            "gpustack.server.controllers.resolve_instance_cache_config_safe",
+            "tokenflash.server.controllers.resolve_instance_cache_config_safe",
             AsyncMock(return_value=still_degraded),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstanceService",
+            "tokenflash.server.controllers.ModelInstanceService",
             lambda session: SimpleNamespace(update=update_mock),
         ),
     ):
@@ -1513,7 +1513,7 @@ async def test_refresh_tracks_endpoint_liveness_on_running_instance(role):
     the recorded endpoint stops being what a fresh resolve yields (cache
     gone, or moved to another port), and back on upon recovery — so
     "attached" indicators never report a cache that is not there."""
-    from gpustack.schemas.cache_services import (
+    from tokenflash.schemas.cache_services import (
         CacheConfigSnapshot,
         CacheServiceEndpoint,
     )
@@ -1539,25 +1539,25 @@ async def test_refresh_tracks_endpoint_liveness_on_running_instance(role):
     async def run_pass():
         with (
             patch(
-                "gpustack.server.controllers.Model.all_by_fields",
+                "tokenflash.server.controllers.Model.all_by_fields",
                 AsyncMock(return_value=[_attached_model(role=role)]),
             ),
             patch(
-                "gpustack.server.controllers.ModelInstance.all_by_fields",
+                "tokenflash.server.controllers.ModelInstance.all_by_fields",
                 AsyncMock(return_value=[mi]),
             ),
             patch(
-                "gpustack.server.controllers.Worker.all_by_fields",
+                "tokenflash.server.controllers.Worker.all_by_fields",
                 AsyncMock(
                     return_value=[SimpleNamespace(id=5, ip="10.0.0.5", deleted_at=None)]
                 ),
             ),
             patch(
-                "gpustack.server.controllers.resolve_instance_cache_config_safe",
+                "tokenflash.server.controllers.resolve_instance_cache_config_safe",
                 resolve_mock,
             ),
             patch(
-                "gpustack.server.controllers.ModelInstanceService",
+                "tokenflash.server.controllers.ModelInstanceService",
                 lambda session: SimpleNamespace(update=update_mock),
             ),
         ):
@@ -1608,7 +1608,7 @@ async def test_refresh_tracks_endpoint_liveness_on_running_instance(role):
 async def test_refresh_only_resolves_members_referencing_the_service(
     monkeypatch, inherit, decode_cache
 ):
-    from gpustack.schemas.cache_services import CacheConfigSnapshot
+    from tokenflash.schemas.cache_services import CacheConfigSnapshot
 
     model = _attached_model(role=None if inherit else "prefill")
     if inherit:
@@ -1676,17 +1676,17 @@ async def test_aggregate_flags_spec_drift():
     """A spec edit leaves running containers untouched by design, so the
     aggregate must say so: instances created from an older spec flag the
     service; pre-digest rows (None) never do."""
-    from gpustack.schemas.cache_services import cache_service_spec_digest
+    from tokenflash.schemas.cache_services import cache_service_spec_digest
 
     service = _service(update=AsyncMock())
     stale = _instance(state=CacheServiceStateEnum.RUNNING, spec_digest="0" * 16)
     with (
         patch(
-            "gpustack.server.controllers.CacheServiceInstance.all_by_fields",
+            "tokenflash.server.controllers.CacheServiceInstance.all_by_fields",
             AsyncMock(return_value=[stale]),
         ),
         patch(
-            "gpustack.server.controllers.get_cache_provider",
+            "tokenflash.server.controllers.get_cache_provider",
             _fake_lookup(_provider("per_node")),
         ),
     ):
@@ -1708,11 +1708,11 @@ async def test_aggregate_flags_spec_drift():
     )
     with (
         patch(
-            "gpustack.server.controllers.CacheServiceInstance.all_by_fields",
+            "tokenflash.server.controllers.CacheServiceInstance.all_by_fields",
             AsyncMock(return_value=[current, legacy]),
         ),
         patch(
-            "gpustack.server.controllers.get_cache_provider",
+            "tokenflash.server.controllers.get_cache_provider",
             _fake_lookup(_provider("per_node")),
         ),
     ):
@@ -1965,8 +1965,8 @@ async def test_aggregate_reports_reservation_drift_without_rewriting_running_cla
     claim,
     has_digest,
 ):
-    from gpustack.schemas.cache_providers import CacheProviderResourceProfile
-    from gpustack.schemas.cache_services import cache_service_spec_digest
+    from tokenflash.schemas.cache_providers import CacheProviderResourceProfile
+    from tokenflash.schemas.cache_services import cache_service_spec_digest
 
     service = _service(update=AsyncMock())
     provider = _provider()
@@ -1977,7 +1977,7 @@ async def test_aggregate_reports_reservation_drift_without_rewriting_running_cla
         computed_resource_claim=claim,
     )
     with patch(
-        "gpustack.server.controllers.CacheServiceInstance.all_by_fields",
+        "tokenflash.server.controllers.CacheServiceInstance.all_by_fields",
         AsyncMock(return_value=[instance]),
     ):
         await CacheServiceController(MagicMock())._sync_service_aggregate(

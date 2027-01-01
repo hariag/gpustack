@@ -2,7 +2,7 @@
 
 GPU Service Instance Types describe the compute shapes — CPU-only or accelerator-backed — that [GPU Service Instances](gpuservice-instances.md) are created from.
 
-The [GPUStack Operator](https://github.com/gpustack/gpustack-operator) supports accelerators from multiple manufacturers — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA, and T-Head. For each manufacturer, an accelerator can be allocated **exclusively** (a whole device), **shared**, or **logically sliced** (software splitting with independent VRAM and compute budgets). NVIDIA, T-Head, and Hygon additionally support **physical partitioning** (MIG), where the device is split by hardware. See the operator's [accelerator support matrix](https://github.com/gpustack/gpustack-operator#accelerator-support) for the per-manufacturer details.
+The [TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) supports accelerators from multiple manufacturers — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA, and T-Head. For each manufacturer, an accelerator can be allocated **exclusively** (a whole device), **shared**, or **logically sliced** (software splitting with independent VRAM and compute budgets). NVIDIA, T-Head, and Hygon additionally support **physical partitioning** (MIG), where the device is split by hardware. See the operator's [accelerator support matrix](https://github.com/tokenflash/tokenflash-operator#accelerator-support) for the per-manufacturer details.
 
 ## Browsing Instance Types
 
@@ -28,9 +28,9 @@ kubectl get instancetypes
 
 ```
 NAME                                          ENTRANCE                          UNIT(CPU/RAM)/STORAGE   ACCELERATOR(EX/SH/SL/PT)   CPU     PHASE
-gpustack--generic-linux-amd64                 gpustack-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
-gpustack--nvidia-h100-80gb-hbm3-linux-amd64   gpustack-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
-gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
+tokenflash--generic-linux-amd64                 tokenflash-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
+tokenflash--nvidia-h100-80gb-hbm3-linux-amd64   tokenflash-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
+tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
 ```
 
 In this reading of a freshly added cluster, the H100 type offers one whole device exclusively (`EX 1/1`), ten shared slots (`SH 10/10`), a full logical-slice budget (`SL 100/100`), and seven MIG partition slots (`PT 1/7`, from a second H100 node with MIG enabled). The L40S type offers its single device the same way minus partitioning (`PT 0/0` — L40S has no MIG), and the generic CPU-only type carries no accelerator capacity at all.
@@ -39,7 +39,7 @@ In this reading of a freshly added cluster, the H100 type offers one whole devic
 
 When `Derive Instance Types from Nodes` is **Enabled** (the default) on a GPU Service cluster, the operator discovers every node's devices and authors the matching instance types automatically — one per accelerator model, plus a CPU-only type. The list above is such a derived set.
 
-The unit CPU/RAM of a derived type comes from per-product presets maintained by the operator, documented in the [Instance Type Unit Resources reference](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/). Storage is always 100 GiB, and a derived CPU-only type is always 1 CPU / 2 GiB RAM.
+The unit CPU/RAM of a derived type comes from per-product presets maintained by the operator, documented in the [Instance Type Unit Resources reference](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/). Storage is always 100 GiB, and a derived CPU-only type is always 1 CPU / 2 GiB RAM.
 
 Derived types are owned by the operator:
 
@@ -108,11 +108,11 @@ The operator supports MIG on NVIDIA, T-Head, and Hygon accelerators. MIG mode it
 # On the node, per GPU or for all GPUs:
 sudo nvidia-smi -i <id> -mig 1
 # Then, from anywhere with cluster access:
-kubectl -n gpustack-system rollout restart ds/gpustack-operator-device-manager-nvidia
+kubectl -n tokenflash-system rollout restart ds/tokenflash-operator-device-manager-nvidia
 ```
 
 See the operator's MIG operations runbooks for each vendor's full procedure, prerequisites, and limitations — including that MIG instances never survive a node reboot:
 
-- [NVIDIA MIG operations](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/nvidia-mig/)
-- [T-Head MIG operations](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/thead-mig/)
-- [Hygon MIG operations](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/hygon-mig/) — on Hygon the mode is node-wide, and a partitioned node serves only partitions.
+- [NVIDIA MIG operations](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/nvidia-mig/)
+- [T-Head MIG operations](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/thead-mig/)
+- [Hygon MIG operations](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/hygon-mig/) — on Hygon the mode is node-wide, and a partitioned node serves only partitions.

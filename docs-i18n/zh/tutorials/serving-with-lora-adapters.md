@@ -6,7 +6,7 @@ translation_status: translated
 
 LoRA（Low-Rank Adaptation）是一种参数高效的微调方法，通过加载较小的适配器文件，让基础模型适应特定领域，无需重新训练全部权重。
 
-GPUStack 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并为每个适配器自动创建一个 Model Route。调用方将 OpenAI 兼容请求的 `model` 字段设为对应路由名称，即可按请求切换适配器，无需为每个微调模型独占一张 GPU。
+TokenFlash 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并为每个适配器自动创建一个 Model Route。调用方将 OpenAI 兼容请求的 `model` 字段设为对应路由名称，即可按请求切换适配器，无需为每个微调模型独占一张 GPU。
 
 本教程介绍如何在 vLLM、SGLang 或昇腾 MindIE 后端上，为同一个基础模型挂载多个 LoRA 适配器，并通过 OpenAI 兼容 API 调用指定适配器。
 
@@ -18,7 +18,7 @@ GPUStack 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并为
 
 开始前，请确认：
 
-- GPUStack 已安装并运行。
+- TokenFlash 已安装并运行。
 - 有一个配备 GPU 的 Linux Worker。此处使用的基础模型是 `Qwen3-8B`，GPU 显存需足以运行 8B 模型，例如 24 GB 或更多。两个适配器共享该实例，仅增加少量内存开销。
 - 可以访问 Hugging Face，以下载模型和适配器文件。
 
@@ -59,7 +59,7 @@ GPUStack 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并为
 
 !!! note
 
-    只填写适配器名称 `devops`、`medical`，不要添加基础模型前缀。GPUStack 会自动生成完整标识符 `qwen3-8b:devops`、`qwen3-8b:medical`，它们也是调用各适配器时使用的 Model Route 名称，见[步骤 2](#step-2-invoke-a-lora-adapter)。
+    只填写适配器名称 `devops`、`medical`，不要添加基础模型前缀。TokenFlash 会自动生成完整标识符 `qwen3-8b:devops`、`qwen3-8b:medical`，它们也是调用各适配器时使用的 Model Route 名称，见[步骤 2](#step-2-invoke-a-lora-adapter)。
 
 !!! tip
 
@@ -67,7 +67,7 @@ GPUStack 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并为
 
 ## 步骤 2：调用 LoRA 适配器 { #step-2-invoke-a-lora-adapter }
 
-部署后，GPUStack 为每个 LoRA 适配器自动创建名称为 `<base-model-name>:<adapter-name>` 的 Model Route。本例会产生三条路由：基础模型 `qwen3-8b`，以及 `qwen3-8b:devops` 和 `qwen3-8b:medical`。LoRA 路由与基础模型自身的路由一起出现在 `Model Routes` 页面，并带有 `LoRA` 标记，便于识别。每条 LoRA 路由与基础模型属于同一组织；在 `default` 以外的组织中，与该组织的其他 Model Route 一样，需要带组织前缀调用（例如 `team-a/qwen3-8b:devops`）。
+部署后，TokenFlash 为每个 LoRA 适配器自动创建名称为 `<base-model-name>:<adapter-name>` 的 Model Route。本例会产生三条路由：基础模型 `qwen3-8b`，以及 `qwen3-8b:devops` 和 `qwen3-8b:medical`。LoRA 路由与基础模型自身的路由一起出现在 `Model Routes` 页面，并带有 `LoRA` 标记，便于识别。每条 LoRA 路由与基础模型属于同一组织；在 `default` 以外的组织中，与该组织的其他 Model Route 一样，需要带组织前缀调用（例如 `team-a/qwen3-8b:devops`）。
 
 ![截图：Model Routes 页面列出基础路由及两个 LoRA 适配器路由](../assets/tutorials/serving-with-lora-adapters/3-model-routes-list.png)
 
@@ -78,7 +78,7 @@ GPUStack 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并为
 例如，只修改 `model` 字段，就能把同一个提示词发送到不同的微调版本。先向 DevOps 适配器发送 Kubernetes 问题：
 
 ```bash
-curl http://<your-gpustack-server>/v1/chat/completions \
+curl http://<your-tokenflash-server>/v1/chat/completions \
   -H "Authorization: Bearer <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{
@@ -90,7 +90,7 @@ curl http://<your-gpustack-server>/v1/chat/completions \
 然后仅修改 `model` 值，将临床问题发送到 medical 适配器：
 
 ```bash
-curl http://<your-gpustack-server>/v1/chat/completions \
+curl http://<your-tokenflash-server>/v1/chat/completions \
   -H "Authorization: Bearer <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{
@@ -99,7 +99,7 @@ curl http://<your-gpustack-server>/v1/chat/completions \
   }'
 ```
 
-将 `<your-gpustack-server>` 替换为 GPUStack Server 地址，将 `<your-api-key>` 替换为 `API Keys` 页面创建的密钥。改为发送 `"model": "qwen3-8b"` 时，会调用不使用任何适配器的基础模型。
+将 `<your-tokenflash-server>` 替换为 TokenFlash Server 地址，将 `<your-api-key>` 替换为 `API Keys` 页面创建的密钥。改为发送 `"model": "qwen3-8b"` 时，会调用不使用任何适配器的基础模型。
 
 !!! note "从早期版本升级"
 
@@ -110,7 +110,7 @@ curl http://<your-gpustack-server>/v1/chat/completions \
 部署创建后，可以调整 LoRA 配置：
 
 - **添加适配器**：编辑已部署模型并保存。已处于 `Running` 状态的实例必须重启，才会挂载并提供新适配器的服务。
-- **移除适配器**：从已部署模型中删除对应项。当没有 `Running` 实例继续使用该适配器时，GPUStack 会自动删除对应 Model Route。
+- **移除适配器**：从已部署模型中删除对应项。当没有 `Running` 实例继续使用该适配器时，TokenFlash 会自动删除对应 Model Route。
 - **名称冲突**：Model Route 名称在组织内唯一。如果同一组织中两个不同基础模型的适配器名称最终生成同一个 Model Route，提交会因冲突被拒绝。重命名其中一个适配器即可解决。其他组织可以使用相同的基础模型名称和适配器名称。
 
 ## 后端兼容性与限制 { #backend-compatibility-limits }
@@ -123,7 +123,7 @@ curl http://<your-gpustack-server>/v1/chat/completions \
 | `SGLang` | `--enable-lora`、`--lora-paths name=path`、`--max-loras-per-batch` | 同一批次中同时激活的 LoRA 数量受 `--max-loras-per-batch` 限制。 |
 | 昇腾 MindIE（`Ascend MindIE`） | 配置文件中的 `maxLoras` / `maxLoraRank` / `LoraModules` | `maxLoraRank` 默认为 64，rank 更高的适配器会启动失败。`maxLoras=0` 时，自动等于已挂载适配器数量。 |
 
-GPUStack 会自动注入这些参数，通常无需在 `Backend Parameters` 中重复填写。只有需要覆盖默认值，例如提高 `maxLoraRank` 时，才需在 `Advanced` → `Backend Parameters` 中添加参数。
+TokenFlash 会自动注入这些参数，通常无需在 `Backend Parameters` 中重复填写。只有需要覆盖默认值，例如提高 `maxLoraRank` 时，才需在 `Advanced` → `Backend Parameters` 中添加参数。
 
 完整说明和限制见各后端官方文档：
 

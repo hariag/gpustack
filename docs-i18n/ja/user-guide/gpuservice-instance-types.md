@@ -2,7 +2,7 @@
 
 GPU サービスのインスタンスタイプは、[GPU サービスインスタンス](gpuservice-instances.md)の作成元となる、CPU 専用またはアクセラレーター付きのコンピューティング構成を表します。
 
-[GPUStack Operator](https://github.com/gpustack/gpustack-operator) は、AMD、Ascend、Cambricon、Hygon、Iluvatar、MetaX、Moore Threads、NVIDIA、T-Head のアクセラレーターに対応しています。各メーカーのアクセラレーターは、**排他**（デバイス全体）、**共有**、または**論理スライス**（独立した VRAM と演算枠を持つソフトウェア分割）で割り当てられます。NVIDIA、T-Head、Hygon は、ハードウェアでデバイスを分割する**物理パーティション分割**（MIG）にも対応しています。メーカーごとの詳細は、Operator の[アクセラレーター対応表](https://github.com/gpustack/gpustack-operator#accelerator-support)を参照してください。
+[TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) は、AMD、Ascend、Cambricon、Hygon、Iluvatar、MetaX、Moore Threads、NVIDIA、T-Head のアクセラレーターに対応しています。各メーカーのアクセラレーターは、**排他**（デバイス全体）、**共有**、または**論理スライス**（独立した VRAM と演算枠を持つソフトウェア分割）で割り当てられます。NVIDIA、T-Head、Hygon は、ハードウェアでデバイスを分割する**物理パーティション分割**（MIG）にも対応しています。メーカーごとの詳細は、Operator の[アクセラレーター対応表](https://github.com/tokenflash/tokenflash-operator#accelerator-support)を参照してください。
 
 ## インスタンスタイプの閲覧 { #browsing-instance-types }
 
@@ -28,9 +28,9 @@ kubectl get instancetypes
 
 ```
 NAME                                          ENTRANCE                          UNIT(CPU/RAM)/STORAGE   ACCELERATOR(EX/SH/SL/PT)   CPU     PHASE
-gpustack--generic-linux-amd64                 gpustack-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
-gpustack--nvidia-h100-80gb-hbm3-linux-amd64   gpustack-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
-gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
+tokenflash--generic-linux-amd64                 tokenflash-fnv64-3b93966fd73eb9ec   1/2Gi/100Gi             0/0 0/0 0/0 0/0            16/40   Active
+tokenflash--nvidia-h100-80gb-hbm3-linux-amd64   tokenflash-fnv64-e4768a65ca0ce96b   12/192Gi/100Gi          1/1 10/10 100/100 1/7      0/0     Active
+tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fca   12/128Gi/100Gi          1/1 10/10 100/100 0/0      0/0     Active
 ```
 
 この新しく追加したクラスターの表示では、H100 タイプは排他デバイス 1 つ（`EX 1/1`）、共有スロット 10 個（`SH 10/10`）、論理スライスの全枠（`SL 100/100`）、MIG パーティションスロット 7 個（`PT 1/7`、MIG を有効にした 2 台目の H100 ノード由来）を提供しています。L40S は、パーティションを除いて同様に単一デバイスを提供します（`PT 0/0` — L40S は MIG 非対応）。汎用の CPU 専用タイプには、アクセラレーター容量はありません。
@@ -39,7 +39,7 @@ gpustack--nvidia-l40s-linux-amd64             gpustack-fnv64-a730f1dca9e26fca   
 
 GPU サービスクラスターで `Derive Instance Types from Nodes` が **Enabled**（既定）になっている場合、Operator は各ノードのデバイスを検出し、アクセラレーターモデルごとのタイプと CPU 専用タイプを自動的に作成します。上の一覧も、このように導出されたものです。
 
-導出タイプの単位 CPU/RAM は、Operator が管理する製品別のプリセットに基づきます。[インスタンスタイプの単位リソースのリファレンス](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/)に記載されています。ストレージは常に 100 GiB、導出される CPU 専用タイプは常に 1 CPU / 2 GiB RAM です。
+導出タイプの単位 CPU/RAM は、Operator が管理する製品別のプリセットに基づきます。[インスタンスタイプの単位リソースのリファレンス](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)に記載されています。ストレージは常に 100 GiB、導出される CPU 専用タイプは常に 1 CPU / 2 GiB RAM です。
 
 導出タイプは Operator が所有します。
 
@@ -108,11 +108,11 @@ Operator は、NVIDIA、T-Head、Hygon のアクセラレーターの MIG に対
 # On the node, per GPU or for all GPUs:
 sudo nvidia-smi -i <id> -mig 1
 # Then, from anywhere with cluster access:
-kubectl -n gpustack-system rollout restart ds/gpustack-operator-device-manager-nvidia
+kubectl -n tokenflash-system rollout restart ds/tokenflash-operator-device-manager-nvidia
 ```
 
 前提条件、制限、ノード再起動時に MIG インスタンスが保持されないことなどを含む完全な手順は、ベンダーごとの MIG 運用手順を参照してください。
 
-- [NVIDIA MIG の運用](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/nvidia-mig/)
-- [T-Head MIG の運用](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/thead-mig/)
-- [Hygon MIG の運用](https://docs.gpustack.ai/gpustack-operator/main/docs/modules/devices/hygon-mig/) — Hygon のモードはノード全体に適用され、分割されたノードはパーティションだけを提供します。
+- [NVIDIA MIG の運用](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/nvidia-mig/)
+- [T-Head MIG の運用](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/thead-mig/)
+- [Hygon MIG の運用](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/hygon-mig/) — Hygon のモードはノード全体に適用され、分割されたノードはパーティションだけを提供します。

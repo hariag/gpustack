@@ -4,7 +4,7 @@ translation_status: translated
 
 # 基准测试 { #benchmarking }
 
-GPUStack 可以对运行中的模型实例执行基准测试。基准测试由 Worker 在专用基准测试容器镜像中执行，结果和日志存储在 Worker 上。
+TokenFlash 可以对运行中的模型实例执行基准测试。基准测试由 Worker 在专用基准测试容器镜像中执行，结果和日志存储在 Worker 上。
 
 ## 前提条件 { #prerequisites }
 
@@ -33,7 +33,7 @@ GPUStack 可以对运行中的模型实例执行基准测试。基准测试由 W
 
 ### ShareGPT 工作负载长度 { #sharegpt-workload-lengths }
 
-对于内置 ShareGPT 数据集，可以选择设置输入 token 长度的最小值、最大值，或同时设置两者。GPUStack 会保留经分词器计算后 token 数满足指定限制的首轮提示词。输出 token 长度为可选项：设置后，所有保留的提示词都会请求相同的最大输出长度；未设置时，每条提示词使用数据集中参考答案的长度。如果没有提示词落在指定范围内，本次运行会在发送基准测试请求前失败。
+对于内置 ShareGPT 数据集，可以选择设置输入 token 长度的最小值、最大值，或同时设置两者。TokenFlash 会保留经分词器计算后 token 数满足指定限制的首轮提示词。输出 token 长度为可选项：设置后，所有保留的提示词都会请求相同的最大输出长度；未设置时，每条提示词使用数据集中参考答案的长度。如果没有提示词落在指定范围内，本次运行会在发送基准测试请求前失败。
 
 ## 查看基准测试结果 { #view-benchmark-results }
 
@@ -45,9 +45,9 @@ GPUStack 可以对运行中的模型实例执行基准测试。基准测试由 W
 
 ## 已保存的监控 { #saved-monitoring }
 
-GPUStack 将新建基准测试的监控数据存入 Server 数据库。默认使用内置 PostgreSQL，也可通过 `--database-url` 配置数据库。即使部署资源已移除，仍可在「阶段与监控」回看整场和各测点已有的曲线。源指标不全时，归档可能只覆盖一部分。拥有归档硬件详情查看权限的用户可在保存状态旁看到压缩后的大小。基准测试结果可独立查看。
+TokenFlash 将新建基准测试的监控数据存入 Server 数据库。默认使用内置 PostgreSQL，也可通过 `--database-url` 配置数据库。即使部署资源已移除，仍可在「阶段与监控」回看整场和各测点已有的曲线。源指标不全时，归档可能只覆盖一部分。拥有归档硬件详情查看权限的用户可在保存状态旁看到压缩后的大小。基准测试结果可独立查看。
 
-路由基准测试会在创建时记录所选部署中正在运行的副本。如果 GPUStack 检测到已记录的副本重启、重新分配资源或被移除，本次基准测试的实时监控将不可用。归档保留变更前符合条件的数据，并标记为部分覆盖。
+路由基准测试会在创建时记录所选部署中正在运行的副本。如果 TokenFlash 检测到已记录的副本重启、重新分配资源或被移除，本次基准测试的实时监控将不可用。归档保留变更前符合条件的数据，并标记为部分覆盖。
 
 归档采用压缩存储，压缩前后的数据都受单次运行上限约束，默认为 256 MiB。容量测量使用了两场各约 6 分钟的基准测试数据，普通部署与 PD 部署的数据压缩后分别约为 177 KiB 和 528 KiB。更大规模的运行可能产生更大的归档。请将归档空间纳入数据库容量规划和备份。
 
@@ -85,9 +85,9 @@ GPUStack 将新建基准测试的监控数据存入 Server 数据库。默认使
 3. 单击 `Operations` 列中的 `Delete` 按钮。
 4. 确认删除。
 
-## 使用私有 CA 的 HTTPS GPUStack Server 上的基准测试 { #benchmarks-on-an-https-server-with-a-private-ca }
+## 使用私有 CA 的 HTTPS TokenFlash Server 上的基准测试 { #benchmarks-on-an-https-server-with-a-private-ca }
 
-进度上报和路由推理遵循 Worker 的 TLS 策略。默认启用证书验证，除非 Worker 启用了 `GPUSTACK_INSECURE_TLS` 或 `insecure_tls` 配置选项（`--insecure-tls`）。基准测试没有单独的 TLS 配置。
+进度上报和路由推理遵循 Worker 的 TLS 策略。默认启用证书验证，除非 Worker 启用了 `TOKENFLASH_INSECURE_TLS` 或 `insecure_tls` 配置选项（`--insecure-tls`）。基准测试没有单独的 TLS 配置。
 
 任一入口使用 HTTPS 且启用验证时，Worker 会将自身信任的 CA 包以文件内容的形式注入基准测试容器，包括 Worker 已导入的私有 CA（参见[额外受信任的 CA](../installation/installation.md#additional-trusted-cas)）。进度客户端使用 `--progress-ca-cert`；HTTPS 推理通过 `SSL_CERT_FILE` 使用注入的 CA 包，并启用后端验证。管理地址为 HTTP 不会阻止为 HTTPS 网关注入 CA。
 

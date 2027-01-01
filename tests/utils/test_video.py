@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.video import get_video_capabilities, update_video_metadata
+from tokenflash.utils.video import get_video_capabilities, update_video_metadata
 from tests.utils.model import new_model
 
 

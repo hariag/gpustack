@@ -8,11 +8,11 @@ from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
     ExportTraceServiceRequest,
 )
 
-from gpustack.observability.trace_proxy import (
+from tokenflash.observability.trace_proxy import (
     TRACE_HEADERS_ENV,
     authorize_local_traces,
 )
-from gpustack.utils.dynamo import (
+from tokenflash.utils.dynamo import (
     DYNAMO_LMCACHE_MODE,
     DYNAMO_SGLANG_IMAGE,
     DYNAMO_SGLANG_MODE,
@@ -20,7 +20,7 @@ from gpustack.utils.dynamo import (
     DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE_ENV,
     DYNAMO_VERSION,
 )
-from gpustack.worker.backends.dynamo import DynamoServer
+from tokenflash.worker.backends.dynamo import DynamoServer
 
 PROXY = "127.0.0.1:43199"
 WORKER_HEADERS = {"authorization": "test-only-fake-worker-credential"}
@@ -30,7 +30,7 @@ def _launcher(role, mode, image, *, local=PROXY, external=None, disabled=False):
     launcher = object.__new__(DynamoServer)
     launcher._model = SimpleNamespace(disaggregation=SimpleNamespace(mode=mode), env={})
     launcher._model_spec = SimpleNamespace(
-        env={"GPUSTACK_DISABLE_ENGINE_TRACING": "true"} if disabled else {}
+        env={"TOKENFLASH_DISABLE_ENGINE_TRACING": "true"} if disabled else {}
     )
     launcher._model_instance = SimpleNamespace(
         role=role, id=21, model_id=11, name="model-21"

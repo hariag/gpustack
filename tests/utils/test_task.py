@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.utils import task as task_module
-from gpustack.utils.task import run_asyncio, run_supervised
+from tokenflash.utils import task as task_module
+from tokenflash.utils.task import run_asyncio, run_supervised
 
 
 def test_run_asyncio_uses_uvloop_when_installed():

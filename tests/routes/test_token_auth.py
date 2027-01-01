@@ -21,11 +21,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.security import LEGACY_TOKEN_ACCESS_KEY
+from tokenflash.security import LEGACY_TOKEN_ACCESS_KEY
 from starlette.datastructures import Headers
 
-from gpustack import envs
-from gpustack.api.auth import (
+from tokenflash import envs
+from tokenflash.api.auth import (
     GATEWAY_API_KEY_ID_HEADER,
     GATEWAY_ASSERTED_ACCESS_KEY_HEADER,
     GATEWAY_ASSERTED_KEY_REF_HEADER,
@@ -33,13 +33,13 @@ from gpustack.api.auth import (
     GATEWAY_DOWNSTREAM_CONN_HEADER,
     GATEWAY_REQUEST_PRIORITY_HEADER,
 )
-from gpustack.api.exceptions import ForbiddenException, UnauthorizedException
-from gpustack.extension import Plugin, PluginContext
-from gpustack.routes.token import _caller_priority, server_auth
-from gpustack.schemas.api_keys import PermissionScope
-from gpustack.schemas.model_routes import AccessPolicyEnum
-from gpustack.schemas.principals import PrincipalType
-from gpustack.security import AUTH_CACHE_HEADER, JWTManager
+from tokenflash.api.exceptions import ForbiddenException, UnauthorizedException
+from tokenflash.extension import Plugin, PluginContext
+from tokenflash.routes.token import _caller_priority, server_auth
+from tokenflash.schemas.api_keys import PermissionScope
+from tokenflash.schemas.model_routes import AccessPolicyEnum
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.security import AUTH_CACHE_HEADER, JWTManager
 
 GATEWAY_TOKEN = "derived-gateway-token"
 ACCESS_KEY = "3192253c1f4a9b7e"
@@ -60,7 +60,7 @@ def stub_classes(monkeypatch):
     async def values(session, class_ids):
         return {c: _classes[c] for c in class_ids if c in _classes}
 
-    monkeypatch.setattr("gpustack.routes.token.request_priority_class_values", values)
+    monkeypatch.setattr("tokenflash.routes.token.request_priority_class_values", values)
     yield
 
 
@@ -85,9 +85,11 @@ def stub_rows(monkeypatch):
     async def key_one_by_fields(session, fields, *args, **kwargs):
         return _live["keys"].get(fields.get("access_key"))
 
-    monkeypatch.setattr("gpustack.routes.token.User.one_by_id", user_one_by_id)
-    monkeypatch.setattr("gpustack.routes.token.ApiKey.one_by_id", key_one_by_id)
-    monkeypatch.setattr("gpustack.routes.token.ApiKey.one_by_fields", key_one_by_fields)
+    monkeypatch.setattr("tokenflash.routes.token.User.one_by_id", user_one_by_id)
+    monkeypatch.setattr("tokenflash.routes.token.ApiKey.one_by_id", key_one_by_id)
+    monkeypatch.setattr(
+        "tokenflash.routes.token.ApiKey.one_by_fields", key_one_by_fields
+    )
     for table in _live.values():
         table.clear()
     yield
@@ -159,8 +161,8 @@ def route_policy(monkeypatch):
         async def model_allowed_for_user(self, model_name, user_id, api_key):
             return True
 
-    monkeypatch.setattr("gpustack.routes.token.ModelRouteService", _ModelRouteService)
-    monkeypatch.setattr("gpustack.routes.token.UserService", _UserService)
+    monkeypatch.setattr("tokenflash.routes.token.ModelRouteService", _ModelRouteService)
+    monkeypatch.setattr("tokenflash.routes.token.UserService", _UserService)
     return state
 
 
@@ -182,16 +184,16 @@ def _install_asserted_lookups(monkeypatch, api_key, user):
     async def _one_by_id(session, key_id):
         return api_key
 
-    monkeypatch.setattr("gpustack.api.auth.APIKeyService", _APIKeyService)
-    monkeypatch.setattr("gpustack.api.auth.UserService", _AuthUserService)
-    monkeypatch.setattr("gpustack.api.auth.ApiKey.one_by_id", _one_by_id)
+    monkeypatch.setattr("tokenflash.api.auth.APIKeyService", _APIKeyService)
+    monkeypatch.setattr("tokenflash.api.auth.UserService", _AuthUserService)
+    monkeypatch.setattr("tokenflash.api.auth.ApiKey.one_by_id", _one_by_id)
 
 
 def _forbid_credential_auth(monkeypatch):
     async def _fail(*args, **kwargs):
         raise AssertionError("form B must not re-authenticate the credential")
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _fail)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _fail)
 
 
 @pytest.mark.asyncio
@@ -214,7 +216,7 @@ async def test_form_b_skips_authentication_and_keeps_the_consumer(
     )
 
     assert response.status_code == 200
-    assert response.headers["X-Mse-Consumer"] == f"{ACCESS_KEY}.gpustack-7"
+    assert response.headers["X-Mse-Consumer"] == f"{ACCESS_KEY}.tokenflash-7"
     # The gateway already holds the identity it asserted; handing it a ref back
     # would be noise, and the header must never travel further than the plugin.
     assert GATEWAY_ASSERTED_KEY_REF_HEADER not in response.headers
@@ -243,8 +245,10 @@ async def test_a_key_caller_is_answered_with_its_key_id(
             request.state.user = user
             return user
 
-        monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
-        headers["authorization"] = f"Bearer gpustack_{ACCESS_KEY}_secret"
+        monkeypatch.setattr(
+            "tokenflash.routes.token.authenticate_request", _authenticate
+        )
+        headers["authorization"] = f"Bearer tokenflash_{ACCESS_KEY}_secret"
 
     response = await server_auth(_request(headers), session=object())
 
@@ -269,13 +273,13 @@ async def test_form_a_returns_a_key_ref_and_the_same_consumer(
         request.state.user = user
         return user
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     response = await server_auth(
         _request(
             {
                 GATEWAY_AUTH_TOKEN_HEADER: GATEWAY_TOKEN,
-                "authorization": f"Bearer gpustack_{ACCESS_KEY}_secret",
+                "authorization": f"Bearer tokenflash_{ACCESS_KEY}_secret",
                 "x-higress-llm-model": MODEL,
             }
         ),
@@ -284,7 +288,7 @@ async def test_form_a_returns_a_key_ref_and_the_same_consumer(
 
     assert response.status_code == 200
     # Byte-identical to form B above.
-    assert response.headers["X-Mse-Consumer"] == f"{ACCESS_KEY}.gpustack-7"
+    assert response.headers["X-Mse-Consumer"] == f"{ACCESS_KEY}.tokenflash-7"
     assert response.headers[GATEWAY_ASSERTED_KEY_REF_HEADER] == "58"
 
 
@@ -306,7 +310,7 @@ async def test_assertion_without_a_gateway_token_is_inert(monkeypatch, route_pol
         attempted.append(True)
         raise UnauthorizedException(message="Invalid authentication credentials")
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     with pytest.raises(UnauthorizedException):
         await server_auth(
@@ -332,7 +336,7 @@ async def test_anonymous_request_on_a_public_route_stays_anonymous(
     async def _authenticate(request, **kwargs):
         raise UnauthorizedException(message="Invalid authentication credentials")
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     response = await server_auth(
         _request(
@@ -393,13 +397,13 @@ async def test_the_priority_is_answered_resolved_under_the_users_policy(
         request.state.user = user
         return user
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     response = await server_auth(
         _request(
             {
                 GATEWAY_AUTH_TOKEN_HEADER: GATEWAY_TOKEN,
-                "authorization": f"Bearer gpustack_{ACCESS_KEY}_secret",
+                "authorization": f"Bearer tokenflash_{ACCESS_KEY}_secret",
                 "x-higress-llm-model": MODEL,
             }
         ),
@@ -474,9 +478,9 @@ async def test_a_401_policy_rejection_is_not_downgraded_to_anonymous(
     async def fake_async_session():
         yield object()
 
-    monkeypatch.setattr("gpustack.api.auth.async_session", fake_async_session)
+    monkeypatch.setattr("tokenflash.api.auth.async_session", fake_async_session)
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(_principal(), _api_key())),
     )
 
@@ -484,7 +488,7 @@ async def test_a_401_policy_rejection_is_not_downgraded_to_anonymous(
         _request(
             {
                 GATEWAY_AUTH_TOKEN_HEADER: GATEWAY_TOKEN,
-                "authorization": f"Bearer gpustack_{ACCESS_KEY}_secret",
+                "authorization": f"Bearer tokenflash_{ACCESS_KEY}_secret",
                 "x-higress-llm-model": MODEL,
             }
         ),
@@ -519,13 +523,13 @@ async def test_key_ref_is_withheld_from_a_key_the_gateway_cannot_index(
         request.state.user = user
         return user
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     response = await server_auth(
         _request(
             {
                 GATEWAY_AUTH_TOKEN_HEADER: GATEWAY_TOKEN,
-                "authorization": f"Bearer gpustack_{ACCESS_KEY}_secret",
+                "authorization": f"Bearer tokenflash_{ACCESS_KEY}_secret",
                 "x-higress-llm-model": MODEL,
             }
         ),
@@ -552,13 +556,13 @@ async def test_the_response_carries_no_upstream_credential(monkeypatch, route_po
         request.state.user = user
         return user
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     response = await server_auth(
         _request(
             {
                 GATEWAY_AUTH_TOKEN_HEADER: GATEWAY_TOKEN,
-                "authorization": f"Bearer gpustack_{ACCESS_KEY}_secret",
+                "authorization": f"Bearer tokenflash_{ACCESS_KEY}_secret",
                 "x-higress-llm-model": MODEL,
             }
         ),
@@ -582,12 +586,12 @@ async def test_the_marker_carries_no_upstream_credential(monkeypatch, route_poli
         request.state.user = user
         return user
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     request = _request(
         {
             GATEWAY_AUTH_TOKEN_HEADER: GATEWAY_TOKEN,
-            "authorization": f"Bearer gpustack_{ACCESS_KEY}_secret",
+            "authorization": f"Bearer tokenflash_{ACCESS_KEY}_secret",
             "x-higress-llm-model": MODEL,
             GATEWAY_DOWNSTREAM_CONN_HEADER: "10.42.0.1:64586",
         }
@@ -630,7 +634,7 @@ def _mint_marker(monkeypatch, route_policy, conn=CONN, priority=None, with_key=T
         request.state.user = user
         return user
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     async def run():
         headers = {
@@ -639,7 +643,7 @@ def _mint_marker(monkeypatch, route_policy, conn=CONN, priority=None, with_key=T
             GATEWAY_DOWNSTREAM_CONN_HEADER: conn,
         }
         if with_key:
-            headers["authorization"] = f"Bearer gpustack_{ACCESS_KEY}_secret"
+            headers["authorization"] = f"Bearer tokenflash_{ACCESS_KEY}_secret"
         else:
             headers["cookie"] = "session=cookie-token"
         response = await server_auth(_request(headers), session=object())
@@ -662,7 +666,7 @@ async def test_a_marker_short_circuits_on_the_connection_it_was_minted_on(
     async def _reject(request, **kwargs):
         raise AssertionError("short-circuit must return before authentication")
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _reject)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _reject)
 
     response = await server_auth(
         _request(
@@ -691,7 +695,7 @@ async def test_a_cache_hit_reads_the_callers_current_class(monkeypatch, route_po
     async def _reject(request, **kwargs):
         raise AssertionError("short-circuit must return before authentication")
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _reject)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _reject)
 
     async def hit():
         return await server_auth(
@@ -789,7 +793,7 @@ async def test_a_pre_binding_marker_is_matched_by_access_key(monkeypatch, route_
     _live["keys"][original.access_key] = original
     marker = JWTManager(secret_key="jwt-secret").create_token(
         {
-            "consumer": f"{ACCESS_KEY}.gpustack-7",
+            "consumer": f"{ACCESS_KEY}.tokenflash-7",
             "model": MODEL,
             "conn": CONN,
             "priority": 30,
@@ -842,7 +846,7 @@ async def test_a_marker_hit_names_the_same_key_as_the_mint_did(
     del _live["keys_by_id"][58]
     response = await server_auth(hit, session=object())
     assert response.status_code == 200
-    assert response.headers["X-Mse-Consumer"] == f"{ACCESS_KEY}.gpustack-7"
+    assert response.headers["X-Mse-Consumer"] == f"{ACCESS_KEY}.tokenflash-7"
     assert GATEWAY_REQUEST_PRIORITY_HEADER not in response.headers
     assert GATEWAY_API_KEY_ID_HEADER not in response.headers
 
@@ -860,7 +864,7 @@ async def test_a_pre_binding_marker_names_the_key_by_its_access_key(
     _live["users"][user.id] = user
     _live["keys"][ACCESS_KEY] = original
     marker = JWTManager(secret_key="jwt-secret").create_token(
-        {"consumer": f"{ACCESS_KEY}.gpustack-7", "model": MODEL, "conn": CONN},
+        {"consumer": f"{ACCESS_KEY}.tokenflash-7", "model": MODEL, "conn": CONN},
         expires_delta=timedelta(minutes=5),
     )
 
@@ -897,7 +901,7 @@ async def test_a_cookie_caller_is_never_answered_with_a_key_id(
     )
 
     assert response.status_code == 200
-    assert response.headers["X-Mse-Consumer"] == "gpustack-7"
+    assert response.headers["X-Mse-Consumer"] == "tokenflash-7"
     assert GATEWAY_API_KEY_ID_HEADER not in response.headers
 
 
@@ -942,7 +946,7 @@ async def test_a_cache_hit_of_a_keyless_caller_runs_at_the_users_class(
     marker, consumer = await _mint_marker(
         monkeypatch, route_policy, priority=40, with_key=False
     )()
-    assert consumer == "gpustack-7"
+    assert consumer == "tokenflash-7"
 
     response = await server_auth(
         _request(
@@ -1012,13 +1016,13 @@ async def test_a_marker_is_refused_off_its_connection(
     async def _reject(request, **kwargs):
         raise UnauthorizedException(message="no credential")
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _reject)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _reject)
 
     headers = {AUTH_CACHE_HEADER: marker, "x-higress-llm-model": MODEL}
     if replay_conn is not None:
         headers[GATEWAY_DOWNSTREAM_CONN_HEADER] = replay_conn
 
-    with caplog.at_level(logging.INFO, logger="gpustack.routes.token"):
+    with caplog.at_level(logging.INFO, logger="tokenflash.routes.token"):
         with pytest.raises(UnauthorizedException):
             await server_auth(_request(headers), session=object())
 
@@ -1040,9 +1044,9 @@ async def test_a_marker_minted_without_a_connection_never_short_circuits(
     async def _reject(request, **kwargs):
         raise UnauthorizedException(message="no credential")
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _reject)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _reject)
 
-    with caplog.at_level(logging.DEBUG, logger="gpustack.routes.token"):
+    with caplog.at_level(logging.DEBUG, logger="tokenflash.routes.token"):
         with pytest.raises(UnauthorizedException):
             await server_auth(
                 _request(
@@ -1077,7 +1081,7 @@ async def test_deployment_token_consumer_uses_only_the_user_identity(
         request.state.user = user
         return user
 
-    monkeypatch.setattr("gpustack.routes.token.authenticate_request", _authenticate)
+    monkeypatch.setattr("tokenflash.routes.token.authenticate_request", _authenticate)
 
     response = await server_auth(
         _request(
@@ -1090,7 +1094,7 @@ async def test_deployment_token_consumer_uses_only_the_user_identity(
         session=object(),
     )
 
-    assert response.headers["X-Mse-Consumer"] == "gpustack-7"
+    assert response.headers["X-Mse-Consumer"] == "tokenflash-7"
     # A deployment token is a key row, but its id names nothing a usage
     # report can attribute; it answers without the header, as without a ref.
     assert GATEWAY_API_KEY_ID_HEADER not in response.headers
@@ -1098,17 +1102,17 @@ async def test_deployment_token_consumer_uses_only_the_user_identity(
 
 def test_consumer_golden_value():
     """Shared with the plugin's TestFailOpenStillDerivesTheConsumer, in
-    extensions/gpustack-ext-auth/failure_test.go.
+    extensions/tokenflash-ext-auth/failure_test.go.
 
     The plugin rebuilds this string itself on public routes -- where the server
     never sees the request -- so the two are the same value produced twice, with
     no failure signal if they drift. A change here is a change there.
     """
-    from gpustack.routes.token import _build_consumer
+    from tokenflash.routes.token import _build_consumer
 
     assert (
         _build_consumer("3192253c1f4a9b7e", _principal())
-        == "3192253c1f4a9b7e.gpustack-7"
+        == "3192253c1f4a9b7e.tokenflash-7"
     )
 
 
@@ -1128,8 +1132,8 @@ async def test_a_request_without_a_key_runs_at_the_users_class():
 @pytest.mark.parametrize(
     "credential_header",
     [
-        ("authorization", f"Bearer gpustack_{ACCESS_KEY}_secret"),
-        ("x-api-key", f"gpustack_{ACCESS_KEY}_secret"),
+        ("authorization", f"Bearer tokenflash_{ACCESS_KEY}_secret"),
+        ("x-api-key", f"tokenflash_{ACCESS_KEY}_secret"),
     ],
     ids=["bearer-with-cookie", "x-api-key-with-cookie"],
 )
@@ -1143,9 +1147,9 @@ async def test_form_a_api_key_overrides_session_cookie_in_consumer(
     cookie_spy = AsyncMock(
         side_effect=AssertionError("cookie auth must not override an explicit API key")
     )
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_jwt_token", cookie_spy)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_jwt_token", cookie_spy)
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(key_user, api_key)),
     )
 
@@ -1157,12 +1161,12 @@ async def test_form_a_api_key_overrides_session_cookie_in_consumer(
             "x-higress-llm-model": MODEL,
         }
     )
-    req.cookies = {"gpustack_session": "valid-admin-session-jwt"}
+    req.cookies = {"tokenflash_session": "valid-admin-session-jwt"}
 
     response = await server_auth(req, session=object())
 
     assert response.status_code == 200
-    assert response.headers["X-Mse-Consumer"] == f"{ACCESS_KEY}.gpustack-7"
+    assert response.headers["X-Mse-Consumer"] == f"{ACCESS_KEY}.tokenflash-7"
     cookie_spy.assert_not_awaited()
 
 
@@ -1175,20 +1179,20 @@ async def test_form_a_invalid_bearer_with_session_cookie_is_rejected(
     cookie_spy = AsyncMock(
         side_effect=AssertionError("cookie auth must not mask an invalid Bearer key")
     )
-    monkeypatch.setattr("gpustack.api.auth.get_user_from_jwt_token", cookie_spy)
+    monkeypatch.setattr("tokenflash.api.auth.get_user_from_jwt_token", cookie_spy)
     monkeypatch.setattr(
-        "gpustack.api.auth.get_user_from_api_token",
+        "tokenflash.api.auth.get_user_from_api_token",
         AsyncMock(return_value=(None, None)),
     )
 
     req = _request(
         {
             GATEWAY_AUTH_TOKEN_HEADER: GATEWAY_TOKEN,
-            "authorization": "Bearer gpustack_bad_secret",
+            "authorization": "Bearer tokenflash_bad_secret",
             "x-higress-llm-model": MODEL,
         }
     )
-    req.cookies = {"gpustack_session": "valid-admin-session-jwt"}
+    req.cookies = {"tokenflash_session": "valid-admin-session-jwt"}
 
     with pytest.raises(UnauthorizedException):
         await server_auth(req, session=object())

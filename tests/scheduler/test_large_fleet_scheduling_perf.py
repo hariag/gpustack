@@ -13,20 +13,20 @@ from sqlalchemy.orm import sessionmaker
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.policies.base import ModelInstanceScheduleCandidate
-from gpustack.policies.candidate_selectors.gguf_resource_fit_selector import (
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.policies.candidate_selectors.gguf_resource_fit_selector import (
     GGUFResourceFitSelector,
 )
-from gpustack.policies.worker_filters.backend_framework_filter import (
+from tokenflash.policies.worker_filters.backend_framework_filter import (
     BackendFrameworkFilter,
 )
-from gpustack.policies.worker_filters.gpu_schedulability_filter import (
+from tokenflash.policies.worker_filters.gpu_schedulability_filter import (
     GPUSchedulabilityFilter,
 )
-from gpustack.routes import models as models_route
-from gpustack.scheduler import scheduler
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.models import (
+from tokenflash.routes import models as models_route
+from tokenflash.scheduler import scheduler
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     GPUSelector,
     Model,
@@ -35,7 +35,7 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceStatus,
@@ -45,13 +45,13 @@ from gpustack.schemas.workers import (
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server import cache as server_cache
-from gpustack.server import cluster_load, worker_request
-from gpustack.server.worker_derived_cache import bump_worker_cache_version
-from gpustack.server.services import WorkerService
-from gpustack.server.pd import router_membership
-from gpustack.server.worker_selector import WorkerPathCheckError, WorkerSelector
-from gpustack.validation.pd import placement as pd_placement
+from tokenflash.server import cache as server_cache
+from tokenflash.server import cluster_load, worker_request
+from tokenflash.server.worker_derived_cache import bump_worker_cache_version
+from tokenflash.server.services import WorkerService
+from tokenflash.server.pd import router_membership
+from tokenflash.server.worker_selector import WorkerPathCheckError, WorkerSelector
+from tokenflash.validation.pd import placement as pd_placement
 
 
 @pytest.fixture(autouse=True)
@@ -414,15 +414,15 @@ async def test_backend_framework_filter_memoizes_and_gpu_filter_fast_path():
     fake_session.__aexit__ = AsyncMock(return_value=None)
     with (
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.async_session",
+            "tokenflash.policies.worker_filters.backend_framework_filter.async_session",
             return_value=fake_session,
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.InferenceBackend.all",
+            "tokenflash.policies.worker_filters.backend_framework_filter.InferenceBackend.all",
             new=AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.RunnerOverrideEntry.all",
+            "tokenflash.policies.worker_filters.backend_framework_filter.RunnerOverrideEntry.all",
             new=AsyncMock(return_value=[]),
         ),
         patch.object(
@@ -546,7 +546,7 @@ async def test_worker_selector_sliding_window_bounds_concurrency_and_prioritizes
 
     # Overall deadline bounds total wait when workers hang.
     monkeypatch.setattr(
-        "gpustack.server.worker_selector._PATH_PROBE_DEADLINE_SECONDS", 0.05
+        "tokenflash.server.worker_selector._PATH_PROBE_DEADLINE_SECONDS", 0.05
     )
 
     class _HungFS:
@@ -656,7 +656,7 @@ async def test_unscoped_sample_falls_back_on_suboptimal_tier_candidates():
             new=AsyncMock(return_value=set()),
         ),
         patch(
-            "gpustack.scheduler.port_budget.filter_candidates",
+            "tokenflash.scheduler.port_budget.filter_candidates",
             new=AsyncMock(
                 side_effect=lambda _s, _m, _r, cands, *_a, **_kw: (cands, [])
             ),
@@ -855,7 +855,7 @@ async def test_find_and_validate_candidate_full_fleet_retry_disables_inner_sampl
             new=AsyncMock(return_value=set()),
         ),
         patch(
-            "gpustack.scheduler.port_budget.filter_candidates",
+            "tokenflash.scheduler.port_budget.filter_candidates",
             new=AsyncMock(
                 side_effect=lambda _s, _m, _r, cands, *_a, **_kw: (cands, [])
             ),
@@ -1049,7 +1049,7 @@ async def test_unscoped_sample_accepts_fixed_multi_gpu_and_cpu_only_best_tiers()
             new=AsyncMock(return_value=set()),
         ),
         patch(
-            "gpustack.scheduler.port_budget.filter_candidates",
+            "tokenflash.scheduler.port_budget.filter_candidates",
             new=AsyncMock(
                 side_effect=lambda _s, _m, _r, cands, *_a, **_kw: (cands, [])
             ),
@@ -1123,7 +1123,7 @@ async def test_unscoped_sample_accepts_fixed_multi_gpu_and_cpu_only_best_tiers()
             new=AsyncMock(return_value=set()),
         ),
         patch(
-            "gpustack.scheduler.port_budget.filter_candidates",
+            "tokenflash.scheduler.port_budget.filter_candidates",
             new=AsyncMock(
                 side_effect=lambda _s, _m, _r, cands, *_a, **_kw: (cands, [])
             ),
@@ -1161,9 +1161,9 @@ async def test_hydrate_workers_by_ids_skips_cache_write_under_open_snapshot():
         patch.object(server_cache, "is_distributed_cache_enabled", return_value=False),
         patch.object(server_cache, "set_cache_by_key_sync") as write_cache,
         patch.object(cluster_load, "record_worker_status_snapshot") as write_snapshot,
-        patch("gpustack.server.services.get_worker_commit_gen", return_value=0),
+        patch("tokenflash.server.services.get_worker_commit_gen", return_value=0),
         patch(
-            "gpustack.server.worker_status_buffer._detach_worker_for_cache"
+            "tokenflash.server.worker_status_buffer._detach_worker_for_cache"
         ) as detach,
     ):
         hydrated = await scheduler._hydrate_workers_by_ids(session, [1])
@@ -1229,7 +1229,7 @@ async def test_worker_hydration_cache_respects_transaction_eligibility(
         patch.object(server_cache, "is_distributed_cache_enabled", return_value=False),
         patch.object(server_cache, "set_cache_by_key_sync") as write_cache,
         patch.object(cluster_load, "record_worker_status_snapshot") as write_snapshot,
-        patch("gpustack.server.services.get_worker_commit_gen", return_value=0),
+        patch("tokenflash.server.services.get_worker_commit_gen", return_value=0),
     ):
         result = await scheduler._hydrate_workers_by_ids(
             session, [1], light_by_id={1: snapshot}
@@ -1431,7 +1431,7 @@ async def test_local_path_metadata_is_evaluated_on_full_fleet():
             new=AsyncMock(return_value=set()),
         ) as locality,
         patch(
-            "gpustack.scheduler.port_budget.filter_candidates",
+            "tokenflash.scheduler.port_budget.filter_candidates",
             new=AsyncMock(
                 side_effect=lambda _s, _m, _r, cands, *_a, **_kw: (cands, [])
             ),
@@ -1578,7 +1578,7 @@ async def test_ready_worker_fallback_when_overflow_has_better_strategy_rank():
             new=AsyncMock(return_value={151}),
         ),
         patch(
-            "gpustack.scheduler.port_budget.filter_candidates",
+            "tokenflash.scheduler.port_budget.filter_candidates",
             new=AsyncMock(
                 side_effect=lambda _s, _m, _r, cands, *_a, **_kw: (cands, [])
             ),
@@ -1735,7 +1735,7 @@ async def test_ready_worker_fallback_when_overflow_has_better_strategy_rank():
             new=AsyncMock(return_value={300}),
         ),
         patch(
-            "gpustack.scheduler.port_budget.filter_candidates",
+            "tokenflash.scheduler.port_budget.filter_candidates",
             new=AsyncMock(
                 side_effect=lambda _s, _m, _r, cands, *_a, **_kw: (cands, [])
             ),

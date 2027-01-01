@@ -1,0 +1,428 @@
+{{- if .Values.worker.enabled }}
+{{- $vendors := include "tokenflash.sortedVendors" . | fromJsonArray }}
+{{- $base := include "tokenflash.workerBaseNodeSelectorJson" . | fromJson }}
+{{- $pciIds := include "tokenflash.pciVendorIds" . | fromJson }}
+{{- $manufacturers := (index .Subcharts "tokenflash-operator").Values.global.manufacturers | default dict }}
+{{- $dsBasename := printf "%s-worker" .Release.Name }}
+
+{{- /*
+Build the list of DaemonSets to render. Each entry carries:
+  name          - logical name used in app labels and runtime tag
+  dsName        - actual DaemonSet metadata.name
+  runtime       - vendor runtime tag for per-vendor blocks (empty for CPU)
+  nodeSelector  - effective nodeSelector (base merged with vendor label)
+*/}}
+{{- $workers := list }}
+
+{{- /*
+CPU DaemonSet — rendered first, and the only one that takes the unsuffixed
+legacy name. Switched off for a cluster whose CPU nodes carry the control plane
+(or anything else that must not gain a worker); the vendor DaemonSets below keep
+their `-<vendor>` suffix either way, so turning it off never promotes one of
+them onto this name — a rename that would make a vendor DaemonSet adopt the CPU
+one's pods and reschedule a whole runtime for a nodeSelector change.
+*/}}
+{{- $intel := $.Values.worker.intel | default dict }}
+{{- $intelSel := dict }}
+{{- if has "intel" $vendors }}
+  {{- if $intel.nodeSelector }}
+    {{- $intelSel = $intel.nodeSelector }}
+  {{- else }}
+    {{- $intelSel = dict "feature.node.kubernetes.io/pci-03_8086.present" "true" "feature.tokenflash.ai/acceleratable" "true" }}
+  {{- end }}
+{{- end }}
+
+{{- if include "tokenflash.workerCPUEnabled" . }}
+{{- $cpuLabel := dict "feature.tokenflash.ai/acceleratable" "false" }}
+{{- $cpuSel := mergeOverwrite (deepCopy $base) $cpuLabel }}
+{{- $workers = append $workers (dict "name" "cpu" "dsName" $dsBasename "runtime" "" "nodeSelector" $cpuSel) }}
+{{- end }}
+
+{{- /* GPU vendor DaemonSets — all get suffixed names. */}}
+{{- range $vendor := $vendors }}
+  {{- $pciId := index $pciIds $vendor }}
+  {{- $vendorSel := dict }}
+  {{- if eq $vendor "intel" }}
+    {{- /*
+      Intel's PCI vendor ID (8086) is shared with NICs and integrated GPUs,
+      so the vendor-only pci-<vendor>.present label cannot identify Intel GPU nodes.
+      Default to the class-scoped label published by intel-nfd-rule.yaml unless
+      overridden.
+    */}}
+    {{- $vendorSel = $intelSel }}
+  {{- else if $pciId }}
+    {{- $pciLabel := printf "feature.node.kubernetes.io/pci-%s.present" $pciId }}
+    {{- $vendorSel = dict $pciLabel "true" }}
+  {{- end }}
+  {{- $merged := mergeOverwrite (deepCopy $base) $vendorSel }}
+  {{- $workers = append $workers (dict "name" $vendor "dsName" (printf "%s-%s" $dsBasename $vendor) "runtime" $vendor "nodeSelector" $merged) }}
+{{- end }}
+
+{{- /*
+Shared with worker-service.yaml, which selects on the labels this flag renders:
+computing it here from `len $workers` instead would disagree with that Service
+the moment the CPU DaemonSet is off and a single vendor is on.
+*/}}
+{{- $multiVendor := include "tokenflash.multiVendorMode" . }}
+
+{{- range $idx, $w := $workers }}
+{{- if $idx }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  labels:
+    app: {{ $w.dsName }}
+{{ include "chart_labels" $ | indent 4 }}
+    {{- if $multiVendor }}
+    app.kubernetes.io/component: worker
+    tokenflash.io/runtime: {{ $w.name }}
+    {{- end }}
+  name: {{ $w.dsName }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: {{ $w.dsName }}
+  template:
+    metadata:
+      labels:
+        app: {{ $w.dsName }}
+        {{- if or $.Values.logging.endpoint $.Values.logging.managedExport }}
+        tokenflash.ai/log-release: {{ $.Release.Name | quote }}
+        tokenflash.ai/log-source: application
+        {{- end }}
+        {{- if $multiVendor }}
+        app.kubernetes.io/component: worker
+        tokenflash.io/runtime: {{ $w.name }}
+        {{- end }}
+    spec:
+      # Disable Kubernetes service-link env injection. Kubernetes injects a
+      # <SVCNAME>_PORT=tcp://... env var (name uppercased, '-' -> '_') for every
+      # Service in the namespace; a TOKENFLASH_-prefixed name would collide with
+      # TokenFlash's TOKENFLASH_-prefixed config defaults and crash-loop prerun
+      # (e.g. a worker Service named tokenflash-worker -> TOKENFLASH_WORKER_PORT).
+      # TokenFlash sets every env it needs explicitly and resolves peers via DNS,
+      # so it never relies on these link vars. KUBERNETES_SERVICE_HOST and
+      # KUBERNETES_SERVICE_PORT are exempt from this flag and keep working.
+      enableServiceLinks: false
+      {{- with (include "image_pull_secrets" $ | trim) }}
+      {{- nindent 6 . }}
+      {{- end }}
+      containers:
+        - env:
+            - name: TOKENFLASH_SERVER_URL
+              value: {{ include "tokenflash.workerServerURL" $ | quote }}
+            {{- if and (include "tokenflash.builtinTempoEnabled" $) (not $.Values.worker.serverURL) }}
+            - name: TOKENFLASH_WORKER_TRACE_INGEST_PORT
+              value: {{ include "tokenflash.traceIngestPort" $ | quote }}
+            {{- end }}
+            - name: TOKENFLASH_WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: TOKENFLASH_RUNTIME_DEPLOY
+              value: "Kubernetes"
+            - name: TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT
+              value: "true"
+            - name: TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: TOKENFLASH_RUNTIME_KUBERNETES_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: TOKENFLASH_RUNTIME_KUBERNETES_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: TOKENFLASH_WORKER_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            {{- if eq $w.runtime "intel" }}
+            {{- /*
+              Intel has no container toolkit that enforces a device list. Leaving
+              worker.intel.injectionPolicy empty lets the runtime default to Auto:
+              KDP when the operator manages Intel cards (>= 0.13.0), falling back
+              to Env (privileged Pods + ZE_AFFINITY_MASK) otherwise.
+            */}}
+            - name: TOKENFLASH_RUNTIME_DETECT
+              value: INTEL
+            {{- with $intel.injectionPolicy }}
+            - name: TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if eq $w.runtime "hygon" }}
+            - name: ROCM_PATH
+              value: /opt/dtk
+            - name: ROCM_SMI_LIB_PATH
+              value: /opt/hyhal/lib
+            {{- end }}
+            {{- if eq $w.runtime "nvidia" }}
+            {{- /*
+              The NVIDIA container runtime hides the driver's MIG capability subtree from any
+              container that does not declare it manages MIG, and the management library
+              authorizes every partition-scoped call by opening a file under that subtree.
+              Without this declaration a MIG instance carved outside this Pod is not visible to
+              it at all, and a partition-scoped call fails with NO_PERMISSION. The worker only
+              reads MIG devices — the operator's device manager creates and destroys them — so
+              MONITOR is the half it needs; CONFIG is declared anyway to stay byte-aligned with
+              the operator's own chart, which keys both on the manufacturer for the same reason.
+              Both are read by the runtime hook, which needs the NVIDIA_VISIBLE_DEVICES the CDI
+              spec injects and the runtimeClassName set below.
+              https://github.com/NVIDIA/nvidia-container-toolkit/blob/main/cmd/nvidia-container-runtime/README.md#mig-devices
+            */}}
+            - name: NVIDIA_MIG_CONFIG_DEVICES
+              value: "all"
+            - name: NVIDIA_MIG_MONITOR_DEVICES
+              value: "all"
+            {{- end }}
+            {{- if eq $w.runtime "ascend" }}
+            {{- /*
+              The Ascend container runtime injects the driver and the UB
+              user-space libraries (liburma, on the 950 generation) only into
+              a pod that names its devices; without this variable it injects
+              nothing at all. It accepts integers and a-b ranges only, so
+              "all" aborts container creation. One id activates detection of
+              every NPU because DCMI enumerates through the manager device.
+            */}}
+            - name: ASCEND_VISIBLE_DEVICES
+              value: "0"
+            {{- /*
+              Mirrored deployment fills every env name this pod carries into
+              the model pods it deploys, and a device-selection variable
+              would pin a class-carrying model pod to device 0 instead of the
+              scheduler's allocation. The pod env replaces the image's
+              ignore list, so it restates the MIG declarations the image
+              filters: envFrom can carry them onto any vendor's worker, and
+              a replaced list would let them mirror again.
+            */}}
+            - name: TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS
+              value: "ASCEND_VISIBLE_DEVICES;NVIDIA_MIG_CONFIG_DEVICES;NVIDIA_MIG_MONITOR_DEVICES"
+            {{- end }}
+            {{- with (include "tokenflash.observabilityEnv" (merge (dict "isWorker" true) $) | trim) }}
+            {{- . | nindent 12 }}
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ include "tokenflash.registrationTokenSecretName" $ }}
+                optional: false
+            - configMapRef:
+                name: worker-config
+                optional: true
+          image: {{ include "tokenflash.image" $ }}:{{ include "tokenflash.imageTag" $ }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          name: {{ $.Release.Name }}-worker
+          resources: {}
+          securityContext:
+            allowPrivilegeEscalation: true
+            capabilities: {}
+            privileged: true
+            readOnlyRootFilesystem: false
+            runAsNonRoot: false
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+            - name: tokenflash-data-dir
+              mountPath: /var/lib/tokenflash
+            - name: cdi
+              mountPath: /var/run/cdi
+            - name: kubelet-device-plugins
+              mountPath: /var/lib/kubelet/device-plugins
+            {{- if eq $w.runtime "amd" }}
+            - name: tokenflash-amd-driver
+              mountPath: /opt/rocm
+              readOnly: true
+            - name: tokenflash-amd-driver-lib
+              mountPath: /opt/rocm/lib
+              readOnly: true
+            {{- end }}
+            {{- if eq $w.runtime "ascend" }}
+            - name: tokenflash-ascend-driver
+              mountPath: /usr/local/Ascend/driver
+              readOnly: true
+            - name: tokenflash-ascend-toolkit
+              mountPath: /usr/local/Ascend/ascend-toolkit
+              readOnly: true
+            {{- end }}
+            {{- if eq $w.runtime "hygon" }}
+            - name: tokenflash-hygon-driver
+              mountPath: /opt/hyhal
+              readOnly: true
+            - name: tokenflash-hygon-toolkit
+              mountPath: /opt/dtk
+              readOnly: true
+            - name: tokenflash-hygon-mig-config
+              mountPath: /etc/dmi_mig_config
+              readOnly: true
+            {{- end }}
+            {{- if eq $w.runtime "metax" }}
+            - name: tokenflash-metax-driver
+              mountPath: /opt/mxdriver
+              readOnly: true
+            - name: tokenflash-metax-toolkit
+              mountPath: /opt/maca
+              readOnly: true
+            {{- end }}
+            {{- if eq $w.runtime "iluvatar" }}
+            - name: tokenflash-iluvatar-toolkit
+              mountPath: /usr/local/corex
+              readOnly: true
+            {{- end }}
+            {{- if eq $w.runtime "cambricon" }}
+            - name: tokenflash-cambricon-bin
+              mountPath: /usr/bin/cnmon
+            - name: tokenflash-cambricon-toolkit
+              mountPath: /usr/local/neuware
+              readOnly: true
+            {{- end }}
+            {{- if eq $w.runtime "thead" }}
+            - name: tokenflash-thead-toolkit
+              mountPath: /usr/local/PPU_SDK
+              readOnly: true
+            {{- end }}
+            {{- with $.Values.worker.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: api
+              containerPort: {{ $.Values.worker.port }}
+              protocol: TCP
+            - name: metrics
+              containerPort: {{ $.Values.worker.metricsPort }}
+              protocol: TCP
+          {{- with $.Values.worker.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $.Values.worker.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $.Values.worker.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: tokenflash-data-dir
+          hostPath:
+            path: {{ $.Values.worker.dataDir }}
+            type: DirectoryOrCreate
+        - name: cdi
+          hostPath:
+            path: /var/run/cdi
+            type: DirectoryOrCreate
+        - name: kubelet-device-plugins
+          hostPath:
+            path: /var/lib/kubelet/device-plugins
+            type: DirectoryOrCreate
+        {{- if eq $w.runtime "amd" }}
+        - name: tokenflash-amd-driver
+          hostPath:
+            path: /opt/rocm
+            type: DirectoryOrCreate
+        # Separate source: /opt/rocm/lib may be a symlink (e.g. to
+        # /etc/alternatives) that would dangle inside the container.
+        - name: tokenflash-amd-driver-lib
+          hostPath:
+            path: /opt/rocm/lib
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if eq $w.runtime "ascend" }}
+        - name: tokenflash-ascend-driver
+          hostPath:
+            path: /usr/local/Ascend/driver
+            type: DirectoryOrCreate
+        - name: tokenflash-ascend-toolkit
+          hostPath:
+            path: /usr/local/Ascend/ascend-toolkit
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if eq $w.runtime "hygon" }}
+        - name: tokenflash-hygon-driver
+          hostPath:
+            path: /opt/hyhal
+            type: DirectoryOrCreate
+        - name: tokenflash-hygon-toolkit
+          hostPath:
+            path: /opt/dtk
+            type: DirectoryOrCreate
+        - name: tokenflash-hygon-mig-config
+          hostPath:
+            path: /etc/dmi_mig_config
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if eq $w.runtime "metax" }}
+        - name: tokenflash-metax-driver
+          hostPath:
+            path: /opt/mxdriver
+            type: DirectoryOrCreate
+        - name: tokenflash-metax-toolkit
+          hostPath:
+            path: /opt/maca
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if eq $w.runtime "iluvatar" }}
+        - name: tokenflash-iluvatar-toolkit
+          hostPath:
+            path: /usr/local/corex
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if eq $w.runtime "cambricon" }}
+        - name: tokenflash-cambricon-bin
+          hostPath:
+            path: /usr/bin/cnmon
+            type: FileOrCreate
+        - name: tokenflash-cambricon-toolkit
+          hostPath:
+            path: /usr/local/neuware
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if eq $w.runtime "thead" }}
+        - name: tokenflash-thead-toolkit
+          hostPath:
+            path: /usr/local/PPU_SDK
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- with $.Values.worker.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- if $multiVendor }}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/component: worker
+              namespaceSelector: {}
+      {{- end }}
+      {{- if $w.nodeSelector }}
+      nodeSelector:
+        {{- toYaml $w.nodeSelector | nindent 8 }}
+      {{- end }}
+      hostNetwork: true
+      hostIPC: true
+      serviceAccountName: {{ $.Release.Name }}-worker
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- /*
+        Like the device-manager, the worker needs the runtime only when it
+        injects the driver libraries (for example, DLML via Denglin's dlrt).
+        Device injection alone is a requirement of the model workload.
+      */}}
+      {{- $manufacturer := index $manufacturers $w.runtime | default dict }}
+      {{- if and $w.runtime $manufacturer.runtimeInjectsDriver $manufacturer.runtimeName }}
+      runtimeClassName: {{ $manufacturer.runtimeName | quote }}
+      {{- end }}
+  updateStrategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
+{{- end }}
+{{- end }}

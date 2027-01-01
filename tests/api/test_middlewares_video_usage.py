@@ -9,9 +9,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response, StreamingResponse
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api import middlewares
-from gpustack.schemas.model_usage import OperationEnum
-from gpustack.schemas.videos import VideoRequestParams
+from tokenflash.api import middlewares
+from tokenflash.schemas.model_usage import OperationEnum
+from tokenflash.schemas.videos import VideoRequestParams
 
 
 def _attach_state(request: Request, params: VideoRequestParams) -> None:

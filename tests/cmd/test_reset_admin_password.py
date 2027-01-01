@@ -2,8 +2,8 @@ import argparse
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
 
-from gpustack.cmd import reset_admin_password
-from gpustack.schemas.users import AuthProviderEnum, UserPublic, UserUpdate
+from tokenflash.cmd import reset_admin_password
+from tokenflash.schemas.users import AuthProviderEnum, UserPublic, UserUpdate
 
 
 def _admin_user(user_id: int = 1) -> UserPublic:
@@ -40,7 +40,7 @@ def test_reset_admin_password_updates_user_by_id(monkeypatch, capsys):
 
     args = argparse.Namespace(
         server_url="http://127.0.0.1:8080",
-        api_key="gpustack_test_key",
+        api_key="tokenflash_test_key",
         data_dir=None,
         jwt_secret_key=None,
         admin_username="admin",

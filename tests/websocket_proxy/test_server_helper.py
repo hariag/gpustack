@@ -5,7 +5,7 @@ import socket
 import pytest
 import uvicorn
 
-from gpustack.websocket_proxy.message_server import MessageServerHandler
+from tokenflash.websocket_proxy.message_server import MessageServerHandler
 from tests.websocket_proxy.server_helper import (
     start_websocket_server,
     stop_websocket_server,

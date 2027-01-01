@@ -1,14 +1,14 @@
 import pytest
 import yaml
 
-from gpustack.schemas.deployment_document import (
+from tokenflash.schemas.deployment_document import (
     diff_entries,
     dump_deployments,
     entry_document_form,
     load_deployments,
     preserve_unchanged_import_backends,
 )
-from gpustack.schemas.models import Model
+from tokenflash.schemas.models import Model
 
 
 @pytest.mark.parametrize(

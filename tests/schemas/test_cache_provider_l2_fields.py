@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.cache_providers import (
+from tokenflash.schemas.cache_providers import (
     CacheProvider,
     CacheProviderL2Backend,
     CacheProviderL2Field,

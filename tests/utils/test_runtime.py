@@ -3,15 +3,15 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from gpustack_runtime.deployer import (
+from tokenflash_runtime.deployer import (
     Container,
     KubernetesResourceInjectionPolicyEnum,
     KubernetesWorkloadPlan,
     WorkloadPlan,
 )
-from gpustack_runtime.deployer.docker import DockerWorkloadPlan
+from tokenflash_runtime.deployer.docker import DockerWorkloadPlan
 
-from gpustack.utils.runtime import set_container_rdma, transform_workload_plan
+from tokenflash.utils.runtime import set_container_rdma, transform_workload_plan
 
 
 @pytest.mark.parametrize("kubernetes", [True, False])
@@ -19,9 +19,11 @@ from gpustack.utils.runtime import set_container_rdma, transform_workload_plan
 def test_other_workloads_keep_their_plan(kubernetes, workload_type):
     plan = WorkloadPlan(labels={"type": workload_type})
     with (
-        patch("gpustack.utils.runtime.DockerDeployer.is_supported", return_value=False),
         patch(
-            "gpustack.utils.runtime.KubernetesDeployer.is_supported",
+            "tokenflash.utils.runtime.DockerDeployer.is_supported", return_value=False
+        ),
+        patch(
+            "tokenflash.utils.runtime.KubernetesDeployer.is_supported",
             return_value=kubernetes,
         ),
     ):
@@ -39,9 +41,12 @@ def test_kubernetes_cache_plan_sets_policy_and_survives_process_transfer(special
         containers=[Container(name="default", image="example.com/cache:test")],
     )
     with (
-        patch("gpustack.utils.runtime.DockerDeployer.is_supported", return_value=False),
         patch(
-            "gpustack.utils.runtime.KubernetesDeployer.is_supported", return_value=True
+            "tokenflash.utils.runtime.DockerDeployer.is_supported", return_value=False
+        ),
+        patch(
+            "tokenflash.utils.runtime.KubernetesDeployer.is_supported",
+            return_value=True,
         ),
     ):
         result = transform_workload_plan(None, plan)
@@ -58,9 +63,12 @@ def test_kubernetes_cache_plan_sets_policy_and_survives_process_transfer(special
 def test_cache_plan_without_docker_or_kubernetes_is_unchanged():
     plan = WorkloadPlan(labels={"type": "cache-service"})
     with (
-        patch("gpustack.utils.runtime.DockerDeployer.is_supported", return_value=False),
         patch(
-            "gpustack.utils.runtime.KubernetesDeployer.is_supported", return_value=False
+            "tokenflash.utils.runtime.DockerDeployer.is_supported", return_value=False
+        ),
+        patch(
+            "tokenflash.utils.runtime.KubernetesDeployer.is_supported",
+            return_value=False,
         ),
     ):
         assert transform_workload_plan(None, plan) is plan
@@ -70,13 +78,16 @@ def test_docker_cache_plan_keeps_registry_overrides():
     plan = WorkloadPlan(labels={"type": "cache-service"}, host_ipc=True)
     config = SimpleNamespace(system_default_container_registry="registry.example.com")
     with (
-        patch("gpustack.utils.runtime.DockerDeployer.is_supported", return_value=True),
-        patch("gpustack.utils.runtime.KubernetesDeployer.is_supported") as kubernetes,
         patch(
-            "gpustack.utils.runtime.GPUSTACK_RUNTIME_DOCKER_PAUSE_IMAGE", "pause:3.9"
+            "tokenflash.utils.runtime.DockerDeployer.is_supported", return_value=True
+        ),
+        patch("tokenflash.utils.runtime.KubernetesDeployer.is_supported") as kubernetes,
+        patch(
+            "tokenflash.utils.runtime.TOKENFLASH_RUNTIME_DOCKER_PAUSE_IMAGE",
+            "pause:3.9",
         ),
         patch(
-            "gpustack.utils.runtime.GPUSTACK_RUNTIME_DOCKER_UNHEALTHY_RESTART_IMAGE",
+            "tokenflash.utils.runtime.TOKENFLASH_RUNTIME_DOCKER_UNHEALTHY_RESTART_IMAGE",
             "restart:latest",
         ),
     ):
@@ -101,9 +112,12 @@ def test_set_container_rdma_post_init_survives_plan_transforms():
         containers=[container],
     )
     with (
-        patch("gpustack.utils.runtime.DockerDeployer.is_supported", return_value=False),
         patch(
-            "gpustack.utils.runtime.KubernetesDeployer.is_supported", return_value=True
+            "tokenflash.utils.runtime.DockerDeployer.is_supported", return_value=False
+        ),
+        patch(
+            "tokenflash.utils.runtime.KubernetesDeployer.is_supported",
+            return_value=True,
         ),
     ):
         k8s_plan = transform_workload_plan(None, plan)
@@ -114,12 +128,15 @@ def test_set_container_rdma_post_init_survives_plan_transforms():
     )
 
     with (
-        patch("gpustack.utils.runtime.DockerDeployer.is_supported", return_value=True),
         patch(
-            "gpustack.utils.runtime.GPUSTACK_RUNTIME_DOCKER_PAUSE_IMAGE", "pause:3.9"
+            "tokenflash.utils.runtime.DockerDeployer.is_supported", return_value=True
         ),
         patch(
-            "gpustack.utils.runtime.GPUSTACK_RUNTIME_DOCKER_UNHEALTHY_RESTART_IMAGE",
+            "tokenflash.utils.runtime.TOKENFLASH_RUNTIME_DOCKER_PAUSE_IMAGE",
+            "pause:3.9",
+        ),
+        patch(
+            "tokenflash.utils.runtime.TOKENFLASH_RUNTIME_DOCKER_UNHEALTHY_RESTART_IMAGE",
             "restart:latest",
         ),
     ):

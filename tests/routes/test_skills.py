@@ -7,10 +7,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from gpustack.routes import skills
-from gpustack.routes.routes import api_router
+from tokenflash.routes import skills
+from tokenflash.routes.routes import api_router
 
-SKILL_NAME = "gpustack-model-management"
+SKILL_NAME = "tokenflash-model-management"
 SKILL_URL = f"/skills/{SKILL_NAME}"
 BUNDLED_SKILL = Path(__file__).resolve().parents[2] / "skills" / SKILL_NAME
 BUNDLED_FILES = {
@@ -35,13 +35,13 @@ def test_llms_txt(client: TestClient):
     assert response.headers["content-type"] == "text/markdown; charset=utf-8"
     assert response.headers["cache-control"] == "public, no-cache"
     body = response.text
-    assert body.startswith("# GPUStack\n\n> ")
+    assert body.startswith("# TokenFlash\n\n> ")
     assert "## Optional" not in body
     assert "Base URL:" not in body
     assert "://" not in body
     preamble, setup, guides, docs = body.split("\n## ")
     for term in (
-        "Authorization: Bearer $GPUSTACK_API_KEY",
+        "Authorization: Bearer $TOKENFLASH_API_KEY",
         "X-API-Key",
         "management",
         "X-Organization-Id",
@@ -129,7 +129,7 @@ def test_skill_routes_return_404_for_unlisted_paths(client: TestClient, path: st
 def test_catalog_skips_invalid_frontmatter(
     tmp_path: Path, directory_name: str, frontmatter: str
 ):
-    package_dir = tmp_path / "gpustack"
+    package_dir = tmp_path / "tokenflash"
     skill_dir = package_dir / "skills" / directory_name
     skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text(frontmatter, encoding="utf-8")
@@ -140,7 +140,7 @@ def test_catalog_skips_invalid_frontmatter(
 def test_catalog_uses_installed_skills_and_excludes_hidden_files_and_symlinks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, client: TestClient
 ):
-    package_dir = tmp_path / "gpustack"
+    package_dir = tmp_path / "tokenflash"
     skill_dir = package_dir / "skills" / "sample"
     source_dir = tmp_path / "skills" / "source-only"
     source_dir.mkdir(parents=True)
@@ -193,6 +193,8 @@ def test_missing_skills_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, client: TestClient
 ):
     (tmp_path / "pyproject.toml").touch()
-    monkeypatch.setattr(skills, "_CATALOG", skills._load_catalog(tmp_path / "gpustack"))
+    monkeypatch.setattr(
+        skills, "_CATALOG", skills._load_catalog(tmp_path / "tokenflash")
+    )
 
     assert client.get(f"{SKILL_URL}/SKILL.md").status_code == 404

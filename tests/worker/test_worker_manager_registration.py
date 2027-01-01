@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from gpustack.schemas.workers import WorkerRegistrationPublic, WorkerStatus
-from gpustack.worker import worker_manager
+from tokenflash.schemas.workers import WorkerRegistrationPublic, WorkerStatus
+from tokenflash.worker import worker_manager
 
 
 def _registration_public():

@@ -1,5 +1,5 @@
 from typing import List, Dict
-from gpustack.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
 
 
 def compare_candidates(  # noqa: C901

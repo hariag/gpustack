@@ -8,7 +8,7 @@
 SCRIPT_ROOT=/etc/s6-overlay/scripts
 source "$SCRIPT_ROOT/base.sh"
 # The config should be ready before starting
-source "$GPUSTACK_POSTGRES_CONFIG"
+source "$TOKENFLASH_POSTGRES_CONFIG"
 source "$SCRIPT_ROOT/default-variables.sh"
 
 PGDATA="${POSTGRES_DATA_DIR}"
@@ -64,8 +64,8 @@ gosu postgres pg_ctl -s -D "$PGDATA" -o "-c listen_addresses='localhost' -c port
 if ! gosu postgres psql -p "$EMBEDDED_DATABASE_PORT" -tAc "SELECT 1 FROM pg_roles WHERE rolname='root'" 2>/dev/null | grep -q 1; then
     gosu postgres psql -p "$EMBEDDED_DATABASE_PORT" -q --command "CREATE USER root WITH PASSWORD '$ROOT_PASS';" > /dev/null
 fi
-if ! gosu postgres psql -p "$EMBEDDED_DATABASE_PORT" -tAc "SELECT 1 FROM pg_database WHERE datname='gpustack'" 2>/dev/null | grep -q 1; then
-    gosu postgres psql -p "$EMBEDDED_DATABASE_PORT" -q --command "CREATE DATABASE gpustack OWNER root;" > /dev/null
+if ! gosu postgres psql -p "$EMBEDDED_DATABASE_PORT" -tAc "SELECT 1 FROM pg_database WHERE datname='tokenflash'" 2>/dev/null | grep -q 1; then
+    gosu postgres psql -p "$EMBEDDED_DATABASE_PORT" -q --command "CREATE DATABASE tokenflash OWNER root;" > /dev/null
 fi
 ## correct collation version
 PG_COLLATION_QUERY="SELECT datname, datcollversion AS recorded_version, pg_database_collation_actual_version(oid) AS actual_version FROM pg_database WHERE datcollversion IS NOT NULL;"

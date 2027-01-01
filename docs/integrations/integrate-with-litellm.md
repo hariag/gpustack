@@ -1,31 +1,31 @@
 # Integrate with LiteLLM
 
-LiteLLM can integrate with GPUStack to aggregate locally deployed LLMs, embeddings, reranking, Speech-to-Text, and Text-to-Speech capabilities into a unified OpenAI-compatible/Anthropic API gateway for enterprise employees.
+LiteLLM can integrate with TokenFlash to aggregate locally deployed LLMs, embeddings, reranking, Speech-to-Text, and Text-to-Speech capabilities into a unified OpenAI-compatible/Anthropic API gateway for enterprise employees.
 
-## Deploying Models in GPUStack
+## Deploying Models in TokenFlash
 
-1. In GPUStack UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Here are some example models:
+1. In TokenFlash UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Here are some example models:
 
 - qwen3-8b
 - qwen2.5-vl-3b-instruct
 - bge-m3
 - bge-reranker-v2-m3
 
-![gpustack-models](../assets/integrations/integration-gpustack-models.png)
+![tokenflash-models](../assets/integrations/integration-tokenflash-models.png)
 
 2. In the model’s Operations, open `API Access Info` to see how to integrate with this model.
 
-![gpustack-api-access-info](../assets/integrations/integration-gpustack-api-access-info.png)
+![tokenflash-api-access-info](../assets/integrations/integration-tokenflash-api-access-info.png)
 
-## Create an API Key in GPUStack
+## Create an API Key in TokenFlash
 
-1. Navigate to the `Access Control` > `API Keys` page in GPUStack, then click on `New API Key`.
+1. Navigate to the `Access Control` > `API Keys` page in TokenFlash, then click on `New API Key`.
 
 2. Fill in the name, then click `Save`.
 
 3. Copy the API key and save it for later use.
 
-## Integrating GPUStack into LiteLLM 
+## Integrating TokenFlash into LiteLLM
 
 1. Open LiteLLM manage ui
 

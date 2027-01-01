@@ -14,8 +14,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from sqlalchemy.orm.attributes import set_committed_value
 
-from gpustack.schemas.model_files import ModelFile, ModelFileStateEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_files import ModelFile, ModelFileStateEnum
+from tokenflash.schemas.models import (
     DistributedServers,
     LoraListEntry,
     Model,
@@ -25,9 +25,9 @@ from gpustack.schemas.models import (
     ModelSource,
     SourceEnum,
 )
-from gpustack.schemas.pd_modes import PDPeerStyleEnum
-from gpustack.server import controllers
-from gpustack.server.controllers import (
+from tokenflash.schemas.pd_modes import PDPeerStyleEnum
+from tokenflash.server import controllers
+from tokenflash.server.controllers import (
     _first_resolved_path,
     _refresh_instance_download_progress,
     _sync_main_worker_ready,
@@ -36,7 +36,7 @@ from gpustack.server.controllers import (
     sync_distributed_model_file_state,
     sync_main_worker_model_file_state,
 )
-from gpustack.utils.lora_model_source import lora_entry_to_model_source
+from tokenflash.utils.lora_model_source import lora_entry_to_model_source
 from tests.utils.model import new_model, new_model_instance
 
 MAIN_WORKER_ID = 1
@@ -398,7 +398,7 @@ async def test_mounted_loras_skip_linked_cache_copy_with_base_path(monkeypatch):
 async def test_standalone_sglang_without_tokenizer_detaches_old_model_files(
     monkeypatch,
 ):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     instance = new_model_instance(
         1, 'router', 2, worker_id=1, state=ModelInstanceStateEnum.INITIALIZING
@@ -467,7 +467,7 @@ async def test_standalone_sglang_without_tokenizer_detaches_old_model_files(
 async def test_standalone_sglang_tokenizer_uses_only_required_files(
     monkeypatch, local_path, supported
 ):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     instance = new_model_instance(
         1, "router", 2, worker_id=1, state=ModelInstanceStateEnum.INITIALIZING
@@ -574,7 +574,7 @@ def test_model_file_watch_preserves_the_tokenizer_only_marker():
 
 @pytest.mark.asyncio
 async def test_full_model_lookup_does_not_adopt_tokenizer_paths(monkeypatch):
-    from gpustack.server.services import ModelFileService
+    from tokenflash.server.services import ModelFileService
 
     full = _model_file(20, 1, ModelFileStateEnum.READY, ["/models/qwen"])
     tokenizer = _model_file(21, 1, ModelFileStateEnum.READY, ["/models/qwen"])
@@ -592,8 +592,8 @@ async def test_full_model_lookup_does_not_adopt_tokenizer_paths(monkeypatch):
 async def test_tokenizer_files_do_not_reuse_a_full_model_or_follow_subordinates(
     monkeypatch,
 ):
-    from gpustack.schemas.model_files import tokenizer_only_source_index
-    from gpustack.server import controllers
+    from tokenflash.schemas.model_files import tokenizer_only_source_index
+    from tokenflash.server import controllers
 
     instance = _distributed_instance(0)
     instance.cluster_id = 5
@@ -640,8 +640,8 @@ async def test_tokenizer_files_do_not_reuse_a_full_model_or_follow_subordinates(
 
 @pytest.mark.asyncio
 async def test_tokenizer_ready_promotes_router_without_a_draft_or_loras(monkeypatch):
-    from gpustack.schemas.model_files import tokenizer_only_source_index
-    from gpustack.server import controllers
+    from tokenflash.schemas.model_files import tokenizer_only_source_index
+    from tokenflash.server import controllers
 
     instance = _distributed_instance(0)
     instance.role = "router"
@@ -714,7 +714,7 @@ def _patched(instance: ModelInstance, model=None):
             AsyncMock(side_effect=load_instance),
         ),
         patch.object(ModelInstance, "one_by_id", AsyncMock(return_value=instance)),
-        patch("gpustack.server.controllers.ModelInstanceService", service),
+        patch("tokenflash.server.controllers.ModelInstanceService", service),
         patch.object(Model, "one_by_id", AsyncMock(return_value=model)),
         patch.object(
             controllers,
@@ -989,8 +989,8 @@ async def test_subordinate_loads_files_only_for_completion(
 async def test_file_event_rechecks_association_after_managed_recovery(
     monkeypatch, still_linked
 ):
-    from gpustack.server import controllers
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.server import controllers
+    from tokenflash.server.bus import Event, EventType
 
     instance = _distributed_instance(sub_download_progress=0)
     old_snapshot = instance.model_copy(deep=True)
@@ -1023,7 +1023,7 @@ async def test_file_event_rechecks_association_after_managed_recovery(
 @pytest.mark.asyncio
 @pytest.mark.parametrize('retired', [False, True])
 async def test_file_preparation_checks_generation_under_lock(monkeypatch, retired):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     instance = _distributed_instance(sub_download_progress=0)
     instance.state = ModelInstanceStateEnum.INITIALIZING
@@ -1048,7 +1048,7 @@ async def test_file_preparation_checks_generation_under_lock(monkeypatch, retire
 
 @pytest.mark.asyncio
 async def test_file_sync_rechecks_generation_after_each_commit(monkeypatch):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     instance = _distributed_instance(sub_download_progress=0)
     files = list(instance.model_files)
@@ -1123,7 +1123,7 @@ def test_equivalent_resolved_path_does_not_reclassify_local_lora():
 
 @pytest.mark.asyncio
 async def test_main_worker_ready_picks_main_over_mmproj(monkeypatch):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     instance = _distributed_instance(sub_download_progress=100)
     instance.state = ModelInstanceStateEnum.DOWNLOADING
@@ -1149,7 +1149,7 @@ async def test_main_worker_ready_picks_main_over_mmproj(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_main_worker_ready_skips_update_when_only_mmproj_resolved(monkeypatch):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     # A projector-only file list leaves resolved_path unset; the handler
     # must not flag need_update, which would re-run the instance update on
@@ -1537,7 +1537,7 @@ async def test_ensure_instance_model_file_prunes_stale_cross_cluster_links_and_p
     from sqlmodel import select
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.schemas.links import (
+    from tokenflash.schemas.links import (
         ModelInstanceDraftModelFileLink,
         ModelInstanceModelFileLink,
     )
@@ -1772,7 +1772,7 @@ async def test_pruning_only_stale_link_during_file_event_reacquires_missing_file
     from sqlmodel import select
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.schemas.links import (
+    from tokenflash.schemas.links import (
         ModelInstanceDraftModelFileLink,
         ModelInstanceModelFileLink,
     )
@@ -2075,7 +2075,7 @@ async def test_pruning_stale_lora_reacquires_even_when_extra_lora_satisfies_coun
     from sqlalchemy.orm import sessionmaker
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.schemas.links import (
+    from tokenflash.schemas.links import (
         ModelInstanceDraftModelFileLink,
         ModelInstanceModelFileLink,
     )

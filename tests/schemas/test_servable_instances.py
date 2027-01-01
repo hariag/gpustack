@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     Model,
     RoleSpec,
     SourceEnum,
@@ -79,8 +79,8 @@ def test_the_two_routing_paths_use_the_same_rule():
     the other, which is why there is one function rather than two filters."""
     import inspect
 
-    from gpustack.routes import openai
-    from gpustack.server import controllers
+    from tokenflash.routes import openai
+    from tokenflash.server import controllers
 
     assert "servable_instances" in inspect.getsource(openai.get_running_instance)
     assert "servable_instances" in inspect.getsource(

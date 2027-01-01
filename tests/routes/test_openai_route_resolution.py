@@ -8,12 +8,12 @@ from starlette.datastructures import State
 from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     NotFoundException,
     ServiceUnavailableException,
 )
-from gpustack.routes import openai as openai_route
+from tokenflash.routes import openai as openai_route
 from tests.utils.mock import mock_async_session
 
 _SOFT_DELETED_ROUTE = object()
@@ -90,7 +90,7 @@ async def test_unknown_model_name_is_not_found(monkeypatch):
 
     assert exc.value.status_code == 404
     assert exc.value.message == "Model not found"
-    assert "gpustack.model_id" not in span.attributes
+    assert "tokenflash.model_id" not in span.attributes
     get_live_target_model_ids.assert_not_awaited()
 
 
@@ -185,9 +185,9 @@ async def test_deployed_model_with_no_active_target_is_unavailable(
     assert exc.value.status_code == 503
     assert exc.value.message == "No running instances available"
     if expected_model_id is None:
-        assert "gpustack.model_id" not in span.attributes
+        assert "tokenflash.model_id" not in span.attributes
     else:
-        assert span.attributes["gpustack.model_id"] == expected_model_id
+        assert span.attributes["tokenflash.model_id"] == expected_model_id
     if recording and not route_deleted:
         get_live_target_model_ids.assert_awaited_once_with(7)
     else:
@@ -202,8 +202,8 @@ async def test_deployed_model_with_no_active_target_is_unavailable(
 async def test_proxy_preserves_api_path_and_selects_rank_owner(
     monkeypatch, caplog, managed, deleted
 ):
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.utils.model_instance_workers import ModelInstanceEndpoint
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.utils.model_instance_workers import ModelInstanceEndpoint
     from tests.utils.model import new_model_instance
 
     span, _ = _stub_resolution(monkeypatch, route=SimpleNamespace(id=7, name='qwen3'))
@@ -253,7 +253,7 @@ async def test_proxy_preserves_api_path_and_selects_rank_owner(
         )
     )
     monkeypatch.setattr(openai_route.WorkerService, 'get_by_id', get_worker)
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.workers import Worker
 
     monkeypatch.setattr(
         Worker,
@@ -269,14 +269,14 @@ async def test_proxy_preserves_api_path_and_selects_rank_owner(
     forward = AsyncMock(return_value=(SimpleNamespace(status=200, headers={}), b'{}'))
     monkeypatch.setattr(openai_route, 'request_to_worker', forward)
     if deleted:
-        from gpustack.api.exceptions import InternalServerErrorException
+        from tokenflash.api.exceptions import InternalServerErrorException
 
         with pytest.raises(InternalServerErrorException) as error:
             await openai_route.proxy_request_by_model(
                 request=_request(), user=SimpleNamespace(id=1)
             )
         assert error.value.message == f"Worker with ID {2 if managed else 1} not found"
-        assert span.attributes["gpustack.model_id"] == 1
+        assert span.attributes["tokenflash.model_id"] == 1
         forward.assert_not_awaited()
         return
     caplog.set_level('DEBUG', logger=openai_route.__name__)
@@ -286,7 +286,7 @@ async def test_proxy_preserves_api_path_and_selects_rank_owner(
     expected_port = 41001 if managed else 41000
     assert f'Worker {2 if managed else 1} at 10.0.0.2:{expected_port}' in caplog.text
     assert '10.0.0.1:41000' not in caplog.text
-    assert span.attributes["gpustack.model_id"] == 1
+    assert span.attributes["tokenflash.model_id"] == 1
     assert forward.call_args.kwargs['path'] == 'v1/chat/completions'
     assert forward.call_args.kwargs['headers'][openai_route.router_header_key] == (
         'model-1-7-w2.static'
@@ -308,9 +308,9 @@ async def test_server_proxy_sends_component_specific_payload(
     monkeypatch, component, status, stream
 ):
     from aiohttp import ClientSession, web
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.workers import Worker
-    from gpustack.utils.model_instance_workers import ModelInstanceEndpoint
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.utils.model_instance_workers import ModelInstanceEndpoint
     from tests.routes.test_worker_proxy import _fake_inference_server
     from tests.utils.model import new_model_instance
 
@@ -370,11 +370,11 @@ async def test_server_proxy_sends_component_specific_payload(
         # The local fake inference server binds to 127.0.0.1; allow loopback
         # dialing only within this test harness.
         monkeypatch.setattr(
-            'gpustack.server.worker_request.validate_host_address',
+            'tokenflash.server.worker_request.validate_host_address',
             lambda host, **_kwargs: host,
         )
         monkeypatch.setattr(
-            'gpustack.server.worker_request.async_resolve_host_addresses',
+            'tokenflash.server.worker_request.async_resolve_host_addresses',
             AsyncMock(return_value=('127.0.0.1',)),
         )
         monkeypatch.setattr(Worker, 'all_by_ids', AsyncMock(return_value=[worker]))
@@ -492,8 +492,8 @@ async def test_multipart_stream_field_is_parsed_as_a_boolean(fields, expected):
 
 @pytest.fixture
 def proxy_api_instances(monkeypatch):
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.workers import Worker, WorkerStateEnum
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.workers import Worker, WorkerStateEnum
     from tests.routes.test_worker_proxy import hybrid_instance, rank_instance
 
     instance = hybrid_instance.__wrapped__(rank_instance.__wrapped__())
@@ -531,7 +531,7 @@ def proxy_api_instances(monkeypatch):
 async def test_builtin_proxy_chooses_a_reachable_existing_api(
     proxy_api_instances, mode, unreachable, address, expected_owner
 ):
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     instance, workers = proxy_api_instances
     worker = workers[1]
@@ -546,7 +546,7 @@ async def test_builtin_proxy_chooses_a_reachable_existing_api(
 async def test_builtin_proxy_skips_instances_without_any_usable_api(
     proxy_api_instances, monkeypatch, healthy_replica
 ):
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
     from tests.utils.model import new_model, new_model_instance
 
     instance, workers = proxy_api_instances
@@ -582,7 +582,7 @@ def test_mutate_request_does_not_rewrite_rerank_query_or_documents():
     request.state = State()
     request.state.model = SimpleNamespace(
         name="qwen3-reranker-4b",
-        env={"GPUSTACK_APPLY_QWEN3_RERANKER_TEMPLATES": "true"},
+        env={"TOKENFLASH_APPLY_QWEN3_RERANKER_TEMPLATES": "true"},
     )
     request.state.overridden_model_name = "backend-reranker"
 

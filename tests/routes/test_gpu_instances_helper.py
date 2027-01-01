@@ -1,12 +1,12 @@
-"""Unit tests for :func:`gpustack.routes.gpu_instances_helper.handle_error`.
+"""Unit tests for :func:`tokenflash.routes.gpu_instances_helper.handle_error`.
 
-The helper is the single translation point between the ``worker.gpustack.ai/v1``
+The helper is the single translation point between the ``worker.tokenflash.ai/v1``
 CRD client's ``ApiException`` and the project's HTTP exceptions. It is shared by
 ``gpu_instance_types`` (6 call sites) and ``gpu_instance_type_flavors`` (1), so a
 mis-mapping here reaches every write those routes proxy into a cluster.
 
 The 502/503/504 branch is the fix for
-https://github.com/gpustack/gpustack/issues/6071: a write against a cluster with
+https://github.com/tokenflash/tokenflash/issues/6071: a write against a cluster with
 no ready worker gets a 503 from the cluster proxy, and folding it into the 500
 fallback produced a response that contradicted itself —
 ``{"code": 500, "message": "Service Unavailable", "reason": "InternalServerError"}``.
@@ -18,14 +18,14 @@ import http
 import pytest
 from kubernetes_asyncio import client
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     AlreadyExistsException,
     InternalServerErrorException,
     InvalidException,
     NotFoundException,
     ServiceUnavailableException,
 )
-from gpustack.routes.gpu_instances_helper import handle_error
+from tokenflash.routes.gpu_instances_helper import handle_error
 
 
 def _api_exception(status: int, reason: str = "boom") -> client.exceptions.ApiException:

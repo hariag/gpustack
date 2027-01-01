@@ -1,6 +1,6 @@
 # Video Playground
 
-The Video Playground lets you test GPUStack's video generation APIs, customize parameters, play generated videos, and review code examples for API integration.
+The Video Playground lets you test TokenFlash's video generation APIs, customize parameters, play generated videos, and review code examples for API integration.
 
 ## Generate Video
 

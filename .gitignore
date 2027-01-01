@@ -158,12 +158,12 @@ __pycache__/
 # IDEA
 .idea
 
-# GPUStack related
+# TokenFlash related
 */third_party/bin
 */ui/
 # Narrower than the pattern above on purpose: `*/help/` would also swallow a
 # docs/help/ section if anyone ever adds one.
-/gpustack/help/
+/tokenflash/help/
 *.ma
 
 # macOS
@@ -173,10 +173,11 @@ __pycache__/
 kubeconfig
 
 # Helm dependency downloads and the generated lockfile. The local Higress chart
-# is checked in to keep the GPUStack mirror image paths.
-charts/gpustack-chart/charts/*
-!charts/gpustack-chart/charts/higress-core/
-charts/gpustack-chart/Chart.lock
+# is checked in to keep the TokenFlash mirror image paths.
+charts/tokenflash-chart/charts/*
+!charts/tokenflash-chart/charts/higress-core/
+!charts/tokenflash-chart/charts/tokenflash-operator/
+charts/tokenflash-chart/Chart.lock
 
 # Others
 .claude
@@ -184,3 +185,9 @@ charts/gpustack-chart/Chart.lock
 # avoid ignoring var in rootfs
 !/pack/rootfs/var
 !/pack/rootfs/var/**
+
+# Bundled detector libraries for Hygon devices.
+!tokenflash_runtime/detector/pyhgml/libhgml.so
+!tokenflash_runtime/detector/pyhgml/libuki.so
+/ui-dist/
+/tools.tar.gz

@@ -8,7 +8,7 @@ translation_status: translated
 
 ### 異種混在クラスターへの対応 { #hybrid-cluster-support }
 
-GPUStack は NVIDIA、AMD、Ascend NPU、Hygon DCU、T-Head PPU、MetaX、Moore Threads、Iluvatar、Cambricon、Intel GPU、Denglin GPU が混在するクラスターに対応し、AMD64 と ARM64 の両アーキテクチャで動作します。
+TokenFlash は NVIDIA、AMD、Ascend NPU、Hygon DCU、T-Head PPU、MetaX、Moore Threads、Iluvatar、Cambricon、Intel GPU、Denglin GPU が混在するクラスターに対応し、AMD64 と ARM64 の両アーキテクチャで動作します。
 
 ### 分散推論への対応 { #distributed-inference-support }
 
@@ -38,66 +38,66 @@ GPUStack は NVIDIA、AMD、Ascend NPU、Hygon DCU、T-Head PPU、MetaX、Moore 
 
 ### 登録済みワーカーの名前を変更するには？ { #how-can-i-change-the-registered-worker-name }
 
-GPUStack の実行時に `--worker-name` フラグでカスタム名を指定できます。
+TokenFlash の実行時に `--worker-name` フラグでカスタム名を指定できます。
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-name New-Name
 ```
 
 ### 登録済みワーカーの IP を変更するには？ { #how-can-i-change-the-registered-worker-ip }
 
-GPUStack の実行時に `--worker-ip` フラグでカスタム IP を指定できます。
+TokenFlash の実行時に `--worker-ip` フラグでカスタム IP を指定できます。
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-ip xx.xx.xx.xx
 ```
 
-### GPUStack のデータはどこに保存されますか？ { #where-are-gpustacks-data-stored }
+### TokenFlash のデータはどこに保存されますか？ { #where-are-tokenflashs-data-stored }
 
-GPUStack コンテナーの実行時は、`--volume/-v` パラメーターで Docker ボリュームをマウントします。デフォルトのデータは Docker データディレクトリの volumes サブディレクトリにあり、デフォルトパスは次のとおりです。
+TokenFlash コンテナーの実行時は、`--volume/-v` パラメーターで Docker ボリュームをマウントします。デフォルトのデータは Docker データディレクトリの volumes サブディレクトリにあり、デフォルトパスは次のとおりです。
 
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data
+/var/lib/docker/volumes/tokenflash-data/_data
 ```
 
 次の方法で確認できます。
 
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
-カスタムパスに変更するには、コンテナー実行時のマウント設定を変更します。たとえば、ホストの `/data/gpustack` をマウントするには次を使用します。
+カスタムパスに変更するには、コンテナー実行時のマウント設定を変更します。たとえば、ホストの `/data/tokenflash` をマウントするには次を使用します。
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
     --volume /var/run/docker.sock:/var/run/docker.sock \
--    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/gpustack:/var/lib/gpustack \
+-    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/tokenflash:/var/lib/tokenflash \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ### モデルファイルはどこに保存されますか？ { #where-are-model-files-stored }
 
-GPUStack コンテナーの実行時は、`--volume/-v` パラメーターで Docker ボリュームをマウントします。デフォルトのキャッシュは Docker データディレクトリの volumes サブディレクトリにあり、デフォルトパスは次のとおりです。
+TokenFlash コンテナーの実行時は、`--volume/-v` パラメーターで Docker ボリュームをマウントします。デフォルトのキャッシュは Docker データディレクトリの volumes サブディレクトリにあり、デフォルトパスは次のとおりです。
 
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data/cache
+/var/lib/docker/volumes/tokenflash-data/_data/cache
 ```
 
 次の方法で確認できます。
 
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
 カスタムパスに変更するには、コンテナー実行時のマウント設定を変更します。
@@ -105,17 +105,17 @@ docker volume inspect gpustack-data
 たとえば、ホストの `/data/model-cache` をマウントするには次を使用します。
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/model-cache:/var/lib/gpustack/cache \
+    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/model-cache:/var/lib/tokenflash/cache \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
-### 同じホスト上で複数の GPUStack Worker を実行できますか？ { #can-i-run-multiple-gpustack-workers-on-the-same-host }
+### 同じホスト上で複数の TokenFlash Worker を実行できますか？ { #can-i-run-multiple-tokenflash-workers-on-the-same-host }
 
-いいえ。GPUStack は 1 ホストにつき 1 つの Worker のみをサポートします（Docker daemon または Kubernetes ノードごとに 1 つ）。同じホスト上で複数の Worker を実行すること（`--enable-worker` を指定して起動した Server と同じホストでスタンドアロン Worker を実行することを含む）はサポートされておらず、競合を引き起こします。
+いいえ。TokenFlash は 1 ホストにつき 1 つの Worker のみをサポートします（Docker daemon または Kubernetes ノードごとに 1 つ）。同じホスト上で複数の Worker を実行すること（`--enable-worker` を指定して起動した Server と同じホストでスタンドアロン Worker を実行することを含む）はサポートされておらず、競合を引き起こします。
 
 - **孤立ワークロードのクリーンアップ**: 各 Worker はホスト上で自身に割り当てられていないランタイムワークロードをクリーンアップするため、別の Worker の実行中モデルコンテナーを削除する可能性があります。
 - **リソースの二重計上**: 各 Worker がホストの GPU、CPU、メモリ、ディスクを報告するため、スケジューラーが共有ハードウェアを過剰割り当てします。
@@ -125,7 +125,7 @@ sudo docker run -d --name gpustack \
 
 !!! note
 
-    テスト目的のみ：各 Worker で十分に大きな `GPUSTACK_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD`（例：`99999`）を設定すると自動の孤立クリーンアップを遅延させることができ、併せて個別のデータディレクトリ、ポート、`GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME` を設定する必要があります。猶予期間を超えたワークロードは引き続き削除され、この構成は本番環境ではサポートされていません。
+    テスト目的のみ：各 Worker で十分に大きな `TOKENFLASH_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD`（例：`99999`）を設定すると自動の孤立クリーンアップを遅延させることができ、併せて個別のデータディレクトリ、ポート、`TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME` を設定する必要があります。猶予期間を超えたワークロードは引き続き削除され、この構成は本番環境ではサポートされていません。
 
 ---
 
@@ -138,10 +138,10 @@ Hugging Face からモデルをデプロイするには、サーバーノード�
 たとえば、`hf-mirror.com` ミラーは次のように設定します。
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
 +    -e HF_ENDPOINT=https://hf-mirror.com \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ---
@@ -182,7 +182,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 
 **注意：** 実行後にエラーになり、ログに `CUDA: out of memory` がある場合は、割り当てた GPU メモリーが不足しています。`--gpu-memory-utilization` をさらに調整する、リソースを追加する、より小さいモデルをデプロイするなどの対応が必要です。
 
-モデルのコンテキストサイズも、必要な GPU メモリーに影響します。`--max-model-len`（SGLang では `--context-length`）を調整してコンテキストを小さくできます。UI でのデプロイ評価時に、GPUStack は利用可能な GPU メモリーに応じて最大 `131072` までのデフォルト値を推奨（メモリーが限られる環境では `8192` にフォールバック）し、バックエンドパラメーターに事前入力します。CLI/API からこのパラメーターを省略してデプロイした場合、バックエンドはモデルのネイティブ最大コンテキスト長を使用します。
+モデルのコンテキストサイズも、必要な GPU メモリーに影響します。`--max-model-len`（SGLang では `--context-length`）を調整してコンテキストを小さくできます。UI でのデプロイ評価時に、TokenFlash は利用可能な GPU メモリーに応じて最大 `131072` までのデフォルト値を推奨（メモリーが限られる環境では `8192` にフォールバック）し、バックエンドパラメーターに事前入力します。CLI/API からこのパラメーターを省略してデプロイした場合、バックエンドはモデルのネイティブ最大コンテキスト長を使用します。
 
 必要に応じて、`--max-model-len=2048` のように小さくできます。ただし、各推論リクエストの最大トークン数は `--max-model-len` を超えられません。小さすぎるコンテキストは、推論の打ち切りを招くことがあります。
 
@@ -194,7 +194,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 
 ### モデルが `Scheduled` のままになる場合は？ { #what-should-i-do-if-the-model-is-stuck-in-scheduled-state }
 
-モデルが配置された GPUStack コンテナーを再起動してみてください。問題が続く場合は、[ワーカーログ](troubleshooting.md#view-gpustack-logs)で原因を調べてください。
+モデルが配置された TokenFlash コンテナーを再起動してみてください。問題が続く場合は、[ワーカーログ](troubleshooting.md#view-tokenflash-logs)で原因を調べてください。
 
 ### モデルが `Error` のままになる場合は？ { #what-should-i-do-if-the-model-is-stuck-in-error-state }
 
@@ -207,7 +207,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 次のようなエラーが表示される場合があります。
 
 ```bash
-/gpustack-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
+/tokenflash-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
 ```
 
 これは、イメージのデフォルトのエントリーポイントではなく、カスタムコマンドでコンテナーを起動することが原因です。
@@ -232,16 +232,16 @@ vllm serve
 
 ---
 
-## GPUStack の管理 { #managing-gpustack }
+## TokenFlash の管理 { #managing-tokenflash }
 
-### プロキシ経由で GPUStack を使用するには？ { #how-do-i-use-gpustack-behind-a-proxy }
+### プロキシ経由で TokenFlash を使用するには？ { #how-do-i-use-tokenflash-behind-a-proxy }
 
-GPUStack の実行時に標準のプロキシ環境変数を渡すことを推奨します。
+TokenFlash の実行時に標準のプロキシ環境変数を渡すことを推奨します。
 
-次の例では、NO_PROXY 環境変数に指定したアドレス以外のすべてのリクエストを、指定したプロキシに転送するよう GPUStack を設定します。
+次の例では、NO_PROXY 環境変数に指定したアドレス以外のすべてのリクエストを、指定したプロキシに転送するよう TokenFlash を設定します。
 
 ```bash
-docker run -d --name gpustack \
+docker run -d --name tokenflash \
     -e HTTPS_PROXY="http://proxy-server:port" \
     -e HTTP_PROXY="http://proxy-server:port" \
     -e NO_PROXY="127.0.0.1,10.0.0.0/8,192.168.0.0/16,172.16.0.0/16,localhost,cluster.local" \

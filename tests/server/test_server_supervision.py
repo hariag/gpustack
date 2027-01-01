@@ -5,22 +5,24 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.config.config import Config
-from gpustack.mixins import active_record
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.config import GatewayModeEnum
-from gpustack.schemas.gpu_instance_persistent_volumes import GPUInstancePersistentVolume
-from gpustack.schemas.gpu_instances import GPUInstance
-from gpustack.schemas.model_files import ModelFile
-from gpustack.schemas.models import SourceEnum
-from gpustack.schemas.resource_events import EVENT_TYPE_DELETED
-from gpustack.server import resource_event_logger
-from gpustack.server import server as server_module
-from gpustack.server.bus import Event, EventBus, EventType
-from gpustack.server.controllers import ModelFileController
-from gpustack.server.resource_event_logger import ResourceEventLogger
-from gpustack.server.server import Server
-from gpustack.utils.task import run_supervised
+from tokenflash.config.config import Config
+from tokenflash.mixins import active_record
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.config import GatewayModeEnum
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
+    GPUInstancePersistentVolume,
+)
+from tokenflash.schemas.gpu_instances import GPUInstance
+from tokenflash.schemas.model_files import ModelFile
+from tokenflash.schemas.models import SourceEnum
+from tokenflash.schemas.resource_events import EVENT_TYPE_DELETED
+from tokenflash.server import resource_event_logger
+from tokenflash.server import server as server_module
+from tokenflash.server.bus import Event, EventBus, EventType
+from tokenflash.server.controllers import ModelFileController
+from tokenflash.server.resource_event_logger import ResourceEventLogger
+from tokenflash.server.server import Server
+from tokenflash.utils.task import run_supervised
 
 
 def _reads(*outcomes):
@@ -117,7 +119,7 @@ async def test_failing_background_task_is_restarted_while_the_server_serves(
     )
 
     server = Server(SimpleNamespace(), None)
-    server._start_gpustack_operator_subscription()
+    server._start_tokenflash_operator_subscription()
     # Stands in for uvicorn's ``serve``, which runs until shutdown.
     server._create_async_task(asyncio.Event().wait())
     serving = asyncio.ensure_future(asyncio.gather(*server._async_tasks))

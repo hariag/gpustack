@@ -12,10 +12,10 @@ scrape_configs:
   static_configs:
   - targets:
     - localhost:9090
-- job_name: gpustack-worker-discovery
+- job_name: tokenflash-worker-discovery
   scrape_interval: 5s
   http_sd_configs:
-  - url: 'http://gpustack-server:10161/metrics/targets'
+  - url: 'http://tokenflash-server:10161/metrics/targets'
     refresh_interval: 1m
 # Workers the server cannot reach directly -- anything registered with
 # `proxy_mode: tunnel`, i.e. behind NAT or a firewall. Prometheus is a PULL
@@ -25,15 +25,15 @@ scrape_configs:
 # it is absent: `GET /v2/models/{id}/pd-metrics` answers `unmeasurable`
 # with zero members for a PD group that is actively serving, which is the one
 # signal that separates "PD works" from "PD silently stopped disaggregating".
-# Mirrors the job `gpustack/cmd/prerun.py` writes for the built-in Prometheus;
+# Mirrors the job `tokenflash/cmd/prerun.py` writes for the built-in Prometheus;
 # keep the two in step.
-- job_name: gpustack-proxy-worker-discovery
+- job_name: tokenflash-proxy-worker-discovery
   scrape_interval: 5s
-  proxy_url: 'http://gpustack-server:30079'
+  proxy_url: 'http://tokenflash-server:30079'
   # The server's forward proxy authenticates every request it relays to a
-  # tunnel worker, metrics scrapes included. Present a GPUStack API key as
+  # tunnel worker, metrics scrapes included. Present a TokenFlash API key as
   # the hop credential: create one in the UI, copy it unchanged (a generated
-  # key looks like gpustack_<access_key>_<secret_key>) and write it into
+  # key looks like tokenflash_<access_key>_<secret_key>) and write it into
   # prometheus/proxy-token — a single line; a trailing newline is fine.
   # Prometheus does not expand environment variables here, so the token is
   # read from a file instead of interpolated into this config. With the file
@@ -42,9 +42,9 @@ scrape_configs:
   authorization:
     credentials_file: /etc/prometheus/proxy-token
   http_sd_configs:
-  - url: 'http://gpustack-server:10161/metrics/proxy-targets'
+  - url: 'http://tokenflash-server:10161/metrics/proxy-targets'
     refresh_interval: 1m
-- job_name: gpustack-server
+- job_name: tokenflash-server
   scrape_interval: 10s
   static_configs:
-  - targets: ['gpustack-server:10161']
+  - targets: ['tokenflash-server:10161']

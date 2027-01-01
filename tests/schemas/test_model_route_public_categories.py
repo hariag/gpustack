@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.common import PaginatedList, Pagination
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.common import PaginatedList, Pagination
+from tokenflash.schemas.model_routes import (
     ModelRouteCreate,
     ModelRoutePublic,
     ModelRouteUpdate,

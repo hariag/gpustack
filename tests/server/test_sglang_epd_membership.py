@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from gpustack.server.pd.sglang_epd import reconcile_encoder_registry
+from tokenflash.server.pd.sglang_epd import reconcile_encoder_registry
 
 
 class Registry:
@@ -56,7 +56,7 @@ async def test_prefill_registry_must_report_the_expected_encoder():
 def _epd_group():
     from types import SimpleNamespace
 
-    from gpustack.schemas.models import ModelInstanceStateEnum
+    from tokenflash.schemas.models import ModelInstanceStateEnum
 
     model = SimpleNamespace(
         id=4301,
@@ -95,9 +95,9 @@ async def test_encoder_wait_still_reconciles_pd_members_and_keeps_router_streak(
 ):
     from unittest.mock import AsyncMock
 
-    from gpustack.schemas.pd_modes import PDRouterMembershipUpdateEnum
-    from gpustack.server import controllers
-    from gpustack.server.pd import (
+    from tokenflash.schemas.pd_modes import PDRouterMembershipUpdateEnum
+    from tokenflash.server import controllers
+    from tokenflash.server.pd import (
         membership as pd_membership,
         router_membership as pd_router_membership,
         sglang_epd,
@@ -189,10 +189,10 @@ async def test_sglang_epd_reconcile_batches_prefill_worker_lookup(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    from gpustack.schemas.models import ModelInstanceStateEnum, PortBand
-    from gpustack.schemas.pd_modes import PDRouterMembershipUpdateEnum
-    from gpustack.server import controllers
-    from gpustack.server.pd import (
+    from tokenflash.schemas.models import ModelInstanceStateEnum, PortBand
+    from tokenflash.schemas.pd_modes import PDRouterMembershipUpdateEnum
+    from tokenflash.server import controllers
+    from tokenflash.server.pd import (
         membership as pd_membership,
         router_membership as pd_router_membership,
         sglang_epd,
@@ -278,7 +278,7 @@ async def test_prefill_registry_mismatch_logs_warning(caplog):
     import logging
 
     registry = Registry(admit=False)
-    with caplog.at_level(logging.WARNING, logger='gpustack.server.pd.sglang_epd'):
+    with caplog.at_level(logging.WARNING, logger='tokenflash.server.pd.sglang_epd'):
         ok = await reconcile_encoder_registry(
             registry, 'http://prefill:8997', {'http://encoder:7000'}
         )
@@ -297,8 +297,8 @@ async def test_reconcile_sglang_encoders_logs_prefill_errors(monkeypatch, caplog
 
     import aiohttp
 
-    from gpustack.schemas.models import ModelInstanceStateEnum, PortBand
-    from gpustack.server.pd import sglang_epd
+    from tokenflash.schemas.models import ModelInstanceStateEnum, PortBand
+    from tokenflash.server.pd import sglang_epd
 
     model = SimpleNamespace(id=1, cluster_id=1)
     instances = [
@@ -337,7 +337,7 @@ async def test_reconcile_sglang_encoders_logs_prefill_errors(monkeypatch, caplog
         AsyncMock(side_effect=aiohttp.ClientConnectionError('connection refused')),
     )
 
-    with caplog.at_level(logging.WARNING, logger='gpustack.server.pd.sglang_epd'):
+    with caplog.at_level(logging.WARNING, logger='tokenflash.server.pd.sglang_epd'):
         reason = await sglang_epd.reconcile_sglang_encoders(
             None, model, instances, AsyncMock(return_value=('10.0.0.3', None, None))
         )
@@ -361,9 +361,9 @@ async def test_reconcile_sglang_encoders_blocks_hostname_resolving_to_loopback(
 
     from aiohttp import web
 
-    from gpustack.schemas.models import ModelInstanceStateEnum, PortBand
-    from gpustack.server.pd import sglang_epd
-    from gpustack.utils.url_security import SafeWorkerResolver
+    from tokenflash.schemas.models import ModelInstanceStateEnum, PortBand
+    from tokenflash.server.pd import sglang_epd
+    from tokenflash.utils.url_security import SafeWorkerResolver
 
     hit = False
 

@@ -1,10 +1,10 @@
-"""Offline tests for the reserved gpustack data-dir volume mount.
+"""Offline tests for the reserved tokenflash data-dir volume mount.
 
 No database and no network: ``enforce_data_dir_mounts`` operates on the request
 model alone.
 
 Regression cover for the upgrade deadlock in
-https://github.com/gpustack/gpustack/issues/6145 — a Kubernetes cluster created
+https://github.com/tokenflash/tokenflash/issues/6145 — a Kubernetes cluster created
 before the mount became configurable (v2.2.0) has no ``volumeMounts`` at all,
 and the check used to reject *any* update of it, including one that never
 mentioned ``k8s_options``. The historical rows are repaired by the backfill
@@ -14,9 +14,9 @@ body as if it were the whole cluster.
 
 import pytest
 
-from gpustack.api.exceptions import InternalServerErrorException, InvalidException
-from gpustack.routes.clusters import enforce_data_dir_mounts
-from gpustack.schemas.clusters import (
+from tokenflash.api.exceptions import InternalServerErrorException, InvalidException
+from tokenflash.routes.clusters import enforce_data_dir_mounts
+from tokenflash.schemas.clusters import (
     ClusterCreate,
     ClusterProvider,
     ClusterUpdate,
@@ -91,19 +91,19 @@ def test_update_carrying_the_mount_round_trips():
     """What the UI does: GET the cluster, edit a field, PUT it all back."""
     input = _update(
         k8s_options=K8sOptions(
-            namespace="gpustack-system-abc123",
-            volume_mounts=[_host_path_mount("/mnt/data/gpustack"), _extra_mount()],
+            namespace="tokenflash-system-abc123",
+            volume_mounts=[_host_path_mount("/mnt/data/tokenflash"), _extra_mount()],
         )
     )
 
     enforce_data_dir_mounts(input)
 
-    assert _host_path(input) == "/mnt/data/gpustack"
+    assert _host_path(input) == "/mnt/data/tokenflash"
     assert [m.name for m in input.k8s_options.volume_mounts] == [
         DATA_DIR_MOUNT_NAME,
         "model-cache",
     ]
-    assert input.k8s_options.namespace == "gpustack-system-abc123"
+    assert input.k8s_options.namespace == "tokenflash-system-abc123"
 
 
 # --------------------------------------------------------------------------
@@ -123,7 +123,7 @@ def test_a_submitted_k8s_options_without_the_mount_is_rejected():
     and the backfill fixed the old rows, so a submission missing the mount is a
     malformed payload — and the column is replaced wholesale, so it is likely
     dropping other keys in the same breath."""
-    input = _update(k8s_options=K8sOptions(namespace="gpustack-system-abc123"))
+    input = _update(k8s_options=K8sOptions(namespace="tokenflash-system-abc123"))
 
     with pytest.raises(InvalidException) as excinfo:
         enforce_data_dir_mounts(input)
@@ -160,7 +160,7 @@ def test_an_unrelated_mount_in_the_reserved_slot_is_rejected():
 
 
 def test_a_second_entry_claiming_the_reserved_path_is_rejected():
-    """Two entries on /var/lib/gpustack render a DaemonSet k8s rejects."""
+    """Two entries on /var/lib/tokenflash render a DaemonSet k8s rejects."""
     input = _create(
         k8s_options=K8sOptions(
             volume_mounts=[
@@ -244,7 +244,7 @@ def test_the_server_owned_fields_are_forced():
 def test_the_callers_own_mounts_are_left_exactly_as_submitted():
     input = _create(
         k8s_options=K8sOptions(
-            volume_mounts=[_host_path_mount("/mnt/data/gpustack"), _extra_mount()]
+            volume_mounts=[_host_path_mount("/mnt/data/tokenflash"), _extra_mount()]
         )
     )
 
@@ -277,7 +277,7 @@ def test_the_post_condition_catches_a_broken_normalization(monkeypatch):
     normalization bug surfaces here rather than as a worker DaemonSet rendered
     without a persistent data dir."""
     monkeypatch.setattr(
-        "gpustack.routes.clusters.normalize_data_dir_mount",
+        "tokenflash.routes.clusters.normalize_data_dir_mount",
         lambda k8s_options: None,
     )
     input = _create(

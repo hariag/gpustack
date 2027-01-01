@@ -8,12 +8,12 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.routes import models
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import BackendEnum, Model, RoleSpec, DisaggregationSpec
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.deps import get_session, get_tenant_context
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.routes import models
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import BackendEnum, Model, RoleSpec, DisaggregationSpec
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.deps import get_session, get_tenant_context
 
 
 @pytest.mark.asyncio

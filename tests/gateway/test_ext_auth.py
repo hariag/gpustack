@@ -24,22 +24,22 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gpustack import envs
-from gpustack.security import LEGACY_TOKEN_ACCESS_KEY
-from gpustack.config.config import GatewayPluginEntry
-from gpustack.gateway.client import WasmPluginMatchRule, WasmPluginSpec
-from gpustack.gateway.ext_auth import (
+from tokenflash import envs
+from tokenflash.security import LEGACY_TOKEN_ACCESS_KEY
+from tokenflash.config.config import GatewayPluginEntry
+from tokenflash.gateway.client import WasmPluginMatchRule, WasmPluginSpec
+from tokenflash.gateway.ext_auth import (
     ext_auth_init_spec_diff,
     ext_auth_reconcile_spec_diff,
     model_route_prefix,
     route_match_regexes,
     route_policy_lists,
 )
-from gpustack.schemas.api_keys import PermissionScope
-from gpustack.schemas.model_routes import AccessPolicyEnum
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.bus import EventType
-from gpustack.server.gateway_auth_reconciler import (
+from tokenflash.schemas.api_keys import PermissionScope
+from tokenflash.schemas.model_routes import AccessPolicyEnum
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.bus import EventType
+from tokenflash.server.gateway_auth_reconciler import (
     KEY_ENTRY_BYTES,
     ROUTE_ID_BYTES,
     GatewayAuthReconciler,
@@ -59,7 +59,7 @@ def _cfg(namespace="default", gateway_namespace="higress-system"):
     # The plugin package carries no entry for this plugin, so a build has to be
     # named in config before a spec can be rendered at all.
     cfg.gateway_plugin = {
-        "gpustack-ext-auth": GatewayPluginEntry(url="oci://example.com/ext-auth:1")
+        "tokenflash-ext-auth": GatewayPluginEntry(url="oci://example.com/ext-auth:1")
     }
     cfg.get_namespace.return_value = namespace
     cfg.gateway_namespace = gateway_namespace
@@ -387,7 +387,7 @@ async def test_keys_carry_the_user_id_for_local_consumer_rebuilding():
 
 @pytest.mark.asyncio
 async def test_every_entry_in_either_table_carries_the_keys_own_id(monkeypatch):
-    """The plugin stamps ``X-GPUStack-Api-Key-Id`` from this field on the
+    """The plugin stamps ``X-TokenFlash-Api-Key-Id`` from this field on the
     routes it admits without calling ``/token-auth``, so it has to be on the
     entry whichever table the key landed in -- for ``refs`` that repeats the
     map key, which is the point: one field, one entry shape."""
@@ -1018,7 +1018,7 @@ def test_a_missing_cr_is_rebuilt_in_full():
     which for this plugin means no authentication filter on any inference
     route, served open and silent under FAIL_OPEN."""
     registry = MagicMock()
-    registry.get_service_name.return_value = "gpustack.static"
+    registry.get_service_name.return_value = "tokenflash.static"
     registry.port = 80
 
     spec = ext_auth_reconcile_spec_diff(
@@ -1240,16 +1240,16 @@ def stub_reconcile_inputs(monkeypatch):
         state["applied"].append(kwargs)
 
     monkeypatch.setattr(
-        "gpustack.server.gateway_auth_reconciler.async_session", _session
+        "tokenflash.server.gateway_auth_reconciler.async_session", _session
     )
     monkeypatch.setattr(
-        "gpustack.server.gateway_auth_reconciler.build_local_auth_tables", _tables
+        "tokenflash.server.gateway_auth_reconciler.build_local_auth_tables", _tables
     )
     monkeypatch.setattr(
-        "gpustack.server.gateway_auth_reconciler.build_skippable_routes", _routes
+        "tokenflash.server.gateway_auth_reconciler.build_skippable_routes", _routes
     )
     monkeypatch.setattr(
-        "gpustack.server.gateway_auth_reconciler.ensure_wasm_plugin", _ensure
+        "tokenflash.server.gateway_auth_reconciler.ensure_wasm_plugin", _ensure
     )
     return state
 
@@ -1294,7 +1294,7 @@ async def test_a_failing_child_stops_the_other_children(monkeypatch):
     reconciler._disabled = False
     reconciler._flush_now = asyncio.Event()
     monkeypatch.setattr(
-        "gpustack.server.gateway_auth_reconciler.get_gpustack_higress_registry",
+        "tokenflash.server.gateway_auth_reconciler.get_tokenflash_higress_registry",
         lambda cfg: MagicMock(),
     )
     stopped = []
@@ -1493,7 +1493,7 @@ async def test_an_unchanged_pass_says_nothing(stub_reconcile_inputs, caplog):
     reconciler = _live_reconciler()
 
     with caplog.at_level(
-        logging.DEBUG, logger="gpustack.server.gateway_auth_reconciler"
+        logging.DEBUG, logger="tokenflash.server.gateway_auth_reconciler"
     ):
         await reconciler.reconcile()
         first = caplog.text
@@ -1509,7 +1509,7 @@ async def test_a_changed_pass_says_so(stub_reconcile_inputs, caplog):
     reconciler = _live_reconciler()
 
     with caplog.at_level(
-        logging.DEBUG, logger="gpustack.server.gateway_auth_reconciler"
+        logging.DEBUG, logger="tokenflash.server.gateway_auth_reconciler"
     ):
         await reconciler.reconcile()
         stub_reconcile_inputs["routes"] = [(42, "public"), (7, "authed")]

@@ -12,7 +12,7 @@ five seconds, which takes the whole benchmark feature out.
 import sqlalchemy as sa
 from sqlmodel.sql.sqltypes import AutoString
 
-from gpustack.schemas.benchmark import Benchmark, BenchmarkTargetModeEnum
+from tokenflash.schemas.benchmark import Benchmark, BenchmarkTargetModeEnum
 
 
 def test_target_mode_column_stores_the_value_not_the_member_name():

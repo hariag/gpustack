@@ -8,17 +8,17 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm.evaluator import _EvaluatorCompiler
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.config.config import Config
-from gpustack.observability import request_traces as tempo_request_traces
-from gpustack.routes import request_traces
-from gpustack.routes.routes import management_router
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.app import create_app
-from gpustack.server.db import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.config.config import Config
+from tokenflash.observability import request_traces as tempo_request_traces
+from tokenflash.routes import request_traces
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.app import create_app
+from tokenflash.server.db import get_session
 
 _TRACE_URL = "/v2/models/42/request-traces"
 _TRACE_ID = "abcd0000000000000000000000000000"
@@ -181,8 +181,8 @@ def test_owner_only_gets_own_branch_of_exact_trace(trace_client, monkeypatch, vi
             "startTimeUnixNano": str(now - 500_000_000),
             "endTimeUnixNano": str(now),
             "attributes": [
-                {"key": "gpustack.model_id", "value": {"intValue": model_id}},
-                {"key": "gpustack.request_id", "value": {"stringValue": request_id}},
+                {"key": "tokenflash.model_id", "value": {"intValue": model_id}},
+                {"key": "tokenflash.request_id", "value": {"stringValue": request_id}},
             ],
         }
 
@@ -193,7 +193,7 @@ def test_owner_only_gets_own_branch_of_exact_trace(trace_client, monkeypatch, vi
                     "attributes": [
                         {
                             "key": "service.name",
-                            "value": {"stringValue": "gpustack.server"},
+                            "value": {"stringValue": "tokenflash.server"},
                         },
                     ],
                 },
@@ -263,11 +263,11 @@ def test_owner_only_gets_own_branch_of_exact_trace(trace_client, monkeypatch, vi
 
 def _search_entry(number, request_id, model_id=42, start=100_000_000_000):
     attrs = {
-        "service.name": "gpustack.higress",
+        "service.name": "tokenflash.higress",
         "http.method": "POST",
         "http.status_code": "200",
         "upstream_cluster": f"outbound|80||model-{model_id}-7.dns",
-        "gpustack.request_id": request_id,
+        "tokenflash.request_id": request_id,
     }
     return {
         "spanID": f"{number:016x}",
@@ -702,7 +702,7 @@ async def test_tempo_connection_pool_is_independent_and_closed_with_app(
     monkeypatch.setattr(context, "load_cert_chain", load_cert_chain)
     create_context = Mock(return_value=context)
     monkeypatch.setattr(
-        "gpustack.observability.tempo.ssl.create_default_context", create_context
+        "tokenflash.observability.tempo.ssl.create_default_context", create_context
     )
 
     app = create_app(cfg)
@@ -764,7 +764,7 @@ def test_interrupted_response_preserves_only_observed_first_chunk_latency(
         )
     if stream is not None:
         entry["attributes"].append(
-            {"key": "gpustack.stream", "value": {"boolValue": stream}}
+            {"key": "tokenflash.stream", "value": {"boolValue": stream}}
         )
     tempo.get_json.return_value = _search_result(entry)
     session.exec.return_value = [("interrupted", 27, False, 9, 4, usage_status)]
@@ -842,7 +842,7 @@ def test_trace_views_use_gateway_request_metrics(
             request_id=request_id,
             started_at_ms=0,
             duration_ms=200,
-            observed_by="gpustack.higress",
+            observed_by="tokenflash.higress",
             path="/v1/chat/completions",
             status_code=200,
             outcome="success",

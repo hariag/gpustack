@@ -4,7 +4,7 @@ translation_status: translated
 
 # Görüntü Deneme Alanı { #image-playground }
 
-Görüntü Deneme Alanı, GPUStack'in görüntü üretme API'lerini test etmek ve denemek için ayrılmıştır. Farklı modellerin yeteneklerini etkileşimli biçimde keşfetmenizi, parametreleri özelleştirmenizi ve API entegrasyonu için kod örneklerini incelemenizi sağlar.
+Görüntü Deneme Alanı, TokenFlash'in görüntü üretme API'lerini test etmek ve denemek için ayrılmıştır. Farklı modellerin yeteneklerini etkileşimli biçimde keşfetmenizi, parametreleri özelleştirmenizi ve API entegrasyonu için kod örneklerini incelemenizi sağlar.
 
 ## Görüntü Üretme { #generate-image }
 
@@ -30,7 +30,7 @@ Düzenlenmiş görüntüyü kaydetmek için `Download Image` düğmesine tıklay
 
 ## Model Seçimi { #select-model }
 
-Deneme alanının sağ üst köşesindeki model açılır menüsünden GPUStack'teki kullanılabilir modelleri seçebilirsiniz.
+Deneme alanının sağ üst köşesindeki model açılır menüsünden TokenFlash'teki kullanılabilir modelleri seçebilirsiniz.
 
 ## Parametreler { #parameters }
 

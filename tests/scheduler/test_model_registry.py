@@ -2,8 +2,8 @@
 
 import pytest
 
-from gpustack.scheduler.model_registry import detect_model_type, is_multimodal_model
-from gpustack.schemas.models import CategoryEnum
+from tokenflash.scheduler.model_registry import detect_model_type, is_multimodal_model
+from tokenflash.schemas.models import CategoryEnum
 
 
 @pytest.mark.parametrize(

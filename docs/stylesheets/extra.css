@@ -1,5 +1,5 @@
 /* ── Self-hosted typefaces ───────────────────────────
-   Inter and JetBrains Mono, the same pair gpustack.ai uses. Served
+   Inter and JetBrains Mono, the same pair tokenflash.ai uses. Served
    from this site rather than fonts.googleapis.com so the page does not
    depend on a third party being reachable — the marketing site already
    self-hosts these (next/font downloads them at build time), and this
@@ -93,7 +93,7 @@
 }
 
 /* ── Brand ───────────────────────────────────────────
-   #0055ff, matching gpustack.ai so the docs and the marketing site
+   #0055ff, matching tokenflash.ai so the docs and the marketing site
    read as one product. The hue carries meaning through links and
    accents; the chrome (header, tabs) stays neutral — a saturated
    bar across the top is what made the page feel heavy. */
@@ -470,7 +470,7 @@ body[data-md-color-scheme][data-md-color-primary] {
    is the page title Material swaps in while scrolling — the stamp belongs to the
    site name alone. */
 .md-header__topic:not([data-md-component]) .md-ellipsis::after {
-    content: var(--gpustack-docs-stamp, none);
+    content: var(--tokenflash-docs-stamp, none);
     margin-left: 0.6rem;
     padding-left: 0.6rem;
     border-left: 1px solid rgba(255, 255, 255, 0.3);

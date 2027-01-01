@@ -9,7 +9,7 @@ roles:
   decode: {}
 router:
   protocol: two_hop
-  image: gpustack/mirrored-vllm-router:v0.1.17
+  image: tokenflash/mirrored-vllm-router:v0.1.17
   entrypoint: [/usr/local/bin/vllm-router]
   connection_args: [--vllm-pd-disaggregation, --kv-connector, nixl]
   membership_update: restart

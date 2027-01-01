@@ -2,9 +2,9 @@ import argparse
 
 import pytest
 
-from gpustack.cmd.start import set_worker_options, setup_start_cmd
-from gpustack.config.config import Config
-from gpustack.schemas.config import ModelInstanceProxyModeEnum
+from tokenflash.cmd.start import set_worker_options, setup_start_cmd
+from tokenflash.config.config import Config
+from tokenflash.schemas.config import ModelInstanceProxyModeEnum
 
 
 def _parse(argv):

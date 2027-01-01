@@ -4,7 +4,7 @@
 
 ### Hybrid Cluster Support
 
-GPUStack supports heterogeneous clusters spanning NVIDIA, AMD, Ascend NPUs, Hygon DCUs, T-Head PPUs, MetaX, Moore Threads, Iluvatar, Cambricon, Intel GPUs and Denglin GPUs, and works across both AMD64 and ARM64 architectures.
+TokenFlash supports heterogeneous clusters spanning NVIDIA, AMD, Ascend NPUs, Hygon DCUs, T-Head PPUs, MetaX, Moore Threads, Iluvatar, Cambricon, Intel GPUs and Denglin GPUs, and works across both AMD64 and ARM64 architectures.
 
 ### Distributed Inference Support
 
@@ -34,66 +34,66 @@ GPUStack supports heterogeneous clusters spanning NVIDIA, AMD, Ascend NPUs, Hygo
 
 ### How can I change the registered worker name?
 
-You can set it to a custom name using the `--worker-name` flag when running GPUStack:
+You can set it to a custom name using the `--worker-name` flag when running TokenFlash:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-name New-Name
 ```
 
 ### How can I change the registered worker IP?
 
-You can set it to a custom IP using the `--worker-ip` flag when running GPUStack:
+You can set it to a custom IP using the `--worker-ip` flag when running TokenFlash:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-ip xx.xx.xx.xx
 ```
 
-### Where are GPUStack's data stored?
+### Where are TokenFlash's data stored?
 
-When running the GPUStack container, the Docker volume is mounted using `--volume/-v` parameter. The default data path is under the Docker data directory, specifically in the volumes subdirectory, and the default path is:
+When running the TokenFlash container, the Docker volume is mounted using `--volume/-v` parameter. The default data path is under the Docker data directory, specifically in the volumes subdirectory, and the default path is:
 
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data
+/var/lib/docker/volumes/tokenflash-data/_data
 ```
 
 You can check it by the following method:
 
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
-If you need to change it to a custom path, modify the mount configuration when running container. For example, to mount the host directory `/data/gpustack`:
+If you need to change it to a custom path, modify the mount configuration when running container. For example, to mount the host directory `/data/tokenflash`:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
     --volume /var/run/docker.sock:/var/run/docker.sock \
--    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/gpustack:/var/lib/gpustack \
+-    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/tokenflash:/var/lib/tokenflash \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ### Where are model files stored?
 
-When running the GPUStack container, the Docker volume is mounted using `--volume/-v` parameter. The default cache path is under the Docker data directory, specifically in the volumes subdirectory, and the default path is:
+When running the TokenFlash container, the Docker volume is mounted using `--volume/-v` parameter. The default cache path is under the Docker data directory, specifically in the volumes subdirectory, and the default path is:
 
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data/cache
+/var/lib/docker/volumes/tokenflash-data/_data/cache
 ```
 
 You can check it by the following method:
 
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
 If you need to change it to a custom path, modify the mount configuration when running container.
@@ -101,17 +101,17 @@ If you need to change it to a custom path, modify the mount configuration when r
 For example, to mount the host directory `/data/model-cache`:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/model-cache:/var/lib/gpustack/cache \
+    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/model-cache:/var/lib/tokenflash/cache \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
-### Can I run multiple GPUStack workers on the same host?
+### Can I run multiple TokenFlash workers on the same host?
 
-No. GPUStack supports only one worker per host (one per Docker daemon or Kubernetes node). Running multiple workers on the same host—including running a standalone worker alongside a server started with `--enable-worker`—is not supported and causes conflicts:
+No. TokenFlash supports only one worker per host (one per Docker daemon or Kubernetes node). Running multiple workers on the same host—including running a standalone worker alongside a server started with `--enable-worker`—is not supported and causes conflicts:
 
 - **Orphan workload cleanup**: Each worker cleans up runtime workloads on the host that are not assigned to itself, which can delete another worker's running model containers.
 - **Resource double-counting**: Each worker reports the host's GPUs, CPU, memory, and disk, causing the scheduler to over-allocate shared hardware.
@@ -121,7 +121,7 @@ To run the server and a standalone worker on the same machine, start the server 
 
 !!! note
 
-    For testing purposes only, you can set a large `GPUSTACK_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD` (for example, `99999`) on each worker to delay automatic orphan cleanup, along with separate data directories, ports, and `GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME`. Workloads older than the grace period are still removed, and this setup is not supported for production use.
+    For testing purposes only, you can set a large `TOKENFLASH_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD` (for example, `99999`) on each worker to delay automatic orphan cleanup, along with separate data directories, ports, and `TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME`. Workloads older than the grace period are still removed, and this setup is not supported for production use.
 
 ---
 
@@ -134,10 +134,10 @@ To deploy models from Hugging Face, the server node and the worker nodes where t
 For example, configure the `hf-mirror.com` mirror:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
 +    -e HF_ENDPOINT=https://hf-mirror.com \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ---
@@ -178,7 +178,7 @@ If the allocatable GPU memory is less than 90%, but you are sure the model can r
 
 **Note**: If the model encounters an error after running and the logs show `CUDA: out of memory`, it means the allocated GPU memory is insufficient. You will need to further adjust `--gpu-memory-utilization`, add more resources, or deploy a smaller model.
 
-The context size for the model also affects the required GPU memory. You can adjust the `--max-model-len` parameter (or `--context-length` for SGLang) to set a smaller context. During deployment evaluation in the UI, GPUStack recommends a resource-aware default up to `131072` (falling back to `8192` on tight GPUs) and pre-populates it in backend parameters. If this parameter is omitted when deploying via CLI/API, the backend uses the model's native maximum context length.
+The context size for the model also affects the required GPU memory. You can adjust the `--max-model-len` parameter (or `--context-length` for SGLang) to set a smaller context. During deployment evaluation in the UI, TokenFlash recommends a resource-aware default up to `131072` (falling back to `8192` on tight GPUs) and pre-populates it in backend parameters. If this parameter is omitted when deploying via CLI/API, the backend uses the model's native maximum context length.
 
 You can adjust it to a smaller context as needed, for example, `--max-model-len=2048`. However, keep in mind that the max tokens for each inference request cannot exceed the value of `--max-model-len`. Therefore, setting a very small context may cause inference truncation.
 
@@ -190,7 +190,7 @@ The `--enforce-eager` parameter also helps reduce GPU memory usage. However, thi
 
 ### What should I do if the model is stuck in `Scheduled` state?
 
-Try restarting the GPUStack container where the model is scheduled. If the issue persists, check the worker logs [here](troubleshooting.md#view-gpustack-logs) to analyze the cause.
+Try restarting the TokenFlash container where the model is scheduled. If the issue persists, check the worker logs [here](troubleshooting.md#view-tokenflash-logs) to analyze the cause.
 
 ### What should I do if the model is stuck in `Error` state?
 
@@ -203,7 +203,7 @@ When deploying a model using a custom vLLM backend version based on the official
 You may see an error similar to:
 
 ```bash
-/gpustack-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
+/tokenflash-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
 ```
 
 This happens because the container starts with a custom command instead of the image’s default entrypoint.
@@ -228,16 +228,16 @@ This is a limitation of vLLM. You can adjust the `--limit-mm-per-prompt` paramet
 
 ---
 
-## Managing GPUStack
+## Managing TokenFlash
 
-### How do I use GPUStack behind a proxy?
+### How do I use TokenFlash behind a proxy?
 
-We recommend passing standard proxy environment variables when running GPUStack.
+We recommend passing standard proxy environment variables when running TokenFlash.
 
-The following case demonstrates how to configure GPUStack to forward all requests to the target proxy, except for requests to addresses specified in the NO_PROXY environment variable.
+The following case demonstrates how to configure TokenFlash to forward all requests to the target proxy, except for requests to addresses specified in the NO_PROXY environment variable.
 
 ```bash
-docker run -d --name gpustack \
+docker run -d --name tokenflash \
     -e HTTPS_PROXY="http://proxy-server:port" \
     -e HTTP_PROXY="http://proxy-server:port" \
     -e NO_PROXY="127.0.0.1,10.0.0.0/8,192.168.0.0/16,172.16.0.0/16,localhost,cluster.local" \

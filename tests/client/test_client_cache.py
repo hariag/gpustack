@@ -3,8 +3,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import ServiceUnavailableException
-from gpustack.client import generated_clientset
+from tokenflash.api.exceptions import ServiceUnavailableException
+from tokenflash.client import generated_clientset
 
 CLIENT_CLASSES = [
     value

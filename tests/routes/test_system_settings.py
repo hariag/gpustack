@@ -15,22 +15,22 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import (
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import (
     ConflictException,
     ServiceUnavailableException,
     UnauthorizedException,
     register_handlers,
 )
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.cmd import start
-from gpustack.config.config import Config
-from gpustack.routes.routes import management_router
-from gpustack.schemas.api_keys import PermissionScope
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.system_settings import SystemSetting
-from gpustack.server.db import get_session
-from gpustack.server.settings import (
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.cmd import start
+from tokenflash.config.config import Config
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.api_keys import PermissionScope
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.system_settings import SystemSetting
+from tokenflash.server.db import get_session
+from tokenflash.server.settings import (
     SettingSpec,
     authentication,
     external_url,
@@ -75,7 +75,7 @@ def groups(monkeypatch):
     )
     monkeypatch.setitem(groups, "probe", probe)
     monkeypatch.setattr(storage, "_deployment_key", Fernet.generate_key().decode())
-    monkeypatch.delenv("GPUSTACK_SYSTEM_SETTINGS_READ_ONLY", raising=False)
+    monkeypatch.delenv("TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY", raising=False)
     return groups
 
 
@@ -305,7 +305,7 @@ def test_external_url_deployment_is_independent_of_other_groups(client):
 def test_legacy_config_reports_active_settings_and_rejects_shadowed_writes(
     client, monkeypatch
 ):
-    from gpustack.server.settings import container_registry, server_logging
+    from tokenflash.server.settings import container_registry, server_logging
 
     cfg = client.app.state.server_config
     monkeypatch.setattr(server_logging, "active_log_level", lambda cfg: "TRACE")
@@ -329,7 +329,7 @@ def test_legacy_config_reports_active_settings_and_rejects_shadowed_writes(
 def test_general_shows_temporary_runtime_defaults_until_saved(
     client, session, monkeypatch, caplog
 ):
-    from gpustack.routes import config as config_route
+    from tokenflash.routes import config as config_route
 
     monkeypatch.setattr(config_route, "set_global_config", lambda cfg: None)
     caplog.set_level(logging.INFO)
@@ -639,13 +639,13 @@ async def test_incompatible_or_unavailable_never_falls_back(session, groups):
 
 def test_deployment_inputs_and_server_only_key(client, tmp_path, monkeypatch):
     key = Fernet.generate_key().decode()
-    monkeypatch.setenv("GPUSTACK_SYSTEM_SETTINGS_KEY", key)
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
-    monkeypatch.setenv("GPUSTACK_OIDC_USE_USERINFO", "false")
-    monkeypatch.setenv("GPUSTACK_LOG_QUERY_URL", "")
-    monkeypatch.setenv("GPUSTACK_SERVER_EXTERNAL_URL", "https://stack.example")
-    monkeypatch.setenv("GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY", "mirror.example")
-    monkeypatch.setenv("GPUSTACK_DEBUG", "false")
+    monkeypatch.setenv("TOKENFLASH_SYSTEM_SETTINGS_KEY", key)
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_OIDC_USE_USERINFO", "false")
+    monkeypatch.setenv("TOKENFLASH_LOG_QUERY_URL", "")
+    monkeypatch.setenv("TOKENFLASH_SERVER_EXTERNAL_URL", "https://stack.example")
+    monkeypatch.setenv("TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY", "mirror.example")
+    monkeypatch.setenv("TOKENFLASH_DEBUG", "false")
     monkeypatch.setattr(start, "set_global_config", lambda cfg: None)
     yaml = tmp_path / "server.yaml"
     yaml.write_text("log_otlp_endpoint: ''\noidc_pkce: false\n")
@@ -667,7 +667,7 @@ def test_deployment_inputs_and_server_only_key(client, tmp_path, monkeypatch):
     cfg = start.parse_args(args)
     assert "oidc_use_userinfo" in cfg._deployment_fields
     storage.load_deployment_key()
-    assert "GPUSTACK_SYSTEM_SETTINGS_KEY" not in os.environ
+    assert "TOKENFLASH_SYSTEM_SETTINGS_KEY" not in os.environ
     assert key not in cfg.model_dump_json()
     assert "_deployment_fields" not in cfg.model_dump()
     assert storage._deployment_key == key
@@ -709,7 +709,7 @@ def test_internal_tempo_only_when_chart_values_match(client):
     cfg = Config.model_construct(
         trace_otlp_endpoint=f"{host}:4317",
         trace_ingest_url=f"https://{host}:4318/v1/traces",
-        trace_otlp_tls_dir="/etc/gpustack/tempo-query-tls",
+        trace_otlp_tls_dir="/etc/tokenflash/tempo-query-tls",
     )
     client.app.state.server_config = cfg
     path = BASE + "/trace_export"
@@ -722,12 +722,12 @@ def test_internal_tempo_only_when_chart_values_match(client):
 
 
 def test_read_only_upgrade(client, monkeypatch, session):
-    monkeypatch.setenv("GPUSTACK_SYSTEM_SETTINGS_READ_ONLY", "true")
+    monkeypatch.setenv("TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY", "true")
     path = BASE + "/probe"
     frozen = client.get(path).json()
     assert not frozen["editable"] and not frozen["locked_by"]
     assert client.patch(path, json=_body(count=1)).status_code == 409
-    monkeypatch.delenv("GPUSTACK_SYSTEM_SETTINGS_READ_ONLY")
+    monkeypatch.delenv("TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY")
     session.commit.assert_not_called()
     assert client.get(path).json()["editable"]
     assert client.patch(path, json=_body(count=1)).status_code == 200
@@ -751,7 +751,7 @@ def test_read_only_upgrade(client, monkeypatch, session):
 def test_export_hints_only_when_enabled(
     client, session, monkeypatch, key, endpoint, managed, available, hint
 ):
-    from gpustack.observability import managed_export
+    from tokenflash.observability import managed_export
 
     cfg = Config.model_construct(**{f"managed_{key}": managed})
     client.app.state.server_config = cfg
@@ -898,11 +898,11 @@ async def test_real_groups_share_persistence_and_internal_read(
 
 
 def test_parser_defaults_do_not_claim_groups(tmp_path, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.setattr(start, "set_global_config", lambda cfg: None)
     for spec in registered_groups().values():
         for name in spec.deployment_fields:
-            monkeypatch.delenv("GPUSTACK_" + name.upper(), raising=False)
+            monkeypatch.delenv("TOKENFLASH_" + name.upper(), raising=False)
     parser = argparse.ArgumentParser()
     start.setup_start_cmd(parser.add_subparsers())
     cfg = start.parse_args(

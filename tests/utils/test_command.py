@@ -2,7 +2,7 @@ import shutil
 import subprocess
 import pytest
 
-from gpustack.utils.command import (
+from tokenflash.utils.command import (
     REDACTED,
     _bool_flag_on,
     backend_version_in_range,
@@ -643,7 +643,7 @@ class TestSanitizeArgs:
         ]
 
     def test_everything_else_is_left_alone(self):
-        # Only GPUStack-injected credentials are redacted. A blanket match on
+        # Only TokenFlash-injected credentials are redacted. A blanket match on
         # "token" would also swallow values an operator needs to read.
         args = ['--token-timeout', '60', '--max-tokens', '128', '--target', 'http://x']
         assert sanitize_args(args) == args
@@ -663,7 +663,7 @@ class TestSanitizeArgs:
 @pytest.mark.parametrize(
     "case_name, backend_parameters, backend_version, image_name, expected",
     [
-        # A gpustack-runner image always bundles Ray, whichever vLLM it ships.
+        # A tokenflash-runner image always bundles Ray, whichever vLLM it ships.
         ("runner image", None, None, None, "ray"),
         ("runner image, pinned version", None, "0.11.0", None, "ray"),
         # A '-custom' version names the engine version, so Ray is assumed

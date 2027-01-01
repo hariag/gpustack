@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.gpu_devices import GPUDevice
-from gpustack.schemas.workers import Worker
+from tokenflash.schemas.gpu_devices import GPUDevice
+from tokenflash.schemas.workers import Worker
 
 
 def _session(dialect):

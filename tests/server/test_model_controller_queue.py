@@ -21,12 +21,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
-from gpustack.api.exceptions import ConflictException
+from tokenflash.api.exceptions import ConflictException
 
-from gpustack.config.config import Config
-from gpustack.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import (
+from tokenflash.config.config import Config
+from tokenflash.schemas.config import GatewayModeEnum, ModelInstanceProxyModeEnum
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import (
     BackendEnum,
     ComputedResourceClaim,
     DegradationReasonEnum,
@@ -46,12 +46,12 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.server.pd import membership as pd_membership
-from gpustack.server.bus import Event, EventBus, EventType
-from gpustack.server.controllers import ModelController, ModelInstanceController
-from gpustack.server.services import ModelInstanceService, WorkerService
-from gpustack.server.workqueue import WorkEvent, WorkEventType
-from gpustack.utils.model_instance_workers import managed_workload_serving_apis
+from tokenflash.server.pd import membership as pd_membership
+from tokenflash.server.bus import Event, EventBus, EventType
+from tokenflash.server.controllers import ModelController, ModelInstanceController
+from tokenflash.server.services import ModelInstanceService, WorkerService
+from tokenflash.server.workqueue import WorkEvent, WorkEventType
+from tokenflash.utils.model_instance_workers import managed_workload_serving_apis
 from tests.utils.model import new_model_instance, new_model_instance_workload
 
 
@@ -60,7 +60,7 @@ def _controller() -> ModelController:
         token="t",
         jwt_secret_key="s",
         gateway_mode=GatewayModeEnum.disabled,
-        data_dir="/tmp/gpustack-test",
+        data_dir="/tmp/tokenflash-test",
     )
     return ModelController(config)
 
@@ -70,7 +70,7 @@ def _controller() -> ModelController:
     'unavailable', ['none', 'missing', 'deleted', 'unreachable', 'offline', 'not_ready']
 )
 async def test_managed_worker_readiness_uses_one_fresh_complete_batch(unavailable):
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.workers import Worker
 
     rows = [
         SimpleNamespace(
@@ -373,9 +373,9 @@ async def test_a_successful_reconcile_clears_the_backoff():
 
 @pytest.mark.asyncio
 async def test_id_only_delete_preserves_model_reconciliation(monkeypatch):
-    from gpustack.mixins import active_record
-    from gpustack.server import controllers, db
-    from gpustack.server.coordinator.cache import ChangeDetector
+    from tokenflash.mixins import active_record
+    from tokenflash.server import controllers, db
+    from tokenflash.server.coordinator.cache import ChangeDetector
 
     controller = _controller()
     bus = EventBus()
@@ -406,7 +406,7 @@ async def test_id_only_delete_preserves_model_reconciliation(monkeypatch):
         return model if model_id == model.id else None
 
     monkeypatch.setattr(active_record, "event_bus", bus)
-    monkeypatch.setattr("gpustack.server.bus.get_change_detector", lambda _: detector)
+    monkeypatch.setattr("tokenflash.server.bus.get_change_detector", lambda _: detector)
     monkeypatch.setattr(db, "async_session", session)
     monkeypatch.setattr(controllers, "async_session", session)
     monkeypatch.setattr(Model, "cached_all", initial_models)
@@ -485,21 +485,21 @@ async def _reconcile_once(
 
     with (
         patch(
-            "gpustack.server.controllers.asyncio",
+            "tokenflash.server.controllers.asyncio",
             SimpleNamespace(get_running_loop=lambda: loop),
         ),
-        patch("gpustack.server.controllers.async_session", _session),
+        patch("tokenflash.server.controllers.async_session", _session),
         patch(
-            "gpustack.server.controllers.sync_replicas",
+            "tokenflash.server.controllers.sync_replicas",
             AsyncMock(return_value=drain_due),
         ),
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
-        patch("gpustack.server.controllers.sync_model_status", _sync_status),
-        patch("gpustack.server.controllers.notify_model_route_target", AsyncMock()),
-        patch("gpustack.server.controllers.sync_categories_and_meta", AsyncMock()),
+        patch("tokenflash.server.controllers.sync_model_status", _sync_status),
+        patch("tokenflash.server.controllers.notify_model_route_target", AsyncMock()),
+        patch("tokenflash.server.controllers.sync_categories_and_meta", AsyncMock()),
         patch.object(controller, "_ensure_model_mcp_bridge", AsyncMock()),
         patch.object(controller, "_sync_model_ai_proxy", AsyncMock()),
         patch.object(
@@ -563,7 +563,7 @@ async def test_instance_reconcile_publishes_scoped_pairing_status(
             RoleSpec(name="decode", replicas=1, env=layout if same_layout else None),
             RoleSpec(name="router", replicas=1),
         ],
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"} if skip_evaluation else None,
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"} if skip_evaluation else None,
     )
     instance = new_model_instance(1, "prefill", model.id)
     instance.role = "prefill"
@@ -576,7 +576,7 @@ async def test_instance_reconcile_publishes_scoped_pairing_status(
     controller = ModelInstanceController(_controller()._config)
     session = MagicMock(spec=AsyncSession)
     session.__aenter__.return_value = session
-    monkeypatch.setattr("gpustack.server.controllers.async_session", lambda: session)
+    monkeypatch.setattr("tokenflash.server.controllers.async_session", lambda: session)
     monkeypatch.setattr(Model, "one_by_id", AsyncMock(return_value=model))
     monkeypatch.setattr(
         ModelInstance, "all_by_field", AsyncMock(return_value=[instance])
@@ -672,19 +672,19 @@ async def test_replica_lock_is_released_before_the_status_pass():
         order.append("sync_model_status")
 
     with (
-        patch("gpustack.server.controllers.async_session", _session),
-        patch("gpustack.server.controllers.sync_replicas", replicas),
+        patch("tokenflash.server.controllers.async_session", _session),
+        patch("tokenflash.server.controllers.sync_replicas", replicas),
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
-        patch("gpustack.server.controllers.sync_model_status", status),
+        patch("tokenflash.server.controllers.sync_model_status", status),
         patch(
-            "gpustack.server.controllers._router_membership_due",
+            "tokenflash.server.controllers._router_membership_due",
             AsyncMock(return_value=None),
         ),
-        patch("gpustack.server.controllers.notify_model_route_target", AsyncMock()),
-        patch("gpustack.server.controllers.sync_categories_and_meta", AsyncMock()),
+        patch("tokenflash.server.controllers.notify_model_route_target", AsyncMock()),
+        patch("tokenflash.server.controllers.sync_categories_and_meta", AsyncMock()),
         patch.object(controller, "_ensure_model_mcp_bridge", AsyncMock()),
         patch.object(controller, "_sync_model_ai_proxy", AsyncMock()),
         patch.object(
@@ -700,7 +700,7 @@ async def test_replica_lock_is_released_before_the_status_pass():
 def _freeze_service_clock(
     monkeypatch, now: datetime = datetime(2026, 1, 1, tzinfo=timezone.utc)
 ) -> datetime:
-    from gpustack.server import services
+    from tokenflash.server import services
 
     class _FrozenDateTime(datetime):
         @classmethod
@@ -790,8 +790,8 @@ def legacy_recovery(managed_recovery):
 async def test_managed_pd_retry_obeys_running_plan_and_allows_unbound_v23(
     managed_recovery, monkeypatch, binding
 ):
-    from gpustack.server.pd import runtime as pd_runtime
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.server.pd import runtime as pd_runtime
+    from tokenflash.validation.scheduler import EngineValidation
 
     ctx = managed_recovery
     ctx.model.disaggregation = DisaggregationSpec(mode="vllm-nixl")
@@ -849,10 +849,10 @@ async def test_managed_pd_retry_obeys_running_plan_and_allows_unbound_v23(
 async def test_legacy_failure_events_persist_stop_confirmations_and_next_round(
     failed_worker, group_recovery, instance_type, backend, monkeypatch
 ):
-    from gpustack.mixins import active_record
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.workers import Worker
-    from gpustack.server import controllers
+    from tokenflash.mixins import active_record
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.server import controllers
 
     engine = create_async_engine('sqlite+aiosqlite://')
     bus = EventBus()
@@ -1013,7 +1013,7 @@ async def test_legacy_failure_events_persist_stop_confirmations_and_next_round(
 async def test_legacy_failure_stops_all_members_before_advancing_once(
     legacy_recovery, failed_worker, backend
 ):
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.workers import Worker
 
     ctx = legacy_recovery
     ctx.model.backend = ctx.instance.backend = backend
@@ -1084,7 +1084,7 @@ async def test_legacy_failure_stops_all_members_before_advancing_once(
 def test_legacy_group_recovery_respects_backend_recovery_boundary(
     legacy_recovery, backend, parameters, expected
 ):
-    from gpustack.utils.model_instance_workers import requires_group_recovery
+    from tokenflash.utils.model_instance_workers import requires_group_recovery
 
     ctx = legacy_recovery
     ctx.instance.backend = backend
@@ -1111,8 +1111,8 @@ def test_legacy_group_recovery_respects_backend_recovery_boundary(
 def test_legacy_recovery_uses_role_parameters_before_startup_snapshot(
     legacy_recovery, backend, base_parameters, role_parameters, expected
 ):
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.utils.model_instance_workers import requires_group_recovery
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.utils.model_instance_workers import requires_group_recovery
 
     ctx = legacy_recovery
     ctx.instance.backend = ctx.model.backend = backend
@@ -1128,8 +1128,8 @@ def test_legacy_recovery_uses_role_parameters_before_startup_snapshot(
 def test_legacy_recovery_prefers_launch_snapshot_to_edited_role(
     legacy_recovery, elastic_snapshot
 ):
-    from gpustack.schemas.models import ModelConfigSnapshot, RoleSpec
-    from gpustack.utils.model_instance_workers import requires_group_recovery
+    from tokenflash.schemas.models import ModelConfigSnapshot, RoleSpec
+    from tokenflash.utils.model_instance_workers import requires_group_recovery
 
     ctx = legacy_recovery
     elastic = ['--enable-elastic-ep']
@@ -1151,7 +1151,7 @@ def test_legacy_recovery_prefers_launch_snapshot_to_edited_role(
 async def test_server_keeps_policy_until_the_next_round(
     legacy_recovery, new_round, group_recovery, snapshot_present
 ):
-    from gpustack.schemas.models import ModelConfigSnapshot
+    from tokenflash.schemas.models import ModelConfigSnapshot
 
     ctx = legacy_recovery
     ctx.instance.restart_count = 3
@@ -1165,7 +1165,7 @@ async def test_server_keeps_policy_until_the_next_round(
     )
     ctx.model.backend_parameters = ['--enable-elastic-ep'] if group_recovery else []
     if new_round and not group_recovery:
-        from gpustack.schemas.models import ModelInstanceLegacyStop
+        from tokenflash.schemas.models import ModelInstanceLegacyStop
         from uuid import uuid4
 
         ctx.instance.distributed_servers.legacy_stop = ModelInstanceLegacyStop(
@@ -1192,7 +1192,7 @@ async def test_server_keeps_policy_until_the_next_round(
 async def test_server_initializes_policy_without_a_launch_snapshot(
     legacy_recovery, source_kind, group_recovery
 ):
-    from gpustack.schemas.models import ModelInstanceUpdate
+    from tokenflash.schemas.models import ModelInstanceUpdate
 
     ctx = legacy_recovery
     ctx.model.backend_parameters = [] if group_recovery else ['--enable-elastic-ep']
@@ -1226,9 +1226,9 @@ async def test_server_initializes_policy_without_a_launch_snapshot(
 async def test_independent_vllm_prepares_legacy_round_policy(
     legacy_recovery, monkeypatch, flags, policy, role
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.utils.model_instance_workers import requires_group_recovery
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.utils.model_instance_workers import requires_group_recovery
 
     ctx = legacy_recovery
     ctx.instance.backend = 'vendor-vllm'
@@ -1271,8 +1271,8 @@ async def test_independent_vllm_prepares_legacy_round_policy(
 async def test_bound_report_preserves_state_when_plan_is_unavailable(
     legacy_recovery, monkeypatch
 ):
-    from gpustack.api.exceptions import ConflictException
-    from gpustack.server.pd import runtime as pd_runtime
+    from tokenflash.api.exceptions import ConflictException
+    from tokenflash.server.pd import runtime as pd_runtime
 
     ctx = legacy_recovery
     ctx.instance.pd_revision_id = 23
@@ -1307,9 +1307,9 @@ async def test_managed_restart_fences_an_unavailable_bound_plan(
     managed_recovery, monkeypatch, caplog
 ):
     import logging
-    from gpustack.api.exceptions import ConflictException
-    from gpustack.schemas.models import PDRevisionState
-    from gpustack.server.pd import runtime as pd_runtime
+    from tokenflash.api.exceptions import ConflictException
+    from tokenflash.schemas.models import PDRevisionState
+    from tokenflash.server.pd import runtime as pd_runtime
 
     ctx = managed_recovery
     ctx.instance.state = ModelInstanceStateEnum.ERROR
@@ -1325,7 +1325,7 @@ async def test_managed_restart_fences_an_unavailable_bound_plan(
     )
     monkeypatch.setattr(pd_runtime, 'load_pd_execution_model', load)
 
-    with caplog.at_level(logging.WARNING, logger='gpustack.server.services'):
+    with caplog.at_level(logging.WARNING, logger='tokenflash.server.services'):
         await ctx.service.reconcile_managed_instance(ctx.instance.id, 0)
 
     load.assert_awaited_once()
@@ -1346,9 +1346,9 @@ async def test_managed_restart_fences_an_unavailable_bound_plan(
 async def test_managed_restart_honors_live_restart_on_error_disable_for_bound_pd(
     managed_recovery, monkeypatch
 ):
-    from gpustack.schemas.model_revisions import ModelRevision
-    from gpustack.schemas.models import PDRevisionState
-    from gpustack.server.pd import runtime as pd_runtime
+    from tokenflash.schemas.model_revisions import ModelRevision
+    from tokenflash.schemas.models import PDRevisionState
+    from tokenflash.server.pd import runtime as pd_runtime
 
     ctx = managed_recovery
     ctx.instance.state = ModelInstanceStateEnum.ERROR
@@ -1400,7 +1400,10 @@ async def test_managed_restart_honors_live_restart_on_error_disable_for_bound_pd
 
 @pytest.mark.asyncio
 async def test_old_round_snapshot_does_not_select_recovery_policy(legacy_recovery):
-    from gpustack.schemas.models import ModelConfigSnapshot, ModelInstanceLaunchIdentity
+    from tokenflash.schemas.models import (
+        ModelConfigSnapshot,
+        ModelInstanceLaunchIdentity,
+    )
 
     ctx = legacy_recovery
     ctx.instance.restart_count = 4
@@ -1417,7 +1420,7 @@ async def test_old_round_snapshot_does_not_select_recovery_policy(legacy_recover
 
 @pytest.mark.asyncio
 async def test_entering_group_recovery_waits_for_every_old_member(legacy_recovery):
-    from gpustack.utils.model_instance_workers import requires_group_recovery
+    from tokenflash.utils.model_instance_workers import requires_group_recovery
 
     ctx = legacy_recovery
     ctx.instance.restart_count = 3
@@ -1453,7 +1456,7 @@ async def test_legacy_recovery_keeps_existing_policy_and_persisted_backoff(
     legacy_recovery, monkeypatch, blocked
 ):
     from uuid import uuid4
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     now = _freeze_service_clock(monkeypatch)
     ctx = legacy_recovery
@@ -1758,17 +1761,17 @@ async def test_managed_failure_withdraws_before_gateway_work_even_if_it_fails(
         raise RuntimeError("gateway unavailable")
 
     with (
-        patch("gpustack.server.controllers.async_session", session),
+        patch("tokenflash.server.controllers.async_session", session),
         patch.object(Model, "one_by_id", AsyncMock(return_value=ctx.model)),
         patch.object(
             ModelInstance, "all_by_field", AsyncMock(return_value=[ctx.instance])
         ),
         patch(
-            "gpustack.server.controllers.sync_replicas", AsyncMock(return_value=None)
+            "tokenflash.server.controllers.sync_replicas", AsyncMock(return_value=None)
         ),
-        patch("gpustack.server.controllers.sync_model_status", AsyncMock()),
-        patch("gpustack.server.controllers.notify_model_route_target", AsyncMock()),
-        patch("gpustack.server.controllers.sync_categories_and_meta", AsyncMock()),
+        patch("tokenflash.server.controllers.sync_model_status", AsyncMock()),
+        patch("tokenflash.server.controllers.notify_model_route_target", AsyncMock()),
+        patch("tokenflash.server.controllers.sync_categories_and_meta", AsyncMock()),
         patch.object(controller, "_ensure_model_mcp_bridge", AsyncMock()),
         patch.object(
             controller, "_sync_model_ai_proxy", AsyncMock(side_effect=gateway)
@@ -1814,7 +1817,7 @@ async def test_rank_manifest_event_wakes_model_recovery_without_aggregate_change
     controller = ModelInstanceController(_controller()._config)
     if guarded_legacy:
         from uuid import uuid4
-        from gpustack.schemas.models import ModelInstanceLegacyStop
+        from tokenflash.schemas.models import ModelInstanceLegacyStop
 
         ctx.instance.distributed_servers.workloads = None
         ctx.instance.distributed_servers.orchestration_mode = "legacy"
@@ -1833,26 +1836,28 @@ async def test_rank_manifest_event_wakes_model_recovery_without_aggregate_change
         yield ctx.session
 
     with (
-        patch("gpustack.server.controllers.async_session", session),
+        patch("tokenflash.server.controllers.async_session", session),
         patch.object(Model, "one_by_id", AsyncMock(return_value=ctx.model)),
         patch.object(Model, "refresh", AsyncMock()),
         patch(
-            "gpustack.server.controllers.sync_model_status",
+            "tokenflash.server.controllers.sync_model_status",
             AsyncMock(return_value=False),
         ),
         patch(
-            "gpustack.server.controllers.ensure_instance_model_file", AsyncMock()
+            "tokenflash.server.controllers.ensure_instance_model_file", AsyncMock()
         ) as ensure_files,
         patch(
-            'gpustack.server.controllers.cleanup_orphan_lora_routes',
+            'tokenflash.server.controllers.cleanup_orphan_lora_routes',
             AsyncMock(return_value=False),
         ),
-        patch("gpustack.server.controllers.event_bus.publish", AsyncMock()) as publish,
         patch(
-            "gpustack.server.controllers.notify_model_route_target", AsyncMock()
+            "tokenflash.server.controllers.event_bus.publish", AsyncMock()
+        ) as publish,
+        patch(
+            "tokenflash.server.controllers.notify_model_route_target", AsyncMock()
         ) as notify,
         patch(
-            "gpustack.server.controllers.notify_model_ai_proxy_change",
+            "tokenflash.server.controllers.notify_model_ai_proxy_change",
             AsyncMock(),
         ) as notify_ai_proxy,
     ):
@@ -1940,7 +1945,7 @@ async def test_manual_dp_edit_keeps_managed_recovery_until_explicit_rebuild(
     managed_recovery,
 ):
     ctx = managed_recovery
-    ctx.model.env = {'GPUSTACK_MANUAL_DP': '1'}
+    ctx.model.env = {'TOKENFLASH_MANUAL_DP': '1'}
     ctx.instance.state = ModelInstanceStateEnum.ERROR
     for task in ctx.instance.distributed_servers.workloads:
         task.state = ModelInstanceWorkloadStateEnum.STOPPED
@@ -1965,15 +1970,15 @@ async def test_manual_dp_edit_keeps_managed_recovery_until_explicit_rebuild(
 async def test_replica_creation_persists_vllm_orchestration(
     managed_recovery, monkeypatch, backend, family, manual, managed
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.server.controllers import sync_replicas
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.server.controllers import sync_replicas
 
     ctx = managed_recovery
     ctx.session.info = {}
     ctx.model.owner_principal_id = 7
     ctx.model.backend = backend
     ctx.model.backend_parameters = ['--data-parallel-hybrid-lb', '--tp=1', '--dp=2']
-    ctx.model.env = {'GPUSTACK_MANUAL_DP': '1'} if manual else {}
+    ctx.model.env = {'TOKENFLASH_MANUAL_DP': '1'} if manual else {}
     ctx.model.replicas = 2
     lookup = AsyncMock(
         return_value=[
@@ -2037,8 +2042,8 @@ def db_loaded_engine_model():
 async def test_replica_sync_resolves_family_on_loaded_row_without_parameters(
     db_loaded_engine_model, monkeypatch
 ):
-    from gpustack.scheduler import evaluator
-    from gpustack.server import controllers
+    from tokenflash.scheduler import evaluator
+    from tokenflash.server import controllers
 
     model = db_loaded_engine_model("vendor-sglang")
     catalog = AsyncMock(
@@ -2078,7 +2083,7 @@ async def test_replica_sync_resolves_family_on_loaded_row_without_parameters(
 async def test_pd_legacy_recovery_on_db_loaded_model(
     db_loaded_engine_model, monkeypatch, backend
 ):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         requires_group_recovery,
         requires_group_recovery_for_model,
     )
@@ -2113,7 +2118,7 @@ async def test_pd_legacy_recovery_on_db_loaded_model(
 def test_recorded_legacy_recovery_policy_does_not_need_backend_family(
     db_loaded_engine_model,
 ):
-    from gpustack.utils.model_instance_workers import requires_group_recovery
+    from tokenflash.utils.model_instance_workers import requires_group_recovery
 
     model = db_loaded_engine_model("vendor-vllm")
     instance = new_model_instance(7, "legacy", model.id, worker_id=1)
@@ -2137,10 +2142,10 @@ def test_recorded_legacy_recovery_policy_does_not_need_backend_family(
 async def test_ordinary_managed_recovery_registers_the_current_configuration(
     managed_recovery, monkeypatch, edited, backend
 ):
-    from gpustack.routes.model_instances import _validate_workload_layout
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import PortBand
-    from gpustack.server.controllers import model_spec_digest
+    from tokenflash.routes.model_instances import _validate_workload_layout
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import PortBand
+    from tokenflash.server.controllers import model_spec_digest
 
     ctx = managed_recovery
     ctx.session.info = {}
@@ -2170,7 +2175,7 @@ async def test_ordinary_managed_recovery_registers_the_current_configuration(
         task.state = ModelInstanceWorkloadStateEnum.STOPPED
     if edited:
         if edited == 'manual_dp':
-            ctx.model.env = {'GPUSTACK_MANUAL_DP': '1'}
+            ctx.model.env = {'TOKENFLASH_MANUAL_DP': '1'}
         elif edited == 'version':
             ctx.model.backend_version = '0.32.0'
         elif edited == 'topology':
@@ -2217,7 +2222,7 @@ async def test_ordinary_managed_recovery_registers_the_current_configuration(
 async def test_ordinary_recovery_uses_latest_single_entry_backend(
     managed_recovery, backend
 ):
-    from gpustack.server.controllers import model_spec_digest
+    from tokenflash.server.controllers import model_spec_digest
 
     ctx = managed_recovery
     ctx.session.info = {}
@@ -2309,7 +2314,7 @@ async def test_pd_config_change_blocks_recovery_before_stale_status_is_published
             ModelInstance, "all_by_field", AsyncMock(return_value=[ctx.instance])
         ),
         patch(
-            "gpustack.server.controllers.model_members_stale",
+            "tokenflash.server.controllers.model_members_stale",
             AsyncMock(return_value=True),
         ),
     ):
@@ -2333,7 +2338,7 @@ async def test_pd_failure_requests_cleanup_before_reading_recovery_configuration
             ModelInstance, "all_by_field", AsyncMock(return_value=[ctx.instance])
         ),
         patch(
-            "gpustack.server.controllers.model_members_stale",
+            "tokenflash.server.controllers.model_members_stale",
             AsyncMock(side_effect=RuntimeError("configuration unavailable")),
         ) as stale,
     ):
@@ -2368,7 +2373,7 @@ async def test_managed_pd_failure_recovers_only_its_complete_instance(managed_re
             AsyncMock(return_value=[ctx.instance, *healthy]),
         ),
         patch(
-            'gpustack.server.controllers.model_members_stale',
+            'tokenflash.server.controllers.model_members_stale',
             AsyncMock(return_value=False),
         ),
     ):
@@ -2390,8 +2395,8 @@ async def test_managed_pd_failure_recovers_only_its_complete_instance(managed_re
 async def test_mixed_stop_waits_for_legacy_router_and_reuses_its_token(
     managed_recovery, monkeypatch
 ):
-    from gpustack.server import services
-    from gpustack.schemas.workers import Worker
+    from tokenflash.server import services
+    from tokenflash.schemas.workers import Worker
 
     ctx = managed_recovery
     engine = ctx.instance
@@ -2513,7 +2518,7 @@ def smg_recovery(managed_recovery):
         for worker_id in (1, 2)
     ]
     with patch(
-        'gpustack.server.services.Worker.all_by_ids',
+        'tokenflash.server.services.Worker.all_by_ids',
         AsyncMock(return_value=workers),
     ):
         yield ctx
@@ -2606,7 +2611,7 @@ async def test_smg_recovery_obeys_current_instance_and_model_fences(
         )
     elif fence == 'worker_unknown':
         with patch(
-            'gpustack.server.services.Worker.all_by_ids',
+            'tokenflash.server.services.Worker.all_by_ids',
             AsyncMock(return_value=[]),
         ):
             await ctx.service.reconcile_managed_instance(ctx.instance.id, 0)
@@ -2688,7 +2693,7 @@ async def test_smg_readiness_requires_complete_engine_and_current_smg(
         workloads[-1].worker_id = 2
     elif missing == 'worker':
         with patch(
-            'gpustack.server.services.Worker.all_by_ids',
+            'tokenflash.server.services.Worker.all_by_ids',
             AsyncMock(return_value=[]),
         ):
             await ctx.service.reconcile_managed_instance(ctx.instance.id, 0)
@@ -2735,7 +2740,8 @@ async def test_smg_recovery_checks_current_spec_under_instance_lock(smg_recovery
     smg = ctx.instance.distributed_servers.workloads[-1]
     smg.state = ModelInstanceWorkloadStateEnum.STOPPED
     with patch(
-        'gpustack.server.controllers.model_members_stale', AsyncMock(return_value=True)
+        'tokenflash.server.controllers.model_members_stale',
+        AsyncMock(return_value=True),
     ) as stale:
         await ctx.service.reconcile_managed_instance(ctx.instance.id, 0)
     stale.assert_awaited_once_with(ctx.session, ctx.model, [ctx.instance])
@@ -2825,7 +2831,7 @@ async def test_unreachable_managed_instance_recovers_only_after_fresh_readiness(
 async def test_managed_worker_recovery_preserves_generation_and_readiness_fences(
     managed_recovery, blocked
 ):
-    from gpustack.schemas.workers import Worker, WorkerStateEnum
+    from tokenflash.schemas.workers import Worker, WorkerStateEnum
 
     ctx = managed_recovery
     ctx.instance.state = ModelInstanceStateEnum.UNREACHABLE
@@ -2863,7 +2869,7 @@ async def test_managed_worker_recovery_preserves_generation_and_readiness_fences
 
 @pytest.fixture
 def maintenance_recovery(hybrid_recovery, monkeypatch):
-    from gpustack.schemas.workers import Worker, WorkerStateEnum
+    from tokenflash.schemas.workers import Worker, WorkerStateEnum
 
     ctx = hybrid_recovery
     ctx.instance.cluster_id = 1
@@ -2983,7 +2989,7 @@ async def test_maintenance_path_loss_requires_a_current_serving_owner(
 async def test_managed_maintenance_recovery_requires_fresh_group_and_serving_path(
     maintenance_recovery, blocked
 ):
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     ctx = maintenance_recovery
     if blocked == 'worker_api':
@@ -3088,7 +3094,7 @@ async def test_managed_maintenance_recovery_waits_for_report_and_path(
 async def test_managed_recovery_retains_maintenance_headless_runtime_facts(
     maintenance_recovery, topology, blocked
 ):
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     ctx = maintenance_recovery
     if topology == 'ranks':
@@ -3151,7 +3157,7 @@ async def test_pending_maintenance_paths_require_a_new_runtime_confirmation(
 async def test_pending_maintenance_worker_cannot_hide_lost_runtime_evidence(
     maintenance_recovery, blocked
 ):
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     ctx = maintenance_recovery
     ctx.instance.distributed_servers = ctx.instance.distributed_servers.model_copy(
@@ -3299,7 +3305,7 @@ def hybrid_recovery(managed_recovery):
 async def test_hybrid_any_required_task_failure_withdraws_all_apis(
     hybrid_recovery, worker_id, failure
 ):
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     ctx = hybrid_recovery
     assert len(model_instance_endpoints(ctx.instance)) == 2
@@ -3381,7 +3387,7 @@ async def test_hybrid_recovery_waits_for_every_task_then_advances_once(
 async def test_hybrid_user_delete_keeps_ordinary_fast_path_and_pd_stop_barrier(
     hybrid_recovery, monkeypatch, pd
 ):
-    from gpustack.server import services
+    from tokenflash.server import services
 
     ctx = hybrid_recovery
     if pd:
@@ -3418,7 +3424,7 @@ async def test_hybrid_user_delete_keeps_ordinary_fast_path_and_pd_stop_barrier(
 async def test_ep_only_switches_to_single_entry_only_after_all_tasks_stop(
     managed_recovery, stopped
 ):
-    from gpustack.schemas.models import BackendEnum, ModelInstanceComponent
+    from tokenflash.schemas.models import BackendEnum, ModelInstanceComponent
 
     ctx = managed_recovery
     ctx.model.backend = BackendEnum.SGLANG
@@ -3451,17 +3457,17 @@ async def test_ep_only_switches_to_single_entry_only_after_all_tasks_stop(
 async def test_managed_recovery_prepares_files_for_the_adopted_spec(
     managed_recovery, monkeypatch, edited
 ):
-    from gpustack.schemas.model_files import ModelFile
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.model_files import ModelFile
+    from tokenflash.schemas.models import (
         LoraListEntry,
         ModelSource,
         SpeculativeConfig,
         ModelConfigSnapshot,
     )
-    from gpustack.schemas.cache_services import CacheConfigSnapshot
-    from gpustack.schemas.workers import Worker
-    from gpustack.server import controllers
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.schemas.cache_services import CacheConfigSnapshot
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.server import controllers
+    from tokenflash.validation.scheduler import EngineValidation
     from sqlalchemy.orm.attributes import set_committed_value
 
     ctx = managed_recovery
@@ -3469,14 +3475,14 @@ async def test_managed_recovery_prepares_files_for_the_adopted_spec(
     ctx.model.backend = 'vLLM'
     ctx.model.backend_parameters = ['--data-parallel-external-lb', '--tp=1', '--dp=2']
     monkeypatch.setattr(
-        'gpustack.utils.model_source.get_catalog_draft_models',
+        'tokenflash.utils.model_source.get_catalog_draft_models',
         AsyncMock(return_value=[]),
     )
     worker = SimpleNamespace(id=ctx.instance.worker_id)
     monkeypatch.setattr(Worker, 'one_by_id', AsyncMock(return_value=worker))
     cache_config = AsyncMock(return_value=None)
     monkeypatch.setattr(
-        'gpustack.server.services.resolve_instance_cache_config_safe', cache_config
+        'tokenflash.server.services.resolve_instance_cache_config_safe', cache_config
     )
     ctx.instance.cache_config = CacheConfigSnapshot(cache_service_id=1, injected=True)
     ctx.instance.model_config_snapshot = ModelConfigSnapshot(
@@ -3579,7 +3585,7 @@ async def test_managed_recovery_prepares_files_for_the_adopted_spec(
     assert ctx.instance.model_files == []
     assert ctx.instance.draft_model_files == []
     assert ctx.session.execute.await_count == 2
-    from gpustack.schemas.links import (
+    from tokenflash.schemas.links import (
         ModelInstanceModelFileLink,
         ModelInstanceDraftModelFileLink,
     )
@@ -3674,7 +3680,7 @@ async def test_managed_recovery_prepares_files_for_the_adopted_spec(
 async def test_current_smg_recovers_despite_a_stale_sibling(
     smg_recovery, stale_sibling, fence
 ):
-    from gpustack.server.controllers import model_members_stale, model_spec_digest
+    from tokenflash.server.controllers import model_members_stale, model_spec_digest
 
     ctx = smg_recovery
     ctx.session.info = {}
@@ -3704,8 +3710,8 @@ async def test_current_smg_recovers_despite_a_stale_sibling(
 async def test_recovery_serializes_with_inflight_file_preparation(
     managed_recovery, monkeypatch
 ):
-    from gpustack.schemas.model_files import ModelFile
-    from gpustack.server import controllers
+    from tokenflash.schemas.model_files import ModelFile
+    from tokenflash.server import controllers
     from sqlalchemy.orm.attributes import set_committed_value
 
     ctx = managed_recovery
@@ -3775,7 +3781,7 @@ async def test_recovery_serializes_with_inflight_file_preparation(
     )
     monkeypatch.setattr(Model, 'one_by_id', AsyncMock(return_value=ctx.model))
     monkeypatch.setattr(
-        'gpustack.server.services.Worker.one_by_id', AsyncMock(return_value=None)
+        'tokenflash.server.services.Worker.one_by_id', AsyncMock(return_value=None)
     )
     monkeypatch.setattr(
         controllers,
@@ -3842,7 +3848,7 @@ async def test_recovery_serializes_with_inflight_file_preparation(
 async def test_lock_replica_sync_intent_rolls_back_on_mismatch(
     monkeypatch, concurrent_state
 ):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = Model(
         id=1,
@@ -3878,8 +3884,8 @@ async def test_lock_replica_sync_intent_rolls_back_on_mismatch(
 
 @pytest.mark.asyncio
 async def test_sync_model_status_rolls_back_lock_when_intent_changes(monkeypatch):
-    from gpustack.schemas.models import DisaggregationSpec
-    from gpustack.server import controllers
+    from tokenflash.schemas.models import DisaggregationSpec
+    from tokenflash.server import controllers
 
     model = Model(
         id=1,
@@ -3925,8 +3931,8 @@ async def test_sync_model_status_rolls_back_lock_when_intent_changes(monkeypatch
 async def test_managed_restart_rebinds_sglang_command_ranks(
     smg_recovery, monkeypatch, ranks
 ):
-    from gpustack.schemas.inference_backend import VersionConfigDict
-    from gpustack.schemas.models import SGLangRoutingPlan
+    from tokenflash.schemas.inference_backend import VersionConfigDict
+    from tokenflash.schemas.models import SGLangRoutingPlan
 
     ctx = smg_recovery
     ctx.model.backend = ctx.instance.backend = BackendEnum.SGLANG
@@ -3943,7 +3949,7 @@ async def test_managed_restart_rebinds_sglang_command_ranks(
         version_configs=VersionConfigDict(
             root={
                 "release-custom": {
-                    "image_name": "gpustack/runner:cuda13.0-sglang1.0.0",
+                    "image_name": "tokenflash/runner:cuda13.0-sglang1.0.0",
                     "run_command": f"--attn-dp-size={ranks}",
                 }
             }
@@ -3972,8 +3978,8 @@ async def test_managed_restart_rebinds_sglang_command_ranks(
 async def test_invalid_sglang_restart_preserves_stopped_generation(
     smg_recovery, monkeypatch
 ):
-    from gpustack.schemas.inference_backend import VersionConfigDict
-    from gpustack.schemas.models import SGLangRoutingPlan
+    from tokenflash.schemas.inference_backend import VersionConfigDict
+    from tokenflash.schemas.models import SGLangRoutingPlan
 
     ctx = smg_recovery
     ctx.model.backend = ctx.instance.backend = BackendEnum.SGLANG
@@ -3991,7 +3997,7 @@ async def test_invalid_sglang_restart_preserves_stopped_generation(
         version_configs=VersionConfigDict(
             root={
                 "release-custom": {
-                    "image_name": "gpustack/runner:cuda13.0-sglang1.0.0",
+                    "image_name": "tokenflash/runner:cuda13.0-sglang1.0.0",
                     "run_command": "--attn-dp-size=bad",
                 }
             }

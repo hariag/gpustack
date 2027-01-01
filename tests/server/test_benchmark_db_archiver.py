@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.schemas.benchmark_monitoring import BenchmarkModelMetrics
-from gpustack.schemas.model_metrics import MetricSeries, MetricSummary
-from gpustack.server import benchmark_monitoring_archiver as worker
+from tokenflash.schemas.benchmark_monitoring import BenchmarkModelMetrics
+from tokenflash.schemas.model_metrics import MetricSeries, MetricSummary
+from tokenflash.server import benchmark_monitoring_archiver as worker
 
 
 @pytest.mark.asyncio
@@ -433,10 +433,10 @@ def test_restricted_metric_does_not_restore_old_values():
 
 
 def test_max_scopes_accommodates_max_benchmark_result_points():
-    from gpustack.routes.benchmarks import (
+    from tokenflash.routes.benchmarks import (
         MAX_BENCHMARK_RESULT_POINTS as ROUTE_MAX_POINTS,
     )
-    from gpustack.schemas.benchmark import MAX_BENCHMARK_RESULT_POINTS
+    from tokenflash.schemas.benchmark import MAX_BENCHMARK_RESULT_POINTS
 
     assert ROUTE_MAX_POINTS == MAX_BENCHMARK_RESULT_POINTS
     assert worker._MAX_SCOPES >= 9 * (1 + MAX_BENCHMARK_RESULT_POINTS)
@@ -497,13 +497,13 @@ async def test_archive_scope_budget_exceeded_rejects_repair(monkeypatch):
         return 1000.0
 
     monkeypatch.setattr(
-        'gpustack.monitoring.benchmark_payload.locked_payload', mock_locked_payload
+        'tokenflash.monitoring.benchmark_payload.locked_payload', mock_locked_payload
     )
     monkeypatch.setattr(
-        'gpustack.monitoring.benchmark_payload.database_now', mock_database_now
+        'tokenflash.monitoring.benchmark_payload.database_now', mock_database_now
     )
     monkeypatch.setattr(
-        'gpustack.monitoring.benchmark_payload._available', lambda rec, now: True
+        'tokenflash.monitoring.benchmark_payload._available', lambda rec, now: True
     )
 
     session = SimpleNamespace()

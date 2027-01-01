@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.server import server as server_mod
-from gpustack.schemas.users import User
+from tokenflash.server import server as server_mod
+from tokenflash.schemas.users import User
 
 PASSWORD_FILE = "initial_admin_password"
 

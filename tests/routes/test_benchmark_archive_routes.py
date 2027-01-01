@@ -5,14 +5,14 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
-from gpustack.routes import benchmarks as routes
-from gpustack.schemas.benchmark_monitoring import (
+from tokenflash.routes import benchmarks as routes
+from tokenflash.schemas.benchmark_monitoring import (
     BenchmarkModelMetrics,
     BenchmarkMonitoringContext,
     BenchmarkResourceMetrics,
 )
-from gpustack.schemas.model_metrics import ModelMonitoringCapabilities
-from gpustack.schemas.benchmark import BenchmarkStateEnum
+from tokenflash.schemas.model_metrics import ModelMonitoringCapabilities
+from tokenflash.schemas.benchmark import BenchmarkStateEnum
 from tests.routes.test_benchmark_monitoring import api as monitoring_api
 
 api = monitoring_api

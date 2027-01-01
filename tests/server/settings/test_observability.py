@@ -4,12 +4,12 @@ import aiohttp
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.observability import log_query
-from gpustack.schemas.system_settings import SettingUpdate
-from gpustack.server.settings import observability as settings
-from gpustack.server.settings import service
-from gpustack.server.settings.observability import LOG_EXPORT, LOG_QUERY, TRACE_EXPORT
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.observability import log_query
+from tokenflash.schemas.system_settings import SettingUpdate
+from tokenflash.server.settings import observability as settings
+from tokenflash.server.settings import service
+from tokenflash.server.settings.observability import LOG_EXPORT, LOG_QUERY, TRACE_EXPORT
 
 
 @pytest.mark.parametrize("spec", [TRACE_EXPORT, LOG_EXPORT, LOG_QUERY])

@@ -4,46 +4,46 @@ translation_status: translated
 
 # 故障排查 { #troubleshooting }
 
-## 查看 GPUStack 日志 { #view-gpustack-logs }
+## 查看 TokenFlash 日志 { #view-tokenflash-logs }
 
-默认配置下，可通过以下命令查看 GPUStack 日志：
+默认配置下，可通过以下命令查看 TokenFlash 日志：
 ```bash
-docker logs -f gpustack
+docker logs -f tokenflash
 ```
 
 ## 启用调试模式 { #enable-debug-mode }
 
-运行 GPUStack 时，可通过 `--debug` 参数启用 `DEBUG` 模式：
+运行 TokenFlash 时，可通过 `--debug` 参数启用 `DEBUG` 模式：
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --debug
     ...
 ```
 
-也可在运行期间，在 **Server 容器**内执行以下命令启用 GPUStack 调试模式：
+也可在运行期间，在 **Server 容器**内执行以下命令启用 TokenFlash 调试模式：
 ```bash
-gpustack reload-config --set debug=true
+tokenflash reload-config --set debug=true
 ```
 
-`--debug` 启用详细日志，不会启动 Python 内存分配追踪。如需分析内存，请在启动 GPUStack 前设置 `GPUSTACK_DEBUG_ENABLE_TRACEMALLOC=true`。该设置默认为 `false`，独立于 `--debug`，修改后需要重启。内存追踪会增加 CPU 和内存开销，建议在排查内存问题时启用。
+`--debug` 启用详细日志，不会启动 Python 内存分配追踪。如需分析内存，请在启动 TokenFlash 前设置 `TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC=true`。该设置默认为 `false`，独立于 `--debug`，修改后需要重启。内存追踪会增加 CPU 和内存开销，建议在排查内存问题时启用。
 
 ## 配置日志级别 { #configure-log-level }
 
 日志级别端点要求身份认证。
 
-可在运行期间，在 **Server 容器**内执行以下命令配置 GPUStack Server 的日志级别。使用管理员 API key 进行身份认证：
+可在运行期间，在 **Server 容器**内执行以下命令配置 TokenFlash Server 的日志级别。使用管理员 API key 进行身份认证：
 ```bash
 curl -X PUT http://localhost/debug/log_level \
     -H "Authorization: Bearer <YOUR_API_KEY>" \
     -d "debug"
 ```
 
-GPUStack Worker 同样适用。使用本地 Worker token 进行身份认证（默认路径为 `/var/lib/gpustack/worker_token`）：
+TokenFlash Worker 同样适用。使用本地 Worker token 进行身份认证（默认路径为 `/var/lib/tokenflash/worker_token`）：
 ```bash
 curl -X PUT http://localhost:10150/debug/log_level \
-    -H "Authorization: Bearer $(cat /var/lib/gpustack/worker_token)" \
+    -H "Authorization: Bearer $(cat /var/lib/tokenflash/worker_token)" \
     -d "debug"
 ```
 
@@ -53,29 +53,29 @@ curl -X PUT http://localhost:10150/debug/log_level \
 
 如果忘记管理员密码，可在 **Server 容器**内执行以下命令重置：
 ```bash
-gpustack reset-admin-password
+tokenflash reset-admin-password
 ```
 
-如果启动 GPUStack 时通过 `--port` 修改了默认端口，请使用 `--server-url` 参数指定 GPUStack URL。此命令必须在 Server 本机运行，并通过 `localhost` 访问：
+如果启动 TokenFlash 时通过 `--port` 修改了默认端口，请使用 `--server-url` 参数指定 TokenFlash URL。此命令必须在 Server 本机运行，并通过 `localhost` 访问：
 ```bash
-gpustack reset-admin-password --server-url http://localhost:9090
+tokenflash reset-admin-password --server-url http://localhost:9090
 ```
 
 ## 协助诊断加速器检测 { #assist-in-accelerators-detection-diagnosis }
 
-按照[安装指南](./installation/requirements.md)成功部署 GPUStack Worker 后，\
+按照[安装指南](./installation/requirements.md)成功部署 TokenFlash Worker 后，\
 如果 Worker 未能检测到设备，\
-请进入相应 Worker 容器执行以下命令，并将结果反馈给 [GPUStack](https://github.com/gpustack/gpustack/issues)。
+请进入相应 Worker 容器执行以下命令，并将结果反馈给 [TokenFlash](https://github.com/tokenflash/tokenflash/issues)。
 ```bash
-time GPUSTACK_RUNTIME_LOG_LEVEL=debug GPUSTACK_RUNTIME_LOG_EXCEPTION=1 gpustack-runtime detect --format json
+time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
 ```
 
 ## 协助诊断模型部署 { #assist-in-model-deployment-diagnosis }
 
 如果部署模型后遇到问题，
-请进入相应 Worker 容器执行以下命令，并将结果反馈给 [GPUStack](https://github.com/gpustack/gpustack/issues)。
+请进入相应 Worker 容器执行以下命令，并将结果反馈给 [TokenFlash](https://github.com/tokenflash/tokenflash/issues)。
 ```bash
-gpustack-runtime inspect <model instance name>
+tokenflash-runtime inspect <model instance name>
 ```
 
 ## 隧道 Worker 在同一地址重新注册后一直不可达 { #tunnel-worker-stays-unreachable-after-re-registering-on-the-same-address }
@@ -89,7 +89,7 @@ Please verify the port requirements in the documentation
 
 心跳仍然正常，worker 会一直处于该状态，直到 server 重启。
 
-server 日志每隔几秒会在 `gpustack.websocket_proxy.message_server` logger 上给出原因：
+server 日志每隔几秒会在 `tokenflash.websocket_proxy.message_server` logger 上给出原因：
 
 ```text
 [Server] Rejecting client <worker-uuid> claiming CIDRs owned by another client: <ip>/32 (owner <other-worker-uuid>)
@@ -118,12 +118,12 @@ server 日志每隔几秒会在 `gpustack.websocket_proxy.message_server` logger
 编辑 `Kubernetes` 集群的任何字段都会失败，并提示：
 
 ```text
-The first k8s_options.volumeMounts entry is reserved for the gpustack data dir (/var/lib/gpustack) and is required. Send back the entry the cluster already carries, or omit k8s_options entirely to leave the stored options unchanged.
+The first k8s_options.volumeMounts entry is reserved for the tokenflash data dir (/var/lib/tokenflash) and is required. Send back the entry the cluster already carries, or omit k8s_options entirely to leave the stored options unchanged.
 ```
 
-Kubernetes 集群的第一个 `volumeMounts` 条目是保留的 gpustack 数据目录，提交的每个 `k8s_options` 都必须携带它——参见 [Volume Mounts](user-guide/cluster-management.md#kubernetes-cluster-options)。该集群没有保存这样的条目，因此没有可回传的内容：`GET /v2/clusters/<id>` 要么在响应中完全省略 `k8s_options`，要么返回不含 `volumeMounts` 的 `k8s_options`。设置表单每次保存都会附带一个 `k8s_options` 对象，因此任何编辑都会被拒绝；只有完全不带 `k8s_options` 的 `PUT` 才会被接受。
+Kubernetes 集群的第一个 `volumeMounts` 条目是保留的 tokenflash 数据目录，提交的每个 `k8s_options` 都必须携带它——参见 [Volume Mounts](user-guide/cluster-management.md#kubernetes-cluster-options)。该集群没有保存这样的条目，因此没有可回传的内容：`GET /v2/clusters/<id>` 要么在响应中完全省略 `k8s_options`，要么返回不含 `volumeMounts` 的 `k8s_options`。设置表单每次保存都会附带一个 `k8s_options` 对象，因此任何编辑都会被拒绝；只有完全不带 `k8s_options` 的 `PUT` 才会被接受。
 
-受影响的是默认集群由服务端自身创建为 Kubernetes 集群（Helm chart 会设置 `GPUSTACK_DEFAULT_CLUSTER_KUBERNETES=true`）、且早于在启动时写入该条目的版本的安装。修复旧集群的回填在默认集群创建之前运行，因此从未见过这一行，而且一旦被标记就不会再次运行——空选项在升级后依然存在。服务本身不受影响：Worker 清单仍会渲染出数据目录，由 chart 管理的 Worker 则从 chart 获取卷。被阻塞的只是保存设置。
+受影响的是默认集群由服务端自身创建为 Kubernetes 集群（Helm chart 会设置 `TOKENFLASH_DEFAULT_CLUSTER_KUBERNETES=true`）、且早于在启动时写入该条目的版本的安装。修复旧集群的回填在默认集群创建之前运行，因此从未见过这一行，而且一旦被标记就不会再次运行——空选项在升级后依然存在。服务本身不受影响：Worker 清单仍会渲染出数据目录，由 chart 管理的 Worker 则从 chart 获取卷。被阻塞的只是保存设置。
 
 通过 API 修复已保存的行。请先读取集群：`PUT` 会整体替换 `k8s_options`，因此它携带的其他键（`namespace`、`gpuInstanceOptions` 等）必须先合并进请求体，并且 `name` 必须与集群当前名称一致。
 
@@ -139,10 +139,10 @@ curl -X PUT http://<server>/v2/clusters/<id> \
     "name": "<current cluster name>",
     "k8s_options": {
       "volumeMounts": [{
-        "name": "gpustack-data-dir",
-        "mountPath": "/var/lib/gpustack",
+        "name": "tokenflash-data-dir",
+        "mountPath": "/var/lib/tokenflash",
         "readOnly": false,
-        "volumeSource": {"hostPath": {"path": "/var/lib/gpustack", "type": "DirectoryOrCreate"}}
+        "volumeSource": {"hostPath": {"path": "/var/lib/tokenflash", "type": "DirectoryOrCreate"}}
       }]
     }
   }'

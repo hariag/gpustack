@@ -4,7 +4,7 @@ translation_status: translated
 
 # Ağdan Yalıtılmış Kurulum { #air-gapped-installation }
 
-GPUStack, internet erişimi olmayan, ağdan yalıtılmış (çevrimdışı) bir ortama kurulabilir.
+TokenFlash, internet erişimi olmayan, ağdan yalıtılmış (çevrimdışı) bir ortama kurulabilir.
 
 Çalıştırıldığında bu dokümantasyonu kendisi sunar — aşağıdaki [Belgeler](#documentation)'e bakın.
 
@@ -24,24 +24,24 @@ Sisteminiz bir kapsayıcı araç setini destekliyorsa, bunu gerektiği şekilde 
 
 ### Konteyner İmajları { #container-images }
 
-GPUStack, kullanıcıların indirmek istedikleri imajları kolayca seçmelerine yardımcı olmak için bir [İmaj Seçici](../image-selector/index.html) sunar. Tamamen tarayıcıda bu belgelerle birlikte gönderilen verilere göre çalışır, dolayısıyla internet erişimi olmadan çalışır; sürüm listesi yalnızca birlikte gönderildiği sürüme kadar olan sürümleri kapsar. Daha gelişmiş veya otomatik senkronizasyon için GPUStack ayrıca imaj yönetimi komutları da sağlar:
+TokenFlash, kullanıcıların indirmek istedikleri imajları kolayca seçmelerine yardımcı olmak için bir [İmaj Seçici](../image-selector/index.html) sunar. Tamamen tarayıcıda bu belgelerle birlikte gönderilen verilere göre çalışır, dolayısıyla internet erişimi olmadan çalışır; sürüm listesi yalnızca birlikte gönderildiği sürüme kadar olan sürümleri kapsar. Daha gelişmiş veya otomatik senkronizasyon için TokenFlash ayrıca imaj yönetimi komutları da sağlar:
 
-- `gpustack copy-images`: İmajları bir kayıt defterinden diğerine senkronize edin
-- `gpustack save-images`: İmajları indirin ve yerel olarak kaydedin
-- `gpustack load-images`: Yerel paketlerden imajları içe aktarın
-- `gpustack list-images`: Geçerli sürüm için imajların manifestosunu göster
+- `tokenflash copy-images`: İmajları bir kayıt defterinden diğerine senkronize edin
+- `tokenflash save-images`: İmajları indirin ve yerel olarak kaydedin
+- `tokenflash load-images`: Yerel paketlerden imajları içe aktarın
+- `tokenflash list-images`: Geçerli sürüm için imajların manifestosunu göster
 
 Aşağıda bu CLI komutlarının nasıl kullanılacağına ilişkin detaylar yer almaktadır.
 
 - **İmajları Kopyala**
 
-GPUStack, farklı bileşenler ve çıkarım arka uçları için [Docker Hub](https://hub.docker.com/u/gpustack) ve [Quay.io](https://quay.io/user/gpustack/)'de bulunan çeşitli konteyner imajları sağlar.
+TokenFlash, farklı bileşenler ve çıkarım arka uçları için [Docker Hub](https://hub.docker.com/u/tokenflash) ve [Quay.io](https://quay.io/user/tokenflash/)'de bulunan çeşitli konteyner imajları sağlar.
 
-Gerekli konteyner imajlarıni internet erişimi olan bir makineden dahili kayıt defterinize aktarmak için GPUStack `copy-images` komutunu kullanın:
+Gerekli konteyner imajlarıni internet erişimi olan bir makineden dahili kayıt defterinize aktarmak için TokenFlash `copy-images` komutunu kullanın:
 
 ```bash
-sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
-    gpustack copy-images \
+sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+    tokenflash copy-images \
     --destination <your_internal_registry> \
     --destination-username <your_username> \
     --destination-password <your_password>
@@ -50,8 +50,8 @@ sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
 `Docker Hub`'den imaj alamıyorsanız veya indirme işlemi çok yavaşsa, kaynak kayıt defterini `quay.io`'e işaret ederek `Quay.io` aynamızı kullanabilirsiniz:
 
 ```bash hl_lines="3"
-sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
-    gpustack copy-images \
+sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+    tokenflash copy-images \
     --source quay.io \
     --destination <your_internal_registry> \
     --destination-username <your_username> \
@@ -60,23 +60,23 @@ sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
 
 !!! note
 
-    Bu, varsayılan olarak en son sürümü kullanır. Belirli bir sürümü hedeflemek için tam imaj etiketini kullanın (ör. gpustack/gpustack:vx.y.z).
+    Bu, varsayılan olarak en son sürümü kullanır. Belirli bir sürümü hedeflemek için tam imaj etiketini kullanın (ör. tokenflash/tokenflash:vx.y.z).
 
 `copy-images` hakkında daha fazla ayrıntı için [CLI Referansı](../cli-reference/copy-images.md)'ye bakın.
 
 - **İmajları Listele**
 
-Dahili kayıt defterinize doğrudan erişemiyorsanız, önce `gpustack/gpustack` imajını çekebilir, ardından hangi imajların indirilmesi gerektiğini görmek için `list-images` komutunu kullanabilirsiniz:
+Dahili kayıt defterinize doğrudan erişemiyorsanız, önce `tokenflash/tokenflash` imajını çekebilir, ardından hangi imajların indirilmesi gerektiğini görmek için `list-images` komutunu kullanabilirsiniz:
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
-    gpustack/gpustack \
-    gpustack list-images
+    tokenflash/tokenflash \
+    tokenflash list-images
 ```
 
 !!! note
 
-    Bu, varsayılan olarak en son sürümü kullanır. Belirli bir sürümü hedeflemek için tam imaj etiketini kullanın (ör. gpustack/gpustack:vx.y.z).
+    Bu, varsayılan olarak en son sürümü kullanır. Belirli bir sürümü hedeflemek için tam imaj etiketini kullanın (ör. tokenflash/tokenflash:vx.y.z).
 
 Görüntülenen imaj listesi, desteklenen tüm hızlandırıcıları, çıkarım arka uçlarını, sürümleri ve mimarileri içerir. Yalnızca bir alt kümeye ihtiyacınız varsa filtreleme seçenekleri için [CLI Referansı](../cli-reference/list-images.md)'e bakın.
 
@@ -84,7 +84,7 @@ Görüntülenen imaj listesi, desteklenen tüm hızlandırıcıları, çıkarım
 
 Hedef ortamınız ağdan yalıtılmış ise veya internet erişimi yoksa, öncelikle gerekli imajları internet bağlantısı olan bir makineye indirebilir, daha sonra çevrimdışı ortama aktarıp yükleyebilirsiniz.
 
-GPUStack, bu iş akışı için `save-images` ve `load-images` komutlarını sağlar.
+TokenFlash, bu iş akışı için `save-images` ve `load-images` komutlarını sağlar.
 
 **İmajları Kopyala**
 
@@ -92,10 +92,10 @@ Gerekli imajları indirip paketlemek için internete erişebilen bir makinede a�
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
- -v ./gpustack-air-gapped:/gpustack-air-gapped \
- --workdir /gpustack-air-gapped \
- gpustack/gpustack \
- gpustack save-images \
+ -v ./tokenflash-air-gapped:/tokenflash-air-gapped \
+ --workdir /tokenflash-air-gapped \
+ tokenflash/tokenflash \
+ tokenflash save-images \
  --platform linux/amd64 \
  --backend cuda \
  --backend-version 12.9 \
@@ -105,11 +105,11 @@ sudo docker run --rm -it --entrypoint "" \
  --max-retries 3
 ```
 
-Bu komut, belirtilen platform, arka uç ve hizmet yapılandırmasına göre gerekli tüm kapsayıcı imajlarıni indirir ve bunları `gpustack-air-gapped` dizini altında yerel paketler olarak kaydeder. Örnek komut, imajların yalnızca bir alt kümesini indirmek için filtreleme seçeneklerinin nasıl uygulanacağını gösterir.
+Bu komut, belirtilen platform, arka uç ve hizmet yapılandırmasına göre gerekli tüm kapsayıcı imajlarıni indirir ve bunları `tokenflash-air-gapped` dizini altında yerel paketler olarak kaydeder. Örnek komut, imajların yalnızca bir alt kümesini indirmek için filtreleme seçeneklerinin nasıl uygulanacağını gösterir.
 
 !!! note
 
-    Bu, varsayılan olarak en son sürümü kullanır. Belirli bir sürümü hedeflemek için tam imaj etiketini kullanın (ör. gpustack/gpustack:vx.y.z).
+    Bu, varsayılan olarak en son sürümü kullanır. Belirli bir sürümü hedeflemek için tam imaj etiketini kullanın (ör. tokenflash/tokenflash:vx.y.z).
 
 Filtreleri yalnızca ihtiyacınız olan imajları indirecek şekilde ayarlayabilirsiniz. Mevcut tüm seçenekler için [CLI Referansı](../cli-reference/save-images.md)'e bakın.
 
@@ -122,27 +122,27 @@ Hedef makinede, kaydedilen imajları yerel konteyner çalışma zamanına yükle
 ```bash
 sudo docker run --rm -it --entrypoint "" \
     --volume /var/run/docker.sock:/var/run/docker.sock \
-    --volume ./gpustack-air-gapped:/gpustack-air-gapped \
-    --workdir /gpustack-air-gapped \
-    gpustack/gpustack \
-    gpustack load-images \
+    --volume ./tokenflash-air-gapped:/tokenflash-air-gapped \
+    --workdir /tokenflash-air-gapped \
+    tokenflash/tokenflash \
+    tokenflash load-images \
     --platform linux/amd64 \
     --max-workers 3 \
     --max-retries 3 \
-    /gpustack-air-gapped
+    /tokenflash-air-gapped
 ```
 
-Bu komut, tüm imaj paketlerini belirtilen dizinden yerel Docker arka plan programına aktararak onları GPUStack için kullanılabilir hale getirir.
+Bu komut, tüm imaj paketlerini belirtilen dizinden yerel Docker arka plan programına aktararak onları TokenFlash için kullanılabilir hale getirir.
 
 !!! note
 
-    Bu, varsayılan olarak en son sürümü kullanır. Belirli bir sürümü hedeflemek için tam imaj etiketini kullanın (ör. gpustack/gpustack:vx.y.z).
+    Bu, varsayılan olarak en son sürümü kullanır. Belirli bir sürümü hedeflemek için tam imaj etiketini kullanın (ör. tokenflash/tokenflash:vx.y.z).
 
 `load-images` hakkında daha fazla ayrıntı için [CLI Referansı](../cli-reference/load-images.md)'ye bakın.
 
 ### Helm İçin İsteğe Bağlı Higress İmajları { #optional-higress-images-for-helm }
 
-Promtail ve Higress'in yerleşik Plugin Server'ı varsayılan olarak devre dışıdır. Paket halindeki Higress chart'ında bu bileşenlerden birini etkinleştirirseniz imajını ayrıca yansıtın. GPUStack'ın `copy-images` ve `save-images` komutları bu imajları kapsamaz; yalnızca `global.hub` bunları public Higress kayıt defterinden çekilmeye bırakır.
+Promtail ve Higress'in yerleşik Plugin Server'ı varsayılan olarak devre dışıdır. Paket halindeki Higress chart'ında bu bileşenlerden birini etkinleştirirseniz imajını ayrıca yansıtın. TokenFlash'ın `copy-images` ve `save-images` komutları bu imajları kapsamaz; yalnızca `global.hub` bunları public Higress kayıt defterinden çekilmeye bırakır.
 
 - `higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/promtail:2.9.4` imajını
   `myregistry.example.com/higress/promtail:2.9.4` adresine yansıtın.
@@ -172,16 +172,16 @@ Promtail için `repository` değerini tam depo yolu olarak ayarlayın ve etiketi
 
 ## Kurulum { #installation }
 
-Gerekli imajlarla dahili konteyner kayıt defterini hazırladıktan sonra ağdan yalıtılmış ortamda GPUStack kurulumunu yapabilirsiniz.
+Gerekli imajlarla dahili konteyner kayıt defterini hazırladıktan sonra ağdan yalıtılmış ortamda TokenFlash kurulumunu yapabilirsiniz.
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      --restart unless-stopped \
      --stop-timeout 60 \
      -p 80:80 \
-     --volume gpustack-data:/var/lib/gpustack \
--    gpustack/gpustack
-+    <your_internal_registry>/gpustack/gpustack \
+     --volume tokenflash-data:/var/lib/tokenflash \
+-    tokenflash/tokenflash
++    <your_internal_registry>/tokenflash/tokenflash \
 +    --system-default-container-registry <your_internal_registry>
 
 ```
@@ -189,41 +189,41 @@ Gerekli imajlarla dahili konteyner kayıt defterini hazırladıktan sonra ağdan
 ### Güvenli Kayıt Defterinden Çıkarım Arka Uç İmajlarıni Çekme { #pulling-inference-backend-images-from-a-secure-registry }
 
 Dahili konteyner kayıt defteriniz kimlik doğrulama gerektiriyorsa,
-GPUStack çalışanını çalıştırıcı imajını çekmesine izin vermek için başlatırken aşağıdaki ortam değişkenlerini ayarlayın.
+TokenFlash çalışanını çalıştırıcı imajını çekmesine izin vermek için başlatırken aşağıdaki ortam değişkenlerini ayarlayın.
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
-     <your_internal_registry>/gpustack/gpustack \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
+     <your_internal_registry>/tokenflash/tokenflash \
      --system-default-container-registry <your_internal_registry>
 
 ```
 
 ### Varsayılan olmayan Ad Alanından Çıkarım Arka Uç İmajlarıni Çekme { #pulling-inference-backend-images-from-non-default-namespace }
 
-Dahili kapsayıcı kayıt defteriniz varsayılan `gpustack`'den farklı bir ad alanı kullanıyorsa,
-GPUStack çalışanını çalıştırırken koşucu imajını çekmesine izin vermek için aşağıdaki ortam değişkenini ayarlayın.
+Dahili kapsayıcı kayıt defteriniz varsayılan `tokenflash`'den farklı bir ad alanı kullanıyorsa,
+TokenFlash çalışanını çalıştırırken koşucu imajını çekmesine izin vermek için aşağıdaki ortam değişkenini ayarlayın.
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
-     <your_internal_registry>/gpustack/gpustack \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
+     <your_internal_registry>/tokenflash/tokenflash \
      --system-default-container-registry <your_internal_registry>
 ```
 
-GPUStack kümesi tarafından yönetilen çalışanlar için bunun yerine kümenin [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml) yapılandırmasında `container_namespace` ayarlanabilir. Bu ayar, ad alanını varsayılan çalışan, çalıştırıcı ve çalışma zamanı imajlarına uygular; çalışan imajının kendi depo geçersiz kılmasına ihtiyacı olmadığı sürece ayrıca `image_repo` ayarlamak gerekmez.
+TokenFlash kümesi tarafından yönetilen çalışanlar için bunun yerine kümenin [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml) yapılandırmasında `container_namespace` ayarlanabilir. Bu ayar, ad alanını varsayılan çalışan, çalıştırıcı ve çalışma zamanı imajlarına uygular; çalışan imajının kendi depo geçersiz kılmasına ihtiyacı olmadığı sürece ayrıca `image_repo` ayarlamak gerekmez.
 
-`container_namespace` ayarlandığında, çalışan tarafından çözümlenen `benchmark-runner` ve önbellek hizmeti imajları da dahil olmak üzere diğer varsayılan `gpustack/*` imajlarına da uygulanır. Kullandığınız iş yüklerinin gerektirdiği tüm imajları yansılayın.
+`container_namespace` ayarlandığında, çalışan tarafından çözümlenen `benchmark-runner` ve önbellek hizmeti imajları da dahil olmak üzere diğer varsayılan `tokenflash/*` imajlarına da uygulanır. Kullandığınız iş yüklerinin gerektirdiği tüm imajları yansılayın.
 
 ## Belgeler { #documentation }
 
 Sunucu bu belgeleri taşır ve `/help/`'de sunar, dolayısıyla ağdan yalıtılmış bir ortamın çevrimiçi siteye erişmesine gerek yoktur:
 
 ```
-http://<your_gpustack_server>/help/
+http://<your_tokenflash_server>/help/
 ```
 
 Çevrimiçi siteyle aynı belgedir, sunucu imajının oluşturulduğu sürümdedir ve araması çevrimdışı çalışır.

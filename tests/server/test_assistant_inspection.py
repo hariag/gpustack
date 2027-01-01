@@ -6,12 +6,12 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import FastAPI, HTTPException, Request
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.api.tenant import TenantContext
-from gpustack.schemas.principals import PrincipalType, OrgRole
-from gpustack.schemas.assistant import AssistantChatRequest
-from gpustack.server.assistant import Assistant
-from gpustack.server.assistant_inspection import direct_check, requested_check
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.schemas.principals import PrincipalType, OrgRole
+from tokenflash.schemas.assistant import AssistantChatRequest
+from tokenflash.server.assistant import Assistant
+from tokenflash.server.assistant_inspection import direct_check, requested_check
 
 
 def _chat(text, **kwargs):

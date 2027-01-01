@@ -4,7 +4,7 @@ translation_status: translated
 
 # エアギャップ環境へのインストール { #air-gapped-installation }
 
-GPUStack は、インターネットに接続できないエアギャップ（オフライン）環境にインストールできます。
+TokenFlash は、インターネットに接続できないエアギャップ（オフライン）環境にインストールできます。
 
 起動後はサーバー自体がこのドキュメントを配信します。下の[ドキュメント](#documentation)をご覧ください。
 
@@ -24,24 +24,24 @@ GPUStack は、インターネットに接続できないエアギャップ（�
 
 ### コンテナーイメージ { #container-images }
 
-GPUStack の[イメージセレクター](../image-selector/index.html)を使用すると、ダウンロードするイメージを簡単に選択できます。このドキュメントに同梱されたデータを使い、すべてブラウザー内で実行するため、インターネット接続なしでも動作します。バージョン一覧には、同梱時点までのリリースのみが含まれます。高度な同期や自動同期には、次のイメージ管理コマンドも使用できます。
+TokenFlash の[イメージセレクター](../image-selector/index.html)を使用すると、ダウンロードするイメージを簡単に選択できます。このドキュメントに同梱されたデータを使い、すべてブラウザー内で実行するため、インターネット接続なしでも動作します。バージョン一覧には、同梱時点までのリリースのみが含まれます。高度な同期や自動同期には、次のイメージ管理コマンドも使用できます。
 
-- `gpustack copy-images`：レジストリ間でイメージを同期します。
-- `gpustack save-images`：イメージをダウンロードしてローカルに保存します。
-- `gpustack load-images`：ローカルパッケージからイメージをインポートします。
-- `gpustack list-images`：現在のバージョンのイメージマニフェストを表示します。
+- `tokenflash copy-images`：レジストリ間でイメージを同期します。
+- `tokenflash save-images`：イメージをダウンロードしてローカルに保存します。
+- `tokenflash load-images`：ローカルパッケージからイメージをインポートします。
+- `tokenflash list-images`：現在のバージョンのイメージマニフェストを表示します。
 
 以下では、これらの CLI コマンドの使い方を説明します。
 
 - **イメージのコピー**
 
-GPUStack は、各種コンポーネントと推論バックエンドのコンテナーイメージを [Docker Hub](https://hub.docker.com/u/gpustack) と [Quay.io](https://quay.io/user/gpustack/) で提供しています。
+TokenFlash は、各種コンポーネントと推論バックエンドのコンテナーイメージを [Docker Hub](https://hub.docker.com/u/tokenflash) と [Quay.io](https://quay.io/user/tokenflash/) で提供しています。
 
-インターネットに接続できるマシンから必要なコンテナーイメージを内部レジストリに転送するには、GPUStack の `copy-images` コマンドを使用します。
+インターネットに接続できるマシンから必要なコンテナーイメージを内部レジストリに転送するには、TokenFlash の `copy-images` コマンドを使用します。
 
 ```bash
-sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
-    gpustack copy-images \
+sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+    tokenflash copy-images \
     --destination <your_internal_registry> \
     --destination-username <your_username> \
     --destination-password <your_password>
@@ -50,8 +50,8 @@ sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
 `Docker Hub` からイメージを取得できない、またはダウンロードが非常に遅い場合は、ソースレジストリを `quay.io` に指定して `Quay.io` ミラーを使用できます。
 
 ```bash hl_lines="3"
-sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
-    gpustack copy-images \
+sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+    tokenflash copy-images \
     --source quay.io \
     --destination <your_internal_registry> \
     --destination-username <your_username> \
@@ -60,23 +60,23 @@ sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
 
 !!! note
 
-    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、gpustack/gpustack:vx.y.z のような完全なイメージタグを指定します。
+    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、tokenflash/tokenflash:vx.y.z のような完全なイメージタグを指定します。
 
 `copy-images` の詳細は、[CLI リファレンス](../cli-reference/copy-images.md)をご覧ください。
 
 - **イメージ一覧の表示**
 
-内部レジストリに直接アクセスできない場合は、まず `gpustack/gpustack` イメージを取得し、`list-images` コマンドでダウンロードが必要なイメージを確認できます。
+内部レジストリに直接アクセスできない場合は、まず `tokenflash/tokenflash` イメージを取得し、`list-images` コマンドでダウンロードが必要なイメージを確認できます。
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
-    gpustack/gpustack \
-    gpustack list-images
+    tokenflash/tokenflash \
+    tokenflash list-images
 ```
 
 !!! note
 
-    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、gpustack/gpustack:vx.y.z のような完全なイメージタグを指定します。
+    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、tokenflash/tokenflash:vx.y.z のような完全なイメージタグを指定します。
 
 表示される一覧には、対応するすべてのアクセラレーター、推論バックエンド、バージョン、アーキテクチャが含まれます。一部のみ必要な場合は、[CLI リファレンス](../cli-reference/list-images.md)でフィルタリングのオプションを確認してください。
 
@@ -84,7 +84,7 @@ sudo docker run --rm -it --entrypoint "" \
 
 対象がエアギャップ環境、またはインターネットに接続できない環境の場合は、接続可能なマシンで必要なイメージをダウンロードし、オフライン環境へ転送して読み込みます。
 
-この手順には、GPUStack の `save-images` と `load-images` コマンドを使用します。
+この手順には、TokenFlash の `save-images` と `load-images` コマンドを使用します。
 
 **イメージのコピー**
 
@@ -92,10 +92,10 @@ sudo docker run --rm -it --entrypoint "" \
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
- -v ./gpustack-air-gapped:/gpustack-air-gapped \
- --workdir /gpustack-air-gapped \
- gpustack/gpustack \
- gpustack save-images \
+ -v ./tokenflash-air-gapped:/tokenflash-air-gapped \
+ --workdir /tokenflash-air-gapped \
+ tokenflash/tokenflash \
+ tokenflash save-images \
  --platform linux/amd64 \
  --backend cuda \
  --backend-version 12.9 \
@@ -105,11 +105,11 @@ sudo docker run --rm -it --entrypoint "" \
  --max-retries 3
 ```
 
-このコマンドは、指定したプラットフォーム、バックエンド、サービス構成に基づいて必要なコンテナーイメージを取得し、`gpustack-air-gapped` ディレクトリにローカルパッケージとして保存します。この例では、フィルターで一部のイメージだけをダウンロードする方法を示しています。
+このコマンドは、指定したプラットフォーム、バックエンド、サービス構成に基づいて必要なコンテナーイメージを取得し、`tokenflash-air-gapped` ディレクトリにローカルパッケージとして保存します。この例では、フィルターで一部のイメージだけをダウンロードする方法を示しています。
 
 !!! note
 
-    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、gpustack/gpustack:vx.y.z のような完全なイメージタグを指定します。
+    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、tokenflash/tokenflash:vx.y.z のような完全なイメージタグを指定します。
 
 フィルターを調整して、必要なイメージだけをダウンロードできます。すべてのオプションは、[CLI リファレンス](../cli-reference/save-images.md)をご覧ください。
 
@@ -122,27 +122,27 @@ sudo docker run --rm -it --entrypoint "" \
 ```bash
 sudo docker run --rm -it --entrypoint "" \
     --volume /var/run/docker.sock:/var/run/docker.sock \
-    --volume ./gpustack-air-gapped:/gpustack-air-gapped \
-    --workdir /gpustack-air-gapped \
-    gpustack/gpustack \
-    gpustack load-images \
+    --volume ./tokenflash-air-gapped:/tokenflash-air-gapped \
+    --workdir /tokenflash-air-gapped \
+    tokenflash/tokenflash \
+    tokenflash load-images \
     --platform linux/amd64 \
     --max-workers 3 \
     --max-retries 3 \
-    /gpustack-air-gapped
+    /tokenflash-air-gapped
 ```
 
-このコマンドは、指定したディレクトリ内のすべてのイメージパッケージをローカル Docker デーモンにインポートし、GPUStack から利用できるようにします。
+このコマンドは、指定したディレクトリ内のすべてのイメージパッケージをローカル Docker デーモンにインポートし、TokenFlash から利用できるようにします。
 
 !!! note
 
-    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、gpustack/gpustack:vx.y.z のような完全なイメージタグを指定します。
+    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、tokenflash/tokenflash:vx.y.z のような完全なイメージタグを指定します。
 
 `load-images` の詳細は、[CLI リファレンス](../cli-reference/load-images.md)をご覧ください。
 
 ### Helm 向けのオプションの Higress イメージ { #optional-higress-images-for-helm }
 
-Promtail と Higress 内蔵の Plugin Server はデフォルトで無効です。同梱の Higress チャートでどちらかを有効にする場合は、そのイメージを個別にミラーリングしてください。GPUStack の `copy-images` と `save-images` コマンドにはこれらのイメージが含まれず、`global.hub` を設定するだけでは公開の Higress レジストリから取得されます。
+Promtail と Higress 内蔵の Plugin Server はデフォルトで無効です。同梱の Higress チャートでどちらかを有効にする場合は、そのイメージを個別にミラーリングしてください。TokenFlash の `copy-images` と `save-images` コマンドにはこれらのイメージが含まれず、`global.hub` を設定するだけでは公開の Higress レジストリから取得されます。
 
 - `higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/promtail:2.9.4` を
   `myregistry.example.com/higress/promtail:2.9.4` へミラーリングします。
@@ -172,16 +172,16 @@ Promtail の `repository` にはリポジトリの完全パスを指定し、タ
 
 ## インストール { #installation }
 
-必要なイメージを内部コンテナーレジストリに用意したら、エアギャップ環境に GPUStack をインストールできます。
+必要なイメージを内部コンテナーレジストリに用意したら、エアギャップ環境に TokenFlash をインストールできます。
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      --restart unless-stopped \
      --stop-timeout 60 \
      -p 80:80 \
-     --volume gpustack-data:/var/lib/gpustack \
--    gpustack/gpustack
-+    <your_internal_registry>/gpustack/gpustack \
+     --volume tokenflash-data:/var/lib/tokenflash \
+-    tokenflash/tokenflash
++    <your_internal_registry>/tokenflash/tokenflash \
 +    --system-default-container-registry <your_internal_registry>
 
 ```
@@ -189,41 +189,41 @@ Promtail の `repository` にはリポジトリの完全パスを指定し、タ
 ### 認証が必要なレジストリからの推論バックエンドイメージの取得 { #pulling-inference-backend-images-from-a-secure-registry }
 
 内部コンテナーレジストリで認証が必要な場合は、  
-GPUStack ワーカーの起動時に次の環境変数を設定し、ランナーイメージを取得できるようにします。
+TokenFlash ワーカーの起動時に次の環境変数を設定し、ランナーイメージを取得できるようにします。
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
-     <your_internal_registry>/gpustack/gpustack \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
+     <your_internal_registry>/tokenflash/tokenflash \
      --system-default-container-registry <your_internal_registry>
 
 ```
 
 ### デフォルト以外の名前空間からの推論バックエンドイメージの取得 { #pulling-inference-backend-images-from-non-default-namespace }
 
-内部コンテナーレジストリでデフォルトの `gpustack` 以外の名前空間を使用する場合は、  
-GPUStack ワーカーの起動時に次の環境変数を設定し、ランナーイメージを取得できるようにします。
+内部コンテナーレジストリでデフォルトの `tokenflash` 以外の名前空間を使用する場合は、\
+TokenFlash ワーカーの起動時に次の環境変数を設定し、ランナーイメージを取得できるようにします。
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
-     <your_internal_registry>/gpustack/gpustack \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
+     <your_internal_registry>/tokenflash/tokenflash \
      --system-default-container-registry <your_internal_registry>
 ```
 
-GPUStack クラスターで管理するワーカーでは、代わりにクラスターの [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml) で `container_namespace` を設定できます。この設定はデフォルトのワーカー、ランナー、ランタイムイメージに適用されるため、ワーカーイメージに個別のリポジトリー上書きが必要な場合を除き、`image_repo` を別途設定する必要はありません。
+TokenFlash クラスターで管理するワーカーでは、代わりにクラスターの [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml) で `container_namespace` を設定できます。この設定はデフォルトのワーカー、ランナー、ランタイムイメージに適用されるため、ワーカーイメージに個別のリポジトリー上書きが必要な場合を除き、`image_repo` を別途設定する必要はありません。
 
-`container_namespace` を設定すると、ワーカーが解決する他のデフォルト `gpustack/*` イメージにも適用されます。これには `benchmark-runner` とキャッシュサービスイメージが含まれます。使用するワークロードに必要なすべてのイメージをミラーしてください。
+`container_namespace` を設定すると、ワーカーが解決する他のデフォルト `tokenflash/*` イメージにも適用されます。これには `benchmark-runner` とキャッシュサービスイメージが含まれます。使用するワークロードに必要なすべてのイメージをミラーしてください。
 
 ## ドキュメント { #documentation }
 
 サーバーにはこのドキュメントが同梱され、`/help/` で配信されるため、エアギャップ環境からオンラインサイトに接続する必要はありません。
 
 ```
-http://<your_gpustack_server>/help/
+http://<your_tokenflash_server>/help/
 ```
 
 内容はサーバーイメージのビルド元バージョンのオンラインドキュメントと同じで、検索もオフラインで動作します。

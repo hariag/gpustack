@@ -1,6 +1,6 @@
 import math
 
-from gpustack.schemas.audio import (
+from tokenflash.schemas.audio import (
     audio_ms_to_optional_seconds,
     audio_ms_to_seconds,
     compute_audio_speech_usage,
@@ -9,7 +9,7 @@ from gpustack.schemas.audio import (
     parse_audio_subtitle_duration_ms,
     parse_audio_transcription_duration_ms,
 )
-from gpustack.schemas.model_usage import USAGE_QUANTITY_MAX
+from tokenflash.schemas.model_usage import USAGE_QUANTITY_MAX
 
 
 def test_parse_audio_speech_characters_unicode_and_edge_cases():

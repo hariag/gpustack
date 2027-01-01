@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack_runtime.deployer.docker import DockerDeployer
+from tokenflash_runtime.deployer.docker import DockerDeployer
 
 
 def _card(index, uuid=None):
@@ -11,7 +11,7 @@ def _card(index, uuid=None):
 
 
 def test_nim_docker_replaces_mirrored_all_gpu_request_after_runtime_setup(monkeypatch):
-    from gpustack.worker.nim_docker import nim_docker_deployer
+    from tokenflash.worker.nim_docker import nim_docker_deployer
 
     monkeypatch.setattr(DockerDeployer, "is_supported", staticmethod(lambda: True))
 
@@ -46,7 +46,7 @@ def test_nim_docker_replaces_mirrored_all_gpu_request_after_runtime_setup(monkey
 
 
 def test_nim_docker_prefers_assigned_uuids_and_renumbers_cuda(monkeypatch):
-    from gpustack.worker.nim_docker import nim_docker_deployer
+    from tokenflash.worker.nim_docker import nim_docker_deployer
 
     monkeypatch.setattr(DockerDeployer, "is_supported", staticmethod(lambda: True))
     monkeypatch.setattr(DockerDeployer, "_find_self_container", Mock(return_value=None))
@@ -70,7 +70,7 @@ def test_nim_docker_prefers_assigned_uuids_and_renumbers_cuda(monkeypatch):
     ],
 )
 def test_nim_docker_never_falls_back_to_all_gpus(monkeypatch, assigned, detected):
-    from gpustack.worker.nim_docker import nim_docker_deployer
+    from tokenflash.worker.nim_docker import nim_docker_deployer
 
     monkeypatch.setattr(DockerDeployer, "is_supported", staticmethod(lambda: True))
     with pytest.raises(ValueError, match="CUDA"):
@@ -78,7 +78,7 @@ def test_nim_docker_never_falls_back_to_all_gpus(monkeypatch, assigned, detected
 
 
 def test_nim_non_docker_keeps_normal_deployment(monkeypatch):
-    from gpustack.worker.nim_docker import nim_docker_deployer
+    from tokenflash.worker.nim_docker import nim_docker_deployer
 
     monkeypatch.setattr(DockerDeployer, "is_supported", staticmethod(lambda: False))
     assert nim_docker_deployer([], []) is None

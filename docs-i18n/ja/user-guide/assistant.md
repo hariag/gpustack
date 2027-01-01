@@ -41,7 +41,7 @@ translation_status: translated
 
     - 組織の所有者とプラットフォーム管理者は個人ワークスペース以外でプロバイダーを直接選択できます。組織のメンバーと個人ワークスペースでは利用が許可されたデプロイ済み LLM を使えます。
     - モデルが制限された API キー（`allowed_model_names` が設定されているキー）は、モデルプロバイダーを直接呼び出すことはできません。
-    - プロバイダーへの接続は `GPUSTACK_PROVIDER_TEST_EGRESS_ALLOWLIST` に従います。詳細は[環境変数](../environment-variables.md#authentication-security)を参照してください。
+    - プロバイダーへの接続は `TOKENFLASH_PROVIDER_TEST_EGRESS_ALLOWLIST` に従います。詳細は[環境変数](../environment-variables.md#authentication-security)を参照してください。
 
 ## デプロイ、診断、ベンチマークの例 { #capabilities-and-modes }
 
@@ -105,7 +105,7 @@ translation_status: translated
 組み込みの Web UI アシスタントを使わず、外部のコーディングエージェントや運用エージェント（Claude Code、Cursor、OpenClaw など）を TokenFlash に直接接続する場合は、以下を参照してください。
 
 - TokenFlash の読み取り専用 Streamable HTTP `/mcp` エンドポイントについては、[MCP サーバー](../integrations/mcp-server.md)を参照してください。
-- [エージェントスキル](../integrations/agent-skills.md#one-prompt-bootstrap)のプロンプトで外部エージェントに `/llms.txt` を読み込ませ、`gpustack-model-management` を参照またはインストールできます。
+- [エージェントスキル](../integrations/agent-skills.md#one-prompt-bootstrap)のプロンプトで外部エージェントに `/llms.txt` を読み込ませ、`tokenflash-model-management` を参照またはインストールできます。
 
 ## 上級者向け API リファレンス { #api-endpoints }
 

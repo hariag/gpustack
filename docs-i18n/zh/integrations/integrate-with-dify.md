@@ -4,22 +4,22 @@ translation_status: translated
 
 # 与 Dify 集成 { #integrate-with-dify }
 
-Dify 可接入 GPUStack，使用本地部署的 LLM、向量嵌入、重排序、图像生成、语音转文本和文本转语音能力。
+Dify 可接入 TokenFlash，使用本地部署的 LLM、向量嵌入、重排序、图像生成、语音转文本和文本转语音能力。
 
 ## 部署模型 { #deploying-models }
 
-1. 在 GPUStack 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型，例如：
+1. 在 TokenFlash 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型，例如：
 
 - qwen3-8b
 - qwen2.5-vl-3b-instruct
 - bge-m3
 - bge-reranker-v2-m3
 
-![GPUStack 模型列表](../assets/integrations/integration-gpustack-models.png)
+![TokenFlash 模型列表](../assets/integrations/integration-tokenflash-models.png)
 
 2. 在模型的操作菜单中打开 `API Access Info`，查看接入信息。
 
-![GPUStack API 访问信息](../assets/integrations/integration-gpustack-api-access-info.png)
+![TokenFlash API 访问信息](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## 创建 API 密钥 { #create-an-api-key }
 
@@ -27,17 +27,17 @@ Dify 可接入 GPUStack，使用本地部署的 LLM、向量嵌入、重排序�
 2. 填写名称，点击 `Save`。
 3. 复制 API 密钥并保存，供后续使用。
 
-## 在 Dify 中接入 GPUStack { #integrating-gpustack-into-dify }
+## 在 Dify 中接入 TokenFlash { #integrating-tokenflash-into-dify }
 
-1. 打开 Dify 界面，点击右上角 `PLUGINS`，选择 `Install from Marketplace`，搜索并安装 GPUStack 插件。
+1. 打开 Dify 界面，点击右上角 `PLUGINS`，选择 `Install from Marketplace`，搜索并安装 TokenFlash 插件。
 
-![在 Dify 中安装 GPUStack 插件](../assets/integrations/integration-dify-install-gpustack-plugin.png)
+![在 Dify 中安装 TokenFlash 插件](../assets/integrations/integration-dify-install-tokenflash-plugin.png)
 
-2. 安装后，进入 `Settings > Model Provider > GPUStack`，选择 `Add Model`，填写：
+2. 安装后，进入 `Settings > Model Provider > TokenFlash`，选择 `Add Model`，填写：
 
 - Model Type：按模型选择对应类型。
-- Model Name：必须与 GPUStack 中部署的模型名称一致。
-- Server URL：`http://your-gpustack-url`。不要使用 `localhost`，因为它指向容器内部网络。如使用自定义端口，请包含端口号。还需确认 Dify 容器内可以访问该 URL，可使用 `curl` 测试。
+- Model Name：必须与 TokenFlash 中部署的模型名称一致。
+- Server URL：`http://your-tokenflash-url`。不要使用 `localhost`，因为它指向容器内部网络。如使用自定义端口，请包含端口号。还需确认 Dify 容器内可以访问该 URL，可使用 `curl` 测试。
 - API Key：填写前面复制的 API 密钥。
 
 点击 `Save` 添加模型：

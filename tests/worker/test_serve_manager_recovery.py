@@ -6,8 +6,8 @@ import asyncio
 import httpx
 import pytest
 
-from gpustack.api.exceptions import HTTPException, NotFoundException
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import HTTPException, NotFoundException
+from tokenflash.schemas.models import (
     BackendEnum,
     DistributedServerCoordinateModeEnum,
     DistributedServers,
@@ -20,13 +20,13 @@ from gpustack.schemas.models import (
     ModelPublic,
     PDRevisionStatus,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.services import ModelInstanceService
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.bus import Event, EventType
-from gpustack.utils.model_instance_workers import model_instance_metrics_sources
-from gpustack.worker import serve_manager
-from gpustack_runtime.deployer import WorkloadStatusStateEnum
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.services import ModelInstanceService
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.bus import Event, EventType
+from tokenflash.utils.model_instance_workers import model_instance_metrics_sources
+from tokenflash.worker import serve_manager
+from tokenflash_runtime.deployer import WorkloadStatusStateEnum
 from tests.utils.model import (
     new_model,
     new_model_instance,
@@ -122,7 +122,7 @@ def recovery(monkeypatch, config):
 def test_started_instance_reports_running_when_model_metadata_changes(
     recovery, monkeypatch, versioned
 ):
-    from gpustack.schemas.models import DisaggregationSpec, PDModeEnum
+    from tokenflash.schemas.models import DisaggregationSpec, PDModeEnum
 
     instance = recovery.instance
     instance.state = ModelInstanceStateEnum.STARTING
@@ -175,7 +175,7 @@ def test_started_instance_reports_running_when_model_metadata_changes(
 def test_cached_role_resolves_family_without_changing_current_recovery_round(
     recovery, monkeypatch
 ):
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     instance = recovery.instance
     instance.role = 'decode'
@@ -241,12 +241,12 @@ def test_existing_follower_lookup_and_delete_keep_runtime_identity(
 def test_legacy_group_failure_waits_for_real_stops_then_starts_one_round(
     recovery, monkeypatch, failed_worker, starting
 ):
-    from gpustack.routes.model_instances import (
+    from tokenflash.routes.model_instances import (
         _legacy_runtime_fields,
         _merge_legacy_stop_report,
     )
-    from gpustack.schemas.workers import Worker
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.server.bus import Event, EventType
 
     s = recovery
     s.instance.backend = BackendEnum.VLLM
@@ -1848,7 +1848,7 @@ def test_external_start_requires_evidence_of_inference_failure(
 
 
 def test_role_recovery_uses_effective_probe(legacy_external_recovery):
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     state = legacy_external_recovery
     model = state.clients[0].models.get.return_value
@@ -1858,7 +1858,7 @@ def test_role_recovery_uses_effective_probe(legacy_external_recovery):
             name="prefill",
             backend=BackendEnum.SGLANG,
             replicas=2,
-            env={"GPUSTACK_MODEL_HEALTH_CHECK_PATH": "/prefill-ready"},
+            env={"TOKENFLASH_MODEL_HEALTH_CHECK_PATH": "/prefill-ready"},
         )
     ]
     state.managers[0].sync_model_instances_state()

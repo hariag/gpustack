@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes import speech_presets as voices
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes import speech_presets as voices
 
 
 def pcm(samplerate=16000, frames=32000):

@@ -1,6 +1,6 @@
 # Compatibility Check
 
-GPUStack performs a compatibility check prior to model deployment. This check provides detailed information about the model’s compatibility with the current GPUStack environment. The following compatibility checks are performed:
+TokenFlash performs a compatibility check prior to model deployment. This check provides detailed information about the model’s compatibility with the current TokenFlash environment. The following compatibility checks are performed:
 
 ## Inference Backend Compatibility
 
@@ -20,10 +20,10 @@ Scheduling rules (including worker selectors, GPU selectors, and scheduling poli
 
 ### Resource Check
 
-The resource check ensures that sufficient system resources are available to deploy the model. GPUStack estimates the required resources and compares them with available resources in the environment. Estimations are performed using the following methods:
+The resource check ensures that sufficient system resources are available to deploy the model. TokenFlash estimates the required resources and compares them with available resources in the environment. Estimations are performed using the following methods:
 
-1. **For GGUF models**: GPUStack uses the [GGUF parser](https://github.com/gpustack/gguf-parser-go) to estimate the model's resource requirements.
-2. **For other models**: GPUStack estimates VRAM usage using the following formula:
+1. **For GGUF models**: TokenFlash uses the [GGUF parser](https://github.com/tokenflash/gguf-parser-go) to estimate the model's resource requirements.
+2. **For other models**: TokenFlash estimates VRAM usage using the following formula:
 
 $$
 \text{VRAM} = \text{WEIGHT\_SIZE} \times 1.2 + \text{FRAMEWORK\_FOOTPRINT}
@@ -41,9 +41,9 @@ This formula provides a rough estimate and may not be accurate for all models. T
 
     Automatic lookup-table estimation currently covers only supported vLLM and SGLang architectures, formats, and offload settings. Native MindIE, custom backends, and vLLM Ascend paths that have not been adapted are not automatically covered. If automatic estimates do not meet your deployment expectations, you can adjust them through [custom resource requirements](#custom-resource-requirements).
 
-For supported models with CPU-offloaded lookup tables, such as Engram and PLE, GPUStack estimates the table sizes from model configuration and precision metadata. It subtracts the offloaded bytes from `WEIGHT_SIZE` before applying the VRAM formula above, and reserves RAM for the tables on each participating Worker in addition to any local extended KV cache RAM.
+For supported models with CPU-offloaded lookup tables, such as Engram and PLE, TokenFlash estimates the table sizes from model configuration and precision metadata. It subtracts the offloaded bytes from `WEIGHT_SIZE` before applying the VRAM formula above, and reserves RAM for the tables on each participating Worker in addition to any local extended KV cache RAM.
 
-The RAM estimate assumes that local data parallel replicas share table storage and accounts for independent copies required by the parallel layout, without extra headroom. Actual memory usage can be higher. If the table size or offload behavior cannot be determined, GPUStack retains the full-weight VRAM estimate.
+The RAM estimate assumes that local data parallel replicas share table storage and accounts for independent copies required by the parallel layout, without extra headroom. Actual memory usage can be higher. If the table size or offload behavior cannot be determined, TokenFlash retains the full-weight VRAM estimate.
 
 #### Custom resource requirements
 
@@ -52,6 +52,6 @@ If automatic estimates do not match your deployment's requirements, use the mode
 For example, to declare 64 GiB of RAM per Worker and 32 GiB of total model VRAM, add the following model environment variables (`1 GiB = 1024^3 bytes`). The VRAM value is the model's estimated requirement across its GPUs, not a per-GPU reservation.
 
 ```text
-GPUSTACK_MODEL_RAM_CLAIM=68719476736
-GPUSTACK_MODEL_VRAM_CLAIM=34359738368
+TOKENFLASH_MODEL_RAM_CLAIM=68719476736
+TOKENFLASH_MODEL_VRAM_CLAIM=34359738368
 ```

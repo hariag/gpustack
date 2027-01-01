@@ -14,8 +14,8 @@ typing it in. That is the whole of what these tests pin.
 
 from types import SimpleNamespace
 
-from gpustack.schemas.workers import WorkerStatus
-from gpustack.worker.collector import WorkerStatusCollector
+from tokenflash.schemas.workers import WorkerStatus
+from tokenflash.worker.collector import WorkerStatusCollector
 
 
 def _collector(kv_transfer_ifname=None):

@@ -8,15 +8,18 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import ForbiddenException, register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import cloud_credentials, clusters, inference_backend
-from gpustack.routes.routes import management_router
-from gpustack.schemas.clusters import CloudCredential, Cluster, WorkerPool
-from gpustack.schemas.inference_backend import InferenceBackend, InferenceBackendUpdate
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.db import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import ForbiddenException, register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import cloud_credentials, clusters, inference_backend
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.clusters import CloudCredential, Cluster, WorkerPool
+from tokenflash.schemas.inference_backend import (
+    InferenceBackend,
+    InferenceBackendUpdate,
+)
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.db import get_session
 
 
 def _principal(kind):

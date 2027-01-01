@@ -8,7 +8,7 @@ translation_status: translated
 
 ### Поддержка гибридного кластера { #hybrid-cluster-support }
 
-GPUStack поддерживает гетерогенные кластеры, включающие процессоры NVIDIA, AMD, Ascend NPU, Hygon DCU, T-Head PPU, MetaX, Moore Threads, Iluvatar, Cambricon, Intel GPU и Denglin GPU, и работает на архитектурах AMD64 и ARM64.
+TokenFlash поддерживает гетерогенные кластеры, включающие процессоры NVIDIA, AMD, Ascend NPU, Hygon DCU, T-Head PPU, MetaX, Moore Threads, Iluvatar, Cambricon, Intel GPU и Denglin GPU, и работает на архитектурах AMD64 и ARM64.
 
 ### Поддержка распределенного вывода { #distributed-inference-support }
 
@@ -38,66 +38,66 @@ GPUStack поддерживает гетерогенные кластеры, в�
 
 ### Как я могу изменить зарегистрированное имя работника? { #how-can-i-change-the-registered-worker-name }
 
-Вы можете установить для него собственное имя, используя флаг `--worker-name` при запуске GPUStack:
+Вы можете установить для него собственное имя, используя флаг `--worker-name` при запуске TokenFlash:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-name New-Name
 ```
 
 ### Как я могу изменить зарегистрированный IP-адрес рабочего? { #how-can-i-change-the-registered-worker-ip }
 
-Вы можете установить собственный IP-адрес, используя флаг `--worker-ip` при запуске GPUStack:
+Вы можете установить собственный IP-адрес, используя флаг `--worker-ip` при запуске TokenFlash:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-ip xx.xx.xx.xx
 ```
 
-### Где хранятся данные GPUStack? { #where-are-gpustacks-data-stored }
+### Где хранятся данные TokenFlash? { #where-are-tokenflashs-data-stored }
 
-При запуске контейнера GPUStack том Docker монтируется с использованием параметра `--volume/-v`. Путь к данным по умолчанию находится в каталоге данных Docker, в частности в подкаталоге томов, а путь по умолчанию:
+При запуске контейнера TokenFlash том Docker монтируется с использованием параметра `--volume/-v`. Путь к данным по умолчанию находится в каталоге данных Docker, в частности в подкаталоге томов, а путь по умолчанию:
 
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data
+/var/lib/docker/volumes/tokenflash-data/_data
 ```
 
 Проверить это можно следующим способом:
 
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
-Если вам нужно изменить его на собственный путь, измените конфигурацию монтирования при запуске контейнера. Например, чтобы смонтировать каталог хоста `/data/gpustack`:
+Если вам нужно изменить его на собственный путь, измените конфигурацию монтирования при запуске контейнера. Например, чтобы смонтировать каталог хоста `/data/tokenflash`:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
     --volume /var/run/docker.sock:/var/run/docker.sock \
--    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/gpustack:/var/lib/gpustack \
+-    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/tokenflash:/var/lib/tokenflash \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ### Где хранятся файлы моделей? { #where-are-model-files-stored }
 
-При запуске контейнера GPUStack том Docker монтируется с использованием параметра `--volume/-v`. Путь к кэшу по умолчанию находится в каталоге данных Docker, в частности в подкаталоге томов, а путь по умолчанию:
+При запуске контейнера TokenFlash том Docker монтируется с использованием параметра `--volume/-v`. Путь к кэшу по умолчанию находится в каталоге данных Docker, в частности в подкаталоге томов, а путь по умолчанию:
 
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data/cache
+/var/lib/docker/volumes/tokenflash-data/_data/cache
 ```
 
 Проверить это можно следующим способом:
 
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
 Если вам нужно изменить его на собственный путь, измените конфигурацию монтирования при запуске контейнера.
@@ -105,17 +105,17 @@ docker volume inspect gpustack-data
 Например, чтобы смонтировать каталог хоста `/data/model-cache`:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/model-cache:/var/lib/gpustack/cache \
+    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/model-cache:/var/lib/tokenflash/cache \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
-### Можно ли запустить несколько Worker-узлов GPUStack на одном хосте? { #can-i-run-multiple-gpustack-workers-on-the-same-host }
+### Можно ли запустить несколько Worker-узлов TokenFlash на одном хосте? { #can-i-run-multiple-tokenflash-workers-on-the-same-host }
 
-Нет. GPUStack поддерживает только один Worker на хост (один на Docker daemon или узел Kubernetes). Запуск нескольких Worker на одном хосте — включая запуск отдельного Worker рядом с сервером, запущенным с `--enable-worker` — не поддерживается и вызывает конфликты:
+Нет. TokenFlash поддерживает только один Worker на хост (один на Docker daemon или узел Kubernetes). Запуск нескольких Worker на одном хосте — включая запуск отдельного Worker рядом с сервером, запущенным с `--enable-worker` — не поддерживается и вызывает конфликты:
 
 - **Очистка осиротевших рабочих нагрузок**: каждый Worker очищает рабочие нагрузки среды выполнения на хосте, не назначенные ему самому, что может привести к удалению работающих контейнеров моделей другого Worker.
 - **Двойной учёт ресурсов**: каждый Worker передаёт сведения о GPU, CPU, памяти и дисках хоста, из-за чего планировщик избыточно распределяет общее оборудование.
@@ -125,7 +125,7 @@ sudo docker run -d --name gpustack \
 
 !!! note
 
-    Только для тестирования: можно задать большое значение `GPUSTACK_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD` (например, `99999`) для каждого Worker, чтобы отложить автоматическую очистку осиротевших нагрузок, указав отдельные каталоги данных, порты и `GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME`. Рабочие нагрузки старше льготного периода всё равно будут удалены, и такая конфигурация не поддерживается в производственной среде.
+    Только для тестирования: можно задать большое значение `TOKENFLASH_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD` (например, `99999`) для каждого Worker, чтобы отложить автоматическую очистку осиротевших нагрузок, указав отдельные каталоги данных, порты и `TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME`. Рабочие нагрузки старше льготного периода всё равно будут удалены, и такая конфигурация не поддерживается в производственной среде.
 
 ---
 
@@ -138,10 +138,10 @@ sudo docker run -d --name gpustack \
 Например, настройте зеркало `hf-mirror.com`:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
 +    -e HF_ENDPOINT=https://hf-mirror.com \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ---
@@ -182,7 +182,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 
 **Примечание**: Если после запуска модели возникает ошибка и в журналах отображается `CUDA: out of memory`, это означает, что выделенной памяти графического процессора недостаточно. Вам нужно будет дополнительно настроить `--gpu-memory-utilization`, добавить больше ресурсов или развернуть модель меньшего размера.
 
-Размер контекста модели также влияет на требуемую память графического процессора. Вы можете настроить параметр `--max-model-len` (или `--context-length` для SGLang), чтобы установить меньший контекст. При оценке развертывания в UI GPUStack рекомендует значение по умолчанию до `131072` с учетом доступной памяти GPU (с откатом до `8192` при нехватке памяти) и предварительно заполняет его в параметрах бэкенда. Если этот параметр не указан при развертывании через CLI/API, бэкенд использует нативную максимальную длину контекста модели.
+Размер контекста модели также влияет на требуемую память графического процессора. Вы можете настроить параметр `--max-model-len` (или `--context-length` для SGLang), чтобы установить меньший контекст. При оценке развертывания в UI TokenFlash рекомендует значение по умолчанию до `131072` с учетом доступной памяти GPU (с откатом до `8192` при нехватке памяти) и предварительно заполняет его в параметрах бэкенда. Если этот параметр не указан при развертывании через CLI/API, бэкенд использует нативную максимальную длину контекста модели.
 
 При необходимости вы можете настроить его на меньший контекст, например `--max-model-len=2048`. Однако имейте в виду, что максимальное количество токенов для каждого запроса на вывод не может превышать значение `--max-model-len`. Поэтому установка очень маленького контекста может привести к усечению вывода.
 
@@ -194,7 +194,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 
 ### Что делать, если модель застряла в состоянии `Scheduled`? { #what-should-i-do-if-the-model-is-stuck-in-scheduled-state }
 
-Попробуйте перезапустить контейнер GPUStack, в котором запланирована модель. Если проблема не устранена, проверьте журналы рабочих процессов [здесь](troubleshooting.md#view-gpustack-logs), чтобы проанализировать причину.
+Попробуйте перезапустить контейнер TokenFlash, в котором запланирована модель. Если проблема не устранена, проверьте журналы рабочих процессов [здесь](troubleshooting.md#view-tokenflash-logs), чтобы проанализировать причину.
 
 ### Что делать, если модель застряла в состоянии `Error`? { #what-should-i-do-if-the-model-is-stuck-in-error-state }
 
@@ -207,7 +207,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 Вы можете увидеть ошибку, похожую на:
 
 ```bash
-/gpustack-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
+/tokenflash-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
 ```
 
 Это происходит потому, что контейнер запускается с пользовательской команды вместо точки входа изображения по умолчанию.
@@ -232,16 +232,16 @@ vllm serve
 
 ---
 
-## Управление GPUStack { #managing-gpustack }
+## Управление TokenFlash { #managing-tokenflash }
 
-### Как использовать GPUStack через прокси? { #how-do-i-use-gpustack-behind-a-proxy }
+### Как использовать TokenFlash через прокси? { #how-do-i-use-tokenflash-behind-a-proxy }
 
-Мы рекомендуем передавать стандартные переменные среды прокси-сервера при запуске GPUStack.
+Мы рекомендуем передавать стандартные переменные среды прокси-сервера при запуске TokenFlash.
 
-В следующем примере показано, как настроить GPUStack для пересылки всех запросов на целевой прокси, за исключением запросов на адреса, указанные в переменной среды NO_PROXY.
+В следующем примере показано, как настроить TokenFlash для пересылки всех запросов на целевой прокси, за исключением запросов на адреса, указанные в переменной среды NO_PROXY.
 
 ```bash
-docker run -d --name gpustack \
+docker run -d --name tokenflash \
     -e HTTPS_PROXY="http://proxy-server:port" \
     -e HTTP_PROXY="http://proxy-server:port" \
     -e NO_PROXY="127.0.0.1,10.0.0.0/8,192.168.0.0/16,172.16.0.0/16,localhost,cluster.local" \

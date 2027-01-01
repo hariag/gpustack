@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`gpustack.routes.users` covering the
+"""Unit tests for :mod:`tokenflash.routes.users` covering the
 ``source`` × ``password`` validation matrix on create and update
 paths. Mock-based per :mod:`tests.api.test_p2_routes`.
 """
@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from pydantic import ValidationError
-from gpustack.api.exceptions import InternalServerErrorException, InvalidException
-from gpustack.routes import users as users_route
-from gpustack.schemas.users import AuthProviderEnum, UserCreate
+from tokenflash.api.exceptions import InternalServerErrorException, InvalidException
+from tokenflash.routes import users as users_route
+from tokenflash.schemas.users import AuthProviderEnum, UserCreate
 
 
 def _session_no_existing():

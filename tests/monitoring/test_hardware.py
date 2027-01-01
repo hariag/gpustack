@@ -7,13 +7,13 @@ from datetime import datetime, timezone
 
 import pytest
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.api.tenant import TenantContext
-from gpustack.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
-from gpustack.schemas.models import DistributedServers, ModelInstanceSubordinateWorker
-from gpustack.schemas.models import DPRankPlacement, ModelInstanceWorkload
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.workers import (
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
+from tokenflash.schemas.models import DistributedServers, ModelInstanceSubordinateWorker
+from tokenflash.schemas.models import DPRankPlacement, ModelInstanceWorkload
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.workers import (
     GPUCoreInfo,
     GPUDeviceStatus,
     MemoryInfo,
@@ -71,7 +71,7 @@ def _context(admin=False):
 
 
 def _environment(monkeypatch, workers, *, query=None):
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     session = SimpleNamespace(
         exec=AsyncMock(return_value=SimpleNamespace(all=lambda: workers))
@@ -457,7 +457,7 @@ async def test_subordinate_worker_placements_count_only_authorized_workers(monke
 async def test_headless_workload_allocation_does_not_require_a_metrics_source(
     monkeypatch,
 ):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         model_instance_metrics_source_inventory,
     )
 
@@ -592,7 +592,7 @@ async def test_last_reported_time_only_uses_known_timezone(monkeypatch, aware):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('managed', [False, True])
 async def test_scheduled_allocation_is_visible_before_ports_exist(monkeypatch, managed):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         model_instance_metrics_source_inventory,
     )
 
@@ -912,7 +912,7 @@ async def test_all_devices_without_prometheus_keeps_named_gaps_and_real_snapshot
 
 
 def _rdma_ports():
-    from gpustack.monitoring.hardware import RDMAPortTarget
+    from tokenflash.monitoring.hardware import RDMAPortTarget
 
     return [
         RDMAPortTarget(
@@ -948,7 +948,7 @@ def _rdma_ports():
 async def test_rdma_collection_uses_single_vector_queries_and_marks_unsupported_pre_query(
     monkeypatch,
 ):
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     worker = _worker(owner=17)
     ports = _rdma_ports()
@@ -1170,7 +1170,7 @@ async def test_rdma_collection_uses_single_vector_queries_and_marks_unsupported_
 async def test_rdma_collection_encodes_global_worker_and_rejects_unresolved_identity(
     monkeypatch,
 ):
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     ports = [
         hardware.RDMAPortTarget(
@@ -1246,7 +1246,7 @@ async def test_rdma_collection_encodes_global_worker_and_rejects_unresolved_iden
 async def test_rdma_collection_short_circuits_empty_ports_and_unavailable_prometheus(
     monkeypatch,
 ):
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     instant = AsyncMock(return_value=[])
     ranged = AsyncMock(return_value=[])
@@ -1300,7 +1300,7 @@ async def test_rdma_collection_short_circuits_empty_ports_and_unavailable_promet
 async def test_rdma_collection_isolates_failures_cancels_peer_and_enforces_deadline(
     monkeypatch, caplog
 ):
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     ports = [
         hardware.RDMAPortTarget(
@@ -1382,7 +1382,7 @@ async def test_rdma_collection_isolates_failures_cancels_peer_and_enforces_deadl
 
 
 def test_hardware_rdma_query_builders_enforce_kind_and_window():
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     labels = {
         'worker_id': '7',
@@ -1392,20 +1392,20 @@ def test_hardware_rdma_query_builders_enforce_kind_and_window():
     gauge = hardware.build_hardware_gauge_query(
         'rdma_port_state', labels, not_before=1000
     )
-    assert 'gpustack:worker_rdma_port_state{' in gauge
-    assert 'timestamp(gpustack:worker_rdma_port_state{' in gauge
+    assert 'tokenflash:worker_rdma_port_state{' in gauge
+    assert 'timestamp(tokenflash:worker_rdma_port_state{' in gauge
     assert '>= 1000' in gauge
 
     increase = hardware.build_hardware_counter_increase_query(
         'rdma_link_down', labels, 3600
     )
     assert (
-        increase == 'increase(gpustack:worker_rdma_link_down_total{'
+        increase == 'increase(tokenflash:worker_rdma_link_down_total{'
         'worker_id="7",worker_uuid="server-worker",owner_principal_id=""'
         '}[3600s])'
     )
     rate = hardware.build_hardware_counter_rate_query('rdma_link_down', labels, 75)
-    assert rate.startswith('rate(gpustack:worker_rdma_link_down_total{')
+    assert rate.startswith('rate(tokenflash:worker_rdma_link_down_total{')
     assert rate.endswith('[75s])')
     window_rate = hardware.build_hardware_counter_window_rate_query(
         'rdma_link_down', labels, 3600
@@ -1426,7 +1426,7 @@ def test_hardware_rdma_query_builders_enforce_kind_and_window():
 async def test_rdma_collection_marks_stale_history_and_filters_out_of_bound_states(
     monkeypatch,
 ):
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     ports = [
         hardware.RDMAPortTarget(
@@ -1478,7 +1478,7 @@ async def test_rdma_collection_marks_stale_history_and_filters_out_of_bound_stat
 
 
 def test_hardware_query_builders_enforce_owner_qualification_and_valid_inputs():
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     valid = {
         'worker_id': '7',
@@ -1506,7 +1506,7 @@ def test_hardware_query_builders_enforce_owner_qualification_and_valid_inputs():
 
 @pytest.mark.asyncio
 async def test_collect_rdma_metrics_validates_step_and_rate_window_upfront():
-    from gpustack.monitoring import hardware
+    from tokenflash.monitoring import hardware
 
     ports = [
         hardware.RDMAPortTarget(

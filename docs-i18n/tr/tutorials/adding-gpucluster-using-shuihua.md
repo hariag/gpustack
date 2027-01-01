@@ -4,7 +4,7 @@ translation_status: translated
 
 # Shuihua Kullanarak GPU Kümesi Ekleme { #adding-a-gpu-cluster-using-shuihua }
 
-Bir küme oluştururken GPUStack, çalışanlar oluşturmak ve onları GPUStack kümesine eklemek için SHUIHUA FUTURE'dan yararlanabilir.
+Bir küme oluştururken TokenFlash, çalışanlar oluşturmak ve onları TokenFlash kümesine eklemek için SHUIHUA FUTURE'dan yararlanabilir.
 
 ## Hazırlık { #preparation }
 
@@ -12,7 +12,7 @@ Bir SHUIHUA FUTURE hesabına ve [Shuihua konsolu](https://hub.do.top/cn/signin)'
 
 ![shuihua-api-anahtarı](../assets/tutorials/adding-gpucluster-using-shuihua/shuihua-api-key.png)
 
-GPUStack Sunucusunu başlatırken `--server-external-url` parametresini belirtmeniz gerekmektedir. Shuihua bulut sunucuları kayıt olmak ve tünellerini açık tutmak için sunucuya bu adres üzerinden ulaşır, dolayısıyla sunucuya onlardan ulaşılabilir olması gerekir. Sunucunuz bir proxy arkasında çalışıyorsa proxy adresini buradan ayarlayın.
+TokenFlash Sunucusunu başlatırken `--server-external-url` parametresini belirtmeniz gerekmektedir. Shuihua bulut sunucuları kayıt olmak ve tünellerini açık tutmak için sunucuya bu adres üzerinden ulaşır, dolayısıyla sunucuya onlardan ulaşılabilir olması gerekir. Sunucunuz bir proxy arkasında çalışıyorsa proxy adresini buradan ayarlayın.
 
 ## Shuihua Kümesini Oluştur { #create-shuihua-cluster }
 
@@ -28,9 +28,9 @@ Küme oluşturma sayfasında `Cloud Provider` olarak `SHUIHUA FUTURE`'ı seçin:
 
 ![bulut-sağlayıcıyı seçin](../assets/tutorials/adding-gpucluster-using-shuihua/select-cloud-provider.png)
 
-Bir ad girin, az önce oluşturduğunuz bulut kimlik bilgisini seçin ve `GPUStack Server URL`'ı yapılandırın. Shuihua'nın bölgesi olmadığı için seçilecek bölge de yok.
+Bir ad girin, az önce oluşturduğunuz bulut kimlik bilgisini seçin ve `TokenFlash Server URL`'ı yapılandırın. Shuihua'nın bölgesi olmadığı için seçilecek bölge de yok.
 
-`Default Container Registry` burada gereklidir. Shuihua bulut sunucuları Docker Hub'a erişemediğinden GPUStack çalışan imajının başka bir yerden gelmesi gerekir; alan `quay.io` ve `swr.cn-south-1.myhuaweicloud.com`'yi önerir ve kendi Harbor kurulumunuz veya aynanız gibi yazabileceğiniz diğer tüm kayıtları kabul eder. Docker Hub ana bilgisayarına çözümlenen bir değer reddedilir.
+`Default Container Registry` burada gereklidir. Shuihua bulut sunucuları Docker Hub'a erişemediğinden TokenFlash çalışan imajının başka bir yerden gelmesi gerekir; alan `quay.io` ve `swr.cn-south-1.myhuaweicloud.com`'yi önerir ve kendi Harbor kurulumunuz veya aynanız gibi yazabileceğiniz diğer tüm kayıtları kabul eder. Docker Hub ana bilgisayarına çözümlenen bir değer reddedilir.
 
 ![temel-yapılandırma](../assets/tutorials/adding-gpucluster-using-shuihua/basic-configuration.png)
 

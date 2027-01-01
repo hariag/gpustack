@@ -4,7 +4,7 @@ translation_status: translated
 
 # Kubernetes を使った GPU クラスターの追加 { #adding-a-gpu-cluster-using-kubernetes }
 
-GPUStack は、Kubernetes クラスターを GPU クラスターとして追加できます。
+TokenFlash は、Kubernetes クラスターを GPU クラスターとして追加できます。
 
 ## 事前準備 { #preparation }
 

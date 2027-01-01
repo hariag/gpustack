@@ -10,7 +10,7 @@ from alembic.script import ScriptDirectory
 import sqlalchemy as sa
 import pytest
 
-from gpustack.schemas.metrics_config import MetricsConfig
+from tokenflash.schemas.metrics_config import MetricsConfig
 
 
 @pytest.mark.parametrize("already_created", [False, True])
@@ -18,7 +18,7 @@ def test_metrics_config_reconciliation_retains_configuration(already_created):
     config = Config()
     config.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     script = ScriptDirectory.from_config(config)
     revision = script.get_revision("c8f3a7b2e1d9")

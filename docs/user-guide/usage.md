@@ -1,6 +1,6 @@
 # Usage
 
-The **Usage** page reports how your GPUStack resources are consumed over time — LLM
+The **Usage** page reports how your TokenFlash resources are consumed over time — LLM
 tokens, GPU/CPU instance runtime, and storage capacity — so you can track adoption,
 attribute consumption to users, and reason about cost.
 
@@ -28,7 +28,7 @@ The tabs are:
 
 ## Visibility
 
-GPUStack has two roles — **Admin** and **User** (see [User Management](user-management.md)):
+TokenFlash has two roles — **Admin** and **User** (see [User Management](user-management.md)):
 
 - **Admin** — can view usage across all users, and narrow the view with the **Filter by user**
   control.
@@ -142,8 +142,8 @@ Filters: **date range**, **resource type** (GPU Instance / Storage), **event typ
 
 All dates and times on the Usage page — trend buckets, **Last Active**, and resource-event
 times — are shown in a single configurable **rollup timezone**, so every tab lines up on the same
-calendar boundaries. It is controlled by the `GPUSTACK_TIMEZONE` server environment
-variable (the legacy `GPUSTACK_USAGE_ROLLUP_TIMEZONE` still works as a deprecated alias) and
+calendar boundaries. It is controlled by the `TOKENFLASH_TIMEZONE` server environment
+variable (the legacy `TOKENFLASH_USAGE_ROLLUP_TIMEZONE` still works as a deprecated alias) and
 defaults to the server's OS local timezone. See
 [Environment Variables](../environment-variables.md#usage-tracking-configuration) for details,
 including the note on Daylight Saving Time.
@@ -152,13 +152,13 @@ including the note on Daylight Saving Time.
 
 Token, compute, and storage rollups are retained for about 13 months, after which they are moved
 to archive tables by a background job. Retention windows and archive schedules are configurable
-via the `GPUSTACK_*_RETENTION_MONTHS` and `GPUSTACK_*_ARCHIVE_CRON` environment variables.
+via the `TOKENFLASH_*_RETENTION_MONTHS` and `TOKENFLASH_*_ARCHIVE_CRON` environment variables.
 
 ## Asynchronous video quantity sources
 
 The Gateway Audit and My Requests views show the source of settled clip counts,
 total duration (seconds), and resolution (pixels). The upstream-reported source
-means that a completion report supplied the quantity, not that GPUStack inspected
+means that a completion report supplied the quantity, not that TokenFlash inspected
 the video bytes. Request fallback includes the creation-time parameters or
 protocol defaults; a mixed duration combines reported per-clip duration with
 requested count, or requested duration with reported count. An unknown duration

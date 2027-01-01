@@ -23,8 +23,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-import gpustack.server.resource_usage_collector as rc
-from gpustack.schemas.gpu_instance_types import (
+import tokenflash.server.resource_usage_collector as rc
+from tokenflash.schemas.gpu_instance_types import (
     GPUInstanceType,
     GPUInstanceTypeAcceleratorSlicedDetail,
     GPUInstanceTypeAcceleratorSlicedPhysicalDetail,
@@ -34,12 +34,12 @@ from gpustack.schemas.gpu_instance_types import (
     GPUInstanceTypeStatusPublic,
     GPUInstanceTypeUnitResources,
 )
-from gpustack.schemas.metered_usage import (
+from tokenflash.schemas.metered_usage import (
     METER_INSTANCE_UPTIME,
     MeteredUsage,
     MeteredUsageArchive,
 )
-from gpustack.schemas.resource_events import (
+from tokenflash.schemas.resource_events import (
     EVENT_TYPE_PHASE_LEFT_METERED,
     EVENT_TYPE_PHASE_TO_METERED,
     RESOURCE_TYPE_CPU_INSTANCE,
@@ -47,7 +47,7 @@ from gpustack.schemas.resource_events import (
     ResourceEvent,
     ResourceEventArchive,
 )
-from gpustack.server.resource_usage_collector import (
+from tokenflash.server.resource_usage_collector import (
     SKU_SOURCE_DESCRIPTION,
     SKU_SOURCE_TYPE_NAME,
     SKU_SOURCE_TYPE_SNAPSHOT,
@@ -55,7 +55,7 @@ from gpustack.server.resource_usage_collector import (
     _open_window_from_event,
     _resolve_instance_type,
 )
-from gpustack.utils.resource_usage import volume_sku
+from tokenflash.utils.resource_usage import volume_sku
 
 A100_VRAM_MIB = 81920
 # Module-level so it is not a call in a default argument (flake8 B008).
@@ -70,7 +70,7 @@ _T0 = datetime(2026, 8, 5, 10, 0, 0)
 def make_type(
     *,
     cluster_id: int = 1,
-    name: str = "gpustack--generic--nvidia-a100-linux-amd64",
+    name: str = "tokenflash--generic--nvidia-a100-linux-amd64",
     accelerator_group: str = "nvidia-a100",
     display_name: str | None = None,
     acceleratable: bool = True,
@@ -127,7 +127,7 @@ def make_event(
     resources: dict,
     occurred_at: datetime = _T0,
     resource_id: int = 1,
-    type_name: str = "gpustack--generic--nvidia-a100-linux-amd64",
+    type_name: str = "tokenflash--generic--nvidia-a100-linux-amd64",
     description: str | None = None,
 ) -> ResourceEvent:
     snap: dict = {
@@ -523,7 +523,7 @@ def test_null_type_snapshot_falls_back_and_is_tagged():
         description='{"spec": {"product": "NVIDIA-A100", "memory": "80Gi"}}',
     )
     w = _open_window_from_event(evt)
-    assert w.sku == "gpustack--generic--nvidia-a100-linux-amd64"
+    assert w.sku == "tokenflash--generic--nvidia-a100-linux-amd64"
     assert w.dimensions["sku_source"] == SKU_SOURCE_DESCRIPTION
     assert w.needs_type_lookup is False
 
@@ -740,7 +740,7 @@ async def test_switching_instance_type_within_one_hour_splits_too(catalog_sessio
     never priced at the H100 rate."""
     a100 = make_type()
     h100 = make_type(
-        name="gpustack--generic--nvidia-h100-linux-amd64",
+        name="tokenflash--generic--nvidia-h100-linux-amd64",
         accelerator_group="nvidia-h100",
     )
     catalog_session.add_all([a100, h100])
@@ -784,7 +784,7 @@ def test_cpu_instance_carries_no_card_facets():
     evt = make_event(
         type_snapshot="sha1:cpu",
         resources={"cpu": "1", "ram": "2Gi"},
-        type_name="gpustack--generic-linux-amd64",
+        type_name="tokenflash--generic-linux-amd64",
     )
     dims = _open_window_from_event(evt).dimensions
 
@@ -819,7 +819,7 @@ def test_gpu_instance_still_carries_its_card_facets():
 
 
 def _cpu_type(
-    *, name: str = "gpustack--generic-linux-amd64", unit_cpu: str = "1000m", **kw
+    *, name: str = "tokenflash--generic-linux-amd64", unit_cpu: str = "1000m", **kw
 ) -> GPUInstanceType:
     """A CPU-only flavor: not acceleratable, so its ``unitResources`` describe
     one billable unit of CPU/RAM rather than the resources that accompany a
@@ -1959,7 +1959,7 @@ async def test_sealed_rows_are_never_rewritten(catalog_session):
         resource_id=1,
         resource_name="gpu-1",
         # A legacy name-based sku and an integer count, as written before upgrade.
-        sku="gpustack--generic-ln-x64-4c-16g-98g--nvidia-tesla-t4-1d",
+        sku="tokenflash--generic-ln-x64-4c-16g-98g--nvidia-tesla-t4-1d",
         sku_count=4,
         bucket_start=datetime(2026, 8, 5, 10, 0, 0),
         quantity=3600,
@@ -1983,7 +1983,7 @@ async def test_sealed_rows_are_never_rewritten(catalog_session):
     await catalog_session.refresh(sealed)
     assert sealed.quantity == 3600
     assert sealed.sku_count == 4
-    assert sealed.sku == "gpustack--generic-ln-x64-4c-16g-98g--nvidia-tesla-t4-1d"
+    assert sealed.sku == "tokenflash--generic-ln-x64-4c-16g-98g--nvidia-tesla-t4-1d"
     assert sealed.settled_until.replace(tzinfo=None) == datetime(2026, 8, 5, 10, 30, 0)
 
 

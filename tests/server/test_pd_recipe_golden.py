@@ -12,18 +12,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     Model,
     ModelSpecBase,
     PDModeEnum,
     RoleSpec,
 )
-from gpustack.schemas.pd_modes import PDNetDevicePlaneEnum
-from gpustack.schemas.role_images import RoleImageCatalog
-from gpustack.server.controllers import model_spec_digest
-from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-from gpustack.server.pd.mode_resolver import (
+from tokenflash.schemas.pd_modes import PDNetDevicePlaneEnum
+from tokenflash.schemas.role_images import RoleImageCatalog
+from tokenflash.server.controllers import model_spec_digest
+from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+from tokenflash.server.pd.mode_resolver import (
     resolution_can_commit,
     resolve_pd_deployment,
 )

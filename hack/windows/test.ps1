@@ -9,7 +9,7 @@ $ROOT_DIR = Split-Path -Path $MyInvocation.MyCommand.Definition -Parent | Split-
 function Test {
     uv run pytest
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed to run uv run pytest."
+        TokenFlash.Log.Fatal "failed to run uv run pytest."
     }
 }
 
@@ -17,10 +17,10 @@ function Test {
 # main
 #
 
-GPUStack.Log.Info "+++ TEST +++"
+TokenFlash.Log.Info "+++ TEST +++"
 try {
     Test
 } catch {
-    GPUStack.Log.Fatal "failed to test: $($_.Exception.Message)"
+    TokenFlash.Log.Fatal "failed to test: $($_.Exception.Message)"
 }
-GPUStack.Log.Info "--- TEST ---"
+TokenFlash.Log.Info "--- TEST ---"

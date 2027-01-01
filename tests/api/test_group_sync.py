@@ -12,16 +12,16 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from gpustack.api.exceptions import InternalServerErrorException
-from gpustack.routes import auth as auth_route
-from gpustack.routes.auth import _coerce_group_claim
-from gpustack.schemas.principals import (
+from tokenflash.api.exceptions import InternalServerErrorException
+from tokenflash.routes import auth as auth_route
+from tokenflash.routes.auth import _coerce_group_claim
+from tokenflash.schemas.principals import (
     Principal,
     PrincipalMembership,
     PrincipalType,
 )
-from gpustack.schemas.users import AuthProviderEnum
-from gpustack.server.services import sync_user_group_memberships
+from tokenflash.schemas.users import AuthProviderEnum
+from tokenflash.server.services import sync_user_group_memberships
 
 
 # ---- _coerce_group_claim ---------------------------------------------------

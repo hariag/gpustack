@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.routes import auth as auth_mod
-from gpustack.schemas.users import User
+from tokenflash.routes import auth as auth_mod
+from tokenflash.schemas.users import User
 
 PASSWORD_FILE = "initial_admin_password"
 
@@ -133,7 +133,7 @@ async def test_docker_guide_uses_compose_container_name(tmp_path, stub, monkeypa
     assert shlex.split(result["get_initial_password_command"]) == [
         "docker",
         "exec",
-        "gpustack-server",
+        "tokenflash-server",
         "cat",
         str(password_file),
     ]
@@ -143,10 +143,10 @@ async def test_docker_guide_uses_compose_container_name(tmp_path, stub, monkeypa
 async def test_command_uses_kubectl_in_kubernetes(tmp_path, stub, monkeypatch):
     (tmp_path / PASSWORD_FILE).write_text("pw\n")
     monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
-    monkeypatch.setenv("HOSTNAME", "gpustack-server-1")
+    monkeypatch.setenv("HOSTNAME", "tokenflash-server-1")
 
     result = await auth_mod.get_auth_config(_request(tmp_path), session=object())
 
     command = result["get_initial_password_command"]
-    assert command.startswith("kubectl exec gpustack-server-1")
+    assert command.startswith("kubectl exec tokenflash-server-1")
     assert str(tmp_path / PASSWORD_FILE) in command

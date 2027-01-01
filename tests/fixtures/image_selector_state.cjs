@@ -109,7 +109,7 @@ function app(language, href, options = {}) {
     vm.createContext(context);
     vm.runInContext(source + `
         globalThis.API = {
-            init, state, selectGpuStackVersion, selectCard, selectFrameworkVersion,
+            init, state, selectTokenFlashVersion, selectCard, selectFrameworkVersion,
             selectArch, selectRegistry, selectComponent, updateSelectedBackends,
             switchGuideTab, setLanguage
         };
@@ -120,7 +120,7 @@ function app(language, href, options = {}) {
 }
 
 const selection = state => JSON.parse(JSON.stringify({
-    selectedGpuStackVersion: state.selectedGpuStackVersion,
+    selectedTokenFlashVersion: state.selectedTokenFlashVersion,
     selectedComponent: state.selectedComponent,
     selectedCard: state.selectedCard,
     selectedFrameworkVersion: state.selectedFrameworkVersion,
@@ -135,7 +135,7 @@ const commands = page => page.nodes['image-list'].textContent.split('\n').filter
 
 async function checkStateRestoration() {
     const saved = {
-        selectedGpuStackVersion: 'v2.2.2', selectedComponent: 'worker',
+        selectedTokenFlashVersion: 'v2.2.2', selectedComponent: 'worker',
         selectedCard: 'ascend', selectedFrameworkVersion: '8.2', selectedChipType: '910b',
         selectedArch: 'arm64', selectedRegistry: 'quay',
         selectedBackends: ['vllm-0.10.2'],
@@ -154,7 +154,7 @@ async function checkStateRestoration() {
 
     const page = app('en', 'https://docs.example/help/image-selector/?keep=two#download');
     await page.init();
-    await page.selectGpuStackVersion('v2.2.2');
+    await page.selectTokenFlashVersion('v2.2.2');
     page.selectCard('ascend');
     const framework = page.nodes['framework-version-select'].children.find(option =>
         option.value === '8.2' && option.dataset.chipType === '910b');
@@ -221,12 +221,12 @@ async function checkStateRestoration() {
     }
 
     for (const raw of ['invalid JSON', 'null', '[]', JSON.stringify({
-        selectedGpuStackVersion: 'removed', selectedComponent: 'invalid', selectedCard: 'missing',
+        selectedTokenFlashVersion: 'removed', selectedComponent: 'invalid', selectedCard: 'missing',
         selectedArch: 'invalid', selectedRegistry: 'missing', optionalImages: null
     })]) {
         const bad = app('en', `https://docs.example/help/image-selector/?selector=${encodeURIComponent(raw)}`);
         await bad.init();
-        assert.equal(bad.state.selectedGpuStackVersion, defaultVersion);
+        assert.equal(bad.state.selectedTokenFlashVersion, defaultVersion);
         assert.equal(bad.state.selectedCard, 'nvidia');
         assert.equal(bad.state.selectedArch, 'amd64');
         assert.equal(bad.state.selectedRegistry, 'docker-hub');
@@ -245,7 +245,7 @@ async function checkStateRestoration() {
 async function checkSelectorStateSafety() {
     const marker = '<span data-selector-marker="url"></span>';
     const poisoned = {
-        selectedGpuStackVersion: marker,
+        selectedTokenFlashVersion: marker,
         selectedComponent: marker, selectedCard: marker,
         selectedFrameworkVersion: marker, selectedChipType: marker,
         selectedArch: marker, selectedRegistry: marker,
@@ -285,7 +285,7 @@ async function checkSelectorStateSafety() {
                 const initialized = page.init();
                 await waiting;
                 safeHTML(page);
-                assert.equal(page.state.selectedGpuStackVersion, phase === 'versions' ? null : defaultVersion,
+                assert.equal(page.state.selectedTokenFlashVersion, phase === 'versions' ? null : defaultVersion,
                     'URL version is not live before actual version-list validation');
                 page.setLanguage(language === 'ja' ? 'ru' : 'ja');
                 safeHTML(page);
@@ -296,7 +296,7 @@ async function checkSelectorStateSafety() {
                 await initialized;
                 safeHTML(page);
                 assert.ok(requests.every(path => !path.includes(marker)));
-                assert.equal(page.state.selectedGpuStackVersion, fails && phase === 'versions' ? null : defaultVersion);
+                assert.equal(page.state.selectedTokenFlashVersion, fails && phase === 'versions' ? null : defaultVersion);
                 assert.ok(!JSON.stringify(selection(page.state)).includes(marker),
                     'failed or completed initialization cannot retain unvalidated URL fields');
             }
@@ -310,7 +310,7 @@ async function checkSelectorStateSafety() {
         });
         await page.init();
         safeHTML(page);
-        assert.equal(page.state.selectedGpuStackVersion, null, 'malformed version lists cannot validate URL candidates');
+        assert.equal(page.state.selectedTokenFlashVersion, null, 'malformed version lists cannot validate URL candidates');
         assert.deepEqual(Array.from(page.state.images), []);
     }
 
@@ -326,8 +326,8 @@ async function checkSelectorStateSafety() {
     const tokens = "$&|$$|$`|$'|{{registry}}";
     const manifestMarker = '<span data-selector-marker="manifest"></span>';
     const images = [
-        'gpustack/runner:cuda13.0-vllm0.25.1',
-        `gpustack/runtime:pause-${manifestMarker}-${tokens}`
+        'tokenflash/runner:cuda13.0-vllm0.25.1',
+        `tokenflash/runtime:pause-${manifestMarker}-${tokens}`
     ];
     const version = `v2.2.3-${manifestMarker}-${tokens}`;
     for (const language of ['en', 'zh', 'ja', 'ru', 'tr']) {
@@ -348,7 +348,7 @@ async function checkSelectorStateSafety() {
 
 async function checkManifestFailureRecovery() {
     const saved = {
-        selectedGpuStackVersion: 'v2.2.2', selectedComponent: 'worker',
+        selectedTokenFlashVersion: 'v2.2.2', selectedComponent: 'worker',
         selectedCard: 'ascend', selectedFrameworkVersion: '8.2', selectedChipType: '910b',
         selectedArch: 'arm64', selectedRegistry: 'quay',
         selectedBackends: ['vllm-0.10.2'],
@@ -416,13 +416,13 @@ async function checkManifestFailureRecovery() {
                 assert.ok(!commands(refreshed).some(line => line.includes('cuda')));
 
                 if (phase === 'images') {
-                    await page.selectGpuStackVersion('v2.2.1');
-                    assert.deepEqual(urlSelection(page), {...changed, selectedGpuStackVersion: 'v2.2.1'},
+                    await page.selectTokenFlashVersion('v2.2.1');
+                    assert.deepEqual(urlSelection(page), {...changed, selectedTokenFlashVersion: 'v2.2.1'},
                         'an unsuccessful explicit version retry replaces only the pending version');
                     assert.equal(page.state.selectedCard, null);
                     unavailable = false;
-                    await page.selectGpuStackVersion('v2.2.1');
-                    assert.deepEqual(selection(page.state), {...changed, selectedGpuStackVersion: 'v2.2.1'},
+                    await page.selectTokenFlashVersion('v2.2.1');
+                    assert.deepEqual(selection(page.state), {...changed, selectedTokenFlashVersion: 'v2.2.1'},
                         'a successful version retry restores pending hardware and keeps new fixed choices');
                     page.selectArch('amd64');
                     assert.equal(urlSelection(page).selectedArch, 'amd64', 'normal saving continues after a retry');

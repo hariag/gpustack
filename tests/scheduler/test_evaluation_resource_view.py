@@ -10,10 +10,10 @@ import httpx2
 import pytest
 import requests
 
-from gpustack.scheduler import evaluator
-from gpustack.policies import utils as policy_utils
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.scheduler import evaluator
+from tokenflash.policies import utils as policy_utils
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     DistributedServers,
     ModelConfigSnapshot,
@@ -22,8 +22,8 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.schemas.workers import CPUInfo, WorkerStateEnum
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.schemas.workers import CPUInfo, WorkerStateEnum
 from tests.fixtures.workers.fixtures import (
     linux_ascend_1_910b_64gx8,
     linux_nvidia_22_H100_80gx8,
@@ -143,7 +143,7 @@ async def test_opt_out_keeps_preview_defaults_and_input_validation(monkeypatch, 
         source=SourceEnum.HUGGING_FACE,
         huggingface_repo_id="org/model",
         backend="vLLM",
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"},
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"},
         roles=(
             [RoleSpec(name=role) for role in ("prefill", "decode", "router")]
             if pd
@@ -206,7 +206,7 @@ def _local_vllm_evaluation(
         backend_version='0.32.0',
         cluster_id=1,
         env=(
-            {'GPUSTACK_SKIP_MODEL_EVALUATION': '0'}
+            {'TOKENFLASH_SKIP_MODEL_EVALUATION': '0'}
             if tolerate_metadata_errors
             else None
         ),
@@ -231,7 +231,7 @@ def _local_vllm_evaluation(
         AsyncMock(return_value=SimpleNamespace(topology=None)),
     )
     monkeypatch.setattr(
-        'gpustack.validation.pd.runtime.cluster_vendors',
+        'tokenflash.validation.pd.runtime.cluster_vendors',
         AsyncMock(return_value=['nvidia']),
     )
     monkeypatch.setattr(
@@ -240,20 +240,20 @@ def _local_vllm_evaluation(
         AsyncMock(return_value=20 * 1024**3),
     )
     monkeypatch.setattr(
-        'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+        'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
         mock_async_session,
     )
     monkeypatch.setattr(
-        'gpustack.policies.worker_filters.backend_framework_filter.BackendFrameworkFilter._has_supported_runners',
+        'tokenflash.policies.worker_filters.backend_framework_filter.BackendFrameworkFilter._has_supported_runners',
         AsyncMock(return_value=True),
     )
-    monkeypatch.setattr('gpustack.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE', 0)
+    monkeypatch.setattr('tokenflash.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE', 0)
     mock_evaluation_inventory(monkeypatch, [worker])
     return model, worker
 
 
 def _mock_local_workers(monkeypatch, workers):
-    from gpustack.scheduler import port_budget
+    from tokenflash.scheduler import port_budget
 
     snapshots = {
         worker.id: WorkerPortAvailability(
@@ -432,8 +432,8 @@ async def test_cached_evaluation_uses_the_same_reservations_as_its_cache_key(
 async def test_cache_reservations_are_scoped_to_evaluation_workers(
     monkeypatch, cluster_id
 ):
-    from gpustack.scheduler.group_schedule import cache_instances_in
-    from gpustack.schemas.cache_services import CacheServiceInstance
+    from tokenflash.scheduler.group_schedule import cache_instances_in
+    from tokenflash.schemas.cache_services import CacheServiceInstance
 
     rows = AsyncMock(return_value=[])
     monkeypatch.setattr(CacheServiceInstance, "all_by_fields", rows)
@@ -479,7 +479,7 @@ async def test_vllm_catalog_outage_retries_before_caching_verdict(
         backend_version="custom",
         categories=["llm"],
         gpu_selector={"gpu_ids": ["w:cuda:0", "w:cuda:1"]},
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"} if skip else {},
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"} if skip else {},
     )
     check = _cached_metadata_check(monkeypatch, config, model, cached=True)
     monkeypatch.setattr(
@@ -572,9 +572,9 @@ async def test_diffusers_timeout_only_retries_when_fallback_fails(
         error = RuntimeError("index timeout at https://192.0.2.1/model_index.json")
         error.__context__ = TimeoutError()
     index = Mock(side_effect=[error, True])
-    monkeypatch.setattr("gpustack.utils.hub.HfApi.file_exists", index)
+    monkeypatch.setattr("tokenflash.utils.hub.HfApi.file_exists", index)
     monkeypatch.setattr(
-        "gpustack.utils.hub.HfFileSystem.open",
+        "tokenflash.utils.hub.HfFileSystem.open",
         Mock(
             return_value=BytesIO(
                 b'{"_diffusers_version":"1","_class_name":"FluxPipeline"}'
@@ -590,7 +590,7 @@ async def test_diffusers_timeout_only_retries_when_fallback_fails(
     }
     root_config = Mock(side_effect=[configs[fallback]])
     monkeypatch.setattr(
-        "gpustack.utils.hub.PretrainedConfig.get_config_dict", root_config
+        "tokenflash.utils.hub.PretrainedConfig.get_config_dict", root_config
     )
 
     verdict = await check()
@@ -677,7 +677,7 @@ async def test_hub_failure_omits_signed_urls(
     model = ModelSpec(
         source=SourceEnum.HUGGING_FACE,
         huggingface_repo_id="org/model",
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"} if skip else {},
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"} if skip else {},
     )
     check = _cached_metadata_check(monkeypatch, config, model, cached=False)
     url = "https://example.org/model?X-Amz-Signature=synthetic-signature"
@@ -776,9 +776,9 @@ async def test_gguf_parser_retries_transport_failure_only(
         huggingface_filename="q2.gguf",
     )
     check = _cached_metadata_check(monkeypatch, config, model, cached=True)
-    caplog.set_level("TRACE", logger="gpustack.scheduler.calculator")
+    caplog.set_level("TRACE", logger="tokenflash.scheduler.calculator")
     monkeypatch.setattr(
-        "gpustack.scheduler.calculator._gguf_parser_command",
+        "tokenflash.scheduler.calculator._gguf_parser_command",
         AsyncMock(return_value=["gguf-parser", "--rpc", "192.0.2.10:5000"]),
     )
     success = (
@@ -849,7 +849,7 @@ async def test_metadata_error_redacts_secrets_from_compatibility_messages(monkey
 async def test_replacement_preview_reuses_only_retiring_ports(
     config, monkeypatch, tmp_path, pd, blocker
 ):
-    from gpustack.scheduler import port_budget
+    from tokenflash.scheduler import port_budget
 
     mode = "external" if pd else "multi-port-external"
     model, worker = _local_vllm_evaluation(monkeypatch, tmp_path, mode, pd, True, False)
@@ -861,7 +861,7 @@ async def test_replacement_preview_reuses_only_retiring_ports(
         "path_exists",
         AsyncMock(return_value=SimpleNamespace(exists=True)),
     )
-    from gpustack.schemas.models import role_effective_model
+    from tokenflash.schemas.models import role_effective_model
 
     model.name = "replacement-preview"
     model.owner_principal_id = 17
@@ -962,10 +962,10 @@ async def test_replacement_preview_reuses_only_retiring_ports(
 async def test_shared_cluster_path_checks_use_full_capacity_with_scoped_diagnostics(
     config, monkeypatch, tmp_path, access
 ):
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes.model_evaluations import create_model_evaluation
-    from gpustack.schemas.model_evaluations import ModelEvaluationRequest
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes.model_evaluations import create_model_evaluation
+    from tokenflash.schemas.model_evaluations import ModelEvaluationRequest
+    from tokenflash.schemas.principals import PrincipalType
 
     model, absent = _local_vllm_evaluation(
         monkeypatch, tmp_path, "internal", False, True, False
@@ -1047,19 +1047,19 @@ async def test_vision_tp_preview_placement_and_vllm_launch(
     config, monkeypatch, tmp_path, explicit_tp, caplog
 ):
     import json
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.scheduler import port_budget, scheduler
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.scheduler import port_budget, scheduler
     from datetime import datetime, timezone
-    from gpustack.schemas.workers import GPUDeviceConfig
-    from gpustack.utils.gpu_config import gpu_primary_key
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.workers import GPUDeviceConfig
+    from tokenflash.utils.gpu_config import gpu_primary_key
+    from tokenflash.schemas.models import (
         GPUSelector,
         Model,
         ModelInstance,
         ModelInstancePublic,
     )
-    from gpustack.worker.backends.vllm import VLLMServer
-    from gpustack.utils.vllm_topology import parse_user_parallelism
+    from tokenflash.worker.backends.vllm import VLLMServer
+    from tokenflash.utils.vllm_topology import parse_user_parallelism
 
     spec, worker = _local_vllm_evaluation(
         monkeypatch, tmp_path, 'internal', False, True, False

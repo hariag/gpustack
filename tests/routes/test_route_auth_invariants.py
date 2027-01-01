@@ -14,7 +14,7 @@ import pytest
 from starlette.routing import Route
 from starlette.websockets import WebSocketDisconnect
 
-from gpustack.api.auth import (
+from tokenflash.api.auth import (
     gateway_metrics_token_auth,
     gateway_token_auth,
     get_admin_user,
@@ -26,8 +26,8 @@ from gpustack.api.auth import (
     worker_auth as worker_request_auth,
     worker_proxy_auth,
 )
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.route_invariants import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.route_invariants import (
     HttpRouteKey,
     RouteSignature,
     collect_dependency_callables,
@@ -39,10 +39,10 @@ from gpustack.api.route_invariants import (
     find_unexpected_route_types,
     route_signature,
 )
-from gpustack.api.tenant import require_org_role, require_platform_admin
-from gpustack.config.config import Config
-from gpustack.routes import ui as ui_routes
-from gpustack.routes.routes import (
+from tokenflash.api.tenant import require_org_role, require_platform_admin
+from tokenflash.config.config import Config
+from tokenflash.routes import ui as ui_routes
+from tokenflash.routes.routes import (
     CLUSTER_SYSTEM_ROUTES,
     SYSTEM_ROUTES,
     api_router,
@@ -50,15 +50,15 @@ from gpustack.routes.routes import (
     inference_router,
     management_router,
 )
-from gpustack.schemas.api_keys import PermissionScope
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server import app as server_app
-from gpustack.server.db import get_session
-from gpustack.websocket_proxy.message_server import (
+from tokenflash.schemas.api_keys import PermissionScope
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server import app as server_app
+from tokenflash.server.db import get_session
+from tokenflash.websocket_proxy.message_server import (
     authenticator_getter,
     handler_getter,
 )
-from gpustack.worker import worker as worker_module
+from tokenflash.worker import worker as worker_module
 
 CORE_AUTH_DEPENDENCIES: FrozenSet[Callable] = frozenset(
     {
@@ -161,6 +161,7 @@ HANDLER_AUTHORIZED_OR_USER_WRITE_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("POST", "/v2/usage/storage/breakdown/export"),
         ("POST", "/v2/usage/storage/breakdown/export/estimate"),
         # Read-only management audit export queries (admin/org-owner gated inside handler).
+        ("POST", "/v2/audit/access/export"),
         ("POST", "/v2/audit/management/export"),
         ("POST", "/v2/audit/management/export/estimate"),
         # Handler-enforced platform-admin or org-owner IP access rule mutations.
@@ -322,7 +323,7 @@ FASTAPI_DOCS_ROUTES: FrozenSet[RouteSignature] = frozenset(
 SERVER_APP_BASE_DIRECT_ROUTES: FrozenSet[RouteSignature] = FASTAPI_DOCS_ROUTES | {
     # Read-only MCP endpoint (authenticates every request inside assistant_mcp).
     ("Route", "/mcp", ()),
-    # Static UI assets and SPA entrypoint mounted by gpustack.routes.ui.register.
+    # Static UI assets and SPA entrypoint mounted by tokenflash.routes.ui.register.
     ("Mount", "/css", ()),
     ("Mount", "/js", ()),
     ("Mount", "/static", ()),
@@ -390,7 +391,7 @@ def test_every_api_http_route_requires_auth_or_is_explicitly_public():
     assert not unexpected, (
         "New or duplicate HTTP route(s) registered on api_router without an "
         f"authentication dependency: {sorted(unexpected.items())}. Wire the "
-        "route into its intended auth tier in gpustack/routes/routes.py or, "
+        "route into its intended auth tier in tokenflash/routes/routes.py or, "
         "if intentionally public, document it in PUBLIC_HTTP_ROUTES."
     )
 
@@ -1108,8 +1109,8 @@ async def test_principal_tiers_are_confined_to_their_route_boundaries(
     "headers",
     [
         {},
-        {"Authorization": "Bearer gpustack_user_inference_api_key_secret"},
-        {"X-API-Key": "gpustack_user_inference_api_key_secret"},
+        {"Authorization": "Bearer tokenflash_user_inference_api_key_secret"},
+        {"X-API-Key": "tokenflash_user_inference_api_key_secret"},
         {"Authorization": "Bearer wrong-token"},
     ],
     ids=["missing", "bearer-api-key", "x-api-key", "wrong-bearer"],

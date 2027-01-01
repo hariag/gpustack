@@ -1,6 +1,6 @@
 from starlette.datastructures import Headers
 
-from gpustack.utils.http_headers import (
+from tokenflash.utils.http_headers import (
     connection_header_tokens,
     filter_proxy_request_headers,
 )
@@ -24,13 +24,13 @@ def test_filter_proxy_request_headers_strips_credentials_hop_by_hop_and_internal
     headers = {
         "Authorization": "Bearer user-token",
         "Proxy-Authorization": "Basic proxy-creds",
-        "Cookie": "gpustack_session=jwt-value",
-        "X-API-Key": "gpustack_secret_key",
+        "Cookie": "tokenflash_session=jwt-value",
+        "X-API-Key": "tokenflash_secret_key",
         "X-Hi-Original-Auth": "Bearer orig-token",
-        "X-GPUStack-Auth-Token": "gateway-token",
-        "X-GPUStack-Auth-Cache": "cache-marker",
-        "X-GPUStack-Gateway-Hop": "hop-marker",
-        "X-GPUStack-Request-Id": "req-1",
+        "X-TokenFlash-Auth-Token": "gateway-token",
+        "X-TokenFlash-Auth-Cache": "cache-marker",
+        "X-TokenFlash-Gateway-Hop": "hop-marker",
+        "X-TokenFlash-Request-Id": "req-1",
         "Connection": "X-Hop-Secret, upgrade",
         "X-Hop-Secret": "drop-me",
         "Upgrade": "websocket",
@@ -48,9 +48,9 @@ def test_filter_proxy_request_headers_strips_credentials_hop_by_hop_and_internal
 
     assert filter_proxy_request_headers(
         headers,
-        allowed_internal_headers=("x-gpustack-request-id",),
+        allowed_internal_headers=("x-tokenflash-request-id",),
     ) == {
-        "X-GPUStack-Request-Id": "req-1",
+        "X-TokenFlash-Request-Id": "req-1",
         "Accept": "application/json",
         "X-SMG-Routing-Key": "conv-1",
         "X-Data-Parallel-Rank": "2",

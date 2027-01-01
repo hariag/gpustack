@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.gpu_instances import get_builtin_templates
-from gpustack.schemas.gpu_instance_templates import GPUInstanceSpecTemplate
+from tokenflash.gpu_instances import get_builtin_templates
+from tokenflash.schemas.gpu_instance_templates import GPUInstanceSpecTemplate
 
 
 @pytest.mark.asyncio
@@ -16,7 +16,7 @@ async def test_get_builtin_templates():
 
 @pytest.mark.asyncio
 async def test_no_builtin_template_disables_auth():
-    # Regression guard for gpustack/gpustack#5757: a built-in template must
+    # Regression guard for tokenflash/tokenflash#5757: a built-in template must
     # never launch its service with authentication explicitly disabled.
     templates = await get_builtin_templates()
     for template in templates:

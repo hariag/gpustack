@@ -15,14 +15,14 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.model_provider import (
     BedrockConfig,
     ClaudeConfig,
     ModelProviderTypeEnum,
     OpenAIConfig,
     QwenConfig,
 )
-from gpustack.schemas.videos import (
+from tokenflash.schemas.videos import (
     VIDEO_JOB_STATUS_DELIVERED,
     VIDEO_JOB_STATUS_EXPIRED,
     VIDEO_JOB_STATUS_FAILED,
@@ -30,14 +30,14 @@ from gpustack.schemas.videos import (
     VIDEO_JOB_STATUS_PENDING,
     VideoUsageJob,
 )
-from gpustack.server import metrics_collector, video_usage_reconciler
-from gpustack.server.video_usage_reconciler import (
+from tokenflash.server import metrics_collector, video_usage_reconciler
+from tokenflash.server.video_usage_reconciler import (
     VideoUsageReconciler,
     _parse_upstream_timestamp_ms,
     build_provider_video_poll_target,
     parse_upstream_video_status,
 )
-from gpustack.utils.url_security import URLSecurityError
+from tokenflash.utils.url_security import URLSecurityError
 
 
 def _job(**overrides) -> VideoUsageJob:
@@ -516,7 +516,7 @@ async def test_single_404_not_final_repeated_404_expires_and_recent_expired_reco
         )
 
         # Cycle 1: vid_failed -> failed, 21:p:old -> expired; both 404 jobs stay PENDING.
-        with caplog.at_level("WARNING", logger="gpustack.server.metrics_collector"):
+        with caplog.at_level("WARNING", logger="tokenflash.server.metrics_collector"):
             c1 = await reconciler.reconcile_once()
         assert c1 == 2
 

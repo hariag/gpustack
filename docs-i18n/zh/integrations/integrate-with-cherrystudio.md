@@ -4,22 +4,22 @@ translation_status: translated
 
 # 与 Cherry Studio 集成 { #integrate-with-cherry-studio }
 
-Cherry Studio 可接入 GPUStack，使用本地部署的 LLM、向量嵌入和重排序能力。
+Cherry Studio 可接入 TokenFlash，使用本地部署的 LLM、向量嵌入和重排序能力。
 
 ## 部署模型 { #deploying-models }
 
-1. 在 GPUStack 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型，例如：
+1. 在 TokenFlash 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型，例如：
 
     - qwen3-instruct-2507
     - qwen2.5-vl-7b
     - bge-m3
     - bge-reranker-v2-m3
 
-   ![GPUStack 模型列表](../assets/integrations/integration-gpustack-models2.png)
+   ![TokenFlash 模型列表](../assets/integrations/integration-tokenflash-models2.png)
 
 2. 在模型的操作菜单中打开 `API Access Info`，查看接入信息：
 
-   ![API 访问信息](../assets/integrations/integration-gpustack-api-access-info2.png)
+   ![API 访问信息](../assets/integrations/integration-tokenflash-api-access-info2.png)
 
 ## 创建 API 密钥 { #create-an-api-key }
 
@@ -27,16 +27,16 @@ Cherry Studio 可接入 GPUStack，使用本地部署的 LLM、向量嵌入和�
 2. 填写名称，点击 `Save`。
 3. 复制 API 密钥并保存，供后续使用。
 
-## 在 Cherry Studio 中接入 GPUStack { #integrating-gpustack-into-cherry-studio }
+## 在 Cherry Studio 中接入 TokenFlash { #integrating-tokenflash-into-cherry-studio }
 
-1. 打开 Cherry Studio，进入 `Settings` → `Model Provider`，找到并启用 GPUStack，按下图配置：
+1. 打开 Cherry Studio，进入 `Settings` → `Model Provider`，找到并启用 TokenFlash，按下图配置：
 
     - `API Key`：填写前面复制的 API 密钥。
     - `API Host`：填写 `API Access Info` 面板中的 `Access URL`。
 
-   ![Cherry Studio 中的 GPUStack 配置](../assets/integrations/integration-cherrystudio-01.png)
+   ![Cherry Studio 中的 TokenFlash 配置](../assets/integrations/integration-cherrystudio-01.png)
 
-2. 在 GPUStack 提供商配置中点击“Manage”，启用所需模型：
+2. 在 TokenFlash 提供商配置中点击“Manage”，启用所需模型：
 
    ![管理模型](../assets/integrations/integration-cherrystudio-02.png)
 

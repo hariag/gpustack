@@ -6,13 +6,13 @@ from unittest.mock import AsyncMock
 import pytest
 import yaml
 
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.models import (
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     ModelSpecBase,
     RoleDefaultSuppressions,
 )
-from gpustack.server.pd.mode_catalog import parse_pd_mode_catalog
+from tokenflash.server.pd.mode_catalog import parse_pd_mode_catalog
 from tests.pd_role_catalog import use_test_role_catalog  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures('use_test_role_catalog')
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.usefixtures('use_test_role_catalog')
 
 @pytest.mark.asyncio
 async def test_pd_backend_lookup_batches_shared_and_owned_rows(monkeypatch):
-    from gpustack.server.pd.mode_resolver import _visible_pd_backends
+    from tokenflash.server.pd.mode_resolver import _visible_pd_backends
 
     shared = InferenceBackend(backend_name="engine", default_run_command="shared")
     owned = InferenceBackend(
@@ -50,8 +50,8 @@ def deployment(**router):
 
 
 def test_router_worker_placement_ignores_engine_gpu_pins():
-    from gpustack.schemas.models import GPUSelector
-    from gpustack.server.pd.mode_resolver import _workers_for_role
+    from tokenflash.schemas.models import GPUSelector
+    from tokenflash.server.pd.mode_resolver import _workers_for_role
 
     draft = deployment(worker_selector={"pool": "router"})
     draft.gpu_selector = GPUSelector(gpu_ids=["engine-node:cuda:0"])
@@ -77,7 +77,9 @@ def test_explicit_unknown_version_never_selects_auto():
 
 
 def test_catalog_has_published_pd_recipes_and_preserves_flat_modes():
-    raw = yaml.safe_load(files('gpustack.assets').joinpath('pd-modes.yaml').read_text())
+    raw = yaml.safe_load(
+        files('tokenflash.assets').joinpath('pd-modes.yaml').read_text()
+    )
     catalog = parse_pd_mode_catalog(raw)
     nixl = catalog.mode('vllm-nixl')
     recipe = catalog.recipes['vllm-nixl'][0]
@@ -97,7 +99,7 @@ def _ascend_030_runner(manifest):
         backend='cann',
         backend_variant='910b',
         service_version='0.30.0',
-        docker_image='docker.io/gpustack/runner:cann9.2-910b-vllm0.30.0',
+        docker_image='docker.io/tokenflash/runner:cann9.2-910b-vllm0.30.0',
         platform='linux/arm64',
         image_manifest_digest=manifest,
         dependencies={'mooncake-transfer-engine': '0.3.11.post1'},
@@ -135,10 +137,10 @@ async def test_ascend_motor_preview_freezes_the_model_connector(
 ):
     from unittest.mock import AsyncMock
 
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentPlan
-    from gpustack.server.pd import mode_resolver as pd_mode_resolver
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentPlan
+    from tokenflash.server.pd import mode_resolver as pd_mode_resolver
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
     from tests.pd_role_catalog import role_catalog
 
     draft = deployment(backend="MindIE-Motor")
@@ -226,7 +228,7 @@ async def test_ascend_motor_preview_freezes_the_model_connector(
 
 
 def test_ascend_vllm_router_uses_single_active_recipe():
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment()
     draft.image_name = None
@@ -252,7 +254,7 @@ def test_ascend_vllm_router_uses_single_active_recipe():
 
 
 def test_auto_prefers_satisfied_recipe_over_unconfirmed(monkeypatch):
-    from gpustack.server.pd import mode_resolver as pd_mode_resolver
+    from tokenflash.server.pd import mode_resolver as pd_mode_resolver
 
     resolve = pd_mode_resolver._resolve_recipe
 
@@ -279,8 +281,8 @@ def test_auto_prefers_satisfied_recipe_over_unconfirmed(monkeypatch):
 
 
 def test_worker_requires_reported_execution_schema_and_role_platform():
-    from gpustack.schemas.pd_mode_resolution import PDImageArtifact
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.pd_mode_resolution import PDImageArtifact
+    from tokenflash.server.pd.mode_resolver import (
         _check_execution_workers,
         resolve_pd_deployment,
     )
@@ -329,8 +331,8 @@ def test_worker_requires_reported_execution_schema_and_role_platform():
 async def test_router_preview_distinguishes_worker_and_image_compatibility(
     monkeypatch, worker_version, schemas, router_version, expected_error
 ):
-    from gpustack.schemas.workers import KernelInfo
-    from gpustack.server.pd import mode_resolver
+    from tokenflash.schemas.workers import KernelInfo
+    from tokenflash.server.pd import mode_resolver
     from tests.fixtures.workers.fixtures import linux_nvidia_22_H100_80gx8
     from tests.pd_role_catalog import role_catalog
 
@@ -368,9 +370,9 @@ async def test_router_preview_distinguishes_worker_and_image_compatibility(
 
 
 def test_preview_suppression_preserves_user_values_and_catalog_defaults():
-    from gpustack.schemas.pd_mode_resolution import PDImageArtifact
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.pd_mode_resolution import PDImageArtifact
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     model = deployment(
         default_suppressions={'backend_parameters': ['retry-max-retries']},
@@ -391,7 +393,7 @@ def test_preview_suppression_preserves_user_values_and_catalog_defaults():
 
 
 def test_nixl_preview_preserves_recipe_templates_with_editable_connector_and_env():
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     model = deployment()
     prefill = model.roles[0]
@@ -433,11 +435,11 @@ def test_nixl_preview_preserves_recipe_templates_with_editable_connector_and_env
 def test_nixl_connector_override_cannot_change_transport_or_role(
     descriptor, setting, legacy_skip
 ):
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     model = deployment()
     if legacy_skip:
-        model.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}
+        model.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}
     model.roles[0].backend_parameters = ['--kv-transfer-config', json.dumps(descriptor)]
     result = resolve_pd_deployment(model, {'nvidia'}, {}, {})
 
@@ -447,10 +449,12 @@ def test_nixl_connector_override_cannot_change_transport_or_role(
 
 
 def test_recipe_features_remove_before_add_and_protect_platform_flags():
-    from gpustack.schemas.pd_modes import PDRecipe
-    from gpustack.server.pd.recipe_features import apply_pd_recipe_features
+    from tokenflash.schemas.pd_modes import PDRecipe
+    from tokenflash.server.pd.recipe_features import apply_pd_recipe_features
 
-    raw = yaml.safe_load(files('gpustack.assets').joinpath('pd-modes.yaml').read_text())
+    raw = yaml.safe_load(
+        files('tokenflash.assets').joinpath('pd-modes.yaml').read_text()
+    )
     base_recipe = parse_pd_mode_catalog(raw).recipes['vllm-nixl'][0]
     mode = base_recipe.mode_spec.model_dump()
     mode['roles']['prefill']['env']['FEATURE_FLAG'] = 'old'
@@ -483,8 +487,8 @@ def test_recipe_features_remove_before_add_and_protect_platform_flags():
 
 
 def test_preview_token_is_bound_to_scope_facts_and_input(config, monkeypatch):
-    from gpustack.server.pd import mode_resolver as resolver
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentPlan
+    from tokenflash.server.pd import mode_resolver as resolver
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentPlan
 
     monkeypatch.setattr(resolver.time, 'time', lambda: 1000)
     model = deployment()
@@ -508,11 +512,11 @@ def test_preview_token_is_bound_to_scope_facts_and_input(config, monkeypatch):
 
 
 def test_preview_token_binds_resolution_status_and_reason_codes(config, monkeypatch):
-    from gpustack.schemas.pd_mode_resolution import (
+    from tokenflash.schemas.pd_mode_resolution import (
         PDDeploymentResolution,
         PDResolutionReason,
     )
-    from gpustack.server.pd import mode_resolver as resolver
+    from tokenflash.server.pd import mode_resolver as resolver
 
     monkeypatch.setattr(resolver.time, 'time', lambda: 1000)
     model = deployment()
@@ -574,7 +578,7 @@ def test_preview_token_binds_resolution_status_and_reason_codes(config, monkeypa
     ],
 )
 def test_custom_pd_accepts_explicit_role_pull_references(image, expected):
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment(
         backend='Custom', image_name=image, run_command='router --port {{port}}'
@@ -588,11 +592,11 @@ def test_custom_pd_accepts_explicit_role_pull_references(image, expected):
 
 
 def test_native_standalone_router_ignores_a_same_name_author_definition():
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
-    from gpustack.utils.pd_router_launch import (
+    from tokenflash.utils.pd_router_launch import (
         NATIVE_VLLM_ROUTER_AMD64_IMAGE,
         NATIVE_VLLM_ROUTER_IMAGE,
     )
@@ -638,9 +642,9 @@ def test_native_standalone_router_ignores_a_same_name_author_definition():
 
 
 def test_runner_bundle_matches_launched_binary_and_cli_without_guessing_package_version():
-    from gpustack.schemas.inference_backend import get_built_in_backend
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.inference_backend import get_built_in_backend
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     model = deployment()
     model.image_name = None
@@ -702,7 +706,7 @@ def test_runner_bundle_matches_launched_binary_and_cli_without_guessing_package_
         expected_tag = 'v0.1.17' if pin == '0.1.17' else 'v0.1.18-x86_64'
         assert (
             explicit.plan.roles['router'].image_name
-            == f'gpustack/mirrored-vllm-router:{expected_tag}'
+            == f'tokenflash/mirrored-vllm-router:{expected_tag}'
         )
         assert explicit.plan.roles['router'].entrypoint == [
             '/usr/local/bin/vllm-router'
@@ -719,8 +723,8 @@ def test_runner_bundle_matches_launched_binary_and_cli_without_guessing_package_
 
 @pytest.mark.parametrize('name', ['vLLM Router', 'sgl-router', 'SGLang Model Gateway'])
 def test_packaged_router_names_cannot_be_engine_selections(name):
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.validation.pd.roles import validate_roles
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.validation.pd.roles import validate_roles
 
     draft = deployment()
     draft.roles[0].backend = name
@@ -737,12 +741,12 @@ def test_packaged_router_names_cannot_be_engine_selections(name):
 
 
 def test_connector_absence_requires_complete_matching_probe():
-    from gpustack.schemas.pd_mode_resolution import (
+    from tokenflash.schemas.pd_mode_resolution import (
         PDDependencyProbe,
         PDImageArtifact,
         PDResolvedRole,
     )
-    from gpustack.server.pd.role_resolution import connector_dependencies_confirmed
+    from tokenflash.server.pd.role_resolution import connector_dependencies_confirmed
 
     artifact = PDImageArtifact(
         image_name='example/runner:release',
@@ -769,13 +773,13 @@ def test_connector_absence_requires_complete_matching_probe():
 
 @pytest.mark.parametrize('registry', ['', 'docker.io/', 'registry.example/'])
 def test_explicit_engine_image_uses_only_exact_scoped_runner_evidence(registry):
-    from gpustack.schemas.inference_backend import get_built_in_backend
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.inference_backend import get_built_in_backend
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
 
-    runner_image = 'gpustack/runner:cuda13.0-vllm0.34.0'
+    runner_image = 'tokenflash/runner:cuda13.0-vllm0.34.0'
     explicit = registry + runner_image
     draft = deployment(backend='vLLM Router')
     draft.image_name = explicit
@@ -820,9 +824,9 @@ def test_explicit_engine_image_uses_only_exact_scoped_runner_evidence(registry):
 
 @pytest.mark.asyncio
 async def test_pd_resolution_reads_active_ota_catalog_without_workers(monkeypatch):
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolution
-    from gpustack.schemas.router_source import RouterOverrideEntry, _parse_router_json
-    from gpustack.server.pd import mode_resolver as pd_mode_resolver
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolution
+    from tokenflash.schemas.router_source import RouterOverrideEntry, _parse_router_json
+    from tokenflash.server.pd import mode_resolver as pd_mode_resolver
 
     session = object()
     digest = 'sha256:' + 'a' * 64
@@ -870,8 +874,8 @@ async def test_standalone_router_without_engine_platform_uses_scoped_workers(
 ):
     from unittest.mock import AsyncMock
 
-    from gpustack.server.pd import mode_resolver as pd_mode_resolver
-    from gpustack.utils.pd_router_launch import LEGACY_NATIVE_VLLM_ROUTER_IMAGE
+    from tokenflash.server.pd import mode_resolver as pd_mode_resolver
+    from tokenflash.utils.pd_router_launch import LEGACY_NATIVE_VLLM_ROUTER_IMAGE
 
     draft = deployment(
         backend='vLLM Router', image_name=LEGACY_NATIVE_VLLM_ROUTER_IMAGE
@@ -923,7 +927,7 @@ async def test_standalone_router_without_engine_platform_uses_scoped_workers(
 
 @pytest.mark.parametrize("pin", [None, "0.30.0", "missing"])
 def test_pd_runner_selection_with_legacy_version_map(read_backend_version_configs, pin):
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment(backend="MindIE-Motor")
     draft.image_name = None
@@ -968,7 +972,7 @@ def test_pd_runner_selection_with_legacy_version_map(read_backend_version_config
     ],
 )
 def test_motor_router_respects_quoted_parameter_values(image, parameters, invalid_flag):
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment(
         backend="MindIE-Motor", image_name=image, backend_parameters=parameters
@@ -1000,8 +1004,8 @@ def test_motor_router_respects_quoted_parameter_values(image, parameters, invali
 
 
 def test_motor_plan_resolves_independent_conductor_settings():
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment(backend="MindIE-Motor")
     draft.image_name = None
@@ -1045,7 +1049,7 @@ def test_motor_plan_resolves_independent_conductor_settings():
 
 
 def test_motor_custom_router_image_inherits_for_kv_conductor():
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment(backend="MindIE-Motor")
     draft.image_name = None
@@ -1083,9 +1087,9 @@ def test_motor_custom_router_image_inherits_for_kv_conductor():
     ],
 )
 def test_conductor_rejects_standalone_backend_or_version(role_kwargs, expected_code):
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.conductor_resolution import configured_conductor_plan
-    from gpustack.validation.pd.effective import PDRoleConflict
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.conductor_resolution import configured_conductor_plan
+    from tokenflash.validation.pd.effective import PDRoleConflict
 
     role = RoleSpec(name="kv-conductor", **role_kwargs)
     with pytest.raises(PDRoleConflict) as conflict:
@@ -1094,9 +1098,9 @@ def test_conductor_rejects_standalone_backend_or_version(role_kwargs, expected_c
 
 
 def test_raw_conductor_image_preserves_custom_override_without_inventing_platform():
-    from gpustack.schemas.inference_backend import KV_CONDUCTOR_TUNING
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.conductor_resolution import configured_conductor_plan
+    from tokenflash.schemas.inference_backend import KV_CONDUCTOR_TUNING
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.conductor_resolution import configured_conductor_plan
 
     role = RoleSpec(
         name="kv-conductor",
@@ -1123,8 +1127,8 @@ def test_raw_conductor_image_preserves_custom_override_without_inventing_platfor
 async def test_automatic_conductor_uses_tuning_defaults_without_standalone_backend(
     monkeypatch,
 ):
-    from gpustack.schemas.inference_backend import KV_CONDUCTOR_TUNING
-    from gpustack.server.pd import mode_resolver as pd_mode_resolver
+    from tokenflash.schemas.inference_backend import KV_CONDUCTOR_TUNING
+    from tokenflash.server.pd import mode_resolver as pd_mode_resolver
     from tests.pd_role_catalog import role_catalog
 
     draft = deployment(backend="MindIE-Motor")
@@ -1188,9 +1192,9 @@ async def test_automatic_conductor_uses_tuning_defaults_without_standalone_backe
 @pytest.mark.parametrize('router_version', ['0.1.18', '0.1.19'])
 @pytest.mark.parametrize('legacy', [False, True])
 def test_pack_catalog_router_uses_recipe_ports(router_version, legacy):
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.schemas.runner_source import _parse_runner_json, merged_runners
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.schemas.runner_source import _parse_runner_json, merged_runners
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     bundle = {
         'name': 'vllm-router',
@@ -1266,12 +1270,12 @@ def test_pack_catalog_router_uses_recipe_ports(router_version, legacy):
 def test_auto_router_prefers_standalone_platform_version(
     cpu_platform, router_version, expected_version, expected_source
 ):
-    from gpustack.schemas.router_source import role_images_from_router_json
-    from gpustack.schemas.runner_source import (
+    from tokenflash.schemas.router_source import role_images_from_router_json
+    from tokenflash.schemas.runner_source import (
         _parse_runner_json,
         merged_runners,
     )
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     executable = '/usr/local/bin/vllm-router'
     images = role_images_from_router_json(
@@ -1280,7 +1284,7 @@ def test_auto_router_prefers_standalone_platform_version(
                 {
                     'service': 'vllm-router',
                     'service_version': version,
-                    'docker_image': f'gpustack/mirrored-vllm-router:v{version}',
+                    'docker_image': f'tokenflash/mirrored-vllm-router:v{version}',
                     'platform': platform,
                     'image_manifest_digest': 'sha256:' + digit * 64,
                 }
@@ -1321,7 +1325,9 @@ def test_auto_router_prefers_standalone_platform_version(
     assert router.image_source == expected_source
     assert router.artifact.platform == cpu_platform
     if expected_source == 'role_catalog':
-        assert router.image_name == f'gpustack/mirrored-vllm-router:v{expected_version}'
+        assert (
+            router.image_name == f'tokenflash/mirrored-vllm-router:v{expected_version}'
+        )
         assert router.entrypoint == [executable]
         assert router.artifact.manifest_digest
         assert router.pull_reference == router.image_name
@@ -1331,9 +1337,9 @@ def test_auto_router_prefers_standalone_platform_version(
 
 @pytest.mark.parametrize('invalid', ['platform', 'dependency', 'executable', 'prefix'])
 def test_compact_pack_router_requires_matching_artifact_evidence(invalid):
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.schemas.runner_source import _parse_runner_json, merged_runners
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.schemas.runner_source import _parse_runner_json, merged_runners
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     bundle = {
         'name': 'vllm-router',
@@ -1372,9 +1378,9 @@ def test_compact_pack_router_requires_matching_artifact_evidence(invalid):
 
 
 def test_compact_pack_router_accepts_missing_manifest_and_index_digests():
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.schemas.runner_source import _parse_runner_json, merged_runners
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.schemas.runner_source import _parse_runner_json, merged_runners
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     engine = {
         'backend': 'cuda',
@@ -1410,8 +1416,8 @@ def test_compact_pack_router_accepts_missing_manifest_and_index_digests():
 def test_motor_catalog_binds_distinct_cpu_manifests_for_verified_engine_variant(
     coordinator_supports_conductor,
 ):
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     images = [
         {
@@ -1505,8 +1511,8 @@ def test_motor_catalog_binds_distinct_cpu_manifests_for_verified_engine_variant(
 
 
 def test_published_catalog_withdrawal_does_not_revive_old_motor_image():
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment(backend='MindIE-Motor')
     draft.image_name = None
@@ -1527,8 +1533,8 @@ def test_published_catalog_withdrawal_does_not_revive_old_motor_image():
 
 
 def test_stock_conductor_applies_role_overrides_without_engine_defaults():
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.conductor_resolution import configured_conductor_plan
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.conductor_resolution import configured_conductor_plan
     from tests.pd_role_catalog import role_catalog
 
     draft = deployment(backend="MindIE-Motor")
@@ -1570,9 +1576,9 @@ def test_stock_conductor_applies_role_overrides_without_engine_defaults():
     ],
 )
 def test_custom_conductor_cannot_override_managed_resources(updates, reason):
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.conductor_resolution import configured_conductor_plan
-    from gpustack.validation.pd.effective import PDRoleConflict
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.conductor_resolution import configured_conductor_plan
+    from tokenflash.validation.pd.effective import PDRoleConflict
 
     role = RoleSpec(
         name="kv-conductor",
@@ -1587,9 +1593,9 @@ def test_custom_conductor_cannot_override_managed_resources(updates, reason):
 
 @pytest.mark.parametrize('configured', [True, False])
 def test_conductor_preview_needs_eligible_cpu_worker(configured):
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.schemas.workers import PD_CONFIGURED_KV_CONDUCTOR
-    from gpustack.server.pd import mode_resolver as pd_mode_resolver
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.schemas.workers import PD_CONFIGURED_KV_CONDUCTOR
+    from tokenflash.server.pd import mode_resolver as pd_mode_resolver
     from tests.pd_role_catalog import role_catalog
 
     draft = deployment(backend="MindIE-Motor")
@@ -1649,13 +1655,13 @@ def test_conductor_preview_needs_eligible_cpu_worker(configured):
 async def test_sparse_preview_to_commit_preserves_omitted_distributed_inference_flag(
     config, monkeypatch, distributed_patch, expected_distributed
 ):
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import models, pd_modes
-    from gpustack.schemas.models import Model, ModelUpdate, PDCommitContext
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolveRequest
-    from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-    from gpustack.server.pd import plan_commit as pd_plan_commit
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import models, pd_modes
+    from tokenflash.schemas.models import Model, ModelUpdate, PDCommitContext
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolveRequest
+    from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+    from tokenflash.server.pd import plan_commit as pd_plan_commit
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
     from tests.pd_role_catalog import role_catalog
 
     draft = {
@@ -1756,8 +1762,8 @@ async def test_sparse_preview_to_commit_preserves_omitted_distributed_inference_
 async def test_pd_recipe_uses_declared_family_and_keeps_backend_identity(
     family, mode, command, independent
 ):
-    from gpustack.server.pd.launch_preview import build_role_launch_preview
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.server.pd.launch_preview import build_role_launch_preview
+    from tokenflash.server.pd.mode_resolver import (
         PDResolutionContext,
         load_pd_deployment_resolution,
         resolution_can_commit,
@@ -1825,8 +1831,8 @@ async def test_pd_recipe_uses_declared_family_and_keeps_backend_identity(
 
 @pytest.mark.asyncio
 async def test_ascend_independent_prefill_probes_same_layout_before_save(monkeypatch):
-    from gpustack.scheduler import scheduler
-    from gpustack.server.pd import mode_resolver as resolver
+    from tokenflash.scheduler import scheduler
+    from tokenflash.server.pd import mode_resolver as resolver
     from tests.pd_role_catalog import role_catalog
 
     draft = deployment()
@@ -1884,7 +1890,7 @@ async def test_ascend_independent_prefill_probes_same_layout_before_save(monkeyp
 async def test_pd_independent_versions_follow_role_frameworks(
     pin, available, second_vendor, expected
 ):
-    from gpustack.server.pd import mode_resolver as resolver
+    from tokenflash.server.pd import mode_resolver as resolver
     from tests.pd_role_catalog import role_catalog
 
     draft = deployment()
@@ -1952,7 +1958,7 @@ async def test_pd_independent_versions_follow_role_frameworks(
 
 @pytest.mark.parametrize('family', [None, 'SGLang'])
 def test_pd_recipe_rejects_missing_or_incompatible_engine_family(family):
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment()
     draft.roles[1].backend = 'vendor'
@@ -1965,7 +1971,7 @@ def test_pd_recipe_rejects_missing_or_incompatible_engine_family(family):
 
 
 def test_compatible_vllm_role_cannot_override_the_nixl_transport():
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment()
     draft.backend = 'vendor'
@@ -1980,7 +1986,7 @@ def test_compatible_vllm_role_cannot_override_the_nixl_transport():
 
 
 def test_custom_image_needs_confirmation_and_can_commit():
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
@@ -1999,9 +2005,9 @@ def test_custom_image_needs_confirmation_and_can_commit():
 
 
 def test_version_above_closed_upper_bound_needs_confirmation():
-    from gpustack.schemas.models import ModelSpecBase
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.models import ModelSpecBase
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
@@ -2108,7 +2114,7 @@ def test_version_above_closed_upper_bound_needs_confirmation():
 
 
 def test_version_below_lower_bound_needs_confirmation_and_missing_connector_mismatches():
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
@@ -2178,8 +2184,8 @@ def test_version_below_lower_bound_needs_confirmation_and_missing_connector_mism
 
 
 def test_physical_impossibility_blocks_commit_with_no_plan():
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
@@ -2215,8 +2221,8 @@ def test_physical_impossibility_blocks_commit_with_no_plan():
 
 
 def test_available_features_reflects_actual_catalog_and_router_support():
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     # vllm-nixl with no published vLLM Router 0.1.18 image cannot enable kv_event_routing.
     empty_catalog = RoleImageCatalog(schema_version=1, images=[])
@@ -2235,7 +2241,7 @@ def test_available_features_reflects_actual_catalog_and_router_support():
                     service="vllm",
                     service_version="0.32.0",
                     platform="linux/amd64",
-                    docker_image="gpustack/runner:cuda12.8-vllm0.32.0",
+                    docker_image="tokenflash/runner:cuda12.8-vllm0.32.0",
                     deprecated=False,
                     dependencies={"vllm-router": "0.1.17"},
                     bundles=None,
@@ -2272,7 +2278,7 @@ def test_available_features_reflects_actual_catalog_and_router_support():
 def test_preview_token_requires_explicit_resolution_without_global_fallback(
     config, monkeypatch
 ):
-    from gpustack.server.pd import mode_resolver as resolver
+    from tokenflash.server.pd import mode_resolver as resolver
 
     assert not hasattr(resolver, "_PLAN_RESOLUTIONS")
     monkeypatch.setattr(resolver.time, "time", lambda: 1000)
@@ -2301,8 +2307,8 @@ def test_preview_token_requires_explicit_resolution_without_global_fallback(
 async def test_load_pd_deployment_resolution_handles_invalid_conductor_selector(
     monkeypatch,
 ):
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd import mode_resolver as resolver
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd import mode_resolver as resolver
 
     draft = deployment()
     draft.roles.append(RoleSpec(name="kv-conductor", replicas=1))
@@ -2336,7 +2342,7 @@ async def test_load_pd_deployment_resolution_handles_invalid_conductor_selector(
 
 
 def test_motor_in_memory_definition_provides_common_parameters_without_db_rows():
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
     from tests.pd_role_catalog import role_catalog
 
     draft = deployment(backend="MindIE-Motor")
@@ -2360,8 +2366,8 @@ def test_motor_in_memory_definition_provides_common_parameters_without_db_rows()
 
 
 def test_custom_router_image_across_vllm_pd_epd_and_kv_events():
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
@@ -2429,7 +2435,7 @@ def test_custom_router_image_across_vllm_pd_epd_and_kv_events():
 
 @pytest.mark.parametrize("mode", ["sglang-mooncake", "sglang-nixl"])
 def test_custom_router_image_sgl_router_pd_and_kv_events_and_smg(mode):
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
@@ -2489,7 +2495,7 @@ def test_custom_router_image_sgl_router_pd_and_kv_events_and_smg(mode):
 
 
 def test_custom_router_image_mindie_motor_pd_kv_events_and_optional_run_command():
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.server.pd.mode_resolver import (
         resolution_can_commit,
         resolve_pd_deployment,
     )
@@ -2578,7 +2584,7 @@ def test_custom_router_image_mindie_motor_pd_kv_events_and_optional_run_command(
 
 
 def test_custom_managed_router_accepts_optional_run_command_and_rejects_without_image():
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     runner = SimpleNamespace(
         service_version="0.33.0",
@@ -2641,9 +2647,9 @@ def test_custom_managed_router_accepts_optional_run_command_and_rejects_without_
 
 
 def test_conductor_custom_run_command_with_bind_placeholders_and_env():
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.conductor_resolution import configured_conductor_plan
-    from gpustack.validation.pd.effective import PDRoleConflict
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.conductor_resolution import configured_conductor_plan
+    from tokenflash.validation.pd.effective import PDRoleConflict
 
     role = RoleSpec(
         name="kv-conductor",
@@ -2680,8 +2686,8 @@ def test_conductor_custom_run_command_with_bind_placeholders_and_env():
 
 
 def test_custom_transport_with_mindie_motor_and_kv_conductor():
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     draft = deployment(
         backend="MindIE-Motor",
@@ -2745,11 +2751,11 @@ def test_custom_transport_with_mindie_motor_and_kv_conductor():
 
 
 def test_resolution_reasons_populate_structured_params():
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.server.pd.conductor_resolution import configured_conductor_plan
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
-    from gpustack.validation.pd.effective import PDRoleConflict
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.server.pd.conductor_resolution import configured_conductor_plan
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.validation.pd.effective import PDRoleConflict
 
     # 1. version_mismatch
     draft = deployment()
@@ -2898,9 +2904,9 @@ def test_resolution_reasons_populate_structured_params():
     assert exc.value.reason.params == {"variant": "placeholders"}
 
     # 7. conductor_feature_required variants and motor_events_engine_unverified re-wrap
-    from gpustack.schemas.pd_mode_resolution import PDResolvedRole
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.recipe_features import resolve_motor_conductor
+    from tokenflash.schemas.pd_mode_resolution import PDResolvedRole
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.recipe_features import resolve_motor_conductor
 
     custom_recipe = load_pd_mode_catalog().recipes["custom"][0]
     with pytest.raises(PDRoleConflict) as custom_exc:
@@ -2967,21 +2973,21 @@ def test_resolution_reasons_populate_structured_params():
 
 
 def test_remaining_pd_reason_codes_populate_structured_params():
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.schemas.pd_mode_resolution import PDResolvedRole
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.conductor_resolution import (
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.schemas.pd_mode_resolution import PDResolvedRole
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.conductor_resolution import (
         configured_conductor_plan,
         validate_conductor_role_inputs,
     )
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
-    from gpustack.server.pd.recipe_features import _select_conductor_image
-    from gpustack.server.pd.role_resolution import (
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.recipe_features import _select_conductor_image
+    from tokenflash.server.pd.role_resolution import (
         _select_catalog_router_image,
         resolve_router_role,
     )
-    from gpustack.validation.pd.effective import PDRoleConflict
+    from tokenflash.validation.pd.effective import PDRoleConflict
     from tests.pd_role_catalog import role_catalog
 
     catalog = role_catalog()
@@ -3176,9 +3182,9 @@ def test_remaining_pd_reason_codes_populate_structured_params():
 
 @pytest.mark.asyncio
 async def test_invalid_gpu_selector_populates_detail_param():
-    from gpustack.schemas.models import GPUSelector
-    from gpustack.schemas.role_images import RoleImageCatalog
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.models import GPUSelector
+    from tokenflash.schemas.role_images import RoleImageCatalog
+    from tokenflash.server.pd.mode_resolver import (
         PDResolutionContext,
         load_pd_deployment_resolution,
     )
@@ -3206,7 +3212,7 @@ async def test_invalid_gpu_selector_populates_detail_param():
 def test_resolve_pd_deployment_skips_feature_probing_when_base_plan_is_none(
     monkeypatch,
 ):
-    from gpustack.server.pd import mode_resolver as resolver
+    from tokenflash.server.pd import mode_resolver as resolver
 
     real_resolve = resolver.resolve_pd_deployment
     calls = []
@@ -3243,7 +3249,7 @@ def test_resolve_pd_deployment_skips_feature_probing_when_base_plan_is_none(
 def test_resolved_pairing_respects_legacy_skip_and_explicit_policies(
     config, monkeypatch, legacy_skip, server, model, prefill, expected_reason
 ):
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.server.pd.mode_resolver import (
         resolve_pd_deployment,
         resolution_can_commit,
     )
@@ -3251,7 +3257,7 @@ def test_resolved_pairing_respects_legacy_skip_and_explicit_policies(
     monkeypatch.setattr(config, "scheduler_validation", server)
     draft = deployment()
     if legacy_skip:
-        draft.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}
+        draft.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}
     draft.roles[0].backend_parameters = ["--dtype=float16"]
     draft.roles[1].backend_parameters = ["--dtype=bfloat16"]
     draft.scheduler_validation = model

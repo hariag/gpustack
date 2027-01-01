@@ -4,7 +4,7 @@ translation_status: translated
 
 # 内置推理后端 { #built-in-inference-backends }
 
-GPUStack 支持以下推理后端：
+TokenFlash 支持以下推理后端：
 
 - [vLLM](#vllm)
 - [SGLang](#sglang)
@@ -21,7 +21,7 @@ GPUStack 支持以下推理后端：
 
 !!! Note
 
-    对于所有支持的推理后端，我们都在 [DockerHub](https://hub.docker.com/r/gpustack/runner) 上提供预构建 Docker 镜像。用户部署模型时，系统会自动拉取并运行对应镜像。
+    对于所有支持的推理后端，我们都在 [DockerHub](https://hub.docker.com/r/tokenflash/runner) 上提供预构建 Docker 镜像。用户部署模型时，系统会自动拉取并运行对应镜像。
 
 ## vLLM { #vllm }
 
@@ -35,13 +35,13 @@ vLLM 无缝支持大多数先进开源模型，包括：
 - Embedding 模型（例如 `Qwen3-Embedding`）
 - Reranker 模型（例如 `Qwen3-Reranker`）
 
-默认情况下，GPUStack 根据模型元数据估算模型实例所需的 VRAM。
+默认情况下，TokenFlash 根据模型元数据估算模型实例所需的 VRAM。
 
 可以根据需要自定义参数。以下 vLLM 参数可能有用：
 
 - `--gpu-memory-utilization`（默认：0.9）：供模型实例使用的 GPU 内存比例。
-- `--max-model-len`：模型上下文长度。在 UI 部署评估阶段，GPUStack 会根据模型架构与可用显存自动推荐最高不超过 `131072` 的默认上下文长度（若模型原生上限不超过 `131072` 且显存满足则优先采用原生上限，否则按 `131072`、`65536`、`32768`、`16384`、`8192` 档位向下选择）并预填到后端参数中，供确认或自定义。通过 CLI/API 部署且未指定 `--max-model-len` 时，vLLM 将使用模型的原生最大上下文长度。
-- `--tensor-parallel-size`：张量并行副本数。默认情况下，GPUStack 根据可用 GPU 资源和模型内存需求估算设置此参数。可以按需自定义。
+- `--max-model-len`：模型上下文长度。在 UI 部署评估阶段，TokenFlash 会根据模型架构与可用显存自动推荐最高不超过 `131072` 的默认上下文长度（若模型原生上限不超过 `131072` 且显存满足则优先采用原生上限，否则按 `131072`、`65536`、`32768`、`16384`、`8192` 档位向下选择）并预填到后端参数中，供确认或自定义。通过 CLI/API 部署且未指定 `--max-model-len` 时，vLLM 将使用模型的原生最大上下文长度。
+- `--tensor-parallel-size`：张量并行副本数。默认情况下，TokenFlash 根据可用 GPU 资源和模型内存需求估算设置此参数。可以按需自定义。
 
 更多详情参见 [vLLM CLI 参考](https://docs.vllm.ai/en/stable/cli/serve/)。
 
@@ -60,27 +60,27 @@ vLLM 无缝支持大多数先进开源模型，包括：
 - **视频任务**：视频生成和编辑（例如 `Wan2.2`）。
 - **音频任务**：语音合成、声音克隆等（例如 `Qwen3-TTS`）。
 
-GPUStack 集成 vLLM-Omni，为全模态模型的部署和管理提供流畅体验。通过 vLLM 后端部署模型时，GPUStack 会根据元数据自动判断是否为全模态模型，并为 vLLM-Omni 设置所需参数。 `video` 类别的部署会自动添加 `--omni`；所选 runner 镜像必须包含兼容的 vLLM-Omni。
+TokenFlash 集成 vLLM-Omni，为全模态模型的部署和管理提供流畅体验。通过 vLLM 后端部署模型时，TokenFlash 会根据元数据自动判断是否为全模态模型，并为 vLLM-Omni 设置所需参数。 `video` 类别的部署会自动添加 `--omni`；所选 runner 镜像必须包含兼容的 vLLM-Omni。
 
 #### 跨 Worker 分布式推理（实验性） { #distributed-inference-across-workers-experimental }
 
-单个 Worker 的 VRAM 或计算资源不足以承载模型时，vLLM 可以将一个模型实例拆分到多个 Worker 上协同推理。GPUStack 将这些跨节点进程作为单个模型实例编排，对外仍只暴露一个兼容 OpenAI 的端点。
+单个 Worker 的 VRAM 或计算资源不足以承载模型时，vLLM 可以将一个模型实例拆分到多个 Worker 上协同推理。TokenFlash 将这些跨节点进程作为单个模型实例编排，对外仍只暴露一个兼容 OpenAI 的端点。
 
 部署模型时勾选 `Allow Distributed Inference Across Workers` 即可启用。
 
-GPUStack 为 vLLM 分布式推理提供两种执行路径，通过 vLLM 的 `--distributed-executor-backend` 参数选择。通常无需手动设置，GPUStack 会根据容器镜像和 vLLM 版本自动选择。
+TokenFlash 为 vLLM 分布式推理提供两种执行路径，通过 vLLM 的 `--distributed-executor-backend` 参数选择。通常无需手动设置，TokenFlash 会根据容器镜像和 vLLM 版本自动选择。
 
 ##### Ray 后端 { #ray-backend }
 
-- **使用场景**：GPUStack 官方 runner 镜像上的默认路径，runner 镜像始终内置 Ray，不受 vLLM 版本影响。如果在后端参数中显式将 `--distributed-executor-backend` 设置为 `ray` 或其他非 `mp` 值（例如 `external_launcher`），也会使用此路径。
-- **工作方式**：GPUStack 在每个参与节点上启动 [Ray](https://ray.io) sidecar 进程，组成集群。主节点运行 vLLM 主进程并暴露 API 服务，Ray 负责协调跨节点任务调度。
+- **使用场景**：TokenFlash 官方 runner 镜像上的默认路径，runner 镜像始终内置 Ray，不受 vLLM 版本影响。如果在后端参数中显式将 `--distributed-executor-backend` 设置为 `ray` 或其他非 `mp` 值（例如 `external_launcher`），也会使用此路径。
+- **工作方式**：TokenFlash 在每个参与节点上启动 [Ray](https://ray.io) sidecar 进程，组成集群。主节点运行 vLLM 主进程并暴露 API 服务，Ray 负责协调跨节点任务调度。
 
 ##### MultiProcessing 后端 { #multiprocessing-backend }
 
-- **使用场景**：在后端参数中显式设置 `--distributed-executor-backend=mp` 时；或在 vLLM ≥ `0.18.0` 上运行自定义镜像（后端版本带 `-custom` 后缀）时。vLLM 在 `0.18.0` 中移除了默认依赖里的 Ray，因此自定义镜像可能不包含 Ray，GPUStack 会回退到 `mp` 以避免启动失败。
-- **工作方式**：直接使用 vLLM 基于 multiprocessing 的多节点执行，无需 Ray sidecar。GPUStack 根据集群布局注入 `--nnodes`、`--node-rank`、`--master-addr` 和 `--master-port` 等拓扑参数。
+- **使用场景**：在后端参数中显式设置 `--distributed-executor-backend=mp` 时；或在 vLLM ≥ `0.18.0` 上运行自定义镜像（后端版本带 `-custom` 后缀）时。vLLM 在 `0.18.0` 中移除了默认依赖里的 Ray，因此自定义镜像可能不包含 Ray，TokenFlash 会回退到 `mp` 以避免启动失败。
+- **工作方式**：直接使用 vLLM 基于 multiprocessing 的多节点执行，无需 Ray sidecar。TokenFlash 根据集群布局注入 `--nnodes`、`--node-rank`、`--master-addr` 和 `--master-port` 等拓扑参数。
 - **无头从节点**：调度为从节点的实例会自动获得 `--headless`，**仅参与分布式计算，不启动 OpenAI API 服务**。只有主节点暴露 HTTP 端点；所有外部请求均经主节点进入，再分发到从节点。从节点实例日志中出现 `--headless` 属于预期行为，这也是从节点实例不占用 API 端口的原因。
-- **拓扑形式**：GPUStack 根据并行配置（TP / PP / DP），自动选择 `dp_only`、`mp_only` 或 `nested` 参数布局。
+- **拓扑形式**：TokenFlash 根据并行配置（TP / PP / DP），自动选择 `dp_only`、`mp_only` 或 `nested` 参数布局。
 
 !!! warning "已知限制"
 
@@ -106,15 +106,15 @@ vLLM 支持的完整参数列表参见[此处](https://docs.vllm.ai/en/stable/cl
 
 它旨在从单 GPU 到大规模分布式集群的各种环境中，提供低延迟、高吞吐量的推理。
 
-默认情况下，GPUStack 根据模型元数据估算模型实例所需的 VRAM。
+默认情况下，TokenFlash 根据模型元数据估算模型实例所需的 VRAM。
 
-需要时，GPUStack 还会为长上下文模型自动设置若干参数。常用 SGLang 参数包括：
+需要时，TokenFlash 还会为长上下文模型自动设置若干参数。常用 SGLang 参数包括：
 
 - `--mem-fraction-static`（默认：`0.9`）：每个 GPU 可分配的 VRAM 比例。调度器使用此值进行资源匹配和候选选择。可通过模型的 `backend_parameters` 覆盖。
-- `--context-length`：模型上下文长度。在 UI 部署评估阶段，GPUStack 会根据模型架构与可用显存自动推荐最高不超过 `131072` 的默认上下文长度（若模型原生上限不超过 `131072` 且显存满足则优先采用原生上限，否则按 `131072`、`65536`、`32768`、`16384`、`8192` 档位向下选择）并预填到后端参数中，供确认或自定义。通过 CLI/API 部署且未指定 `--context-length` 时，SGLang 将使用模型的原生最大上下文长度。
-- `--tp-size`：张量并行大小。未显式提供时，GPUStack 根据所选 GPU 推导并设置此参数。
-- `--pp-size`：流水线并行大小。多节点部署中，GPUStack 根据模型和集群配置确定 `--tp-size` 与 `--pp-size` 的组合。
-- 多节点参数：`--nnodes`、`--node-rank`、`--dist-init-addr`。启用分布式推理时，GPUStack 注入这些参数以初始化多节点通信。
+- `--context-length`：模型上下文长度。在 UI 部署评估阶段，TokenFlash 会根据模型架构与可用显存自动推荐最高不超过 `131072` 的默认上下文长度（若模型原生上限不超过 `131072` 且显存满足则优先采用原生上限，否则按 `131072`、`65536`、`32768`、`16384`、`8192` 档位向下选择）并预填到后端参数中，供确认或自定义。通过 CLI/API 部署且未指定 `--context-length` 时，SGLang 将使用模型的原生最大上下文长度。
+- `--tp-size`：张量并行大小。未显式提供时，TokenFlash 根据所选 GPU 推导并设置此参数。
+- `--pp-size`：流水线并行大小。多节点部署中，TokenFlash 根据模型和集群配置确定 `--tp-size` 与 `--pp-size` 的组合。
+- 多节点参数：`--nnodes`、`--node-rank`、`--dist-init-addr`。启用分布式推理时，TokenFlash 注入这些参数以初始化多节点通信。
 - GPU 显存均衡：使用张量并行时，只要任意一张 GPU 的空闲显存低于其他 GPU 的 90%，SGLang 就会拒绝启动，跨 Worker 时也是如此。只有关闭该检查后，自动调度才会组合这样的 Worker。如需关闭，请设置模型环境变量 `SGLANG_ENABLE_TP_MEMORY_INBALANCE_CHECK=false`。
 
 更多详情参见 [SGLang 文档](https://docs.sglang.ai/index.html)。
@@ -129,27 +129,27 @@ SGLang Diffusion 也支持图像和视频生成。已验证的图像模型包括
 
 !!! note "SGLang 1.0.0 的 API 和追踪限制"
 
-    原生 `sgl-router` 对 `/v1/responses` 和 `/v1/conversations` 返回 HTTP 501。对于普通 DP 路由和未启用 KV Event Routing 的 PD 路由，GPUStack 默认传入 `--no-tokenizer`，因此 `/v1/tokenize` 和 `/v1/detokenize` 不可用。请使用非 PD 部署调用 `/v1/embeddings` 和 `/v1/rerank`，PD Router 对这两个端点均返回 HTTP 400。
+    原生 `sgl-router` 对 `/v1/responses` 和 `/v1/conversations` 返回 HTTP 501。对于普通 DP 路由和未启用 KV Event Routing 的 PD 路由，TokenFlash 默认传入 `--no-tokenizer`，因此 `/v1/tokenize` 和 `/v1/detokenize` 不可用。请使用非 PD 部署调用 `/v1/embeddings` 和 `/v1/rerank`，PD Router 对这两个端点均返回 HTTP 400。
 
-    设置 `SGLANG_RUST_SERVER=1` 启用 Engine 内嵌的 Rust 前端后，GPUStack 会跳过自动配置 Engine 追踪，因为该前端不接受 `--enable-trace`。请求日志仍然可用。
+    设置 `SGLANG_RUST_SERVER=1` 启用 Engine 内嵌的 Rust 前端后，TokenFlash 会跳过自动配置 Engine 追踪，因为该前端不接受 `--enable-trace`。请求日志仍然可用。
 
 #### 数据并行路由 { #data-parallel-routing }
 
-非 PD 语言模型有多个 DP rank 时，网关先选择副本，GPUStack 在每个副本的主 Worker 上启动 CPU Router。所有 rank 共用一个 Engine API。原生 `sgl-router` 的 `/metrics` 与 Router API 共用端口。
+非 PD 语言模型有多个 DP rank 时，网关先选择副本，TokenFlash 在每个副本的主 Worker 上启动 CPU Router。所有 rank 共用一个 Engine API。原生 `sgl-router` 的 `/metrics` 与 Router API 共用端口。
 
 使用 SGLang 1.0+ Runner 时，单个 Worker 可设置 `--dp-size=2`，一个或两个 Worker 上的 Attention DP 可设置 `--tp-size=2 --attn-dp-size=2`。两种 DP 参数只能选一种。旧版 `--dp-size=N --enable-dp-attention` 应替换为 `--attn-dp-size=N`。
 
-GPUStack 依次读取版本的 `entrypoint`、启动命令和后端参数（`backend_parameters`）中的 DP 配置，同一选项以最后一次设置为准。模型的 `run_command` 会替换版本的 `run_command`。请将 `--policy`、`--dp-rank-policy` 等 Router 选项放在后端参数中。
+TokenFlash 依次读取版本的 `entrypoint`、启动命令和后端参数（`backend_parameters`）中的 DP 配置，同一选项以最后一次设置为准。模型的 `run_command` 会替换版本的 `run_command`。请将 `--policy`、`--dp-rank-policy` 等 Router 选项放在后端参数中。
 
-使用自定义版本时，GPUStack 会在 Runner 目录中匹配镜像，优先使用模型显式指定的镜像。如果镜像无法识别且仅在命令中声明了多个 rank，GPUStack 会发出警告，由 Engine 自行路由，此时无法使用托管 Router 的选项和指标。
+使用自定义版本时，TokenFlash 会在 Runner 目录中匹配镜像，优先使用模型显式指定的镜像。如果镜像无法识别且仅在命令中声明了多个 rank，TokenFlash 会发出警告，由 Engine 自行路由，此时无法使用托管 Router 的选项和指标。
 
-在兼容的 GPUStack Runner 中，`--policy` 设置 Engine 选择策略，`--dp-rank-policy` 在未命中或多个 rank 并列时选择 rank。
+在兼容的 TokenFlash Runner 中，`--policy` 设置 Engine 选择策略，`--dp-rank-policy` 在未命中或多个 rank 并列时选择 rank。
 
 - `--policy=session_aware` 将具有相同非空 `x-session-id` 的请求分配给副本内的同一个 rank。只有该策略支持通过 `--session-id-header=session-id` 等参数指定其他请求头。
-- `--policy=cache_aware` 优先使用 `x-session-id`，缺少该请求头时选择缓存前缀匹配最长的 rank。GPUStack 会只读挂载 tokenizer 副本。请确保模型目录中的 `tokenizer.json` 和 `tokenizer_config.json` 都是普通文件。
+- `--policy=cache_aware` 优先使用 `x-session-id`，缺少该请求头时选择缓存前缀匹配最长的 rank。TokenFlash 会只读挂载 tokenizer 副本。请确保模型目录中的 `tokenizer.json` 和 `tokenizer_config.json` 都是普通文件。
 - 默认 rank 策略为 `least_in_flight`。设置 `--dp-rank-policy=round_robin` 可轮询各 rank，设置 `--dp-rank-policy=least_tokens` 可按 token 负载分流。负载报告缺失或过期时回退到 `least_in_flight`。原有别名 `--policy=round_robin` 和 `--policy=least_in_flight` 仍然可用。
 
-原生 `cache_aware` 和 `least_tokens` 要求每个副本在单个 Worker 上运行。GPUStack 为每个 rank 预留一个绑定回环地址的 KV 事件端口。启用 `least_tokens` 后，每个 rank 还需要一个负载端口，即使未启用缓存路由也是如此。负载端口监听所有网络接口，请限制对这些端口的访问，并让 GPUStack 配置两种发布端口。
+原生 `cache_aware` 和 `least_tokens` 要求每个副本在单个 Worker 上运行。TokenFlash 为每个 rank 预留一个绑定回环地址的 KV 事件端口。启用 `least_tokens` 后，每个 rank 还需要一个负载端口，即使未启用缓存路由也是如此。负载端口监听所有网络接口，请限制对这些端口的访问，并让 TokenFlash 配置两种发布端口。
 
 要让网关和 Router 使用同一会话键，请设置 `--dp-size=2 --policy=cache_aware`，在[策略路由](../tutorials/routing-with-lb-policies.md)中使用以下配置，并为每个请求添加 `x-session-id: conversation-42`。网关可能根据其他策略将会话转移到另一个副本，各副本的缓存相互独立。
 
@@ -164,13 +164,13 @@ GPUStack 依次读取版本的 `entrypoint`、启动命令和后端参数（`bac
 }
 ```
 
-SGLang `0.5.23` 使用 `sglang-router` `0.3.2`，默认采用旧版 `cache_aware` 策略，也支持 `random`、`power_of_two`、`round_robin` 和 `manual`。GPUStack 会拒绝显式指定的不兼容策略。
+SGLang `0.5.23` 使用 `sglang-router` `0.3.2`，默认采用旧版 `cache_aware` 策略，也支持 `random`、`power_of_two`、`round_robin` 和 `manual`。TokenFlash 会拒绝显式指定的不兼容策略。
 
 请先升级服务端和所有参与部署的 Worker。存量副本保留原有工作负载和端口。如需启用托管路由，请使用 **重启模型（Restart Model）** 重建副本。每个启用托管 Router 的新建或重建的多 rank 副本都会在主 Worker 上新增一个工作负载，并额外预留 2 GiB 内存。
 
 #### 跨 Worker 分布式推理（实验性） { #distributed-inference-across-workers-experimental_1 }
 
-可以在 GPUStack 中启用跨多个 Worker 的 SGLang 分布式推理。
+可以在 TokenFlash 中启用跨多个 Worker 的 SGLang 分布式推理。
 
 !!! warning "已知限制"
 
@@ -213,7 +213,7 @@ SGLang 支持的完整参数列表参见[此处](https://docs.sglang.ai/advanced
 
 MindIE 支持[此处](https://www.hiascend.com/software/mindie/modellist)列出的多种模型。
 
-在 GPUStack 中，支持[大语言模型（LLM）](https://www.hiascend.com/software/mindie/modellist)和[多模态语言模型（VLM）](https://www.hiascend.com/software/mindie/modellist)。
+在 TokenFlash 中，支持[大语言模型（LLM）](https://www.hiascend.com/software/mindie/modellist)和[多模态语言模型（VLM）](https://www.hiascend.com/software/mindie/modellist)。
 
 目前尚不支持 _Embedding 模型_ 和 _多模态生成模型_。
 
@@ -221,7 +221,7 @@ MindIE 支持[此处](https://www.hiascend.com/software/mindie/modellist)列出�
 
 MindIE 提供多种功能，参见[此处](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0001.html)。
 
-目前，GPUStack 支持其中一部分能力，包括
+目前，TokenFlash 支持其中一部分能力，包括
 [量化](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0279.html)、
 [扩展上下文长度](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0295.html)、
 [分布式推理](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0296.html)、
@@ -251,7 +251,7 @@ MindIE 提供多种功能，参见[此处](https://www.hiascend.com/document/det
 
 MindIE 提供可配置的[参数](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_service0285.html)和[环境变量](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0416.html)。
 
-为避免直接配置 JSON，GPUStack 提供以下命令行参数。
+为避免直接配置 JSON，TokenFlash 提供以下命令行参数。
 
 | 参数 | 默认值 | 范围 | 作用域 | 描述 |
 | --- | --- | --- | --- | --- |
@@ -315,35 +315,35 @@ MindIE 提供可配置的[参数](https://www.hiascend.com/document/detail/zh/mi
 
 !!! note
 
-    GPUStack 允许用户在模型部署时注入自定义环境变量，但某些变量可能与 GPUStack 的管理逻辑冲突。
+    TokenFlash 允许用户在模型部署时注入自定义环境变量，但某些变量可能与 TokenFlash 的管理逻辑冲突。
 
-    因此，GPUStack 会覆盖或阻止这些变量。请对照模型实例日志输出，确认其符合预期。
+    因此，TokenFlash 会覆盖或阻止这些变量。请对照模型实例日志输出，确认其符合预期。
 
 ## VoxBox { #voxbox }
 
-[VoxBox](https://github.com/gpustack/vox-box) 是为部署文本转语音和语音转文本模型设计的推理引擎，还提供与 OpenAI 音频 API 完全兼容的 API。
+[VoxBox](https://github.com/tokenflash/vox-box) 是为部署文本转语音和语音转文本模型设计的推理引擎，还提供与 OpenAI 音频 API 完全兼容的 API。
 
 ### 支持的模型 { #supported-models_3 }
 
 | 模型                           | 类型           | 链接                                                                                                                                                                | 支持的平台 |
 | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Faster-whisper-large-v3         | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v3)                 | AMD64,ARM64         |
-| Faster-whisper-large-v2         | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v2)                 | AMD64,ARM64         |
-| Faster-whisper-large-v1         | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v1)                 | AMD64,ARM64         |
-| Faster-whisper-medium           | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-medium)                     | AMD64,ARM64         |
-| Faster-whisper-medium.en        | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-medium.en)               | AMD64,ARM64         |
-| Faster-whisper-small            | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-small)                       | AMD64,ARM64         |
-| Faster-whisper-small.en         | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-small.en)                 | AMD64,ARM64         |
-| Faster-distil-whisper-large-v3  | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-large-v3)   | AMD64,ARM64         |
-| Faster-distil-whisper-large-v2  | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-large-v2)   | AMD64,ARM64         |
-| Faster-distil-whisper-medium.en | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-medium.en) | AMD64,ARM64         |
-| Faster-whisper-tiny             | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-tiny)                         | AMD64,ARM64         |
-| Faster-whisper-tiny.en          | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-tiny.en)                   | AMD64,ARM64         |
-| CosyVoice-300M-Instruct         | 文本转语音 | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/gpustack/CosyVoice-300M-Instruct)                | AMD64               |
-| CosyVoice-300M-SFT              | 文本转语音 | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT)                               | AMD64               |
-| CosyVoice-300M                  | 文本转语音 | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/gpustack/CosyVoice-300M)                                  | AMD64               |
+| Faster-whisper-large-v3         | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v3)                 | AMD64,ARM64         |
+| Faster-whisper-large-v2         | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v2)                 | AMD64,ARM64         |
+| Faster-whisper-large-v1         | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v1)                 | AMD64,ARM64         |
+| Faster-whisper-medium           | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium)                     | AMD64,ARM64         |
+| Faster-whisper-medium.en        | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium.en)               | AMD64,ARM64         |
+| Faster-whisper-small            | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small)                       | AMD64,ARM64         |
+| Faster-whisper-small.en         | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small.en)                 | AMD64,ARM64         |
+| Faster-distil-whisper-large-v3  | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v3)   | AMD64,ARM64         |
+| Faster-distil-whisper-large-v2  | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v2)   | AMD64,ARM64         |
+| Faster-distil-whisper-medium.en | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-medium.en) | AMD64,ARM64         |
+| Faster-whisper-tiny             | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny)                         | AMD64,ARM64         |
+| Faster-whisper-tiny.en          | 语音转文本 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny.en)                   | AMD64,ARM64         |
+| CosyVoice-300M-Instruct         | 文本转语音 | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M-Instruct)                | AMD64               |
+| CosyVoice-300M-SFT              | 文本转语音 | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT)                               | AMD64               |
+| CosyVoice-300M                  | 文本转语音 | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M)                                  | AMD64               |
 | CosyVoice-300M-25Hz             | 文本转语音 | [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-25Hz)                                                                                                  | AMD64               |
-| CosyVoice2-0.5B                 | 文本转语音 | [Hugging Face](https://huggingface.co/gpustack/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B)                                     | AMD64               |
+| CosyVoice2-0.5B                 | 文本转语音 | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B)                                     | AMD64               |
 | Dia-1.6B                        | 文本转语音 | [Hugging Face](https://huggingface.co/nari-labs/Dia-1.6B), [ModelScope](https://modelscope.cn/models/nari-labs/Dia-1.6B)                                            | AMD64               |
 
 ### 支持的功能 { #supported-features_3 }

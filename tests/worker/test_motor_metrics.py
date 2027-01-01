@@ -1,6 +1,6 @@
 def test_motor_router_exports_received_requests_and_scheduler_metrics():
     from prometheus_client import CollectorRegistry, generate_latest
-    from gpustack.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
+    from tokenflash.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
     from tests.worker.test_runtime_metrics import _families
 
     metrics = _families(
@@ -32,13 +32,13 @@ def test_motor_router_exports_received_requests_and_scheduler_metrics():
         metrics, labels, 'vLLM', None, unified, raw, {}
     )
     assert set(unified) == {
-        'gpustack:pd_router_requests',
-        'gpustack:motor_router_endpoint_inflight_requests',
-        'gpustack:motor_router_endpoint_load_score',
-        'gpustack:motor_router_upstream_health',
+        'tokenflash:pd_router_requests',
+        'tokenflash:motor_router_endpoint_inflight_requests',
+        'tokenflash:motor_router_endpoint_load_score',
+        'tokenflash:motor_router_upstream_health',
     }
     assert set(raw) == set(metrics)
-    counter = unified['gpustack:pd_router_requests']
+    counter = unified['tokenflash:pd_router_requests']
     assert counter.type == 'counter'
     assert len(counter.samples) == 1
     assert counter.samples[0].value == 65
@@ -52,27 +52,27 @@ def test_motor_router_exports_received_requests_and_scheduler_metrics():
         'native_role': 'prefill',
     }
     for family, value in (
-        ('gpustack:motor_router_endpoint_inflight_requests', 3),
-        ('gpustack:motor_router_endpoint_load_score', 7.5),
-        ('gpustack:motor_router_upstream_health', 1),
+        ('tokenflash:motor_router_endpoint_inflight_requests', 3),
+        ('tokenflash:motor_router_endpoint_load_score', 7.5),
+        ('tokenflash:motor_router_upstream_health', 1),
     ):
         assert unified[family].type == 'gauge'
         assert unified[family].samples[0].value == value
         assert unified[family].samples[0].labels == endpoint_labels
-    assert unified['gpustack:motor_router_upstream_health'].samples[1].value == 0
+    assert unified['tokenflash:motor_router_upstream_health'].samples[1].value == 0
 
     registry = CollectorRegistry()
     registry.register(
         type('Collector', (), {'collect': lambda self: unified.values()})()
     )
-    assert b'# TYPE gpustack:pd_router_requests_total counter\n' in generate_latest(
+    assert b'# TYPE tokenflash:pd_router_requests_total counter\n' in generate_latest(
         registry
     )
 
 
 def test_motor_router_falls_back_to_entry_endpoint_total_cnt():
     from prometheus_client import CollectorRegistry, generate_latest
-    from gpustack.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
+    from tokenflash.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
     from tests.worker.test_runtime_metrics import _families
 
     metrics = _families(
@@ -105,10 +105,10 @@ def test_motor_router_falls_back_to_entry_endpoint_total_cnt():
         metrics, labels, 'vLLM', None, unified, raw, {}
     )
     assert set(unified) == {
-        'gpustack:pd_router_requests',
-        'gpustack:motor_router_endpoint_inflight_requests',
+        'tokenflash:pd_router_requests',
+        'tokenflash:motor_router_endpoint_inflight_requests',
     }
-    counter = unified['gpustack:pd_router_requests']
+    counter = unified['tokenflash:pd_router_requests']
     assert counter.type == 'counter'
     samples = [
         (
@@ -125,7 +125,7 @@ def test_motor_router_falls_back_to_entry_endpoint_total_cnt():
         ('7', '0', 'union', 15),
     ]
     for sample in counter.samples:
-        assert sample.name == 'gpustack:pd_router_requests_total'
+        assert sample.name == 'tokenflash:pd_router_requests_total'
         assert sample.labels['exposition_scope'] == 'router'
         assert sample.labels['model_instance_id'] == '7'
 
@@ -133,13 +133,13 @@ def test_motor_router_falls_back_to_entry_endpoint_total_cnt():
     registry.register(
         type('Collector', (), {'collect': lambda self: unified.values()})()
     )
-    assert b'# TYPE gpustack:pd_router_requests_total counter\n' in generate_latest(
+    assert b'# TYPE tokenflash:pd_router_requests_total counter\n' in generate_latest(
         registry
     )
 
 
 def test_motor_router_native_ingress_counter_wins_regardless_of_family_order():
-    from gpustack.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
+    from tokenflash.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
     from tests.worker.test_runtime_metrics import _families
 
     metrics = _families(
@@ -161,14 +161,14 @@ def test_motor_router_native_ingress_counter_wins_regardless_of_family_order():
         raw,
         {},
     )
-    counter = unified['gpustack:pd_router_requests']
+    counter = unified['tokenflash:pd_router_requests']
     assert len(counter.samples) == 1
     assert counter.samples[0].value == 65
     assert 'instance_id' not in counter.samples[0].labels
 
 
 def test_motor_router_leaves_unverified_metric_shapes_in_raw_export():
-    from gpustack.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
+    from tokenflash.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
     from tests.worker.test_runtime_metrics import _families
 
     metrics = _families(
@@ -210,7 +210,7 @@ def test_motor_router_leaves_unverified_metric_shapes_in_raw_export():
 
 def test_managed_motor_uses_its_reserved_observability_port(monkeypatch):
     from unittest.mock import Mock
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
     from tests.worker.test_runtime_metrics import (
         _families,
         _managed_instance,
@@ -239,11 +239,11 @@ def test_managed_motor_uses_its_reserved_observability_port(monkeypatch):
     aggregator.aggregate()
     collect.assert_called_once_with('10.0.0.1:8102', '/metrics?type=motor')
     sample = aggregator._cache['unified'][
-        'gpustack:motor_router_endpoint_load_score'
+        'tokenflash:motor_router_endpoint_load_score'
     ].samples[0]
     assert (
         sample.labels['source_kind'] == sample.labels['source_name'] == 'motor_router'
     )
     assert sample.labels['model_instance_id'] == str(instance.id)
     assert sample.value == 1.25
-    assert 'gpustack:pd_router_requests' not in aggregator._cache['unified']
+    assert 'tokenflash:pd_router_requests' not in aggregator._cache['unified']

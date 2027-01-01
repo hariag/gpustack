@@ -5,30 +5,30 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.server.cache_provider_catalog import asset_providers
-from gpustack.schemas.cache_providers import (
+from tokenflash.server.cache_provider_catalog import asset_providers
+from tokenflash.schemas.cache_providers import (
     CacheProvider,
     CacheProviderHealthCheck,
     CacheProviderIntegration,
     CacheProviderInjection,
     CacheProviderKVTransferConfig,
 )
-from gpustack.schemas.cache_services import (
+from tokenflash.schemas.cache_services import (
     CacheService,
     CacheServiceConfig,
     CacheServiceEndpoint,
     CacheServiceInstance,
     CacheServiceStateEnum,
 )
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.models import (
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.models import (
     BackendEnum,
     ExtendedKVCacheConfig,
     KVCacheModeEnum,
     RoleSpec,
     role_effective_model,
 )
-from gpustack.server.cache_services import (
+from tokenflash.server.cache_services import (
     resolve_instance_cache_config,
     resolve_instance_cache_config_safe,
 )
@@ -53,7 +53,7 @@ def catalog_lookup(monkeypatch):
             None,
         )
 
-    for target in ("gpustack.server.cache_services.get_cache_provider",):
+    for target in ("tokenflash.server.cache_services.get_cache_provider",):
         monkeypatch.setattr(target, lookup)
 
 
@@ -115,15 +115,15 @@ def patch_lookups(service, worker=..., instances=...):
         instances = [cache_service_instance()]
     with (
         patch(
-            "gpustack.server.cache_services.CacheService.one_by_id",
+            "tokenflash.server.cache_services.CacheService.one_by_id",
             AsyncMock(return_value=service),
         ),
         patch(
-            "gpustack.server.cache_services.Worker.one_by_id",
+            "tokenflash.server.cache_services.Worker.one_by_id",
             AsyncMock(return_value=worker),
         ),
         patch(
-            "gpustack.server.cache_services.CacheServiceInstance.all_by_fields",
+            "tokenflash.server.cache_services.CacheServiceInstance.all_by_fields",
             AsyncMock(return_value=instances),
         ),
     ):
@@ -141,9 +141,9 @@ async def test_resolve_returns_none_without_extended_kv_cache():
 async def test_non_model_workload_does_not_resolve_shared_cache(backend):
     model = shared_cache_model()
     model.backend = backend
-    model.env = {"GPUSTACK_NON_MODEL_WORKLOAD": "true"}
+    model.env = {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}
     with patch(
-        "gpustack.server.cache_services.CacheService.one_by_id", AsyncMock()
+        "tokenflash.server.cache_services.CacheService.one_by_id", AsyncMock()
     ) as lookup:
         assert await resolve_instance_cache_config(MagicMock(), model) is None
 
@@ -252,8 +252,8 @@ async def test_resolve_injects_cann_vllm_with_grpc_and_legacy_ipc():
 async def test_scoped_role_family_resolves_and_supplies_worker_cache_arguments(
     monkeypatch, family, version, shared_argument
 ):
-    from gpustack.worker.backends.sglang import SGLangServer
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.sglang import SGLangServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     model = shared_cache_model()
     model.backend = BackendEnum.VLLM
@@ -399,15 +399,15 @@ async def test_resolve_prefers_instance_on_model_worker():
     model_worker = SimpleNamespace(id=3, ip="10.0.0.6", deleted_at=None)
     with (
         patch(
-            "gpustack.server.cache_services.CacheService.one_by_id",
+            "tokenflash.server.cache_services.CacheService.one_by_id",
             AsyncMock(return_value=managed_cache_service()),
         ),
         patch(
-            "gpustack.server.cache_services.Worker.one_by_id",
+            "tokenflash.server.cache_services.Worker.one_by_id",
             AsyncMock(side_effect=lambda session, id: workers.get(id)),
         ),
         patch(
-            "gpustack.server.cache_services.CacheServiceInstance.all_by_fields",
+            "tokenflash.server.cache_services.CacheServiceInstance.all_by_fields",
             AsyncMock(return_value=instances),
         ),
     ):
@@ -444,7 +444,7 @@ async def test_resolve_passes_worker_framework_to_injection():
     with (
         patch_lookups(managed_cache_service()),
         patch(
-            "gpustack.server.cache_services.render_injection",
+            "tokenflash.server.cache_services.render_injection",
             side_effect=fake_render_injection,
         ),
     ):
@@ -614,7 +614,7 @@ async def test_resolve_cluster_attach_provider_serves_spanning_instances():
     pool_worker = SimpleNamespace(id=9, ip="10.0.0.9", deleted_at=None)
     with (
         patch(
-            "gpustack.server.cache_services.get_cache_provider",
+            "tokenflash.server.cache_services.get_cache_provider",
             return_value=cluster_attach_provider(),
         ),
         patch_lookups(
@@ -639,7 +639,7 @@ async def test_resolve_cluster_attach_provider_serves_spanning_instances():
 async def test_resolve_safe_degrades_on_unexpected_error():
     model = shared_cache_model()
     with patch(
-        "gpustack.server.cache_services.CacheService.one_by_id",
+        "tokenflash.server.cache_services.CacheService.one_by_id",
         AsyncMock(side_effect=RuntimeError("db down")),
     ):
         snapshot = await resolve_instance_cache_config_safe(MagicMock(), model)
@@ -706,7 +706,7 @@ def http_provider(path=None, target="port"):
 
 
 def disaggregated_shared_cache_model(backend_version):
-    from gpustack.schemas.models import DisaggregationSpec, PDModeEnum
+    from tokenflash.schemas.models import DisaggregationSpec, PDModeEnum
 
     model = shared_cache_model()
     model.disaggregation = DisaggregationSpec(mode=PDModeEnum.VLLM_NIXL)
@@ -884,7 +884,7 @@ async def test_a_role_that_takes_no_cache_resolves_to_nothing():
     configuration — it is the side where it pays. Reading the deployment's own
     value for every member would hand the whole group whatever the model said,
     which is the opposite of what the per-role override asked for."""
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         ExtendedKVCacheConfig,
         KVCacheModeEnum,
@@ -913,7 +913,7 @@ async def test_a_role_that_takes_no_cache_resolves_to_nothing():
 async def test_a_role_only_cache_is_resolved_for_that_role():
     """The mirror of the above: the Model declares none, so a resolver reading
     the Model would find nothing for the role that asked for one."""
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         ExtendedKVCacheConfig,
         KVCacheModeEnum,
@@ -968,7 +968,7 @@ async def test_pd_mode_rejects_an_incompatible_provider_at_resolution(
     model.disaggregation.mode = "vllm-mooncake"
     if not mode_available:
         monkeypatch.setattr(
-            "gpustack.server.cache_services.get_pd_mode", lambda _: None
+            "tokenflash.server.cache_services.get_pd_mode", lambda _: None
         )
     with patch_lookups(managed_cache_service(provider_version="0.5.4")):
         snapshot = await resolve_instance_cache_config(
@@ -1019,7 +1019,7 @@ async def test_mooncake_store_role_follows_mode_recipe(mode, engine, role, store
             instances=[cache_service_instance(component="")],
         ),
         patch(
-            "gpustack.server.cache_services.get_cache_provider",
+            "tokenflash.server.cache_services.get_cache_provider",
             AsyncMock(return_value=provider),
         ),
     ):
@@ -1039,7 +1039,7 @@ async def test_mooncake_store_role_follows_mode_recipe(mode, engine, role, store
 
 @pytest.mark.parametrize("has_integration", [False, True])
 def test_pd_store_settings_cannot_be_silently_ignored(has_integration):
-    from gpustack.server.cache_services import _pd_cache_configuration
+    from tokenflash.server.cache_services import _pd_cache_configuration
 
     provider = CacheProvider(
         name="Mooncake",
@@ -1067,7 +1067,7 @@ def test_pd_store_settings_cannot_be_silently_ignored(has_integration):
 
 
 def test_pd_empty_store_settings_allow_argument_based_cache_integration():
-    from gpustack.server.cache_services import _pd_cache_configuration
+    from tokenflash.server.cache_services import _pd_cache_configuration
 
     provider = CacheProvider(
         name="LMCache",
@@ -1094,7 +1094,7 @@ def test_pd_empty_store_settings_allow_argument_based_cache_integration():
     "backend,mode", [("vLLM", "vllm-mooncake"), ("SGLang", "sglang-mooncake")]
 )
 async def test_router_never_attaches_the_models_shared_cache(backend, mode):
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     model = disaggregated_shared_cache_model("0.29.0")
     model.backend = backend
@@ -1124,10 +1124,10 @@ async def test_router_never_attaches_the_models_shared_cache(backend, mode):
 async def test_cache_refresh_follows_placement(
     config, monkeypatch, caplog, saved, mandate, injected
 ):
-    from gpustack.schemas.models import ModelInstanceStateEnum
-    from gpustack.server import controllers
-    from gpustack.server.services import ModelInstanceService
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.schemas.models import ModelInstanceStateEnum
+    from tokenflash.server import controllers
+    from tokenflash.server.services import ModelInstanceService
+    from tokenflash.validation.scheduler import EngineValidation
     from tests.utils.model import new_model_instance
 
     monkeypatch.setattr(config, "scheduler_validation", mandate)
@@ -1204,13 +1204,13 @@ async def test_cache_refresh_follows_placement(
 async def test_managed_rebind_uses_new_cache_policy(
     config, monkeypatch, caplog, saved, preference, mandate, expected
 ):
-    from gpustack.server.services import ModelInstanceService
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.server.services import ModelInstanceService
+    from tokenflash.validation.scheduler import EngineValidation
     from tests.utils.model import new_model_instance
 
     monkeypatch.setattr(config, "scheduler_validation", mandate)
     monkeypatch.setattr(
-        "gpustack.utils.model_source.get_draft_model_source",
+        "tokenflash.utils.model_source.get_draft_model_source",
         AsyncMock(return_value=None),
     )
     model = shared_cache_model()
@@ -1246,7 +1246,7 @@ async def test_managed_rebind_uses_new_cache_policy(
 async def test_warn_keeps_requested_cache_injection_below_engine_floor(
     placement, caplog
 ):
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.validation.scheduler import EngineValidation
 
     model = shared_cache_model()
     model.backend_version = "0.24.1"

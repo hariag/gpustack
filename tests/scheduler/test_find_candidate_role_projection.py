@@ -13,12 +13,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 
-from gpustack.scheduler import scheduler
-from gpustack.schemas.model_revisions import PDExecutionConfig
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.scheduler import scheduler
+from tokenflash.schemas.model_revisions import PDExecutionConfig
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     BackendEnum,
     ComputedResourceClaim,
     DisaggregationSpec,
@@ -30,9 +30,9 @@ from gpustack.schemas.models import (
     PDModeEnum,
     RoleSpec,
 )
-from gpustack.schemas.pd_modes import PDPeerStyleEnum
-from gpustack.schemas.workers import PD_CONFIGURED_KV_CONDUCTOR
-from gpustack.worker.pd_execution import project_pd_execution_model
+from tokenflash.schemas.pd_modes import PDPeerStyleEnum
+from tokenflash.schemas.workers import PD_CONFIGURED_KV_CONDUCTOR
+from tokenflash.worker.pd_execution import project_pd_execution_model
 from tests.utils.model import new_model_instance
 
 
@@ -184,8 +184,8 @@ async def _run(model, role=None):
 
 @pytest.mark.asyncio
 async def test_frozen_engine_selects_its_original_family_on_capable_workers(harness):
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
     from tests.pd_role_catalog import role_catalog
 
     model = ModelPublic.model_validate(
@@ -344,7 +344,7 @@ async def test_bound_cpu_router_selects_only_its_manifest_platform(harness):
 def test_worker_matches_artifact_platform_normalization(
     worker_arch, platform, expected
 ):
-    from gpustack.scheduler.pd_artifact_platform import (
+    from tokenflash.scheduler.pd_artifact_platform import (
         worker_matches_artifact_platform,
     )
 
@@ -403,8 +403,8 @@ async def test_conductor_can_use_a_standalone_cpu_worker(harness):
 
 @pytest.mark.asyncio
 async def test_tokenizer_router_checks_local_path_without_gpu_ids(monkeypatch):
-    from gpustack.client.worker_filesystem_client import WorkerFilesystemClient
-    from gpustack.utils.model_tokenizer import TOKENIZER_TEMPLATE
+    from tokenflash.client.worker_filesystem_client import WorkerFilesystemClient
+    from tokenflash.utils.model_tokenizer import TOKENIZER_TEMPLATE
 
     model = _pd_model()
     model._frozen_pd_router = SimpleNamespace(
@@ -462,7 +462,7 @@ async def test_a_role_less_model_reaches_the_selector_unprojected(harness):
 async def test_managed_smg_ram_refusal_uses_the_reservation_constant(
     harness, monkeypatch, reserve_gib
 ):
-    from gpustack.policies.candidate_selectors import sglang_resource_fit_selector
+    from tokenflash.policies.candidate_selectors import sglang_resource_fit_selector
 
     selector = SimpleNamespace(
         select_candidates=AsyncMock(return_value=[object()]), get_messages=lambda: []
@@ -588,12 +588,12 @@ async def test_pending_instance_keeps_its_port_mode_after_manual_dp_edit(
     harness, monkeypatch, managed, mode, port_range, backend
 ):
     from uuid import uuid4
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.scheduler import port_budget
-    from gpustack.schemas.port_reservations import WorkerPortAvailability
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.scheduler import port_budget
+    from tokenflash.schemas.port_reservations import WorkerPortAvailability
     from tests.utils.model import new_model_instance
 
-    env = {'GPUSTACK_MANUAL_DP': '1' if managed else '0', 'OTHER': 'preserved'}
+    env = {'TOKENFLASH_MANUAL_DP': '1' if managed else '0', 'OTHER': 'preserved'}
     model = _model(
         backend=backend,
         backend_parameters=[f'--data-parallel-{mode}-lb', '--tp=2', '--dp=2'],
@@ -659,9 +659,9 @@ async def test_pending_instance_keeps_its_port_mode_after_manual_dp_edit(
 async def test_pending_instance_keeps_gpu_count_validation_after_manual_dp_edit(
     harness, monkeypatch, managed, skip_count_check
 ):
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.policies.candidate_selectors import vllm_resource_fit_selector
-    from gpustack.schemas.models import (
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.candidate_selectors import vllm_resource_fit_selector
+    from tokenflash.schemas.models import (
         ComputedResourceClaim,
         DistributedServers,
         GPUSelector,
@@ -673,8 +673,8 @@ async def test_pending_instance_keeps_gpu_count_validation_after_manual_dp_edit(
         backend_parameters=['--data-parallel-external-lb', '--tp=2', '--dp=2'],
         gpu_selector=GPUSelector(gpu_ids=['worker-7:cuda:0', 'worker-7:cuda:1']),
         env={
-            'GPUSTACK_MANUAL_DP': '1' if managed else '0',
-            'GPUSTACK_SKIP_GPU_COUNT_CHECK': '1' if skip_count_check else '0',
+            'TOKENFLASH_MANUAL_DP': '1' if managed else '0',
+            'TOKENFLASH_SKIP_GPU_COUNT_CHECK': '1' if skip_count_check else '0',
         },
     )
     pending = new_model_instance(10, 'pending', model.id)
@@ -696,7 +696,7 @@ async def test_pending_instance_keeps_gpu_count_validation_after_manual_dp_edit(
     monkeypatch.setattr(
         vllm_resource_fit_selector, 'estimate_model_vram', AsyncMock(return_value=0)
     )
-    from gpustack.policies.lookup_table import LookupTableEstimate
+    from tokenflash.policies.lookup_table import LookupTableEstimate
 
     monkeypatch.setattr(
         vllm_resource_fit_selector,
@@ -733,7 +733,7 @@ async def test_pending_instance_keeps_gpu_count_validation_after_manual_dp_edit(
 async def test_preview_uses_desired_manual_dp_without_an_instance(harness, manual):
     model = _model(
         backend_parameters=['--data-parallel-external-lb', '--dp=2'],
-        env={'GPUSTACK_MANUAL_DP': manual},
+        env={'TOKENFLASH_MANUAL_DP': manual},
     )
 
     await _run(model)
@@ -754,7 +754,7 @@ def test_the_answer_is_read_off_the_role_not_off_the_projection():
     a flag could only decide whether to go ask `estimate_model_vram`, which
     sizes the model's WEIGHTS — so its `False` branch would book a proxy at the
     whole model, 164 GiB for a 72B, with no per-role way to override it."""
-    from gpustack.schemas.models import _ROLE_OVERRIDE_FIELDS, _ROLE_OWN_FIELDS
+    from tokenflash.schemas.models import _ROLE_OVERRIDE_FIELDS, _ROLE_OWN_FIELDS
 
     assert "cpu_only" not in _ROLE_OWN_FIELDS
     assert "cpu_only" not in _ROLE_OVERRIDE_FIELDS
@@ -787,11 +787,11 @@ async def test_the_router_uses_the_cpu_only_selector(harness):
 async def test_router_capacity_does_not_require_an_engine_worker(
     harness, monkeypatch, mode, router_backend, pin_engine_gpus
 ):
-    from gpustack.policies.base import WorkerFilterChain
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import GPUSelector
-    from gpustack.schemas.pd_mode_resolution import PDResolvedRole
-    from gpustack.schemas.runner_source import RunnerOverrideEntry
+    from tokenflash.policies.base import WorkerFilterChain
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import GPUSelector
+    from tokenflash.schemas.pd_mode_resolution import PDResolvedRole
+    from tokenflash.schemas.runner_source import RunnerOverrideEntry
     from tests.fixtures.workers.fixtures import linux_cpu_1
 
     model = _pd_model()
@@ -808,7 +808,7 @@ async def test_router_capacity_does_not_require_an_engine_worker(
     monkeypatch.setattr(InferenceBackend, "all", AsyncMock(return_value=[]))
     monkeypatch.setattr(RunnerOverrideEntry, "all", AsyncMock(return_value=[]))
     with patch(
-        "gpustack.policies.worker_filters.backend_framework_filter.async_session"
+        "tokenflash.policies.worker_filters.backend_framework_filter.async_session"
     ):
         await scheduler.find_candidate(
             None,
@@ -858,8 +858,8 @@ def _admission_worker(identity=7, supported=True):
 async def test_unsaved_models_keep_resource_accounting_without_an_assigned_cohort(
     harness, persisted_type, managed_sglang
 ):
-    from gpustack.policies.worker_filters.status_filter import StatusFilter
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.policies.worker_filters.status_filter import StatusFilter
+    from tokenflash.schemas.models import DistributedServers
     from tests.utils.model import new_model_instance
 
     model_type = Model if persisted_type else ModelSpec
@@ -909,8 +909,8 @@ def test_unsaved_models_have_no_existing_cohort_to_validate(model_type):
 async def test_identity_filter_keeps_target_marker_before_exclusion_and_role_projection(
     harness,
 ):
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.policies.worker_filters.status_filter import StatusFilter
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.policies.worker_filters.status_filter import StatusFilter
     from tests.utils.model import new_model_instance
 
     model = _pd_model()
@@ -937,12 +937,12 @@ async def test_identity_filter_keeps_target_marker_before_exclusion_and_role_pro
 async def test_initial_identity_filter_admits_bound_workers_regardless_of_version(
     harness, monkeypatch, bound
 ):
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.policies.worker_filters.status_filter import StatusFilter
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.policies.worker_filters.status_filter import StatusFilter
     from tests.utils.model import new_model_instance
 
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1-ent1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1-ent1', 'test')
     )
     model = _model()
     pending = new_model_instance(10, 'new', model.id)
@@ -978,7 +978,7 @@ async def test_initial_identity_filter_admits_bound_workers_regardless_of_versio
 async def test_pending_managed_model_cannot_join_unbound_assigned_legacy_router(
     harness,
 ):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
     from tests.utils.model import new_model_instance
 
     model = _pd_model()
@@ -1001,7 +1001,7 @@ async def test_pending_managed_model_cannot_join_unbound_assigned_legacy_router(
 
 @pytest.mark.asyncio
 async def test_cohort_identity_precheck_does_not_require_existing_sibling_ready():
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
     from tests.utils.model import new_model_instance
 
     model = _model()
@@ -1027,7 +1027,7 @@ async def test_cohort_identity_precheck_does_not_require_existing_sibling_ready(
 async def test_port_admission_filters_candidates_before_the_score_chain(
     harness, monkeypatch, role
 ):
-    from gpustack.scheduler import port_budget
+    from tokenflash.scheduler import port_budget
 
     candidates = [object(), object()]
     model = _pd_model() if role else _model()
@@ -1072,7 +1072,7 @@ async def test_port_admission_filters_candidates_before_the_score_chain(
 async def test_pd_role_single_instance_scale_out_enforces_gpu_memory_homogeneity(
     harness,
 ):
-    from gpustack.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
+    from tokenflash.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
 
     def _sized_worker(worker_id, vram_gib):
         w = _worker()
@@ -1176,7 +1176,7 @@ async def test_pd_role_single_instance_scale_out_enforces_gpu_memory_homogeneity
 async def test_pd_role_single_instance_scale_out_checks_each_candidate_against_placed_band(
     harness,
 ):
-    from gpustack.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
+    from tokenflash.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
 
     def _sized_worker(worker_id, vram_gib):
         w = _worker()
@@ -1239,7 +1239,7 @@ async def test_pd_role_single_instance_scale_out_checks_each_candidate_against_p
 async def test_pd_role_scale_out_derives_band_from_assigned_gpus_and_narrows_mixed_workers(
     harness,
 ):
-    from gpustack.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
+    from tokenflash.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
 
     def _mixed_worker(worker_id, *sizes_gib):
         w = _worker()
@@ -1330,7 +1330,7 @@ async def test_pd_role_scale_out_derives_band_from_assigned_gpus_and_narrows_mix
 async def test_pd_role_scale_out_enforces_band_on_selected_candidate_gpus(
     case, expected_worker_id
 ):
-    from gpustack.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
+    from tokenflash.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
 
     def _mixed_worker(worker_id, *sizes_gib):
         w = _worker()
@@ -1442,7 +1442,7 @@ async def test_pd_role_scale_out_enforces_band_on_selected_candidate_gpus(
             pick_highest_score_candidate=lambda cs: cs[0] if cs else None,
         ),
         patch(
-            "gpustack.scheduler.port_budget.filter_candidates",
+            "tokenflash.scheduler.port_budget.filter_candidates",
             AsyncMock(side_effect=lambda _s, _m, _r, cs, *_a, **_kw: (cs, [])),
         ),
     ):
@@ -1470,7 +1470,7 @@ async def test_pd_role_scale_out_enforces_band_on_selected_candidate_gpus(
 async def test_pd_role_scale_out_disambiguates_overlapping_gpu_indexes_by_gpu_type(
     harness,
 ):
-    from gpustack.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
+    from tokenflash.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
 
     def _vendor_gpu(index, gpu_type, size_gib):
         return GPUDeviceStatus(
@@ -1552,8 +1552,8 @@ async def test_pd_role_scale_out_disambiguates_overlapping_gpu_indexes_by_gpu_ty
 async def test_pd_role_scale_out_defers_band_for_unresolved_mixed_card_vgpu_sibling(
     harness,
 ):
-    from gpustack.schemas.models import GPUTypeSelector
-    from gpustack.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
+    from tokenflash.schemas.models import GPUTypeSelector
+    from tokenflash.schemas.workers import GPUDeviceStatus, MemoryInfo, WorkerStatus
 
     def _cuda_gpu(index, size_gib):
         return GPUDeviceStatus(

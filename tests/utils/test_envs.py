@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.envs import launch_added_env
+from tokenflash.utils.envs import launch_added_env
 
 
 @pytest.mark.parametrize(

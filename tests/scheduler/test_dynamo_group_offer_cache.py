@@ -3,9 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.scheduler import group_capacity
-from gpustack.scheduler.offer_slot import OfferSlot
-from gpustack.utils.dynamo import DYNAMO_LMCACHE_MODE, dynamo_cache_memory
+from tokenflash.scheduler import group_capacity
+from tokenflash.scheduler.offer_slot import OfferSlot
+from tokenflash.utils.dynamo import DYNAMO_LMCACHE_MODE, dynamo_cache_memory
 
 
 @pytest.mark.asyncio

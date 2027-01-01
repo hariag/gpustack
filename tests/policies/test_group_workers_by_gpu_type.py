@@ -3,10 +3,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from transformers import PretrainedConfig
 
-from gpustack.policies.candidate_selectors import VLLMResourceFitSelector
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.utils import group_workers_by_gpu_type
-from gpustack.schemas.models import BackendEnum
+from tokenflash.policies.candidate_selectors import VLLMResourceFitSelector
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.utils import group_workers_by_gpu_type
+from tokenflash.schemas.models import BackendEnum
 from tests.fixtures.workers.fixtures import (
     linux_mix_1_nvidia_4080_16gx1_rocm_7800_16gx1,
 )
@@ -49,10 +49,10 @@ async def test_auto_selection_offers_every_gpu_type_of_a_mixed_worker(config):
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=1024**3),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=1024**3),
     ):
         candidates = await selector.select_candidates(
             [linux_mix_1_nvidia_4080_16gx1_rocm_7800_16gx1()]

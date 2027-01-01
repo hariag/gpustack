@@ -10,10 +10,10 @@ be backed by a field that restarts every member.
 
 import pytest
 
-from gpustack.schemas.clusters import GatherStrategyEnum
-from gpustack.schemas.models import GatherSpec, Model, ModelSpecBase
-from gpustack.server.controllers import _DIGEST_EXCLUDED_SPEC_FIELDS
-from gpustack.topology.tree import NODE_LAYER
+from tokenflash.schemas.clusters import GatherStrategyEnum
+from tokenflash.schemas.models import GatherSpec, Model, ModelSpecBase
+from tokenflash.server.controllers import _DIGEST_EXCLUDED_SPEC_FIELDS
+from tokenflash.topology.tree import NODE_LAYER
 from tests.utils.topology_layers import layer_dict, lid
 
 
@@ -95,11 +95,11 @@ async def _validate_gather(layer, topology):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, patch
 
-    from gpustack.validation.pd.placement import validate_gather_layer
+    from tokenflash.validation.pd.placement import validate_gather_layer
 
     cluster = SimpleNamespace(id=1, topology=topology)
     with patch(
-        "gpustack.schemas.clusters.Cluster.one_by_id",
+        "tokenflash.schemas.clusters.Cluster.one_by_id",
         new=AsyncMock(return_value=cluster),
     ):
         await validate_gather_layer(
@@ -120,8 +120,8 @@ async def test_a_gather_layer_the_cluster_does_not_have_is_refused():
     nothing enforces. `accelerator_domain` is the name operators most often
     expect to be valid everywhere, so it is the one worth naming in the
     test."""
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.schemas.clusters import ClusterTopology
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.schemas.clusters import ClusterTopology
 
     with pytest.raises(BadRequestException) as refused:
         await _validate_gather(lid("accelerator_domain"), None)
@@ -132,7 +132,7 @@ async def test_a_gather_layer_the_cluster_does_not_have_is_refused():
         {
             "layers": [
                 layer_dict(
-                    "accelerator_domain", ["topology.gpustack.ai/accelerator-domain"]
+                    "accelerator_domain", ["topology.tokenflash.ai/accelerator-domain"]
                 )
             ]
         }
@@ -184,7 +184,7 @@ def test_speculative_config_is_overridable_per_role():
     So one model-level value cannot serve both roles, which is exactly what
     `RoleSpec` carrying the field fixes.
     """
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         RoleSpec,
         SpeculativeConfig,
         _ROLE_OVERRIDE_FIELDS,
@@ -221,7 +221,7 @@ def test_a_role_without_its_own_speculative_config_inherits():
     """Absent means inherit, not "off". A non-MTP draft model is the case
     where prefill genuinely gains nothing — the field makes the split
     possible, it does not force it."""
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         RoleSpec,
         SpeculativeConfig,
         role_effective_model,
@@ -241,8 +241,8 @@ def test_a_role_without_its_own_speculative_config_inherits():
 def test_a_role_speculative_override_changes_the_generation():
     """It is container shape, so it belongs in the spec digest — unlike
     `gather`, changing it means the member must restart to take effect."""
-    from gpustack.schemas.models import RoleSpec, SpeculativeConfig
-    from gpustack.server.controllers import _role_digest_payload
+    from tokenflash.schemas.models import RoleSpec, SpeculativeConfig
+    from tokenflash.server.controllers import _role_digest_payload
 
     plain = _role_digest_payload(RoleSpec(name="decode", replicas=1))
     speculating = _role_digest_payload(
@@ -266,9 +266,9 @@ async def _validate_host_floor(
     """Run the route-level check for a floor at the built-in host rung."""
     from unittest.mock import AsyncMock, patch
 
-    from gpustack.validation.pd.placement import validate_gather_layer
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.topology.tree import NODE_LAYER
+    from tokenflash.validation.pd.placement import validate_gather_layer
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.topology.tree import NODE_LAYER
 
     model = Model(
         name="m1",
@@ -285,7 +285,7 @@ async def _validate_host_floor(
         RoleSpec(name="router", replicas=1),
     ]
     with patch(
-        "gpustack.schemas.workers.Worker.all_by_field",
+        "tokenflash.schemas.workers.Worker.all_by_field",
         new=AsyncMock(return_value=workers),
     ):
         await validate_gather_layer(None, model, cluster_id=1)
@@ -311,7 +311,7 @@ async def test_a_host_floor_and_a_member_that_needs_two_hosts_is_refused():
     a sentence about capacity — on a cluster that is not short of any. Caught
     here it is one sentence naming the two settings that disagree, while both
     are still on screen."""
-    from gpustack.api.exceptions import BadRequestException
+    from tokenflash.api.exceptions import BadRequestException
 
     with pytest.raises(BadRequestException) as refused:
         await _validate_host_floor(["--tensor-parallel-size=16"], [_host(8)])
@@ -352,7 +352,7 @@ async def test_a_cluster_with_no_readable_workers_is_left_alone():
 async def test_sglang_spells_the_same_width_differently():
     """`--tp-size` rather than `--tensor-parallel-size`, which is why the width
     is asked of the selectors instead of re-read here."""
-    from gpustack.api.exceptions import BadRequestException
+    from tokenflash.api.exceptions import BadRequestException
 
     with pytest.raises(BadRequestException):
         await _validate_host_floor(["--tp-size=16"], [_host(8)], backend="SGLang")

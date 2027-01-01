@@ -2,7 +2,7 @@ import json
 import os
 from typing import Optional
 
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     GPUDeviceStatus,
     MemoryInfo,
     SystemReserved,

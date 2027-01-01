@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.routes import billing as billing_routes
-from gpustack.schemas.alerts import AlertEvent, AlertRule
-from gpustack.schemas.billing import (
+from tokenflash.routes import billing as billing_routes
+from tokenflash.schemas.alerts import AlertEvent, AlertRule
+from tokenflash.schemas.billing import (
     BillingPlan,
     BillingBudget,
     BillingInvoice,
@@ -24,18 +24,18 @@ from gpustack.schemas.billing import (
     PricingRate,
     PricingScopeEnum,
 )
-from gpustack.schemas.metered_usage import METER_INSTANCE_UPTIME, MeteredUsage
-from gpustack.schemas.model_usage import ModelUsage, OperationEnum
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.principals import OrgRole
-from gpustack.server.billing_engine import (
+from tokenflash.schemas.metered_usage import METER_INSTANCE_UPTIME, MeteredUsage
+from tokenflash.schemas.model_usage import ModelUsage, OperationEnum
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.server.billing_engine import (
     evaluate_budgets,
     generate_monthly_invoice,
     rate_metered_usage_rows,
     rate_model_usage_rows,
     resolve_effective_rate,
 )
-from gpustack.server.deps import get_admin_user, get_session, get_tenant_context
+from tokenflash.server.deps import get_admin_user, get_session, get_tenant_context
 
 
 async def _make_session_factory():
@@ -217,7 +217,7 @@ async def test_billing_rating_invoice_budget_and_export():
             assert fired == 1
             await session.commit()
 
-        from gpustack.api import exceptions
+        from tokenflash.api import exceptions
 
         app = FastAPI()
         exceptions.register_handlers(app)
@@ -314,11 +314,11 @@ async def test_billing_rating_invoice_budget_and_export():
 
 @pytest.mark.asyncio
 async def test_cost_center_ownership_and_lifecycle():
-    from gpustack.server.billing_settlement import RatingBatch
+    from tokenflash.server.billing_settlement import RatingBatch
 
     engine, factory = await _make_session_factory()
     try:
-        from gpustack.api import exceptions
+        from tokenflash.api import exceptions
 
         app = FastAPI()
         exceptions.register_handlers(app)

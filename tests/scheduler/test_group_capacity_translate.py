@@ -20,15 +20,15 @@ What is pinned here is the *contract*, not the implementation: whatever
 claim.
 """
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
-from gpustack.schemas.models import ComputedResourceClaim, Model, RoleSpec
-from gpustack.scheduler.group_capacity import GroupCapacity, _RoleProjection
-from gpustack.scheduler.group_solver import _Committed
+from tokenflash.schemas.models import ComputedResourceClaim, Model, RoleSpec
+from tokenflash.scheduler.group_capacity import GroupCapacity, _RoleProjection
+from tokenflash.scheduler.group_solver import _Committed
 
 CLAIM = ComputedResourceClaim(vram={0: 36 * 1024**3}, ram=0)
 

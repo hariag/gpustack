@@ -11,8 +11,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from gpustack.config.config import Config
-from gpustack.routes import auth
+from tokenflash.config.config import Config
+from tokenflash.routes import auth
 
 
 def _request(**options):

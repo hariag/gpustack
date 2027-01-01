@@ -3,9 +3,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.server import services
-from gpustack.server.cache import delete_cache_by_key
-from gpustack.server.services import ModelRouteService
+from tokenflash.server import services
+from tokenflash.server.cache import delete_cache_by_key
+from tokenflash.server.services import ModelRouteService
 
 
 @pytest.mark.asyncio

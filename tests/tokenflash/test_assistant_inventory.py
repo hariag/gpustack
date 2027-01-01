@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.server.assistant_compact import _gpu_inventory, _inventory_query
+from tokenflash.server.assistant_compact import _gpu_inventory, _inventory_query
 
 
 @pytest.mark.parametrize(
@@ -56,8 +56,8 @@ def test_inventory_does_not_report_zero_for_unavailable_or_denied_reads():
 async def test_deployed_options_includes_dual_llm_decision_only(monkeypatch):
     from types import SimpleNamespace
 
-    from gpustack.schemas.models import CategoryEnum, Model
-    from gpustack.server import assistant as assistant_mod
+    from tokenflash.schemas.models import CategoryEnum, Model
+    from tokenflash.server import assistant as assistant_mod
 
     def _row(mid, name, categories):
         route = SimpleNamespace(

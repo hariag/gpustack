@@ -7,15 +7,15 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from gpustack.client.motor_client import get_motor_launch_material
-from gpustack.schemas.models import (
+from tokenflash.client.motor_client import get_motor_launch_material
+from tokenflash.schemas.models import (
     ModelConfigSnapshot,
     ModelInstanceLaunchIdentity,
     PortBand,
 )
-from gpustack.server.pd.motor_config import MOTOR_TOKENIZER_DIR, coordinator_config
-from gpustack.worker.backends import motor
-from gpustack.worker.motor_deployer import (
+from tokenflash.server.pd.motor_config import MOTOR_TOKENIZER_DIR, coordinator_config
+from tokenflash.worker.backends import motor
+from tokenflash.worker.motor_deployer import (
     MotorDockerDeployer,
     MotorKubernetesDeployer,
     assert_runtime_contract,
@@ -74,7 +74,7 @@ def test_motor_cpu_runtime_drops_host_accelerators_and_privilege():
 
 def test_motor_offline_cpu_tokenizer_has_a_writable_compiler_cache():
     env = motor_environment(tokenizer_offline=True)
-    assert env["TORCHINDUCTOR_CACHE_DIR"] == "/tmp/gpustack-motor-torchinductor"
+    assert env["TORCHINDUCTOR_CACHE_DIR"] == "/tmp/tokenflash-motor-torchinductor"
     assert env["TORCH_DEVICE_BACKEND_AUTOLOAD"] == "0"
     assert env["HF_HUB_OFFLINE"] == env["TRANSFORMERS_OFFLINE"] == "1"
 
@@ -206,10 +206,10 @@ def test_management_key_arrives_only_in_late_private_file():
 
     deployer._upload_ephemeral_files(None, SimpleNamespace(put_archive=put_archive))
     with tarfile.open(fileobj=io.BytesIO(writes["/"])) as uploaded:
-        key = uploaded.getmember("run/gpustack-motor/management.key")
+        key = uploaded.getmember("run/tokenflash-motor/management.key")
         assert (key.uid, key.gid, key.mode) == (1000, 1000, 0o600)
         assert uploaded.extractfile(key).read() == b"fixture-management-key"
-        cfg = uploaded.extractfile("run/gpustack-motor/coordinator.json").read()
+        cfg = uploaded.extractfile("run/tokenflash-motor/coordinator.json").read()
         assert b"fixture-management-key" not in cfg
         tokenizer = uploaded.getmember(
             MOTOR_TOKENIZER_DIR.lstrip("/") + "/tokenizer.json"
@@ -240,7 +240,7 @@ def test_unseeded_motor_container_is_removed(failure):
 def test_cpu_kubernetes_pod_keeps_the_shared_memory_limit(shm):
     from kubernetes import client as k
 
-    from gpustack.worker.motor_deployer import cpu_kubernetes_pod
+    from tokenflash.worker.motor_deployer import cpu_kubernetes_pod
 
     volumes = [
         k.V1Volume(name='host', host_path=k.V1HostPathVolumeSource(path='/host'))
@@ -272,8 +272,8 @@ def test_cpu_kubernetes_pod_keeps_the_shared_memory_limit(shm):
 def test_motor_process_readiness_uses_the_management_port(monkeypatch):
     from unittest.mock import Mock
 
-    from gpustack.schemas.models import PortBand
-    from gpustack.worker import serve_manager
+    from tokenflash.schemas.models import PortBand
+    from tokenflash.worker import serve_manager
 
     model = SimpleNamespace(
         _frozen_pd_mode=SimpleNamespace(
@@ -317,8 +317,8 @@ def test_motor_process_readiness_uses_the_management_port(monkeypatch):
 def test_conductor_uses_its_dedicated_readiness_contract(monkeypatch):
     from unittest.mock import Mock
 
-    from gpustack.worker import serve_manager
-    from gpustack.worker.backends import kv_conductor
+    from tokenflash.worker import serve_manager
+    from tokenflash.worker.backends import kv_conductor
 
     probe = Mock(return_value=True)
     monkeypatch.setattr(kv_conductor, "kv_conductor_ready", probe)
@@ -331,7 +331,7 @@ def test_conductor_uses_its_dedicated_readiness_contract(monkeypatch):
 @pytest.mark.parametrize("stage", ["config_map", "secret", "service", "pod", "owner"])
 def test_motor_kubernetes_failure_removes_only_launch_resources(monkeypatch, stage):
     from kubernetes import client as k
-    from gpustack_runtime.deployer.kubernetes import (
+    from tokenflash_runtime.deployer.kubernetes import (
         KubernetesDeployer,
         KubernetesWorkloadPlan,
     )
@@ -341,7 +341,7 @@ def test_motor_kubernetes_failure_removes_only_launch_resources(monkeypatch, sta
     workload = KubernetesWorkloadPlan(name='motor-test', namespace='models')
     unrelated = k.V1ObjectMeta(name='previous-launch', uid='previous', labels={})
     created = {}
-    label = 'gpustack.ai/motor-launch'
+    label = 'tokenflash.ai/motor-launch'
 
     def record(kind, workload):
         created[kind] = dict(workload.labels)
@@ -394,11 +394,11 @@ def test_motor_kubernetes_failure_removes_only_launch_resources(monkeypatch, sta
     monkeypatch.setattr(KubernetesDeployer, '_create_service', create_service)
     monkeypatch.setattr(KubernetesDeployer, '_create_pod', create_pod)
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer.assert_runtime_contract', Mock()
+        'tokenflash.worker.motor_deployer.assert_runtime_contract', Mock()
     )
     secret_operation = Mock()
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer._secret_operation', secret_operation
+        'tokenflash.worker.motor_deployer._secret_operation', secret_operation
     )
     fail_at = {
         'secret': api.create_namespaced_secret,
@@ -448,10 +448,10 @@ def test_docker_deployer_removes_existing_same_name_containers_before_create(
     monkeypatch, deployer_kind
 ):
     import docker.errors
-    from gpustack_runtime.deployer import Container, WorkloadPlan
-    from gpustack_runtime.deployer.docker import DockerDeployer
+    from tokenflash_runtime.deployer import Container, WorkloadPlan
+    from tokenflash_runtime.deployer.docker import DockerDeployer
 
-    from gpustack.worker.motor_deployer import CPUDockerDeployer
+    from tokenflash.worker.motor_deployer import CPUDockerDeployer
 
     events = []
     stale_run = Mock()
@@ -531,7 +531,7 @@ def test_motor_launch_failure_logs_sanitized_root_error_and_raises_safe_message(
 
     deployer.create.side_effect = failing_create
 
-    with caplog.at_level(logging.DEBUG, logger='gpustack.worker.backends.motor'):
+    with caplog.at_level(logging.DEBUG, logger='tokenflash.worker.backends.motor'):
         with pytest.raises(
             RuntimeError,
             match=r'Motor Coordinator launch failed\. Check the CPU image and runtime\.',
@@ -599,7 +599,7 @@ def test_motor_kubernetes_outer_failure_cleans_up_secret_before_launch(monkeypat
     from copy import copy
 
     from kubernetes import client as k
-    from gpustack_runtime.deployer.kubernetes import (
+    from tokenflash_runtime.deployer.kubernetes import (
         KubernetesDeployer,
         KubernetesWorkloadPlan,
     )
@@ -651,10 +651,10 @@ def test_motor_kubernetes_outer_failure_cleans_up_secret_before_launch(monkeypat
         KubernetesDeployer, '_create_ephemeral_configmaps', create_configmaps
     )
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer.assert_runtime_contract', Mock()
+        'tokenflash.worker.motor_deployer.assert_runtime_contract', Mock()
     )
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer._secret_operation', track_secret_op
+        'tokenflash.worker.motor_deployer._secret_operation', track_secret_op
     )
 
     deployer = MotorKubernetesDeployer(SecretStr('private'), {})
@@ -665,12 +665,12 @@ def test_motor_kubernetes_outer_failure_cleans_up_secret_before_launch(monkeypat
 
     created_name = events[0][1]
     created_labels = events[0][2]
-    launch_id = created_labels['gpustack.ai/motor-launch']
+    launch_id = created_labels['tokenflash.ai/motor-launch']
     assert launch_id
     assert events[0] == (
         'create_secret',
         created_name,
-        {'gpustack.ai/motor-launch': launch_id},
+        {'tokenflash.ai/motor-launch': launch_id},
     )
     assert events[1] == ('delete_secret', created_name, 'models')
     assert events[2:] == [
@@ -680,7 +680,7 @@ def test_motor_kubernetes_outer_failure_cleans_up_secret_before_launch(monkeypat
         (
             'cleanup_launch_secrets',
             'models',
-            f'gpustack.ai/motor-launch={launch_id}',
+            f'tokenflash.ai/motor-launch={launch_id}',
         ),
     ]
     # Calling _cleanup_secret again is idempotent and issues no extra delete.
@@ -696,11 +696,11 @@ def test_motor_kubernetes_cleanup_launch_deletes_orphaned_labeled_secrets(monkey
         getattr(api, f'list_namespaced_{kind}').return_value = SimpleNamespace(items=[])
     monkeypatch.setattr(k, 'CoreV1Api', Mock(return_value=api))
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer.assert_runtime_contract', Mock()
+        'tokenflash.worker.motor_deployer.assert_runtime_contract', Mock()
     )
     secret_operation = Mock()
     monkeypatch.setattr(
-        'gpustack.worker.motor_deployer._secret_operation', secret_operation
+        'tokenflash.worker.motor_deployer._secret_operation', secret_operation
     )
 
     deployer = MotorKubernetesDeployer(SecretStr('private'), {})
@@ -710,5 +710,5 @@ def test_motor_kubernetes_cleanup_launch_deletes_orphaned_labeled_secrets(monkey
     secret_operation.assert_called_once_with(
         api.delete_collection_namespaced_secret,
         namespace='models',
-        label_selector='gpustack.ai/motor-launch=launch-orphan-123',
+        label_selector='tokenflash.ai/motor-launch=launch-orphan-123',
     )

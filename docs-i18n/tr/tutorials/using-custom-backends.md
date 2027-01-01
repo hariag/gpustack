@@ -4,15 +4,15 @@ translation_status: translated
 
 # Özel Çıkarım Arka Uçlarını Kullanma { #using-custom-inference-backends }
 
-Bu kılavuz, doğrulanmış topluluk yapılandırmalarını kullanma ve kendi yapılandırmanızı sıfırdan oluşturma dahil olmak üzere GPUStack'e özel çıkarım arka uçlarının nasıl ekleneceğini açıklamaktadır.
+Bu kılavuz, doğrulanmış topluluk yapılandırmalarını kullanma ve kendi yapılandırmanızı sıfırdan oluşturma dahil olmak üzere TokenFlash'e özel çıkarım arka uçlarının nasıl ekleneceğini açıklamaktadır.
 
 Parametre açıklamaları için [Kullanıcı Kılavuzu](../user-guide/inference-backend-management.md)'e bakın.
 
 ## Arka Uç Türleri { #backend-types }
 
-GPUStack üç tür çıkarım arka ucunu destekler:
+TokenFlash üç tür çıkarım arka ucunu destekler:
 
-- **Yerleşik**: GPUStack tarafından bakımı yapılan, farklı donanımlar için otomatik olarak optimize edilen önceden yapılandırılmış arka uçlar (vLLM, MindIE, VoxBox, SGLang...).
+- **Yerleşik**: TokenFlash tarafından bakımı yapılan, farklı donanımlar için otomatik olarak optimize edilen önceden yapılandırılmış arka uçlar (vLLM, MindIE, VoxBox, SGLang...).
 - **Topluluk**: Önceden doğrulanmış özel arka uç yapılandırmaları. Bunlar aslında manuel kurulumu basitleştirmek için "topluluk" etiketli CustomBackend'lerdir.
 - **Custom**: Özel Docker imajları ve komutlarıyla kendinizi yapılandırdığınız arka uçlar.
 
@@ -63,7 +63,7 @@ Oyun Alanında sohbetlere katılabilirsiniz.
 
 ### Uyumlu Motor Kullanan Özel Arka Uçlar { #custom-backends-with-a-compatible-engine }
 
-Her YAML örneğini ayrı bir özel arka uç olarak içe aktarın. Örnekteki imajı, katılan tüm Worker'ların çekebileceği uyumlu bir imajla değiştirin. `version_configs` anahtarları imaj yapılandırmalarını tanımlar; `default_version` bu anahtarlardan birini seçer ve üst kaynak motor sürümünü belirtmez. Dağıtım sırasında arka ucu yapılandırmada verilen adıyla seçin. Birden fazla Worker kullanmak için **Allow Distributed Inference Across Workers** seçeneğini etkinleştirin ve otomatik zamanlamayı kullanın ya da farklı Worker'lardaki GPU'ları elle seçin. GPUStack seçilen motor için sunum ve topoloji argümanlarını ekler.
+Her YAML örneğini ayrı bir özel arka uç olarak içe aktarın. Örnekteki imajı, katılan tüm Worker'ların çekebileceği uyumlu bir imajla değiştirin. `version_configs` anahtarları imaj yapılandırmalarını tanımlar; `default_version` bu anahtarlardan birini seçer ve üst kaynak motor sürümünü belirtmez. Dağıtım sırasında arka ucu yapılandırmada verilen adıyla seçin. Birden fazla Worker kullanmak için **Allow Distributed Inference Across Workers** seçeneğini etkinleştirin ve otomatik zamanlamayı kullanın ya da farklı Worker'lardaki GPU'ları elle seçin. TokenFlash seçilen motor için sunum ve topoloji argümanlarını ekler.
 
 [Uyumlu motor gereksinimlerine](../user-guide/inference-backend-management.md#compatible-engine) bakın.
 
@@ -97,7 +97,7 @@ version_configs:
     run_command: '--model-path "{{model_path}}"'
 ```
 
-`--nnodes`, `--node-rank` ve `--dist-init-addr` dahil SGLang'ın yerel çok düğümlü başlatma argümanlarını destekleyen bir imaj kullanın. Yönetilen yönlendirme için imajda `sglang-router` 0.3.2 bulunmalıdır. GPUStack, bağımlılık meta verileri mevcut olduğunda `sglang-router` sürümünü doğrular ve meta veriler mevcut olmadığında başlatmayı dener.
+`--nnodes`, `--node-rank` ve `--dist-init-addr` dahil SGLang'ın yerel çok düğümlü başlatma argümanlarını destekleyen bir imaj kullanın. Yönetilen yönlendirme için imajda `sglang-router` 0.3.2 bulunmalıdır. TokenFlash, bağımlılık meta verileri mevcut olduğunda `sglang-router` sürümünü doğrular ve meta veriler mevcut olmadığında başlatmayı dener.
 
 ## Gelişmiş Yapılandırma { #advanced-configuration }
 
@@ -124,7 +124,7 @@ Bu örnekte:
 - `v1` sürümü, `LOG_LEVEL` değerini `debug` olarak geçersiz kılar
 - Her iki değişkene de komutta `{{VAR_NAME}}` sözdizimi kullanılarak başvurulur
 
-GPUStack v2.4.0 ve sonraki sürümlerde ortam değişkenlerinin değerleri dağıtıma ait yer tutucular da içerebilir. Örneğin, dağıtım ortamında `TP_SIZE` değişkenini `{{gpu_count}}` olarak ayarlayın ve `run_command` içinde `--tp-size {{TP_SIZE}}` kullanın. İki GPU atanan bir çalışan düğümde komuta `--tp-size 2` iletilir. Bir ortam değişkeninin değeri başka bir ortam değişkenine başvuramaz. Adlar aynıysa dağıtım değişkeni önceliklidir.
+TokenFlash v2.4.0 ve sonraki sürümlerde ortam değişkenlerinin değerleri dağıtıma ait yer tutucular da içerebilir. Örneğin, dağıtım ortamında `TP_SIZE` değişkenini `{{gpu_count}}` olarak ayarlayın ve `run_command` içinde `--tp-size {{TP_SIZE}}` kullanın. İki GPU atanan bir çalışan düğümde komuta `--tp-size 2` iletilir. Bir ortam değişkeninin değeri başka bir ortam değişkenine başvuramaz. Adlar aynıysa dağıtım değişkeni önceliklidir.
 
 ### Özel Giriş Noktası { #custom-entrypoint }
 

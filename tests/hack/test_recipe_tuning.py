@@ -43,7 +43,7 @@ def test_preserves_vendor_tuning_including_new_flags_and_environment_variables()
         ("APIKEY", "private", "credential"),
         ("MY_PASSWORD", "private", "credential"),
         ("GIT_AUTHORIZATION", "private", "credential"),
-        ("GPUSTACK_FOO", "private", "runtime"),
+        ("TOKENFLASH_FOO", "private", "runtime"),
         ("SOME_OPTION", "Bearer private", "credential"),
         ("SOME_OPTION", "hf_private", "credential"),
         ("SOME_OPTION", "token=private", "credential"),

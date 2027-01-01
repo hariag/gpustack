@@ -12,18 +12,18 @@ from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import cloud_credentials
-from gpustack.routes.proxy import process_headers
-from gpustack.schemas.clusters import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import cloud_credentials
+from tokenflash.routes.proxy import process_headers
+from tokenflash.schemas.clusters import (
     CloudCredential,
     CloudCredentialUpdate,
     ClusterProvider,
 )
-from gpustack.schemas.common import PaginatedList, Pagination
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.db import get_session
+from tokenflash.schemas.common import PaginatedList, Pagination
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.db import get_session
 
 
 def _context(
@@ -409,7 +409,7 @@ def test_provider_proxy_allows_owner_and_admin_and_strips_caller_credentials(
     response = env.client.get(
         "/v2/cloud-credentials/20/provider-proxy/v2/account?page=1",
         headers={
-            "Authorization": "Bearer caller-gpustack-token",
+            "Authorization": "Bearer caller-tokenflash-token",
             "X-API-Key": "caller-api-key",
             "Proxy-Authorization": "Basic caller-proxy-auth",
             "X-Forwarded-Authorization": "Bearer forwarded-token",

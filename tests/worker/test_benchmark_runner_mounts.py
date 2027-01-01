@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.worker.benchmark import runner as module
+from tokenflash.worker.benchmark import runner as module
 
 
 @pytest.fixture
@@ -25,12 +25,12 @@ def mirrored(tmp_path, monkeypatch):
     docker._find_self_container.return_value = SimpleNamespace(attrs={'Mounts': mounts})
     monkeypatch.setattr(module, 'DockerDeployer', lambda: docker)
     monkeypatch.setattr(
-        module.runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
+        module.runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
     )
     ignored = {str(data)}
     monkeypatch.setattr(
         module.runtime_envs,
-        'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES',
+        'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES',
         ignored,
     )
     return runner, mounts, ignored, docker, reports
@@ -107,7 +107,7 @@ def test_link_to_private_data_is_rejected(mirrored):
 def test_non_mirrored_model_and_report_mounts_unchanged(mirrored, monkeypatch):
     runner, _, _, docker, reports = mirrored
     monkeypatch.setattr(
-        module.runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', False
+        module.runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', False
     )
     assert [m.path for m in runner._get_configured_mounts()] == [
         '/cache/models',

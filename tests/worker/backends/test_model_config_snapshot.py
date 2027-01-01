@@ -6,15 +6,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gpustack_runtime.deployer import (
+from tokenflash_runtime.deployer import (
     Container,
     ContainerEnv,
     ContainerExecution,
     WorkloadPlan,
 )
 
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import (
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import (
     BackendEnum,
     DistributedServerCoordinateModeEnum,
     DistributedServers,
@@ -30,11 +30,11 @@ from gpustack.schemas.models import (
     SourceEnum,
     role_effective_model,
 )
-from gpustack.worker.backends import base
-from gpustack.worker.backends.base import InferenceServer
-from gpustack.worker.backends.vllm import VLLMServer
-from gpustack.worker.pd_injection import PDInjection
-from gpustack.utils.snapshot import create_model_instance_snapshot
+from tokenflash.worker.backends import base
+from tokenflash.worker.backends.base import InferenceServer
+from tokenflash.worker.backends.vllm import VLLMServer
+from tokenflash.worker.pd_injection import PDInjection
+from tokenflash.utils.snapshot import create_model_instance_snapshot
 
 
 def _model(**kwargs):
@@ -90,9 +90,9 @@ def test_capture_is_detached_from_model_and_backend_mutations(role):
 @pytest.mark.parametrize(
     "env,expect_warning",
     [
-        ({"GPUSTACK_APPLY_QWEN3_RERANKER_TEMPLATES": "true"}, True),
-        ({"GPUSTACK_APPLY_QWEN3_RERANKER_TEMPLATES": "1"}, True),
-        ({"GPUSTACK_APPLY_QWEN3_RERANKER_TEMPLATES": "false"}, False),
+        ({"TOKENFLASH_APPLY_QWEN3_RERANKER_TEMPLATES": "true"}, True),
+        ({"TOKENFLASH_APPLY_QWEN3_RERANKER_TEMPLATES": "1"}, True),
+        ({"TOKENFLASH_APPLY_QWEN3_RERANKER_TEMPLATES": "false"}, False),
         ({}, False),
     ],
 )
@@ -115,7 +115,7 @@ def test_get_model_warns_on_removed_qwen3_reranker_templates_env(
     matched = [
         record
         for record in caplog.records
-        if "GPUSTACK_APPLY_QWEN3_RERANKER_TEMPLATES" in record.getMessage()
+        if "TOKENFLASH_APPLY_QWEN3_RERANKER_TEMPLATES" in record.getMessage()
     ]
     assert bool(matched) is expect_warning
 
@@ -350,7 +350,7 @@ def test_managed_router_snapshot_uses_materialized_configuration(monkeypatch):
     )
     server._clientset.model_instances.list.return_value = SimpleNamespace(items=[])
     monkeypatch.setattr(
-        "gpustack.worker.pd_router.group_peer_addresses", lambda *args: PEERS
+        "tokenflash.worker.pd_router.group_peer_addresses", lambda *args: PEERS
     )
     rendered = InferenceServer._apply_managed_router(server, effective)
 
@@ -393,8 +393,8 @@ def test_child_rebinds_family_before_capturing_launch_inputs(monkeypatch, config
     [(False, "vLLM"), (True, "vLLM"), (True, "SGLang"), (True, None)],
 )
 def test_child_uses_bound_engine_and_environment(monkeypatch, bound, live_family):
-    from gpustack.schemas.pd_modes import PDMode
-    from gpustack.schemas.pd_mode_resolution import PDResolvedRole
+    from tokenflash.schemas.pd_modes import PDMode
+    from tokenflash.schemas.pd_mode_resolution import PDResolvedRole
 
     now = datetime.now(timezone.utc)
     role = RoleSpec(
@@ -448,8 +448,8 @@ def test_child_uses_bound_engine_and_environment(monkeypatch, bound, live_family
 @pytest.mark.parametrize(
     "repository,expected",
     [
-        ("docker.io/gpustack/runner", "docker.io/gpustack/runner"),
-        ("gpustack/runner", "quay.io/gpustack/runner"),
+        ("docker.io/tokenflash/runner", "docker.io/tokenflash/runner"),
+        ("tokenflash/runner", "quay.io/tokenflash/runner"),
     ],
 )
 def test_bound_manifest_mirrors_only_an_unqualified_repository(repository, expected):
@@ -480,7 +480,7 @@ _IDENTITY = ModelInstanceLaunchIdentity(
 def _env_server(monkeypatch, *, user_env, host_env, pd_env, identity=_IDENTITY):
     monkeypatch.setattr(base, "filter_env_vars", lambda _environ: dict(host_env))
     monkeypatch.setattr(
-        base.runtime_envs, "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", False
+        base.runtime_envs, "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", False
     )
     server = _EnvServer.__new__(_EnvServer)
     server._model = SimpleNamespace(env=dict(user_env))
@@ -518,7 +518,7 @@ def _plan(env):
     )
 
 
-def test_launch_records_the_environment_gpustack_added(monkeypatch):
+def test_launch_records_the_environment_tokenflash_added(monkeypatch):
     server = _env_server(
         monkeypatch,
         user_env={

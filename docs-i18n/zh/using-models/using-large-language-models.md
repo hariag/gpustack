@@ -6,7 +6,7 @@ translation_status: translated
 
 **大语言模型（LLM）**能够理解和生成接近人类表达的文本，广泛用于聊天机器人、内容生成、代码补全等应用。
 
-本指南介绍如何在 GPUStack 中部署和调用 LLM。
+本指南介绍如何在 TokenFlash 中部署和调用 LLM。
 
 ## 前提条件 { #prerequisites }
 
@@ -14,7 +14,7 @@ translation_status: translated
 
 - 有一台配备一张或多张 GPU 的 Linux 机器，总显存至少 30 GB。本指南使用仅支持 Linux 的 vLLM 后端。
 - 可以访问 [Hugging Face](https://huggingface.co/) 或 [ModelScope](https://www.modelscope.cn/)，以下载模型文件。
-- GPUStack 已安装并运行；如未完成，请参考[快速入门](../quickstart.md)。
+- TokenFlash 已安装并运行；如未完成，请参考[快速入门](../quickstart.md)。
 
 ## 步骤 1：部署大语言模型 { #step-1-deploy-large-language-models }
 
@@ -26,7 +26,7 @@ Catalog 中的大语言模型标记为 `LLM` 分类。只要 GPU 资源充足，
 
 按以下步骤从 Catalog 部署模型：
 
-1. 在 GPUStack 界面中打开 `Catalog` 页面。
+1. 在 TokenFlash 界面中打开 `Catalog` 页面。
 2. 在模型列表中通过下拉菜单选择 `LLM` 筛选模型。
 3. 查看模型说明、最大上下文长度和支持的规格。
 
@@ -44,7 +44,7 @@ Catalog 中的大语言模型标记为 `LLM` 分类。只要 GPU 资源充足，
 
 ## 步骤 2：使用 LLM 生成文本 { #step-2-use-the-llms-for-text-generation }
 
-1. 在 GPUStack 界面中打开 `Playground` > `Chat` 页面。
+1. 在 TokenFlash 界面中打开 `Playground` > `Chat` 页面。
 2. 确认右上角 `Model` 下拉菜单中选中了已部署的模型。
 3. 输入用于文本生成的提示词。
 4. 按需调整右侧 `Parameters`。
@@ -54,4 +54,4 @@ Catalog 中的大语言模型标记为 `LLM` 分类。只要 GPU 资源充足，
 
 ![生成结果](../assets/using-models/using-large-language-models/playground-chat.png)
 
-完成以上步骤后，即可在 GPUStack 中使用 LLM 执行文本生成和自然语言任务。尝试不同的提示词和设置，以探索模型能力。
+完成以上步骤后，即可在 TokenFlash 中使用 LLM 执行文本生成和自然语言任务。尝试不同的提示词和设置，以探索模型能力。

@@ -1,9 +1,9 @@
 import pytest
 
-from gpustack.schemas.gpu_filters import GPUFilters
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.workers import GPUDeviceStatus
-from gpustack.utils.model_catalog import filter_specs_by_gpu
+from tokenflash.schemas.gpu_filters import GPUFilters
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.workers import GPUDeviceStatus
+from tokenflash.utils.model_catalog import filter_specs_by_gpu
 
 
 @pytest.mark.parametrize(
@@ -225,7 +225,7 @@ def test_filter_specs_by_gpu_deduplicates_identical_gpu_profiles(monkeypatch):
         return '910b' if arch_family == 'Ascend910B2' else None
 
     monkeypatch.setattr(
-        'gpustack.utils.model_catalog.get_ascend_cann_variant', fake_cann_variant
+        'tokenflash.utils.model_catalog.get_ascend_cann_variant', fake_cann_variant
     )
 
     gpus = [GPUDeviceStatus(vendor='ascend', arch_family='Ascend910B2')] * 16

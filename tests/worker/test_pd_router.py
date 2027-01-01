@@ -27,13 +27,13 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from gpustack.server.pd.mode_catalog import get_pd_mode, load_pd_modes
-from gpustack.schemas.pd_modes import (
+from tokenflash.server.pd.mode_catalog import get_pd_mode, load_pd_modes
+from tokenflash.schemas.pd_modes import (
     PDMode,
     PDRouter,
     PDRouterPeers,
 )
-from gpustack.worker.pd_router import (
+from tokenflash.worker.pd_router import (
     RouterPeersUnavailable,
     group_peer_addresses,
     PeerAddress,
@@ -46,7 +46,7 @@ VARIABLES = {
     "worker_ip": "192.168.50.15",
     "port": 40030,
     "ports.prometheus": 40040,
-    "runner_image": "gpustack/runner:cuda12.9-vllm0.17.1",
+    "runner_image": "tokenflash/runner:cuda12.9-vllm0.17.1",
     "model_name": "qwen3-0.6b",
     "group_id": "32-a1b2c3d4",
 }
@@ -90,7 +90,7 @@ def _parallel_lists_mode() -> PDMode:
 def test_the_catalog_router_renders_a_complete_command():
     plan = render_router(get_pd_mode("vllm-nixl"), VARIABLES, PEERS)
 
-    assert plan.image == "gpustack/runner:cuda12.9-vllm0.17.1"
+    assert plan.image == "tokenflash/runner:cuda12.9-vllm0.17.1"
     assert plan.command[0] == "vllm-router"
     assert plan.health_path == "/health"
 
@@ -300,7 +300,7 @@ def epd_mode():
 def test_epd_native_arguments_pair_each_prefill_with_its_ec_control_port(
     epd_mode, monkeypatch
 ):
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     prefill = [
         PeerAddress("2001:db8::2", 42000, {"ec_control": 42123}),
@@ -329,12 +329,12 @@ def test_epd_native_arguments_pair_each_prefill_with_its_ec_control_port(
     assert render_router(epd_mode, VARIABLES, reversed_peers).command == command
 
     monkeypatch.setattr(
-        "gpustack.server.pd.mode_catalog.get_pd_mode", lambda _: epd_mode
+        "tokenflash.server.pd.mode_catalog.get_pd_mode", lambda _: epd_mode
     )
     projected = apply_managed_router(
         _pd_model(), "router", peers=peers, variables=VARIABLES
     )
-    assert projected.image_name == "gpustack/mirrored-vllm-router:v0.1.17"
+    assert projected.image_name == "tokenflash/mirrored-vllm-router:v0.1.17"
     assert shlex.split(projected.run_command) == command
 
 
@@ -368,7 +368,7 @@ def test_epd_native_arguments_reject_ambiguous_prefill_endpoint(epd_mode):
 
 
 def test_epd_generated_peer_defaults_are_editable(epd_mode):
-    from gpustack.utils.pd_router_membership import router_peer_defaults
+    from tokenflash.utils.pd_router_membership import router_peer_defaults
 
     assert epd_mode.router.platform_owned_flags == [
         "--prefill",
@@ -478,7 +478,7 @@ class _Instance:
 
 
 def _instances():
-    from gpustack.schemas.models import ModelInstanceStateEnum as S
+    from tokenflash.schemas.models import ModelInstanceStateEnum as S
 
     return [
         _Instance("prefill", "g1", 1, 40027, S.RUNNING),
@@ -534,7 +534,7 @@ def test_a_worker_with_no_known_ip_is_skipped_not_guessed():
 
 
 def test_epd_argv_uses_current_group_members_and_worker_addresses(epd_mode):
-    from gpustack.schemas.models import ModelInstanceStateEnum as S
+    from tokenflash.schemas.models import ModelInstanceStateEnum as S
 
     prefill = _Instance("prefill", "g1", 1, 42000, S.RUNNING)
     prefill.named_ports = {"ec_control": SimpleNamespace(base=42001)}
@@ -573,7 +573,7 @@ def test_epd_argv_uses_current_group_members_and_worker_addresses(epd_mode):
 
 
 def _pd_model(router_role=None):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         Model,
         PDModeEnum,
@@ -600,8 +600,8 @@ def _pd_model(router_role=None):
 def test_a_managed_router_becomes_a_custom_backend_deployment():
     """Nothing new is taught to the worker: a router IS an image plus a command
     line, which is what the custom backend already deploys."""
-    from gpustack.schemas.models import BackendEnum
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import BackendEnum
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = apply_managed_router(_pd_model(), "router")
 
@@ -611,14 +611,14 @@ def test_a_managed_router_becomes_a_custom_backend_deployment():
 def test_a_router_does_not_inherit_the_groups_engine():
     """Inheriting vLLM would launch an inference server in the router's
     container and try to serve the model weights from it."""
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     assert _pd_model().backend == "vLLM"
     assert apply_managed_router(_pd_model(), "router").backend != "vLLM"
 
 
 def test_the_gpu_roles_are_untouched():
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     for role in ("prefill", "decode"):
         model = apply_managed_router(_pd_model(), role)
@@ -627,8 +627,8 @@ def test_the_gpu_roles_are_untouched():
 
 
 def test_a_role_less_model_is_untouched():
-    from gpustack.schemas.models import Model, SourceEnum
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import Model, SourceEnum
+    from tokenflash.worker.pd_router import apply_managed_router
 
     plain = Model(
         id=1,
@@ -642,8 +642,8 @@ def test_a_role_less_model_is_untouched():
 
 def test_a_user_supplied_router_keeps_its_own_command():
     """A full role command is executed without the catalog's invocation."""
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.worker.pd_router import apply_managed_router, is_managed_router
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.worker.pd_router import apply_managed_router, is_managed_router
 
     model = _pd_model(
         RoleSpec(
@@ -660,13 +660,13 @@ def test_a_user_supplied_router_keeps_its_own_command():
 
 
 def test_with_peers_the_command_is_materialised():
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = apply_managed_router(
         _pd_model(), "router", peers=PEERS, variables=VARIABLES
     )
 
-    assert model.image_name == "gpustack/runner:cuda12.9-vllm0.17.1"
+    assert model.image_name == "tokenflash/runner:cuda12.9-vllm0.17.1"
     assert model.run_command.startswith("vllm-router ")
     assert "--prefill http://10.0.0.1:40027" in model.run_command
 
@@ -675,7 +675,7 @@ def test_without_peers_only_the_backend_moves():
     """The serve manager asks before the child process exists and needs only
     the backend; rendering a command from addresses there would render it
     twice."""
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = apply_managed_router(_pd_model(), "router")
 
@@ -687,7 +687,7 @@ def test_materialisation_does_not_reach_the_stored_spec():
     """Same rule as the projection it extends. A router's command holds its
     peers' addresses, which change on every scale, so a persisted one is wrong
     as soon as anything moves."""
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     original = _pd_model()
     apply_managed_router(original, "router", peers=PEERS, variables=VARIABLES)
@@ -714,9 +714,9 @@ def test_the_runner_image_is_resolved_against_the_groups_engine():
     """
     from types import SimpleNamespace
 
-    from gpustack.schemas.models import BackendEnum
-    from gpustack.schemas.pd_modes import PDNetDevicePlaneEnum
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.schemas.models import BackendEnum
+    from tokenflash.schemas.pd_modes import PDNetDevicePlaneEnum
+    from tokenflash.worker.backends.base import InferenceServer
 
     asked = {}
     engine_row = SimpleNamespace(backend_name=BackendEnum.VLLM.value)
@@ -726,7 +726,7 @@ def test_the_runner_image_is_resolved_against_the_groups_engine():
 
     def _resolve_image(backend=None, spec=None, inference_backend=None):
         asked.update(backend=backend, spec=spec, inference_backend=inference_backend)
-        return "gpustack/runner:cuda12.9-vllm0.17.1", None
+        return "tokenflash/runner:cuda12.9-vllm0.17.1", None
 
     fake = SimpleNamespace(
         _worker=SimpleNamespace(ifname="eno1", name="node-a"),
@@ -751,16 +751,16 @@ def test_the_runner_image_is_resolved_against_the_groups_engine():
         "a custom backend version's image lives only on the backend row, and "
         "the row this server was handed is the router's own — which is None"
     )
-    assert variables["runner_image"] == "gpustack/runner:cuda12.9-vllm0.17.1"
+    assert variables["runner_image"] == "tokenflash/runner:cuda12.9-vllm0.17.1"
 
 
 @pytest.mark.parametrize("version", [None, "0.30.0"])
 def test_router_image_resolution_uses_its_independent_backend(version):
     from types import SimpleNamespace
 
-    from gpustack.schemas.models import RoleSpec, role_effective_model
-    from gpustack.schemas.pd_modes import PDNetDevicePlaneEnum
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.schemas.models import RoleSpec, role_effective_model
+    from tokenflash.schemas.pd_modes import PDNetDevicePlaneEnum
+    from tokenflash.worker.backends.base import InferenceServer
 
     model = _pd_model(
         RoleSpec(name="router", backend="SGLang", backend_version=version)
@@ -805,9 +805,9 @@ def test_the_net_device_plane_comes_from_the_deployments_recipe():
     """
     from types import SimpleNamespace
 
-    from gpustack.schemas.models import PDModeEnum
-    from gpustack.schemas.pd_modes import PDNetDevicePlaneEnum
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.schemas.models import PDModeEnum
+    from tokenflash.schemas.pd_modes import PDNetDevicePlaneEnum
+    from tokenflash.worker.backends.base import InferenceServer
 
     def _plane_for(mode):
         fake = SimpleNamespace(
@@ -832,8 +832,8 @@ def test_an_unanswerable_plane_degrades_to_the_stricter_one():
     direction would put KV bytes on the management NIC without saying so."""
     from types import SimpleNamespace
 
-    from gpustack.schemas.pd_modes import PDNetDevicePlaneEnum
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.schemas.pd_modes import PDNetDevicePlaneEnum
+    from tokenflash.worker.backends.base import InferenceServer
 
     for model in (
         None,
@@ -850,7 +850,7 @@ def test_get_model_does_not_materialise_the_router():
     resolution fail silently."""
     import inspect
 
-    from gpustack.worker.backends import base
+    from tokenflash.worker.backends import base
 
     source = inspect.getsource(base.InferenceServer.get_model)
     assert "_apply_managed_router" not in source
@@ -880,7 +880,7 @@ def test_the_groups_engine_parameters_do_not_reach_the_router():
     inherited by projection like any other field, and the custom backend
     appends them to whatever command it is handed. The catalog's command is
     complete by construction, so there is nothing for them to add."""
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = _pd_model()
     model.backend_parameters = ["--max-model-len=8192"]
@@ -900,7 +900,7 @@ def test_a_routers_own_named_band_reaches_its_command():
     `--prometheus-port` reached the container as the literal placeholder — the
     band was allocated and declared as a host port, and the process was told to
     bind a string."""
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     variables = dict(VARIABLES)
     variables["ports.prometheus"] = 40002
@@ -917,10 +917,10 @@ def test_a_role_image_survives_the_catalogs():
     """ "Bring your own router image" without also writing the invocation. The
     runner image does not ship `vllm-router` today, so this is the only way to
     run one at all until it does."""
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.worker.pd_router import apply_managed_router, is_managed_router
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.worker.pd_router import apply_managed_router, is_managed_router
 
-    from gpustack.schemas.models import role_effective_model
+    from tokenflash.schemas.models import role_effective_model
 
     model = _pd_model(RoleSpec(name="router", replicas=1, image_name="me/has-router:1"))
     assert is_managed_router(model, "router") is True
@@ -951,19 +951,19 @@ def test_a_role_image_survives_the_catalogs():
     ],
 )
 def test_image_only_custom_router_uses_runtime_peers_and_keeps_management(mode):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         BackendEnum,
         DisaggregationSpec,
         RoleSpec,
         role_effective_model,
     )
-    from gpustack.validation.pd.roles import validate_roles
-    from gpustack.worker.pd_router import (
+    from tokenflash.validation.pd.roles import validate_roles
+    from tokenflash.worker.pd_router import (
         apply_managed_router,
         is_managed_router,
         managed_router_health_path,
     )
-    from gpustack.utils.pd_router_membership import membership_update_policy
+    from tokenflash.utils.pd_router_membership import membership_update_policy
 
     router = RoleSpec(
         name="router",
@@ -1016,10 +1016,10 @@ def test_image_only_custom_router_uses_runtime_peers_and_keeps_management(mode):
 def test_a_role_command_survives_the_catalogs():
     """The mirror: a hand-written invocation of something already in the
     engine's runner image."""
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.worker.pd_router import apply_managed_router
 
-    from gpustack.schemas.models import role_effective_model
+    from tokenflash.schemas.models import role_effective_model
 
     model = _pd_model(RoleSpec(name="router", replicas=1, run_command="my-router --go"))
 
@@ -1031,7 +1031,7 @@ def test_a_role_command_survives_the_catalogs():
     )
 
     assert projected.run_command == "my-router --go"
-    assert projected.image_name == "gpustack/runner:cuda12.9-vllm0.17.1"
+    assert projected.image_name == "tokenflash/runner:cuda12.9-vllm0.17.1"
 
 
 # --- a peer's own named ports ---------------------------------------------- #
@@ -1100,7 +1100,7 @@ def test_a_router_that_needs_env_to_boot_gets_it_from_the_catalog():
     reason."""
     from copy import deepcopy
 
-    from gpustack.worker.pd_router import render_router
+    from tokenflash.worker.pd_router import render_router
 
     mode = deepcopy(get_pd_mode("vllm-nixl"))
     mode.router.env = {"NEEDS_THIS_TO_BOOT": "0"}
@@ -1113,8 +1113,8 @@ def test_catalog_env_is_a_default_the_deployment_can_override():
     """The other way round from image and command, which yield wholesale to
     the role: these are boot requirements, so the ones a user did not speak to
     still arrive."""
-    from gpustack.schemas.models import PDModeEnum, RoleSpec, role_effective_model
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import PDModeEnum, RoleSpec, role_effective_model
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = _pd_model(
         RoleSpec(
@@ -1142,14 +1142,14 @@ def test_a_router_env_placeholder_is_rendered_not_passed_through():
     """Same failure the whole template layer exists for: an unrendered
     {{worker_ip}} reached a container once and became `ZMQError: No such
     device`."""
-    from gpustack.schemas.pd_modes import (
+    from tokenflash.schemas.pd_modes import (
         PDMode,
         PDPeerStyleEnum,
         PDRouter,
         PDRouterPeers,
         PDRouterProtocolEnum,
     )
-    from gpustack.worker.pd_router import render_router
+    from tokenflash.worker.pd_router import render_router
 
     mode = PDMode(
         name="test-router-env",
@@ -1179,13 +1179,13 @@ def test_a_router_env_placeholder_is_rendered_not_passed_through():
 
 @pytest.mark.parametrize("mode", ["vllm-nixl", "vllm-ascend-mooncake"])
 def test_the_routers_role_parameters_reach_the_final_command(mode):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         Model,
         RoleSpec,
         SourceEnum,
     )
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.worker.pd_router import apply_managed_router
 
     def _model(router_params):
         return Model(
@@ -1238,7 +1238,7 @@ def test_every_shipped_recipe_declares_the_router_a_health_path():
         if mode.router is None:
             continue
         if mode.router.protocol.value == "user_provided":
-            # The user brings the binary, so GPUStack cannot know its paths.
+            # The user brings the binary, so TokenFlash cannot know its paths.
             continue
         assert mode.router.health_path, (
             f"PD mode {mode.name!r} declares a managed router with no " f"health_path"
@@ -1248,7 +1248,7 @@ def test_every_shipped_recipe_declares_the_router_a_health_path():
 def test_the_health_path_reaches_the_probe():
     """`managed_router_health_path` is what closes the gap between the catalog
     declaring a path and the worker probing one."""
-    from gpustack.worker.pd_router import (
+    from tokenflash.worker.pd_router import (
         apply_managed_router,
         managed_router_health_path,
     )
@@ -1257,7 +1257,7 @@ def test_the_health_path_reaches_the_probe():
 
     # The router, as the serve manager sees it: already projected onto the
     # custom backend, which is exactly the shape that has no registered path.
-    from gpustack.schemas.models import BackendEnum
+    from tokenflash.schemas.models import BackendEnum
 
     projected = apply_managed_router(model, "router")
     assert projected.backend == BackendEnum.CUSTOM
@@ -1272,7 +1272,7 @@ def test_the_health_path_reaches_the_probe():
 def test_only_the_router_has_a_declared_path():
     """An engine role keeps the generic probe — it is a vLLM or SGLang server
     and the backend's own health path is the right one for it."""
-    from gpustack.worker.pd_router import managed_router_health_path
+    from tokenflash.worker.pd_router import managed_router_health_path
 
     model = _pd_model()
     assert managed_router_health_path(model, "prefill") is None
@@ -1282,8 +1282,8 @@ def test_only_the_router_has_a_declared_path():
 def test_a_user_provided_router_keeps_the_generic_probe():
     """Supplying both an image and a command opts out of the managed shape, so
     nothing here claims to know what that binary serves."""
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.worker.pd_router import managed_router_health_path
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.worker.pd_router import managed_router_health_path
 
     model = _pd_model(
         RoleSpec(
@@ -1297,8 +1297,8 @@ def test_a_user_provided_router_keeps_the_generic_probe():
 
 
 def test_a_role_less_model_has_no_router_path():
-    from gpustack.schemas.models import Model, SourceEnum
-    from gpustack.worker.pd_router import managed_router_health_path
+    from tokenflash.schemas.models import Model, SourceEnum
+    from tokenflash.worker.pd_router import managed_router_health_path
 
     plain = Model(
         id=1,
@@ -1311,7 +1311,7 @@ def test_a_role_less_model_has_no_router_path():
 
 
 def _static_hybrid_member(role, member_id, local_sizes=(2, 2)):
-    from gpustack.schemas.models import DistributedServers, PortBand
+    from tokenflash.schemas.models import DistributedServers, PortBand
     from tests.utils.model import new_hybrid_workload, new_model_instance
 
     member = new_model_instance(
@@ -1356,8 +1356,8 @@ def _static_hybrid_member(role, member_id, local_sizes=(2, 2)):
 def test_static_hybrid_router_uses_one_local_dp_for_all_actual_apis(
     prefill_sizes, decode_sizes, expected
 ):
-    from gpustack.schemas.models import PDModeEnum
-    from gpustack.worker.pd_router import static_hybrid_router_variables
+    from tokenflash.schemas.models import PDModeEnum
+    from tokenflash.worker.pd_router import static_hybrid_router_variables
 
     model = _pd_model()
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1382,9 +1382,9 @@ def test_static_hybrid_router_uses_one_local_dp_for_all_actual_apis(
 
 @pytest.mark.parametrize('workloads', [None, []])
 def test_static_hybrid_router_rejects_endpoint_without_workload(monkeypatch, workloads):
-    from gpustack.schemas.models import PDModeEnum
-    from gpustack.utils import model_instance_workers
-    from gpustack.worker.pd_router import static_hybrid_router_variables
+    from tokenflash.schemas.models import PDModeEnum
+    from tokenflash.utils import model_instance_workers
+    from tokenflash.worker.pd_router import static_hybrid_router_variables
 
     model = _pd_model()
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1403,8 +1403,8 @@ def test_static_hybrid_router_rejects_endpoint_without_workload(monkeypatch, wor
 
 @pytest.mark.parametrize("local_sizes", [(1, 1), (2, 4)])
 def test_static_hybrid_router_refuses_different_actual_api_scopes(local_sizes):
-    from gpustack.schemas.models import PDModeEnum
-    from gpustack.worker.pd_router import static_hybrid_router_variables
+    from tokenflash.schemas.models import PDModeEnum
+    from tokenflash.worker.pd_router import static_hybrid_router_variables
 
     model = _pd_model()
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1418,8 +1418,8 @@ def test_static_hybrid_router_refuses_different_actual_api_scopes(local_sizes):
 
 @pytest.mark.parametrize("global_dp", [2, 4])
 def test_static_hybrid_router_counts_internal_api_global_scope(global_dp):
-    from gpustack.schemas.models import PDModeEnum
-    from gpustack.worker.pd_router import static_hybrid_router_variables
+    from tokenflash.schemas.models import PDModeEnum
+    from tokenflash.worker.pd_router import static_hybrid_router_variables
 
     model = _pd_model()
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1442,8 +1442,8 @@ def test_static_hybrid_router_keeps_original_role_scope_after_router_projection(
     from types import SimpleNamespace
     from unittest.mock import Mock
 
-    from gpustack.schemas.models import PDModeEnum, RoleSpec, role_effective_model
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.schemas.models import PDModeEnum, RoleSpec, role_effective_model
+    from tokenflash.worker.backends.base import InferenceServer
 
     model = _pd_model(RoleSpec(name="router", backend_parameters=["--port", "41000"]))
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1485,8 +1485,8 @@ def test_static_hybrid_router_keeps_original_role_scope_after_router_projection(
     ],
 )
 def test_static_hybrid_router_renders_one_consistent_local_dp_flag(parameters):
-    from gpustack.schemas.models import PDModeEnum, RoleSpec
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import PDModeEnum, RoleSpec
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = _pd_model(RoleSpec(name="router", backend_parameters=parameters))
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1517,8 +1517,8 @@ def test_static_hybrid_router_renders_one_consistent_local_dp_flag(parameters):
     ],
 )
 def test_static_hybrid_router_refuses_conflicting_or_invalid_override(parameters):
-    from gpustack.schemas.models import PDModeEnum, RoleSpec
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import PDModeEnum, RoleSpec
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = _pd_model(RoleSpec(name="router", backend_parameters=parameters))
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1532,8 +1532,8 @@ def test_static_hybrid_router_refuses_conflicting_or_invalid_override(parameters
 
 
 def test_static_hybrid_router_keeps_other_connection_parameters():
-    from gpustack.schemas.models import PDModeEnum, RoleSpec
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import PDModeEnum, RoleSpec
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = _pd_model(
         RoleSpec(
@@ -1567,9 +1567,9 @@ def test_static_hybrid_router_keeps_other_connection_parameters():
 def test_static_router_parameters_preserve_values_until_launch(equal, value):
     import shlex
     from types import SimpleNamespace
-    from gpustack.schemas.models import PDModeEnum, RoleSpec
-    from gpustack.worker.backends.custom import CustomServer
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import PDModeEnum, RoleSpec
+    from tokenflash.worker.backends.custom import CustomServer
+    from tokenflash.worker.pd_router import apply_managed_router
 
     option = (
         f'--api-key={shlex.quote(value)}'
@@ -1605,9 +1605,9 @@ def test_static_router_parameters_preserve_values_until_launch(equal, value):
 
 @pytest.mark.parametrize("hybrid", [True, False])
 def test_router_option_rewrite_preserves_remaining_argv(hybrid):
-    from gpustack.schemas.models import PDModeEnum, RoleSpec
-    from gpustack.worker.backends.base import InferenceServer
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import PDModeEnum, RoleSpec
+    from tokenflash.worker.backends.base import InferenceServer
+    from tokenflash.worker.pd_router import apply_managed_router
 
     role = RoleSpec(
         name="router",
@@ -1644,8 +1644,8 @@ def test_router_option_rewrite_preserves_remaining_argv(hybrid):
 
 
 def test_static_hybrid_hand_written_router_owns_its_local_dp():
-    from gpustack.schemas.models import PDModeEnum, RoleSpec
-    from gpustack.worker.pd_router import static_hybrid_router_variables
+    from tokenflash.schemas.models import PDModeEnum, RoleSpec
+    from tokenflash.worker.pd_router import static_hybrid_router_variables
 
     model = _pd_model(RoleSpec(name="router", run_command="my-router --local-dp 7"))
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1663,8 +1663,8 @@ def test_static_hybrid_hand_written_router_owns_its_local_dp():
 
 
 def test_static_hybrid_router_counts_external_rank_api_as_one_engine():
-    from gpustack.schemas.models import DistributedServers, PDModeEnum
-    from gpustack.worker.pd_router import static_hybrid_router_variables
+    from tokenflash.schemas.models import DistributedServers, PDModeEnum
+    from tokenflash.worker.pd_router import static_hybrid_router_variables
     from tests.utils.model import new_model_instance_workload
 
     model = _pd_model()
@@ -1698,8 +1698,8 @@ def test_static_hybrid_router_counts_external_rank_api_as_one_engine():
 
 
 def test_static_hybrid_router_uses_last_tp_for_internal_member():
-    from gpustack.schemas.models import PDModeEnum
-    from gpustack.worker.pd_router import static_hybrid_router_variables
+    from tokenflash.schemas.models import PDModeEnum
+    from tokenflash.worker.pd_router import static_hybrid_router_variables
 
     model = _pd_model()
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1716,8 +1716,8 @@ def test_static_hybrid_router_uses_last_tp_for_internal_member():
 
 @pytest.mark.parametrize('no_servers', [False, True])
 def test_static_hybrid_router_infers_internal_scope_from_existing_topology(no_servers):
-    from gpustack.schemas.models import PDModeEnum
-    from gpustack.worker.pd_router import static_hybrid_router_variables
+    from tokenflash.schemas.models import PDModeEnum
+    from tokenflash.worker.pd_router import static_hybrid_router_variables
 
     model = _pd_model()
     model.disaggregation.mode = PDModeEnum.VLLM_MOONCAKE
@@ -1744,7 +1744,7 @@ def test_static_hybrid_router_infers_internal_scope_from_existing_topology(no_se
     ],
 )
 def test_static_router_reports_a_malformed_local_dp_value(parameters):
-    from gpustack.worker.pd_router import _static_hybrid_router_parameters
+    from tokenflash.worker.pd_router import _static_hybrid_router_parameters
 
     with pytest.raises(ValueError, match='requires an integer value'):
         _static_hybrid_router_parameters(parameters, 2)
@@ -1763,8 +1763,8 @@ def test_igw_catalog_uses_one_global_policy(mode):
 def test_igw_worker_preserves_effective_global_policy_and_other_parameters():
     import shlex
 
-    from gpustack.schemas.models import RoleSpec
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import RoleSpec
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = _pd_model(
         RoleSpec(
@@ -1790,8 +1790,8 @@ def test_igw_worker_preserves_effective_global_policy_and_other_parameters():
 
 
 def test_custom_router_template_can_reference_kv_conductor_peers():
-    from gpustack.schemas.models import ModelInstanceStateEnum as S
-    from gpustack.utils.pd_router_command import (
+    from tokenflash.schemas.models import ModelInstanceStateEnum as S
+    from tokenflash.utils.pd_router_command import (
         render_router_command_template,
         validate_router_command_template,
     )
@@ -1821,8 +1821,8 @@ def test_custom_router_template_can_reference_kv_conductor_peers():
 
 
 def test_frozen_managed_router_with_custom_role_run_command_does_not_duplicate_executable():
-    from gpustack.schemas.pd_mode_resolution import PDResolvedRole
-    from gpustack.worker.pd_execution import _freeze_managed_router
+    from tokenflash.schemas.pd_mode_resolution import PDResolvedRole
+    from tokenflash.worker.pd_execution import _freeze_managed_router
 
     mode = get_pd_mode("vllm-nixl").model_copy(deep=True)
     role = PDResolvedRole(
@@ -1883,8 +1883,8 @@ def test_custom_command_igw_policy_respects_suppression_and_explicit_overrides(
 ):
     import shlex
 
-    from gpustack.schemas.models import RoleDefaultSuppressions, RoleSpec
-    from gpustack.worker.pd_router import apply_managed_router
+    from tokenflash.schemas.models import RoleDefaultSuppressions, RoleSpec
+    from tokenflash.worker.pd_router import apply_managed_router
 
     model = _pd_model(
         RoleSpec(

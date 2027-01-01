@@ -17,8 +17,8 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.gpu_instances.controllers import GPUInstanceController
-from gpustack.schemas.gpu_instances import (
+from tokenflash.gpu_instances.controllers import GPUInstanceController
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstancePhase,
     GPUInstancePersistentVolumeReference,
@@ -27,7 +27,7 @@ from gpustack.schemas.gpu_instances import (
     GPUInstanceStatus,
     GPUInstanceVolume,
 )
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeSpec,
     GPUInstancePersistentVolumeStatus,

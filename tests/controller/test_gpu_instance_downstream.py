@@ -1,7 +1,7 @@
 """C1: the downstream queue maps worker watch events onto upstream triggers.
 
 ``_on_downstream_event`` resolves the CR to its upstream id (mechanism X:
-``gpustack.ai/instance-id`` label first, else namespace reverse-resolution) and
+``tokenflash.ai/instance-id`` label first, else namespace reverse-resolution) and
 enqueues an id-only stub (the object is never carried). A CR going away — a
 ``DELETED`` or a ``MODIFIED`` with a ``deletionTimestamp`` — becomes an upstream
 ``DELETED`` so the delete intent gets coalesce priority; everything else is a
@@ -14,10 +14,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.gpu_instances.controllers import GPUInstanceController
-from gpustack.schemas.gpu_instances import KUBERES_INSTANCE_ID_LABEL
-from gpustack.schemas.principals import platform_principal_id
-from gpustack.server.workqueue import WorkEventType
+from tokenflash.gpu_instances.controllers import GPUInstanceController
+from tokenflash.schemas.gpu_instances import KUBERES_INSTANCE_ID_LABEL
+from tokenflash.schemas.principals import platform_principal_id
+from tokenflash.server.workqueue import WorkEventType
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def controller():
 
 
 def _line(
-    etype, *, name="gi-1", namespace="gpustack-user-1", labels=None, deleting=False
+    etype, *, name="gi-1", namespace="tokenflash-user-1", labels=None, deleting=False
 ):
     metadata = {"name": name, "namespace": namespace}
     if labels:
@@ -153,11 +153,11 @@ async def test_resolve_by_label_needs_no_db(controller):
 @pytest.mark.asyncio
 async def test_resolve_owner_from_user_namespace(controller):
     # ``user-<id>`` carries the owner principal id directly — no DB lookup.
-    owner = await controller._resolve_owner_principal_id(None, "gpustack-user-9")
+    owner = await controller._resolve_owner_principal_id(None, "tokenflash-user-9")
     assert owner == 9
 
 
 @pytest.mark.asyncio
 async def test_resolve_owner_from_default_namespace_is_platform(controller):
-    owner = await controller._resolve_owner_principal_id(None, "gpustack-default")
+    owner = await controller._resolve_owner_principal_id(None, "tokenflash-default")
     assert owner == platform_principal_id()

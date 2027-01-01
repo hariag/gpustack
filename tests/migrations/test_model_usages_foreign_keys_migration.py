@@ -10,7 +10,7 @@ from alembic.script import ScriptDirectory
 import pytest
 import sqlalchemy as sa
 
-from gpustack.migrations.utils import foreign_key_names
+from tokenflash.migrations.utils import foreign_key_names
 
 REVISION = 'd2f7b81c4e60'
 PARENT_REVISION = '4c8a91e2f30b'
@@ -22,7 +22,7 @@ def _scripts():
     config = Config()
     config.set_main_option(
         'script_location',
-        str(Path(__file__).resolve().parents[2] / 'gpustack/migrations'),
+        str(Path(__file__).resolve().parents[2] / 'tokenflash/migrations'),
     )
     return ScriptDirectory.from_config(config)
 
@@ -38,7 +38,7 @@ def connection():
     engine = sa.create_engine('sqlite://')
     with engine.connect() as conn:
         conn.connection.driver_connection.create_function(
-            'DATABASE', 0, lambda: 'gpustack'
+            'DATABASE', 0, lambda: 'tokenflash'
         )
         conn.execute(sa.text("ATTACH DATABASE ':memory:' AS information_schema"))
         conn.execute(
@@ -52,11 +52,11 @@ def connection():
             [
                 dict(zip('stncr', row))
                 for row in (
-                    ('gpustack', 'model_usages', 'PRIMARY', 'id', None),
-                    ('gpustack', 'model_usages', 'fk_route', 'route_id', 'routes'),
-                    ('gpustack', 'model_usages', 'fk_pair', 'a', 'pairs'),
-                    ('gpustack', 'model_usages', 'fk_pair', 'b', 'pairs'),
-                    ('gpustack', 'models', 'fk_models', 'cluster_id', 'clusters'),
+                    ('tokenflash', 'model_usages', 'PRIMARY', 'id', None),
+                    ('tokenflash', 'model_usages', 'fk_route', 'route_id', 'routes'),
+                    ('tokenflash', 'model_usages', 'fk_pair', 'a', 'pairs'),
+                    ('tokenflash', 'model_usages', 'fk_pair', 'b', 'pairs'),
+                    ('tokenflash', 'models', 'fk_models', 'cluster_id', 'clusters'),
                     ('other', 'model_usages', 'fk_other', 'route_id', 'routes'),
                 )
             ],
@@ -75,7 +75,7 @@ def _upgrade(connection, dialect_name):
         dropped.append((table_name, name))
         connection.execute(
             sa.text(
-                f"DELETE FROM {CATALOG} WHERE TABLE_SCHEMA = 'gpustack' "
+                f"DELETE FROM {CATALOG} WHERE TABLE_SCHEMA = 'tokenflash' "
                 'AND TABLE_NAME = :t AND CONSTRAINT_NAME = :n'
             ),
             {'t': table_name, 'n': name},

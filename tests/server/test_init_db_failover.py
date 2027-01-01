@@ -5,10 +5,10 @@ from sqlalchemy import event
 from sqlalchemy.pool import NullPool
 from sqlmodel import SQLModel
 
-from gpustack import envs
-from gpustack.server import init_db as init_db_module
-from gpustack.server import db, trace_db
-from gpustack.server.init_db import (
+from tokenflash import envs
+from tokenflash.server import init_db as init_db_module
+from tokenflash.server import db, trace_db
+from tokenflash.server.init_db import (
     READ_ONLY_SQL_TRANSACTION_SQLSTATE,
     init_db_engine,
     listen_events,
@@ -16,8 +16,8 @@ from gpustack.server.init_db import (
     flag_readonly_error_as_disconnect,
 )
 
-POSTGRES_URL = "postgresql://user:pw@db.example.com:5432/gpustack"
-MYSQL_URL = "mysql://user:pw@db.example.com:3306/gpustack"
+POSTGRES_URL = "postgresql://user:pw@db.example.com:5432/tokenflash"
+MYSQL_URL = "mysql://user:pw@db.example.com:3306/tokenflash"
 
 
 class _FakeContext:

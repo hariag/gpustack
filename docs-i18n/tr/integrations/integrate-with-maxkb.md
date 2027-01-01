@@ -4,11 +4,11 @@ translation_status: translated
 
 # MaxKB ile entegrasyon { #integrate-with-maxkb }
 
-MaxKB, bilgiye dayalı yapay zeka asistanları oluşturmak için yerel olarak dağıtılan **LLM'lerden, gömme modellerinden ve yeniden sıralama modellerinden** yararlanmak için GPUStack ile entegre olabilir.
+MaxKB, bilgiye dayalı yapay zeka asistanları oluşturmak için yerel olarak dağıtılan **LLM'lerden, gömme modellerinden ve yeniden sıralama modellerinden** yararlanmak için TokenFlash ile entegre olabilir.
 
 ## Modelleri Dağıtma { #deploying-models }
 
-1. GPUStack kullanıcı arayüzünde, `Deployments` sayfasına gidin ve ihtiyacınız olan modelleri dağıtmak için `Deploy Model`'e tıklayın. İşte bazı örnek modeller:
+1. TokenFlash kullanıcı arayüzünde, `Deployments` sayfasına gidin ve ihtiyacınız olan modelleri dağıtmak için `Deploy Model`'e tıklayın. İşte bazı örnek modeller:
 
 * `qwen3.5-35b-a3b`
 
@@ -33,7 +33,7 @@ MaxKB, bilgiye dayalı yapay zeka asistanları oluşturmak için yerel olarak da
 
 ## Model Erişim Bilgilerini Alın { #obtain-model-access-information }
 
-1. GPUStack kenar çubuğunda **Routes** sayfasını açın.
+1. TokenFlash kenar çubuğunda **Routes** sayfasını açın.
 
 2. Rotanın yanındaki **Diğer eylemler menüsüne** tıklayın ve **API Erişim Bilgisi**'yi seçin.
 
@@ -51,7 +51,7 @@ API Key
 Örnek:
 
 ```
-Base URL: http://your-gpustack-url/v1
+Base URL: http://your-tokenflash-url/v1
 
 Model Name:
 qwen3.5-35b-a3b
@@ -59,7 +59,7 @@ qwen3-embedding-4b
 qwen3-reranker-4b
 
 API Key:
-gpustack_xxxxxxxxxxxxx
+tokenflash_xxxxxxxxxxxxx
 ```
 
 !!! note
@@ -89,7 +89,7 @@ admin / MaxKB@123..
 
 İlk kez giriş yaptıktan sonra şifreyi değiştirmek için yönlendirmeyi takip edin.
 
-## GPUStack'i MaxKB'ye entegre etme { #integrating-gpustack-into-maxkb }
+## TokenFlash'i MaxKB'ye entegre etme { #integrating-tokenflash-into-maxkb }
 
 1. MaxKB kullanıcı arayüzünde, üst gezinme çubuğunda **Model** seçeneğine gidin.
 
@@ -103,9 +103,9 @@ admin / MaxKB@123..
 
 Modeli yapılandırırken:
 
-* **Temel Model**: GPUStack'te dağıtılan model adıyla eşleşmelidir.
-* **API URL'si**: `http://your-gpustack-url/v1`
-* **API Key**: GPUStack'ta oluşturulan API anahtarı.
+* **Temel Model**: TokenFlash'te dağıtılan model adıyla eşleşmelidir.
+* **API URL'si**: `http://your-tokenflash-url/v1`
+* **API Key**: TokenFlash'ta oluşturulan API anahtarı.
 
 !!! note
 
@@ -177,4 +177,4 @@ Asistanla etkileşime geçmek için sohbet arayüzünü açın.
 ![](../assets/integrations/maxkb/65.png)
 ![](../assets/integrations/maxkb/66.png)
 
-Asistan artık bağlı bilgi tabanına ve GPUStack'te dağıtılan modellere dayalı olarak soruları yanıtlayabilir.
+Asistan artık bağlı bilgi tabanına ve TokenFlash'te dağıtılan modellere dayalı olarak soruları yanıtlayabilir.

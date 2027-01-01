@@ -30,7 +30,7 @@ function test() {
 
   if (( shard_total > 1 )); then
     if (( shard_index < 1 || shard_index > shard_total )); then
-      gpustack::log::fatal "TEST_SHARD_INDEX (${shard_index}) must be between 1 and TEST_SHARD_TOTAL (${shard_total})"
+      tokenflash::log::fatal "TEST_SHARD_INDEX (${shard_index}) must be between 1 and TEST_SHARD_TOTAL (${shard_total})"
     fi
 
     local shard_output
@@ -73,11 +73,11 @@ PY
     done <<< "${shard_output}"
 
     if (( ${#shard_files[@]} == 0 )); then
-      gpustack::log::info "no test files in shard ${shard_index}/${shard_total}, skipping"
+      tokenflash::log::info "no test files in shard ${shard_index}/${shard_total}, skipping"
       return 0
     fi
 
-    gpustack::log::info "running test shard ${shard_index}/${shard_total} (${#shard_files[@]} files)"
+    tokenflash::log::info "running test shard ${shard_index}/${shard_total} (${#shard_files[@]} files)"
     uv run pytest ${pytest_args[@]+"${pytest_args[@]}"} "$@" "${shard_files[@]}"
   else
     uv run pytest ${pytest_args[@]+"${pytest_args[@]}"} "$@"
@@ -88,6 +88,6 @@ PY
 # main
 #
 
-gpustack::log::info "+++ TEST +++"
+tokenflash::log::info "+++ TEST +++"
 test "$@"
-gpustack::log::info "--- TEST ---"
+tokenflash::log::info "--- TEST ---"

@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.routes.model_sets import CATALOG_SOURCE_SPEC
-from gpustack.schemas.catalog_source import (
+from tokenflash.routes.model_sets import CATALOG_SOURCE_SPEC
+from tokenflash.schemas.catalog_source import (
     KIND_MODEL_SET,
     KIND_RECIPE,
     CatalogModelEntry,
@@ -20,15 +20,15 @@ from gpustack.schemas.catalog_source import (
     normalize_catalog_yaml,
     payload_digest,
 )
-from gpustack.schemas.custom_recipes import CustomRecipe
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.runner_source import RunnerOverrideEntry
-from gpustack.schemas.source import SourceTypeEnum
-from gpustack.server import catalog_recipes
-from gpustack.server import recipes as recipe_service
-from gpustack.server.sources import core as core_module
-from gpustack.server.sources.core import sha256_of
-from gpustack.server.sources.routes import (
+from tokenflash.schemas.custom_recipes import CustomRecipe
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.runner_source import RunnerOverrideEntry
+from tokenflash.schemas.source import SourceTypeEnum
+from tokenflash.server import catalog_recipes
+from tokenflash.server import recipes as recipe_service
+from tokenflash.server.sources import core as core_module
+from tokenflash.server.sources.core import sha256_of
+from tokenflash.server.sources.routes import (
     CustomSourceUpsert,
     OfficialSourceUpsert,
     SourceConfigUpsert,
@@ -191,7 +191,7 @@ async def test_inline_and_standalone_recipes_must_share_a_vendor_with_the_mode()
 
 
 def test_parsing_a_recipe_does_not_require_the_deployment_catalog(monkeypatch):
-    from gpustack.validation import recipe_disaggregation
+    from tokenflash.validation import recipe_disaggregation
 
     def unavailable():
         raise recipe_disaggregation.PDModeCatalogError("missing")
@@ -249,7 +249,7 @@ async def test_a_start_unable_to_read_the_packaged_recipes_keeps_the_ones_it_had
 ):
     from types import SimpleNamespace
 
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     @asynccontextmanager
     async def this_session():
@@ -469,7 +469,7 @@ async def test_an_admin_s_recipes_are_shown_as_theirs(session):
                             "name": "vllm:default",
                             "backend": "vLLM",
                             "repo_id": "org/A",
-                            "verification": "gpustack-verified",
+                            "verification": "tokenflash-verified",
                             "origin": {"source": "mine"},
                         }
                     ],
@@ -528,7 +528,7 @@ async def test_an_admin_s_recipes_join_the_platform_s_by_name(session):
 
 @pytest.mark.asyncio
 async def test_an_admin_s_model_sets_join_the_official_catalog(session):
-    from gpustack.schemas.catalog_source import reconcile_catalog
+    from tokenflash.schemas.catalog_source import reconcile_catalog
 
     def spec(repo):
         return {"source": "huggingface", "huggingface_repo_id": repo}
@@ -920,7 +920,7 @@ async def test_the_recipe_index_reads_the_backends_again_only_once_they_changed(
             backend="cuda",
             service="vllm",
             service_version="0.99.0",
-            docker_image="gpustack/runner:cuda-vllm0.99.0",
+            docker_image="tokenflash/runner:cuda-vllm0.99.0",
         ),
     )
     await recipe_service.load_recipe_index(session)
@@ -1238,7 +1238,7 @@ async def test_a_recipe_document_is_parsed_once_however_often_the_rows_are_rewri
 async def test_one_s_own_configuration_is_offered_whatever_version_it_names(
     session, owner
 ):
-    # As one for a backend of an Org's own, or a version GPUStack deprecated:
+    # As one for a backend of an Org's own, or a version TokenFlash deprecated:
     # no backend version of the platform's satisfies it.
     pinned = _variant(
         "pinned",

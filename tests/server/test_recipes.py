@@ -3,11 +3,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.model_evaluations import ModelEvaluationResult
-from gpustack.schemas.model_sets import ModelSet, ModelSetPublic, ModelSpec
-from gpustack.schemas.models import ModelSource, SourceEnum
-from gpustack.schemas.recipes import (
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.model_evaluations import ModelEvaluationResult
+from tokenflash.schemas.model_sets import ModelSet, ModelSetPublic, ModelSpec
+from tokenflash.schemas.models import ModelSource, SourceEnum
+from tokenflash.schemas.recipes import (
     Recipe,
     RecipeDisaggregation,
     RecipeFeatureChoice,
@@ -21,10 +21,10 @@ from gpustack.schemas.recipes import (
     RecipeVariantRow,
     RecipeVerificationEnum,
 )
-from gpustack.schemas.runner_source import RunnerOverrideEntry
-from gpustack.schemas.source import SourceTypeEnum
-from gpustack.server import recipes as service
-from gpustack.utils.recipes import model_fingerprint
+from tokenflash.schemas.runner_source import RunnerOverrideEntry
+from tokenflash.schemas.source import SourceTypeEnum
+from tokenflash.server import recipes as service
+from tokenflash.utils.recipes import model_fingerprint
 from tests.fixtures.workers.fixtures import (
     linux_ascend_1_910b_64gx8,
     linux_nvidia_22_H100_80gx8,
@@ -112,7 +112,7 @@ RECIPE = Recipe(
 
 @pytest.fixture(autouse=True)
 def fresh_evaluations():
-    from gpustack.scheduler.evaluator import evaluate_cache
+    from tokenflash.scheduler.evaluator import evaluate_cache
 
     evaluate_cache.clear()
     yield
@@ -165,7 +165,7 @@ def runners(*entries):
             service=name,
             service_version=version,
             platform="linux/amd64",
-            docker_image=f"gpustack/runner:{backend}-{name}{version}",
+            docker_image=f"tokenflash/runner:{backend}-{name}{version}",
         )
         for backend, name, version in entries
     ]
@@ -278,13 +278,13 @@ def test_a_catalog_spec_is_stored_as_its_checkpoint_is():
                 variant(
                     "catalog-standard",
                     quantization_key=None,
-                    origin={"source": "gpustack-catalog"},
+                    origin={"source": "tokenflash-catalog"},
                 ),
                 variant(
                     "catalog-fp8",
                     repo="org/New-8B-FP8",
                     quantization_key=None,
-                    origin={"source": "gpustack-catalog"},
+                    origin={"source": "tokenflash-catalog"},
                 ),
             ],
         }
@@ -426,7 +426,7 @@ def test_a_catalog_set_is_deployed_through_a_recipe_its_upstream_recipes_join():
     # The upstream variants, written for named cards, come before the
     # catalog's spec.
     *upstream, catalog_variant = recipe.variants
-    assert catalog_variant.verification == RecipeVerificationEnum.GPUSTACK_VERIFIED
+    assert catalog_variant.verification == RecipeVerificationEnum.TOKENFLASH_VERIFIED
     assert catalog_variant.hardware is None
     assert [v.name for v in upstream] == [v.name for v in RECIPE.variants]
     assert recipe.features == RECIPE.features
@@ -742,7 +742,7 @@ def test_a_catalog_sets_standard_mode_comes_first():
     assert [v.mode for v in recipe.variants] == ["standard", "throughput"]
 
 
-def test_a_custom_catalog_is_not_marked_verified_by_gpustack():
+def test_a_custom_catalog_is_not_marked_verified_by_tokenflash():
     index = service.RecipeIndex.build([], [(model_set(), SourceTypeEnum.URL, "mine")])
     (variant,) = index.recipes["new-8b"].variants
     assert variant.verification == RecipeVerificationEnum.CUSTOM_PROVIDED
@@ -1530,7 +1530,7 @@ def drafting(draft):
         (SourceEnum.MODEL_SCOPE, "OrgCN/New-Draft"),
     ],
 )
-def test_a_draft_model_is_downloaded_by_gpustack_from_the_deployment_source(
+def test_a_draft_model_is_downloaded_by_tokenflash_from_the_deployment_source(
     source, draft_model
 ):
     rendered = service.render_variant(
@@ -1539,7 +1539,7 @@ def test_a_draft_model_is_downloaded_by_gpustack_from_the_deployment_source(
 
     assert rendered.backend_parameters == ["--tp=8"]
     assert rendered.fields["speculative_config"]["draft_model"] == draft_model
-    # GPUStack downloads it; the backend downloads nothing itself.
+    # TokenFlash downloads it; the backend downloads nothing itself.
     assert "VLLM_USE_MODELSCOPE" not in rendered.env
 
 
@@ -1648,7 +1648,7 @@ def test_a_variant_modelscope_cannot_serve_is_not_evaluated_from_there():
         )
 
 
-def test_a_draft_model_deploying_a_local_path_is_downloaded_by_gpustack():
+def test_a_draft_model_deploying_a_local_path_is_downloaded_by_tokenflash():
     rendered = service.render_variant(
         ON_MODELSCOPE,
         drafting("org/New-Draft"),
@@ -1964,7 +1964,7 @@ def test_an_unavailable_backend_cannot_be_selected_by_default():
     assert (result.fit, result.version) == (RecipeFitEnum.INCOMPATIBLE, None)
 
 
-def test_upstream_variants_no_version_gpustack_runs_satisfies_are_not_offered():
+def test_upstream_variants_no_version_tokenflash_runs_satisfies_are_not_offered():
     newer = RECIPE.model_copy(
         update={
             "name": "org/Newer-8B",
@@ -1983,7 +1983,7 @@ def test_upstream_variants_no_version_gpustack_runs_satisfies_are_not_offered():
 
     kept = service.runnable_upstream([RECIPE, newer], platforms)
 
-    # A model needing a newer engine than GPUStack ships is left out, and of
+    # A model needing a newer engine than TokenFlash ships is left out, and of
     # one it can run, only what a shipped version satisfies (SGLang needs
     # 0.5.10, 0.5.9 ships).
     (recipe,) = kept
@@ -2004,7 +2004,7 @@ def test_unconstrained_maintained_profile_requires_an_available_runner():
 
 
 def test_ones_own_configurations_are_kept_whatever_version_they_name():
-    # For a backend of an Org's own, or a version GPUStack deprecated.
+    # For a backend of an Org's own, or a version TokenFlash deprecated.
     own = RECIPE.model_copy(
         update={
             "variants": [
@@ -2032,7 +2032,7 @@ def test_ones_own_configurations_are_kept_whatever_version_they_name():
 @pytest.mark.asyncio
 async def test_backends_are_ranked_without_evaluating_variants(monkeypatch):
     evaluate = AsyncMock()
-    monkeypatch.setattr("gpustack.scheduler.evaluator.evaluate_model", evaluate)
+    monkeypatch.setattr("tokenflash.scheduler.evaluator.evaluate_model", evaluate)
 
     response = await service.evaluate_recipe(
         None,
@@ -2064,7 +2064,7 @@ async def test_variants_are_evaluated_on_hardware_alone(monkeypatch):
             ),
         )
     )
-    monkeypatch.setattr("gpustack.scheduler.evaluator.evaluate_model", evaluate)
+    monkeypatch.setattr("tokenflash.scheduler.evaluator.evaluate_model", evaluate)
 
     response = await service.evaluate_recipe(
         None,
@@ -2098,7 +2098,7 @@ async def test_variants_are_evaluated_on_hardware_alone(monkeypatch):
 async def test_variants_are_scheduled_one_at_a_time_over_the_request_s_session(
     monkeypatch,
 ):
-    from gpustack.scheduler import scheduler
+    from tokenflash.scheduler import scheduler
 
     running = []
 
@@ -2110,7 +2110,7 @@ async def test_variants_are_scheduled_one_at_a_time_over_the_request_s_session(
         return ModelEvaluationResult(compatible=True)
 
     resolve = AsyncMock(return_value={None: {}})
-    monkeypatch.setattr("gpustack.scheduler.evaluator.evaluate_model", one_at_a_time)
+    monkeypatch.setattr("tokenflash.scheduler.evaluator.evaluate_model", one_at_a_time)
     monkeypatch.setattr(scheduler, "resolve_scheduling_backend_families", resolve)
 
     response = await service.evaluate_recipe(
@@ -2132,7 +2132,7 @@ async def test_variants_are_scheduled_one_at_a_time_over_the_request_s_session(
 @pytest.mark.asyncio
 async def test_a_verdict_is_kept_while_the_defaults_it_was_made_with_are(monkeypatch):
     evaluate = AsyncMock(return_value=ModelEvaluationResult(compatible=True))
-    monkeypatch.setattr("gpustack.scheduler.evaluator.evaluate_model", evaluate)
+    monkeypatch.setattr("tokenflash.scheduler.evaluator.evaluate_model", evaluate)
     revision = ["a"]
 
     async def current_revision():
@@ -2167,7 +2167,7 @@ async def test_without_a_model_each_variant_is_evaluated_on_its_checkpoint(
     monkeypatch,
 ):
     evaluate = AsyncMock(return_value=ModelEvaluationResult(compatible=True))
-    monkeypatch.setattr("gpustack.scheduler.evaluator.evaluate_model", evaluate)
+    monkeypatch.setattr("tokenflash.scheduler.evaluator.evaluate_model", evaluate)
 
     await service.evaluate_recipe(
         None,
@@ -2190,7 +2190,7 @@ async def test_without_a_model_each_variant_is_evaluated_on_its_checkpoint(
 @pytest.mark.asyncio
 async def test_a_quick_evaluation_judges_every_variant_unscheduled(monkeypatch):
     evaluate = AsyncMock()
-    monkeypatch.setattr("gpustack.scheduler.evaluator.evaluate_model", evaluate)
+    monkeypatch.setattr("tokenflash.scheduler.evaluator.evaluate_model", evaluate)
 
     response = await service.evaluate_recipe(
         None,
@@ -2273,7 +2273,7 @@ async def test_variants_come_deployable_then_own_then_single_worker_first():
                 variant(
                     "catalog-standard",
                     repo="org/New-8B-0528",
-                    origin={"source": "gpustack-catalog"},
+                    origin={"source": "tokenflash-catalog"},
                 ),
             ],
             ["vllm:new", "catalog-standard", "vllm:old"],
@@ -2351,7 +2351,7 @@ async def test_an_evaluation_failure_is_reported_with_its_reasons(monkeypatch):
             scheduling_messages=["worker-1: 2 GPUs free"],
         )
     )
-    monkeypatch.setattr("gpustack.scheduler.evaluator.evaluate_model", evaluate)
+    monkeypatch.setattr("tokenflash.scheduler.evaluator.evaluate_model", evaluate)
 
     response = await service.evaluate_recipe(
         None,
@@ -2481,8 +2481,8 @@ def test_a_stored_catalog_spec_carries_only_what_it_sets():
 
 
 def test_route_is_mounted_at_the_tier_that_deploys_models():
-    from gpustack.routes import recipes as recipe_routes
-    from gpustack.routes.routes import _org_owner_only, tenant_routers
+    from tokenflash.routes import recipes as recipe_routes
+    from tokenflash.routes.routes import _org_owner_only, tenant_routers
 
     (mount,) = [m for m in tenant_routers if m["router"] is recipe_routes.router]
     assert mount["dependencies"] is _org_owner_only
@@ -2572,12 +2572,12 @@ def test_custom_configurations_mix_model_scopes_ahead_of_catalogs():
 @pytest.mark.parametrize(
     "filters, expected",
     [
-        ({"source": "gpustack"}, ["maintained", "builtin"]),
+        ({"source": "tokenflash"}, ["maintained", "builtin"]),
         ({"source": "vllm"}, ["vllm", "omni"]),
         ({"source": "sglang"}, ["sglang"]),
         ({"source": "community"}, ["anonymous", "credited"]),
         ({"source": "vllm", "origin": "vllm-omni"}, ["omni"]),
-        ({"origin": "gpustack-recipes"}, ["maintained"]),
+        ({"origin": "tokenflash-recipes"}, ["maintained"]),
         ({"origin": "community"}, ["anonymous", "credited"]),
         ({"origin": "custom"}, ["specific", "team:h200:throughput"]),
         ({"origin": "custom-catalog"}, ["catalog"]),
@@ -2590,13 +2590,13 @@ def test_source_groups_and_exact_origins_filter_the_listing(filters, expected):
     recipe.variants = [
         RecipeVariant(**variant(name, origin=origin))
         for name, origin in [
-            ("maintained", {"source": "gpustack-recipes"}),
-            ("builtin", {"source": "gpustack-catalog"}),
+            ("maintained", {"source": "tokenflash-recipes"}),
+            ("builtin", {"source": "tokenflash-catalog"}),
             ("vllm", {"source": "vllm-recipes"}),
             ("omni", {"source": "vllm-omni"}),
             ("sglang", {"source": "sgl-cookbook"}),
-            ("anonymous", {"source": "gpustack-recipes", "community": True}),
-            ("credited", {"source": "gpustack-recipes", "contributor": "tester"}),
+            ("anonymous", {"source": "tokenflash-recipes", "community": True}),
+            ("credited", {"source": "tokenflash-recipes", "contributor": "tester"}),
             ("catalog", {"source": "custom-catalog"}),
             ("specific", {"source": "custom"}),
         ]
@@ -2623,14 +2623,14 @@ def row(title, model="New-8B", version=None, source="vllm-recipes", generic=Fals
 
 
 def test_source_sort_keeps_each_display_group_together_in_listing_order():
-    community = row("community", source="gpustack-recipes")
+    community = row("community", source="tokenflash-recipes")
     community.variant.origin.community = True
     rows = [
         row("omni", source="vllm-omni"),
-        row("maintained", source="gpustack-recipes"),
+        row("maintained", source="tokenflash-recipes"),
         row("catalog", source="custom-catalog"),
         row("vllm", source="vllm-recipes"),
-        row("builtin", source="gpustack-catalog"),
+        row("builtin", source="tokenflash-catalog"),
         row("custom", source="custom"),
         community,
         row("sglang", source="sgl-cookbook"),
@@ -2640,9 +2640,9 @@ def test_source_sort_keeps_each_display_group_together_in_listing_order():
         "community",
         "catalog",
         "custom",
+        "sglang",
         "maintained",
         "builtin",
-        "sglang",
         "omni",
         "vllm",
     ]
@@ -2725,8 +2725,8 @@ def test_a_variant_turning_its_default_features_off_keeps_them_off_once_stored()
 async def test_the_configuration_list_without_a_page_returns_every_row(
     monkeypatch, page, per_page
 ):
-    from gpustack.routes import recipes as recipe_routes
-    from gpustack.schemas.recipes import RecipeVariantListParams
+    from tokenflash.routes import recipes as recipe_routes
+    from tokenflash.schemas.recipes import RecipeVariantListParams
 
     index = service.RecipeIndex.build([RECIPE])
     monkeypatch.setattr(
@@ -2806,8 +2806,8 @@ async def test_foreign_cluster_cannot_supply_recipe_workers(
     monkeypatch, visible, status
 ):
     from types import SimpleNamespace
-    from gpustack.api.exceptions import HTTPException
-    from gpustack.routes import recipes as routes
+    from tokenflash.api.exceptions import HTTPException
+    from tokenflash.routes import recipes as routes
     from tests.server.test_custom_recipes import tenant
 
     ctx = tenant(org=1)
@@ -2829,11 +2829,11 @@ def test_detail_and_render_use_the_same_cluster_owner(monkeypatch, org):
     from types import SimpleNamespace
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from gpustack.routes import recipes as routes
-    from gpustack.server.deps import get_session, get_tenant_context
+    from tokenflash.routes import recipes as routes
+    from tokenflash.server.deps import get_session, get_tenant_context
     from tests.server.test_custom_recipes import tenant
 
-    from gpustack.api.exceptions import register_handlers
+    from tokenflash.api.exceptions import register_handlers
 
     app = FastAPI()
     register_handlers(app)
@@ -2941,10 +2941,10 @@ async def test_identify_recipes_disallows_server_local_path_for_non_admin(
     import json
     from unittest.mock import MagicMock
 
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import recipes as recipe_routes
-    from gpustack.schemas.principals import OrgRole, PrincipalType
-    from gpustack.schemas.recipes import RecipeIdentifyRequest
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import recipes as recipe_routes
+    from tokenflash.schemas.principals import OrgRole, PrincipalType
+    from tokenflash.schemas.recipes import RecipeIdentifyRequest
 
     model_dir = tmp_path / "local-model"
     model_dir.mkdir()

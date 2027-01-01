@@ -12,9 +12,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-import gpustack.routes.models as models_routes
-from gpustack.api.exceptions import BadRequestException
-from gpustack.schemas.models import ModelCreate, SourceEnum
+import tokenflash.routes.models as models_routes
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.schemas.models import ModelCreate, SourceEnum
 
 
 def _model_in(cluster_id):

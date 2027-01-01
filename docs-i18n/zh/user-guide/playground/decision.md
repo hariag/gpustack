@@ -32,7 +32,7 @@ translation_status: translated
 
 ## 选择模型 { #select-model }
 
-点击 Playground UI 右上角的模型下拉框，选择 GPUStack 中可用的决策模型。列表中只显示 `decision` 类别的模型——如果模型缺失，请确认它正在运行且类别正确；必要时在模型设置中调整类别。
+点击 Playground UI 右上角的模型下拉框，选择 TokenFlash 中可用的决策模型。列表中只显示 `decision` 类别的模型——如果模型缺失，请确认它正在运行且类别正确；必要时在模型设置中调整类别。
 
 ## 查看代码 { #view-code }
 

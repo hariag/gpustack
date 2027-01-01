@@ -12,14 +12,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import workers as workers_route
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.workers import Worker, WorkerListParams
-from gpustack.server.bus import Event, EventType
-from gpustack.server.db import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import workers as workers_route
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.workers import Worker, WorkerListParams
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.db import get_session
 
 CTX = TenantContext(
     user=SimpleNamespace(kind=PrincipalType.USER),

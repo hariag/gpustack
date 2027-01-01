@@ -2,13 +2,13 @@
 translation_status: translated
 ---
 
-# GPUStack への貢献 { #contributing-to-gpustack }
+# TokenFlash への貢献 { #contributing-to-tokenflash }
 
-GPUStack への貢献に時間を割いていただき、ありがとうございます。
+TokenFlash への貢献に時間を割いていただき、ありがとうございます。
 
 [行動規範](./code-of-conduct.md)を確認し、遵守してください。
 
-モデルの起動設定を追加または更新するには、[デプロイレシピの貢献ガイド](https://github.com/gpustack/gpustack/blob/main/recipes/CONTRIBUTING.md)をご覧ください。
+モデルの起動設定を追加または更新するには、[デプロイレシピの貢献ガイド](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md)をご覧ください。
 
 ## Issue の報告 { #filing-issues }
 
@@ -16,7 +16,7 @@ GPUStack への貢献に時間を割いていただき、ありがとうござ�
 
 関連する Issue がない場合は、新しい Issue を作成してください。診断と解決に役立つよう、次の情報をできるだけ詳しく記載してください。
 
-- ソフトウェア：GPUStack のバージョン、インストール方法、OS 情報など。
+- ソフトウェア：TokenFlash のバージョン、インストール方法、OS 情報など。
 - ハードウェア：ノード情報、GPU 情報など。
 - 再現手順：報告した状況に至るまでの操作をできるだけ詳しく記載してください。
 - ログ：サーバーログ、ワーカーログなど、関連するログを添付してください。
@@ -36,7 +36,7 @@ GPUStack への貢献に時間を割いていただき、ありがとうござ�
 ナビゲーションとテーマのラベルは、対応する `docs-i18n/mkdocs/zh.yml`、`docs-i18n/mkdocs/ja.yml`、`docs-i18n/mkdocs/ru.yml`、`docs-i18n/mkdocs/tr.yml` で翻訳します。英語から翻訳する際は、コマンド、設定キー、コード例、リンク、モデル名を保持してください。翻訳がないページ、またはフロントマターに `translation_status: pending` があるページは、通知とともに英語の原文を表示します。
 
 `make build-docs` で全5言語をビルドします。`mkdocs serve` または `make serve-docs` で全5言語のライブリロード付きプレビューを起動できます。`docs-i18n/` 内の翻訳や言語設定を変更すると、プレビューが自動的に再ビルドされます。英語は `/`、翻訳は `/zh/`、`/ja/`、`/ru/`、`/tr/` です。
-`bash hack/build-docs.sh --offline` は内蔵サイトを `gpustack/help/` に構築します。GPUStack は `/help/` と各 `/help/<language>/` で配信します。各言語に独立したローカル検索インデックスがあります。日本語検索はテーマに同梱されたトークナイザーを使用し、オフラインで動作します。
+`bash hack/build-docs.sh --offline` は内蔵サイトを `tokenflash/help/` に構築します。TokenFlash は `/help/` と各 `/help/<language>/` で配信します。各言語に独立したローカル検索インデックスがあります。日本語検索はテーマに同梱されたトークナイザーを使用し、オフラインで動作します。
 
 通常の `mkdocs build` と `mike deploy` も、設定されたドキュメントフックで
 すべての言語をビルドします。バージョン付きデプロイでは、翻訳は

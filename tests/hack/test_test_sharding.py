@@ -20,8 +20,8 @@ def shard_workspace(tmp_path):
     (root / "tests").mkdir(parents=True)
     shutil.copy2(ROOT / "hack/test.sh", root / "hack/test.sh")
     (root / "hack/lib/init.sh").write_text(
-        "gpustack::log::info() { printf '%s\\n' \"$*\"; }\n"
-        "gpustack::log::fatal() { printf '%s\\n' \"$*\" >&2; exit 1; }\n"
+        "tokenflash::log::info() { printf '%s\\n' \"$*\"; }\n"
+        "tokenflash::log::fatal() { printf '%s\\n' \"$*\" >&2; exit 1; }\n"
     )
     binary = tmp_path / "bin"
     binary.mkdir()

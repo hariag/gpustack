@@ -8,11 +8,11 @@ translation_status: translated
 
 ## Развертывание модели { #deploy-the-model }
 
-Чтобы завершить развертывание модели, обратитесь к разделу [**Развертывание модели**](../user-guide/model-deployment-management.md#deploy-model) в документации GPUStack.
+Чтобы завершить развертывание модели, обратитесь к разделу [**Развертывание модели**](../user-guide/model-deployment-management.md#deploy-model) в документации TokenFlash.
 
 ## Информация о доступе к API { #api-access-info }
 
-1. Войдите в веб-интерфейс GPUStack.
+1. Войдите в веб-интерфейс TokenFlash.
 2. Перейдите на страницу **Маршруты**.
 3. В меню справа от целевой модели выберите **Информация о доступе к API**.
 
@@ -30,7 +30,7 @@ translation_status: translated
 
 Следуйте официальной документации OpenClaw для завершения установки: [https://docs.openclaw.ai/install](https://docs.openclaw.ai/install)
 
-## Настройка GPUStack в OpenClaw. { #configure-gpustack-in-openclaw }
+## Настройка TokenFlash в OpenClaw. { #configure-tokenflash-in-openclaw }
 
 1. Запустите мастер интерактивной настройки:
 
@@ -42,7 +42,7 @@ translation_status: translated
 
    ![](../assets/integrations/openclaw-03.png)
 
-3. Заполните информацию, предоставленную GPUStack, согласно запросу:
+3. Заполните информацию, предоставленную TokenFlash, согласно запросу:
 
     * **Базовый URL-адрес API**: URL-адрес доступа.
     * **Ключ API**: Ключ API
@@ -50,7 +50,7 @@ translation_status: translated
 
    ![](../assets/integrations/openclaw-04.png)
 
-После выполнения этих шагов OpenClaw будет использовать GPUStack для вызова соответствующей модели для вывода.
+После выполнения этих шагов OpenClaw будет использовать TokenFlash для вызова соответствующей модели для вывода.
 
 ## Настройка каналов { #configure-channels }
 

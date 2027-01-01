@@ -1,14 +1,14 @@
 # Integrate with RAGFlow
 
-RAGFlow can integrate with GPUStack to leverage locally deployed LLMs, vision models, embeddings, reranking, Speech-to-Text and Text-to-Speech capabilities. RAGFlow discovers the models running in GPUStack, so you connect once and choose which ones to add.
+RAGFlow can integrate with TokenFlash to leverage locally deployed LLMs, vision models, embeddings, reranking, Speech-to-Text and Text-to-Speech capabilities. RAGFlow discovers the models running in TokenFlash, so you connect once and choose which ones to add.
 
 !!! note
 
-    This guide requires a RAGFlow version later than v1.0.0-rc3, which adds the GPUStack setup card.
+    This guide requires a RAGFlow version later than v1.0.0-rc3, which adds the TokenFlash setup card.
 
 ## Deploying Models
 
-1. In GPUStack UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Keep `Enable Model Route` selected, because RAGFlow only discovers models that are running and have a route. Here are some example models:
+1. In TokenFlash UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Keep `Enable Model Route` selected, because RAGFlow only discovers models that are running and have a route. Here are some example models:
 
     | Model | Used in RAGFlow as |
     | --- | --- |
@@ -21,7 +21,7 @@ RAGFlow can integrate with GPUStack to leverage locally deployed LLMs, vision mo
 
 2. Wait until each model shows its replicas as ready:
 
-    ![gpustack-deployments](../assets/integrations/integration-ragflow-gpustack-deployments.png)
+    ![tokenflash-deployments](../assets/integrations/integration-ragflow-tokenflash-deployments.png)
 
 ## Create an API Key
 
@@ -29,38 +29,38 @@ RAGFlow can integrate with GPUStack to leverage locally deployed LLMs, vision mo
 
 2. Fill in the name and keep `Model Access` selected with `All models` under `Access Permissions`. The default `Expiration` is `1 month`, so choose a longer period if RAGFlow will keep using this key. Then click `Save`.
 
-    ![gpustack-api-key](../assets/integrations/integration-ragflow-gpustack-api-key.png)
+    ![tokenflash-api-key](../assets/integrations/integration-ragflow-tokenflash-api-key.png)
 
 3. Copy the API key and save it for later use. The `API Keys` page only shows a masked value afterwards.
 
-## Integrating GPUStack into RAGFlow
+## Integrating TokenFlash into RAGFlow
 
-1. Access the RAGFlow UI, click the avatar in the top right corner to open `Model providers`, then select `GPUStack` under `Available models`.
+1. Access the RAGFlow UI, click the avatar in the top right corner to open `Model providers`, then select `TokenFlash` under `Available models`.
 
 2. Fill in the following fields, then click `Connect`:
 
-    - Instance name: Any name that identifies this GPUStack server in RAGFlow, for example `gpustack`.
-    - GPUStack server URL: `http://your-gpustack-url`, without the `/v1` path. Include the port if you use a custom one. Do not use `localhost`, as it refers to the RAGFlow container. If GPUStack runs on the same host as RAGFlow, you can use `http://host.docker.internal:<port>`.
+    - Instance name: Any name that identifies this TokenFlash server in RAGFlow, for example `tokenflash`.
+    - TokenFlash server URL: `http://your-tokenflash-url`, without the `/v1` path. Include the port if you use a custom one. Do not use `localhost`, as it refers to the RAGFlow container. If TokenFlash runs on the same host as RAGFlow, you can use `http://host.docker.internal:<port>`.
     - API key: The API key you copied in the previous steps.
 
-3. RAGFlow lists the running models, grouped by type and with their context length. Clear the checkbox of any model you do not want to add. GPUStack does not report whether a model accepts images, so set vision models such as `qwen2.5-vl-3b-instruct` to `Chat + Vision`:
+3. RAGFlow lists the running models, grouped by type and with their context length. Clear the checkbox of any model you do not want to add. TokenFlash does not report whether a model accepts images, so set vision models such as `qwen2.5-vl-3b-instruct` to `Chat + Vision`:
 
-    ![ragflow-connect-gpustack](../assets/integrations/integration-ragflow-connect-gpustack.png)
+    ![ragflow-connect-tokenflash](../assets/integrations/integration-ragflow-connect-tokenflash.png)
 
     If the connection fails, RAGFlow shows the reason below the form:
 
-    - `GPUStack rejected this API key.`: Check the API key under `Access Control` > `API Keys`.
+    - `TokenFlash rejected this API key.`: Check the API key under `Access Control` > `API Keys`.
     - `Cannot reach this server from RAGFlow.`: Check the URL and port from inside the RAGFlow container. For example, run the following command in the RAGFlow `docker` directory, which should return `"ok"`:
 
         ```bash
-        docker compose exec ragflow-cpu curl http://your-gpustack-url/healthz
+        docker compose exec ragflow-cpu curl http://your-tokenflash-url/healthz
         ```
 
 4. Click `Add 6 models` at the bottom of the list (the number follows your selection). The added models appear in the instance:
 
     ![ragflow-add-model](../assets/integrations/integration-ragflow-add-model.png)
 
-    If you deploy more models in GPUStack later, click `Refresh` on the instance to discover and add them.
+    If you deploy more models in TokenFlash later, click `Refresh` on the instance to discover and add them.
 
 5. Click `Set default models` and select a model for each type. Each selection is saved immediately:
 

@@ -5,8 +5,8 @@ from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 
-from gpustack.api.exceptions import NotFoundException
-from gpustack.schemas.cache_providers import (
+from tokenflash.api.exceptions import NotFoundException
+from tokenflash.schemas.cache_providers import (
     CacheProvider,
     CacheProviderComponent,
     CacheProviderField,
@@ -15,20 +15,20 @@ from gpustack.schemas.cache_providers import (
     CacheProviderL2Field,
     CacheProviderVersionConfig,
 )
-from gpustack.schemas.cache_services import (
+from tokenflash.schemas.cache_services import (
     CacheService,
     CacheServiceConfig,
     CacheServiceInstance,
     CacheServiceL2Storage,
     CacheServiceStateEnum,
 )
-from gpustack.server.bus import Event, EventType
-from gpustack.worker.cache_provider_manager import CacheProviderManager
-from gpustack.worker.cache_service_manager import (
+from tokenflash.server.bus import Event, EventType
+from tokenflash.worker.cache_provider_manager import CacheProviderManager
+from tokenflash.worker.cache_service_manager import (
     MAX_CONSECUTIVE_RESTARTS,
     CacheServiceManager,
 )
-from gpustack_runtime.deployer import (
+from tokenflash_runtime.deployer import (
     ContainerRestartPolicyEnum,
     WorkloadStatusStateEnum,
 )
@@ -39,21 +39,21 @@ def runtime_boundaries(tmp_path):
     global _LOG_DIR
     _LOG_DIR = str(tmp_path)
     with (
-        patch("gpustack.worker.cache_service_logs.CacheServiceLogManager.ensure"),
+        patch("tokenflash.worker.cache_service_logs.CacheServiceLogManager.ensure"),
         patch(
-            "gpustack.worker.cache_service_logs.CacheServiceLogManager.archive",
+            "tokenflash.worker.cache_service_logs.CacheServiceLogManager.archive",
             return_value=True,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.socket.create_connection",
+            "tokenflash.worker.cache_service_manager.socket.create_connection",
             side_effect=OSError("not ready"),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.httpx.get",
+            "tokenflash.worker.cache_service_manager.httpx.get",
             return_value=SimpleNamespace(status_code=503),
         ),
     ):
@@ -195,20 +195,20 @@ def _run_start(
             manager._provider_catalog, "lookup", return_value=(provider, True)
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             side_effect=lambda **kwargs: next(ports),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.registration.determine_default_registry",
+            "tokenflash.worker.cache_service_manager.registration.determine_default_registry",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.transform_workload_plan",
+            "tokenflash.worker.cache_service_manager.transform_workload_plan",
             side_effect=lambda cfg, plan, fallback: plan,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning", return_value=0
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
         ) as create,
         patch.object(
             manager, "_update_cache_service_instance", return_value=update_applied
@@ -290,7 +290,7 @@ def test_gpu_resources_attaches_all_devices_on_gpu_backend():
     engines' IPC handles, so every device is exposed."""
     manager, _ = _build_manager(worker_id=1)
     with patch(
-        "gpustack.worker.cache_service_manager.detect_backend",
+        "tokenflash.worker.cache_service_manager.detect_backend",
         return_value="cuda",
     ):
         resources = manager._gpu_resources()
@@ -303,7 +303,7 @@ def test_gpu_resources_empty_without_accelerator():
     the transfer falls back to the host-copy path."""
     manager, _ = _build_manager(worker_id=1)
     with patch(
-        "gpustack.worker.cache_service_manager.detect_backend",
+        "tokenflash.worker.cache_service_manager.detect_backend",
         return_value=[],
     ):
         resources = manager._gpu_resources()
@@ -314,7 +314,7 @@ def test_gpu_resources_empty_without_accelerator():
 def test_start_instance_attaches_gpu_resources_to_container():
     manager, clientset = _build_manager(worker_id=1)
     with patch(
-        "gpustack.worker.cache_service_manager.detect_backend",
+        "tokenflash.worker.cache_service_manager.detect_backend",
         return_value="cuda",
     ):
         create, _ = _run_start(
@@ -362,20 +362,20 @@ def test_start_instance_creates_workload_and_patches_starting():
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             side_effect=fake_get_free_band,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.registration.determine_default_registry",
+            "tokenflash.worker.cache_service_manager.registration.determine_default_registry",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.transform_workload_plan",
+            "tokenflash.worker.cache_service_manager.transform_workload_plan",
             side_effect=lambda cfg, plan, fallback: plan,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning", return_value=0
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
         ) as create,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
@@ -452,23 +452,23 @@ def test_start_instance_removes_stale_workload_first():
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             side_effect=lambda **kwargs: next(ports),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.registration.determine_default_registry",
+            "tokenflash.worker.cache_service_manager.registration.determine_default_registry",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.transform_workload_plan",
+            "tokenflash.worker.cache_service_manager.transform_workload_plan",
             side_effect=lambda cfg, plan, fallback: plan,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.delete_workload",
+            "tokenflash.worker.cache_service_manager.delete_workload",
             side_effect=lambda name, **kwargs: call_order.append(("delete", name)),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning",
+            "tokenflash.worker.cache_service_manager.run_provisioning",
             side_effect=lambda plan, *args, **kwargs: (
                 call_order.append(("create", plan.name)) or 0
             ),
@@ -496,23 +496,23 @@ def test_start_instance_tolerates_missing_stale_workload():
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             return_value=40001,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.registration.determine_default_registry",
+            "tokenflash.worker.cache_service_manager.registration.determine_default_registry",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.transform_workload_plan",
+            "tokenflash.worker.cache_service_manager.transform_workload_plan",
             side_effect=lambda cfg, plan, fallback: plan,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.delete_workload",
+            "tokenflash.worker.cache_service_manager.delete_workload",
             side_effect=RuntimeError("not found"),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning", return_value=0
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
         ) as create,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
@@ -547,20 +547,20 @@ def test_start_instance_drops_flags_with_empty_rendered_values():
             manager._provider_catalog, "lookup", return_value=(provider, True)
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             return_value=40001,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.registration.determine_default_registry",
+            "tokenflash.worker.cache_service_manager.registration.determine_default_registry",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.transform_workload_plan",
+            "tokenflash.worker.cache_service_manager.transform_workload_plan",
             side_effect=lambda cfg, plan, fallback: plan,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning", return_value=0
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
         ) as create,
         patch.object(manager, "_update_cache_service_instance"),
     ):
@@ -746,11 +746,11 @@ def test_start_instance_resolves_runtime_image():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.detect_backend",
+            "tokenflash.worker.cache_service_manager.detect_backend",
             return_value="cuda",
         ),
         patch(
-            "gpustack.worker.cache_service_manager.detect_devices",
+            "tokenflash.worker.cache_service_manager.detect_devices",
             return_value=[SimpleNamespace(runtime_version="12.8")],
         ),
     ):
@@ -790,11 +790,11 @@ def test_the_ascend_generation_a_node_is_served(socs, expected):
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.detect_backend",
+            "tokenflash.worker.cache_service_manager.detect_backend",
             return_value="cann",
         ),
         patch(
-            "gpustack.worker.cache_service_manager.detect_devices",
+            "tokenflash.worker.cache_service_manager.detect_devices",
             return_value=devices,
         ),
     ):
@@ -810,11 +810,11 @@ def test_an_unreadable_device_still_names_a_generation():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.detect_backend",
+            "tokenflash.worker.cache_service_manager.detect_backend",
             return_value="cann",
         ),
         patch(
-            "gpustack.worker.cache_service_manager.detect_devices",
+            "tokenflash.worker.cache_service_manager.detect_devices",
             side_effect=RuntimeError("driver not loaded"),
         ),
     ):
@@ -838,11 +838,11 @@ def test_start_instance_fails_fast_on_unsupported_accelerator():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.detect_backend",
+            "tokenflash.worker.cache_service_manager.detect_backend",
             return_value="cann",
         ),
         patch(
-            "gpustack.worker.cache_service_manager.detect_devices",
+            "tokenflash.worker.cache_service_manager.detect_devices",
             return_value=[SimpleNamespace(runtime_version="8.0")],
         ),
     ):
@@ -1076,14 +1076,14 @@ def test_start_instance_omitted_version_picks_runtime_compatible_default(monkeyp
         versions={
             "0.5.7": CacheProviderVersionConfig(
                 runtime_images={
-                    "cuda": {"13.2": "gpustack/runner:cuda13.2-vllm0.35.0"},
-                    "cpu": {"13.2": "gpustack/runner:cuda13.2-vllm0.35.0"},
+                    "cuda": {"13.2": "tokenflash/runner:cuda13.2-vllm0.35.0"},
+                    "cpu": {"13.2": "tokenflash/runner:cuda13.2-vllm0.35.0"},
                 },
                 run_command="lmcache server --host {{host}} --port {{port}}",
             ),
             "0.5.9": CacheProviderVersionConfig(
                 runtime_images={
-                    "cann-910b": {"9.3": "gpustack/runner:cann9.3-910b-vllm0.34.0"},
+                    "cann-910b": {"9.3": "tokenflash/runner:cann9.3-910b-vllm0.34.0"},
                 },
                 run_command="lmcache server --host {{host}} --port {{port}}",
             ),
@@ -1093,7 +1093,7 @@ def test_start_instance_omitted_version_picks_runtime_compatible_default(monkeyp
     create, update = _run_start(manager, clientset, cache_service, provider)
 
     container = create.call_args[0][0].containers[0]
-    assert container.image == "gpustack/runner:cuda13.2-vllm0.35.0"
+    assert container.image == "tokenflash/runner:cuda13.2-vllm0.35.0"
     assert update.call_args[1]["state"] != CacheServiceStateEnum.ERROR
 
 
@@ -1389,7 +1389,7 @@ def test_start_instance_parent_service_missing_sets_error():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning", return_value=0
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
         ) as create,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
@@ -1412,7 +1412,7 @@ def test_start_instance_unknown_provider_sets_error():
     with (
         patch.object(manager._provider_catalog, "lookup", return_value=(None, True)),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning", return_value=0
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
         ) as create,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
@@ -1455,13 +1455,13 @@ def test_start_instance_rereads_a_catalog_that_predates_the_service():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             side_effect=lambda **kwargs: next(ports),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning", return_value=0
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
         ) as create,
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         patch.object(manager, "_update_cache_service_instance", return_value=True),
     ):
         manager._start_cache_service_instance(instance)
@@ -1486,7 +1486,7 @@ def test_start_instance_unknown_version_sets_error():
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning", return_value=0
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
         ) as create,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
@@ -1509,20 +1509,20 @@ def test_start_instance_failure_sets_error_and_releases_port():
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             return_value=40001,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.registration.determine_default_registry",
+            "tokenflash.worker.cache_service_manager.registration.determine_default_registry",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.transform_workload_plan",
+            "tokenflash.worker.cache_service_manager.transform_workload_plan",
             side_effect=lambda cfg, plan, fallback: plan,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning",
+            "tokenflash.worker.cache_service_manager.run_provisioning",
             side_effect=RuntimeError("boom"),
         ),
         patch.object(manager, "_update_cache_service_instance") as update,
@@ -1575,7 +1575,7 @@ def test_runtime_image_pull_message_is_visible_while_initializing():
     instance = _new_instance(state=CacheServiceStateEnum.STARTING)
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(
                 state=WorkloadStatusStateEnum.PENDING,
                 state_message="Pulling cache image",
@@ -1597,7 +1597,7 @@ def test_start_log_failure_releases_the_in_flight_claim():
     instance = _new_instance()
     with (
         patch(
-            "gpustack.worker.cache_service_manager.CappedLogWriter",
+            "tokenflash.worker.cache_service_manager.CappedLogWriter",
             side_effect=OSError("read-only filesystem"),
         ),
         patch.object(manager, "_update_cache_service_instance") as update,
@@ -1636,13 +1636,13 @@ def test_launch_records_starting_and_ports_before_provisioning():
             "_update_cache_service_instance",
             side_effect=lambda id, **kw: (calls.append(kw) or True),
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning",
+            "tokenflash.worker.cache_service_manager.run_provisioning",
             side_effect=provision,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             side_effect=[40001, 40002],
         ),
         patch.object(manager, "_sync_single_cache_service_instance_state") as probe,
@@ -1671,13 +1671,13 @@ def test_deletion_during_provisioning_cancels_and_cleans_up_without_writeback():
         patch.object(
             manager, "_update_cache_service_instance", return_value=True
         ) as update,
-        patch("gpustack.worker.cache_service_manager.delete_workload") as delete,
+        patch("tokenflash.worker.cache_service_manager.delete_workload") as delete,
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning",
+            "tokenflash.worker.cache_service_manager.run_provisioning",
             side_effect=provision,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             side_effect=[40001, 40002],
         ),
     ):
@@ -1728,7 +1728,7 @@ def test_allocate_ports_excludes_ports_of_sibling_instances():
         return 40002 if len(port_calls) == 1 else 40003
 
     with patch(
-        "gpustack.worker.cache_service_manager.network.get_free_band",
+        "tokenflash.worker.cache_service_manager.network.get_free_band",
         side_effect=fake_get_free_band,
     ):
         ports = manager._allocate_ports(instance, ["port", "metrics"])
@@ -1762,7 +1762,7 @@ def test_allocate_ports_serves_the_names_a_component_declares():
         return next(picks)
 
     with patch(
-        "gpustack.worker.cache_service_manager.network.get_free_band",
+        "tokenflash.worker.cache_service_manager.network.get_free_band",
         side_effect=fake_get_free_band,
     ):
         ports = manager._allocate_ports(instance, ["port", "metrics", "p2p"])
@@ -1784,7 +1784,7 @@ def test_allocate_ports_reuses_a_recorded_declared_port():
     clientset.cache_service_instances.list.return_value = SimpleNamespace(items=[])
 
     with patch(
-        "gpustack.worker.cache_service_manager.network.is_port_available",
+        "tokenflash.worker.cache_service_manager.network.is_port_available",
         return_value=True,
     ):
         ports = manager._allocate_ports(instance, ["port", "metrics", "p2p"])
@@ -1804,11 +1804,11 @@ def test_allocate_ports_keeps_the_held_ones_when_a_port_is_added():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.network.is_port_available",
+            "tokenflash.worker.cache_service_manager.network.is_port_available",
             return_value=True,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             return_value=40005,
         ),
     ):
@@ -1828,11 +1828,11 @@ def test_allocate_ports_replaces_only_the_one_it_cannot_keep():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.network.is_port_available",
+            "tokenflash.worker.cache_service_manager.network.is_port_available",
             side_effect=lambda port: port != 40002,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             return_value=40009,
         ),
     ):
@@ -1857,10 +1857,10 @@ def test_sync_workload_failed_restarts_with_incremented_count():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.FAILED),
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload") as delete,
+        patch("tokenflash.worker.cache_service_manager.delete_workload") as delete,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager.sync_cache_service_instances_state()
@@ -1892,10 +1892,10 @@ def test_sync_workload_failed_with_restart_on_error_disabled_parks_in_error():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.FAILED),
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload") as delete,
+        patch("tokenflash.worker.cache_service_manager.delete_workload") as delete,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager.sync_cache_service_instances_state()
@@ -1926,11 +1926,11 @@ def test_sync_workload_missing_restarts_and_tolerates_absent_workload(state):
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.delete_workload",
+            "tokenflash.worker.cache_service_manager.delete_workload",
             side_effect=RuntimeError("not found"),
         ),
         patch.object(manager, "_update_cache_service_instance") as update,
@@ -1958,10 +1958,10 @@ def test_sync_crash_within_backoff_window_is_deferred():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=None,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload") as delete,
+        patch("tokenflash.worker.cache_service_manager.delete_workload") as delete,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager.sync_cache_service_instances_state()
@@ -1986,10 +1986,10 @@ def test_sync_crash_after_backoff_window_restarts():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=None,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager.sync_cache_service_instances_state()
@@ -2013,10 +2013,10 @@ def test_sync_crash_after_max_restarts_parks_in_error():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=None,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload") as delete,
+        patch("tokenflash.worker.cache_service_manager.delete_workload") as delete,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager.sync_cache_service_instances_state()
@@ -2042,7 +2042,7 @@ def test_sync_ready_probe_resets_restart_count_after_stable_window():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(
@@ -2050,7 +2050,7 @@ def test_sync_ready_probe_resets_restart_count_after_stable_window():
             "lookup",
             return_value=(_new_provider(), True),
         ),
-        patch("gpustack.worker.cache_service_manager.socket.create_connection"),
+        patch("tokenflash.worker.cache_service_manager.socket.create_connection"),
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager.sync_cache_service_instances_state()
@@ -2075,7 +2075,7 @@ def test_sync_ready_probe_keeps_restart_count_within_stable_window():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(
@@ -2083,7 +2083,7 @@ def test_sync_ready_probe_keeps_restart_count_within_stable_window():
             "lookup",
             return_value=(_new_provider(), True),
         ),
-        patch("gpustack.worker.cache_service_manager.socket.create_connection"),
+        patch("tokenflash.worker.cache_service_manager.socket.create_connection"),
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager.sync_cache_service_instances_state()
@@ -2103,7 +2103,7 @@ def test_sync_ready_tcp_probe_marks_running_healthy(state):
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(
@@ -2112,7 +2112,7 @@ def test_sync_ready_tcp_probe_marks_running_healthy(state):
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.socket.create_connection"
+            "tokenflash.worker.cache_service_manager.socket.create_connection"
         ) as connect,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
@@ -2139,7 +2139,7 @@ def test_sync_probe_failure_after_running_marks_unreachable():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(
@@ -2148,7 +2148,7 @@ def test_sync_probe_failure_after_running_marks_unreachable():
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.socket.create_connection",
+            "tokenflash.worker.cache_service_manager.socket.create_connection",
             side_effect=OSError("connection refused"),
         ),
         patch.object(manager, "_update_cache_service_instance") as update,
@@ -2174,7 +2174,7 @@ def test_sync_probe_failure_while_starting_is_left_alone():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(
@@ -2183,7 +2183,7 @@ def test_sync_probe_failure_while_starting_is_left_alone():
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.socket.create_connection",
+            "tokenflash.worker.cache_service_manager.socket.create_connection",
             side_effect=OSError("connection refused"),
         ),
         patch.object(manager, "_update_cache_service_instance") as update,
@@ -2204,7 +2204,7 @@ def test_sync_skips_instances_of_other_workers_and_states():
     )
 
     with (
-        patch("gpustack.worker.cache_service_manager.get_workload") as get_wl,
+        patch("tokenflash.worker.cache_service_manager.get_workload") as get_wl,
         patch.object(manager, "_update_cache_service_instance") as update,
         patch.object(manager, "_start_cache_service_instance") as start,
     ):
@@ -2302,7 +2302,7 @@ def test_sync_fetches_shared_parent_service_once_per_pass():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(
@@ -2310,7 +2310,7 @@ def test_sync_fetches_shared_parent_service_once_per_pass():
             "lookup",
             return_value=(_new_provider(), True),
         ),
-        patch("gpustack.worker.cache_service_manager.socket.create_connection"),
+        patch("tokenflash.worker.cache_service_manager.socket.create_connection"),
         patch.object(manager, "_update_cache_service_instance"),
     ):
         manager.sync_cache_service_instances_state()
@@ -2329,7 +2329,7 @@ def test_sync_skips_instance_when_parent_service_missing():
     )
 
     with (
-        patch("gpustack.worker.cache_service_manager.get_workload") as get_wl,
+        patch("tokenflash.worker.cache_service_manager.get_workload") as get_wl,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager.sync_cache_service_instances_state()
@@ -2348,7 +2348,7 @@ def test_stop_instance_deletes_workload_and_frees_port():
     instance = _new_instance(state=CacheServiceStateEnum.RUNNING)
     manager._assigned_ports[instance.id] = (40001, 40002)
 
-    with patch("gpustack.worker.cache_service_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.cache_service_manager.delete_workload") as delete:
         manager._stop_cache_service_instance(instance)
 
     delete.assert_called_once_with(INSTANCE_WORKLOAD_NAME)
@@ -2360,7 +2360,7 @@ def test_stop_instance_tolerates_missing_workload():
     instance = _new_instance(state=CacheServiceStateEnum.RUNNING)
 
     with patch(
-        "gpustack.worker.cache_service_manager.delete_workload",
+        "tokenflash.worker.cache_service_manager.delete_workload",
         side_effect=RuntimeError("not found"),
     ):
         manager._stop_cache_service_instance(instance)
@@ -2375,7 +2375,8 @@ def test_stop_cancels_a_start_claimed_during_workload_deletion():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.delete_workload", side_effect=delete
+            "tokenflash.worker.cache_service_manager.delete_workload",
+            side_effect=delete,
         ),
         patch.object(manager._logs, "remove") as remove_logs,
     ):
@@ -2402,7 +2403,7 @@ def test_sync_skips_state_reconciliation_while_a_start_is_in_flight():
 def test_start_instance_without_run_command_runs_image_entrypoint():
     """A version without a run command keeps the image's own entrypoint:
     the container's command slot stays empty — filling it would replace
-    the entrypoint with the parameters — and everything GPUStack adds
+    the entrypoint with the parameters — and everything TokenFlash adds
     rides as arguments appended to it."""
     manager, clientset = _build_manager(worker_id=1)
     provider = _new_provider(
@@ -2493,7 +2494,7 @@ def test_start_instance_without_run_command_carries_l2_adapter_as_arguments():
 
 def test_start_instance_host_ipc_override(monkeypatch):
     """Host IPC defaults on for cache servers (the CUDA-IPC path needs
-    it) but honors the service env and the worker-global GPUSTACK_HOST_IPC
+    it) but honors the service env and the worker-global TOKENFLASH_HOST_IPC
     escape hatch — e.g. PodSecurity-baseline clusters reject hostIPC pods
     and the CPU host-copy path works without it."""
     manager, clientset = _build_manager(worker_id=1)
@@ -2506,15 +2507,15 @@ def test_start_instance_host_ipc_override(monkeypatch):
 
     cache_service = _new_cache_service(
         config=CacheServiceConfig(
-            fields={"ram_size": 8}, env={"GPUSTACK_HOST_IPC": "0"}
+            fields={"ram_size": 8}, env={"TOKENFLASH_HOST_IPC": "0"}
         )
     )
     create, _ = _run_start(manager, clientset, cache_service, _new_provider())
     assert create.call_args[0][0].host_ipc is False
 
-    from gpustack import envs as gpustack_envs
+    from tokenflash import envs as tokenflash_envs
 
-    monkeypatch.setattr(gpustack_envs, "HOST_IPC", "false")
+    monkeypatch.setattr(tokenflash_envs, "HOST_IPC", "false")
     cache_service = _new_cache_service(
         config=CacheServiceConfig(fields={"ram_size": 8})
     )
@@ -2540,22 +2541,24 @@ def test_start_instance_reuses_recorded_ports():
             return_value=(_new_provider(), True),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.is_port_available",
+            "tokenflash.worker.cache_service_manager.network.is_port_available",
             return_value=True,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band"
+            "tokenflash.worker.cache_service_manager.network.get_free_band"
         ) as get_free_band,
         patch(
-            "gpustack.worker.cache_service_manager.registration.determine_default_registry",
+            "tokenflash.worker.cache_service_manager.registration.determine_default_registry",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.transform_workload_plan",
+            "tokenflash.worker.cache_service_manager.transform_workload_plan",
             side_effect=lambda cfg, plan, fallback: plan,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
-        patch("gpustack.worker.cache_service_manager.run_provisioning", return_value=0),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
+        patch(
+            "tokenflash.worker.cache_service_manager.run_provisioning", return_value=0
+        ),
         patch.object(manager, "_update_cache_service_instance", return_value=True),
     ):
         manager._start_cache_service_instance(instance)
@@ -2579,7 +2582,7 @@ def test_probe_targets_metrics_port_for_http_health_check(monkeypatch):
         patch.object(
             manager._provider_catalog, "lookup", return_value=(provider, True)
         ),
-        patch("gpustack.worker.cache_service_manager.httpx.get") as http_get,
+        patch("tokenflash.worker.cache_service_manager.httpx.get") as http_get,
     ):
         http_get.return_value = SimpleNamespace(status_code=200)
         assert manager._probe_ready(instance, "mooncake") is True
@@ -2621,7 +2624,7 @@ def test_host_ipc_follows_the_component_s_gpu_access():
     assert CacheServiceManager._host_ipc_enabled(cache_service, None) is True
 
     asked = _new_cache_service(
-        config=CacheServiceConfig(fields={}, env={"GPUSTACK_HOST_IPC": "true"})
+        config=CacheServiceConfig(fields={}, env={"TOKENFLASH_HOST_IPC": "true"})
     )
     assert CacheServiceManager._host_ipc_enabled(asked, registry) is True
 
@@ -2695,7 +2698,7 @@ def test_sync_prefers_watch_cache_and_checks_runtime_before_health_interval():
         items=[instance]
     )
     with (
-        patch("gpustack.worker.cache_service_manager.get_workload") as workload,
+        patch("tokenflash.worker.cache_service_manager.get_workload") as workload,
         patch.object(manager, "_probe_ready", return_value=True) as probe,
         patch.object(manager, "_restart_crashed_cache_service_instance") as restart,
     ):
@@ -2741,7 +2744,7 @@ def test_failed_authoritative_read_preserves_logs():
         SimpleNamespace(items=[]),
         RuntimeError("server unavailable"),
     ]
-    with patch("gpustack.worker.cache_service_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.cache_service_manager.delete_workload") as delete:
         with pytest.raises(RuntimeError, match="server unavailable"):
             manager.sync_cache_service_instances_state()
     delete.assert_not_called()
@@ -2749,7 +2752,7 @@ def test_failed_authoritative_read_preserves_logs():
 
 
 def test_busy_log_writer_keeps_launch_pending_for_retry():
-    from gpustack.worker.cache_service_logs import LogWriterBusyError
+    from tokenflash.worker.cache_service_logs import LogWriterBusyError
 
     manager, _ = _build_manager()
     manager._provider_catalog.lookup.return_value = (_new_provider(), True)
@@ -2785,7 +2788,7 @@ def test_confirmed_missing_instance_stops_container_on_state_sync():
         Event(type=EventType.CREATED, data=instance)
     )
     clientset.cache_service_instances.list.return_value = SimpleNamespace(items=[])
-    with patch("gpustack.worker.cache_service_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.cache_service_manager.delete_workload") as delete:
         manager.sync_cache_service_instances_state()
     delete.assert_called_once_with(INSTANCE_WORKLOAD_NAME)
     assert instance.id not in manager._cache_service_instance_by_instance_id
@@ -2802,7 +2805,7 @@ def test_reconnect_snapshot_does_not_stop_assigned_container():
         SimpleNamespace(items=[]),
         SimpleNamespace(items=[instance]),
     ]
-    with patch("gpustack.worker.cache_service_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.cache_service_manager.delete_workload") as delete:
         manager.sync_cache_service_instances_state()
     delete.assert_not_called()
     assert instance.id in manager._cache_service_instance_by_instance_id
@@ -2814,7 +2817,7 @@ def test_failed_deletion_is_retried_by_state_sync():
     manager._assigned_ports[instance.id] = (40001,)
     clientset.cache_service_instances.list.return_value = SimpleNamespace(items=[])
     with patch(
-        "gpustack.worker.cache_service_manager.delete_workload",
+        "tokenflash.worker.cache_service_manager.delete_workload",
         side_effect=[RuntimeError("runtime unavailable"), None],
     ) as delete:
         manager._handle_cache_service_instance_event(
@@ -2840,7 +2843,7 @@ def test_cancelled_provisioning_cleanup_failure_is_retried_by_state_sync():
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.delete_workload",
+            "tokenflash.worker.cache_service_manager.delete_workload",
             side_effect=[RuntimeError("runtime unavailable"), None],
         ) as delete,
         patch.object(manager._logs, "remove") as remove_logs,
@@ -2872,7 +2875,7 @@ def test_invalid_launch_does_not_stop_existing_container_or_log_writer(failure):
         )
     with (
         patch.object(manager._logs, "stop", return_value=False) as stop,
-        patch("gpustack.worker.cache_service_manager.delete_workload") as delete,
+        patch("tokenflash.worker.cache_service_manager.delete_workload") as delete,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager._start_cache_service_instance(instance)
@@ -2903,10 +2906,10 @@ def test_health_check_record_created_during_listing_is_preserved():
 
 @pytest.mark.parametrize("watch_started", [False, True])
 def test_sync_covers_all_instances_with_or_without_an_initialized_watch(watch_started):
-    from gpustack.client.generated_cache_service_instance_client import (
+    from tokenflash.client.generated_cache_service_instance_client import (
         CacheServiceInstanceClient,
     )
-    from gpustack.schemas.cache_services import CacheServiceInstancePublic
+    from tokenflash.schemas.cache_services import CacheServiceInstancePublic
 
     manager, clientset = _build_manager()
     now = datetime.now(timezone.utc)
@@ -2953,7 +2956,7 @@ def test_exited_container_logs_are_archived_before_restart_or_error(restart, arc
     calls = []
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.FAILED),
         ),
         patch.object(
@@ -2962,7 +2965,7 @@ def test_exited_container_logs_are_archived_before_restart_or_error(restart, arc
             side_effect=lambda *args: calls.append("archive") or archived,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.delete_workload",
+            "tokenflash.worker.cache_service_manager.delete_workload",
             side_effect=lambda *args: calls.append("delete"),
         ),
         patch.object(
@@ -2983,7 +2986,7 @@ def test_exited_container_logs_are_archived_before_restart_or_error(restart, arc
 
 
 def test_missing_reservation_waits_for_controller_backfill_then_starts():
-    from gpustack.schemas.cache_services import cache_service_spec_digest
+    from tokenflash.schemas.cache_services import cache_service_spec_digest
 
     manager, clientset = _build_manager()
     service = _new_cache_service()
@@ -3005,11 +3008,11 @@ def test_failed_provisioning_archives_and_removes_partial_workload():
     calls = []
     with (
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning",
+            "tokenflash.worker.cache_service_manager.run_provisioning",
             side_effect=lambda *args, **kwargs: calls.append("provision") or 1,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.delete_workload",
+            "tokenflash.worker.cache_service_manager.delete_workload",
             side_effect=lambda *args: calls.append("delete"),
         ),
         patch.object(
@@ -3018,7 +3021,7 @@ def test_failed_provisioning_archives_and_removes_partial_workload():
             side_effect=lambda *args: calls.append("archive") or True,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             side_effect=[40001, 40002],
         ),
         patch.object(
@@ -3036,7 +3039,7 @@ def test_failed_workload_without_loggable_container_can_restart():
     instance = _new_instance(state=CacheServiceStateEnum.STARTING)
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(
                 state=WorkloadStatusStateEnum.FAILED, loggable=[]
             ),
@@ -3057,12 +3060,12 @@ def test_unhealthy_container_recovery_does_not_wait_for_a_quiet_log_writer(resta
     instance = _new_instance(state=CacheServiceStateEnum.RUNNING)
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.UNHEALTHY),
         ),
         patch.object(manager._logs, "stop", return_value=False) as stop,
         patch.object(manager._logs, "archive", return_value=False) as archive,
-        patch("gpustack.worker.cache_service_manager.delete_workload") as delete,
+        patch("tokenflash.worker.cache_service_manager.delete_workload") as delete,
         patch.object(manager, "_update_cache_service_instance") as update,
     ):
         manager._sync_single_cache_service_instance_state(
@@ -3309,7 +3312,7 @@ def test_metrics_scrape_target_tracks_instance_lifecycle():
     """The worker exposes a loopback metrics scrape target only while the
     instance is healthy and running on this worker, and clears it on failure
     or removal."""
-    from gpustack.schemas.cache_providers import CacheProviderMetrics
+    from tokenflash.schemas.cache_providers import CacheProviderMetrics
 
     manager, clientset = _build_manager(worker_id=1)
     provider = _new_provider(
@@ -3327,7 +3330,7 @@ def test_metrics_scrape_target_tracks_instance_lifecycle():
     )
 
     with patch(
-        "gpustack.worker.cache_service_manager.httpx.get",
+        "tokenflash.worker.cache_service_manager.httpx.get",
         return_value=SimpleNamespace(status_code=200),
     ):
         manager._sync_single_cache_service_instance_state(instance, service)
@@ -3337,7 +3340,7 @@ def test_metrics_scrape_target_tracks_instance_lifecycle():
     # Failing health check removes the scrape target.
     manager._last_health_check.clear()
     with patch(
-        "gpustack.worker.cache_service_manager.httpx.get",
+        "tokenflash.worker.cache_service_manager.httpx.get",
         return_value=SimpleNamespace(status_code=503),
     ):
         manager._sync_single_cache_service_instance_state(instance, service)
@@ -3347,13 +3350,13 @@ def test_metrics_scrape_target_tracks_instance_lifecycle():
     # Re-registering and stopping clears the target again.
     manager._last_health_check.clear()
     with patch(
-        "gpustack.worker.cache_service_manager.httpx.get",
+        "tokenflash.worker.cache_service_manager.httpx.get",
         return_value=SimpleNamespace(status_code=200),
     ):
         manager._sync_single_cache_service_instance_state(instance, service)
     assert manager.get_metrics_scrape_target(11) == (40011, "/custom/metrics")
 
-    with patch("gpustack.worker.cache_service_manager.delete_workload"):
+    with patch("tokenflash.worker.cache_service_manager.delete_workload"):
         manager._stop_cache_service_instance(instance)
     assert manager.get_metrics_scrape_target(11) is None
 
@@ -3379,7 +3382,7 @@ def test_normalize_metrics_path_rejects_unsafe_paths(bad_path):
 
 
 def test_resolve_metrics_scrape_target_rejects_bool_port():
-    from gpustack.schemas.cache_providers import CacheProviderMetrics
+    from tokenflash.schemas.cache_providers import CacheProviderMetrics
 
     manager, _ = _build_manager(worker_id=1)
     provider = _new_provider(default_metrics=CacheProviderMetrics(path="/metrics"))
@@ -3399,7 +3402,7 @@ def test_failed_probe_does_not_repopulate_metrics_target_during_throttle():
     """When a RUNNING instance fails its health check and a lagged sync pass
     still sees RUNNING within the 15s throttle window, the cleared metrics
     target must stay cleared until a fresh health probe succeeds."""
-    from gpustack.schemas.cache_providers import CacheProviderMetrics
+    from tokenflash.schemas.cache_providers import CacheProviderMetrics
 
     manager, _ = _build_manager(worker_id=1)
     provider = _new_provider(
@@ -3417,7 +3420,7 @@ def test_failed_probe_does_not_repopulate_metrics_target_during_throttle():
     )
 
     with patch(
-        "gpustack.worker.cache_service_manager.httpx.get",
+        "tokenflash.worker.cache_service_manager.httpx.get",
         return_value=SimpleNamespace(status_code=200),
     ):
         manager._sync_single_cache_service_instance_state(instance, service)
@@ -3427,7 +3430,7 @@ def test_failed_probe_does_not_repopulate_metrics_target_during_throttle():
     manager._last_health_check.clear()
     with (
         patch(
-            "gpustack.worker.cache_service_manager.httpx.get",
+            "tokenflash.worker.cache_service_manager.httpx.get",
             return_value=SimpleNamespace(status_code=503),
         ),
         patch.object(manager, "_update_cache_service_instance", return_value=False),
@@ -3437,7 +3440,7 @@ def test_failed_probe_does_not_repopulate_metrics_target_during_throttle():
 
     # A throttled pass (<15s) must not re-populate the target without probing.
     with patch(
-        "gpustack.worker.cache_service_manager.httpx.get",
+        "tokenflash.worker.cache_service_manager.httpx.get",
         side_effect=AssertionError("should be throttled"),
     ):
         manager._sync_single_cache_service_instance_state(instance, service)
@@ -3465,20 +3468,20 @@ def test_metrics_scrape_target_cleared_on_restart_and_start_failure():
             manager._provider_catalog, "lookup", return_value=(provider, True)
         ),
         patch(
-            "gpustack.worker.cache_service_manager.network.get_free_band",
+            "tokenflash.worker.cache_service_manager.network.get_free_band",
             side_effect=lambda **kwargs: next(ports),
         ),
         patch(
-            "gpustack.worker.cache_service_manager.registration.determine_default_registry",
+            "tokenflash.worker.cache_service_manager.registration.determine_default_registry",
             return_value=None,
         ),
         patch(
-            "gpustack.worker.cache_service_manager.transform_workload_plan",
+            "tokenflash.worker.cache_service_manager.transform_workload_plan",
             side_effect=lambda cfg, plan, fallback: plan,
         ),
-        patch("gpustack.worker.cache_service_manager.delete_workload"),
+        patch("tokenflash.worker.cache_service_manager.delete_workload"),
         patch(
-            "gpustack.worker.cache_service_manager.run_provisioning",
+            "tokenflash.worker.cache_service_manager.run_provisioning",
             side_effect=failing_provisioning,
         ),
         patch.object(manager, "_update_cache_service_instance", return_value=True),
@@ -3521,7 +3524,7 @@ def test_sync_clears_metrics_target_for_initializing_workload(workload_state):
 
     with (
         patch(
-            "gpustack.worker.cache_service_manager.get_workload",
+            "tokenflash.worker.cache_service_manager.get_workload",
             return_value=SimpleNamespace(state=workload_state, state_message="booting"),
         ),
         patch.object(manager, "_update_cache_service_instance", return_value=True),

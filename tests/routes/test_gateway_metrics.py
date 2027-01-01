@@ -5,14 +5,14 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from gpustack.api import exceptions
-from gpustack.api.auth import GATEWAY_AUTH_TOKEN_HEADER, gateway_token_auth
-from gpustack.config.config import Config
-from gpustack.gateway import token_usage_plugin
-from gpustack.gateway.ext_auth import ext_auth_default_config
-from gpustack.server import metrics_collector
-from gpustack.routes import gateway_metrics
-from gpustack.routes.routes import api_router
+from tokenflash.api import exceptions
+from tokenflash.api.auth import GATEWAY_AUTH_TOKEN_HEADER, gateway_token_auth
+from tokenflash.config.config import Config
+from tokenflash.gateway import token_usage_plugin
+from tokenflash.gateway.ext_auth import ext_auth_default_config
+from tokenflash.server import metrics_collector
+from tokenflash.routes import gateway_metrics
+from tokenflash.routes.routes import api_router
 
 
 def test_hot_internal_routes_precede_management_routes():
@@ -116,7 +116,7 @@ def test_report_gateway_metrics_rejects_out_of_range_timestamp_in_batch(
 ):
     """An out-of-range timestamp anywhere in a batch must fail with HTTP 422
     before mutating the usage buffer."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     monkeypatch.setattr(mc, "gateway_details_buffer", [])
     monkeypatch.setattr(mc, "gateway_details_by_id", {})
@@ -147,7 +147,7 @@ def test_report_gateway_metrics_rejects_out_of_range_timestamp_in_batch(
 async def test_accumulate_gateway_metrics_is_atomic_on_normalization_error(monkeypatch):
     """If normalization fails mid-batch, the shared buffer may not contain
     partial mutations from earlier items."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     monkeypatch.setattr(mc, "gateway_details_buffer", [])
     monkeypatch.setattr(mc, "gateway_details_by_id", {})
@@ -179,7 +179,7 @@ async def test_accumulate_gateway_metrics_is_atomic_on_normalization_error(monke
 async def test_accumulate_gateway_metrics_clones_each_report(monkeypatch):
     """Batch accumulation must keep the caller's instances untouched while the
     buffer holds one independent copy per report."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     monkeypatch.setattr(mc, "gateway_details_buffer", [])
     monkeypatch.setattr(mc, "gateway_details_by_id", {})

@@ -6,19 +6,19 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException, NotFoundException
-from gpustack.routes.model_instances import _exact_length_chunks
-from gpustack.routes.worker.logs import get_serve_log_options, get_serve_logs
-from gpustack.worker import logs as worker_logs
-from gpustack.worker.logs import LogOptions
-from gpustack.worker.log_sources import (
+from tokenflash.api.exceptions import BadRequestException, NotFoundException
+from tokenflash.routes.model_instances import _exact_length_chunks
+from tokenflash.routes.worker.logs import get_serve_log_options, get_serve_logs
+from tokenflash.worker import logs as worker_logs
+from tokenflash.worker.logs import LogOptions
+from tokenflash.worker.log_sources import (
     ContainerLogSource,
     main_log_path,
     container_log_path,
     sidecar_container_log_path,
 )
 
-MODULE = "gpustack.routes.worker.logs"
+MODULE = "tokenflash.routes.worker.logs"
 
 
 @pytest.mark.asyncio
@@ -727,7 +727,7 @@ async def test_unavailable_managed_source_uses_its_own_round(tmp_path, current):
 @pytest.mark.asyncio
 async def test_missing_previous_source_never_reads_current(tmp_path):
     from tests.worker.test_logs import _rank_source_archive
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     _rank_source_archive(tmp_path / 'serve')
     request = _request(tmp_path)
@@ -753,8 +753,8 @@ async def test_missing_previous_source_never_reads_current(tmp_path):
     ],
 )
 async def test_source_removed_during_planning_reports_expiration(tmp_path, failure):
-    from gpustack.api.exceptions import NotFoundException
-    from gpustack.routes.worker.logs import _serve_source
+    from tokenflash.api.exceptions import NotFoundException
+    from tokenflash.routes.worker.logs import _serve_source
 
     request = _request(tmp_path)
     request.app.state.serve_manager = SimpleNamespace(_worker_id=7)

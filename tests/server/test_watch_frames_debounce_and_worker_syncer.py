@@ -12,10 +12,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.mixins import active_record as ar
-from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-from gpustack.schemas.models import Model
-from gpustack.schemas.workers import (
+from tokenflash.mixins import active_record as ar
+from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.workers import (
     GPUDeviceStatus,
     Maintenance,
     MemoryInfo,
@@ -24,16 +24,16 @@ from gpustack.schemas.workers import (
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server.bus import (
+from tokenflash.server.bus import (
     MODEL_RECONCILE_TOPIC,
     Event,
     EventBus,
     EventType,
 )
-from gpustack.server.coordinator.local import LocalCoordinator
-from gpustack.server.coordinator.models import get_model_for_topic
-from gpustack.server.worker_instance_cleaner import WorkerInstanceCleaner
-from gpustack.server.worker_syncer import (
+from tokenflash.server.coordinator.local import LocalCoordinator
+from tokenflash.server.coordinator.models import get_model_for_topic
+from tokenflash.server.worker_instance_cleaner import WorkerInstanceCleaner
+from tokenflash.server.worker_syncer import (
     WorkerSyncer,
     _build_sync_worker_stmt,
     _load_sync_workers,
@@ -252,7 +252,7 @@ async def test_model_reconcile_ha_wakeup_emits_empty_changed_fields_after_model_
     cm.__aexit__ = AsyncMock(return_value=False)
 
     with (
-        patch("gpustack.server.db.async_session", return_value=cm),
+        patch("tokenflash.server.db.async_session", return_value=cm),
         patch.object(Model, "one_by_id", AsyncMock(side_effect=[model_v1, model_v2])),
     ):
         await bus._process_coordinator_event(
@@ -373,7 +373,7 @@ async def test_worker_syncer_sql_candidate_filter_skips_healthy_ready_fleet():
     syncer = WorkerSyncer(lambda: None, lambda: None)
     async with session_factory() as session:
         with patch(
-            "gpustack.server.worker_syncer.envs.WORKER_UNREACHABLE_CHECK_MODE", "auto"
+            "tokenflash.server.worker_syncer.envs.WORKER_UNREACHABLE_CHECK_MODE", "auto"
         ):
             rows, check_unreachable = await _load_sync_workers(
                 session,
@@ -388,7 +388,7 @@ async def test_worker_syncer_sql_candidate_filter_skips_healthy_ready_fleet():
         assert stale_row.state == WorkerStateEnum.NOT_READY
 
         with patch(
-            "gpustack.server.worker_syncer.envs.WORKER_UNREACHABLE_CHECK_MODE",
+            "tokenflash.server.worker_syncer.envs.WORKER_UNREACHABLE_CHECK_MODE",
             "enabled",
         ):
             all_rows, check_enabled = await _load_sync_workers(
@@ -400,7 +400,7 @@ async def test_worker_syncer_sql_candidate_filter_skips_healthy_ready_fleet():
 
         mock_should_check = MagicMock(return_value=False)
         with patch(
-            "gpustack.server.worker_syncer.envs.WORKER_UNREACHABLE_CHECK_MODE",
+            "tokenflash.server.worker_syncer.envs.WORKER_UNREACHABLE_CHECK_MODE",
             "disabled",
         ):
             disabled_rows, check_disabled = await _load_sync_workers(
@@ -436,15 +436,15 @@ async def test_worker_instance_cleaner_uses_load_only_and_detects_offline_worker
     mock_all_instances = AsyncMock(return_value=[])
     with (
         patch(
-            "gpustack.server.worker_instance_cleaner.async_session",
+            "tokenflash.server.worker_instance_cleaner.async_session",
             session_factory,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstance.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.ModelInstance.all_by_fields",
             mock_all_instances,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.is_heartbeat_offline",
+            "tokenflash.server.worker_instance_cleaner.is_heartbeat_offline",
             return_value=(True, "1h ago"),
         ),
     ):

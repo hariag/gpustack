@@ -1,6 +1,6 @@
 # Adding a GPU Cluster Using Shuihua
 
-When creating a cluster, GPUStack can leverage SHUIHUA FUTURE to create workers and add them to the GPUStack cluster.
+When creating a cluster, TokenFlash can leverage SHUIHUA FUTURE to create workers and add them to the TokenFlash cluster.
 
 ## Preparation
 
@@ -8,7 +8,7 @@ You need a SHUIHUA FUTURE account and an API key, created from the [Shuihua cons
 
 ![shuihua-api-key](../assets/tutorials/adding-gpucluster-using-shuihua/shuihua-api-key.png)
 
-When starting the GPUStack Server, you need to specify the `--server-external-url` parameter. Shuihua instances reach the server through this address to register and to keep their tunnel open, so it must be reachable from them. If your server is running behind a proxy, set the proxy address here.
+When starting the TokenFlash Server, you need to specify the `--server-external-url` parameter. Shuihua instances reach the server through this address to register and to keep their tunnel open, so it must be reachable from them. If your server is running behind a proxy, set the proxy address here.
 
 ## Create Shuihua Cluster
 
@@ -24,9 +24,9 @@ On the cluster creation page, select `SHUIHUA FUTURE` as the `Cloud Provider`:
 
 ![select-cloud-provider](../assets/tutorials/adding-gpucluster-using-shuihua/select-cloud-provider.png)
 
-Enter a name, select the cloud credential you just created, and configure the `GPUStack Server URL`. Shuihua has no regions, so there is no region to pick.
+Enter a name, select the cloud credential you just created, and configure the `TokenFlash Server URL`. Shuihua has no regions, so there is no region to pick.
 
-`Default Container Registry` is required here. Shuihua instances cannot reach Docker Hub, so the GPUStack worker image has to come from somewhere else — the field suggests `quay.io` and `swr.cn-south-1.myhuaweicloud.com`, and accepts any other registry you can type, such as your own Harbor or mirror. A value resolving to a Docker Hub host is rejected.
+`Default Container Registry` is required here. Shuihua instances cannot reach Docker Hub, so the TokenFlash worker image has to come from somewhere else — the field suggests `quay.io` and `swr.cn-south-1.myhuaweicloud.com`, and accepts any other registry you can type, such as your own Harbor or mirror. A value resolving to a Docker Hub host is rejected.
 
 ![basic-configuration](../assets/tutorials/adding-gpucluster-using-shuihua/basic-configuration.png)
 

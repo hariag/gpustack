@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.utils import network
-from gpustack.websocket_proxy import message_client
+from tokenflash.utils import network
+from tokenflash.websocket_proxy import message_client
 
 
 @pytest.fixture

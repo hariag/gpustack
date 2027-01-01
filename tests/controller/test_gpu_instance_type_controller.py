@@ -21,15 +21,15 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.gpu_instances.controllers import GPUInstanceTypeController
-from gpustack.schemas.clusters import ClusterProvider
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.gpu_instances.controllers import GPUInstanceTypeController
+from tokenflash.schemas.clusters import ClusterProvider
+from tokenflash.schemas.gpu_instance_types import (
     DERIVED_FROM_NODE_LABEL,
     GPUInstanceType,
     GPUInstanceTypeSpec,
 )
-from gpustack.server.bus import Event, EventType
-from gpustack.server.workqueue import WorkEvent, WorkEventType
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.workqueue import WorkEvent, WorkEventType
 
 
 def _controller():
@@ -229,7 +229,7 @@ async def engine():
 @pytest.fixture
 def controller(engine, monkeypatch):
     monkeypatch.setattr(
-        "gpustack.gpu_instances.controllers.async_session",
+        "tokenflash.gpu_instances.controllers.async_session",
         lambda: AsyncSession(engine, expire_on_commit=False),
     )
     return _controller()

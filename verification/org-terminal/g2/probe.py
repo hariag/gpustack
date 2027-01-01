@@ -62,7 +62,7 @@ def chat(c, name, status, scope=None, legacy=False, **kw):
 p = os.environ['G2_USERS_PASSWORD']
 with client() as admin, client() as a, client() as b, client() as anon:
     ready(admin)
-    login(admin, 'admin', os.environ['GPUSTACK_BOOTSTRAP_PASSWORD'])
+    login(admin, 'admin', os.environ['TOKENFLASH_BOOTSTRAP_PASSWORD'])
     if sys.argv[1] == 'catalog':
         memberships = []
         routes = []

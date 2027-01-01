@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes import model_instances
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes import model_instances
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     DistributedServerCoordinateModeEnum,
@@ -24,10 +24,10 @@ from gpustack.schemas.models import (
     RequestPriorityModeEnum,
     RoleSpec,
 )
-from gpustack.server import cache_services, controllers, services
-from gpustack.server.model_revisions import deployment_spec
-from gpustack.server.pd import runtime
-from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+from tokenflash.server import cache_services, controllers, services
+from tokenflash.server.model_revisions import deployment_spec
+from tokenflash.server.pd import runtime
+from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 from tests.pd_role_catalog import role_catalog
 from tests.server.test_cache_service_injection import (
     asset_providers,

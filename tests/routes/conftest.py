@@ -1,8 +1,8 @@
 from fastapi import FastAPI
 import pytest
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.routes.routes import management_router
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.routes.routes import management_router
 
 
 @pytest.fixture(scope="session")

@@ -5,10 +5,10 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.cmd.start import parse_args, setup_start_cmd
-from gpustack.config.config import Config
-from gpustack.routes.auth import get_auth_config
-from gpustack.schemas.models import (
+from tokenflash.cmd.start import parse_args, setup_start_cmd
+from tokenflash.config.config import Config
+from tokenflash.routes.auth import get_auth_config
+from tokenflash.schemas.models import (
     Model,
     ModelCreate,
     ModelInstance,
@@ -18,8 +18,8 @@ from gpustack.schemas.models import (
     RoleSpec,
     role_effective_model,
 )
-from gpustack.utils.config import WHITELIST_CONFIG_FIELDS
-from gpustack.validation.scheduler import (
+from tokenflash.utils.config import WHITELIST_CONFIG_FIELDS
+from tokenflash.validation.scheduler import (
     EngineValidation,
     preserve_validation_preferences,
     validation_mode,
@@ -53,10 +53,10 @@ def _model(**changes):
 async def test_server_config_and_public_mandate(
     tmp_path, monkeypatch, yaml_value, env, cli, expected
 ):
-    monkeypatch.delenv("GPUSTACK_SCHEDULER_VALIDATION", raising=False)
+    monkeypatch.delenv("TOKENFLASH_SCHEDULER_VALIDATION", raising=False)
     if env is not None:
-        monkeypatch.setenv("GPUSTACK_SCHEDULER_VALIDATION", env)
-    monkeypatch.setattr("gpustack.cmd.start.set_global_config", lambda config: None)
+        monkeypatch.setenv("TOKENFLASH_SCHEDULER_VALIDATION", env)
+    monkeypatch.setattr("tokenflash.cmd.start.set_global_config", lambda config: None)
     parser = argparse.ArgumentParser()
     setup_start_cmd(parser.add_subparsers(dest="command"))
     options = ["start", "--data-dir", str(tmp_path / "data"), *cli]
@@ -158,7 +158,7 @@ def test_placement_decision_round_trip_and_old_instances(dialect):
 @pytest.mark.parametrize("mandate", [None, "strict", "warn"])
 async def test_create_persists_only_editable_preferences(config, monkeypatch, mandate):
     from unittest.mock import AsyncMock
-    from gpustack.routes import models
+    from tokenflash.routes import models
 
     monkeypatch.setattr(config, "scheduler_validation", mandate)
     model = _model(
@@ -177,8 +177,8 @@ async def test_create_persists_only_editable_preferences(config, monkeypatch, ma
 
 
 def test_role_preference_in_sparse_preview_and_legacy_digest():
-    from gpustack.validation.pd.common import effective_model_spec
-    from gpustack.server.model_revisions import deployment_spec, execution_spec
+    from tokenflash.validation.pd.common import effective_model_spec
+    from tokenflash.server.model_revisions import deployment_spec, execution_spec
 
     stored = Model.model_validate(
         _model(roles=[RoleSpec(name="decode", scheduler_validation="warn")])
@@ -202,10 +202,10 @@ async def test_mindie_fixed_width_placement_and_launch_share_policy(
     config, monkeypatch, world_size
 ):
     from unittest.mock import AsyncMock
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.policies.candidate_selectors import AscendMindIEResourceFitSelector
-    from gpustack.scheduler.scheduler import model_gpus_per_replica
-    from gpustack.worker.backends.ascend_mindie import AscendMindIEServer
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.policies.candidate_selectors import AscendMindIEResourceFitSelector
+    from tokenflash.scheduler.scheduler import model_gpus_per_replica
+    from tokenflash.worker.backends.ascend_mindie import AscendMindIEServer
     from tests.fixtures.workers.fixtures import (
         linux_ascend_1_910b_64gx8,
         linux_ascend_2_910b_64gx8,
@@ -217,11 +217,11 @@ async def test_mindie_fixed_width_placement_and_launch_share_policy(
             backend_parameters=[f"--tensor-parallel-size={world_size}"],
             distributed_inference_across_workers=True,
             scheduler_validation="warn",
-            env={"GPUSTACK_MODEL_VRAM_CLAIM": str(1024**3)},
+            env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(1024**3)},
         )
     )
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         AsyncMock(
             return_value=SimpleNamespace(
                 architectures=["LlamaForCausalLM"],

@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 import psutil
 from kubernetes import client
-from gpustack_runtime import envs as runtime_envs
-from gpustack_runtime.deployer import (
+from tokenflash_runtime import envs as runtime_envs
+from tokenflash_runtime.deployer import (
     Container,
     ContainerExecution,
     ContainerResources,
@@ -15,9 +15,9 @@ from gpustack_runtime.deployer import (
     WorkloadPlan,
 )
 
-from gpustack.utils.runtime import transform_workload_plan
-from gpustack.utils.process import terminate_multiprocessing_process
-from gpustack.worker.provisioning import _provision, run_provisioning
+from tokenflash.utils.runtime import transform_workload_plan
+from tokenflash.utils.process import terminate_multiprocessing_process
+from tokenflash.worker.provisioning import _provision, run_provisioning
 from tests.utils.process import wait_for_shutdown
 
 
@@ -66,8 +66,8 @@ def test_owned_process_stop_reaps_parent_after_psutil_error(error_type, failure_
         process.start()
         assert ready.wait(15)
         with (
-            patch("gpustack.utils.process.psutil.Process") as lookup,
-            patch("gpustack.utils.process.terminate_processes") as cleanup,
+            patch("tokenflash.utils.process.psutil.Process") as lookup,
+            patch("tokenflash.utils.process.terminate_processes") as cleanup,
         ):
             failure_operation = {
                 "lookup": lookup,
@@ -92,7 +92,7 @@ def test_owned_process_stop_reaps_parent_after_psutil_error(error_type, failure_
 def test_cancelled_launch_does_not_spawn(tmp_path):
     cancelled = threading.Event()
     cancelled.set()
-    with patch("gpustack.worker.provisioning.multiprocessing.get_context") as context:
+    with patch("tokenflash.worker.provisioning.multiprocessing.get_context") as context:
         assert (
             run_provisioning(MagicMock(), tmp_path / "startup.log", cancelled) is None
         )
@@ -114,7 +114,7 @@ def test_cancellation_terminates_and_reaps_the_child(tmp_path):
     try:
         with (
             patch(
-                "gpustack.worker.provisioning.multiprocessing.get_context"
+                "tokenflash.worker.provisioning.multiprocessing.get_context"
             ) as factory,
             patch.object(type(process), "start", start_and_cancel),
         ):
@@ -142,7 +142,7 @@ def test_provisioning_failure_is_returned_to_the_status_writer(tmp_path):
     process = MagicMock()
     process.is_alive.return_value = False
     process.exitcode = 1
-    with patch("gpustack.worker.provisioning.multiprocessing.get_context") as context:
+    with patch("tokenflash.worker.provisioning.multiprocessing.get_context") as context:
         context.return_value.Process.return_value = process
         assert (
             run_provisioning(MagicMock(), tmp_path / "startup.log", threading.Event())
@@ -155,11 +155,11 @@ def test_provisioning_failure_is_returned_to_the_status_writer(tmp_path):
 def test_runtime_stdout_is_written_to_the_instance_startup_log(tmp_path):
     path = tmp_path / "startup.log"
     with (
-        patch("gpustack.worker.provisioning.add_signal_handlers"),
-        patch("gpustack.worker.provisioning.setup_logging"),
-        patch("gpustack.worker.provisioning.setup_runtime_logging"),
+        patch("tokenflash.worker.provisioning.add_signal_handlers"),
+        patch("tokenflash.worker.provisioning.setup_logging"),
+        patch("tokenflash.worker.provisioning.setup_runtime_logging"),
         patch(
-            "gpustack.worker.provisioning.create_workload",
+            "tokenflash.worker.provisioning.create_workload",
             side_effect=lambda plan: print("Pulling image: 42%", flush=True),
         ),
     ):
@@ -167,7 +167,7 @@ def test_runtime_stdout_is_written_to_the_instance_startup_log(tmp_path):
     assert "Pulling image: 42%" in path.read_text()
 
 
-INJECTION_POLICY = "GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY"
+INJECTION_POLICY = "TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY"
 
 
 @pytest.mark.parametrize("policy", ["Auto", "KDP", "Env"])
@@ -178,7 +178,7 @@ def test_cache_plan_uses_env_injection_without_changing_worker_policy(
     """Cache Pods access GPUs without using device-plugin allocations."""
     plan = WorkloadPlan(
         name="cache-svc-1-i1",
-        namespace="gpustack-system",
+        namespace="tokenflash-system",
         labels={"type": "cache-service"},
         host_ipc=gpu_access,
         containers=[
@@ -200,7 +200,7 @@ def test_cache_plan_uses_env_injection_without_changing_worker_policy(
     deployer._client = MagicMock()
     deployer._node_name = "worker01"
     worker = client.V1Pod(
-        metadata=client.V1ObjectMeta(name="worker", namespace="gpustack-system"),
+        metadata=client.V1ObjectMeta(name="worker", namespace="tokenflash-system"),
         spec=client.V1PodSpec(
             runtime_class_name="nvidia",
             containers=[client.V1Container(name="default")],
@@ -214,14 +214,15 @@ def test_cache_plan_uses_env_injection_without_changing_worker_policy(
     try:
         with (
             patch.dict(os.environ, {INJECTION_POLICY: policy}),
-            patch("gpustack.worker.provisioning.add_signal_handlers"),
-            patch("gpustack.worker.provisioning.setup_logging"),
-            patch("gpustack.worker.provisioning.setup_runtime_logging"),
+            patch("tokenflash.worker.provisioning.add_signal_handlers"),
+            patch("tokenflash.worker.provisioning.setup_logging"),
+            patch("tokenflash.worker.provisioning.setup_runtime_logging"),
             patch(
-                "gpustack.utils.runtime.DockerDeployer.is_supported", return_value=False
+                "tokenflash.utils.runtime.DockerDeployer.is_supported",
+                return_value=False,
             ),
             patch.object(KubernetesDeployer, "is_supported", return_value=True),
-            patch("gpustack_runtime.deployer._DEPLOYERS", [deployer]),
+            patch("tokenflash_runtime.deployer._DEPLOYERS", [deployer]),
             patch.object(deployer, "_find_self_pod", return_value=worker),
             patch.object(deployer, "_probe_node_allocatable") as probe,
             patch.object(
@@ -234,7 +235,7 @@ def test_cache_plan_uses_env_injection_without_changing_worker_policy(
                 return_value={"CUDA_DEVICE_ORDER": "PCI_BUS_ID"},
             ),
             patch(
-                "gpustack_runtime.deployer.kubernetes.kubernetes.client.CoreV1Api",
+                "tokenflash_runtime.deployer.kubernetes.kubernetes.client.CoreV1Api",
                 return_value=core,
             ),
         ):
@@ -242,7 +243,7 @@ def test_cache_plan_uses_env_injection_without_changing_worker_policy(
             _provision(plan, str(tmp_path / "startup.log"), False)
             assert os.environ[INJECTION_POLICY] == policy
             assert (
-                runtime_envs.GPUSTACK_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY
+                runtime_envs.TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY
                 == policy
             )
     finally:

@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import Field, Relationship, SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.mixins import BaseModelMixin
-from gpustack.mixins.immutable import allow_immutable_field_update
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.mixins import BaseModelMixin
+from tokenflash.mixins.immutable import allow_immutable_field_update
 
 
 class BindingParent(SQLModel, table=True):

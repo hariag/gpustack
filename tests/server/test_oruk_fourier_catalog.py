@@ -6,36 +6,36 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import yaml
 
-from gpustack.policies import utils as policy_utils
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies import utils as policy_utils
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     ModelParameters,
 )
-from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
     VLLMResourceFitSelector,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.worker_filters.backend_framework_filter import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.worker_filters.backend_framework_filter import (
     BackendFrameworkFilter,
 )
-from gpustack.scheduler import calculator, scheduler
-from gpustack.schemas.catalog_source import (
+from tokenflash.scheduler import calculator, scheduler
+from tokenflash.schemas.catalog_source import (
     KIND_MODEL_SET,
     build_catalog_entries,
     normalize_catalog_yaml,
 )
-from gpustack.schemas.inference_backend import (
+from tokenflash.schemas.inference_backend import (
     InferenceBackend,
     VersionConfig,
     VersionConfigDict,
 )
-from gpustack.schemas.model_sets import Catalog, ModelSet
-from gpustack.schemas.models import CategoryEnum, Model, ModelCreate, SourceEnum
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack.schemas.workers import GPUDeviceStatus
-from gpustack.server.catalog import read_builtin_catalog_text
-from gpustack.utils.compat_importlib import pkg_resources
-from gpustack.utils.hybrid_attention import is_hybrid_attention
-from gpustack.utils.model_catalog import filter_specs_by_gpu
+from tokenflash.schemas.model_sets import Catalog, ModelSet
+from tokenflash.schemas.models import CategoryEnum, Model, ModelCreate, SourceEnum
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.schemas.workers import GPUDeviceStatus
+from tokenflash.server.catalog import read_builtin_catalog_text
+from tokenflash.utils.compat_importlib import pkg_resources
+from tokenflash.utils.hybrid_attention import is_hybrid_attention
+from tokenflash.utils.model_catalog import filter_specs_by_gpu
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_4_4080_16gx4,
     linux_nvidia_22_H100_80gx8,
@@ -93,7 +93,7 @@ ORUK_FOURIER_2B_CONFIG = {
 
 @lru_cache(maxsize=1)
 def _load_oruk_fourier_model_set() -> ModelSet:
-    path = pkg_resources.files("gpustack.assets").joinpath("model-catalog.yaml")
+    path = pkg_resources.files("tokenflash.assets").joinpath("model-catalog.yaml")
     raw_text = path.read_text(encoding="utf-8")
     catalog = Catalog.model_validate(yaml.safe_load(raw_text))
     direct = next(m for m in catalog.model_sets if m.name == "Oruk-Fourier-2B")
@@ -250,19 +250,19 @@ async def test_oruk_fourier_2b_requires_vllm_0_34_0(available_version, expect_ma
 
     with (
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.async_session",
+            "tokenflash.policies.worker_filters.backend_framework_filter.async_session",
             return_value=mock_ctx,
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.InferenceBackend.all",
+            "tokenflash.policies.worker_filters.backend_framework_filter.InferenceBackend.all",
             new=AsyncMock(return_value=[backend]),
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.RunnerOverrideEntry.all",
+            "tokenflash.policies.worker_filters.backend_framework_filter.RunnerOverrideEntry.all",
             new=AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.merged_service_runners",
+            "tokenflash.policies.worker_filters.backend_framework_filter.merged_service_runners",
             return_value=[],
         ),
     ):

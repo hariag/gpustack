@@ -8,7 +8,7 @@ from typing import Tuple
 import uvicorn
 from fastapi import FastAPI
 
-from gpustack.websocket_proxy.message_server import MessageServerHandler, router
+from tokenflash.websocket_proxy.message_server import MessageServerHandler, router
 
 
 async def start_websocket_server(

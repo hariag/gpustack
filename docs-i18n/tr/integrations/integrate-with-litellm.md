@@ -4,32 +4,32 @@ translation_status: translated
 
 # LiteLLM ile entegrasyon { #integrate-with-litellm }
 
-LiteLLM, yerel olarak dağıtılan LLM'leri, gömme modellerini, yeniden sıralamayı, Konuşmadan Metne ve Metinden Konuşmaya yeteneklerini kurumsal çalışanlar için birleşik bir OpenAI uyumlu/Anthropic API ağ geçidinde toplamak için GPUStack ile entegre olabilir.
+LiteLLM, yerel olarak dağıtılan LLM'leri, gömme modellerini, yeniden sıralamayı, Konuşmadan Metne ve Metinden Konuşmaya yeteneklerini kurumsal çalışanlar için birleşik bir OpenAI uyumlu/Anthropic API ağ geçidinde toplamak için TokenFlash ile entegre olabilir.
 
-## Modelleri GPUStack'ta Dağıtma { #deploying-models-in-gpustack }
+## Modelleri TokenFlash'ta Dağıtma { #deploying-models-in-tokenflash }
 
-1. GPUStack kullanıcı arayüzünde, `Deployments` sayfasına gidin ve ihtiyacınız olan modelleri dağıtmak için `Deploy Model`'e tıklayın. İşte bazı örnek modeller:
+1. TokenFlash kullanıcı arayüzünde, `Deployments` sayfasına gidin ve ihtiyacınız olan modelleri dağıtmak için `Deploy Model`'e tıklayın. İşte bazı örnek modeller:
 
 - qwen3-8b
 - qwen2.5-vl-3b-instruct
 - bge-m3
 - bge-reranker-v2-m3
 
-![gpustack-modelleri](../assets/integrations/integration-gpustack-models.png)
+![tokenflash-modelleri](../assets/integrations/integration-tokenflash-models.png)
 
 2. Modelin İşlemlerinde, bu modele nasıl entegre edileceğini görmek için `API Access Info`'ı açın.
 
-![gpustack-api-erişim-bilgisi](../assets/integrations/integration-gpustack-api-access-info.png)
+![tokenflash-api-erişim-bilgisi](../assets/integrations/integration-tokenflash-api-access-info.png)
 
-## GPUStack'te bir API Anahtarı oluşturun { #create-an-api-key-in-gpustack }
+## TokenFlash'te bir API Anahtarı oluşturun { #create-an-api-key-in-tokenflash }
 
-1. GPUStack'te `Access Control` > `API Keys` sayfasına gidin, ardından `New API Key`'ye tıklayın.
+1. TokenFlash'te `Access Control` > `API Keys` sayfasına gidin, ardından `New API Key`'ye tıklayın.
 
 2. Adı girin ve ardından `Save`'a tıklayın.
 
 3. API anahtarını kopyalayın ve daha sonra kullanmak üzere kaydedin.
 
-## GPUStack'i LiteLLM'ye entegre etme { #integrating-gpustack-into-litellm }
+## TokenFlash'i LiteLLM'ye entegre etme { #integrating-tokenflash-into-litellm }
 
 1. LiteLLM yönetim kullanıcı arayüzünü açın
 

@@ -11,15 +11,15 @@ from pathlib import Path
 
 import pytest
 
-from gpustack.config.config import Config
-from gpustack.schemas.inference_backend import (
+from tokenflash.config.config import Config
+from tokenflash.schemas.inference_backend import (
     InferenceBackend,
     ParameterFormatEnum,
     VersionConfig,
     VersionConfigDict,
 )
-from gpustack.schemas.cache_services import CacheConfigSnapshot
-from gpustack.schemas.models import (
+from tokenflash.schemas.cache_services import CacheConfigSnapshot
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     DisaggregationSpec,
@@ -29,9 +29,9 @@ from gpustack.schemas.models import (
     RoleSpec,
     SpeculativeConfig,
 )
-from gpustack.utils.config import apply_registry_override_to_image
-from gpustack.envs import ENABLE_CUDA_MINOR_VERSION_COMPATIBILITY_ENV as _KNOB
-from gpustack.worker.backends.base import (
+from tokenflash.utils.config import apply_registry_override_to_image
+from tokenflash.envs import ENABLE_CUDA_MINOR_VERSION_COMPATIBILITY_ENV as _KNOB
+from tokenflash.worker.backends.base import (
     InferenceServer,
     is_ascend,
     is_ascend_310p,
@@ -39,30 +39,30 @@ from gpustack.worker.backends.base import (
     read_lora_max_rank,
     _parse_image_cuda_version,
 )
-from gpustack.worker.backends.custom import CustomServer
-from gpustack.worker.backends.sglang import (
+from tokenflash.worker.backends.custom import CustomServer
+from tokenflash.worker.backends.sglang import (
     SGLangServer,
     extend_sglang_mounted_lora_arguments,
     get_access_log_arguments as get_sglang_access_log_arguments,
     get_auto_parallelism_arguments as get_sglang_auto_parallelism_arguments,
     get_cache_report_arguments as get_sglang_cache_report_arguments,
 )
-from gpustack.worker.backends.vllm import (
+from tokenflash.worker.backends.vllm import (
     VLLMServer,
     extend_vllm_mounted_lora_arguments,
     _round_up_vllm_lora_rank,
     get_access_log_arguments as get_vllm_access_log_arguments,
     get_cache_report_arguments as get_vllm_cache_report_arguments,
 )
-from gpustack.worker.backends.vox_box import VoxBoxServer
-from gpustack.utils.vllm_topology import vllm_lb_mode, external_lb_parallelism
-from gpustack_runtime.deployer import (
+from tokenflash.worker.backends.vox_box import VoxBoxServer
+from tokenflash.utils.vllm_topology import vllm_lb_mode, external_lb_parallelism
+from tokenflash_runtime.deployer import (
     Container,
     ContainerEnv,
     ContainerExecution,
     WorkloadPlan,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DistributedServers,
     PortBand,
     ModelInstanceSubordinateWorker,
@@ -198,7 +198,8 @@ def _capture_observable_engine_launch(
     from unittest.mock import patch
 
     with patch(
-        "gpustack.worker.backends.base.platform.system_arch", return_value="linux/amd64"
+        "tokenflash.worker.backends.base.platform.system_arch",
+        return_value="linux/amd64",
     ):
         server._start()
     return launch, instance_update.get("injected_backend_parameters") or []
@@ -215,7 +216,7 @@ def test_engine_observability_switches(tmp_path, engine, logs, traces, disabled)
         engine,
         logs=logs,
         traces=traces,
-        model_env={"GPUSTACK_DISABLE_ENGINE_TRACING": disabled} if disabled else {},
+        model_env={"TOKENFLASH_DISABLE_ENGINE_TRACING": disabled} if disabled else {},
     )
     traces = traces and disabled not in ("1", "true")
     arguments = launch["command_args"]
@@ -230,8 +231,8 @@ def test_engine_observability_switches(tmp_path, engine, logs, traces, disabled)
         )
         assert any("--otlp-traces-endpoint" in item for item in injected)
         assert launch["env"]["OTEL_RESOURCE_ATTRIBUTES"] == (
-            "gpustack.engine_instance_id=1,gpustack.engine_instance_name=llm-1"
-            ",gpustack.model_id=1,gpustack.engine_role=engine"
+            "tokenflash.engine_instance_id=1,tokenflash.engine_instance_name=llm-1"
+            ",tokenflash.model_id=1,tokenflash.engine_role=engine"
         )
     assert launch["env"].get("OTEL_SERVICE_NAME") == (engine if traces else None)
     if engine == "sglang":
@@ -278,16 +279,16 @@ def test_invalid_log_endpoint_skips_engine_logging_but_preserves_tracing(
         ("plaintext", {}, _TRACE_COLLECTOR),
         ("plaintext", {"local_trace_proxy": True}, _LOCAL_TRACE_PROXY),
         ("tls", {"disable_tracing": True}, None),
-        ("tls", {"model_env": {"GPUSTACK_DISABLE_ENGINE_TRACING": "true"}}, None),
+        ("tls", {"model_env": {"TOKENFLASH_DISABLE_ENGINE_TRACING": "true"}}, None),
     ],
 )
 def test_engine_tracing_requires_local_proxy_for_tls_collector(
     tmp_path, monkeypatch, caplog, engine, receiver, options, expected_endpoint
 ):
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     if receiver == "builtin":
-        monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+        monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     launch, injected = _capture_observable_engine_launch(
         tmp_path,
         engine,
@@ -327,7 +328,7 @@ def test_engine_observability_with_pd_recipe(tmp_path, engine, role, logs):
     assert arguments.count("--otlp-traces-endpoint") == 1
     assert arguments[arguments.index("--otlp-traces-endpoint") + 1] == _TRACE_COLLECTOR
     assert launch["env"]["OTEL_SERVICE_NAME"] == f"{engine}.{role}"
-    assert f"gpustack.engine_role={role}" in launch["env"]["OTEL_RESOURCE_ATTRIBUTES"]
+    assert f"tokenflash.engine_role={role}" in launch["env"]["OTEL_RESOURCE_ATTRIBUTES"]
     if engine == "vllm":
         value = arguments[arguments.index("--kv-transfer-config") + 1]
         assert json.loads(value)["kv_role"] == (
@@ -452,7 +453,7 @@ def test_vllm_rust_frontend_skips_auto_engine_tracing(
     model_env = (
         {"VLLM_USE_RUST_FRONTEND": rust_frontend} if rust_frontend is not None else {}
     )
-    with caplog.at_level(logging.INFO, logger="gpustack.worker.backends.vllm"):
+    with caplog.at_level(logging.INFO, logger="tokenflash.worker.backends.vllm"):
         launch, injected = _capture_observable_engine_launch(
             tmp_path, "vllm", logs=True, traces=True, model_env=model_env
         )
@@ -527,7 +528,7 @@ def test_sglang_rust_frontend_preserves_explicit_tracing(tmp_path):
 
 def test_vllm_rust_frontend_preserves_explicit_otlp_traces_endpoint(tmp_path, caplog):
     parameters = ["--otlp-traces-endpoint=custom:4317"]
-    with caplog.at_level(logging.INFO, logger="gpustack.worker.backends.vllm"):
+    with caplog.at_level(logging.INFO, logger="tokenflash.worker.backends.vllm"):
         launch, injected = _capture_observable_engine_launch(
             tmp_path,
             "vllm",
@@ -553,7 +554,7 @@ def test_vllm_rust_frontend_injects_tracing_when_version_supports_it(
         return True
 
     monkeypatch.setattr(
-        "gpustack.worker.backends.vllm._rust_frontend_supports_tracing",
+        "tokenflash.worker.backends.vllm._rust_frontend_supports_tracing",
         _supports,
     )
     launch, injected = _capture_observable_engine_launch(
@@ -582,7 +583,7 @@ def test_vllm_rust_frontend_injects_tracing_when_version_supports_it(
         ),
         (
             {
-                "OTEL_RESOURCE_ATTRIBUTES": "team=inference, service.name=custom%20engine,gpustack.model_id=99"
+                "OTEL_RESOURCE_ATTRIBUTES": "team=inference, service.name=custom%20engine,tokenflash.model_id=99"
             },
             "custom engine",
         ),
@@ -597,9 +598,9 @@ def test_engine_managed_tracing_preserves_configured_service_name(
     assert launch["env"].get("OTEL_SERVICE_NAME") == expected
     attributes = set(launch["env"]["OTEL_RESOURCE_ATTRIBUTES"].split(","))
     custom_attributes = set(model_env["OTEL_RESOURCE_ATTRIBUTES"].split(","))
-    assert (custom_attributes - {"gpustack.model_id=99"}) <= attributes
-    assert "gpustack.model_id=1" in attributes
-    assert "gpustack.model_id=99" not in attributes
+    assert (custom_attributes - {"tokenflash.model_id=99"}) <= attributes
+    assert "tokenflash.model_id=1" in attributes
+    assert "tokenflash.model_id=99" not in attributes
 
 
 def test_sglang_managed_tracing_preserves_cli_service_name(tmp_path):
@@ -719,9 +720,9 @@ def test_engine_observability_version_and_runner_gates(
 
 
 def test_engine_trace_endpoint_comes_from_worker_config(tmp_path, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_TRACE_OTLP_ENDPOINT", " [2001:db8::1]:4317 ")
+    monkeypatch.setenv("TOKENFLASH_TRACE_OTLP_ENDPOINT", " [2001:db8::1]:4317 ")
     assert Config(data_dir=str(tmp_path)).trace_otlp_endpoint == "[2001:db8::1]:4317"
-    monkeypatch.setenv("GPUSTACK_TRACE_OTLP_ENDPOINT", " ")
+    monkeypatch.setenv("TOKENFLASH_TRACE_OTLP_ENDPOINT", " ")
     assert Config(data_dir=str(tmp_path)).trace_otlp_endpoint is None
     with pytest.raises(ValueError, match="OTLP/gRPC host:port"):
         Config(
@@ -940,7 +941,7 @@ def test_managed_launch_removes_overridden_negative_lb_flags(mode, hybrid, dp, t
 
 
 def _assert_managed_serve_args(argv, mode, template):
-    # Parse just this fixture's CLI independently of GPUStack's permissive aliases.
+    # Parse just this fixture's CLI independently of TokenFlash's permissive aliases.
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument('model')
     parser.add_argument('--chat-template', action='append')
@@ -1022,10 +1023,10 @@ def test_external_plan_has_all_ranks_and_injected_supervisor(dp, separator):
     assert all(p.ready is False for p in manifest.dp_rank_placements)
     files = {f.path: f for f in plan.containers[0].files}
     assert (
-        files["/gpustack/supervisor.py"].content
-        == Path("gpustack/worker/backends/supervisor.py").read_text()
+        files["/tokenflash/supervisor.py"].content
+        == Path("tokenflash/worker/backends/supervisor.py").read_text()
     )
-    tasks = json.loads(files["/gpustack/tasks.json"].content)["tasks"]
+    tasks = json.loads(files["/tokenflash/tasks.json"].content)["tasks"]
     assert len(tasks) == dp
     for rank, task in enumerate(tasks):
         argv = task["argv"][6:]
@@ -1036,7 +1037,7 @@ def test_external_plan_has_all_ranks_and_injected_supervisor(dp, separator):
         assert "--port=1234" not in argv
     assert (
         plan.termination_grace_period_seconds
-        > json.loads(files["/gpustack/tasks.json"].content)["shutdown_timeout"]
+        > json.loads(files["/tokenflash/tasks.json"].content)["shutdown_timeout"]
     )
 
 
@@ -1061,7 +1062,7 @@ def test_managed_failure_reporting_preserves_original_error_on_generation_race(
     primary, deleted
 ):
     from unittest.mock import MagicMock
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     backend, _ = _external_backend()
     backend._model.backend = 'vLLM'
@@ -1154,7 +1155,7 @@ def test_external_custom_command_preserves_options_and_one_entrypoint(command):
     "key,pool", [("ASCEND_RT_VISIBLE_DEVICES", None), ("CUDA_VISIBLE_DEVICES", "GPU-a")]
 )
 def test_external_mask_mismatch_cannot_run_the_engine(key, pool):
-    from gpustack.worker.backends.vllm import _DEVICE_TASK_EXEC
+    from tokenflash.worker.backends.vllm import _DEVICE_TASK_EXEC
 
     env = dict(os.environ)
     env.pop(key, None)
@@ -1332,7 +1333,7 @@ def test_vllm_workload_creation_uses_the_selected_lifecycle(
     monkeypatch, mode, manual_dp
 ):
     backend, plan = _external_backend()
-    backend._model.env = {'GPUSTACK_MANUAL_DP': manual_dp}
+    backend._model.env = {'TOKENFLASH_MANUAL_DP': manual_dp}
     if mode.startswith('manual_'):
         backend._model_instance.distributed_servers = None
         backend._model.backend_parameters = [
@@ -1390,7 +1391,7 @@ def test_vllm_workload_creation_uses_the_selected_lifecycle(
     backend._transform_workload_plan = lambda plan: plan
     backend._workload_plan_callback = MagicMock()
     create = MagicMock()
-    monkeypatch.setattr("gpustack.worker.backends.vllm.create_workload", create)
+    monkeypatch.setattr("tokenflash.worker.backends.vllm.create_workload", create)
     backend._create_workload(
         backend._model_instance.get_deployment_metadata(7),
         ["vllm", "serve"],
@@ -1436,8 +1437,8 @@ def test_vllm_workload_creation_uses_the_selected_lifecycle(
         return
     assert cloned[1][0].containers[0].execution.args == [
         "python3",
-        "/gpustack/supervisor.py",
-        "/gpustack/tasks.json",
+        "/tokenflash/supervisor.py",
+        "/tokenflash/tasks.json",
     ]
 
 
@@ -1510,7 +1511,7 @@ def test_external_supervisor_shutdown_finishes_before_container_deadline(grace):
 def test_supervisor_budget_uses_final_child_arguments_and_environment(
     parameters, worker_timeout, expected
 ):
-    from gpustack_runtime.deployer import ContainerEnv
+    from tokenflash_runtime.deployer import ContainerEnv
 
     backend, plan = _external_backend()
     if worker_timeout is not None:
@@ -1535,7 +1536,7 @@ def test_supervisor_budget_uses_final_child_arguments_and_environment(
 @pytest.mark.parametrize('value', ['-1', 'nan', 'inf', 'abc', '1.5', ''])
 @pytest.mark.parametrize('source', ['argument', 'underscore_argument', 'environment'])
 def test_supervisor_rejects_invalid_shutdown_budget(value, source):
-    from gpustack_runtime.deployer import ContainerEnv
+    from tokenflash_runtime.deployer import ContainerEnv
 
     backend, plan = _external_backend()
     parameters = ['/models/moe']
@@ -1555,7 +1556,7 @@ def test_supervisor_rejects_invalid_shutdown_budget(value, source):
 
 
 def test_supervisor_budget_covers_all_children_and_task_environment_overrides():
-    from gpustack_runtime.deployer import ContainerEnv
+    from tokenflash_runtime.deployer import ContainerEnv
 
     backend, plan = _external_backend()
     plan.containers[0].envs = [
@@ -1625,9 +1626,9 @@ def test_managed_backend_reads_current_configuration_before_preparation(managed,
             None,
         ),
         (
-            "gpustack/runner:cuda12.8-vllm0.10.2",
+            "tokenflash/runner:cuda12.8-vllm0.10.2",
             "test-registry.io",
-            "test-registry.io/gpustack/runner:cuda12.8-vllm0.10.2",
+            "test-registry.io/tokenflash/runner:cuda12.8-vllm0.10.2",
             None,
         ),
         (
@@ -1638,9 +1639,9 @@ def test_managed_backend_reads_current_configuration_before_preparation(managed,
         ),
         ("ubuntu:24.04", "test-registry.io", "test-registry.io/ubuntu:24.04", None),
         (
-            "gpustack/runner:cuda12.8-vllm0.10.2",
+            "tokenflash/runner:cuda12.8-vllm0.10.2",
             None,
-            "quay.io/gpustack/runner:cuda12.8-vllm0.10.2",
+            "quay.io/tokenflash/runner:cuda12.8-vllm0.10.2",
             "quay.io",
         ),
         (
@@ -1690,16 +1691,16 @@ async def test_apply_registry_override(
     "image_name, container_registry, fallback_registry, expect_image_name",
     [
         (
-            "gpustack/runner:cuda13.0-vllm0.32.0",
+            "tokenflash/runner:cuda13.0-vllm0.32.0",
             "registry.example.com",
             None,
-            "registry.example.com/gpustack-ai/runner:cuda13.0-vllm0.32.0",
+            "registry.example.com/tokenflash-ai/runner:cuda13.0-vllm0.32.0",
         ),
         (
-            "gpustack/runtime:pause",
+            "tokenflash/runtime:pause",
             "registry.example.com",
             None,
-            "registry.example.com/gpustack-ai/runtime:pause",
+            "registry.example.com/tokenflash-ai/runtime:pause",
         ),
         (
             "another-org/runner:cuda13.0-vllm0.32.0",
@@ -1708,22 +1709,22 @@ async def test_apply_registry_override(
             "registry.example.com/another-org/runner:cuda13.0-vllm0.32.0",
         ),
         (
-            "quay.io/gpustack/runner:cuda13.0-vllm0.32.0",
+            "quay.io/tokenflash/runner:cuda13.0-vllm0.32.0",
             "registry.example.com",
             None,
-            "quay.io/gpustack/runner:cuda13.0-vllm0.32.0",
+            "quay.io/tokenflash/runner:cuda13.0-vllm0.32.0",
         ),
         (
-            "gpustack-ai/gpustack:dev",
+            "tokenflash-ai/tokenflash:dev",
             None,
             "quay.io",
-            "gpustack-ai/gpustack:dev",
+            "tokenflash-ai/tokenflash:dev",
         ),
         (
-            "gpustack/runner:cuda13.0-vllm0.32.0",
+            "tokenflash/runner:cuda13.0-vllm0.32.0",
             None,
             "quay.io",
-            "quay.io/gpustack-ai/runner:cuda13.0-vllm0.32.0",
+            "quay.io/tokenflash-ai/runner:cuda13.0-vllm0.32.0",
         ),
     ],
 )
@@ -1735,7 +1736,7 @@ def test_apply_container_namespace(
 ):
     config = types.SimpleNamespace(
         system_default_container_registry=container_registry,
-        container_namespace="gpustack-ai",
+        container_namespace="tokenflash-ai",
     )
 
     assert (
@@ -2088,7 +2089,7 @@ def test_sglang_access_log_arguments(backend_parameters, backend_version, expect
         (["--enable-prompt-tokens-details"], "0.10.0", []),
         # User explicitly opted out: respect their choice.
         (["--no-enable-prompt-tokens-details"], "0.10.0", []),
-        # Prefix-caching flags are not GPUStack's responsibility — left to the user.
+        # Prefix-caching flags are not TokenFlash's responsibility — left to the user.
         (["--enable-prefix-caching"], "0.10.0", ["--enable-prompt-tokens-details"]),
     ],
 )
@@ -2127,7 +2128,7 @@ def test_sglang_cache_report_arguments(backend_parameters, backend_version, expe
 @pytest.mark.parametrize(
     "backend_parameters, present",
     [
-        # GPUStack leaves the engine on its own scheduling policy. The flag
+        # TokenFlash leaves the engine on its own scheduling policy. The flag
         # is the operator's to pass, and is never added for them.
         ([], False),
         (["--scheduling-policy", "priority"], True),
@@ -2261,7 +2262,7 @@ def test_sglang_ngram_match_length_arguments(
     if supports_bounds and min_length:
         expected.extend(["--speculative-ngram-min-match-window-size", str(min_length)])
     expected.extend(["--speculative-num-steps", "5", "--speculative-eagle-topk", "4"])
-    with caplog.at_level(logging.WARNING, logger="gpustack.worker.backends.sglang"):
+    with caplog.at_level(logging.WARNING, logger="tokenflash.worker.backends.sglang"):
         assert backend._get_speculative_arguments() == expected
 
     if (min_length or max_length) and not supports_bounds:
@@ -2757,7 +2758,7 @@ def test_ascend_cross_node_cache_budget(worker_id, executor, parallelism, engine
 @pytest.mark.parametrize("worker_id,engine_gib", [(7, 8), (8, 16)])
 def test_ascend_offloading_uses_managed_launch_topology(mode, worker_id, engine_gib):
     """An 8+4 allocation runs two TP4 replicas on the head and one on the follower."""
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     backend = _vllm_backend_with_kv_cache(
         ExtendedKVCacheConfig(enabled=True, ram_size=16),
@@ -2786,7 +2787,7 @@ def test_ascend_offloading_uses_managed_launch_topology(mode, worker_id, engine_
     "provisional", [["--pipeline-parallel-size", "2"], ["--config", "config.yaml"]]
 )
 def test_ascend_offload_matches_final_managed_command(mode, provisional):
-    from gpustack.utils.command import find_parameter
+    from tokenflash.utils.command import find_parameter
 
     backend, plan = _external_backend(vendor="Huawei")
     backend._model.backend = BackendEnum.VLLM
@@ -3141,7 +3142,7 @@ def test_vllm_local_kv_cache_user_prefix_caching_flag_overrides_run_command():
 def test_vllm_auto_parallelism_respects_underscore_aliases_on_ray(backend_parameters):
     """Underscore parallelism aliases prevent Ray auto-parallelism from
     injecting a duplicate TP/PP pair that disagrees with evaluator checks."""
-    from gpustack.worker.backends.vllm import get_auto_parallelism_arguments
+    from tokenflash.worker.backends.vllm import get_auto_parallelism_arguments
 
     instance = types.SimpleNamespace(
         gpu_indexes=[0],
@@ -3360,7 +3361,7 @@ def test_vllm_command_args_join_the_users_speculative_options_to_the_deployments
         "model": "/models/draft",
         "draft_sample_method": "probabilistic",
     }
-    # The user's other parameters are still told apart from GPUStack's.
+    # The user's other parameters are still told apart from TokenFlash's.
     assert "--max-num-seqs=64" not in injected
     assert "--speculative-config" in injected
 
@@ -3438,7 +3439,7 @@ def test_sglang_command_args_include_model_and_late_system_flags_as_injected(
         huggingface_repo_id="org/llm",
         backend=BackendEnum.SGLANG,
         run_command=run_command,
-        env={"GPUSTACK_DISABLE_METRICS": "1"},
+        env={"TOKENFLASH_DISABLE_METRICS": "1"},
     )
     backend._derive_max_model_len = lambda: None
     backend._get_model_architecture = lambda: []
@@ -3489,7 +3490,7 @@ def test_sglang_command_args_do_not_implicitly_inject_context_length():
         huggingface_repo_id="org/llm",
         backend=BackendEnum.SGLANG,
         categories=[CategoryEnum.LLM],
-        env={"GPUSTACK_DISABLE_METRICS": "1"},
+        env={"TOKENFLASH_DISABLE_METRICS": "1"},
     )
     backend._derive_max_model_len = lambda: 131_072
     backend._get_model_architecture = lambda: []
@@ -3617,7 +3618,7 @@ def test_vox_box_command_args_return_injected_parameters():
     backend = VoxBoxServer.__new__(VoxBoxServer)
     backend.inference_backend = None
     backend._model_path = "/models/audio"
-    backend._config = types.SimpleNamespace(data_dir="/var/lib/gpustack")
+    backend._config = types.SimpleNamespace(data_dir="/var/lib/tokenflash")
     backend._worker = types.SimpleNamespace(ip="192.168.50.10")
     backend._model_instance = types.SimpleNamespace(gpu_indexes=[1])
     backend._model = types.SimpleNamespace(backend_parameters=[], backend_version=None)
@@ -3628,7 +3629,7 @@ def test_vox_box_command_args_return_injected_parameters():
         "--model",
         "/models/audio",
         "--data-dir",
-        "/var/lib/gpustack",
+        "/var/lib/tokenflash",
         "--host",
         "192.168.50.10",
         "--port",
@@ -4131,9 +4132,9 @@ def _make_versioned_runner(backend_version, docker_image):
 def test_resolve_image_uses_inferred_backend(
     backend, filename, expected_service, monkeypatch
 ):
-    import gpustack.worker.backends.base as base_module
+    import tokenflash.worker.backends.base as base_module
 
-    image = "gpustack/runner:cuda13.0-vllm0.10.2"
+    image = "tokenflash/runner:cuda13.0-vllm0.10.2"
     runner = types.SimpleNamespace(versions=[_make_versioned_runner("13.0", image)])
     services = []
 
@@ -4165,29 +4166,29 @@ def test_resolve_image_uses_inferred_backend(
     "runtime_version, expected_image",
     [
         # Host runtime matches a runner exactly: pick it.
-        ("12.8", "gpustack/runner:cuda12.8-vllm0.10.2"),
+        ("12.8", "tokenflash/runner:cuda12.8-vllm0.10.2"),
         # Host runtime lower than every runner: never cross major, fall back to
         # the newest runner sharing the host major (12.9, not the oldest 12.8).
-        ("12.6", "gpustack/runner:cuda12.9-vllm0.10.2"),
+        ("12.6", "tokenflash/runner:cuda12.9-vllm0.10.2"),
         # No runner shares the host major: fall back to the oldest available.
-        ("11.5", "gpustack/runner:cuda12.8-vllm0.10.2"),
+        ("11.5", "tokenflash/runner:cuda12.8-vllm0.10.2"),
         # Host runtime is higher than all: pick the newest that is <= it.
-        ("13.5", "gpustack/runner:cuda13.0-vllm0.10.2"),
+        ("13.5", "tokenflash/runner:cuda13.0-vllm0.10.2"),
         # Runtime version undetectable: fall back to the latest.
-        (None, "gpustack/runner:cuda13.0-vllm0.10.2"),
+        (None, "tokenflash/runner:cuda13.0-vllm0.10.2"),
     ],
 )
 def test_resolve_image_fallback_matches_host_major(
     runtime_version, expected_image, monkeypatch
 ):
-    import gpustack.worker.backends.base as base_module
+    import tokenflash.worker.backends.base as base_module
 
-    # gpustack-runner returns backend versions newest-first.
+    # tokenflash-runner returns backend versions newest-first.
     runner = types.SimpleNamespace(
         versions=[
-            _make_versioned_runner("13.0", "gpustack/runner:cuda13.0-vllm0.10.2"),
-            _make_versioned_runner("12.9", "gpustack/runner:cuda12.9-vllm0.10.2"),
-            _make_versioned_runner("12.8", "gpustack/runner:cuda12.8-vllm0.10.2"),
+            _make_versioned_runner("13.0", "tokenflash/runner:cuda13.0-vllm0.10.2"),
+            _make_versioned_runner("12.9", "tokenflash/runner:cuda12.9-vllm0.10.2"),
+            _make_versioned_runner("12.8", "tokenflash/runner:cuda12.8-vllm0.10.2"),
         ]
     )
     # merged_backend_runners takes the override rows positionally, then the filters.
@@ -4224,7 +4225,7 @@ def test_resolve_image_fallback_matches_host_major(
 def test_resolve_image_treats_blank_backend_version_as_auto(
     backend_version, expected_service_version, expected_with_deprecated, monkeypatch
 ):
-    import gpustack.worker.backends.base as base_module
+    import tokenflash.worker.backends.base as base_module
 
     captured = {}
 
@@ -4235,7 +4236,7 @@ def test_resolve_image_treats_blank_backend_version_as_auto(
             types.SimpleNamespace(
                 versions=[
                     _make_versioned_runner(
-                        "13.0", "gpustack/runner:cuda13.0-vllm0.10.2"
+                        "13.0", "tokenflash/runner:cuda13.0-vllm0.10.2"
                     )
                 ]
             )
@@ -4256,7 +4257,7 @@ def test_resolve_image_treats_blank_backend_version_as_auto(
 
     image_name, _ = server._resolve_image()
 
-    assert image_name == "gpustack/runner:cuda13.0-vllm0.10.2"
+    assert image_name == "tokenflash/runner:cuda13.0-vllm0.10.2"
     assert captured["service_version"] == expected_service_version
     assert captured["with_deprecated"] is expected_with_deprecated
 
@@ -4289,17 +4290,17 @@ def test_worker_context_length_uses_root_only_when_text_length_is_missing(
 @pytest.mark.parametrize(
     "image,expected",
     [
-        ("gpustack/runner:cuda12.9-vllm0.10.2", "12.9"),
+        ("tokenflash/runner:cuda12.9-vllm0.10.2", "12.9"),
         (
-            "registry.example.com/gpustack/runner:cuda12.8-vllm0.10.2-linux-amd64",
+            "registry.example.com/tokenflash/runner:cuda12.8-vllm0.10.2-linux-amd64",
             "12.8",
         ),
         (
-            "registry.example.com/cuda11.8/gpustack/runner:cuda12.8-vllm0.10.2-linux-amd64",
+            "registry.example.com/cuda11.8/tokenflash/runner:cuda12.8-vllm0.10.2-linux-amd64",
             "12.8",
         ),
-        ("gpustack/runner:cuda13.0-sglang0.4", "13.0"),
-        ("gpustack/runner:rocm6.2-vllm0.10.2", None),
+        ("tokenflash/runner:cuda13.0-sglang0.4", "13.0"),
+        ("tokenflash/runner:rocm6.2-vllm0.10.2", None),
         ("myregistry/custom-vllm:latest", None),
         ("", None),
     ],
@@ -4320,24 +4321,24 @@ def _make_cuda_compat_server(host_cuda, image, backend="cuda", model_env=None):
     "host_cuda,image,backend,expected",
     [
         # Image minor higher than host driver, same major -> route through MVC.
-        ("12.8", "gpustack/runner:cuda12.9-vllm0.10.2", "cuda", True),
+        ("12.8", "tokenflash/runner:cuda12.9-vllm0.10.2", "cuda", True),
         # Equal minor: cuda-compat is never activated, nothing to do.
-        ("12.8", "gpustack/runner:cuda12.8-vllm0.10.2", "cuda", False),
+        ("12.8", "tokenflash/runner:cuda12.8-vllm0.10.2", "cuda", False),
         # Host newer than image: plain backward compatibility, nothing to do.
-        ("12.8", "gpustack/runner:cuda12.6-vllm0.10.2", "cuda", False),
+        ("12.8", "tokenflash/runner:cuda12.6-vllm0.10.2", "cuda", False),
         # Cross major is not MVC-safe; must not trigger.
-        ("12.8", "gpustack/runner:cuda13.0-vllm0.10.2", "cuda", False),
+        ("12.8", "tokenflash/runner:cuda13.0-vllm0.10.2", "cuda", False),
         # Non-CUDA vendor.
-        ("6.2", "gpustack/runner:rocm6.3-vllm0.10.2", "rocm", False),
+        ("6.2", "tokenflash/runner:rocm6.3-vllm0.10.2", "rocm", False),
         # Host CUDA version undetected.
-        (None, "gpustack/runner:cuda12.9-vllm0.10.2", "cuda", False),
+        (None, "tokenflash/runner:cuda12.9-vllm0.10.2", "cuda", False),
         # Custom image whose tag does not encode a CUDA version.
         ("12.8", "myregistry/custom:latest", "cuda", False),
     ],
 )
 def test_should_disable_cuda_compat(monkeypatch, host_cuda, image, backend, expected):
     # This case matrix exercises the version condition; force the opt-in switch on.
-    monkeypatch.setattr("gpustack.envs.ENABLE_CUDA_MINOR_VERSION_COMPATIBILITY", True)
+    monkeypatch.setattr("tokenflash.envs.ENABLE_CUDA_MINOR_VERSION_COMPATIBILITY", True)
     server = _make_cuda_compat_server(host_cuda, image, backend)
     assert server._should_disable_cuda_compat() is expected
 
@@ -4360,11 +4361,11 @@ def test_cuda_compat_switch_is_multi_level(
 ):
     # Host/image are fixed to a triggering pair so only the switch varies.
     monkeypatch.setattr(
-        "gpustack.envs.ENABLE_CUDA_MINOR_VERSION_COMPATIBILITY", global_enabled
+        "tokenflash.envs.ENABLE_CUDA_MINOR_VERSION_COMPATIBILITY", global_enabled
     )
     server = _make_cuda_compat_server(
         "12.8",
-        "gpustack/runner:cuda12.9-vllm0.10.2",
+        "tokenflash/runner:cuda12.9-vllm0.10.2",
         model_env=model_env,
     )
     assert server._should_disable_cuda_compat() is expected
@@ -4389,21 +4390,21 @@ def _make_host_ipc_server(cache_config=None, model_env=None):
         # Model env overrides the derivation either way.
         (
             types.SimpleNamespace(injected=True),
-            {"GPUSTACK_HOST_IPC": "false"},
+            {"TOKENFLASH_HOST_IPC": "false"},
             None,
             False,
         ),
-        (None, {"GPUSTACK_HOST_IPC": "true"}, None, True),
+        (None, {"TOKENFLASH_HOST_IPC": "true"}, None, True),
         # Global env overrides the derivation (e.g. PodSecurity clusters)
         # but yields to the model env.
         (types.SimpleNamespace(injected=True), None, "false", False),
-        (None, {"GPUSTACK_HOST_IPC": "true"}, "false", True),
+        (None, {"TOKENFLASH_HOST_IPC": "true"}, "false", True),
     ],
 )
 def test_host_ipc_follows_cache_attachment(
     monkeypatch, cache_config, model_env, global_env, expected
 ):
-    monkeypatch.setattr("gpustack.envs.HOST_IPC", global_env)
+    monkeypatch.setattr("tokenflash.envs.HOST_IPC", global_env)
     server = _make_host_ipc_server(cache_config=cache_config, model_env=model_env)
     assert server._host_ipc_enabled() is expected
 
@@ -4435,10 +4436,12 @@ def test_serving_command_script_writes_cache_injection_files():
     """A shared cache connector that reads a config file (e.g. Mooncake's
     MOONCAKE_CONFIG_PATH JSON) gets it written by the serving script
     before the engine starts, verbatim via a quoted heredoc."""
-    files = {"/tmp/gpustack-mooncake.json": '{"mode": "standalone-store"}'}
+    files = {"/tmp/tokenflash-mooncake.json": '{"mode": "standalone-store"}'}
     script = _script_server(False, cache_files=files)._get_serving_command_script({})
     assert script is not None
-    assert "cat > '/tmp/gpustack-mooncake.json' <<'GPUSTACK_CACHE_FILE_EOF'" in script
+    assert (
+        "cat > '/tmp/tokenflash-mooncake.json' <<'TOKENFLASH_CACHE_FILE_EOF'" in script
+    )
     assert '{"mode": "standalone-store"}' in script
     assert script.rstrip().endswith('exec "$@"')
 
@@ -4448,7 +4451,7 @@ def test_serving_command_script_none_without_triggers():
     # Explicit opt-out wins even when compat removal was requested.
     assert (
         _script_server(True)._get_serving_command_script(
-            {"GPUSTACK_MODEL_SERVING_COMMAND_SCRIPT_DISABLED": "1"}
+            {"TOKENFLASH_MODEL_SERVING_COMMAND_SCRIPT_DISABLED": "1"}
         )
         is None
     )
@@ -4465,7 +4468,7 @@ def test_serving_command_script_pypi_has_no_compat_block():
 
 def test_configured_env_injects_disable_require_only(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = _StubServer.__new__(_StubServer)
     server._model = types.SimpleNamespace(env=None)
@@ -4474,12 +4477,12 @@ def test_configured_env_injects_disable_require_only(monkeypatch):
     env = server._get_configured_env()
 
     assert env["NVIDIA_DISABLE_REQUIRE"] == "1"
-    assert "GPUSTACK_DISABLE_CUDA_COMPAT" not in env
+    assert "TOKENFLASH_DISABLE_CUDA_COMPAT" not in env
 
 
 def test_configured_env_respects_user_override(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = _StubServer.__new__(_StubServer)
     # User explicitly pins NVIDIA_DISABLE_REQUIRE; we must not clobber it.
@@ -4493,7 +4496,7 @@ def test_configured_env_respects_user_override(monkeypatch):
 
 def test_configured_env_no_injection_when_not_triggered(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = _StubServer.__new__(_StubServer)
     server._model = types.SimpleNamespace(env=None)
@@ -4864,7 +4867,7 @@ def _composed(arguments):
 def test_a_prefill_command_asks_the_pd_connector_before_cache(
     monkeypatch, backend_name
 ):
-    from gpustack.server.pd import mode_catalog as pd_mode_catalog
+    from tokenflash.server.pd import mode_catalog as pd_mode_catalog
 
     catalog_lookup = pd_mode_catalog.get_composed_cache
     selected_families = []
@@ -4929,7 +4932,7 @@ def _router_server(monkeypatch, engine_backend, captured=None):
     group's engine and version. The backend row it was handed is None, because
     `custom` has no row.
     """
-    import gpustack.worker.backends.base as base_module
+    import tokenflash.worker.backends.base as base_module
 
     def fake_merged(*_, **kwargs):
         if captured is not None:
@@ -4971,7 +4974,7 @@ def test_resolve_image_for_a_router_reads_the_engine_spec_not_its_own_model(
         backend_name="vLLM",
         get_image_name=lambda version: (
             asked.append(version),
-            ("gpustack/runner:cann9.0-910b-vllm0.20.2-router", version),
+            ("tokenflash/runner:cann9.0-910b-vllm0.20.2-router", version),
         )[1],
     )
     server = _router_server(monkeypatch, engine_backend)
@@ -4982,7 +4985,7 @@ def test_resolve_image_for_a_router_reads_the_engine_spec_not_its_own_model(
         inference_backend=engine_backend,
     )
 
-    assert image_name == "gpustack/runner:cann9.0-910b-vllm0.20.2-router"
+    assert image_name == "tokenflash/runner:cann9.0-910b-vllm0.20.2-router"
     assert version == "0.20.2-ascend-pd-custom"
     assert asked == ["0.20.2-ascend-pd-custom"]
 
@@ -5042,7 +5045,7 @@ def test_resolve_image_honours_an_explicit_none_backend_row(monkeypatch):
 
 def _rendered_router(**overrides):
     fields = {
-        "image_name": "gpustack/runner:x",
+        "image_name": "tokenflash/runner:x",
         "run_command": "vllm-router",
         "env": {},
     }
@@ -5062,8 +5065,8 @@ def _rendered_router(**overrides):
     ],
 )
 def test_refuse_unrendered_router_names_the_value(overrides, expected_fragment):
-    from gpustack.worker.backends.base import _refuse_unrendered_router
-    from gpustack.worker.pd_injection import PDInjectionError
+    from tokenflash.worker.backends.base import _refuse_unrendered_router
+    from tokenflash.worker.pd_injection import PDInjectionError
 
     instance = types.SimpleNamespace(name="qwen3-pd-router-abc12")
 
@@ -5075,11 +5078,11 @@ def test_refuse_unrendered_router_names_the_value(overrides, expected_fragment):
 
 
 def test_refuse_unrendered_router_passes_a_fully_rendered_router():
-    from gpustack.worker.backends.base import _refuse_unrendered_router
+    from tokenflash.worker.backends.base import _refuse_unrendered_router
 
     _refuse_unrendered_router(
         _rendered_router(
-            image_name="quay.io/gpustack/runner:cann9.0-910b-vllm0.20.2-router",
+            image_name="quay.io/tokenflash/runner:cann9.0-910b-vllm0.20.2-router",
             run_command="vllm-router --prefill http://192.168.13.3:40056",
             env={"UCX_NET_DEVICES": "bond1"},
         ),
@@ -5118,7 +5121,7 @@ def _backend_reporting_injected_parameters(parameter_format):
 def test_the_pd_connector_is_reported_as_injected_in_either_parameter_format(
     parameter_format, user_parameters
 ):
-    """The connector GPUStack added is never attributed to the user.
+    """The connector TokenFlash added is never attributed to the user.
 
     The role's arguments ride in front of the user's through
     `_flatten_backend_param`, which also reshapes the whole stream to the
@@ -5140,7 +5143,7 @@ def test_the_pd_connector_is_reported_as_injected_in_either_parameter_format(
     [
         (False, {}, False),
         (True, {}, True),
-        (True, {"GPUSTACK_MODEL_SERVING_COMMAND_SCRIPT_DISABLED": "1"}, False),
+        (True, {"TOKENFLASH_MODEL_SERVING_COMMAND_SCRIPT_DISABLED": "1"}, False),
     ],
 )
 def test_cache_package_metadata_cannot_guard_engine_start(
@@ -5163,7 +5166,7 @@ def test_cache_package_metadata_cannot_guard_engine_start(
 
     if expect_script:
         assert "rm -rf /usr/local/cuda/compat" in script
-        assert "GPUSTACK_CACHE_PACKAGES_EOF" not in script
+        assert "TOKENFLASH_CACHE_PACKAGES_EOF" not in script
         assert "PD cache requires" not in script
     else:
         assert script is None
@@ -5182,7 +5185,7 @@ def test_cache_package_metadata_cannot_guard_engine_start(
     ],
 )
 def test_local_nixl_explicit_engine_versions_can_start(version, expected_connector):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     backend = _vllm_backend_with_kv_cache(ExtendedKVCacheConfig(enabled=True))
     backend._model.disaggregation = DisaggregationSpec(mode="vllm-nixl")
@@ -5193,7 +5196,7 @@ def test_local_nixl_explicit_engine_versions_can_start(version, expected_connect
 
 @pytest.mark.parametrize("version", ["0.20.2", "0.23.0", "0.20.2-custom"])
 def test_local_ascend_pd_keeps_requested_cache_outside_engine_range(version):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     backend = _vllm_backend_with_kv_cache(ExtendedKVCacheConfig(enabled=True))
     backend._model.disaggregation = DisaggregationSpec(mode="vllm-ascend-mooncake")
@@ -5204,7 +5207,7 @@ def test_local_ascend_pd_keeps_requested_cache_outside_engine_range(version):
 
 def test_local_ascend_pd_skips_unsafe_automatic_pipeline_offload():
     """PD advisory mode must not bypass the vLLM < 0.33.0 PP safety limit."""
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     backend = _vllm_backend_with_kv_cache(ExtendedKVCacheConfig(enabled=True))
     backend._model.disaggregation = DisaggregationSpec(mode="vllm-ascend-mooncake")
@@ -5231,7 +5234,7 @@ def test_local_ascend_pd_skips_unsafe_automatic_pipeline_offload():
 def test_ascend_pd_old_builtin_cache_version_is_advisory(
     version, image, warning, informational, caplog
 ):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     backend = _vllm_backend_with_kv_cache(ExtendedKVCacheConfig(enabled=True))
     backend._model.disaggregation = DisaggregationSpec(mode="vllm-ascend-mooncake")
@@ -5248,7 +5251,7 @@ def test_ascend_pd_old_builtin_cache_version_is_advisory(
 
 
 def test_ascend_pd_unsupported_device_still_disables_cache(caplog):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     backend = _vllm_backend_with_kv_cache(ExtendedKVCacheConfig(enabled=True))
     backend._model.disaggregation = DisaggregationSpec(mode="vllm-ascend-mooncake")
@@ -5271,7 +5274,7 @@ def test_managed_router_records_the_same_peers_it_renders(
     monkeypatch, command, includes_encoder, catalog_mode
 ):
     from unittest.mock import MagicMock
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         Model,
         ModelInstance,
@@ -5279,8 +5282,8 @@ def test_managed_router_records_the_same_peers_it_renders(
         RoleSpec,
         SourceEnum,
     )
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
-    import gpustack.worker.pd_router as renderer
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
+    import tokenflash.worker.pd_router as renderer
 
     model = Model(
         name="m",
@@ -5354,7 +5357,7 @@ def test_managed_router_records_the_same_peers_it_renders(
 @pytest.mark.parametrize('worker_index', [0, 1])
 @pytest.mark.parametrize('vendor', ['NVIDIA', 'Huawei'])
 def test_external_cross_worker_rank_commands_and_device_slices(worker_index, vendor):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     backend, plan = _external_backend(vendor=vendor)
     mi = backend._model_instance
@@ -5409,7 +5412,7 @@ def test_external_cross_worker_rank_commands_and_device_slices(worker_index, ven
 
 @pytest.mark.parametrize('worker_index', range(4))
 def test_external_disjoint_dp_groups_share_global_store(worker_index):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     backend, plan = _external_backend()
     mi = backend._model_instance
@@ -5464,7 +5467,7 @@ def test_managed_backend_version_conflict_stops_preparation_before_model_write()
 def test_independent_auto_version_only_updates_the_role_instance():
     from unittest.mock import MagicMock
 
-    from gpustack.schemas.models import RoleSpec, role_effective_model
+    from tokenflash.schemas.models import RoleSpec, role_effective_model
 
     backend, _ = _external_backend()
     backend._model_spec = new_model(
@@ -5539,7 +5542,7 @@ def test_multi_port_external_plan_uses_vllm_launcher_and_contiguous_apis(
 
 @pytest.mark.parametrize('worker_index', [0, 1])
 def test_multi_port_external_cross_worker_apis_have_real_global_ranks(worker_index):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     backend, plan = _external_backend()
     backend._model.backend_parameters = ['-dpm', '--dp=4', '--tp=2']
@@ -5689,14 +5692,14 @@ def test_multi_port_external_custom_command_retains_supervisor_parameters():
 @pytest.mark.parametrize('role', ['prefill', 'decode'])
 async def test_new_pd_external_member_builds_distinct_rank_plans(monkeypatch, role):
     from unittest.mock import AsyncMock, MagicMock
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         Model,
         ModelInstance,
         RoleSpec,
         DisaggregationSpec,
         role_effective_model,
     )
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     backend, plan = _external_backend()
     parameters = list(backend._model.backend_parameters)
@@ -5750,14 +5753,14 @@ async def test_new_pd_external_member_builds_distinct_rank_plans(monkeypatch, ro
         next(
             f.content
             for f in plan.containers[0].files
-            if f.path == '/gpustack/tasks.json'
+            if f.path == '/tokenflash/tasks.json'
         )
     )['tasks']
     assert [p.api_port for p in manifest.dp_rank_placements] == [40000, 40001]
     for rank, task in enumerate(tasks):
         argv = task['argv']
         descriptor = json.loads(argv[argv.index('--kv-transfer-config') + 1])
-        assert descriptor['engine_id'] == f'gpustack-1-r3-dp{rank}'
+        assert descriptor['engine_id'] == f'tokenflash-1-r3-dp{rank}'
         assert descriptor['kv_role'] == (
             'kv_producer' if role == 'prefill' else 'kv_consumer'
         )
@@ -5770,7 +5773,7 @@ async def test_new_pd_external_member_builds_distinct_rank_plans(monkeypatch, ro
     'flag', ['--kv-transfer-config', '--kv-transfer-config=', '--kv_transfer_config=']
 )
 def test_pd_rank_final_user_kv_json_and_generated_files_are_isolated(flag):
-    from gpustack.worker.pd_injection import PDInjection
+    from tokenflash.worker.pd_injection import PDInjection
 
     backend, plan = _external_backend()
     backend._model_instance.role = 'prefill'
@@ -5796,7 +5799,7 @@ def test_pd_rank_final_user_kv_json_and_generated_files_are_isolated(flag):
         plan, ['vllm', 'serve'], ['/models/moe', *user_args]
     )
     files = {f.path: f.content for f in plan.containers[0].files}
-    tasks = json.loads(files['/gpustack/tasks.json'])['tasks']
+    tasks = json.loads(files['/tokenflash/tasks.json'])['tasks']
     for rank, task in enumerate(tasks):
         index = next(
             i
@@ -5806,13 +5809,13 @@ def test_pd_rank_final_user_kv_json_and_generated_files_are_isolated(flag):
         token = task['argv'][index]
         raw = token.split('=', 1)[1] if '=' in token else task['argv'][index + 1]
         actual = json.loads(raw)
-        assert actual['engine_id'] == f'gpustack-1-r3-dp{rank}'
+        assert actual['engine_id'] == f'tokenflash-1-r3-dp{rank}'
         assert all(
             'engine_id' not in child
             for child in actual['kv_connector_extra_config']['connectors']
         )
         config_path = task['env']['PD_CONFIG']
-        assert config_path == f'/gpustack/pd/dp{rank}/etc/pd.json'
+        assert config_path == f'/tokenflash/pd/dp{rank}/etc/pd.json'
         assert json.loads(files[config_path]) == {'rank': rank}
     assert json.loads(encoded) == descriptor
 
@@ -5822,7 +5825,7 @@ def test_external_dp1_dense_stays_one_complete_engine(pd_role):
     backend, plan = _external_backend(dp=1)
     backend._get_pretrained_config = lambda: types.SimpleNamespace(hidden_size=4096)
     if pd_role:
-        from gpustack.worker.pd_injection import PDInjection
+        from tokenflash.worker.pd_injection import PDInjection
 
         backend._model_instance.role = pd_role
         backend._model.env = {}
@@ -5838,8 +5841,8 @@ def test_external_dp1_dense_stays_one_complete_engine(pd_role):
 
 
 def test_managed_pd_dense_tp_across_workers_keeps_one_engine_identity():
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
-    from gpustack.worker.pd_injection import PDInjection
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.worker.pd_injection import PDInjection
 
     identities = []
     for worker_index in (0, 1):
@@ -5872,7 +5875,7 @@ def test_managed_pd_dense_tp_across_workers_keeps_one_engine_identity():
             next(
                 f.content
                 for f in plan.containers[0].files
-                if f.path == '/gpustack/tasks.json'
+                if f.path == '/tokenflash/tasks.json'
             )
         )['tasks']
         assert len(tasks) == 1
@@ -5884,11 +5887,11 @@ def test_managed_pd_dense_tp_across_workers_keeps_one_engine_identity():
         assert placement.node_rank == worker_index
         assert placement.api_port == (None if worker_index else 40000)
         assert ('--headless' in argv) is bool(worker_index)
-    assert identities == ['gpustack-1-r3-dp0'] * 2
+    assert identities == ['tokenflash-1-r3-dp0'] * 2
 
 
 def _managed_pd_backend_case(mode, env=None, *, hybrid=False):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         Model,
         RoleSpec,
         DisaggregationSpec,
@@ -6018,7 +6021,7 @@ def test_managed_ascend_final_kv_json_uses_reserved_port(port):
     ],
 )
 def test_sglang_smg_mode_uses_effective_parallelism(parameters, expected):
-    from gpustack.utils.model_instance_workers import sglang_smg_mode
+    from tokenflash.utils.model_instance_workers import sglang_smg_mode
 
     model = new_model(
         1,
@@ -6057,7 +6060,7 @@ def test_sglang_smg_mode_uses_effective_parallelism(parameters, expected):
 def test_sglang_smg_policy_is_native_and_nonmutating(
     parameters, expected, policy, router_version
 ):
-    from gpustack.worker.backends.sglang import split_sglang_smg_parameters
+    from tokenflash.worker.backends.sglang import split_sglang_smg_parameters
 
     original = list(parameters)
     engine, routing = split_sglang_smg_parameters(parameters, router_version)
@@ -6077,7 +6080,7 @@ def test_sglang_smg_policy_is_native_and_nonmutating(
     ],
 )
 def test_sglang_policy_preserves_opaque_values(value, tokenized):
-    from gpustack.worker.backends.sglang import split_sglang_smg_parameters
+    from tokenflash.worker.backends.sglang import split_sglang_smg_parameters
 
     native = f'--chat-template={value}'
     parameters = [
@@ -6111,7 +6114,7 @@ def test_sglang_policy_preserves_opaque_values(value, tokenized):
 def test_sglang_smg_policy_rejects_invalid_policy_or_router_version(
     parameters, router_version
 ):
-    from gpustack.worker.backends.sglang import split_sglang_smg_parameters
+    from tokenflash.worker.backends.sglang import split_sglang_smg_parameters
 
     with pytest.raises(ValueError):
         split_sglang_smg_parameters(parameters, router_version)
@@ -6142,7 +6145,7 @@ def test_sglang_smg_policy_rejects_invalid_policy_or_router_version(
 def test_resolve_sglang_smg_router_version_handles_probed_and_unprobed_metadata(
     dependencies, expected, error
 ):
-    from gpustack.worker.backends.sglang import resolve_sglang_smg_router_version
+    from tokenflash.worker.backends.sglang import resolve_sglang_smg_router_version
 
     if error is not None:
         with pytest.raises(ValueError, match=error):
@@ -6152,7 +6155,7 @@ def test_resolve_sglang_smg_router_version_handles_probed_and_unprobed_metadata(
 
 
 def test_resolved_image_capabilities_follow_selected_runner_and_reset(monkeypatch):
-    import gpustack.worker.backends.base as base_module
+    import tokenflash.worker.backends.base as base_module
 
     runner = _make_versioned_runner('13.0', 'selected-image')
     runner.variants[0].services[0].versions[0].platforms[0].dependencies = {
@@ -6250,14 +6253,14 @@ def _managed_sglang_backend(worker_id=1):
 def test_managed_sglang_prepares_engine_and_primary_cpu_smg(
     monkeypatch, worker_id, count, independent
 ):
-    from gpustack.schemas.models import ROUTER_DEFAULT_CPU, ROUTER_DEFAULT_MEMORY
+    from tokenflash.schemas.models import ROUTER_DEFAULT_CPU, ROUTER_DEFAULT_MEMORY
 
     backend = _managed_sglang_backend(worker_id)
     if independent:
         backend._model.backend = 'vendor-sglang'
         backend._backend_family = BackendEnum.SGLANG
     monkeypatch.setattr(
-        'gpustack.worker.backends.sglang.create_workload',
+        'tokenflash.worker.backends.sglang.create_workload',
         lambda *args: pytest.fail('preparer created runtime'),
     )
     backend._create_workload(
@@ -6319,7 +6322,7 @@ def test_managed_sglang_preparation_rejects_unsupported_router_version(
     backend._backend_family = BackendEnum.SGLANG
     backend._smg_router_version = router_version
     monkeypatch.setattr(
-        'gpustack.worker.backends.sglang.create_workload',
+        'tokenflash.worker.backends.sglang.create_workload',
         lambda *args: pytest.fail('preparer created runtime'),
     )
     with pytest.raises(ValueError, match='SGLang SMG requires sglang-router 0.3.2'):
@@ -6359,7 +6362,7 @@ def test_managed_sglang_starts_dpa_with_custom_image_without_metadata(
     backend._get_selected_gpu_devices = lambda: []
     backend._update_model_instance = lambda *args, **kwargs: None
     monkeypatch.setattr(
-        'gpustack.worker.backends.sglang.create_workload',
+        'tokenflash.worker.backends.sglang.create_workload',
         lambda *args: pytest.fail('preparer created runtime'),
     )
 
@@ -6394,7 +6397,7 @@ def _sglang_launch_backend(config, monkeypatch):
     backend._update_model_instance = lambda *args, **kwargs: None
 
     monkeypatch.setattr(
-        'gpustack.worker.backends.sglang.create_workload',
+        'tokenflash.worker.backends.sglang.create_workload',
         lambda *args: pytest.fail('preparer created runtime'),
     )
     return backend
@@ -6415,10 +6418,10 @@ def _sglang_launch_backend(config, monkeypatch):
 def test_explicit_sglang_runner_uses_catalog_router(
     config, monkeypatch, version, router_version, command, policy
 ):
-    from gpustack.utils.model_ports import model_port_requests
+    from tokenflash.utils.model_ports import model_port_requests
 
     backend = _sglang_launch_backend(config, monkeypatch)
-    image = f'gpustack/runner:cuda13.0-sglang{version}'
+    image = f'tokenflash/runner:cuda13.0-sglang{version}'
     model = backend._model
     model.image_name = image
     model.backend_version = None
@@ -6450,16 +6453,16 @@ async def test_independent_sglang_uses_selected_runner_for_routing(
     config, monkeypatch, explicit_image, command_ranks
 ):
     from unittest.mock import AsyncMock
-    from gpustack.routes.models import _validate_sglang_smg_policy
-    from gpustack.scheduler import evaluator
-    from gpustack.utils import network
-    from gpustack.worker.serve_manager import ServeManager
+    from tokenflash.routes.models import _validate_sglang_smg_policy
+    from tokenflash.scheduler import evaluator
+    from tokenflash.utils import network
+    from tokenflash.worker.serve_manager import ServeManager
     from tests.server.test_sync_replicas_roles import _run as sync_replicas
 
     backend = _sglang_launch_backend(config, monkeypatch)
     model, mi = backend._model, backend._model_instance
     model.backend, model.backend_version = 'vendor-sglang', 'release'
-    image = 'gpustack/runner:cuda13.0-sglang1.0.0'
+    image = 'tokenflash/runner:cuda13.0-sglang1.0.0'
     model.image_name = image if explicit_image else None
     model.backend_parameters = ['--dp-rank-policy=round_robin']
     if not command_ranks:
@@ -6504,7 +6507,7 @@ async def test_independent_sglang_uses_selected_runner_for_routing(
 
 
 def test_explicit_sglang_runner_requires_consistent_platform_metadata(monkeypatch):
-    from gpustack.utils import model_instance_workers as workers
+    from tokenflash.utils import model_instance_workers as workers
 
     model = _managed_sglang_backend()._model
     model.image_name = 'vendor/sglang:latest'
@@ -6551,10 +6554,13 @@ def _sglang_tokenizer_directory(tmp_path):
 def test_sglang_cache_checks_tokenizer_before_engine_handoff(
     config, monkeypatch, tmp_path, fault, reason
 ):
-    from gpustack.utils.model_tokenizer import MAX_TOKENIZER_BYTES, TokenizerAssetError
+    from tokenflash.utils.model_tokenizer import (
+        MAX_TOKENIZER_BYTES,
+        TokenizerAssetError,
+    )
 
     backend = _sglang_launch_backend(config, monkeypatch)
-    backend._model.image_name = 'gpustack/runner:cuda13.0-sglang1.0.0'
+    backend._model.image_name = 'tokenflash/runner:cuda13.0-sglang1.0.0'
     backend._model.backend_version = None
     backend._model.backend_parameters = ['--dp-size=2', '--policy=cache_aware']
     mi = backend._model_instance
@@ -6596,15 +6602,15 @@ def test_sglang_cache_checks_tokenizer_before_engine_handoff(
 def test_native_sglang_routing_launch(
     config, monkeypatch, tmp_path, attention, policy, rank_policy, header
 ):
-    from gpustack.utils.model_ports import model_port_requests
-    from gpustack.worker.tokenizer_assets import SGLANG_TOKENIZER_DIR
+    from tokenflash.utils.model_ports import model_port_requests
+    from tokenflash.worker.tokenizer_assets import SGLANG_TOKENIZER_DIR
 
     backend = _sglang_launch_backend(config, monkeypatch)
     model, mi = backend._model, backend._model_instance
     if policy == 'cache_aware':
         backend._model_path = str(_sglang_tokenizer_directory(tmp_path))
     monkeypatch.setattr(backend._config, 'cache_dir', str(tmp_path / 'cache'))
-    model.image_name = 'gpustack/runner:cuda13.0-sglang1.0.0'
+    model.image_name = 'tokenflash/runner:cuda13.0-sglang1.0.0'
     model.backend_version = None
     params = ['--tp=2', '--attn-dp-size=2'] if attention else ['--dp-size=2']
     if rank_policy:
@@ -6683,7 +6689,7 @@ def test_sglang_auto_cache_uses_resolved_port_subset(
     config, monkeypatch, tmp_path, native
 ):
     version = '1.0.1' if native else '0.5.23'
-    image = 'gpustack/runner:cuda13.4-sglang1.0.1' if native else 'legacy-image'
+    image = 'tokenflash/runner:cuda13.4-sglang1.0.1' if native else 'legacy-image'
     deps = {'sglang': version} if native else {'sglang-router': '0.3.2'}
     backend = _probed_sglang_backend(config, monkeypatch, image, deps)
     if native:
@@ -6715,7 +6721,7 @@ def test_sglang_cache_routing_rejects_different_engine_model(
     config, monkeypatch, override
 ):
     backend = _sglang_launch_backend(config, monkeypatch)
-    backend._model.image_name = 'gpustack/runner:cuda13.0-sglang1.0.0'
+    backend._model.image_name = 'tokenflash/runner:cuda13.0-sglang1.0.0'
     backend._model.backend_version = None
     backend._model.backend_parameters = [
         '--dp-size=2',
@@ -6734,7 +6740,7 @@ def test_sglang_cache_routing_rejects_different_engine_model(
     'image,version',
     [
         ('vendor/runner:cuda13.0-sglang1.0.0', '1.0.0'),
-        ('gpustack/runner:cuda13.0-sglang1.0.0', '1.0.1'),
+        ('tokenflash/runner:cuda13.0-sglang1.0.0', '1.0.1'),
     ],
 )
 def test_sglang_load_routing_requires_matching_runner_evidence(
@@ -6754,9 +6760,9 @@ def test_unprobed_sglang_runner_uses_resolved_version_for_router(
     config, monkeypatch, caplog, source
 ):
     from unittest.mock import MagicMock
-    from gpustack.schemas.runner_source import RunnerOverrideEntryPublic
-    from gpustack.utils.model_ports import model_port_requests
-    from gpustack.utils import platform
+    from tokenflash.schemas.runner_source import RunnerOverrideEntryPublic
+    from tokenflash.utils.model_ports import model_port_requests
+    from tokenflash.utils import platform
 
     image = 'registry.example/sglang:release'
     backend = _sglang_launch_backend(config, monkeypatch)
@@ -6807,7 +6813,7 @@ def test_unprobed_sglang_runner_uses_resolved_version_for_router(
     'image,dependencies,expected_router_version,error',
     [
         (
-            'gpustack/runner:hggc13.0-sglang0.5.23',
+            'tokenflash/runner:hggc13.0-sglang0.5.23',
             {
                 'sglang': '0.5.23+v0.1.0.ppu2.2.1',
                 'sglang-router': '0.3.2+v0.1.0.ppu2.2.0',
@@ -6816,7 +6822,7 @@ def test_unprobed_sglang_runner_uses_resolved_version_for_router(
             None,
         ),
         (
-            'gpustack/runner:cuda13.0-sglang0.5.23',
+            'tokenflash/runner:cuda13.0-sglang0.5.23',
             {'sglang': '0.5.23'},
             None,
             'does not include sglang-router',
@@ -6861,7 +6867,7 @@ def test_managed_sglang_start_validates_probed_runner_router_metadata(
 def test_managed_sglang_starts_native_router_for_probed_runner(
     config, monkeypatch, version, parameters, policy, model_name
 ):
-    image = 'gpustack/runner:cuda13.0-sglang1.0.0'
+    image = 'tokenflash/runner:cuda13.0-sglang1.0.0'
     backend = _probed_sglang_backend(config, monkeypatch, image, {'sglang': '1.0.0'})
     backend._model.backend_version = version
     backend._model.backend_parameters = parameters
@@ -6942,7 +6948,7 @@ def test_managed_sglang_auto_rechecks_selected_router_policy(
 def test_sglang_auto_checks_attention_after_tp_injection(
     config, monkeypatch, mode, caplog, gpus, entrypoint, extra, invalid
 ):
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.validation.scheduler import EngineValidation
 
     backend = _sglang_launch_backend(config, monkeypatch)
     backend._model.backend_version = None
@@ -6983,7 +6989,7 @@ def test_sglang_auto_checks_removed_flag_before_launch(
     config, monkeypatch, caplog, source, mode
 ):
     from unittest.mock import MagicMock
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.validation.scheduler import EngineValidation
 
     flag = "--enable-dp-attention"
     backend = _sglang_launch_backend(config, monkeypatch)
@@ -7029,7 +7035,7 @@ def test_managed_sglang_rechecks_auto_dp_after_resolving_runner(
 ):
     from unittest.mock import MagicMock
 
-    image = f'gpustack/runner:cuda13.0-sglang{version}'
+    image = f'tokenflash/runner:cuda13.0-sglang{version}'
     backend = _sglang_launch_backend(config, monkeypatch)
     backend._model.backend_parameters = ['--tp-size=2', '--dp-size=2']
     backend._model_instance.distributed_servers.subordinate_workers = [
@@ -7145,8 +7151,8 @@ def test_sglang_address_validation_reads_existing_argv(value):
 def _sglang_command_contract_backend(
     command, parameters=None, *, version_template=False
 ):
-    from gpustack.schemas.models import DisaggregationSpec
-    from gpustack.utils.command import flatten_to_argv
+    from tokenflash.schemas.models import DisaggregationSpec
+    from tokenflash.utils.command import flatten_to_argv
 
     backend = _managed_sglang_backend()
     backend._model.disaggregation = DisaggregationSpec(mode='sglang-mooncake')
@@ -7195,7 +7201,7 @@ def _sglang_command_contract_backend(
 def test_independent_sglang_multinode_argv_uses_published_rendezvous(
     worker_id, managed
 ):
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     backend = _sglang_command_contract_backend(None)
     model, mi = backend._model, backend._model_instance
@@ -7253,7 +7259,7 @@ def test_sglang_final_argv_accepts_wildcard_and_last_user_override(version_templ
         version_template=version_template,
     )
     argv, _ = backend._build_command_args(40000, True, True)
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     assert find_last_parameter(argv, ['host'], tokenized=True) == '0.0.0.0'
     assert find_last_parameter(argv, ['port'], tokenized=True) == '40000'
@@ -7291,7 +7297,7 @@ def test_sglang_rendered_dpa_rejects_insufficient_port_band(version_template, op
     ],
 )
 def test_sglang_pd_prefill_cp_command_uses_reserved_internal_addresses(cp_options):
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     backend = _sglang_command_contract_backend('--model-path "{{model_path}}"')
     backend._model.backend_parameters = ['--tp-size=4', '--dp-size=2', cp_options]
@@ -7358,8 +7364,8 @@ def test_sglang_cp_config_override_keeps_unknown_model_port_guard():
 
 @pytest.mark.parametrize('mla', [False, True])
 def test_sglang_complete_cp_allocation_binds_only_actual_dpa(mla):
-    from gpustack.utils.command import find_last_parameter
-    from gpustack.utils.sglang_port_layout import sglang_port_layout_for_instance
+    from tokenflash.utils.command import find_last_parameter
+    from tokenflash.utils.sglang_port_layout import sglang_port_layout_for_instance
 
     backend = _sglang_command_contract_backend(
         '--model-path "{{model_path}}"',
@@ -7405,7 +7411,7 @@ def test_sglang_complete_cp_allocation_binds_only_actual_dpa(mla):
 
 
 def test_sglang_nsa_cp_command_uses_reserved_internal_addresses():
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     backend = _sglang_command_contract_backend('--model-path "{{model_path}}"')
     parameters = [
@@ -7457,8 +7463,8 @@ def test_sglang_single_node_template_cp_requires_reserved_ports(version_template
 def test_sglang_injects_only_implicit_memory_fraction(
     entrypoint, command, parameters, expected
 ):
-    from gpustack.schemas.models import ComputedResourceClaim
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.schemas.models import ComputedResourceClaim
+    from tokenflash.utils.command import find_last_parameter
 
     backend = _sglang_command_contract_backend(command, parameters)
     backend._model_instance.computed_resource_claim = ComputedResourceClaim(
@@ -7474,7 +7480,7 @@ def test_sglang_injects_only_implicit_memory_fraction(
 
 @pytest.mark.parametrize('fraction', [None, 0.0, -0.521])
 def test_sglang_skips_unusable_claim_fraction(fraction):
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     backend = _sglang_command_contract_backend('--tp=2')
     backend._model_instance.computed_resource_claim = ComputedResourceClaim(
@@ -7485,7 +7491,7 @@ def test_sglang_skips_unusable_claim_fraction(fraction):
 
 
 def test_sglang_run_command_accepts_rendered_tp_template():
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     backend = _sglang_command_contract_backend(
         '--model-path "{{model_path}}" --tp-size {{TP_SIZE}}'
@@ -7550,7 +7556,7 @@ def test_sglang_entrypoint_parallelism_prevents_auto_tp():
 
 @pytest.mark.parametrize("tp,expected_pp", [("{{gpu_count}}", 2), ("4", 1)])
 def test_sglang_version_command_multinode_tp(tp, expected_pp):
-    from gpustack.utils.command import find_last_int_parameter
+    from tokenflash.utils.command import find_last_int_parameter
 
     backend = _sglang_command_contract_backend("--tp=" + tp, version_template=True)
     backend._model.backend_parameters = []
@@ -7625,7 +7631,7 @@ def test_unmanaged_sglang_checks_dpa_in_entrypoint(count):
 def test_sglang_multinode_pipeline_default(
     command_source, command, parameters, local_width, nodes, expected_tp, expected_pp
 ):
-    from gpustack.utils.command import find_last_int_parameter
+    from tokenflash.utils.command import find_last_int_parameter
 
     backend = _sglang_command_contract_backend(
         command, version_template=command_source != "model"
@@ -7664,7 +7670,7 @@ def test_sglang_multinode_pipeline_default(
 def test_sglang_multinode_rendered_env_tp(
     version_template, tp, local_width, nodes, expected_pp
 ):
-    from gpustack.utils.command import find_last_int_parameter
+    from tokenflash.utils.command import find_last_int_parameter
 
     backend = _sglang_command_contract_backend(
         "--tp={{TP_SIZE}} --pp-size=1", version_template=version_template
@@ -7683,7 +7689,7 @@ def test_sglang_multinode_rendered_env_tp(
 
 
 def test_sglang_run_command_dpa_keeps_automatic_tp_for_two_gpus():
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     backend = _sglang_command_contract_backend(
         '--model-path "{{model_path}}" --dp=2 --enable-dp-attention'
@@ -7738,7 +7744,7 @@ def test_sglang_version_template_parallelism_can_be_overridden_by_explicit_param
         version_template=True,
     )
     argv, _ = backend._build_command_args(40000, True, True)
-    from gpustack.utils.command import find_last_parameter
+    from tokenflash.utils.command import find_last_parameter
 
     assert find_last_parameter(argv, ['dp', 'dp-size'], tokenized=True) == '1'
 
@@ -7755,7 +7761,7 @@ def test_sglang_run_command_keeps_quoted_flag_text_opaque(equal):
 
 
 def test_accelerator_free_plan_conversion_skips_model_instance_type(monkeypatch):
-    import gpustack.worker.backends.base as base_module
+    import tokenflash.worker.backends.base as base_module
 
     backend = _StubServer.__new__(_StubServer)
     backend._model_instance = new_model_instance(1, 'engine', 1)
@@ -7799,9 +7805,9 @@ def test_bound_image_uses_registry_override_without_replacing_its_digest(
 
 
 def test_smg_recovery_plan_is_pure_cpu_and_preserves_resolved_image():
-    from gpustack.schemas.models import ModelInstanceComponent
-    from gpustack.utils.model_instance_workers import SGLangRouting
-    from gpustack.worker.backends.sglang import build_sglang_smg_workload
+    from tokenflash.schemas.models import ModelInstanceComponent
+    from tokenflash.utils.model_instance_workers import SGLangRouting
+    from tokenflash.worker.backends.sglang import build_sglang_smg_workload
 
     component = ModelInstanceComponent(
         kind='sglang_smg', api_port=41002, metrics_port=41003, attempt=2
@@ -7839,8 +7845,8 @@ def test_smg_recovery_plan_is_pure_cpu_and_preserves_resolved_image():
 @pytest.mark.parametrize('handed_off', [True, False])
 def test_sglang_child_preparer_failure_respects_engine_handoff(handed_off):
     from unittest.mock import MagicMock, patch
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
-    from gpustack.worker.backends.sglang import SGLangServer
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.worker.backends.sglang import SGLangServer
     from tests.utils.model import new_model_instance
 
     server = object.__new__(SGLangServer)
@@ -7872,7 +7878,7 @@ def test_sglang_child_preparer_failure_respects_engine_handoff(handed_off):
 
 @pytest.mark.parametrize('conflict', [None, 'dist-init-addr', 'nccl-port'])
 def test_managed_single_node_sglang_dpa_uses_reserved_internal_ports(conflict):
-    from gpustack.utils.command import find_parameter
+    from tokenflash.utils.command import find_parameter
 
     backend = _managed_sglang_backend()
     backend._model.backend_parameters.append('--enable-dp-attention')
@@ -7906,7 +7912,7 @@ def test_legacy_single_node_sglang_dpa_keeps_native_port_selection():
 
 @pytest.mark.parametrize('width', [None, 1, 13])
 def test_sglang_pd_dpa_rejects_incomplete_published_internal_reservation(width):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     backend = _managed_sglang_backend()
     backend._model.disaggregation = DisaggregationSpec(mode='sglang-mooncake')
@@ -7925,7 +7931,7 @@ def test_sglang_pd_dpa_rejects_incomplete_published_internal_reservation(width):
     'conflict', ['dist-init-addr', 'nccl-init-addr', 'nccl-port', 'nnodes', 'node-rank']
 )
 def test_sglang_pd_command_rejects_user_redirecting_reserved_internal_ports(conflict):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     backend = _managed_sglang_backend()
     backend._model.disaggregation = DisaggregationSpec(mode='sglang-mooncake')
@@ -7950,8 +7956,8 @@ def test_sglang_pd_command_rejects_user_redirecting_reserved_internal_ports(conf
 
 
 def test_sglang_legacy_distributed_prefill_uses_the_connecting_tail():
-    from gpustack.schemas.models import DisaggregationSpec
-    from gpustack.utils.command import find_parameter
+    from tokenflash.schemas.models import DisaggregationSpec
+    from tokenflash.utils.command import find_parameter
 
     backend = _managed_sglang_backend()
     backend._model.disaggregation = DisaggregationSpec(mode='sglang-mooncake')
@@ -7973,7 +7979,7 @@ def test_sglang_legacy_distributed_prefill_uses_the_connecting_tail():
 
 @pytest.mark.parametrize('leader', [True, False])
 def test_managed_distributed_sglang_dpa_keeps_primary_address_and_node_rank(leader):
-    from gpustack.utils.command import find_parameter
+    from tokenflash.utils.command import find_parameter
 
     backend = _managed_sglang_backend()
     backend._model.backend_parameters = ['--tp=8', '--dp=8', '--enable-dp-attention']
@@ -7996,11 +8002,11 @@ def test_managed_distributed_sglang_dpa_keeps_primary_address_and_node_rank(lead
 @pytest.mark.parametrize("leader", [True, False])
 @pytest.mark.parametrize("explicit", [True, False])
 def test_sglang_candidate_topology_reaches_worker_argv(config, leader, explicit):
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.policies.candidate_selectors import SGLangResourceFitSelector
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.schemas.models import ComputedResourceClaim
-    from gpustack.utils.command import find_last_int_parameter
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.candidate_selectors import SGLangResourceFitSelector
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.schemas.models import ComputedResourceClaim
+    from tokenflash.utils.command import find_last_int_parameter
 
     backend = _managed_sglang_backend(worker_id=1 if leader else 2)
     backend._model.backend_parameters = ["--tp=4", "--nnodes=2"] if explicit else []
@@ -8055,7 +8061,7 @@ def test_sglang_candidate_topology_reaches_worker_argv(config, leader, explicit)
 def test_hybrid_native_launcher_keeps_one_shared_api_and_local_engine_pool(
     worker_index, vendor, shutdown_flag
 ):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     backend, plan = _external_backend(vendor=vendor)
     plan.containers[0].envs = [
@@ -8118,7 +8124,7 @@ def test_hybrid_native_launcher_keeps_one_shared_api_and_local_engine_pool(
 @pytest.mark.parametrize('worker_index', [0, 1, 2, 3])
 @pytest.mark.parametrize('vendor', ['NVIDIA', 'Huawei'])
 def test_hybrid_cross_worker_single_fragment_has_true_api_owner(worker_index, vendor):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     backend, plan = _external_backend(dp=1, vendor=vendor)
     cache_root = '/cache/vllm'
@@ -8263,7 +8269,7 @@ def test_hybrid_pd_validates_final_connector_json_without_fixing_engine_identity
 def test_hybrid_pd_cross_worker_api_and_compute_tasks_keep_local_connector_address(
     mode, worker_index
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelInstanceSubordinateWorker,
         role_effective_model,
     )
@@ -8341,7 +8347,7 @@ def test_managed_lb_modes_use_the_last_boolean_value(flag, alias, mode, enabled)
 def test_shared_cache_env_resolves_runtime_variables_without_mutating_snapshot(
     backend_class, injected, monkeypatch
 ):
-    from gpustack.schemas.cache_providers import (
+    from tokenflash.schemas.cache_providers import (
         CACHE_ENV_RUNTIME_VARIABLES,
         CacheProvider,
         render_injection,
@@ -8404,12 +8410,12 @@ def test_shared_cache_env_resolves_runtime_variables_without_mutating_snapshot(
 @pytest.mark.parametrize('ep', [False, True])
 @pytest.mark.parametrize('equal', [False, True])
 def test_sglang_dpa_syntax_has_consistent_ranks_and_reserved_ports(alias, ep, equal):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         sglang_parallelism,
         sglang_smg_mode,
     )
-    from gpustack.utils.sglang_port_layout import sglang_port_layout_for_instance
-    from gpustack.policies.candidate_selectors.sglang_resource_fit_selector import (
+    from tokenflash.utils.sglang_port_layout import sglang_port_layout_for_instance
+    from tokenflash.policies.candidate_selectors.sglang_resource_fit_selector import (
         SGLangResourceFitSelector,
     )
 
@@ -8451,7 +8457,7 @@ def test_sglang_dpa_syntax_has_consistent_ranks_and_reserved_ports(alias, ep, eq
 def test_multi_port_nixl_pd_inherits_connector_and_reports_global_rank_apis(
     role, worker_index
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelInstanceSubordinateWorker,
         role_effective_model,
     )
@@ -8513,7 +8519,7 @@ def test_multi_port_nixl_pd_inherits_connector_and_reports_global_rank_apis(
 def test_external_mooncake_launch_keeps_managed_router_bootstrap_in_sync(
     configured, router_command, caplog
 ):
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     key = 'VLLM_MOONCAKE_BOOTSTRAP_PORT'
     backend, plan = _managed_pd_backend_case('vllm-mooncake', env={key: configured})
@@ -8554,7 +8560,7 @@ def test_sglang_resolved_old_runner_refuses_new_dpa_before_container_creation(
     def resolve_image():
         backend._model.backend_version = '0.5.21'
         backend._resolved_image_dependencies = {'sglang-router': '0.3.2'}
-        return 'gpustack/runner:sglang0.5.21'
+        return 'tokenflash/runner:sglang0.5.21'
 
     backend._get_configured_image = resolve_image
     with pytest.raises(ValueError, match='0.5.22'):
@@ -8565,7 +8571,7 @@ def test_sglang_resolved_old_runner_refuses_new_dpa_before_container_creation(
 @pytest.mark.parametrize('alias', ['--attn-dp-size', '--attention-data-parallel-size'])
 @pytest.mark.parametrize('value', ['0', '-1', 'wrong'])
 def test_sglang_dpa_requires_a_positive_rank_count(alias, value):
-    from gpustack.utils.model_instance_workers import sglang_parallelism
+    from tokenflash.utils.model_instance_workers import sglang_parallelism
 
     with pytest.raises(ValueError, match='positive integer'):
         sglang_parallelism([alias, value])
@@ -8575,7 +8581,7 @@ def test_sglang_dpa_requires_a_positive_rank_count(alias, value):
 def test_external_mooncake_cross_worker_bootstrap_ports_follow_global_ranks(
     worker_index,
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelInstanceSubordinateWorker,
         role_effective_model,
     )
@@ -8618,7 +8624,7 @@ def test_multi_port_pd_refuses_ascend_even_with_a_nixl_mode():
             '--dp=2',
             '--tp=2',
         ]
-    from gpustack.schemas.models import role_effective_model
+    from tokenflash.schemas.models import role_effective_model
 
     backend._model = role_effective_model(backend._model_spec, 'prefill')
     devices = backend._get_selected_gpu_devices()
@@ -8637,8 +8643,8 @@ async def test_new_pd_multi_port_members_start_with_managed_workloads(
     monkeypatch, role
 ):
     from unittest.mock import AsyncMock, MagicMock
-    from gpustack.schemas.models import Model, RoleSpec, DisaggregationSpec
-    from gpustack.server import controllers
+    from tokenflash.schemas.models import Model, RoleSpec, DisaggregationSpec
+    from tokenflash.server import controllers
 
     model = Model(
         id=1,
@@ -8684,7 +8690,7 @@ async def test_new_pd_multi_port_members_start_with_managed_workloads(
 )
 def test_legacy_vllm_arguments_preserve_user_dp_group(manual_dp, parameters):
     backend = _vllm_backend_for_composition(None, [], [])
-    backend._model.env = {'GPUSTACK_MANUAL_DP': manual_dp}
+    backend._model.env = {'TOKENFLASH_MANUAL_DP': manual_dp}
     endpoints = [
         '--data-parallel-address=10.0.0.9',
         '--data-parallel-rpc-port=13345',
@@ -8718,7 +8724,7 @@ def test_legacy_vllm_arguments_preserve_user_dp_group(manual_dp, parameters):
 )
 @pytest.mark.parametrize('equal', [False, True])
 def test_managed_command_preserves_tokenized_option_values(option, value, equal):
-    from gpustack.utils.command import flatten_to_argv
+    from tokenflash.utils.command import flatten_to_argv
 
     raw = [f"{option}='{value}'"] if equal else [option, value]
     arguments = ['/models/moe', *flatten_to_argv(raw)]
@@ -8738,7 +8744,7 @@ def test_community_vllm_uses_its_image_and_command_with_managed_arguments(
 ):
     from unittest.mock import patch
 
-    from gpustack.schemas.models import BackendSourceEnum
+    from tokenflash.schemas.models import BackendSourceEnum
 
     server = VLLMServer.__new__(VLLMServer)
     server._model = types.SimpleNamespace(
@@ -8841,7 +8847,7 @@ def test_community_sglang_start_preserves_version_image_and_command(
 ):
     from unittest.mock import Mock
 
-    from gpustack.schemas.models import BackendSourceEnum
+    from tokenflash.schemas.models import BackendSourceEnum
 
     server = SGLangServer.__new__(SGLangServer)
     server._model = new_model(
@@ -8940,11 +8946,11 @@ def _configured_video_storage_env(
     mirrored=False,
 ):
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.runtime_envs.GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+        "tokenflash.worker.backends.base.runtime_envs.TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
         mirrored,
     )
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars",
+        "tokenflash.worker.backends.base.filter_env_vars",
         lambda _env: dict(worker_env or {}),
     )
     server = _StubServer.__new__(_StubServer)
@@ -9038,7 +9044,7 @@ def test_sglang_inherits_shared_ascend_and_distributed_env(monkeypatch, is_distr
     assert SGLangServer._set_ascend_env is InferenceServer._set_ascend_env
 
     monkeypatch.setattr(
-        "gpustack.worker.backends.base.filter_env_vars", lambda _env: {}
+        "tokenflash.worker.backends.base.filter_env_vars", lambda _env: {}
     )
     server = SGLangServer.__new__(SGLangServer)
     server._config = None
@@ -9110,7 +9116,7 @@ def test_set_ascend_env_skips_aiv_expansion_on_ascend_a5(arch_family):
 def test_managed_engine_uses_instance_capability_at_local_receiver(
     tmp_path, engine, insecure
 ):
-    from gpustack.observability.trace_proxy import trace_token
+    from tokenflash.observability.trace_proxy import trace_token
 
     launch, _ = _capture_observable_engine_launch(
         tmp_path,
@@ -9124,7 +9130,7 @@ def test_managed_engine_uses_instance_capability_at_local_receiver(
     assert args[args.index("--otlp-traces-endpoint") + 1] == "127.0.0.1:45123"
     assert launch["env"]["OTEL_EXPORTER_OTLP_TRACES_INSECURE"] == "true"
     assert launch["env"]["OTEL_EXPORTER_OTLP_TRACES_HEADERS"] == (
-        "x-gpustack-trace-token="
+        "x-tokenflash-trace-token="
         + trace_token({"Authorization": "Bearer worker-key"}, 1, 1)
     )
 
@@ -9143,7 +9149,7 @@ def test_external_engine_trace_settings_keep_tls_choice(tmp_path, engine, local_
 
 
 def test_cache_waiver_respects_automatic_offload_guards():
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.validation.scheduler import EngineValidation
 
     backend = _vllm_backend_with_kv_cache(
         ExtendedKVCacheConfig(enabled=True, ram_size=20),
@@ -9161,8 +9167,8 @@ def test_cache_waiver_respects_automatic_offload_guards():
 
 
 def test_sglang_worker_rechecks_resolved_version_with_server_mode(config, caplog):
-    from gpustack.validation.scheduler import EngineValidation
-    from gpustack.routes.models import _validate_sglang_smg_policy
+    from tokenflash.validation.scheduler import EngineValidation
+    from tokenflash.routes.models import _validate_sglang_smg_policy
 
     backend = _managed_sglang_backend()
     backend._model.backend_version = "0.5.21"

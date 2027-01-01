@@ -22,79 +22,44 @@ function download_deps() {
   fi
 }
 
-function download_ui() {
-  if [[ "${UI_DOWNLOAD:-true}" != "true" ]]; then
-    gpustack::log::info "skipping UI assets download"
-    return
-  fi
-
-  local default_tag="latest"
-  local ui_path="${ROOT_DIR}/gpustack/ui"
-  local tmp_ui_path="${ui_path}/tmp"
-  local tag="latest"
-
-  if [[ "${GIT_VERSION}" != "v0.0.0" ]]; then
-    tag="${GIT_VERSION}"
-  fi
-
-  rm -rf "${ui_path}"
-  mkdir -p "${tmp_ui_path}/ui"
-
-  gpustack::log::info "downloading '${tag}' UI assets"
-
-  if ! curl --retry 3 --retry-connrefused --retry-delay 3 -sSfL "https://gpustack-ui-1303613262.cos.accelerate.myqcloud.com/releases/${tag}.tar.gz" 2>/dev/null |
-    tar -xzf - --directory "${tmp_ui_path}/ui" 2>/dev/null; then
-
-    if [[ "${tag:-}" =~ ^v([0-9]+)\.([0-9]+)(\.[0-9]+)?(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
-      gpustack::log::fatal "failed to download '${tag}' ui archive"
-    fi
-
-    gpustack::log::warn "failed to download '${tag}' ui archive, fallback to '${default_tag}' ui archive"
-    if ! curl --retry 3 --retry-connrefused --retry-delay 3 -sSfL "https://gpustack-ui-1303613262.cos.accelerate.myqcloud.com/releases/${default_tag}.tar.gz" |
-      tar -xzf - --directory "${tmp_ui_path}/ui" 2>/dev/null; then
-      gpustack::log::fatal "failed to download '${default_tag}' ui archive"
-    fi
-  fi
-  cp -a "${tmp_ui_path}/ui/dist/." "${ui_path}"
-
-  rm -rf "${tmp_ui_path}"
+function stage_ui() {
+  uv run --no-sync python "${ROOT_DIR}/hack/stage_ui.py"
 }
 
 # Copy extra static files to ui including catalog icons
 function copy_extra_static() {
   local extra_static_path="${ROOT_DIR}/static"
-  local ui_static_path="${ROOT_DIR}/gpustack/ui/static"
+  local ui_static_path="${ROOT_DIR}/tokenflash/ui/static"
   if [ -d "${extra_static_path}" ]; then
     cp -a "${extra_static_path}/." "${ui_static_path}"
   fi
 }
 
 # Package the Helm chart into the UI static tree, where the server already
-# serves it: gpustack/ui/static is mounted at /static, so the packaged chart
+# serves it: tokenflash/ui/static is mounted at /static, so the packaged chart
 # needs no route of its own. The registration manifest points the in-cluster
 # bootstrap Job at that URL, which is why this is a build dependency and not a
 # release-only step — a wheel without it hands out a manifest that 404s.
 #
-# Runs after copy_extra_static, never before: download_ui does `rm -rf` on the
-# whole ui directory, so anything written there earlier is lost.
+# Run after staging the UI so the generated tarball is retained.
 #
 # The chart's version and appVersion are left alone: the values file the server
 # generates names every image explicitly, so the chart's defaults never decide
 # what gets deployed, and the served URL stays version-free.
 function package_chart() {
   if [[ "${CHART_PACKAGE:-true}" != "true" ]]; then
-    gpustack::log::info "skipping Helm chart packaging"
+    tokenflash::log::info "skipping Helm chart packaging"
     return
   fi
 
-  local chart_path="${ROOT_DIR}/charts/gpustack-chart"
-  local target_dir="${ROOT_DIR}/gpustack/ui/static/charts"
+  local chart_path="${ROOT_DIR}/charts/tokenflash-chart"
+  local target_dir="${ROOT_DIR}/tokenflash/ui/static/charts"
 
   if ! command -v helm >/dev/null 2>&1; then
-    gpustack::log::fatal "helm is required to package the chart; install it or set CHART_PACKAGE=false"
+    tokenflash::log::fatal "helm is required to package the chart; install it or set CHART_PACKAGE=false"
   fi
 
-  gpustack::log::info "packaging Helm chart"
+  tokenflash::log::info "packaging Helm chart"
 
   # Vendor the dependencies only when the vendored copies do not already satisfy
   # what Chart.yaml pins: a build box that has them stays offline, and packaging
@@ -118,9 +83,9 @@ function package_chart() {
     unsatisfied="(could not read the chart's dependencies)"
   fi
   if [[ -n "${unsatisfied}" ]]; then
-    gpustack::log::info "vendoring the chart's dependencies: ${unsatisfied//$'\n'/ }"
+    tokenflash::log::info "vendoring the chart's dependencies: ${unsatisfied//$'\n'/ }"
     if ! helm dependency update "${chart_path}" >/dev/null; then
-      gpustack::log::fatal "failed to vendor the chart's dependencies"
+      tokenflash::log::fatal "failed to vendor the chart's dependencies"
     fi
   fi
 
@@ -133,20 +98,20 @@ function package_chart() {
   local packaged
   packaged=$(helm package "${chart_path}" --destination "${target_dir}" | awk -F': ' '{print $NF}')
   if [[ ! -f "${packaged}" ]]; then
-    gpustack::log::fatal "failed to package the chart"
+    tokenflash::log::fatal "failed to package the chart"
   fi
-  mv "${packaged}" "${target_dir}/gpustack-chart.tgz"
+  mv "${packaged}" "${target_dir}/tokenflash-chart.tgz"
 
-  gpustack::log::info "packaged Helm chart to ${target_dir}/gpustack-chart.tgz"
+  tokenflash::log::info "packaged Helm chart to ${target_dir}/tokenflash-chart.tgz"
 }
 
 #
 # main
 #
 
-gpustack::log::info "+++ DEPENDENCIES +++"
+tokenflash::log::info "+++ DEPENDENCIES +++"
 download_deps
-download_ui
+stage_ui
 copy_extra_static
 package_chart
-gpustack::log::info "--- DEPENDENCIES ---"
+tokenflash::log::info "--- DEPENDENCIES ---"

@@ -34,7 +34,7 @@ Qwen/Qwen3.5-35B-A3B-FP8 在 NVIDIA H200 上的延迟优化推荐配置：
     4. 量化可能影响准确率，但对于大多数模型，FP8 量化的准确率下降可控制在 1% 以内。详情参见[评估结果](https://github.com/Tencent/AngelSlim/blob/main/README_en.md#-benchmark)。因此，强烈建议在低延迟推理服务场景中使用 FP8 量化。
     5. 推测解码能够显著降低低并发请求的延迟，但加速效果取决于基准测试数据集的数据分布和草稿模型的选择。例如，本测试所选的草稿模型使用英文数据训练，在其他语言上的表现可能不够理想。
 
-如有遗漏或需要根据最新变化更新的内容，请[告诉我们](https://github.com/gpustack/gpustack/issues/new/choose)。
+如有遗漏或需要根据最新变化更新的内容，请[告诉我们](https://github.com/tokenflash/tokenflash/issues/new/choose)。
 
 ## 实验环境 { #experimental-setup }
 
@@ -53,11 +53,11 @@ NVIDIA H200
 
 ### 基准测试方法 { #benchmark-method }
 
-本项目使用 GPUStack 的一键基准测试功能评估推理服务工作负载。本文中的基准测试均通过该流程执行。
+本项目使用 TokenFlash 的一键基准测试功能评估推理服务工作负载。本文中的基准测试均通过该流程执行。
 
-GPUStack 的基准测试通过封装项目 [benchmark-runner](https://github.com/gpustack/benchmark-runner)，基于 [guidellm](https://github.com/vllm-project/guidellm) 实现。
+TokenFlash 的基准测试通过封装项目 [benchmark-runner](https://github.com/tokenflash/benchmark-runner)，基于 [guidellm](https://github.com/vllm-project/guidellm) 实现。
 
-对于以下基准测试配置，GPUStack 负责模型部署、基准测试任务提交和结果收集。
+对于以下基准测试配置，TokenFlash 负责模型部署、基准测试任务提交和结果收集。
 
 #### 基准测试配置 { #benchmark-profiles }
 
@@ -95,7 +95,7 @@ total_requests: 1000
 
 ### 开源工具替代方案 { #open-source-replacement }
 
-如果不使用 GPUStack，可以直接执行 `guidellm benchmark` 命令替代 GPUStack 基准测试流程。
+如果不使用 TokenFlash，可以直接执行 `guidellm benchmark` 命令替代 TokenFlash 基准测试流程。
 
 对于包含 `dataset_name: ShareGPT` 的测试配置：
 

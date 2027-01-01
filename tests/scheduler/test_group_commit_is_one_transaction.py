@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     DisaggregationSpec,
     DistributedServers,
@@ -24,14 +24,14 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.scheduler.scheduler import apply_candidate_to_instance
+from tokenflash.scheduler.scheduler import apply_candidate_to_instance
 from tests.utils.model import new_model_instance_workload
 
 
 @pytest.fixture(autouse=True)
 def server_version(monkeypatch):
     monkeypatch.setattr(
-        'gpustack.extension.resolve_version_info', lambda: ('2.3.1', 'test')
+        'tokenflash.extension.resolve_version_info', lambda: ('2.3.1', 'test')
     )
 
 
@@ -72,14 +72,14 @@ async def test_the_single_instance_path_still_commits_its_own_row():
     """Unchanged: one instance is its own transaction, and nothing waits on it."""
     instance = _instance()
     with (
-        patch("gpustack.scheduler.scheduler.ModelInstanceService") as service,
+        patch("tokenflash.scheduler.scheduler.ModelInstanceService") as service,
         patch.object(
             ModelInstance,
             "all_by_field",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            'gpustack.scheduler.scheduler.Worker.all_by_ids',
+            'tokenflash.scheduler.scheduler.Worker.all_by_ids',
             AsyncMock(return_value=[_registered_worker()]),
         ),
     ):
@@ -95,7 +95,7 @@ async def test_a_group_member_is_written_but_not_committed_on_its_own():
     """The row is filled in exactly as before — only the commit is deferred, so
     the caller can put the whole group in one transaction."""
     instance = _instance()
-    with patch("gpustack.scheduler.scheduler.ModelInstanceService") as service:
+    with patch("tokenflash.scheduler.scheduler.ModelInstanceService") as service:
         service.return_value.update = AsyncMock()
         await apply_candidate_to_instance(
             None,
@@ -171,7 +171,7 @@ async def test_scheduling_does_not_enable_managed_workloads():
 async def test_rejected_instance_fence_rolls_back_without_committing(changed):
     from datetime import datetime, timezone
     from unittest.mock import MagicMock
-    from gpustack.scheduler.scheduler import _lock_scheduling_instances
+    from tokenflash.scheduler.scheduler import _lock_scheduling_instances
 
     expected = _instance()
     current = expected.model_copy(deep=True)
@@ -194,7 +194,7 @@ async def test_candidate_commit_rechecks_stop_and_epoch_under_lock(change):
     from uuid import uuid4
     from datetime import datetime, timezone
     from unittest.mock import MagicMock
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     stale = _instance()
     current = stale.model_copy(deep=True)
@@ -222,10 +222,10 @@ async def test_candidate_commit_rechecks_stop_and_epoch_under_lock(change):
             ),
         ) as lookup,
         patch(
-            'gpustack.scheduler.scheduler.Worker.all_by_ids',
+            'tokenflash.scheduler.scheduler.Worker.all_by_ids',
             AsyncMock(return_value=[_registered_worker()]),
         ),
-        patch('gpustack.scheduler.scheduler.ModelInstanceService') as service,
+        patch('tokenflash.scheduler.scheduler.ModelInstanceService') as service,
     ):
         service.return_value.update = AsyncMock()
         await apply_candidate_to_instance(session, _model(), stale, _candidate())
@@ -238,8 +238,8 @@ async def test_candidate_commit_rechecks_stop_and_epoch_under_lock(change):
 async def test_group_rechecks_every_member_before_assigning_any_candidate():
     from uuid import uuid4
     from unittest.mock import MagicMock
-    from gpustack.scheduler.scheduler import Scheduler
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.scheduler.scheduler import Scheduler
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     first = _instance()
     second = first.model_copy(update={'id': 2})
@@ -257,9 +257,9 @@ async def test_group_rechecks_every_member_before_assigning_any_candidate():
     session.commit = AsyncMock()
     session.rollback = AsyncMock()
     with (
-        patch('gpustack.scheduler.scheduler.is_group_forming', return_value=True),
+        patch('tokenflash.scheduler.scheduler.is_group_forming', return_value=True),
         patch(
-            'gpustack.scheduler.scheduler.schedule_group',
+            'tokenflash.scheduler.scheduler.schedule_group',
             AsyncMock(return_value=({1: _candidate(), 2: _candidate()}, [])),
         ),
         patch.object(
@@ -268,10 +268,10 @@ async def test_group_rechecks_every_member_before_assigning_any_candidate():
             AsyncMock(return_value=list(rows.values())),
         ),
         patch(
-            'gpustack.scheduler.scheduler.Worker.all_by_ids',
+            'tokenflash.scheduler.scheduler.Worker.all_by_ids',
             AsyncMock(return_value=[_registered_worker()]),
         ),
-        patch('gpustack.scheduler.scheduler.ModelInstanceService') as service,
+        patch('tokenflash.scheduler.scheduler.ModelInstanceService') as service,
     ):
         service.return_value.batch_update = AsyncMock()
         assert (
@@ -303,8 +303,8 @@ def _registered_worker(identity=7, supported=True):
 @pytest.fixture
 def managed_admission(monkeypatch):
     from unittest.mock import MagicMock
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.workers import Worker
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.workers import Worker
 
     target = _instance()
     target.cluster_id = 1
@@ -425,7 +425,7 @@ async def test_managed_candidate_changed_after_solve_is_refused(
 async def test_managed_subordinate_and_existing_legacy_router_require_identity(
     managed_admission,
 ):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     s = managed_admission
     s.candidate.subordinate_workers = [ModelInstanceSubordinateWorker(worker_id=8)]
@@ -508,8 +508,8 @@ async def test_group_last_member_failure_has_zero_assignment_writes(
     managed_admission, monkeypatch, caplog, failure
 ):
     from datetime import datetime, timezone
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.workers import Worker
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.workers import Worker
 
     s = managed_admission
     second = s.target.model_copy(deep=True, update={'id': 2})
@@ -568,7 +568,7 @@ async def test_group_last_member_failure_has_zero_assignment_writes(
 async def test_complete_group_admission_locks_once_then_writes_one_batch(
     managed_admission, monkeypatch
 ):
-    from gpustack.scheduler import scheduler
+    from tokenflash.scheduler import scheduler
 
     s = managed_admission
     second = s.target.model_copy(deep=True, update={'id': 2})
@@ -679,7 +679,7 @@ async def test_unbound_cohort_returns_before_resource_and_filter_work(
     managed_admission, monkeypatch, has_resource_view
 ):
     from unittest.mock import MagicMock
-    from gpustack.scheduler import scheduler
+    from tokenflash.scheduler import scheduler
 
     s = managed_admission
     s.target.worker_id = 7
@@ -725,7 +725,7 @@ async def test_schedule_one_drops_stale_queued_non_router_instance(
     monkeypatch, new_state, new_worker_id
 ):
     from unittest.mock import MagicMock
-    from gpustack.scheduler import scheduler
+    from tokenflash.scheduler import scheduler
 
     queued = _instance().model_copy(
         update={
@@ -778,7 +778,7 @@ def _setup_group_evaluation(
     from datetime import datetime, timezone
     from unittest.mock import MagicMock
     from weakref import WeakValueDictionary
-    from gpustack.scheduler import scheduler
+    from tokenflash.scheduler import scheduler
 
     now = datetime.now(timezone.utc)
     roles = ["prefill", "prefill", "decode"]
@@ -906,7 +906,7 @@ async def test_forming_group_evaluation_coalesces_siblings_and_enqueues_once(
 
 @pytest.mark.asyncio
 async def test_forming_group_evaluation_failure_leaves_siblings_pending(monkeypatch):
-    from gpustack.validation.pd.environment import PDPairingError
+    from tokenflash.validation.pd.environment import PDPairingError
 
     runner, rows, enqueued, eval_mock, batch_mock = _setup_group_evaluation(
         monkeypatch, eval_side_effect=PDPairingError("incompatible pairing")

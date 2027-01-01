@@ -4,7 +4,7 @@ translation_status: translated
 
 # Управление кластером { #cluster-management }
 
-GPUStack поддерживает управление воркерами на основе кластеров и предоставляет несколько типов кластеров. Вы можете подготовить кластер через `Cloud Provider`, например `DigitalOcean`, или создать автономный кластер и добавить исполнителей с помощью команд запуска `Docker`. Альтернативно, вы можете зарегистрировать все узлы в автономном кластере `Kubernetes` в качестве рабочих GPUStack.
+TokenFlash поддерживает управление воркерами на основе кластеров и предоставляет несколько типов кластеров. Вы можете подготовить кластер через `Cloud Provider`, например `DigitalOcean`, или создать автономный кластер и добавить исполнителей с помощью команд запуска `Docker`. Альтернативно, вы можете зарегистрировать все узлы в автономном кластере `Kubernetes` в качестве рабочих TokenFlash.
 
 ## Создать кластер { #create-cluster }
 
@@ -25,7 +25,7 @@ GPUStack поддерживает управление воркерами на �
    - `Specify the worker IP`, или пусть рабочий `Auto-detect the Worker IP`. Убедитесь, что рабочий IP-адрес доступен с сервера.
    - Укажите `Additional Volume Mount` для рабочего контейнера. Путь монтирования можно использовать для повторного использования существующих файлов модели.
 
-7. Скопируйте команду на шаге `Run command` и выполните её на рабочем узле. Если вы составляете команду самостоятельно, передайте токен регистрации кластера через `--token` или задайте `GPUSTACK_TOKEN` в контейнере рабочего узла.
+7. Скопируйте команду на шаге `Run command` и выполните её на рабочем узле. Если вы составляете команду самостоятельно, передайте токен регистрации кластера через `--token` или задайте `TOKENFLASH_TOKEN` в контейнере рабочего узла.
 
 Рабочий также может быть добавлен после создания кластера.
 
@@ -59,23 +59,23 @@ Kubernetes можно зарегистрировать после создани
 
 Настройки `Advanced` предоставляют следующие варианты развертывания Kubernetes:
 
-- `Namespace` — пространство имен Kubernetes, в котором отображаются манифесты кластера. Оставьте пустым, чтобы использовать `gpustack-system`.
-- `Volume Mounts` — тома, подключенные к каждому рабочему поду. Первая запись зарезервирована под каталог данных gpustack и принадлежит серверу; все остальные записи — ваши, и для каждой из них укажите флаг `Volume Name`, `Container Path` и `Read Only`, затем выберите `Source Type`:
+- `Namespace` — пространство имен Kubernetes, в котором отображаются манифесты кластера. Оставьте пустым, чтобы использовать `tokenflash-system`.
+- `Volume Mounts` — тома, подключенные к каждому рабочему поду. Первая запись зарезервирована под каталог данных tokenflash и принадлежит серверу; все остальные записи — ваши, и для каждой из них укажите флаг `Volume Name`, `Container Path` и `Read Only`, затем выберите `Source Type`:
     - `Host Path` — путь в узле с `Path Type` (например, `Directory`, `Directory (create if not exists)`, `File`, `Socket`, `Character Device`, `Block Device`).
     - `Persistent Volume Claim (PVC)` — существующий `PVC Name`, опционально доступный только для чтения.
     - `ConfigMap` — `ConfigMap Name`, необязательно помечено как необязательное.
 
-    Зарезервированная запись всегда первая, всегда называется `gpustack-data-dir`, всегда монтируется с доступом на запись в `/var/lib/gpustack` и всегда основана на `Host Path` — интерфейс блокирует эти поля и оставляет редактируемым только путь на узле, а сервер перезаписывает их при каждом сохранении. Её нельзя удалить, переставить или задать для неё другой тип источника. `k8s_options`, отправляемый через API, должен содержать её в этом слоте: запрос без неё отклоняется, а не дополняется, потому что `k8s_options` заменяет сохранённые параметры целиком, и запрос без этой записи обычно одновременно теряет настройки `Namespace` и `GPU Service`. Отсутствие `k8s_options` в обновлении означает «оставить сохранённые параметры без изменений». Кластер, в сохранённых параметрах которого такой записи нет, исправляется так, как описано в [Не удаётся сохранить настройки кластера Kubernetes](../troubleshooting.md#kubernetes-cluster-settings-cannot-be-saved).
-- `Image Credentials` — секреты получения изображений, используемые для извлечения изображений GPUStack из частного реестра. Для каждой записи укажите `Registry`, `Username` и `Password`.
-- `Node Selector` — ограничивает рабочие нагрузки GPUStack этого кластера узлами, метки которых совпадают. Он передается как `global.nodeSelector` чарта, к которому возвращается каждый компонент, поэтому он достигает DaemonSet воркеров и оператора, а также компонентов, которые развертывает оператор (Kueue, плоскость управления Node Feature Discovery, контроллеры CSI) из версии оператора, которая его учитывает. Два типа рабочей нагрузки намеренно опущены: те, которые должны охватывать узлы, которые они обслуживают (маркировщик Node Feature Discovery, плагины узлов CSI), поскольку их ограничение оставит все остальные узлы без меток — в том числе с метками, которые сами воркеры выбирают, — и перехватчики установки чарта, которые запускаются до того, как существует релиз, и поэтому не могут ждать метки, к которой применяется сам релиз. DaemonSet воркеров сохраняет метку поставщика графического процессора, а также эти; узел должен соответствовать обоим.
-- `Default Container Registry` — реестр по умолчанию, используемый для разрешения образов GPUStack для этого кластера. Возвращается к настройкам сервера по умолчанию, если они не установлены (заполнитель `docker.io`).
-- `Operator Image` — переопределение образа контейнера оператора GPUStack. Оставьте пустым, чтобы использовать сервер по умолчанию.
+    Зарезервированная запись всегда первая, всегда называется `tokenflash-data-dir`, всегда монтируется с доступом на запись в `/var/lib/tokenflash` и всегда основана на `Host Path` — интерфейс блокирует эти поля и оставляет редактируемым только путь на узле, а сервер перезаписывает их при каждом сохранении. Её нельзя удалить, переставить или задать для неё другой тип источника. `k8s_options`, отправляемый через API, должен содержать её в этом слоте: запрос без неё отклоняется, а не дополняется, потому что `k8s_options` заменяет сохранённые параметры целиком, и запрос без этой записи обычно одновременно теряет настройки `Namespace` и `GPU Service`. Отсутствие `k8s_options` в обновлении означает «оставить сохранённые параметры без изменений». Кластер, в сохранённых параметрах которого такой записи нет, исправляется так, как описано в [Не удаётся сохранить настройки кластера Kubernetes](../troubleshooting.md#kubernetes-cluster-settings-cannot-be-saved).
+- `Image Credentials` — секреты получения изображений, используемые для извлечения изображений TokenFlash из частного реестра. Для каждой записи укажите `Registry`, `Username` и `Password`.
+- `Node Selector` — ограничивает рабочие нагрузки TokenFlash этого кластера узлами, метки которых совпадают. Он передается как `global.nodeSelector` чарта, к которому возвращается каждый компонент, поэтому он достигает DaemonSet воркеров и оператора, а также компонентов, которые развертывает оператор (Kueue, плоскость управления Node Feature Discovery, контроллеры CSI) из версии оператора, которая его учитывает. Два типа рабочей нагрузки намеренно опущены: те, которые должны охватывать узлы, которые они обслуживают (маркировщик Node Feature Discovery, плагины узлов CSI), поскольку их ограничение оставит все остальные узлы без меток — в том числе с метками, которые сами воркеры выбирают, — и перехватчики установки чарта, которые запускаются до того, как существует релиз, и поэтому не могут ждать метки, к которой применяется сам релиз. DaemonSet воркеров сохраняет метку поставщика графического процессора, а также эти; узел должен соответствовать обоим.
+- `Default Container Registry` — реестр по умолчанию, используемый для разрешения образов TokenFlash для этого кластера. Возвращается к настройкам сервера по умолчанию, если они не установлены (заполнитель `docker.io`).
+- `Operator Image` — переопределение образа контейнера оператора TokenFlash. Оставьте пустым, чтобы использовать сервер по умолчанию.
 - `GPU Service Static Access Address` — отображается только тогда, когда `Cluster Type` равно `GPU Service`. Статический адрес, который оператор использует для доступа к экземплярам графического процессора в этом кластере (например, VIP-адрес LoadBalancer). Необязательный.
 - `Worker Configuration YAML` — см. [YAML конфигурации рабочей силы](#worker-configuration-yaml) ниже.
 
 #### Пространства имен и безопасность доступа к модулям { #namespaces-and-pod-security-admission }
 
-GPUStack создает принадлежащие ему пространства имен — `gpustack-system` (или любое другое значение, установленное в `Namespace`) и одно `gpustack-<org>` на каждую организацию, использующую кластер — и помечает каждое из них для [Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/) на уровне `privileged`:
+TokenFlash создает принадлежащие ему пространства имен — `tokenflash-system` (или любое другое значение, установленное в `Namespace`) и одно `tokenflash-<org>` на каждую организацию, использующую кластер — и помечает каждое из них для [Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/) на уровне `privileged`:
 
 ```yaml
 pod-security.kubernetes.io/enforce: privileged
@@ -96,7 +96,7 @@ pod-security.kubernetes.io/warn: privileged
 
 **Почему все три ключа.** Если `warn` и `audit` оставлены в кластере по умолчанию, каждое создание пода по-прежнему возвращает предупреждение и записывает аннотацию аудита. Это шум в пространстве имен, где ожидается освобождение, и он скрывает важные предупреждения в других местах.
 
-**Радиус взрыва.** `privileged` означает, что каждый под в этих пространствах имен освобожден от допуска безопасности пода. По этой причине они представляют собой пространства имен, которые GPUStack создает и владеет ими, а не те, которые используются совместно с вашими собственными рабочими нагрузками: в них больше ничего планировать не следует. Метки также ничего не делают с Kyverno, Gatekeeper или OPA — это отдельные веб-перехватчики доступа, и их политика, запрещающая работу в сети хоста или монтирование устройств, все равно будет отклонять эти поды. Если в вашем кластере он работает, разрешите также использовать пространства имен GPUStack.
+**Радиус взрыва.** `privileged` означает, что каждый под в этих пространствах имен освобожден от допуска безопасности пода. По этой причине они представляют собой пространства имен, которые TokenFlash создает и владеет ими, а не те, которые используются совместно с вашими собственными рабочими нагрузками: в них больше ничего планировать не следует. Метки также ничего не делают с Kyverno, Gatekeeper или OPA — это отдельные веб-перехватчики доступа, и их политика, запрещающая работу в сети хоста или монтирование устройств, все равно будет отклонять эти поды. Если в вашем кластере он работает, разрешите также использовать пространства имен TokenFlash.
 
 **Проверка того, от чего отказался бы более строгий уровень.** Против собственных текущих рабочих нагрузок, ничего не меняя:
 
@@ -109,7 +109,7 @@ kubectl label --dry-run=server --overwrite ns <namespace> \
 
 #### Значения чарта { #chart-values }
 
-При регистрации кластера `Kubernetes` в него устанавливается чартова GPUStack Helm, а приведенные выше параметры преобразуются в значения для этой чарта. `helmValues` напрямую достигает той же чарта, чего эти параметры не охватывают: ключи являются собственными для чарта, взятыми дословно, поэтому все, что предлагает чартова или ее подчарта, можно настроить, не дожидаясь здесь собственной опции.
+При регистрации кластера `Kubernetes` в него устанавливается чартова TokenFlash Helm, а приведенные выше параметры преобразуются в значения для этой чарта. `helmValues` напрямую достигает той же чарта, чего эти параметры не охватывают: ключи являются собственными для чарта, взятыми дословно, поэтому все, что предлагает чартова или ее подчарта, можно настроить, не дожидаясь здесь собственной опции.
 
 В пользовательском интерфейсе пока нет поля, поэтому установите его через API. `PUT` заменяет весь кластер, поэтому сначала прочитайте кластер и отправьте его обратно с добавлением `helmValues` под `k8sOptions`:
 
@@ -121,7 +121,7 @@ curl -sS -H "Authorization: Bearer <api-key>" \
 # Add the values. This one keeps the chart from installing the S3 CSI driver,
 # for a cluster that already provides its own storage.
 jq '.k8sOptions.helmValues = {
-      "gpustack-operator": {"csi-driver-s3": {"enabled": false}}
+      "tokenflash-operator": {"csi-driver-s3": {"enabled": false}}
     }' cluster.json > updated.json
 
 # Send it back.
@@ -130,7 +130,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
   http://<server>/v2/clusters/<id>
 ```
 
-Значения накладываются поверх значений, выведенных из параметров кластера, рекурсивно по ключам; списки заменяются целиком, а не дополняются — как в самом Helm. Ключи описаны в документации чартов: в `values.yaml` чарта GPUStack, а для раздела `gpustack-operator` — в [чарте GPUStack Operator](https://github.com/gpustack/gpustack-operator).
+Значения накладываются поверх значений, выведенных из параметров кластера, рекурсивно по ключам; списки заменяются целиком, а не дополняются — как в самом Helm. Ключи описаны в документации чартов: в `values.yaml` чарта TokenFlash, а для раздела `tokenflash-operator` — в [чарте TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator).
 
 Некоторые пути отклоняются, а не объединяются: те, которые сервер извлекает из регистрации этого кластера, которые решают, что выпуск соответствует кластеру, для которого он был выпущен — где его рабочие сообщают, какой образ они запускают, из какого реестра взят этот образ, какой секрет содержит токен. API называет путь, который он отверг, а описание поля `helmValues` содержит текущий список; эта страница не повторяет ее, поэтому они не могут дрейфовать.
 
@@ -145,8 +145,8 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
     Остатки до того, как существовала эта очистка, удаляются таким же образом: применяется текущий манифест один раз, и задание очищает его, даже если конфигурация с тех пор не менялась. Только кластер, который вообще не может выполнить задание, нуждается в ручной форме:
 
     ```bash
-    kubectl delete daemonset/gpustack-worker -n gpustack-system
-    kubectl delete daemonset/gpustack-worker-<vendor> -n gpustack-system
+    kubectl delete daemonset/tokenflash-worker -n tokenflash-system
+    kubectl delete daemonset/tokenflash-worker-<vendor> -n tokenflash-system
     ```
 
     Сохраняйте параметры `Register Cluster` (поставщики графического процессора, параметры) идентичными последнему примененному манифесту, когда вы хотите обновить только версию — все остальное является изменением конфигурации, а не обновлением.
@@ -157,7 +157,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
 
 #### Удаление кластера Kubernetes { #uninstalling-a-kubernetes-cluster }
 
-Удаление производится из `helm uninstall` выпусков, для которых установлена регистрация, а также объектов, которыми Helm никогда не владел. Один подготовительный шаг решает, завершится ли все чисто: дерево операторов (Kueue, Node Feature Discovery, драйверы CSI, диспетчеры устройств) развертывает контроллеры, чьи пользовательские ресурсы содержат финализаторы, а удаление удаляет эти контроллеры — поэтому ресурсы должны быть удалены первыми, иначе пространства имен, в которых они живут (`gpustack-system`, `gpustack-default`), никогда не покинут `Terminating`. По порядку:
+Удаление производится из `helm uninstall` выпусков, для которых установлена регистрация, а также объектов, которыми Helm никогда не владел. Один подготовительный шаг решает, завершится ли все чисто: дерево операторов (Kueue, Node Feature Discovery, драйверы CSI, диспетчеры устройств) развертывает контроллеры, чьи пользовательские ресурсы содержат финализаторы, а удаление удаляет эти контроллеры — поэтому ресурсы должны быть удалены первыми, иначе пространства имен, в которых они живут (`tokenflash-system`, `tokenflash-default`), никогда не покинут `Terminating`. По порядку:
 
 1. Сначала удалите с сервера то, что запускает кластер — удалите (или перенесите) развернутые на нем модели, затем удалите запись кластера — чтобы сервер прекратил планирование воркеров, которые вот-вот исчезнут.
 2. Удалите пользовательские ресурсы **, пока их контроллеры ещё работают**, и подождите, пока они очистятся. Узнайте, что входит в состав релизов этого кластера, а не гадайте:
@@ -165,10 +165,10 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
     ```bash
     kubectl get crd -o json | jq -r '.items[]
       | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "")
-        | . == "gpustack" or . == "gpustack-kueue"
-          or . == "gpustack-node-feature-discovery"
-          or . == "gpustack-csi-driver-nfs" or . == "gpustack-csi-driver-s3"
-          or . == "gpustack-operator-device-manager")
+        | . == "tokenflash" or . == "tokenflash-kueue"
+          or . == "tokenflash-node-feature-discovery"
+          or . == "tokenflash-csi-driver-nfs" or . == "tokenflash-csi-driver-s3"
+          or . == "tokenflash-operator-device-manager")
       | .metadata.name'
     ```
 
@@ -179,15 +179,15 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
     kubectl get <crd-name> -A                   # empty before you move on
     ```
 
-3. Удалите выпуски. Главный из них — `gpustack`; пять выпусков приложения `gpustack-*` существуют в кластерах, зарегистрированных до того, как чартова приняла их объекты, а `helm uninstall` в выпуске, который не существует, является ошибкой, поэтому сначала проверьте:
+3. Удалите выпуски. Главный из них — `tokenflash`; пять выпусков приложения `tokenflash-*` существуют в кластерах, зарегистрированных до того, как чартова приняла их объекты, а `helm uninstall` в выпуске, который не существует, является ошибкой, поэтому сначала проверьте:
 
     ```bash
-    for release in gpustack gpustack-kueue gpustack-node-feature-discovery \
-                   gpustack-csi-driver-nfs gpustack-csi-driver-s3 \
-                   gpustack-operator-device-manager; do
-      kubectl get secret -n gpustack-system \
+    for release in tokenflash tokenflash-kueue tokenflash-node-feature-discovery \
+                   tokenflash-csi-driver-nfs tokenflash-csi-driver-s3 \
+                   tokenflash-operator-device-manager; do
+      kubectl get secret -n tokenflash-system \
         --selector "owner=helm,name=${release}" >/dev/null 2>&1 || continue
-      helm uninstall "${release}" -n gpustack-system --timeout 10m
+      helm uninstall "${release}" -n tokenflash-system --timeout 10m
     done
     ```
 
@@ -195,16 +195,16 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
 
 4. Удалите то, что `helm uninstall` не удаляет. Helm никогда не удаляет CRD, и оператор регистрирует еще три типа объектов в области кластера, которыми не владеет ни одна версия:
 
-    - **Собственные CRD оператора** — `devices`, `instances` и `instancetypes` под `worker.gpustack.ai`. Оператор создает их при запуске, а не чартову, поэтому они не содержат аннотаций `meta.helm.sh/release-name` и в запросе на обнаружение на шаге 2 они не перечисляются. Объект `instancetype` сохраняется с помощью финализатора `gpustack.ai/controlled`; удалите его (см. ниже) до или во время удаления CRD, иначе CRD останется в удалении, а API группы никогда не исчезнет.
-    - **Вебхуки допуска оператора** — `gpustack-worker-mutation` (Мутация) и `gpustack-worker-validation` (Проверка). Они пересылаются в службу оператора и закрываются при сбое, поэтому до тех пор, пока они не будут удалены, каждая запись в объект `worker.gpustack.ai`, включая полосу финализатора ниже, отклоняется с помощью `service "gpustack-operator-worker" not found`.
-    - **APIServices оператора** — `v1.gpustack.ai` и `v1.worker.gpustack.ai`, также поддерживаемые Службой оператора. Пространство имен зависло при удалении отчетов `stale GroupVersion discovery` для этих групп, пока они не будут удалены, и это никогда не завершится.
+    - **Собственные CRD оператора** — `devices`, `instances` и `instancetypes` под `worker.tokenflash.ai`. Оператор создает их при запуске, а не чартову, поэтому они не содержат аннотаций `meta.helm.sh/release-name` и в запросе на обнаружение на шаге 2 они не перечисляются. Объект `instancetype` сохраняется с помощью финализатора `tokenflash.ai/controlled`; удалите его (см. ниже) до или во время удаления CRD, иначе CRD останется в удалении, а API группы никогда не исчезнет.
+    - **Вебхуки допуска оператора** — `tokenflash-worker-mutation` (Мутация) и `tokenflash-worker-validation` (Проверка). Они пересылаются в службу оператора и закрываются при сбое, поэтому до тех пор, пока они не будут удалены, каждая запись в объект `worker.tokenflash.ai`, включая полосу финализатора ниже, отклоняется с помощью `service "tokenflash-operator-worker" not found`.
+    - **APIServices оператора** — `v1.tokenflash.ai` и `v1.worker.tokenflash.ai`, также поддерживаемые Службой оператора. Пространство имен зависло при удалении отчетов `stale GroupVersion discovery` для этих групп, пока они не будут удалены, и это никогда не завершится.
 
     ```bash
-    kubectl delete mutatingwebhookconfiguration gpustack-worker-mutation --ignore-not-found
-    kubectl delete validatingwebhookconfiguration gpustack-worker-validation --ignore-not-found
-    kubectl delete apiservice v1.gpustack.ai v1.worker.gpustack.ai --ignore-not-found
-    kubectl delete crd devices.worker.gpustack.ai instances.worker.gpustack.ai \
-      instancetypes.worker.gpustack.ai --ignore-not-found
+    kubectl delete mutatingwebhookconfiguration tokenflash-worker-mutation --ignore-not-found
+    kubectl delete validatingwebhookconfiguration tokenflash-worker-validation --ignore-not-found
+    kubectl delete apiservice v1.tokenflash.ai v1.worker.tokenflash.ai --ignore-not-found
+    kubectl delete crd devices.worker.tokenflash.ai instances.worker.tokenflash.ai \
+      instancetypes.worker.tokenflash.ai --ignore-not-found
     ```
 
     Обрезка RBAC Node Feature Discovery также может пережить `helm uninstall` — `ClusterRole/node-feature-discovery-prune` и его привязка представляют собой ресурсы обрезающего хука после удаления (см. примечание `--wait` выше), остающиеся без владельца, когда Хелм убит в середине хука. Более поздняя регистрация отказывается их устанавливать, а не принимать, поэтому удалите их вместе с остальными:
@@ -214,35 +214,35 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
     kubectl delete clusterrolebinding node-feature-discovery-prune --ignore-not-found
     ```
 
-    Затем загрузочный RBAC на уровне кластера, затем пространства имен. `gpustack-system` также содержит загрузочный ConfigMap, ServiceAccount и секретный токен регистрации — удаление пространства имен забирает их вместе с собой:
+    Затем загрузочный RBAC на уровне кластера, затем пространства имен. `tokenflash-system` также содержит загрузочный ConfigMap, ServiceAccount и секретный токен регистрации — удаление пространства имен забирает их вместе с собой:
 
     ```bash
-    kubectl delete clusterrolebinding gpustack-bootstrap --ignore-not-found
-    kubectl delete namespace gpustack-default gpustack-system
+    kubectl delete clusterrolebinding tokenflash-bootstrap --ignore-not-found
+    kubectl delete namespace tokenflash-default tokenflash-system
     ```
 
-5. *(Необязательно)* Очистите оставшиеся на узлах данные. Поды воркеров монтируют `/var/lib/gpustack` с хоста; описанные выше шаги не затрагивают этот каталог с загруженными весами моделей и кэшами. Данные не мешают повторной установке: после повторной регистрации на тех же узлах кластер использует каталог и не скачивает уже имеющиеся файлы заново. Удаляйте его, только если место нужно для других целей:
+5. *(Необязательно)* Очистите оставшиеся на узлах данные. Поды воркеров монтируют `/var/lib/tokenflash` с хоста; описанные выше шаги не затрагивают этот каталог с загруженными весами моделей и кэшами. Данные не мешают повторной установке: после повторной регистрации на тех же узлах кластер использует каталог и не скачивает уже имеющиеся файлы заново. Удаляйте его, только если место нужно для других целей:
 
     ```bash
-    rm -rf /var/lib/gpustack
+    rm -rf /var/lib/tokenflash
     ```
 
-Проверьте с помощью `kubectl get all -n gpustack-system` (должно быть `NotFound`), `kubectl get clusterrolebinding | grep gpustack`, `kubectl get ds -A | grep -E 'gpustack|csi'` и — для объектов, которые удаляются только на шаге 4 — `kubectl get apiservice,mutatingwebhookconfiguration,validatingwebhookconfiguration 2>/dev/null | grep gpustack` и `kubectl get crd | grep -E 'gpustack|worker\.gpustack'` (оба не должны ничего печатать).
+Проверьте с помощью `kubectl get all -n tokenflash-system` (должно быть `NotFound`), `kubectl get clusterrolebinding | grep tokenflash`, `kubectl get ds -A | grep -E 'tokenflash|csi'` и — для объектов, которые удаляются только на шаге 4 — `kubectl get apiservice,mutatingwebhookconfiguration,validatingwebhookconfiguration 2>/dev/null | grep tokenflash` и `kubectl get crd | grep -E 'tokenflash|worker\.tokenflash'` (оба не должны ничего печатать).
 
 Если пространство имен уже застряло в `Terminating`, его объекты по-прежнему содержат финализаторы, контроллеры которых исчезли. Найдите их, затем удалите финализаторы вручную — безопасно только на удаляемом кластере. Сначала удалите веб-перехватчики доступа (шаг 4), иначе само исправление будет перехвачено веб-перехватчиком, служба которого больше не существует:
 
 ```bash
 kubectl api-resources --verbs=list --namespaced -o name |
-  xargs -n1 -I{} sh -c 'kubectl get {} -n gpustack-default -o name 2>/dev/null'
-kubectl patch <kind>/<name> -n gpustack-default \
+  xargs -n1 -I{} sh -c 'kubectl get {} -n tokenflash-default -o name 2>/dev/null'
+kubectl patch <kind>/<name> -n tokenflash-default \
   -p '{"metadata":{"finalizers":null}}' --type=merge
 ```
 
-Та же полоса применима к остаткам в области кластера — объект `instancetype.worker.gpustack.ai`, содержащий финализатор `gpustack.ai/controlled`, сохраняет свой CRD (а вместе с ним и всю группу `worker.gpustack.ai`) в состоянии удаления: `kubectl patch instancetypes.worker.gpustack.ai <name> -p '{"metadata":{"finalizers":null}}' --type=merge`.
+Та же полоса применима к остаткам в области кластера — объект `instancetype.worker.tokenflash.ai`, содержащий финализатор `tokenflash.ai/controlled`, сохраняет свой CRD (а вместе с ним и всю группу `worker.tokenflash.ai`) в состоянии удаления: `kubectl patch instancetypes.worker.tokenflash.ai <name> -p '{"metadata":{"finalizers":null}}' --type=merge`.
 
 ### Создание кластера DigitalOcean { #creating-digitalocean-cluster }
 
-1. На шаге `Basic Configuration` поле `Name` является обязательным, а `Description` является необязательным. Создайте или выберите облачные учетные данные для связи с API DigitalOcean. Выберите регион, который поддерживает капли графического процессора. Вы также должны настроить `GPUStack Server URL`, который будет доступен из вновь созданных капель DigitalOcean.
+1. На шаге `Basic Configuration` поле `Name` является обязательным, а `Description` является необязательным. Создайте или выберите облачные учетные данные для связи с API DigitalOcean. Выберите регион, который поддерживает капли графического процессора. Вы также должны настроить `TokenFlash Server URL`, который будет доступен из вновь созданных капель DigitalOcean.
 2. Нажмите `Next`.
 3. Добавление одного или нескольких `Worker Pools`. Для каждого пула можно указать `Name`, `Instance Type`, `OS Image`, `Replicas`, `Batch Size`, `Labels` и `Volumes`.
 4. Нажмите `Save` после настройки рабочих пулов.
@@ -256,7 +256,7 @@ kubectl patch <kind>/<name> -n gpustack-default \
 
 ### Создание кластера SHUIHUA FUTURE { #creating-shuihua-future-cluster }
 
-1. На шаге `Basic Configuration` поле `Name` является обязательным, а поле `Description` является необязательным. Создайте или выберите облачные учетные данные для связи с API Shuihua. В Шуйхуа нет регионов, поэтому выбирать нечего. Вы также должны настроить `GPUStack Server URL`, который будет доступен из вновь созданных экземпляров.
+1. На шаге `Basic Configuration` поле `Name` является обязательным, а поле `Description` является необязательным. Создайте или выберите облачные учетные данные для связи с API Shuihua. В Шуйхуа нет регионов, поэтому выбирать нечего. Вы также должны настроить `TokenFlash Server URL`, который будет доступен из вновь созданных экземпляров.
 2. Для этого провайдера обязателен `Default Container Registry`: экземпляры Shuihua не имеют доступа к Docker Hub, поэтому реестр, разрешающийся в Docker Hub, не допускается. Предлагаются `quay.io` и `swr.cn-south-1.myhuaweicloud.com`; можно указать любой другой доступный реестр, например собственный Harbor или зеркало.
 3. Нажмите `Next`.
 4. Добавление одного или нескольких `Worker Pools`. Для каждого пула можно указать `Name`, `Instance Type`, `OS Image`, `Replicas`, `Batch Size` и `Labels`. `Instance Type` — это шаблон спецификации Shuihua, в котором указана модель графического процессора, почасовая цена и остаток на складе; распроданный шаблон выбрать невозможно. Тома не предлагаются — у Shuihua нет API блочного хранилища.
@@ -302,13 +302,13 @@ debug: false
 tools_download_base_url: https://mirror.your_company.com
 # ========= directories ===========
 pipx_path: "/usr/local/bin/pipx"
-cache_dir: "/var/lib/gpustack/cache"
-log_dir: "/var/lib/gpustack/log"
-bin_dir: "/var/lib/gpustack/bin"
+cache_dir: "/var/lib/tokenflash/cache"
+log_dir: "/var/lib/tokenflash/log"
+bin_dir: "/var/lib/tokenflash/bin"
 # ========= container & image ===========
-container_namespace: "gpustack"
-image_name_override: "gpustack/gpustack:main"
-image_repo: "gpustack/gpustack"
+container_namespace: "tokenflash"
+image_name_override: "tokenflash/tokenflash:main"
+image_repo: "tokenflash/tokenflash"
 # ========= service & networking ===========
 worker_ifname: en0
 # kv_transfer_ifname: "ens5f0"
@@ -331,9 +331,9 @@ insecure_tls: false
 
 `kv_transfer_ifname` задаёт устройство по умолчанию для передачи KV-кэша в кластере во встроенных режимах vLLM NIXL и SGLang NIXL. Если имена интерфейсов на узлах различаются, укажите локальные устройства в окне **Редактировать Worker** для каждого узла. См. [Интерфейс передачи KV-кэша](pd-disaggregation.md#the-kv-transfer-interface).
 
-В приведенном выше YAML-файле перечислены все поддерживаемые в настоящее время параметры для `Worker Configuration YAML`. Значение каждой опции см. в полной документации по файлу конфигурации GPUStack [](../cli-reference/start.md#config-file). Опция `proxy_mode` управляет тем, как сервер достигает воркера — см. [Режимы подключения воркера](#worker-connection-modes).
+В приведенном выше YAML-файле перечислены все поддерживаемые в настоящее время параметры для `Worker Configuration YAML`. Значение каждой опции см. в полной документации по файлу конфигурации TokenFlash [](../cli-reference/start.md#config-file). Опция `proxy_mode` управляет тем, как сервер достигает воркера — см. [Режимы подключения воркера](#worker-connection-modes).
 
-`container_namespace` заменяет пространство имён `gpustack` для стандартных образов воркера, раннера и среды выполнения GPUStack. Например, если задать для кластера `Default Container Registry` значение `registry.example.com`, а `container_namespace: gpustack-ai`, стандартный образ воркера будет разрешён в `registry.example.com/gpustack-ai/gpustack:<version>`, а образы раннера и среды выполнения — в `registry.example.com/gpustack-ai/runner` и `registry.example.com/gpustack-ai/runtime` соответственно. Явно заданный `image_name_override` имеет приоритет над этим параметром. Явно заданный `image_repo` кластера переопределяет его только для образа воркера; образы раннера и среды выполнения продолжают использовать `container_namespace`.
+`container_namespace` заменяет пространство имён `tokenflash` для стандартных образов воркера, раннера и среды выполнения TokenFlash. Например, если задать для кластера `Default Container Registry` значение `registry.example.com`, а `container_namespace: tokenflash-ai`, стандартный образ воркера будет разрешён в `registry.example.com/tokenflash-ai/tokenflash:<version>`, а образы раннера и среды выполнения — в `registry.example.com/tokenflash-ai/runner` и `registry.example.com/tokenflash-ai/runtime` соответственно. Явно заданный `image_name_override` имеет приоритет над этим параметром. Явно заданный `image_repo` кластера переопределяет его только для образа воркера; образы раннера и среды выполнения продолжают использовать `container_namespace`.
 
 Реестр контейнеров по умолчанию не задаётся в этом YAML ни для кластеров `Docker`, ни для `Kubernetes`; настройте его с помощью опции `Default Container Registry` уровня кластера в настройках `Advanced`. Для кластеров `Kubernetes` параметр `Namespace` управляет пространством имён ресурсов Kubernetes, а не пространством имён образов контейнеров (см. [Параметры кластера Kubernetes](#kubernetes-cluster-options)).
 
@@ -369,7 +369,7 @@ insecure_tls: false
 proxy_mode: tunnel
 ```
 
-Если воркеру нужен прямой HTTP-прокси, оставьте в `--server-url` адрес сервера GPUStack (например, `https://gpustack.example.com`) и задайте в окружении воркера `HTTPS_PROXY=http://proxy.example.com:3128`. Прокси должен разрешать `CONNECT` к HTTPS-порту сервера.
+Если воркеру нужен прямой HTTP-прокси, оставьте в `--server-url` адрес сервера TokenFlash (например, `https://tokenflash.example.com`) и задайте в окружении воркера `HTTPS_PROXY=http://proxy.example.com:3128`. Прокси должен разрешать `CONNECT` к HTTPS-порту сервера.
 
 Туннели `wss://` и `ws://` поддерживают HTTP- и HTTPS-прокси, заданные в переменных окружения воркера. Для `wss://` воркер проверяет сначала `WSS_PROXY`, затем `HTTPS_PROXY`. Для `ws://` он проверяет по порядку `WS_PROXY`, `HTTPS_PROXY` и `HTTP_PROXY`. Системные настройки прокси, `SOCKS_PROXY` и URL-адреса SOCKS игнорируются.
 

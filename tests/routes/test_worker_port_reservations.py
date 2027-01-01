@@ -7,11 +7,11 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.routes.worker import port_reservations as routes
-from gpustack.schemas.models import DistributedServers
-from gpustack.worker.port_reservations import WorkerPortReservations
-from gpustack.worker.serve_manager import ServeManager
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.routes.worker import port_reservations as routes
+from tokenflash.schemas.models import DistributedServers
+from tokenflash.worker.port_reservations import WorkerPortReservations
+from tokenflash.worker.serve_manager import ServeManager
 from tests.utils.model import new_model_instance
 
 
@@ -35,7 +35,9 @@ def app(tmp_path, monkeypatch):
     app.state.worker_ip_getter = lambda: "127.0.0.1"
     app.include_router(routes.router)
     register_handlers(app)
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     return app
 
 
@@ -66,7 +68,7 @@ async def test_snapshot_contains_local_claims_cache_and_socket_occupancy(
     registry.cache_ports[1] = (40021, 40029)
     registry.model_claims[8] = ("another-attempt", {40022})
     monkeypatch.setattr(
-        "gpustack.utils.network.is_port_available", lambda port, host: port != 40023
+        "tokenflash.utils.network.is_port_available", lambda port, host: port != 40023
     )
     async with _client(app) as client:
         response = await client.get("/port-reservations/7")
@@ -215,7 +217,7 @@ async def test_managed_port_claim_requires_current_instance_generation(
 @pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
 @pytest.mark.parametrize("missing", ["not_found", "none"])
 async def test_deleted_instance_returns_not_found(app, method, missing):
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     manager = app.state.serve_manager
     if missing == "not_found":
@@ -246,7 +248,7 @@ async def test_socket_scan_does_not_hold_the_allocation_lock(app, monkeypatch):
         registry.lock.release()
         return True
 
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", probe)
+    monkeypatch.setattr("tokenflash.utils.network.is_port_available", probe)
     async with _client(app) as client:
         response = await client.get("/port-reservations/7")
     assert response.status_code == 200
@@ -286,11 +288,11 @@ async def test_availability_includes_terminating_k8s_pod_host_ports(
         return [terminating_pod]
 
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer.is_supported",
+        "tokenflash.worker.port_reservations.KubernetesDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads",
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads",
         list_unlocked,
     )
 
@@ -347,11 +349,11 @@ async def test_scheduling_availability_excludes_tracked_instance_own_k8s_pod(
         ),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer.is_supported",
+        "tokenflash.worker.port_reservations.KubernetesDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads",
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads",
         lambda: [own_pod, other_pod],
     )
 
@@ -368,11 +370,11 @@ async def test_availability_fails_closed_when_k8s_workloads_unreadable(
     app, monkeypatch, path
 ):
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer.is_supported",
+        "tokenflash.worker.port_reservations.KubernetesDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads",
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads",
         MagicMock(side_effect=RuntimeError("Kubernetes API unavailable")),
     )
 
@@ -391,7 +393,7 @@ async def test_replacement_snapshot_preserves_unrelated_reservations_and_listene
     app, monkeypatch, kubernetes
 ):
     import psutil
-    from gpustack.worker import port_reservations
+    from tokenflash.worker import port_reservations
 
     manager = app.state.serve_manager
     registry = manager._port_reservations
@@ -405,7 +407,7 @@ async def test_replacement_snapshot_preserves_unrelated_reservations_and_listene
     workload = SimpleNamespace(
         name=retiring.name,
         state="Running",
-        labels={"gpustack.ai/model-instance-id": "7"},
+        labels={"tokenflash.ai/model-instance-id": "7"},
         loggable=[SimpleNamespace(token=container_id)],
         _k_pod=SimpleNamespace(
             status=SimpleNamespace(
@@ -441,7 +443,7 @@ async def test_replacement_snapshot_preserves_unrelated_reservations_and_listene
         ],
     )
     monkeypatch.setattr(
-        "gpustack.utils.network.is_port_available",
+        "tokenflash.utils.network.is_port_available",
         lambda port, host: port not in (40000, 40001, 40004, 40006),
     )
 
@@ -480,7 +482,7 @@ async def test_replacement_snapshot_with_isolated_pid_namespace(
     app, monkeypatch, runtime, runtime_state, owner, listener_pid, released
 ):
     import psutil
-    from gpustack.worker import port_reservations
+    from tokenflash.worker import port_reservations
 
     manager = app.state.serve_manager
     retiring = manager._clientset.model_instances.get.return_value
@@ -495,7 +497,7 @@ async def test_replacement_snapshot_with_isolated_pid_namespace(
     workload = SimpleNamespace(
         name=retiring.name,
         state=runtime_state if runtime == "docker" else "Running",
-        labels={"gpustack.ai/model-instance-id": owner},
+        labels={"tokenflash.ai/model-instance-id": owner},
         loggable=[SimpleNamespace(token=container_id)],
         _k_pod=SimpleNamespace(
             status=SimpleNamespace(
@@ -540,7 +542,7 @@ async def test_replacement_snapshot_with_isolated_pid_namespace(
         ],
     )
     monkeypatch.setattr(
-        "gpustack.utils.network.is_port_available",
+        "tokenflash.utils.network.is_port_available",
         lambda port, host: port not in listeners,
     )
 

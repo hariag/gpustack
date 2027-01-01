@@ -1,4 +1,4 @@
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 import logging
 import os
 import random
@@ -6,22 +6,22 @@ import subprocess
 from typing import Dict, List, Optional
 import uuid
 import pytest
-from gpustack_runtime.detector import manufacturer_to_backend, ManufacturerEnum
+from tokenflash_runtime.detector import manufacturer_to_backend, ManufacturerEnum
 
-from gpustack.config.config import Config, set_global_config
-from gpustack.logging import setup_logging
-from gpustack.policies.scorers.placement_scorer import PlacementScorer
-from gpustack.policies.candidate_selectors import GGUFResourceFitSelector
+from tokenflash.config.config import Config, set_global_config
+from tokenflash.logging import setup_logging
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer
+from tokenflash.policies.candidate_selectors import GGUFResourceFitSelector
 
-from gpustack.scheduler.calculator import GPUOffloadEnum, _gguf_parser_command
-from gpustack.schemas.models import (
+from tokenflash.scheduler.calculator import GPUOffloadEnum, _gguf_parser_command
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     GPUSelector,
     Model,
     ModelInstanceSubordinateWorker,
     PlacementStrategyEnum,
 )
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     GPUCoreInfo,
     MemoryInfo,
     SystemReserved,
@@ -117,28 +117,28 @@ async def test_schedule_with_deepseek_r1_bf16_end_in_multi_worker_multi_gpu_part
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-BF16/DeepSeek-R1.BF16-00001-of-00030.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -261,28 +261,28 @@ async def test_schedule_with_deepseek_r1_bf16_end_in_patial_offload(temp_dir):
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-BF16/DeepSeek-R1.BF16-00001-of-00030.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -399,28 +399,28 @@ async def test_schedule_with_deepseek_r1_bf16_end_in_cpu(temp_dir):
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-BF16/DeepSeek-R1.BF16-00001-of-00030.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -537,28 +537,28 @@ async def test_schedule_with_deepseek_r1_bf16_with_30_workers(temp_dir):
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-BF16/DeepSeek-R1.BF16-00001-of-00030.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -656,28 +656,28 @@ async def test_schedule_with_deepseek_r1_bf16_with_end_in_no_candidate(temp_dir)
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-BF16/DeepSeek-R1.BF16-00001-of-00030.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -737,28 +737,28 @@ async def test_schedule_with_deepseek_r1_q8_0_with_end_with_workerx2x80gx8(temp_
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-Q8_0/DeepSeek-R1.Q8_0-00001-of-00015.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -881,28 +881,28 @@ async def test_schedule_with_deepseek_r1_q8_0_with_ngl_with_end_in_multi_worker_
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-Q8_0/DeepSeek-R1.Q8_0-00001-of-00015.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -1006,28 +1006,28 @@ async def test_schedule_with_ngl_end_in_patial_offload(temp_dir):
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-BF16/DeepSeek-R1.BF16-00001-of-00030.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -1137,28 +1137,28 @@ async def test_schedule_with_ngl_end_in_cpu_offload(temp_dir):
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="Meta-Llama-3.1-8B-Instruct-Q8_0.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):
@@ -1251,28 +1251,28 @@ async def test_schedule_with_deepseek_r1_bf16_with_manual_selected_cant_offload_
 
     with (
         patch(
-            'gpustack.policies.utils.get_worker_model_instances',
+            'tokenflash.policies.utils.get_worker_model_instances',
             return_value=[],
         ),
         patch(
-            'gpustack.scheduler.calculator._gguf_parser_command',
+            'tokenflash.scheduler.calculator._gguf_parser_command',
             side_effect=mock_gguf_parser_command,
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_model_filename',
+            'tokenflash.scheduler.calculator.hf_model_filename',
             return_value="DeepSeek-R1-BF16/DeepSeek-R1.BF16-00001-of-00030.gguf",
         ),
         patch(
-            'gpustack.scheduler.calculator.hf_mmproj_filename',
+            'tokenflash.scheduler.calculator.hf_mmproj_filename',
             return_value=None,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.get_model_instances',
+            'tokenflash.policies.scorers.placement_scorer.get_model_instances',
             return_value=[],
         ),
         patch('sqlmodel.ext.asyncio.session.AsyncSession', AsyncMock()),
         patch(
-            'gpustack.schemas.workers.Worker.all',
+            'tokenflash.schemas.workers.Worker.all',
             return_value=workers,
         ),
     ):

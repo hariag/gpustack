@@ -4,11 +4,11 @@ translation_status: translated
 
 # クラスターのデプロイメントのアップグレード { #upgrade-a-cluster-deployment }
 
-GPUStack はワーカーノードを[クラスター](../user-guide/cluster-management.md)にまとめて管理します。このページでは、GPUStack サーバーの更新後に、クラスターのワーカーデプロイメントをアップグレードする方法を説明します。
+TokenFlash はワーカーノードを[クラスター](../user-guide/cluster-management.md)にまとめて管理します。このページでは、TokenFlash サーバーの更新後に、クラスターのワーカーデプロイメントをアップグレードする方法を説明します。
 
 !!! note
 
-    1. 最初に GPUStack **サーバー**をアップグレードし（[Docker によるアップグレード](docker.md)、[Helm によるアップグレード](helm.md)を参照）、次にクラスターのデプロイメントを更新します。
+    1. 最初に TokenFlash **サーバー**をアップグレードし（[Docker によるアップグレード](docker.md)、[Helm によるアップグレード](helm.md)を参照）、次にクラスターのデプロイメントを更新します。
 
     2. ワーカーはサーバーと**同じバージョン**に更新します。安定版サーバーに `main`（開発版）やリリース候補（rc）のワーカーイメージを混在させないでください。
 
@@ -19,34 +19,34 @@ GPUStack はワーカーノードを[クラスター](../user-guide/cluster-mana
 Docker クラスターのワーカーは、クラスターの `Add Worker` ステップで生成される `docker run` コマンドで起動したコンテナーです。新しいイメージを取得し、古いコンテナーを削除して、以前と**同じ引数とボリューム**で再作成し、各ワーカーを更新します。
 
 ```bash
-docker pull gpustack/gpustack:vx.y.z   # match the server version
+docker pull tokenflash/tokenflash:vx.y.z   # match the server version
 
-docker stop gpustack-worker
-docker rm gpustack-worker
+docker stop tokenflash-worker
+docker rm tokenflash-worker
 
-docker run -d --name gpustack-worker \
+docker run -d --name tokenflash-worker \
   ... \
-  gpustack/gpustack:vx.y.z \
-  --server-url http://your_gpustack_server_url \
+  tokenflash/tokenflash:vx.y.z \
+  --server-url http://your_tokenflash_server_url \
   --token your_cluster_registration_token \
   --advertise-address your_worker_ip
 ```
 
 !!! tip
 
-    対象バージョンの最新の `docker run` コマンドは GPUStack UI から取得できます。`Clusters` ページでクラスターの `Add Worker` ステップを開き、生成された `Run command` をコピーします。
+    対象バージョンの最新の `docker run` コマンドは TokenFlash UI から取得できます。`Clusters` ページでクラスターの `Add Worker` ステップを開き、生成された `Run command` をコピーします。
 
 ### 既存の Docker ワーカーでトレースを有効にする { #enable-tracing-on-existing-docker-workers }
 
 サーバーで組み込み Tempo が有効な場合、アップグレード後の Docker ワーカーはポート `4317` を公開せずに、認証が必要なサーバー API 経由でトレースを自動転送します。サーバーと組み込み Tempo の間の通信には相互 TLS が必要です。
 
-外部レシーバーに切り替えるには、まず `GPUSTACK_TRACE_OTLP_ENDPOINT=<server-reachable-host>:<port>` を設定し、`GPUSTACK_TRACE_INGEST_URL` を未設定のままにして、サーバーコンテナーを再作成します。次に、`-e GPUSTACK_TRACE_OTLP_ENDPOINT=<worker-reachable-host>:<port>` を指定して各ワーカーコンテナーを再作成します。ワーカーの識別情報を維持するため、既存のワーカー名とデータボリュームをそのまま使用してください。
+外部レシーバーに切り替えるには、まず `TOKENFLASH_TRACE_OTLP_ENDPOINT=<server-reachable-host>:<port>` を設定し、`TOKENFLASH_TRACE_INGEST_URL` を未設定のままにして、サーバーコンテナーを再作成します。次に、`-e TOKENFLASH_TRACE_OTLP_ENDPOINT=<worker-reachable-host>:<port>` を指定して各ワーカーコンテナーを再作成します。ワーカーの識別情報を維持するため、既存のワーカー名とデータボリュームをそのまま使用してください。
 
 アップグレード後に既存のモデルインスタンスを再起動し、インスタンス専用のトレース認証情報を取得してください。
 
 ## Kubernetes クラスター { #kubernetes-cluster }
 
-Kubernetes クラスターのワーカーは、クラスター登録時に適用したマニフェストに基づき、GPUStack Operator が管理する DaemonSet としてデプロイされます。更新するには、新しいバージョン用に生成されたマニフェストを再適用します。
+Kubernetes クラスターのワーカーは、クラスター登録時に適用したマニフェストに基づき、TokenFlash Operator が管理する DaemonSet としてデプロイされます。更新するには、新しいバージョン用に生成されたマニフェストを再適用します。
 
 1. `Clusters` ページで更新する Kubernetes クラスターを見つけます。
 2. 操作列の三点ボタンをクリックし、`Register Cluster` を選択します。
@@ -59,25 +59,25 @@ Kubernetes クラスターのワーカーは、クラスター登録時に適用
 
 ## クラウドプロバイダーのクラスター { #cloud-provider-cluster }
 
-クラウドでプロビジョニングするクラスター（DigitalOcean など）では、各ワーカーノードを cloud-init で初期化します。設定は `/var/lib/gpustack/config.yaml` に書き込まれ、`/opt/gpustack-run-worker.sh` 経由で `gpustack-worker` コンテナーが起動します。既存ノードを更新するには、SSH で接続し、同じ設定とボリュームを再利用して新しいイメージでコンテナーを再作成します。
+クラウドでプロビジョニングするクラスター（DigitalOcean など）では、各ワーカーノードを cloud-init で初期化します。設定は `/var/lib/tokenflash/config.yaml` に書き込まれ、`/opt/tokenflash-run-worker.sh` 経由で `tokenflash-worker` コンテナーが起動します。既存ノードを更新するには、SSH で接続し、同じ設定とボリュームを再利用して新しいイメージでコンテナーを再作成します。
 
 ```bash
 # SSH into the worker node, then:
-NEW_IMAGE=gpustack/gpustack:vx.y.z   # match the server version
+NEW_IMAGE=tokenflash/tokenflash:vx.y.z   # match the server version
 
 docker pull "$NEW_IMAGE"
 
-docker rm -f gpustack-worker
+docker rm -f tokenflash-worker
 
-docker run -d --name gpustack-worker \
-  -e "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME=gpustack-worker" \
+docker run -d --name tokenflash-worker \
+  -e "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME=tokenflash-worker" \
   --restart=unless-stopped \
   --privileged \
   --network=host \
-  -v /var/lib/gpustack:/var/lib/gpustack \
+  -v /var/lib/tokenflash:/var/lib/tokenflash \
   -v /var/run/docker.sock:/var/run/docker.sock \
   "$NEW_IMAGE" \
-  --config-file=/var/lib/gpustack/config.yaml
+  --config-file=/var/lib/tokenflash/config.yaml
 ```
 
 !!! note

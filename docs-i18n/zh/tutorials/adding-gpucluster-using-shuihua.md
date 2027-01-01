@@ -4,7 +4,7 @@ translation_status: translated
 
 # 使用 Shuihua 添加 GPU 集群 { #adding-a-gpu-cluster-using-shuihua }
 
-创建集群时，GPUStack 可以通过 SHUIHUA FUTURE 创建 Worker，并将其加入 GPUStack 集群。
+创建集群时，TokenFlash 可以通过 SHUIHUA FUTURE 创建 Worker，并将其加入 TokenFlash 集群。
 
 ## 准备工作 { #preparation }
 
@@ -12,7 +12,7 @@ translation_status: translated
 
 ![水华 API 密钥](../assets/tutorials/adding-gpucluster-using-shuihua/shuihua-api-key.png)
 
-启动 GPUStack Server 时需要指定 `--server-external-url`。Shuihua 实例通过该地址注册并维持隧道连接，因此必须能够访问该地址。如果 GPUStack Server 位于代理后方，请在此填写代理地址。
+启动 TokenFlash Server 时需要指定 `--server-external-url`。Shuihua 实例通过该地址注册并维持隧道连接，因此必须能够访问该地址。如果 TokenFlash Server 位于代理后方，请在此填写代理地址。
 
 ## 创建 Shuihua 集群 { #create-shuihua-cluster }
 
@@ -28,13 +28,13 @@ translation_status: translated
 
 ![选择云提供方](../assets/tutorials/adding-gpucluster-using-shuihua/select-cloud-provider.png)
 
-输入名称，选择刚创建的云凭证，并配置 `GPUStack Server URL`。Shuihua 不区分区域，无需选择区域。
+输入名称，选择刚创建的云凭证，并配置 `TokenFlash Server URL`。Shuihua 不区分区域，无需选择区域。
 
-此处必须填写 `Default Container Registry`。Shuihua 实例无法访问 Docker Hub，因此 GPUStack Worker 镜像必须来自其他仓库。界面建议使用 `quay.io` 或 `swr.cn-south-1.myhuaweicloud.com`，也支持填写其他仓库，例如自己的 Harbor 或镜像站。解析为 Docker Hub 主机的值会被拒绝。
+此处必须填写 `Default Container Registry`。Shuihua 实例无法访问 Docker Hub，因此 TokenFlash Worker 镜像必须来自其他仓库。界面建议使用 `quay.io` 或 `swr.cn-south-1.myhuaweicloud.com`，也支持填写其他仓库，例如自己的 Harbor 或镜像站。解析为 Docker Hub 主机的值会被拒绝。
 
 ![集群基本配置](../assets/tutorials/adding-gpucluster-using-shuihua/basic-configuration.png)
 
-> 注意：GPUStack Server 的 `--image-name-override` 优先级高于此字段。配置覆盖值后，会直接使用该镜像名称，仓库设置不再生效，因此覆盖值本身必须指向可访问的仓库。
+> 注意：TokenFlash Server 的 `--image-name-override` 优先级高于此字段。配置覆盖值后，会直接使用该镜像名称，仓库设置不再生效，因此覆盖值本身必须指向可访问的仓库。
 
 点击 `Next`，为集群创建 Worker Pool。
 
@@ -68,7 +68,7 @@ Shuihua 只提供 NVIDIA GPU，其镜像已预装驱动和 container toolkit。�
 2. 创建实例。创建是异步的，Shuihua 接受请求后依次报告 `creating`、`processing` 和 `active`。
 3. 等待实例启动。
 4. 等待分配地址。
-5. Worker 进入 `Initialized` 状态，等待 Worker 容器启动并连接 GPUStack Server。
+5. Worker 进入 `Initialized` 状态，等待 Worker 容器启动并连接 TokenFlash Server。
 
 Worker 进入 `Ready` 状态后，即可在其上部署模型。
 
@@ -82,7 +82,7 @@ Shuihua 的所有实例共用一个公网 IP，并且只将实例的 22 和 80 �
 
 ![Worker SSH 连接信息](../assets/tutorials/adding-gpucluster-using-shuihua/worker-ssh-info.png)
 
-由于 Worker 自身的端口没有映射，网关无法主动连入这些 Worker。推理请求通过 GPUStack Server 的 WebSocket 隧道传输，因此 Shuihua 集群默认使用 `tunnel` 代理模式。除非网络可以直接路由到实例，否则请保持默认设置。
+由于 Worker 自身的端口没有映射，网关无法主动连入这些 Worker。推理请求通过 TokenFlash Server 的 WebSocket 隧道传输，因此 Shuihua 集群默认使用 `tunnel` 代理模式。除非网络可以直接路由到实例，否则请保持默认设置。
 
 ## 安全缩容 Shuihua Worker { #safely-scale-down-shuihua-workers }
 

@@ -5,30 +5,30 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from pydantic import ValidationError
 
-from gpustack.api.exceptions import ConflictException, InvalidException
-from gpustack.api.tenant import TenantContext
-from gpustack.config.config import Config
-from gpustack.routes import clusters, workers
-from gpustack.schemas.clusters import (
+from tokenflash.api.exceptions import ConflictException, InvalidException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.config.config import Config
+from tokenflash.routes import clusters, workers
+from tokenflash.schemas.clusters import (
     Cluster,
     ClusterCreate,
     ClusterProvider,
     WorkerPool,
 )
-from gpustack.schemas.config import PredefinedConfigNoDefaults
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.system_settings import SettingUpdate, SystemSetting
-from gpustack.schemas.workers import Worker
-from gpustack.server import db
-from gpustack.server.controllers import WorkerProvisioningController
-from gpustack.server.settings import service
-from gpustack.server.settings.container_registry import (
+from tokenflash.schemas.config import PredefinedConfigNoDefaults
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.system_settings import SettingUpdate, SystemSetting
+from tokenflash.schemas.workers import Worker
+from tokenflash.server import db
+from tokenflash.server.controllers import WorkerProvisioningController
+from tokenflash.server.settings import service
+from tokenflash.server.settings.container_registry import (
     CONTAINER_REGISTRY,
     container_registry,
     effective_registry,
     has_registry_setting,
 )
-from gpustack.utils.config import apply_registry_override_to_image
+from tokenflash.utils.config import apply_registry_override_to_image
 
 KEY = "system_default_container_registry"
 REGISTRY = "registry.lan:5000/projects/team"
@@ -212,12 +212,12 @@ async def test_refresh_and_retire_registry_without_mutating_startup_config(
 def server_config(monkeypatch):
     cfg = Config.model_construct(
         server_external_url="http://server.lan",
-        operator_image="gpustack/operator:v1",
+        operator_image="tokenflash/operator:v1",
     )
-    monkeypatch.setattr("gpustack.config.config._config", cfg)
-    monkeypatch.setattr("gpustack.extension.resolve_version_info", lambda: ("v1", ""))
+    monkeypatch.setattr("tokenflash.config.config._config", cfg)
+    monkeypatch.setattr("tokenflash.extension.resolve_version_info", lambda: ("v1", ""))
     monkeypatch.setattr(
-        "gpustack.config.config.determine_default_registry", lambda v: v
+        "tokenflash.config.config.determine_default_registry", lambda v: v
     )
     return cfg
 
@@ -261,7 +261,7 @@ async def test_online_clear_overrides_temporary_config_and_cancellation_releases
             assert effective_registry(cfg) is None and has_registry_setting(cfg)
             assert KEY not in workers._build_worker_config_dict(cluster)
             registration = clusters.get_registration_from_cluster(Mock(), cluster)
-            assert registration.image == "gpustack/gpustack:v1"
+            assert registration.image == "tokenflash/tokenflash:v1"
             raise asyncio.CancelledError
     assert not has_registry_setting(cfg)
     assert effective_registry(cfg) == "temporary.lan"
@@ -280,7 +280,7 @@ async def test_cloud_provisioning_uses_online_registry(
         worker_pool=WorkerPool(id=1, os_image="linux", instance_type="test"),
     )
     monkeypatch.setattr(
-        "gpustack.schemas.clusters.Credential.one_by_id",
+        "tokenflash.schemas.clusters.Credential.one_by_id",
         AsyncMock(return_value=SimpleNamespace(external_id=None, public_key="key")),
     )
     async with container_registry(server_config):
@@ -288,7 +288,7 @@ async def test_cloud_provisioning_uses_online_registry(
             session, client, worker, server_config
         )
     assert client.construct_user_data.await_args.kwargs["image_name"] == (
-        f"{REGISTRY}/gpustack/gpustack:v1"
+        f"{REGISTRY}/tokenflash/tokenflash:v1"
     )
 
 
@@ -312,7 +312,7 @@ async def test_registry_reaches_registration_worker_images_and_manifest(
         clusters.Principal, "one_by_id", AsyncMock(return_value=principal)
     )
     monkeypatch.setattr(clusters, "chart_available", lambda: True)
-    monkeypatch.setattr("gpustack.k8s.bootstrap.chart_digest", lambda: "digest")
+    monkeypatch.setattr("tokenflash.k8s.bootstrap.chart_digest", lambda: "digest")
     ctx = TenantContext(
         user=principal, is_platform_admin=True, current_principal_id=None, org_role=None
     )
@@ -323,21 +323,21 @@ async def test_registry_reaches_registration_worker_images_and_manifest(
             )
         )
         registration = clusters.get_registration_from_cluster(Mock(), cluster)
-        assert registration.image == f"{registry}/gpustack/gpustack:v1"
+        assert registration.image == f"{registry}/tokenflash/tokenflash:v1"
         response = await clusters.get_cluster_manifests(
             Mock(), session, ctx, 1, None, False
         )
         manifest = response.body.decode()
-        assert f"{registry}/gpustack/operator:v1" in manifest
+        assert f"{registry}/tokenflash/operator:v1" in manifest
         assert f"hub: {registry.split('/')[0]}" in manifest
         config = workers._build_worker_config_dict(cluster)
         assert config[KEY] == registry
         worker = Config.model_construct(**config)
         assert (
-            apply_registry_override_to_image(worker, "gpustack/runner:v1", "quay.io")
-            == f"{registry}/gpustack/runner:v1"
+            apply_registry_override_to_image(worker, "tokenflash/runner:v1", "quay.io")
+            == f"{registry}/tokenflash/runner:v1"
         )
-        override = "other.lan/gpustack/custom:v1"
+        override = "other.lan/tokenflash/custom:v1"
         assert apply_registry_override_to_image(worker, override, "quay.io") == override
         cluster.worker_config = PredefinedConfigNoDefaults(image_name_override=override)
         assert clusters.get_registration_from_cluster(Mock(), cluster).image == override

@@ -75,7 +75,7 @@ Modeli [Dağıtım Ekle](#attach-a-deployment)'deki gibi dağıtın ve 2. adımd
 
 ## Önbellek Sağlayıcılarını Özelleştirin { #customize-cache-providers }
 
-Seçilebilen sağlayıcılar bu sürümle gelenleri ve yüklü uzantıların eklediklerini kapsar. Platform yöneticileri farklı bir imajı sabitlemek, sürüm eklemek veya GPUStack ile gelmeyen bir sağlayıcı tanımlamak için bu kümenin tamamını kendi belgeleriyle değiştirebilir.
+Seçilebilen sağlayıcılar bu sürümle gelenleri ve yüklü uzantıların eklediklerini kapsar. Platform yöneticileri farklı bir imajı sabitlemek, sürüm eklemek veya TokenFlash ile gelmeyen bir sağlayıcı tanımlamak için bu kümenin tamamını kendi belgeleriyle değiştirebilir.
 
 1. `Cache Service` sayfasına gidin.
 2. `Manage Providers` düğmesine tıklayın.
@@ -97,6 +97,6 @@ Kayıt işlemi, bir önbellek hizmetinin hâlâ kullandığı sağlayıcıyı ve
 
 !!! note
 
-    Çalışan örnekler başlatıldıkları bildirimi korur. Yeni bildirim örnek yeniden oluşturulduğunda geçerli olur; GPUStack yükseltmesinde sağlayıcının değişmesi de aynı şekilde uygulanır.
+    Çalışan örnekler başlatıldıkları bildirimi korur. Yeni bildirim örnek yeniden oluşturulduğunda geçerli olur; TokenFlash yükseltmesinde sağlayıcının değişmesi de aynı şekilde uygulanır.
 
-    Sağlayıcılar zamanlanmış olarak güncellenmez: URL kaynağı kaydedildiğinde ve `Update Now` seçildiğinde okunur. Kendi belgeniz yapılandırılmışken GPUStack yükseltmesi veya yeni uzantıyla gelen sağlayıcılar, siz bunları belgeye eklemedikçe görünmez. Eklenenleri görmek için yerleşik dosyayı yeniden indirin.
+    Sağlayıcılar zamanlanmış olarak güncellenmez: URL kaynağı kaydedildiğinde ve `Update Now` seçildiğinde okunur. Kendi belgeniz yapılandırılmışken TokenFlash yükseltmesi veya yeni uzantıyla gelen sağlayıcılar, siz bunları belgeye eklemedikçe görünmez. Eklenenleri görmek için yerleşik dosyayı yeniden indirin.

@@ -1,13 +1,13 @@
 import pytest
 
-from gpustack.scheduler.group_solver import (
+from tokenflash.scheduler.group_solver import (
     GatherRequest,
     GroupInfeasible,
     GroupPlacement,
     RoleDemand,
     solve_group_placement,
 )
-from gpustack.topology.tree import (
+from tokenflash.topology.tree import (
     NODE_LAYER,
     ROOT_LAYER,
     TopologyLayerSpec,
@@ -16,7 +16,7 @@ from gpustack.topology.tree import (
 )
 from types import SimpleNamespace
 
-RACK = "topology.gpustack.ai/rack"
+RACK = "topology.tokenflash.ai/rack"
 
 
 def worker(id_, name, rack=None):
@@ -1074,7 +1074,7 @@ def test_a_worker_outside_the_preference_map_ranks_below_every_worker_in_it():
     group has failed to fit on one host, which a placement-level test would
     have to build a whole spanning cluster to reach.
     """
-    from gpustack.scheduler.group_solver import _share_out
+    from tokenflash.scheduler.group_solver import _share_out
 
     # Identical room and nothing placed, so only the preference can separate
     # them — and the warm one is the HIGHER id on purpose: with the buggy

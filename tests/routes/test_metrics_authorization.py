@@ -13,12 +13,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 import yaml
 
-from gpustack.api.auth import get_current_user
-from gpustack.routes import metrics
-from gpustack.schemas.metrics_config import MetricsConfig
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.db import get_session
-from gpustack.utils.metrics import get_builtin_metrics_config
+from tokenflash.api.auth import get_current_user
+from tokenflash.routes import metrics
+from tokenflash.schemas.metrics_config import MetricsConfig
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.db import get_session
+from tokenflash.utils.metrics import get_builtin_metrics_config
 
 
 def _principal(kind):
@@ -460,7 +460,7 @@ async def test_upsert_metrics_config_rolls_back_on_commit_failure():
 
 def _worker_with_topology_and_rdma(owner_principal_id=17):
     from datetime import datetime, timezone
-    from gpustack.schemas.workers import (
+    from tokenflash.schemas.workers import (
         RDMAPortStatus,
         TopologyDeviceInfo,
         WorkerTopology,
@@ -519,13 +519,13 @@ def _worker_with_topology_and_rdma(owner_principal_id=17):
 @pytest.fixture
 def rdma_route_env(management_app, monkeypatch):
     from unittest.mock import AsyncMock
-    from gpustack.api.tenant import TenantContext, get_tenant_context
-    from gpustack.monitoring import resources as resource_monitoring_mod
-    from gpustack.routes import resource_monitoring as routes
-    from gpustack.routes import workers as worker_routes
-    from gpustack.schemas.clusters import Cluster
-    from gpustack.schemas.principals import OrgRole
-    from gpustack.server.deps import get_session
+    from tokenflash.api.tenant import TenantContext, get_tenant_context
+    from tokenflash.monitoring import resources as resource_monitoring_mod
+    from tokenflash.routes import resource_monitoring as routes
+    from tokenflash.routes import workers as worker_routes
+    from tokenflash.schemas.clusters import Cluster
+    from tokenflash.schemas.principals import OrgRole
+    from tokenflash.server.deps import get_session
 
     worker = _worker_with_topology_and_rdma(owner_principal_id=17)
     user = SimpleNamespace(
@@ -559,7 +559,7 @@ def rdma_route_env(management_app, monkeypatch):
         "one_by_id",
         AsyncMock(return_value=Cluster(id=1, name="cluster", owner_principal_id=17)),
     )
-    from gpustack.policies.resource_view import Allocated
+    from tokenflash.policies.resource_view import Allocated
 
     monkeypatch.setattr(
         worker_routes,
@@ -700,14 +700,14 @@ def test_worker_list_self_poll_and_watch_strip_topology(management_app, monkeypa
     from contextlib import asynccontextmanager
     import json
     from unittest.mock import AsyncMock, MagicMock
-    from gpustack.api.tenant import TenantContext, get_tenant_context
-    from gpustack.mixins import active_record
-    from gpustack.policies.resource_view import Allocated
-    from gpustack.routes import workers as worker_routes
-    from gpustack.schemas.common import PaginatedList, Pagination
-    from gpustack.schemas.principals import OrgRole
-    from gpustack.server.bus import Event, EventType
-    from gpustack.server.db import get_session
+    from tokenflash.api.tenant import TenantContext, get_tenant_context
+    from tokenflash.mixins import active_record
+    from tokenflash.policies.resource_view import Allocated
+    from tokenflash.routes import workers as worker_routes
+    from tokenflash.schemas.common import PaginatedList, Pagination
+    from tokenflash.schemas.principals import OrgRole
+    from tokenflash.server.bus import Event, EventType
+    from tokenflash.server.db import get_session
 
     worker = _worker_with_topology_and_rdma(owner_principal_id=17)
     system_user = SimpleNamespace(

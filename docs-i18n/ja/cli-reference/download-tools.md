@@ -3,12 +3,12 @@ hide:
   - toc
 ---
 
-# gpustack download-tools { #gpustack-download-tools }
+# tokenflash download-tools { #tokenflash-download-tools }
 
 gguf-parser や fastfetch などの依存ツールをダウンロードします。
 
 ```bash
-gpustack download-tools [OPTIONS]
+tokenflash download-tools [OPTIONS]
 ```
 
 ## 構成 { #configurations }

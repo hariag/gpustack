@@ -5,8 +5,8 @@ import pytest
 import pytest_asyncio
 from kubernetes_asyncio import client
 
-from gpustack.gpu_instances import cluster_apis
-from gpustack.gpu_instances.cluster_apis import (
+from tokenflash.gpu_instances import cluster_apis
+from tokenflash.gpu_instances.cluster_apis import (
     ClusterOps,
     _CRDSpec,
     _Scope,
@@ -15,26 +15,26 @@ from gpustack.gpu_instances.cluster_apis import (
     _INSTANCE_TYPE_FLAVOR,
     _SSH_PUBLIC_KEY,
 )
-from gpustack.gpu_instances.cluster_apis_util import DEFAULT_SYSTEM_NAMESPACE
+from tokenflash.gpu_instances.cluster_apis_util import DEFAULT_SYSTEM_NAMESPACE
 
 # The worker CRD group/version as they must appear on the wire, pinned here
 # instead of imported from the module under test: an assertion that reads the
 # same constant the code reads would mirror a regression rather than catch it.
-_GROUP = "worker.gpustack.ai"
+_GROUP = "worker.tokenflash.ai"
 _VERSION = "v1"
 
 # The org namespace the ``ops`` fixture's principal derives.
-_ORG_NAMESPACE = "gpustack-default"
+_ORG_NAMESPACE = "tokenflash-default"
 
 # A system-namespaced spec in a *different* group, standing in for the
-# operator's ``gpustack.ai/v1 Setting`` (owned by the task that adds it for
+# operator's ``tokenflash.ai/v1 Setting`` (owned by the task that adds it for
 # real). It exists so the scope cases below prove group, version and namespace
 # are all read off the spec rather than off the worker defaults.
 _FOREIGN_SYSTEM = _CRDSpec(
     plural="settings",
     kind="Setting",
     scope=_Scope.SYSTEM_NAMESPACED,
-    group="gpustack.ai",
+    group="tokenflash.ai",
 )
 
 # (spec, expected group, expected version, expected namespace) — ``None``
@@ -46,7 +46,7 @@ _SCOPE_CASES = [
     ),
     pytest.param(
         _FOREIGN_SYSTEM,
-        "gpustack.ai",
+        "tokenflash.ai",
         "v1",
         DEFAULT_SYSTEM_NAMESPACE,
         id="system-namespaced",
@@ -448,12 +448,12 @@ def _api_exception(status: int) -> client.exceptions.ApiException:
     return client.exceptions.ApiException(status=status, reason="boom")
 
 
-def test_system_namespace_defaults_to_gpustack_system(ops):
+def test_system_namespace_defaults_to_tokenflash_system(ops):
     # A cluster whose ``k8s_options.namespace`` is unset renders its operator
-    # into ``gpustack-system``, so that is where its system-namespaced
+    # into ``tokenflash-system``, so that is where its system-namespaced
     # resources are read from.
-    assert DEFAULT_SYSTEM_NAMESPACE == "gpustack-system"
-    assert ops.system_namespace == "gpustack-system"
+    assert DEFAULT_SYSTEM_NAMESPACE == "tokenflash-system"
+    assert ops.system_namespace == "tokenflash-system"
 
 
 @pytest.mark.asyncio
@@ -472,7 +472,7 @@ async def test_system_namespace_follows_cluster_k8s_options_namespace(monkeypatc
         await o._read(_FOREIGN_SYSTEM, "instance-type-derived-from-node")
 
         crd.get_namespaced_custom_object.assert_awaited_once_with(
-            group="gpustack.ai",
+            group="tokenflash.ai",
             version="v1",
             plural="settings",
             namespace="ops-ns",
@@ -704,7 +704,7 @@ def test_envelope_stamps_api_version_and_scope_namespace(
 )
 @pytest.mark.asyncio
 async def test_create_ensures_only_the_org_namespace(monkeypatch, ops, spec, ensured):
-    # The org namespace is GPUStack's to create; the cluster's system namespace
+    # The org namespace is TokenFlash's to create; the cluster's system namespace
     # belongs to the operator's own deployment and must never be created here.
     _fake_crd(monkeypatch, ops)
     ensure = AsyncMock()

@@ -10,11 +10,11 @@ This file covers everything that doesn't touch the database:
 from datetime import datetime
 import pytest
 
-from gpustack.schemas.model_usage_details import (
+from tokenflash.schemas.model_usage_details import (
     ModelUsageDetails,
     ModelUsageDetailsArchive,
 )
-from gpustack.server.usage_details_archiver import (
+from tokenflash.server.usage_details_archiver import (
     UsageDetailsArchiver,
     _assert_archive_shape_aligned,
     _months_ago,
@@ -136,20 +136,20 @@ def test_archive_shape_alignment_raises_on_drift(monkeypatch):
 
 
 def test_archiver_rejects_invalid_cron(monkeypatch):
-    monkeypatch.setattr("gpustack.envs.USAGE_DETAILS_ARCHIVE_CRON", "garbage")
+    monkeypatch.setattr("tokenflash.envs.USAGE_DETAILS_ARCHIVE_CRON", "garbage")
     with pytest.raises(ValueError, match="USAGE_DETAILS_ARCHIVE_CRON"):
         UsageDetailsArchiver()
 
 
 def test_archiver_rejects_empty_cron(monkeypatch):
-    monkeypatch.setattr("gpustack.envs.USAGE_DETAILS_ARCHIVE_CRON", "")
+    monkeypatch.setattr("tokenflash.envs.USAGE_DETAILS_ARCHIVE_CRON", "")
     with pytest.raises(ValueError, match="USAGE_DETAILS_ARCHIVE_CRON"):
         UsageDetailsArchiver()
 
 
 def test_archiver_reads_retention_and_batch_size(monkeypatch):
-    monkeypatch.setattr("gpustack.envs.USAGE_DETAILS_RETENTION_MONTHS", 7)
-    monkeypatch.setattr("gpustack.envs.USAGE_DETAILS_ARCHIVE_BATCH_SIZE", 250)
+    monkeypatch.setattr("tokenflash.envs.USAGE_DETAILS_RETENTION_MONTHS", 7)
+    monkeypatch.setattr("tokenflash.envs.USAGE_DETAILS_ARCHIVE_BATCH_SIZE", 250)
     arc = UsageDetailsArchiver()
     assert arc._retention_months == 7
     assert arc._batch_size == 250
@@ -171,12 +171,12 @@ def test_archiver_reads_retention_and_batch_size(monkeypatch):
     ],
 )
 def test_seconds_until_next_fire_within_bound(monkeypatch, expr, upper_bound_seconds):
-    monkeypatch.setattr("gpustack.envs.USAGE_DETAILS_ARCHIVE_CRON", expr)
+    monkeypatch.setattr("tokenflash.envs.USAGE_DETAILS_ARCHIVE_CRON", expr)
     secs = UsageDetailsArchiver()._seconds_until_next_fire()
     assert secs is not None
     assert 0 < secs <= upper_bound_seconds
 
 
 def test_seconds_until_next_fire_returns_float(monkeypatch):
-    monkeypatch.setattr("gpustack.envs.USAGE_DETAILS_ARCHIVE_CRON", "*/5 * * * *")
+    monkeypatch.setattr("tokenflash.envs.USAGE_DETAILS_ARCHIVE_CRON", "*/5 * * * *")
     assert isinstance(UsageDetailsArchiver()._seconds_until_next_fire(), float)

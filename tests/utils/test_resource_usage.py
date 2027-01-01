@@ -3,7 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from gpustack.utils.resource_usage import (
+from tokenflash.utils.resource_usage import (
     SLICE_MODE_PROFILE,
     SLICE_MODE_RATIO,
     SLICE_MODE_WHOLE,
@@ -69,8 +69,8 @@ def test_non_metered_phases_match_schema():
     """The non-metered phase literals are copies of GPUInstancePhase values
     (kept literal to keep utils import-light). Lock them so a rename on the
     schema side can't silently drift the metering predicate."""
-    from gpustack.schemas.gpu_instances import GPUInstancePhase
-    from gpustack.utils.resource_usage import _NON_METERED_PHASES
+    from tokenflash.schemas.gpu_instances import GPUInstancePhase
+    from tokenflash.utils.resource_usage import _NON_METERED_PHASES
 
     valid = {
         v
@@ -88,8 +88,8 @@ def test_every_phase_is_classified():
 
     Also locks the two sets disjoint, and verifies is_metered_phase agrees with
     the expected classification for every real schema phase."""
-    from gpustack.schemas.gpu_instances import GPUInstancePhase
-    from gpustack.utils.resource_usage import _NON_METERED_PHASES
+    from tokenflash.schemas.gpu_instances import GPUInstancePhase
+    from tokenflash.utils.resource_usage import _NON_METERED_PHASES
 
     all_phases = {
         v
@@ -128,11 +128,11 @@ def test_parse_gpu_vram_mib():
 
 
 def test_parse_gpu_type():
-    assert parse_gpu_type("gpustack-nvidia-geforce-rtx-4090-c9bjn") == (
+    assert parse_gpu_type("tokenflash-nvidia-geforce-rtx-4090-c9bjn") == (
         "nvidia-geforce-rtx-4090",
         "nvidia",
     )
-    assert parse_gpu_type("gpustack-amd-mi300x-ab12c") == ("amd-mi300x", "amd")
+    assert parse_gpu_type("tokenflash-amd-mi300x-ab12c") == ("amd-mi300x", "amd")
     assert parse_gpu_type(None) == ("unknown", None)
 
 
@@ -165,12 +165,12 @@ def test_instance_resource_type():
 def test_instance_sku():
     # sku = the instance spec's ``type`` verbatim, GPU or CPU alike.
     assert (
-        instance_sku("gpustack-nvidia-h100-ab12c", "nvidia-h100", 2, 8000, 128000)
-        == "gpustack-nvidia-h100-ab12c"
+        instance_sku("tokenflash-nvidia-h100-ab12c", "nvidia-h100", 2, 8000, 128000)
+        == "tokenflash-nvidia-h100-ab12c"
     )
     assert (
-        instance_sku("gpustack--generic-31-ln-a64-1c-2g", None, 0, 1000, 2048)
-        == "gpustack--generic-31-ln-a64-1c-2g"
+        instance_sku("tokenflash--generic-31-ln-a64-1c-2g", None, 0, 1000, 2048)
+        == "tokenflash--generic-31-ln-a64-1c-2g"
     )
     # Fallbacks for snapshots missing ``type``:
     # GPU instances → gpu_type (count carried separately)
@@ -254,11 +254,11 @@ def test_local_resource_type_constants_match_schema():
     """The utils keep private copies of the resource-type constants to stay
     import-light (no schema dependency). Lock them to the schema's so a future
     rename on one side can't silently drift the two apart."""
-    from gpustack.schemas.metered_usage import (
+    from tokenflash.schemas.metered_usage import (
         RESOURCE_TYPE_CPU_INSTANCE,
         RESOURCE_TYPE_GPU_INSTANCE,
     )
-    from gpustack.utils.resource_usage import (
+    from tokenflash.utils.resource_usage import (
         _RESOURCE_TYPE_CPU_INSTANCE,
         _RESOURCE_TYPE_GPU_INSTANCE,
     )
@@ -269,7 +269,7 @@ def test_local_resource_type_constants_match_schema():
 
 def test_parse_gpu_descriptor():
     desc = (
-        '{"name":"gpustack-nvidia-geforce-rtx-5090-d-18c-54gi",'
+        '{"name":"tokenflash-nvidia-geforce-rtx-5090-d-18c-54gi",'
         '"spec":{"product":"NVIDIA-GeForce-RTX-5090-D","memory":"32607Mi",'
         '"unitResourcesParsed":{"cpu":{"cores":18},'
         '"ram":{"value":54,"unit":"Gi"}}}}'

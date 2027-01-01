@@ -5,13 +5,13 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.policies.base import Allocated, ModelInstanceScheduleCandidate
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.worker_filters import backend_framework_filter
-from gpustack.scheduler import evaluator, scheduler, port_budget
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.policies.base import Allocated, ModelInstanceScheduleCandidate
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.worker_filters import backend_framework_filter
+from tokenflash.scheduler import evaluator, scheduler, port_budget
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     BackendEnum,
     ComputedResourceClaim,
     DisaggregationSpec,
@@ -25,9 +25,9 @@ from gpustack.schemas.models import (
     SourceEnum,
     role_effective_model,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.schemas.workers import WorkerStatus
-from gpustack.validation.pd.roles import validate_roles
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.schemas.workers import WorkerStatus
+from tokenflash.validation.pd.roles import validate_roles
 from tests.fixtures.workers.fixtures import linux_nvidia_1_4090_24gx1
 from tests.utils.mock import mock_async_session
 from tests.utils.model import new_model_instance
@@ -64,10 +64,10 @@ def scheduling(monkeypatch):
         InferenceBackend, "cached_all", AsyncMock(return_value=[backend])
     )
     monkeypatch.setattr(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
         AsyncMock(return_value=SimpleNamespace(exists=True)),
     )
-    monkeypatch.setattr("gpustack.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
+    monkeypatch.setattr("tokenflash.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE", 0)
     monkeypatch.setattr(
         port_budget,
         "worker_port_snapshots",
@@ -81,7 +81,7 @@ def scheduling(monkeypatch):
     )
     estimate = AsyncMock(return_value=3 * GIB)
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector.estimate_model_vram",
+        "tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector.estimate_model_vram",
         estimate,
     )
     return worker, estimate
@@ -97,7 +97,7 @@ def deployment(**kwargs):
         **{
             "backend": "custom-frontend",
             "backend_version": "cpu",
-            "env": {"GPUSTACK_NON_MODEL_WORKLOAD": "true"},
+            "env": {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"},
             **kwargs,
         },
     )
@@ -113,11 +113,11 @@ async def test_non_model_placement_uses_only_ram(
     config, scheduling, version, cpu_offloading, gpu_full, ram, cpu
 ):
     worker, estimate = scheduling
-    env = {"GPUSTACK_NON_MODEL_WORKLOAD": "true"}
+    env = {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}
     if ram is not None:
-        env["GPUSTACK_MODEL_RAM_CLAIM"] = str(ram * GIB)
+        env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(ram * GIB)
     if cpu is not None:
-        env["GPUSTACK_MODEL_CPU_CLAIM"] = cpu
+        env["TOKENFLASH_MODEL_CPU_CLAIM"] = cpu
     model = deployment(
         backend="Custom" if version == "direct-image" else "custom-frontend",
         backend_version=None if version == "direct-image" else version,
@@ -273,7 +273,7 @@ async def test_cpu_framework_without_non_model_opt_in_keeps_existing_gpu_schedul
     worker.status.supports_non_model_workload = False
     model = deployment(
         backend_version=version,
-        env={} if flag is None else {"GPUSTACK_NON_MODEL_WORKLOAD": flag},
+        env={} if flag is None else {"TOKENFLASH_NON_MODEL_WORKLOAD": flag},
         cpu_offloading=False,
     )
     candidate, messages = await scheduler.find_candidate(
@@ -295,15 +295,15 @@ async def test_cpu_framework_without_non_model_opt_in_keeps_existing_gpu_schedul
 async def test_placement_snapshot_survives_config_edits_and_instance_roundtrip(
     config, scheduling, monkeypatch, enabled, commit
 ):
-    from gpustack.worker.backends.custom import CustomServer
+    from tokenflash.worker.backends.custom import CustomServer
 
     worker, _ = scheduling
     model = deployment(
         backend_version="cuda",
         env={
-            "GPUSTACK_NON_MODEL_WORKLOAD": str(enabled).lower(),
-            "GPUSTACK_MODEL_CPU_CLAIM": "1.5",
-            "GPUSTACK_MODEL_RAM_CLAIM": str(4 * GIB),
+            "TOKENFLASH_NON_MODEL_WORKLOAD": str(enabled).lower(),
+            "TOKENFLASH_MODEL_CPU_CLAIM": "1.5",
+            "TOKENFLASH_MODEL_RAM_CLAIM": str(4 * GIB),
         },
     )
     candidate, messages = await scheduler.find_candidate(
@@ -323,7 +323,7 @@ async def test_placement_snapshot_survives_config_edits_and_instance_roundtrip(
     )
     # Persist the requirements from candidate selection even if the caller's
     # model object is edited before writeback.
-    model.env = {"GPUSTACK_NON_MODEL_WORKLOAD": str(not enabled).lower()}
+    model.env = {"TOKENFLASH_NON_MODEL_WORKLOAD": str(not enabled).lower()}
     assert await scheduler.apply_candidate_to_instance(
         None,
         model,
@@ -338,8 +338,11 @@ async def test_placement_snapshot_survives_config_edits_and_instance_roundtrip(
     persisted = instance.model_dump_json()
     for env in (
         {},
-        {"GPUSTACK_NON_MODEL_WORKLOAD": "true", "GPUSTACK_MODEL_RAM_CLAIM": "invalid"},
-        {"GPUSTACK_NON_MODEL_WORKLOAD": "false", "GPUSTACK_MODEL_CPU_CLAIM": "8"},
+        {
+            "TOKENFLASH_NON_MODEL_WORKLOAD": "true",
+            "TOKENFLASH_MODEL_RAM_CLAIM": "invalid",
+        },
+        {"TOKENFLASH_NON_MODEL_WORKLOAD": "false", "TOKENFLASH_MODEL_CPU_CLAIM": "8"},
     ):
         backend = CustomServer.__new__(CustomServer)
         public = ModelInstancePublic.model_validate_json(persisted)
@@ -364,7 +367,7 @@ async def test_rescheduling_captures_the_new_container_requirements(config, sche
         None, config, model, [worker], [], resource_view=ResourceView([])
     )
     model.env.update(
-        {"GPUSTACK_MODEL_RAM_CLAIM": str(4 * GIB), "GPUSTACK_MODEL_CPU_CLAIM": "2"}
+        {"TOKENFLASH_MODEL_RAM_CLAIM": str(4 * GIB), "TOKENFLASH_MODEL_CPU_CLAIM": "2"}
     )
     second, _ = await scheduler.find_candidate(
         None, config, model, [worker], [], resource_view=ResourceView([])
@@ -423,7 +426,7 @@ async def test_rescheduling_captures_the_new_container_requirements(config, sche
 async def test_gpu_placement_captures_selector_independently_of_model_edits(
     config, scheduling, monkeypatch, selector, backend
 ):
-    from gpustack.policies.candidate_selectors import VGPUResourceFitSelector
+    from tokenflash.policies.candidate_selectors import VGPUResourceFitSelector
 
     worker, _ = scheduling
     model = deployment(backend_version="cuda", env={})
@@ -449,7 +452,7 @@ async def test_gpu_placement_captures_selector_independently_of_model_edits(
     model.gpu_type_selector.type = "different-pool"
     model.gpu_type_selector = None
     model.backend = "Custom"
-    model.env = {"GPUSTACK_NON_MODEL_WORKLOAD": "true"}
+    model.env = {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}
     assert saved.non_model_workload is False
     assert saved.gpu_type_selector == selector
 
@@ -516,9 +519,9 @@ async def test_builtin_to_custom_rescheduling_updates_resource_record(
     model.run_command = "python -m frontend"
     model.distributed_inference_across_workers = False
     model.env = {
-        "GPUSTACK_NON_MODEL_WORKLOAD": str(non_model).lower(),
-        "GPUSTACK_MODEL_CPU_CLAIM": "2",
-        "GPUSTACK_MODEL_RAM_CLAIM": str(4 * GIB),
+        "TOKENFLASH_NON_MODEL_WORKLOAD": str(non_model).lower(),
+        "TOKENFLASH_MODEL_CPU_CLAIM": "2",
+        "TOKENFLASH_MODEL_RAM_CLAIM": str(4 * GIB),
     }
     scheduler.validate_non_model_workload(model)
     assert instance.computed_resource_claim == recorded
@@ -601,7 +604,7 @@ async def test_evaluation_accepts_non_model_files_without_architecture_or_weight
         backend="Custom",
         image_name="test:frontend",
         run_command="python -m frontend",
-        env={"GPUSTACK_NON_MODEL_WORKLOAD": "true"},
+        env={"TOKENFLASH_NON_MODEL_WORKLOAD": "true"},
     )
     parsing = AsyncMock(side_effect=AssertionError("must not inspect model weights"))
     monkeypatch.setattr(scheduler, "evaluate_gguf_model", parsing)
@@ -644,7 +647,7 @@ async def test_non_model_gguf_filename_completion_keeps_zero_vram(
     list_files = MagicMock(
         return_value=files if source == "huggingface" else [{"Path": f} for f in files]
     )
-    monkeypatch.setattr(f"gpustack.utils.hub.{api_method}", list_files)
+    monkeypatch.setattr(f"tokenflash.utils.hub.{api_method}", list_files)
     monkeypatch.setattr(evaluator, "is_repo_cached", lambda *_: True)
     parsing = AsyncMock(side_effect=AssertionError("must not inspect model weights"))
     monkeypatch.setattr(scheduler, "evaluate_gguf_model", parsing)
@@ -656,7 +659,7 @@ async def test_non_model_gguf_filename_completion_keeps_zero_vram(
         backend="Custom",
         image_name="test:frontend",
         run_command="python -m frontend",
-        env={"GPUSTACK_NON_MODEL_WORKLOAD": "true"},
+        env={"TOKENFLASH_NON_MODEL_WORKLOAD": "true"},
     )
 
     result = await evaluator.evaluate_model(
@@ -687,13 +690,13 @@ async def test_non_model_gguf_filename_completion_keeps_zero_vram(
         ],
         *[
             (
-                {"env": {"GPUSTACK_NON_MODEL_WORKLOAD": "true", key: "0"}},
+                {"env": {"TOKENFLASH_NON_MODEL_WORKLOAD": "true", key: "0"}},
                 key,
             )
             for key in (
-                "GPUSTACK_MODEL_RAM_CLAIM",
-                "GPUSTACK_MODEL_CPU_CLAIM",
-                "GPUSTACK_MODEL_VRAM_CLAIM",
+                "TOKENFLASH_MODEL_RAM_CLAIM",
+                "TOKENFLASH_MODEL_CPU_CLAIM",
+                "TOKENFLASH_MODEL_VRAM_CLAIM",
             )
         ],
         ({"gpu_selector": GPUSelector(gpu_ids=["missing:cuda:0"])}, "gpu_ids"),
@@ -753,9 +756,9 @@ async def test_non_model_instance_analysis_validates_before_queueing(
 @pytest.mark.parametrize(
     "key",
     [
-        "GPUSTACK_MODEL_CPU_CLAIM",
-        "GPUSTACK_MODEL_RAM_CLAIM",
-        "GPUSTACK_MODEL_VRAM_CLAIM",
+        "TOKENFLASH_MODEL_CPU_CLAIM",
+        "TOKENFLASH_MODEL_RAM_CLAIM",
+        "TOKENFLASH_MODEL_VRAM_CLAIM",
     ],
 )
 async def test_evaluation_rejects_invalid_resources_before_placement(
@@ -769,7 +772,7 @@ async def test_evaluation_rejects_invalid_resources_before_placement(
         backend="Custom",
         image_name="test:frontend",
         run_command="python -m frontend",
-        env={"GPUSTACK_NON_MODEL_WORKLOAD": "true", key: "0"},
+        env={"TOKENFLASH_NON_MODEL_WORKLOAD": "true", key: "0"},
     )
     result = await evaluator.evaluate_model(config, None, model, [], [])
     assert not result.compatible

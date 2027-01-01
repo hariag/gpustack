@@ -3,12 +3,12 @@ hide:
   - toc
 ---
 
-# gpustack download-tools
+# tokenflash download-tools
 
 Download dependency tools, including gguf-parser, and fastfetch.
 
 ```bash
-gpustack download-tools [OPTIONS]
+tokenflash download-tools [OPTIONS]
 ```
 
 ## Configurations

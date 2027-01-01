@@ -9,21 +9,21 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel, select
 
-from gpustack.api import exceptions, middlewares
-from gpustack.api.auth import SESSION_COOKIE_NAME
-from gpustack.config.config import Config
-from gpustack.routes import assistant, auth
-from gpustack.schemas import principals
-from gpustack.schemas.principals import (
+from tokenflash.api import exceptions, middlewares
+from tokenflash.api.auth import SESSION_COOKIE_NAME
+from tokenflash.config.config import Config
+from tokenflash.routes import assistant, auth
+from tokenflash.schemas import principals
+from tokenflash.schemas.principals import (
     OrgRole,
     Principal,
     PrincipalMembership,
     PrincipalType,
 )
-from gpustack.security import JWTManager
-from gpustack.server import cache, db
-from gpustack.server.assistant_workspace import HEADER
-from gpustack.server.passwords import set_password
+from tokenflash.security import JWTManager
+from tokenflash.server import cache, db
+from tokenflash.server.assistant_workspace import HEADER
+from tokenflash.server.passwords import set_password
 
 BASE = "/v2/assistant"
 

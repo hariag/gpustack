@@ -3,14 +3,14 @@ import os
 
 import pytest
 
-from gpustack import envs
-from gpustack.cmd.start import (
+from tokenflash import envs
+from tokenflash.cmd.start import (
     export_insecure_tls_env,
     set_common_options,
     setup_start_cmd,
 )
-from gpustack.config.config import Config
-from gpustack.schemas.config import SensitivePredefinedConfig
+from tokenflash.config.config import Config
+from tokenflash.schemas.config import SensitivePredefinedConfig
 
 
 def _parse(argv):
@@ -22,7 +22,7 @@ def _parse(argv):
 @pytest.fixture(autouse=True)
 def no_ambient_env(monkeypatch):
     """The flag default is read from the environment at parser construction
-    time, so an ambient GPUSTACK_INSECURE_TLS would silently pass these
+    time, so an ambient TOKENFLASH_INSECURE_TLS would silently pass these
     tests."""
     monkeypatch.delenv(envs.INSECURE_TLS_ENV, raising=False)
 
@@ -82,7 +82,7 @@ def test_export_insecure_tls_env_noop_when_unset(monkeypatch, tmp_path):
 def test_insecure_tls_rides_the_registration_env_channel():
     """The cluster channel for ``insecure_tls`` is the registration command
     (Cluster.worker_config -> SensitiveRegistrationConfig ->
-    GPUSTACK_INSECURE_TLS), the delivery read before the worker's first TLS
+    TOKENFLASH_INSECURE_TLS), the delivery read before the worker's first TLS
     handshake; that membership is what ``SensitivePredefinedConfig``
     expresses."""
     assert "insecure_tls" in SensitivePredefinedConfig.model_fields

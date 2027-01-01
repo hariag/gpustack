@@ -21,7 +21,7 @@ def _migration_config(url=None):
     config = Config()
     config.set_main_option(
         'script_location',
-        str(Path(__file__).resolve().parents[2] / 'gpustack/migrations'),
+        str(Path(__file__).resolve().parents[2] / 'tokenflash/migrations'),
     )
     if url is not None:
         config.set_main_option('sqlalchemy.url', url)

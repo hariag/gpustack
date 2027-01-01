@@ -1,0 +1,272 @@
+# Deployment example for tokenflash-lb: one image, two CRs, plus the EnvoyFilter
+# it depends on.
+#
+# The two CRs are structurally necessary -- the capability plugins
+# (session-affinity / least-load / prefix) have to run between "publish the
+# candidates" and "make the decision", and one filter instance cannot be in two
+# places in the chain at once. The role is chosen by defaultConfig.mode.
+#
+# ⚠️ candidates and the cluster_header patch must be rolled out together and
+#    withdrawn together. With only the former, the plugin rewrites the model
+#    name for the candidate it picked while Envoy still rolls its own dice, and
+#    the two can disagree -- completely silently.
+---
+apiVersion: extensions.higress.io/v1alpha1
+kind: WasmPlugin
+metadata:
+  # In a real deployment keep the name tokenflash-model-mapper: the config
+  # location is unchanged, which makes this an in-place upgrade -- on non-LB
+  # routes this role behaves exactly as model-mapper did.
+  name: tokenflash-model-mapper
+  namespace: higress-system
+spec:
+  # AUTHN/340: the band now runs AFTER ext-auth (AUTHN/360) and tokenflash-ip-acl
+  # (AUTHN/350), so unauthenticated or IP-rejected requests never touch LB
+  # state (inflight counters, redis round-trips, session-affinity writes,
+  # health windows). The band keeps its internal order: 340 context ->
+  # 335 session-affinity / 333 prefix / 330 least-load -> 325 finisher.
+  # It must still run after model-router (AUTHN/900, writes
+  # x-higress-llm-model) and before ai-proxy (UNSPECIFIED/100) -- both hold
+  # with any AUTHN priority below 360, since the whole AUTHN bucket precedes
+  # UNSPECIFIED.
+  #
+  # ⚠️ Migrating an existing deployment from the old 795-700 band: this is an
+  # ATOMIC move — disable/withdraw the old CRs (or apply the new priorities to
+  # all of them) in one change. Transitional coexistence of the old and new
+  # band is NOT safe: two finisher instances would both run their
+  # selection/bookkeeping against the same request (double inflight
+  # accounting, overwritten chosen-cluster state). After the move, verify
+  # once via config_dump that x-higress-target-cluster routing still hits
+  # (header-change-triggered reroute works from any pre-router position, but
+  # deserves one live check after the move).
+  phase: AUTHN
+  priority: 340
+  url: oci://<registry>/<org>/tokenflash-lb:0.3.0
+  defaultConfigDisable: false
+  # mode belongs in defaultConfig: Higress applies defaultConfig to routes not
+  # listed in matchRules as well, so it cannot be turned off by omission.
+  defaultConfig:
+    mode: context
+    modelMapping: {}
+    # Optional. Without it the in-flight counts and health verdicts live in
+    # proxy-wasm shared data, whose scope is **one Envoy process** -- and since
+    # Envoy runs one wasm VM per worker thread, even a single replica already
+    # keeps several independent counts. With it they become deployment-wide.
+    #
+    # ⚠️ It must be configured on **both** CRs, and rolled out and withdrawn
+    #    together. The two roles are two WasmPlugin resources and each needs its
+    #    own client; configuring it on one side only makes context read a store
+    #    nobody writes, so every candidate looks idle and healthy forever --
+    #    silently, with the request path still working.
+    redis:
+      # service_port is deliberately omitted. A `.static` name is a Higress
+      # static-DNS registration whose **listener port is 80** whatever the
+      # backend speaks, and that is what the default resolves to for these
+      # names -- writing 6379 here would connect to the wrong port. Spell the
+      # port out only for a `.dns` / `.svc` style service, where the default
+      # is 6379.
+      service_name: redis.static
+      # username: ""
+      # password: ""
+      # timeout: 1000
+      # database: 0
+      # key_prefix isolates deployments sharing one Redis. It is also the Redis
+      # Cluster hash tag, so it must not contain braces.
+      # key_prefix: tokenflash_lb
+    health:
+      # The global config location. matchRules inherit this when they do not
+      # set it, and override it when they do. Deployment-level knobs (mode /
+      # health.failOpen) are inherited; topology (candidates / modelMappers /
+      # modelMapping) is not -- the latter is per-route by definition.
+      failOpen: true
+    # contextTokens / hasImage need no config here: the estimate arrives in
+    # the tokenflash_request_context filter state from
+    # tokenflash-generic-proxy-router 1.3.0+ (its tokenEstimation block); this
+    # role only reads it.
+
+  matchRules:
+    - ingress:
+        - ai-route-route-2.internal
+      config:
+        mode: context
+        # Whether candidates is present decides whether this route does LB.
+        candidates:
+          # Cluster names must be the verbatim values from /clusters; an
+          # instance rebuild changes the name:
+          #   kubectl -n higress-system exec deploy/higress-gateway -- \
+          #     curl -s 'localhost:15000/clusters?format=json' \
+          #     | jq -r '.cluster_statuses[].name'
+          - cluster: "outbound|80||model-2-12.static"
+            targetId: "2"
+            kind: instance
+            weight: 70            # the presence of the field is the criterion
+            maxRunningRequests: 8 #   switch: weight -> weighted dice roll;
+          - cluster: "outbound|80||model-3-4.static"
+            targetId: "3"
+            kind: instance
+            weight: 30            #   none at all -> capability plugins score,
+                                  #   then round-robin
+            # groups: ["long-context"]
+            #   Optional membership, multi-valued. Each entry is the `name` of
+            #   a `groups` entry; that group narrows to the candidates listing
+            #   it. Absent means "in no group", which every group excludes.
+            #   Unlike targetId it survives an instance rebuild.
+        # Kept apart from candidates: adding a model alias should not touch
+        # candidates, and adjusting a weight should not touch the mapping table.
+        # Keys within a group use model-mapper syntax (exact / "prefix*" / "*").
+        modelMappers:
+          "2":
+            "gpt-4o": "qwen3-32b"
+            "gpt-*": "qwen3-8b"
+          "3":
+            "*": "deepseek-v3"
+        # health.failOpen is inherited from defaultConfig; only write it to turn
+        # it off for this route alone. This role also recognises nothing under
+        # health but failOpen -- the windows all live in the finisher.
+        # health:
+        #   failOpen: false
+        #
+        # Re-selection budgets: per route, per tier. A failed request
+        # re-enters the route and is moved to a DIFFERENT target of the tier
+        # at most this many times (a target is never dispatched twice).
+        # maxReselections bounds the main tier, fallbackMaxReselections the
+        # fallback tier, counted independently. Both default to 0 -- no
+        # re-selection: the first failure goes straight to the fallback tier,
+        # whose first target is the whole attempt. tokenflash renders them here
+        # from plugins.lb. Read by this role only; a value in defaultConfig
+        # acts as the deployment-wide default for routes that omit them.
+        maxReselections: 10
+        fallbackMaxReselections: 2
+        #
+        # groups (optional): deterministic request->pool narrowing. A group is
+        # a named matcher; the first whose conditions hold narrows
+        # `candidates` before the candidate set is built, so health filtering,
+        # failOpen, the capability band and the finisher then all operate
+        # within the narrowed subset.
+        # No group matching (or no groups at all) = the full pool, behaviour
+        # identical to before. Headers are read live at 340 -- the post-authn
+        # view (810 strip + 360 ext-auth injection already done).
+        # contextLength prefers the tokenflash_request_context.lengthBytes
+        # filter-state measurement (written by generic-proxy-router after a
+        # body rewrite, which drops Content-Length) and falls back to the
+        # Content-Length header. A length condition with no measurement
+        # available does not match -- safe degradation, never a wrong pool.
+        #
+        # A group's `name` IS its selector: it narrows to the candidates whose
+        # `groups` list that name. Required, and unique by last-wins -- a
+        # redefinition replaces the earlier one in place, so the list order
+        # (first match wins) is preserved and a warning is logged. `targets`,
+        # the legacy targetId selector, was **removed in 0.4.0**: a group
+        # carrying it is now a config error -- list the group's name in
+        # candidates[].groups.
+        #
+        # Fallback candidates are never narrowed away: a group pins the main
+        # pool, and the route-level fallback stays reachable on failure.
+        #
+        # groups:
+        #   - name: vip
+        #     match:
+        #       headers:
+        #         - {name: x-api-key, prefix: "sk-vip-*"}
+        #       model: "deepseek-r1*"                      # modelMappers syntax
+        #   - name: long-context
+        #     match:
+        #       contextLength: {min: 65536}                # bytes, per-group threshold
+        #   - name: long-prompt
+        #     match:
+        #       contextTokens: {min: 32000}                # ESTIMATED tokens: BPE over
+        #                                               # the request text (o200k_base x
+        #                                               # the router's tokenEstimation.
+        #                                               # ratio), measured by tokenflash-
+        #                                               # generic-proxy-router 1.3.0+
+        #                                               # and read here from headers; this
+        #                                               # role never reads the body. Not
+        #                                               # measured = no match. Both
+        #                                               # contextLength and contextTokens
+        #                                               # in one group: bytes win, with a
+        #                                               # warning.
+        #   - name: vision
+        #     match:
+        #       hasImage: true                             # image_url / input_image /
+        #                                               # image parts present; false is
+        #                                               # also a condition ("no vision").
+        #                                               # Images are not tokenised.
+        #   - name: cheap
+        #     match:
+        #       contextTokens: {max: 8000}
+---
+apiVersion: extensions.higress.io/v1alpha1
+kind: WasmPlugin
+metadata:
+  name: tokenflash-lb
+  namespace: higress-system
+spec:
+  phase: AUTHN
+  priority: 325
+  url: oci://<registry>/<org>/tokenflash-lb:0.3.0
+  defaultConfigDisable: false
+  # **No matchRules**: the config is entirely deployment-level, and "does this
+  # route do LB" exists in exactly one place, the context role. With no
+  # candidate set to read, the request passes through untouched.
+  defaultConfig:
+    mode: finisher
+    # The same block as on the context CR -- see the note there. This is the one
+    # setting that appears in both roles, and it is structural: the finisher is
+    # the writer, context is the reader, and a separate CR needs a separate
+    # client.
+    redis:
+      service_name: redis.static
+    health:
+      unhealthyThreshold: 3
+      cooldownMs: 10000
+      # rampMs defaults to cooldownMs
+    maxInflightAgeMs: 600000
+    reject:
+      status: 503
+      message: "no healthy model instance available"
+    # Route-target headers (README: "Route-target headers"). Off until a name
+    # is configured. These take over from tokenflash-set-header-pre-route
+    # (AUTHN/90): the finisher is the last hop that decides the target, so it
+    # publishes the decision -- the service segment of the chosen cluster, the
+    # string the tokenflash worker parses to find the instance's port. On a
+    # non-LB route the value comes from Envoy's own route entry, as before.
+    #
+    # No path settings: the finisher only runs on a matched route, and that
+    # is the gate -- every path of the route gets the headers. The CR's
+    # enableOnPathSuffix is model-mapper's (body rewrite) and is ignored here.
+    #
+    # Migration: move clusterNameHeader / routeNameHeader from the
+    # set-header-pre-route CR's defaultConfig to here, then delete that CR.
+    # Do not leave both on: each writes the same header, and the later one
+    # (AUTHN/90) wins.
+    clusterNameHeader: "X-TokenFlash-Model-Instance"
+    routeNameHeader: "X-TokenFlash-Route-Name"
+---
+# Make this route take its cluster from a request header. route.name must match
+# exactly (Istio's route name matching has no prefix semantics, and there is
+# **no namespace prefix** here):
+#   kubectl exec -n higress-system deploy/higress-gateway -- \
+#     curl -s 'localhost:15000/config_dump?resource=dynamic_route_configs' \
+#     | grep -o '"name": *"ai-route-[^"]*"' | sort -u
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: tokenflash-lb-route-2
+  namespace: higress-system
+spec:
+  configPatches:
+    - applyTo: HTTP_ROUTE
+      match:
+        context: GATEWAY
+        routeConfiguration:
+          vhost:
+            route:
+              name: ai-route-route-2.internal
+      patch:
+        # MERGE is additive: istio's own patch and ours were measured coexisting
+        # (route.metadata ends up with istio and tokenflash filter_metadata side
+        # by side).
+        operation: MERGE
+        value:
+          route:
+            cluster_header: x-higress-target-cluster

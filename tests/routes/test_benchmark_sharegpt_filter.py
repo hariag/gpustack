@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes.benchmarks import _validate_token_windows
-from gpustack.schemas.benchmark import DATASET_RANDOM, DATASET_SHAREGPT
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes.benchmarks import _validate_token_windows
+from tokenflash.schemas.benchmark import DATASET_RANDOM, DATASET_SHAREGPT
 
 
 @pytest.mark.parametrize("dataset_name", [DATASET_RANDOM, DATASET_SHAREGPT])

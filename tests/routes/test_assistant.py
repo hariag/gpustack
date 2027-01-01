@@ -18,16 +18,16 @@ from pydantic_ai import UsageLimits
 from pydantic_ai.messages import ModelResponse, TextPart
 from starlette.requests import ClientDisconnect
 
-from gpustack import envs
-from gpustack.api import tenant
-from gpustack.api.auth import get_current_user, inference_scope
-from gpustack.api.exceptions import (
+from tokenflash import envs
+from tokenflash.api import tenant
+from tokenflash.api.auth import get_current_user, inference_scope
+from tokenflash.api.exceptions import (
     BadRequestException,
     UnauthorizedException,
     register_handlers,
 )
-from gpustack.config.config import get_global_config
-from gpustack.routes import (
+from tokenflash.config.config import get_global_config
+from tokenflash.routes import (
     benchmarks,
     inference_backend,
     model_evaluations,
@@ -36,20 +36,20 @@ from gpustack.routes import (
     openai,
     pd_modes,
 )
-from gpustack.routes import assistant as assistant_routes
-from gpustack.routes.routes import management_router
-from gpustack.schemas.api_keys import PermissionScope
-from gpustack.schemas.assistant import (
+from tokenflash.routes import assistant as assistant_routes
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.api_keys import PermissionScope
+from tokenflash.schemas.assistant import (
     DEFAULT_TOOL_ROUNDS,
     MAX_TOOL_ROUNDS,
     AssistantChatRequest,
 )
-from gpustack.schemas.benchmark import BenchmarkCreate, BenchmarkTargetModeEnum
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.benchmark import BenchmarkCreate, BenchmarkTargetModeEnum
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.model_provider import (
     BedrockConfig,
     ClaudeConfig,
     DeepseekConfig,
@@ -61,7 +61,7 @@ from gpustack.schemas.model_provider import (
     QwenConfig,
     ZhipuaiConfig,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     Model,
     ModelCreate,
     ModelInstance,
@@ -72,8 +72,8 @@ from gpustack.schemas.models import (
     role_effective_env,
     role_effective_model,
 )
-from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-from gpustack.server import (
+from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+from tokenflash.server import (
     assistant,
     assistant_config,
     assistant_deployment as deployment_planning,
@@ -83,9 +83,9 @@ from gpustack.server import (
     assistant_router,
     assistant_tools,
 )
-from gpustack.server.db import get_session
+from tokenflash.server.db import get_session
 
-_COOKIE = {"Cookie": "gpustack_session=caller-cookie", "X-Organization-Id": "10"}
+_COOKIE = {"Cookie": "tokenflash_session=caller-cookie", "X-Organization-Id": "10"}
 _BEARER = {"Authorization": "Bearer caller-key", "X-Organization-Id": "20"}
 _API_KEY = {"X-API-Key": "caller-key", "X-Organization-Id": "20"}
 _PROVIDER = {"source": "provider", "provider_id": 1, "model": "selected-qwen3"}
@@ -603,7 +603,7 @@ def _claude_message(model, **reply):
 def test_chat_limits_whole_request_before_selecting_model(
     assistant_api, monkeypatch, path
 ):
-    from gpustack.schemas import assistant as schema
+    from tokenflash.schemas import assistant as schema
 
     client, state = assistant_api
     message = {"role": "user", "content": "private-prompt"}
@@ -695,7 +695,8 @@ def test_selected_provider_checks_egress_before_connecting(
     )
     assert response.status_code == 422, response.text
     assert (
-        "outside GPUSTACK_PROVIDER_TEST_EGRESS_ALLOWLIST" in response.json()["message"]
+        "outside TOKENFLASH_PROVIDER_TEST_EGRESS_ALLOWLIST"
+        in response.json()["message"]
     )
     assert not state.provider_requests
 
@@ -926,7 +927,7 @@ def test_claude_provider_probe_and_parallel_tool_round_trip(assistant_api):
     probe_body, initial, final = state.provider_requests
     assert probe_body["tool_choice"] == {"type": "auto"}
     assert probe_body["tools"][0]["input_schema"]["type"] == "object"
-    assert initial["system"][0]["text"].startswith("You are the GPUStack assistant.")
+    assert initial["system"][0]["text"].startswith("You are the TokenFlash assistant.")
     assert initial["messages"] == [
         {
             "role": "user",
@@ -2038,7 +2039,7 @@ def _stream_events(client, chat=_CHAT):
 def test_evaluation_server_credential_is_redacted_in_planner_tool_result(
     assistant_api, monkeypatch, config
 ):
-    from gpustack.scheduler import evaluator
+    from tokenflash.scheduler import evaluator
 
     _, state = assistant_api
     hub_secret = "server-hub-credential-for-tests"
@@ -2650,7 +2651,7 @@ def test_assistant_uses_saved_plan_execution_fields(
 
 @pytest.mark.parametrize("overridden", [True, False])
 def test_merge_role_removes_inherited_key_without_changing_other_roles(overridden):
-    from gpustack.server.assistant_config import (
+    from tokenflash.server.assistant_config import (
         DeploymentEdits,
         compose_model_edits,
         describe_env_changes,
@@ -2691,7 +2692,7 @@ def test_merge_role_removes_inherited_key_without_changing_other_roles(overridde
 
 
 def test_remove_last_inherited_variable_projects_an_empty_role_environment():
-    from gpustack.server.assistant_config import DeploymentEdits, compose_model_edits
+    from tokenflash.server.assistant_config import DeploymentEdits, compose_model_edits
 
     model = ModelCreate(
         name="test",
@@ -2739,7 +2740,7 @@ def test_role_changes_include_added_removed_and_inherited_values():
 
 
 def test_role_parameter_changes_compare_effective_values():
-    from gpustack.server.assistant_config import (
+    from tokenflash.server.assistant_config import (
         DeploymentEdits,
         compose_model_edits,
         describe_parameter_changes,
@@ -3260,8 +3261,8 @@ def test_invalid_model_update_reports_parameter_shape(assistant_api, monkeypatch
 
 
 def test_parameter_patch_preserves_argv_and_untouched_rows():
-    from gpustack.server.assistant_config import _patch_parameters
-    from gpustack.utils.command import flatten_to_argv
+    from tokenflash.server.assistant_config import _patch_parameters
+    from tokenflash.utils.command import flatten_to_argv
 
     original = [
         ' --path="/some directory/model" ',
@@ -3326,7 +3327,7 @@ def test_parameter_patch_preserves_argv_and_untouched_rows():
 def test_parameter_update_replica_intent(
     assistant_api, monkeypatch, replicas, start, requested, role, scheduled, after
 ):
-    from gpustack.schemas.models import ScalingSchedule
+    from tokenflash.schemas.models import ScalingSchedule
 
     client, state = assistant_api
     now = datetime.now(timezone.utc)
@@ -3523,7 +3524,7 @@ def test_all_providers_share_a_bounded_tool_schema(assistant_deployment):
         "read_doc",
         "lookup_runtime_config",
         "inspect_model_diagnostics",
-        "inspect_gpustack_source",
+        "inspect_tokenflash_source",
         "enable_capabilities",
     }
     assert (
@@ -4633,8 +4634,8 @@ def test_benchmark_plan_validates_workload_and_proposes_cached_payload(
 def test_benchmark_confirmation_preserves_requested_load_type(
     assistant_api, benchmark_target, settings, expected_axis, unit, direct
 ):
-    from gpustack.schemas.benchmark import benchmark_load_axis
-    from gpustack.routes.benchmarks import _validate_load_config
+    from tokenflash.schemas.benchmark import benchmark_load_axis
+    from tokenflash.routes.benchmarks import _validate_load_config
 
     model, _ = benchmark_target
     args = dict(model_id=model.id, request_rate=4, **settings)
@@ -6534,7 +6535,7 @@ def test_explicit_mode_selects_tool_schemas(assistant_api, mode, message):
     assert "ask_user_questions" in tools
     assert "lookup_runtime_config" in tools
     assert ("inspect_model_diagnostics" in tools) == ("troubleshoot" in domains)
-    assert "inspect_gpustack_source" not in tools
+    assert "inspect_tokenflash_source" not in tools
 
 
 @pytest.mark.parametrize(
@@ -6613,7 +6614,7 @@ def test_resources_scope_to_only_deployable_cluster(assistant_api, deployable):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("partial", ["clusters", "workers", "gpus", None])
 async def test_resources_filtered_totals_require_complete_pages(assistant_api, partial):
-    from gpustack.server.assistant_stream import _activity_resources
+    from tokenflash.server.assistant_stream import _activity_resources
 
     _, state = assistant_api
     tools = _stateless_tools(state)
@@ -7027,7 +7028,7 @@ def test_validation_and_http_errors_return_actionable_fields_without_input(
     )
     assert (
         http_error["error"]
-        == "GPUStack API returned HTTP 400: Select another cluster; api_key=••••••"
+        == "TokenFlash API returned HTTP 400: Select another cluster; api_key=••••••"
     )
 
 
@@ -7399,7 +7400,7 @@ def test_openai_responses_stream_returns_deployment_card(assistant_api):
 def test_count_only_plan_uses_platform_validation_without_forcing_questions(
     assistant_api, monkeypatch, mode
 ):
-    from gpustack.validation.pd.roles import validate_roles
+    from tokenflash.validation.pd.roles import validate_roles
 
     _, state = assistant_api
     state.managed_clusters = {1}
@@ -7432,8 +7433,8 @@ def test_count_only_plan_uses_platform_validation_without_forcing_questions(
 def test_assistant_placement_uses_scheduler_candidates(
     assistant_api, monkeypatch, width, expected
 ):
-    from gpustack.scheduler import evaluator, scheduler
-    from gpustack.policies.resource_view import ResourceView
+    from tokenflash.scheduler import evaluator, scheduler
+    from tokenflash.policies.resource_view import ResourceView
     from tests.fixtures.workers.fixtures import linux_nvidia_4_4080_16gx4
 
     _, state = assistant_api
@@ -7455,7 +7456,7 @@ def test_assistant_placement_uses_scheduler_candidates(
         evaluator, "load_backend_definition", AsyncMock(return_value=None)
     )
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         AsyncMock(
             return_value=SimpleNamespace(
                 num_attention_heads=32, max_position_embeddings=8192
@@ -7463,7 +7464,7 @@ def test_assistant_placement_uses_scheduler_candidates(
         ),
     )
     monkeypatch.setattr(
-        "gpustack.policies.utils.get_model_weight_size", lambda *a: 1024**3
+        "tokenflash.policies.utils.get_model_weight_size", lambda *a: 1024**3
     )
 
     async def placement(config, model_specs, include_placement, **kwargs):

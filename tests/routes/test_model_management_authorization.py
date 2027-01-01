@@ -7,18 +7,22 @@ import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from fastapi import FastAPI
+from uuid import uuid4
+
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import benchmarks, model_provider, model_routes, models
-from gpustack.routes.routes import management_router
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.db import get_session
+from tokenflash.api.auth import SESSION_COOKIE_NAME, get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import benchmarks, model_provider, model_routes, models
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.security import JWTManager
+from tokenflash.server import assistant_workspace
+from tokenflash.server.db import get_session
 
 MANAGEMENT_ROUTERS = [
     (model_provider.router, "/v2/model-providers"),
@@ -168,8 +172,24 @@ def test_create_model_audit_correlates_request(
     persist = AsyncMock(return_value=saved)
     monkeypatch.setattr(models, "_persist_model_create", persist)
     correlation_id = "58b22218-a907-423b-b323-a7d6478bf731"
-    caplog.set_level(logging.INFO, logger="gpustack.api.management_audit")
-    with TestClient(management_api.app) as client:
+    caplog.set_level(logging.INFO, logger="tokenflash.api.management_audit")
+    # Assistant confirmations must be bound to the same login and org as
+    # the card. Exercise the production workspace gate with a signed session.
+    app = management_api.app
+    ctx = _context(kind)
+    sid = uuid4().hex
+    jwt = JWTManager(secret_key=uuid4().hex)
+    app.state.jwt_manager = jwt
+    cookie = jwt.create_jwt_token("test", user_id=ctx.user.id, sid=sid)
+    workspace = assistant_workspace.workspace_for(ctx, session_key=sid)
+
+    def current_session(request: Request):
+        jwt.decode_jwt_token(request.cookies[SESSION_COOKIE_NAME])
+        request.state.session_authenticated = True
+        return ctx
+
+    app.dependency_overrides[get_tenant_context] = current_session
+    with TestClient(app, cookies={SESSION_COOKIE_NAME: cookie}) as client:
         response = client.post(
             "/v2/models",
             json={
@@ -181,16 +201,18 @@ def test_create_model_audit_correlates_request(
                 "env": {"TOKEN": "fixture-secret"},
             },
             headers={
-                "X-GPUStack-Source": "assistant",
-                "X-GPUStack-Correlation-Id": correlation_id,
-                "X-GPUStack-Actor-Id": "999",
+                "X-TokenFlash-Source": "assistant",
+                assistant_workspace.HEADER: workspace.scope,
+                "X-Organization-Id": str(ctx.current_principal_id),
+                "X-TokenFlash-Correlation-Id": correlation_id,
+                "X-TokenFlash-Actor-Id": "999",
             },
         )
     assert response.status_code == expected
     events = [
         json.loads(record.getMessage())
         for record in caplog.records
-        if record.name == "gpustack.api.management_audit"
+        if record.name == "tokenflash.api.management_audit"
     ]
     if kind == "member":
         persist.assert_not_awaited()
@@ -215,11 +237,11 @@ def test_create_model_audit_correlates_request(
     management_api.session.commit.reset_mock()
     with (
         patch.object(
-            logging.getLogger("gpustack.api.management_audit"),
+            logging.getLogger("tokenflash.api.management_audit"),
             "info",
             side_effect=OSError("logging sink unavailable"),
         ),
-        TestClient(management_api.app) as client,
+        TestClient(app, cookies={SESSION_COOKIE_NAME: cookie}) as client,
     ):
         response = client.post(
             "/v2/models",
@@ -270,9 +292,9 @@ def test_scale_checks_locked_configuration(management_api, monkeypatch, change):
     monkeypatch.setattr(models, "save_model_update", save)
     with TestClient(management_api.app) as client:
         fingerprint = client.get("/v2/models/42").json()["configuration_fingerprint"]
-        headers = {"X-GPUStack-Expected-Configuration-Fingerprint": fingerprint}
+        headers = {"X-TokenFlash-Expected-Configuration-Fingerprint": fingerprint}
         if change == "empty_updated_at":
-            headers["X-GPUStack-Expected-Updated-At"] = ""
+            headers["X-TokenFlash-Expected-Updated-At"] = ""
         elif change == "replicas":
             model.replicas = 3
         elif change == "worker_selector":

@@ -5,13 +5,13 @@ import pytest
 from sqlalchemy.dialects.postgresql import asyncpg as sa_asyncpg
 from sqlalchemy.engine import make_url
 
-from gpustack.server.init_db import (
+from tokenflash.server.init_db import (
     ASYNCPG_TYPED_PARAMS,
     build_postgres_connect_args,
     supported_asyncpg_params,
 )
 
-BASE_URL = "postgresql://user:pw@db.example.com:5432/gpustack"
+BASE_URL = "postgresql://user:pw@db.example.com:5432/tokenflash"
 
 
 def effective_asyncpg_kwargs(db_url, connect_args):
@@ -111,7 +111,7 @@ def test_embedded_database_url_yields_only_parameters_asyncpg_accepts():
     """
     kwargs = effective_asyncpg_kwargs(
         *build_postgres_connect_args(
-            "postgresql://root@127.0.0.1:5432/gpustack?sslmode=disable",
+            "postgresql://root@127.0.0.1:5432/tokenflash?sslmode=disable",
             opengauss=False,
         )
     )
@@ -151,7 +151,7 @@ def test_url_scheme_is_rewritten_for_asyncpg():
 
 def test_url_without_parameters_is_unchanged_apart_from_the_scheme():
     db_url, connect_args = build_postgres_connect_args(BASE_URL, opengauss=False)
-    assert db_url == "postgresql+asyncpg://user:pw@db.example.com:5432/gpustack"
+    assert db_url == "postgresql+asyncpg://user:pw@db.example.com:5432/tokenflash"
     assert "server_settings" in connect_args
 
 

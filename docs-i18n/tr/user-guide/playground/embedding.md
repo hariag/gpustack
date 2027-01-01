@@ -14,7 +14,7 @@ En az iki metin girişi ekleyin ve vektör temsilleri üretmek için `Submit` d�
 
 Çok modlu vektör gömme modelleri için dosya yükleyerek, panodan yapıştırarak veya görsel URL'si girerek her girişe en fazla bir görsel ekleyebilirsiniz (`PNG`, `JPG`, `JPEG` veya `WEBP`, en fazla `1 MB`).
 
-Herhangi bir giriş görsel içerdiğinde Deneme Alanı, [Çok Modlu Vektör Gömmeleri](../../integrations/inference-apis.md#multimodal-embeddings) bölümünde açıklanan toplu `messages` biçimini gönderir (vLLM `>= 0.24.0` veya GPUStack ağ geçidi üzerinden SGLang gerekir).
+Herhangi bir giriş görsel içerdiğinde Deneme Alanı, [Çok Modlu Vektör Gömmeleri](../../integrations/inference-apis.md#multimodal-embeddings) bölümünde açıklanan toplu `messages` biçimini gönderir (vLLM `>= 0.24.0` veya TokenFlash ağ geçidi üzerinden SGLang gerekir).
 
 ## Toplu Metin Girişi { #batch-input-text }
 
@@ -37,7 +37,7 @@ Metin girişlerini sıfırlamak ve çıktıyı temizlemek için `Clear` düğmes
 
 ## Model Seçimi { #select-model }
 
-Deneme alanının sağ üst köşesindeki model açılır menüsünden GPUStack'teki kullanılabilir modelleri seçebilirsiniz.
+Deneme alanının sağ üst köşesindeki model açılır menüsünden TokenFlash'teki kullanılabilir modelleri seçebilirsiniz.
 
 ## Kodu Görüntüleme { #view-code }
 

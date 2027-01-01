@@ -5,12 +5,12 @@ import pytest
 from cryptography.fernet import Fernet
 from pydantic import BaseModel, ConfigDict, SecretStr, field_validator
 
-from gpustack.api.exceptions import ConflictException, NotFoundException
-from gpustack.config.config import Config
-from gpustack.schemas.system_settings import SystemSetting
-from gpustack.server.settings import SettingSpec, registered_groups, service, storage
-from gpustack.server.settings.observability import LOG_EXPORT, resolve_log_query
-from gpustack.server.settings.reader import (
+from tokenflash.api.exceptions import ConflictException, NotFoundException
+from tokenflash.config.config import Config
+from tokenflash.schemas.system_settings import SystemSetting
+from tokenflash.server.settings import SettingSpec, registered_groups, service, storage
+from tokenflash.server.settings.observability import LOG_EXPORT, resolve_log_query
+from tokenflash.server.settings.reader import (
     CachedSettingReader,
     read_effective,
     read_online_typed,

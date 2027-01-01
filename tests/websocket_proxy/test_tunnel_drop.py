@@ -20,19 +20,19 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.websocket_proxy import message_client, message_server
-from gpustack.websocket_proxy.connection import TunnelConnection
-from gpustack.websocket_proxy.connection_manager import (
+from tokenflash.websocket_proxy import message_client, message_server
+from tokenflash.websocket_proxy.connection import TunnelConnection
+from tokenflash.websocket_proxy.connection_manager import (
     ClientConnectionManager,
     ConnectionManager,
 )
-from gpustack.websocket_proxy.message import (
+from tokenflash.websocket_proxy.message import (
     ConnectRequestMessage,
     ConnectResponseMessage,
     DisconnectMessage,
     RegisteredClientInfo,
 )
-from gpustack.websocket_proxy.message_server import MessageServerHandler
+from tokenflash.websocket_proxy.message_server import MessageServerHandler
 
 
 def _handler() -> MessageServerHandler:

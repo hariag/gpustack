@@ -4,11 +4,11 @@ translation_status: translated
 
 # Интеграция с MaxKB { #integrate-with-maxkb }
 
-MaxKB может интегрироваться с GPUStack, используя локально развернутые **LLM, модели эмбеддингов и модели переранжирования** для создания ИИ-помощников на основе базы знаний.
+MaxKB может интегрироваться с TokenFlash, используя локально развернутые **LLM, модели эмбеддингов и модели переранжирования** для создания ИИ-помощников на основе базы знаний.
 
 ## Развертывание моделей { #deploying-models }
 
-1. В пользовательском интерфейсе GPUStack перейдите на страницу `Deployments` и нажмите `Deploy Model`, чтобы развернуть нужные вам модели. Вот несколько примеров моделей:
+1. В пользовательском интерфейсе TokenFlash перейдите на страницу `Deployments` и нажмите `Deploy Model`, чтобы развернуть нужные вам модели. Вот несколько примеров моделей:
 
 * `qwen3.5-35b-a3b`
 
@@ -33,7 +33,7 @@ MaxKB может интегрироваться с GPUStack, используя 
 
 ## Получение информации о доступе к модели. { #obtain-model-access-information }
 
-1. На боковой панели GPUStack откройте страницу **Routes**.
+1. На боковой панели TokenFlash откройте страницу **Routes**.
 
 2. Нажмите меню **Дополнительные действия** рядом с маршрутом и выберите **Информация о доступе к API**.
 
@@ -51,7 +51,7 @@ API Key
 Пример:
 
 ```
-Base URL: http://your-gpustack-url/v1
+Base URL: http://your-tokenflash-url/v1
 
 Model Name:
 qwen3.5-35b-a3b
@@ -59,7 +59,7 @@ qwen3-embedding-4b
 qwen3-reranker-4b
 
 API Key:
-gpustack_xxxxxxxxxxxxx
+tokenflash_xxxxxxxxxxxxx
 ```
 
 !!! note
@@ -89,7 +89,7 @@ admin / MaxKB@123..
 
 После первого входа в систему следуйте инструкциям, чтобы изменить пароль.
 
-## Интеграция GPUStack в MaxKB { #integrating-gpustack-into-maxkb }
+## Интеграция TokenFlash в MaxKB { #integrating-tokenflash-into-maxkb }
 
 1. В пользовательском интерфейсе MaxKB перейдите к **Model** на верхней панели навигации.
 
@@ -103,9 +103,9 @@ admin / MaxKB@123..
 
 При настройке модели:
 
-* **Базовая модель**: должно соответствовать имени модели, развернутому в GPUStack.
-* **URL API**: `http://your-gpustack-url/v1`
-* **API Key**: ключ API, созданный в GPUStack.
+* **Базовая модель**: должно соответствовать имени модели, развернутому в TokenFlash.
+* **URL API**: `http://your-tokenflash-url/v1`
+* **API Key**: ключ API, созданный в TokenFlash.
 
 !!! note
 
@@ -177,4 +177,4 @@ admin / MaxKB@123..
 ![](../assets/integrations/maxkb/65.png)
 ![](../assets/integrations/maxkb/66.png)
 
-Теперь помощник может отвечать на вопросы на основе подключенной базы знаний и моделей, развернутых в GPUStack.
+Теперь помощник может отвечать на вопросы на основе подключенной базы знаний и моделей, развернутых в TokenFlash.

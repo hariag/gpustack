@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.model_provider import (
     ClaudeConfig,
     ModelProvider,
     ModelProviderTypeEnum,
@@ -20,9 +20,9 @@ from gpustack.schemas.model_provider import (
     QwenConfig,
     TypesafeConfig,
 )
-from gpustack.server import controllers as controllers_module
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import ModelProviderController
+from tokenflash.server import controllers as controllers_module
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import ModelProviderController
 
 
 def _provider(config) -> ModelProvider:
@@ -63,7 +63,7 @@ async def _looked_up_routes(monkeypatch, event: Event) -> bool:
 
 def _typesafe(endpoint: str) -> TypesafeConfig:
     return TypesafeConfig(
-        type=ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE, endpoint=endpoint
+        type=ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE, endpoint=endpoint
     )
 
 

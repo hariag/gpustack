@@ -12,20 +12,20 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import gpu_instance_persistent_volumes as pv_routes
-from gpustack.routes import gpu_instance_persistent_volume_types as pvt_routes
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import gpu_instance_persistent_volumes as pv_routes
+from tokenflash.routes import gpu_instance_persistent_volume_types as pvt_routes
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeSpec,
     GPUInstancePersistentVolumeStatus,
 )
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeType,
     GPUInstancePersistentVolumeTypeSpec,
 )
-from gpustack.schemas.gpu_instances import GPUInstance
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.schemas.gpu_instances import GPUInstance
+from tokenflash.schemas.principals import PrincipalType
 
 # A platform admin can manage volumes across organizations.
 CTX = TenantContext(
@@ -45,7 +45,7 @@ async def session():
         # The PV delete route checks GPUInstance holders before stamping the
         # delete phase, so the table must exist even for holder-less cases.
         await conn.run_sync(GPUInstance.__table__.create)
-    # Mirror the app session (gpustack.server.db): expire_on_commit=False is
+    # Mirror the app session (tokenflash.server.db): expire_on_commit=False is
     # required for async SQLAlchemy so a post-commit flush doesn't try to
     # lazily reload expired attributes synchronously.
     async with AsyncSession(engine, expire_on_commit=False) as s:

@@ -23,12 +23,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.schemas.resource_events import (
+from tokenflash.schemas.resource_events import (
     EVENT_TYPE_CREATED,
     EVENT_TYPE_DELETED,
 )
-from gpustack.server.bus import EventType
-from gpustack.server.resource_event_logger import ResourceEventLogger
+from tokenflash.server.bus import EventType
+from tokenflash.server.resource_event_logger import ResourceEventLogger
 
 
 def _volume_bus_event(event_type, *, rid=88, phase=None):

@@ -8,16 +8,16 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.observability import log_query, managed_export
-from gpustack.observability.log_query import SystemLogEntry, SystemLogResponse
-from gpustack.routes import system_diagnostics
-from gpustack.schemas.models import ModelInstanceStateEnum
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.db import get_session
-from gpustack.server.settings import storage
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.observability import log_query, managed_export
+from tokenflash.observability.log_query import SystemLogEntry, SystemLogResponse
+from tokenflash.routes import system_diagnostics
+from tokenflash.schemas.models import ModelInstanceStateEnum
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.db import get_session
+from tokenflash.server.settings import storage
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def test_system_diagnostics_also_check_platform_context(api, endpoint):
 def test_platform_admin_health_has_bounded_db_and_bus_snapshot(
     api, monkeypatch, caplog
 ):
-    caplog.set_level(logging.ERROR, logger="gpustack")
+    caplog.set_level(logging.ERROR, logger="tokenflash")
     full_queue = asyncio.Queue(maxsize=1)
     full_queue.put_nowait(object())
     empty_queue = asyncio.Queue(maxsize=4)
@@ -196,7 +196,7 @@ def test_platform_admin_logs_degrade_when_unconfigured(api):
     data = response.json()
     assert data["available"] is False
     assert data["reason"] == "log_query_not_configured"
-    assert "GPUSTACK_LOG_QUERY_URL" in data["hint"]
+    assert "TOKENFLASH_LOG_QUERY_URL" in data["hint"]
     assert data["entries"] == []
 
 

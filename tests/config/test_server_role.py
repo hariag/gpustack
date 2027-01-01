@@ -1,4 +1,4 @@
-from gpustack.config.config import Config
+from tokenflash.config.config import Config
 
 
 def test_is_both_role_false_when_data_dir_missing(tmp_path):

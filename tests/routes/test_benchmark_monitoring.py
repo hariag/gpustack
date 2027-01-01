@@ -6,13 +6,13 @@ from unittest.mock import AsyncMock
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.tenant import get_tenant_context
-from gpustack.monitoring import benchmarks as monitoring
-from gpustack.monitoring import models as engine
-from gpustack.schemas.benchmark import Benchmark, BenchmarkSnapshot
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.deps import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.monitoring import benchmarks as monitoring
+from tokenflash.monitoring import models as engine
+from tokenflash.schemas.benchmark import Benchmark, BenchmarkSnapshot
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.deps import get_session
 from tests.monitoring.test_benchmarks import _ctx, _point, _recorded
 
 PATHS = ['/monitoring', '/metrics', '/resource-metrics']

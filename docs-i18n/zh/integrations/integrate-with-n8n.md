@@ -8,11 +8,11 @@ translation_status: translated
 
 ## 部署模型 { #deploy-the-model }
 
-请参考 GPUStack 文档中的**[模型部署](../user-guide/model-deployment-management.md#deploy-model)**部分完成模型部署。
+请参考 TokenFlash 文档中的**[模型部署](../user-guide/model-deployment-management.md#deploy-model)**部分完成模型部署。
 
 ## API 访问信息 { #api-access-info }
 
-1. 登录 GPUStack Web 界面。
+1. 登录 TokenFlash Web 界面。
 2. 打开 **Routes** 页面。
 3. 在目标模型右侧菜单中选择 **API Access Info**。
 
@@ -29,9 +29,9 @@ translation_status: translated
 按照 n8n 官方文档完成自托管安装，或直接使用 n8n Cloud：
 [https://docs.n8n.io/hosting/](https://docs.n8n.io/hosting/)
 
-## 在 n8n 中接入 GPUStack { #integrating-gpustack-in-n8n }
+## 在 n8n 中接入 TokenFlash { #integrating-tokenflash-in-n8n }
 
-GPUStack 提供 OpenAI 兼容 API，可以直接使用 n8n 的 OpenAI 节点进行配置：
+TokenFlash 提供 OpenAI 兼容 API，可以直接使用 n8n 的 OpenAI 节点进行配置：
 
 1. 在 n8n 中添加 **Credential**。
 
@@ -43,7 +43,7 @@ GPUStack 提供 OpenAI 兼容 API，可以直接使用 n8n 的 OpenAI 节点进�
 
    ![](../assets/integrations/n8n-05-02.png)
 
-2. 使用 GPUStack Credential。
+2. 使用 TokenFlash Credential。
 
    ![](../assets/integrations/n8n-06.png)
    ![](../assets/integrations/n8n-07.png)

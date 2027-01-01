@@ -9,12 +9,12 @@ decode's -- which ranks a different question.
 
 import pytest
 
-from gpustack.policies.scorers.group_placement_scorer import (
+from tokenflash.policies.scorers.group_placement_scorer import (
     file_locality,
     group_scorer,
     pair_locality,
 )
-from gpustack.scheduler.group_solver import GroupPlacement
+from tokenflash.scheduler.group_solver import GroupPlacement
 
 
 def _placement(**assignments) -> GroupPlacement:

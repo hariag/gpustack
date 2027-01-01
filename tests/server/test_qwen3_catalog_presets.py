@@ -1,22 +1,22 @@
 import pytest
 
-from gpustack.schemas.catalog_source import (
+from tokenflash.schemas.catalog_source import (
     KIND_MODEL_SET,
     build_catalog_entries,
     normalize_catalog_yaml,
 )
-from gpustack.schemas.model_sets import ModelSet
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack.server.catalog import read_builtin_catalog_text
-from gpustack.utils.command import find_parameter
-from gpustack.utils.compat_importlib import pkg_resources
+from tokenflash.schemas.model_sets import ModelSet
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.server.catalog import read_builtin_catalog_text
+from tokenflash.utils.command import find_parameter
+from tokenflash.utils.compat_importlib import pkg_resources
 
 
 @pytest.fixture(
     scope="module", params=["model-catalog.yaml", "model-catalog-modelscope.yaml"]
 )
 def model_sets(request):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(request.param)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(request.param)
     text = read_builtin_catalog_text(str(catalog_path))
     content = normalize_catalog_yaml(text)
     entries = build_catalog_entries(
@@ -85,7 +85,7 @@ def test_qwen3_reranker_presets_use_vllm_chat_template(
             find_parameter(spec.backend_parameters, ["chat-template"])
             == f"{{data_dir}}/chat_templates/{expected_template}"
         )
-        assert not (spec.env or {}).get("GPUSTACK_APPLY_QWEN3_RERANKER_TEMPLATES")
+        assert not (spec.env or {}).get("TOKENFLASH_APPLY_QWEN3_RERANKER_TEMPLATES")
 
 
 @pytest.mark.parametrize(
@@ -98,7 +98,7 @@ def test_qwen3_reranker_presets_use_vllm_chat_template(
 def test_bundled_qwen3_reranker_templates_render(template_name, expected_tail):
     from jinja2.sandbox import ImmutableSandboxedEnvironment
 
-    template_path = pkg_resources.files("gpustack").joinpath(
+    template_path = pkg_resources.files("tokenflash").joinpath(
         "assets/chat_templates", template_name
     )
     template_text = template_path.read_text(encoding="utf-8")

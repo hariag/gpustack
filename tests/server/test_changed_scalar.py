@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.server.coordinator.base import changed_scalar
+from tokenflash.server.coordinator.base import changed_scalar
 
 
 @pytest.mark.parametrize(

@@ -4,15 +4,15 @@ translation_status: translated
 
 # カスタム推論バックエンドの利用 { #using-custom-inference-backends }
 
-このガイドでは、GPUStack にカスタム推論バックエンドを追加する方法を説明します。検証済みのコミュニティ設定の利用と、独自の設定の作成を扱います。
+このガイドでは、TokenFlash にカスタム推論バックエンドを追加する方法を説明します。検証済みのコミュニティ設定の利用と、独自の設定の作成を扱います。
 
 パラメーターの説明は、[ユーザーガイド](../user-guide/inference-backend-management.md)をご覧ください。
 
 ## バックエンドの種類 { #backend-types }
 
-GPUStack は、3 種類の推論バックエンドに対応します。
+TokenFlash は、3 種類の推論バックエンドに対応します。
 
-- **組み込み**：GPUStack が管理する事前設定済みのバックエンド（vLLM、MindIE、VoxBox、SGLang など）。ハードウェアに応じて自動最適化されます。
+- **組み込み**：TokenFlash が管理する事前設定済みのバックエンド（vLLM、MindIE、VoxBox、SGLang など）。ハードウェアに応じて自動最適化されます。
 - **コミュニティ**：検証済みのカスタムバックエンド設定。実体は「community」ラベル付きの CustomBackend で、手動セットアップを簡単にします。
 - **カスタム**：独自の Docker イメージとコマンドで設定するバックエンド。
 
@@ -63,7 +63,7 @@ Playground で会話できます。
 
 ### 互換エンジンを指定したカスタムバックエンド { #custom-backends-with-a-compatible-engine }
 
-以下の YAML をそれぞれ別のカスタムバックエンドとしてインポートします。例のイメージは、参加するすべての Worker が取得できる互換イメージに置き換えてください。`version_configs` のキーはイメージ設定を識別し、`default_version` はそのキーの一つを選択します。上流エンジンのバージョンを宣言するものではありません。デプロイ時は設定した名前でバックエンドを選択します。複数の Worker を使用するには、**Allow Distributed Inference Across Workers** を有効にし、自動スケジューリングを利用するか、複数の Worker の GPU を手動で選択します。GPUStack は選択したエンジンの起動とトポロジーに必要な引数を追加します。
+以下の YAML をそれぞれ別のカスタムバックエンドとしてインポートします。例のイメージは、参加するすべての Worker が取得できる互換イメージに置き換えてください。`version_configs` のキーはイメージ設定を識別し、`default_version` はそのキーの一つを選択します。上流エンジンのバージョンを宣言するものではありません。デプロイ時は設定した名前でバックエンドを選択します。複数の Worker を使用するには、**Allow Distributed Inference Across Workers** を有効にし、自動スケジューリングを利用するか、複数の Worker の GPU を手動で選択します。TokenFlash は選択したエンジンの起動とトポロジーに必要な引数を追加します。
 
 [互換エンジンの要件](../user-guide/inference-backend-management.md#compatible-engine)を参照してください。
 
@@ -97,7 +97,7 @@ version_configs:
     run_command: '--model-path "{{model_path}}"'
 ```
 
-`--nnodes`、`--node-rank`、`--dist-init-addr` など、SGLang のネイティブなマルチノード起動引数に対応したイメージを使用してください。マネージドルーティングを使用する場合、イメージに `sglang-router` 0.3.2 を含めてください。GPUStack は依存関係のメタデータが利用可能な場合に `sglang-router` のバージョンを検証し、メタデータが利用できない場合は起動を試みます。
+`--nnodes`、`--node-rank`、`--dist-init-addr` など、SGLang のネイティブなマルチノード起動引数に対応したイメージを使用してください。マネージドルーティングを使用する場合、イメージに `sglang-router` 0.3.2 を含めてください。TokenFlash は依存関係のメタデータが利用可能な場合に `sglang-router` のバージョンを検証し、メタデータが利用できない場合は起動を試みます。
 
 ## 高度な設定 { #advanced-configuration }
 
@@ -124,7 +124,7 @@ version_configs:
 - バージョン `v1` が `LOG_LEVEL` を `debug` に上書きします。
 - コマンド内では両方とも `{{VAR_NAME}}` 構文で参照します。
 
-GPUStack v2.4.0 以降では、環境変数の値にもデプロイのプレースホルダーを使用できます。たとえば、デプロイの環境変数 `TP_SIZE` を `{{gpu_count}}` に設定し、`run_command` に `--tp-size {{TP_SIZE}}` を指定します。GPU が 2 枚割り当てられたワーカーでは、コマンドに `--tp-size 2` が渡されます。環境変数の値から他の環境変数を参照することはできません。デプロイ変数と環境変数が同名の場合は、デプロイ変数が優先されます。
+TokenFlash v2.4.0 以降では、環境変数の値にもデプロイのプレースホルダーを使用できます。たとえば、デプロイの環境変数 `TP_SIZE` を `{{gpu_count}}` に設定し、`run_command` に `--tp-size {{TP_SIZE}}` を指定します。GPU が 2 枚割り当てられたワーカーでは、コマンドに `--tp-size 2` が渡されます。環境変数の値から他の環境変数を参照することはできません。デプロイ変数と環境変数が同名の場合は、デプロイ変数が優先されます。
 
 ### カスタムエントリーポイント { #custom-entrypoint }
 

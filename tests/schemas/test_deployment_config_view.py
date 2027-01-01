@@ -2,12 +2,12 @@ from copy import deepcopy
 
 import pytest
 
-from gpustack.schemas.deployment_document import (
+from tokenflash.schemas.deployment_document import (
     deployment_config_view,
     deployment_entry,
     entry_document_form,
 )
-from gpustack.schemas.models import Model, ModelCreate, RoleSpec, SpeculativeConfig
+from tokenflash.schemas.models import Model, ModelCreate, RoleSpec, SpeculativeConfig
 
 
 def test_view_cleans_typed_fields_without_losing_explicit_values():

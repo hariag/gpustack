@@ -8,8 +8,8 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from gpustack.schemas.model_usage import OperationEnum
-from gpustack.schemas.videos import (
+from tokenflash.schemas.model_usage import OperationEnum
+from tokenflash.schemas.videos import (
     VIDEO_JOB_STATUS_CANCELLED,
     VIDEO_JOB_STATUS_DELIVERED,
     VIDEO_JOB_STATUS_EXPIRED,
@@ -18,7 +18,7 @@ from gpustack.schemas.videos import (
     VIDEO_JOB_STATUS_PENDING,
     VideoUsageJob,
 )
-from gpustack.server import metrics_collector
+from tokenflash.server import metrics_collector
 
 
 class _FakeLedgerSession:
@@ -327,7 +327,7 @@ async def test_gateway_batch_orders_created_before_completed_and_backfills_expir
             )
         ]
     )
-    with caplog.at_level("WARNING", logger="gpustack.server.metrics_collector"):
+    with caplog.at_level("WARNING", logger="tokenflash.server.metrics_collector"):
         expired = await metrics_collector.reconcile_video_job_expiry(
             "21:inst-9:vid_late", reason="not_found_confirmed"
         )

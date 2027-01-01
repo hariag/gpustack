@@ -7,10 +7,10 @@ from aiohttp.test_utils import make_mocked_request
 import httpx
 import pytest
 
-from gpustack.config.config import Config
-from gpustack.observability import managed_export as managed
-from gpustack.server.settings import service
-from gpustack.utils import url_security
+from tokenflash.config.config import Config
+from tokenflash.observability import managed_export as managed
+from tokenflash.server.settings import service
+from tokenflash.utils import url_security
 
 
 async def _ingest(cfg, payload):
@@ -143,7 +143,7 @@ async def test_deployment_starts_only_requested_routes(
     token = tmp_path / "logging" / "managed-token"
     token.parent.mkdir()
     token.write_text("fixture-token")
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path))
     listen = Mock(return_value=Mock(start=AsyncMock()))
     monkeypatch.setattr(web, "TCPSite", listen)
     reader = Mock(wraps=managed._deployment_token)
@@ -189,7 +189,7 @@ async def test_unavailable_token_does_not_expose_data_or_open_listener(
         path.symlink_to(outside)
     elif problem != "missing":
         path.write_bytes(b"sensitive" + (b"\xff" if problem == "nonascii" else b"\n"))
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(run))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(run))
     listen = Mock()
     monkeypatch.setattr(web, "TCPSite", listen)
     async with managed.deployment_exports(cfg):
@@ -276,7 +276,7 @@ async def test_trusted_worker_logs_share_limits_switch_and_disable(
 
 @pytest.fixture
 def deployment(tmp_path, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     token = tmp_path / "logging" / "managed-token"
     token.parent.mkdir()
@@ -388,7 +388,7 @@ async def test_bind_error_closes_client_and_does_not_abort_worker(deployment, ca
 
 @pytest.mark.asyncio
 async def test_worker_lifespan_owns_listener_and_client(deployment, monkeypatch):
-    from gpustack.worker import worker as runtime
+    from tokenflash.worker import worker as runtime
 
     d = deployment
     worker = runtime.Worker.__new__(runtime.Worker)

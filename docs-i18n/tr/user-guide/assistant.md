@@ -41,7 +41,7 @@ Liste boşsa aşağıdaki seçeneklerden birine erişebildiğinizi kontrol edin.
 
     - Kuruluş sahipleri ve platform yöneticileri kişisel alan dışında doğrudan sağlayıcı seçebilir. Üyeler ve kişisel alandaki kullanıcılar erişebildikleri dağıtılmış LLM’leri kullanabilir.
     - Model kısıtlamalı bir API anahtarı (`allowed_model_names` ayarlı) bir Model Sağlayıcıyı doğrudan çağıramaz.
-    - Sağlayıcı bağlantıları `GPUSTACK_PROVIDER_TEST_EGRESS_ALLOWLIST` ayarına uyar. Bkz. [Ortam Değişkenleri](../environment-variables.md#authentication-security).
+    - Sağlayıcı bağlantıları `TOKENFLASH_PROVIDER_TEST_EGRESS_ALLOWLIST` ayarına uyar. Bkz. [Ortam Değişkenleri](../environment-variables.md#authentication-security).
 
 ## Dağıtım, Tanılama ve Performans Ölçümü Örnekleri { #capabilities-and-modes }
 
@@ -105,7 +105,7 @@ Hayır. Fatura özeti başka alanları içerebileceğinden yönetici kişisel al
 Yerleşik Web Arayüzü Asistanını kullanmadan harici kodlama veya operasyon ajanlarını (örneğin Claude Code, Cursor veya OpenClaw) doğrudan TokenFlash'e bağlamak istiyorsanız şu sayfalara bakın:
 
 - TokenFlash'in salt okunur Streamable HTTP `/mcp` uç noktası için [MCP Sunucusu](../integrations/mcp-server.md).
-- [Ajan Becerileri](../integrations/agent-skills.md#one-prompt-bootstrap) ile harici bir ajanı `/llms.txt` üzerinden bağlayıp `gpustack-model-management` becerisini okuyabilir veya kurabilirsiniz.
+- [Ajan Becerileri](../integrations/agent-skills.md#one-prompt-bootstrap) ile harici bir ajanı `/llms.txt` üzerinden bağlayıp `tokenflash-model-management` becerisini okuyabilir veya kurabilirsiniz.
 
 ## Gelişmiş API Başvurusu { #api-endpoints }
 

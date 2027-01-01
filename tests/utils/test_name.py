@@ -3,13 +3,13 @@ from unittest.mock import patch
 
 import pytest
 
-from gpustack.utils.name import bounded_follower_name, bounded_instance_name
+from tokenflash.utils.name import bounded_follower_name, bounded_instance_name
 
 
 @pytest.mark.parametrize("role", [None, "prefill", "decode", "store", "r" * 100])
 @pytest.mark.parametrize("length", [1, 43, 44, 49, 50, 57, 58, 63, 1000])
 def test_instance_name_length_preserves_random_suffix(role, length):
-    with patch("gpustack.utils.name.random.choices", return_value=list("a1b2c")):
+    with patch("tokenflash.utils.name.random.choices", return_value=list("a1b2c")):
         name = bounded_instance_name("m" * length, role)
     assert len(name) <= 59
     assert name.endswith("-a1b2c")
@@ -20,7 +20,7 @@ def test_instance_name_length_preserves_random_suffix(role, length):
 
 @pytest.mark.parametrize("role", [None, "", "prefill", "decode"])
 def test_short_names_keep_their_format(role):
-    with patch("gpustack.utils.name.random.choices", return_value=list("abc12")):
+    with patch("tokenflash.utils.name.random.choices", return_value=list("abc12")):
         name = bounded_instance_name("model", role)
     expected_role = f"-{role}" if role else ""
     assert name == f"model{expected_role}-abc12"

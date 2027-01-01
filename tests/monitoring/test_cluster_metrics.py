@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.monitoring import clusters as cluster_monitoring
-from gpustack.schemas.workers import WorkerStateEnum
+from tokenflash.monitoring import clusters as cluster_monitoring
+from tokenflash.schemas.workers import WorkerStateEnum
 
 
 def _worker(
@@ -392,8 +392,8 @@ def _tenant_ctx(
     principal_id=17,
     accessible_cluster_ids=None,
 ):
-    from gpustack.api.tenant import TenantContext
-    from gpustack.schemas.principals import OrgRole, PrincipalType
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.schemas.principals import OrgRole, PrincipalType
 
     return TenantContext(
         user=SimpleNamespace(kind=kind or PrincipalType.USER, id=1),
@@ -410,9 +410,9 @@ def _request():
 
 @pytest.mark.asyncio
 async def test_cluster_monitoring_rejects_non_user_principal(monkeypatch):
-    from gpustack.api.exceptions import ForbiddenException
-    from gpustack.routes import resource_monitoring as routes
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.api.exceptions import ForbiddenException
+    from tokenflash.routes import resource_monitoring as routes
+    from tokenflash.schemas.principals import PrincipalType
 
     lookup = AsyncMock()
     monkeypatch.setattr(routes.Cluster, 'one_by_id', lookup)
@@ -424,8 +424,8 @@ async def test_cluster_monitoring_rejects_non_user_principal(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_cluster_monitoring_rejects_missing_tenant(monkeypatch):
-    from gpustack.api.exceptions import ForbiddenException
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.api.exceptions import ForbiddenException
+    from tokenflash.routes import resource_monitoring as routes
 
     lookup = AsyncMock()
     monkeypatch.setattr(routes.Cluster, 'one_by_id', lookup)
@@ -438,8 +438,8 @@ async def test_cluster_monitoring_rejects_missing_tenant(monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('cluster_id', [-1, 0, True, False, 2**63])
 async def test_cluster_monitoring_rejects_invalid_and_bool_ids(monkeypatch, cluster_id):
-    from gpustack.api.exceptions import InvalidException
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.api.exceptions import InvalidException
+    from tokenflash.routes import resource_monitoring as routes
 
     lookup = AsyncMock()
     monkeypatch.setattr(routes.Cluster, 'one_by_id', lookup)
@@ -453,8 +453,8 @@ async def test_cluster_monitoring_rejects_invalid_and_bool_ids(monkeypatch, clus
 @pytest.mark.asyncio
 async def test_cluster_monitoring_hides_foreign_and_soft_deleted_clusters(monkeypatch):
     from datetime import datetime, timezone
-    from gpustack.api.exceptions import NotFoundException
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.api.exceptions import NotFoundException
+    from tokenflash.routes import resource_monitoring as routes
 
     collect = AsyncMock()
     monkeypatch.setattr(routes, 'collect_cluster_metrics', collect)
@@ -486,7 +486,7 @@ async def test_cluster_monitoring_hides_foreign_and_soft_deleted_clusters(monkey
 
 @pytest.mark.asyncio
 async def test_cluster_monitoring_allows_cluster_access_grantee(monkeypatch):
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.routes import resource_monitoring as routes
 
     shared_cluster = SimpleNamespace(
         id=55, name='shared-prod', owner_principal_id=99, deleted_at=None
@@ -526,8 +526,8 @@ async def test_cluster_monitoring_allows_cluster_access_grantee(monkeypatch):
 @pytest.mark.asyncio
 async def test_cluster_monitoring_dashboard_redirect_parameters(monkeypatch):
     from urllib.parse import parse_qs, urlparse
-    from gpustack.api.exceptions import InvalidException
-    from gpustack.routes import resource_monitoring as routes
+    from tokenflash.api.exceptions import InvalidException
+    from tokenflash.routes import resource_monitoring as routes
 
     cluster = SimpleNamespace(
         id=60, name='gpu-east', owner_principal_id=17, deleted_at=None
@@ -538,7 +538,7 @@ async def test_cluster_monitoring_dashboard_redirect_parameters(monkeypatch):
         'get_global_config',
         lambda: SimpleNamespace(
             get_grafana_url=lambda: 'https://grafana.example',
-            grafana_worker_dashboard_uid='gpustack-worker',
+            grafana_worker_dashboard_uid='tokenflash-worker',
         ),
     )
     monkeypatch.setattr(
@@ -555,7 +555,7 @@ async def test_cluster_monitoring_dashboard_redirect_parameters(monkeypatch):
     )
     assert resp.status_code == 302
     parsed = urlparse(resp.headers['location'])
-    assert parsed.path == '/d/gpustack-worker/gpustack-worker'
+    assert parsed.path == '/d/tokenflash-worker/tokenflash-worker'
     query = parse_qs(parsed.query)
     assert query['var-cluster_name'] == ['gpu-east']
     assert query['from'] == ['1730000000000']

@@ -1,10 +1,10 @@
 # 通过 Helm 安装 { #installation-via-helm }
 
-从 v2.2.0 起，可以使用官方 Helm Chart 在 Kubernetes 上部署 GPUStack，并使用集群内 [Higress](https://higress.io/) API 网关。
+从 v2.2.0 起，可以使用官方 Helm Chart 在 Kubernetes 上部署 TokenFlash，并使用集群内 [Higress](https://higress.io/) API 网关。
 
 !!! note
 
-    使用 Higress 在 Kubernetes 上部署 GPUStack 目前属于**实验性**功能。继续之前，请查看[限制](#limitations)。
+    使用 Higress 在 Kubernetes 上部署 TokenFlash 目前属于**实验性**功能。继续之前，请查看[限制](#limitations)。
 
 ## 前提条件 { #prerequisites }
 
@@ -12,18 +12,18 @@
 | ---------- | ---------- |
 | Helm       | >= v3.18.4 |
 | Kubernetes | >= v1.30.0 |
-| GPUStack   | >= v2.2.0  |
+| TokenFlash   | >= v2.2.0  |
 
 此外：
 
-- 集群必须配置默认 `StorageClass`，用于 GPUStack Server 数据卷，k3s 中默认为 `local-path`。也可以设置 `server.dataVolume.hostPath`，使用主机路径卷代替 PVC。
+- 集群必须配置默认 `StorageClass`，用于 TokenFlash Server 数据卷，k3s 中默认为 `local-path`。也可以设置 `server.dataVolume.hostPath`，使用主机路径卷代替 PVC。
 - 对于 GPU Worker，确保节点已安装相应 GPU 驱动和容器工具包，见[安装要求](./requirements.md)；同时安装 [Node Feature Discovery（NFD）](https://kubernetes-sigs.github.io/node-feature-discovery/)，为 GPU 节点添加标签。
 
 ## 限制 { #limitations }
 
-- GPUStack Server 部署为 `StatefulSet`，目前**不支持**多副本。
+- TokenFlash Server 部署为 `StatefulSet`，目前**不支持**多副本。
 - 默认使用内置的内嵌 `PostgreSQL` 数据库。生产环境建议通过 `server.externalDatabaseURL` 指定外部数据库。
-- Higress 插件由与 GPUStack 一同安装的专用 Deployment 提供，默认运行在 GPUStack server 镜像上，使插件模块与 server 版本保持一致。Higress 网关重启时会从此服务下载插件；如果该服务不可用，网关会等待插件可访问后才能启动。每个网关副本在启动时会同时从该服务下载每一个插件模块，因此该服务的资源（`higressPlugins.resources`）必须能承载这一突发负载：若某次下载未能在网关 agent 的超时时间内完成，该网关 Pod 将一直处于未就绪状态，直到被重启。
+- Higress 插件由与 TokenFlash 一同安装的专用 Deployment 提供，默认运行在 TokenFlash server 镜像上，使插件模块与 server 版本保持一致。Higress 网关重启时会从此服务下载插件；如果该服务不可用，网关会等待插件可访问后才能启动。每个网关副本在启动时会同时从该服务下载每一个插件模块，因此该服务的资源（`higressPlugins.resources`）必须能承载这一突发负载：若某次下载未能在网关 agent 的超时时间内完成，该网关 Pod 将一直处于未就绪状态，直到被重启。
 - 内置 `higress-core` 子 Chart 会将 Higress 部署为集群的 Ingress Controller。如果已有其他 Ingress Controller，请设置 `higress-core.enabled=false`，并将 `gateway.ingressClassname` 指向已有 Higress 实例。
 
 ## 安装 k3s（可选） { #install-k3s-optional }
@@ -42,36 +42,36 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.30.11+k3s1 INSTALL_K3S_EXE
 kubectl version
 ```
 
-## 使用 Helm 安装 GPUStack { #install-gpustack-with-helm }
+## 使用 Helm 安装 TokenFlash { #install-tokenflash-with-helm }
 
-Chart 作为 OCI 产物发布在 Docker Hub 的 `oci://registry-1.docker.io/gpustack/gpustack-chart`。Chart 版本与 GPUStack 发布版本对应，例如 Chart `2.2.0` 包含 GPUStack `v2.2.0`。
+Chart 作为 OCI 产物发布在 Docker Hub 的 `oci://registry-1.docker.io/tokenflash/tokenflash-chart`。Chart 版本与 TokenFlash 发布版本对应，例如 Chart `2.2.0` 包含 TokenFlash `v2.2.0`。
 
 安装最新稳定版本。省略 `--version` 时，Helm 会自动选择最新稳定 Chart 版本，跳过开发版和预发布版：
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace
 ```
 
 !!! note
 
-    Release 名称特意使用 `gpustack-server` 而非 `gpustack`：通过 **Register Cluster** 将 server 所在集群注册为 worker 时，会在同一 `gpustack-system` 命名空间中安装一个名称固定为 `gpustack` 的 worker-only Helm release。为 server release 使用不同的名称可以避免该冲突，因此后续在同命名空间注册集群、升级 worker 都没有 release 名冲突风险。已有安装若 release 名为 `gpustack` 仍可继续使用；仅在使用上述名称安装时才执行 `helm upgrade gpustack-server …`。
+    Release 名称特意使用 `tokenflash-server` 而非 `tokenflash`：通过 **Register Cluster** 将 server 所在集群注册为 worker 时，会在同一 `tokenflash-system` 命名空间中安装一个名称固定为 `tokenflash` 的 worker-only Helm release。为 server release 使用不同的名称可以避免该冲突，因此后续在同命名空间注册集群、升级 worker 都没有 release 名冲突风险。已有安装若 release 名为 `tokenflash` 仍可继续使用；仅在使用上述名称安装时才执行 `helm upgrade tokenflash-server …`。
 
     以上前提是默认的 `worker.enabled=false`。如果在 server release 上启用 Chart 管理的 worker（`worker.enabled=true`），server release 也会渲染一组固定名称的对象——`worker-config` ConfigMap、`worker` Service 和 `registration-token` Secret——此时注册同一命名空间会被 bootstrap 预检拒绝（且注册 manifest 在预检之前就已替换 server Pod 读取的 `registration-token` Secret）。在这种情况下，请将集群注册到其他命名空间。
 
-如需固定版本，请附加 `--version <chart-version>`，Chart 版本与 GPUStack 发布版本一致，例如 `2.2.0`：
+如需固定版本，请附加 `--version <chart-version>`，Chart 版本与 TokenFlash 发布版本一致，例如 `2.2.0`：
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --version <chart-version>
 ```
 
-默认启用 `higress-core` 子 Chart，并与 GPUStack 一同部署。如果集群中已安装 Higress，请禁用内置 Higress，并将 GPUStack 指向现有实例：
+默认启用 `higress-core` 子 Chart，并与 TokenFlash 一同部署。如果集群中已安装 Higress，请禁用内置 Higress，并将 TokenFlash 指向现有实例：
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
   --set gateway.ingressClassname=<your-higress-ingressclass>
 ```
@@ -83,22 +83,22 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 也可以克隆仓库，从本地 Chart 目录安装，适用于离线环境或需要修改 Chart 的场景：
 
 ```bash
-git clone https://github.com/gpustack/gpustack.git
-cd gpustack/charts
-helm dependency update ./gpustack-chart
-helm install gpustack-server ./gpustack-chart \
-  --namespace gpustack-system --create-namespace
+git clone https://github.com/tokenflash/tokenflash.git
+cd tokenflash/charts
+helm dependency update ./tokenflash-chart
+helm install tokenflash-server ./tokenflash-chart \
+  --namespace tokenflash-system --create-namespace
 ```
 
 ### 单独安装 Higress { #installing-higress-separately }
 
-如果设置 `higress-core.enabled=false`，请在部署 GPUStack 前安装兼容的 Higress 实例：
+如果设置 `higress-core.enabled=false`，请在部署 TokenFlash 前安装兼容的 Higress 实例：
 
 ```bash
 # Add the Higress Helm repository
 helm repo add higress.io https://higress.io/helm-charts
 
-# Install higress-core (match the version pinned by the GPUStack chart)
+# Install higress-core (match the version pinned by the TokenFlash chart)
 helm install higress higress.io/higress-core \
   --namespace higress-system --create-namespace \
   --version 2.2.8
@@ -114,25 +114,25 @@ kubectl get ingressclass higress
 
 Higress 自定义配置见 [Higress 文档](https://higress.cn/en/docs/latest/ops/deploy-by-helm)。
 
-## 访问 GPUStack { #accessing-gpustack }
+## 访问 TokenFlash { #accessing-tokenflash }
 
-等待 GPUStack Server Pod 就绪：
+等待 TokenFlash Server Pod 就绪：
 
 ```bash
-kubectl get pods -n gpustack-system -w
+kubectl get pods -n tokenflash-system -w
 ```
 
-获取初始管理员密码。Server Pod 名为 `<release-name>-server-0`——默认 `gpustack-server` release 对应 `gpustack-server-server-0`：
+获取初始管理员密码。Server Pod 名为 `<release-name>-server-0`——默认 `tokenflash-server` release 对应 `tokenflash-server-server-0`：
 
 ```bash
-kubectl exec -it -n gpustack-system gpustack-server-server-0 -- \
-  cat /var/lib/gpustack/initial_admin_password
+kubectl exec -it -n tokenflash-system tokenflash-server-server-0 -- \
+  cat /var/lib/tokenflash/initial_admin_password
 ```
 
-如果未设置 `server.ingress.hostname`，请从 Ingress 获取 GPUStack UI 地址。Ingress 名称即 release 名（默认为 `gpustack-server`）：
+如果未设置 `server.ingress.hostname`，请从 Ingress 获取 TokenFlash UI 地址。Ingress 名称即 release 名（默认为 `tokenflash-server`）：
 
 ```bash
-kubectl get ingress -n gpustack-system gpustack-server \
+kubectl get ingress -n tokenflash-system tokenflash-server \
   -o jsonpath="{.status.loadBalancer.ingress[0].ip}"
 ```
 
@@ -145,8 +145,8 @@ kubectl get ingress -n gpustack-system gpustack-server \
 Worker DaemonSet 默认禁用（`worker.enabled=false`）。启用后，Chart 会生成一个 CPU Worker DaemonSet（`<release>-worker`），并为 `worker.gpuVendors` 列出的每个 GPU 厂商生成一个 DaemonSet，名称为 `<release>-worker-<vendor>`。
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
 ```
@@ -157,15 +157,15 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 
     每个 GPU DaemonSet 都会自动获得 Node Feature Discovery 上报的 PCI 设备存在性 `nodeSelector` 标签，例如 NVIDIA 对应 `feature.node.kubernetes.io/pci-10de.present: "true"`。集群中**必须安装 NFD**，否则没有节点包含所需标签，所有 Worker Pod 都会停留在 `Pending`。
 
-    `intel` 厂商是个例外：Intel 的 PCI 厂商 ID（`8086`）与网卡和集成显卡共用，因此 Chart 会安装一条 NFD `NodeFeatureRule`，为 Intel 显示类（`03xx`）设备发布 `feature.node.kubernetes.io/pci-03_8086.present` 标签，并结合 `feature.gpustack.ai/acceleratable=true` 进行调度。这需要集群已安装 NFD `NodeFeatureRule` CRD。如需改用自定义标签（同时跳过内置规则），可设置 `worker.intel.nodeSelector`，例如 `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`。仅配备集成显卡的节点会被 Operator 标记为 `acceleratable=false` 并运行 CPU Worker；但同时带有 Intel 集成显卡和其他厂商独立显卡（例如 NVIDIA）的工作站节点会因其他厂商显卡被标为 `acceleratable=true`，在启用多厂商模式（如 `worker.gpuVendors={nvidia,intel}`）时仍会同时匹配两个厂商的 DaemonSet 并在主机名反亲和性下发生竞态，此时请设置 `worker.intel.nodeSelector` 将 Intel Worker 固定到 Intel 独立显卡节点。模型 Pod 通过 `worker.intel.injectionPolicy` 获取 Intel 显卡（默认留空，由运行时按 `Auto` 自动选择：当 Operator 管理 Intel 显卡时使用 KDP，否则回退到 `Env`）；详见 [Intel GPU 要求](requirements.md#intel-gpu)。
+    `intel` 厂商是个例外：Intel 的 PCI 厂商 ID（`8086`）与网卡和集成显卡共用，因此 Chart 会安装一条 NFD `NodeFeatureRule`，为 Intel 显示类（`03xx`）设备发布 `feature.node.kubernetes.io/pci-03_8086.present` 标签，并结合 `feature.tokenflash.ai/acceleratable=true` 进行调度。这需要集群已安装 NFD `NodeFeatureRule` CRD。如需改用自定义标签（同时跳过内置规则），可设置 `worker.intel.nodeSelector`，例如 `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`。仅配备集成显卡的节点会被 Operator 标记为 `acceleratable=false` 并运行 CPU Worker；但同时带有 Intel 集成显卡和其他厂商独立显卡（例如 NVIDIA）的工作站节点会因其他厂商显卡被标为 `acceleratable=true`，在启用多厂商模式（如 `worker.gpuVendors={nvidia,intel}`）时仍会同时匹配两个厂商的 DaemonSet 并在主机名反亲和性下发生竞态，此时请设置 `worker.intel.nodeSelector` 将 Intel Worker 固定到 Intel 独立显卡节点。模型 Pod 通过 `worker.intel.injectionPolicy` 获取 Intel 显卡（默认留空，由运行时按 `Auto` 自动选择：当 Operator 管理 Intel 显卡时使用 KDP，否则回退到 `Env`）；详见 [Intel GPU 要求](requirements.md#intel-gpu)。
 
 只要列出了至少一个 GPU 厂商，即 `worker.gpuVendors` 非空，每个 Worker Pod 还会获得必需的 `podAntiAffinity`（topologyKey=hostname），防止两个 Worker 运行在同一节点上，避免 `hostNetwork: true` 导致端口冲突。
 
-CPU Worker DaemonSet 通过 `nodeSelector` 条件 `feature.gpustack.ai/acceleratable: "false"`，覆盖未匹配任何 GPU 厂商的节点。设置 `worker.cpuEnabled=false` 可让这些节点不运行 Worker，通常适用于控制平面与 GPU 节点位于同一集群、且不应运行 Worker 的场景：
+CPU Worker DaemonSet 通过 `nodeSelector` 条件 `feature.tokenflash.ai/acceleratable: "false"`，覆盖未匹配任何 GPU 厂商的节点。设置 `worker.cpuEnabled=false` 可让这些节点不运行 Worker，通常适用于控制平面与 GPU 节点位于同一集群、且不应运行 Worker 的场景：
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
   --set 'worker.gpuVendors={nvidia}'
@@ -177,11 +177,11 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 
 ### 使用外部数据库 { #using-an-external-database }
 
-GPUStack 默认使用内嵌 PostgreSQL 数据库。如需使用外部 PostgreSQL 或 MySQL 数据库，请设置 `server.externalDatabaseURL`：
+TokenFlash 默认使用内嵌 PostgreSQL 数据库。如需使用外部 PostgreSQL 或 MySQL 数据库，请设置 `server.externalDatabaseURL`：
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
 ```
 
@@ -193,7 +193,7 @@ helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart 
 # values.yaml
 server:
   ingress:
-    hostname: gpustack.example.com
+    hostname: tokenflash.example.com
     tls:
       cert: |-
         -----BEGIN CERTIFICATE-----
@@ -206,14 +206,14 @@ server:
 ```
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
 
 ### Higress 网关资源配置 { #sizing-the-higress-gateway }
 
-Higress 网关（Envoy）承载所有客户端推理流量。其内存占用随路由/配置变更频率和并发连接数增长，而 LLM 负载的流式响应会长时间保持连接，因此持续负载下内存会不断攀升。内置 `higress-core` 子 Chart 默认 requests 与 limits 均为 `2` CPU / `2Gi`，不足以支撑长期运行；因此 GPUStack Chart 将网关的 **limits** 提高到 `4` CPU / `4096Mi`（requests 保持子 Chart 默认的 `2` CPU / `2048Mi`）。
+Higress 网关（Envoy）承载所有客户端推理流量。其内存占用随路由/配置变更频率和并发连接数增长，而 LLM 负载的流式响应会长时间保持连接，因此持续负载下内存会不断攀升。内置 `higress-core` 子 Chart 默认 requests 与 limits 均为 `2` CPU / `2Gi`，不足以支撑长期运行；因此 TokenFlash Chart 将网关的 **limits** 提高到 `4` CPU / `4096Mi`（requests 保持子 Chart 默认的 `2` CPU / `2048Mi`）。
 
 !!! warning
 
@@ -249,7 +249,7 @@ higress-core:
 
 路由与连接负载是内存占用的稳定部分，造成尖峰的是请求大小。检查或改写请求的网关插件都会整体缓冲请求体，因此内存随在途请求字节——并发数乘以请求体大小——增长。携带 base64 编码图片的请求是最常见的触发场景：JSON 里每张图片占其文件大小的 1.33 倍。
 
-下表数据来自单个网关 Pod（2 CPU / 4Gi），使用 GPUStack 默认插件链和 mock 上游，每个用例 60 秒流式负载且均从新启动的 Pod 开始。它们只用于判断量级，不是容量计算公式：
+下表数据来自单个网关 Pod（2 CPU / 4Gi），使用 TokenFlash 默认插件链和 mock 上游，每个用例 60 秒流式负载且均从新启动的 Pod 开始。它们只用于判断量级，不是容量计算公式：
 
 | 图片数 | 请求体 | 并发 | 在途字节 | 高于空载的内存 |
 |---|---|---|---|---|
@@ -272,7 +272,7 @@ Chart 自管的 Worker 已正确接线：`worker.enabled=true` 且未设置 `wor
 
 - 所有 Worker 同时失去与 Server 的连接。`tunnel` 模式下所有经隧道中转的在途推理流被切断，隧道客户端以指数退避（1s 起、上限 60s，带抖动）重连；`direct`/`worker` 模式没有隧道，但模型与实例的 watch 是长连接 HTTP 流，同样会被切断并触发集中重连和重新 list；心跳是周期性调用，只是失败后在下一个周期重试。
 
-- 若中断超过心跳宽限期（`GPUSTACK_WORKER_HEARTBEAT_GRACE_PERIOD`，默认 150s），Worker 会被判定离线并摘除其模型路由——即使推理进程仍在运行，模型服务也不可用。
+- 若中断超过心跳宽限期（`TOKENFLASH_WORKER_HEARTBEAT_GRACE_PERIOD`，默认 150s），Worker 会被判定离线并摘除其模型路由——即使推理进程仍在运行，模型服务也不可用。
 
 要将控制面路径与网关解耦，请让 Worker 指向可直达 Server 的地址：
 
@@ -293,7 +293,7 @@ imagePullSecret:
 registrationTokenSecretName: registration-token
 worker:
   enabled: true
-  serverURL: http://gpustack-server-server-cluster-ip.gpustack-system.svc:30080
+  serverURL: http://tokenflash-server-server-cluster-ip.tokenflash-system.svc:30080
 ```
 
 这样网关只承载客户端推理流量，网关重启不再影响 Worker 的注册、心跳和 watch。代理模式本身参见 [Worker 连接模式](../user-guide/cluster-management.md#worker-connection-modes)。
@@ -302,7 +302,7 @@ worker:
 
 指向 Server `/v2` API 的 Watch 长连接过去走网关的 `/` 路由，每个请求都会在每个推理 Wasm 过滤器里创建一个 context。context 会钉住创建它的 Wasm VM 代际，因此只要流还开着，Higress 就无法释放旧 VM。Server 现在默认把 `/v2` 前缀下的 `GET` 请求与这些过滤器隔离：它在主 Ingress 旁创建一个 `<release>-api` Ingress（`/v2`，`pathType: Prefix`），以及一个在该路由上禁用推理 Wasm 过滤器的 EnvoyFilter。鉴权和请求头清洗仍然生效；已有的流在重连前继续使用原路由。
 
-由 Server 的 `gateway_watch_isolation` 配置项（`--gateway-watch-isolation`、`GPUSTACK_GATEWAY_WATCH_ISOLATION`）控制：
+由 Server 的 `gateway_watch_isolation` 配置项（`--gateway-watch-isolation`、`TOKENFLASH_GATEWAY_WATCH_ISOLATION`）控制：
 
 - `auto`（默认）：网关为 Higress 2.2.8 及以上时启用。版本号读取网关命名空间中 `higress-config` ConfigMap、其次 `higress-gateway` Deployment 上的 `app.kubernetes.io/version` 标签；内置网关使用其打包的版本。无法确定版本时隔离关闭，Server 会在日志中说明原因。
 - `on`：无论网关版本都启用。仅用于已知支持按路由 `FilterConfig.disabled` 的网关；旧版 Envoy 会拒绝整个路由配置。
@@ -312,23 +312,23 @@ worker:
 
 ### 从私有镜像仓库拉取镜像 { #pulling-images-from-a-private-registry }
 
-如需从镜像同步的私有仓库拉取 GPUStack Server/Worker、higress-plugins 和内置 higress-core gateway/controller/pilot 镜像，请覆盖 `global.hub`：
+如需从镜像同步的私有仓库拉取 TokenFlash Server/Worker、higress-plugins 和内置 higress-core gateway/controller/pilot 镜像，请覆盖 `global.hub`：
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set global.hub=myregistry.example.com
 ```
 
-`global.hub` 还会作为 `GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY` 传入 GPUStack Server，确保 vLLM、llama.cpp 等推理引擎镜像从相同仓库拉取。
+`global.hub` 还会作为 `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY` 传入 TokenFlash Server，确保 vLLM、llama.cpp 等推理引擎镜像从相同仓库拉取。
 
 如果启用了 Promtail 或 Higress 内置的 Plugin Server，请[单独配置它们的私有镜像仓库](./air-gapped.md#optional-higress-images-for-helm)。
 
-为 GPUStack 工作负载提供拉取凭据时，Chart 可以创建名为 `gpustack-image-pull-secret` 的 `docker-registry` Secret：
+为 TokenFlash 工作负载提供拉取凭据时，Chart 可以创建名为 `tokenflash-image-pull-secret` 的 `docker-registry` Secret：
 
 ```bash
-helm install gpustack-server oci://registry-1.docker.io/gpustack/gpustack-chart \
-  --namespace gpustack-system --create-namespace \
+helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  --namespace tokenflash-system --create-namespace \
   --set imagePullSecret.credentials.registry=registry.example.com \
   --set imagePullSecret.credentials.username=myuser \
   --set imagePullSecret.credentials.password=mypassword
@@ -344,7 +344,7 @@ global:
 
 ## Chart 参数 { #chart-parameters }
 
-下表列出了最常用的参数。完整权威列表见 Chart 的 [`values.yaml`](https://github.com/gpustack/gpustack/blob/main/charts/gpustack-chart/values.yaml) 和 [README](https://github.com/gpustack/gpustack/blob/main/charts/gpustack-chart/README.md)。
+下表列出了最常用的参数。完整权威列表见 Chart 的 [`values.yaml`](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/values.yaml) 和 [README](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/README.md)。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -352,9 +352,9 @@ global:
 | `registrationToken` | `null` | Worker 注册令牌；为 `null` 时生成随机令牌并复用。 |
 | `clusterDomain` | `cluster.local` | Kubernetes 集群服务域名后缀。 |
 | `global.hub` | `docker.io` | 容器镜像仓库主机；使用私有仓库时覆盖此值。 |
-| `global.imagePullSecrets` | `[gpustack-image-pull-secret]` | 关联到所有 Pod 并传播到子 Chart 的镜像拉取 Secret。 |
+| `global.imagePullSecrets` | `[tokenflash-image-pull-secret]` | 关联到所有 Pod 并传播到子 Chart 的镜像拉取 Secret。 |
 | `global.nodeSelector` | `{}` | 所有组件默认使用的 nodeSelector；可由组件级设置替换。 |
-| `image.repository` | `gpustack/gpustack` | 包含命名空间的镜像仓库；最终引用为 `{global.hub}/{repository}:{tag}`。 |
+| `image.repository` | `tokenflash/tokenflash` | 包含命名空间的镜像仓库；最终引用为 `{global.hub}/{repository}:{tag}`。 |
 | `image.tag` | `null` | 镜像标签；默认为 Chart 的 `appVersion`。 |
 | `image.pullPolicy` | `IfNotPresent` | 镜像拉取策略。 |
 | `imagePullSecret.credentials.registry` | `docker.io` | Chart 创建镜像拉取 Secret 时使用的仓库主机。 |
@@ -368,7 +368,7 @@ global:
 | `server.dataVolume.size` | `100Gi` | Server 数据卷大小（PVC）。 |
 | `server.apiPort` | `30080` | API 服务端口。 |
 | `server.metricsPort` | `10161` | Server 指标端口。 |
-| `server.environmentConfig` | `{}` | GPUStack Server 的额外环境变量。 |
+| `server.environmentConfig` | `{}` | TokenFlash Server 的额外环境变量。 |
 | `server.nodeSelector` | `{}` | Server Pod 的 nodeSelector；非空时替换 `global.nodeSelector`。 |
 | `gateway.ingressClassname` | `higress` | Higress IngressClass 名称；找到对应项时启用集群内网关模式。 |
 | `gateway.watchIsolation.enabled` | `false` | 为不会自行隔离 `/v2` 路由的旧版 Server 提供手动的 Watch 隔离；参见 [在 Higress 中隔离 Watch 请求](#isolating-watch-requests-in-higress)。 |
@@ -384,39 +384,39 @@ global:
 | `worker.nodeSelector` | `{}` | Worker 的基础 nodeSelector；非空时替换 `global.nodeSelector`。 |
 | `worker.port` | `10150` | Worker 服务端口。 |
 | `worker.metricsPort` | `10151` | Worker 指标端口。 |
-| `worker.dataDir` | `/var/lib/gpustack` | 在每个 Worker Pod 内挂载到 `/var/lib/gpustack` 的主机路径。 |
-| `worker.environmentConfig` | `{}` | GPUStack Worker 的额外环境变量。 |
+| `worker.dataDir` | `/var/lib/tokenflash` | 在每个 Worker Pod 内挂载到 `/var/lib/tokenflash` 的主机路径。 |
+| `worker.environmentConfig` | `{}` | TokenFlash Worker 的额外环境变量。 |
 
 ## 卸载 { #uninstallation }
 
-Release 部署的不仅是 Server：`gpustack-operator` 子 Chart 还会部署 Kueue 和 Node Feature Discovery 控制器，Operator 创建的自定义资源带有 finalizer。`helm uninstall` 会将控制器与其他资源一并移除，因此必须**先**在控制器仍运行时删除自定义资源，否则这些对象会一直停留在 `Terminating`，`gpustack-system` 命名空间也无法完成删除。请按以下顺序操作：
+Release 部署的不仅是 Server：`tokenflash-operator` 子 Chart 还会部署 Kueue 和 Node Feature Discovery 控制器，Operator 创建的自定义资源带有 finalizer。`helm uninstall` 会将控制器与其他资源一并移除，因此必须**先**在控制器仍运行时删除自定义资源，否则这些对象会一直停留在 `Terminating`，`tokenflash-system` 命名空间也无法完成删除。请按以下顺序操作：
 
 1. 在**所有**控制器仍运行时清理工作负载。Operator 会清除其 `Instance` 对象上的 finalizer；而只要已准入的 `Workload` 仍占用 `ClusterQueue`，Kueue 就不会释放该队列，因此必须在停止任何控制器之前完成这些清理。`Instance` 属于命名空间级资源，位于各租户的命名空间中，因此请使用 `-A` 列出所有对象。从 Server 删除模型，或直接删除其实例；每个实例的 Pod 会随实例终止，Workload 也会随 Instance 删除。不要一次性删除命名空间内的所有 Pod，否则 Operator、Kueue 和 NFD 控制器也会被关闭，而后续清理需要这些控制器完成：
 
     ```bash
-    kubectl delete instances.worker.gpustack.ai --all -A
-    kubectl get instances.worker.gpustack.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
+    kubectl delete instances.worker.tokenflash.ai --all -A
+    kubectl get instances.worker.tokenflash.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
     ```
 
-    如果 Kueue 与其他应用共用，请勿在此处或第 3 步使用 `--all`，只删除 GPUStack 的对象。Operator 在 Kueue 中创建的所有对象名称均以 `gpustack` 开头，例如 `clusterqueue/gpustack--…`、`admissioncheck/gpustack-node-devices`。集群级资源只需按名称选择；命名空间级资源还需要附带命名空间，因为 `-o name` 不包含命名空间：
+    如果 Kueue 与其他应用共用，请勿在此处或第 3 步使用 `--all`，只删除 TokenFlash 的对象。Operator 在 Kueue 中创建的所有对象名称均以 `tokenflash` 开头，例如 `clusterqueue/tokenflash--…`、`admissioncheck/tokenflash-node-devices`。集群级资源只需按名称选择；命名空间级资源还需要附带命名空间，因为 `-o name` 不包含命名空间：
 
     ```bash
-    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/gpustack' \
+    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/tokenflash' \
       | xargs -I {} kubectl delete {}                # clusterqueues, resourceflavors, admissionchecks
     kubectl get localqueues.kueue.x-k8s.io -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | awk '$2 ~ /^gpustack/' | while read ns name; do \
+      | awk '$2 ~ /^tokenflash/' | while read ns name; do \
         kubectl -n "$ns" delete localqueues.kueue.x-k8s.io "$name"; done
     ```
 
-2. 停止 Operator 自身的控制器，但保留 Release，让 Kueue 控制器继续运行，以完成下一步的删除。只要 `gpustack-operator-worker` 和 `gpustack-operator-device-manager-*` DaemonSet 仍在运行，它们就会在您删除 `LocalQueue`、`ClusterQueue` 和 `gpustack-node-devices` AdmissionCheck 后立即重新创建这些资源，使资源数量始终无法归零：
+2. 停止 Operator 自身的控制器，但保留 Release，让 Kueue 控制器继续运行，以完成下一步的删除。只要 `tokenflash-operator-worker` 和 `tokenflash-operator-device-manager-*` DaemonSet 仍在运行，它们就会在您删除 `LocalQueue`、`ClusterQueue` 和 `tokenflash-node-devices` AdmissionCheck 后立即重新创建这些资源，使资源数量始终无法归零：
 
     ```bash
-    kubectl -n gpustack-system scale deploy -l app.kubernetes.io/part-of=gpustack-operator,app.kubernetes.io/component=operator --replicas=0
-    kubectl -n gpustack-system get ds -l app.kubernetes.io/part-of=gpustack-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
-      kubectl -n gpustack-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"gpustack.ai/uninstall-pause":"true"}}}}}'
+    kubectl -n tokenflash-system scale deploy -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=operator --replicas=0
+    kubectl -n tokenflash-system get ds -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
+      kubectl -n tokenflash-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"tokenflash.ai/uninstall-pause":"true"}}}}}'
     ```
 
-3. 按依赖顺序删除 Kueue 资源：先删除 `LocalQueue`，再删除 `ClusterQueue`、`AdmissionCheck`，最后删除 `ResourceFlavor`。当使用某对象的资源仍存在时，Kueue 会保留该对象上的 `kueue.x-k8s.io/resource-in-use` finalizer：只有所有 ClusterQueue 都已删除，`gpustack-node-devices` AdmissionCheck 才能完成删除；每个 ClusterQueue 也必须等待其 LocalQueue 和已准入的 Workload 删除。确认每类资源均已清空后，再处理下一类。在共享集群中，请对每条命令应用第 1 步的 `gpustack` 名称前缀范围限制，不要使用 `--all`：
+3. 按依赖顺序删除 Kueue 资源：先删除 `LocalQueue`，再删除 `ClusterQueue`、`AdmissionCheck`，最后删除 `ResourceFlavor`。当使用某对象的资源仍存在时，Kueue 会保留该对象上的 `kueue.x-k8s.io/resource-in-use` finalizer：只有所有 ClusterQueue 都已删除，`tokenflash-node-devices` AdmissionCheck 才能完成删除；每个 ClusterQueue 也必须等待其 LocalQueue 和已准入的 Workload 删除。确认每类资源均已清空后，再处理下一类。在共享集群中，请对每条命令应用第 1 步的 `tokenflash` 名称前缀范围限制，不要使用 `--all`：
 
     ```bash
     kubectl delete localqueues.kueue.x-k8s.io --all -A
@@ -425,37 +425,37 @@ Release 部署的不仅是 Server：`gpustack-operator` 子 Chart 还会部署 K
     kubectl delete resourceflavors.kueue.x-k8s.io --all
     ```
 
-4. 卸载命名空间内**所有** GPUStack Release。按照本页推荐的布局——server 以 `gpustack-server` 安装且保持默认 `worker.enabled=false`，同一集群再通过 **Register Cluster** 注册，会在 `gpustack-system` 中安装一个名为 `gpustack` 的 worker-only release——operator、Kueue 和 Node Feature Discovery 都属于 worker release 而非 server release，只卸载 server release 会留下 worker release 及其控制器继续运行。请先执行 `helm list -n gpustack-system` 确认，并逐一卸载其中的 GPUStack Release。如果集群注册到了其他命名空间（例如 server release 上启用了 `worker.enabled=true`，参见上方说明），请在那个命名空间中同样执行卸载——其中的 worker-only release 也带有自己的 operator、Kueue 和 Node Feature Discovery。不要传入 `--wait`：Node Feature Discovery 的 post-delete prune hook 会阻塞删除等待，超过其 `--timeout`；为退出等待而终止 Helm，会留下没有归属的 prune RBAC 资源。第 5 步会手动移除这些资源，即使未使用 `--wait`，也应执行第 5 步：
+4. 卸载命名空间内**所有** TokenFlash Release。按照本页推荐的布局——server 以 `tokenflash-server` 安装且保持默认 `worker.enabled=false`，同一集群再通过 **Register Cluster** 注册，会在 `tokenflash-system` 中安装一个名为 `tokenflash` 的 worker-only release——operator、Kueue 和 Node Feature Discovery 都属于 worker release 而非 server release，只卸载 server release 会留下 worker release 及其控制器继续运行。请先执行 `helm list -n tokenflash-system` 确认，并逐一卸载其中的 TokenFlash Release。如果集群注册到了其他命名空间（例如 server release 上启用了 `worker.enabled=true`，参见上方说明），请在那个命名空间中同样执行卸载——其中的 worker-only release 也带有自己的 operator、Kueue 和 Node Feature Discovery。不要传入 `--wait`：Node Feature Discovery 的 post-delete prune hook 会阻塞删除等待，超过其 `--timeout`；为退出等待而终止 Helm，会留下没有归属的 prune RBAC 资源。第 5 步会手动移除这些资源，即使未使用 `--wait`，也应执行第 5 步：
 
     ```bash
-    helm list -n gpustack-system -q | grep -E '^gpustack(-server)?$' \
-      | xargs -r -n 1 helm uninstall -n gpustack-system
+    helm list -n tokenflash-system -q | grep -E '^tokenflash(-server)?$' \
+      | xargs -r -n 1 helm uninstall -n tokenflash-system
     ```
 
 5. 移除 `helm uninstall` 未删除的资源。Helm 从不删除 CRD，Operator 注册的准入 Webhook 和 APIService 也不属于任何 Release。这两类资源都会因 Operator Service 已不存在而拒绝请求；在删除 Webhook 之前，它们还会拒绝下文移除 finalizer 的操作：
 
     ```bash
-    kubectl delete mutatingwebhookconfiguration gpustack-worker-mutation --ignore-not-found
-    kubectl delete validatingwebhookconfiguration gpustack-worker-validation --ignore-not-found
-    kubectl delete apiservice v1.gpustack.ai v1.worker.gpustack.ai --ignore-not-found
-    kubectl get instances.worker.gpustack.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.gpustack.ai "$name" \
+    kubectl delete mutatingwebhookconfiguration tokenflash-worker-mutation --ignore-not-found
+    kubectl delete validatingwebhookconfiguration tokenflash-worker-validation --ignore-not-found
+    kubectl delete apiservice v1.tokenflash.ai v1.worker.tokenflash.ai --ignore-not-found
+    kubectl get instances.worker.tokenflash.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
+      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.tokenflash.ai "$name" \
         --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null; done
-    kubectl get instancetypes.worker.gpustack.ai -o name | xargs -I {} \
+    kubectl get instancetypes.worker.tokenflash.ai -o name | xargs -I {} \
       kubectl patch {} --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null
-    kubectl delete crd devices.worker.gpustack.ai instances.worker.gpustack.ai \
-      instancetypes.worker.gpustack.ai --ignore-not-found
+    kubectl delete crd devices.worker.tokenflash.ai instances.worker.tokenflash.ai \
+      instancetypes.worker.tokenflash.ai --ignore-not-found
     kubectl delete clusterrole node-feature-discovery-prune --ignore-not-found
     kubectl delete clusterrolebinding node-feature-discovery-prune --ignore-not-found
     ```
 
-    `worker.gpustack.ai` 组始终由 GPUStack 独占，没有其他组件使用，因此可以直接删除该组的 CRD。
+    `worker.tokenflash.ai` 组始终由 TokenFlash 独占，没有其他组件使用，因此可以直接删除该组的 CRD。
 
-6. 删除 Release 遗留的 CRD，**仅限此 Release 安装的 CRD**。删除 CRD 会删除整个集群中该类型的所有对象；如果集群在安装 GPUStack 前已运行 Kueue、Node Feature Discovery 或 Higress（参见上文 `higress-core.enabled`），且仍有其他组件使用它们，请保留其 CRD，并跳过对应组的清理。请查询此 Release 拥有的资源，不要凭猜测判断：
+6. 删除 Release 遗留的 CRD，**仅限此 Release 安装的 CRD**。删除 CRD 会删除整个集群中该类型的所有对象；如果集群在安装 TokenFlash 前已运行 Kueue、Node Feature Discovery 或 Higress（参见上文 `higress-core.enabled`），且仍有其他组件使用它们，请保留其 CRD，并跳过对应组的清理。请查询此 Release 拥有的资源，不要凭猜测判断：
 
     ```bash
     kubectl get crd -o json | jq -r '.items[]
-      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^gpustack(-server)?$"))
+      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^tokenflash(-server)?$"))
       | .metadata.name'
     ```
 
@@ -469,12 +469,12 @@ Release 部署的不仅是 Server：`gpustack-operator` 子 Chart 还会部署 K
       mcpbridges.networking.higress.io wasmplugins.extensions.higress.io --ignore-not-found
     ```
 
-    集群提供方自身的 CRD 不属于 GPUStack，不应删除。例如，k3s 集群中的 `*.k3s.cattle.io` 和 `helm.cattle.io` 属于集群自身。
+    集群提供方自身的 CRD 不属于 TokenFlash，不应删除。例如，k3s 集群中的 `*.k3s.cattle.io` 和 `helm.cattle.io` 属于集群自身。
 
-7. *（可选）* 删除命名空间，同时移除其中的 Higress 对象、引导 ConfigMap、ServiceAccount 和注册令牌 Secret。请了解同时会被删除的数据：命名空间中还包含 Server 的 PVC（命名规则为 `gpustack-data-dir-<release-name>-server-0`，默认 `gpustack-server` release 对应 `gpustack-data-dir-gpustack-server-server-0`），其中保存了 Server 的持久化数据，即包含用户、模型和集群信息的内嵌 PostgreSQL 数据库。在 `Delete` 回收策略下（`local-path` 的默认策略），底层卷也会被删除。如需保留数据以便重新安装，请保留命名空间；否则可删除命名空间，如果回收策略未自动移除 PVC，请先删除 PVC：
+7. *（可选）* 删除命名空间，同时移除其中的 Higress 对象、引导 ConfigMap、ServiceAccount 和注册令牌 Secret。请了解同时会被删除的数据：命名空间中还包含 Server 的 PVC（命名规则为 `tokenflash-data-dir-<release-name>-server-0`，默认 `tokenflash-server` release 对应 `tokenflash-data-dir-tokenflash-server-server-0`），其中保存了 Server 的持久化数据，即包含用户、模型和集群信息的内嵌 PostgreSQL 数据库。在 `Delete` 回收策略下（`local-path` 的默认策略），底层卷也会被删除。如需保留数据以便重新安装，请保留命名空间；否则可删除命名空间，如果回收策略未自动移除 PVC，请先删除 PVC：
 
     ```bash
-    kubectl get pvc -n gpustack-system -o name | grep -E '^persistentvolumeclaim/gpustack-data-dir-.*-server-0$' \
-      | xargs -r -n 1 kubectl delete -n gpustack-system
-    kubectl delete namespace gpustack-system
+    kubectl get pvc -n tokenflash-system -o name | grep -E '^persistentvolumeclaim/tokenflash-data-dir-.*-server-0$' \
+      | xargs -r -n 1 kubectl delete -n tokenflash-system
+    kubectl delete namespace tokenflash-system
     ```

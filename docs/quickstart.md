@@ -1,25 +1,25 @@
 # Quickstart
 
-This guide walks you through running GPUStack on self-hosted GPU servers. To use [cloud GPUs](./tutorials/adding-gpucluster-using-digitalocean.md) or to integrate with an [existing Kubernetes cluster](./tutorials/adding-gpucluster-using-kubernetes.md), see the relevant tutorials.
+This guide walks you through running TokenFlash on self-hosted GPU servers. To use [cloud GPUs](./tutorials/adding-gpucluster-using-digitalocean.md) or to integrate with an [existing Kubernetes cluster](./tutorials/adding-gpucluster-using-kubernetes.md), see the relevant tutorials.
 
 !!! info "Prerequisites"
 
-    1. A node with at least one NVIDIA GPU. For other GPU types, please check the guidelines in the GPUStack UI when adding a worker, or refer to the [Installation documentation](./installation/requirements.md) for more details.
+    1. A node with at least one NVIDIA GPU. For other GPU types, please check the guidelines in the TokenFlash UI when adding a worker, or refer to the [Installation documentation](./installation/requirements.md) for more details.
     2. Ensure the NVIDIA driver, [Docker](https://docs.docker.com/engine/install/) and [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html) are installed on the worker node.
-    3. **(Optional)** A CPU node for hosting the GPUStack server. The GPUStack server does not require a GPU and can run on a CPU-only machine. [Docker](https://docs.docker.com/engine/install/) must be installed. Docker Desktop (for Windows and macOS) is also supported. If no dedicated CPU node is available, the GPUStack server can be installed on the same machine as a GPU worker node.
-    4. Only Linux is supported for GPUStack worker nodes. If you use Windows, consider using WSL2 and avoid using Docker Desktop. macOS is not supported for GPUStack worker nodes.
+    3. **(Optional)** A CPU node for hosting the TokenFlash server. The TokenFlash server does not require a GPU and can run on a CPU-only machine. [Docker](https://docs.docker.com/engine/install/) must be installed. Docker Desktop (for Windows and macOS) is also supported. If no dedicated CPU node is available, the TokenFlash server can be installed on the same machine as a GPU worker node.
+    4. Only Linux is supported for TokenFlash worker nodes. If you use Windows, consider using WSL2 and avoid using Docker Desktop. macOS is not supported for TokenFlash worker nodes.
 
-## Install GPUStack
+## Install TokenFlash
 
-Run the following command to install and start the GPUStack server using [Docker](https://docs.docker.com/engine/install/):
+Run the following command to install and start the TokenFlash server using [Docker](https://docs.docker.com/engine/install/):
 
 ```bash
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
-    --volume gpustack-data:/var/lib/gpustack \
-    gpustack/gpustack
+    --volume tokenflash-data:/var/lib/tokenflash \
+    tokenflash/tokenflash
 ```
 
 ??? Note "Alternative: Use Quay Container Registry Mirror"
@@ -27,32 +27,32 @@ sudo docker run -d --name gpustack \
     If you cannot pull images from Docker Hub or the download is very slow, you can use our Quay Container Registry mirror by pointing your registry to `quay.io`:
 
     ```bash
-    sudo docker run -d --name gpustack \
+    sudo docker run -d --name tokenflash \
         --restart unless-stopped \
         --stop-timeout 60 \
         -p 80:80 \
-        --volume gpustack-data:/var/lib/gpustack \
-        quay.io/gpustack/gpustack \
+        --volume tokenflash-data:/var/lib/tokenflash \
+        quay.io/tokenflash/tokenflash \
         --system-default-container-registry quay.io
     ```
 
-Check the GPUStack startup logs:
+Check the TokenFlash startup logs:
 
 ```bash
-sudo docker logs -f gpustack
+sudo docker logs -f tokenflash
 ```
 
-After GPUStack starts, run the following command to get the default admin password:
+After TokenFlash starts, run the following command to get the default admin password:
 
 ```bash
-sudo docker exec gpustack cat /var/lib/gpustack/initial_admin_password
+sudo docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 ```
 
-Open your browser and navigate to `http://your_host_ip` to access the GPUStack UI. Use the default username `admin` and the password you retrieved above to log in.
+Open your browser and navigate to `http://your_host_ip` to access the TokenFlash UI. Use the default username `admin` and the password you retrieved above to log in.
 
 ## Set Up a GPU Cluster
 
-1. On the GPUStack UI, navigate to the `Clusters` page.
+1. On the TokenFlash UI, navigate to the `Clusters` page.
 
 2. Click the `Add Cluster` button.
 
@@ -63,26 +63,26 @@ Open your browser and navigate to `http://your_host_ip` to access the GPUStack U
 5. Follow the `Add Worker` steps. The Docker command in `Run command` includes the cluster registration token used to register the worker. The example below uses `your_cluster_registration_token` as a placeholder.
 
 ```bash
-sudo docker run -d --name gpustack-worker \
+sudo docker run -d --name tokenflash-worker \
       --restart=unless-stopped \
       --privileged \
       --network=host \
       --volume /var/run/docker.sock:/var/run/docker.sock \
-      --volume gpustack-data:/var/lib/gpustack \
+      --volume tokenflash-data:/var/lib/tokenflash \
       --runtime nvidia \
-      gpustack/gpustack \
-      --server-url http://your_gpustack_server_url \
+      tokenflash/tokenflash \
+      --server-url http://your_tokenflash_server_url \
       --token your_cluster_registration_token \
       --advertise-address 192.168.1.2
 ```
 
-6. Execute the command on the worker node to connect it to the GPUStack server.
+6. Execute the command on the worker node to connect it to the TokenFlash server.
 
-7. After the worker node connects successfully, it will appear on the `Workers` page in the GPUStack UI.
+7. After the worker node connects successfully, it will appear on the `Workers` page in the TokenFlash UI.
 
 ## Deploy a Model
 
-1. Navigate to the `Catalog` page in the GPUStack UI.
+1. Navigate to the `Catalog` page in the TokenFlash UI.
 
 2. Select the `Qwen3.5-0.8B` model from the list of available models.
 
@@ -90,11 +90,11 @@ sudo docker run -d --name gpustack-worker \
 
 ![deploy qwen3 from catalog](assets/quick-start/quick-start-qwen3.png)
 
-4. GPUStack will start downloading the model files and deploying the model. When the deployment status shows `Running`, the model has been deployed successfully.
+4. TokenFlash will start downloading the model files and deploying the model. When the deployment status shows `Running`, the model has been deployed successfully.
 
 !!! note
 
-    GPUStack uses containers to run models. The first-time model deployment may take some time to download the model files and container images. You can click `View Logs` in the UI to monitor the deployment progress.
+    TokenFlash uses containers to run models. The first-time model deployment may take some time to download the model files and container images. You can click `View Logs` in the UI to monitor the deployment progress.
 
 ![model is running](assets/quick-start/model-running.png)
 
@@ -110,15 +110,15 @@ sudo docker run -d --name gpustack-worker \
 
 3. Copy the generated API key and save it somewhere safe. Please note that you can only see it once on creation.
 
-4. You can now use the API key to access the OpenAI-compatible API endpoints provided by GPUStack. For example, use curl as the following:
+4. You can now use the API key to access the OpenAI-compatible API endpoints provided by TokenFlash. For example, use curl as the following:
 
 ```bash
-# Replace `your_api_key` and `your_gpustack_server_url`
-# with your actual API key and GPUStack server URL.
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/chat/completions \
+# Replace `your_api_key` and `your_tokenflash_server_url`
+# with your actual API key and TokenFlash server URL.
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3.5-0.8b",
     "messages": [
@@ -137,4 +137,4 @@ curl http://your_gpustack_server_url/v1/chat/completions \
 
 ## Cleanup
 
-After you complete using the deployed model, you can go to the `Deployments` page in the GPUStack UI and delete the model to free up resources.
+After you complete using the deployed model, you can go to the `Deployments` page in the TokenFlash UI and delete the model to free up resources.

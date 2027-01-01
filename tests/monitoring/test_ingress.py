@@ -2,7 +2,7 @@
 
 import pytest
 
-from gpustack.monitoring.catalog import model_metric_definitions
+from tokenflash.monitoring.catalog import model_metric_definitions
 
 
 def definition(key='ingress_ttft'):
@@ -18,7 +18,7 @@ def entry(value, consumer='one', **labels):
 async def test_streaming_ttft_and_all_request_latency_use_their_own_counts(
     key, expected
 ):
-    from gpustack.monitoring.ingress import collect_ingress_metric
+    from tokenflash.monitoring.ingress import collect_ingress_metric
 
     async def read(query, *, ranged=False):
         if ranged:
@@ -45,7 +45,7 @@ async def test_streaming_ttft_and_all_request_latency_use_their_own_counts(
 
 @pytest.mark.asyncio
 async def test_ingress_uses_weighted_native_sum_count_and_only_exposes_average():
-    from gpustack.monitoring.ingress import collect_ingress_metric
+    from tokenflash.monitoring.ingress import collect_ingress_metric
 
     queries = []
 
@@ -77,7 +77,7 @@ async def test_ingress_uses_weighted_native_sum_count_and_only_exposes_average()
     assert metric.series[0].dimensions.role is None
     assert all('ai_cluster=~' in q and 'model-9-(12|13)' in q for q in queries)
     assert all(
-        'model_instance_id=' not in q and 'gpustack:time_to_first' not in q
+        'model_instance_id=' not in q and 'tokenflash:time_to_first' not in q
         for q in queries
     )
 
@@ -89,7 +89,7 @@ async def test_ingress_uses_weighted_native_sum_count_and_only_exposes_average()
 async def test_zero_requests_is_missing_but_zero_latency_is_observed(
     count, expected, status
 ):
-    from gpustack.monitoring.ingress import collect_ingress_metric
+    from tokenflash.monitoring.ingress import collect_ingress_metric
 
     async def read(query, *, ranged=False):
         if ranged:
@@ -111,7 +111,7 @@ async def test_zero_requests_is_missing_but_zero_latency_is_observed(
 
 @pytest.mark.asyncio
 async def test_native_gateway_errors_are_not_classified_as_unsupported():
-    from gpustack.monitoring.ingress import collect_ingress_metric
+    from tokenflash.monitoring.ingress import collect_ingress_metric
 
     async def read(query, *, ranged=False):
         raise ValueError('query failed')
@@ -130,7 +130,7 @@ async def test_native_gateway_errors_are_not_classified_as_unsupported():
 
 @pytest.mark.parametrize('model_id,ids', [(0, (12,)), (9, ()), (9, ('12.*',))])
 def test_gateway_selector_cannot_expand_an_authorized_population(model_id, ids):
-    from gpustack.monitoring.ingress import gateway_selector
+    from tokenflash.monitoring.ingress import gateway_selector
 
     with pytest.raises(ValueError):
         gateway_selector(model_id, ids)
@@ -138,7 +138,7 @@ def test_gateway_selector_cannot_expand_an_authorized_population(model_id, ids):
 
 @pytest.mark.asyncio
 async def test_duplicate_gateway_scrapes_do_not_double_count_and_conflicts_fail():
-    from gpustack.monitoring.ingress import collect_ingress_metric
+    from tokenflash.monitoring.ingress import collect_ingress_metric
 
     conflict = False
 
@@ -185,7 +185,7 @@ async def test_model_collection_preserves_request_path_and_native_failure_states
     monkeypatch, pd, context, status
 ):
     from types import SimpleNamespace
-    from gpustack.monitoring import models
+    from tokenflash.monitoring import models
 
     monkeypatch.setattr(models, '_prometheus_url', lambda: 'http://metrics.invalid')
     monkeypatch.setattr(models.time, 'time', lambda: 5000)

@@ -4,7 +4,7 @@ translation_status: translated
 
 # Kullanıcı Yönetimi { #user-management }
 
-GPUStack'in iki kullanıcı rolü vardır: `Admin` ve `User`.
+TokenFlash'in iki kullanıcı rolü vardır: `Admin` ve `User`.
 
 Yöneticiler kümeleri, kaynakları, modelleri, kullanıcıları ve sistem ayarlarını yönetebilir.
 
@@ -12,13 +12,13 @@ Kullanıcılar kendi API anahtarlarını yönetebilir ve model API'lerine erişe
 
 ## Varsayılan Yönetici { #default-admin }
 
-Bootstrap'te GPUStack varsayılan bir yönetici kullanıcı oluşturur.
+Bootstrap'te TokenFlash varsayılan bir yönetici kullanıcı oluşturur.
 
 Başlangıç şifresi `<data-dir>/initial_admin_password`'e kaydedilir.
 
-Varsayılan kurulumda bu dosya sunucu kapsayıcısının içindeki `/var/lib/gpustack/initial_admin_password` konumunda bulunur.
+Varsayılan kurulumda bu dosya sunucu kapsayıcısının içindeki `/var/lib/tokenflash/initial_admin_password` konumunda bulunur.
 
-`GPUStack`'i başlatırken `--bootstrap-password` işaretini kullanarak varsayılan yönetici için özel bir şifre belirleyebilirsiniz.
+`TokenFlash`'i başlatırken `--bootstrap-password` işaretini kullanarak varsayılan yönetici için özel bir şifre belirleyebilirsiniz.
 
 ## Şifre Gereksinimleri { #password-requirements }
 

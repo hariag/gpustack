@@ -11,17 +11,17 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.routes import alerts as alerts_routes
-from gpustack.schemas.alerts import AlertChannel, AlertEvent, AlertRule
-from gpustack.schemas.principals import OrgRole
-from gpustack.server.alert_engine import (
+from tokenflash.routes import alerts as alerts_routes
+from tokenflash.schemas.alerts import AlertChannel, AlertEvent, AlertRule
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.server.alert_engine import (
     compute_webhook_signature,
     deliver_to_channel,
     resolve_alert,
     trigger_alert,
 )
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.utils.url_security import URLSecurityError
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.utils.url_security import URLSecurityError
 
 
 async def _make_session_factory():
@@ -37,7 +37,7 @@ async def test_alert_ssrf_block_and_hmac_delivery():
     captured = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        captured["sig"] = request.headers.get("X-GPUStack-Signature")
+        captured["sig"] = request.headers.get("X-TokenFlash-Signature")
         captured["body"] = request.content
         return httpx.Response(200, json={"ok": True})
 
@@ -48,7 +48,7 @@ async def test_alert_ssrf_block_and_hmac_delivery():
         encrypted_secrets="enc-token",
     )
     with patch(
-        "gpustack.server.alert_engine.decrypt_channel_secrets",
+        "tokenflash.server.alert_engine.decrypt_channel_secrets",
         return_value={"signing_secret": "s3cr3t"},
     ):
         async with httpx.AsyncClient(
@@ -104,7 +104,7 @@ async def test_alert_cooldown_resolve_and_routes():
             assert resolved == 1
             await session.commit()
 
-        from gpustack.api import exceptions
+        from tokenflash.api import exceptions
 
         app = FastAPI()
         exceptions.register_handlers(app)
@@ -137,7 +137,7 @@ async def test_alert_cooldown_resolve_and_routes():
             assert bad.status_code == 400
 
             with patch(
-                "gpustack.routes.alerts.encrypt_channel_secrets",
+                "tokenflash.routes.alerts.encrypt_channel_secrets",
                 return_value="cipher",
             ):
                 ch_resp = await client.post(

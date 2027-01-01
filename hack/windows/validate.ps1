@@ -21,11 +21,11 @@ function Validate {
     $expectedChecksum = Get-Content -Path $expectedChecksumFile
 
     if ($currentChecksum.Hash -eq $expectedChecksum.Trim()) {
-        GPUStack.Log.Info "Checksums match."
+        TokenFlash.Log.Info "Checksums match."
         Remove-Item -Path $generatedChecksumFile
     }
     else {
-        GPUStack.Log.Fatal "Checksums do not match!`nPlease run 'Get-FileHash -Path install.ps1 -Algorithm SHA256 | Select -ExpandProperty Hash > install.ps1.sha256sum' to update the checksum."
+        TokenFlash.Log.Fatal "Checksums do not match!`nPlease run 'Get-FileHash -Path install.ps1 -Algorithm SHA256 | Select -ExpandProperty Hash > install.ps1.sha256sum' to update the checksum."
     }
 }
 
@@ -33,11 +33,11 @@ function Validate {
 # main
 #
 
-GPUStack.Log.Info "+++ VALIDATE +++"
+TokenFlash.Log.Info "+++ VALIDATE +++"
 try {
     Validate -file "install.ps1"
 }
 catch {
-    GPUStack.Log.Fatal "failed to test: $($_.Exception.Message)"
+    TokenFlash.Log.Fatal "failed to test: $($_.Exception.Message)"
 }
-GPUStack.Log.Info "--- VALIDATE ---"
+TokenFlash.Log.Info "--- VALIDATE ---"

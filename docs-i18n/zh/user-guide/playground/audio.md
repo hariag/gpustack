@@ -4,7 +4,7 @@ translation_status: translated
 
 # 音频 Playground { #audio-playground }
 
-音频 Playground 是用于测试和探索 GPUStack 文本转语音（TTS）及语音转文本（STT）API 的专用空间。它支持以交互方式将文本转换为音频、将音频转换为文本，自定义参数，并查看便于集成 API 的代码示例。
+音频 Playground 是用于测试和探索 TokenFlash 文本转语音（TTS）及语音转文本（STT）API 的专用空间。它支持以交互方式将文本转换为音频、将音频转换为文本，自定义参数，并查看便于集成 API 的代码示例。
 
 ## 文本转语音 { #text-to-speech }
 
@@ -18,7 +18,7 @@ translation_status: translated
 
 ### 选择模型 { #select-model }
 
-单击 Playground 界面右上角的模型下拉菜单，选择 GPUStack 中可用的 TTS 模型。
+单击 Playground 界面右上角的模型下拉菜单，选择 TokenFlash 中可用的 TTS 模型。
 
 ### 自定义参数 { #customize-parameters }
 
@@ -51,7 +51,7 @@ translation_status: translated
     2. 通过 `http://{host IP}` 访问时，必须将 URL 加入浏览器的可信列表。
 
           **示例：**
-          在 Chrome 中进入 `chrome://flags/`，将 GPUStack URL 添加到 "Insecure origins treated as secure"，并启用此选项。
+          在 Chrome 中进入 `chrome://flags/`，将 TokenFlash URL 添加到 "Insecure origins treated as secure"，并启用此选项。
 
 ![语音转文本](../../assets/playground/audio-permission.png)
 
@@ -59,7 +59,7 @@ translation_status: translated
 
 ### 选择模型 { #select-model_1 }
 
-单击 Playground 界面右上角的模型下拉菜单，选择 GPUStack 中可用的 STT 模型。
+单击 Playground 界面右上角的模型下拉菜单，选择 TokenFlash 中可用的 STT 模型。
 
 ### 复制文本 { #copy-text }
 

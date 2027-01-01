@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.cmd import start
+from tokenflash.cmd import start
 
 
 @pytest.fixture

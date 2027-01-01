@@ -1,6 +1,6 @@
 import ssl
 
-from gpustack.config.config import get_openid_configuration
+from tokenflash.config.config import get_openid_configuration
 
 
 class _FakeResponse:
@@ -28,9 +28,9 @@ def test_get_openid_configuration_uses_system_trust_store(monkeypatch):
             captured["url"] = url
             return _FakeResponse()
 
-    monkeypatch.setattr("gpustack.config.config.httpx.Client", _FakeClient)
+    monkeypatch.setattr("tokenflash.config.config.httpx.Client", _FakeClient)
     monkeypatch.setattr(
-        "gpustack.config.config.use_proxy_env_for_url", lambda url: False
+        "tokenflash.config.config.use_proxy_env_for_url", lambda url: False
     )
 
     result = get_openid_configuration("https://issuer.example.com")
@@ -60,9 +60,9 @@ def test_get_openid_configuration_skips_verify_when_insecure(monkeypatch):
         def get(self, url):
             return _FakeResponse()
 
-    monkeypatch.setattr("gpustack.config.config.httpx.Client", _FakeClient)
+    monkeypatch.setattr("tokenflash.config.config.httpx.Client", _FakeClient)
     monkeypatch.setattr(
-        "gpustack.config.config.use_proxy_env_for_url", lambda url: False
+        "tokenflash.config.config.use_proxy_env_for_url", lambda url: False
     )
 
     get_openid_configuration(

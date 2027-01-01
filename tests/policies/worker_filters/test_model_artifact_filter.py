@@ -1,17 +1,21 @@
 import pytest
 
-from gpustack.policies.base import WorkerFilterChain
-from gpustack.scheduler.scheduler import placement_worker_filters
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import BackendEnum, GPUSelector, Model, SourceEnum
-from gpustack.schemas.nim_recipes import MODE
-from gpustack.schemas.workers import (
+from tokenflash.policies.base import WorkerFilterChain
+from tokenflash.scheduler.scheduler import placement_worker_filters
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import BackendEnum, GPUSelector, Model, SourceEnum
+from tokenflash.schemas.nim_recipes import MODE
+from tokenflash.schemas.workers import (
     GPUDeviceStatus,
     Worker,
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.utils.source_revision import HF_ENDPOINT_KEY, PUBLIC_HF_ENDPOINT, REVISION
+from tokenflash.utils.source_revision import (
+    HF_ENDPOINT_KEY,
+    PUBLIC_HF_ENDPOINT,
+    REVISION,
+)
 
 PIN = {REVISION: "a" * 40}
 MIRROR = {**PIN, HF_ENDPOINT_KEY: PUBLIC_HF_ENDPOINT}

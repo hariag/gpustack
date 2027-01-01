@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from gpustack.routes import published_mcp as api
+from tokenflash.routes import published_mcp as api
 
 pytestmark = pytest.mark.asyncio
 _PROFILE = "1" * 32

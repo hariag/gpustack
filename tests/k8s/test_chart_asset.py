@@ -1,7 +1,7 @@
 """The packaged chart's location has to agree with how the server serves it.
 
 Two facts have to line up, and they live in different files: ``hack/install.sh``
-writes the chart into the UI's static tree, and ``gpustack/routes/ui.py`` mounts
+writes the chart into the UI's static tree, and ``tokenflash/routes/ui.py`` mounts
 that tree at ``/static``. Getting either wrong produces a manifest whose Job
 fetches a 404 — a failure that only shows up inside a cluster, minutes after the
 mistake.
@@ -9,7 +9,7 @@ mistake.
 
 import pathlib
 
-from gpustack.k8s.chart import (
+from tokenflash.k8s.chart import (
     CHART_STATIC_PATH,
     chart_asset_path,
     chart_download_url,
@@ -19,24 +19,24 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def test_asset_path_is_under_the_mounted_static_tree():
-    ui_static = REPO_ROOT / "gpustack" / "ui" / "static"
+    ui_static = REPO_ROOT / "tokenflash" / "ui" / "static"
     # `relative_to` raises if the asset escapes the mounted directory, which is
     # the failure mode worth catching: a path that resolves but is not served.
     assert chart_asset_path().relative_to(ui_static)
 
 
 def test_static_path_matches_the_url_the_mount_serves():
-    # routes/ui.py mounts gpustack/ui/{css,js,static} at /{css,js,static}, so a
+    # routes/ui.py mounts tokenflash/ui/{css,js,static} at /{css,js,static}, so a
     # path under the static tree is reachable at exactly that prefix.
     assert CHART_STATIC_PATH.startswith("static/")
-    assert chart_download_url("http://gpustack:80").endswith(f"/{CHART_STATIC_PATH}")
+    assert chart_download_url("http://tokenflash:80").endswith(f"/{CHART_STATIC_PATH}")
 
 
 def test_install_script_writes_where_the_asset_is_expected():
     script = (REPO_ROOT / "hack" / "install.sh").read_text()
     target = str(pathlib.PurePosixPath(CHART_STATIC_PATH).parent)
-    assert f"gpustack/ui/{target}" in script, (
-        f"hack/install.sh does not write the chart to gpustack/ui/{target}; "
+    assert f"tokenflash/ui/{target}" in script, (
+        f"hack/install.sh does not write the chart to tokenflash/ui/{target}; "
         "the packaged chart would not be served"
     )
     # Ordering matters as much as the path: download_ui removes the whole ui
@@ -55,8 +55,8 @@ def test_the_windows_build_packages_the_chart_too():
     script = (REPO_ROOT / "hack" / "windows" / "install.ps1").read_text()
     target = str(pathlib.PurePosixPath(CHART_STATIC_PATH).parent)
     assert (
-        f"gpustack/ui/{target}" in script
-    ), f"hack/windows/install.ps1 does not write the chart to gpustack/ui/{target}"
+        f"tokenflash/ui/{target}" in script
+    ), f"hack/windows/install.ps1 does not write the chart to tokenflash/ui/{target}"
     # Same ordering constraint as the Unix path: Get-UI removes that directory.
     assert script.index("Get-UI\n") < script.index("Package-Chart\n")
 
@@ -65,6 +65,6 @@ def test_download_url_tolerates_a_trailing_slash():
     # `server_url` reaches this from cluster registration, where it is whatever
     # the caller configured; a doubled slash would still resolve but makes the
     # rendered manifest look broken.
-    assert chart_download_url("http://gpustack:80/") == chart_download_url(
-        "http://gpustack:80"
+    assert chart_download_url("http://tokenflash:80/") == chart_download_url(
+        "http://tokenflash:80"
     )

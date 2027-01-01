@@ -7,8 +7,8 @@ import pytest
 import requests
 from transformers import PretrainedConfig
 from urllib3.response import HTTPResponse
-from gpustack.utils import hub, model_config
-from gpustack.utils.hub import (
+from tokenflash.utils import hub, model_config
+from tokenflash.utils.hub import (
     FileEntry,
     get_hugging_face_model_min_gguf_path,
     get_model_scope_model_min_gguf_path,
@@ -18,9 +18,9 @@ from gpustack.utils.hub import (
     read_repo_file_content,
     read_safetensors_tensors,
 )
-from gpustack.worker.downloaders import select_model_scope_file_info
-from gpustack.schemas.model_files import ModelFile
-from gpustack.schemas.models import (
+from tokenflash.worker.downloaders import select_model_scope_file_info
+from tokenflash.schemas.model_files import ModelFile
+from tokenflash.schemas.models import (
     Model,
     SourceEnum,
 )
@@ -118,7 +118,7 @@ def test_get_hf_min_gguf_file_skips_mmproj(monkeypatch):
         "vllm-d3-mini-Q8_0.gguf",
     ]
     monkeypatch.setattr(
-        'gpustack.utils.hub.HfApi.list_repo_files', lambda self, model_id: files
+        'tokenflash.utils.hub.HfApi.list_repo_files', lambda self, model_id: files
     )
 
     got = get_hugging_face_model_min_gguf_path('ggml-org/vllm-d3-mini-GGUF')
@@ -135,7 +135,7 @@ def test_get_hf_min_gguf_file_skips_mmproj(monkeypatch):
         # "mmproj" must not disqualify main weights.
         ("/srv/mmproj-cache/huggingface/org/model/model-Q8_0.gguf", False),
         (
-            "/var/lib/gpustack/cache/model_scope/ggml-org/m/vllm-d3-mini-Q8_0.gguf",
+            "/var/lib/tokenflash/cache/model_scope/ggml-org/m/vllm-d3-mini-Q8_0.gguf",
             False,
         ),
     ],
@@ -166,7 +166,7 @@ def test_get_ms_min_gguf_file_skips_mmproj(monkeypatch):
         "vllm-d3-mini-Q8_0.gguf",
     ]
     monkeypatch.setattr(
-        'gpustack.utils.hub.HubApi.get_model_files',
+        'tokenflash.utils.hub.HubApi.get_model_files',
         lambda self, model_id, recursive=True: [{"Path": f} for f in files],
     )
 
@@ -175,7 +175,7 @@ def test_get_ms_min_gguf_file_skips_mmproj(monkeypatch):
 
 
 def _ms_source(file_path):
-    from gpustack.schemas.models import ModelSource, SourceEnum
+    from tokenflash.schemas.models import ModelSource, SourceEnum
 
     return ModelSource(
         source=SourceEnum.MODEL_SCOPE,
@@ -556,7 +556,7 @@ def test_read_safetensors_model_scope_ranges(config, monkeypatch, status, data, 
 
 def test_read_safetensors_local_regex_pattern_matches_vllm_tables(tmp_path):
     """Regex matching selects Engram, HYV4Flash, and sharded PLE tensors via index pruning."""
-    from gpustack.policies.lookup_table import DEFAULT_LOOKUP_TABLE_TENSOR_PATTERN
+    from tokenflash.policies.lookup_table import DEFAULT_LOOKUP_TABLE_TENSOR_PATTERN
 
     qwen_tensor = (
         "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_0.weight"
@@ -609,7 +609,7 @@ def test_read_safetensors_local_regex_pattern_matches_vllm_tables(tmp_path):
 async def test_worker_safetensors_route_accepts_pattern_and_validates(tmp_path):
     """Worker safetensors route supports regex patterns and rejects missing/invalid matchers."""
     from fastapi import HTTPException
-    from gpustack.routes.worker.filesystem import (
+    from tokenflash.routes.worker.filesystem import (
         read_safetensors_tensors as worker_read_safetensors_tensors,
     )
 

@@ -17,16 +17,16 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.model_provider import ModelProvider
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.schemas.model_usage import ModelUsage, OperationEnum
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.server import metrics_collector as collector
-from gpustack.server.metrics_collector import (
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.model_provider import ModelProvider
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.schemas.model_usage import ModelUsage, OperationEnum
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.server import metrics_collector as collector
+from tokenflash.server.metrics_collector import (
     _MAX_TAG_VALUE_CHARS,
     _MAX_TAGS_PER_ROW,
     ModelUsageMetrics,
@@ -139,7 +139,9 @@ async def session(monkeypatch):
         async def _session():
             yield s
 
-        monkeypatch.setattr("gpustack.server.metrics_collector.async_session", _session)
+        monkeypatch.setattr(
+            "tokenflash.server.metrics_collector.async_session", _session
+        )
         yield s
     await engine.dispose()
 
@@ -192,8 +194,8 @@ async def test_tags_are_bounded_before_any_buffer_holds_the_row():
     ],
 )
 def test_operation_filter_compares_as_text(dialect, needle):
-    from gpustack.routes.usage_details import _filter_conditions
-    from gpustack.schemas.usage_details import UsageDetailsFilters
+    from tokenflash.routes.usage_details import _filter_conditions
+    from tokenflash.schemas.usage_details import UsageDetailsFilters
 
     params = UsageDetailsFilters(
         start_date="2026-12-07",
@@ -222,14 +224,14 @@ def test_operation_filter_compares_as_text(dialect, needle):
     ],
 )
 def test_glob_to_like(glob, like):
-    from gpustack.routes.usage_details import glob_to_like
+    from tokenflash.routes.usage_details import glob_to_like
 
     assert glob_to_like(glob) == like
 
 
 def test_tag_filter_with_a_glob_renders_as_like():
-    from gpustack.routes.usage_details import _filter_conditions
-    from gpustack.schemas.usage_details import UsageDetailsFilters
+    from tokenflash.routes.usage_details import _filter_conditions
+    from tokenflash.schemas.usage_details import UsageDetailsFilters
 
     params = UsageDetailsFilters(
         start_date="2026-12-07",

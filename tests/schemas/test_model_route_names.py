@@ -3,13 +3,13 @@
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.model_routes import (
     ModelRouteCreate,
     ModelRouteTarget,
     ModelRouteTargetUpdateItem,
     ModelRouteUpdate,
 )
-from gpustack.schemas.models import ModelCreate, SourceEnum
+from tokenflash.schemas.models import ModelCreate, SourceEnum
 
 
 @pytest.mark.parametrize(

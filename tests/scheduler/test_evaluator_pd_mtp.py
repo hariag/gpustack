@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.scheduler import evaluator
-from gpustack.schemas.model_evaluations import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.scheduler import evaluator
+from tokenflash.schemas.model_evaluations import ModelSpec
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     ExtendedKVCacheConfig,
     RoleSpec,
@@ -264,7 +264,7 @@ async def test_unreadable_or_skipped_metadata_does_not_warn(fetch):
     model.roles[1].speculative_config = SpeculativeConfig(enabled=True, algorithm="mtp")
     fetch.side_effect = ValueError("offline")
     assert await evaluator.evaluate_hybrid_model_kv_cache(None, model, []) == (True, [])
-    model.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}
+    model.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}
     assert await evaluator.evaluate_hybrid_model_kv_cache(None, model, []) == (True, [])
     fetch.assert_awaited_once()
 

@@ -11,8 +11,8 @@ duration in MILLISECONDS where vLLM reports bytes and seconds.
 
 from prometheus_client.parser import text_string_to_metric_families
 
-from gpustack.utils.metrics import get_builtin_metrics_config
-from gpustack.worker.runtime_metrics_aggregator import (
+from tokenflash.utils.metrics import get_builtin_metrics_config
+from tokenflash.worker.runtime_metrics_aggregator import (
     _parse_mapping_entry,
     get_unified_metric_family_name,
     scale_sample,
@@ -36,17 +36,17 @@ def test_the_existing_string_form_still_means_scale_one():
     """Every mapping in the shipped config is `raw: unified`. If the new
     object form changed what a bare string means, every metric in the platform
     would silently change value."""
-    assert _parse_mapping_entry("gpustack:x") == ("gpustack:x", 1.0)
-    assert _parse_mapping_entry({"name": "gpustack:x"}) == ("gpustack:x", 1.0)
-    assert _parse_mapping_entry({"name": "gpustack:x", "scale": 0.001}) == (
-        "gpustack:x",
+    assert _parse_mapping_entry("tokenflash:x") == ("tokenflash:x", 1.0)
+    assert _parse_mapping_entry({"name": "tokenflash:x"}) == ("tokenflash:x", 1.0)
+    assert _parse_mapping_entry({"name": "tokenflash:x", "scale": 0.001}) == (
+        "tokenflash:x",
         0.001,
     )
     assert _parse_mapping_entry(None) is None
     # A malformed entry degrades to no scaling rather than crashing the whole
     # aggregation pass for every other metric on the worker.
-    assert _parse_mapping_entry({"name": "gpustack:x", "scale": "fast"}) == (
-        "gpustack:x",
+    assert _parse_mapping_entry({"name": "tokenflash:x", "scale": "fast"}) == (
+        "tokenflash:x",
         1.0,
     )
 
@@ -103,14 +103,14 @@ def test_the_shipped_config_declares_the_conversions_it_needs():
     # The same four families on every version SGLang has shipped them on, so a
     # version floor cannot quietly reintroduce the raw unit on one of them.
     expected = {
-        "sglang:kv_transfer_total_mb": ("gpustack:pd_kv_transfer_bytes", MB),
+        "sglang:kv_transfer_total_mb": ("tokenflash:pd_kv_transfer_bytes", MB),
         "sglang:kv_transfer_latency_ms": (
-            "gpustack:pd_kv_transfer_latency_seconds",
+            "tokenflash:pd_kv_transfer_latency_seconds",
             0.001,
         ),
-        "sglang:kv_transfer_bootstrap_ms": ("gpustack:pd_kv_transfer_seconds", 0.001),
+        "sglang:kv_transfer_bootstrap_ms": ("tokenflash:pd_kv_transfer_seconds", 0.001),
         "sglang:kv_transfer_alloc_ms": (
-            "gpustack:pd_kv_transfer_alloc_seconds",
+            "tokenflash:pd_kv_transfer_alloc_seconds",
             0.001,
         ),
     }
@@ -121,10 +121,10 @@ def test_the_shipped_config_declares_the_conversions_it_needs():
 
     # vLLM's are already bytes and seconds, so they must NOT carry a scale.
     for raw, unified in (
-        ("vllm:nixl_bytes_transferred", "gpustack:pd_kv_transfer_bytes"),
-        ("vllm:nixl_xfer_time_seconds", "gpustack:pd_kv_transfer_seconds"),
-        ("vllm:mooncake_bytes_transferred", "gpustack:pd_kv_transfer_bytes"),
-        ("vllm:mooncake_xfer_time_seconds", "gpustack:pd_kv_transfer_seconds"),
+        ("vllm:nixl_bytes_transferred", "tokenflash:pd_kv_transfer_bytes"),
+        ("vllm:nixl_xfer_time_seconds", "tokenflash:pd_kv_transfer_seconds"),
+        ("vllm:mooncake_bytes_transferred", "tokenflash:pd_kv_transfer_bytes"),
+        ("vllm:mooncake_xfer_time_seconds", "tokenflash:pd_kv_transfer_seconds"),
     ):
         name, scale = get_unified_metric_family_name(config, raw, "vLLM", None)
         assert (name, scale) == (unified, 1.0), raw
@@ -190,25 +190,25 @@ def test_the_sglang_pd_signals_that_survive_a_silent_connector_are_mapped():
     config = get_builtin_metrics_config()
     expected = {
         "sglang:num_prefill_bootstrap_queue_reqs": (
-            "gpustack:pd_prefill_bootstrap_queue_requests"
+            "tokenflash:pd_prefill_bootstrap_queue_requests"
         ),
         "sglang:num_prefill_inflight_queue_reqs": (
-            "gpustack:pd_prefill_inflight_queue_requests"
+            "tokenflash:pd_prefill_inflight_queue_requests"
         ),
         "sglang:num_decode_prealloc_queue_reqs": (
-            "gpustack:pd_decode_prealloc_queue_requests"
+            "tokenflash:pd_decode_prealloc_queue_requests"
         ),
         "sglang:num_decode_transfer_queue_reqs": (
-            "gpustack:pd_decode_transfer_queue_requests"
+            "tokenflash:pd_decode_transfer_queue_requests"
         ),
         "sglang:pending_prealloc_token_usage": (
-            "gpustack:pd_decode_pending_prealloc_token_usage"
+            "tokenflash:pd_decode_pending_prealloc_token_usage"
         ),
         # Counters: the engine registers them with a `_total` suffix, and the
         # aggregator keys on the parsed family name, which drops it.
-        "sglang:num_transfer_failed_reqs": "gpustack:pd_kv_transfer_failed",
-        "sglang:num_bootstrap_failed_reqs": "gpustack:pd_bootstrap_failed",
-        "sglang:num_prefill_retries": "gpustack:pd_prefill_retries",
+        "sglang:num_transfer_failed_reqs": "tokenflash:pd_kv_transfer_failed",
+        "sglang:num_bootstrap_failed_reqs": "tokenflash:pd_bootstrap_failed",
+        "sglang:num_prefill_retries": "tokenflash:pd_prefill_retries",
     }
     for raw, unified in expected.items():
         got = get_unified_metric_family_name(config, raw, "SGLang", "0.5.15.post1")
@@ -225,14 +225,14 @@ def test_both_sglang_router_wheels_reach_the_same_unified_names():
     """
     config = get_builtin_metrics_config()
     expected = {
-        "sgl_router_pd_requests": "gpustack:pd_router_requests",
-        "sgl_router_pd_prefill_requests": "gpustack:pd_router_prefill_requests",
-        "sgl_router_pd_decode_requests": "gpustack:pd_router_decode_requests",
-        "sgl_router_pd_prefill_errors": "gpustack:pd_router_prefill_errors",
-        "sgl_router_pd_decode_errors": "gpustack:pd_router_decode_errors",
-        "smg_router_requests": "gpustack:pd_router_requests",
-        "smg_worker_selection": "gpustack:pd_router_worker_selections",
-        "smg_worker_requests_active": "gpustack:pd_router_worker_requests_active",
+        "sgl_router_pd_requests": "tokenflash:pd_router_requests",
+        "sgl_router_pd_prefill_requests": "tokenflash:pd_router_prefill_requests",
+        "sgl_router_pd_decode_requests": "tokenflash:pd_router_decode_requests",
+        "sgl_router_pd_prefill_errors": "tokenflash:pd_router_prefill_errors",
+        "sgl_router_pd_decode_errors": "tokenflash:pd_router_decode_errors",
+        "smg_router_requests": "tokenflash:pd_router_requests",
+        "smg_worker_selection": "tokenflash:pd_router_worker_selections",
+        "smg_worker_requests_active": "tokenflash:pd_router_worker_requests_active",
     }
     for raw, unified in expected.items():
         got = get_unified_metric_family_name(config, raw, "SGLang", "0.5.15.post1")
@@ -244,15 +244,17 @@ def test_sglang_current_retractions_and_cumulative_preemptions_have_separate_typ
     config = get_builtin_metrics_config()
     assert get_unified_metric_family_name(
         config, "sglang:num_retracted_reqs", "SGLang", "0.5.15.post1"
-    ) == ("gpustack:num_requests_retracted", 1.0)
+    ) == ("tokenflash:num_requests_retracted", 1.0)
     assert get_unified_metric_family_name(
         config, "sglang:num_retracted_requests", "SGLang", "0.5.15.post1"
-    ) == ("gpustack:request_preemptions", 1.0)
+    ) == ("tokenflash:request_preemptions", 1.0)
     assert (
-        config['gpustack_metrics']['gpustack:num_requests_retracted']['type'] == 'Gauge'
+        config['tokenflash_metrics']['tokenflash:num_requests_retracted']['type']
+        == 'Gauge'
     )
     assert (
-        config['gpustack_metrics']['gpustack:request_preemptions']['type'] == 'Counter'
+        config['tokenflash_metrics']['tokenflash:request_preemptions']['type']
+        == 'Counter'
     )
 
 
@@ -272,8 +274,8 @@ def test_sglang_uncached_prompt_tokens_keeps_a_separate_canonical_histogram():
         "SGLang",
         "0.5.23",
     )
-    assert target == ('gpustack:request_uncached_prompt_tokens', 1.0)
-    assert target[0] != 'gpustack:request_prefill_kv_computed_tokens'
+    assert target == ('tokenflash:request_uncached_prompt_tokens', 1.0)
+    assert target[0] != 'tokenflash:request_prefill_kv_computed_tokens'
 
 
 def test_sglang_transfer_speed_histogram_scales_bounds_and_sum_not_counts():
@@ -290,9 +292,9 @@ sglang:kv_transfer_speed_gb_s_count 4
     target, scale = get_unified_metric_family_name(
         config, source_name, 'SGLang', '0.5.23'
     )
-    assert target == 'gpustack:pd_kv_transfer_bandwidth_bytes_per_second'
+    assert target == 'tokenflash:pd_kv_transfer_bandwidth_bytes_per_second'
     assert scale == 1073741824
-    assert config['gpustack_metrics'][target]['type'] == 'Histogram'
+    assert config['tokenflash_metrics'][target]['type'] == 'Histogram'
 
     samples = {}
     for family in text_string_to_metric_families(text):

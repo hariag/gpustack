@@ -8,19 +8,19 @@ from unittest.mock import patch
 
 import pytest
 
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies.candidate_selectors import (
     SGLangResourceFitSelector,
     VLLMResourceFitSelector,
 )
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     ModelParameters,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.scorers.placement_scorer import PlacementScorer
-from gpustack.policies.worker_filters.gpu_schedulability_filter import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer
+from tokenflash.policies.worker_filters.gpu_schedulability_filter import (
     GPUSchedulabilityFilter,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     ComputedResourceClaim,
     DistributedServers,
@@ -35,9 +35,9 @@ from tests.fixtures.workers.fixtures import (
     linux_nvidia_1_4090_24gx1,
     linux_nvidia_4_4080_16gx4,
 )
-from gpustack.schemas.workers import GPUDeviceConfig, GPUMaintenance, SystemReserved
-from gpustack.utils.context_length import estimate_available_kv_bytes_per_gpu
-from gpustack.utils.model_instance_workers import SGLANG_MULTI_NODE_DP_ERROR
+from tokenflash.schemas.workers import GPUDeviceConfig, GPUMaintenance, SystemReserved
+from tokenflash.utils.context_length import estimate_available_kv_bytes_per_gpu
+from tokenflash.utils.model_instance_workers import SGLANG_MULTI_NODE_DP_ERROR
 from tests.utils.model import new_model
 
 GIB = 1024**3
@@ -103,9 +103,9 @@ def _selector(
         BackendEnum.SGLANG: (SGLangResourceFitSelector, "--mem-fraction-static"),
         BackendEnum.VLLM: (VLLMResourceFitSelector, "--gpu-memory-utilization"),
     }[backend]
-    env = {"GPUSTACK_MODEL_VRAM_CLAIM": str(vram_claim)}
+    env = {"TOKENFLASH_MODEL_VRAM_CLAIM": str(vram_claim)}
     if skip_gpu_count_check:
-        env["GPUSTACK_SKIP_GPU_COUNT_CHECK"] = "1"
+        env["TOKENFLASH_SKIP_GPU_COUNT_CHECK"] = "1"
     model = new_model(
         1,
         "model",
@@ -179,7 +179,7 @@ async def test_kv_cache_is_estimated_from_the_free_vram(config):
                 candidates[0],
                 parameters,
                 BackendEnum.SGLANG.value,
-                env={"GPUSTACK_MODEL_VRAM_CLAIM": str(20 * GIB)},
+                env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(20 * GIB)},
                 workers=[worker],
             )[0]
         )
@@ -517,7 +517,7 @@ def text_model(monkeypatch):
     from unittest.mock import AsyncMock
 
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.base_candidate_selector."
+        "tokenflash.policies.candidate_selectors.base_candidate_selector."
         "get_pretrained_config_with_workers",
         AsyncMock(return_value=SimpleNamespace(num_attention_heads=32)),
     )
@@ -1194,7 +1194,7 @@ async def test_manual_distributed_overcommit_can_still_host_the_router(
         managed_sglang=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
     [candidate] = await selector.select_candidates(workers)
     assert set(_placement(candidate)) == {"c", "d"}
     assert candidate.overcommit
@@ -1761,7 +1761,7 @@ async def test_manual_vram_windows_skip_impossible_budgets(
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
     if no_ram:
-        selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+        selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
         for worker in workers:
             worker.system_reserved.ram = worker.status.memory.total
     with patch.object(
@@ -1808,7 +1808,7 @@ async def test_manual_vram_windows_respect_pinned_router_primary(
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
     selector._model.env.update(
-        GPUSTACK_MAIN_WORKER="a", GPUSTACK_MODEL_RAM_CLAIM=str(GIB)
+        TOKENFLASH_MAIN_WORKER="a", TOKENFLASH_MODEL_RAM_CLAIM=str(GIB)
     )
     candidates = await selector.select_candidates(workers)
     if primary_ram == 1:
@@ -1844,7 +1844,7 @@ async def test_manual_subset_balance_keeps_router_and_capacity_claims(
         managed_sglang=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
     [candidate] = await selector.select_candidates(workers)
     [follower] = candidate.subordinate_workers
     assert candidate.worker.name == "b"
@@ -1906,12 +1906,12 @@ async def test_manual_pipeline_prefers_balanced_free_vram(
         ([52, 52], "a", True, CHECK_OFF, "ba"),
         ([80, 52, 51], "a", True, CHECK_OFF, "ba"),
         ([52, 51, 50], "ab", True, CHECK_OFF, "ca"),
-        ([52, 51, 50], "ab", True, {**CHECK_OFF, "GPUSTACK_MAIN_WORKER": "a"}, None),
-        ([52, 52], "a", True, {"GPUSTACK_MAIN_WORKER": "other"}, "ba"),
-        ([52, 51], "a", True, {"GPUSTACK_MAIN_WORKER": " a "}, None),
-        ([80, 52, 51], "b", True, {"GPUSTACK_MAIN_WORKER": "b"}, None),
-        ([80, 52, 51], "b", True, {"GPUSTACK_MAIN_WORKER": "a"}, "ab"),
-        ([52, 51, 50], "ab", True, {"GPUSTACK_MAIN_WORKER": "b"}, None),
+        ([52, 51, 50], "ab", True, {**CHECK_OFF, "TOKENFLASH_MAIN_WORKER": "a"}, None),
+        ([52, 52], "a", True, {"TOKENFLASH_MAIN_WORKER": "other"}, "ba"),
+        ([52, 51], "a", True, {"TOKENFLASH_MAIN_WORKER": " a "}, None),
+        ([80, 52, 51], "b", True, {"TOKENFLASH_MAIN_WORKER": "b"}, None),
+        ([80, 52, 51], "b", True, {"TOKENFLASH_MAIN_WORKER": "a"}, "ab"),
+        ([52, 51, 50], "ab", True, {"TOKENFLASH_MAIN_WORKER": "b"}, None),
         ([80, 52, 51], "b", True, {}, "cb"),
         ([52, 51, 50], "ab", True, {}, "ca"),
         ([80, 52, 51], "", True, {}, "bc"),
@@ -1938,17 +1938,17 @@ async def test_manual_router_keeps_engine_only_workers_as_followers(
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env.update(env, GPUSTACK_MODEL_RAM_CLAIM=str(GIB))
+    selector._model.env.update(env, TOKENFLASH_MODEL_RAM_CLAIM=str(GIB))
 
     candidates = await selector.select_candidates(workers)
     if expected is None:
         assert not candidates
         messages = " ".join(selector.get_messages())
-        assert "GPUSTACK_MAIN_WORKER" in messages + caplog.text
+        assert "TOKENFLASH_MAIN_WORKER" in messages + caplog.text
         assert "RAM for SMG" in messages
         return
     if expected == "ab":
-        assert "GPUSTACK_MAIN_WORKER" in caplog.text
+        assert "TOKENFLASH_MAIN_WORKER" in caplog.text
 
     [candidate] = candidates
     [follower] = candidate.subordinate_workers
@@ -1987,7 +1987,7 @@ async def test_manual_router_promotion_with_an_ineligible_extra_worker(
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env.update(CHECK_OFF, GPUSTACK_MODEL_RAM_CLAIM=str(GIB))
+    selector._model.env.update(CHECK_OFF, TOKENFLASH_MODEL_RAM_CLAIM=str(GIB))
 
     [candidate] = await selector.select_candidates(workers)
     [follower] = candidate.subordinate_workers
@@ -2019,7 +2019,7 @@ async def test_manual_router_promotion_preserves_worker_resources(
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=[pins[i] for i in (0, 2, 5, 7)]),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
     if busy:
         instance = ModelInstance(
             id=20,
@@ -2091,7 +2091,7 @@ async def test_manual_router_overcommit_fallback_is_order_and_vram_independent(
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     [candidate] = await selector.select_candidates(workers)
     [follower] = candidate.subordinate_workers
@@ -2139,7 +2139,7 @@ async def test_manual_router_overcommit_fallback_promotes_last_of_three_workers(
             gpu_ids=_gpu_ids(workers), gpus_per_replica=gpus_per_replica
         ),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     [candidate] = await selector.select_candidates(workers)
     assert candidate.worker.name == "c"
@@ -2153,7 +2153,7 @@ async def test_manual_router_overcommit_fallback_promotes_last_of_three_workers(
 async def test_manual_router_main_worker_promotion_keeps_overcommit_warning(
     config, caplog
 ):
-    """Promoting GPUSTACK_MAIN_WORKER in fallback keeps the overcommit warning."""
+    """Promoting TOKENFLASH_MAIN_WORKER in fallback keeps the overcommit warning."""
     workers = _workers_of({"a": (2, 52), "b": (2, 54)})
     workers[1].system_reserved.ram = workers[1].status.memory.total
     selector = _selector(
@@ -2168,7 +2168,7 @@ async def test_manual_router_main_worker_promotion_keeps_overcommit_warning(
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
     selector._model.env.update(
-        GPUSTACK_MAIN_WORKER="a", GPUSTACK_MODEL_RAM_CLAIM=str(GIB)
+        TOKENFLASH_MAIN_WORKER="a", TOKENFLASH_MODEL_RAM_CLAIM=str(GIB)
     )
 
     with caplog.at_level("INFO"):
@@ -2179,14 +2179,14 @@ async def test_manual_router_main_worker_promotion_keeps_overcommit_warning(
         "Worker b requires 1.0 GiB of RAM, but only 0.0 GiB is allocatable."
         in " ".join(selector.get_messages())
     )
-    assert "GPUSTACK_MAIN_WORKER selects a as the primary Worker." in caplog.text
+    assert "TOKENFLASH_MAIN_WORKER selects a as the primary Worker." in caplog.text
 
 
 @pytest.mark.asyncio
 async def test_manual_router_main_worker_promotion_respects_distributed_limit(
     config, caplog
 ):
-    """Fallback does not promote GPUSTACK_MAIN_WORKER when it is ineligible."""
+    """Fallback does not promote TOKENFLASH_MAIN_WORKER when it is ineligible."""
     workers = _workers_of({"a": (2, 52), "b": (2, 54)})
     workers[1].system_reserved.ram = workers[1].status.memory.total
     selector = _selector(
@@ -2201,7 +2201,7 @@ async def test_manual_router_main_worker_promotion_respects_distributed_limit(
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
     selector._model.env.update(
-        GPUSTACK_MAIN_WORKER="a", GPUSTACK_MODEL_RAM_CLAIM=str(GIB)
+        TOKENFLASH_MAIN_WORKER="a", TOKENFLASH_MODEL_RAM_CLAIM=str(GIB)
     )
     existing = ModelInstance(
         id=20,
@@ -2216,7 +2216,7 @@ async def test_manual_router_main_worker_promotion_respects_distributed_limit(
     selector._model_instances.append(existing)
 
     assert await selector.select_candidates(workers) == []
-    assert "Skipping GPUSTACK_MAIN_WORKER promotion to a" in caplog.text
+    assert "Skipping TOKENFLASH_MAIN_WORKER promotion to a" in caplog.text
     messages = " ".join(selector.get_messages())
     assert "only one distributed SGLang instance" in messages
     assert "Worker 'a'" in messages
@@ -2224,8 +2224,8 @@ async def test_manual_router_main_worker_promotion_respects_distributed_limit(
 
 def test_format_sglang_smg_ram_message_multi_candidate_summary(config):
     """Multi-candidate SMG rejection summarizes up to three distinct Workers."""
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.policies.candidate_selectors.sglang_resource_fit_selector import (
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.candidate_selectors.sglang_resource_fit_selector import (
         format_sglang_smg_ram_message,
     )
 
@@ -2265,8 +2265,8 @@ def test_format_sglang_smg_ram_message_multi_candidate_summary(config):
     [
         (("a", "b"), {"a": 0, "b": 1}, {}, "a", "0 GiB"),
         (("b", "a"), {"a": 0, "b": 1}, {}, "b", "1 GiB"),
-        (("a", "b"), {"a": 0, "b": 64}, {"GPUSTACK_MAIN_WORKER": "a"}, "a", "0 GiB"),
-        (("b", "a"), {"a": 0, "b": 64}, {"GPUSTACK_MAIN_WORKER": "a"}, "a", "0 GiB"),
+        (("a", "b"), {"a": 0, "b": 64}, {"TOKENFLASH_MAIN_WORKER": "a"}, "a", "0 GiB"),
+        (("b", "a"), {"a": 0, "b": 64}, {"TOKENFLASH_MAIN_WORKER": "a"}, "a", "0 GiB"),
     ],
     ids=["no-host-ab", "no-host-ba", "pinned-a-ab", "pinned-a-ba"],
 )
@@ -2290,7 +2290,7 @@ async def test_manual_router_overcommit_fallback_rejects_when_no_worker_fits_and
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env.update(env, GPUSTACK_MODEL_RAM_CLAIM=str(GIB))
+    selector._model.env.update(env, TOKENFLASH_MODEL_RAM_CLAIM=str(GIB))
 
     assert await selector.select_candidates(workers) == []
     messages = " ".join(selector.get_messages())
@@ -2316,7 +2316,7 @@ def test_promote_manual_router_primary_handles_missing_status_and_selection(conf
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers[1:]), gpus_per_replica=4),
     )
     selector._selected_gpu_workers = None
-    selector._model.env["GPUSTACK_MAIN_WORKER"] = "a"
+    selector._model.env["TOKENFLASH_MAIN_WORKER"] = "a"
 
     ranked = selector._promote_manual_router_primary(workers, 0.5, "cuda")
     assert [w.name for w in ranked] == ["a", "b"]
@@ -2326,7 +2326,7 @@ def test_promote_manual_router_primary_handles_missing_status_and_selection(conf
     ranked_pinned = selector._promote_manual_router_primary(workers, 0.5, "cuda")
     assert [w.name for w in ranked_pinned] == ["a", "b"]
 
-    selector._model.env.pop("GPUSTACK_MAIN_WORKER")
+    selector._model.env.pop("TOKENFLASH_MAIN_WORKER")
     ranked_auto = selector._promote_manual_router_primary(workers, 0.5, "cuda")
     assert [w.name for w in ranked_auto] == ["a", "b"]
 
@@ -2358,7 +2358,7 @@ async def test_manual_router_overcommit_fallback_still_rejects_two_replicas(
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     assert await selector.select_candidates(workers) == []
     assert "does not allow overcommit" in " ".join(selector.get_messages())
@@ -2382,7 +2382,7 @@ async def test_manual_balance_does_not_introduce_overcommit(config, pinned, shor
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
     if shortage == "ram":
-        selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(4 * GIB)
+        selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(4 * GIB)
         workers[-1].system_reserved.ram = workers[-1].status.memory.total - GIB
     [candidate] = await selector.select_candidates(workers)
     assert set(_placement(candidate)) == {"a", "b"}
@@ -2489,7 +2489,7 @@ async def test_manual_balance_retries_primaries_with_router_ram(
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
     selector._managed_sglang = True
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
     [candidate] = await selector.select_candidates(workers)
 
     assert candidate.worker.name == expected[0]
@@ -2513,7 +2513,7 @@ async def test_manual_balance_keeps_the_selected_workers_overcommit_reason(confi
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(4 * GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(4 * GIB)
     busy = ModelInstance(
         id=20,
         name="busy",
@@ -2669,7 +2669,7 @@ async def test_auto_multi_worker_selects_a_primary_with_router_ram(
         distributed_inference_across_workers=True,
     )
     selector._managed_sglang = managed
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
     candidates = await selector.select_candidates(workers)
     if expected is None:
         assert not candidates
@@ -2818,7 +2818,7 @@ async def test_router_promotion_keeps_the_participating_gpu_budget(
         managed_sglang=True,
         distributed_inference_across_workers=True,
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
     [candidate] = await selector.select_candidates(workers)
     [follower] = candidate.subordinate_workers
     assert candidate.worker.name == "c"
@@ -2846,7 +2846,7 @@ async def test_auto_router_reports_best_budget_without_router_ram(config, used):
         managed_sglang=True,
         distributed_inference_across_workers=True,
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     assert not await selector.select_candidates(workers)
     message = " ".join(selector.get_messages())
@@ -2871,7 +2871,7 @@ async def test_auto_router_retries_larger_capacity_after_engine_only_pool(
         managed_sglang=True,
         distributed_inference_across_workers=True,
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
     [candidate] = await selector.select_candidates(workers)
     assert set(_placement(candidate)) == {"c", "d"}
     assert candidate.computed_resource_claim.ram == GIB + ROUTER_DEFAULT_MEMORY
@@ -2931,7 +2931,7 @@ async def test_manual_fixed_parallelism_selects_equal_subset_from_larger_pools(
         gpu_selector=GPUSelector(gpu_ids=pinned_ids, gpus_per_replica=4),
         **kwargs,
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     [candidate] = await selector.select_candidates(workers)
     placement = _placement(candidate)
@@ -2969,7 +2969,7 @@ async def test_manual_fixed_tp_attention_dp_with_managed_router(config, pool_siz
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     [candidate] = await selector.select_candidates(workers)
     [follower] = candidate.subordinate_workers
@@ -3000,7 +3000,7 @@ async def test_manual_fixed_tp_promotes_router_capable_primary(config, pool_size
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     [candidate] = await selector.select_candidates(workers)
     [follower] = candidate.subordinate_workers
@@ -3024,7 +3024,7 @@ async def test_manual_fixed_tp_subset_skips_busy_gpu_on_primary_worker(config):
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     [candidate] = await selector.select_candidates(workers)
     placement = _placement(candidate)
@@ -3060,7 +3060,7 @@ async def test_manual_fixed_tp_subset_skips_ineligible_worker(
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     [candidate] = await selector.select_candidates(workers)
     placement = _placement(candidate)
@@ -3089,7 +3089,7 @@ async def test_manual_fixed_tp_subset_overcommit_keeps_router_capable_primary(
         distributed_inference_across_workers=True,
         gpu_selector=GPUSelector(gpu_ids=_gpu_ids(workers), gpus_per_replica=4),
     )
-    selector._model.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(GIB)
+    selector._model.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(GIB)
 
     [candidate] = await selector.select_candidates(workers)
     [follower] = candidate.subordinate_workers

@@ -1,4 +1,4 @@
-from gpustack.cloud_providers.user_data import UserDataTemplate, ManufacturerEnum
+from tokenflash.cloud_providers.user_data import UserDataTemplate, ManufacturerEnum
 import pytest
 import yaml
 
@@ -7,7 +7,7 @@ def test_userdata_template_basic():
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
     )
     template.distribution = "ubuntu"
@@ -18,9 +18,11 @@ def test_userdata_template_basic():
     data = yaml.safe_load(result)
     assert data["write_files"]
     assert any(
-        f["path"] == "/var/lib/gpustack/config.yaml" for f in data["write_files"]
+        f["path"] == "/var/lib/tokenflash/config.yaml" for f in data["write_files"]
     )
-    assert any(f["path"] == "/opt/gpustack-run-worker.sh" for f in data["write_files"])
+    assert any(
+        f["path"] == "/opt/tokenflash-run-worker.sh" for f in data["write_files"]
+    )
     assert "runcmd" in data
     assert "systemctl enable post-reboot.service" in data["runcmd"]
     assert "packages" in data
@@ -33,7 +35,7 @@ def test_userdata_template_no_driver():
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
     )
     template.distribution = "ubuntu"
@@ -42,14 +44,14 @@ def test_userdata_template_no_driver():
     result = template.format()
     data = yaml.safe_load(result)
     assert "power_state" not in data
-    assert "/opt/gpustack-run-worker.sh" in data["runcmd"]
+    assert "/opt/tokenflash-run-worker.sh" in data["runcmd"]
 
 
 def test_userdata_template_debian():
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
     )
     template.distribution = "debian"
@@ -68,17 +70,17 @@ def test_userdata_template_env_in_worker_script():
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
     )
     template.distribution = "ubuntu"
     result = template.format()
     data = yaml.safe_load(result)
     worker_script_file = next(
-        f for f in data["write_files"] if f["path"] == "/opt/gpustack-run-worker.sh"
+        f for f in data["write_files"] if f["path"] == "/opt/tokenflash-run-worker.sh"
     )
     assert (
-        "--config-file=/var/lib/gpustack/config.yaml" in worker_script_file["content"]
+        "--config-file=/var/lib/tokenflash/config.yaml" in worker_script_file["content"]
     )
 
 
@@ -86,7 +88,7 @@ def test_userdata_template_setup_driver():
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
     )
     template.distribution = "ubuntu"
@@ -100,7 +102,7 @@ def test_userdata_template_ssh_authorized_keys():
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
     )
     template.distribution = "ubuntu"
@@ -120,7 +122,7 @@ def test_userdata_template_no_ssh_authorized_keys():
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
     )
     template.distribution = "ubuntu"
@@ -135,7 +137,7 @@ def test_userdata_template_secret_configs():
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
         secret_configs={
             "SECRET_KEY": "mysecret",
@@ -147,7 +149,7 @@ def test_userdata_template_secret_configs():
     result = template.format()
     data = yaml.safe_load(result)
     config_file = next(
-        f for f in data["write_files"] if f["path"] == "/var/lib/gpustack/config.yaml"
+        f for f in data["write_files"] if f["path"] == "/var/lib/tokenflash/config.yaml"
     )
     content = config_file["content"]
     # SECRET_KEY and ANOTHER_KEY should appear, OPTIONAL_KEY should not
@@ -164,7 +166,7 @@ def test_userdata_template_trace_endpoint(endpoint):
     template = UserDataTemplate(
         server_url="http://test-server",
         token="test-token",
-        image_name="gpustack/test:latest",
+        image_name="tokenflash/test:latest",
         worker_name="test-worker",
         trace_otlp_endpoint=endpoint,
     )
@@ -173,7 +175,7 @@ def test_userdata_template_trace_endpoint(endpoint):
     config_file = next(
         file
         for file in document["write_files"]
-        if file["path"] == "/var/lib/gpustack/config.yaml"
+        if file["path"] == "/var/lib/tokenflash/config.yaml"
     )
     expected = {
         "server_url": "http://test-server",

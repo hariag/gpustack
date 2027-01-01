@@ -6,7 +6,7 @@ have -- and drops the column without an error. These assertions fail the moment
 one of the Model handlers stops being ``model_dump``-driven.
 """
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     Model,
     ModelCreate,
     ModelUpdate,

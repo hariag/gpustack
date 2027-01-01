@@ -138,7 +138,7 @@ def test_partial_catalog_is_rejected_until_backend_directory_is_removed(
 )
 def test_reconcile_only_changes_or_an_open_sync_pr(tmp_path, changed, lookup, expected):
     name = "community-inference-backends.yaml"
-    assets = tmp_path / "gpustack/assets"
+    assets = tmp_path / "tokenflash/assets"
     assets.mkdir(parents=True)
     (assets / name).write_text("original")
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
@@ -155,8 +155,8 @@ def test_reconcile_only_changes_or_an_open_sync_pr(tmp_path, changed, lookup, ex
         tmp_path,
         RUNNER_TEMP=str(tmp_path),
         GITHUB_OUTPUT=str(output),
-        GITHUB_REPOSITORY="gpustack/gpustack",
-        GITHUB_REPOSITORY_OWNER="gpustack",
+        GITHUB_REPOSITORY="tokenflash/tokenflash",
+        GITHUB_REPOSITORY_OWNER="tokenflash",
         SYNC_BRANCH=JOBS["propose"]["env"]["SYNC_BRANCH"],
     )
     if expected is None:

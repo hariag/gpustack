@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.scheduler import group_schedule, scheduler
-from gpustack.schemas.models import (
+from tokenflash.scheduler import group_schedule, scheduler
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     DisaggregationSpec,
     Model,
@@ -20,8 +20,8 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.pd_mode_resolution import PD_EXECUTION_SCHEMA_VERSION
-from gpustack.schemas.workers import (
+from tokenflash.schemas.pd_mode_resolution import PD_EXECUTION_SCHEMA_VERSION
+from tokenflash.schemas.workers import (
     GPUDeviceStatus,
     MemoryInfo,
     SystemReserved,
@@ -365,7 +365,7 @@ async def test_overcommit_candidate_skips_vram_capacity_rejection(monkeypatch):
 async def test_vram_admission_counts_cache_reservations_on_unified_memory(
     monkeypatch, unified_memory, requested_gib, admitted
 ):
-    from gpustack.schemas.cache_services import CacheServiceInstance
+    from tokenflash.schemas.cache_services import CacheServiceInstance
 
     gib = 1024**3
     worker = _vram_worker(worker_id=3, vram_gib=32)
@@ -435,7 +435,7 @@ async def test_vram_admission_counts_cache_reservations_on_unified_memory(
 async def test_unified_memory_admission_counts_vram_of_every_gpu_type(
     monkeypatch, requested_gib, admitted
 ):
-    from gpustack.schemas.cache_services import CacheServiceInstance
+    from tokenflash.schemas.cache_services import CacheServiceInstance
 
     gib = 1024**3
     worker = _vram_worker(worker_id=3)
@@ -739,7 +739,7 @@ async def test_lock_scheduling_rows_matches_subordinate_vram_owners_in_sqlite():
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
@@ -879,7 +879,7 @@ async def test_lock_scheduling_rows_matches_subordinate_vram_owners_in_sqlite():
 async def test_vram_admission_locks_and_rejects_subordinate_owner_without_extra_snapshot(
     monkeypatch,
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
@@ -959,7 +959,7 @@ async def test_find_candidate_releases_read_tx_by_default_and_honors_suppression
     monkeypatch, release_read_tx, hold_tx, expected_released, expected_commits
 ):
     from contextlib import nullcontext
-    from gpustack.policies.resource_view import ResourceView
+    from tokenflash.policies.resource_view import ResourceView
 
     class TrackingSession:
         def __init__(self):
@@ -1043,8 +1043,8 @@ async def test_find_candidate_releases_read_tx_by_default_and_honors_suppression
 async def test_evaluate_models_holds_shared_session_tx_only_for_concurrent_batch(
     monkeypatch, spec_count
 ):
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.model_evaluations import ModelSpec
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.model_evaluations import ModelSpec
 
     class TrackingSession:
         def __init__(self):
@@ -1307,8 +1307,8 @@ async def test_evaluate_group_ends_read_transaction_before_port_snapshots_and_so
     monkeypatch, hold_tx
 ):
     from contextlib import nullcontext
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.model_evaluations import ModelSpec
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.model_evaluations import ModelSpec
 
     class TrackingSession:
         def __init__(self):

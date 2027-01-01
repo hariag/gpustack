@@ -4,14 +4,14 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
-from gpustack_runtime.detector import ManufacturerEnum
+from tokenflash_runtime.detector import ManufacturerEnum
 
-from gpustack.utils.unit import BYTES_TO_GIB, BYTES_TO_MIB
-from gpustack.worker.backends.base import (
+from tokenflash.utils.unit import BYTES_TO_GIB, BYTES_TO_MIB
+from tokenflash.worker.backends.base import (
     DEFAULT_SHM_SIZE_GIB,
     InferenceServer,
 )
-from gpustack.worker.backends.custom import CustomServer
+from tokenflash.worker.backends.custom import CustomServer
 
 
 class _DummyServer(InferenceServer):
@@ -114,7 +114,7 @@ def test_explicit_shm_size_env_overrides_default_and_memory_cap(
     raw_value, expected_bytes
 ):
     server = _make_server(total_ram=2048 * BYTES_TO_GIB)
-    env = {"GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB": raw_value}
+    env = {"TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB": raw_value}
     config = server._get_container_env_config(env)
     assert config.shm_size_explicit is True
     assert (
@@ -125,18 +125,18 @@ def test_explicit_shm_size_env_overrides_default_and_memory_cap(
 @pytest.mark.parametrize("raw_value", ["invalid", "0", "-4", "nan", "inf", "1e-10"])
 def test_invalid_shm_size_env_falls_back_to_dynamic_default(raw_value, caplog):
     server = _make_server(total_ram=128 * BYTES_TO_GIB, reserved_ram=8 * BYTES_TO_GIB)
-    env = {"GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB": raw_value}
+    env = {"TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB": raw_value}
     with caplog.at_level(logging.WARNING):
         config = server._get_container_env_config(env)
     assert config.shm_size_explicit is False
     assert server._resolve_shm_size(config) == 60 * BYTES_TO_GIB
     assert server._resolve_shm_size(config, {"memory": "2Gi"}) == 1 * BYTES_TO_GIB
-    assert "Invalid GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB value" in caplog.text
+    assert "Invalid TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB value" in caplog.text
 
 
 def test_explicit_shm_size_with_host_ipc_logs_warning(caplog):
     server = _make_server(total_ram=128 * BYTES_TO_GIB)
-    env = {"GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB": "64"}
+    env = {"TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB": "64"}
     config = server._get_container_env_config(env)
     with caplog.at_level(logging.WARNING):
         shm_bytes = server._resolve_shm_size(config, host_ipc=True)
@@ -201,13 +201,13 @@ def test_custom_backend_wires_shm_size_and_log(
         system_reserved=types.SimpleNamespace(ram=0),
     )
     backend._model_spec = types.SimpleNamespace(
-        image_name="gpustack/runner:test",
+        image_name="tokenflash/runner:test",
         env={},
         disaggregation=None,
         roles=[],
     )
     backend._model = types.SimpleNamespace(
-        image_name="gpustack/runner:test",
+        image_name="tokenflash/runner:test",
         env={},
         disaggregation=None,
         roles=[],
@@ -227,7 +227,7 @@ def test_custom_backend_wires_shm_size_and_log(
     backend._model_instance = types.SimpleNamespace(
         id=1, name="test-instance", model_id=1, role=None, restart_count=0
     )
-    backend._get_configured_image = lambda: "gpustack/runner:test"
+    backend._get_configured_image = lambda: "tokenflash/runner:test"
     backend._get_configured_resources = lambda: dict(resources)
     backend._get_configured_mounts = lambda: []
     backend._get_configured_ports = lambda: []
@@ -236,7 +236,7 @@ def test_custom_backend_wires_shm_size_and_log(
 
     workloads = []
     monkeypatch.setattr(
-        "gpustack.worker.backends.custom.create_workload", workloads.append
+        "tokenflash.worker.backends.custom.create_workload", workloads.append
     )
     with caplog.at_level(logging.INFO):
         backend._create_workload(
@@ -269,7 +269,7 @@ def _make_device_server(vendor, host_ipc=False, cls=_DummyServer):
         distributed_servers=None,
         cache_config=None,
     )
-    server._model = types.SimpleNamespace(env={"GPUSTACK_HOST_IPC": str(host_ipc)})
+    server._model = types.SimpleNamespace(env={"TOKENFLASH_HOST_IPC": str(host_ipc)})
     server._should_disable_cuda_compat = lambda: False
     return server
 
@@ -281,19 +281,19 @@ def _make_device_server(vendor, host_ipc=False, cls=_DummyServer):
         (
             ManufacturerEnum.ASCEND.value,
             False,
-            {"GPUSTACK_MODEL_RUNTIME_UID": "0"},
+            {"TOKENFLASH_MODEL_RUNTIME_UID": "0"},
             True,
         ),
         (
             ManufacturerEnum.ASCEND.value,
             False,
-            {"GPUSTACK_MODEL_RUNTIME_UID": "1000"},
+            {"TOKENFLASH_MODEL_RUNTIME_UID": "1000"},
             False,
         ),
         (
             ManufacturerEnum.ASCEND.value,
             False,
-            {"GPUSTACK_MODEL_RUNTIME_UID": "invalid"},
+            {"TOKENFLASH_MODEL_RUNTIME_UID": "invalid"},
             False,
         ),
         (ManufacturerEnum.ASCEND.value, True, {}, False),
@@ -301,7 +301,7 @@ def _make_device_server(vendor, host_ipc=False, cls=_DummyServer):
         (
             ManufacturerEnum.ASCEND.value,
             False,
-            {"GPUSTACK_MODEL_SERVING_COMMAND_SCRIPT_DISABLED": "1"},
+            {"TOKENFLASH_MODEL_SERVING_COMMAND_SCRIPT_DISABLED": "1"},
             False,
         ),
     ],
@@ -327,7 +327,7 @@ def test_serving_command_script_ascend_shm_huge_advise_fails_closed_without_mode
 def test_serving_command_script_ascend_shm_huge_advise_respects_global_host_ipc(
     monkeypatch,
 ):
-    monkeypatch.setattr("gpustack.envs.HOST_IPC", "true")
+    monkeypatch.setattr("tokenflash.envs.HOST_IPC", "true")
     server = _make_device_server(vendor=ManufacturerEnum.ASCEND.value, host_ipc=False)
     server._model.env = {}
     assert server._get_serving_command_script({}) is None
@@ -338,12 +338,12 @@ def test_serving_command_script_ascend_shm_huge_advise_respects_global_host_ipc(
     [
         (False, {}, True),
         (True, {}, False),
-        (False, {"GPUSTACK_MODEL_RUNTIME_UID": "1000"}, False),
-        (False, {"GPUSTACK_MODEL_RUNTIME_UID": "invalid"}, False),
+        (False, {"TOKENFLASH_MODEL_RUNTIME_UID": "1000"}, False),
+        (False, {"TOKENFLASH_MODEL_RUNTIME_UID": "invalid"}, False),
     ],
 )
 def test_ascend_mindie_command_script_shm_huge_advise(host_ipc, env, expected_remount):
-    from gpustack.worker.backends.ascend_mindie import AscendMindIEServer
+    from tokenflash.worker.backends.ascend_mindie import AscendMindIEServer
 
     server = _make_device_server(
         vendor=ManufacturerEnum.ASCEND.value,
@@ -366,14 +366,14 @@ def test_ascend_mindie_command_script_shm_huge_advise(host_ipc, env, expected_re
             ManufacturerEnum.ASCEND.value,
             False,
             ["vllm", "serve"],
-            {"GPUSTACK_MODEL_RUNTIME_UID": "1000"},
+            {"TOKENFLASH_MODEL_RUNTIME_UID": "1000"},
             False,
         ),
         (
             ManufacturerEnum.ASCEND.value,
             False,
             ["vllm", "serve"],
-            {"GPUSTACK_MODEL_SERVING_COMMAND_SCRIPT_DISABLED": "1"},
+            {"TOKENFLASH_MODEL_SERVING_COMMAND_SCRIPT_DISABLED": "1"},
             False,
         ),
     ],
@@ -435,7 +435,7 @@ def test_custom_backend_ascend_shm_huge_advise_wiring(
 
     workloads = []
     monkeypatch.setattr(
-        "gpustack.worker.backends.custom.create_workload", workloads.append
+        "tokenflash.worker.backends.custom.create_workload", workloads.append
     )
     backend._create_workload(
         deployment_metadata=types.SimpleNamespace(name="test-instance"),

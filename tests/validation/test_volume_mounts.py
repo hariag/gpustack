@@ -3,10 +3,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gpustack_runtime.deployer import ContainerMountModeEnum, ContainerMountVolume
+from tokenflash_runtime.deployer import ContainerMountModeEnum, ContainerMountVolume
 
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.models import (
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     Model,
     ModelCreate,
@@ -18,10 +18,10 @@ from gpustack.schemas.models import (
     VolumeMountTypeEnum,
     role_effective_model,
 )
-from gpustack.server.controllers import model_spec_digest
-from gpustack.server.model_revisions import deployment_spec
-from gpustack.validation.volume_mounts import validate_deployment_volume_mounts
-from gpustack.worker.backends.base import InferenceServer
+from tokenflash.server.controllers import model_spec_digest
+from tokenflash.server.model_revisions import deployment_spec
+from tokenflash.validation.volume_mounts import validate_deployment_volume_mounts
+from tokenflash.worker.backends.base import InferenceServer
 
 
 def _make_cluster(
@@ -62,11 +62,11 @@ class TestVolumeMountSchema:
             "/proc/sys",
             "/sys",
             "/dev/shm",
-            "/gpustack",
-            "/gpustack/supervisor.py",
+            "/tokenflash",
+            "/tokenflash/supervisor.py",
             "/var/lib",
-            "/var/lib/gpustack",
-            "/var/lib/gpustack/cache",
+            "/var/lib/tokenflash",
+            "/var/lib/tokenflash/cache",
         ],
     )
     def test_rejects_reserved_container_targets(self, mount_path):
@@ -162,7 +162,7 @@ class TestVolumeMountSchema:
                 "is reserved",
             ),
             (
-                {"host_path": "/data", "mount_path": "/var/lib/gpustack/cache"},
+                {"host_path": "/data", "mount_path": "/var/lib/tokenflash/cache"},
                 "is reserved",
             ),
             (
@@ -539,9 +539,9 @@ class TestDeploymentVolumeMountValidation:
             )
 
     def test_apply_pd_resolution_volume_mount_validation_blocks_signing(self):
-        from gpustack.schemas.pd_mode_resolution import PDDeploymentResolution
-        from gpustack.server.pd.mode_resolver import resolution_can_commit
-        from gpustack.validation.volume_mounts import (
+        from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolution
+        from tokenflash.server.pd.mode_resolver import resolution_can_commit
+        from tokenflash.validation.volume_mounts import (
             apply_pd_resolution_volume_mount_validation,
         )
 
@@ -641,8 +641,8 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
                 pass
 
         monkeypatch.setattr(
-            "gpustack.worker.backends.base.runtime_envs."
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+            "tokenflash.worker.backends.base.runtime_envs."
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
             True,
         )
         server = object.__new__(_StubServer)
@@ -697,8 +697,8 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
                 pass
 
         monkeypatch.setattr(
-            "gpustack.worker.backends.base.runtime_envs."
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+            "tokenflash.worker.backends.base.runtime_envs."
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
             True,
         )
         server = object.__new__(_StubServer)
@@ -724,14 +724,14 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
             (
                 False,
                 [
-                    "--chat-template=/var/lib/gpustack/chat_templates/qwen3_reranker.jinja"
+                    "--chat-template=/var/lib/tokenflash/chat_templates/qwen3_reranker.jinja"
                 ],
                 True,
             ),
             (
                 True,
                 [
-                    "--chat-template=/var/lib/gpustack/chat_templates/qwen3_reranker.jinja"
+                    "--chat-template=/var/lib/tokenflash/chat_templates/qwen3_reranker.jinja"
                 ],
                 False,
             ),
@@ -754,12 +754,12 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
                 pass
 
         monkeypatch.setattr(
-            "gpustack.worker.backends.base.runtime_envs."
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+            "tokenflash.worker.backends.base.runtime_envs."
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
             mirrored,
         )
         server = object.__new__(_StubServer)
-        server._config = SimpleNamespace(data_dir="/var/lib/gpustack")
+        server._config = SimpleNamespace(data_dir="/var/lib/tokenflash")
         model = _make_model()
         model.backend_parameters = backend_parameters
         server._model = model
@@ -769,7 +769,7 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
         mounts = server._get_configured_mounts()
         if expect_chat_templates_mount:
             assert len(mounts) == 1
-            assert mounts[0].path == "/var/lib/gpustack/chat_templates"
+            assert mounts[0].path == "/var/lib/tokenflash/chat_templates"
             assert mounts[0].mode == ContainerMountModeEnum.ROX
         else:
             assert mounts == []
@@ -780,10 +780,10 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
     ):
         from unittest.mock import AsyncMock
 
-        from gpustack.api.exceptions import ForbiddenException
-        from gpustack.routes.models import save_model_update
-        from gpustack.schemas.models import ModelUpdate
-        from gpustack.schemas.users import PrincipalType
+        from tokenflash.api.exceptions import ForbiddenException
+        from tokenflash.routes.models import save_model_update
+        from tokenflash.schemas.models import ModelUpdate
+        from tokenflash.schemas.users import PrincipalType
 
         stored = Model(
             id=10,
@@ -818,9 +818,11 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
                 setattr(model_obj, k, v)
             return model_obj
 
-        monkeypatch.setattr("gpustack.routes.models.ModelService.update", _fake_update)
         monkeypatch.setattr(
-            "gpustack.routes.models.ModelInstance.all_by_fields",
+            "tokenflash.routes.models.ModelService.update", _fake_update
+        )
+        monkeypatch.setattr(
+            "tokenflash.routes.models.ModelInstance.all_by_fields",
             AsyncMock(
                 return_value=[SimpleNamespace(worker_id=7, distributed_servers=None)]
             ),
@@ -950,7 +952,7 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
 
         # Legacy server-token worker principal (id=None, system-worker-*) stays
         # compatible while still restricted to runtime metadata fields.
-        from gpustack.api.auth import SYSTEM_WORKER_USER_PREFIX
+        from tokenflash.api.auth import SYSTEM_WORKER_USER_PREFIX
 
         legacy_model = Model(
             id=14,
@@ -981,7 +983,7 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
         assert captured["backend_version"] == "0.9.1"
 
     def test_execution_spec_treats_missing_and_none_volume_mounts_equivalently(self):
-        from gpustack.server.model_revisions import execution_spec
+        from tokenflash.server.model_revisions import execution_spec
 
         legacy_snapshot = {
             "backend": "vLLM",
@@ -1016,8 +1018,8 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
     def test_rollback_to_legacy_snapshot_clears_live_mounts_and_avoids_false_role_diff(
         self,
     ):
-        from gpustack.schemas.model_revisions import ModelRevision
-        from gpustack.server.model_revisions import (
+        from tokenflash.schemas.model_revisions import ModelRevision
+        from tokenflash.server.model_revisions import (
             build_rollback_preview,
             deployment_spec,
             rollback_spec,
@@ -1078,8 +1080,8 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
     ):
         from unittest.mock import AsyncMock
 
-        from gpustack.api.exceptions import BadRequestException
-        from gpustack.routes.models import _revalidate_imported_volume_mounts
+        from tokenflash.api.exceptions import BadRequestException
+        from tokenflash.routes.models import _revalidate_imported_volume_mounts
 
         entry = ModelCreate(
             name="pd-import",
@@ -1108,7 +1110,7 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
             },
         }
         monkeypatch.setattr(
-            "gpustack.routes.models.Cluster.one_by_id",
+            "tokenflash.routes.models.Cluster.one_by_id",
             AsyncMock(return_value=_make_cluster()),
         )
         with pytest.raises(BadRequestException) as exc_info:
@@ -1120,9 +1122,9 @@ class TestRoleProjectionDigestRevisionsAndWorkerMounts:
     def test_project_pd_execution_model_does_not_leak_live_mounts_into_old_snapshot(
         self,
     ):
-        from gpustack.schemas.model_revisions import PDExecutionConfig
-        from gpustack.schemas.models import ModelPublic
-        from gpustack.worker.pd_execution import project_pd_execution_model
+        from tokenflash.schemas.model_revisions import PDExecutionConfig
+        from tokenflash.schemas.models import ModelPublic
+        from tokenflash.worker.pd_execution import project_pd_execution_model
 
         old_spec = {
             "id": 20,

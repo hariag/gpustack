@@ -9,78 +9,78 @@ from hack import check_security
     "rel_path,source,expected_rule",
     [
         (
-            "gpustack/routes/auth.py",
+            "tokenflash/routes/auth.py",
             "import jwt\njwt.decode(tok, key, options={'verify_signature': False})\n",
             "SEC-001",
         ),
         (
-            "gpustack/routes/auth.py",
+            "tokenflash/routes/auth.py",
             "import jwt\njwt.decode(tok, key, algorithms=['none'])\n",
             "SEC-001",
         ),
         (
-            "gpustack/worker/runner.py",
+            "tokenflash/worker/runner.py",
             "import subprocess\nsubprocess.run('ls', shell=True)\n",
             "SEC-002",
         ),
         (
-            "gpustack/worker/runner.py",
+            "tokenflash/worker/runner.py",
             "import asyncio\nasyncio.create_subprocess_shell('ls')\n",
             "SEC-002",
         ),
         (
-            "gpustack/config/loader.py",
+            "tokenflash/config/loader.py",
             "import yaml\nyaml.load(raw)\n",
             "SEC-002",
         ),
         (
-            "gpustack/config/loader.py",
+            "tokenflash/config/loader.py",
             "import yaml\nyaml.load_all(raw)\n",
             "SEC-002",
         ),
         (
-            "gpustack/config/loader.py",
+            "tokenflash/config/loader.py",
             "import yaml\nyaml.unsafe_load(raw)\n",
             "SEC-002",
         ),
         (
-            "gpustack/config/loader.py",
+            "tokenflash/config/loader.py",
             "import yaml\nyaml.unsafe_load_all(raw)\n",
             "SEC-002",
         ),
         (
-            "gpustack/utils/hub.py",
+            "tokenflash/utils/hub.py",
             "AutoConfig.from_pretrained(repo, trust_remote_code=True)\n",
             "SEC-003",
         ),
         (
-            "gpustack/routes/upload.py",
+            "tokenflash/routes/upload.py",
             "from fastapi import UploadFile\n"
             "async def upload(file: UploadFile):\n"
             "    return await file.read()\n",
             "SEC-004",
         ),
         (
-            "gpustack/routes/upload.py",
+            "tokenflash/routes/upload.py",
             "from fastapi import UploadFile\n"
             "async def upload(file: UploadFile):\n"
             "    return await file.read(-1)\n",
             "SEC-004",
         ),
         (
-            "gpustack/routes/upload.py",
+            "tokenflash/routes/upload.py",
             "from fastapi import UploadFile\n"
             "async def upload(file: UploadFile):\n"
             "    return await file.read(size=None)\n",
             "SEC-004",
         ),
         (
-            "gpustack/routes/saml.py",
+            "tokenflash/routes/saml.py",
             "import zlib\nzlib.decompress(payload)\n",
             "SEC-005",
         ),
         (
-            "gpustack/routes/saml.py",
+            "tokenflash/routes/saml.py",
             "from zlib import decompress as zdec\nzdec(payload)\n",
             "SEC-005",
         ),
@@ -104,7 +104,7 @@ def test_check_security_jwt_nosec_is_scoped_per_option_line():
         "    },\n"
         ")\n"
     )
-    errors = check_security.check_source("gpustack/routes/auth.py", source)
+    errors = check_security.check_source("tokenflash/routes/auth.py", source)
     assert len(errors) == 1
     assert "'verify_signature'" in errors[0]
 
@@ -112,7 +112,7 @@ def test_check_security_jwt_nosec_is_scoped_per_option_line():
 def test_check_security_allows_safe_patterns_and_custom_safe_yaml_loaders():
     safe_sources = [
         (
-            "gpustack/routes/auth.py",
+            "tokenflash/routes/auth.py",
             "import jwt\n"
             "jwt.decode(\n"
             "    tok,\n"
@@ -124,7 +124,7 @@ def test_check_security_allows_safe_patterns_and_custom_safe_yaml_loaders():
             ")\n",
         ),
         (
-            "gpustack/config/loader.py",
+            "tokenflash/config/loader.py",
             "import yaml\n"
             "class _UniqueLoader(yaml.SafeLoader):\n"
             "    pass\n"
@@ -133,7 +133,7 @@ def test_check_security_allows_safe_patterns_and_custom_safe_yaml_loaders():
             "yaml.load(raw, Loader=_LOADER)\n",
         ),
         (
-            "gpustack/routes/upload.py",
+            "tokenflash/routes/upload.py",
             "from fastapi import UploadFile\n"
             "async def upload(file: UploadFile):\n"
             "    def helper(file: bytes):\n"
@@ -141,11 +141,11 @@ def test_check_security_allows_safe_patterns_and_custom_safe_yaml_loaders():
             "    return await file.read(1024)\n",
         ),
         (
-            "gpustack/routes/saml.py",
+            "tokenflash/routes/saml.py",
             "def decompress(x):\n    return x\ndecompress(b'ok')\n",
         ),
         (
-            "gpustack/routes/saml.py",
+            "tokenflash/routes/saml.py",
             "from .gzip import decompress\ndecompress(b'ok')\n",
         ),
     ]
@@ -162,7 +162,8 @@ def test_check_security_keyword_nosec_and_colon_in_path():
         ")\n"
     )
     assert (
-        check_security.check_source("gpustack/worker/runner.py", multiline_shell) == []
+        check_security.check_source("tokenflash/worker/runner.py", multiline_shell)
+        == []
     )
 
     multiline_trust = (
@@ -171,8 +172,10 @@ def test_check_security_keyword_nosec_and_colon_in_path():
         "    trust_remote_code=True,  # nosec: intentional test exemption\n"
         ")\n"
     )
-    assert check_security.check_source("gpustack/utils/hub.py", multiline_trust) == []
+    assert check_security.check_source("tokenflash/utils/hub.py", multiline_trust) == []
 
     # A path containing ':' (e.g. Windows drive letter) still honors # nosec.
     colon_path_src = "import zlib\nzlib.decompress(raw)  # nosec: bounded upstream\n"
-    assert check_security.check_source("C:\\repo\\gpustack\\a.py", colon_path_src) == []
+    assert (
+        check_security.check_source("C:\\repo\\tokenflash\\a.py", colon_path_src) == []
+    )

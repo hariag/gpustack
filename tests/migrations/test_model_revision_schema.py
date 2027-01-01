@@ -13,7 +13,7 @@ from sqlalchemy.schema import CreateTable
 @pytest.fixture
 def migration(monkeypatch):
     path = next(
-        (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
+        (Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions").glob(
             "*367a3982fcde*.py"
         )
     )
@@ -29,7 +29,7 @@ def migration(monkeypatch):
 @pytest.fixture
 def router_migration(monkeypatch):
     paths = list(
-        (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
+        (Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions").glob(
             "*a7e2c9d4f681*.py"
         )
     )
@@ -112,7 +112,7 @@ def test_router_snapshot_revision_runs_after_an_existing_database_head():
     cfg = Config()
     cfg.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     scripts = ScriptDirectory.from_config(cfg)
     revision = scripts.get_revision("a7e2c9d4f681")
@@ -171,7 +171,7 @@ def test_instance_lookup_indexes_preserve_existing_fk_indexes(
 
 @pytest.mark.parametrize('dialect', [postgresql.dialect(), mysql.dialect()])
 def test_instance_lookup_index_ddl_is_portable(dialect):
-    from gpustack.schemas.models import ModelInstance
+    from tokenflash.schemas.models import ModelInstance
     from sqlalchemy.schema import CreateIndex
 
     for field in ('model_id', 'cluster_id'):
@@ -187,7 +187,7 @@ def test_instance_lookup_index_ddl_is_portable(dialect):
 @pytest.fixture
 def lookup_migration(monkeypatch):
     path = next(
-        (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
+        (Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions").glob(
             "*v2_3_1_database_changes.py"
         )
     )
@@ -226,7 +226,7 @@ def test_v231_indexes_run_for_databases_already_at_v230():
     cfg = Config()
     cfg.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     scripts = ScriptDirectory.from_config(cfg)
     pending = scripts.iterate_revisions(scripts.get_current_head(), "a7e2c9d4f681")
@@ -261,7 +261,7 @@ def v24_migration_config(url=None):
     config = Config()
     config.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     if url is not None:
         config.set_main_option("sqlalchemy.url", url)

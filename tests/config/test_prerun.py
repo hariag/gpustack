@@ -9,15 +9,15 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from gpustack import envs
-from gpustack.cmd import prerun
-from gpustack.cmd.prerun import check_ports_availability, prepare_s6_overlay
-from gpustack.config.config import Config
-from gpustack.gateway import embedded_config
-from gpustack.observability import alloy, tempo
+from tokenflash import envs
+from tokenflash.cmd import prerun
+from tokenflash.cmd.prerun import check_ports_availability, prepare_s6_overlay
+from tokenflash.config.config import Config
+from tokenflash.gateway import embedded_config
+from tokenflash.observability import alloy, tempo
 
 HIGRESS_CONFIGMAP_PATH = Path("configmaps/higress-config.yaml")
-HIGRESS_FILTER_PATH = Path("envoyfilters/gpustack-otel-tracing.yaml")
+HIGRESS_FILTER_PATH = Path("envoyfilters/tokenflash-otel-tracing.yaml")
 TEMPO_PORT_FIELDS = (
     "builtin_tempo_otlp_port",
     "builtin_tempo_otlp_http_port",
@@ -31,31 +31,31 @@ def test_prepare_s6_overlay_enables_dependency_only_services(tmp_path):
     user_contents = s6_base_path / "user" / "contents.d"
     user_contents.mkdir(parents=True)
 
-    stale_migration = user_contents / "gpustack-migration"
+    stale_migration = user_contents / "tokenflash-migration"
     stale_migration.write_text("")
 
     # prepare_s6_overlay should cleanup the base dir and generate base on the input services
-    prepare_s6_overlay(["postgres"], ["gpustack-migration"], s6_base_path)
+    prepare_s6_overlay(["postgres"], ["tokenflash-migration"], s6_base_path)
 
     assert (user_contents / "postgres").exists()
-    assert (user_contents / "gpustack-migration").exists()
+    assert (user_contents / "tokenflash-migration").exists()
 
 
 def test_prepare_s6_overlay_cleans_dependency_only_services(tmp_path):
     s6_base_path = tmp_path / "s6-rc.d"
     user_contents = s6_base_path / "user" / "contents.d"
     user_contents.mkdir(parents=True)
-    (user_contents / "gpustack-migration").write_text("")
+    (user_contents / "tokenflash-migration").write_text("")
 
     prepare_s6_overlay(["postgres"], [], s6_base_path)
 
     assert (user_contents / "postgres").exists()
-    assert not (user_contents / "gpustack-migration").exists()
+    assert not (user_contents / "tokenflash-migration").exists()
 
 
 def test_builtin_tempo_config_and_service(tmp_path, monkeypatch):
     run_dir = tmp_path / "run"
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(run_dir))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(run_dir))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     cfg = Config(
         data_dir=str(tmp_path / "data"),
@@ -149,8 +149,8 @@ def test_builtin_tempo_config_and_service(tmp_path, monkeypatch):
 )
 def test_builtin_tempo_retention(tmp_path, monkeypatch, caplog, value, expected):
     run_dir = tmp_path / "run"
-    env_name = "GPUSTACK_BUILTIN_TEMPO_RETENTION"
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(run_dir))
+    env_name = "TOKENFLASH_BUILTIN_TEMPO_RETENTION"
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(run_dir))
     monkeypatch.setattr(
         envs, "BUILTIN_TEMPO_RETENTION", value or envs.BUILTIN_TEMPO_RETENTION_DEFAULT
     )
@@ -168,9 +168,9 @@ def test_disable_tracing_environment_skips_tempo_service_and_ports(
     tmp_path, monkeypatch
 ):
     run_dir = tmp_path / "run"
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(run_dir))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(run_dir))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
-    monkeypatch.setenv("GPUSTACK_DISABLE_TRACING", "true")
+    monkeypatch.setenv("TOKENFLASH_DISABLE_TRACING", "true")
     cfg = Config(data_dir=str(tmp_path / "data"), gateway_mode="disabled")
 
     assert not tempo.prepare_builtin_tempo(cfg)
@@ -191,7 +191,7 @@ def test_disable_tracing_environment_skips_tempo_service_and_ports(
 
 
 def test_tempo_config_write_failure_aborts_prerun(tmp_path, monkeypatch, caplog):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     cfg = Config(
         data_dir=str(tmp_path / "data"),
@@ -261,7 +261,7 @@ def test_prerun_rejects_invalid_docker_log_redaction_patterns(
 
     assert error.value.code == 1
     assert (
-        "Failed to pre-check the configuration: GPUSTACK_LOG_REDACT_PATTERNS"
+        "Failed to pre-check the configuration: TOKENFLASH_LOG_REDACT_PATTERNS"
         in caplog.text
     )
     assert "secret" not in caplog.text
@@ -296,9 +296,9 @@ def test_prerun_skips_redaction_check_without_docker_owned_export(
 def test_incluster_receiver_waits_for_resolved_api_port(
     tmp_path, monkeypatch, mock_prerun_setup
 ):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path))
     monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "kubernetes")
-    monkeypatch.delenv("GPUSTACK_GATEWAY_CONFIG", raising=False)
+    monkeypatch.delenv("TOKENFLASH_GATEWAY_CONFIG", raising=False)
     cfg = Config(
         data_dir=str(tmp_path / "data"),
         gateway_mode="incluster",
@@ -310,15 +310,15 @@ def test_incluster_receiver_waits_for_resolved_api_port(
     )
     mock_prerun_setup(cfg)
     prerun.run(argparse.Namespace(s6_base_path=str(tmp_path / "s6-rc.d")))
-    assert (tmp_path / "gateway/.env").read_text() == "GPUSTACK_API_PORT=31472\n"
+    assert (tmp_path / "gateway/.env").read_text() == "TOKENFLASH_API_PORT=31472\n"
 
 
 def test_helm_servers_use_the_service_without_a_container_tempo(tmp_path, monkeypatch):
     run_dir = tmp_path / "run"
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(run_dir))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(run_dir))
     monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "kubernetes")
-    endpoint = "gpustack-tempo.inference.svc.cluster.local:4317"
-    query_url = "https://gpustack-tempo.inference.svc.cluster.local:3200"
+    endpoint = "tokenflash-tempo.inference.svc.cluster.local:4317"
+    query_url = "https://tokenflash-tempo.inference.svc.cluster.local:3200"
     cfg = Config(
         data_dir=str(tmp_path / "server-data"),
         gateway_mode="disabled",
@@ -341,7 +341,7 @@ def test_helm_servers_use_the_service_without_a_container_tempo(tmp_path, monkey
 def test_check_ports_availability_warns_on_busy_tempo_port(
     tmp_path, monkeypatch, caplog, port_field
 ):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     cfg = Config(data_dir=str(tmp_path / "data"), gateway_mode="disabled")
     services = prerun.determine_enabled_services(cfg, tempo_active=True)
@@ -355,13 +355,13 @@ def test_check_ports_availability_warns_on_busy_tempo_port(
     assert any(
         f"Port {busy_port}" in message
         and "'tempo'" in message
-        and f"GPUSTACK_{port_field.upper()}" in message
-        and "GPUSTACK_DISABLE_TRACING" in message
+        and f"TOKENFLASH_{port_field.upper()}" in message
+        and "TOKENFLASH_DISABLE_TRACING" in message
         for message in warnings
     )
 
 
-@pytest.mark.parametrize("service", ["gpustack", "tempo"])
+@pytest.mark.parametrize("service", ["tokenflash", "tempo"])
 def test_check_ports_availability_accepts_a_timewait_only_port(
     monkeypatch, caplog, service
 ):
@@ -391,30 +391,33 @@ def test_busy_trace_receiver_port_fails_preflight_with_configuration_hint(
         check_ports_availability(None, "trace-ingest")
 
     assert "30082" in caplog.text
-    assert "GPUSTACK_TRACE_INGEST_PORT" in caplog.text
-    assert "GPUSTACK_DISABLE_TRACING=true" in caplog.text
+    assert "TOKENFLASH_TRACE_INGEST_PORT" in caplog.text
+    assert "TOKENFLASH_DISABLE_TRACING=true" in caplog.text
 
 
 def test_check_ports_availability_fails_a_port_held_by_a_live_listener(
     monkeypatch, caplog
 ):
-    monkeypatch.setattr(prerun, "ports_for_services", lambda cfg: {50000: "gpustack"})
+    monkeypatch.setattr(prerun, "ports_for_services", lambda cfg: {50000: "tokenflash"})
     monkeypatch.setattr(prerun, "is_port_available", lambda port, host=None: False)
     monkeypatch.setattr(prerun, "is_port_reusable", lambda port: False)
 
     with pytest.raises(Exception, match="not available"):
         check_ports_availability(None)
 
-    assert "Port 50000 required for service 'gpustack' is not available." in caplog.text
+    assert (
+        "Port 50000 required for service 'tokenflash' is not available." in caplog.text
+    )
     assert [record.levelno for record in caplog.records] == [logging.ERROR]
 
 
 @pytest.fixture
 def collector_path(tmp_path, monkeypatch):
     run = tmp_path / "run"
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(run))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(run))
     template = (
-        Path(__file__).parents[2] / "pack/rootfs/etc/gpustack/logging/docker.alloy.tmpl"
+        Path(__file__).parents[2]
+        / "pack/rootfs/etc/tokenflash/logging/docker.alloy.tmpl"
     )
     monkeypatch.setattr(alloy, "ALLOY_LOG_TEMPLATE", template)
     return run / "logging" / "config.alloy"
@@ -471,9 +474,9 @@ def test_managed_alloy_prerun(
     assert ('endpoint = "127.0.0.1:14318"' in rendered) is traces
     assert ("http://127.0.0.1:19318/v1/traces" in rendered) is traces
     assert ("http://127.0.0.1:19318/v1/logs" in rendered) is logs
-    assert ('gpustack.logs "export"' in rendered) is logs
+    assert ('tokenflash.logs "export"' in rendered) is logs
     assert ("managed = true" in rendered) is logs
-    assert ("gpustack.logs.export.engine" in rendered) is logs
+    assert ("tokenflash.logs.export.engine" in rendered) is logs
     if traces:
         assert cfg.effective_trace_otlp_endpoint == "127.0.0.1:14317"
         assert cfg.get_trace_ingest_url() == "https://127.0.0.1:14318/v1/traces"
@@ -581,8 +584,8 @@ def test_standalone_docker_worker_uses_only_local_log_credentials(
         "trusted.test" not in rendered
         and "otelcol.auth.bearer.managed.handler" in rendered
     )
-    assert "gpustack.logs.export.engine" in rendered
-    assert "gpustack.logs.export.higress" not in rendered
+    assert "tokenflash.logs.export.engine" in rendered
+    assert "tokenflash.logs.export.higress" not in rendered
     assert "/v1/traces" not in rendered and "127.0.0.1:19318/v1/logs" in rendered
     assert {19318, 14317, 14318}.intersection(prerun.ports_for_services(cfg)) == {19318}
     monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "kubernetes")
@@ -600,7 +603,9 @@ def test_managed_application_logs_need_socket_but_keep_file_sources(
     )
     monkeypatch.setattr(alloy, "_DOCKER_MOUNTINFO", mountinfo)
     monkeypatch.setattr(
-        alloy.runtime_envs, "GPUSTACK_RUNTIME_DOCKER_HOST", f"unix://{tmp_path}/missing"
+        alloy.runtime_envs,
+        "TOKENFLASH_RUNTIME_DOCKER_HOST",
+        f"unix://{tmp_path}/missing",
     )
     cfg = Config(
         data_dir=str(tmp_path / "data"),
@@ -611,8 +616,8 @@ def test_managed_application_logs_need_socket_but_keep_file_sources(
     rendered = collector_path.read_text()
     assert "Docker socket unavailable" in caplog.text
     assert "loki.source.docker" not in rendered
-    assert "gpustack.logs.export.higress" in rendered
-    assert "gpustack.logs.export.engine" in rendered
+    assert "tokenflash.logs.export.higress" in rendered
+    assert "tokenflash.logs.export.engine" in rendered
 
 
 @pytest.mark.parametrize("port", [14317, 14318, 19318])
@@ -672,13 +677,13 @@ def test_log_collector_is_independent_of_builtin_observability(
     monkeypatch.setenv("HOSTNAME", "custom-hostname")
     monkeypatch.setattr(
         alloy.runtime_envs,
-        "GPUSTACK_RUNTIME_DOCKER_HOST",
+        "TOKENFLASH_RUNTIME_DOCKER_HOST",
         "http+unix:///run/docker-alt.sock",
     )
     monkeypatch.setenv(
-        "GPUSTACK_LOG_OTLP_ENDPOINT", "https://collector.example/v1/logs"
+        "TOKENFLASH_LOG_OTLP_ENDPOINT", "https://collector.example/v1/logs"
     )
-    monkeypatch.setenv("GPUSTACK_LOG_OTLP_AUTHORIZATION", "Bearer literal$token")
+    monkeypatch.setenv("TOKENFLASH_LOG_OTLP_AUTHORIZATION", "Bearer literal$token")
     cfg = Config(
         data_dir=str(tmp_path / "data"),
         log_dir=str(tmp_path / "logs"),
@@ -699,7 +704,7 @@ def test_log_collector_is_independent_of_builtin_observability(
         f'targets = [{{"__meta_docker_container_id" = "{container_id}"}}]' in rendered
     )
     assert "otelcol.receiver.loki.application.receiver" in rendered
-    assert "gpustack.logs.export.application" in rendered
+    assert "tokenflash.logs.export.application" in rendered
     assert ".jsonl" not in rendered
     assert collector_path.with_name("storage-path").read_text() == str(
         tmp_path / "data/log-collector/alloy"
@@ -756,10 +761,10 @@ def test_missing_docker_identity_keeps_file_sources(
 @pytest.fixture
 def embedded_gateway(tmp_path, monkeypatch):
     templates = (
-        Path(__file__).parents[2] / "pack/rootfs/etc/gpustack/data/defaultConfig"
+        Path(__file__).parents[2] / "pack/rootfs/etc/tokenflash/data/defaultConfig"
     )
     monkeypatch.setattr(embedded_config, "HIGRESS_DEFAULT_CONFIG", templates)
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     cfg = Config(data_dir=str(tmp_path / "data"), gateway_mode="embedded")
     prepare = partial(
@@ -800,14 +805,17 @@ def test_embedded_otel_filter_address_and_request_id(
         "cluster_name": cluster["name"]
     }
     assert tracing["custom_tags"] == [
-        {"tag": "gpustack.request_id", "request_header": {"name": "x-request-id"}}
+        {"tag": "tokenflash.request_id", "request_header": {"name": "x-request-id"}}
     ]
     assert tracing["random_sampling"] == {"value": 100}
     assert tracing["max_path_tag_length"] == 0
     mapper = hcm["local_reply_config"]["mappers"][0]
     assert mapper["headers_to_add"] == [
         {
-            "header": {"key": "x-gpustack-request-id", "value": "%REQ(X-REQUEST-ID)%"},
+            "header": {
+                "key": "x-tokenflash-request-id",
+                "value": "%REQ(X-REQUEST-ID)%",
+            },
             "append_action": "ADD_IF_ABSENT",
         }
     ]
@@ -849,7 +857,10 @@ def test_embedded_logs_only_keeps_request_id_after_disabling_tracing(embedded_ga
     assert "tracing" not in manager
     expected = [
         {
-            "header": {"key": "x-gpustack-request-id", "value": "%REQ(X-REQUEST-ID)%"},
+            "header": {
+                "key": "x-tokenflash-request-id",
+                "value": "%REQ(X-REQUEST-ID)%",
+            },
             "append_action": "ADD_IF_ABSENT",
         }
     ]
@@ -1042,8 +1053,8 @@ def test_invalid_otlp_settings_skip_collector_without_logging_secrets(
 @pytest.mark.parametrize(
     "patterns, message",
     [
-        ('["valid", ""]', "GPUSTACK_LOG_REDACT_PATTERNS[1]"),
-        ('["valid", 1]', "GPUSTACK_LOG_REDACT_PATTERNS[1]"),
+        ('["valid", ""]', "TOKENFLASH_LOG_REDACT_PATTERNS[1]"),
+        ('["valid", 1]', "TOKENFLASH_LOG_REDACT_PATTERNS[1]"),
         ('"secret"', "must be a JSON array"),
         ('["secret"', "must be a JSON array"),
     ],
@@ -1076,7 +1087,7 @@ def test_helm_logging_does_not_start_a_container_collector(tmp_path, collector_p
 
 def test_vllm_pd_logs_keep_native_engine_and_coordinator_ids():
     pipeline = (
-        Path(__file__).parents[2] / "charts/gpustack-chart/files/alloy/common.alloy"
+        Path(__file__).parents[2] / "charts/tokenflash-chart/files/alloy/common.alloy"
     ).read_text()
     (coordinator_pattern,) = re.findall(
         r"value = `(\(\?P<pd_coordinator_id>[^`]+)`", pipeline
@@ -1127,13 +1138,13 @@ def test_vllm_pd_logs_keep_native_engine_and_coordinator_ids():
 def test_alloy_engine_format_accepts_pd_router_runtime_logs():
     root = Path(__file__).parents[2]
     k8s_config = (
-        root / "charts/gpustack-chart/files/alloy/kubernetes.alloy"
+        root / "charts/tokenflash-chart/files/alloy/kubernetes.alloy"
     ).read_text()
     docker_config = (
-        root / "pack/rootfs/etc/gpustack/logging/docker.alloy.tmpl"
+        root / "pack/rootfs/etc/tokenflash/logging/docker.alloy.tmpl"
     ).read_text()
     common_config = (
-        root / "charts/gpustack-chart/files/alloy/common.alloy"
+        root / "charts/tokenflash-chart/files/alloy/common.alloy"
     ).read_text()
 
     k8s_pattern = re.search(r"firstline = `([^`]+)`", k8s_config).group(1)
@@ -1236,7 +1247,7 @@ def test_alloy_engine_format_accepts_pd_router_runtime_logs():
 @pytest.mark.parametrize("method", ["POST", "PUT"])
 def test_native_sgl_router_access_log_correlates_the_platform_request(method):
     pipeline = (
-        Path(__file__).parents[2] / "charts/gpustack-chart/files/alloy/common.alloy"
+        Path(__file__).parents[2] / "charts/tokenflash-chart/files/alloy/common.alloy"
     ).read_text()
     ansi, access = re.findall(
         r'(?:replace_pattern|ExtractPatterns)\(log\.cache\["sgl_router_access"\], '
@@ -1272,7 +1283,7 @@ def test_native_sgl_router_access_log_correlates_the_platform_request(method):
 @pytest.mark.parametrize("bootstrap_room", [0, 6_721_395_813_317_762_539, None])
 def test_sglang_pd_attempt_id_preserves_bootstrap_room(bootstrap_room):
     pipeline = (
-        Path(__file__).parents[2] / "charts/gpustack-chart/files/alloy/common.alloy"
+        Path(__file__).parents[2] / "charts/tokenflash-chart/files/alloy/common.alloy"
     ).read_text()
     pattern, replacement = re.search(
         r'replace_pattern\(log\.cache\["engine_json"\], '
@@ -1289,7 +1300,7 @@ def test_sglang_pd_attempt_id_preserves_bootstrap_room(bootstrap_room):
 
 def test_builtin_tempo_credentials_are_private_and_reused(tmp_path, monkeypatch):
     from cryptography import x509
-    from gpustack.observability.tempo import prepare_tempo_credentials
+    from tokenflash.observability.tempo import prepare_tempo_credentials
     import ipaddress
 
     directory = tmp_path / "tls"
@@ -1306,7 +1317,7 @@ def test_builtin_tempo_credentials_are_private_and_reused(tmp_path, monkeypatch)
 
 
 def test_gateway_removes_public_trace_context_before_tracing():
-    from gpustack.gateway.client.networking_istio_io_v1alpha3_api import (
+    from tokenflash.gateway.client.networking_istio_io_v1alpha3_api import (
         get_ingress_tracing_envoyfilter,
     )
 
@@ -1330,7 +1341,7 @@ def test_gateway_removes_public_trace_context_before_tracing():
     ],
 )
 def test_gateway_otlp_tls_uses_sni_only_for_dns(endpoint, expected_sni, san_type):
-    from gpustack.gateway.client.networking_istio_io_v1alpha3_api import (
+    from tokenflash.gateway.client.networking_istio_io_v1alpha3_api import (
         get_ingress_tracing_envoyfilter,
     )
 
@@ -1359,7 +1370,7 @@ def test_builtin_tempo_repairs_invalid_generated_credentials(
     tmp_path, monkeypatch, broken
 ):
     from cryptography import x509
-    from gpustack.observability.tempo import (
+    from tokenflash.observability.tempo import (
         prepare_tempo_credentials,
         _tempo_credentials_reusable,
     )
@@ -1392,7 +1403,7 @@ def test_builtin_tempo_repairs_invalid_generated_credentials(
 
 
 def test_gateway_trace_config_preserves_forwarded_scheme_policy():
-    from gpustack.gateway.client.networking_istio_io_v1alpha3_api import (
+    from tokenflash.gateway.client.networking_istio_io_v1alpha3_api import (
         get_ingress_tracing_envoyfilter,
     )
 
@@ -1472,7 +1483,7 @@ def test_usage_ingest_port_conflicting_with_api_port_is_rejected(tmp_path):
         usage_ingest_port=30081,
     )
 
-    with pytest.raises(Exception, match="30081 is already used by gpustack"):
+    with pytest.raises(Exception, match="30081 is already used by tokenflash"):
         prerun.ports_for_services(cfg)
 
 
@@ -1556,26 +1567,26 @@ def test_prepare_gateway_config_exports_local_usage_ingest_settings(
     values = dict(
         line.split("=", 1) for line in env_file.read_text().splitlines() if "=" in line
     )
-    assert values["GPUSTACK_USAGE_INGEST_ENABLED"] == expected
-    assert values["GPUSTACK_USAGE_INGEST_PORT"] == str(usage_ingest_port)
+    assert values["TOKENFLASH_USAGE_INGEST_ENABLED"] == expected
+    assert values["TOKENFLASH_USAGE_INGEST_PORT"] == str(usage_ingest_port)
 
 
 @pytest.mark.parametrize(
     ("services", "expect_postgres_dep", "expect_gateway_dep"),
     [
-        (["gateway", "gpustack-stop", "postgres"], True, True),
-        (["gpustack-stop", "postgres"], True, False),
+        (["gateway", "tokenflash-stop", "postgres"], True, True),
+        (["tokenflash-stop", "postgres"], True, False),
         (["gateway", "postgres"], False, False),
-        (["gateway", "gpustack-stop"], False, True),
+        (["gateway", "tokenflash-stop"], False, True),
         (["gateway"], False, False),
     ],
 )
-def test_gpustack_stop_dependencies_order_between_gateway_and_postgres(
+def test_tokenflash_stop_dependencies_order_between_gateway_and_postgres(
     tmp_path, services, expect_postgres_dep, expect_gateway_dep
 ):
     s6_base = tmp_path / "s6-rc.d"
-    pg_marker = s6_base / "gpustack-stop" / "dependencies.d" / "postgres"
-    gw_marker = s6_base / "gateway" / "dependencies.d" / "gpustack-stop"
+    pg_marker = s6_base / "tokenflash-stop" / "dependencies.d" / "postgres"
+    gw_marker = s6_base / "gateway" / "dependencies.d" / "tokenflash-stop"
     pg_marker.parent.mkdir(parents=True)
     gw_marker.parent.mkdir(parents=True)
     pg_marker.touch()
@@ -1595,7 +1606,7 @@ def test_gpustack_stop_dependencies_order_between_gateway_and_postgres(
         (None, "http://server:80", False, False),
     ],
 )
-def test_gpustack_stop_enabled_for_all_server_roles_only(
+def test_tokenflash_stop_enabled_for_all_server_roles_only(
     tmp_path, database_url, server_url, expect_stop, expect_postgres
 ):
     cfg = Config(
@@ -1607,13 +1618,13 @@ def test_gpustack_stop_enabled_for_all_server_roles_only(
         disable_builtin_observability=True,
     )
     services = prerun.determine_enabled_services(cfg)
-    assert ("gpustack-stop" in services) is expect_stop
+    assert ("tokenflash-stop" in services) is expect_stop
     assert ("postgres" in services) is expect_postgres
 
     s6_base = tmp_path / "s6-rc.d"
     prerun.prepare_s6_overlay(services, [], s6_base)
-    pg_marker = s6_base / "gpustack-stop" / "dependencies.d" / "postgres"
-    gw_marker = s6_base / "gateway" / "dependencies.d" / "gpustack-stop"
+    pg_marker = s6_base / "tokenflash-stop" / "dependencies.d" / "postgres"
+    gw_marker = s6_base / "gateway" / "dependencies.d" / "tokenflash-stop"
     assert pg_marker.exists() is (expect_stop and expect_postgres)
     assert gw_marker.exists() is (expect_stop and "gateway" in services)
 
@@ -1660,7 +1671,7 @@ def test_prepare_gateway_config_backfills_missing_mesh_drain_defaults(
 
 
 def test_worker_trace_ingest_runs_independently_of_usage(tmp_path, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     cfg = Config(
         data_dir=str(tmp_path / "data"),
@@ -1690,7 +1701,7 @@ def test_worker_trace_ingest_runs_independently_of_usage(tmp_path, monkeypatch):
 
 
 def test_external_export_does_not_need_worker_ingest(tmp_path, monkeypatch):
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     cfg = Config(
         data_dir=str(tmp_path / "data"),
         gateway_mode="embedded",

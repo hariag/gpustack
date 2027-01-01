@@ -1,7 +1,7 @@
 import shutil
 import tempfile
 import pytest
-from gpustack.config.config import Config, set_global_config
+from tokenflash.config.config import Config, set_global_config
 
 
 def pytest_configure(config: pytest.Config) -> None:

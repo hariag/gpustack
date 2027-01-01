@@ -1,4 +1,4 @@
-"""Unit and integration tests for gpustack.server.worker_derived_cache."""
+"""Unit and integration tests for tokenflash.server.worker_derived_cache."""
 
 import asyncio
 from types import SimpleNamespace
@@ -13,12 +13,12 @@ from sqlalchemy.pool import AsyncAdaptedQueuePool
 from sqlmodel import SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.tenant import TenantContext, tenant_cache_scope
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.workers import Worker, WorkerStateEnum
-from gpustack.server.bus import Event, EventType
-from gpustack.server.worker_derived_cache import (
+from tokenflash.api.tenant import TenantContext, tenant_cache_scope
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.workers import Worker, WorkerStateEnum
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.worker_derived_cache import (
     SingleflightLockPool,
     WorkerDerivedCache,
     bump_worker_cache_version,
@@ -92,7 +92,7 @@ async def test_singleflight_coalesces_and_releases_pool_connections(
                 )
 
         with patch(
-            "gpustack.server.worker_derived_cache.session_dialect_name",
+            "tokenflash.server.worker_derived_cache.session_dialect_name",
             return_value=fake_dialect,
         ):
             results = await asyncio.gather(*[_run() for _ in range(10)])
@@ -173,7 +173,7 @@ async def test_retained_transaction_does_not_wait_or_touch_shared_entries(
 
             with (
                 patch(
-                    "gpustack.server.worker_derived_cache.session_dialect_name",
+                    "tokenflash.server.worker_derived_cache.session_dialect_name",
                     return_value=fake_dialect,
                 ),
                 patch.object(session, "commit", wraps=session.commit) as commit,
@@ -338,8 +338,8 @@ async def test_overview_worker_stats_preserves_postgresql_snapshot_transaction(
 ):
     """On PostgreSQL/openGauss, _load_overview_worker_stats must not commit the
     REPEATABLE READ snapshot opened by usage.begin_snapshot(session)."""
-    from gpustack.schemas.clusters import ClusterProvider
-    from gpustack.server import dashboard_overview
+    from tokenflash.schemas.clusters import ClusterProvider
+    from tokenflash.server import dashboard_overview
 
     engine, factory = await _wal_sqlite_engine(tmp_path)
     dashboard_overview.invalidate_overview_worker_stats_cache()
@@ -376,11 +376,11 @@ async def test_overview_worker_stats_preserves_postgresql_snapshot_transaction(
             assert s.in_transaction() is True
             with (
                 patch(
-                    "gpustack.server.worker_derived_cache.session_dialect_name",
+                    "tokenflash.server.worker_derived_cache.session_dialect_name",
                     return_value="postgresql",
                 ),
                 patch(
-                    "gpustack.server.dashboard_overview.session_dialect_name",
+                    "tokenflash.server.dashboard_overview.session_dialect_name",
                     return_value="postgresql",
                 ),
                 patch.object(s, "commit", wraps=s.commit) as commit_spy,

@@ -1,12 +1,12 @@
 # 升级集群部署 { #upgrade-a-cluster-deployment }
 
-GPUStack 将 Worker 组织为[集群](../user-guide/cluster-management.md)。本页介绍在 GPUStack Server 升级后，如何升级集群中的 Worker 部署。
+TokenFlash 将 Worker 组织为[集群](../user-guide/cluster-management.md)。本页介绍在 TokenFlash Server 升级后，如何升级集群中的 Worker 部署。
 
 !!! note
 
-    1. 先升级 GPUStack **Server**，见[通过 Docker 升级](docker.md)或[通过 Helm 升级](helm.md)，再升级集群部署。
+    1. 先升级 TokenFlash **Server**，见[通过 Docker 升级](docker.md)或[通过 Helm 升级](helm.md)，再升级集群部署。
 
-    2. 将 Worker 升级为与 GPUStack Server **相同的版本**。请勿将 `main`（dev）或候选发布（rc）Worker 镜像与稳定版 GPUStack Server 混用。
+    2. 将 Worker 升级为与 TokenFlash Server **相同的版本**。请勿将 `main`（dev）或候选发布（rc）Worker 镜像与稳定版 TokenFlash Server 混用。
 
 升级流程与集群最初的部署方式一致，参见[集群管理](../user-guide/cluster-management.md)：对于 Docker 集群，使用新镜像重新运行部署命令；对于 Kubernetes 集群，使用新镜像重新应用清单。
 
@@ -15,34 +15,34 @@ GPUStack 将 Worker 组织为[集群](../user-guide/cluster-management.md)。本
 Docker 集群中的 Worker 由集群 `Add Worker` 步骤中的 `docker run` 命令启动，以容器形式运行。升级每个 Worker 时，请拉取新镜像、移除旧容器，并使用与之前**相同的参数和数据卷**重新创建：
 
 ```bash
-docker pull gpustack/gpustack:vx.y.z   # match the server version
+docker pull tokenflash/tokenflash:vx.y.z   # match the server version
 
-docker stop gpustack-worker
-docker rm gpustack-worker
+docker stop tokenflash-worker
+docker rm tokenflash-worker
 
-docker run -d --name gpustack-worker \
+docker run -d --name tokenflash-worker \
   ... \
-  gpustack/gpustack:vx.y.z \
-  --server-url http://your_gpustack_server_url \
+  tokenflash/tokenflash:vx.y.z \
+  --server-url http://your_tokenflash_server_url \
   --token your_cluster_registration_token \
   --advertise-address your_worker_ip
 ```
 
 !!! tip
 
-    可以从 GPUStack UI 获取目标版本的最新 `docker run` 命令：在 `Clusters` 页面打开集群的 `Add Worker` 步骤，复制生成的 `Run command`。
+    可以从 TokenFlash UI 获取目标版本的最新 `docker run` 命令：在 `Clusters` 页面打开集群的 `Add Worker` 步骤，复制生成的 `Run command`。
 
 ### 为现有 Docker Worker 启用追踪 { #enable-tracing-on-existing-docker-workers }
 
 当 Server 启用内置 Tempo 时，升级后的 Docker Worker 会自动通过需要认证的 Server API 转发追踪数据，无需暴露 `4317` 端口。Server 与内置 Tempo 之间使用双向 TLS。
 
-如需切换到外部接收端，先用 `GPUSTACK_TRACE_OTLP_ENDPOINT=<server-reachable-host>:<port>` 重新创建 Server 容器，并确保 `GPUSTACK_TRACE_INGEST_URL` 未设置。然后用 `-e GPUSTACK_TRACE_OTLP_ENDPOINT=<worker-reachable-host>:<port>` 重新创建各 Worker 容器，保留原有 Worker 名称和数据卷以维持其身份。
+如需切换到外部接收端，先用 `TOKENFLASH_TRACE_OTLP_ENDPOINT=<server-reachable-host>:<port>` 重新创建 Server 容器，并确保 `TOKENFLASH_TRACE_INGEST_URL` 未设置。然后用 `-e TOKENFLASH_TRACE_OTLP_ENDPOINT=<worker-reachable-host>:<port>` 重新创建各 Worker 容器，保留原有 Worker 名称和数据卷以维持其身份。
 
 升级后重启现有模型实例，使其获得实例专属追踪凭据。
 
 ## Kubernetes 集群 { #kubernetes-cluster }
 
-Kubernetes 集群中的 Worker 部署为 DaemonSet，由 GPUStack Operator 管理，来自集群注册时应用的清单。如需升级，请重新应用为新版本生成的清单：
+Kubernetes 集群中的 Worker 部署为 DaemonSet，由 TokenFlash Operator 管理，来自集群注册时应用的清单。如需升级，请重新应用为新版本生成的清单：
 
 1. 进入 `Clusters` 页面，找到要升级的 Kubernetes 集群。
 2. 单击操作列的省略号按钮，然后选择 `Register Cluster`。
@@ -55,25 +55,25 @@ Worker Pod 达到 `Ready` 状态后，集群即运行新版本。
 
 ## 云提供方集群 { #cloud-provider-cluster }
 
-对于通过云提供方创建的集群，例如 DigitalOcean，每个 Worker 由 cloud-init 初始化，将 Worker 配置写入 `/var/lib/gpustack/config.yaml`，并通过 `/opt/gpustack-run-worker.sh` 启动 `gpustack-worker` 容器。如需升级现有节点，请通过 SSH 登录，使用相同的配置和数据卷，以新镜像重新创建容器：
+对于通过云提供方创建的集群，例如 DigitalOcean，每个 Worker 由 cloud-init 初始化，将 Worker 配置写入 `/var/lib/tokenflash/config.yaml`，并通过 `/opt/tokenflash-run-worker.sh` 启动 `tokenflash-worker` 容器。如需升级现有节点，请通过 SSH 登录，使用相同的配置和数据卷，以新镜像重新创建容器：
 
 ```bash
 # SSH into the worker node, then:
-NEW_IMAGE=gpustack/gpustack:vx.y.z   # match the server version
+NEW_IMAGE=tokenflash/tokenflash:vx.y.z   # match the server version
 
 docker pull "$NEW_IMAGE"
 
-docker rm -f gpustack-worker
+docker rm -f tokenflash-worker
 
-docker run -d --name gpustack-worker \
-  -e "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME=gpustack-worker" \
+docker run -d --name tokenflash-worker \
+  -e "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME=tokenflash-worker" \
   --restart=unless-stopped \
   --privileged \
   --network=host \
-  -v /var/lib/gpustack:/var/lib/gpustack \
+  -v /var/lib/tokenflash:/var/lib/tokenflash \
   -v /var/run/docker.sock:/var/run/docker.sock \
   "$NEW_IMAGE" \
-  --config-file=/var/lib/gpustack/config.yaml
+  --config-file=/var/lib/tokenflash/config.yaml
 ```
 
 !!! note

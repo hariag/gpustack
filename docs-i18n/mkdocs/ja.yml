@@ -1,6 +1,6 @@
 # Japanese labels for the shared documentation navigation and theme.
-site_name: GPUStack
-site_description: GPUStack は、AI モデルを効率的にデプロイして実行するためのオープンソース GPU クラスター管理プラットフォームです。
+site_name: TokenFlash
+site_description: TokenFlash は、AI モデルを効率的にデプロイして実行するためのオープンソース GPU クラスター管理プラットフォームです。
 theme_translations:
   Switch to light mode: ライトモードに切り替え
   Switch to dark mode: ダークモードに切り替え

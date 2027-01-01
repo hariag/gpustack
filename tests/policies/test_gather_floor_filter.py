@@ -15,11 +15,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.policies.worker_filters.gather_floor_filter import GatherFloorFilter
-from gpustack.topology.view import build_view
+from tokenflash.policies.worker_filters.gather_floor_filter import GatherFloorFilter
+from tokenflash.topology.view import build_view
 from tests.utils.topology_layers import layer_obj, lid
 
-RACK = "topology.gpustack.ai/rack"
+RACK = "topology.tokenflash.ai/rack"
 
 
 def _worker(id_: int, rack=None):

@@ -41,7 +41,7 @@ translation_status: translated
 
     - Владелец организации и администратор платформы могут выбрать провайдера напрямую за пределами личного пространства. Участникам и пользователям личного пространства доступны разрешённые развёрнутые LLM.
     - Ключ API с ограничением по моделям (задано `allowed_model_names`) не может вызывать провайдера моделей напрямую.
-    - Подключения к провайдерам соблюдают `GPUSTACK_PROVIDER_TEST_EGRESS_ALLOWLIST`. См. [Переменные среды](../environment-variables.md#authentication-security).
+    - Подключения к провайдерам соблюдают `TOKENFLASH_PROVIDER_TEST_EGRESS_ALLOWLIST`. См. [Переменные среды](../environment-variables.md#authentication-security).
 
 ## Примеры развёртывания, диагностики и бенчмарков { #capabilities-and-modes }
 
@@ -105,7 +105,7 @@ translation_status: translated
 Если вы хотите подключить внешние агенты программирования или эксплуатации (например, Claude Code, Cursor или OpenClaw) напрямую к TokenFlash без использования встроенного Ассистента в веб-интерфейсе, см.:
 
 - [MCP-сервер](../integrations/mcp-server.md) — встроенная конечная точка TokenFlash `/mcp` по протоколу Streamable HTTP только для чтения.
-- [Навыки агентов](../integrations/agent-skills.md#one-prompt-bootstrap) — подключите внешнего агента через `/llms.txt` и прочитайте или установите `gpustack-model-management`.
+- [Навыки агентов](../integrations/agent-skills.md#one-prompt-bootstrap) — подключите внешнего агента через `/llms.txt` и прочитайте или установите `tokenflash-model-management`.
 
 ## Справочник API для опытных пользователей { #api-endpoints }
 

@@ -3,12 +3,12 @@ from urllib.parse import quote_plus
 
 import pytest
 
-from gpustack.utils.command import (
+from tokenflash.utils.command import (
     TRUST_REMOTE_CODE_PARAMS,
     find_bool_parameter,
     flatten_to_argv,
 )
-from gpustack.utils.redaction import (
+from tokenflash.utils.redaction import (
     collect_secrets,
     credential_env_values,
     deny_legacy_trust_remote_code,
@@ -44,7 +44,7 @@ _MASK = "••••••"
         # Neutral names known to carry the Worker's credentials.
         ("OTEL_EXPORTER_OTLP_HEADERS", "authorization=Bearer abc", _MASK),
         ("OTEL_EXPORTER_OTLP_TRACES_HEADERS", "x=y", _MASK),
-        ("GPUSTACK_INTERNAL", "value", _MASK),
+        ("TOKENFLASH_INTERNAL", "value", _MASK),
         # Credentials embedded in an otherwise visible value.
         (
             "LMCACHE_REMOTE_URL",
@@ -112,7 +112,7 @@ def test_mask_env_values_is_idempotent():
         "OTEL_EXPORTER_OTLP_HEADERS",
         "SERVICE_KEY",
         "MANAGEMENT_KEY",
-        "GPUSTACK_INTERNAL",
+        "TOKENFLASH_INTERNAL",
     ],
 )
 def test_structured_credential_fields_are_masked_in_both_sources(field):
@@ -467,11 +467,11 @@ def test_generic_redaction_preserves_cache_keys_and_progress_counts():
 
 def test_operational_environment_values_do_not_mask_other_launch_settings():
     env = {
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT": "1",
-        "GPUSTACK_PORT": "8000",
-        "GPUSTACK_DEBUG": "false",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT": "1",
+        "TOKENFLASH_PORT": "8000",
+        "TOKENFLASH_DEBUG": "false",
         "HF_HUB_DISABLE_IMPLICIT_TOKEN": "false",
-        "GPUSTACK_OPAQUE_RUNTIME_SETTING": "/var/cache/models",
+        "TOKENFLASH_OPAQUE_RUNTIME_SETTING": "/var/cache/models",
         "VLLM_SKIP_TOKENIZER_INIT": "1",
         "TOKENIZER_MODE": "auto",
         "NCCL_IB_PKEY": "0",
@@ -496,7 +496,7 @@ def test_operational_environment_values_do_not_mask_other_launch_settings():
     assert mask_env_values(env) == {
         key: (
             _MASK
-            if key.startswith("GPUSTACK_")
+            if key.startswith("TOKENFLASH_")
             or key in {"HF_HUB_DISABLE_IMPLICIT_TOKEN", "CACHE_KEY"}
             else value
         )
@@ -517,13 +517,13 @@ def test_operational_environment_values_do_not_mask_other_launch_settings():
     ],
 )
 def test_explicit_credentials_are_masked_under_other_names(name, value):
-    env = {name: value, "ALIAS": value, "GPUSTACK_DEBUG": "true"}
+    env = {name: value, "ALIAS": value, "TOKENFLASH_DEBUG": "true"}
 
     assert credential_env_values(env) == (value,)
     assert mask_env_values(env) == {
         name: _MASK,
         "ALIAS": _MASK,
-        "GPUSTACK_DEBUG": _MASK,
+        "TOKENFLASH_DEBUG": _MASK,
     }
     assert redact_parameters([f"--label={value}"], credential_env_values(env)) == [
         f"--label={_MASK}"
@@ -533,8 +533,8 @@ def test_explicit_credentials_are_masked_under_other_names(name, value):
 def test_collect_secrets_keeps_numeric_credentials_and_ignores_common_settings():
     env = {
         "REDIS_PASSWORD": "739281",
-        "GPUSTACK_PORT": "8000",
-        "GPUSTACK_DEBUG": "false",
+        "TOKENFLASH_PORT": "8000",
+        "TOKENFLASH_DEBUG": "false",
         "TOKENIZER_MODE": "auto",
         "ACCESS_TOKEN": _MASK,
     }
@@ -629,9 +629,9 @@ def test_encoded_query_json_is_screened_in_arguments_and_environment(config):
 
 def test_runtime_settings_do_not_mask_unrelated_launch_values():
     env = {
-        "GPUSTACK_MODEL_RUNTIME_UID": "0",
-        "GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB": "1",
-        "GPUSTACK_API_TOKEN": "token-canary",
+        "TOKENFLASH_MODEL_RUNTIME_UID": "0",
+        "TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB": "1",
+        "TOKENFLASH_API_TOKEN": "token-canary",
     }
     args = ["--host=0.0.0.0", "--tensor-parallel-size=1"]
     assert redact_parameters(args, credential_env_values(env)) == args

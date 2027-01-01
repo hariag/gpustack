@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.schemas.clusters import CloudCredential, Cluster, ClusterProvider
-from gpustack.schemas.workers import Worker, WorkerStateEnum
-from gpustack.server import controllers
+from tokenflash.schemas.clusters import CloudCredential, Cluster, ClusterProvider
+from tokenflash.schemas.workers import Worker, WorkerStateEnum
+from tokenflash.server import controllers
 
 
 @pytest.fixture

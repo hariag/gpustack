@@ -7,10 +7,10 @@ import pytest
 
 from types import SimpleNamespace
 
-from gpustack.schemas.model_usage import USAGE_QUANTITY_MAX, ModelUsage, OperationEnum
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import PrincipalType, platform_principal_id
-from gpustack.server.metrics_collector import (
+from tokenflash.schemas.model_usage import USAGE_QUANTITY_MAX, ModelUsage, OperationEnum
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import PrincipalType, platform_principal_id
+from tokenflash.server.metrics_collector import (
     _BATCH_DUPLICATE_REPORT_THROTTLE,
     _BUFFER_DUPLICATE_REPORT_THROTTLE,
     _DETAILS_OVERFLOW_THROTTLE,
@@ -171,7 +171,7 @@ def _capture_flush(monkeypatch):
         captured["details"] = list(details)
 
     monkeypatch.setattr(
-        "gpustack.server.metrics_collector.store_usage_metrics", capture
+        "tokenflash.server.metrics_collector.store_usage_metrics", capture
     )
     asyncio.run(flush_gateway_metrics())
     return captured
@@ -181,7 +181,9 @@ def _capture_flush(monkeypatch):
 def pin_rollup_tz(monkeypatch):
     # Pin to UTC so date assertions are deterministic regardless of the
     # host's local timezone. Per-test overrides can re-monkeypatch this.
-    monkeypatch.setattr("gpustack.server.metrics_collector._ROLLUP_TZ", ZoneInfo("UTC"))
+    monkeypatch.setattr(
+        "tokenflash.server.metrics_collector._ROLLUP_TZ", ZoneInfo("UTC")
+    )
 
 
 def test_model_usage_metrics_defaults():
@@ -500,7 +502,7 @@ def _db_error(errno=None, sqlstate=None, message="db error") -> Exception:
 async def test_mysql_rollup_lock_needs_a_dedicated_connection(dialect, monkeypatch):
     """MySQL's named lock belongs to a connection, so it is taken on one the
     caller keeps; other dialects never open a second connection."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     fake = _engine(dialect)
     monkeypatch.setattr(mc.db, "engine", fake.engine)
@@ -537,7 +539,7 @@ async def test_release_retires_the_connection_when_the_lock_is_not_released(
 ):
     """A connection that may still hold the named lock must never go back to
     the pool; closing it ends the lock."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     fake = _engine("mysql")
     monkeypatch.setattr(mc.db, "engine", fake.engine)
@@ -557,7 +559,7 @@ async def test_release_retires_the_connection_when_cancellation_hits_mid_release
 ):
     """A cancellation during RELEASE_LOCK or its commit bypasses ``except
     Exception``; the lock-owning connection must still be retired."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     fake = _engine("mysql")
     fake.connection.execute.side_effect = asyncio.CancelledError()
@@ -573,7 +575,7 @@ async def test_release_retires_the_connection_when_cancellation_hits_mid_release
 async def test_session_rollup_lock_follows_the_dialect():
     """The transaction-scoped advisory lock runs on the flush session for
     PostgreSQL and openGauss, and nowhere else."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     postgres = _lock_session("postgresql")
     await mc.acquire_session_rollup_lock(postgres)
@@ -592,7 +594,7 @@ async def test_contended_rollup_lock_fails_the_flush_instead_of_skipping_it(
 ):
     """Writing without the lock is exactly the double-insert window the lock
     closes, so a timeout must surface to the caller, which re-buffers."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     fake = _engine("mysql", acquired=0)
     monkeypatch.setattr(mc.db, "engine", fake.engine)
@@ -609,9 +611,9 @@ async def test_rollup_lock_missing_function_degrades_to_a_warning(
 ):
     """A database without the named-lock function must keep metering with the
     row lock alone rather than fail every flush."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
-    with caplog.at_level("WARNING", logger="gpustack.server.metrics_collector"):
+    with caplog.at_level("WARNING", logger="tokenflash.server.metrics_collector"):
         if dialect == "mysql":
             fake = _engine("mysql")
             fake.connection.execute.side_effect = _db_error(
@@ -640,7 +642,7 @@ async def test_rollup_lock_errors_other_than_a_missing_function_propagate(
 ):
     """A lock timeout, a deadlock or a lost connection must fail the flush so
     it is retried; only the absence of the function may downgrade it."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     if dialect == "mysql":
         fake = _engine("mysql")
@@ -667,7 +669,7 @@ async def test_lock_connection_is_retired_when_cancellation_hits_after_get_lock(
 ):
     """Cancellation is a BaseException: it must not leak a connection that
     holds the named lock into the pool."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     fake = _engine("mysql")
     fake.connection.commit.side_effect = asyncio.CancelledError()
@@ -694,7 +696,7 @@ async def test_lock_connection_is_retired_when_cancellation_hits_after_get_lock(
 async def test_failed_flush_retries_all_usage_and_newest_details(
     monkeypatch, cap, pending, arrivals_by_flush, expected_details
 ):
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     def reports(ids):
         return [
@@ -750,7 +752,7 @@ async def test_failed_flush_retries_all_usage_and_newest_details(
 async def test_cancelled_flush_rebuffers_the_drained_batch_before_newer_reports(
     monkeypatch,
 ):
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     report = ModelUsageMetrics(
         model="m",
@@ -803,7 +805,7 @@ async def test_interrupted_flush_puts_the_drained_batch_back(monkeypatch, caplog
     """The flush drains the buffers before writing. A cancellation at shutdown
     does not go through ``except Exception``, so without re-buffering there
     the batch would be gone before the shutdown accounting counts it."""
-    from gpustack.server import metrics_collector as mc
+    from tokenflash.server import metrics_collector as mc
 
     async def cancelled_store(rollups, details):
         raise asyncio.CancelledError()
@@ -815,7 +817,7 @@ async def test_interrupted_flush_puts_the_drained_batch_back(monkeypatch, caplog
         mc.gateway_details_by_id.clear()
     try:
         await mc.accumulate_gateway_metrics([metric])
-        with caplog.at_level("WARNING", logger="gpustack.server.metrics_collector"):
+        with caplog.at_level("WARNING", logger="tokenflash.server.metrics_collector"):
             with pytest.raises(asyncio.CancelledError):
                 await mc.flush_gateway_metrics()
         async with mc.gateway_buffers_lock:
@@ -880,7 +882,7 @@ def test_estimate_partial_usage_skips_completed_reports():
 def test_estimate_partial_usage_skips_reported_failures(monkeypatch, status_code):
     # A non-2xx outcome is a finished failure, not an interrupted stream: it
     # must not receive token estimates the upstream never produced.
-    monkeypatch.setattr("gpustack.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 4)
+    monkeypatch.setattr("tokenflash.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 4)
     metric = ModelUsageMetrics(
         model="m",
         completed=False,
@@ -897,8 +899,8 @@ def test_estimate_partial_usage_skips_reported_failures(monkeypatch, status_code
 def test_estimate_partial_usage_backfills_a_cut_2xx_response(monkeypatch):
     # A 2xx whose body was cut mid-stream still has no upstream usage, so the
     # server estimates it from the request bytes and observed chunks.
-    monkeypatch.setattr("gpustack.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 4)
-    monkeypatch.setattr("gpustack.envs.USAGE_ESTIMATED_TOKENS_PER_OUTPUT_CHUNK", 2)
+    monkeypatch.setattr("tokenflash.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 4)
+    monkeypatch.setattr("tokenflash.envs.USAGE_ESTIMATED_TOKENS_PER_OUTPUT_CHUNK", 2)
     metric = ModelUsageMetrics(
         model="m",
         completed=False,
@@ -914,8 +916,8 @@ def test_estimate_partial_usage_backfills_a_cut_2xx_response(monkeypatch):
 
 def test_estimate_partial_usage_backfills_blank_tokens(monkeypatch):
     # Pin divisors so the assertion is independent of the production defaults.
-    monkeypatch.setattr("gpustack.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 4)
-    monkeypatch.setattr("gpustack.envs.USAGE_ESTIMATED_TOKENS_PER_OUTPUT_CHUNK", 2)
+    monkeypatch.setattr("tokenflash.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 4)
+    monkeypatch.setattr("tokenflash.envs.USAGE_ESTIMATED_TOKENS_PER_OUTPUT_CHUNK", 2)
     metric = ModelUsageMetrics(
         model="m",
         completed=False,
@@ -931,7 +933,7 @@ def test_estimate_partial_usage_backfills_blank_tokens(monkeypatch):
 def test_estimate_partial_usage_preserves_existing_partial_values(monkeypatch):
     # Anthropic-style early ``input_token`` from message_start must survive
     # — only blank slots get filled.
-    monkeypatch.setattr("gpustack.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 4)
+    monkeypatch.setattr("tokenflash.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 4)
     metric = ModelUsageMetrics(
         model="m",
         completed=False,
@@ -948,7 +950,7 @@ def test_estimate_partial_usage_clamps_input_token_to_at_least_one(monkeypatch):
     # Tiny payload (< divisor) must still produce a non-zero input token —
     # otherwise the request count rises but token count stays at 0 forever
     # for short prompts on disconnect, masking the request from billing.
-    monkeypatch.setattr("gpustack.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 100)
+    monkeypatch.setattr("tokenflash.envs.USAGE_ESTIMATED_BYTES_PER_INPUT_TOKEN", 100)
     metric = ModelUsageMetrics(
         model="m",
         completed=False,
@@ -966,7 +968,7 @@ def test_estimate_partial_usage_clamps_input_token_to_at_least_one(monkeypatch):
 def test_accumulate_caps_details_buffer_and_drops_oldest(monkeypatch, caplog):
     # Cap to 3 so the test is fast; push 5 distinct metrics and assert the
     # oldest two are evicted FIFO with a WARNING log.
-    monkeypatch.setattr("gpustack.envs.USAGE_DETAILS_BUFFER_MAX_SIZE", 3)
+    monkeypatch.setattr("tokenflash.envs.USAGE_DETAILS_BUFFER_MAX_SIZE", 3)
 
     metrics = [
         ModelUsageMetrics(model="m", model_id=1, user_id=i, input_token=i)
@@ -1055,7 +1057,7 @@ def test_resolve_metric_datetime_buckets_in_local_tz(monkeypatch):
     # date is Nov-14. The returned dt stays naive UTC so audit/lifecycle
     # stamps don't drift.
     monkeypatch.setattr(
-        "gpustack.server.metrics_collector._ROLLUP_TZ", ZoneInfo("Asia/Shanghai")
+        "tokenflash.server.metrics_collector._ROLLUP_TZ", ZoneInfo("Asia/Shanghai")
     )
     metric = ModelUsageMetrics(model="m", completed_at=1700000000000)
     bucket_date, dt = _resolve_metric_datetime(metric)
@@ -1066,7 +1068,9 @@ def test_resolve_metric_datetime_buckets_in_local_tz(monkeypatch):
 def test_resolve_metric_datetime_buckets_in_utc_by_default(monkeypatch):
     # Same instant under UTC must bucket on Nov-14 — guards the inverse so
     # the local-tz patch can't silently regress to "always Asia/Shanghai".
-    monkeypatch.setattr("gpustack.server.metrics_collector._ROLLUP_TZ", ZoneInfo("UTC"))
+    monkeypatch.setattr(
+        "tokenflash.server.metrics_collector._ROLLUP_TZ", ZoneInfo("UTC")
+    )
     metric = ModelUsageMetrics(model="m", completed_at=1700000000000)
     bucket_date, _ = _resolve_metric_datetime(metric)
     assert bucket_date == date(2023, 11, 14)
@@ -1077,7 +1081,7 @@ def test_make_buffer_key_splits_across_local_midnight(monkeypatch):
     # to distinct buffer keys — without the timezone-aware bucketing both
     # would collapse into the same UTC date.
     monkeypatch.setattr(
-        "gpustack.server.metrics_collector._ROLLUP_TZ", ZoneInfo("Asia/Shanghai")
+        "tokenflash.server.metrics_collector._ROLLUP_TZ", ZoneInfo("Asia/Shanghai")
     )
     # 1700000000000 ms = 2023-11-14T22:13:20 UTC; subtract 6h14m20s
     # (22460s) → 2023-11-14 15:59:00 UTC = 2023-11-14 23:59 +08:00.
@@ -1315,18 +1319,18 @@ def test_store_usage_metrics_loads_lora_base_model_by_id(monkeypatch):
             pass
 
     monkeypatch.setattr(
-        "gpustack.server.metrics_collector.async_session",
+        "tokenflash.server.metrics_collector.async_session",
         lambda bind=None: _FakeSession(),
     )
 
     model_query = AsyncMock(return_value=[])
     monkeypatch.setattr(Model, "all_by_fields", model_query)
     for class_path in (
-        "gpustack.server.metrics_collector.ModelProvider.all_by_fields",
-        "gpustack.server.metrics_collector.Principal.all_by_fields",
-        "gpustack.server.metrics_collector.ApiKey.all_by_fields",
-        "gpustack.server.metrics_collector.ModelRoute.all_by_fields",
-        "gpustack.server.metrics_collector.Cluster.all_by_fields",
+        "tokenflash.server.metrics_collector.ModelProvider.all_by_fields",
+        "tokenflash.server.metrics_collector.Principal.all_by_fields",
+        "tokenflash.server.metrics_collector.ApiKey.all_by_fields",
+        "tokenflash.server.metrics_collector.ModelRoute.all_by_fields",
+        "tokenflash.server.metrics_collector.Cluster.all_by_fields",
     ):
         monkeypatch.setattr(class_path, AsyncMock(return_value=[]))
 

@@ -5,8 +5,8 @@ from typing import Any, Dict, List
 
 import pytest
 
-from gpustack.worker import cache_provider_manager as manager_module
-from gpustack.worker.cache_provider_manager import CacheProviderManager
+from tokenflash.worker import cache_provider_manager as manager_module
+from tokenflash.worker.cache_provider_manager import CacheProviderManager
 
 
 def _declaration(name: str, version: str = "v1") -> Dict[str, Any]:

@@ -15,20 +15,20 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 from onelogin.saml2.utils import OneLogin_Saml2_Utils
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     ConflictException,
     InvalidException,
     UnauthorizedException,
     register_handlers,
 )
-from gpustack.config.config import Config
-from gpustack.routes import auth
-from gpustack.schemas.system_settings import SettingUpdate
-from gpustack.schemas.users import AuthProviderEnum, User
-from gpustack.server.db import get_session
-from gpustack.server.settings import authentication as sso
-from gpustack.server.settings import service, storage
-from gpustack.utils import url_security
+from tokenflash.config.config import Config
+from tokenflash.routes import auth
+from tokenflash.schemas.system_settings import SettingUpdate
+from tokenflash.schemas.users import AuthProviderEnum, User
+from tokenflash.server.db import get_session
+from tokenflash.server.settings import authentication as sso
+from tokenflash.server.settings import service, storage
+from tokenflash.utils import url_security
 
 BASE = "https://console.example"
 ISSUER = "https://identity.example"
@@ -247,7 +247,8 @@ def _deployment(db, monkeypatch, draft):
         setattr(cfg, key, value)
     cfg._deployment_fields = frozenset(fields)
     monkeypatch.setattr(
-        "gpustack.config.config.get_openid_configuration", lambda *a, **kw: db.discovery
+        "tokenflash.config.config.get_openid_configuration",
+        lambda *a, **kw: db.discovery,
     )
     cfg.init_auth()
     return cfg
@@ -482,7 +483,7 @@ async def test_draft_save_login_mapping_logout_and_disable(
         elif provider == "cas":
             service_url = params["service"][0]
             assert service_url.startswith(
-                BASE + "/auth/cas/callback?gpustack_cas_state="
+                BASE + "/auth/cas/callback?tokenflash_cas_state="
             )
             response = await client.get(service_url + "&ticket=ST-private")
             assert db.outbound[-1].url.params["service"] == service_url

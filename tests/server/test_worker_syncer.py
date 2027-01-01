@@ -3,12 +3,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack import envs
-from gpustack.schemas.workers import Maintenance, Worker, WorkerStateEnum
-from gpustack.server.cache import cache
-from gpustack.server.services import WorkerService
-from gpustack.server.worker_syncer import WorkerSyncer
-from gpustack.utils import observation
+from tokenflash import envs
+from tokenflash.schemas.workers import Maintenance, Worker, WorkerStateEnum
+from tokenflash.server.cache import cache
+from tokenflash.server.services import WorkerService
+from tokenflash.server.worker_syncer import WorkerSyncer
+from tokenflash.utils import observation
 from tests.fixtures.workers.fixtures import linux_nvidia_1_4090_24gx1
 from tests.utils.mock import mock_async_session
 
@@ -166,21 +166,21 @@ async def test_sync_recomputes_state_on_the_fresh_row_before_writing(
     monkeypatch.setattr(envs, "WORKER_UNREACHABLE_CHECK_MODE", "enabled")
     monkeypatch.setattr(envs, "WORKER_HEARTBEAT_GRACE_PERIOD", 60)
     with (
-        patch("gpustack.server.worker_syncer.async_session") as session_factory,
+        patch("tokenflash.server.worker_syncer.async_session") as session_factory,
         patch(
-            "gpustack.server.worker_syncer.Worker.all",
+            "tokenflash.server.worker_syncer.Worker.all",
             AsyncMock(return_value=[stale_snapshot]),
         ),
         patch.object(
             Worker, "one_by_id", AsyncMock(return_value=cached_row)
         ) as load_row,
         patch(
-            "gpustack.server.worker_syncer.Worker.all_by_ids",
+            "tokenflash.server.worker_syncer.Worker.all_by_ids",
             AsyncMock(return_value=[fresh_row] if fresh_row is not None else []),
         ) as load_fresh_rows,
         patch.object(Worker, "batch_update", AsyncMock(return_value=1)) as update_rows,
         patch(
-            "gpustack.server.worker_syncer.is_worker_reachable",
+            "tokenflash.server.worker_syncer.is_worker_reachable",
             AsyncMock(return_value=reachable),
         ) as reachability_check,
     ):
@@ -196,7 +196,7 @@ async def test_sync_recomputes_state_on_the_fresh_row_before_writing(
                 await WorkerService(session).get_by_id(stale_snapshot.id) is cached_row
             )
             load_row.assert_awaited_once_with(session, stale_snapshot.id)
-            caplog.set_level("INFO", logger="gpustack.server.worker_syncer")
+            caplog.set_level("INFO", logger="tokenflash.server.worker_syncer")
             await WorkerSyncer(lambda: None, lambda: None)._sync_workers_states()
             if should_update:
                 load_row.return_value = fresh_row

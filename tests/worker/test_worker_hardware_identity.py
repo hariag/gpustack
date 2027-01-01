@@ -5,14 +5,14 @@ from datetime import datetime, timezone
 import pytest
 import httpx
 
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     GPUDeviceStatus,
     GPUCoreInfo,
     MemoryInfo,
     WorkerPublic,
 )
-from gpustack.worker.exporter import MetricExporter
-from gpustack.worker import exporter as exporter_module
+from tokenflash.worker.exporter import MetricExporter
+from tokenflash.worker import exporter as exporter_module
 
 
 def _gpu(index, uuid, chip=0):
@@ -224,7 +224,7 @@ def test_registration_change_during_refresh_rejects_the_response(getter, changed
 
 def test_stable_gpu_identity_uses_server_owner_and_real_chip():
     samples, client = _collect([_gpu(8, 'GPU-unique', chip=2)])
-    values = samples.get('gpustack:worker_gpu_utilization_percent', [])
+    values = samples.get('tokenflash:worker_gpu_utilization_percent', [])
     assert len(values) == 1
     assert values[0].labels == {
         'worker_id': '7',
@@ -237,7 +237,7 @@ def test_stable_gpu_identity_uses_server_owner_and_real_chip():
     client.http_client.get_httpx_client().get.assert_called_once_with(
         '/workers/7', timeout=2.0
     )
-    legacy = samples['gpustack:worker_node_gpu_utilization_rate'][0]
+    legacy = samples['tokenflash:worker_node_gpu_utilization_rate'][0]
     assert legacy.labels['gpu_index'] == '0'
     assert legacy.labels['gpu_chip_index'] == '0'
 
@@ -246,7 +246,7 @@ def test_reordering_devices_preserves_stable_numeric_identity():
     a, b = _gpu(3, 'GPU-a'), _gpu(8, 'GPU-b')
     before, _ = _collect([a, b])
     after, _ = _collect([b, a])
-    key = 'gpustack:worker_gpu_memory_used_bytes'
+    key = 'tokenflash:worker_gpu_memory_used_bytes'
     assert len(before.get(key, [])) == 2
     assert {tuple(sorted(s.labels.items())) for s in before[key]} == {
         tuple(sorted(s.labels.items())) for s in after[key]
@@ -255,7 +255,7 @@ def test_reordering_devices_preserves_stable_numeric_identity():
 
 def test_stable_info_proves_reported_index_without_changing_numeric_identity():
     samples, _ = _collect([_gpu(8, 'GPU-private', chip=2)])
-    info = samples.get('gpustack:worker_gpu_identity', [])
+    info = samples.get('tokenflash:worker_gpu_identity', [])
     assert len(info) == 1
     assert info[0].labels['gpu_index'] == '8'
     assert info[0].labels['gpu_chip_index'] == '2'
@@ -273,15 +273,15 @@ def test_stable_info_proves_reported_index_without_changing_numeric_identity():
 )
 def test_ambiguous_devices_do_not_create_stable_history(devices):
     samples, _ = _collect(devices)
-    assert not samples.get('gpustack:worker_gpu_memory_used_bytes', [])
-    assert samples.get('gpustack:worker_host_memory_used_bytes', [])
+    assert not samples.get('tokenflash:worker_gpu_memory_used_bytes', [])
+    assert samples.get('tokenflash:worker_host_memory_used_bytes', [])
 
 
 def test_partition_does_not_export_parent_power_temperature_or_utilization():
     samples, _ = _collect([_gpu(4, 'MIG-partition')])
-    assert samples.get('gpustack:worker_gpu_memory_used_bytes', [])
+    assert samples.get('tokenflash:worker_gpu_memory_used_bytes', [])
     for name in ('power_watts', 'temperature_celsius', 'utilization_percent'):
-        assert not samples.get('gpustack:worker_gpu_' + name, [])
+        assert not samples.get('tokenflash:worker_gpu_' + name, [])
 
 
 @pytest.mark.parametrize(
@@ -293,8 +293,8 @@ def test_partition_does_not_export_parent_power_temperature_or_utilization():
 )
 def test_unverified_server_identity_keeps_only_legacy_metrics(worker):
     samples, _ = _collect([_gpu(3, 'GPU-a')], trusted=worker)
-    assert not samples.get('gpustack:worker_host_memory_used_bytes', [])
-    assert samples['gpustack:worker_node_gram_used_bytes']
+    assert not samples.get('tokenflash:worker_host_memory_used_bytes', [])
+    assert samples['tokenflash:worker_node_gram_used_bytes']
 
 
 def test_unowned_server_snapshot_is_empty_without_inventing_an_owner():
@@ -304,7 +304,7 @@ def test_unowned_server_snapshot_is_empty_without_inventing_an_owner():
             id=7, me=True, worker_uuid='server-worker', owner_principal_id=None
         ),
     )
-    values = samples.get('gpustack:worker_host_cpu_utilization_percent', [])
+    values = samples.get('tokenflash:worker_host_cpu_utilization_percent', [])
     assert len(values) == 1
     assert values[0].labels['owner_principal_id'] == ''
 
@@ -314,22 +314,22 @@ def test_nonfinite_sensor_values_do_not_enter_stable_families():
     device.core.utilization_rate = float('nan')
     device.power_used = float('inf')
     samples, _ = _collect([device])
-    assert not samples.get('gpustack:worker_gpu_utilization_percent')
-    assert not samples.get('gpustack:worker_gpu_power_watts')
-    assert samples['gpustack:worker_gpu_memory_used_bytes']
+    assert not samples.get('tokenflash:worker_gpu_utilization_percent')
+    assert not samples.get('tokenflash:worker_gpu_power_watts')
+    assert samples['tokenflash:worker_gpu_memory_used_bytes']
 
 
 @pytest.mark.parametrize('registered_uuid', ['', None])
 def test_missing_registered_uuid_does_not_use_collector_report(registered_uuid):
     samples, _ = _collect([_gpu(3, 'GPU-a')], registered_uuid=registered_uuid)
-    assert not samples.get('gpustack:worker_host_memory_used_bytes', [])
-    assert samples['gpustack:worker_node_gram_used_bytes']
+    assert not samples.get('tokenflash:worker_host_memory_used_bytes', [])
+    assert samples['tokenflash:worker_node_gram_used_bytes']
 
 
 def test_registration_uuid_survives_public_serialization_via_worker_getter(tmp_path):
-    from gpustack.schemas.workers import WorkerRegistrationPublic
-    from gpustack.utils.uuid import set_legacy_uuid
-    from gpustack.worker.worker import Worker as WorkerProcess
+    from tokenflash.schemas.workers import WorkerRegistrationPublic
+    from tokenflash.utils.uuid import set_legacy_uuid
+    from tokenflash.worker.worker import Worker as WorkerProcess
 
     registered = WorkerRegistrationPublic.model_validate(
         {
@@ -353,16 +353,16 @@ def test_registration_uuid_survives_public_serialization_via_worker_getter(tmp_p
     process._config = SimpleNamespace(data_dir=str(tmp_path))
     samples, _ = _collect([_gpu(8, 'GPU-a')], registered_uuid=process.worker_uuid())
     assert (
-        samples['gpustack:worker_gpu_memory_used_bytes'][0].labels['worker_uuid']
+        samples['tokenflash:worker_gpu_memory_used_bytes'][0].labels['worker_uuid']
         == 'registration-uuid'
     )
 
 
 def test_owner_snapshot_failure_does_not_use_stale_or_self_reported_identity():
     samples, client = _collect([_gpu(8, 'GPU-a')], server_failure=TimeoutError())
-    assert not samples.get('gpustack:worker_host_memory_used_bytes', [])
-    assert not samples.get('gpustack:worker_gpu_identity', [])
-    assert samples['gpustack:worker_node_gram_used_bytes']
+    assert not samples.get('tokenflash:worker_host_memory_used_bytes', [])
+    assert not samples.get('tokenflash:worker_gpu_identity', [])
+    assert samples['tokenflash:worker_node_gram_used_bytes']
     assert client.http_client.get_httpx_client().get.call_args.kwargs['timeout'] == 2.0
 
 

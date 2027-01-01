@@ -4,12 +4,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies.candidate_selectors import (
     vllm_omni_resource_fit_selector as omni,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import scheduler
-from gpustack.schemas.models import BackendEnum, CategoryEnum
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import scheduler
+from tokenflash.schemas.models import BackendEnum, CategoryEnum
 from tests.fixtures.workers.fixtures import linux_nvidia_1_4090_24gx1
 from tests.utils.model import new_model
 
@@ -45,7 +45,7 @@ async def test_quoted_command_memory_claim(
         backend=backend,
         run_command=command,
         backend_parameters=parameters,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(4 * 1024**3)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(4 * 1024**3)},
     )
     worker = linux_nvidia_1_4090_24gx1()
     monkeypatch.setattr(

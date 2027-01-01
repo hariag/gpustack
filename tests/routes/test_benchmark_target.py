@@ -12,21 +12,21 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from starlette.requests import Request
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     InternalServerErrorException,
     NotFoundException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import benchmarks as route
-from gpustack.routes import clusters as cluster_routes
-from gpustack.schemas.benchmark import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import benchmarks as route
+from tokenflash.routes import clusters as cluster_routes
+from tokenflash.schemas.benchmark import (
     BenchmarkCreate,
     BenchmarkSnapshot,
     BenchmarkTargetModeEnum,
 )
-from gpustack.schemas.model_routes import TargetStateEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_routes import TargetStateEnum
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     Model,
     ModelConfigSnapshot,

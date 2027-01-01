@@ -6,8 +6,8 @@ from datetime import timedelta
 import jwt
 import pytest
 
-from gpustack import envs, security
-from gpustack.security import (
+from tokenflash import envs, security
+from tokenflash.security import (
     GENERATED_SECRET_KEY_BYTES,
     JWTManager,
     LEGACY_TOKEN_ACCESS_KEY,
@@ -377,7 +377,7 @@ def test_deployment_token_never_gets_a_digest(
     [
         "",
         "short",
-        "gpustack_3192253c1f4a9b7e_c11c75ed6334ea9505da4ad9",
+        "tokenflash_3192253c1f4a9b7e_c11c75ed6334ea9505da4ad9",
         "3192253c1f4a9b7e-c11c75ed6334ea95",  # right length, not hex
         "C11C75ED6334EA9505DA4AD9C11C75ED",  # uppercase hex is not our output
         "c11c75ed6334ea9505da4ad9c11c75e",  # one char short
@@ -511,33 +511,33 @@ def test_an_underivable_digest_yields_nothing(digest):
     "token, expected",
     [
         (
-            "gpustack_3192253c1f4a9b7e_c11c75ed6334ea9505da4ad9c11c75ed",
+            "tokenflash_3192253c1f4a9b7e_c11c75ed6334ea9505da4ad9c11c75ed",
             ("3192253c1f4a9b7e", "c11c75ed6334ea9505da4ad9c11c75ed"),
         ),
         # A UUID in the access position is the legacy worker presentation;
         # authentication remaps it to the reserved access key.
         (
-            "gpustack_3192253c-c11c-75ed-6334-ea9505da4ad9_opaque-secret",
+            "tokenflash_3192253c-c11c-75ed-6334-ea9505da4ad9_opaque-secret",
             (LEGACY_TOKEN_ACCESS_KEY, "opaque-secret"),
         ),
         # One underscore short of the standard shape: an opaque secret whose
         # whole string is the credential.
         (
-            "gpustack_c11c75ed6334ea9505da4ad9c11c75ed",
-            (LEGACY_TOKEN_ACCESS_KEY, "gpustack_c11c75ed6334ea9505da4ad9c11c75ed"),
+            "tokenflash_c11c75ed6334ea9505da4ad9c11c75ed",
+            (LEGACY_TOKEN_ACCESS_KEY, "tokenflash_c11c75ed6334ea9505da4ad9c11c75ed"),
         ),
         (
             "deployment-supplied-secret",
             (LEGACY_TOKEN_ACCESS_KEY, "deployment-supplied-secret"),
         ),
         ("123456", (LEGACY_TOKEN_ACCESS_KEY, "123456")),
-        ("gpustack__secret", (LEGACY_TOKEN_ACCESS_KEY, "gpustack__secret")),
+        ("tokenflash__secret", (LEGACY_TOKEN_ACCESS_KEY, "tokenflash__secret")),
     ],
 )
 def test_migrated_token_key_pair(token, expected):
     """A deployment-supplied cluster token is stored under the pair
     authentication resolves it to. A token in the standard shape is a
-    registration token some GPUStack database minted, so it gets its own
+    registration token some TokenFlash database minted, so it gets its own
     access key and secret portion like any key that database issued;
     opaque secrets use the whole string under the reserved access key."""
     assert security.migrated_token_key_pair(token) == expected
@@ -550,7 +550,7 @@ def test_migrated_standard_token_qualifies_for_the_fast_digest():
     access_key = generate_access_key()
     secret_key = generate_secret_key()
     stored_access, stored_secret = security.migrated_token_key_pair(
-        f"gpustack_{access_key}_{secret_key}"
+        f"tokenflash_{access_key}_{secret_key}"
     )
 
     assert stored_access == access_key

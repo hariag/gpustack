@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
-from gpustack.monitoring import time_range as monitoring
+from tokenflash.monitoring import time_range as monitoring
 
 
 @pytest.mark.parametrize('seconds', [300, 3600, 604800])

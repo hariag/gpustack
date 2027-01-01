@@ -9,21 +9,21 @@ import httpx
 import pytest
 from fastapi import Depends, FastAPI
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     ForbiddenException,
     NotFoundException,
     ServiceUnavailableException,
     register_handlers,
 )
-from gpustack.api.auth import get_current_user, get_worker_principal
-from gpustack.routes import model_instance_ports as routes
-from gpustack.schemas.models import (
+from tokenflash.api.auth import get_current_user, get_worker_principal
+from tokenflash.routes import model_instance_ports as routes
+from tokenflash.schemas.models import (
     DistributedServerCoordinateModeEnum,
     DistributedServers,
     ModelInstanceSubordinateWorker,
 )
-from gpustack.schemas.port_reservations import ModelPortClaim
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.schemas.port_reservations import ModelPortClaim
+from tokenflash.schemas.principals import PrincipalType
 from tests.utils.model import new_model_instance
 
 
@@ -179,8 +179,8 @@ async def test_snapshot_requires_matching_worker_identity(api_request, monkeypat
 @pytest.mark.asyncio
 @pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
 async def test_internal_coordination_router_denies_ordinary_users(monkeypatch, method):
-    from gpustack.routes.routes import worker_client_router
-    from gpustack.server.deps import get_session, get_tenant_context
+    from tokenflash.routes.routes import worker_client_router
+    from tokenflash.server.deps import get_session, get_tenant_context
 
     app = FastAPI()
     app.include_router(
@@ -364,7 +364,7 @@ async def test_rejected_claim_with_failed_cleanup_reports_both_outcomes(
 async def test_member_resolution_rejects_an_instance_without_shared_worker_ports(
     monkeypatch,
 ):
-    from gpustack.api.exceptions import BadRequestException
+    from tokenflash.api.exceptions import BadRequestException
 
     instance = new_model_instance(7, "model", 1, worker_id=1)
     instance.distributed_servers = None

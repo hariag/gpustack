@@ -13,7 +13,7 @@ import psutil
 import pytest
 
 SUPERVISOR = (
-    Path(__file__).resolve().parents[2] / "gpustack/worker/backends/supervisor.py"
+    Path(__file__).resolve().parents[2] / "tokenflash/worker/backends/supervisor.py"
 )
 pytestmark = pytest.mark.skipif(
     os.name != "posix", reason="Requires POSIX process groups"
@@ -140,7 +140,7 @@ def test_all_tasks_start_with_their_own_device_environment(
     process.terminate()
     output = process.communicate(timeout=5)[0].decode()
     assert process.returncode == 128 + signal.SIGTERM, output
-    assert "[gpustack-supervisor] started dp0-node0" in output
+    assert "[tokenflash-supervisor] started dp0-node0" in output
     for rank in range(2):
         assert f'[dp{rank}-node0] ["{rank}", "{rank + 2}", "present"]' in output
         pid = int((tmp_path / f"dp{rank}-node0.pid").read_text())
@@ -376,9 +376,9 @@ def test_all_configuration_is_validated_before_the_first_spawn(
 
 
 def test_emit_drains_available_output_before_dropping_a_new_fragment(monkeypatch):
-    from gpustack.worker.backends import supervisor
+    from tokenflash.worker.backends import supervisor
 
-    runner = supervisor.GPUStackSupervisor([], 1)
+    runner = supervisor.TokenFlashSupervisor([], 1)
     try:
         runner.output.extend(b'x' * supervisor._LOG_BUFFER_SIZE)
         written = []
@@ -400,14 +400,14 @@ def test_missing_waitid_is_rejected_before_loading_or_starting_tasks(
     monkeypatch, capsys
 ):
     from unittest.mock import Mock
-    from gpustack.worker.backends import supervisor
+    from tokenflash.worker.backends import supervisor
 
     monkeypatch.delattr(supervisor.os, 'waitid', raising=False)
-    monkeypatch.setattr(sys, 'argv', ['gpustack-supervisor', 'unused.json'])
+    monkeypatch.setattr(sys, 'argv', ['tokenflash-supervisor', 'unused.json'])
     load = Mock()
     start = Mock()
     monkeypatch.setattr(supervisor, '_load_config', load)
-    monkeypatch.setattr(supervisor, 'GPUStackSupervisor', start)
+    monkeypatch.setattr(supervisor, 'TokenFlashSupervisor', start)
 
     with pytest.raises(SystemExit) as error:
         supervisor.main()
@@ -421,9 +421,9 @@ def test_missing_waitid_is_rejected_before_loading_or_starting_tasks(
 @pytest.mark.parametrize('error_number', [errno.EIO, errno.EPIPE])
 def test_log_write_error_retains_bounded_output_for_retry(monkeypatch, error_number):
     from unittest.mock import Mock
-    from gpustack.worker.backends import supervisor
+    from tokenflash.worker.backends import supervisor
 
-    runner = supervisor.GPUStackSupervisor([], 1)
+    runner = supervisor.TokenFlashSupervisor([], 1)
     try:
         runner.output.extend(b'[rank] important\n')
         write = Mock(side_effect=OSError(error_number, 'write failed'))
@@ -444,10 +444,10 @@ def test_fault_monitor_reserves_leader_pid_until_all_group_signals_finish(
     tmp_path,
     monkeypatch,
 ):
-    from gpustack.worker.backends import supervisor
+    from tokenflash.worker.backends import supervisor
 
     task = supervisor._parse_task(_task(tmp_path, 'rank', 'raise SystemExit(9)'))
-    runner = supervisor.GPUStackSupervisor([task], 0.1)
+    runner = supervisor.TokenFlashSupervisor([task], 0.1)
     runner._emit = lambda *args: None
     real_signal = runner._signal_groups
     sent = []
@@ -476,11 +476,11 @@ def test_fault_monitor_reserves_leader_pid_until_all_group_signals_finish(
 
 def test_confirmed_dead_group_is_never_probed_or_signalled_again(monkeypatch):
     from unittest.mock import Mock
-    from gpustack.worker.backends import supervisor
+    from tokenflash.worker.backends import supervisor
 
     task = supervisor._parse_task({'name': 'rank', 'argv': ['unused']})
     task.process = Mock(pid=12345, returncode=0)
-    runner = supervisor.GPUStackSupervisor([task], 1)
+    runner = supervisor.TokenFlashSupervisor([task], 1)
     kill = Mock(side_effect=ProcessLookupError())
     monkeypatch.setattr(supervisor.os, 'killpg', kill)
     monkeypatch.setattr(supervisor.os, 'waitpid', Mock(side_effect=ChildProcessError()))
@@ -496,13 +496,13 @@ def test_confirmed_dead_group_is_never_probed_or_signalled_again(monkeypatch):
 
 def test_shutdown_uses_full_grace_and_one_shared_cleanup_deadline(monkeypatch):
     from unittest.mock import Mock
-    from gpustack.worker.backends import supervisor
+    from tokenflash.worker.backends import supervisor
 
     tasks = [
         supervisor._parse_task({'name': f'rank{i}', 'argv': ['unused']})
         for i in range(2)
     ]
-    runner = supervisor.GPUStackSupervisor(tasks, 60, cleanup_timeout=5)
+    runner = supervisor.TokenFlashSupervisor(tasks, 60, cleanup_timeout=5)
     now, signals, waits = [100.0], [], []
 
     def wait(timeout):

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from gpustack.schemas.models import PortBand
+from tokenflash.schemas.models import PortBand
 
 
 @pytest.mark.parametrize(
@@ -18,7 +18,7 @@ from gpustack.schemas.models import PortBand
     ],
 )
 def test_prefill_event_discovery_must_advertise_its_allocated_rank_band(kind, expected):
-    from gpustack.worker.vllm_pd_kv_events import vllm_kv_events_ready
+    from tokenflash.worker.vllm_pd_kv_events import vllm_kv_events_ready
 
     host = "2001:db8::21"
     instance = SimpleNamespace(
@@ -95,8 +95,8 @@ def test_prefill_event_discovery_must_advertise_its_allocated_rank_band(kind, ex
 def test_stock_vllm_prefill_readiness_uses_saved_router_version(
     monkeypatch, router_version, block_sizes, models, event_issue, expected
 ):
-    from gpustack.worker import vllm_pd_kv_events
-    from gpustack.worker.serve_manager import _pd_component_readiness
+    from tokenflash.worker import vllm_pd_kv_events
+    from tokenflash.worker.serve_manager import _pd_component_readiness
 
     instance = SimpleNamespace(
         role="prefill",
@@ -180,7 +180,7 @@ def test_stock_vllm_prefill_readiness_uses_saved_router_version(
 def test_stock_vllm_readiness_enforces_catalog_upper_bound_and_rejects_prereleases(
     router_version, expected
 ):
-    from gpustack.worker.vllm_pd_kv_events import vllm_kv_events_ready
+    from tokenflash.worker.vllm_pd_kv_events import vllm_kv_events_ready
 
     instance = SimpleNamespace(
         worker_ip="127.0.0.1",
@@ -231,7 +231,7 @@ def test_stock_vllm_readiness_enforces_catalog_upper_bound_and_rejects_prereleas
 def test_unsupported_router_version_is_rejected_even_with_legacy_prefill(
     router_version,
 ):
-    from gpustack.worker.vllm_pd_kv_events import vllm_kv_events_ready
+    from tokenflash.worker.vllm_pd_kv_events import vllm_kv_events_ready
 
     instance = SimpleNamespace(
         worker_ip="127.0.0.1",
@@ -274,8 +274,8 @@ def test_unsupported_router_version_is_rejected_even_with_legacy_prefill(
 def test_pd_component_readiness_passes_bound_mode_stock_router_versions(
     monkeypatch, mode_name, expected_versions
 ):
-    from gpustack.worker import vllm_pd_kv_events
-    from gpustack.worker.serve_manager import _pd_component_readiness
+    from tokenflash.worker import vllm_pd_kv_events
+    from tokenflash.worker.serve_manager import _pd_component_readiness
 
     captured = {}
 

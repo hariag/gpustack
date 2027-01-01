@@ -5,17 +5,17 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from gpustack.policies.base import Allocated
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import clusters, workers
-from gpustack.schemas.clusters import (
+from tokenflash.policies.base import Allocated
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import clusters, workers
+from tokenflash.schemas.clusters import (
     Cluster,
     ClusterProvider,
     ClusterPublic,
     ClusterUpdate,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.workers import (
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.workers import (
     Maintenance,
     Worker,
     WorkerCreate,
@@ -23,7 +23,7 @@ from gpustack.schemas.workers import (
     WorkerStatusStored,
     WorkerUpdate,
 )
-from gpustack.server.services import WorkerService
+from tokenflash.server.services import WorkerService
 
 NO_CLAIMS = Allocated(ram=0, vram={})
 
@@ -59,7 +59,7 @@ def _cluster_config(value):
     "provider", [ClusterProvider.Docker, ClusterProvider.Kubernetes]
 )
 def test_cluster_yaml_keeps_default_out_of_worker_startup(provider, monkeypatch):
-    request = SimpleNamespace(url=SimpleNamespace(scheme="http", netloc="gpustack"))
+    request = SimpleNamespace(url=SimpleNamespace(scheme="http", netloc="tokenflash"))
     config = SimpleNamespace(
         server_external_url=None,
         system_default_container_registry=None,
@@ -94,7 +94,7 @@ def test_cluster_yaml_keeps_default_out_of_worker_startup(provider, monkeypatch)
     assert public.worker_config.kv_transfer_ifname == " mlx5_2:1, mlx5_5:1 "
     assert "test-hf-token" not in public.model_dump_json()
     registration = clusters.get_registration_from_cluster(request, cluster)
-    assert "GPUSTACK_KV_TRANSFER_IFNAME" not in registration.env
+    assert "TOKENFLASH_KV_TRANSFER_IFNAME" not in registration.env
     worker_config = workers._build_worker_config_dict(cluster)
     assert "kv_transfer_ifname" not in worker_config
     assert worker_config["worker_port"] == 10155
@@ -191,7 +191,7 @@ def test_worker_status_keeps_the_startup_value_separate_from_the_admin_override(
 
 @pytest.mark.asyncio
 async def test_worker_get_reads_cluster_default_for_its_own_identity(monkeypatch):
-    from gpustack.server.services import ClusterService, WorkerService
+    from tokenflash.server.services import ClusterService, WorkerService
 
     worker = _worker(kv_transfer_ifname="ens5f0")
     cluster = Cluster(name="cluster", id=7, worker_config=_cluster_config("mlx5_2:1"))
@@ -234,8 +234,8 @@ async def test_worker_get_reads_cluster_default_for_its_own_identity(monkeypatch
 async def test_worker_get_wire_format_matches_jsonable_encoder(monkeypatch):
     import json
     from fastapi.encoders import jsonable_encoder
-    from gpustack.schemas.workers import GPUDeviceInfo
-    from gpustack.server.services import WorkerService
+    from tokenflash.schemas.workers import GPUDeviceInfo
+    from tokenflash.server.services import WorkerService
 
     worker = _worker(
         status={

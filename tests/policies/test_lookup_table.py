@@ -8,15 +8,15 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
     VLLMResourceFitSelector,
 )
-from gpustack.policies.candidate_selectors.sglang_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.sglang_resource_fit_selector import (
     SGLangResourceFitSelector,
 )
-from gpustack import envs
-from gpustack.policies import lookup_table
-from gpustack.policies.lookup_table import (
+from tokenflash import envs
+from tokenflash.policies import lookup_table
+from tokenflash.policies.lookup_table import (
     LookupTableEstimate,
     detect_lookup_table_kind_from_config,
     estimate_offloaded_lookup_bytes,
@@ -27,23 +27,23 @@ from gpustack.policies.lookup_table import (
     get_lookup_table_tensor_pattern,
     get_offloaded_lookup_table_kind,
 )
-from gpustack.scheduler.model_registry import detect_model_type, is_multimodal_model
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.utils import (
+from tokenflash.scheduler.model_registry import detect_model_type, is_multimodal_model
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.utils import (
     estimate_model_vram,
     get_computed_ram_claim,
     get_local_model_weight_size,
     get_model_ram_claim,
     should_skip_gpu_count_check,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     ExtendedKVCacheConfig,
     GPUSelector,
     Model,
     SourceEnum,
 )
-from gpustack.utils.model_config import safe_pretrained_config_from_dict
+from tokenflash.utils.model_config import safe_pretrained_config_from_dict
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_1_4090_24gx1,
     linux_nvidia_3_4090_24gx1,
@@ -267,10 +267,10 @@ async def test_mixed_engram_config_resident_weights_affect_admission(config, man
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=24 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=24 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     assert selector._vram_claim == int(24 * GIB * 1.2 + 2 * GIB)
@@ -371,7 +371,7 @@ async def test_backend_version_estimates_qwen_ple_resources(version, image):
     m = model(backend_version=version, image_name=image)
     offloaded = estimate_offloaded_lookup_bytes(m, data)
     with patch(
-        "gpustack.policies.utils.get_model_weight_size", return_value=185523317458
+        "tokenflash.policies.utils.get_model_weight_size", return_value=185523317458
     ):
         vram = await estimate_model_vram(m, offloaded_weights=offloaded)
     assert round(vram / GIB, 2) == 152.12
@@ -404,7 +404,9 @@ async def test_community_lookup_ram_and_vram_estimates(
     offloaded = estimate_offloaded_lookup_bytes(
         m, metadata, backend_family=family or m.backend
     )
-    with patch("gpustack.policies.utils.get_model_weight_size", return_value=30 * GIB):
+    with patch(
+        "tokenflash.policies.utils.get_model_weight_size", return_value=30 * GIB
+    ):
         vram = await estimate_model_vram(m, offloaded_weights=offloaded)
 
     assert get_model_ram_claim(m, offloaded) == expected_ram
@@ -535,10 +537,10 @@ async def test_engram_table_storage_controls_vram_and_ram_admission(
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=metadata),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     offloaded = {"fp8": TABLE_BYTES, "mxfp4": 17 * 2**28}.get(table_format, 0)
@@ -779,7 +781,7 @@ async def test_hf_overrides_preserve_qwen_ple_resource_claims(override):
     offloaded = estimate_offloaded_lookup_bytes(m, data)
     assert offloaded == 51200000000
     with patch(
-        "gpustack.policies.utils.get_model_weight_size", return_value=185523317458
+        "tokenflash.policies.utils.get_model_weight_size", return_value=185523317458
     ):
         vram = await estimate_model_vram(m, offloaded_weights=offloaded)
     assert round(vram / GIB, 2) == 152.12
@@ -795,7 +797,9 @@ def test_engram_requires_native_scale_format():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("offloaded,expected", [(0, 122), (60, 50), (110, 122)])
 async def test_vram_formula_only_uses_resident_weights(offloaded, expected):
-    with patch("gpustack.policies.utils.get_model_weight_size", return_value=100 * GIB):
+    with patch(
+        "tokenflash.policies.utils.get_model_weight_size", return_value=100 * GIB
+    ):
         assert (
             await estimate_model_vram(model(), offloaded_weights=offloaded * GIB)
             == expected * GIB
@@ -809,7 +813,7 @@ async def test_missing_worker_weight_sizes_follow_the_estimator_fallback(tmp_pat
     local_model = model().model_copy(
         update={"source": SourceEnum.LOCAL_PATH, "local_path": missing}
     )
-    with patch("gpustack.policies.utils.WorkerFilesystemClient") as filesystem:
+    with patch("tokenflash.policies.utils.WorkerFilesystemClient") as filesystem:
         client = filesystem.return_value.__aenter__.return_value
         client.get_model_weight_size = AsyncMock(return_value=None)
 
@@ -825,7 +829,7 @@ async def test_estimate_model_vram_guards_invalid_weight_size(raw_size):
         update={"source": SourceEnum.LOCAL_PATH, "local_path": "/missing/model.gguf"}
     )
     with patch(
-        "gpustack.policies.utils.get_local_model_weight_size",
+        "tokenflash.policies.utils.get_local_model_weight_size",
         new=AsyncMock(return_value=raw_size),
     ):
         assert await estimate_model_vram(local_model) == 2 * GIB
@@ -833,8 +837,8 @@ async def test_estimate_model_vram_guards_invalid_weight_size(raw_size):
 
 @pytest.mark.asyncio
 async def test_estimate_diffusion_model_vram_guards_none_weight_size():
-    from gpustack.policies.utils import estimate_diffusion_model_vram
-    from gpustack.schemas.models import CategoryEnum
+    from tokenflash.policies.utils import estimate_diffusion_model_vram
+    from tokenflash.schemas.models import CategoryEnum
 
     local_model = model().model_copy(
         update={
@@ -844,7 +848,7 @@ async def test_estimate_diffusion_model_vram_guards_none_weight_size():
         }
     )
     with patch(
-        "gpustack.policies.utils._estimate_local_diffusion_weight_size",
+        "tokenflash.policies.utils._estimate_local_diffusion_weight_size",
         new=AsyncMock(return_value=None),
     ):
         assert await estimate_diffusion_model_vram(local_model) == 0
@@ -852,10 +856,10 @@ async def test_estimate_diffusion_model_vram_guards_none_weight_size():
 
 @pytest.mark.asyncio
 async def test_declared_vram_has_priority():
-    with patch("gpustack.policies.utils.get_model_weight_size") as read:
+    with patch("tokenflash.policies.utils.get_model_weight_size") as read:
         assert (
             await estimate_model_vram(
-                model(env={"GPUSTACK_MODEL_VRAM_CLAIM": "123"}),
+                model(env={"TOKENFLASH_MODEL_VRAM_CLAIM": "123"}),
                 offloaded_weights=60 * GIB,
             )
             == 123
@@ -865,10 +869,10 @@ async def test_declared_vram_has_priority():
 
 def test_declaring_both_resources_skips_config_estimation():
     m = model(
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": "123", "GPUSTACK_MODEL_RAM_CLAIM": "456"}
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": "123", "TOKENFLASH_MODEL_RAM_CLAIM": "456"}
     )
     with patch(
-        "gpustack.policies.lookup_table.detect_lookup_table_kind_from_config"
+        "tokenflash.policies.lookup_table.detect_lookup_table_kind_from_config"
     ) as detect:
         assert estimate_offloaded_lookup_bytes(m, None) == 0
         detect.assert_not_called()
@@ -878,7 +882,7 @@ def test_declaring_both_resources_skips_config_estimation():
     "declared,expected", [(None, 12), ("3", 3), ("0", 0), ("-1", 12), ("invalid", 12)]
 )
 def test_ram_override_is_a_per_worker_total(declared, expected):
-    env = {"GPUSTACK_MODEL_RAM_CLAIM": declared} if declared is not None else {}
+    env = {"TOKENFLASH_MODEL_RAM_CLAIM": declared} if declared is not None else {}
     m = model(env=env)
     assert get_model_ram_claim(m, offloaded_ram=12) == expected
     assert get_computed_ram_claim(m, {0: 20}, offloaded_ram=12) == expected
@@ -931,10 +935,10 @@ async def test_scheduler_places_offloaded_models_and_reserves_ram(
     pretrained = lookup_config(architecture)
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     assert bool(candidates) is expected
@@ -980,10 +984,10 @@ async def test_ram_refusal_preserves_resource_summary_and_all_worker_reasons(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         assert await selector.select_candidates(workers) == []
 
@@ -1023,10 +1027,10 @@ async def test_multinode_reserves_ram_on_every_worker(config, manual, ram):
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB),
     ):
         candidates = await selector.select_candidates(workers)
     if ram == 1 and not manual:
@@ -1055,13 +1059,13 @@ async def test_multinode_reserves_ram_on_every_worker(config, manual, ram):
 @pytest.mark.parametrize(
     "family, manual_select, env, expected",
     [
-        (BackendEnum.VLLM, True, {"GPUSTACK_MANUAL_DP": "1"}, True),
-        (BackendEnum.VLLM, True, {"GPUSTACK_MANUAL_DP": "false"}, False),
-        (BackendEnum.VLLM, False, {"GPUSTACK_MANUAL_DP": "1"}, False),
-        (BackendEnum.SGLANG, True, {"GPUSTACK_MANUAL_DP": "1"}, False),
-        (None, True, {"GPUSTACK_MANUAL_DP": "1"}, False),
-        (None, True, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": " Yes "}, True),
-        (None, False, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "on"}, False),
+        (BackendEnum.VLLM, True, {"TOKENFLASH_MANUAL_DP": "1"}, True),
+        (BackendEnum.VLLM, True, {"TOKENFLASH_MANUAL_DP": "false"}, False),
+        (BackendEnum.VLLM, False, {"TOKENFLASH_MANUAL_DP": "1"}, False),
+        (BackendEnum.SGLANG, True, {"TOKENFLASH_MANUAL_DP": "1"}, False),
+        (None, True, {"TOKENFLASH_MANUAL_DP": "1"}, False),
+        (None, True, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": " Yes "}, True),
+        (None, False, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "on"}, False),
     ],
 )
 def test_manual_gpu_count_bypass_uses_bound_family(
@@ -1107,10 +1111,10 @@ async def test_manual_pipeline_requires_full_gpu_count_regardless_of_table_ram(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB),
     ):
         candidates = await selector.select_candidates(workers[:available_workers])
     if available_workers < 3:
@@ -1184,11 +1188,11 @@ async def test_manual_selection_keeps_single_worker_candidate_despite_ram_shorta
         )
         with (
             patch(
-                "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+                "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
                 new=AsyncMock(return_value=lookup_config()),
             ),
             patch(
-                "gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB
+                "tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB
             ),
         ):
             candidates = await selector.select_candidates(pool)
@@ -1247,11 +1251,11 @@ async def test_auto_multinode_preserves_cache_ram_admission(
         )
         with (
             patch(
-                "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+                "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
                 new=AsyncMock(return_value=lookup_config()),
             ),
             patch(
-                "gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB
+                "tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB
             ),
         ):
             candidates = await selector.select_candidates(pool)
@@ -1310,11 +1314,12 @@ async def test_single_worker_min_gpu_count_preserves_cache_ram_admission(
         )
         with (
             patch(
-                "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+                "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
                 new=AsyncMock(return_value=lookup_config()),
             ),
             patch(
-                "gpustack.policies.utils.get_model_weight_size", return_value=120 * GIB
+                "tokenflash.policies.utils.get_model_weight_size",
+                return_value=120 * GIB,
             ),
         ):
             candidates = await selector.select_candidates(pool)
@@ -1345,11 +1350,11 @@ async def test_manual_vram_overcommit_preserved_with_insufficient_table_ram(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
         patch(
-            "gpustack.policies.utils.get_model_weight_size",
+            "tokenflash.policies.utils.get_model_weight_size",
             return_value=weight_size * GIB,
         ),
     ):
@@ -1381,17 +1386,17 @@ async def test_manual_ram_overcommit_without_offloaded_tables(
     worker.system_reserved.ram = 0
     m = model(
         replicas=replicas,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(GIB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(GIB)},
         gpu_selector=GPUSelector(gpu_ids=[f"{worker.name}:cuda:0"], gpus_per_replica=1),
     )
     if source == "cache":
         m.extended_kv_cache = ExtendedKVCacheConfig(enabled=True, ram_size=2)
     else:
-        m.env["GPUSTACK_MODEL_RAM_CLAIM"] = str(2 * GIB)
+        m.env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(2 * GIB)
     m.backend = backend
     selector = selector_class(config, m, [], resource_view=ResourceView([]))
     with patch(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         new=AsyncMock(
             return_value=SimpleNamespace(
                 architectures=["Qwen3ForCausalLM"], num_attention_heads=8
@@ -1434,10 +1439,10 @@ async def test_manual_selection_does_not_redistribute_gpus_for_ram(config, repli
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB),
     ):
         candidates = await selector.select_candidates(workers)
     if replicas > 1:
@@ -1466,10 +1471,10 @@ async def test_auto_single_gpu_preserves_cache_ram_admission(config, ram, expect
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     assert bool(candidates) is expected
@@ -1504,10 +1509,10 @@ async def test_data_parallel_table_ram_assumes_sharing_without_margin(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config(architecture)),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     if available_delta < 0:
@@ -1537,14 +1542,14 @@ async def test_declared_ram_is_enforced_by_selectors(
     worker.system_reserved.ram = 0
     m = model(
         env={
-            "GPUSTACK_MODEL_VRAM_CLAIM": str(2 * GIB),
-            "GPUSTACK_MODEL_RAM_CLAIM": str(claim * GIB),
+            "TOKENFLASH_MODEL_VRAM_CLAIM": str(2 * GIB),
+            "TOKENFLASH_MODEL_RAM_CLAIM": str(claim * GIB),
         }
     )
     m.backend = backend
     selector = selector_class(config, m, [], resource_view=ResourceView([]))
     with patch(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         new=AsyncMock(
             return_value=SimpleNamespace(
                 architectures=["Qwen3ForCausalLM"], num_attention_heads=8
@@ -1600,10 +1605,10 @@ async def test_manual_selection_leaves_topology_validation_to_backend(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB),
     ):
         candidates = await selector.select_candidates(workers)
     if replicas > 1 and selected_counts == (4, 4):
@@ -1655,10 +1660,10 @@ async def test_mp_topology_admission_only_applies_to_automatic_selection(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB),
     ):
         candidates = await selector.select_candidates(workers)
     # Cross-node TP/PCP requires DPL=1, but manual placement defers that check.
@@ -1705,10 +1710,10 @@ async def test_manual_single_worker_keeps_gpu_subset(config, reverse_order, repl
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     if replicas > 1 and not reverse_order:
@@ -1756,7 +1761,7 @@ async def test_manual_multi_worker_uses_one_greedy_allocation(
         parameters.append("--data-parallel-size-local=2")
     m = model(
         replicas=replicas,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(vram), "VLLM_PLE_CPU_OFFLOAD": "1"},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(vram), "VLLM_PLE_CPU_OFFLOAD": "1"},
         backend_parameters=parameters,
         distributed_inference_across_workers=True,
         extended_kv_cache=ExtendedKVCacheConfig(enabled=True, ram_ratio=1),
@@ -1782,10 +1787,10 @@ async def test_manual_multi_worker_uses_one_greedy_allocation(
 
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config()),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=40 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=40 * GIB),
         patch.object(selector, "_get_worker_resource_claim", side_effect=bounded_claim),
         patch.object(
             selector,
@@ -1841,7 +1846,7 @@ async def test_auto_single_worker_searches_ram_fit_gpu_subsets(
     m = model(
         backend_version="0.30.0",
         env={
-            "GPUSTACK_MODEL_VRAM_CLAIM": str(vram * GIB),
+            "TOKENFLASH_MODEL_VRAM_CLAIM": str(vram * GIB),
             "VLLM_PLE_CPU_OFFLOAD": str(int(offload)),
         },
         backend_parameters=[f"--tp={tp}"] if tp else [],
@@ -1849,7 +1854,7 @@ async def test_auto_single_worker_searches_ram_fit_gpu_subsets(
     )
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with patch(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         new=AsyncMock(return_value=lookup_config("Qwen4ExpForCausalLM")),
     ):
         candidates = await selector.select_candidates([worker])
@@ -1898,7 +1903,7 @@ async def test_large_auto_gpu_pool_has_bounded_search(
     m = model(
         backend_version="0.30.0",
         env={
-            "GPUSTACK_MODEL_VRAM_CLAIM": str(vram),
+            "TOKENFLASH_MODEL_VRAM_CLAIM": str(vram),
             "VLLM_PLE_CPU_OFFLOAD": str(int(offload)),
         },
         backend_parameters=[f"--tp={count}", "--gpu-memory-utilization=0.5"],
@@ -1920,7 +1925,7 @@ async def test_large_auto_gpu_pool_has_bounded_search(
 
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=metadata),
         ),
         patch.object(
@@ -1999,7 +2004,9 @@ async def test_dp_table_ram_assumes_sharing_unless_ram_is_overridden(
     worker = linux_nvidia_5_a100_80gx2(reserved=False)
     worker.status.memory.total = 12 * GIB
     env = (
-        {} if declared_ram is None else {"GPUSTACK_MODEL_RAM_CLAIM": str(declared_ram)}
+        {}
+        if declared_ram is None
+        else {"TOKENFLASH_MODEL_RAM_CLAIM": str(declared_ram)}
     )
     m = model(
         backend_version=version,
@@ -2020,10 +2027,10 @@ async def test_dp_table_ram_assumes_sharing_unless_ram_is_overridden(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config(architecture)),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     fits = expected_ram <= 12 * GIB
@@ -2063,10 +2070,10 @@ async def test_lookup_ram_keeps_pcp_copies_and_assumes_dp_sharing(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config("Qwen4ExpForCausalLM")),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates(workers)
     assert candidates
@@ -2165,10 +2172,10 @@ async def test_manual_lookup_ram_assumes_dp_sharing_across_layouts(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config(architecture)),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates(workers)
     overcommit = max(copies) * TABLE_RAM > ram * GIB
@@ -2223,10 +2230,10 @@ async def test_pcp_table_copies_survive_dp_sharing(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config(architecture)),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     expected_ram = 2 * TABLE_RAM
@@ -2276,10 +2283,10 @@ async def test_auto_multinode_table_ram_skips_insufficient_worker(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config(architecture)),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates(workers)
     assert len(candidates) == 1
@@ -2308,10 +2315,10 @@ async def test_removed_offload_env_does_not_suppress_ram_accounting(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config("Qwen4ExpForCausalLM")),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=10 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=10 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     offloaded = 0 if version == "0.30.0" else TABLE_BYTES
@@ -2466,10 +2473,10 @@ async def test_sglang_ple_dtype_and_flags_control_scheduling(
     selector = SGLangResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config("Qwen4ExpForCausalLM")),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     table_bytes = TABLE_BYTES if offloaded else 0
@@ -2616,11 +2623,11 @@ async def test_sglang_lookup_ram_accounting_and_admission(
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config(architecture)),
         ),
         patch(
-            "gpustack.policies.utils.get_model_weight_size",
+            "tokenflash.policies.utils.get_model_weight_size",
             return_value=20 * gpu_count * GIB,
         ),
     ):
@@ -2651,9 +2658,9 @@ async def test_sglang_lookup_resource_overrides_are_independent(config, ram, vra
     worker.system_reserved.ram = 0
     env = {}
     if ram is not None:
-        env["GPUSTACK_MODEL_RAM_CLAIM"] = str(ram)
+        env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(ram)
     if vram is not None:
-        env["GPUSTACK_MODEL_VRAM_CLAIM"] = str(vram)
+        env["TOKENFLASH_MODEL_VRAM_CLAIM"] = str(vram)
     m = model(
         backend_parameters=["--ple-offload-embedding", "--mem-fraction-static=0.9"],
         env=env,
@@ -2663,10 +2670,10 @@ async def test_sglang_lookup_resource_overrides_are_independent(config, ram, vra
     selector = SGLangResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=lookup_config("Qwen4ExpForCausalLM")),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
     assert len(candidates) == 1
@@ -2739,11 +2746,11 @@ async def test_ascend_lookup_tables_move_from_vram_to_ram(
     }
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=safe_pretrained_config_from_dict(checkpoint)),
         ),
         patch(
-            "gpustack.policies.utils.get_model_weight_size",
+            "tokenflash.policies.utils.get_model_weight_size",
             return_value=ASCEND_WEIGHTS,
         ),
         patch.object(
@@ -2842,7 +2849,7 @@ async def test_unreadable_weight_headers_keep_full_weight_size(
     ):
         assert await estimate_offloaded_lookup_bytes_from_weights(m, checkpoint) == 0
     assert logged in caplog.text
-    assert "GPUSTACK_MODEL_RAM_CLAIM" in caplog.text
+    assert "TOKENFLASH_MODEL_RAM_CLAIM" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -2942,11 +2949,11 @@ async def test_qwen4_moe_ple_deduction_via_safetensors_and_config_fallback(
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=qwen4_config),
         ),
         patch(
-            "gpustack.policies.utils.get_local_model_weight_size",
+            "tokenflash.policies.utils.get_local_model_weight_size",
             new=AsyncMock(return_value=weight_size),
         ),
     ):
@@ -3024,12 +3031,12 @@ async def test_vllm_disk_offload_deducts_vram_without_reserving_ram(config, para
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(
                 return_value=lookup_config("Qwen4MoeForConditionalGeneration")
             ),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         candidates = await selector.select_candidates([worker])
 
@@ -3052,17 +3059,17 @@ async def test_scheduling_message_reports_deduction_and_non_deduction_reasons(co
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(
                 return_value=lookup_config("Qwen4MoeForConditionalGeneration")
             ),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=20 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=20 * GIB),
     ):
         assert await selector.select_candidates([worker]) == []
     msg = selector.get_messages()[0]
     assert "8.25 GiB of lookup tables excluded from VRAM and counted as host RAM" in msg
-    assert "GPUSTACK_MODEL_VRAM_CLAIM" in msg
+    assert "TOKENFLASH_MODEL_VRAM_CLAIM" in msg
 
     # 2. Explicitly disabled via cpu_offload=false.
     selector_disabled = VLLMResourceFitSelector(
@@ -3073,17 +3080,17 @@ async def test_scheduling_message_reports_deduction_and_non_deduction_reasons(co
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(
                 return_value=lookup_config("Qwen4MoeForConditionalGeneration")
             ),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=24 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=24 * GIB),
     ):
         assert await selector_disabled.select_candidates([worker]) == []
     msg_disabled = selector_disabled.get_messages()[0]
     assert "explicit cpu_offload=false" in msg_disabled
-    assert "GPUSTACK_MODEL_VRAM_CLAIM" in msg_disabled
+    assert "TOKENFLASH_MODEL_VRAM_CLAIM" in msg_disabled
 
     # 3. Headers unavailable + unsupported config metadata.
     unsupported_cfg = lookup_config("Qwen4MoeForConditionalGeneration")
@@ -3093,22 +3100,22 @@ async def test_scheduling_message_reports_deduction_and_non_deduction_reasons(co
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=unsupported_cfg),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=24 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=24 * GIB),
     ):
         assert await selector_unsupported.select_candidates([worker]) == []
     msg_unsupported = selector_unsupported.get_messages()[0]
     assert "safetensors headers unavailable" in msg_unsupported
-    assert "GPUSTACK_MODEL_VRAM_CLAIM" in msg_unsupported
+    assert "TOKENFLASH_MODEL_VRAM_CLAIM" in msg_unsupported
 
 
 @pytest.mark.asyncio
 async def test_custom_lookup_tensor_pattern_env_and_invalid_fallback(
     tmp_path, monkeypatch
 ):
-    """GPUSTACK_LOOKUP_TABLE_TENSOR_PATTERN matches custom tensor names and falls back on invalid regex."""
+    """TOKENFLASH_LOOKUP_TABLE_TENSOR_PATTERN matches custom tensor names and falls back on invalid regex."""
     _write_fake_safetensors(
         tmp_path / "model.safetensors",
         {
@@ -3167,18 +3174,18 @@ def test_scheduling_message_reflects_single_resource_overrides():
         source="config",
     )
     ram_override_msg = format_lookup_table_message(
-        estimate, model(env={"GPUSTACK_MODEL_RAM_CLAIM": "0"})
+        estimate, model(env={"TOKENFLASH_MODEL_RAM_CLAIM": "0"})
     )
     assert ram_override_msg is not None
     assert "8.25 GiB of lookup tables excluded from VRAM" in ram_override_msg
-    assert "host RAM uses GPUSTACK_MODEL_RAM_CLAIM override" in ram_override_msg
+    assert "host RAM uses TOKENFLASH_MODEL_RAM_CLAIM override" in ram_override_msg
     assert "counted as host RAM" not in ram_override_msg
 
     vram_override_msg = format_lookup_table_message(
-        estimate, model(env={"GPUSTACK_MODEL_VRAM_CLAIM": str(10 * GIB)})
+        estimate, model(env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(10 * GIB)})
     )
     assert vram_override_msg is not None
-    assert "VRAM uses GPUSTACK_MODEL_VRAM_CLAIM override" in vram_override_msg
+    assert "VRAM uses TOKENFLASH_MODEL_VRAM_CLAIM override" in vram_override_msg
     assert "8.25 GiB of lookup tables counted as host RAM" in vram_override_msg
 
 
@@ -3255,10 +3262,12 @@ async def test_auto_external_lb_without_explicit_world_size_finds_four_node_cand
     selector = VLLMResourceFitSelector(config, m, [], resource_view=ResourceView([]))
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained_config),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=260 * GIB),
+        patch(
+            "tokenflash.policies.utils.get_model_weight_size", return_value=260 * GIB
+        ),
     ):
         candidates = await selector.select_candidates(workers)
 
@@ -3313,10 +3322,10 @@ async def test_auto_pcp_managed_lb_skips_invalid_projected_group_without_raising
     pretrained_config.text_config.n_routed_experts = 256
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained_config),
         ),
-        patch("gpustack.policies.utils.get_model_weight_size", return_value=80 * GIB),
+        patch("tokenflash.policies.utils.get_model_weight_size", return_value=80 * GIB),
     ):
         candidates = await selector.select_candidates(workers)
 
@@ -3331,7 +3340,7 @@ async def test_auto_pcp_managed_lb_skips_invalid_projected_group_without_raising
 @pytest.mark.asyncio
 async def test_plain_model_uses_index_only_probe_without_scanning_shards(tmp_path):
     """Plain models never parse unindexed shards or non-matching indexed shards."""
-    from gpustack.utils import hub
+    from tokenflash.utils import hub
 
     plain_config = SimpleNamespace(
         architectures=["Qwen3MoeForCausalLM"],

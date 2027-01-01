@@ -17,9 +17,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import ModelInstanceStateEnum, RoleNameEnum
-from gpustack.server.pd import membership as pd_membership
-from gpustack.server.pd.membership import (
+from tokenflash.schemas.models import ModelInstanceStateEnum, RoleNameEnum
+from tokenflash.server.pd import membership as pd_membership
+from tokenflash.server.pd.membership import (
     MembershipOutcome,
     desired_members,
     router_addresses,
@@ -74,7 +74,7 @@ def test_ipv6_router_and_member_addresses_are_bracketed():
 
 
 def _managed_member():
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
 
     instance = _instance("prefill", 40010)
     instance.id = 7
@@ -108,7 +108,7 @@ def _managed_member():
 
 
 def test_managed_pd_members_use_all_ready_main_apis():
-    from gpustack.worker.pd_router import group_peer_addresses
+    from tokenflash.worker.pd_router import group_peer_addresses
 
     instance = _managed_member()
     wanted = desired_members(_model(), [instance])
@@ -124,7 +124,7 @@ def test_managed_pd_members_use_all_ready_main_apis():
     "unavailable", ["empty", "pending", "not_ready", "missing_worker"]
 )
 def test_managed_pd_members_never_fall_back_to_the_instance_port(unavailable):
-    from gpustack.worker.pd_router import group_peer_addresses
+    from tokenflash.worker.pd_router import group_peer_addresses
 
     instance = _managed_member()
     if unavailable == "empty":
@@ -167,7 +167,7 @@ async def test_a_recipe_that_declares_the_api_without_launching_it_is_not_a_fail
     guards, so the mode it needs is constructed and the test survives a recipe
     that flips either way.
     """
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     shipped = get_pd_mode("vllm-nixl")
     assert shipped.router.membership_api.available is True
@@ -237,8 +237,8 @@ def test_the_servability_gate_reads_the_recorded_outcome():
     had a TODO saying "return the recorded outcome when the registration step
     lands" — this is that step, and an unrecorded outcome must still mean
     servable so the command-line path keeps working."""
-    from gpustack.schemas.models import Model, RoleSpec
-    from gpustack.server.controllers import upstream_registration_ready
+    from tokenflash.schemas.models import Model, RoleSpec
+    from tokenflash.server.controllers import upstream_registration_ready
 
     model = Model(name="pd")
     model.id = 42
@@ -407,7 +407,7 @@ async def test_the_proxy_is_passed_to_every_call_not_just_the_read():
         async def close(self):
             return None
 
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     mode = get_pd_mode("vllm-nixl")
     assert mode.router.membership_api_usable, "the recipe must launch the flag"
@@ -468,7 +468,7 @@ async def test_no_proxy_leaves_the_direct_path_unchanged():
         async def close(self):
             return None
 
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     outcome = await pd_membership.reconcile(
         _model(),
@@ -613,7 +613,7 @@ def test_sglang_bootstrap_port_change_invalidates_settled_membership():
 async def test_router_replaces_stale_peer_metadata_and_checks_readback(
     monkeypatch, stale, corrected
 ):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     monkeypatch.setattr(pd_membership, "_ADMISSION_WINDOW_SECONDS", 0)
     peer_url = "http://10.0.0.1:40010"
@@ -669,7 +669,7 @@ def test_a_bootstrap_port_reaches_the_body_as_a_number():
     """A string here is refused with `invalid type: string "9001", expected
     u16` and the member never registers — the group then has a prefill the
     router does not know about, which reads like a scheduling problem."""
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     api = get_pd_mode("sglang-mooncake").router.membership_api
     ports = pd_membership.desired_member_ports([_prefill_with_bootstrap()])
@@ -687,7 +687,7 @@ def test_a_role_without_the_band_simply_omits_the_key():
     """Decode has no bootstrap service, so the key is absent rather than null:
     a null would be a claim about a port, and one `body` has to describe both
     roles without growing a per-role section."""
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     api = get_pd_mode("sglang-mooncake").router.membership_api
     body = pd_membership._body(api, "http://10.0.0.1:40011", "decode", "pd", {})
@@ -712,7 +712,7 @@ async def test_a_member_is_removed_by_the_id_the_registry_reports():
     in that position. Taking the id off the probe is right whichever way the
     router names a member, and needs no version check against the image.
     """
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     seen = []
     uuid = "cd144cb9-2026-4854-9478-7b67c10de9ca"
@@ -789,7 +789,7 @@ async def test_a_router_without_the_route_is_not_a_failed_registration():
     its peers from the command line and serves fine. Reading its 404 as an
     unreadable registry would park a healthy group in PARTIAL and then spend
     the restart budget on a route that cannot appear."""
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     class _Response:
         status = 404
@@ -830,7 +830,7 @@ def test_the_sglang_recipes_need_no_flag_to_make_membership_usable():
     """The difference from the vLLM fork, stated where a reader will hit it:
     there is no `--enable-igw` equivalent here, so `usable` follows from
     `available` alone."""
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     for name in ("sglang-mooncake", "sglang-nixl"):
         mode = get_pd_mode(name)
@@ -843,7 +843,7 @@ def test_the_sglang_recipes_need_no_flag_to_make_membership_usable():
 
 
 def _pd_model(restart_on_error: bool):
-    from gpustack.schemas.models import Model, RoleSpec
+    from tokenflash.schemas.models import Model, RoleSpec
 
     model = Model(name="pd", restart_on_error=restart_on_error)
     model.id = 4242
@@ -868,7 +868,7 @@ def test_an_unreadable_registry_says_the_repair_was_declined():
     platform recreates the router, and those are opposite situations for
     whoever is watching.
     """
-    from gpustack.server.controllers import _explain_unreadable
+    from tokenflash.server.controllers import _explain_unreadable
 
     bare = MembershipOutcome(
         ok=False, unreadable=True, reason="the router's member list could not be read"
@@ -890,7 +890,7 @@ def test_a_spent_restart_budget_still_outranks_the_switch():
     """Having tried and got nowhere is a stronger statement than having been
     told not to try, so it keeps its own message — the operator needs to know
     the path is suspect, not that a switch is off."""
-    from gpustack.server.controllers import _explain_unreadable
+    from tokenflash.server.controllers import _explain_unreadable
 
     pd_membership.forget(4242)
     for _ in range(pd_membership.RESTART_AFTER_UNREADABLE_PASSES):
@@ -910,7 +910,7 @@ def test_a_spent_restart_budget_still_outranks_the_switch():
 def test_a_readable_outcome_is_never_reworded():
     """The rewording is about one failure; everything else passes through, or a
     successful registration would start carrying a failure's explanation."""
-    from gpustack.server.controllers import _explain_unreadable
+    from tokenflash.server.controllers import _explain_unreadable
 
     ok = MembershipOutcome(ok=True, registered=["http://10.0.0.1:40010"])
     assert _explain_unreadable(_pd_model(restart_on_error=False), ok) is ok
@@ -1006,7 +1006,7 @@ async def test_an_unchanged_group_does_not_reach_the_router_a_second_time(
     Two passes over a group nothing has happened to — the second must not
     dial, and the outcome the first recorded has to survive it.
     """
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = SimpleNamespace(
         id=4244,
@@ -1059,7 +1059,7 @@ async def test_an_unchanged_group_does_not_reach_the_router_a_second_time(
 @pytest.mark.asyncio
 async def test_dynamic_routers_reconcile_only_live_members_of_their_group(monkeypatch):
     from unittest.mock import AsyncMock
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = _model()
     model.disaggregation.mode = SimpleNamespace(value="vllm-nixl")
@@ -1107,7 +1107,7 @@ async def test_dynamic_router_reconcile_commits_read_transaction_unconditionally
     monkeypatch,
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     model = _model()
     model.disaggregation.mode = SimpleNamespace(value="sglang-mooncake")
@@ -1174,8 +1174,8 @@ async def test_a_deleted_model_takes_its_membership_state_with_it(monkeypatch):
     is exactly what that pass stops seeing — so every PD group ever deleted
     left its outcome, failure streak and restart budget behind for the life of
     the process, for a later model to inherit along with the id."""
-    from gpustack.server import controllers
-    from gpustack.server.coordinator.base import Event, EventType
+    from tokenflash.server import controllers
+    from tokenflash.server.coordinator.base import Event, EventType
 
     pd_membership.record(4245, MembershipOutcome(ok=True, registered=["x"]))
     assert pd_membership.outcome_for(4245) is not None
@@ -1209,7 +1209,7 @@ def test_dynamic_pd_members_use_current_worker_addresses_consistently(addresses)
 
 
 def test_dynamic_member_snapshot_tracks_only_pd_registry_peers():
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
 
     prefill = _managed_member()
     encoder = _managed_member()
@@ -1230,8 +1230,8 @@ def test_dynamic_member_snapshot_tracks_only_pd_registry_peers():
 
 
 def test_managed_pd_peer_resolution_keeps_headless_fragments_off_the_router():
-    from gpustack.schemas.models import DPRankPlacement
-    from gpustack.worker.pd_router import group_peer_addresses
+    from tokenflash.schemas.models import DPRankPlacement
+    from tokenflash.worker.pd_router import group_peer_addresses
 
     instance = _managed_member()
     instance.distributed_servers.workloads[1].dp_rank_placements = [
@@ -1249,7 +1249,7 @@ async def test_dynamic_membership_reconcile_matches_current_address_snapshot(
     monkeypatch,
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     instances = [_managed_member()]
     addresses = {1: '10.9.0.1', 2: '10.9.0.2'}
@@ -1285,8 +1285,8 @@ async def test_dynamic_membership_reconcile_matches_current_address_snapshot(
 @pytest.mark.asyncio
 async def test_router_addresses_refresh_workers_and_exclude_deleted_rows(monkeypatch):
     from unittest.mock import AsyncMock
-    from gpustack.schemas.workers import Worker
-    from gpustack.server.pd.router_membership import router_worker_ips
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.server.pd.router_membership import router_worker_ips
 
     refresh = AsyncMock(
         return_value=[
@@ -1306,8 +1306,8 @@ async def test_current_worker_query_failure_does_not_change_router_membership(
     monkeypatch,
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server import controllers
-    from gpustack.server.pd import router_membership as pd_router_membership
+    from tokenflash.server import controllers
+    from tokenflash.server.pd import router_membership as pd_router_membership
 
     model = _model()
     model.disaggregation.mode = SimpleNamespace(value='vllm-nixl')
@@ -1338,7 +1338,7 @@ async def test_failed_managed_pd_members_are_removed_even_when_none_are_ready(
     monkeypatch,
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     instance = _managed_member()
     instance.distributed_servers.workloads = []
@@ -1394,7 +1394,7 @@ async def test_managed_epoch_refresh_replaces_only_changed_members(
     monkeypatch, previous
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     instance = _managed_member()
     instances = [instance, _instance("decode", 42001)]
@@ -1450,7 +1450,7 @@ async def test_managed_epoch_refresh_waits_for_confirmed_old_member_removal(
     monkeypatch, readable
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     monkeypatch.setattr(pd_membership, "_REMOVAL_WINDOW_SECONDS", 0)
     instance = _managed_member()
@@ -1495,9 +1495,9 @@ async def test_membership_snapshot_write_is_fenced_after_http(
     monkeypatch, changed, restarting
 ):
     from unittest.mock import AsyncMock, MagicMock
-    from gpustack.server import controllers
-    from gpustack.schemas.models import Model, ModelInstance
-    from gpustack.schemas.workers import Worker
+    from tokenflash.server import controllers
+    from tokenflash.schemas.models import Model, ModelInstance
+    from tokenflash.schemas.workers import Worker
 
     addresses = {1: '10.0.0.1', 2: '10.0.0.2'}
     if changed == 'peer_address':
@@ -1578,8 +1578,8 @@ async def test_managed_controller_releases_connection_and_fences_http_result(
     monkeypatch, accepted
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server import controllers
-    from gpustack.schemas.workers import Worker
+    from tokenflash.server import controllers
+    from tokenflash.schemas.workers import Worker
 
     addresses = {1: '10.0.0.1', 2: '10.0.0.2'}
     monkeypatch.setattr(
@@ -1644,7 +1644,7 @@ async def test_managed_controller_releases_connection_and_fences_http_result(
 
 
 def _hybrid_member(role='prefill', instance_id=7, port=41000):
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
 
     instance = _managed_member()
     instance.id = instance_id
@@ -1669,8 +1669,8 @@ def _hybrid_member(role='prefill', instance_id=7, port=41000):
 
 @pytest.mark.parametrize('headless', [False, True])
 def test_hybrid_pd_startup_and_dynamic_members_share_only_actual_node_apis(headless):
-    from gpustack.schemas.models import ModelInstanceComponent
-    from gpustack.worker.pd_router import group_peer_addresses
+    from tokenflash.schemas.models import ModelInstanceComponent
+    from tokenflash.worker.pd_router import group_peer_addresses
 
     instance = _hybrid_member()
     if headless:
@@ -1697,7 +1697,7 @@ async def test_hybrid_pd_dynamic_registration_keeps_base_urls_and_waits_for_read
     monkeypatch, mode, admitted
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     prefill = _hybrid_member()
     decode = _instance('decode', 42001)
@@ -1760,7 +1760,7 @@ async def test_hybrid_pd_epoch_refresh_replaces_changed_side_and_keeps_healthy_p
     monkeypatch, mode
 ):
     from unittest.mock import AsyncMock
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     prefill = _hybrid_member()
     decode = _hybrid_member(role='decode', instance_id=8, port=42000)
@@ -1812,7 +1812,7 @@ async def test_hybrid_pd_epoch_refresh_replaces_changed_side_and_keeps_healthy_p
 async def test_refresh_preserves_unrelated_stale_peer_until_after_add_missing(
     monkeypatch,
 ):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     monkeypatch.setattr(pd_membership, "_REMOVAL_WINDOW_SECONDS", 0)
     monkeypatch.setattr(pd_membership, "_ADMISSION_WINDOW_SECONDS", 0)
@@ -1903,7 +1903,7 @@ class _MockRegistryResponse:
 async def test_refresh_polls_until_async_202_delete_clears_and_readds_in_same_cycle(
     monkeypatch,
 ):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     monkeypatch.setattr(pd_membership, "_REMOVAL_WINDOW_SECONDS", 2.0)
     monkeypatch.setattr(pd_membership, "_REMOVAL_POLL_SECONDS", 0.01)
@@ -1955,7 +1955,7 @@ async def test_refresh_polls_until_async_202_delete_clears_and_readds_in_same_cy
 async def test_stuck_refresh_still_adds_unrelated_new_peers_while_returning_not_ok(
     monkeypatch,
 ):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     monkeypatch.setattr(pd_membership, "_REMOVAL_WINDOW_SECONDS", 0)
     p_refresh = _prefill_with_bootstrap(port=40010, bootstrap=9001)
@@ -2021,7 +2021,7 @@ async def test_stuck_refresh_still_adds_unrelated_new_peers_while_returning_not_
 @pytest.mark.asyncio
 @pytest.mark.parametrize("raw_port,expected_port", [(True, 1), (False, 0)])
 async def test_boolean_bootstrap_port_in_registry_is_rejected(raw_port, expected_port):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     api = get_pd_mode("sglang-mooncake").router.membership_api
     peer_url = "http://10.0.0.1:40010"
@@ -2075,7 +2075,7 @@ async def test_reconcile_only_transport_errors_mark_unreadable(
 ):
     import asyncio
     import aiohttp
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     if failure == "timeout":
         # The router answered the first read and then stalled on the writes:
@@ -2154,7 +2154,7 @@ def test_note_restart_ordered_scopes_unreadable_clearing_to_router_ids():
 async def test_await_registration_respects_reconcile_deadline(monkeypatch):
     from unittest.mock import AsyncMock
 
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     monkeypatch.setattr(pd_membership, "_RECONCILE_DEADLINE_SECONDS", 0.08)
     monkeypatch.setattr(pd_membership, "_ADMISSION_WINDOW_SECONDS", 5.0)

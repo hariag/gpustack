@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gpustack.schemas.cache_services import CacheServiceInstance
-from gpustack.worker.cache_service_logs import CacheServiceLogManager
+from tokenflash.schemas.cache_services import CacheServiceInstance
+from tokenflash.worker.cache_service_logs import CacheServiceLogManager
 
 
 def instance():
@@ -91,7 +91,7 @@ def test_archive_drains_exit_output_and_resumes_without_duplicates(
         return output if output_type == "bytes" else output.decode()
 
     with patch(
-        "gpustack.worker.container_logs._read_runtime_logs", side_effect=runtime_logs
+        "tokenflash.worker.container_logs._read_runtime_logs", side_effect=runtime_logs
     ):
         assert manager.archive(instance(), path)
         assert manager.archive(instance(), path)
@@ -105,7 +105,7 @@ def test_failed_archive_keeps_retry_possible(tmp_path):
     manager = CacheServiceLogManager(str(tmp_path))
     path = manager.prepare(instance())
     with patch(
-        "gpustack.worker.container_logs._read_runtime_logs",
+        "tokenflash.worker.container_logs._read_runtime_logs",
         side_effect=RuntimeError("runtime unavailable"),
     ):
         assert not manager.archive(instance(), path)

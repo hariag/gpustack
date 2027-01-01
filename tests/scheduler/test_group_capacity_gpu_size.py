@@ -9,13 +9,13 @@ unmeasured and hedges its refusal, so a ruled-out worker has to come back as a
 measured zero.
 """
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import ComputedResourceClaim, Model, RoleSpec
-from gpustack.scheduler.group_capacity import GroupCapacity, _RoleProjection
+from tokenflash.schemas.models import ComputedResourceClaim, Model, RoleSpec
+from tokenflash.scheduler.group_capacity import GroupCapacity, _RoleProjection
 
 GIB = 1024**3
 CLAIM = ComputedResourceClaim(vram={0: 36 * GIB}, ram=0)

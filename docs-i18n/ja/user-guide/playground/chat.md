@@ -38,7 +38,7 @@ Playground の上部で、システムメッセージを追加または編集で
 
 ### モデルの選択 { #select-model }
 
-Playground の右上にあるモデルのドロップダウンをクリックして、GPUStack で利用可能なモデルを選択できます。モデルのデプロイ方法は、[モデルデプロイの管理](../model-deployment-management.md)を参照してください。
+Playground の右上にあるモデルのドロップダウンをクリックして、TokenFlash で利用可能なモデルを選択できます。モデルのデプロイ方法は、[モデルデプロイの管理](../model-deployment-management.md)を参照してください。
 
 ### パラメーターの調整 { #customize-parameters }
 
@@ -80,7 +80,7 @@ Playground では複数のモデルを比較できます。次のスクリーン
 
 ### モデルの選択 { #select-model_1 }
 
-各モデルパネルの左上にあるモデルのドロップダウンをクリックして、GPUStack で利用可能なモデルを選択できます。
+各モデルパネルの左上にあるモデルのドロップダウンをクリックして、TokenFlash で利用可能なモデルを選択できます。
 
 ### パラメーターの調整 { #customize-parameters_1 }
 

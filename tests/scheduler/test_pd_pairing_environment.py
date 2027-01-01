@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.scheduler import scheduler
-from gpustack.schemas.models import (
+from tokenflash.scheduler import scheduler
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     Model,
@@ -79,8 +79,8 @@ async def test_metadata_rejects_incompatible_role_environments(
         await scheduler.evaluate_pretrained_config(
             model, backend_families=backend_families
         )
-        from gpustack.validation.pd.environment import environment_pairing_factors
-        from gpustack.validation.pd.parameters import UNDECIDABLE
+        from tokenflash.validation.pd.environment import environment_pairing_factors
+        from tokenflash.validation.pd.parameters import UNDECIDABLE
 
         factors = environment_pairing_factors(
             model, pretrained_config=pretrained, backend_families=backend_families
@@ -106,7 +106,7 @@ async def test_skip_evaluation_avoids_metadata_loaded_only_for_pairing(monkeypat
         backend="vLLM",
         backend_version="0.29.0",
         backend_parameters=['--hf-overrides={"architectures":["Qwen3ForCausalLM"]}'],
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"},
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"},
         disaggregation=DisaggregationSpec(mode=PDModeEnum.VLLM_NIXL),
         roles=[
             RoleSpec(name="prefill", env={"VLLM_MLA_DISABLE": "0"}),
@@ -133,7 +133,7 @@ async def test_evaluation_blocks_incompatible_pairs_but_preserves_metadata_fallb
 ):
     from datetime import datetime, timezone
     from unittest.mock import MagicMock
-    from gpustack.schemas.models import ModelInstanceStateEnum
+    from tokenflash.schemas.models import ModelInstanceStateEnum
 
     now = datetime.now(timezone.utc)
     instance = SimpleNamespace(
@@ -152,7 +152,7 @@ async def test_evaluation_blocks_incompatible_pairs_but_preserves_metadata_fallb
         huggingface_repo_id="org/model",
         backend="vLLM",
         backend_version="0.29.0",
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"} if skip_evaluation else None,
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"} if skip_evaluation else None,
         disaggregation=DisaggregationSpec(mode=PDModeEnum.VLLM_NIXL),
         roles=[
             RoleSpec(name="prefill", env={"VLLM_MLA_DISABLE": "0"}),
@@ -209,8 +209,8 @@ async def test_group_scheduler_binds_scoped_families_before_placement(
 ):
     from unittest.mock import MagicMock
 
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstance,
         ModelInstanceSubordinateWorker,
@@ -335,7 +335,7 @@ async def test_group_scheduler_binds_scoped_families_before_placement(
 async def test_group_candidate_records_the_effective_engine_coordination(
     role, backend, coordinated
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServerCoordinateModeEnum,
         ModelInstance,
         ModelInstanceSubordinateWorker,

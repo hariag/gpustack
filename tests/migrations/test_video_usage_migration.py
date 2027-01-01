@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.schema import CreateColumn
 
-from gpustack.server.usage_details_archiver import _assert_archive_shape_aligned
+from tokenflash.server.usage_details_archiver import _assert_archive_shape_aligned
 
 USAGE_TABLES = {"model_usages", "model_usage_details", "model_usage_details_archive"}
 DETAIL_TABLES = {"model_usage_details", "model_usage_details_archive"}
@@ -27,7 +27,7 @@ MEDIA_DETAIL_DIMENSION_COLUMNS = {"media_width", "media_height"}
 def migration(monkeypatch):
     path = (
         Path(__file__).resolve().parents[2]
-        / "gpustack/migrations/versions"
+        / "tokenflash/migrations/versions"
         / "2026_11_26_1000-b6e37a509d24_v2_4_0_database_changes.py"
     )
     spec = importlib.util.spec_from_file_location("video_usage_migration", path)

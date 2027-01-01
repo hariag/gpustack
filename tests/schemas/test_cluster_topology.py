@@ -1,11 +1,11 @@
 import pytest
 
-from gpustack.schemas.clusters import ClusterTopology, ClusterUpdate
+from tokenflash.schemas.clusters import ClusterTopology, ClusterUpdate
 from tests.utils.topology_layers import layer_dict, lid
 
-RACK = "topology.gpustack.ai/rack"
-ZONE = "topology.gpustack.ai/zone"
-DOMAIN = "topology.gpustack.ai/accelerator-domain"
+RACK = "topology.tokenflash.ai/rack"
+ZONE = "topology.tokenflash.ai/zone"
+DOMAIN = "topology.tokenflash.ai/accelerator-domain"
 
 
 def cluster(topology: dict):

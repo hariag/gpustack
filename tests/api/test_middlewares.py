@@ -22,14 +22,14 @@ from opentelemetry.sdk.trace.sampling import ALWAYS_ON
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from gpustack.api import middlewares
-from gpustack.api import auth
-from gpustack.api.auth import GATEWAY_HOP_HEADER, get_current_user
-from gpustack.api.exceptions import ForbiddenException, NotFoundException
-from gpustack.logging import _ApplicationLogFormatter
-from gpustack.schemas.config import GatewayModeEnum
-from gpustack.server import app as server_app
-from gpustack.server.app import create_app
+from tokenflash.api import middlewares
+from tokenflash.api import auth
+from tokenflash.api.auth import GATEWAY_HOP_HEADER, get_current_user
+from tokenflash.api.exceptions import ForbiddenException, NotFoundException
+from tokenflash.logging import _ApplicationLogFormatter
+from tokenflash.schemas.config import GatewayModeEnum
+from tokenflash.server import app as server_app
+from tokenflash.server.app import create_app
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -53,7 +53,7 @@ class _FakeSessionCtx:
 
 @pytest.fixture(autouse=True)
 def _stub_async_session(monkeypatch):
-    monkeypatch.setattr("gpustack.server.db.async_session", lambda: _FakeSessionCtx())
+    monkeypatch.setattr("tokenflash.server.db.async_session", lambda: _FakeSessionCtx())
 
 
 def _stub_tenant_context(monkeypatch, *, result=None, exc=None):
@@ -62,7 +62,7 @@ def _stub_tenant_context(monkeypatch, *, result=None, exc=None):
             raise exc
         return result
 
-    monkeypatch.setattr("gpustack.api.tenant.resolve_tenant_context", _fake)
+    monkeypatch.setattr("tokenflash.api.tenant.resolve_tenant_context", _fake)
 
 
 _REQUEST = SimpleNamespace(state=SimpleNamespace())
@@ -111,8 +111,8 @@ def test_model_usage_errors_do_not_log_response_values(caplog, stream):
     ],
 )
 def test_decision_inference_audit(monkeypatch, usage, expected):
-    from gpustack.schemas.model_usage import OperationEnum
-    from gpustack.server.metrics_collector import operation_from_path
+    from tokenflash.schemas.model_usage import OperationEnum
+    from tokenflash.server.metrics_collector import operation_from_path
 
     path = "/v1/systemone"
     collect = AsyncMock()
@@ -135,7 +135,7 @@ def test_decision_inference_audit(monkeypatch, usage, expected):
     assert response.json() == payload
     collect.assert_awaited_once()
     (metric,) = collect.await_args.args[0]
-    assert metric.request_id == response.headers["X-GPUStack-Request-Id"]
+    assert metric.request_id == response.headers["X-TokenFlash-Request-Id"]
     assert metric.request_path == path
     assert (
         metric.operation
@@ -184,7 +184,7 @@ def test_native_inference_usage_links_to_the_request_id(monkeypatch, stream):
     assert response.status_code == 200
     collect.assert_awaited_once()
     (metric,) = collect.await_args.args[0]
-    assert metric.request_id == response.headers["X-GPUStack-Request-Id"]
+    assert metric.request_id == response.headers["X-TokenFlash-Request-Id"]
     assert metric.request_id != "client-value"
     assert metric.upstream_response_id == "completion"
     assert (metric.input_token, metric.output_token) == (10, 5)
@@ -254,7 +254,7 @@ def test_native_vllm_pd_log_links_response_id(
             return StreamingResponse(iter(chunks), media_type="text/event-stream")
         return JSONResponse(payload, status_code=status_code)
 
-    with caplog.at_level("INFO", logger="gpustack.inference.access"):
+    with caplog.at_level("INFO", logger="tokenflash.inference.access"):
         response = TestClient(app).post(path)
     assert response.status_code == status_code
     assert parser.loads.call_count == loads_count
@@ -263,15 +263,15 @@ def test_native_vllm_pd_log_links_response_id(
     else:
         assert response.json() == payload
 
-    records = [r for r in caplog.records if r.name == "gpustack.inference.access"]
+    records = [r for r in caplog.records if r.name == "tokenflash.inference.access"]
     if not log_export:
         assert not records
-        assert response.headers["X-GPUStack-Request-Id"]
+        assert response.headers["X-TokenFlash-Request-Id"]
         return
     (record,) = records
     exported = json.loads(_ApplicationLogFormatter("server").format(record))
     assert not hasattr(record, "pd_coordinator_id_checked")
-    assert exported["request_id"] == response.headers["X-GPUStack-Request-Id"]
+    assert exported["request_id"] == response.headers["X-TokenFlash-Request-Id"]
     expect_link = log_export and valid_id and status_code == 200
     assert exported.get("pd_coordinator_id") == (
         coordination_id if expect_link else None
@@ -323,7 +323,7 @@ def test_native_inference_request_id_on_entry(
     app.dependency_overrides[get_current_user] = reject
     response = TestClient(app).request(method, path, headers={"X-Request-Id": "client"})
 
-    request_ids = response.headers.get_list("X-GPUStack-Request-Id")
+    request_ids = response.headers.get_list("X-TokenFlash-Request-Id")
     if has_request_id:
         assert response.status_code == 401
         assert len(request_ids) == 1
@@ -357,7 +357,7 @@ def test_native_rejection_has_trace_and_access_log(
     headers = {"Authorization": "sensitive credential", "tracestate": "vendor=secret"}
     if traceparent is not None:
         headers["traceparent"] = traceparent
-    with caplog.at_level("INFO", logger="gpustack.inference.access"):
+    with caplog.at_level("INFO", logger="tokenflash.inference.access"):
         response = TestClient(app).post(
             "/v1/chat/completions?secret=query",
             headers=headers,
@@ -367,8 +367,8 @@ def test_native_rejection_has_trace_and_access_log(
     (span,) = exporter.get_finished_spans()
     assert span.attributes["http.response.status_code"] == 401
     assert (
-        span.attributes["gpustack.request_id"]
-        == response.headers["X-GPUStack-Request-Id"]
+        span.attributes["tokenflash.request_id"]
+        == response.headers["X-TokenFlash-Request-Id"]
     )
     if traceparent is not None and traceparent.startswith("00-"):
         assert span.context.trace_id != int("a" * 32, 16)
@@ -377,7 +377,7 @@ def test_native_rejection_has_trace_and_access_log(
     assert not span.context.trace_state
     assert not span.events
     assert "secret" not in str(dict(span.attributes))
-    records = [r for r in caplog.records if r.name == "gpustack.inference.access"]
+    records = [r for r in caplog.records if r.name == "tokenflash.inference.access"]
     assert len(records) == int(log_export)
     if log_export:
         (record,) = records
@@ -415,24 +415,26 @@ def test_unhandled_inference_error_correlates_response_log_and_trace(
         raise RuntimeError("private details")
 
     monkeypatch.setattr(middlewares.ModelUsageMiddleware, "__call__", fail)
-    with caplog.at_level("INFO", logger="gpustack.inference.access"):
+    with caplog.at_level("INFO", logger="tokenflash.inference.access"):
         response = TestClient(app, raise_server_exceptions=False).post(path)
 
     assert response.status_code == 500
     if path == "/v2/models":
         assert response.json() == {"handled_by": "plugin"}
-        assert "X-GPUStack-Request-Id" not in response.headers
+        assert "X-TokenFlash-Request-Id" not in response.headers
         assert not exporter.get_finished_spans()
-        assert not [r for r in caplog.records if r.name == "gpustack.inference.access"]
+        assert not [
+            r for r in caplog.records if r.name == "tokenflash.inference.access"
+        ]
         provider.shutdown()
         return
     assert response.text == "Internal Server Error"
-    request_id = response.headers["X-GPUStack-Request-Id"]
-    (record,) = [r for r in caplog.records if r.name == "gpustack.inference.access"]
+    request_id = response.headers["X-TokenFlash-Request-Id"]
+    (record,) = [r for r in caplog.records if r.name == "tokenflash.inference.access"]
     assert record.request_id == request_id
     assert record.response_code == 500
     (span,) = exporter.get_finished_spans()
-    assert span.attributes["gpustack.request_id"] == request_id
+    assert span.attributes["tokenflash.request_id"] == request_id
     assert span.attributes["http.response.status_code"] == 500
     assert span.attributes["error.type"] == "RuntimeError"
     provider.shutdown()
@@ -454,7 +456,7 @@ def test_unhandled_inference_error_correlates_response_log_and_trace(
 def test_inference_access_matches_observability_mode(
     config, gateway_mode, trace_endpoint, log_endpoint, monkeypatch, caplog
 ):
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     origin = "https://client.example.com"
     cfg = config.model_copy(
         update={
@@ -472,7 +474,7 @@ def test_inference_access_matches_observability_mode(
         raise HTTPException(status_code=401, detail="Authentication required")
 
     app.dependency_overrides[get_current_user] = reject
-    with caplog.at_level("INFO", logger="gpustack.inference.access"):
+    with caplog.at_level("INFO", logger="tokenflash.inference.access"):
         response = TestClient(app).post(
             "/v1/chat/completions", headers={"Origin": origin}
         )
@@ -481,10 +483,10 @@ def test_inference_access_matches_observability_mode(
     assert response.headers["access-control-allow-origin"] == origin
     valid_logs = log_endpoint == "http://collector/v1/logs"
     exposed_headers = response.headers.get("access-control-expose-headers", "")
-    assert "x-gpustack-request-id" in exposed_headers.lower()
-    assert response.headers.get("x-gpustack-request-id")
+    assert "x-tokenflash-request-id" in exposed_headers.lower()
+    assert response.headers.get("x-tokenflash-request-id")
     assert Exception not in app.exception_handlers
-    assert sum(r.name == "gpustack.inference.access" for r in caplog.records) == (
+    assert sum(r.name == "tokenflash.inference.access" for r in caplog.records) == (
         gateway_mode == GatewayModeEnum.disabled and valid_logs
     )
 
@@ -501,9 +503,9 @@ def test_gateway_fallthrough_records_request_id_without_tracing(
     config, gateway_mode, monkeypatch
 ):
     """Requests that fall through the gateway mirror ingress to the server API
-    must carry X-GPUStack-Request-Id and persist the matching request_id on
+    must carry X-TokenFlash-Request-Id and persist the matching request_id on
     usage rows even when tracing and log export are disabled."""
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     cfg = config.model_copy(
         update={
             "gateway_mode": gateway_mode,
@@ -562,7 +564,7 @@ def test_gateway_fallthrough_records_request_id_without_tracing(
     )
 
     assert response.status_code == 200
-    assert response.headers["X-GPUStack-Request-Id"] == "envoy-req-7348"
+    assert response.headers["X-TokenFlash-Request-Id"] == "envoy-req-7348"
     assert len(captured) == 1
     assert captured[0].request_id == "envoy-req-7348"
     assert captured[0].upstream_response_id == "chatcmpl-test-123"
@@ -573,8 +575,8 @@ def test_native_mode_preserves_client_request_id_when_observability_disabled(
 ):
     """In native mode with tracing and log export disabled, client X-Request-Id
     passes downstream untouched while each request still receives a unique
-    server UUID in X-GPUStack-Request-Id and on its usage record."""
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    server UUID in X-TokenFlash-Request-Id and on its usage record."""
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     cfg = config.model_copy(
         update={
             "gateway_mode": GatewayModeEnum.disabled,
@@ -597,7 +599,7 @@ def test_native_mode_preserves_client_request_id_when_observability_disabled(
         seen_headers.append(
             (
                 request.headers.get("x-request-id"),
-                request.headers.get("x-gpustack-request-id"),
+                request.headers.get("x-tokenflash-request-id"),
             )
         )
         request.state.user = SimpleNamespace(id=7)
@@ -630,7 +632,7 @@ def test_native_mode_preserves_client_request_id_when_observability_disabled(
         json={"model": "lab-qwen", "messages": [{"role": "user", "content": "a"}]},
         headers={
             "X-Request-Id": "reused-client-id",
-            "X-GPUStack-Request-Id": "spoofed-id",
+            "X-TokenFlash-Request-Id": "spoofed-id",
         },
     )
     second = client.post(
@@ -642,8 +644,8 @@ def test_native_mode_preserves_client_request_id_when_observability_disabled(
     assert first.status_code == 200
     assert second.status_code == 200
     assert seen_headers == [("reused-client-id", None), ("reused-client-id", None)]
-    first_id = first.headers["X-GPUStack-Request-Id"]
-    second_id = second.headers["X-GPUStack-Request-Id"]
+    first_id = first.headers["X-TokenFlash-Request-Id"]
+    second_id = second.headers["X-TokenFlash-Request-Id"]
     assert UUID(first_id).version == 4
     assert UUID(second_id).version == 4
     assert first_id != second_id
@@ -719,12 +721,12 @@ def test_gateway_hop_marker_is_stripped_before_handler(trusted):
     assert response.json()["traceparent"] == (supplied_trace if trusted else None)
     if trusted:
         assert response.json()["request_id"] == "gateway-request-id"
-        assert response.headers["X-GPUStack-Request-Id"] == "gateway-request-id"
+        assert response.headers["X-TokenFlash-Request-Id"] == "gateway-request-id"
     if not trusted:
         assert response.json()["request_id"] != "gateway-request-id"
         assert UUID(response.json()["request_id"]).version == 4
         assert (
-            response.headers["X-GPUStack-Request-Id"] == response.json()["request_id"]
+            response.headers["X-TokenFlash-Request-Id"] == response.json()["request_id"]
         )
 
 
@@ -947,7 +949,7 @@ def test_native_requests_do_not_share_a_caller_selected_trace_id(
 
 
 def test_public_inference_keeps_baggage_while_restarting_trace_context():
-    from gpustack.api.middlewares import InferenceAccessMiddleware
+    from tokenflash.api.middlewares import InferenceAccessMiddleware
 
     app = FastAPI()
     app.add_middleware(InferenceAccessMiddleware, paths={"/v1/chat/completions"})
@@ -1048,19 +1050,19 @@ async def test_gateway_inference_error_after_response_start(caplog):
         "headers": [],
         "app": SimpleNamespace(state=SimpleNamespace(inference_tracer=None)),
     }
-    with caplog.at_level("INFO", logger="gpustack.inference.access"):
+    with caplog.at_level("INFO", logger="tokenflash.inference.access"):
         with pytest.raises(RuntimeError, match="stream interrupted"):
             await app(scope, AsyncMock(), send)
 
     assert [message["type"] for message in messages] == ["http.response.start"]
     assert messages[0]["status"] == 200
-    assert middlewares.GPUSTACK_REQUEST_ID_HEADER.lower().encode() in {
+    assert middlewares.TOKENFLASH_REQUEST_ID_HEADER.lower().encode() in {
         name.lower() for name, _ in messages[0]["headers"]
     }
     (record,) = [
         record
         for record in caplog.records
-        if record.name == "gpustack.inference.access"
+        if record.name == "tokenflash.inference.access"
     ]
     assert record.response_code == 200
 
@@ -1113,7 +1115,7 @@ async def test_model_usage_middleware_passes_through_non_inference_paths():
 
 @pytest.fixture
 def refresh_jwt_manager():
-    from gpustack.security import JWTManager
+    from tokenflash.security import JWTManager
 
     return JWTManager("test-secret-key-for-refresh-middleware-" + "x" * 32)
 
@@ -1121,8 +1123,8 @@ def refresh_jwt_manager():
 @pytest.fixture
 def refresh_app(refresh_jwt_manager, monkeypatch):
     from fastapi import Response
-    from gpustack.api.auth import SESSION_COOKIE_NAME
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.api.auth import SESSION_COOKIE_NAME
+    from tokenflash.schemas.principals import PrincipalType
 
     users = {
         1: SimpleNamespace(
@@ -1220,8 +1222,8 @@ def test_refresh_token_middleware_refreshes_only_expiring_session_cookie(
     refresh_app, refresh_jwt_manager, cookie_case, expect_refresh
 ):
     import time as time_mod
-    from gpustack.api.auth import SESSION_COOKIE_NAME
-    from gpustack.security import LOCAL_ADMIN_JWT_PURPOSE
+    from tokenflash.api.auth import SESSION_COOKIE_NAME
+    from tokenflash.security import LOCAL_ADMIN_JWT_PURPOSE
 
     now = int(time_mod.time())
     cookies = {}
@@ -1286,7 +1288,7 @@ def test_refresh_token_middleware_sets_secure_only_on_https(
     refresh_app, refresh_jwt_manager, scheme
 ):
     import time as time_mod
-    from gpustack.api.auth import SESSION_COOKIE_NAME
+    from tokenflash.api.auth import SESSION_COOKIE_NAME
 
     token = _encode_jwt(
         refresh_jwt_manager,
@@ -1309,7 +1311,7 @@ def test_refresh_token_middleware_does_not_override_endpoint_session_cookie(
     refresh_app, refresh_jwt_manager, action
 ):
     import time as time_mod
-    from gpustack.api.auth import SESSION_COOKIE_NAME
+    from tokenflash.api.auth import SESSION_COOKIE_NAME
 
     alice_expiring = _encode_jwt(
         refresh_jwt_manager,
@@ -1350,8 +1352,8 @@ async def test_refresh_token_middleware_evaluates_renewal_at_response_time(
     not at request entry, so long-running requests neither renew expired tokens
     nor miss renewal after entering the renewal window."""
     from datetime import timedelta
-    from gpustack.api.auth import SESSION_COOKIE_NAME
-    from gpustack.security import JWTManager
+    from tokenflash.api.auth import SESSION_COOKIE_NAME
+    from tokenflash.security import JWTManager
 
     jwt_manager = JWTManager(
         "test-secret-key-for-refresh-middleware-" + "x" * 32,
@@ -1386,7 +1388,7 @@ async def test_refresh_token_middleware_evaluates_renewal_at_response_time(
         "is_revoked",
         AsyncMock(return_value=False),
     )
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.schemas.principals import PrincipalType
 
     monkeypatch.setattr(
         middlewares.UserService,
@@ -1436,7 +1438,7 @@ async def test_refresh_token_middleware_evaluates_renewal_at_response_time(
 
 def test_refresh_token_middleware_preserves_sid(refresh_app, refresh_jwt_manager):
     import time as time_mod
-    from gpustack.api.auth import SESSION_COOKIE_NAME
+    from tokenflash.api.auth import SESSION_COOKIE_NAME
 
     expiring = _encode_jwt(
         refresh_jwt_manager,
@@ -1462,7 +1464,7 @@ def test_refresh_token_middleware_skips_error_responses(
     refresh_app, refresh_jwt_manager, status_code
 ):
     import time as time_mod
-    from gpustack.api.auth import SESSION_COOKIE_NAME
+    from tokenflash.api.auth import SESSION_COOKIE_NAME
 
     expiring = _encode_jwt(
         refresh_jwt_manager,
@@ -1483,7 +1485,7 @@ def test_refresh_token_middleware_skips_unauthenticated_and_logout_paths(
     refresh_app, refresh_jwt_manager
 ):
     import time as time_mod
-    from gpustack.api.auth import SESSION_COOKIE_NAME
+    from tokenflash.api.auth import SESSION_COOKIE_NAME
 
     expiring = _encode_jwt(
         refresh_jwt_manager,
@@ -1617,7 +1619,7 @@ def test_model_usage_middleware_passes_non_200_through_without_recording(
 
 
 def test_model_usage_middleware_records_non_json_audio_speech_response(monkeypatch):
-    from gpustack.schemas.model_usage import OperationEnum
+    from tokenflash.schemas.model_usage import OperationEnum
     from fastapi.responses import Response
 
     collect = AsyncMock()
@@ -1751,7 +1753,7 @@ async def test_non_streaming_body_error_returns_structured_500_when_headers_buff
     async def send(message):
         sent.append(message)
 
-    # Same nesting as gpustack/server/app.py: ModelUsageMiddleware outer,
+    # Same nesting as tokenflash/server/app.py: ModelUsageMiddleware outer,
     # RequestTimeMiddleware inner.
     app = middlewares.ModelUsageMiddleware(
         middlewares.RequestTimeMiddleware(failing_body)
@@ -1835,7 +1837,7 @@ async def _process_chat_chunk(raw):
 
     from openai.types.chat import ChatCompletionChunk
 
-    from gpustack.schemas.model_usage import OperationEnum
+    from tokenflash.schemas.model_usage import OperationEnum
 
     request = SimpleNamespace(
         state=SimpleNamespace(start_time=datetime.now(timezone.utc))

@@ -8,20 +8,20 @@ from fastapi import FastAPI
 import httpx
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import user_groups as user_groups_route
-from gpustack.routes.routes import management_router
-from gpustack.schemas.common import PaginatedList, Pagination
-from gpustack.schemas.principals import (
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import user_groups as user_groups_route
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.common import PaginatedList, Pagination
+from tokenflash.schemas.principals import (
     OrgRole,
     Principal,
     PrincipalMembership,
     PrincipalType,
 )
-from gpustack.schemas.users import AuthProviderEnum
-from gpustack.server.db import get_session
+from tokenflash.schemas.users import AuthProviderEnum
+from tokenflash.server.db import get_session
 
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 GROUP_ID = 9

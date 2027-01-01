@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.observability.request_traces import _detail_spans, get_request_trace
+from tokenflash.observability.request_traces import _detail_spans, get_request_trace
 from tests.observability.test_tempo_request_traces import (
     _REQUEST,
     _TRACE,
@@ -18,12 +18,12 @@ def _gateway(id, parent, cluster, status, *, flags="-", method=True):
         "upstream_cluster": cluster,
         "http.status_code": status,
         "response_flags": flags,
-        "gpustack.request_id": _REQUEST,
+        "tokenflash.request_id": _REQUEST,
     }
     if method:
         attrs["http.method"] = "POST"
     return _span(
-        "gpustack.higress",
+        "tokenflash.higress",
         id,
         parent,
         _GATEWAY_SPAN_NAME if method else f"router {cluster} egress",
@@ -131,7 +131,7 @@ async def test_native_details_choose_exact_entry_under_platform():
     foreign_partial["resource"]["attributes"] = [
         attr
         for attr in foreign_partial["resource"]["attributes"]
-        if attr["key"] != "gpustack.engine_instance_id"
+        if attr["key"] != "tokenflash.engine_instance_id"
     ]
     client = _client(
         {
@@ -197,7 +197,7 @@ async def test_native_details_choose_exact_entry_under_platform():
         ),
         (None, "other.engine", 42, None, None, None),
         (None, "vllm.engine", 43, None, None, None),
-        ("gpustack.server", "vllm.engine", 42, None, None, None),
+        ("tokenflash.server", "vllm.engine", 42, None, None, None),
     ],
 )
 async def test_engine_detail_checks_vllm_service_and_path(
@@ -228,7 +228,7 @@ async def test_engine_detail_checks_vllm_service_and_path(
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_platform_detail_accepts_server_ingress_without_higress(cancelled):
     server = _span(
-        "gpustack.server",
+        "tokenflash.server",
         1,
         None,
         "POST /v1/chat/completions",
@@ -238,9 +238,9 @@ async def test_platform_detail_accepts_server_ingress_without_higress(cancelled)
             "http.request.method": "POST",
             "http.route": "/v1/chat/completions",
             "http.response.status_code": 200,
-            "gpustack.request_id": _REQUEST,
-            "gpustack.model_id": 42,
-            "gpustack.cancelled": cancelled,
+            "tokenflash.request_id": _REQUEST,
+            "tokenflash.model_id": 42,
+            "tokenflash.cancelled": cancelled,
         },
     )
     server["scopeSpans"][0]["spans"][0]["kind"] = "SPAN_KIND_SERVER"

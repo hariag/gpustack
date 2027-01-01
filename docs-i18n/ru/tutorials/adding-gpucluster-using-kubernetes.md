@@ -4,7 +4,7 @@ translation_status: translated
 
 # Добавление кластера графических процессоров с помощью Kubernetes. { #adding-a-gpu-cluster-using-kubernetes }
 
-GPUStack поддерживает добавление кластера Kubernetes в качестве кластера графического процессора.
+TokenFlash поддерживает добавление кластера Kubernetes в качестве кластера графического процессора.
 
 ## Подготовка { #preparation }
 

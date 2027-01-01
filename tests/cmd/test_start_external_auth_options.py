@@ -11,14 +11,14 @@ import argparse
 
 import pytest
 
-from gpustack.cmd.start import set_server_options, setup_start_cmd
+from tokenflash.cmd.start import set_server_options, setup_start_cmd
 
-ENV_VAR = "GPUSTACK_EXTERNAL_AUTH_PROVIDER_NAME"
+ENV_VAR = "TOKENFLASH_EXTERNAL_AUTH_PROVIDER_NAME"
 OPTION = "external_auth_provider_name"
 
 
 def _config_data(argv: list, config_file: dict = None) -> dict:
-    """Parse ``argv`` the way ``gpustack start`` does and apply the server
+    """Parse ``argv`` the way ``tokenflash start`` does and apply the server
     options on top of what a config file would have contributed."""
     parser = argparse.ArgumentParser()
     setup_start_cmd(parser.add_subparsers())
@@ -67,11 +67,11 @@ def test_unset_leaves_the_option_out():
 
 
 def test_oidc_pkce_is_opt_in(monkeypatch):
-    monkeypatch.delenv("GPUSTACK_OIDC_PKCE", raising=False)
+    monkeypatch.delenv("TOKENFLASH_OIDC_PKCE", raising=False)
     assert "oidc_pkce" not in _config_data([])
     assert _config_data(["--oidc-pkce"])["oidc_pkce"] is True
     assert _config_data([], {"oidc_pkce": True})["oidc_pkce"] is True
-    monkeypatch.setenv("GPUSTACK_OIDC_PKCE", "true")
+    monkeypatch.setenv("TOKENFLASH_OIDC_PKCE", "true")
     assert _config_data([])["oidc_pkce"] is True
-    monkeypatch.setenv("GPUSTACK_OIDC_PKCE", "false")
+    monkeypatch.setenv("TOKENFLASH_OIDC_PKCE", "false")
     assert _config_data([])["oidc_pkce"] is False

@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 
-from gpustack.worker import benchmark_manager as manager
-from gpustack.worker.benchmark.runner import BenchmarkRunner
-from gpustack.schemas.benchmark import BenchmarkStateEnum
+from tokenflash.worker import benchmark_manager as manager
+from tokenflash.worker.benchmark.runner import BenchmarkRunner
+from tokenflash.schemas.benchmark import BenchmarkStateEnum
 
 
 def _queue_manager(tmp_path, clientset):
@@ -492,7 +492,7 @@ async def test_next_queued_benchmark_releases_lock_loops_and_handles_4xx_5xx(
 async def test_enqueue_task_callback_logs_failure_instead_of_unretrieved(
     tmp_path, caplog, monkeypatch
 ):
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.server.bus import Event, EventType
 
     pending = SimpleNamespace(
         id=19,
@@ -746,7 +746,7 @@ async def test_start_rejected_for_a_terminal_run_stops_without_posting_error(
 
 
 def test_deployment_metadata_includes_benchmark_run_id_label():
-    from gpustack.schemas.benchmark import Benchmark
+    from tokenflash.schemas.benchmark import Benchmark
 
     with_run = Benchmark(
         name='bench-meta',

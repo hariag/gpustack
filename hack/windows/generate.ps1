@@ -9,7 +9,7 @@ $ROOT_DIR = Split-Path -Path $MyInvocation.MyCommand.Definition -Parent | Split-
 function Generate {
     uv run gen
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "failed to run uv run gen."
+        TokenFlash.Log.Fatal "failed to run uv run gen."
     }
 }
 
@@ -17,10 +17,10 @@ function Generate {
 # main
 #
 
-GPUStack.Log.Info "+++ GENERATE +++"
+TokenFlash.Log.Info "+++ GENERATE +++"
 try {
     Generate
 } catch {
-    GPUStack.Log.Fatal "failed to generate: $($_.Exception.Message)"
+    TokenFlash.Log.Fatal "failed to generate: $($_.Exception.Message)"
 }
-GPUStack.Log.Info "--- GENERATE ---"
+TokenFlash.Log.Info "--- GENERATE ---"

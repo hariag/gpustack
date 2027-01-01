@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from gpustack.schemas import role_images
+from tokenflash.schemas import role_images
 
 
 def role_catalog() -> role_images.RoleImageCatalog:

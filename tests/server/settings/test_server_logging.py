@@ -6,14 +6,14 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from pydantic import ValidationError
 
-from gpustack.cmd.start import set_common_options, start_cmd_options
-from gpustack.config.config import Config
-from gpustack.logging import TRACE_LEVEL
-from gpustack.schemas.system_settings import SystemSetting
-from gpustack.server import db
-from gpustack.server.settings import server_logging as runtime
-from gpustack.server.settings.reader import read_effective
-from gpustack.server.settings.server_logging import (
+from tokenflash.cmd.start import set_common_options, start_cmd_options
+from tokenflash.config.config import Config
+from tokenflash.logging import TRACE_LEVEL
+from tokenflash.schemas.system_settings import SystemSetting
+from tokenflash.server import db
+from tokenflash.server.settings import server_logging as runtime
+from tokenflash.server.settings.reader import read_effective
+from tokenflash.server.settings.server_logging import (
     SERVER_LOGGING,
     active_log_level,
     server_logging,
@@ -54,9 +54,9 @@ async def test_debug_source_is_explicit(
 ):
     caplog.set_level(logging.INFO)
     if env is None:
-        monkeypatch.delenv("GPUSTACK_DEBUG", raising=False)
+        monkeypatch.delenv("TOKENFLASH_DEBUG", raising=False)
     else:
-        monkeypatch.setenv("GPUSTACK_DEBUG", env)
+        monkeypatch.setenv("TOKENFLASH_DEBUG", env)
     parser = argparse.ArgumentParser()
     start_cmd_options(parser)
     options = {}
@@ -107,7 +107,7 @@ async def test_saved_level_is_restored_for_each_server_lifespan(
     session.get.return_value = _row(level)
     root = logging.getLogger()
     previous = root.level, root.handlers[:]
-    application = logging.getLogger("gpustack")
+    application = logging.getLogger("tokenflash")
     original = application.level
     for _ in range(2):
         async with server_logging(cfg):
@@ -115,7 +115,8 @@ async def test_saved_level_is_restored_for_each_server_lifespan(
             assert active_log_level(cfg.model_copy()) is None
             assert cfg.debug is False
             assert (
-                logging.getLogger("gpustack.server.app").getEffectiveLevel() == numeric
+                logging.getLogger("tokenflash.server.app").getEffectiveLevel()
+                == numeric
             )
             assert (root.level, root.handlers) == previous
         assert active_log_level(cfg) is None
@@ -128,10 +129,10 @@ async def test_no_database_keeps_process_logging(monkeypatch):
     factory = Mock()
     monkeypatch.setattr(db, "async_session", factory)
     cfg = Config.model_construct()
-    original = logging.getLogger("gpustack").level
+    original = logging.getLogger("tokenflash").level
     async with server_logging(cfg):
         assert active_log_level(cfg) is None
-        assert logging.getLogger("gpustack").level == original
+        assert logging.getLogger("tokenflash").level == original
     factory.assert_not_called()
 
 
@@ -140,7 +141,7 @@ async def test_refresh_and_recovery_do_not_publish_invalid_or_suspended_rows(
     session, monkeypatch, caplog
 ):
     cfg = Config.model_construct()
-    application = logging.getLogger("gpustack")
+    application = logging.getLogger("tokenflash")
     original = application.level
     session.get.return_value = None
     monkeypatch.setattr(runtime, "_REFRESH_SECONDS", 0.01)
@@ -179,7 +180,7 @@ async def test_cancellation_during_refresh_joins_reader_and_restores_level(
     session, monkeypatch
 ):
     cfg = Config.model_construct()
-    original = logging.getLogger("gpustack").level
+    original = logging.getLogger("tokenflash").level
     reading = asyncio.Event()
     monkeypatch.setattr(runtime, "_REFRESH_SECONDS", 0.05)
 
@@ -201,4 +202,4 @@ async def test_cancellation_during_refresh_joins_reader_and_restores_level(
             await task
     assert session.__aexit__.await_count == 2
     assert active_log_level(cfg) is None
-    assert logging.getLogger("gpustack").level == original
+    assert logging.getLogger("tokenflash").level == original

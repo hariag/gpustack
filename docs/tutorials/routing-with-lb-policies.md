@@ -1,10 +1,10 @@
 # Routing with LB Policies
 
-This tutorial walks through GPUStack's route-level load-balancing policies in practice: keeping sessions sticky while still spreading load, and letting a decision service pick between a small and a large model per request. For the configuration reference, see [Model Route Management](../user-guide/model-route-management.md#load-balancing).
+This tutorial walks through TokenFlash's route-level load-balancing policies in practice: keeping sessions sticky while still spreading load, and letting a decision service pick between a small and a large model per request. For the configuration reference, see [Model Route Management](../user-guide/model-route-management.md#load-balancing).
 
 ## Prerequisites
 
-- A running GPUStack installation. The AI gateway that applies these policies is deployed by default with GPUStack, so a standard installation needs no extra setup.
+- A running TokenFlash installation. The AI gateway that applies these policies is deployed by default with TokenFlash, so a standard installation needs no extra setup.
 - Two deployed models serving as route targets, e.g. `qwen3-0.6b` and `qwen3-32b` (the examples below use these).
 - For the decision-service part: a decision service — either a Jev decision service registered on the `Model` - `Provider` page as a `TypeSafe Decision Service (Jev)` provider (see [Model Provider Management](../user-guide/model-provider-management.md)), or a locally deployed decision model (see [Using Decision Models](../using-models/using-decision-models.md)).
 
@@ -64,19 +64,19 @@ Now make the route model-aware: instead of always pinning a session to whichever
         - `qwen3-0.6b` — "Very fast, low-cost 0.6B model. Handles greetings, simple factual questions, formatting and short chit-chat. Fails on multi-step reasoning, math and code."
         - `qwen3-32b` — "High-capability 32B reasoning model. Handles complex reasoning, math, code generation and long-context analysis. Slower and more expensive per request."
 
-2. Save, then send two authenticated requests against the route name `qwen3` (replace `$GPUSTACK_API_KEY` with an API key created on the `API Keys` page):
+2. Save, then send two authenticated requests against the route name `qwen3` (replace `$TOKENFLASH_API_KEY` with an API key created on the `API Keys` page):
 
 ```bash
-curl http://my-gpustack/v1/chat/completions \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl http://my-tokenflash/v1/chat/completions \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "session-id: demo-session" \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Write a one-line greeting card."}]}'
 ```
 
 ```bash
-curl http://my-gpustack/v1/chat/completions \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl http://my-tokenflash/v1/chat/completions \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "session-id: demo-session" \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Prove that there are infinitely many primes, then implement the proof sketch in Python."}]}'
@@ -90,7 +90,7 @@ Weights appear in two different places, with different meanings:
 
 ### Target Weight (traffic share)
 
-In `Target Weight` mode, a target's weight is that target's **total** share of the traffic — regardless of how many instances it runs. GPUStack scales the per-instance weights so the split always matches the configured target weights:
+In `Target Weight` mode, a target's weight is that target's **total** share of the traffic — regardless of how many instances it runs. TokenFlash scales the per-instance weights so the split always matches the configured target weights:
 
 - Target A (weight 100, 1 instance) and Target B (weight 100, 2 instances) split traffic 50/50 between the two targets — not 1/3 per instance.
 - Scaling a target up from 1 to 2 instances does not change its share; each instance then receives half of it.

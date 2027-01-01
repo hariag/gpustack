@@ -21,26 +21,26 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI, HTTPException
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import get_tenant_context
-from gpustack.routes import model_instances
-from gpustack.routes.worker import logs as worker_logs
-from gpustack.routes.model_instances import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.routes import model_instances
+from tokenflash.routes.worker import logs as worker_logs
+from tokenflash.routes.model_instances import (
     _worker_log_chunks,
     _worker_log_download,
     download_serving_logs,
     get_serving_logs,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     ModelInstanceLogRestartEntry,
     ModelInstanceStateEnum,
     ServeLogOptionsResponse,
 )
-from gpustack.server import worker_request
-from gpustack.worker.logs import LogOptions
+from tokenflash.server import worker_request
+from tokenflash.worker.logs import LogOptions
 
-MODULE = "gpustack.routes.model_instances"
+MODULE = "tokenflash.routes.model_instances"
 
 
 @contextlib.asynccontextmanager
@@ -336,7 +336,7 @@ async def test_explicit_round_rejects_unconfirmed_success(options, headers):
 
 @pytest_asyncio.fixture
 async def log_viewer(monkeypatch):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     instance = _instance()
     instance.distributed_servers = DistributedServers(
@@ -429,7 +429,7 @@ async def test_absolute_selection_through_worker_http_and_server_stream(
 async def test_current_empty_log_is_retryable_until_first_write(
     follower_logs, log_viewer, selection, options
 ):
-    from gpustack.worker.log_sources import main_log_path, list_log_sources
+    from tokenflash.worker.log_sources import main_log_path, list_log_sources
 
     client, instance = log_viewer
     instance.state = ModelInstanceStateEnum.STARTING
@@ -465,7 +465,7 @@ async def test_current_empty_log_is_retryable_until_first_write(
 async def test_empty_terminal_or_historical_log_keeps_empty_page(
     follower_logs, log_viewer, state, by_source
 ):
-    from gpustack.worker.log_sources import main_log_path, list_log_sources
+    from tokenflash.worker.log_sources import main_log_path, list_log_sources
 
     client, instance = log_viewer
     instance.state = state
@@ -494,7 +494,7 @@ async def test_empty_terminal_or_historical_log_keeps_empty_page(
 async def test_preparation_can_read_download_before_startup_output(
     follower_logs, log_viewer, main_exists
 ):
-    from gpustack.worker.log_sources import list_log_sources, write_log_sources
+    from tokenflash.worker.log_sources import list_log_sources, write_log_sources
     from tests.utils.model import new_model_instance
 
     client, instance = log_viewer
@@ -522,7 +522,7 @@ async def test_preparation_can_read_download_before_startup_output(
 async def test_unlisted_physical_source_cannot_identify_the_requested_round(
     log_viewer, tmp_path, monkeypatch, expiration
 ):
-    from gpustack.worker.log_sources import container_log_path
+    from tokenflash.worker.log_sources import container_log_path
 
     client, instance = log_viewer
     instance.restart_count = 1
@@ -613,8 +613,8 @@ async def test_historical_container_removed_during_page_planning(
 async def test_historical_page_keeps_the_exact_engine_after_cleanup(
     follower_logs, log_viewer, by_source
 ):
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
-    from gpustack.worker.log_sources import (
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.worker.log_sources import (
         list_log_sources,
         write_log_sources,
         engine_log_targets,
@@ -677,7 +677,7 @@ async def test_historical_page_keeps_the_exact_engine_after_cleanup(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("restart", [None, 0, 1])
 async def test_unassigned_visible_instance_reports_log_availability(restart):
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     instance = _instance()
     instance.restart_count = 1
@@ -813,7 +813,7 @@ async def test_log_viewer_rejects_cross_cluster_worker_before_rpc(log_viewer, pa
 async def test_log_viewer_uses_snapshot_timeout_for_history(
     log_viewer, follower_logs, params, live
 ):
-    from gpustack.worker.log_sources import list_log_sources, main_log_path
+    from tokenflash.worker.log_sources import list_log_sources, main_log_path
 
     client, instance = log_viewer
     instance.restart_count = 1
@@ -844,7 +844,7 @@ async def test_log_viewer_uses_snapshot_timeout_for_history(
 async def test_historical_follow_does_not_bypass_range_validation(
     log_viewer, follower_logs, selection
 ):
-    from gpustack.worker.log_sources import list_log_sources, main_log_path
+    from tokenflash.worker.log_sources import list_log_sources, main_log_path
 
     client, instance = log_viewer
     instance.restart_count = 1
@@ -973,9 +973,9 @@ async def test_non_ascii_instance_name_stays_header_encodable():
 async def test_legacy_subordinate_container_names_use_scoped_role_executor(
     monkeypatch, backend, role_parameters, family, display
 ):
-    from gpustack.routes import model_instances as routes
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import DistributedServers, RoleSpec
+    from tokenflash.routes import model_instances as routes
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import DistributedServers, RoleSpec
     from tests.utils.model import new_model
 
     instance = _instance()
@@ -1294,7 +1294,7 @@ async def test_a_download_waits_on_liveness_rather_than_on_a_deadline():
 
 @pytest.mark.asyncio
 async def test_whole_download_uses_each_physical_source_not_rank_views():
-    from gpustack.schemas.models import ModelInstanceLogSource
+    from tokenflash.schemas.models import ModelInstanceLogSource
 
     physical = [
         ModelInstanceLogSource(
@@ -1341,7 +1341,7 @@ async def test_whole_download_uses_each_physical_source_not_rank_views():
 async def test_download_labels_empty_engine_output(
     measured, multiple_streams, source_based
 ):
-    from gpustack.schemas.models import ModelInstanceLogSource
+    from tokenflash.schemas.models import ModelInstanceLogSource
 
     sources = [
         ModelInstanceLogSource(
@@ -1406,7 +1406,7 @@ async def test_download_labels_empty_engine_output(
 @pytest.mark.asyncio
 @pytest.mark.parametrize('multiple_streams', [False, True])
 async def test_unavailable_source_download_does_not_fetch_worker(multiple_streams):
-    from gpustack.schemas.models import ModelInstanceLogSource
+    from tokenflash.schemas.models import ModelInstanceLogSource
 
     sources = [
         ModelInstanceLogSource(
@@ -1455,7 +1455,7 @@ async def test_unavailable_source_download_does_not_fetch_worker(multiple_stream
 
 @pytest.mark.asyncio
 async def test_preparation_only_download_reports_missing_engine():
-    from gpustack.schemas.models import ModelInstanceLogSource
+    from tokenflash.schemas.models import ModelInstanceLogSource
 
     preparation = ModelInstanceLogSource(
         id='preparation',
@@ -1473,19 +1473,19 @@ async def test_preparation_only_download_reports_missing_engine():
                 restarts=[ModelInstanceLogRestartEntry(sources=[preparation])]
             )
         },
-        logs={('worker', 'preparation'): (200, [b'GPUStack startup\n'])},
+        logs={('worker', 'preparation'): (200, [b'TokenFlash startup\n'])},
     )
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
-        assert archive.read('worker.Preparation.log') == b'GPUStack startup\n'
+        assert archive.read('worker.Preparation.log') == b'TokenFlash startup\n'
         assert b'Engine log source is unavailable' in archive.read('worker.Engine.log')
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('missing_engine', [False, True])
 async def test_download_reads_each_managed_engine_archive(tmp_path, missing_engine):
-    from gpustack.routes.worker.logs import get_serve_logs
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
-    from gpustack.worker.log_sources import (
+    from tokenflash.routes.worker.logs import get_serve_logs
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.worker.log_sources import (
         container_log_path,
         engine_log_targets,
         list_log_sources,
@@ -1576,8 +1576,8 @@ async def test_download_reads_each_managed_engine_archive(tmp_path, missing_engi
 
 
 def test_missing_component_logs_keep_the_smg_label():
-    from gpustack.routes.model_instances import _missing_workload_log_streams
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.routes.model_instances import _missing_workload_log_streams
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
 
     instance = _instance()
     instance.distributed_servers = DistributedServers(
@@ -1598,9 +1598,9 @@ def test_missing_component_logs_keep_the_smg_label():
 
 @pytest.mark.asyncio
 async def test_source_authorization_rejects_wrong_worker_generation_and_selector():
-    from gpustack.routes.model_instances import _resolve_visible_log_source
-    from gpustack.schemas.models import ModelInstanceLogSource
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.routes.model_instances import _resolve_visible_log_source
+    from tokenflash.schemas.models import ModelInstanceLogSource
+    from tokenflash.api.exceptions import NotFoundException
 
     instance = _instance()
     source = ModelInstanceLogSource(
@@ -1641,7 +1641,7 @@ async def test_source_authorization_rejects_wrong_worker_generation_and_selector
 
 @pytest.mark.asyncio
 async def test_download_rejects_worker_filter_without_source_after_visibility():
-    from gpustack.api.exceptions import BadRequestException
+    from tokenflash.api.exceptions import BadRequestException
 
     with (
         patch(f'{MODULE}.async_session', _fake_async_session),
@@ -1660,7 +1660,7 @@ async def test_download_rejects_worker_filter_without_source_after_visibility():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('download', [False, True])
 async def test_source_requests_check_instance_visibility_before_source_lookup(download):
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     with (
         patch(f'{MODULE}.async_session', _fake_async_session),
@@ -1692,8 +1692,8 @@ async def test_source_requests_check_instance_visibility_before_source_lookup(do
 @pytest.mark.asyncio
 @pytest.mark.parametrize('operation', ['read', 'download', 'options'])
 async def test_source_worker_rpc_starts_only_after_database_session_exits(operation):
-    from gpustack.routes.model_instances import get_model_instance_log_options
-    from gpustack.schemas.models import ModelInstanceLogSource
+    from tokenflash.routes.model_instances import get_model_instance_log_options
+    from tokenflash.schemas.models import ModelInstanceLogSource
 
     state = {'in_session': False, 'rpc': 0}
 
@@ -1747,7 +1747,7 @@ async def test_source_worker_rpc_starts_only_after_database_session_exits(operat
 
 
 def _hybrid_log_instance():
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
     )
@@ -1770,12 +1770,12 @@ def _hybrid_log_instance():
 async def test_current_managed_log_sources_require_registered_workload(
     operation, workload_name
 ):
-    from gpustack.api.exceptions import NotFoundException
-    from gpustack.routes.model_instances import (
+    from tokenflash.api.exceptions import NotFoundException
+    from tokenflash.routes.model_instances import (
         _plan_log_streams,
         get_model_instance_log_options,
     )
-    from gpustack.schemas.models import ModelInstanceLogSource
+    from tokenflash.schemas.models import ModelInstanceLogSource
 
     instance = _hybrid_log_instance()
     worker = SimpleNamespace(id=1, name='worker', cluster_id=1)
@@ -1849,8 +1849,8 @@ async def test_current_managed_log_sources_require_registered_workload(
 
 @pytest.mark.parametrize('kind,previous', [('preparation', False), ('workload', True)])
 def test_unnamed_log_sources_keep_preparation_and_previous_generation(kind, previous):
-    from gpustack.routes.model_instances import _log_source_visible
-    from gpustack.schemas.models import ModelInstanceLogSource
+    from tokenflash.routes.model_instances import _log_source_visible
+    from tokenflash.schemas.models import ModelInstanceLogSource
 
     source = ModelInstanceLogSource(
         id='opaque',
@@ -1866,8 +1866,8 @@ def test_unnamed_log_sources_keep_preparation_and_previous_generation(kind, prev
 
 @pytest.mark.parametrize('registered', [False, True])
 def test_unnamed_smg_log_source_requires_registered_component(registered):
-    from gpustack.routes.model_instances import _log_source_visible
-    from gpustack.schemas.models import (
+    from tokenflash.routes.model_instances import _log_source_visible
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceLogSource,
         ModelInstanceWorkload,
@@ -1906,7 +1906,7 @@ def test_unnamed_smg_log_source_requires_registered_component(registered):
 
 @pytest.mark.asyncio
 async def test_hybrid_download_includes_every_api_and_compute_worker_once():
-    from gpustack.schemas.models import ModelInstanceLogSource
+    from tokenflash.schemas.models import ModelInstanceLogSource
 
     instance = _hybrid_log_instance()
     options = {}
@@ -1947,9 +1947,9 @@ async def test_hybrid_download_includes_every_api_and_compute_worker_once():
 async def test_hybrid_selected_logs_bind_worker_current_or_previous_generation(
     worker_id, previous
 ):
-    from gpustack.schemas.models import ModelInstanceLogSource
-    from gpustack.routes.model_instances import _resolve_visible_log_source
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.schemas.models import ModelInstanceLogSource
+    from tokenflash.routes.model_instances import _resolve_visible_log_source
+    from tokenflash.api.exceptions import NotFoundException
 
     instance = _hybrid_log_instance()
     source = ModelInstanceLogSource(

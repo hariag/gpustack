@@ -3,17 +3,17 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.schemas.model_revisions import PDExecutionConfig
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_revisions import PDExecutionConfig
+from tokenflash.schemas.models import (
     ModelInstancePublic,
     ModelPublic,
     role_effective_model,
 )
-from gpustack.worker.pd_execution import read_model_for_instance
+from tokenflash.worker.pd_execution import read_model_for_instance
 
 
 def _custom_execution(topology, prefill):
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     names = ["prefill", "decode", "router"]
     if topology == "epd":
@@ -68,7 +68,7 @@ def _custom_execution(topology, prefill):
     ],
 )
 def test_frozen_pd_parameters_reach_worker_as_argv(argv):
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.worker.backends.base import InferenceServer
 
     bound = _custom_execution("pd", {"backend_parameters": argv})
     server = SimpleNamespace(
@@ -83,10 +83,10 @@ def test_frozen_pd_parameters_reach_worker_as_argv(argv):
 
 @pytest.mark.parametrize("live_family", ["SGLang", None])
 def test_bound_family_controls_worker_launch_after_backend_edit(live_family):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import get_backend_family
-    from gpustack.worker.serve_manager import ServeManager, _instance_server_class
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import get_backend_family
+    from tokenflash.worker.serve_manager import ServeManager, _instance_server_class
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     bound = _custom_execution(
         "pd",
@@ -114,10 +114,10 @@ def test_bound_family_controls_worker_launch_after_backend_edit(live_family):
 
 @pytest.mark.parametrize("topology", ["pd", "epd"])
 def test_custom_engine_ports_are_reserved_without_injecting_connectors(topology):
-    from gpustack.schemas.models import PortBand
-    from gpustack.utils.model_ports import connector_port_requests
-    from gpustack.worker.backends.custom import CustomServer
-    from gpustack.worker.pd_injection import render_pd_injection
+    from tokenflash.schemas.models import PortBand
+    from tokenflash.utils.model_ports import connector_port_requests
+    from tokenflash.worker.backends.custom import CustomServer
+    from tokenflash.worker.pd_injection import render_pd_injection
 
     bound = _custom_execution(
         topology,
@@ -154,7 +154,7 @@ def test_custom_engine_ports_are_reserved_without_injecting_connectors(topology)
 
 
 def test_custom_epd_reserves_the_backend_port_count_verbatim():
-    from gpustack.utils.model_ports import connector_port_requests
+    from tokenflash.utils.model_ports import connector_port_requests
 
     bound = _custom_execution("epd", {"ports": [{"name": "ec_control", "count": 1}]})
     assert connector_port_requests(bound, "prefill", [0, 1]) == [("ec_control", 1)]
@@ -162,7 +162,7 @@ def test_custom_epd_reserves_the_backend_port_count_verbatim():
 
 @pytest.mark.parametrize("image_source", ["runner", "role"])
 def test_bound_engine_image_retains_managed_runner_provenance(image_source):
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     dependencies = {"vllm": "0.33.0"}
     bound = _custom_execution(
@@ -200,7 +200,7 @@ def test_bound_engine_image_retains_managed_runner_provenance(image_source):
 def test_vllm_launch_reads_frozen_entrypoint_even_when_backend_changes(
     frozen, expected
 ):
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     bound = _custom_execution("pd", {"entrypoint": frozen})
     server = object.__new__(VLLMServer)
@@ -280,7 +280,7 @@ def test_worker_uses_bound_parameters_image_recipe_and_environment(
                     "backend_version": "0.33.0",
                     "image_name": image_name,
                     "command_source": "recipe",
-                    "entrypoint": ["gpustack-vllm-kv-events", "serve"],
+                    "entrypoint": ["tokenflash-vllm-kv-events", "serve"],
                     "backend_parameters": ["--tensor-parallel-size", "1"],
                     "env": {"KEEP": "saved"},
                     "artifact": {
@@ -319,7 +319,7 @@ def test_worker_uses_bound_parameters_image_recipe_and_environment(
     assert projected.env == {"KEEP": "saved"}
     assert projected._frozen_pd_mode.role("prefill").ports[0].name == "kv_side_channel"
     assert frozen._frozen_pd_entrypoints["prefill"] == [
-        "gpustack-vllm-kv-events",
+        "tokenflash-vllm-kv-events",
         "serve",
     ]
     clientset.model_instances.get_pd_execution_config.assert_called_once_with(id=9)
@@ -330,15 +330,15 @@ def test_worker_uses_bound_parameters_image_recipe_and_environment(
 def test_bound_standalone_sglang_router_uses_direct_argv_and_cpu(
     monkeypatch, tmp_path, kv_events, source
 ):
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.server.pd.recipe_features import apply_pd_recipe_features
-    from gpustack.utils.pd_router_launch import (
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.recipe_features import apply_pd_recipe_features
+    from tokenflash.utils.pd_router_launch import (
         resolve_router_launch,
         standalone_router_model_files,
     )
-    from gpustack.worker.backends.custom import CustomServer
-    from gpustack.worker.pd_execution import project_pd_execution_model
-    from gpustack.worker.pd_router import (
+    from tokenflash.worker.backends.custom import CustomServer
+    from tokenflash.worker.pd_execution import project_pd_execution_model
+    from tokenflash.worker.pd_router import (
         PeerAddress,
         apply_managed_router,
         managed_router_health_path,
@@ -353,7 +353,7 @@ def test_bound_standalone_sglang_router_uses_direct_argv_and_cpu(
     mode_spec = apply_pd_recipe_features(
         recipe, ['kv_event_routing'] if kv_events else []
     )
-    image = 'gpustack/mirrored-sgl-router:v0.1.0'
+    image = 'tokenflash/mirrored-sgl-router:v0.1.0'
     digest = 'sha256:907d2519d4224a4d12c19214631b4b56bb8e7717b33cad0a90160a27e3f7c749'
     entrypoint = '/usr/local/bin/sgl-router'
     names = ['prefill', 'decode', 'router']
@@ -455,13 +455,13 @@ def test_bound_standalone_sglang_router_uses_direct_argv_and_cpu(
     deployer_factory = Mock(return_value=deployer)
     create_legacy_workload = Mock()
     monkeypatch.setattr(
-        'gpustack.worker.backends.custom.create_workload', create_legacy_workload
+        'tokenflash.worker.backends.custom.create_workload', create_legacy_workload
     )
     monkeypatch.setattr(
-        'gpustack.worker.backends.custom.private_cpu_deployer', deployer_factory
+        'tokenflash.worker.backends.custom.private_cpu_deployer', deployer_factory
     )
     monkeypatch.setattr(
-        'gpustack.worker.backends.base.transform_workload_plan',
+        'tokenflash.worker.backends.base.transform_workload_plan',
         lambda _config, workload, _registry: workload,
     )
 
@@ -497,7 +497,7 @@ def test_bound_standalone_sglang_router_uses_direct_argv_and_cpu(
         *(
             [
                 '--tokenizer-path',
-                '/run/gpustack-sgl-router-tokenizer/tokenizer.json',
+                '/run/tokenflash-sgl-router-tokenizer/tokenizer.json',
                 '--chat-routing',
                 'reorg',
                 '--policy',
@@ -518,7 +518,7 @@ def test_bound_standalone_sglang_router_uses_direct_argv_and_cpu(
 
 
 def test_orm_loaded_legacy_model_has_no_required_private_state():
-    from gpustack.schemas.models import Model, RoleSpec
+    from tokenflash.schemas.models import Model, RoleSpec
 
     model = Model(
         id=1,
@@ -537,16 +537,21 @@ def test_orm_loaded_legacy_model_has_no_required_private_state():
 @pytest.mark.parametrize(
     "image",
     [
-        "gpustack/mirrored-vllm-router:v0.1.17",
-        "gpustack/mirrored-sgl-router:v0.1.0",
-        "gpustack/mirrored-mindie-motor:3.3.0b1-vllm_ascend0.32.0rc1-a2-ubuntu22.04-py3.12",
+        "tokenflash/mirrored-vllm-router:v0.1.17",
+        "tokenflash/mirrored-sgl-router:v0.1.0",
+        "tokenflash/mirrored-mindie-motor:3.3.0b1-vllm_ascend0.32.0rc1-a2-ubuntu22.04-py3.12",
     ],
 )
 @pytest.mark.parametrize(
     ("registry", "namespace", "fallback", "expected_prefix"),
     [
-        (None, None, "quay.io", "quay.io/gpustack/"),
-        ("registry.internal:5000", None, "quay.io", "registry.internal:5000/gpustack/"),
+        (None, None, "quay.io", "quay.io/tokenflash/"),
+        (
+            "registry.internal:5000",
+            None,
+            "quay.io",
+            "registry.internal:5000/tokenflash/",
+        ),
         (None, "corp", "quay.io", "quay.io/corp/"),
         ("registry.internal:5000", "corp", "quay.io", "registry.internal:5000/corp/"),
     ],
@@ -554,13 +559,13 @@ def test_orm_loaded_legacy_model_has_no_required_private_state():
 def test_mirrored_standalone_router_images_respect_registry_and_namespace_overrides(
     image, registry, namespace, fallback, expected_prefix
 ):
-    from gpustack.utils.config import apply_registry_override_to_image
+    from tokenflash.utils.config import apply_registry_override_to_image
 
     config = SimpleNamespace(
         system_default_container_registry=registry,
         container_namespace=namespace,
     )
-    repo_and_tag = image.removeprefix("gpustack/")
+    repo_and_tag = image.removeprefix("tokenflash/")
     assert (
         apply_registry_override_to_image(config, image, fallback)
         == f"{expected_prefix}{repo_and_tag}"
@@ -568,33 +573,33 @@ def test_mirrored_standalone_router_images_respect_registry_and_namespace_overri
 
 
 def test_pull_reference_uses_versioned_tag_unless_user_explicitly_pins_digest():
-    from gpustack.schemas.pd_mode_resolution import PDImageArtifact, PDResolvedRole
+    from tokenflash.schemas.pd_mode_resolution import PDImageArtifact, PDResolvedRole
 
     digest = "sha256:" + "a" * 64
     pinned_digest = "sha256:" + "b" * 64
     artifact = PDImageArtifact(
-        image_name="gpustack/mirrored-vllm-router:v0.1.17",
+        image_name="tokenflash/mirrored-vllm-router:v0.1.17",
         platform="linux/amd64",
         manifest_digest=digest,
     )
-    assert artifact.pull_reference == "gpustack/mirrored-vllm-router:v0.1.17"
+    assert artifact.pull_reference == "tokenflash/mirrored-vllm-router:v0.1.17"
 
     tagged_role = PDResolvedRole(
         backend="vLLM Router",
-        image_name="gpustack/mirrored-vllm-router:v0.1.17",
+        image_name="tokenflash/mirrored-vllm-router:v0.1.17",
         command_source="recipe",
         artifact=artifact,
     )
-    assert tagged_role.pull_reference == "gpustack/mirrored-vllm-router:v0.1.17"
+    assert tagged_role.pull_reference == "tokenflash/mirrored-vllm-router:v0.1.17"
 
     pinned_role = PDResolvedRole(
         backend="vLLM Router",
-        image_name=f"gpustack/mirrored-vllm-router@{pinned_digest}",
+        image_name=f"tokenflash/mirrored-vllm-router@{pinned_digest}",
         command_source="recipe",
         artifact=artifact,
     )
     assert (
-        pinned_role.pull_reference == f"gpustack/mirrored-vllm-router@{pinned_digest}"
+        pinned_role.pull_reference == f"tokenflash/mirrored-vllm-router@{pinned_digest}"
     )
 
     artifact_only_role = PDResolvedRole(
@@ -603,12 +608,14 @@ def test_pull_reference_uses_versioned_tag_unless_user_explicitly_pins_digest():
         command_source="recipe",
         artifact=artifact,
     )
-    assert artifact_only_role.pull_reference == "gpustack/mirrored-vllm-router:v0.1.17"
+    assert (
+        artifact_only_role.pull_reference == "tokenflash/mirrored-vllm-router:v0.1.17"
+    )
 
 
 def test_frozen_run_command_renders_pd_injection_and_template_variables():
-    from gpustack.worker.backends.vllm import VLLMServer
-    from gpustack.worker.pd_injection import PDInjection
+    from tokenflash.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.pd_injection import PDInjection
 
     bound = _custom_execution(
         "pd",
@@ -670,7 +677,7 @@ def test_frozen_run_command_renders_pd_injection_and_template_variables():
 
 
 def test_frozen_run_command_falls_back_to_pd_template_variables_without_injection():
-    from gpustack.worker.backends.custom import CustomServer
+    from tokenflash.worker.backends.custom import CustomServer
 
     bound = _custom_execution(
         "pd",
@@ -723,8 +730,8 @@ def test_frozen_run_command_falls_back_to_pd_template_variables_without_injectio
 def test_project_pd_execution_synthesizes_managed_router_when_omitted_from_spec(
     mode_name, router_backend
 ):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     spec = {
         "name": "pd-no-router",
@@ -798,7 +805,7 @@ def test_project_pd_execution_synthesizes_managed_router_when_omitted_from_spec(
 
 
 def test_project_pd_execution_still_rejects_omitted_user_provided_router():
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     spec = {
         "name": "custom-no-router",

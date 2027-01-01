@@ -4,12 +4,12 @@ translation_status: translated
 
 # Claude Code との連携 { #integrate-with-claude-code }
 
-Claude Code は Anthropic のエージェント型コーディングツールです。GPUStack のモデルデプロイメントは Anthropic API と互換性があるため、Claude Code を簡単に接続してコード生成に利用できます。このガイドでは、GPUStack との連携手順を説明し、Flappy Bird ゲームの作成を依頼して動作を確認します。
+Claude Code は Anthropic のエージェント型コーディングツールです。TokenFlash のモデルデプロイメントは Anthropic API と互換性があるため、Claude Code を簡単に接続してコード生成に利用できます。このガイドでは、TokenFlash との連携手順を説明し、Flappy Bird ゲームの作成を依頼して動作を確認します。
 
 ## 前提条件 { #prerequisites }
 
 - 合計 100 GB 以上の VRAM を持つ 1 基以上の GPU。
-- GPUStack がインストール済みで稼働していること。
+- TokenFlash がインストール済みで稼働していること。
 - モデルファイルを取得するために Hugging Face または ModelScope にアクセスできること。
 
 !!! note
@@ -18,7 +18,7 @@ Claude Code は Anthropic のエージェント型コーディングツールで
 
 ## モデルのデプロイ { #deploy-the-model }
 
-1. GPUStack UI の **Model Catalog** ページに移動します。
+1. TokenFlash UI の **Model Catalog** ページに移動します。
 
 2. `Qwen3-Coder-Next` を検索し、デフォルト設定でデプロイします。
 
@@ -48,12 +48,12 @@ Claude Code は Anthropic のエージェント型コーディングツールで
 
 [CC-Switch](https://github.com/farion1231/cc-switch) のドキュメントに従ってインストールします。
 
-## Claude Code での GPUStack の設定 { #configure-claude-code-with-gpustack }
+## Claude Code での TokenFlash の設定 { #configure-claude-code-with-tokenflash }
 
 1. CC-Switch を開き、次の設定でカスタムプロバイダーを追加します。
 
-   - **Provider Name**：`GPUStack`
-   - **API Endpoint**：GPUStack サーバーの URL。
+   - **Provider Name**：`TokenFlash`
+   - **API Endpoint**：TokenFlash サーバーの URL。
    - **API Key**：先ほど作成した API キー。
 
 2. すべてのモデルで `qwen3-coder-next` を使用するよう設定します。
@@ -85,4 +85,4 @@ Claude Code は Anthropic のエージェント型コーディングツールで
 
 ## まとめ { #conclusion }
 
-このガイドでは、Claude Code と GPUStack を連携し、Flappy Bird ゲームを生成しました。さらに複雑なコーディングタスクを試し、GPUStack の効率的なモデル提供機能を活用できます。
+このガイドでは、Claude Code と TokenFlash を連携し、Flappy Bird ゲームを生成しました。さらに複雑なコーディングタスクを試し、TokenFlash の効率的なモデル提供機能を活用できます。

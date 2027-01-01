@@ -8,7 +8,7 @@ GPU 服务存储基于 [GPU 服务存储类型](gpuservice-storage-types.md)，�
 
 它适用于需要在实例间共享的数据、模型和其他文件。
 
-GPUStack 可管理多个 Kubernetes 集群，并提供统一界面，在这些集群中共享 GPU 服务存储。
+TokenFlash 可管理多个 Kubernetes 集群，并提供统一界面，在这些集群中共享 GPU 服务存储。
 
 底层每个存储项都对应目标集群中的 Kubernetes `PersistentVolumeClaim`。
 

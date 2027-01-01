@@ -15,15 +15,15 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.model_provider import ModelProvider
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.schemas.model_usage import ModelUsage, OperationEnum
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.server.metrics_collector import (
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.model_provider import ModelProvider
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.schemas.model_usage import ModelUsage, OperationEnum
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.server.metrics_collector import (
     ModelUsageMetrics,
     accumulate_gateway_metrics,
     gateway_details_buffer,
@@ -112,7 +112,9 @@ async def session(monkeypatch):
         async def _session():
             yield s
 
-        monkeypatch.setattr("gpustack.server.metrics_collector.async_session", _session)
+        monkeypatch.setattr(
+            "tokenflash.server.metrics_collector.async_session", _session
+        )
         yield s
     await engine.dispose()
 

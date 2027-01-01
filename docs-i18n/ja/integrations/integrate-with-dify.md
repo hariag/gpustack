@@ -4,22 +4,22 @@ translation_status: translated
 
 # Dify との連携 { #integrate-with-dify }
 
-Dify を GPUStack と連携させると、ローカルにデプロイした LLM、埋め込み、リランキング、画像生成、音声認識、音声合成を利用できます。
+Dify を TokenFlash と連携させると、ローカルにデプロイした LLM、埋め込み、リランキング、画像生成、音声認識、音声合成を利用できます。
 
 ## モデルのデプロイ { #deploying-models }
 
-1. GPUStack UI の `Deployments` ページで `Deploy Model` をクリックし、必要なモデルをデプロイします。モデルの例：
+1. TokenFlash UI の `Deployments` ページで `Deploy Model` をクリックし、必要なモデルをデプロイします。モデルの例：
 
 - qwen3-8b
 - qwen2.5-vl-3b-instruct
 - bge-m3
 - bge-reranker-v2-m3
 
-![GPUStack のモデル](../assets/integrations/integration-gpustack-models.png)
+![TokenFlash のモデル](../assets/integrations/integration-tokenflash-models.png)
 
 2. モデルの操作メニューで `API Access Info` を開き、連携方法を確認します。
 
-![GPUStack の API アクセス情報](../assets/integrations/integration-gpustack-api-access-info.png)
+![TokenFlash の API アクセス情報](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## API キーの作成 { #create-an-api-key }
 
@@ -29,19 +29,19 @@ Dify を GPUStack と連携させると、ローカルにデプロイした LLM�
 
 3. API キーをコピーし、後で使えるよう保存します。
 
-## Dify への GPUStack の統合 { #integrating-gpustack-into-dify }
+## Dify への TokenFlash の統合 { #integrating-tokenflash-into-dify }
 
-1. Dify UI の右上で `PLUGINS` をクリックし、`Install from Marketplace` を選択します。GPUStack プラグインを検索してインストールします。
+1. Dify UI の右上で `PLUGINS` をクリックし、`Install from Marketplace` を選択します。TokenFlash プラグインを検索してインストールします。
 
-![Dify の GPUStack プラグイン導入](../assets/integrations/integration-dify-install-gpustack-plugin.png)
+![Dify の TokenFlash プラグイン導入](../assets/integrations/integration-dify-install-tokenflash-plugin.png)
 
-2. インストール後、`Settings > Model Provider > GPUStack` で `Add Model` を選択し、次を入力します。
+2. インストール後、`Settings > Model Provider > TokenFlash` で `Add Model` を選択し、次を入力します。
 
 - Model Type：モデルに応じた種類を選択します。
 
-- Model Name：GPUStack にデプロイしたモデル名と一致させます。
+- Model Name：TokenFlash にデプロイしたモデル名と一致させます。
 
-- Server URL：`http://your-gpustack-url`。`localhost` はコンテナー内部を指すため使用しないでください。カスタムポートを使う場合はポートも含めます。Dify コンテナー内からアクセス可能かも確認してください（`curl` でテストできます）。
+- Server URL：`http://your-tokenflash-url`。`localhost` はコンテナー内部を指すため使用しないでください。カスタムポートを使う場合はポートも含めます。Dify コンテナー内からアクセス可能かも確認してください（`curl` でテストできます）。
 
 - API Key：前の手順でコピーした API キーを入力します。
 

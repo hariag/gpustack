@@ -16,25 +16,25 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.api.exceptions import ForbiddenException
-from gpustack.routes import usage_details
-from gpustack.routes.usage_details import (
+from tokenflash.api.exceptions import ForbiddenException
+from tokenflash.routes import usage_details
+from tokenflash.routes.usage_details import (
     _build_details_query,
     _build_item,
     _operation_from_label,
 )
-from gpustack.schemas.model_usage import OperationEnum
-from gpustack.schemas.model_usage_details import (
+from tokenflash.schemas.model_usage import OperationEnum
+from tokenflash.schemas.model_usage_details import (
     USAGE_STATUS_ERROR,
     USAGE_STATUS_OK,
     ModelUsageDetails,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.usage_details import (
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.usage_details import (
     UsageDetailsExportRequest,
     UsageDetailsListParams,
 )
-from gpustack.utils.usage_details_export import (
+from tokenflash.utils.usage_details_export import (
     details_export_column_keys,
     details_export_row,
     details_export_row_from_record,
@@ -953,7 +953,7 @@ async def test_the_truncation_warning_is_logged_once_an_hour_at_most(
     monkeypatch.setattr(usage_details, "_tag_options_warned_at", None)
     warn = usage_details._warn_tag_options_truncated
 
-    with caplog.at_level("WARNING", logger="gpustack.routes.usage_details"):
+    with caplog.at_level("WARNING", logger="tokenflash.routes.usage_details"):
         warn(1001, 2000)
         warn(1002, 2000)
 

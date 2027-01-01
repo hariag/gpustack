@@ -9,21 +9,21 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 import pytest
 
-from gpustack.api.auth import get_admin_user, get_current_user
-from gpustack.api.tenant import get_tenant_context
-from gpustack.routes import branding as branding_routes
-from gpustack.routes import ui as ui_routes
-from gpustack.routes import update as update_routes
-from gpustack.schemas.branding import (
+from tokenflash.api.auth import get_admin_user, get_current_user
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.routes import branding as branding_routes
+from tokenflash.routes import ui as ui_routes
+from tokenflash.routes import update as update_routes
+from tokenflash.schemas.branding import (
     BrandingAsset,
     BrandingConfig,
     BrandingPublic,
     sanitize_svg,
     validate_and_normalize_asset,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.deps import get_session
-from gpustack.server.settings import branding as branding_settings
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.deps import get_session
+from tokenflash.server.settings import branding as branding_settings
 
 TINY_PNG = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
@@ -196,7 +196,7 @@ def test_branding_svg_serve_sets_csp_sandbox():
 
 def test_ui_html_injection_escapes_script_breakout():
     html_in = (
-        '<html><head><title>GPUStack</title>'
+        '<html><head><title>TokenFlash</title>'
         '<link rel="icon" href="/old.png"></head><body></body></html>'
     )
     branding = BrandingPublic(

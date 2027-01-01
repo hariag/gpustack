@@ -26,7 +26,7 @@ def _member(id, role, **kwargs):
 async def test_conductor_snapshot_preserves_zero_and_checks_the_registered_generation(
     monkeypatch, age, publisher_query_fails
 ):
-    from gpustack.monitoring import motor
+    from tokenflash.monitoring import motor
 
     now = 2000
     model = SimpleNamespace(id=24, cluster_id=1)
@@ -43,17 +43,17 @@ async def test_conductor_snapshot_preserves_zero_and_checks_the_registered_gener
 
     async def read(_client, _url, query, _now):
         assert 'status="success"' not in query
-        assert 'gpustack:model_instance_source_info{' in query
-        assert 'timestamp(gpustack:runtime_metrics_scrape_status{' in query
-        if 'gpustack:kv_conductor_health{' in query:
+        assert 'tokenflash:model_instance_source_info{' in query
+        assert 'timestamp(tokenflash:runtime_metrics_scrape_status{' in query
+        if 'tokenflash:kv_conductor_health{' in query:
             return [row(1)]
         if age is None:
             return []
-        if 'gpustack:kv_conductor_sampled_at_seconds{' in query:
+        if 'tokenflash:kv_conductor_sampled_at_seconds{' in query:
             return [row(now - age)]
-        if 'gpustack:kv_conductor_index_blocks{' in query:
+        if 'tokenflash:kv_conductor_index_blocks{' in query:
             return [row(0)]
-        assert 'gpustack:kv_conductor_publisher_registered{' in query
+        assert 'tokenflash:kv_conductor_publisher_registered{' in query
         if publisher_query_fails:
             raise ValueError('Prometheus could not evaluate the registration query')
         return [
@@ -119,9 +119,9 @@ async def test_conductor_snapshot_preserves_zero_and_checks_the_registered_gener
 async def test_motor_endpoint_timeseries_require_current_authorized_members(
     monkeypatch,
 ):
-    from gpustack.monitoring import models
-    from gpustack.schemas.model_metrics import ModelMetric
-    from gpustack.monitoring.queries import MetricQueryScope
+    from tokenflash.monitoring import models
+    from tokenflash.schemas.model_metrics import ModelMetric
+    from tokenflash.monitoring.queries import MetricQueryScope
 
     router = _member(14, 'router')
     prefill = _member(16, 'prefill')
@@ -163,7 +163,7 @@ async def test_motor_endpoint_timeseries_require_current_authorized_members(
         kind='gauge', unit='requests', measurement_scope='router_endpoint_state'
     )
     matches, unresolved = await collection.motor_members(
-        'gpustack:motor_router_endpoint_inflight_requests',
+        'tokenflash:motor_router_endpoint_inflight_requests',
         metric,
         MetricQueryScope(1, 24, (14,), ('router',)),
     )
@@ -174,8 +174,8 @@ async def test_motor_endpoint_timeseries_require_current_authorized_members(
 
 
 def test_sglang_encoder_observations_and_vllm_coverage_are_disjoint():
-    from gpustack.monitoring import models
-    from gpustack.monitoring.catalog import model_metric_definitions
+    from tokenflash.monitoring import models
+    from tokenflash.monitoring.catalog import model_metric_definitions
 
     model = SimpleNamespace(
         disaggregation=object(), roles=[SimpleNamespace(name='encoder')]
@@ -192,12 +192,12 @@ def test_sglang_encoder_observations_and_vllm_coverage_are_disjoint():
     assert (
         models._roles(vllm['encoder_forward'], model, 'vllm', 'all')[1] == 'unsupported'
     )
-    assert vllm['encoder_queue_wait'].family == 'gpustack:request_queue_time_seconds'
+    assert vllm['encoder_queue_wait'].family == 'tokenflash:request_queue_time_seconds'
 
 
 def test_motor_marks_router_request_duration_unsupported():
-    from gpustack.monitoring import models
-    from gpustack.monitoring.catalog import model_metric_definitions
+    from tokenflash.monitoring import models
+    from tokenflash.monitoring.catalog import model_metric_definitions
 
     model = SimpleNamespace(
         disaggregation=object(),
@@ -218,7 +218,7 @@ def test_motor_marks_router_request_duration_unsupported():
 
 @pytest.mark.asyncio
 async def test_motor_endpoint_ids_wait_for_readback_of_current_membership(monkeypatch):
-    from gpustack.monitoring import motor
+    from tokenflash.monitoring import motor
 
     router = _member(14, 'router')
     prefill = _member(16, 'prefill')
@@ -226,7 +226,7 @@ async def test_motor_endpoint_ids_wait_for_readback_of_current_membership(monkey
     member_key = 'native-prefill-endpoint'
     sources = {
         member_key: {
-            'job_name': 'gpustack-16',
+            'job_name': 'tokenflash-16',
             'endpoints': {'10.0.0.2': {'0': {'id': 0}}},
         }
     }

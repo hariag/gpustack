@@ -4,23 +4,23 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     AlreadyExistsException,
     ForbiddenException,
     InvalidException,
     NotFoundException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import model_files as routes
-from gpustack.schemas.model_files import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import model_files as routes
+from tokenflash.schemas.model_files import (
     ModelFile,
     ModelFileCreate,
     ModelFileListParams,
     ModelFileStateEnum,
     ModelFileUpdate,
 )
-from gpustack.schemas.models import SourceEnum
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.models import SourceEnum
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 
 
 def _context(

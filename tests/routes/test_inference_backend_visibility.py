@@ -13,16 +13,16 @@ import pytest
 import yaml
 from sqlalchemy.orm.evaluator import _EvaluatorCompiler
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.mixins import active_record
-from gpustack.routes import inference_backend as route
-from gpustack.schemas.common import ListParams
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import BackendEnum, BackendSourceEnum
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.bus import Event, EventType
-from gpustack.server.db import get_session
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.mixins import active_record
+from tokenflash.routes import inference_backend as route
+from tokenflash.schemas.common import ListParams
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import BackendEnum, BackendSourceEnum
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.db import get_session
 
 SCOPES = [
     "org-a",

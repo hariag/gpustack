@@ -13,8 +13,8 @@ import pytest
 from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.schema import CreateColumn
 
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.principals import Principal
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.principals import Principal
 
 FORMER_GRANT_TABLE = "api_key_request_priorities"
 # The columns of the revision, each with the model column it has to match.
@@ -27,7 +27,7 @@ _COLUMNS = (
 
 @pytest.fixture
 def migration(monkeypatch):
-    revisions = Path(__file__).resolve().parents[2] / "gpustack/migrations/versions"
+    revisions = Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions"
     (path,) = revisions.glob("*f7915ed4d2a6*.py")
     spec = importlib.util.spec_from_file_location("request_priority_migration", path)
     module = importlib.util.module_from_spec(spec)

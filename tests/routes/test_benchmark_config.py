@@ -10,18 +10,22 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError, StatementError
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import benchmarks as route
-from gpustack.schemas.benchmark import Benchmark, BenchmarkSnapshot, BenchmarkStateEnum
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import benchmarks as route
+from tokenflash.schemas.benchmark import (
+    Benchmark,
+    BenchmarkSnapshot,
+    BenchmarkStateEnum,
+)
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.models import (
     Model,
     ModelInstance,
     ModelInstanceStateEnum,
     SourceEnum,
 )
-from gpustack.server.db import get_session
+from tokenflash.server.db import get_session
 
 
 @pytest.fixture
@@ -280,7 +284,7 @@ def test_explicit_seed_without_provenance_is_pinned(client):
         ({"snapshot": {}}, 422),
         ({"target": {"owner_principal_id": 7}}, 422),
         ({"load_type": "other"}, 422),
-        ({"env": {"GPUSTACK_TOKEN": "secret"}}, 422),
+        ({"env": {"TOKENFLASH_TOKEN": "secret"}}, 422),
         ({"auto_tune": True, "stages": [{"rate": 1}]}, 400),
         ({"dataset_seed": -1, "dataset_seed_random": False}, 400),
     ],

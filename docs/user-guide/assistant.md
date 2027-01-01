@@ -37,7 +37,7 @@ If the list is empty, check that you have access to one of these options.
 
     - Organization owners and platform administrators outside personal workspaces may select a Model Provider directly. Members and personal workspaces can use visible deployed LLMs.
     - A model-restricted API key (`allowed_model_names` set) cannot invoke a Model Provider directly.
-    - Provider connections honor `GPUSTACK_PROVIDER_TEST_EGRESS_ALLOWLIST`. See [Environment Variables](../environment-variables.md#authentication-security).
+    - Provider connections honor `TOKENFLASH_PROVIDER_TEST_EGRESS_ALLOWLIST`. See [Environment Variables](../environment-variables.md#authentication-security).
 
 ## Try a Deployment, Diagnosis, or Benchmark { #capabilities-and-modes }
 
@@ -101,7 +101,7 @@ No. The assistant withholds billing in both personal and organization views for 
 If you want to connect external coding or operations agents (such as Claude Code, Cursor, or OpenClaw) directly to TokenFlash without using the built-in Web UI Assistant, see:
 
 - [MCP Server](../integrations/mcp-server.md) for TokenFlash's read-only Streamable HTTP `/mcp` endpoint.
-- Use [Agent Skills](../integrations/agent-skills.md#one-prompt-bootstrap) to connect an external agent through `/llms.txt` and read or install `gpustack-model-management`.
+- Use [Agent Skills](../integrations/agent-skills.md#one-prompt-bootstrap) to connect an external agent through `/llms.txt` and read or install `tokenflash-model-management`.
 
 ## Advanced API Reference { #api-endpoints }
 

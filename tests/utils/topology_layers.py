@@ -17,8 +17,8 @@ flakes rather than of coverage.
 import hashlib
 from types import SimpleNamespace
 
-from gpustack.topology.tree import NODE_LAYER, NODE_LAYER_SLUG
-from gpustack.topology.vocabulary import VOCABULARY
+from tokenflash.topology.tree import NODE_LAYER, NODE_LAYER_SLUG
+from tokenflash.topology.vocabulary import VOCABULARY
 
 BUILTIN_IDS = {f.slug: f.id for f in VOCABULARY}
 BUILTIN_IDS[NODE_LAYER_SLUG] = NODE_LAYER

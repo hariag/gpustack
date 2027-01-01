@@ -5,16 +5,16 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException
-from gpustack.routes.governance_scope import (
+from tokenflash.api.exceptions import ForbiddenException
+from tokenflash.routes.governance_scope import (
     ensure_writable,
     policy_owner,
     policy_scope,
     validate_subject,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.quotas import QuotaScopeEnum
-from gpustack.server import quota_service, rate_limit_service
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.quotas import QuotaScopeEnum
+from tokenflash.server import quota_service, rate_limit_service
 
 
 def _ctx(owner=13, admin=False, role=OrgRole.OWNER):

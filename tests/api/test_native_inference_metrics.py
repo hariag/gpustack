@@ -2,10 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api import middlewares
-from gpustack.exporter.native_inference import has_output_token, NATIVE_E2E
-from gpustack.monitoring.ingress import collect_ingress_metric
-from gpustack.monitoring.catalog import model_metric_definitions
+from tokenflash.api import middlewares
+from tokenflash.exporter.native_inference import has_output_token, NATIVE_E2E
+from tokenflash.monitoring.ingress import collect_ingress_metric
+from tokenflash.monitoring.catalog import model_metric_definitions
 
 
 @pytest.mark.parametrize(
@@ -83,7 +83,7 @@ async def test_native_http_metrics_are_recorded_once_after_terminal_delivery(
         emit_request_id=False,
     )(scope, None, send)
     assert len(measurement) == want_count
-    assert b"x-gpustack-request-id" not in dict(sent[0]["headers"])
+    assert b"x-tokenflash-request-id" not in dict(sent[0]["headers"])
     if measurement:
         model_id, elapsed, first_output = measurement[0]
         assert model_id == 42

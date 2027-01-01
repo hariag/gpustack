@@ -4,20 +4,20 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies.candidate_selectors import (
     SGLangResourceFitSelector,
     VLLMResourceFitSelector,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler.offer_slot import count_offer_slots
-from gpustack.schemas.models import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler.offer_slot import count_offer_slots
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     ComputedResourceClaim,
     ModelInstanceStateEnum,
 )
-from gpustack.schemas.principals import platform_principal_id
-from gpustack.utils.unit import byte_to_gib
+from tokenflash.schemas.principals import platform_principal_id
+from tokenflash.utils.unit import byte_to_gib
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_1_4090_24gx1,
     linux_nvidia_3_4090_24gx1,
@@ -43,7 +43,7 @@ def _model(backend, fraction=0.8, vram_claim=200 * GIB, **kwargs):
         huggingface_repo_id="deepseek-ai/DeepSeek-R1",
         backend=backend.value,
         backend_parameters=[f"{SELECTORS[backend][1]}={fraction}"],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(vram_claim)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(vram_claim)},
         owner_principal_id=OWNER,
         **kwargs,
     )
@@ -430,7 +430,7 @@ async def test_sglang_diffusion_is_not_measured_against_the_ratio(config):
     instances = [_holder(i, worker, 10 * GIB) for i in range(4)]
     model = _model(BackendEnum.SGLANG, categories=[CategoryEnum.IMAGE])
     with patch(
-        "gpustack.policies.candidate_selectors.sglang_resource_fit_selector"
+        "tokenflash.policies.candidate_selectors.sglang_resource_fit_selector"
         ".estimate_diffusion_model_vram",
         AsyncMock(return_value=100 * GIB),
     ):

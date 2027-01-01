@@ -25,8 +25,8 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from gpustack.validation.pd.placement import roles_that_must_span
-from gpustack.schemas.models import BackendEnum, Model, RoleSpec
+from tokenflash.validation.pd.placement import roles_that_must_span
+from tokenflash.schemas.models import BackendEnum, Model, RoleSpec
 
 
 def _worker(gpus: int, vendor="nvidia"):
@@ -51,11 +51,11 @@ async def _ask(
     model.cluster_id = 1
     model.roles = [RoleSpec(name=name, replicas=1) for name in roles]
     if mode:
-        from gpustack.schemas.models import DisaggregationSpec
+        from tokenflash.schemas.models import DisaggregationSpec
 
         model.disaggregation = DisaggregationSpec(mode=mode, vendor=vendor)
     with patch(
-        "gpustack.schemas.workers.Worker.all_by_field",
+        "tokenflash.schemas.workers.Worker.all_by_field",
         new=AsyncMock(return_value=workers),
     ):
         return await roles_that_must_span(None, model, backend_families={})
@@ -116,11 +116,11 @@ async def test_unconstrained_roles_cannot_combine_vendors_in_one_member():
 
 @pytest.mark.asyncio
 async def test_host_floor_refusal_names_every_spanning_role():
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.schemas.models import GatherSpec
-    from gpustack.schemas.clusters import GatherStrategyEnum
-    from gpustack.topology.tree import NODE_LAYER
-    from gpustack.validation.pd.placement import validate_gather_layer
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.schemas.models import GatherSpec
+    from tokenflash.schemas.clusters import GatherStrategyEnum
+    from tokenflash.topology.tree import NODE_LAYER
+    from tokenflash.validation.pd.placement import validate_gather_layer
 
     model = Model(
         name="pd",
@@ -135,7 +135,7 @@ async def test_host_floor_refusal_names_every_spanning_role():
         gather=GatherSpec(layer=NODE_LAYER, strategy=GatherStrategyEnum.MUST_GATHER),
     )
     with patch(
-        "gpustack.schemas.workers.Worker.all_by_field",
+        "tokenflash.schemas.workers.Worker.all_by_field",
         AsyncMock(return_value=[_worker(4)]),
     ):
         with pytest.raises(BadRequestException) as refused:
@@ -202,7 +202,7 @@ async def test_independent_role_width_uses_its_own_family():
     )
     backend_families = {"vendor": BackendEnum.SGLANG}
     with patch(
-        "gpustack.schemas.workers.Worker.all_by_field",
+        "tokenflash.schemas.workers.Worker.all_by_field",
         new=AsyncMock(return_value=[_worker(8)]),
     ):
         spanning, widest = await roles_that_must_span(
@@ -270,15 +270,15 @@ async def test_a_backend_whose_width_is_not_known_how_to_ask_answers_nothing():
     "target,message",
     [
         (
-            "gpustack.validation.pd.placement.role_effective_model",
+            "tokenflash.validation.pd.placement.role_effective_model",
             "Could not project model configuration",
         ),
         (
-            "gpustack.schemas.models.get_backend",
+            "tokenflash.schemas.models.get_backend",
             "Could not project model configuration",
         ),
         (
-            "gpustack.policies.candidate_selectors.VLLMResourceFitSelector."
+            "tokenflash.policies.candidate_selectors.VLLMResourceFitSelector."
             "get_world_size_from_backend_parameters",
             "Could not resolve GPU width",
         ),
@@ -289,12 +289,12 @@ async def test_unresolved_role_widths_keep_the_failure_available_for_diagnosis(
 ):
     failure = RuntimeError("width resolution failed")
     monkeypatch.setattr(target, Mock(side_effect=failure))
-    caplog.set_level(logging.DEBUG, logger="gpustack.validation.pd.placement")
+    caplog.set_level(logging.DEBUG, logger="tokenflash.validation.pd.placement")
     assert await _ask(["--tensor-parallel-size=16"], [_worker(8)]) == ([], 0)
     records = [
         record
         for record in caplog.records
-        if record.name == "gpustack.validation.pd.placement"
+        if record.name == "tokenflash.validation.pd.placement"
     ]
     assert len(records) == 2
     for record, role in zip(records, ("prefill", "decode")):
@@ -330,11 +330,11 @@ async def test_a_plain_deployment_with_no_roles_answers_nothing():
 
 @pytest.mark.asyncio
 async def test_sparse_host_floor_update_uses_stored_role_widths():
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.schemas.models import ModelUpdate, GatherSpec
-    from gpustack.schemas.clusters import GatherStrategyEnum
-    from gpustack.topology.tree import NODE_LAYER
-    from gpustack.validation.pd.placement import validate_gather_layer
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.schemas.models import ModelUpdate, GatherSpec
+    from tokenflash.schemas.clusters import GatherStrategyEnum
+    from tokenflash.topology.tree import NODE_LAYER
+    from tokenflash.validation.pd.placement import validate_gather_layer
 
     stored = Model(
         name="m",
@@ -352,7 +352,7 @@ async def test_sparse_host_floor_update_uses_stored_role_widths():
         gather=GatherSpec(layer=NODE_LAYER, strategy=GatherStrategyEnum.MUST_GATHER),
     )
     with patch(
-        "gpustack.schemas.workers.Worker.all_by_field",
+        "tokenflash.schemas.workers.Worker.all_by_field",
         AsyncMock(return_value=[_worker(8)]),
     ):
         with pytest.raises(BadRequestException) as error:
@@ -367,11 +367,11 @@ async def test_sparse_host_floor_update_uses_stored_role_widths():
 async def test_sparse_gather_update_distinguishes_omission_from_explicit_null(
     clear_gather,
 ):
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.schemas.models import ModelUpdate, GatherSpec
-    from gpustack.schemas.clusters import GatherStrategyEnum
-    from gpustack.topology.tree import NODE_LAYER
-    from gpustack.validation.pd.placement import validate_gather_layer
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.schemas.models import ModelUpdate, GatherSpec
+    from tokenflash.schemas.clusters import GatherStrategyEnum
+    from tokenflash.topology.tree import NODE_LAYER
+    from tokenflash.validation.pd.placement import validate_gather_layer
 
     stored = Model(
         name="pd",
@@ -390,7 +390,7 @@ async def test_sparse_gather_update_distinguishes_omission_from_explicit_null(
         **({"gather": None} if clear_gather else {}),
     )
     workers = AsyncMock(return_value=[_worker(8)])
-    with patch("gpustack.schemas.workers.Worker.all_by_field", workers):
+    with patch("tokenflash.schemas.workers.Worker.all_by_field", workers):
         if clear_gather:
             await validate_gather_layer(None, update, stored=stored)
             workers.assert_not_awaited()

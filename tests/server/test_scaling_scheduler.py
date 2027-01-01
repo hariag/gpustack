@@ -11,7 +11,7 @@ from sqlalchemy.dialects import mysql, postgresql
 from sqlmodel import col, text
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     Model,
     ModelCreate,
@@ -19,13 +19,13 @@ from gpustack.schemas.models import (
     ScalingScheduleRule,
     SourceEnum,
 )
-from gpustack.routes.models import (
+from tokenflash.routes.models import (
     _max_intended_replicas,
     apply_scaling_schedule_baseline,
     validate_model_in,
 )
-from gpustack.server.scaling_scheduler import compute_desired_replicas
-from gpustack.server import scaling_scheduler
+from tokenflash.server.scaling_scheduler import compute_desired_replicas
+from tokenflash.server import scaling_scheduler
 
 TZ = "Asia/Shanghai"
 HOUR = 3600
@@ -36,7 +36,7 @@ def _pin_rollup_tz(monkeypatch):
     # compute_desired_replicas resolves the business timezone via
     # resolve_rollup_tz() (envs.TIMEZONE -> OS tz -> UTC). Pin it to TZ so the
     # cron-window assertions don't depend on the host's timezone.
-    monkeypatch.setattr("gpustack.envs.TIMEZONE", TZ)
+    monkeypatch.setattr("tokenflash.envs.TIMEZONE", TZ)
 
 
 @pytest.fixture
@@ -160,7 +160,7 @@ def test_window_does_not_open_before_its_start(monkeypatch):
     # Spring-forward in America/New_York (2026-03-08 02:00 -> 03:00): 02:30 never
     # happens, so croniter resolves the "previous" 02:30 fire to 03:30 — a start
     # later than now. The window must stay shut until that start is reached.
-    monkeypatch.setattr("gpustack.envs.TIMEZONE", "America/New_York")
+    monkeypatch.setattr("tokenflash.envs.TIMEZONE", "America/New_York")
     sched = _schedule(baseline_replicas=0, rules=[_rule("30 2 * * *", 2 * HOUR, 1)])
     ny = ZoneInfo("America/New_York")
     assert compute_desired_replicas(sched, datetime(2026, 3, 8, 3, 1, tzinfo=ny)) == 0
@@ -292,7 +292,7 @@ def test_window_length_is_absolute_across_dst(monkeypatch):
     # 8h window opening 22:00 the prior evening must span 8h of real time, not
     # 7h of wall-clock. Start is 2026-03-08 03:00 UTC, so the window ends at
     # 11:00 UTC; 10:30 UTC is inside, 11:30 UTC is outside.
-    monkeypatch.setattr("gpustack.envs.TIMEZONE", "America/New_York")
+    monkeypatch.setattr("tokenflash.envs.TIMEZONE", "America/New_York")
     sched = _schedule(baseline_replicas=0, rules=[_rule("0 22 * * *", 8 * HOUR, 1)])
     inside = datetime(2026, 3, 8, 10, 30, tzinfo=timezone.utc)
     outside = datetime(2026, 3, 8, 11, 30, tzinfo=timezone.utc)

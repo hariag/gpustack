@@ -12,7 +12,7 @@ import logging
 
 import pytest
 
-from gpustack.utils.template import (
+from tokenflash.utils.template import (
     command_variables,
     deployment_variables,
     placeholders,

@@ -1,13 +1,13 @@
 import pytest
 
-from gpustack.schemas.images import (
+from tokenflash.schemas.images import (
     ImageRequestParams,
     compute_image_usage,
     finished_image_indexes,
     parse_image_size,
     terminal_image_count,
 )
-from gpustack.schemas.model_usage import USAGE_QUANTITY_MAX
+from tokenflash.schemas.model_usage import USAGE_QUANTITY_MAX
 
 
 @pytest.mark.parametrize(

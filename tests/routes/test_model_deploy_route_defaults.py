@@ -12,8 +12,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-import gpustack.routes.models as models_routes
-from gpustack.schemas.models import ModelCreate, SourceEnum
+import tokenflash.routes.models as models_routes
+from tokenflash.schemas.models import ModelCreate, SourceEnum
 
 
 class _Recorder:
@@ -50,7 +50,7 @@ async def _run_create(
     created = {}
 
     async def fake_model_create(cls, session, source, auto_commit=True):
-        from gpustack.schemas.models import Model
+        from tokenflash.schemas.models import Model
 
         model = Model(**source)
         model.id = 1
@@ -97,7 +97,7 @@ async def _run_create(
     monkeypatch.setattr(
         models_routes.ModelRouteTarget, "create", classmethod(fake_target_create)
     )
-    monkeypatch.setattr("gpustack.routes.plugins.get_route_plugin", fake_get_plugin)
+    monkeypatch.setattr("tokenflash.routes.plugins.get_route_plugin", fake_get_plugin)
 
     model_in = _model_in(replicas, name, enable_model_route)
     if categories is not None:
@@ -132,7 +132,7 @@ async def test_multi_replica_route_enables_least_load(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_multi_replica_route_enables_session_affinity(monkeypatch):
-    from gpustack.routes.plugins.session_affinity.config import (
+    from tokenflash.routes.plugins.session_affinity.config import (
         DEFAULT_SESSION_KEYS,
         SessionAffinityConfig,
     )

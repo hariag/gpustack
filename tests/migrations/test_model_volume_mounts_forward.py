@@ -19,7 +19,7 @@ _MOUNTS = [{"name": "scratch", "mount_path": "/data/scratch", "read_only": True}
 def migration():
     root = Path(__file__).resolve().parents[2]
     spec = importlib.util.spec_from_file_location(
-        "volume_mounts_forward", root / "gpustack" / "migrations" / "versions" / _REV
+        "volume_mounts_forward", root / "tokenflash" / "migrations" / "versions" / _REV
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -29,9 +29,9 @@ def migration():
 @pytest.fixture(params=("sqlite", "postgres"))
 def connection(request):
     if request.param == "postgres":
-        url = os.getenv("GPUSTACK_VOLUME_MOUNTS_TEST_DB")
+        url = os.getenv("TOKENFLASH_VOLUME_MOUNTS_TEST_DB")
         if not url:
-            pytest.skip("set a disposable GPUSTACK_VOLUME_MOUNTS_TEST_DB URL")
+            pytest.skip("set a disposable TOKENFLASH_VOLUME_MOUNTS_TEST_DB URL")
         engine = sa.create_engine(url)
     else:
         engine = sa.create_engine("sqlite://")
@@ -40,7 +40,7 @@ def connection(request):
         if request.param == "postgres":
             assert conn.dialect.name == "postgresql"
             assert conn.execute(sa.text("SELECT current_database()")).scalar_one() == (
-                "gpustack_volume_mounts_test"
+                "tokenflash_volume_mounts_test"
             )
             schema = "test_mounts_" + uuid4().hex
             conn.execute(sa.text(f"CREATE SCHEMA {schema}"))
@@ -145,7 +145,7 @@ def scheduler_migration():
     filename = "2026_12_21_1838-506b048e3491_scheduler_validation_forward.py"
     spec = importlib.util.spec_from_file_location(
         "scheduler_validation_forward",
-        root / "gpustack" / "migrations" / "versions" / filename,
+        root / "tokenflash" / "migrations" / "versions" / filename,
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

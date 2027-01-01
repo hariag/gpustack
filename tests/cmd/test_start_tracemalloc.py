@@ -7,9 +7,9 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from gpustack.cmd import start
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes.debug import get_memory_profile
+from tokenflash.cmd import start
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes.debug import get_memory_profile
 
 
 @pytest.mark.parametrize("debug", [False, True])
@@ -105,13 +105,15 @@ def _spawned_worker_probes():
     cases = [
         (debug, profiling) for debug in (False, True) for profiling in (False, True)
     ]
-    saved_enable = os.environ.get("GPUSTACK_DEBUG_ENABLE_TRACEMALLOC")
+    saved_enable = os.environ.get("TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC")
     saved_python = os.environ.pop("PYTHONTRACEMALLOC", None)
     running = []
     try:
         try:
             for debug, profiling in cases:
-                os.environ["GPUSTACK_DEBUG_ENABLE_TRACEMALLOC"] = str(profiling).lower()
+                os.environ["TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC"] = str(
+                    profiling
+                ).lower()
                 receive, send = context.Pipe(duplex=False)
                 try:
                     process = context.Process(
@@ -126,9 +128,9 @@ def _spawned_worker_probes():
                 running.append(((debug, profiling), process, receive))
         finally:
             if saved_enable is None:
-                os.environ.pop("GPUSTACK_DEBUG_ENABLE_TRACEMALLOC", None)
+                os.environ.pop("TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC", None)
             else:
-                os.environ["GPUSTACK_DEBUG_ENABLE_TRACEMALLOC"] = saved_enable
+                os.environ["TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC"] = saved_enable
             if saved_python is not None:
                 os.environ["PYTHONTRACEMALLOC"] = saved_python
 

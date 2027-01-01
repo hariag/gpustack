@@ -1,6 +1,6 @@
 """Guards for the operator ``Setting`` client and its convergence reconciler.
 
-The operator seeds each ``Setting`` from ``GPUSTACK_<UPPER_SNAKE_NAME>`` on its
+The operator seeds each ``Setting`` from ``TOKENFLASH_<UPPER_SNAKE_NAME>`` on its
 first deploy and never overwrites a stored value afterwards, so editing a
 registered cluster's environment is inert and the ``Setting`` itself has to be
 patched. Three facts measured against a live cluster shape everything below and
@@ -26,15 +26,15 @@ import pytest
 import pytest_asyncio
 from kubernetes_asyncio import client
 
-from gpustack.gpu_instances import settings
-from gpustack.gpu_instances.cluster_apis import ClusterOps
-from gpustack.schemas.clusters import (
+from tokenflash.gpu_instances import settings
+from tokenflash.gpu_instances.cluster_apis import ClusterOps
+from tokenflash.schemas.clusters import (
     ClusterProvider,
     GpuInstanceOptions,
     K8sOptions,
 )
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.bus import Event, EventType
 
 CLUSTER_ID = 7
 
@@ -44,7 +44,7 @@ CLUSTER_ID = 7
 DERIVED = "instance-type-derived-from-node"
 MIXED = "instance-type-mixed-on-node"
 ADDRESS = "instance-access-static-address"
-DEFAULT_NAMESPACE = "gpustack-system"
+DEFAULT_NAMESPACE = "tokenflash-system"
 
 _MISSING = object()
 
@@ -127,7 +127,7 @@ class _FakeOps:
         if value is _MISSING:
             return None
         return {
-            "apiVersion": "gpustack.ai/v1",
+            "apiVersion": "tokenflash.ai/v1",
             "kind": "Setting",
             "metadata": {"name": name, "namespace": self.system_namespace},
             "spec": {},
@@ -199,7 +199,7 @@ def _names(entries):
 
 @pytest.mark.asyncio
 async def test_unmanaged_knobs_are_never_read_or_written(harness):
-    """AC4.4: an unset knob is not GPUStack's, so it is not even looked at —
+    """AC4.4: an unset knob is not TokenFlash's, so it is not even looked at —
     the operator catalog is administered by ``kubectl`` too, and reverting an
     administrator's edit is the failure this rule exists to prevent."""
     await _cluster_event(
@@ -290,7 +290,7 @@ async def test_a_desired_value_edit_converges(harness):
 @pytest.mark.asyncio
 async def test_model_service_cluster_is_never_touched(harness):
     """A cluster with no ``gpu_instance_options`` is registered for Model
-    Service; it has no operator settings GPUStack owns, so no client is even
+    Service; it has no operator settings TokenFlash owns, so no client is even
     built for it."""
     await _cluster_event(harness, _cluster(None))
     await _heartbeats(harness, settings.RESYNC_HEARTBEAT_INTERVAL)
@@ -319,7 +319,7 @@ async def test_non_kubernetes_cluster_is_ignored(harness):
 
 @pytest.mark.asyncio
 async def test_switching_to_model_service_stops_convergence(harness):
-    """After a purpose switch the settings stop being GPUStack's, so later drift
+    """After a purpose switch the settings stop being TokenFlash's, so later drift
     in the cluster's own catalog is left alone."""
     await _cluster_event(harness, _cluster())
     await _cluster_event(harness, _cluster(None), event_type=EventType.UPDATED)
@@ -760,7 +760,7 @@ async def test_a_dying_watcher_takes_the_other_down(harness, monkeypatch):
 @pytest.mark.asyncio
 async def test_external_drift_is_repaired_by_the_periodic_resync(harness):
     """AC4.3: convergence is level-triggered. A ``kubectl`` edit of one of the
-    three settings GPUStack manages would otherwise leave the UI and the cluster
+    three settings TokenFlash manages would otherwise leave the UI and the cluster
     silently disagreeing — which is exactly what F4 exists to prevent."""
     # ~5 minutes at the bus's 15s idle heartbeat: cheap enough to run forever,
     # short enough that a drifted cluster is not left wrong for long.
@@ -858,14 +858,14 @@ def _fake_crd(monkeypatch, ops):
 
 @pytest.mark.asyncio
 async def test_read_setting_addresses_the_operator_group(monkeypatch, ops):
-    """``Setting`` is ``gpustack.ai/v1``, not the ``worker.gpustack.ai/v1`` every
+    """``Setting`` is ``tokenflash.ai/v1``, not the ``worker.tokenflash.ai/v1`` every
     other resource here uses, and it is namespaced in the system namespace."""
     crd = _fake_crd(monkeypatch, ops)
 
     assert await ops.read_setting(DERIVED) == {"ok": True}
 
     crd.get_namespaced_custom_object.assert_awaited_once_with(
-        group="gpustack.ai",
+        group="tokenflash.ai",
         version="v1",
         plural="settings",
         namespace="ops-ns",
@@ -884,7 +884,7 @@ async def test_patch_setting_value_merge_patches_spec_value(monkeypatch, ops):
     assert await ops.patch_setting_value(DERIVED, "false") == {"ok": True}
 
     crd.patch_namespaced_custom_object.assert_awaited_once_with(
-        group="gpustack.ai",
+        group="tokenflash.ai",
         version="v1",
         plural="settings",
         namespace="ops-ns",

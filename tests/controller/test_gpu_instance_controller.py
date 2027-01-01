@@ -6,13 +6,13 @@ delete intent), and otherwise the latest event wins — the consumer always
 re-fetches the row, so a superseded event's stale snapshot never matters.
 """
 
-from gpustack.schemas.gpu_instances import (
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstancePhase,
     GPUInstanceStatus,
 )
-from gpustack.server.bus import Event, EventType
-from gpustack.gpu_instances.controllers import GPUInstanceController
+from tokenflash.server.bus import Event, EventType
+from tokenflash.gpu_instances.controllers import GPUInstanceController
 
 
 def _gi(id_: int, phase: str) -> GPUInstance:

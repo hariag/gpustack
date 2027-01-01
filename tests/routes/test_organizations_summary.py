@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException, NotFoundException
-from gpustack.routes import organizations as org_routes
-from gpustack.schemas.organizations import OrganizationSummary
-from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
+from tokenflash.api.exceptions import ForbiddenException, NotFoundException
+from tokenflash.routes import organizations as org_routes
+from tokenflash.schemas.organizations import OrganizationSummary
+from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
 
 
 def _org(org_id=10, name="acme"):

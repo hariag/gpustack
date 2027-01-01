@@ -2,7 +2,7 @@
 """Validate deterministic Alembic migration guardrails for PRs and local checks.
 
 Checks:
-- Single Alembic head across gpustack/migrations/versions/.
+- Single Alembic head across tokenflash/migrations/versions/.
 - Released migration revisions (present in any stable vX.Y.Z release tag) are
   never modified, renamed, or deleted.
 - Newly added or edited migration files define downgrade() with either a real
@@ -23,7 +23,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATIONS_REL_DIR = "gpustack/migrations/versions"
+MIGRATIONS_REL_DIR = "tokenflash/migrations/versions"
 STABLE_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 

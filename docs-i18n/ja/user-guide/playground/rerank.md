@@ -10,7 +10,7 @@
 
 マルチモーダルリランカーモデルでは、ファイルのアップロード、クリップボードからの貼り付け、または画像 URL の入力により、クエリーと各ドキュメントに最大 1 枚の画像を添付できます（`PNG`、`JPG`、`JPEG`、`WEBP`、最大 `1 MB`）。
 
-画像を含む場合、Playground は[マルチモーダルリランキング](../../integrations/inference-apis.md#multimodal-rerank)で説明されているマルチモーダルペイロード形式で送信します（vLLM `>= 0.16.0`、または GPUStack ゲートウェイ経由の SGLang が必要です）。
+画像を含む場合、Playground は[マルチモーダルリランキング](../../integrations/inference-apis.md#multimodal-rerank)で説明されているマルチモーダルペイロード形式で送信します（vLLM `>= 0.16.0`、または TokenFlash ゲートウェイ経由の SGLang が必要です）。
 
 ## テキストの一括入力 { #batch-input-text }
 
@@ -28,7 +28,7 @@
 
 ## モデルの選択 { #select-model }
 
-Playground UI の右上にあるモデルのドロップダウンをクリックして、GPUStack で利用可能なリランカーモデルを選択します。
+Playground UI の右上にあるモデルのドロップダウンをクリックして、TokenFlash で利用可能なリランカーモデルを選択します。
 
 ## パラメーターの調整 { #customize-parameters }
 

@@ -5,9 +5,9 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
-from gpustack.api.exceptions import ConflictException
-from gpustack.monitoring import host
-from gpustack.monitoring.host_thresholds import (
+from tokenflash.api.exceptions import ConflictException
+from tokenflash.monitoring import host
+from tokenflash.monitoring.host_thresholds import (
     HostThresholds,
     threshold_metrics,
     write_thresholds,

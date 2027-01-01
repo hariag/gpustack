@@ -2,9 +2,9 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import requests
-from gpustack_runtime.deployer import WorkloadStatusStateEnum
+from tokenflash_runtime.deployer import WorkloadStatusStateEnum
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     ModelInstanceStateEnum,
@@ -12,7 +12,7 @@ from gpustack.schemas.models import (
     PDModeEnum,
     RoleSpec,
 )
-from gpustack.worker.serve_manager import (
+from tokenflash.worker.serve_manager import (
     _META_REFRESH_RETRY_INTERVAL_SECONDS,
     ServeManager,
 )
@@ -61,14 +61,14 @@ def test_surviving_running_instance_refreshes_meta_once_and_clears_stale_keys():
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_ensure_container_log_persistence"),
         patch.object(manager, "_get_health_check_path", return_value="/health"),
         patch(
-            "gpustack.worker.serve_manager.get_meta_from_running_instance",
+            "tokenflash.worker.serve_manager.get_meta_from_running_instance",
             return_value={"max_model_len": 262144},
         ) as fetch_meta,
     ):
@@ -105,7 +105,7 @@ def test_transition_to_running_marks_meta_synced_so_next_tick_does_not_refetch()
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
@@ -113,11 +113,11 @@ def test_transition_to_running_marks_meta_synced_so_next_tick_does_not_refetch()
         patch.object(manager, "_get_health_check_path", return_value="/health"),
         patch.object(manager, "_report_model_instance", return_value=mi),
         patch(
-            "gpustack.worker.serve_manager.get_meta_from_running_instance",
+            "tokenflash.worker.serve_manager.get_meta_from_running_instance",
             return_value={"max_model_len": 262144},
         ) as fetch_meta,
         patch(
-            "gpustack.worker.serve_manager.is_ready",
+            "tokenflash.worker.serve_manager.is_ready",
             return_value=True,
         ),
     ):
@@ -153,17 +153,18 @@ def test_surviving_running_instance_retries_meta_refresh_after_cooldown():
 
     with (
         patch(
-            "gpustack.worker.serve_manager.time.monotonic", side_effect=lambda: clock[0]
+            "tokenflash.worker.serve_manager.time.monotonic",
+            side_effect=lambda: clock[0],
         ),
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_ensure_container_log_persistence"),
         patch.object(manager, "_get_health_check_path", return_value="/health"),
         patch(
-            "gpustack.worker.serve_manager.get_meta_from_running_instance",
+            "tokenflash.worker.serve_manager.get_meta_from_running_instance",
             return_value={"max_model_len": 262144},
         ) as fetch_meta,
     ):
@@ -216,17 +217,18 @@ def test_surviving_running_instance_retries_on_http_timeout_but_not_404():
 
     with (
         patch(
-            "gpustack.worker.serve_manager.time.monotonic", side_effect=lambda: clock[0]
+            "tokenflash.worker.serve_manager.time.monotonic",
+            side_effect=lambda: clock[0],
         ),
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_ensure_container_log_persistence"),
         patch.object(manager, "_get_health_check_path", return_value="/health"),
         patch(
-            "gpustack.worker.model_meta.requests.get",
+            "tokenflash.worker.model_meta.requests.get",
             side_effect=[requests.Timeout("timed out"), ok_response],
         ) as http_get,
     ):
@@ -252,17 +254,18 @@ def test_surviving_running_instance_retries_on_http_timeout_but_not_404():
 
     with (
         patch(
-            "gpustack.worker.serve_manager.time.monotonic", side_effect=lambda: clock[0]
+            "tokenflash.worker.serve_manager.time.monotonic",
+            side_effect=lambda: clock[0],
         ),
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager2, "_is_provisioning", return_value=False),
         patch.object(manager2, "_ensure_container_log_persistence"),
         patch.object(manager2, "_get_health_check_path", return_value="/health"),
         patch(
-            "gpustack.worker.model_meta.requests.get",
+            "tokenflash.worker.model_meta.requests.get",
             return_value=not_found_resp,
         ) as http_get_404,
     ):
@@ -301,19 +304,20 @@ def test_initial_running_transition_does_not_block_on_meta_timeout_and_retries()
 
     with (
         patch(
-            "gpustack.worker.serve_manager.time.monotonic", side_effect=lambda: clock[0]
+            "tokenflash.worker.serve_manager.time.monotonic",
+            side_effect=lambda: clock[0],
         ),
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_ensure_container_log_persistence"),
         patch.object(manager, "_get_health_check_path", return_value="/health"),
         patch.object(manager, "_report_model_instance", return_value=mi) as report,
-        patch("gpustack.worker.serve_manager.is_ready", return_value=True),
+        patch("tokenflash.worker.serve_manager.is_ready", return_value=True),
         patch(
-            "gpustack.worker.model_meta.requests.get",
+            "tokenflash.worker.model_meta.requests.get",
             side_effect=[requests.Timeout("timed out"), ok_response],
         ),
     ):
@@ -363,14 +367,14 @@ def test_unversioned_heterogeneous_pd_decode_override_preserves_prefill_context_
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_ensure_container_log_persistence"),
         patch.object(manager, "_get_health_check_path", return_value="/health"),
         patch(
-            "gpustack.worker.serve_manager.get_meta_from_running_instance",
+            "tokenflash.worker.serve_manager.get_meta_from_running_instance",
             return_value={"max_total_tokens": 8192, "max_input_length": 4096},
         ),
     ):

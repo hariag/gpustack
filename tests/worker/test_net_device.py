@@ -4,21 +4,21 @@ from collections import namedtuple
 
 import pytest
 
-from gpustack.config.config import Config
-from gpustack.schemas.pd_modes import PDNetDevicePlaneEnum
-from gpustack.schemas.workers import (
+from tokenflash.config.config import Config
+from tokenflash.schemas.pd_modes import PDNetDevicePlaneEnum
+from tokenflash.schemas.workers import (
     GPUDeviceStatus,
     GPUNetworkInfo,
     Worker,
     WorkerStatus,
 )
-from gpustack.worker import net_device
-from gpustack.worker.net_device import (
+from tokenflash.worker import net_device
+from tokenflash.worker.net_device import (
     candidate_kv_interfaces,
     derive_net_device,
     resolve_kv_transfer_ifname,
 )
-from gpustack.worker.pd_injection import PDInjectionError
+from tokenflash.worker.pd_injection import PDInjectionError
 
 
 @pytest.fixture
@@ -190,7 +190,7 @@ def test_nixl_resolution_error_lists_candidates_and_settings(
     assert "Edit Worker" in message
     assert "Worker Configuration" in message
     assert "--kv-transfer-ifname" in message
-    assert "GPUSTACK_KV_TRANSFER_IFNAME" in message
+    assert "TOKENFLASH_KV_TRANSFER_IFNAME" in message
 
 
 def test_multi_nic_host_refuses_instead_of_using_the_management_nic(

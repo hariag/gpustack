@@ -17,9 +17,9 @@ from opentelemetry.trace import (
     get_current_span,
 )
 
-from gpustack.api.responses import StreamingResponseWithStatusCode
-from gpustack.observability import tracing
-from gpustack.routes.openai import _stream_response
+from tokenflash.api.responses import StreamingResponseWithStatusCode
+from tokenflash.observability import tracing
+from tokenflash.routes.openai import _stream_response
 
 
 @pytest.mark.parametrize("flags,sampled", [(0x03, "01"), (0x02, "00"), (0x01, "01")])
@@ -69,8 +69,8 @@ async def test_exporter_lifespan_batches_and_flushes_without_global_provider(
 
     (entry,) = exporters[0].get_finished_spans()
     (proxy,) = exporters[1].get_finished_spans()
-    assert entry.resource.attributes["service.name"] == "gpustack.server"
-    assert proxy.resource.attributes["service.name"] == "gpustack.worker"
+    assert entry.resource.attributes["service.name"] == "tokenflash.server"
+    assert proxy.resource.attributes["service.name"] == "tokenflash.worker"
     assert proxy.parent.span_id == entry.context.span_id
 
 
@@ -165,7 +165,7 @@ async def test_inference_spans_and_worker_response_lifetime(outcome):
             send,
             tracer,
             "inference",
-            {"gpustack.request_id": "test"},
+            {"tokenflash.request_id": "test"},
         )
     )
     if outcome == "cancel":
@@ -187,8 +187,8 @@ async def test_inference_spans_and_worker_response_lifetime(outcome):
     assert entry.end_time >= upstream.end_time
     assert not get_current_span().get_span_context().is_valid
     if outcome == "cancel":
-        assert entry.attributes["gpustack.cancelled"] is True
-        assert upstream.attributes["gpustack.cancelled"] is True
+        assert entry.attributes["tokenflash.cancelled"] is True
+        assert upstream.attributes["tokenflash.cancelled"] is True
         assert not any(
             msg["type"] == "http.response.body" and not msg.get("more_body")
             for msg in chunks

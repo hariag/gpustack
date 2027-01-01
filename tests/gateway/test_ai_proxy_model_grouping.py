@@ -4,12 +4,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.config.config import Config, GatewayPluginEntry
-from gpustack.gateway.client.extensions_higress_io_v1_api import (
+from tokenflash.config.config import Config, GatewayPluginEntry
+from tokenflash.gateway.client.extensions_higress_io_v1_api import (
     WasmPluginMatchRule,
     WasmPluginSpec,
 )
-from gpustack.gateway.utils import (
+from tokenflash.gateway.utils import (
     ModelAIProxyGroup,
     _ai_proxy_anthropic_capabilities,
     _ai_proxy_resolved_names,
@@ -31,14 +31,14 @@ from gpustack.gateway.utils import (
     request_priority_warnings,
 )
 
-from gpustack.schemas.model_provider import ModelProvider
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_provider import ModelProvider
+from tokenflash.schemas.models import (
     Model,
     RequestPriorityModeEnum,
     RoleDefaultSuppressions,
     RoleSpec,
 )
-from gpustack.utils.command import BackendSeed
+from tokenflash.utils.command import BackendSeed
 
 ROUTE_A = "default/ai-route-route-1.internal"
 ROUTE_A_FALLBACK = "default/ai-route-route-1.fallback.internal"
@@ -94,19 +94,21 @@ def _rule_keys(spec: WasmPluginSpec) -> List[tuple]:
 
 
 def test_provider_id_is_per_deployment():
-    assert model_ai_proxy_provider_id(7) == "gpustack-model-7"
+    assert model_ai_proxy_provider_id(7) == "tokenflash-model-7"
 
 
 def test_api_tokens_only_present_when_supplied():
-    with_token = ai_proxy_model_provider_config("gpustack-model-7", ["gpustack_ak_sk"])
-    assert with_token["apiTokens"] == ["gpustack_ak_sk"]
+    with_token = ai_proxy_model_provider_config(
+        "tokenflash-model-7", ["tokenflash_ak_sk"]
+    )
+    assert with_token["apiTokens"] == ["tokenflash_ak_sk"]
     # Absent rather than empty: an empty list would be a CR change with no
     # meaning, and ai-proxy's fallback to the inbound header is what we want.
-    assert "apiTokens" not in ai_proxy_model_provider_config("gpustack-model-7")
+    assert "apiTokens" not in ai_proxy_model_provider_config("tokenflash-model-7")
 
 
 def test_capabilities_only_present_when_anthropic_is_native():
-    plain = ai_proxy_model_provider_config("gpustack-model-7")
+    plain = ai_proxy_model_provider_config("tokenflash-model-7")
     # The openai provider's own defaults already cover the OpenAI surface, so
     # the common case must not write a capabilities map at all -- an empty one
     # would be a CR change with no meaning.
@@ -114,7 +116,7 @@ def test_capabilities_only_present_when_anthropic_is_native():
     assert plain["type"] == "openai"
 
     native = ai_proxy_model_provider_config(
-        "gpustack-model-7", native_anthropic_api=True
+        "tokenflash-model-7", native_anthropic_api=True
     )
     # Still an openai provider: capabilities merge over its defaults, so this is
     # the OpenAI surface *plus* Anthropic rather than a swap.
@@ -221,10 +223,10 @@ def test_capabilities_do_not_alias_the_module_level_map():
     """
     before = dict(_ai_proxy_anthropic_capabilities)
     first = ai_proxy_model_provider_config(
-        "gpustack-model-1", native_anthropic_api=True
+        "tokenflash-model-1", native_anthropic_api=True
     )
     second = ai_proxy_model_provider_config(
-        "gpustack-model-2", native_anthropic_api=True
+        "tokenflash-model-2", native_anthropic_api=True
     )
 
     assert first["capabilities"] is not _ai_proxy_anthropic_capabilities
@@ -267,7 +269,7 @@ def test_plugin_spec_groups_by_deployment():
     providers, rules = model_ai_proxy_plugin_spec(groups)
 
     # One provider per deployment, each holding its own cluster's token.
-    assert [p["id"] for p in providers] == ["gpustack-model-5", "gpustack-model-9"]
+    assert [p["id"] for p in providers] == ["tokenflash-model-5", "tokenflash-model-9"]
     assert providers[0]["apiTokens"] == ["token-cluster-1"]
     assert providers[1]["apiTokens"] == ["token-cluster-2"]
     # One service-only rule per deployment: service names are globally unique,
@@ -275,8 +277,8 @@ def test_plugin_spec_groups_by_deployment():
     # ingress and the LB-selected cluster alike. Services are sorted so an
     # unchanged deployment yields a byte-identical CR.
     assert [(r.config["activeProviderId"], r.ingress, r.service) for r in rules] == [
-        ("gpustack-model-5", [], ["model-5-1.static"]),
-        ("gpustack-model-9", [], ["model-9-1.static", "model-9-2.static"]),
+        ("tokenflash-model-5", [], ["model-5-1.static"]),
+        ("tokenflash-model-9", [], ["model-9-1.static", "model-9-2.static"]),
     ]
 
 
@@ -289,9 +291,9 @@ def test_plugin_spec_skips_deployment_without_services():
 
 
 def _cfg_with_plugin_config(config: Optional[Dict[str, Any]]) -> Config:
-    cfg = Config(data_dir="/tmp/gpustack-test-data")
+    cfg = Config(data_dir="/tmp/tokenflash-test-data")
     cfg.gateway_plugin = (
-        {"gpustack-ai-proxy": GatewayPluginEntry(config=config)}
+        {"tokenflash-ai-proxy": GatewayPluginEntry(config=config)}
         if config is not None
         else None
     )
@@ -345,11 +347,11 @@ def test_tool_call_validation_rejects_fields_outside_the_whitelist():
     # around the management plane. The rejection names field locations only:
     # the validation error's own text embeds the rejected input values, and
     # credentials have no business in a startup or controller log.
-    with pytest.raises(ValueError, match="gpustack-ai-proxy") as excinfo:
-        ai_proxy_override(_cfg_with_plugin_config({"apiTokens": ["gpustack_ak_sk"]}))
+    with pytest.raises(ValueError, match="tokenflash-ai-proxy") as excinfo:
+        ai_proxy_override(_cfg_with_plugin_config({"apiTokens": ["tokenflash_ak_sk"]}))
     assert "apiTokens" in str(excinfo.value)
-    assert "gpustack_ak_sk" not in str(excinfo.value)
-    with pytest.raises(ValueError, match="gpustack-ai-proxy"):
+    assert "tokenflash_ak_sk" not in str(excinfo.value)
+    with pytest.raises(ValueError, match="tokenflash-ai-proxy"):
         ai_proxy_override(_cfg_with_plugin_config({"providers": []}))
 
 
@@ -369,7 +371,7 @@ def test_reconcile_applies_override_only_to_default_config():
         },
         matchRules=[
             WasmPluginMatchRule(
-                config={"activeProviderId": "gpustack-model-5"},
+                config={"activeProviderId": "tokenflash-model-5"},
                 configDisable=False,
                 service=["model-5-1.static"],
             )
@@ -384,7 +386,7 @@ def test_reconcile_applies_override_only_to_default_config():
     )
 
     assert result.defaultConfig["toolCallValidation"] == "strict"
-    # The rule inherits the global config inside the plugin; GPUStack never
+    # The rule inherits the global config inside the plugin; TokenFlash never
     # writes the field per rule.
     assert all("toolCallValidation" not in (r.config or {}) for r in result.matchRules)
 
@@ -395,8 +397,8 @@ def test_reconcile_replaces_stale_rules_of_the_same_provider():
     the fresh service-only one -- a stale ingress-keyed rule another route
     wrote retires in the same write, whatever ingress it carries."""
     live = _spec(
-        providers=[ai_proxy_model_provider_config("gpustack-model-5", ["token"])],
-        match_rules=[_rule("gpustack-model-5", ROUTE_B, ["model-5-1.static"])],
+        providers=[ai_proxy_model_provider_config("tokenflash-model-5", ["token"])],
+        match_rules=[_rule("tokenflash-model-5", ROUTE_B, ["model-5-1.static"])],
     )
     providers, rules = model_ai_proxy_plugin_spec(
         [
@@ -410,21 +412,23 @@ def test_reconcile_replaces_stale_rules_of_the_same_provider():
         live,
         expected_providers=providers,
         expected_match_rules=rules,
-        owned_provider_ids={"gpustack-model-5", LEGACY_A},
+        owned_provider_ids={"tokenflash-model-5", LEGACY_A},
     )
 
-    assert _provider_ids(result) == ["gpustack-model-5"], "provider must not duplicate"
-    assert _rule_keys(result) == [("gpustack-model-5", (), ("model-5-1.static",))]
+    assert _provider_ids(result) == [
+        "tokenflash-model-5"
+    ], "provider must not duplicate"
+    assert _rule_keys(result) == [("tokenflash-model-5", (), ("model-5-1.static",))]
 
 
 def test_route_removal_retires_only_the_legacy_per_route_entry():
     live = _spec(
         providers=[
-            ai_proxy_model_provider_config("gpustack-model-5", ["token"]),
+            ai_proxy_model_provider_config("tokenflash-model-5", ["token"]),
             {"id": LEGACY_A, "type": "openai"},
         ],
         match_rules=[
-            _service_rule("gpustack-model-5", ["model-5-1.static"]),
+            _service_rule("tokenflash-model-5", ["model-5-1.static"]),
             _rule(LEGACY_A, ROUTE_A, ["model-5-1.static"]),
         ],
     )
@@ -438,8 +442,8 @@ def test_route_removal_retires_only_the_legacy_per_route_entry():
 
     # Deployment entries are model-scoped: deleting the route keeps them until
     # the deployment goes; only the route's own legacy entry retires.
-    assert _rule_keys(result) == [("gpustack-model-5", (), ("model-5-1.static",))]
-    assert _provider_ids(result) == ["gpustack-model-5"]
+    assert _rule_keys(result) == [("tokenflash-model-5", (), ("model-5-1.static",))]
+    assert _provider_ids(result) == ["tokenflash-model-5"]
 
 
 def test_deployment_provider_survives_last_route_removal():
@@ -448,8 +452,8 @@ def test_deployment_provider_survives_last_route_removal():
     live deployment is inert (no route leads traffic to those services) and
     retires when the deployment does."""
     live = _spec(
-        providers=[ai_proxy_model_provider_config("gpustack-model-5", ["token"])],
-        match_rules=[_service_rule("gpustack-model-5", ["model-5-1.static"])],
+        providers=[ai_proxy_model_provider_config("tokenflash-model-5", ["token"])],
+        match_rules=[_service_rule("tokenflash-model-5", ["model-5-1.static"])],
     )
 
     result = ai_proxy_diff_spec(
@@ -459,14 +463,14 @@ def test_deployment_provider_survives_last_route_removal():
         owned_provider_ids=set(),
     )
 
-    assert _rule_keys(result) == [("gpustack-model-5", (), ("model-5-1.static",))]
-    assert _provider_ids(result) == ["gpustack-model-5"]
+    assert _rule_keys(result) == [("tokenflash-model-5", (), ("model-5-1.static",))]
+    assert _provider_ids(result) == ["tokenflash-model-5"]
 
 
 def test_token_change_updates_the_existing_provider_entry():
     live = _spec(
-        providers=[ai_proxy_model_provider_config("gpustack-model-5", ["old-token"])],
-        match_rules=[_service_rule("gpustack-model-5", ["model-5-1.static"])],
+        providers=[ai_proxy_model_provider_config("tokenflash-model-5", ["old-token"])],
+        match_rules=[_service_rule("tokenflash-model-5", ["model-5-1.static"])],
     )
     providers, rules = model_ai_proxy_plugin_spec(
         [
@@ -480,10 +484,10 @@ def test_token_change_updates_the_existing_provider_entry():
         live,
         expected_providers=providers,
         expected_match_rules=rules,
-        owned_provider_ids={"gpustack-model-5"},
+        owned_provider_ids={"tokenflash-model-5"},
     )
 
-    assert _provider_ids(result) == ["gpustack-model-5"]
+    assert _provider_ids(result) == ["tokenflash-model-5"]
     assert result.defaultConfig["providers"][0]["apiTokens"] == ["new-token"]
 
 
@@ -493,11 +497,11 @@ def test_external_provider_reconcile_leaves_deployment_entries_alone():
     """
     live = _spec(
         providers=[
-            ai_proxy_model_provider_config("gpustack-model-5", ["token"]),
+            ai_proxy_model_provider_config("tokenflash-model-5", ["token"]),
             {"id": "provider-3", "type": "openai", "apiTokens": ["stale"]},
         ],
         match_rules=[
-            _service_rule("gpustack-model-5", ["model-5-1.static"]),
+            _service_rule("tokenflash-model-5", ["model-5-1.static"]),
             WasmPluginMatchRule(
                 config={"activeProviderId": "provider-3"},
                 configDisable=False,
@@ -521,13 +525,14 @@ def test_external_provider_reconcile_leaves_deployment_entries_alone():
         operating_id_prefix=provider_id_prefix,
     )
 
-    assert _provider_ids(result) == ["gpustack-model-5", "provider-3"]
+    # Provider IDs and rule keys have the same lexical ordering.
+    assert _provider_ids(result) == ["provider-3", "tokenflash-model-5"]
     assert [p for p in result.defaultConfig["providers"] if p["id"] == "provider-3"][0][
         "apiTokens"
     ] == ["ok"]
     assert _rule_keys(result) == [
-        ("gpustack-model-5", (), ("model-5-1.static",)),
         ("provider-3", (), ("provider-3.dns",)),
+        ("tokenflash-model-5", (), ("model-5-1.static",)),
     ]
 
 
@@ -545,14 +550,14 @@ def test_diff_is_idempotent():
         _spec(),
         expected_providers=providers,
         expected_match_rules=rules,
-        owned_provider_ids={"gpustack-model-5", LEGACY_A},
+        owned_provider_ids={"tokenflash-model-5", LEGACY_A},
     )
     providers, rules = model_ai_proxy_plugin_spec(groups)
     second = ai_proxy_diff_spec(
         first,
         expected_providers=providers,
         expected_match_rules=rules,
-        owned_provider_ids={"gpustack-model-5", LEGACY_A},
+        owned_provider_ids={"tokenflash-model-5", LEGACY_A},
     )
 
     assert second.model_dump(exclude_none=True) == first.model_dump(exclude_none=True)
@@ -591,11 +596,11 @@ def test_legacy_route_entry_migrates_in_one_write():
         live,
         expected_providers=providers,
         expected_match_rules=rules,
-        owned_provider_ids={"gpustack-model-5", LEGACY_A},
+        owned_provider_ids={"tokenflash-model-5", LEGACY_A},
     )
 
-    assert _provider_ids(result) == ["gpustack-model-5"]
-    assert _rule_keys(result) == [("gpustack-model-5", (), ("model-5-1.static",))]
+    assert _provider_ids(result) == ["tokenflash-model-5"]
+    assert _rule_keys(result) == [("tokenflash-model-5", (), ("model-5-1.static",))]
 
 
 def test_another_routes_legacy_entry_is_left_alone():
@@ -629,14 +634,14 @@ async def test_startup_cleanup_drops_only_entries_nothing_will_reconcile():
     per-route retirements against sibling reconciles; the replay
     rewrites each deployment's own entry moments later."""
     live_plugin = {
-        "metadata": {"name": "gpustack-ai-proxy"},
+        "metadata": {"name": "tokenflash-ai-proxy"},
         "spec": {
             "defaultConfig": {
                 "providers": [
                     {"id": LEGACY_A, "type": "openai"},
                     {"id": "ai-route-route-404", "type": "openai"},
-                    {"id": "gpustack-model-5", "type": "openai"},
-                    {"id": "gpustack-model-404", "type": "openai"},
+                    {"id": "tokenflash-model-5", "type": "openai"},
+                    {"id": "tokenflash-model-404", "type": "openai"},
                     {"id": "provider-3", "type": "openai"},
                     {"id": "provider-404", "type": "openai"},
                 ]
@@ -644,9 +649,9 @@ async def test_startup_cleanup_drops_only_entries_nothing_will_reconcile():
             "matchRules": [
                 # legacy entry of a LIVE route — retired here too
                 _rule(LEGACY_A, ROUTE_A, ["model-5-1.static"]).model_dump(),
-                _service_rule("gpustack-model-5", ["model-5-1.static"]).model_dump(),
+                _service_rule("tokenflash-model-5", ["model-5-1.static"]).model_dump(),
                 _service_rule(
-                    "gpustack-model-404", ["model-404-1.static"]
+                    "tokenflash-model-404", ["model-404-1.static"]
                 ).model_dump(),
             ],
         },
@@ -656,8 +661,8 @@ async def test_startup_cleanup_drops_only_entries_nothing_will_reconcile():
     api.edit_wasmplugin = AsyncMock()
 
     with (
-        patch("gpustack.gateway.utils.ExtensionsHigressIoV1Api", return_value=api),
-        patch("gpustack.gateway.utils.k8s_client.ApiClient"),
+        patch("tokenflash.gateway.utils.ExtensionsHigressIoV1Api", return_value=api),
+        patch("tokenflash.gateway.utils.k8s_client.ApiClient"),
     ):
         await cleanup_ai_proxy_config(
             providers=[ModelProvider(id=3, name="p3")],
@@ -668,11 +673,11 @@ async def test_startup_cleanup_drops_only_entries_nothing_will_reconcile():
 
     body = api.edit_wasmplugin.await_args.kwargs["body"]
     assert _provider_ids(body.spec) == [
-        "gpustack-model-5",
+        "tokenflash-model-5",
         "provider-3",
     ]
     assert _rule_keys(body.spec) == [
-        ("gpustack-model-5", (), ("model-5-1.static",)),
+        ("tokenflash-model-5", (), ("model-5-1.static",)),
     ]
 
 
@@ -685,16 +690,16 @@ async def test_startup_cleanup_drops_only_dead_providers():
     route that no longer exists is dropped.
     """
     live_plugin = {
-        "metadata": {"name": "gpustack-ai-proxy"},
+        "metadata": {"name": "tokenflash-ai-proxy"},
         "spec": {
             "defaultConfig": {
                 "providers": [
-                    {"id": "gpustack-model-5", "type": "openai"},
+                    {"id": "tokenflash-model-5", "type": "openai"},
                     {"id": "provider-3", "type": "openai"},
                 ]
             },
             "matchRules": [
-                _service_rule("gpustack-model-5", ["model-5-1.static"]).model_dump(),
+                _service_rule("tokenflash-model-5", ["model-5-1.static"]).model_dump(),
                 # Route 2 is gone, but the deployment provider is alive.
                 _rule("ai-route-route-2", ROUTE_B, ["model-5-1.static"]).model_dump(),
                 _service_rule("provider-3", ["provider-3.dns"]).model_dump(),
@@ -706,8 +711,8 @@ async def test_startup_cleanup_drops_only_dead_providers():
     api.edit_wasmplugin = AsyncMock()
 
     with (
-        patch("gpustack.gateway.utils.ExtensionsHigressIoV1Api", return_value=api),
-        patch("gpustack.gateway.utils.k8s_client.ApiClient"),
+        patch("tokenflash.gateway.utils.ExtensionsHigressIoV1Api", return_value=api),
+        patch("tokenflash.gateway.utils.k8s_client.ApiClient"),
     ):
         await cleanup_ai_proxy_config(
             providers=[ModelProvider(id=3, name="p3")],
@@ -718,10 +723,10 @@ async def test_startup_cleanup_drops_only_dead_providers():
 
     body = api.edit_wasmplugin.await_args.kwargs["body"]
     assert _rule_keys(body.spec) == [
-        ("gpustack-model-5", (), ("model-5-1.static",)),
+        ("tokenflash-model-5", (), ("model-5-1.static",)),
         ("provider-3", (), ("provider-3.dns",)),
     ]
-    assert _provider_ids(body.spec) == ["gpustack-model-5", "provider-3"]
+    assert _provider_ids(body.spec) == ["tokenflash-model-5", "provider-3"]
 
 
 def test_none_config_and_default_config_are_tolerated():
@@ -735,28 +740,32 @@ def test_none_config_and_default_config_are_tolerated():
 
     result = ai_proxy_diff_spec(
         live,
-        expected_providers=[ai_proxy_model_provider_config("gpustack-model-5", ["t"])],
-        expected_match_rules=[_service_rule("gpustack-model-5", ["model-5-1.static"])],
-        owned_provider_ids={"gpustack-model-5"},
+        expected_providers=[
+            ai_proxy_model_provider_config("tokenflash-model-5", ["t"])
+        ],
+        expected_match_rules=[
+            _service_rule("tokenflash-model-5", ["model-5-1.static"])
+        ],
+        owned_provider_ids={"tokenflash-model-5"},
     )
 
-    assert _provider_ids(result) == ["gpustack-model-5"]
+    assert _provider_ids(result) == ["tokenflash-model-5"]
     assert _rule_keys(result) == [
         (None, (ROUTE_B,), ()),
-        ("gpustack-model-5", (), ("model-5-1.static",)),
+        ("tokenflash-model-5", (), ("model-5-1.static",)),
     ]
 
 
 def test_request_priority_target_is_only_written_when_the_engine_takes_one():
     targeted = ai_proxy_model_provider_config(
-        "gpustack-model-7", request_priority_target="vllm"
+        "tokenflash-model-7", request_priority_target="vllm"
     )
 
     assert targeted["requestPriorityTarget"] == "vllm"
     # Absent rather than empty: an empty value is not one ai-proxy recognises,
     # and it would log the provider up as misconfigured on every parse.
     assert "requestPriorityTarget" not in ai_proxy_model_provider_config(
-        "gpustack-model-7"
+        "tokenflash-model-7"
     )
 
 
@@ -1029,7 +1038,7 @@ def test_an_sglang_engines_own_flag_beats_its_run_command():
 def test_auto_hands_over_a_priority_where_nothing_turns_scheduling_off(
     backend, parameter
 ):
-    """With the mode on, GPUStack starts the engine with the parameter itself
+    """With the mode on, TokenFlash starts the engine with the parameter itself
     where the deployment did not: nothing said is on, and AUTO hands the
     priority over without a word."""
     model = _managed(backend, backend_parameters=[])
@@ -1050,7 +1059,7 @@ def test_an_engine_the_deployment_pinned_off_is_not_overridden(
     backend, own_mode, pinned
 ):
     """A policy the deployment set itself is what the engine runs with:
-    GPUStack does not replace it. The gateway then keeps AUTO's priority to
+    TokenFlash does not replace it. The gateway then keeps AUTO's priority to
     itself, a stated direction still hands it over, and both say why."""
     auto = _managed(backend, backend_parameters=pinned)
     assert request_priority_target(auto) is None
@@ -1115,7 +1124,7 @@ def test_an_engine_roles_own_parameters_decide_for_it():
     assert request_priority_target(_managed("vLLM Router", roles=both_on)) == "vllm"
     assert request_priority_warnings(_managed("vLLM Router", roles=both_on)) == []
 
-    # A role that says nothing is started on priority scheduling by GPUStack
+    # A role that says nothing is started on priority scheduling by TokenFlash
     # like any other: taken over, and nothing to report.
     decode_quiet = [
         RoleSpec(name="router"),
@@ -1182,7 +1191,7 @@ def test_a_disaggregated_deployment_is_scheduled_by_its_engines(
 def test_an_engine_is_reported_once_per_deployment_and_message(monkeypatch):
     """The gateway configuration is rebuilt from the model on every event
     that touches it, and the same engine would otherwise be reported on each."""
-    from gpustack.gateway import utils as gateway_utils
+    from tokenflash.gateway import utils as gateway_utils
 
     warning = MagicMock()
     monkeypatch.setattr(gateway_utils, "logger", SimpleNamespace(warning=warning))
@@ -1202,7 +1211,7 @@ def test_an_engine_version_before_the_flag_takes_no_priority(backend, version):
     no priority can be carried into it: the same answer the worker reads,
     and one no mode can override, a stated direction included."""
     for mode in (AUTO, DECREASE, INCREASE):
-        # Left to GPUStack to start: no flag of the deployment's own.
+        # Left to TokenFlash to start: no flag of the deployment's own.
         model = _managed(backend, mode, backend_version=version, backend_parameters=[])
         assert request_priority_target(model) is None
         (problem,) = request_priority_problems(model)
@@ -1212,7 +1221,7 @@ def test_an_engine_version_before_the_flag_takes_no_priority(backend, version):
 
 def test_an_independent_backend_is_started_by_the_family_launcher():
     """ServeManager starts an independent backend through its declared
-    family's launcher, so GPUStack adds the scheduling flag as it does for a
+    family's launcher, so TokenFlash adds the scheduling flag as it does for a
     built-in one: with nothing said, under AUTO the flag will be there. The
     version key is the backend's own, never an engine release, so it is not
     read against the flag's floor. The deployment's own flag is read too."""
@@ -1377,7 +1386,7 @@ def test_a_plain_deployment_starts_on_its_own_words_alone():
     the launcher applies: a version default of `priority` beside a run
     command of `fcfs` leaves the engine on FCFS and AUTO with no target, and
     one of `fcfs` beside no words of the deployment's own leaves the engine
-    on GPUStack's injection and AUTO with a target."""
+    on TokenFlash's injection and AUTO with a target."""
     deployment = _managed("vLLM", backend_parameters=[])
     versioned = ("vLLM", deployment.backend_version)
     fcfs_seeds = {
@@ -1420,7 +1429,7 @@ def test_an_independent_backends_version_key_is_not_read_as_an_engine_release():
         ["--scheduling-policy", "priority", "--enable-prefix-caching", "{{flags}}"],
         ["--scheduling-policy", "priority", "--trust-remote-code", "{{flags}}"],
         # Without an explicit policy, the same placeholder leaves the policy
-        # unknown rather than assuming GPUStack's injection stands.
+        # unknown rather than assuming TokenFlash's injection stands.
         ["--trust-remote-code", "{{policy_flags}}"],
     ],
 )
@@ -1751,7 +1760,7 @@ def test_the_deployment_mapping_is_identity_plus_a_base_backstop():
 
 def test_the_deployment_entry_carries_the_mapping_and_no_sentinel():
     entry = ai_proxy_model_provider_config(
-        "gpustack-model-7",
+        "tokenflash-model-7",
         base_model_name="qwen3",
         served_names=["qwen3", "qwen3:adapter-a"],
     )
@@ -1769,7 +1778,7 @@ def test_the_deployment_entry_carries_the_mapping_and_no_sentinel():
 def test_an_entry_without_names_carries_no_mapping():
     # Omitted rather than an empty map: an entry written before the
     # deployment's names were read must not claim a mapping it does not have.
-    assert "modelMapping" not in ai_proxy_model_provider_config("gpustack-model-7")
+    assert "modelMapping" not in ai_proxy_model_provider_config("tokenflash-model-7")
 
 
 def test_the_group_renders_its_served_names():
@@ -1809,7 +1818,7 @@ def test_the_sentinel_is_per_provider():
     assert ai_proxy_model_deny_sentinel(7) != ai_proxy_model_deny_sentinel(8)
     # Implausible as a real model id either way: a client that guessed it
     # would be denied by name rather than by the mapping.
-    assert ai_proxy_model_deny_sentinel(7) == "__gpustack_model_not_found_7__"
+    assert ai_proxy_model_deny_sentinel(7) == "__tokenflash_model_not_found_7__"
 
 
 def test_a_provider_without_declared_models_denies_everything():

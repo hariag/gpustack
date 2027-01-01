@@ -6,21 +6,21 @@ GPU サービスインスタンスでは、SSH でアクセスできる GPU イ�
 
 各 GPU サービスインスタンスの基盤は Kubernetes Pod なので、GPU インスタンスと CPU 専用インスタンスを組み合わせると、マシン全体（VM またはベアメタル）のリソース利用率を向上できます。
 
-GPUStack は複数の Kubernetes クラスターを管理し、どのクラスターにも GPU サービスインスタンスを起動できる、統一されたインターフェースを提供します。
+TokenFlash は複数の Kubernetes クラスターを管理し、どのクラスターにも GPU サービスインスタンスを起動できる、統一されたインターフェースを提供します。
 
-!!! note "GPUStack 2.2 からアップグレードする場合"
+!!! note "TokenFlash 2.2 からアップグレードする場合"
 
-    GPUStack 2.3 には最新の GPUStack Operator が同梱され、インプレースアップグレード自体を調整します。Worker Deployment は重複実行ではなく置き換え（`Recreate`）で更新され、Worker の起動猶予は 900 秒となり、v0.5.x が残したアプリケーション単位の従来の Helm Release を引き継ぎます。
+    TokenFlash 2.3 には最新の TokenFlash Operator が同梱され、インプレースアップグレード自体を調整します。Worker Deployment は重複実行ではなく置き換え（`Recreate`）で更新され、Worker の起動猶予は 900 秒となり、v0.5.x が残したアプリケーション単位の従来の Helm Release を引き継ぎます。
 
     アップグレード後の Worker が正常になったら、Operator のクリーンアップスクリプトで、所有者のなくなった v0.5.x のスケジューリングオブジェクトを削除してください。
 
     ```bash
-    curl -fsSLO https://raw.githubusercontent.com/gpustack/gpustack-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
+    curl -fsSLO https://raw.githubusercontent.com/tokenflash/tokenflash-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
     bash cleanup-v0.5-orphans.sh --dry-run   # preview, changes nothing
     bash cleanup-v0.5-orphans.sh             # delete the orphans
     ```
 
-    以前のアップグレード試行ですでに停止している場合（Kueue CRD が `Terminating` のまま、Worker が Ready にならない場合）は、Operator の[移行のトラブルシューティング](https://docs.gpustack.ai/gpustack-operator/main/docs/operate/migration/troubleshooting/)を参照してください。完全な手順は、Operator の[移行ガイド](https://docs.gpustack.ai/gpustack-operator/main/docs/operate/migration/from-v0.5/)に従ってください。
+    以前のアップグレード試行ですでに停止している場合（Kueue CRD が `Terminating` のまま、Worker が Ready にならない場合）は、Operator の[移行のトラブルシューティング](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/troubleshooting/)を参照してください。完全な手順は、Operator の[移行ガイド](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/from-v0.5/)に従ってください。
 
 ## 前提条件 { #prerequisites }
 
@@ -75,21 +75,21 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 ![GPU サービスの静的アクセスアドレスの設定](../assets/gpuservice/instances/cluster-access-address-configure.png)
 
-#### GPUStack Worker にアクセスできることを確認する { #ensure-the-gpustack-worker-is-reachable }
+#### TokenFlash Worker にアクセスできることを確認する { #ensure-the-tokenflash-worker-is-reachable }
 
 GPU サービスは、インスタンスの作成、削除、監視などの管理のために、通常は Kubernetes クラスターへ（逆方向に）アクセスする必要があります。
 
-GPUStack Server を Kubernetes クラスターの外にデプロイしている場合は、`Worker Configuration` で `proxy_mode=tunnel` を設定し、GPUStack Worker の**トンネル**モードを有効にします。Worker から GPUStack Server への持続的な接続を維持し、GPU サービスがクラスターにアクセスするためのトンネルを提供します。
+TokenFlash Server を Kubernetes クラスターの外にデプロイしている場合は、`Worker Configuration` で `proxy_mode=tunnel` を設定し、TokenFlash Worker の**トンネル**モードを有効にします。Worker から TokenFlash Server への持続的な接続を維持し、GPU サービスがクラスターにアクセスするためのトンネルを提供します。
 
 ![Worker Configuration で proxy_mode を tunnel に設定](../assets/gpuservice/instances/cluster-worker-proxy-mode-configure.png)
 
-`Resources` > `Workers` ページで、Worker の `Status` 列を確認すると、GPUStack Server と Worker 間の接続性を確認できます。
+`Resources` > `Workers` ページで、Worker の `Status` 列を確認すると、TokenFlash Server と Worker 間の接続性を確認できます。
 
 ![Worker の接続状態の確認](../assets/gpuservice/instances/cluster-worker-connectivity-state-check.png)
 
 ## インスタンスタイプの自動検出 { #automatic-discovery-of-instance-types }
 
-`GPU Service` を有効にした Kubernetes クラスターを追加すると、[GPUStack Operator](https://github.com/gpustack/gpustack-operator) がクラスター内の GPU デバイスを自動検出し、情報を収集して、GPU サービス用のインスタンスタイプを生成します。
+`GPU Service` を有効にした Kubernetes クラスターを追加すると、[TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) がクラスター内の GPU デバイスを自動検出し、情報を収集して、GPU サービス用のインスタンスタイプを生成します。
 
 タイプの管理については、[GPU サービスのインスタンスタイプ](gpuservice-instance-types.md)を参照してください。以降では、インスタンスのデプロイと管理について説明します。
 
@@ -116,7 +116,7 @@ GPUStack Server を Kubernetes クラスターの外にデプロイしている�
 
 #### インスタンスタイプの単位リソース { #unit-resources-of-an-instance-type }
 
-単位リソースは、タイプの 1 単位に付与するホスト CPU と RAM です。アクセラレータータイプではデバイス全体あたりの値です。ノードから導出するタイプは、Operator が管理する製品別のプリセットに基づきます（[単位リソースのリファレンス](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/)を参照）。論理スライスや物理パーティションのサイズは、その VRAM の割合に応じてプリセットから決まります。単位リソースをカスタマイズして、[独自のタイプを定義](gpuservice-instance-types.md#adding-an-instance-type)することもできます。
+単位リソースは、タイプの 1 単位に付与するホスト CPU と RAM です。アクセラレータータイプではデバイス全体あたりの値です。ノードから導出するタイプは、Operator が管理する製品別のプリセットに基づきます（[単位リソースのリファレンス](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)を参照）。論理スライスや物理パーティションのサイズは、その VRAM の割合に応じてプリセットから決まります。単位リソースをカスタマイズして、[独自のタイプを定義](gpuservice-instance-types.md#adding-an-instance-type)することもできます。
 
 #### デバイス全体、スライス、パーティションの選択 { #selecting-a-whole-sliced-or-partitioned-device }
 
@@ -135,7 +135,7 @@ GPUStack Server を Kubernetes クラスターの外にデプロイしている�
 
 全体のリソース利用率を高めるため、GPU サービスは CPU 専用インスタンスタイプにも対応しています。
 
-GPUStack Operator は、初期状態では CPU 専用タイプに固定の `1 CPU + 2 GB RAM` プロファイルを提供します。カスタマイズについては、[GPU サービスのインスタンスタイプ](gpuservice-instance-types.md)を参照してください。
+TokenFlash Operator は、初期状態では CPU 専用タイプに固定の `1 CPU + 2 GB RAM` プロファイルを提供します。カスタマイズについては、[GPU サービスのインスタンスタイプ](gpuservice-instance-types.md)を参照してください。
 
 ### インスタンステンプレートの選択 { #instance-template-selection }
 
@@ -177,7 +177,7 @@ GPUStack Operator は、初期状態では CPU 専用タイプに固定の `1 CP
 
 測定できない値は、ゼロではなく空として表示します。たとえば MIG パーティションでは、ドライバーが GPU コア利用率を測定できないため、`GPU` ゲージは `--` のままですが、`VRAM` ゲージは動作します。
 
-値は、Operator のインスタンスメトリクスのサブリソースとノードエクスポーターから取得します。各フィールド、その取得元と制限については、[インスタンスメトリクスのリファレンス](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-metrics/)を参照してください。
+値は、Operator のインスタンスメトリクスのサブリソースとノードエクスポーターから取得します。各フィールド、その取得元と制限については、[インスタンスメトリクスのリファレンス](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-metrics/)を参照してください。
 
 !!! note "上記ゲージについて"
 

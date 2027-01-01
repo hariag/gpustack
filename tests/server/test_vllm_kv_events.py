@@ -3,28 +3,28 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.model_revisions import PDExecutionConfig
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_revisions import PDExecutionConfig
+from tokenflash.schemas.models import (
     ModelCreate,
     ModelPublic,
     PortBand,
     role_effective_model,
 )
-from gpustack.schemas.role_images import RoleImageCatalog
-from gpustack.server.pd.mode_resolver import (
+from tokenflash.schemas.role_images import RoleImageCatalog
+from tokenflash.server.pd.mode_resolver import (
     resolution_can_commit,
     resolve_pd_deployment,
 )
-from gpustack.utils.pd_router_launch import (
+from tokenflash.utils.pd_router_launch import (
     LEGACY_NATIVE_VLLM_ROUTER_IMAGE,
 )
-from gpustack.utils.template import deployment_variables
-from gpustack.worker.pd_execution import (
+from tokenflash.utils.template import deployment_variables
+from tokenflash.worker.pd_execution import (
     _freeze_managed_router,
     project_pd_execution_model,
 )
-from gpustack.worker.pd_injection import render_pd_injection
-from gpustack.worker.pd_router import PeerAddress, render_router
+from tokenflash.worker.pd_injection import render_pd_injection
+from tokenflash.worker.pd_router import PeerAddress, render_router
 from tests.pd_role_catalog import use_test_role_catalog  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures('use_test_role_catalog')
@@ -52,11 +52,11 @@ def _runner(*, digest=None, bundle=None, version="0.33.0", discovery=True):
     dependencies = {"nixl-cu12": "1"}
     probe = None
     if discovery:
-        dependencies["gpustack-kv-event-sources"] = "1.0.0"
+        dependencies["tokenflash-kv-event-sources"] = "1.0.0"
         probe = {
             "schema_version": 1,
             "status": "complete",
-            "checked": ["gpustack-kv-event-sources"],
+            "checked": ["tokenflash-kv-event-sources"],
             "mapping_digest": "fixture",
             "image_manifest_digest": manifest,
             "platform": "linux/amd64",
@@ -80,7 +80,7 @@ def test_known_engine_and_native_binary_resolve_kv_event_launch():
     assert result.plan.features == ["kv_event_routing"]
     prefill = result.plan.roles["prefill"]
     assert {"kv_events", "kv_event_discovery"} <= set(prefill.capabilities)
-    assert prefill.entrypoint == ["gpustack-vllm-kv-events", "serve"]
+    assert prefill.entrypoint == ["tokenflash-vllm-kv-events", "serve"]
     assert result.plan.roles["decode"].entrypoint is None
     assert any(port.name == "kv_events" for port in prefill.ports)
     assert "--kv-events-config" in prefill.required_args
@@ -110,7 +110,7 @@ def test_packaged_native_router_and_event_wrapper_use_standard_runner():
     )
     assert result.plan is not None, result.reasons
     assert result.plan.roles["prefill"].entrypoint == [
-        "gpustack-vllm-kv-events",
+        "tokenflash-vllm-kv-events",
         "serve",
     ]
     router = result.plan.roles["router"]
@@ -251,7 +251,7 @@ def test_epd_kv_events_preserve_ec_handoff_and_use_static_router(
         assert '--enable-scale-out' in prefill.required_args
         assert 'kv_events_replay' in {port.name for port in prefill.ports}
     else:
-        assert prefill.entrypoint == ['gpustack-vllm-kv-events', 'serve']
+        assert prefill.entrypoint == ['tokenflash-vllm-kv-events', 'serve']
 
     router = plan.roles['router']
     _freeze_managed_router(plan.mode_spec.router, router)
@@ -392,7 +392,7 @@ def test_stock_prefill_rejects_disabled_discovery(parameters):
 @pytest.mark.parametrize(
     'image',
     [
-        'gpustack/mirrored-vllm-router:v0.1.18-x86_64',
+        'tokenflash/mirrored-vllm-router:v0.1.18-x86_64',
         'vllm/vllm-router:v0.1.18-x86_64',
     ],
 )
@@ -482,7 +482,7 @@ def test_legacy_030_auto_uses_017_with_verified_shim():
     assert result.status == 'satisfied', result.reasons
     assert result.plan.roles['router'].backend_version == '0.1.17'
     assert result.plan.roles['prefill'].entrypoint == [
-        'gpustack-vllm-kv-events',
+        'tokenflash-vllm-kv-events',
         'serve',
     ]
 
@@ -606,21 +606,21 @@ def test_catalog_vllm_router_without_kv_event_capability_is_rejected():
 @pytest.mark.parametrize(
     ("image", "expected_version"),
     [
-        ("gpustack/mirrored-vllm-router:v0.1.17", "0.1.17"),
-        ("docker.io/gpustack/mirrored-vllm-router:v0.1.17", "0.1.17"),
+        ("tokenflash/mirrored-vllm-router:v0.1.17", "0.1.17"),
+        ("docker.io/tokenflash/mirrored-vllm-router:v0.1.17", "0.1.17"),
         ("vllm/vllm-router:v0.1.17", "0.1.17"),
         ("docker.io/vllm/vllm-router:v0.1.17", "0.1.17"),
-        ("gpustack/mirrored-vllm-router:v0.1.18", "0.1.18"),
-        ("gpustack/mirrored-vllm-router:v0.1.18-x86_64", "0.1.18"),
+        ("tokenflash/mirrored-vllm-router:v0.1.18", "0.1.18"),
+        ("tokenflash/mirrored-vllm-router:v0.1.18-x86_64", "0.1.18"),
         ("vllm/vllm-router:v0.1.18", "0.1.18"),
         ("vllm/vllm-router:v0.1.18-x86_64", "0.1.18"),
         ("custom/vllm-router:v0.1.17", None),
-        ("gpustack/mirrored-vllm-router:v0.1.99", None),
+        ("tokenflash/mirrored-vllm-router:v0.1.99", None),
     ],
 )
 def test_native_vllm_router_version_recognizes_mirrored_and_upstream_references(
     image, expected_version
 ):
-    from gpustack.utils.pd_router_launch import native_vllm_router_image_version
+    from tokenflash.utils.pd_router_launch import native_vllm_router_image_version
 
     assert native_vllm_router_image_version(image) == expected_version

@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.cache_providers import (
+from tokenflash.schemas.cache_providers import (
     CPU_BACKEND,
     CacheProvider,
     CacheProviderL2Backend,
@@ -20,10 +20,10 @@ from gpustack.schemas.cache_providers import (
     validate_localized_text,
     with_runner_versions,
 )
-from gpustack_runner import list_runners
+from tokenflash_runner import list_runners
 
-from gpustack.server import cache_provider_catalog
-from gpustack.server.cache_provider_catalog import (
+from tokenflash.server import cache_provider_catalog
+from tokenflash.server.cache_provider_catalog import (
     asset_providers,
     render_injection,
 )
@@ -138,7 +138,7 @@ def test_a_plugin_asset_replaces_the_placeholder_in_place(monkeypatch):
     try:
         monkeypatch.setattr(cache_provider_catalog, "files", fake_files)
         monkeypatch.setattr(
-            "gpustack.extension.iter_plugin_classes",
+            "tokenflash.extension.iter_plugin_classes",
             lambda: iter([("plugin", _Plugin)]),
         )
         providers = asset_providers()
@@ -272,7 +272,7 @@ def test_component_declarations_validate():
     """Multi-component providers declare per-role topology and launch;
     dependencies must point at single-replica components (the only ones
     with one addressable endpoint) and cannot chain."""
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     provider = CacheProvider(
         name="Pool",
@@ -367,7 +367,7 @@ def test_component_port_roles_must_name_declared_ports():
     its probe hits — points at a port it binds. A role naming a port that
     does not exist resolves to nothing at runtime: an address without a
     port, a scrape target never built, a probe that can never pass."""
-    from gpustack.schemas.cache_providers import (
+    from tokenflash.schemas.cache_providers import (
         CacheProviderComponent,
         CacheProviderHealthCheck,
     )
@@ -421,7 +421,7 @@ def test_component_port_roles_must_name_declared_ports():
 def test_lmcache_provider_declaration():
     provider = _asset_provider("LMCache")
     assert provider is not None
-    # Managed only: LMCache is the single-container engine GPUStack runs
+    # Managed only: LMCache is the single-container engine TokenFlash runs
     # itself; reference-only distributed caches are what external is for.
     # The MP server keeps KV transfers node-local, so managed deployments
     # run one instance per worker of the cluster; attach_locality is the
@@ -456,7 +456,7 @@ def test_lmcache_provider_declaration():
     for version_config in derived.versions.values():
         for backend, images in version_config.runtime_images.items():
             for runtime, image in images.items():
-                assert "gpustack/runner:" in image
+                assert "tokenflash/runner:" in image
                 assert version_config.resolve_image(backend, runtime) == image
         assert version_config.image is None
 
@@ -595,7 +595,7 @@ def test_metrics_for_resolves_version_override():
     a service stored without an explicit version (None) resolves through
     the default version like every other version lookup, so an override
     on the default version reaches the services actually running it."""
-    from gpustack.schemas.cache_providers import (
+    from tokenflash.schemas.cache_providers import (
         CacheProvider,
         CacheProviderMetrics,
         CacheProviderMetricValue,
@@ -680,7 +680,7 @@ def test_lmcache_l2_declaration():
     # seeded into the form so a plain "add Local Filesystem" works
     # without inventing a path; lands in the platform data dir, which
     # the mirrored deployment mounts from the host
-    assert fs_fields["base_path"].default == "/var/lib/gpustack/cache/lmcache/l2"
+    assert fs_fields["base_path"].default == "/var/lib/tokenflash/cache/lmcache/l2"
     assert fs_fields["max_capacity_gb"].type == "number"
     assert fs_fields["auto_cleanup"].type == "boolean"
     assert fs_fields["auto_cleanup"].default is True
@@ -1392,9 +1392,9 @@ def test_lmcache_sglang_injection_renders_config_file():
     assert args == [
         "--enable-lmcache",
         "--lmcache-config-file",
-        "/tmp/gpustack-lmcache-sgl.yaml",
+        "/tmp/tokenflash-lmcache-sgl.yaml",
     ]
-    config = files["/tmp/gpustack-lmcache-sgl.yaml"]
+    config = files["/tmp/tokenflash-lmcache-sgl.yaml"]
     assert 'mp_host: "10.0.0.5"' in config
     assert "mp_port: 9000" in config
     assert "{{" not in config
@@ -1747,7 +1747,7 @@ def test_a_port_gated_on_an_undeclared_field_is_rejected():
     """A port whose gate names no declared field never opens, and every
     flag carrying it drops — at launch, silently, looking exactly like a
     feature left off. The declaration is refused instead."""
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     with pytest.raises(ValidationError):
         CacheProvider(
@@ -1771,7 +1771,7 @@ def test_an_address_port_may_follow_its_own_component_s_gate():
     """A port gated exactly as its component is stays a valid address:
     the configurations that close the gate are the ones where the
     component has no instances to address."""
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     provider = CacheProvider(
         name="Pool",

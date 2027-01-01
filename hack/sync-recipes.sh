@@ -7,7 +7,7 @@ set -o pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 source "${ROOT_DIR}/hack/lib/init.sh"
 
-# Regenerates gpustack/assets/model-recipes.yaml from vLLM recipes and the SGLang
+# Regenerates tokenflash/assets/model-recipes.yaml from vLLM recipes and the SGLang
 # cookbook. vLLM recipes is read from its published JSON API. The cookbook lives in
 # the sglang repository, which exports the command each of its cells renders; only
 # those exports and the pages and configs naming their images are checked out, at
@@ -40,22 +40,22 @@ function sync_recipes() {
   # shellcheck disable=SC2064
   trap "rm -rf '${workdir}'" EXIT
 
-  gpustack::log::info "cloning the cookbook from ${SGLANG_REPO} at ${SGLANG_REF}"
+  tokenflash::log::info "cloning the cookbook from ${SGLANG_REPO} at ${SGLANG_REF}"
   git clone --quiet --depth 1 --filter=blob:none --sparse --branch "${SGLANG_REF}" \
     "${SGLANG_REPO}" "${workdir}/sglang"
   git -C "${workdir}/sglang" sparse-checkout set \
     python/sglang/cli/_commands docs/cookbook docs/src/snippets/configs
   release="$(sglang_latest_release)"
   if [[ -z "${release}" ]]; then
-    gpustack::log::fatal "no SGLang release found at ${SGLANG_LATEST_RELEASE_URL}"
+    tokenflash::log::fatal "no SGLang release found at ${SGLANG_LATEST_RELEASE_URL}"
   fi
-  gpustack::log::info "the newest SGLang release is ${release}"
+  tokenflash::log::info "the newest SGLang release is ${release}"
 
   local unresolved="${workdir}/modelscope-unresolved.txt"
   import_recipes "${workdir}" "${release}" "${unresolved}" "$@"
 
   if [[ -n "${RECIPES_AGENT}" ]] && [[ -s "${unresolved}" ]]; then
-    gpustack::log::info "asking the agent to map $(wc -l <"${unresolved}" | tr -d ' ') repositories on ModelScope"
+    tokenflash::log::info "asking the agent to map $(wc -l <"${unresolved}" | tr -d ' ') repositories on ModelScope"
     # shellcheck disable=SC2086
     cat "${ROOT_DIR}/hack/recipes/modelscope-agent.md" "${unresolved}" |
       (cd "${ROOT_DIR}" && ${RECIPES_AGENT})
@@ -70,7 +70,7 @@ function import_recipes() {
     --sglang "${workdir}/sglang" \
     --sglang-release "${release}" \
     --modelscope-unresolved "${unresolved}" \
-    --output "${ROOT_DIR}/gpustack/assets/model-recipes.yaml" \
+    --output "${ROOT_DIR}/tokenflash/assets/model-recipes.yaml" \
     "$@"
 }
 
@@ -78,6 +78,6 @@ function import_recipes() {
 # main
 #
 
-gpustack::log::info "+++ SYNC RECIPES +++"
+tokenflash::log::info "+++ SYNC RECIPES +++"
 sync_recipes "$@"
-gpustack::log::info "--- SYNC RECIPES ---"
+tokenflash::log::info "--- SYNC RECIPES ---"

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-Redump complete benchmark detail JSON from GPUStack into local benchmark result files.
+Redump complete benchmark detail JSON from TokenFlash into local benchmark result files.
 
 Examples:
   python3 hack/perf/fill_benchmark_raw_metrics.py \
     --dir $RESULTS_DIR \
-    --gpustack-url $GPUSTACK_URL \
-    --gpustack-token $GPUSTACK_TOKEN
+    --tokenflash-url $TOKENFLASH_URL \
+    --tokenflash-token $TOKENFLASH_TOKEN
 
   python3 hack/perf/fill_benchmark_raw_metrics.py \
     --dir $RESULTS_DIR \
-    --gpustack-url $GPUSTACK_URL \
-    --gpustack-token $GPUSTACK_TOKEN \
+    --tokenflash-url $TOKENFLASH_URL \
+    --tokenflash-token $TOKENFLASH_TOKEN \
     --force
 """
 
@@ -49,7 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Scan local benchmark result JSON files and redump the full benchmark "
-            "detail from the GPUStack server using each file's benchmark id."
+            "detail from the TokenFlash server using each file's benchmark id."
         )
     )
     parser.add_argument(
@@ -57,9 +57,11 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Directory containing benchmark result JSON files. The scan is recursive.",
     )
-    parser.add_argument("--gpustack-url", required=True, help="GPUStack base URL.")
+    parser.add_argument("--tokenflash-url", required=True, help="TokenFlash base URL.")
     parser.add_argument(
-        "--gpustack-token", required=True, help="GPUStack API token for authentication."
+        "--tokenflash-token",
+        required=True,
+        help="TokenFlash API token for authentication.",
     )
     parser.add_argument(
         "--force",
@@ -177,8 +179,8 @@ def main() -> None:
         try:
             result = process_file(
                 file_path,
-                base_url=args.gpustack_url,
-                token=args.gpustack_token,
+                base_url=args.tokenflash_url,
+                token=args.tokenflash_token,
                 timeout=args.timeout,
                 ssl_context=ssl_context,
                 force=args.force,

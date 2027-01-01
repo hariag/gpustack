@@ -1,6 +1,6 @@
 import argparse
 
-from gpustack.cmd.start import set_server_options, setup_start_cmd
+from tokenflash.cmd.start import set_server_options, setup_start_cmd
 
 
 def _config_data(argv: list) -> dict:
@@ -19,6 +19,6 @@ def test_ssl_ca_certfile_flag_reaches_server_config():
 
 
 def test_ssl_ca_certfile_environment_variable_reaches_server_config(monkeypatch):
-    monkeypatch.setenv("GPUSTACK_SSL_CA_CERTFILE", "/certs/ca.pem")
+    monkeypatch.setenv("TOKENFLASH_SSL_CA_CERTFILE", "/certs/ca.pem")
 
     assert _config_data([]) == {"ssl_ca_certfile": "/certs/ca.pem"}

@@ -6,14 +6,14 @@ from urllib.parse import parse_qs, urlparse
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.tenant import get_tenant_context
-from gpustack.policies.base import Allocated
-from gpustack.routes import resource_monitoring as routes
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.resource_metrics import ResourceMetrics
-from gpustack.server.deps import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.policies.base import Allocated
+from tokenflash.routes import resource_monitoring as routes
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.resource_metrics import ResourceMetrics
+from tokenflash.server.deps import get_session
 from tests.monitoring.test_hardware import _context, _worker
 
 PATHS = [
@@ -255,7 +255,7 @@ def test_resource_http_ranges_keep_precise_phase_boundaries(
             seconds,
         )
         if resource.startswith('gpu-devices/'):
-            from gpustack.monitoring.resources import inventory_devices
+            from tokenflash.monitoring.resources import inventory_devices
 
             assert kwargs['device_id'] == inventory_devices(api.worker)[0].public.id
     else:

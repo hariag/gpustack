@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.schemas.gpu_instance_types import (
     GPUInstanceType,
     GPUInstanceTypeDetail,
     GPUInstanceTypeSpec,

@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.filesystem import GGUFParseRequest
+from tokenflash.schemas.filesystem import GGUFParseRequest
 
 
 @pytest.mark.parametrize(

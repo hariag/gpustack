@@ -1,5 +1,5 @@
-site_name: GPUStack
-site_description: GPUStack — платформа с открытым исходным кодом для управления GPU-кластерами и эффективного развертывания моделей ИИ.
+site_name: TokenFlash
+site_description: TokenFlash — платформа с открытым исходным кодом для управления GPU-кластерами и эффективного развертывания моделей ИИ.
 theme_translations:
   Switch to light mode: Переключить на светлую тему
   Switch to dark mode: Переключить на тёмную тему

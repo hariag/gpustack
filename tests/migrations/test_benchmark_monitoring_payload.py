@@ -9,8 +9,8 @@ from alembic.operations import Operations
 from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.schema import CreateTable
 
-from gpustack.schemas.artifact_storage import ArtifactStorageCapacity as Capacity
-from gpustack.schemas.benchmark_monitoring_payload import (
+from tokenflash.schemas.artifact_storage import ArtifactStorageCapacity as Capacity
+from tokenflash.schemas.benchmark_monitoring_payload import (
     BenchmarkMonitoringPayload as Payload,
 )
 
@@ -28,7 +28,7 @@ def test_archive_bundle_column_compiles_as_native_binary(dialect, binary):
 @pytest.mark.parametrize('operation', ['bulk_insert', 'create_index'])
 def test_archive_upgrade_retries_without_overwriting_quota(monkeypatch, operation):
     revision = importlib.import_module(
-        'gpustack.migrations.versions.'
+        'tokenflash.migrations.versions.'
         '2026_11_19_0100-f8c4a291bd65_benchmark_monitoring_payloads'
     )
     with sa.create_engine('sqlite:///:memory:').begin() as connection:

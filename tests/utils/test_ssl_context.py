@@ -14,8 +14,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-from gpustack import ssl_context
-from gpustack.ssl_context import make_ssl_context, resolve_ca_bundle
+from tokenflash import ssl_context
+from tokenflash.ssl_context import make_ssl_context, resolve_ca_bundle
 
 
 def _clear_caches():
@@ -51,7 +51,7 @@ def test_resolve_ca_bundle_falls_back_when_env_file_missing(
             "get_default_verify_paths",
             return_value=SimpleNamespace(cafile=str(distro_bundle)),
         ):
-            with caplog.at_level("WARNING", logger="gpustack.ssl_context"):
+            with caplog.at_level("WARNING", logger="tokenflash.ssl_context"):
                 assert resolve_ca_bundle() == str(distro_bundle)
     finally:
         ssl_context._warn_unsupported_ssl_env_vars.cache_clear()
@@ -70,7 +70,7 @@ def test_resolve_ca_bundle_warns_when_ssl_cert_dir_set(monkeypatch, tmp_path, ca
     ssl_context._warn_unsupported_ssl_env_vars.cache_clear()
     monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
 
-    with caplog.at_level("WARNING", logger="gpustack.ssl_context"):
+    with caplog.at_level("WARNING", logger="tokenflash.ssl_context"):
         try:
             resolve_ca_bundle()
         finally:
@@ -267,13 +267,13 @@ def test_make_ssl_context_warns_when_insecure(monkeypatch, caplog):
     _clear_caches()
 
     try:
-        with caplog.at_level("WARNING", logger="gpustack.ssl_context"):
+        with caplog.at_level("WARNING", logger="tokenflash.ssl_context"):
             make_ssl_context()
     finally:
         _clear_caches()
 
     assert any(
-        "GPUSTACK_INSECURE_TLS" in record.message for record in caplog.records
+        "TOKENFLASH_INSECURE_TLS" in record.message for record in caplog.records
     ), "expected a warning naming the variable that disabled verification"
 
 
@@ -283,7 +283,7 @@ def test_make_ssl_context_honors_insecure_tls_config_option(monkeypatch):
     worker takes -- the cluster setting arrives in its config.yaml, not as
     env -- so a decision that read the env var alone would silently verify
     there."""
-    import gpustack.config.config as config_module
+    import tokenflash.config.config as config_module
 
     monkeypatch.setattr(ssl_context.envs, "INSECURE_TLS", False)
     monkeypatch.setattr(
@@ -302,7 +302,7 @@ def test_make_ssl_context_honors_insecure_tls_config_option(monkeypatch):
 
 
 def test_make_ssl_context_stays_secure_without_either_switch(monkeypatch):
-    import gpustack.config.config as config_module
+    import tokenflash.config.config as config_module
 
     monkeypatch.setattr(ssl_context.envs, "INSECURE_TLS", False)
     monkeypatch.setattr(

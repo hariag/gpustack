@@ -7,13 +7,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException, InvalidException
-from gpustack.routes import usage as usage_routes
-from gpustack.routes.usage import (
+from tokenflash.api.exceptions import ForbiddenException, InvalidException
+from tokenflash.routes import usage as usage_routes
+from tokenflash.routes.usage import (
     estimate_usage_breakdown_export,
     export_usage_breakdown,
 )
-from gpustack.schemas.usage import (
+from tokenflash.schemas.usage import (
     UsageBreakdownDateDimension,
     UsageBreakdownDimension,
     UsageBreakdownItem,
@@ -22,8 +22,8 @@ from gpustack.schemas.usage import (
     UsageIdentityCurrent,
     UsageIdentityValue,
 )
-from gpustack.schemas.users import User
-from gpustack.utils.usage_export import (
+from tokenflash.schemas.users import User
+from tokenflash.utils.usage_export import (
     UNTRACKED_ORGANIZATION_NAME,
     build_export_columns,
     export_column_keys,
@@ -305,7 +305,7 @@ async def test_multi_sheet_csv_is_zipped_with_stable_member_names():
 async def test_oversized_sheet_is_rejected_with_actionable_details(monkeypatch):
     # 183 rows at 25 per file is 8 parts, inside USAGE_EXPORT_MAX_SPLIT_MEMBERS
     # — this test is about which remedies come back, not about the file cap.
-    monkeypatch.setattr("gpustack.routes.usage.envs.USAGE_EXPORT_MAX_ROWS", 25)
+    monkeypatch.setattr("tokenflash.routes.usage.envs.USAGE_EXPORT_MAX_ROWS", 25)
     user = _admin()
     session = _session(counts=[183], stream_rows=[])
     request = UsageExportRequest(
@@ -343,7 +343,7 @@ async def test_xlsx_falls_back_to_csv_beyond_the_worksheet_row_limit(monkeypatch
     the same data in CSV loses nothing — so the format gives, not the export.
     The extension announces the change and the estimate reports it up front.
     """
-    monkeypatch.setattr("gpustack.routes.usage.envs.XLSX_MAX_ROWS_PER_SHEET", 5)
+    monkeypatch.setattr("tokenflash.routes.usage.envs.XLSX_MAX_ROWS_PER_SHEET", 5)
     user = _admin()
     session = _session(counts=[9], stream_rows=[_date_rows()])
     request = UsageExportRequest(
@@ -428,7 +428,7 @@ async def test_export_rejects_whole_request_when_a_sheet_is_forbidden():
 
 @pytest.mark.asyncio
 async def test_too_many_sheets_is_rejected(monkeypatch):
-    monkeypatch.setattr("gpustack.routes.usage.envs.USAGE_EXPORT_MAX_SHEETS", 1)
+    monkeypatch.setattr("tokenflash.routes.usage.envs.USAGE_EXPORT_MAX_SHEETS", 1)
     user = _admin()
     session = _session(counts=[], stream_rows=[])
     request = UsageExportRequest(
@@ -484,8 +484,8 @@ async def test_estimate_judges_the_limit_per_sheet_not_on_the_sum(monkeypatch):
     the SUM against the hard limit refuses exports the server would run, which
     is the exact drift these server-side verdicts exist to prevent.
     """
-    monkeypatch.setattr("gpustack.routes.usage.envs.USAGE_EXPORT_MAX_ROWS", 100000)
-    monkeypatch.setattr("gpustack.routes.usage.envs.USAGE_EXPORT_SOFT_ROWS", 10000)
+    monkeypatch.setattr("tokenflash.routes.usage.envs.USAGE_EXPORT_MAX_ROWS", 100000)
+    monkeypatch.setattr("tokenflash.routes.usage.envs.USAGE_EXPORT_SOFT_ROWS", 10000)
     user = _admin()
     session = _session(counts=[30000, 30000, 30000, 30000], stream_rows=[])
     request = UsageExportRequest(
@@ -561,8 +561,8 @@ async def test_existence_lookup_is_chunked_under_the_bind_parameter_cap():
     it has rows — so an unchunked lookup turns a large export into a hard
     failure instead of a slow one.
     """
-    from gpustack.routes.usage import _existing_entity_ids, _ID_LOOKUP_CHUNK
-    from gpustack.schemas.principals import Principal
+    from tokenflash.routes.usage import _existing_entity_ids, _ID_LOOKUP_CHUNK
+    from tokenflash.schemas.principals import Principal
 
     ids = list(range(1, 12_001))
     session = MagicMock()
@@ -584,8 +584,8 @@ async def test_existence_lookup_is_chunked_under_the_bind_parameter_cap():
 
 @pytest.mark.asyncio
 async def test_existence_lookup_skips_the_query_when_there_is_nothing_to_check():
-    from gpustack.routes.usage import _existing_entity_ids
-    from gpustack.schemas.principals import Principal
+    from tokenflash.routes.usage import _existing_entity_ids
+    from tokenflash.schemas.principals import Principal
 
     session = MagicMock()
     session.exec = AsyncMock()

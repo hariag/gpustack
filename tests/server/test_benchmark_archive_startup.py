@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from gpustack.server import benchmark_monitoring_archiver
-from gpustack.server.server import Server
+from tokenflash.server import benchmark_monitoring_archiver
+from tokenflash.server.server import Server
 
 
 def test_archive_scheduler_starts_without_storage_configuration(monkeypatch):

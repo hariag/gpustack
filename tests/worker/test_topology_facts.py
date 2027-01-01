@@ -2,8 +2,8 @@
 
 from types import SimpleNamespace
 
-from gpustack.detectors.runtime.runtime import _topology_hints
-from gpustack.worker.topology_facts import (
+from tokenflash.detectors.runtime.runtime import _topology_hints
+from tokenflash.worker.topology_facts import (
     NVIDIA_CLIQUE_KEY,
     facts_from_devices,
 )

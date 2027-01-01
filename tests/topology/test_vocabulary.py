@@ -16,16 +16,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.topology.tree import (
+from tokenflash.topology.tree import (
     NODE_LAYER,
     NODE_LAYER_SLUG,
     ROOT_LAYER,
     TopologyError,
     UNCLASSIFIED,
 )
-from gpustack.topology.view import build_view
+from tokenflash.topology.view import build_view
 from tests.utils.topology_layers import layer_obj, lid
-from gpustack.topology.vocabulary import (
+from tokenflash.topology.vocabulary import (
     KNOWN_KEYS,
     RESERVED_IDS,
     VOCABULARY,
@@ -36,15 +36,15 @@ from gpustack.topology.vocabulary import (
     validate_declaration,
 )
 
-RACK = "topology.gpustack.ai/rack"
+RACK = "topology.tokenflash.ai/rack"
 K8S_RACK = "topology.kubernetes.io/rack"
-ZONE = "topology.gpustack.ai/zone"
+ZONE = "topology.tokenflash.ai/zone"
 K8S_ZONE = "topology.kubernetes.io/zone"
 # Not a rung any more — kept as a plain label key a custom layer can read.
-ROW = "topology.gpustack.ai/row"
+ROW = "topology.tokenflash.ai/row"
 CLIQUE = "nvidia.com/gpu.clique"
-DOMAIN = "topology.gpustack.ai/accelerator-domain"
-SWITCH = "topology.gpustack.ai/switch"
+DOMAIN = "topology.tokenflash.ai/accelerator-domain"
+SWITCH = "topology.tokenflash.ai/switch"
 
 # The rung an operator declares for the accelerator domain. It is a custom
 # layer like any other now — the name is not reserved, and nothing in the code
@@ -311,7 +311,7 @@ def test_the_domain_and_switch_keys_are_offered_as_candidates():
 
 def test_our_own_switch_key_is_not_offered():
     """A candidate key earns its place by having a source. Nothing writes
-    `topology.gpustack.ai/switch`, and its value would be a switch chassis MAC
+    `topology.tokenflash.ai/switch`, and its value would be a switch chassis MAC
     — not something an operator can look up and type — so offering it would
     advertise a rung that can only ever be empty. Topograph's tier-0 is the
     same rung from a source that does exist, which is why it stays in the list

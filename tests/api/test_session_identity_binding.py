@@ -13,27 +13,27 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api import exceptions, middlewares
-from gpustack.api.auth import (
+from tokenflash.api import exceptions, middlewares
+from tokenflash.api.auth import (
     SESSION_COOKIE_NAME,
     get_admin_user,
     get_current_user,
 )
-from gpustack.cmd.local_auth import mint_admin_jwt
-from gpustack.config.config import Config
-from gpustack.routes import auth as auth_route
-from gpustack.routes import users as users_route
-from gpustack.schemas.principals import (
+from tokenflash.cmd.local_auth import mint_admin_jwt
+from tokenflash.config.config import Config
+from tokenflash.routes import auth as auth_route
+from tokenflash.routes import users as users_route
+from tokenflash.schemas.principals import (
     PLATFORM_PRINCIPAL_NAME,
     Principal,
     PrincipalType,
 )
-from gpustack.security import JWTManager, LOCAL_ADMIN_JWT_PURPOSE
-from gpustack.server import cache as cache_module
-from gpustack.server import db as db_module
-from gpustack.server.db import get_session
-from gpustack.server.passwords import set_password
-from gpustack.server.services import UserService
+from tokenflash.security import JWTManager, LOCAL_ADMIN_JWT_PURPOSE
+from tokenflash.server import cache as cache_module
+from tokenflash.server import db as db_module
+from tokenflash.server.db import get_session
+from tokenflash.server.passwords import set_password
+from tokenflash.server.services import UserService
 
 
 @pytest_asyncio.fixture
@@ -383,7 +383,7 @@ async def test_refresh_skips_renewal_on_user_lookup_error(
     monkeypatch.setattr(UserService, "get_by_id", flaky_get_by_id)
 
     with (
-        caplog.at_level(logging.WARNING, logger="gpustack.api.middlewares"),
+        caplog.at_level(logging.WARNING, logger="tokenflash.api.middlewares"),
         TestClient(app, base_url="https://localhost") as client,
     ):
         resp = client.get("/v2/users/me", headers=_cookie_header(expiring_token))

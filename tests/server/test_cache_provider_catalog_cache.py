@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 import pytest_asyncio
 
-from gpustack.schemas import cache_provider_source as source
-from gpustack.server import cache as server_cache
-from gpustack.server import cache_provider_catalog as catalog
+from tokenflash.schemas import cache_provider_source as source
+from tokenflash.server import cache as server_cache
+from tokenflash.server import cache_provider_catalog as catalog
 
 
 def _entry(name="Demo", version="v1", position=0):
@@ -280,9 +280,9 @@ async def test_warm_cache_preserves_the_callers_transaction_view(
 async def test_list_cache_providers_reuses_and_invalidates_serialized_json(reader):
     import json
     from fastapi.encoders import jsonable_encoder
-    from gpustack.routes import cache_providers as route
-    from gpustack.schemas.cache_providers import CacheProvider
-    from gpustack.schemas.common import ListParams, PaginatedList, Pagination
+    from tokenflash.routes import cache_providers as route
+    from tokenflash.schemas.cache_providers import CacheProvider
+    from tokenflash.schemas.common import ListParams, PaginatedList, Pagination
 
     route._full_catalog_json_cache = None
     params = ListParams(page=-1, perPage=100)
@@ -311,8 +311,8 @@ async def test_list_cache_providers_reuses_and_invalidates_serialized_json(reade
 
 @pytest.mark.asyncio
 async def test_list_cache_providers_etag_and_not_modified(reader):
-    from gpustack.routes import cache_providers as route
-    from gpustack.schemas.common import ListParams
+    from tokenflash.routes import cache_providers as route
+    from tokenflash.schemas.common import ListParams
 
     route._full_catalog_json_cache = None
     params = ListParams(page=0, perPage=100)

@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.schemas.models import Model, SourceEnum, SpeculativeConfig
-from gpustack.utils.model_source import get_draft_model_source
+from tokenflash.schemas.models import Model, SourceEnum, SpeculativeConfig
+from tokenflash.utils.model_source import get_draft_model_source
 
 
 def model(source, draft, **fields):
@@ -31,11 +31,11 @@ async def test_a_local_models_draft_comes_from_the_catalogs_hub(
 ):
     with (
         patch(
-            "gpustack.utils.model_source.get_catalog_draft_models",
+            "tokenflash.utils.model_source.get_catalog_draft_models",
             AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.utils.model_source.catalog_on_modelscope",
+            "tokenflash.utils.model_source.catalog_on_modelscope",
             AsyncMock(return_value=catalog_on_modelscope),
         ),
     ):
@@ -63,10 +63,10 @@ async def test_a_draft_follows_a_hub_models_own_source(draft_name, expected):
     on_modelscope = AsyncMock(return_value=False)
     with (
         patch(
-            "gpustack.utils.model_source.get_catalog_draft_models",
+            "tokenflash.utils.model_source.get_catalog_draft_models",
             AsyncMock(return_value=[]),
         ),
-        patch("gpustack.utils.model_source.catalog_on_modelscope", on_modelscope),
+        patch("tokenflash.utils.model_source.catalog_on_modelscope", on_modelscope),
     ):
         draft = await get_draft_model_source(
             MagicMock(),

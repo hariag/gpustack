@@ -6,11 +6,11 @@ their configs take."""
 
 import pytest
 
-from gpustack.gateway.client.extensions_higress_io_v1_api import (
+from tokenflash.gateway.client.extensions_higress_io_v1_api import (
     WasmPluginMatchRule,
     WasmPluginSpec,
 )
-from gpustack.routes.plugins.artifacts import (
+from tokenflash.routes.plugins.artifacts import (
     RULE_OWNER_KEY,
     RouteArtifactCollector,
     RouteRuleUpdate,
@@ -112,7 +112,7 @@ class TestFlush:
         """Capture (name, spec_diff) per flush call instead of hitting
         a cluster; the diff functions are exercised against synthetic
         live specs."""
-        import gpustack.gateway.utils as gateway_utils
+        import tokenflash.gateway.utils as gateway_utils
 
         calls = []
 

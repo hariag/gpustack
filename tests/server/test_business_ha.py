@@ -5,16 +5,16 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.scheduler.scheduler import apply_placement_spread_policy
-from gpustack.schemas.models import (
+from tokenflash.scheduler.scheduler import apply_placement_spread_policy
+from tokenflash.schemas.models import (
     FailoverPolicyConfig,
     InferenceHealthCheckConfig,
     PlacementConfig,
     PlacementSpreadModeEnum,
 )
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.worker_instance_cleaner import WorkerInstanceCleaner
-from gpustack.worker.serve_manager import _get_inference_health_check_config
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.worker_instance_cleaner import WorkerInstanceCleaner
+from tokenflash.worker.serve_manager import _get_inference_health_check_config
 
 
 def test_apply_placement_spread_policy():
@@ -73,8 +73,8 @@ def test_inference_health_check_prefers_structured_config_with_env_fallback():
             path="/ready",
         ),
         env={
-            "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "false",
-            "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL": "999",
+            "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "false",
+            "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL": "999",
         },
         backend="vllm",
         disaggregation=None,
@@ -91,16 +91,16 @@ def test_inference_health_check_prefers_structured_config_with_env_fallback():
     model_env = SimpleNamespace(
         inference_health_check=None,
         env={
-            "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
-            "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL": "60",
-            "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT": "20",
-            "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "2",
+            "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
+            "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL": "60",
+            "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT": "20",
+            "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "2",
         },
         backend="vllm",
         disaggregation=None,
     )
     with patch(
-        "gpustack.worker.serve_manager.require_backend_family", return_value="vllm"
+        "tokenflash.worker.serve_manager.require_backend_family", return_value="vllm"
     ):
         cfg_env = _get_inference_health_check_config(model_env)
     assert cfg_env["enabled"] is True
@@ -143,35 +143,35 @@ async def test_worker_instance_cleaner_respects_migrate_managed_workloads():
 
     with (
         patch(
-            "gpustack.server.worker_instance_cleaner.async_session",
+            "tokenflash.server.worker_instance_cleaner.async_session",
             return_value=_FakeSessionCtx(),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.Worker.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.Worker.all_by_fields",
             new=AsyncMock(return_value=[offline_worker]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.is_heartbeat_offline",
+            "tokenflash.server.worker_instance_cleaner.is_heartbeat_offline",
             return_value=(True, "2026-12-31T00:00:00Z"),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstance.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.ModelInstance.all_by_fields",
             new=AsyncMock(return_value=[inst_keep, inst_migrate]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.has_model_instance_stop_barrier",
+            "tokenflash.server.worker_instance_cleaner.has_model_instance_stop_barrier",
             return_value=True,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.Model.all_by_ids",
+            "tokenflash.server.worker_instance_cleaner.Model.all_by_ids",
             new=AsyncMock(return_value=models),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.get_model_instance_worker_match",
+            "tokenflash.server.worker_instance_cleaner.get_model_instance_worker_match",
             return_value=SimpleNamespace(matched=True),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstanceService"
+            "tokenflash.server.worker_instance_cleaner.ModelInstanceService"
         ) as svc_cls,
     ):
         svc_cls.return_value.batch_delete = batch_delete

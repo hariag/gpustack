@@ -7,14 +7,14 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.exceptions import ForbiddenException
-from gpustack.api.tenant import inventory_scope_still_active
-from gpustack.routes import resource_topology as topology_routes
-from gpustack.schemas.models import ModelInstanceStateEnum
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.topology.resource_graph import (
+from tokenflash.api.exceptions import ForbiddenException
+from tokenflash.api.tenant import inventory_scope_still_active
+from tokenflash.routes import resource_topology as topology_routes
+from tokenflash.schemas.models import ModelInstanceStateEnum
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.topology.resource_graph import (
     build_resource_topology_graph,
     load_resource_topology_graph,
 )
@@ -57,7 +57,7 @@ async def test_watch_loses_access_when_owner_is_downgraded(monkeypatch):
         await load_resource_topology_graph(session, ctx)
     ctx.org_role = OrgRole.OWNER
     monkeypatch.setattr(
-        "gpustack.api.tenant._resolve_effective_org_role",
+        "tokenflash.api.tenant._resolve_effective_org_role",
         AsyncMock(side_effect=[OrgRole.OWNER, OrgRole.MEMBER, None]),
     )
     assert await inventory_scope_still_active(session, ctx)
@@ -263,11 +263,11 @@ async def test_topology_routes_and_sse_watch():
 
     with (
         patch(
-            "gpustack.routes.resource_topology.load_resource_topology_graph",
+            "tokenflash.routes.resource_topology.load_resource_topology_graph",
             new=AsyncMock(return_value=fake_graph),
         ),
         patch(
-            "gpustack.routes.resource_topology.async_session",
+            "tokenflash.routes.resource_topology.async_session",
             return_value=_FakeSessionCtx(),
         ),
     ):

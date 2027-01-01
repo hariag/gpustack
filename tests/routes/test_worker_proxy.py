@@ -25,14 +25,14 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from gpustack import envs
-from gpustack.api.auth import worker_proxy_auth
-from gpustack.api.exceptions import ServiceUnavailableException, register_handlers
-from gpustack.gateway.utils import router_header_key
-from gpustack.logging import _ApplicationLogFormatter
-from gpustack.routes.worker import proxy as worker_proxy
-from gpustack.utils.model_instance_workers import ModelInstanceEndpoint
-from gpustack.utils.stall import stall_error_sse
+from tokenflash import envs
+from tokenflash.api.auth import worker_proxy_auth
+from tokenflash.api.exceptions import ServiceUnavailableException, register_handlers
+from tokenflash.gateway.utils import router_header_key
+from tokenflash.logging import _ApplicationLogFormatter
+from tokenflash.routes.worker import proxy as worker_proxy
+from tokenflash.utils.model_instance_workers import ModelInstanceEndpoint
+from tokenflash.utils.stall import stall_error_sse
 
 # Small enough to keep the suite fast, large enough not to be flaky on a loaded
 # machine.
@@ -371,10 +371,10 @@ async def test_worker_trace_reaches_engine_and_covers_proxy_stream(
         return
     (span,) = spans
     assert span.parent.span_id == int(incoming_span_id, 16)
-    assert span.attributes["gpustack.request_id"] == req_id
-    assert span.attributes["gpustack.model_instance_id"] == 7
-    assert span.attributes["gpustack.model_instance_name"] == "llm-7"
-    assert span.attributes["gpustack.model_id"] == 42
+    assert span.attributes["tokenflash.request_id"] == req_id
+    assert span.attributes["tokenflash.model_instance_id"] == 7
+    assert span.attributes["tokenflash.model_instance_name"] == "llm-7"
+    assert span.attributes["tokenflash.model_id"] == 42
     assert span.attributes["http.route"] == path
     assert span.attributes["http.response.status_code"] == expected_status
     assert span.attributes.get("error.type") == error
@@ -1138,7 +1138,7 @@ async def test_cancelled_send_closes_upstream_before_body_iteration():
 
 @pytest.fixture
 def rank_instance():
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceWorkload,
         ModelInstanceStateEnum,
@@ -1178,7 +1178,7 @@ def rank_instance():
 @pytest.mark.parametrize('suffix', ['static', 'dns'])
 @pytest.mark.parametrize('selector', ['', '-dp0', '-w2'])
 def test_model_target_contains_only_endpoint_identity(suffix, selector):
-    from gpustack.utils.model_instance_workers import parse_model_instance_target
+    from tokenflash.utils.model_instance_workers import parse_model_instance_target
 
     target = parse_model_instance_target(f'model-1-7{selector}.{suffix}')
     assert target.model_id == 1 and target.instance_id == 7
@@ -1191,14 +1191,14 @@ def test_model_target_contains_only_endpoint_identity(suffix, selector):
     ['-r3-dp0', '-r3-smg-a2', '-engine-dp0', '-hybrid-w2', '-labcd', '-dp0-w2'],
 )
 def test_model_target_rejects_noncanonical_names(selector):
-    from gpustack.utils.model_instance_workers import parse_model_instance_target
+    from tokenflash.utils.model_instance_workers import parse_model_instance_target
 
     with pytest.raises(ValueError):
         parse_model_instance_target(f'model-1-7{selector}.static')
 
 
 def test_rank_destination_resolves_selected_port_and_epoch(rank_instance):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         parse_model_instance_target,
         resolve_model_instance_endpoint,
     )
@@ -1225,11 +1225,11 @@ def test_rank_destination_resolves_selected_port_and_epoch(rank_instance):
 @pytest.mark.parametrize('change', ['empty', 'draining', 'error', 'unready', 'unknown'])
 def test_rank_destination_never_falls_back_to_primary(rank_instance, change):
     from datetime import datetime, timezone
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelInstanceStateEnum,
         ModelInstanceWorkloadStateEnum,
     )
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         parse_model_instance_target,
         resolve_model_instance_endpoint,
     )
@@ -1258,7 +1258,7 @@ def test_rank_destination_never_falls_back_to_primary(rank_instance, change):
 @pytest.mark.parametrize('cache_present', [True, False])
 def test_rank_getter_reads_watch_generation(rank_instance, cache_present):
     from unittest.mock import MagicMock
-    from gpustack.worker.serve_manager import ServeManager
+    from tokenflash.worker.serve_manager import ServeManager
 
     manager = ServeManager.__new__(ServeManager)
     manager._worker_id_getter = lambda: 1
@@ -1301,7 +1301,7 @@ def test_rank_getter_reads_watch_generation(rank_instance, cache_present):
 
 @pytest.mark.asyncio
 async def test_rank_middleware_uses_selected_port(rank_instance):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         ModelInstanceTarget,
         resolve_model_instance_endpoint,
     )
@@ -1334,7 +1334,7 @@ async def test_rank_middleware_uses_selected_port(rank_instance):
     ) as client:
         response = await client.get(
             '/v1/models',
-            headers={'X-GPUStack-Model-Instance': 'model-1-7-dp1.static'},
+            headers={'X-TokenFlash-Model-Instance': 'model-1-7-dp1.static'},
         )
     assert response.json() == {'port': '41001'}
     assert calls == [(7, dict(model_id=1, dp_rank=1, worker_id=None))]
@@ -1342,9 +1342,9 @@ async def test_rank_middleware_uses_selected_port(rank_instance):
 
 @pytest.mark.parametrize('mode', ['direct', 'worker', 'tunnel'])
 def test_rank_registry_construction_uses_actual_owner(rank_instance, mode):
-    from gpustack.gateway.utils import model_instance_registry
-    from gpustack.schemas.workers import Worker, ModelInstanceProxyModeEnum
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.gateway.utils import model_instance_registry
+    from tokenflash.schemas.workers import Worker, ModelInstanceProxyModeEnum
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     worker = Worker(
         id=1,
@@ -1408,11 +1408,11 @@ async def test_tunnel_model_resolver_checks_identity_and_releases_session(
     rank_instance = request.getfixturevalue(fixture)
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
-    from gpustack.gateway import utils
-    from gpustack.schemas.principals import PrincipalType
-    from gpustack.schemas.models import DistributedServers, ModelInstance
-    from gpustack.schemas.workers import Worker
-    from gpustack.schemas.clusters import Cluster
+    from tokenflash.gateway import utils
+    from tokenflash.schemas.principals import PrincipalType
+    from tokenflash.schemas.models import DistributedServers, ModelInstance
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.schemas.clusters import Cluster
     from fastapi import HTTPException
 
     rank_instance.distributed_servers = {
@@ -1470,7 +1470,7 @@ async def test_tunnel_model_resolver_checks_identity_and_releases_session(
 
     monkeypatch.setattr(utils, 'async_session', session)
     monkeypatch.setattr(
-        'gpustack.api.auth.authenticate_worker_by_request_headers',
+        'tokenflash.api.auth.authenticate_worker_by_request_headers',
         AsyncMock(return_value=principal),
     )
     monkeypatch.setattr(
@@ -1538,10 +1538,10 @@ async def test_legacy_header_checks_visibility_before_rejecting_managed_instance
     from unittest.mock import AsyncMock
     from types import SimpleNamespace
     from fastapi import HTTPException
-    from gpustack.gateway import utils
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.principals import PrincipalType
-    from gpustack.schemas.workers import Worker
+    from tokenflash.gateway import utils
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.principals import PrincipalType
+    from tokenflash.schemas.workers import Worker
     from tests.utils.mock import mock_async_session
 
     assert utils.model_instance_endpoints(rank_instance)
@@ -1555,7 +1555,7 @@ async def test_legacy_header_checks_visibility_before_rejecting_managed_instance
     )
     monkeypatch.setattr(Worker, 'one_by_id', worker_lookup)
     monkeypatch.setattr(
-        'gpustack.api.auth.authenticate_worker_by_request_headers', authenticate
+        'tokenflash.api.auth.authenticate_worker_by_request_headers', authenticate
     )
     monkeypatch.setattr(utils, '_assert_rank_destination_visible', visibility)
     with pytest.raises(HTTPException) as error:
@@ -1580,9 +1580,9 @@ async def test_tunnel_rejects_credentials_before_processing_model_targets(
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, MagicMock
     from fastapi import HTTPException
-    from gpustack.gateway import utils
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.gateway import utils
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.principals import PrincipalType
 
     principal = (
         SimpleNamespace(kind=PrincipalType.USER) if credential == 'user' else None
@@ -1592,7 +1592,7 @@ async def test_tunnel_rejects_credentials_before_processing_model_targets(
     lookup = AsyncMock()
     resolve = MagicMock()
     monkeypatch.setattr(
-        'gpustack.api.auth.authenticate_worker_by_request_headers', authenticate
+        'tokenflash.api.auth.authenticate_worker_by_request_headers', authenticate
     )
     monkeypatch.setattr(utils, 'async_session', session)
     monkeypatch.setattr(ModelInstance, 'one_by_id', lookup)
@@ -1638,11 +1638,11 @@ async def test_tunnel_hides_invisible_model_state(
     from datetime import datetime, timezone
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, MagicMock
-    from gpustack.gateway import utils
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.principals import PrincipalType
-    from gpustack.schemas.workers import Worker
-    from gpustack.websocket_proxy.proxy_server import HTTPSProxyServer
+    from tokenflash.gateway import utils
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.principals import PrincipalType
+    from tokenflash.schemas.workers import Worker
+    from tokenflash.websocket_proxy.proxy_server import HTTPSProxyServer
     from tests.utils.mock import mock_async_session
 
     rank_instance.cluster_id, rank_instance.owner_principal_id = 11, 20
@@ -1679,7 +1679,7 @@ async def test_tunnel_hides_invisible_model_state(
     session = mock_async_session()
     monkeypatch.setattr(utils, 'async_session', lambda: session)
     monkeypatch.setattr(
-        'gpustack.api.auth.authenticate_worker_by_request_headers',
+        'tokenflash.api.auth.authenticate_worker_by_request_headers',
         AsyncMock(return_value=principal),
     )
     monkeypatch.setattr(
@@ -1699,7 +1699,7 @@ async def test_tunnel_hides_invisible_model_state(
     reader.feed_data(
         (
             'GET http://ignored/v1/models HTTP/1.1\r\n'
-            f'X-GPUStack-Model-Instance: model-1-7-dp{rank}.static\r\n\r\n'
+            f'X-TokenFlash-Model-Instance: model-1-7-dp{rank}.static\r\n\r\n'
         ).encode()
     )
     reader.feed_eof()
@@ -1730,11 +1730,11 @@ async def test_tunnel_hides_invisible_model_state(
 
 
 def test_headless_worker_never_becomes_a_rank_api(rank_instance):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelInstanceSubordinateWorker,
         ModelInstanceWorkload,
     )
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
     from tests.utils.model import new_model_instance_workload
 
     rank_instance.distributed_servers.subordinate_workers = [
@@ -1758,8 +1758,8 @@ def test_headless_worker_never_becomes_a_rank_api(rank_instance):
 def test_runtime_degradation_withdraws_the_generation_until_full_recovery(
     request, fixture_name
 ):
-    from gpustack.schemas.models import ModelInstanceStateEnum
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.schemas.models import ModelInstanceStateEnum
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     instance = request.getfixturevalue(fixture_name)
     healthy = instance.model_copy(deep=True)
@@ -1782,8 +1782,8 @@ def test_runtime_degradation_withdraws_the_generation_until_full_recovery(
 
 
 def test_rank_without_main_api_is_not_partially_routable(rank_instance):
-    from gpustack.schemas.models import ModelInstanceWorkload
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.schemas.models import ModelInstanceWorkload
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
     from tests.utils.model import new_model_instance_workload
 
     headless = ModelInstanceWorkload.model_validate(
@@ -1801,7 +1801,7 @@ def test_rank_without_main_api_is_not_partially_routable(rank_instance):
 
 @pytest.fixture
 def sglang_component_instance(rank_instance):
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
 
     rank_instance.distributed_servers.workloads = [
         ModelInstanceWorkload(
@@ -1833,7 +1833,7 @@ def sglang_component_instance(rank_instance):
 
 
 def test_sglang_default_endpoint_is_single_smg(sglang_component_instance):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         model_instance_endpoints,
         parse_model_instance_target,
         resolve_model_instance_endpoint,
@@ -1861,7 +1861,7 @@ def test_sglang_default_endpoint_is_single_smg(sglang_component_instance):
 def test_sglang_engine_rank_targets_are_not_platform_routes(
     sglang_component_instance, state
 ):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         parse_model_instance_target,
         resolve_model_instance_endpoint,
     )
@@ -1893,7 +1893,7 @@ def test_sglang_engine_rank_targets_are_not_platform_routes(
     ],
 )
 def test_component_reserved_target_shapes_cannot_be_legacy_aliases(destination):
-    from gpustack.utils.model_instance_workers import parse_model_instance_target
+    from tokenflash.utils.model_instance_workers import parse_model_instance_target
 
     with pytest.raises(ValueError):
         parse_model_instance_target(destination)
@@ -1907,8 +1907,8 @@ def test_sglang_components_fail_closed_for_default_entry(
     sglang_component_instance, change
 ):
     from datetime import datetime, timezone
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     instance = sglang_component_instance
     if change == 'missing_engine':
@@ -1929,7 +1929,7 @@ def test_sglang_components_fail_closed_for_default_entry(
 @pytest.fixture
 def component_getter(sglang_component_instance):
     from unittest.mock import MagicMock
-    from gpustack.worker.serve_manager import ServeManager
+    from tokenflash.worker.serve_manager import ServeManager
 
     manager = ServeManager.__new__(ServeManager)
     manager._worker_id_getter = lambda: 1
@@ -2084,7 +2084,7 @@ async def test_component_middleware_carries_validated_target_through_existing_au
         response = await client.get(
             '/v1/models',
             headers={
-                'X-GPUStack-Model-Instance': {
+                'X-TokenFlash-Model-Instance': {
                     'smg-a2': 'model-1-7.static',
                     'engine-dp3': 'model-1-7-dp3.static',
                     'hybrid-w1': 'model-1-7-w1.static',
@@ -2172,7 +2172,7 @@ async def test_component_middleware_does_not_forward_unavailable_default_smg(
     ) as client:
         response = await client.get(
             '/v1/models',
-            headers={'X-GPUStack-Model-Instance': 'model-1-7.static'},
+            headers={'X-TokenFlash-Model-Instance': 'model-1-7.static'},
         )
     assert response.status_code == 404
     forward.assert_not_called()
@@ -2185,7 +2185,7 @@ async def test_component_middleware_does_not_forward_unavailable_default_smg(
 )
 @pytest.mark.parametrize('chunked', [False, True])
 async def test_component_proxy_preserves_native_unicode_body(component, chunked):
-    from gpustack.utils.model_instance_workers import ModelInstanceEndpoint
+    from tokenflash.utils.model_instance_workers import ModelInstanceEndpoint
 
     received = []
 
@@ -2248,7 +2248,7 @@ async def test_component_proxy_preserves_native_unicode_body(component, chunked)
 async def test_component_proxy_preserves_body_and_backend_error(
     component, chunked, body
 ):
-    from gpustack.utils.model_instance_workers import ModelInstanceEndpoint
+    from tokenflash.utils.model_instance_workers import ModelInstanceEndpoint
 
     received = []
     error = {'error': {'message': 'native backend validation error'}}
@@ -2286,7 +2286,7 @@ async def test_component_proxy_preserves_body_and_backend_error(
 async def test_removed_engine_rank_route_does_not_forward_during_smg_recovery(
     component_getter,
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelInstanceStateEnum,
         ModelInstanceWorkloadStateEnum,
     )
@@ -2333,7 +2333,7 @@ async def test_removed_engine_rank_route_does_not_forward_during_smg_recovery(
                 response = await client.post(
                     '/v1/completions',
                     headers={
-                        'X-GPUStack-Model-Instance': f'model-{instance.model_id}-{instance.id}-dp1.static',
+                        'X-TokenFlash-Model-Instance': f'model-{instance.model_id}-{instance.id}-dp1.static',
                         'X-Data-Parallel-Rank': '9',
                     },
                     json={'prompt': 'hi', 'routed_dp_rank': 8, 'data_parallel_rank': 9},
@@ -2348,10 +2348,10 @@ async def test_removed_engine_rank_route_does_not_forward_during_smg_recovery(
 def test_managed_routing_uses_only_live_watch_cache(rank_instance, watching, present):
     from types import SimpleNamespace
     from unittest.mock import MagicMock
-    from gpustack.api.exceptions import ServiceUnavailableException
-    from gpustack.client.model_instance_client import ModelInstanceClient
-    from gpustack.schemas.models import ModelInstancePublic
-    from gpustack.worker.serve_manager import ServeManager
+    from tokenflash.api.exceptions import ServiceUnavailableException
+    from tokenflash.client.model_instance_client import ModelInstanceClient
+    from tokenflash.schemas.models import ModelInstancePublic
+    from tokenflash.worker.serve_manager import ServeManager
 
     transport = MagicMock()
     client = ModelInstanceClient(transport)
@@ -2405,7 +2405,7 @@ def test_managed_routing_uses_only_live_watch_cache(rank_instance, watching, pre
 @pytest.mark.asyncio
 async def test_rank_middleware_reports_unsynchronized_watch_as_503():
     from unittest.mock import MagicMock
-    from gpustack.api.exceptions import ServiceUnavailableException
+    from tokenflash.api.exceptions import ServiceUnavailableException
 
     app = FastAPI()
     app.add_middleware(worker_proxy.WorkerProxyRoutingMiddleware)
@@ -2424,7 +2424,7 @@ async def test_rank_middleware_reports_unsynchronized_watch_as_503():
     ) as client:
         response = await client.get(
             '/v1/models',
-            headers={'X-GPUStack-Model-Instance': 'model-1-7-dp1.static'},
+            headers={'X-TokenFlash-Model-Instance': 'model-1-7-dp1.static'},
         )
     assert response.status_code == 503
     forwarded.assert_not_called()
@@ -2461,7 +2461,7 @@ def test_routing_watch_cannot_override_newer_local_runtime_identity(
 
 @pytest.fixture
 def hybrid_instance(rank_instance):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelInstanceSubordinateWorker,
         ModelInstanceWorkload,
     )
@@ -2488,7 +2488,7 @@ def hybrid_instance(rank_instance):
 
 
 def test_hybrid_target_identity_roundtrip_and_actual_api_owners(hybrid_instance):
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.utils.model_instance_workers import (
         model_instance_endpoints,
         parse_model_instance_target,
         resolve_model_instance_endpoint,
@@ -2529,7 +2529,7 @@ def test_hybrid_target_identity_roundtrip_and_actual_api_owners(hybrid_instance)
 )
 def test_hybrid_getter_checks_watch_worker_and_local_fences(hybrid_instance, change):
     from unittest.mock import MagicMock
-    from gpustack.worker.serve_manager import ServeManager
+    from tokenflash.worker.serve_manager import ServeManager
 
     manager = ServeManager.__new__(ServeManager)
     manager._worker_id_getter = lambda: 2
@@ -2723,15 +2723,15 @@ async def test_tunnel_request_to_a_removed_instance_is_retryable(
     monkeypatch, method, path, expected_status
 ):
     from types import SimpleNamespace
-    from gpustack.gateway import utils
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.principals import PrincipalType
-    from gpustack.websocket_proxy.proxy_server import HTTPSProxyServer
+    from tokenflash.gateway import utils
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.principals import PrincipalType
+    from tokenflash.websocket_proxy.proxy_server import HTTPSProxyServer
     from tests.utils.mock import mock_async_session
 
     monkeypatch.setattr(utils, "async_session", lambda: mock_async_session())
     monkeypatch.setattr(
-        "gpustack.api.auth.authenticate_worker_by_request_headers",
+        "tokenflash.api.auth.authenticate_worker_by_request_headers",
         AsyncMock(
             return_value=SimpleNamespace(
                 id=9,
@@ -2769,7 +2769,7 @@ async def test_tunnel_request_to_a_removed_instance_is_retryable(
 @pytest.mark.asyncio
 async def test_worker_proxy_strips_credentials_and_internal_headers_from_backend():
     """The worker relay must not forward worker auth tokens, client credentials,
-    hop-by-hop headers, or GPUStack internal headers to the inference backend."""
+    hop-by-hop headers, or TokenFlash internal headers to the inference backend."""
     app = FastAPI()
     app.include_router(worker_proxy.router)
     app.dependency_overrides[worker_proxy_auth] = lambda: None
@@ -2798,11 +2798,11 @@ async def test_worker_proxy_strips_credentials_and_internal_headers_from_backend
             json={"model": "qwen3"},
             headers={
                 "Authorization": "Bearer worker-secret-token",
-                "Cookie": "gpustack_session=leaked-jwt",
-                "X-API-Key": "gpustack_leaked_key",
+                "Cookie": "tokenflash_session=leaked-jwt",
+                "X-API-Key": "tokenflash_leaked_key",
                 "Proxy-Authorization": "Basic cHJveHk=",
-                "X-GPUStack-Auth-Token": "gateway-token",
-                "X-GPUStack-Gateway-Hop": "hop-marker",
+                "X-TokenFlash-Auth-Token": "gateway-token",
+                "X-TokenFlash-Gateway-Hop": "hop-marker",
                 router_header_key: "model-1-7.static",
                 "Connection": "X-Hop-Secret",
                 "X-Hop-Secret": "drop-me",
@@ -2823,9 +2823,9 @@ async def test_worker_proxy_strips_credentials_and_internal_headers_from_backend
         "cookie",
         "x-api-key",
         "proxy-authorization",
-        "x-gpustack-auth-token",
-        "x-gpustack-gateway-hop",
-        "x-gpustack-model-instance",
+        "x-tokenflash-auth-token",
+        "x-tokenflash-gateway-hop",
+        "x-tokenflash-model-instance",
         "x-hop-secret",
     ):
         assert forbidden not in sent_lower

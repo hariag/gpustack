@@ -42,7 +42,7 @@ translation_status: translated
 
 ### 选择模型 { #select-model }
 
-单击 Playground 右上角的模型下拉菜单，选择 GPUStack 中可用的模型。模型部署方法参见[模型部署管理](../model-deployment-management.md)。
+单击 Playground 右上角的模型下拉菜单，选择 TokenFlash 中可用的模型。模型部署方法参见[模型部署管理](../model-deployment-management.md)。
 
 ### 自定义参数 { #customize-parameters }
 
@@ -84,7 +84,7 @@ translation_status: translated
 
 ### 选择模型 { #select-model_1 }
 
-单击各模型面板左上角的模型下拉菜单，选择 GPUStack 中可用的模型。
+单击各模型面板左上角的模型下拉菜单，选择 TokenFlash 中可用的模型。
 
 ### 自定义参数 { #customize-parameters_1 }
 

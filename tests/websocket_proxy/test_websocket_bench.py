@@ -14,9 +14,9 @@ try:
 except ImportError:
     pytest.fail("aiohttp package not installed")
 
-from gpustack.websocket_proxy.proxy_server import HTTPSProxyServer
-from gpustack.websocket_proxy.message_server import MessageServerHandler
-from gpustack.websocket_proxy.message_client import MessageClient
+from tokenflash.websocket_proxy.proxy_server import HTTPSProxyServer
+from tokenflash.websocket_proxy.message_server import MessageServerHandler
+from tokenflash.websocket_proxy.message_client import MessageClient
 from tests.websocket_proxy.server_helper import (
     start_websocket_server,
     stop_websocket_server,

@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from sqlalchemy.schema import CreateColumn
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     Model,
     ModelCreate,
     ModelSpecBase,
@@ -25,8 +25,8 @@ from gpustack.schemas.models import (
     RequestPriorityModeEnum,
     RoleSpec,
 )
-from gpustack.server.controllers import _DIGEST_EXCLUDED_SPEC_FIELDS
-from gpustack.server.model_revisions import REVISION_FIELDS, _NON_EXECUTION_FIELDS
+from tokenflash.server.controllers import _DIGEST_EXCLUDED_SPEC_FIELDS
+from tokenflash.server.model_revisions import REVISION_FIELDS, _NON_EXECUTION_FIELDS
 
 
 def _column():
@@ -107,7 +107,7 @@ def test_the_mode_is_in_the_spec_digest():
 async def test_the_spec_digest_follows_the_mode_unless_it_stays_off(
     before, after, changes
 ):
-    from gpustack.server.controllers import model_spec_digest
+    from tokenflash.server.controllers import model_spec_digest
 
     async def digest(mode):
         # One memo per pass, as in the server: `session.info` is the memo.

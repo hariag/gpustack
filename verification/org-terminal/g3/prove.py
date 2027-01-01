@@ -8,7 +8,7 @@ import subprocess
 from uuid import uuid4
 
 import aiohttp
-from gpustack.worker.workspace_chat_preparation import (
+from tokenflash.worker.workspace_chat_preparation import (
     DedicatedLlamaWorkspaceCall,
     WorkspacePreparationUnavailable,
 )

@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException, NotFoundException
-from gpustack.routes.workers import (
+from tokenflash.api.exceptions import ForbiddenException, NotFoundException
+from tokenflash.routes.workers import (
     _build_worker_config_dict,
     check_existing_worker_ownership,
     delete_worker,
@@ -12,8 +12,8 @@ from gpustack.routes.workers import (
     update_worker,
     update_worker_data,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.workers import (
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.workers import (
     Worker,
     WorkerCreate,
     WorkerStateEnum,
@@ -22,17 +22,17 @@ from gpustack.schemas.workers import (
     Maintenance,
     SystemReserved,
 )
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.config import PredefinedConfigNoDefaults
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.config import PredefinedConfigNoDefaults
 
 
 def test_worker_config_inherits_the_server_container_namespace(monkeypatch):
     server_config = SimpleNamespace(
         system_default_container_registry=None,
-        container_namespace="gpustack-ai",
+        container_namespace="tokenflash-ai",
     )
     monkeypatch.setattr(
-        "gpustack.routes.workers.get_global_config", lambda: server_config
+        "tokenflash.routes.workers.get_global_config", lambda: server_config
     )
     cluster = Cluster(
         name="c",
@@ -41,7 +41,7 @@ def test_worker_config_inherits_the_server_container_namespace(monkeypatch):
 
     config = _build_worker_config_dict(cluster)
 
-    assert config["container_namespace"] == "gpustack-ai"
+    assert config["container_namespace"] == "tokenflash-ai"
 
 
 @pytest.mark.parametrize("cluster_namespace", ["cluster-org", ""])
@@ -50,10 +50,10 @@ def test_cluster_container_namespace_overrides_the_server(
 ):
     server_config = SimpleNamespace(
         system_default_container_registry=None,
-        container_namespace="gpustack-ai",
+        container_namespace="tokenflash-ai",
     )
     monkeypatch.setattr(
-        "gpustack.routes.workers.get_global_config", lambda: server_config
+        "tokenflash.routes.workers.get_global_config", lambda: server_config
     )
     cluster = Cluster(
         name="c",
@@ -247,7 +247,7 @@ def _ctx(*, is_platform_admin=False, current_principal_id=None, org_role=None):
     ``org_role`` (via ``assert_org_owned_writable`` and
     ``assert_resource_visible``), so a SimpleNamespace is enough.
     """
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.schemas.principals import PrincipalType
 
     return SimpleNamespace(
         user=SimpleNamespace(kind=PrincipalType.USER),
@@ -285,7 +285,7 @@ def _request(handler=None):
 def _patch_worker_one_by_id(worker):
     """Stub Worker.one_by_id to return the given worker."""
     return patch(
-        "gpustack.routes.workers.Worker.one_by_id",
+        "tokenflash.routes.workers.Worker.one_by_id",
         AsyncMock(return_value=worker),
     )
 
@@ -298,7 +298,7 @@ async def test_delete_worker_allowed_for_org_admin_in_owning_org():
 
     with (
         _patch_worker_one_by_id(worker),
-        patch("gpustack.routes.workers.WorkerService") as service_cls,
+        patch("tokenflash.routes.workers.WorkerService") as service_cls,
     ):
         service = service_cls.return_value
         service.delete = AsyncMock()
@@ -358,7 +358,7 @@ async def test_delete_worker_allowed_for_platform_admin():
 
     with (
         _patch_worker_one_by_id(worker),
-        patch("gpustack.routes.workers.WorkerService") as service_cls,
+        patch("tokenflash.routes.workers.WorkerService") as service_cls,
     ):
         service = service_cls.return_value
         service.delete = AsyncMock()
@@ -394,7 +394,7 @@ async def test_update_worker_allowed_for_org_admin_in_owning_org():
 
     with (
         _patch_worker_one_by_id(worker),
-        patch("gpustack.routes.workers.WorkerService") as service_cls,
+        patch("tokenflash.routes.workers.WorkerService") as service_cls,
     ):
         service = service_cls.return_value
         service.update = AsyncMock()
@@ -482,8 +482,8 @@ async def test_get_worker_privatekey_for_soft_deleted_worker_returns_not_found()
 def test_worker_visibility_filter_scopes_cluster_bound_system():
     """The watch-stream row filter must narrow a cluster-bound SYSTEM
     account to workers with matching cluster and owner bindings."""
-    from gpustack.api.tenant import tenant_stream_filter
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.api.tenant import tenant_stream_filter
+    from tokenflash.schemas.principals import PrincipalType
 
     scoped = SimpleNamespace(
         user=SimpleNamespace(kind=PrincipalType.SYSTEM),
@@ -514,10 +514,10 @@ def test_worker_visibility_filter_scopes_cluster_bound_system():
 @pytest.mark.asyncio
 async def test_worker_list_batches_allocations_for_visible_workers(monkeypatch):
     from contextlib import asynccontextmanager
-    from gpustack.routes import workers as route
-    from gpustack.policies.base import Allocated
-    from gpustack.schemas.workers import WorkerListParams
-    from gpustack.schemas.common import Pagination
+    from tokenflash.routes import workers as route
+    from tokenflash.policies.base import Allocated
+    from tokenflash.schemas.workers import WorkerListParams
+    from tokenflash.schemas.common import Pagination
     from tests.fixtures.workers.fixtures import linux_cpu_1
 
     from datetime import datetime, timezone

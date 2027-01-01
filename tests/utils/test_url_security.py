@@ -7,7 +7,7 @@ import socket
 import httpx
 import pytest
 
-from gpustack.utils.url_security import (
+from tokenflash.utils.url_security import (
     CredentialsInURLError,
     SafeWorkerResolver,
     URLSecurityError,
@@ -267,7 +267,7 @@ async def test_ssrf_request_hook_blocks_redirect_into_metadata_or_private(monkey
         "worker.example.com",
         "worker.example.com.",
         "gpu-node-01",
-        "gpustack_worker",
+        "tokenflash_worker",
         "worker-0.cluster.local",
     ],
 )

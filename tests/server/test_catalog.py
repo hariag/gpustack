@@ -7,23 +7,23 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import pytest
 from tenacity import retry, stop_after_attempt, wait_fixed
-from gpustack.routes.model_sets import filter_specs_by_gpu
-from gpustack.schemas.catalog_source import (
+from tokenflash.routes.model_sets import filter_specs_by_gpu
+from tokenflash.schemas.catalog_source import (
     KIND_MODEL_SET,
     build_catalog_entries,
     normalize_catalog_yaml,
 )
-from gpustack.schemas.model_sets import ModelSet
-from gpustack.schemas.gpu_devices import GPUDevice
-from gpustack.schemas.models import CategoryEnum, ModelCreate, SourceEnum
-from gpustack.scheduler.model_registry import detect_model_type
-from gpustack.scheduler.scheduler import get_vllm_override_architectures
-from gpustack.server.catalog import read_builtin_catalog_text
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack.utils.hub import match_hugging_face_files, match_model_scope_file_paths
-from gpustack.utils.compat_importlib import pkg_resources
-from gpustack.utils.command import find_parameter, resolve_executor_backend
-from gpustack.utils.vllm_topology import (
+from tokenflash.schemas.model_sets import ModelSet
+from tokenflash.schemas.gpu_devices import GPUDevice
+from tokenflash.schemas.models import CategoryEnum, ModelCreate, SourceEnum
+from tokenflash.scheduler.model_registry import detect_model_type
+from tokenflash.scheduler.scheduler import get_vllm_override_architectures
+from tokenflash.server.catalog import read_builtin_catalog_text
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.utils.hub import match_hugging_face_files, match_model_scope_file_paths
+from tokenflash.utils.compat_importlib import pkg_resources
+from tokenflash.utils.command import find_parameter, resolve_executor_backend
+from tokenflash.utils.vllm_topology import (
     parse_user_parallelism,
     validate_multinode_topology,
 )
@@ -72,9 +72,9 @@ def _packaged_model_set_specs(catalog_file=None):
 async def test_wan22_standard_recipe_matches_the_selected_backend(
     monkeypatch, catalog_file, backend
 ):
-    from gpustack.server import catalog
+    from tokenflash.server import catalog
 
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     model_set = _packaged_model_sets(str(catalog_path))["Wan2.2-TI2V-5B-Diffusers"]
     assert {spec.mode for spec in model_set.specs} == {"standard"}
     monkeypatch.setattr(
@@ -99,7 +99,7 @@ async def test_wan22_standard_recipe_matches_the_selected_backend(
     "catalog_file", ["model-catalog.yaml", "model-catalog-modelscope.yaml"]
 )
 def test_packaged_catalog_architecture_overrides(catalog_file):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     for model_set in _packaged_model_sets(str(catalog_path)).values():
         for spec in model_set.specs:
             architectures = get_vllm_override_architectures(spec)
@@ -114,7 +114,7 @@ def test_packaged_catalog_architecture_overrides(catalog_file):
     "catalog_file", ["model-catalog.yaml", "model-catalog-modelscope.yaml"]
 )
 def test_packaged_catalog_model_release_dates(catalog_file):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     model_sets = _packaged_model_sets(str(catalog_path))
     # Dates identify the open-weight releases of these specific checkpoints.
     release_dates = {
@@ -135,7 +135,7 @@ def test_packaged_catalog_model_release_dates(catalog_file):
     "catalog_file", ["model-catalog.yaml", "model-catalog-modelscope.yaml"]
 )
 def test_packaged_catalog_excludes_minimax31(catalog_file):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     assert "MiniMax-M3.1-Flash" not in _packaged_model_sets(str(catalog_path))
 
 
@@ -157,7 +157,7 @@ def test_packaged_catalog_excludes_minimax31(catalog_file):
     ],
 )
 def test_packaged_agentic_model_specs(catalog_file, source, repo_field, organizations):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     model_sets = _packaged_model_sets(str(catalog_path))
     models = [
         ("Kimi-K3", "kimi_k3", "MXFP4"),
@@ -275,7 +275,7 @@ def test_packaged_additional_model_specs(
     reasoning,
     tools,
 ):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     model_set = _packaged_model_sets(str(catalog_path))[name]
     assert model_set.size == size
     assert model_set.size_unit == size_unit
@@ -312,7 +312,7 @@ def test_packaged_additional_model_specs(
 )
 @pytest.mark.parametrize("compute_capability", ["8.0", "9.0", "10.0"])
 def test_packaged_glm53_flash_hardware_spec(catalog_file, compute_capability):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     model_set = _packaged_model_sets(str(catalog_path))["GLM-5.3-Flash"]
     specs = filter_specs_by_gpu(
         [GPUDevice(vendor="nvidia", compute_capability=compute_capability)],
@@ -335,7 +335,7 @@ def test_packaged_glm53_flash_hardware_spec(catalog_file, compute_capability):
 )
 @pytest.mark.parametrize("compute_capability", ["8.0", "9.0", "10.0"])
 def test_packaged_kimi_k3_hardware_spec(catalog_file, compute_capability):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     model_set = _packaged_model_sets(str(catalog_path))["Kimi-K3"]
     specs = filter_specs_by_gpu(
         [GPUDevice(vendor="nvidia", compute_capability=compute_capability)],
@@ -371,7 +371,7 @@ def test_packaged_kimi_k3_hardware_spec(catalog_file, compute_capability):
 
 @pytest.mark.parametrize("arch_family", [None, "Ascend910B3"])
 def test_packaged_glm53_ascend_spec(arch_family):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(
         "model-catalog-modelscope.yaml"
     )
     model_set = _packaged_model_sets(str(catalog_path))["GLM-5.3"]
@@ -420,7 +420,7 @@ def test_packaged_qwen_image_edit_covers_ascend_and_nvidia(
 
     Adding Ascend support must not migrate existing NVIDIA users off SGLang.
     """
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     model_set = _packaged_model_sets(str(catalog_path))["Qwen-Image-Edit"]
     specs = filter_specs_by_gpu([GPUDevice(vendor=vendor)], model_set.specs)
 
@@ -437,7 +437,7 @@ def test_packaged_qwen_image_edit_covers_ascend_and_nvidia(
 )
 def test_packaged_vllm_omni_specs_version_pins(catalog_file):
     """vLLM omni specs use automatic runner selection except Ascend Z-Image pins."""
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     pinned = {}
     for name, model_set in _packaged_model_sets(str(catalog_path)).items():
         for spec in model_set.specs:
@@ -486,7 +486,7 @@ def test_packaged_vllm_omni_specs_version_pins(catalog_file):
     ],
 )
 def test_packaged_a2_quantized_deployment(name, repo_id, quantization, reasoning):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(
         "model-catalog-modelscope.yaml"
     )
     model_set = _packaged_model_sets(str(catalog_path))[name]
@@ -544,7 +544,9 @@ def test_packaged_a2_quantized_deployment(name, repo_id, quantization, reasoning
 
 
 def test_packaged_qwen38_huggingface_a2_deployment():
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath("model-catalog.yaml")
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(
+        "model-catalog.yaml"
+    )
     model_set = _packaged_model_sets(str(catalog_path))["Qwen3.8-27B"]
     specs = filter_specs_by_gpu(
         [GPUDevice(vendor="ascend", arch_family="Ascend910B3")], model_set.specs
@@ -563,7 +565,7 @@ def test_packaged_qwen38_huggingface_a2_deployment():
     "catalog_file", ["model-catalog.yaml", "model-catalog-modelscope.yaml"]
 )
 def test_packaged_models_without_a2_recipe(catalog_file):
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(catalog_file)
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(catalog_file)
     model_sets = _packaged_model_sets(str(catalog_path))
     for name in ("Kimi-K3", "MiMo-V2.6-Pro-MOPD", "Muse-Glimmer-30B"):
         assert not filter_specs_by_gpu(
@@ -582,7 +584,7 @@ MODELSCOPE_MIRROR_ORGS = {
 
 
 def test_packaged_modelscope_catalog_ids_match_the_hub():
-    catalog_path = pkg_resources.files("gpustack.assets").joinpath(
+    catalog_path = pkg_resources.files("tokenflash.assets").joinpath(
         "model-catalog-modelscope.yaml"
     )
     model_set_specs = _packaged_model_set_specs(str(catalog_path))
@@ -657,7 +659,7 @@ def test_model_catalog():
     reason="Skipped by default unless HF_TOKEN is set. Unauthed requests are rate limited.",
 )
 def test_model_catalog_modelscope():
-    modelscope_catalog_file = pkg_resources.files("gpustack.assets").joinpath(
+    modelscope_catalog_file = pkg_resources.files("tokenflash.assets").joinpath(
         "model-catalog-modelscope.yaml"
     )
 

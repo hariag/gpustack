@@ -1,7 +1,7 @@
 """The egress gate on caller-supplied provider base URLs.
 
 /get-models, /test-model and /test-decision-model all dial a base URL the
-request body names. ``GPUSTACK_PROVIDER_TEST_EGRESS_ALLOWLIST`` opts a
+request body names. ``TOKENFLASH_PROVIDER_TEST_EGRESS_ALLOWLIST`` opts a
 deployment into refusing loopback / link-local / private targets that the
 allowlist does not cover, before any connection is opened, so an org owner
 cannot probe the server's own network through them.
@@ -13,11 +13,11 @@ from typing import Callable, Dict, List
 import httpx
 import pytest
 
-from gpustack import envs
-from gpustack.api.exceptions import InvalidException
-from gpustack.routes import model_provider as route_module
-from gpustack.utils import network as network_module
-from gpustack.schemas.model_provider import (
+from tokenflash import envs
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.routes import model_provider as route_module
+from tokenflash.utils import network as network_module
+from tokenflash.schemas.model_provider import (
     ModelProviderTypeEnum,
     OpenAIConfig,
     TestProviderModelInput,
@@ -62,7 +62,7 @@ def _decision(endpoint) -> TestDecisionModelInput:
         api_token="sk-test",
         config=TypesafeConfig.model_validate(
             {
-                "type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value,
+                "type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value,
                 "endpoint": endpoint,
             }
         ),

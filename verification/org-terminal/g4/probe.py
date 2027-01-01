@@ -155,7 +155,7 @@ with client() as admin, client() as co, client() as po, client() as member:
         time.sleep(1)
     else:
         raise AssertionError("app not ready")
-    login(admin, "admin", os.environ["GPUSTACK_BOOTSTRAP_PASSWORD"])
+    login(admin, "admin", os.environ["TOKENFLASH_BOOTSTRAP_PASSWORD"])
     if sys.argv[1] == "seed":
         Path("/state/facts.json").write_text(json.dumps(seed(admin)))
     else:

@@ -3,12 +3,12 @@ from pathlib import Path
 import runpy
 import sys
 
-import gpustack.server.server as module
+import tokenflash.server.server as module
 
 real_factory = module.create_app
 policy = Path('/state/enrolled-route-ids')
 if policy.is_file():
-    from gpustack.api.workspace_route_identity import NativeWorkspaceReviewPolicy
+    from tokenflash.api.workspace_route_identity import NativeWorkspaceReviewPolicy
 
     def factory(cfg):
         app = real_factory(cfg)
@@ -43,5 +43,5 @@ if policy.is_file():
 
     module.create_app = factory
 
-sys.argv[0] = '/state/install/bin/gpustack'
+sys.argv[0] = '/state/install/bin/tokenflash'
 runpy.run_path(sys.argv[0], run_name='__main__')

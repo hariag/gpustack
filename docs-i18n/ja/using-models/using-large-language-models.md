@@ -6,7 +6,7 @@ translation_status: translated
 
 **大規模言語モデル（LLM）**は、人間のようなテキストを理解・生成できる強力な AI モデルです。チャットボット、コンテンツ生成、コード補完などの用途で重要な役割を果たします。
 
-このガイドでは、GPUStack に LLM をデプロイし、対話する方法を説明します。
+このガイドでは、TokenFlash に LLM をデプロイし、対話する方法を説明します。
 
 ## 前提条件 { #prerequisites }
 
@@ -14,7 +14,7 @@ translation_status: translated
 
 - 1 基以上の GPU と合計 30 GB 以上の VRAM を備えた Linux マシン。ここでは Linux のみに対応する vLLM バックエンドを使用します。
 - モデルファイルを取得するために [Hugging Face](https://huggingface.co/) または [ModelScope](https://www.modelscope.cn/) にアクセスできること。
-- GPUStack がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
+- TokenFlash がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
 
 ## 手順 1：大規模言語モデルのデプロイ { #step-1-deploy-large-language-models }
 
@@ -26,7 +26,7 @@ translation_status: translated
 
 カタログからモデルをデプロイするには、次の手順を実行します。
 
-1. GPUStack UI の `Catalog` ページに移動します。
+1. TokenFlash UI の `Catalog` ページに移動します。
 2. モデル一覧のドロップダウンで `LLM` を選択して絞り込みます。
 3. モデルの説明、最大コンテキスト長、対応サイズを確認します。
 
@@ -44,7 +44,7 @@ translation_status: translated
 
 ## 手順 2：LLM によるテキスト生成 { #step-2-use-the-llms-for-text-generation }
 
-1. GPUStack UI の `Playground` > `Chat` ページに移動します。
+1. TokenFlash UI の `Playground` > `Chat` ページに移動します。
 2. 右上の `Model` ドロップダウンで、デプロイしたモデルが選択されていることを確認します。
 3. テキスト生成用のプロンプトを入力します。
 4. 必要に応じて右側の `Parameters` を調整します。
@@ -54,4 +54,4 @@ translation_status: translated
 
 ![生成結果](../assets/using-models/using-large-language-models/playground-chat.png)
 
-この手順で、GPUStack の LLM を使ったテキスト生成や自然言語タスクを実行できます。さまざまなプロンプトや設定を試し、LLM の機能を活用してください。
+この手順で、TokenFlash の LLM を使ったテキスト生成や自然言語タスクを実行できます。さまざまなプロンプトや設定を試し、LLM の機能を活用してください。

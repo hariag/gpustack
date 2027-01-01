@@ -28,14 +28,14 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.routes import usage as usage_routes
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.schemas.model_usage import ModelUsage
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.users import User
-from gpustack.server.deps import get_current_user, get_session, get_tenant_context
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.routes import usage as usage_routes
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.schemas.model_usage import ModelUsage
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.users import User
+from tokenflash.server.deps import get_current_user, get_session, get_tenant_context
 
 NOW = datetime(2026, 4, 1, 0, 0, 0)
 
@@ -379,7 +379,7 @@ async def test_trailer_reports_the_row_count_and_effective_scope(client):
 #
 # The UI builds these payloads; nothing in either repo's type system checks
 # that the backend accepts them, so drift here fails only at runtime. These
-# pin the exact shapes gpustack-ui sends today.
+# pin the exact shapes tokenflash-ui sends today.
 # --------------------------------------------------------------------------
 
 

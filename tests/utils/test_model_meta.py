@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.model_meta import (
+from tokenflash.utils.model_meta import (
     apply_route_context_length,
     extract_context_length,
     merge_observed_model_meta,

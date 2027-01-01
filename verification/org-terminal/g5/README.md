@@ -4,7 +4,7 @@ This remains a review-only, default-disabled pilot. No public predictor route, m
 billing, fallback worker selection, or unrelated backend behavior changes.
 
 The stock management API signs an actual Worker credential while running an isolated
-GPUStack app backed by PostgreSQL. The stock `/connect` WebSocket and stock
+TokenFlash app backed by PostgreSQL. The stock `/connect` WebSocket and stock
 `MessageClient` bind the credential to its UUID. The candidate captures the local
 manager object and registration generation under the stock per-client lock. CIDR-only
 lookup, peer managers and direct dialing are ineligible. Requests on an already replaced
@@ -23,7 +23,7 @@ part of G5.
 ## Run on an isolated test host
 
 Provide the exact candidate source, an offline dependency venv with PostgreSQL 17 and
-GPUStack dependencies, a CPU-only llama-server and a local compatible Qwen GGUF.
+TokenFlash dependencies, a CPU-only llama-server and a local compatible Qwen GGUF.
 Prepare the three overlays and G4 adapter sources as demonstrated by baseline.sh; the
 Docker wrapper used the existing isolated image, network none, cap-drop ALL, two CPUs,
 read-only mounts for dependencies/engine/model, and one disposable writable state
@@ -31,7 +31,7 @@ directory. Scripts expect private loopback PostgreSQL at 55432 and app 55659, a 
 and disposable local credentials. Never run these scripts against a live installation.
 
 Next: route through the Worker management listener and its existing
-`X-GPUStack-Model-Instance` dispatch resolved by the Worker, proving the exact engine
+`X-TokenFlash-Model-Instance` dispatch resolved by the Worker, proving the exact engine
 instance still owns the prepared request on the same tunnel. Correlate the single bound
 engine response/receipt internally before enabling an explicitly approved normal /v1
 pilot; stale/unsupported routes must fail closed.

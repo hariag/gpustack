@@ -13,21 +13,21 @@ from sqlalchemy.pool import NullPool
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.auth import gateway_metrics_token_auth
-from gpustack.routes import gateway_metrics
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.model_provider import ModelProvider
-from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
-from gpustack.schemas.model_usage import ModelUsage
-from gpustack.schemas.model_usage_details import (
+from tokenflash.api.auth import gateway_metrics_token_auth
+from tokenflash.routes import gateway_metrics
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.model_provider import ModelProvider
+from tokenflash.schemas.model_routes import ModelRoute, ModelRouteTarget
+from tokenflash.schemas.model_usage import ModelUsage
+from tokenflash.schemas.model_usage_details import (
     ModelUsageDetails,
     ModelUsageDetailsArchive,
 )
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.videos import VideoUsageJob
-from gpustack.server import metrics_collector as mc, usage_details_archiver
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.videos import VideoUsageJob
+from tokenflash.server import metrics_collector as mc, usage_details_archiver
 
 NOW = datetime(2026, 12, 1, 12)
 JOB_KEY = "3:video"

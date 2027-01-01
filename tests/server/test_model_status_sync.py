@@ -23,10 +23,10 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.cache_services import CacheConfigSnapshot
-from gpustack.schemas.model_routes import TargetStateEnum
-from gpustack.schemas.principals import Principal
-from gpustack.schemas.models import (
+from tokenflash.schemas.cache_services import CacheConfigSnapshot
+from tokenflash.schemas.model_routes import TargetStateEnum
+from tokenflash.schemas.principals import Principal
+from tokenflash.schemas.models import (
     DegradationReasonEnum,
     DisaggregationSpec,
     DistributedServers,
@@ -39,15 +39,15 @@ from gpustack.schemas.models import (
     RoleStatus,
     SourceEnum,
 )
-from gpustack.server import controllers
-from gpustack.server.controllers import (
+from tokenflash.server import controllers
+from tokenflash.server.controllers import (
     ModelRouteTargetController,
     derive_model_state,
     is_model_servable,
     sync_model_status,
     upstream_registration_ready,
 )
-from gpustack.server.bus import Event, EventType
+from tokenflash.server.bus import Event, EventType
 
 
 def _model(replicas=1, roles=None, **kwargs) -> Model:
@@ -106,10 +106,10 @@ async def _sync(model, instances):
     service = MagicMock(return_value=SimpleNamespace(update=update))
     with (
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=instances),
         ),
-        patch("gpustack.server.controllers.ModelService", service),
+        patch("tokenflash.server.controllers.ModelService", service),
     ):
         changed = await sync_model_status(
             MagicMock(get=AsyncMock(return_value=model), commit=AsyncMock()), model
@@ -710,7 +710,7 @@ def test_a_group_parks_in_partial_when_the_upstream_is_not_registered():
     }
 
     with patch(
-        "gpustack.server.controllers.upstream_registration_ready",
+        "tokenflash.server.controllers.upstream_registration_ready",
         return_value=False,
     ):
         state, message = derive_model_state(
@@ -732,11 +732,11 @@ async def _run_sync_state(model, target):
     controller = ModelRouteTargetController(config=MagicMock())
     with (
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.one_by_id",
+            "tokenflash.server.controllers.ModelRouteTarget.one_by_id",
             AsyncMock(return_value=target),
         ),
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
     ):
@@ -805,7 +805,7 @@ async def test_notify_parents_publishes_recounted_counters():
     triggered by this very event), and a pre-reconcile ``ready_targets``
     on the snapshot can regress watch-stream clients past the value the
     REST API already returned."""
-    from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
+    from tokenflash.schemas.model_routes import ModelRoute, ModelRouteTarget
 
     controller = ModelRouteTargetController(config=MagicMock())
     target = SimpleNamespace(
@@ -852,15 +852,15 @@ async def test_notify_parents_publishes_recounted_counters():
 
     with (
         patch(
-            "gpustack.server.controllers.ModelRoute.one_by_id",
+            "tokenflash.server.controllers.ModelRoute.one_by_id",
             AsyncMock(return_value=route),
         ),
         patch(
-            "gpustack.server.controllers.event_bus.publish",
+            "tokenflash.server.controllers.event_bus.publish",
             new=fake_publish,
         ),
         patch(
-            "gpustack.server.controllers.notify_model_ai_proxy_change",
+            "tokenflash.server.controllers.notify_model_ai_proxy_change",
             AsyncMock(),
         ),
     ):
@@ -1098,9 +1098,9 @@ def test_the_migration_only_writes_values_the_writer_produces():
     import pathlib
     import re
 
-    import gpustack
+    import tokenflash
 
-    versions = pathlib.Path(gpustack.__file__).parent / "migrations" / "versions"
+    versions = pathlib.Path(tokenflash.__file__).parent / "migrations" / "versions"
     path = next(versions.glob("*f4a5b6c7d8e9*database_changes.py"))
     body = path.read_text()
     backfill = body[
@@ -1133,7 +1133,7 @@ def test_the_migration_only_writes_values_the_writer_produces():
 
 def _readiness_state(readiness, ready, desired=4):
     """A 4P1D group with `ready` prefills up, judged under one policy."""
-    from gpustack.schemas.models import DisaggregationSpec, PDModeEnum
+    from tokenflash.schemas.models import DisaggregationSpec, PDModeEnum
 
     model = _model(replicas=1, roles=_pd_roles(prefill=desired))
     if readiness is not None:
@@ -1146,7 +1146,7 @@ def _readiness_state(readiness, ready, desired=4):
         "router": SimpleNamespace(desired=1, ready=1),
     }
     with patch(
-        "gpustack.server.controllers.upstream_registration_ready", return_value=True
+        "tokenflash.server.controllers.upstream_registration_ready", return_value=True
     ):
         return derive_model_state(
             model,
@@ -1357,7 +1357,7 @@ async def test_the_window_opening_and_closing_both_publish():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("prefill_ready", [True, False])
 async def test_membership_refresh_reason_waits_for_router_dependencies(prefill_ready):
-    from gpustack.server.pd import membership as pd_membership
+    from tokenflash.server.pd import membership as pd_membership
 
     model = _model(roles=_pd_roles(prefill=1))
     reason = "router membership changed; rebuilding router"
@@ -1366,7 +1366,7 @@ async def test_membership_refresh_reason_waits_for_router_dependencies(prefill_r
     )
     try:
         with patch(
-            "gpustack.server.controllers._reconcile_router_membership", AsyncMock()
+            "tokenflash.server.controllers._reconcile_router_membership", AsyncMock()
         ):
             prefill_state = (
                 ModelInstanceStateEnum.RUNNING
@@ -1403,7 +1403,7 @@ async def test_membership_refresh_reason_waits_for_router_dependencies(prefill_r
 async def test_unreadable_router_recovery_respects_its_execution_binding(
     binding, live_restart, runtime_restart, replace
 ):
-    from gpustack.server.pd import membership as pd_membership
+    from tokenflash.server.pd import membership as pd_membership
 
     model = _model(
         roles=_pd_roles(prefill=1),
@@ -1470,12 +1470,12 @@ async def test_pending_managed_stop_keeps_the_restart_guard(replicas):
     'missing', ['none', 'not_ready', 'headless', 'worker', 'error', 'draining']
 )
 async def test_managed_readiness_requires_whole_manifest(monkeypatch, missing):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelInstanceWorkload,
         ModelInstanceSubordinateWorker,
     )
-    from gpustack.schemas.workers import WorkerStateEnum
-    from gpustack.server.services import ModelInstanceService
+    from tokenflash.schemas.workers import WorkerStateEnum
+    from tokenflash.server.services import ModelInstanceService
     from tests.utils.model import new_model_instance_workload
 
     mi = _instance(1, state=ModelInstanceStateEnum.STARTING)
@@ -1544,8 +1544,8 @@ async def test_managed_readiness_requires_whole_manifest(monkeypatch, missing):
 async def test_hybrid_readiness_requires_all_tasks_and_actual_apis(
     monkeypatch, missing
 ):
-    from gpustack.server.services import ModelInstanceService
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.server.services import ModelInstanceService
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
     from tests.utils.model import new_hybrid_workload
 
     mi = _instance(1, state=ModelInstanceStateEnum.STARTING)
@@ -1578,13 +1578,13 @@ async def test_hybrid_readiness_requires_all_tasks_and_actual_apis(
 
 @pytest.mark.asyncio
 async def test_sync_model_status_degrades_on_pd_plan_conflict(monkeypatch):
-    from gpustack.api.exceptions import ConflictException
-    from gpustack.schemas.models import (
+    from tokenflash.api.exceptions import ConflictException
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         PDModeEnum,
         PDRevisionState,
     )
-    from gpustack.server.pd import membership as pd_membership
+    from tokenflash.server.pd import membership as pd_membership
 
     model = _model(
         replicas=1,

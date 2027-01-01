@@ -23,7 +23,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     DistributedServers,
@@ -35,7 +35,7 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.server.controllers import (
+from tokenflash.server.controllers import (
     _dependencies_ready,
     _gpu_roles,
     _role_dependencies,
@@ -226,24 +226,24 @@ async def _run(
 
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(side_effect=_all_by_field),
         ),
         patch(
-            "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+            "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
             AsyncMock(return_value=matched),
         ),
         patch(
-            "gpustack.server.controllers.get_draft_model_source",
+            "tokenflash.server.controllers.get_draft_model_source",
             AsyncMock(return_value=None),
         ),
-        patch("gpustack.server.controllers.ModelInstanceService", recorder),
+        patch("tokenflash.server.controllers.ModelInstanceService", recorder),
         patch(
-            "gpustack.schemas.workers.Worker.all_by_field",
+            "tokenflash.schemas.workers.Worker.all_by_field",
             AsyncMock(
                 return_value=[
                     SimpleNamespace(id=id_, ip=ip) for id_, ip in worker_ips.items()
@@ -327,7 +327,7 @@ async def test_only_new_ordinary_explicit_lb_instances_receive_managed_marker(
         replicas=2,
         backend=BackendEnum.VLLM,
         backend_parameters=parameters,
-        env={'GPUSTACK_MANUAL_DP': manual_dp} if manual_dp is not None else {},
+        env={'TOKENFLASH_MANUAL_DP': manual_dp} if manual_dp is not None else {},
     )
     existing = _instance(1)
     recorder = await _run(model, [existing])
@@ -362,7 +362,7 @@ async def test_role_less_scale_down_unchanged():
     model = _model(replicas=1)
     instances = [_instance(1), _instance(2)]
     with patch(
-        "gpustack.server.controllers.find_scale_down_candidates",
+        "tokenflash.server.controllers.find_scale_down_candidates",
         AsyncMock(
             return_value=[
                 SimpleNamespace(model_instance=instances[0]),
@@ -467,7 +467,7 @@ async def test_unbound_group_keeps_members_while_saved_plan_is_pending(
         _instance(4, "router", group, "old-spec"),
     ]
     with patch(
-        "gpustack.server.controllers.find_scale_down_candidates",
+        "tokenflash.server.controllers.find_scale_down_candidates",
         AsyncMock(return_value=[SimpleNamespace(model_instance=p) for p in prefills]),
     ):
         recorder = await _run(model, members, saved_plan=saved_plan)
@@ -744,7 +744,7 @@ async def test_surplus_is_measured_against_the_roles_count():
         _instance(6, role="router", group_id="1-abc", spec_digest="sha1:abc"),
     ]
     with patch(
-        "gpustack.server.controllers.find_scale_down_candidates",
+        "tokenflash.server.controllers.find_scale_down_candidates",
         AsyncMock(return_value=[SimpleNamespace(model_instance=p) for p in prefills]),
     ):
         await _run(_model(replicas=1, roles=_pd_roles(prefill=2)), members)
@@ -763,7 +763,7 @@ async def test_a_scoring_failure_deletes_nothing():
         for i in (1, 2, 3)
     ]
     with patch(
-        "gpustack.server.controllers.find_scale_down_candidates",
+        "tokenflash.server.controllers.find_scale_down_candidates",
         AsyncMock(return_value=[]),
     ):
         recorder = await _run(_model(replicas=1, roles=_pd_roles(prefill=1)), prefills)
@@ -793,7 +793,7 @@ async def test_a_scale_does_not_change_the_digest():
     generation change, and a generation change is a full-group restart."""
     session = _pass()
     with patch(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     ):
         one = await model_spec_digest(session, _model(roles=_pd_roles(prefill=1)))
@@ -809,7 +809,7 @@ async def test_a_scale_does_not_change_the_digest():
 async def test_a_description_change_does_not_change_the_digest():
     session = _pass()
     with patch(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     ):
         plain = await model_spec_digest(session, _model(roles=_pd_roles()))
@@ -853,7 +853,7 @@ async def test_a_deployment_shaping_change_does_change_the_digest():
     # A pass each, because a spec change is something that happens BETWEEN
     # reconciles; within one the digest is pinned on purpose.
     with patch(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     ):
         plain = await model_spec_digest(_pass(), _model(roles=_pd_roles()))
@@ -897,7 +897,7 @@ async def test_the_instance_type_snapshot_is_part_of_the_digest():
         # own pass. Two readings inside one pass are pinned to one answer by
         # the memo -- see `test_one_pass_reads_one_catalog`.
         with patch(
-            "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+            "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
             AsyncMock(return_value=[SimpleNamespace(snapshot=value)] if value else []),
         ):
             return await model_spec_digest(_pass(), model)
@@ -955,22 +955,22 @@ async def test_a_gap_is_filled_when_the_spec_has_not_moved():
 
 
 async def _sync_status(model, instances, snapshot=None):
-    from gpustack.server.controllers import sync_model_status
+    from tokenflash.server.controllers import sync_model_status
 
     update = AsyncMock()
     service = MagicMock(return_value=SimpleNamespace(update=update))
     with (
         patch(
-            "gpustack.server.controllers.ModelInstance.all_by_field",
+            "tokenflash.server.controllers.ModelInstance.all_by_field",
             AsyncMock(return_value=instances),
         ),
         patch(
-            "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+            "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
             AsyncMock(
                 return_value=[SimpleNamespace(snapshot=snapshot)] if snapshot else []
             ),
         ),
-        patch("gpustack.server.controllers.ModelService", service),
+        patch("tokenflash.server.controllers.ModelService", service),
     ):
         await sync_model_status(_pass(), model)
     return model
@@ -980,7 +980,7 @@ async def _sync_status(model, instances, snapshot=None):
 async def test_members_matching_the_current_spec_are_not_stale():
     model = _model(replicas=1, roles=_pd_roles())
     with patch(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     ):
         digest = await model_spec_digest(_pass(), model)
@@ -1029,7 +1029,7 @@ async def test_rows_predating_the_column_are_not_marked_stale():
 
 
 def test_a_role_less_model_registers_every_instance():
-    from gpustack.server.controllers import _gateway_registrable_instances
+    from tokenflash.server.controllers import _gateway_registrable_instances
 
     instances = [_instance(1), _instance(2)]
     assert _gateway_registrable_instances(_model(), instances) == instances
@@ -1040,7 +1040,7 @@ def test_a_group_registers_only_its_router():
     them all yields upstreams that answer the same requests wrongly: a request
     balanced onto a prefill returns after one token, one onto a decode runs
     without the prefix its KV was meant to carry. Both return 200."""
-    from gpustack.server.controllers import _gateway_registrable_instances
+    from tokenflash.server.controllers import _gateway_registrable_instances
 
     router = _instance(3, role="router")
     registrable = _gateway_registrable_instances(
@@ -1053,7 +1053,7 @@ def test_a_group_registers_only_its_router():
 def test_a_routerless_group_registers_nothing():
     """Falling back to the GPU members would be the same wrong answer by
     another route: no member of a group can serve a whole request alone."""
-    from gpustack.server.controllers import _gateway_registrable_instances
+    from tokenflash.server.controllers import _gateway_registrable_instances
 
     model = _model(
         roles=[
@@ -1176,7 +1176,7 @@ async def test_one_pass_reads_one_catalog():
 
     async def _digest_with(catalog):
         with patch(
-            "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+            "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
             AsyncMock(return_value=[SimpleNamespace(snapshot=catalog)]),
         ):
             return await model_spec_digest(session, model)
@@ -1195,7 +1195,7 @@ async def test_the_substitute_version_is_still_its_own_answer():
     session = _pass()
 
     with patch(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     ):
         pinned = await model_spec_digest(session, model)
@@ -1210,10 +1210,10 @@ async def test_a_placement_preference_is_not_a_new_generation():
     that only steers the next placement must not ask for a restart that would
     move nothing. `gather` established this; the rest of the preferences are
     the same kind of field and none of them is read anywhere on the worker."""
-    from gpustack.schemas.models import GPUSelector, PlacementStrategyEnum
+    from tokenflash.schemas.models import GPUSelector, PlacementStrategyEnum
 
     with patch(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     ):
         plain = await model_spec_digest(_pass(), _model(roles=_pd_roles()))
@@ -1242,7 +1242,7 @@ async def test_what_the_server_works_out_for_itself_is_not_an_edit():
     it, and the restart that cleared the warning only confirmed the value the
     platform had already chosen."""
     with patch(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     ):
         before = await model_spec_digest(_pass(), _model(roles=_pd_roles()))
@@ -1264,10 +1264,10 @@ async def test_the_pool_a_member_draws_its_cards_from_still_is_one():
     workload's resource keys — whole card, sliced percentage, MIG profile —
     so a member left running against the old ones is a member asking for
     something the node no longer offers it."""
-    from gpustack.schemas.models import GPUTypeSelector
+    from tokenflash.schemas.models import GPUTypeSelector
 
     with patch(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     ):
         plain = await model_spec_digest(_pass(), _model(roles=_pd_roles()))
@@ -1283,8 +1283,8 @@ async def test_the_pool_a_member_draws_its_cards_from_still_is_one():
 
 
 async def _static_group(mode="vllm-mooncake", prefill=1):
-    from gpustack.schemas.models import DisaggregationSpec
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
+    from tokenflash.schemas.models import DisaggregationSpec
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
 
     model = _model(
         roles=_pd_roles(prefill=prefill), disaggregation=DisaggregationSpec(mode=mode)
@@ -1332,10 +1332,10 @@ async def _static_group(mode="vllm-mooncake", prefill=1):
 async def test_static_epd_router_tracks_only_encoder_peers_used_at_startup(
     mode, command, encoder_is_startup_peer
 ):
-    from gpustack.server import controllers
-    from gpustack.server.pd import membership as pd_membership
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
+    from tokenflash.server import controllers
+    from tokenflash.server.pd import membership as pd_membership
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
 
     model, members = await _static_group(mode)
     model.disaggregation.topology = 'epd'
@@ -1366,7 +1366,7 @@ async def test_static_epd_router_tracks_only_encoder_peers_used_at_startup(
     )
 
     workers = AsyncMock(return_value=[SimpleNamespace(id=1, ip='10.0.0.1')])
-    with patch('gpustack.schemas.workers.Worker.all_by_field', workers):
+    with patch('tokenflash.schemas.workers.Worker.all_by_field', workers):
         await controllers._record_static_router_membership(_pass(), model, members)
     try:
         assert pd_membership.outcome_for(model.id).ok is not encoder_is_startup_peer
@@ -1394,7 +1394,7 @@ async def test_static_epd_router_tracks_only_encoder_peers_used_at_startup(
     ],
 )
 async def test_static_router_is_recreated_after_peer_changes(change, mode, command):
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     model, members = await _static_group(mode)
     model.roles[-1].run_command = command
@@ -1471,8 +1471,8 @@ async def test_static_scale_out_waits_for_all_new_members_before_router_recreati
 @pytest.mark.asyncio
 @pytest.mark.parametrize("change,ready", [(False, True), (True, False)])
 async def test_static_membership_status_requires_the_rendered_peers(change, ready):
-    from gpustack.server import controllers
-    from gpustack.server.pd import membership as pd_membership
+    from tokenflash.server import controllers
+    from tokenflash.server.pd import membership as pd_membership
 
     model, members = await _static_group()
     digest = await model_spec_digest(_pass(), model)
@@ -1481,7 +1481,7 @@ async def test_static_membership_status_requires_the_rendered_peers(change, read
     if change:
         members[0].restart_count = 1
     with patch(
-        "gpustack.schemas.workers.Worker.all_by_field",
+        "tokenflash.schemas.workers.Worker.all_by_field",
         AsyncMock(return_value=[SimpleNamespace(id=1, ip="10.0.0.1")]),
     ):
         await controllers._reconcile_router_membership(_pass(), model, members)
@@ -1497,8 +1497,8 @@ async def test_static_membership_status_requires_the_rendered_peers(change, read
 @pytest.mark.asyncio
 @pytest.mark.parametrize("group_id", ["g", "older"])
 async def test_static_membership_reads_worker_addresses_once_per_pass(group_id):
-    from gpustack.server import controllers
-    from gpustack.server.pd import membership as pd_membership
+    from tokenflash.server import controllers
+    from tokenflash.server.pd import membership as pd_membership
 
     model, members = await _static_group()
     router = members[-1].model_copy(
@@ -1507,7 +1507,7 @@ async def test_static_membership_reads_worker_addresses_once_per_pass(group_id):
     if group_id == "g":
         router.router_peer_snapshot = members[-1].router_peer_snapshot
     workers = AsyncMock(return_value=[SimpleNamespace(id=1, ip="10.0.0.1")])
-    with patch("gpustack.schemas.workers.Worker.all_by_field", workers):
+    with patch("tokenflash.schemas.workers.Worker.all_by_field", workers):
         await controllers._record_static_router_membership(
             _pass(), model, [*members, router]
         )
@@ -1520,7 +1520,7 @@ async def test_static_membership_reads_worker_addresses_once_per_pass(group_id):
 
 @pytest.mark.asyncio
 async def test_static_scale_down_refreshes_router_without_reaping_draining_peer():
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
 
     model, members = await _static_group()
     surplus = _instance(4, "prefill", "g", CURRENT)
@@ -1530,7 +1530,7 @@ async def test_static_scale_down_refreshes_router_without_reaping_draining_peer(
         members, "g", {1: "10.0.0.1"}
     )
     with patch(
-        "gpustack.server.controllers.find_scale_down_candidates",
+        "tokenflash.server.controllers.find_scale_down_candidates",
         AsyncMock(return_value=[SimpleNamespace(model_instance=surplus)]),
     ):
         result = await _run(model, members)
@@ -1557,7 +1557,7 @@ async def test_static_router_replacement_converges_with_seeded_peers():
 
 @pytest.mark.asyncio
 async def test_static_router_removes_a_lost_peer_before_its_replacement_is_ready():
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
 
     model, members = await _static_group(prefill=2)
     lost = _instance(4, "prefill", "g", CURRENT)
@@ -1572,15 +1572,15 @@ async def test_static_router_removes_a_lost_peer_before_its_replacement_is_ready
 
 @pytest.mark.asyncio
 async def test_static_router_serves_existing_peers_while_scale_out_is_incomplete():
-    from gpustack.server import controllers
-    from gpustack.server.pd import membership as pd_membership
+    from tokenflash.server import controllers
+    from tokenflash.server.pd import membership as pd_membership
 
     model, members = await _static_group(prefill=3)
     added = _instance(4, "prefill", "g", CURRENT)
     added.worker_id, added.port = 1, 8004
     members.append(added)
     with patch(
-        "gpustack.schemas.workers.Worker.all_by_field",
+        "tokenflash.schemas.workers.Worker.all_by_field",
         AsyncMock(return_value=[SimpleNamespace(id=1, ip="10.0.0.1")]),
     ):
         await controllers._reconcile_router_membership(_pass(), model, members)
@@ -1626,7 +1626,7 @@ async def test_ordinary_pending_stop_is_deleted_without_selecting_a_second_victi
 
 
 def test_managed_draining_instance_leaves_gateway_during_the_window():
-    from gpustack.server.controllers import (
+    from tokenflash.server.controllers import (
         _gateway_registrable_instances,
         _next_drain_due,
     )
@@ -1657,8 +1657,8 @@ def test_managed_draining_instance_leaves_gateway_during_the_window():
 async def test_new_pd_marker_follows_role_parameters_without_merging(
     parameters, managed
 ):
-    from gpustack.schemas.models import DisaggregationSpec
-    from gpustack.server.controllers import _build_instance_create
+    from tokenflash.schemas.models import DisaggregationSpec
+    from tokenflash.server.controllers import _build_instance_create
 
     model = _model(
         backend=BackendEnum.VLLM,
@@ -1667,7 +1667,7 @@ async def test_new_pd_marker_follows_role_parameters_without_merging(
         roles=[RoleSpec(name='prefill', replicas=1, backend_parameters=parameters)],
     )
     with patch(
-        'gpustack.server.controllers.get_draft_model_source',
+        'tokenflash.server.controllers.get_draft_model_source',
         AsyncMock(return_value=None),
     ):
         row = await _build_instance_create(
@@ -1690,8 +1690,8 @@ async def test_new_pd_marker_follows_role_parameters_without_merging(
 async def test_new_external_pd_registers_managed_role_with_platform_router(
     mode, parameters
 ):
-    from gpustack.schemas.models import DisaggregationSpec
-    from gpustack.server.controllers import _build_instance_create
+    from tokenflash.schemas.models import DisaggregationSpec
+    from tokenflash.server.controllers import _build_instance_create
 
     model = _model(
         backend=BackendEnum.VLLM,
@@ -1701,7 +1701,7 @@ async def test_new_external_pd_registers_managed_role_with_platform_router(
         ],
     )
     with patch(
-        'gpustack.server.controllers.get_draft_model_source',
+        'tokenflash.server.controllers.get_draft_model_source',
         AsyncMock(return_value=None),
     ):
         row = await _build_instance_create(
@@ -1715,7 +1715,7 @@ async def test_new_external_pd_registers_managed_role_with_platform_router(
 
 @pytest.mark.asyncio
 async def test_an_independent_auto_role_does_not_pin_its_instance_to_parent_version():
-    from gpustack.server.controllers import _build_instance_create
+    from tokenflash.server.controllers import _build_instance_create
 
     model = _model(
         backend='vLLM',
@@ -1723,7 +1723,7 @@ async def test_an_independent_auto_role_does_not_pin_its_instance_to_parent_vers
         roles=[RoleSpec(name='decode', backend='vLLM')],
     )
     with patch(
-        'gpustack.server.controllers.get_draft_model_source',
+        'tokenflash.server.controllers.get_draft_model_source',
         AsyncMock(return_value=None),
     ):
         row = await _build_instance_create(
@@ -1748,7 +1748,7 @@ async def test_only_new_ordinary_sglang_instances_activate_components(
     monkeypatch, parameters, categories, managed
 ):
     monkeypatch.setattr(
-        "gpustack.scheduler.evaluator.load_backend_definition",
+        "tokenflash.scheduler.evaluator.load_backend_definition",
         AsyncMock(return_value=None),
     )
     model = _model(
@@ -1772,7 +1772,7 @@ async def test_only_new_ordinary_sglang_instances_activate_components(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("elapsed", [0, 61])
 async def test_server_releases_managed_pd_stop_only_after_drain_window(elapsed):
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
     from tests.utils.model import new_model_instance_workload
 
     instance = _instance(1, role="prefill", group_id="g")
@@ -1793,7 +1793,7 @@ async def test_server_releases_managed_pd_stop_only_after_drain_window(elapsed):
 
 @pytest.mark.asyncio
 async def test_released_stop_waits_for_physical_confirmation_without_repeating_release():
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
     from tests.utils.model import new_model_instance_workload
 
     instance = _instance(1, role="prefill", group_id="g")
@@ -1821,7 +1821,7 @@ async def test_model_restart_releases_an_open_pd_drain_without_waiting():
     )
     stop = AsyncMock()
     with patch(
-        "gpustack.server.controllers.ModelService",
+        "tokenflash.server.controllers.ModelService",
         return_value=SimpleNamespace(stop_instances=stop),
     ):
         result = await _run(model, [instance])
@@ -1834,7 +1834,7 @@ async def test_model_restart_releases_an_open_pd_drain_without_waiting():
 
 @pytest.mark.asyncio
 async def test_saved_restart_does_not_rebuild_an_emptied_legacy_generation():
-    from gpustack.schemas.models import PDRevisionState
+    from tokenflash.schemas.models import PDRevisionState
 
     model = _model(roles=_pd_roles())
     model.pd_revision_state = PDRevisionState(
@@ -1845,7 +1845,7 @@ async def test_saved_restart_does_not_rebuild_an_emptied_legacy_generation():
     member.pd_revision_id = 12
     member.draining_since = model.restarting_since
     with patch(
-        "gpustack.server.controllers.load_pd_execution_model",
+        "tokenflash.server.controllers.load_pd_execution_model",
         AsyncMock(return_value=model),
     ):
         result = await _run(model, [member])
@@ -1867,7 +1867,7 @@ async def test_stale_pd_drain_still_releases_stop_without_deleting_old_rows():
     )
     stop = AsyncMock()
     with patch(
-        "gpustack.server.controllers.ModelService",
+        "tokenflash.server.controllers.ModelService",
         return_value=SimpleNamespace(stop_instances=stop),
     ):
         result = await _run(model, [instance])
@@ -1878,7 +1878,7 @@ async def test_stale_pd_drain_still_releases_stop_without_deleting_old_rows():
 
 
 def _hybrid_static_member(id):
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker, PortBand
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker, PortBand
     from tests.utils.model import new_hybrid_workload
 
     instance = _instance(id, 'prefill', 'g', CURRENT)
@@ -1903,7 +1903,7 @@ def _hybrid_static_member(id):
 
 @pytest.mark.asyncio
 async def test_static_hybrid_scale_out_counts_complete_instances_before_refresh():
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
 
     worker_ips = {1: '10.0.0.1', 2: '10.0.0.2'}
     model, members = await _static_group(prefill=3)
@@ -1932,9 +1932,9 @@ async def test_static_hybrid_scale_out_counts_complete_instances_before_refresh(
 
 @pytest.mark.asyncio
 async def test_static_hybrid_scale_out_keeps_existing_router_serving():
-    from gpustack.server import controllers
-    from gpustack.server.pd import membership as pd_membership
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
+    from tokenflash.server import controllers
+    from tokenflash.server.pd import membership as pd_membership
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
 
     worker_ips = {1: '10.0.0.1', 2: '10.0.0.2'}
     model, members = await _static_group(prefill=3)
@@ -1946,7 +1946,7 @@ async def test_static_hybrid_scale_out_keeps_existing_router_serving():
     for member in members:
         member.spec_digest = digest
     with patch(
-        'gpustack.schemas.workers.Worker.all_by_field',
+        'tokenflash.schemas.workers.Worker.all_by_field',
         AsyncMock(
             return_value=[
                 SimpleNamespace(id=id_, ip=ip) for id_, ip in worker_ips.items()
@@ -1966,8 +1966,8 @@ async def test_static_hybrid_scale_out_keeps_existing_router_serving():
 async def test_static_hybrid_peer_change_refreshes_only_router_while_scale_out_waits(
     change,
 ):
-    from gpustack.schemas.models import PortBand
-    from gpustack.utils.pd_router_membership import router_peer_snapshot
+    from tokenflash.schemas.models import PortBand
+    from tokenflash.utils.pd_router_membership import router_peer_snapshot
 
     worker_ips = {1: '10.0.0.1', 2: '10.0.0.2'}
     model, members = await _static_group(prefill=3)
@@ -2015,7 +2015,7 @@ async def test_parent_launch_fields_only_change_the_generation_when_inherited(
         ],
     )
     with patch(
-        'gpustack.server.controllers.GPUInstanceType.all_by_fields',
+        'tokenflash.server.controllers.GPUInstanceType.all_by_fields',
         AsyncMock(return_value=[]),
     ):
         before = await model_spec_digest(_pass(), model)
@@ -2032,8 +2032,8 @@ async def test_sync_replicas_skips_conflicting_pd_plan_without_raising(
     caplog, conflict_source
 ):
     import logging
-    from gpustack.api.exceptions import ConflictException
-    from gpustack.schemas.models import PDRevisionState
+    from tokenflash.api.exceptions import ConflictException
+    from tokenflash.schemas.models import PDRevisionState
 
     model = _model(roles=_pd_roles())
     model.pd_revision_state = PDRevisionState(
@@ -2047,7 +2047,7 @@ async def test_sync_replicas_skips_conflicting_pd_plan_without_raising(
         members[0].pd_revision_id = 10
         members[1].pd_revision_id = 11
         load_patch = patch(
-            'gpustack.server.controllers.load_pd_execution_model',
+            'tokenflash.server.controllers.load_pd_execution_model',
             AsyncMock(return_value=model),
         )
         expected_msg = 'The PD group has conflicting revision bindings'
@@ -2055,7 +2055,7 @@ async def test_sync_replicas_skips_conflicting_pd_plan_without_raising(
         members[0].pd_revision_id = 10
         members[1].pd_revision_id = 10
         load_patch = patch(
-            'gpustack.server.controllers.load_pd_execution_model',
+            'tokenflash.server.controllers.load_pd_execution_model',
             AsyncMock(
                 side_effect=ConflictException(
                     message='The bound PD plan is unavailable'
@@ -2066,7 +2066,7 @@ async def test_sync_replicas_skips_conflicting_pd_plan_without_raising(
 
     with (
         load_patch,
-        caplog.at_level(logging.WARNING, logger='gpustack.server.controllers'),
+        caplog.at_level(logging.WARNING, logger='tokenflash.server.controllers'),
     ):
         result = await _run(model, members)
 
@@ -2085,15 +2085,15 @@ async def test_sync_replicas_skips_conflicting_pd_plan_without_raising(
 @pytest.mark.parametrize(
     "image,router",
     [
-        ("gpustack/runner:cuda13.0-sglang1.0.0", "native"),
-        ("gpustack/runner:cuda13.0-sglang0.5.23", "legacy"),
+        ("tokenflash/runner:cuda13.0-sglang1.0.0", "native"),
+        ("tokenflash/runner:cuda13.0-sglang0.5.23", "legacy"),
         ("private/sglang:latest", None),
     ],
 )
 async def test_sglang_command_only_scale_up_keeps_running_engine(
     monkeypatch, pinned, option, image, router
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
 
     version = "release-custom"
     definition = InferenceBackend(
@@ -2136,7 +2136,7 @@ async def test_sglang_command_only_scale_up_keeps_running_engine(
 async def test_invalid_sglang_catalog_reports_replica_error(
     monkeypatch, settings, reason
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
 
     definition = InferenceBackend(
         backend_name="SGLang",

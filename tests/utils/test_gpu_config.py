@@ -2,8 +2,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from gpustack.routes.workers import update_worker_data
-from gpustack.schemas.workers import (
+from tokenflash.routes.workers import update_worker_data
+from tokenflash.schemas.workers import (
     GPUCoreInfo,
     GPUDeviceConfig,
     GPUDeviceStatus,
@@ -14,7 +14,7 @@ from gpustack.schemas.workers import (
     WorkerPublic,
     WorkerStatus,
 )
-from gpustack.utils.gpu_config import (
+from tokenflash.utils.gpu_config import (
     get_gpu_device_config,
     get_gpu_labels,
     get_gpu_maintenance,

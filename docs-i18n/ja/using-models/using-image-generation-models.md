@@ -4,21 +4,21 @@ translation_status: translated
 
 # 画像生成モデルの利用 { #using-image-generation-models }
 
-GPUStack は**画像生成モデル**のデプロイと実行に対応しています。このガイドでは、**Z-Image-Turbo** テキスト画像生成モデルをデプロイし、GPUStack UI でテキストプロンプトから画像を生成する方法を説明します。
+TokenFlash は**画像生成モデル**のデプロイと実行に対応しています。このガイドでは、**Z-Image-Turbo** テキスト画像生成モデルをデプロイし、TokenFlash UI でテキストプロンプトから画像を生成する方法を説明します。
 
 ## 前提条件 { #prerequisites }
 
 開始前に、次の条件を満たしていることを確認します。
 
 - 24 GB 以上の VRAM を持つ GPU（NVIDIA RTX 4090 など）。
-- GPUStack がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
+- TokenFlash がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
 - モデルファイルを取得するために Hugging Face または ModelScope にアクセスできること。
 
 ## 手順 1：Z-Image-Turbo モデルのデプロイ { #step-1-deploy-the-z-image-turbo-model }
 
 次の手順でモデルをデプロイします。
 
-1. GPUStack UI の `Model Catalog` ページに移動します。
+1. TokenFlash UI の `Model Catalog` ページに移動します。
 2. カテゴリーフィルターで `Image` を選択します。
 3. `Z-Image-Turbo` のモデルカードをクリックし、デプロイページを開きます。
 4. デフォルト設定のまま `Save` ボタンをクリックしてデプロイします。

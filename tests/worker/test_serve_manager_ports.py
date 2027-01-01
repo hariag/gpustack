@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     DistributedServerCoordinateModeEnum,
@@ -25,21 +25,21 @@ from gpustack.schemas.models import (
     RoleSpec,
     role_effective_model,
 )
-from gpustack.schemas.pd_modes import (
+from tokenflash.schemas.pd_modes import (
     PDInjectTargetEnum,
     PDMode,
     PDModeRole,
     PDPortScopeEnum,
     PDPortSpec,
 )
-from gpustack.server.pd.mode_catalog import get_pd_mode, get_pd_modes
-from gpustack.utils import network
-from gpustack.utils.model_ports import PDPortScopeUnsupportedError
-from gpustack.utils.vllm_topology import (
+from tokenflash.server.pd.mode_catalog import get_pd_mode, get_pd_modes
+from tokenflash.utils import network
+from tokenflash.utils.model_ports import PDPortScopeUnsupportedError
+from tokenflash.utils.vllm_topology import (
     VLLM_MP_CONNECTING_PORT_COUNT as _VLLM_MP_CONNECTING_BAND,
 )
-from gpustack.worker.backends.vllm import VLLMServer
-from gpustack.worker.serve_manager import ServeManager
+from tokenflash.worker.backends.vllm import VLLMServer
+from tokenflash.worker.serve_manager import ServeManager
 from tests.utils.model import new_model, new_model_instance
 
 PORT_RANGE = "40000-40063"
@@ -121,7 +121,7 @@ def _parallelism_band_mode(placeholder: str = "{{tensor_parallel_size}}") -> PDM
 def all_ports_free(monkeypatch):
     """The allocator's scan, not the host's port table, is what's under test."""
     monkeypatch.setattr(network, "is_port_available", lambda port, host=None: True)
-    monkeypatch.setattr("gpustack.worker.serve_manager.time.sleep", lambda _: None)
+    monkeypatch.setattr("tokenflash.worker.serve_manager.time.sleep", lambda _: None)
 
 
 def test_nim_host_network_reserves_both_ports_for_every_replica(monkeypatch):
@@ -148,7 +148,7 @@ def test_nim_host_network_reserves_both_ports_for_every_replica(monkeypatch):
 
 
 def test_nim_upgrade_reserves_extra_port_and_probes_only_published_port():
-    from gpustack.worker.serve_manager import is_ready
+    from tokenflash.worker.serve_manager import is_ready
 
     model = new_model(
         1,
@@ -165,7 +165,7 @@ def test_nim_upgrade_reserves_extra_port_and_probes_only_published_port():
     assert mi.port == 40000 and len(mi.ports) == 2
     assert mi.ports[0] == mi.port and mi.ports[1] != mi.port
     assert manager._assigned_ports[mi.id] == set(mi.ports)
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value.status_code = 404
         assert not is_ready(BackendEnum.CUSTOM, mi, model=model, timeout=3)
         get.assert_called_once_with("http://127.0.0.1:40000/v1/health/ready", timeout=3)
@@ -337,7 +337,7 @@ def test_whole_band_is_fenced_not_just_its_base():
     mi = _instance(1)
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(mi, _pd_model(), BackendEnum.VLLM)
 
@@ -353,7 +353,7 @@ def test_a_second_instance_gets_a_disjoint_band():
     first, second = _instance(1), _instance(2)
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(first, _pd_model(), BackendEnum.VLLM)
         manager._assign_ports(second, _pd_model(), BackendEnum.VLLM)
@@ -372,7 +372,7 @@ def test_named_bands_go_before_the_connecting_port():
     )
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(mi, _pd_model(), BackendEnum.VLLM)
 
@@ -401,7 +401,7 @@ def test_a_role_the_mode_does_not_declare_allocates_nothing():
     mi = _instance(role="decode")
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(mi, _pd_model(), BackendEnum.VLLM)
 
@@ -450,7 +450,7 @@ def test_refilled_ports_are_honoured_by_the_next_allocation():
 
     fresh = _instance(2)
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(fresh, _pd_model(), BackendEnum.VLLM)
 
@@ -510,7 +510,7 @@ def test_a_member_without_cards_gets_no_band_and_says_why(caplog):
     manager = _manager()
     mi = _instance(role="prefill", cards=0)
 
-    with caplog.at_level(logging.WARNING, logger="gpustack.worker.serve_manager"):
+    with caplog.at_level(logging.WARNING, logger="tokenflash.worker.serve_manager"):
         manager._assign_ports(
             mi, _pd_model(PDModeEnum.VLLM_ASCEND_MOONCAKE), BackendEnum.VLLM
         )
@@ -536,7 +536,7 @@ def test_templated_count_accepts_every_spelling_of_tp(parameters, expected):
     model = _pd_model(backend_parameters=parameters)
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode",
+        "tokenflash.worker.pd_injection.get_pd_mode",
         return_value=_parallelism_band_mode(),
     ):
         manager._assign_ports(mi, model, BackendEnum.VLLM)
@@ -573,7 +573,7 @@ def test_the_other_parallelism_placeholders_resolve_too(placeholder, parameters)
     )
     model = _pd_model(backend_parameters=parameters)
 
-    with patch("gpustack.worker.pd_injection.get_pd_mode", return_value=mode):
+    with patch("tokenflash.worker.pd_injection.get_pd_mode", return_value=mode):
         manager._assign_ports(mi, model, BackendEnum.VLLM)
 
     assert mi.named_ports["kv_port"].count == 3
@@ -594,7 +594,7 @@ def test_templated_count_reads_the_roles_own_override():
     )
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode",
+        "tokenflash.worker.pd_injection.get_pd_mode",
         return_value=_parallelism_band_mode(),
     ):
         manager._assign_ports(
@@ -605,7 +605,7 @@ def test_templated_count_reads_the_roles_own_override():
 
 
 def test_unresolvable_templated_count_allocates_nothing_and_says_why(caplog):
-    """vLLM's default TP is 1, but GPUStack injects a tensor-parallel size of
+    """vLLM's default TP is 1, but TokenFlash injects a tensor-parallel size of
     its own further down, so "no -tp written" does not mean "one rank".
     Guessing 1 would fence one port where the connector binds eight, and that
     surfaces as an instance wedged in `starting`; not allocating the band
@@ -614,9 +614,9 @@ def test_unresolvable_templated_count_allocates_nothing_and_says_why(caplog):
     mi = _instance(role="prefill")
 
     with (
-        caplog.at_level(logging.WARNING, logger="gpustack.worker.serve_manager"),
+        caplog.at_level(logging.WARNING, logger="tokenflash.worker.serve_manager"),
         patch(
-            "gpustack.worker.pd_injection.get_pd_mode",
+            "tokenflash.worker.pd_injection.get_pd_mode",
             return_value=_parallelism_band_mode(),
         ),
     ):
@@ -653,7 +653,7 @@ def test_a_role_scoped_band_is_refused_not_downgraded():
     )
 
     with pytest.raises(PDPortScopeUnsupportedError) as excinfo:
-        with patch("gpustack.worker.pd_injection.get_pd_mode", return_value=mode):
+        with patch("tokenflash.worker.pd_injection.get_pd_mode", return_value=mode):
             manager._assign_ports(mi, _pd_model(), BackendEnum.VLLM)
 
     message = str(excinfo.value)
@@ -682,8 +682,8 @@ def test_unknown_mode_warns_and_assigns_no_bands(caplog):
     manager = _manager()
     mi = _instance()
 
-    with caplog.at_level(logging.WARNING, logger="gpustack.worker.serve_manager"):
-        with patch("gpustack.worker.pd_injection.get_pd_mode", return_value=None):
+    with caplog.at_level(logging.WARNING, logger="tokenflash.worker.serve_manager"):
+        with patch("tokenflash.worker.pd_injection.get_pd_mode", return_value=None):
             manager._assign_ports(mi, _pd_model(), BackendEnum.VLLM)
 
     assert not mi.named_ports
@@ -698,7 +698,8 @@ def test_exhaustion_names_the_role_and_the_band():
 
     with pytest.raises(network.PortRangeExhaustedError) as excinfo:
         with patch(
-            "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+            "tokenflash.worker.pd_injection.get_pd_mode",
+            return_value=_wide_band_mode(4),
         ):
             manager._assign_ports(mi, _pd_model(), BackendEnum.VLLM)
 
@@ -842,7 +843,7 @@ def test_pd_role_topology_keeps_its_connector_band_without_a_dp_window():
     )
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(
             mi, role_effective_model(model, "prefill"), BackendEnum.VLLM
@@ -966,7 +967,7 @@ def test_named_band_is_reserved_before_http():
     manager._assigned_ports[99] = set(range(40000, 40064)) - free
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(mi, _pd_model(), BackendEnum.VLLM)
 
@@ -988,7 +989,7 @@ def test_named_band_is_reserved_before_cross_ports_and_preserves_mp_layout():
     model = _pd_model(backend_parameters=["--distributed-executor-backend=mp"])
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(mi, model, BackendEnum.VLLM)
 
@@ -1012,7 +1013,7 @@ def test_named_band_is_reserved_before_a_single_connecting_port():
     )
 
     with patch(
-        "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+        "tokenflash.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
     ):
         manager._assign_ports(mi, model, BackendEnum.VLLM)
 
@@ -1038,7 +1039,7 @@ def test_named_band_is_reserved_before_an_earlier_single_port_declaration():
         0, PDPortSpec(name="control", count=1, inject_to=PDInjectTargetEnum.ARGS)
     )
 
-    with patch("gpustack.worker.pd_injection.get_pd_mode", return_value=mode):
+    with patch("tokenflash.worker.pd_injection.get_pd_mode", return_value=mode):
         manager._assign_ports(mi, _pd_model(), BackendEnum.VLLM)
 
     assert mi.ports[0] == mi.port
@@ -1268,7 +1269,7 @@ def test_start_model_instance_persists_named_ports(tmp_path, monkeypatch):
         patch.object(manager, "_get_model", return_value=model),
         patch.object(manager, "_start_container_log_persistence"),
         patch.object(manager, "_update_model_instance") as update,
-        patch("gpustack.worker.serve_manager.multiprocessing.Process") as process,
+        patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process,
     ):
         process.return_value.pid = 4242
         manager._start_model_instance(mi)
@@ -1282,9 +1283,9 @@ def test_start_model_instance_persists_named_ports(tmp_path, monkeypatch):
 def test_independent_sglang_managed_start_publishes_component_ports(
     monkeypatch, tmp_path, spans_workers
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import ModelInstanceStateEnum
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import ModelInstanceStateEnum
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     manager = _manager()
     manager._serve_log_dir = str(tmp_path)
@@ -1352,8 +1353,8 @@ def test_independent_sglang_managed_start_publishes_component_ports(
     with (
         patch.object(manager, '_report_model_instance') as report,
         patch.object(manager, '_start_container_log_persistence'),
-        patch('gpustack.worker.serve_manager.multiprocessing.Pipe') as pipe,
-        patch('gpustack.worker.serve_manager.multiprocessing.Process') as process,
+        patch('tokenflash.worker.serve_manager.multiprocessing.Pipe') as pipe,
+        patch('tokenflash.worker.serve_manager.multiprocessing.Process') as process,
     ):
         pipe.return_value = MagicMock(), MagicMock()
         manager._launch_model_instance(mi)
@@ -1381,7 +1382,7 @@ def test_independent_sglang_managed_start_publishes_component_ports(
 
 
 def test_external_cross_worker_reservation_includes_all_pending_bands(monkeypatch):
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     manager = _manager()
     mi = _instance(role=None, cards=4)
@@ -1445,8 +1446,8 @@ def test_external_cross_worker_reservation_includes_all_pending_bands(monkeypatc
 @pytest.mark.parametrize('epoch', [None, 2, 3])
 def test_managed_worker_port_claim_checks_instance_epoch(epoch):
     from fastapi import HTTPException
-    from gpustack.routes.worker.port_reservations import reserve
-    from gpustack.schemas.port_reservations import ModelPortClaim
+    from tokenflash.routes.worker.port_reservations import reserve
+    from tokenflash.schemas.port_reservations import ModelPortClaim
 
     manager = _manager()
     mi = _instance(role=None, cards=2)
@@ -1540,7 +1541,7 @@ def test_managed_pd_ports_reserve_every_rank_connector(mode, band, width):
 def test_sglang_component_ports_preserve_engine_and_connecting_layout(
     managed, attention
 ):
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     manager = _manager()
     model = new_model(
@@ -1625,9 +1626,9 @@ def test_sglang_component_ports_preserve_engine_and_connecting_layout(
 def test_admission_plan_matches_worker_allocation(
     backend, parameters, counts, managed, busy, port_range
 ):
-    from gpustack.scheduler.port_budget import fits_port_layout, member_port_requests
-    from gpustack.schemas.port_reservations import WorkerPortAvailability
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.scheduler.port_budget import fits_port_layout, member_port_requests
+    from tokenflash.schemas.port_reservations import WorkerPortAvailability
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = (
         _pd_model(backend=backend, backend_parameters=parameters)
@@ -1679,7 +1680,7 @@ def test_admission_plan_matches_worker_allocation(
 def test_native_sglang_router_shares_its_api_without_reducing_engine_ports(
     parameters, width
 ):
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = new_model(
         1,
@@ -1717,8 +1718,8 @@ def test_native_sglang_router_shares_its_api_without_reducing_engine_ports(
 def test_sglang_load_feed_reserves_distinct_per_rank_bands(
     options, rank_count, internal, policy
 ):
-    from gpustack.utils.sglang_port_layout import sglang_port_layout_for_instance
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.utils.sglang_port_layout import sglang_port_layout_for_instance
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     manager = _manager()
     model = new_model(
@@ -1789,7 +1790,7 @@ def test_managed_sglang_exhaustion_does_not_publish_partial_allocation():
 
 @pytest.mark.parametrize('managed', [True, False])
 def test_pooled_accelerator_claim_allocates_ports_before_device_read_back(managed):
-    from gpustack.schemas.models import ComputedResourceClaim
+    from tokenflash.schemas.models import ComputedResourceClaim
 
     parameters = ['--data-parallel-external-lb', '--dp=2'] if managed else []
     model = _pd_model(
@@ -1811,8 +1812,8 @@ def test_pooled_accelerator_claim_allocates_ports_before_device_read_back(manage
 
 @pytest.mark.parametrize('registered', [True, False])
 def test_sglang_starting_and_unknown_components_keep_all_reserved_ports(registered):
-    from gpustack.schemas.models import ModelInstanceWorkload
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.schemas.models import ModelInstanceWorkload
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     mi = _instance(role=None, cards=4)
     mi.state = 'starting'
@@ -1855,7 +1856,7 @@ def test_sglang_starting_and_unknown_components_keep_all_reserved_ports(register
 
 
 def test_parallel_sglang_dpa_allocations_do_not_share_internal_sockets():
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     manager = _manager()
     model = new_model(
@@ -1880,14 +1881,14 @@ def test_parallel_sglang_dpa_allocations_do_not_share_internal_sockets():
 
 
 def test_four_sglang_nsa_cp_replicas_reserve_disjoint_internal_ports():
-    from gpustack.scheduler.port_budget import member_port_demand
-    from gpustack.utils.command import find_parameter
-    from gpustack.utils.model_instance_workers import (
+    from tokenflash.scheduler.port_budget import member_port_demand
+    from tokenflash.utils.command import find_parameter
+    from tokenflash.utils.model_instance_workers import (
         sglang_parallelism,
         sglang_smg_mode,
     )
-    from gpustack.utils.sglang_port_layout import sglang_port_layout_for_instance
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.utils.sglang_port_layout import sglang_port_layout_for_instance
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = new_model(
         1,
@@ -1932,10 +1933,10 @@ def test_four_sglang_nsa_cp_replicas_reserve_disjoint_internal_ports():
 def test_sglang_pd_prefill_implicit_dpa_reserves_disjoint_ports(
     cross_worker, cp_options
 ):
-    from gpustack.scheduler.port_budget import member_port_demand
-    from gpustack.utils.command import find_parameter
-    from gpustack.utils.sglang_port_layout import sglang_port_layout_for_instance
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.scheduler.port_budget import member_port_demand
+    from tokenflash.utils.command import find_parameter
+    from tokenflash.utils.sglang_port_layout import sglang_port_layout_for_instance
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = _pd_model(
         PDModeEnum.SGLANG_MOONCAKE,
@@ -1994,10 +1995,10 @@ def test_sglang_dpa_requires_the_complete_internal_band_before_publishing():
 def test_sglang_pd_internal_ports_are_named_reserved_and_declared(
     role, cross_worker, attention
 ):
-    from gpustack.scheduler.port_budget import member_port_demand
-    from gpustack.utils.command import find_parameter
-    from gpustack.worker.backends.sglang import SGLangServer
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.scheduler.port_budget import member_port_demand
+    from tokenflash.utils.command import find_parameter
+    from tokenflash.worker.backends.sglang import SGLangServer
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = _pd_model(
         PDModeEnum.SGLANG_MOONCAKE,
@@ -2053,7 +2054,7 @@ def test_sglang_pd_internal_ports_are_named_reserved_and_declared(
 
 
 def test_sglang_distributed_pd_dpa_reservations_survive_restart_on_every_worker():
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = _pd_model(
         PDModeEnum.SGLANG_MOONCAKE,
@@ -2086,8 +2087,8 @@ def test_sglang_distributed_pd_dpa_reservations_survive_restart_on_every_worker(
 
 def _sglang_kv_events_model(mode, parameters):
     """A frozen two-rank Prefill plan, independent of the live recipe defaults."""
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.server.pd.recipe_features import apply_pd_recipe_features
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.recipe_features import apply_pd_recipe_features
 
     recipe = next(
         item
@@ -2112,9 +2113,9 @@ def _sglang_kv_events_model(mode, parameters):
 @pytest.mark.parametrize('mode', [PDModeEnum.SGLANG_MOONCAKE, PDModeEnum.SGLANG_NIXL])
 @pytest.mark.parametrize('option', ['--dp-size=2', '--attn-dp-size=2'])
 def test_sglang_kv_events_reserves_disjoint_bands_per_prefill(mode, option):
-    from gpustack.scheduler.port_budget import member_port_demand
-    from gpustack.worker.pd_injection import render_pd_injection
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.scheduler.port_budget import member_port_demand
+    from tokenflash.worker.pd_injection import render_pd_injection
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = _sglang_kv_events_model(mode, [option])
     role = role_effective_model(model, 'prefill')
@@ -2151,7 +2152,7 @@ def test_sglang_kv_events_reserves_disjoint_bands_per_prefill(mode, option):
     [(['--tp=4'], False), (['--tp=2', '--pp-size=2'], True), ([], True)],
 )
 def test_sglang_kv_events_checks_candidate_nodes(parameters, allowed):
-    from gpustack.scheduler.port_budget import member_port_requests
+    from tokenflash.scheduler.port_budget import member_port_requests
 
     model = _sglang_kv_events_model(
         PDModeEnum.SGLANG_MOONCAKE, [*parameters, '--attn-dp-size=2']
@@ -2208,8 +2209,8 @@ def test_single_node_sglang_reuses_published_allocations(mode):
 
 
 def test_sglang_pd_router_does_not_reserve_engine_dpa_ports():
-    from gpustack.scheduler.port_budget import member_port_demand
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.scheduler.port_budget import member_port_demand
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = _pd_model(
         PDModeEnum.SGLANG_MOONCAKE,
@@ -2227,9 +2228,9 @@ def test_sglang_pd_router_does_not_reserve_engine_dpa_ports():
 @pytest.mark.parametrize('ranks', [2, 8, 16])
 @pytest.mark.parametrize('rust_env', ['1', 'true', 'yes', 'y'])
 def test_sglang_rust_dpa_reserves_rank_slots_before_nccl(ranks, rust_env):
-    from gpustack.utils.command import find_parameter
-    from gpustack.worker.backends.sglang import SGLangServer
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.utils.command import find_parameter
+    from tokenflash.worker.backends.sglang import SGLangServer
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     model = _pd_model(
         PDModeEnum.SGLANG_MOONCAKE,
@@ -2257,7 +2258,7 @@ def test_sglang_rust_dpa_reserves_rank_slots_before_nccl(ranks, rust_env):
 def test_hybrid_ports_match_shared_api_and_cross_worker_budget(
     monkeypatch, cross_worker, backend
 ):
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.worker.port_reservations import model_instance_ports
 
     manager = _manager()
     mi = _instance(role=None, cards=4)
@@ -2320,11 +2321,11 @@ def test_assign_ports_skips_host_ports_held_by_terminating_k8s_pods(monkeypatch)
     model = new_model(1, "qwen", huggingface_repo_id="Qwen/Qwen2.5-7B-Instruct")
     mi = _instance(instance_id=2, role=None, cards=1)
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer.is_supported",
+        "tokenflash.worker.port_reservations.KubernetesDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads",
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads",
         lambda: [
             _terminating_k8s_workload("old-pod-1", [40000, 40001]),
             _terminating_k8s_workload("old-pod-2", [40002, 40003]),
@@ -2343,14 +2344,14 @@ def test_assign_ports_waits_when_terminating_k8s_pod_exhausts_range(monkeypatch)
     mi = _instance(instance_id=2, role=None, cards=1)
     snapshots = iter([[_terminating_k8s_workload("old-pod-1", [40000])], []])
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer.is_supported",
+        "tokenflash.worker.port_reservations.KubernetesDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads",
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads",
         lambda: next(snapshots),
     )
-    monkeypatch.setattr("gpustack.worker.serve_manager.time.sleep", lambda _: None)
+    monkeypatch.setattr("tokenflash.worker.serve_manager.time.sleep", lambda _: None)
 
     manager._assign_ports(mi, model, BackendEnum.VLLM)
 
@@ -2377,11 +2378,11 @@ async def test_sglang_pd_command_ports_match_placement_and_launch(
 ):
     from unittest.mock import AsyncMock
 
-    from gpustack.scheduler import evaluator, scheduler
-    from gpustack.scheduler.port_budget import member_port_requests
-    from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-    from gpustack.utils.command import find_last_int_parameter
-    from gpustack.worker.port_reservations import model_instance_ports
+    from tokenflash.scheduler import evaluator, scheduler
+    from tokenflash.scheduler.port_budget import member_port_requests
+    from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+    from tokenflash.utils.command import find_last_int_parameter
+    from tokenflash.worker.port_reservations import model_instance_ports
     from tests.worker.backends.test_backend import _sglang_command_contract_backend
 
     version = '0.5.23'
@@ -2487,7 +2488,7 @@ def test_sglang_pd_port_selection_reuses_missing_launch_definition():
 
 @pytest.mark.parametrize('source', ['entrypoint', 'command'])
 def test_sglang_kv_events_checks_declared_weight_layout_in_command(source):
-    from gpustack.scheduler.port_budget import member_port_requests
+    from tokenflash.scheduler.port_budget import member_port_requests
 
     model = _sglang_kv_events_model(PDModeEnum.SGLANG_MOONCAKE, ['--attn-dp-size=2'])
     role = role_effective_model(model, 'prefill')
@@ -2502,7 +2503,7 @@ def test_sglang_kv_events_checks_declared_weight_layout_in_command(source):
 
 
 def test_sglang_kv_events_checks_cp_and_rank_overrides_in_launch_order():
-    from gpustack.utils.sglang_port_layout import sglang_port_layout
+    from tokenflash.utils.sglang_port_layout import sglang_port_layout
 
     model = _sglang_kv_events_model(PDModeEnum.SGLANG_MOONCAKE, ['--dp=2'])
     role = role_effective_model(model, 'prefill')

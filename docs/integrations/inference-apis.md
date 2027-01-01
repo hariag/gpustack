@@ -2,11 +2,11 @@
 
 ## OpenAI-Compatible APIs
 
-GPUStack provides [OpenAI-compatible APIs](https://platform.openai.com/docs/api-reference) at the `/v1` endpoint.
+TokenFlash provides [OpenAI-compatible APIs](https://platform.openai.com/docs/api-reference) at the `/v1` endpoint.
 
-You can integrate and use models deployed on GPUStack with any application or framework that supports the OpenAI-compatible API, simply by pointing it to GPUStack's OpenAI-compatible endpoint.
+You can integrate and use models deployed on TokenFlash with any application or framework that supports the OpenAI-compatible API, simply by pointing it to TokenFlash's OpenAI-compatible endpoint.
 
-When the GPUStack Server proxies multipart inference requests, including audio transcriptions and image edits, the shared parser keeps text-only forms as multipart and preserves repeated fields.
+When the TokenFlash Server proxies multipart inference requests, including audio transcriptions and image edits, the shared parser keeps text-only forms as multipart and preserves repeated fields.
 
 ### Supported Endpoints
 
@@ -28,10 +28,10 @@ The following API endpoints are supported:
 #### cURL Example
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/chat/completions \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3",
     "messages": [
@@ -53,10 +53,10 @@ curl http://your_gpustack_server_url/v1/chat/completions \
 For text-only requests, `POST /v1/embeddings` uses the standard `input` field. When any entry includes an image, clients and the Embedding Playground send a 2D `messages` batch where each entry is a single-turn conversation containing `text` and/or `image_url` content parts:
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/embeddings \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/embeddings \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3-vl-embedding-2b",
     "encoding_format": "float",
@@ -85,7 +85,7 @@ curl http://your_gpustack_server_url/v1/embeddings \
 | Backend | Requirement and Gateway Behavior |
 | --- | --- |
 | **vLLM** | Requires vLLM `>= 0.24.0` for batched 2D `messages` payloads; earlier versions only accept a single conversation. |
-| **SGLang** | The GPUStack gateway automatically converts batched `messages` (up to one image per entry) into SGLang's `input` object array (`[{ "text": "...", "image": "..." }]`). |
+| **SGLang** | The TokenFlash gateway automatically converts batched `messages` (up to one image per entry) into SGLang's `input` object array (`[{ "text": "...", "image": "..." }]`). |
 
 ### Video generation
 
@@ -109,9 +109,9 @@ Upgrade the Server and Workers together before using the new category. Auto depl
 The category does not declare support for reference images or videos; those inputs
 still depend on the selected model.
 
-Asynchronous video endpoints (`/v1/videos`, `/v1/videos/{video_id}`, `/v1/videos/{video_id}/content`) and the synchronous endpoint (`/v1/videos/sync`) are routed through the Higress model ingress. This requires Higress gateway mode to be enabled. Both GPUStack-managed instances and external providers that implement the OpenAI video protocol can be served through model routes.
+Asynchronous video endpoints (`/v1/videos`, `/v1/videos/{video_id}`, `/v1/videos/{video_id}/content`) and the synchronous endpoint (`/v1/videos/sync`) are routed through the Higress model ingress. This requires Higress gateway mode to be enabled. Both TokenFlash-managed instances and external providers that implement the OpenAI video protocol can be served through model routes.
 
-Use the full video ID returned by GPUStack to check status, download content, or delete a task. When a creation response passes through Higress, the gateway wraps the engine's native task ID as a self-routing ID: `gpustack_<route_id>-<instance_id>_<origin_video_id>` for managed instances or `gpustack_<route_id>-provider-<provider_id>_<origin_video_id>` for external providers. Follow-up requests resolve the route, authenticate and authorize through gateway `ext-auth`, and pin to the creating instance or provider. When the instance is gone or the upstream engine has lost the task, a request can return HTTP 404.
+Use the full video ID returned by TokenFlash to check status, download content, or delete a task. When a creation response passes through Higress, the gateway wraps the engine's native task ID as a self-routing ID: `tokenflash_<route_id>-<instance_id>_<origin_video_id>` for managed instances or `tokenflash_<route_id>-provider-<provider_id>_<origin_video_id>` for external providers. Follow-up requests resolve the route, authenticate and authorize through gateway `ext-auth`, and pin to the creating instance or provider. When the instance is gone or the upstream engine has lost the task, a request can return HTTP 404.
 
 For MiniMax H3 deployments, API callers send the target engine's native request parameters directly: SGLang Diffusion uses `task`, `conditions`, and `target`, while vLLM-Omni uses `extra_params` and engine-specific reference fields (`image_reference`, `video_reference`, `audio_reference`, `frame_indices`). The Video Playground translates its form controls into the selected target's native parameters before sending `POST /v1/videos`.
 
@@ -119,15 +119,15 @@ The Video Playground applies client-side upload limits of 1 MiB for images and 2
 
 ## Anthropic-Compatible APIs
 
-GPUStack provides the Anthropic-compatible [`/v1/messages` API](https://platform.claude.com/docs/en/api/messages/create).
+TokenFlash provides the Anthropic-compatible [`/v1/messages` API](https://platform.claude.com/docs/en/api/messages/create).
 
 ### Usage
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/messages \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/messages \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3",
     "messages": [
@@ -144,17 +144,17 @@ curl http://your_gpustack_server_url/v1/messages \
 
 In the context of Retrieval-Augmented Generation (RAG), reranking refers to the process of selecting the most relevant information from retrieved documents or knowledge sources before presenting them to the user or utilizing them for answer generation.
 
-Note that the OpenAI-compatible APIs **do not** provide a `rerank` endpoint. To fill this gap, GPUStack provides a [Jina-compatible Rerank API](https://jina.ai/reranker/) at the `/v1/rerank` path.
+Note that the OpenAI-compatible APIs **do not** provide a `rerank` endpoint. To fill this gap, TokenFlash provides a [Jina-compatible Rerank API](https://jina.ai/reranker/) at the `/v1/rerank` path.
 
 ### Usage
 
 #### cURL Example
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/rerank \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/rerank \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+    -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
     -d '{
         "model": "bge-reranker-v2-m3",
         "query": "What is a panda?",
@@ -208,10 +208,10 @@ Example output:
 For text-only requests, `POST /v1/rerank` takes a string `query` and a string array `documents`. When images are included, `query` can be a string or `{ "content": [...] }`, and `documents` uses an array of `{ "content": [...] }` objects when any document contains an image:
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/rerank \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/rerank \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "jina-reranker-m0",
     "top_n": 2,
@@ -239,23 +239,23 @@ curl http://your_gpustack_server_url/v1/rerank \
 | Backend | Requirement and Gateway Behavior |
 | --- | --- |
 | **vLLM** | Requires vLLM `>= 0.16.0` for multimodal `documents` arrays; earlier versions such as `0.13.0` only accept a single `documents` object or a plain string array. |
-| **SGLang** | The GPUStack gateway automatically unwraps each `content` array and sets `return_documents: false` when omitted. |
+| **SGLang** | The TokenFlash gateway automatically unwraps each `content` array and sets `return_documents: false` when omitted. |
 
 ## System One Decision API
 
-Decision models — deployments in the `decision` category — answer the System One (Jev) decision contract instead of generating text: given a state and a set of questions, they return typed answers rather than completions. GPUStack exposes the contract at the `/v1/systemone` path.
+Decision models — deployments in the `decision` category — answer the System One (Jev) decision contract instead of generating text: given a state and a set of questions, they return typed answers rather than completions. TokenFlash exposes the contract at the `/v1/systemone` path.
 
-The `model` field is required and takes the model route name, exactly like `/v1/chat/completions`. GPUStack resolves the model and passes the rest of the request body, and the whole response, through to the decision engine untouched.
+The `model` field is required and takes the model route name, exactly like `/v1/chat/completions`. TokenFlash resolves the model and passes the rest of the request body, and the whole response, through to the decision engine untouched.
 
 ### Usage
 
 #### cURL Example
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/systemone \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/systemone \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
       "model": "qwen3-decision-8b",
       "state": {
@@ -307,34 +307,34 @@ A `state` is the situation the decision is made against — plain text or struct
 | `score` | Score the state against ordered levels | Ordered list of level descriptions | `score` — the level index |
 | `noul` | Binary (yes/no) question | Optional descriptions for the `true` / `false` sides | `noul` — a boolean |
 
-The answer for a question comes back under the same id in `answers`, carrying `confidence` and `probabilities` alongside the verdict. The question set is open in the contract — engines may accept further fields — and GPUStack validates only `model`, forwarding the rest verbatim. For deploying decision models, see [Using Decision Models](../using-models/using-decision-models.md).
+The answer for a question comes back under the same id in `answers`, carrying `confidence` and `probabilities` alongside the verdict. The question set is open in the contract — engines may accept further fields — and TokenFlash validates only `model`, forwarding the rest verbatim. For deploying decision models, see [Using Decision Models](../using-models/using-decision-models.md).
 
 ## Other APIs
 
-For other API types, GPUStack allows you to enable the **Generic Proxy** feature when deploying a model.
+For other API types, TokenFlash allows you to enable the **Generic Proxy** feature when deploying a model.
 
 Once enabled, there are two ways to address the target model:
 
 **Path-based form (recommended)** — encode the model route id directly in the URL as `/model/proxy/<model_route_id>/<upstream-path>`. No extra header is required:
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
+export TOKENFLASH_API_KEY=your_api_key
 # Assume the model route id is 42.
-curl http://your_gpustack_server_url/model/proxy/42/embed \
+curl http://your_tokenflash_server_url/model/proxy/42/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{"inputs": ["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
-**Header-based form (deprecated)** — send to `/model/proxy/<upstream-path>` and specify the target model via the `X-GPUStack-Model` header or the `model` field in the JSON body:
+**Header-based form (deprecated)** — send to `/model/proxy/<upstream-path>` and specify the target model via the `X-TokenFlash-Model` header or the `model` field in the JSON body:
 
 ```bash
-curl http://your_gpustack_server_url/model/proxy/embed \
+curl http://your_tokenflash_server_url/model/proxy/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs": ["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 

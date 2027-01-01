@@ -5,12 +5,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.validation.pd.pairing import validate_role_pairing
-from gpustack.routes import models as model_routes
-from gpustack.validation.pd import validate_pd_config, placement, runtime
-from gpustack.scheduler import calculator
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.validation.pd.pairing import validate_role_pairing
+from tokenflash.routes import models as model_routes
+from tokenflash.validation.pd import validate_pd_config, placement, runtime
+from tokenflash.scheduler import calculator
+from tokenflash.schemas.models import (
     BackendEnum,
     DisaggregationSpec,
     Model,
@@ -20,9 +20,9 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.server.controllers import _pairing_unverified
-from gpustack.validation.pd.parameters import UNDECIDABLE
-from gpustack.validation.pd.environment import environment_pairing_factors
+from tokenflash.server.controllers import _pairing_unverified
+from tokenflash.validation.pd.parameters import UNDECIDABLE
+from tokenflash.validation.pd.environment import environment_pairing_factors
 
 
 def model_input(prefill_env=None, decode_env=None, model_env=None, **kwargs):
@@ -44,7 +44,7 @@ def model_input(prefill_env=None, decode_env=None, model_env=None, **kwargs):
 
 
 def test_an_independent_auto_role_has_no_inherited_version_or_image_for_pairing():
-    from gpustack.validation.pd.environment import _version
+    from tokenflash.validation.pd.environment import _version
 
     model = model_input(image_name='parent:custom')
     role = RoleSpec(name='prefill', backend='vLLM', backend_version='0.30.0')
@@ -544,7 +544,7 @@ def test_connector_json_may_contain_templated_numeric_values():
 
 @pytest.mark.parametrize("version", ["0.20.0", "0.29.0", "nightly", "26.0.0"])
 def test_pairing_version_reads_effective_sparse_update_identity(version):
-    from gpustack.validation.pd.environment import _version
+    from tokenflash.validation.pd.environment import _version
 
     stored = model_input(backend="vendor-vllm", backend_version=version)
     patch = ModelUpdate(

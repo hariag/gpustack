@@ -4,7 +4,7 @@ translation_status: translated
 
 # 使用 Kubernetes 添加 GPU 集群 { #adding-a-gpu-cluster-using-kubernetes }
 
-GPUStack 支持将 Kubernetes 集群添加为 GPU 集群。
+TokenFlash 支持将 Kubernetes 集群添加为 GPU 集群。
 
 ## 准备工作 { #preparation }
 

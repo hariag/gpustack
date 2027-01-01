@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
-from gpustack.utils import observation
-from gpustack.utils.network import is_heartbeat_offline, is_offline
-from gpustack.utils.observation import mark_observation_start
+from tokenflash.utils import observation
+from tokenflash.utils.network import is_heartbeat_offline, is_offline
+from tokenflash.utils.observation import mark_observation_start
 
 
 def test_offline_without_an_observation_window_ages_from_the_record():

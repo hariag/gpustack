@@ -5,24 +5,24 @@ const CONFIG = {
     versionsBaseUrl: './versions/',
     registries: {
         'docker-hub': { 
-            name: 'Docker Hub', prefix: 'gpustack/', registry: 'docker.io',
+            name: 'Docker Hub', prefix: 'tokenflash/', registry: 'docker.io',
             // Special handling for Docker Hub: point to official image paths
             overrides: { 'postgres': 'postgres', 'prometheus': 'prom/prometheus', 'grafana': 'grafana/grafana' }
         },
-        'quay': { name: 'Quay.io', prefix: 'quay.io/gpustack/', registry: 'quay.io' },
-        'china': { name: '国内镜像源', prefix: 'swr.cn-south-1.myhuaweicloud.com/gpustack/', registry: 'swr.cn-south-1.myhuaweicloud.com' }
+        'quay': { name: 'Quay.io', prefix: 'quay.io/tokenflash/', registry: 'quay.io' },
+        'china': { name: '国内镜像源', prefix: 'swr.cn-south-1.myhuaweicloud.com/tokenflash/', registry: 'swr.cn-south-1.myhuaweicloud.com' }
     },
     serverImageGroups: [
         {
             comment: 'gateway',
-            names: ['gpustack/higress-plugins'],
-            prefixes: ['gpustack/mirrored-higress-']
+            names: ['tokenflash/higress-plugins'],
+            prefixes: ['tokenflash/mirrored-higress-']
         },
         {
             comment: 'k8s',
-            names: ['gpustack/gpustack-operator', 'gpustack/ssh-server', 'gpustack/llm-router', 'gpustack/model-transfer'],
-            prefixes: ['gpustack/mirrored-'],
-            excludedPrefixes: ['gpustack/mirrored-higress-']
+            names: ['tokenflash/tokenflash-operator', 'tokenflash/ssh-server', 'tokenflash/llm-router', 'tokenflash/model-transfer'],
+            prefixes: ['tokenflash/mirrored-'],
+            excludedPrefixes: ['tokenflash/mirrored-higress-']
         }
     ],
     // Mapping of card types to acceleration frameworks
@@ -72,20 +72,20 @@ const CONFIG = {
                 <ol>
                     <li>在联网机器拉取镜像（参考上方镜像拉取命令）。</li>
                     <li>导出镜像为打包文件：
-                        <pre><code>docker save -o gpustack-server-images.tar {{server_images}}\n\ndocker save -o gpustack-worker-images.tar {{worker_images}}</code></pre>
+                        <pre><code>docker save -o tokenflash-server-images.tar {{server_images}}\n\ndocker save -o tokenflash-worker-images.tar {{worker_images}}</code></pre>
                     </li>
                     <li>将镜像文件拷贝至离线机器。</li>
                     <li>按节点角色导入镜像：
                         <div style="margin-top:10px"><strong>Server 节点：</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Worker 节点：</strong></div>
-                        <pre><code>docker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-worker-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Server + Worker 节点：</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar\ndocker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar\ndocker load -i tokenflash-worker-images.tar</code></pre>
                     </li>
                     <li>
-                        运行 GPUStack Server 和 Worker 容器时通过 <code class="inline-code">--system-default-container-registry</code> 参数指定镜像源：
-                        <pre><code>sudo docker run -d --name gpustack \\\n    --restart unless-stopped \\\n    --stop-timeout 60 \\\n    -p 80:80 \\\n    -p 10161:10161 \\\n    --volume gpustack-data:/var/lib/gpustack \\\n    {{registry}}/gpustack/gpustack:{{version}} \\\n    --system-default-container-registry {{registry}}</code></pre>
+                        运行 TokenFlash Server 和 Worker 容器时通过 <code class="inline-code">--system-default-container-registry</code> 参数指定镜像源：
+                        <pre><code>sudo docker run -d --name tokenflash \\\n    --restart unless-stopped \\\n    --stop-timeout 60 \\\n    -p 80:80 \\\n    -p 10161:10161 \\\n    --volume tokenflash-data:/var/lib/tokenflash \\\n    {{registry}}/tokenflash/tokenflash:{{version}} \\\n    --system-default-container-registry {{registry}}</code></pre>
                     </li>
                 </ol>`,
             'guide_tag_content': `
@@ -95,17 +95,17 @@ const CONFIG = {
                     <li>重新打标签并推送至私有仓库：
                         <pre><code>export PrivateRegistry=&lt;您的私有仓库地址&gt;\n{{tag_push_commands}}</code></pre>
                     </li>
-                    <li>运行 GPUStack Server 和 Worker 容器时，通过启动参数指定镜像源：
-                        <pre><code>sudo docker run -d --name gpustack \\\n    --restart unless-stopped \\\n    --stop-timeout 60 \\\n    -p 80:80 \\\n    -p 10161:10161 \\\n    --volume gpustack-data:/var/lib/gpustack \\\n    $PrivateRegistry/gpustack/gpustack:{{version}} \\\n    --system-default-container-registry $PrivateRegistry</code></pre>
+                    <li>运行 TokenFlash Server 和 Worker 容器时，通过启动参数指定镜像源：
+                        <pre><code>sudo docker run -d --name tokenflash \\\n    --restart unless-stopped \\\n    --stop-timeout 60 \\\n    -p 80:80 \\\n    -p 10161:10161 \\\n    --volume tokenflash-data:/var/lib/tokenflash \\\n    $PrivateRegistry/tokenflash/tokenflash:{{version}} \\\n    --system-default-container-registry $PrivateRegistry</code></pre>
                     </li>
                 </ol>`,
             'guide_auto_content': `
-                <p>若需要更自动化的镜像同步手段，GPUStack 提供镜像管理命令，用于同步与管理所需镜像：</p>
+                <p>若需要更自动化的镜像同步手段，TokenFlash 提供镜像管理命令，用于同步与管理所需镜像：</p>
                 <ul style="list-style:none; padding-left:0">
-                    <li style="margin-bottom:8px"><code>gpustack copy-images</code>：从源仓库同步镜像到目标仓库</li>
-                    <li style="margin-bottom:8px"><code>gpustack save-images</code>：下载并保存镜像到本地路径</li>
-                    <li style="margin-bottom:8px"><code>gpustack load-images</code>：导入本地镜像包</li>
-                    <li style="margin-bottom:8px"><code>gpustack list-images</code>：列出当前版本镜像清单</li>
+                    <li style="margin-bottom:8px"><code>tokenflash copy-images</code>：从源仓库同步镜像到目标仓库</li>
+                    <li style="margin-bottom:8px"><code>tokenflash save-images</code>：下载并保存镜像到本地路径</li>
+                    <li style="margin-bottom:8px"><code>tokenflash load-images</code>：导入本地镜像包</li>
+                    <li style="margin-bottom:8px"><code>tokenflash list-images</code>：列出当前版本镜像清单</li>
                 </ul>
                 <div style="margin-top:15px; font-size:13px; color:var(--text-color)">
                     以上命令均支持镜像过滤与自定义配置，具体用法请参考：
@@ -115,14 +115,14 @@ const CONFIG = {
             'copied': '已复制到剪贴板',
             'no_images': '# 未找到匹配的镜像',
             'comments': {
-                'main': 'GPUStack 镜像 - GPUStack 核心服务，Server 和 Worker 节点均需此镜像',
+                'main': 'TokenFlash 镜像 - TokenFlash 核心服务，Server 和 Worker 节点均需此镜像',
                 'runner': '推理后端镜像',
                 'pause': 'Pause 镜像 - 提供模型实例容器的共享网络和 IPC 环境，仅 Docker 环境需要',
                 'benchmark': 'Benchmark 镜像 - 用于运行模型性能基准测试',
                 'postgres': 'PostgreSQL - 用于独立部署外置数据库（可选组件）',
                 'monitoring': '监控套件 - 包含 Prometheus 和 Grafana（可选组件）',
                 'gateway': 'AI 网关镜像 - 仅在 Kubernetes 环境下需要',
-                'k8s': 'GPUStack Operator 镜像 - 仅用于 Kubernetes 环境，包含可选依赖'
+                'k8s': 'TokenFlash Operator 镜像 - 仅用于 Kubernetes 环境，包含可选依赖'
             },
             'cards': {
                 'nvidia': 'NVIDIA', 'amd': 'AMD', 'ascend': '昇腾', 'hygon': '海光',
@@ -163,14 +163,14 @@ const CONFIG = {
             "copied": "クリップボードにコピーしました",
             "no_images": "# 条件に一致するイメージがありません",
             "comments": {
-                "main": "GPUStack イメージ — GPUStack のコアサービス。Server と Worker の両ノードに必要です",
+                "main": "TokenFlash イメージ — TokenFlash のコアサービス。Server と Worker の両ノードに必要です",
                 "runner": "推論バックエンドのイメージ",
                 "pause": "Pause イメージ — モデルインスタンスのコンテナに共有ネットワークと IPC 環境を提供します。Docker 環境でのみ必要です",
                 "benchmark": "Benchmark イメージ — モデルの性能ベンチマークを実行します",
                 "postgres": "PostgreSQL — 外部データベースを独立してデプロイするためのオプションコンポーネントです",
                 "monitoring": "監視スイート — Prometheus と Grafana を含むオプションコンポーネントです",
                 "gateway": "AI ゲートウェイイメージ — Kubernetes でのデプロイにのみ必要です",
-                "k8s": "GPUStack Operator のイメージ — Kubernetes でのデプロイ専用です（オプションの依存関係を含みます）"
+                "k8s": "TokenFlash Operator のイメージ — Kubernetes でのデプロイ専用です（オプションの依存関係を含みます）"
             },
             "cards": {
                 "nvidia": "NVIDIA",
@@ -188,29 +188,29 @@ const CONFIG = {
                 <ol>
                     <li>インターネットに接続できるマシンでイメージを取得します（上のコマンドを参照）。</li>
                     <li>イメージを tar ファイルにエクスポートします：
-                        <pre><code>docker save -o gpustack-server-images.tar {{server_images}}
+                        <pre><code>docker save -o tokenflash-server-images.tar {{server_images}}
 
-docker save -o gpustack-worker-images.tar {{worker_images}}</code></pre>
+docker save -o tokenflash-worker-images.tar {{worker_images}}</code></pre>
                     </li>
                     <li>ファイルをオフラインのマシンにコピーします。</li>
                     <li>ノードの役割に応じてイメージをインポートします：
                         <div style="margin-top:10px"><strong>Server ノード：</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Worker ノード：</strong></div>
-                        <pre><code>docker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-worker-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Server + Worker ノード：</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar
-docker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar
+docker load -i tokenflash-worker-images.tar</code></pre>
                     </li>
                     <li>
-                        GPUStack Server と Worker のコンテナを実行する際は、 <code class="inline-code">--system-default-container-registry</code> パラメーターでコンテナレジストリを指定します：
-                        <pre><code>sudo docker run -d --name gpustack \\
+                        TokenFlash Server と Worker のコンテナを実行する際は、 <code class="inline-code">--system-default-container-registry</code> パラメーターでコンテナレジストリを指定します：
+                        <pre><code>sudo docker run -d --name tokenflash \\
     --restart unless-stopped \\
     --stop-timeout 60 \\
     -p 80:80 \\
     -p 10161:10161 \\
-    --volume gpustack-data:/var/lib/gpustack \\
-    {{registry}}/gpustack/gpustack:{{version}} \\
+    --volume tokenflash-data:/var/lib/tokenflash \\
+    {{registry}}/tokenflash/tokenflash:{{version}} \\
     --system-default-container-registry {{registry}}</code></pre>
                     </li>
                 </ol>
@@ -224,24 +224,24 @@ docker load -i gpustack-worker-images.tar</code></pre>
 {{tag_push_commands}}</code></pre>
                     </li>
                     <li>コンテナの実行時に、起動パラメーターでイメージレジストリを指定します：
-                        <pre><code>sudo docker run -d --name gpustack \\
+                        <pre><code>sudo docker run -d --name tokenflash \\
     --restart unless-stopped \\
     --stop-timeout 60 \\
     -p 80:80 \\
     -p 10161:10161 \\
-    --volume gpustack-data:/var/lib/gpustack \\
-    $PrivateRegistry/gpustack/gpustack:{{version}} \\
+    --volume tokenflash-data:/var/lib/tokenflash \\
+    $PrivateRegistry/tokenflash/tokenflash:{{version}} \\
     --system-default-container-registry $PrivateRegistry</code></pre>
                     </li>
                 </ol>
             `,
             "guide_auto_content": `
-                <p>同期をさらに自動化するために、GPUStack はイメージ管理コマンドを提供しています：</p>
+                <p>同期をさらに自動化するために、TokenFlash はイメージ管理コマンドを提供しています：</p>
                 <ul style="list-style:none; padding-left:0">
-                    <li style="margin-bottom:8px"><code>gpustack copy-images</code>: 転送元レジストリから転送先レジストリにイメージを同期</li>
-                    <li style="margin-bottom:8px"><code>gpustack save-images</code>: イメージをダウンロードしてローカルパスに保存</li>
-                    <li style="margin-bottom:8px"><code>gpustack load-images</code>: ローカルのイメージパッケージをインポート</li>
-                    <li style="margin-bottom:8px"><code>gpustack list-images</code>: 現在のバージョンのイメージマニフェストを一覧表示</li>
+                    <li style="margin-bottom:8px"><code>tokenflash copy-images</code>: 転送元レジストリから転送先レジストリにイメージを同期</li>
+                    <li style="margin-bottom:8px"><code>tokenflash save-images</code>: イメージをダウンロードしてローカルパスに保存</li>
+                    <li style="margin-bottom:8px"><code>tokenflash load-images</code>: ローカルのイメージパッケージをインポート</li>
+                    <li style="margin-bottom:8px"><code>tokenflash list-images</code>: 現在のバージョンのイメージマニフェストを一覧表示</li>
                 </ul>
                 <div style="margin-top:15px; font-size:13px; color:var(--text-color)">
                     すべてのコマンドでフィルターとカスタム構成を利用できます。詳細は次を参照してください：
@@ -283,20 +283,20 @@ docker load -i gpustack-worker-images.tar</code></pre>
                 <ol>
                     <li>Pull images on a machine with internet access (refer to commands above).</li>
                     <li>Export images to tar files:
-                        <pre><code>docker save -o gpustack-server-images.tar {{server_images}}\n\ndocker save -o gpustack-worker-images.tar {{worker_images}}</code></pre>
+                        <pre><code>docker save -o tokenflash-server-images.tar {{server_images}}\n\ndocker save -o tokenflash-worker-images.tar {{worker_images}}</code></pre>
                     </li>
                     <li>Copy files to the offline machine.</li>
                     <li>Import images by node role:
                         <div style="margin-top:10px"><strong>Server Node:</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Worker Node:</strong></div>
-                        <pre><code>docker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-worker-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Server + Worker Node:</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar\ndocker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar\ndocker load -i tokenflash-worker-images.tar</code></pre>
                     </li>
                     <li>
-                        When running GPUStack Server and Worker containers, specify the container registry using the <code class="inline-code">--system-default-container-registry</code> parameter:
-                        <pre><code>sudo docker run -d --name gpustack \\\n    --restart unless-stopped \\\n    --stop-timeout 60 \\\n    -p 80:80 \\\n    -p 10161:10161 \\\n    --volume gpustack-data:/var/lib/gpustack \\\n    {{registry}}/gpustack/gpustack:{{version}} \\\n    --system-default-container-registry {{registry}}</code></pre>
+                        When running TokenFlash Server and Worker containers, specify the container registry using the <code class="inline-code">--system-default-container-registry</code> parameter:
+                        <pre><code>sudo docker run -d --name tokenflash \\\n    --restart unless-stopped \\\n    --stop-timeout 60 \\\n    -p 80:80 \\\n    -p 10161:10161 \\\n    --volume tokenflash-data:/var/lib/tokenflash \\\n    {{registry}}/tokenflash/tokenflash:{{version}} \\\n    --system-default-container-registry {{registry}}</code></pre>
                     </li>
                 </ol>`,
             'guide_tag_content': `
@@ -307,16 +307,16 @@ docker load -i gpustack-worker-images.tar</code></pre>
                         <pre><code>export PrivateRegistry=&lt;your-private-registry&gt;\n{{tag_push_commands}}</code></pre>
                     </li>
                     <li>Specify the image registry via start parameters when running containers:
-                        <pre><code>sudo docker run -d --name gpustack \\\n    --restart unless-stopped \\\n    --stop-timeout 60 \\\n    -p 80:80 \\\n    -p 10161:10161 \\\n    --volume gpustack-data:/var/lib/gpustack \\\n    $PrivateRegistry/gpustack/gpustack:{{version}} \\\n    --system-default-container-registry $PrivateRegistry</code></pre>
+                        <pre><code>sudo docker run -d --name tokenflash \\\n    --restart unless-stopped \\\n    --stop-timeout 60 \\\n    -p 80:80 \\\n    -p 10161:10161 \\\n    --volume tokenflash-data:/var/lib/tokenflash \\\n    $PrivateRegistry/tokenflash/tokenflash:{{version}} \\\n    --system-default-container-registry $PrivateRegistry</code></pre>
                     </li>
                 </ol>`,
             'guide_auto_content': `
-                <p>For more automated sync methods, GPUStack provides image management commands:</p>
+                <p>For more automated sync methods, TokenFlash provides image management commands:</p>
                 <ul style="list-style:none; padding-left:0">
-                    <li style="margin-bottom:8px"><code>gpustack copy-images</code>: Sync images from source to destination registry</li>
-                    <li style="margin-bottom:8px"><code>gpustack save-images</code>: Download and save images to local path</li>
-                    <li style="margin-bottom:8px"><code>gpustack load-images</code>: Import images from local packages</li>
-                    <li style="margin-bottom:8px"><code>gpustack list-images</code>: List image manifest for current version</li>
+                    <li style="margin-bottom:8px"><code>tokenflash copy-images</code>: Sync images from source to destination registry</li>
+                    <li style="margin-bottom:8px"><code>tokenflash save-images</code>: Download and save images to local path</li>
+                    <li style="margin-bottom:8px"><code>tokenflash load-images</code>: Import images from local packages</li>
+                    <li style="margin-bottom:8px"><code>tokenflash list-images</code>: List image manifest for current version</li>
                 </ul>
                 <div style="margin-top:15px; font-size:13px; color:var(--text-color)">
                     All commands support filtering and custom config. For details, refer to:
@@ -326,14 +326,14 @@ docker load -i gpustack-worker-images.tar</code></pre>
             'copied': 'Copied to clipboard',
             'no_images': '# No matching images found',
             'comments': {
-                'main': 'GPUStack Image - GPUStack core service, required for both Server and Worker nodes',
+                'main': 'TokenFlash Image - TokenFlash core service, required for both Server and Worker nodes',
                 'runner': 'Inference Backend Images',
                 'pause': 'Pause Image - Provides shared network and IPC environment for model instance containers, required for Docker environment only',
                 'benchmark': 'Benchmark Image - Used for running model performance benchmarks',
                 'postgres': 'PostgreSQL - Used for independent deployment of external database (optional component)',
                 'monitoring': 'Monitoring Suite - Includes Prometheus and Grafana (optional components)',
                 'gateway': 'AI Gateway Images - Required for Kubernetes deployment only',
-                'k8s': 'GPUStack Operator Images - For Kubernetes deployment only, including optional dependencies'
+                'k8s': 'TokenFlash Operator Images - For Kubernetes deployment only, including optional dependencies'
             },
             'cards': {
                 'nvidia': 'NVIDIA', 'amd': 'AMD', 'ascend': 'Ascend', 'hygon': 'Hygon',
@@ -419,29 +419,29 @@ CONFIG.i18n.ru = {
                 <ol>
                     <li>Загрузите образы на машине с доступом к интернету (см. команды выше).</li>
                     <li>Сохраните образы в tar-файлы:
-                        <pre><code>docker save -o gpustack-server-images.tar {{server_images}}
+                        <pre><code>docker save -o tokenflash-server-images.tar {{server_images}}
 
-docker save -o gpustack-worker-images.tar {{worker_images}}</code></pre>
+docker save -o tokenflash-worker-images.tar {{worker_images}}</code></pre>
                     </li>
                     <li>Скопируйте файлы на автономную машину.</li>
                     <li>Импортируйте образы в соответствии с ролью узла:
                         <div style="margin-top:10px"><strong>Узел Server:</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Узел Worker:</strong></div>
-                        <pre><code>docker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-worker-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Server + Узел Worker:</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar
-docker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar
+docker load -i tokenflash-worker-images.tar</code></pre>
                     </li>
                     <li>
-                        При запуске контейнеров GPUStack Server и Worker укажите реестр контейнеров с помощью параметра <code class="inline-code">--system-default-container-registry</code>:
-                        <pre><code>sudo docker run -d --name gpustack \\
+                        При запуске контейнеров TokenFlash Server и Worker укажите реестр контейнеров с помощью параметра <code class="inline-code">--system-default-container-registry</code>:
+                        <pre><code>sudo docker run -d --name tokenflash \\
     --restart unless-stopped \\
     --stop-timeout 60 \\
     -p 80:80 \\
     -p 10161:10161 \\
-    --volume gpustack-data:/var/lib/gpustack \\
-    {{registry}}/gpustack/gpustack:{{version}} \\
+    --volume tokenflash-data:/var/lib/tokenflash \\
+    {{registry}}/tokenflash/tokenflash:{{version}} \\
     --system-default-container-registry {{registry}}</code></pre>
                     </li>
                 </ol>
@@ -455,24 +455,24 @@ docker load -i gpustack-worker-images.tar</code></pre>
 {{tag_push_commands}}</code></pre>
                     </li>
                     <li>При запуске контейнеров укажите реестр образов в параметрах запуска:
-                        <pre><code>sudo docker run -d --name gpustack \\
+                        <pre><code>sudo docker run -d --name tokenflash \\
     --restart unless-stopped \\
     --stop-timeout 60 \\
     -p 80:80 \\
     -p 10161:10161 \\
-    --volume gpustack-data:/var/lib/gpustack \\
-    $PrivateRegistry/gpustack/gpustack:{{version}} \\
+    --volume tokenflash-data:/var/lib/tokenflash \\
+    $PrivateRegistry/tokenflash/tokenflash:{{version}} \\
     --system-default-container-registry $PrivateRegistry</code></pre>
                     </li>
                 </ol>
     `,
     "guide_auto_content": `
-                <p>Для автоматизации синхронизации GPUStack предоставляет команды управления образами:</p>
+                <p>Для автоматизации синхронизации TokenFlash предоставляет команды управления образами:</p>
                 <ul style="list-style:none; padding-left:0">
-                    <li style="margin-bottom:8px"><code>gpustack copy-images</code>: синхронизировать образы из исходного реестра в целевой</li>
-                    <li style="margin-bottom:8px"><code>gpustack save-images</code>: загрузить и сохранить образы по локальному пути</li>
-                    <li style="margin-bottom:8px"><code>gpustack load-images</code>: импортировать образы из локальных архивов</li>
-                    <li style="margin-bottom:8px"><code>gpustack list-images</code>: вывести список образов текущей версии</li>
+                    <li style="margin-bottom:8px"><code>tokenflash copy-images</code>: синхронизировать образы из исходного реестра в целевой</li>
+                    <li style="margin-bottom:8px"><code>tokenflash save-images</code>: загрузить и сохранить образы по локальному пути</li>
+                    <li style="margin-bottom:8px"><code>tokenflash load-images</code>: импортировать образы из локальных архивов</li>
+                    <li style="margin-bottom:8px"><code>tokenflash list-images</code>: вывести список образов текущей версии</li>
                 </ul>
                 <div style="margin-top:15px; font-size:13px; color:var(--text-color)">
                     Все команды поддерживают фильтрацию и собственную конфигурацию. Подробности:
@@ -483,14 +483,14 @@ docker load -i gpustack-worker-images.tar</code></pre>
     "copied": "Скопировано в буфер обмена",
     "no_images": "# Подходящие образы не найдены",
     "comments": {
-        "main": "Образ GPUStack — основные службы GPUStack; необходим на узлах Server и Worker",
+        "main": "Образ TokenFlash — основные службы TokenFlash; необходим на узлах Server и Worker",
         "runner": "Образы бэкендов инференса",
         "pause": "Образ Pause — общая сеть и IPC для контейнеров экземпляров моделей; нужен только в Docker",
         "benchmark": "Образ Benchmark — тестирование производительности моделей",
         "postgres": "PostgreSQL — дополнительный компонент для отдельного развертывания внешней базы данных",
         "monitoring": "Мониторинг — дополнительные компоненты Prometheus и Grafana",
         "gateway": "Образы AI-шлюза — нужны только при развертывании в Kubernetes",
-        "k8s": "Образы GPUStack Operator — только для развертывания в Kubernetes, включая необязательные зависимости"
+        "k8s": "Образы TokenFlash Operator — только для развертывания в Kubernetes, включая необязательные зависимости"
     },
     "cards": {
         "nvidia": "NVIDIA",
@@ -550,29 +550,29 @@ CONFIG.i18n.tr = {
                 <ol>
                     <li>İnternete bağlı bir makinede imajları indirin (yukarıdaki komutlara bakın).</li>
                     <li>İmajları tar dosyalarına aktarın:
-                        <pre><code>docker save -o gpustack-server-images.tar {{server_images}}
+                        <pre><code>docker save -o tokenflash-server-images.tar {{server_images}}
 
-docker save -o gpustack-worker-images.tar {{worker_images}}</code></pre>
+docker save -o tokenflash-worker-images.tar {{worker_images}}</code></pre>
                     </li>
                     <li>Dosyaları çevrimdışı makineye kopyalayın.</li>
                     <li>İmajları düğümün rolüne göre içe aktarın:
                         <div style="margin-top:10px"><strong>Server düğümü:</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Worker düğümü:</strong></div>
-                        <pre><code>docker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-worker-images.tar</code></pre>
                         <div style="margin-top:10px"><strong>Server + Worker düğümü:</strong></div>
-                        <pre><code>docker load -i gpustack-server-images.tar
-docker load -i gpustack-worker-images.tar</code></pre>
+                        <pre><code>docker load -i tokenflash-server-images.tar
+docker load -i tokenflash-worker-images.tar</code></pre>
                     </li>
                     <li>
-                        GPUStack Server ve Worker konteynerlerini çalıştırırken imaj kayıt deposunu şu parametreyle belirtin: <code class="inline-code">--system-default-container-registry</code>:
-                        <pre><code>sudo docker run -d --name gpustack \\
+                        TokenFlash Server ve Worker konteynerlerini çalıştırırken imaj kayıt deposunu şu parametreyle belirtin: <code class="inline-code">--system-default-container-registry</code>:
+                        <pre><code>sudo docker run -d --name tokenflash \\
     --restart unless-stopped \\
     --stop-timeout 60 \\
     -p 80:80 \\
     -p 10161:10161 \\
-    --volume gpustack-data:/var/lib/gpustack \\
-    {{registry}}/gpustack/gpustack:{{version}} \\
+    --volume tokenflash-data:/var/lib/tokenflash \\
+    {{registry}}/tokenflash/tokenflash:{{version}} \\
     --system-default-container-registry {{registry}}</code></pre>
                     </li>
                 </ol>
@@ -586,24 +586,24 @@ docker load -i gpustack-worker-images.tar</code></pre>
 {{tag_push_commands}}</code></pre>
                     </li>
                     <li>Konteynerleri çalıştırırken başlangıç parametreleriyle imaj kayıt deposunu belirtin:
-                        <pre><code>sudo docker run -d --name gpustack \\
+                        <pre><code>sudo docker run -d --name tokenflash \\
     --restart unless-stopped \\
     --stop-timeout 60 \\
     -p 80:80 \\
     -p 10161:10161 \\
-    --volume gpustack-data:/var/lib/gpustack \\
-    $PrivateRegistry/gpustack/gpustack:{{version}} \\
+    --volume tokenflash-data:/var/lib/tokenflash \\
+    $PrivateRegistry/tokenflash/tokenflash:{{version}} \\
     --system-default-container-registry $PrivateRegistry</code></pre>
                     </li>
                 </ol>
     `,
     "guide_auto_content": `
-                <p>Eşitlemeyi otomatikleştirmek için GPUStack şu imaj yönetimi komutlarını sunar:</p>
+                <p>Eşitlemeyi otomatikleştirmek için TokenFlash şu imaj yönetimi komutlarını sunar:</p>
                 <ul style="list-style:none; padding-left:0">
-                    <li style="margin-bottom:8px"><code>gpustack copy-images</code>: imajları kaynak kayıt deposundan hedef kayıt deposuna eşitler</li>
-                    <li style="margin-bottom:8px"><code>gpustack save-images</code>: imajları indirip yerel bir yola kaydeder</li>
-                    <li style="margin-bottom:8px"><code>gpustack load-images</code>: imajları yerel paketlerden içe aktarır</li>
-                    <li style="margin-bottom:8px"><code>gpustack list-images</code>: geçerli sürümün imaj listesini gösterir</li>
+                    <li style="margin-bottom:8px"><code>tokenflash copy-images</code>: imajları kaynak kayıt deposundan hedef kayıt deposuna eşitler</li>
+                    <li style="margin-bottom:8px"><code>tokenflash save-images</code>: imajları indirip yerel bir yola kaydeder</li>
+                    <li style="margin-bottom:8px"><code>tokenflash load-images</code>: imajları yerel paketlerden içe aktarır</li>
+                    <li style="margin-bottom:8px"><code>tokenflash list-images</code>: geçerli sürümün imaj listesini gösterir</li>
                 </ul>
                 <div style="margin-top:15px; font-size:13px; color:var(--text-color)">
                     Tüm komutlar filtrelemeyi ve özel yapılandırmayı destekler. Ayrıntılar:
@@ -614,14 +614,14 @@ docker load -i gpustack-worker-images.tar</code></pre>
     "copied": "Panoya kopyalandı",
     "no_images": "# Eşleşen imaj bulunamadı",
     "comments": {
-        "main": "GPUStack imajı — GPUStack temel hizmetleri; Server ve Worker düğümlerinde gereklidir",
+        "main": "TokenFlash imajı — TokenFlash temel hizmetleri; Server ve Worker düğümlerinde gereklidir",
         "runner": "Çıkarım arka ucu imajları",
         "pause": "Pause imajı — model örneği konteynerleri için ortak ağ ve IPC ortamı; yalnızca Docker için gereklidir",
         "benchmark": "Benchmark imajı — model performans testlerini çalıştırır",
         "postgres": "PostgreSQL — harici veritabanını ayrı dağıtmak için isteğe bağlı bileşen",
         "monitoring": "İzleme paketi — isteğe bağlı Prometheus ve Grafana bileşenleri",
         "gateway": "AI ağ geçidi imajları — yalnızca Kubernetes dağıtımları için gereklidir",
-        "k8s": "GPUStack Operator imajları — yalnızca Kubernetes dağıtımları içindir, isteğe bağlı bağımlılıkları da içerir"
+        "k8s": "TokenFlash Operator imajları — yalnızca Kubernetes dağıtımları içindir, isteğe bağlı bağımlılıkları da içerir"
     },
     "cards": {
         "nvidia": "NVIDIA",
@@ -662,7 +662,7 @@ let state = {
     images: [], runnerImages: [], supportMatrix: { frameworks: {} },
     selectedComponent: 'all', selectedArch: 'amd64', selectedRegistry: 'docker-hub',
     selectedCard: null, selectedFrameworkVersion: null, selectedChipType: null,
-    selectedBackends: [], availableVersions: [], selectedGpuStackVersion: null,
+    selectedBackends: [], availableVersions: [], selectedTokenFlashVersion: null,
     optionalImages: { 'postgres': false, 'monitoring': false }, selectedGuide: 'save-load'
 };
 
@@ -670,15 +670,15 @@ let state = {
 const elements = {};
 let initializing = true;
 let pendingSelection = null;
-const manifestSelectionKeys = ['selectedGpuStackVersion', 'selectedCard',
+const manifestSelectionKeys = ['selectedTokenFlashVersion', 'selectedCard',
     'selectedFrameworkVersion', 'selectedChipType', 'selectedBackends'];
 
 // Only user choices belong in the URL; manifests and available options are loaded afresh.
 function getSelection() {
-    const { selectedGpuStackVersion, selectedComponent, selectedCard,
+    const { selectedTokenFlashVersion, selectedComponent, selectedCard,
         selectedFrameworkVersion, selectedChipType, selectedArch, selectedRegistry,
         selectedBackends, optionalImages, selectedGuide } = state;
-    return { selectedGpuStackVersion, selectedComponent, selectedCard,
+    return { selectedTokenFlashVersion, selectedComponent, selectedCard,
         selectedFrameworkVersion, selectedChipType, selectedArch, selectedRegistry,
         selectedBackends, optionalImages, selectedGuide };
 }
@@ -699,7 +699,7 @@ function readSelection() {
             if (values.includes(saved[key])) selection[key] = saved[key];
         });
         // Version, framework, chip and backend choices are checked against the selected manifest.
-        ['selectedGpuStackVersion', 'selectedFrameworkVersion', 'selectedChipType'].forEach(key => {
+        ['selectedTokenFlashVersion', 'selectedFrameworkVersion', 'selectedChipType'].forEach(key => {
             if (typeof saved[key] === 'string') selection[key] = saved[key];
         });
         if (Array.isArray(saved.selectedBackends)) {
@@ -747,7 +747,7 @@ async function init() {
         elements.optionalImages[key].checked = state.optionalImages[key];
     });
     switchGuideTab(saved.selectedGuide || state.selectedGuide);
-    if (await loadData(saved.selectedGpuStackVersion)) {
+    if (await loadData(saved.selectedTokenFlashVersion)) {
         restoreManifestSelection(Boolean(saved.selectedArch));
     }
     initializing = false;
@@ -789,7 +789,7 @@ function discardPendingSelection(...keys) {
 function initElements() {
     elements.archSelector = document.getElementById('arch-selector');
     elements.registrySelector = document.getElementById('registry-selector');
-    elements.gpustackVersionSelect = document.getElementById('gpustack-version-select');
+    elements.tokenflashVersionSelect = document.getElementById('tokenflash-version-select');
     elements.cardSelector = document.getElementById('card-selector');
     elements.frameworkVersionSelect = document.getElementById('framework-version-select');
     elements.backendSelector = document.getElementById('backend-selector');
@@ -835,7 +835,7 @@ function bindEvents() {
             generateImageList();
         });
     });
-    elements.gpustackVersionSelect.addEventListener('change', (e) => selectGpuStackVersion(e.target.value));
+    elements.tokenflashVersionSelect.addEventListener('change', (e) => selectTokenFlashVersion(e.target.value));
     elements.imageTabs.forEach(tab => {
         tab.addEventListener('click', () => selectComponent(tab.dataset.component));
     });
@@ -885,12 +885,12 @@ function getServerImageGroups() {
 // Get the current set of selected images
 function getCurrentImages(component) {
     const imgs = [];
-    if (state.selectedGpuStackVersion) imgs.push(getFullImageName('gpustack', state.selectedGpuStackVersion, state.selectedRegistry));
+    if (state.selectedTokenFlashVersion) imgs.push(getFullImageName('tokenflash', state.selectedTokenFlashVersion, state.selectedRegistry));
     if (!state.selectedCard || !state.selectedFrameworkVersion) return imgs;
     const fwTag = CONFIG.cardFrameworkMap[state.selectedCard].toLowerCase() + state.selectedFrameworkVersion;
     if (component === 'worker' || component === 'all') {
         state.runnerImages.forEach(img => {
-            const tag = img.replace('gpustack/runner:', '');
+            const tag = img.replace('tokenflash/runner:', '');
             if (!tag.startsWith(fwTag)) return;
             if (state.selectedCard === 'ascend' && state.selectedChipType) {
                 const pts = tag.split('-');
@@ -932,7 +932,7 @@ function getCurrentImages(component) {
 function updateLanguage() {
     const lang = state.currentLang;
     const data = CONFIG.i18n[lang];
-    const version = state.selectedGpuStackVersion || 'latest';
+    const version = state.selectedTokenFlashVersion || 'latest';
 
     // Translate page title
     document.title = data.title;
@@ -950,13 +950,13 @@ function updateLanguage() {
     const serverImgs = getCurrentImages('server').join(' ');
     const workerImgs = getCurrentImages('worker').join(' ');
 
-    // Generate tag & push commands under 'gpustack' namespace
+    // Generate tag & push commands under 'tokenflash' namespace
     const tagPushCmds = allImgs.map(img => {
         const parts = img.split(':');
         const namePart = parts[0];
         const tagPart = parts[1];
         const shortName = namePart.includes('/') ? namePart.split('/').pop() : namePart;
-        const destImg = `gpustack/${shortName}:${tagPart}`;
+        const destImg = `tokenflash/${shortName}:${tagPart}`;
         return `docker tag ${img} $PrivateRegistry/${destImg}\ndocker push $PrivateRegistry/${destImg}`;
     }).join('\n');
 
@@ -983,7 +983,7 @@ function updateLanguage() {
 }
 
 // Load versions and initial data
-async function loadData(requestedVersion = state.selectedGpuStackVersion) {
+async function loadData(requestedVersion = state.selectedTokenFlashVersion) {
     try {
         const response = await fetch(CONFIG.versionsUrl);
         const data = await response.json();
@@ -992,11 +992,11 @@ async function loadData(requestedVersion = state.selectedGpuStackVersion) {
             throw new Error('Invalid version manifest');
         }
         state.availableVersions = versions;
-        state.selectedGpuStackVersion = state.availableVersions.includes(requestedVersion)
+        state.selectedTokenFlashVersion = state.availableVersions.includes(requestedVersion)
             ? requestedVersion : state.availableVersions[0];
-        if (pendingSelection) pendingSelection.selectedGpuStackVersion = state.selectedGpuStackVersion;
+        if (pendingSelection) pendingSelection.selectedTokenFlashVersion = state.selectedTokenFlashVersion;
         renderVersionSelector();
-        return await loadVersionData(state.selectedGpuStackVersion);
+        return await loadVersionData(state.selectedTokenFlashVersion);
     } catch (error) {
         console.error('Failed to load data:', error);
         showToast(CONFIG.i18n[state.currentLang].load_failed);
@@ -1008,12 +1008,12 @@ async function loadData(requestedVersion = state.selectedGpuStackVersion) {
 async function loadVersionData(version) {
     const response = await fetch(`${CONFIG.versionsBaseUrl}${version}.json`);
     const data = await response.json();
-    if (version !== state.selectedGpuStackVersion) return false;
+    if (version !== state.selectedTokenFlashVersion) return false;
     if (!Array.isArray(data) || data.some(image => typeof image !== 'string')) {
         throw new Error('Invalid image manifest');
     }
     state.images = data;
-    state.runnerImages = data.filter(img => img.startsWith('gpustack/runner:'));
+    state.runnerImages = data.filter(img => img.startsWith('tokenflash/runner:'));
     parseSupportMatrix();
     const arch = state.selectedArch;
     renderCardSelector();
@@ -1024,21 +1024,21 @@ async function loadVersionData(version) {
 
 // Render version dropdown
 function renderVersionSelector() {
-    elements.gpustackVersionSelect.innerHTML = '';
+    elements.tokenflashVersionSelect.innerHTML = '';
     state.availableVersions.forEach(v => {
         const opt = document.createElement('option');
         opt.value = opt.textContent = v;
-        opt.selected = (v === state.selectedGpuStackVersion);
-        elements.gpustackVersionSelect.appendChild(opt);
+        opt.selected = (v === state.selectedTokenFlashVersion);
+        elements.tokenflashVersionSelect.appendChild(opt);
     });
 }
 
 // Handle version change
-async function selectGpuStackVersion(v) {
+async function selectTokenFlashVersion(v) {
     if (!state.availableVersions.includes(v)) return;
-    state.selectedGpuStackVersion = v;
+    state.selectedTokenFlashVersion = v;
     if (pendingSelection) {
-        pendingSelection.selectedGpuStackVersion = v;
+        pendingSelection.selectedTokenFlashVersion = v;
         persistSelection();
     }
     try {
@@ -1055,7 +1055,7 @@ async function selectGpuStackVersion(v) {
 function parseSupportMatrix() {
     const matrix = { frameworks: {} };
     state.runnerImages.forEach(image => {
-        const tag = image.replace('gpustack/runner:', '');
+        const tag = image.replace('tokenflash/runner:', '');
         let parts = tag.split('-');
         const fwMatch = parts[0].match(/^([a-z]+)([\d.]+)$/i);
         if (!fwMatch) return;
@@ -1150,7 +1150,7 @@ function renderFrameworkVersions(fw, cardId) {
     if (cardId === 'ascend') {
         const combos = new Map();
         state.runnerImages.forEach(img => {
-            const tag = img.replace('gpustack/runner:', '');
+            const tag = img.replace('tokenflash/runner:', '');
             if (!tag.startsWith(fw) || !tag.startsWith('cann')) return;
             const pts = tag.split('-');
             if (pts.length < 2) return;
@@ -1199,7 +1199,7 @@ function renderBackends(fw, v, chip) {
     const fwTag = fw + v;
     const options = new Map();
     state.runnerImages.forEach(img => {
-        const tag = img.replace('gpustack/runner:', '');
+        const tag = img.replace('tokenflash/runner:', '');
         if (!tag.startsWith(fwTag)) return;
         const pts = tag.split('-');
         let bPart = pts[1];
@@ -1241,9 +1241,9 @@ function generateImageList() {
     const isWorker = state.selectedComponent === 'worker' || state.selectedComponent === 'all';
     const t = CONFIG.i18n[state.currentLang];
     
-    if (state.selectedGpuStackVersion) {
+    if (state.selectedTokenFlashVersion) {
         cmds.push(`# ${t.comments.main}`);
-        cmds.push(`docker pull${plat} ${getFullImageName('gpustack', state.selectedGpuStackVersion, state.selectedRegistry)}`);
+        cmds.push(`docker pull${plat} ${getFullImageName('tokenflash', state.selectedTokenFlashVersion, state.selectedRegistry)}`);
     }
 
     if (!state.selectedCard || !state.selectedFrameworkVersion) {
@@ -1259,7 +1259,7 @@ function generateImageList() {
     if (isWorker) {
         const rCmds = [];
         state.runnerImages.forEach(img => {
-            const tag = img.replace('gpustack/runner:', '');
+            const tag = img.replace('tokenflash/runner:', '');
             if (!tag.startsWith(fwTag)) return;
             if (state.selectedCard === 'ascend' && state.selectedChipType) {
                 const pts = tag.split('-');

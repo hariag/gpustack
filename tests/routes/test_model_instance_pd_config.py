@@ -5,25 +5,25 @@ import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import ConflictException, ForbiddenException
-from gpustack.routes import model_instances as routes
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import ConflictException, ForbiddenException
+from tokenflash.routes import model_instances as routes
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.models import (
     ModelInstance,
     ModelInstanceCreate,
     ModelInstancePublic,
     ModelInstanceUpdate,
 )
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.workers import (
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.workers import (
     PD_CONFIGURED_KV_CONDUCTOR,
     PD_FROZEN_BACKEND_FAMILY,
     Worker,
     WorkerStatus,
 )
-from gpustack.server.cache import delete_cache_by_key
-from gpustack.server.services import UserService
+from tokenflash.server.cache import delete_cache_by_key
+from tokenflash.server.services import UserService
 
 load_worker = Worker.one_by_id
 
@@ -285,7 +285,7 @@ def test_adapter_state_is_internal_to_the_instance(launch_config):
 def test_public_instance_image_is_observed_in_this_launch(launch_config):
     from datetime import datetime, timezone
 
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ModelConfigSnapshot,
         ModelInstanceLaunchIdentity,
         ModelInstanceStateEnum,

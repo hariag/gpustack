@@ -1,17 +1,17 @@
 import pytest
 from unittest.mock import patch
 
-from gpustack.policies.base import Allocatable
-from gpustack.policies.candidate_selectors import GGUFResourceFitSelector
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler.calculator import (
+from tokenflash.policies.base import Allocatable
+from tokenflash.policies.candidate_selectors import GGUFResourceFitSelector
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler.calculator import (
     GPUOffloadEnum,
     Estimate,
     LayerMemoryEstimate,
     MemoryEstimate,
     ModelResourceClaim,
 )
-from gpustack.schemas.models import ComputedResourceClaim
+from tokenflash.schemas.models import ComputedResourceClaim
 
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_1_4090_24gx1,
@@ -159,7 +159,7 @@ async def _select_candidates(workers, mis, claim, **model_kwargs):
     m = new_model(1, "test", 1, huggingface_repo_id="test/test", **model_kwargs)
     selector = GGUFResourceFitSelector(m, mis, resource_view=ResourceView(mis))
     with patch(
-        'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+        'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
         side_effect=claim,
     ):
         candidates = await selector.select_candidates(workers)
@@ -625,7 +625,7 @@ async def test_tensor_split_malformed_weights_schedule_normally(
 @pytest.mark.asyncio
 async def test_model_env_vram_claim_overrides_the_estimate(config):
     """
-    GPUSTACK_MODEL_VRAM_CLAIM replaces the estimator's VRAM claim: a model
+    TOKENFLASH_MODEL_VRAM_CLAIM replaces the estimator's VRAM claim: a model
     the estimate rejects fits when the declared claim is lower.
     """
     worker = linux_nvidia_1_4090_24gx1()
@@ -639,7 +639,7 @@ async def test_model_env_vram_claim_overrides_the_estimate(config):
         [],
         claim,
         cpu_offloading=False,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(20 * GiB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(20 * GiB)},
     )
 
     expected_candidates = [
@@ -657,7 +657,7 @@ async def test_model_env_vram_claim_overrides_the_estimate(config):
 @pytest.mark.asyncio
 async def test_model_env_vram_claim_scales_the_split_proportions(config):
     """
-    GPUSTACK_MODEL_VRAM_CLAIM scales a split estimate's per-GPU claims to
+    TOKENFLASH_MODEL_VRAM_CLAIM scales a split estimate's per-GPU claims to
     the declared total while keeping the split proportions: the estimator
     totals the split at 40 GiB, whose GPU 2 share does not fit, and the
     declared 25 GiB brings every share down proportionally.
@@ -674,7 +674,7 @@ async def test_model_env_vram_claim_scales_the_split_proportions(config):
         claim,
         backend_parameters=["--tensor-split=0.25,0.25,1,1"],
         cpu_offloading=False,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(25 * GiB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(25 * GiB)},
     )
 
     expected_candidates = [
@@ -697,7 +697,7 @@ async def test_model_env_vram_claim_scales_the_split_proportions(config):
 
 @pytest.mark.asyncio
 async def test_model_env_vram_claim_absent_keeps_the_estimate(config):
-    """Without GPUSTACK_MODEL_VRAM_CLAIM the estimator's claim decides."""
+    """Without TOKENFLASH_MODEL_VRAM_CLAIM the estimator's claim decides."""
     worker = linux_nvidia_1_4090_24gx1()
     claim = _claim_side_effect(
         _single_gpu_estimate(40 * GiB),

@@ -5,14 +5,14 @@ from unittest.mock import AsyncMock
 import pytest
 from pydantic import ValidationError
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     ForbiddenException,
     InvalidException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import benchmarks as benchmark_routes
-from gpustack.routes.benchmarks import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import benchmarks as benchmark_routes
+from tokenflash.routes.benchmarks import (
     MAX_BENCHMARK_RESULT_POINTS,
     _result_to_public,
     _validate_env,
@@ -22,7 +22,7 @@ from gpustack.routes.benchmarks import (
     order_benchmark_export_fields,
     validate_and_mutate_benchmark_in,
 )
-from gpustack.schemas.benchmark import (
+from tokenflash.schemas.benchmark import (
     DATASET_SEED_MAX,
     DATASET_SEED_MIN,
     SLO_THRESHOLDS,
@@ -41,7 +41,7 @@ from gpustack.schemas.benchmark import (
     benchmark_load_mode,
     generate_dataset_seed,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 
 
 def test_generate_dataset_seed_leaves_room_for_per_stage_increment():
@@ -649,8 +649,8 @@ class TestBenchmarkEnvSchemaAndValidation:
     @pytest.mark.parametrize(
         "reserved_key",
         [
-            "GPUSTACK_TOKEN",
-            "GPUSTACK_INSECURE_TLS",
+            "TOKENFLASH_TOKEN",
+            "TOKENFLASH_INSECURE_TLS",
             "SSL_CERT_FILE",
             "REQUESTS_CA_BUNDLE",
             "CURL_CA_BUNDLE",

@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.schemas.models import Model, ModelCreate, ModelUpdate
-from gpustack.validation.pd.common import effective_model_spec
+from tokenflash.schemas.models import Model, ModelCreate, ModelUpdate
+from tokenflash.validation.pd.common import effective_model_spec
 
 MODEL_FIELDS = {
     "name": "service",

@@ -1,7 +1,7 @@
 import uuid
 import pytest
 import json
-from gpustack.websocket_proxy.message import (
+from tokenflash.websocket_proxy.message import (
     # Classes
     ConnectRequestMessage,
     ConnectResponseMessage,

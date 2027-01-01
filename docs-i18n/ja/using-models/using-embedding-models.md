@@ -6,20 +6,20 @@ translation_status: translated
 
 **テキスト埋め込み**は、テキストの意味を捉えた数値表現で、コンピューターが異なるテキスト間の関係や類似性を理解するために使用します。テキストを連続空間上のベクトルに変換し、意味が似ているものを近くに配置します。自然言語処理、情報検索、推薦システムなどで広く活用されています。
 
-このガイドでは、GPUStack に埋め込みモデルをデプロイし、テキスト埋め込みを生成する方法を説明します。
+このガイドでは、TokenFlash に埋め込みモデルをデプロイし、テキスト埋め込みを生成する方法を説明します。
 
 ## 前提条件 { #prerequisites }
 
 開始前に、次の条件を満たしていることを確認します。
 
-- GPUStack がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
+- TokenFlash がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
 - モデルファイルをダウンロードするために Hugging Face にアクセスできること。
 
 ## 手順 1：モデルのデプロイ { #step-1-deploy-the-model }
 
 カタログからモデルをデプロイするには、次の手順を実行します。
 
-1. GPUStack UI の `Catalog` ページに移動します。
+1. TokenFlash UI の `Catalog` ページに移動します。
 2. モデル一覧のドロップダウンで `Embedding` を選択して絞り込みます。
 3. モデルの説明、最大コンテキスト長、対応サイズを確認します。
 
@@ -31,7 +31,7 @@ translation_status: translated
 
 ## 手順 2：API キーの生成 { #step-2-generate-an-api-key }
 
-GPUStack API でテキスト埋め込みを生成するには API キーが必要です。
+TokenFlash API でテキスト埋め込みを生成するには API キーが必要です。
 
 1. `Access Control` > `API Keys` ページに移動します。
 2. `New API Key` ボタンをクリックします。
@@ -40,14 +40,14 @@ GPUStack API でテキスト埋め込みを生成するには API キーが必�
 
 ## 手順 3：テキスト埋め込みの生成 { #step-3-generate-text-embeddings }
 
-モデルをデプロイし API キーを用意したら、GPUStack API でテキスト埋め込みを生成できます。次は `curl` の例です。
+モデルをデプロイし API キーを用意したら、TokenFlash API でテキスト埋め込みを生成できます。次は `curl` の例です。
 
 ```bash
 export SERVER_URL=<your-server-url>
-export GPUSTACK_API_KEY=<your-api-key>
+export TOKENFLASH_API_KEY=<your-api-key>
 curl $SERVER_URL/v1/embeddings \
 -H "Content-Type: application/json" \
--H "Authorization: Bearer ${GPUSTACK_API_KEY}" \
+-H "Authorization: Bearer ${TOKENFLASH_API_KEY}" \
 -d '{
   "model": "qwen3-embedding-4b",
   "input": "The food was delicious and the waiter...",
@@ -55,7 +55,7 @@ curl $SERVER_URL/v1/embeddings \
 }'
 ```
 
-`<your-server-url>` を GPUStack サーバーの URL、`<your-api-key>` を前の手順で生成した API キーに置き換えます。
+`<your-server-url>` を TokenFlash サーバーの URL、`<your-api-key>` を前の手順で生成した API キーに置き換えます。
 
 レスポンスの例：
 

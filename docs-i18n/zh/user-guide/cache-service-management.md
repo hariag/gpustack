@@ -75,14 +75,14 @@ Setting attention block size to 544 tokens to ensure that attention page size is
 
 ## 自定义缓存提供商 { #customize-cache-providers }
 
-可选择的提供商包括当前版本内置的提供商，以及已安装扩展添加的提供商。平台管理员可以用自己的文档替换整个集合，以固定其他镜像、添加版本，或声明 GPUStack 未内置的提供商。
+可选择的提供商包括当前版本内置的提供商，以及已安装扩展添加的提供商。平台管理员可以用自己的文档替换整个集合，以固定其他镜像、添加版本，或声明 TokenFlash 未内置的提供商。
 
 1. 进入 `Cache Service` 页面。
 2. 单击 `Manage Providers` 按钮。
 3. 在 `Provider Source` 抽屉中选择以下三种来源之一：
 
     - `Yaml File`：将内容粘贴到编辑器，或单击 `Import` 将文件加载到编辑器。
-    - `URL`：填写 `Source URL`。GPUStack Server 会在保存时及单击 `Update Now` 时获取此文件。URL 必须使用 `http(s)`，不能包含凭据，必须直接指向文件本身而非仓库页面，且文件必须采用 UTF-8 编码，大小不超过 16 MiB。
+    - `URL`：填写 `Source URL`。TokenFlash Server 会在保存时及单击 `Update Now` 时获取此文件。URL 必须使用 `http(s)`，不能包含凭据，必须直接指向文件本身而非仓库页面，且文件必须采用 UTF-8 编码，大小不超过 16 MiB。
     - `Embedded`：恢复使用当前版本内置的提供商。
 
 4. 单击 `Save` 按钮。
@@ -97,6 +97,6 @@ Setting attention block size to 544 tokens to ensure that attention page size is
 
 !!! note
 
-    运行中的实例会继续使用启动时的声明。新声明在实例重新创建时生效，与 GPUStack 升级时提供商变更的生效方式相同。
+    运行中的实例会继续使用启动时的声明。新声明在实例重新创建时生效，与 TokenFlash 升级时提供商变更的生效方式相同。
 
-    提供商不会按计划自动更新：URL 来源仅在保存时及单击 `Update Now` 时读取。配置自定义文档后，GPUStack 升级或新安装的扩展所添加的提供商，只有在手动合并到文档后才会出现；可以再次下载内置文件查看新增内容。
+    提供商不会按计划自动更新：URL 来源仅在保存时及单击 `Update Now` 时读取。配置自定义文档后，TokenFlash 升级或新安装的扩展所添加的提供商，只有在手动合并到文档后才会出现；可以再次下载内置文件查看新增内容。

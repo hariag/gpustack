@@ -7,27 +7,27 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from transformers import PretrainedConfig
-from gpustack.policies.base import Allocated
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies.base import Allocated
+from tokenflash.policies.candidate_selectors import (
     SGLangResourceFitSelector,
     VLLMResourceFitSelector,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.utils import should_skip_gpu_count_check
-from gpustack.scheduler.evaluator import evaluate_model_metadata
-from gpustack.scheduler import evaluator, scheduler
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.utils import should_skip_gpu_count_check
+from tokenflash.scheduler.evaluator import evaluate_model_metadata
+from tokenflash.scheduler import evaluator, scheduler
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_1_4090_24gx1,
     linux_nvidia_4_4080_16gx4,
 )
 from tests.utils.model import make_model, new_model, new_model_instance
-from gpustack.scheduler.scheduler import (
+from tokenflash.scheduler.scheduler import (
     UNSUPPORTED_MODEL_REMEDY,
     evaluate_pretrained_config,
     set_model_gpus_per_replica,
 )
-from gpustack.schemas.models import CategoryEnum, BackendEnum, ComputedResourceClaim
-from gpustack.schemas.model_evaluations import ModelSpec
+from tokenflash.schemas.models import CategoryEnum, BackendEnum, ComputedResourceClaim
+from tokenflash.schemas.model_evaluations import ModelSpec
 
 
 @pytest.fixture(autouse=True)
@@ -61,7 +61,7 @@ def offline_model_metadata(monkeypatch):
         PretrainedConfig, "get_config_dict", staticmethod(get_config_dict)
     )
     monkeypatch.setattr(
-        "gpustack.utils.hub.read_repo_file_content", read_repo_file_content
+        "tokenflash.utils.hub.read_repo_file_content", read_repo_file_content
     )
     monkeypatch.setattr(
         "huggingface_hub.HfApi.auth_check", lambda *args, **kwargs: None
@@ -167,13 +167,13 @@ async def test_unselected_backend_sizes_manual_pool_after_classification(
         gpu_selector={"gpu_ids": [f"{worker.name}:cuda:{i}" for i in range(pool_size)]},
         backend_parameters=[f"--tensor-parallel-size={tp}"],
         distributed_inference_across_workers=True,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(4 * 1024**3)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(4 * 1024**3)},
     )
     monkeypatch.setattr(
         evaluator, "get_catalog_spec_by_source_key", AsyncMock(return_value=None)
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.WorkerService.get_by_cluster_id_name",
+        "tokenflash.routes.models.WorkerService.get_by_cluster_id_name",
         AsyncMock(return_value=worker),
     )
     monkeypatch.setattr(
@@ -515,7 +515,7 @@ async def test_evaluate_pretrained_config(
                 huggingface_repo_id="google-t5/t5-base",
                 backend=BackendEnum.VLLM,
                 backend_parameters=[],
-                env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"},
+                env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"},
             ),
             True,
             [],
@@ -540,7 +540,7 @@ async def test_evaluate_model_metadata(
         raise AssertionError(f"Test case '{case_name}' failed: {e}") from e
 
 
-# --- issue #5089: GPUSTACK_SKIP_GPU_COUNT_CHECK bypass ---------------------
+# --- issue #5089: TOKENFLASH_SKIP_GPU_COUNT_CHECK bypass ---------------------
 
 _MANUAL_8_GPU_IDS = [f"w22:cuda:{i}" for i in range(8)]
 _TP8_DP2_DPL1 = [
@@ -556,20 +556,20 @@ _TP8_DP2_DPL1 = [
         (
             "no_gpu_selector_env_set",
             False,
-            {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"},
+            {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"},
             False,
         ),
         ("manual_no_env", True, None, False),
-        ("manual_env_1", True, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"}, True),
-        ("manual_env_true", True, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "TRUE"}, True),
-        ("manual_env_yes", True, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "yes"}, True),
-        ("manual_env_on", True, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "on"}, True),
-        ("manual_dp", True, {"GPUSTACK_MANUAL_DP": "1"}, True),
-        ("manual_dp_false", True, {"GPUSTACK_MANUAL_DP": "false"}, False),
-        ("automatic_dp", False, {"GPUSTACK_MANUAL_DP": "1"}, False),
-        ("manual_env_0", True, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "0"}, False),
-        ("manual_env_false", True, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "false"}, False),
-        ("manual_env_empty", True, {"GPUSTACK_SKIP_GPU_COUNT_CHECK": ""}, False),
+        ("manual_env_1", True, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"}, True),
+        ("manual_env_true", True, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "TRUE"}, True),
+        ("manual_env_yes", True, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "yes"}, True),
+        ("manual_env_on", True, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "on"}, True),
+        ("manual_dp", True, {"TOKENFLASH_MANUAL_DP": "1"}, True),
+        ("manual_dp_false", True, {"TOKENFLASH_MANUAL_DP": "false"}, False),
+        ("automatic_dp", False, {"TOKENFLASH_MANUAL_DP": "1"}, False),
+        ("manual_env_0", True, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "0"}, False),
+        ("manual_env_false", True, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "false"}, False),
+        ("manual_env_empty", True, {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": ""}, False),
     ],
 )
 def test_should_skip_gpu_count_check(case_name, manual_select, env, expected):
@@ -588,8 +588,8 @@ def test_should_skip_gpu_count_check(case_name, manual_select, env, expected):
         # world_size = tp*dp = 16 takes precedence by default.
         ("default", None, 16),
         # Bypass on: honor the manual selection (8 GPUs / 1 replica).
-        ("skip", {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"}, 8),
-        ("manual_dp", {"GPUSTACK_MANUAL_DP": "1"}, 8),
+        ("skip", {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"}, 8),
+        ("manual_dp", {"TOKENFLASH_MANUAL_DP": "1"}, 8),
     ],
 )
 def test_set_model_gpus_per_replica_skip_gpu_count_check(case_name, env, expected):
@@ -607,7 +607,7 @@ def test_set_model_gpus_per_replica_skip_gpu_count_check(case_name, env, expecte
 
 @pytest.mark.parametrize("backend", [BackendEnum.VLLM, "vllm", "vendor-engine"])
 def test_vllm_placement_reads_command_for_resolved_family(backend):
-    from gpustack.utils.context_length import placement_parallelism
+    from tokenflash.utils.context_length import placement_parallelism
 
     model = make_model(
         backend=backend,
@@ -619,7 +619,7 @@ def test_vllm_placement_reads_command_for_resolved_family(backend):
 
 @pytest.mark.parametrize("family", [BackendEnum.SGLANG, BackendEnum.CUSTOM])
 def test_non_vllm_family_ignores_vllm_placement_flags_in_command(family):
-    from gpustack.utils.context_length import placement_parallelism
+    from tokenflash.utils.context_length import placement_parallelism
 
     model = make_model(
         backend="vendor-engine",
@@ -630,7 +630,7 @@ def test_non_vllm_family_ignores_vllm_placement_flags_in_command(family):
 
 
 def test_pd_default_width_accounts_for_every_engine_sharing_the_pool():
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     model = make_model(
         gpus_per_replica=None,
@@ -679,7 +679,7 @@ def test_set_gpu_count_mismatch_raises_by_default():
 
 
 @pytest.mark.parametrize(
-    'flag', ['GPUSTACK_SKIP_GPU_COUNT_CHECK', 'GPUSTACK_MANUAL_DP']
+    'flag', ['TOKENFLASH_SKIP_GPU_COUNT_CHECK', 'TOKENFLASH_MANUAL_DP']
 )
 def test_set_gpu_count_mismatch_bypassed(flag):
     model = make_model(
@@ -718,7 +718,7 @@ async def test_vllm_reservation_for_existing_deployments(
         backend=backend,
         run_command=command,
         backend_parameters=parameters,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(4 * 1024**3), "GMU": "0.95"},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(4 * 1024**3), "GMU": "0.95"},
     )
     reserved = Allocated(ram=0, vram={gpu.index: reserved_gib * 1024**3})
     selector = scheduler.build_candidate_selector(
@@ -763,7 +763,7 @@ async def test_vllm_parallelism_sizes_existing_deployment_gpu_pool(
         backend=backend,
         run_command=command,
         backend_parameters=parameters,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(4 * 1024**3), "TP": "2"},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(4 * 1024**3), "TP": "2"},
     )
     assert set_model_gpus_per_replica(model)
     assert model.gpu_selector.gpus_per_replica == tp * pp
@@ -785,7 +785,7 @@ async def test_unselected_backend_sizes_pool_when_architecture_check_is_skipped(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        "gpustack.scheduler.evaluator.load_backend_definition",
+        "tokenflash.scheduler.evaluator.load_backend_definition",
         AsyncMock(return_value=None),
     )
     model = make_model(
@@ -831,10 +831,10 @@ async def test_unselected_backend_sizes_pool_when_architecture_check_is_skipped(
 def test_vllm_family_uses_engine_selector_for_non_omni_models(
     config, backend, family, parameters, categories, omni
 ):
-    from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (
         CustomBackendResourceFitSelector,
     )
-    from gpustack.policies.candidate_selectors.vllm_omni_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.vllm_omni_resource_fit_selector import (
         VLLMOmniResourceFitSelector,
     )
 
@@ -865,7 +865,7 @@ def test_vllm_family_uses_engine_selector_for_non_omni_models(
 
 @pytest.mark.parametrize("sliced", [False, True])
 def test_independent_backend_gpu_type_selectors_receive_family(config, sliced):
-    from gpustack.schemas.models import GPUTypeSelector
+    from tokenflash.schemas.models import GPUTypeSelector
 
     model = new_model(
         1,
@@ -902,7 +902,7 @@ def test_independent_backend_gpu_type_selectors_receive_family(config, sliced):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("family", [None, BackendEnum.SGLANG])
 async def test_independent_sglang_environment_applies_engine_gpu_requirement(family):
-    from gpustack_runtime.detector import ManufacturerEnum
+    from tokenflash_runtime.detector import ManufacturerEnum
 
     model = new_model(
         1, "model", backend="vendor-sglang", huggingface_repo_id="test/model"
@@ -942,7 +942,7 @@ async def test_independent_sglang_environment_applies_engine_gpu_requirement(fam
 async def test_schedule_backend_resolution_preserves_placement_boundaries(
     config, monkeypatch, case, has_roles, message
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         Model,
         ModelInstance,
         ModelInstanceStateEnum,
@@ -1064,7 +1064,7 @@ async def test_architecture_policy_precedes_legacy_metadata_fallback(
         source="huggingface",
         huggingface_repo_id="google-t5/t5-base",
         backend=BackendEnum.VLLM,
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"},
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"},
     )
     original = evaluator.make_hashable_key(model, [])
     monkeypatch.setattr(config, "scheduler_validation", mandate)
@@ -1129,7 +1129,7 @@ async def test_pd_architecture_policy_with_replaced_prefill_env(
         source="huggingface",
         huggingface_repo_id="google-t5/t5-base",
         backend=BackendEnum.VLLM,
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "1"},
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"},
         disaggregation={"mode": "vllm-nixl", "topology": "pd"},
         roles=[
             {
@@ -1190,7 +1190,7 @@ async def test_metadata_policy_at_preview_and_enqueue(
     preview_ok,
     enqueued,
 ):
-    from gpustack.schemas.models import Model, ModelInstance
+    from tokenflash.schemas.models import Model, ModelInstance
 
     monkeypatch.setattr(config, "scheduler_validation", mandate)
     pretrained = SimpleNamespace(architectures=architectures)
@@ -1209,7 +1209,7 @@ async def test_metadata_policy_at_preview_and_enqueue(
         backend_version=version,
         backend_parameters=params,
         scheduler_validation=preference,
-        env={"GPUSTACK_SKIP_MODEL_EVALUATION": "0"} if legacy else {},
+        env={"TOKENFLASH_SKIP_MODEL_EVALUATION": "0"} if legacy else {},
     )
     families = {"community-vllm": "vLLM"}
     monkeypatch.setattr(evaluator, "is_repo_cached", lambda *_: True)
@@ -1266,7 +1266,7 @@ async def test_metadata_policy_at_preview_and_enqueue(
 async def test_mindie_engine_refusal_is_retryable_for_all_gpu_selections(
     config, monkeypatch, selection
 ):
-    from gpustack.policies.candidate_selectors import base_candidate_selector
+    from tokenflash.policies.candidate_selectors import base_candidate_selector
     from tests.fixtures.workers.fixtures import linux_ascend_1_910b_64gx8
     from tests.utils.mock import mock_async_session
 
@@ -1340,14 +1340,14 @@ async def test_mindie_engine_refusal_is_retryable_for_all_gpu_selections(
 def test_fixed_width_keeps_legacy_count_but_enforces_policy(
     config, monkeypatch, backend, selector_class
 ):
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.policies.resource_view import ResourceView
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.resource_view import ResourceView
 
     model = make_model(
         None, _MANUAL_8_GPU_IDS[:3], backend=backend, scheduler_validation="warn"
     )
     assert scheduler.model_gpus_per_replica(model) == 2
-    model.env = {"GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"}
+    model.env = {"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"}
     assert scheduler.model_gpus_per_replica(model) == 3
     model.gpu_selector.gpus_per_replica = 3
     for mandate, accepted in [("strict", False), ("warn", True)]:
@@ -1370,10 +1370,10 @@ def test_fixed_width_keeps_legacy_count_but_enforces_policy(
 
 
 def test_rejected_candidate_does_not_leak_a_waiver_into_the_winner(config, monkeypatch):
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.schemas.model_evaluations import ModelEvaluationResult
-    from gpustack.utils.context_length import CandidateParallelism
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.schemas.model_evaluations import ModelEvaluationResult
+    from tokenflash.utils.context_length import CandidateParallelism
 
     model = make_model(
         backend="vLLM",
@@ -1394,7 +1394,7 @@ def test_rejected_candidate_does_not_leak_a_waiver_into_the_winner(config, monke
     # Both layouts use six cards. Only the first has two copies of the weights.
     layouts = iter([CandidateParallelism(3, 1, 2), CandidateParallelism(2, 3)])
     monkeypatch.setattr(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.placement_parallelism",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.placement_parallelism",
         lambda *args: next(layouts),
     )
     assert not selector._fits_parallelism(rejected)
@@ -1407,7 +1407,7 @@ def test_rejected_candidate_does_not_leak_a_waiver_into_the_winner(config, monke
 
 
 def test_sglang_compatibility_does_not_hide_topology_or_memory_parameters(config):
-    from gpustack.policies.resource_view import ResourceView
+    from tokenflash.policies.resource_view import ResourceView
 
     model = make_model(
         backend="SGLang",
@@ -1469,8 +1469,8 @@ async def test_waiver_cannot_promote_overcommit_or_swallow_parse_errors():
 def test_sglang_declared_node_ranks_are_hard_in_warn_mode(
     config, params, gpu_count, reason
 ):
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.validation.scheduler import EngineCompatibilityError
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.validation.scheduler import EngineCompatibilityError
 
     model = make_model(
         None,
@@ -1478,7 +1478,7 @@ def test_sglang_declared_node_ranks_are_hard_in_warn_mode(
         backend="SGLang",
         scheduler_validation="warn",
         backend_parameters=["--nnodes=2", *params],
-        env={"GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"},
+        env={"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"},
     )
     selector = SGLangResourceFitSelector(
         config, model, [], resource_view=ResourceView([])
@@ -1500,9 +1500,9 @@ def test_sglang_actual_worker_topology_is_checked_before_gpu_count_waiver(
     local_indexes,
     reason,
 ):
-    from gpustack.policies.base import ModelInstanceScheduleCandidate
-    from gpustack.policies.resource_view import ResourceView
-    from gpustack.schemas.models import ModelInstanceSubordinateWorker
+    from tokenflash.policies.base import ModelInstanceScheduleCandidate
+    from tokenflash.policies.resource_view import ResourceView
+    from tokenflash.schemas.models import ModelInstanceSubordinateWorker
 
     model = make_model(
         None,
@@ -1510,7 +1510,7 @@ def test_sglang_actual_worker_topology_is_checked_before_gpu_count_waiver(
         backend="SGLang",
         scheduler_validation=preference,
         backend_parameters=[f"--tp={tp}"],
-        env={"GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"},
+        env={"TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"},
     )
     selector = SGLangResourceFitSelector(
         config, model, [], resource_view=ResourceView([])

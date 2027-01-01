@@ -3,18 +3,18 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.schemas.model_revisions import PDExecutionConfig
-from gpustack.schemas.models import ModelPublic, role_effective_model
-from gpustack.worker.tokenizer_assets import SGLANG_TOKENIZER_DIR
+from tokenflash.schemas.model_revisions import PDExecutionConfig
+from tokenflash.schemas.models import ModelPublic, role_effective_model
+from tokenflash.worker.tokenizer_assets import SGLANG_TOKENIZER_DIR
 
 _IMAGE = 'lmsysorg/sgl-router:v0.1.0'
 _DIGEST = 'sha256:907d2519d4224a4d12c19214631b4b56bb8e7717b33cad0a90160a27e3f7c749'
 
 
 def _frozen_sgl_router(*, kv_events, parameters=(), env=None):
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.server.pd.recipe_features import apply_pd_recipe_features
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.recipe_features import apply_pd_recipe_features
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     mode = 'sglang-nixl'
     recipe = next(
@@ -75,9 +75,9 @@ def _frozen_sgl_router(*, kv_events, parameters=(), env=None):
 
 
 def _start_router(monkeypatch, tmp_path, frozen, *, model_path):
-    from gpustack.utils.pd_router_launch import resolve_router_launch
-    from gpustack.worker.backends.custom import CustomServer
-    from gpustack.worker.pd_router import PeerAddress, apply_managed_router
+    from tokenflash.utils.pd_router_launch import resolve_router_launch
+    from tokenflash.worker.backends.custom import CustomServer
+    from tokenflash.worker.pd_router import PeerAddress, apply_managed_router
 
     rendered = apply_managed_router(
         role_effective_model(frozen, 'router'),
@@ -121,11 +121,13 @@ def _start_router(monkeypatch, tmp_path, frozen, *, model_path):
     factory = Mock(return_value=deployer)
     create_legacy_workload = Mock()
     monkeypatch.setattr(
-        'gpustack.worker.backends.custom.create_workload', create_legacy_workload
+        'tokenflash.worker.backends.custom.create_workload', create_legacy_workload
     )
-    monkeypatch.setattr('gpustack.worker.backends.custom.private_cpu_deployer', factory)
     monkeypatch.setattr(
-        'gpustack.worker.backends.base.transform_workload_plan',
+        'tokenflash.worker.backends.custom.private_cpu_deployer', factory
+    )
+    monkeypatch.setattr(
+        'tokenflash.worker.backends.base.transform_workload_plan',
         lambda _config, workload, _registry: workload,
     )
 
@@ -174,7 +176,7 @@ def _tokenizer_directory(tmp_path):
 def test_standalone_router_maps_model_path_overrides_to_tokenizer_mount(
     monkeypatch, tmp_path, kv_events, parameters, expected
 ):
-    from gpustack.utils.pd_router_launch import standalone_router_model_files
+    from tokenflash.utils.pd_router_launch import standalone_router_model_files
 
     frozen = _frozen_sgl_router(kv_events=kv_events, parameters=parameters)
     assert standalone_router_model_files(frozen, 'router') == 'tokenizer'
@@ -195,7 +197,7 @@ def test_standalone_router_maps_model_path_overrides_to_tokenizer_mount(
 def test_standalone_router_hub_tokenizer_override_needs_no_model_files(
     monkeypatch, tmp_path
 ):
-    from gpustack.utils.pd_router_launch import standalone_router_model_files
+    from tokenflash.utils.pd_router_launch import standalone_router_model_files
 
     frozen = _frozen_sgl_router(
         kv_events=True, parameters=['--tokenizer-path', 'Qwen/Qwen3-0.6B']
@@ -221,7 +223,7 @@ def test_standalone_router_hub_tokenizer_override_needs_no_model_files(
 def test_standalone_router_keeps_resolved_model_id_intact(
     monkeypatch, tmp_path, kv_events, model_id, expected
 ):
-    from gpustack.utils.pd_router_launch import standalone_router_model_files
+    from tokenflash.utils.pd_router_launch import standalone_router_model_files
 
     frozen = _frozen_sgl_router(kv_events=kv_events, parameters=[model_id])
     assert standalone_router_model_files(frozen, 'router') == expected
@@ -233,7 +235,7 @@ def test_standalone_router_keeps_resolved_model_id_intact(
 
 
 def test_standalone_router_model_path_env_needs_tokenizer_files():
-    from gpustack.utils.pd_router_launch import standalone_router_model_files
+    from tokenflash.utils.pd_router_launch import standalone_router_model_files
 
     frozen = _frozen_sgl_router(
         kv_events=False, env={'SGL_CHAT_TEMPLATE': '{{model_path}}/x.jinja'}
@@ -245,7 +247,7 @@ def test_standalone_router_model_path_env_needs_tokenizer_files():
 def _router_model(
     *, adapter=None, image_source='role_catalog', roles=('router',), parameters=()
 ):
-    from gpustack.schemas.pd_modes import PDRouterProtocolEnum
+    from tokenflash.schemas.pd_modes import PDRouterProtocolEnum
 
     router = SimpleNamespace(
         adapter=adapter,
@@ -280,7 +282,7 @@ def _router_model(
     ],
 )
 def test_standalone_router_model_files_by_router_family(model, expected):
-    from gpustack.utils.pd_router_launch import standalone_router_model_files
+    from tokenflash.utils.pd_router_launch import standalone_router_model_files
 
     assert standalone_router_model_files(model, 'router') == expected
 
@@ -300,9 +302,9 @@ def test_standalone_router_model_files_by_router_family(model, expected):
 def test_standalone_non_motor_catalog_routers_use_cpu_isolation_and_tokenizer_mount(
     monkeypatch, tmp_path, mode, router_backend, entrypoint, reads_tokenizer
 ):
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.utils.pd_router_launch import is_isolated_catalog_router
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.utils.pd_router_launch import is_isolated_catalog_router
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     recipe = next(
         item

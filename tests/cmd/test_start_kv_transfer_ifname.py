@@ -2,9 +2,9 @@ import argparse
 
 import pytest
 
-from gpustack.cmd.start import set_worker_options, setup_start_cmd
-from gpustack.config.config import Config
-from gpustack.schemas.config import PredefinedConfig, PredefinedConfigNoDefaults
+from tokenflash.cmd.start import set_worker_options, setup_start_cmd
+from tokenflash.config.config import Config
+from tokenflash.schemas.config import PredefinedConfig, PredefinedConfigNoDefaults
 
 
 def _parse(argv):
@@ -16,8 +16,9 @@ def _parse(argv):
 @pytest.fixture(autouse=True)
 def no_ambient_env(monkeypatch):
     """The flag defaults are read from the environment at parser construction
-    time, so an ambient GPUSTACK_KV_TRANSFER_IFNAME would silently pass these tests."""
-    monkeypatch.delenv("GPUSTACK_KV_TRANSFER_IFNAME", raising=False)
+    time, so an ambient TOKENFLASH_KV_TRANSFER_IFNAME would silently pass these tests.
+    """
+    monkeypatch.delenv("TOKENFLASH_KV_TRANSFER_IFNAME", raising=False)
 
 
 def test_flag_is_accepted():
@@ -38,12 +39,12 @@ def test_flag_defaults_to_none():
 
 
 def test_flag_default_comes_from_the_env_var(monkeypatch):
-    monkeypatch.setenv("GPUSTACK_KV_TRANSFER_IFNAME", "ib1")
+    monkeypatch.setenv("TOKENFLASH_KV_TRANSFER_IFNAME", "ib1")
     assert _parse([]).kv_transfer_ifname == "ib1"
 
 
 def test_flag_overrides_the_env_var(monkeypatch):
-    monkeypatch.setenv("GPUSTACK_KV_TRANSFER_IFNAME", "ib1")
+    monkeypatch.setenv("TOKENFLASH_KV_TRANSFER_IFNAME", "ib1")
     assert _parse(["--kv-transfer-ifname", "ib0"]).kv_transfer_ifname == "ib0"
 
 

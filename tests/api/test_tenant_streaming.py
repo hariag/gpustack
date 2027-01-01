@@ -9,12 +9,12 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from gpustack.api.streaming import tenant_streaming
-from gpustack.api.tenant import TenantContext
-from gpustack.schemas.clusters import CloudCredential
-from gpustack.schemas.model_routes import ModelRouteTarget
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.bus import Event, EventBus, EventType
+from tokenflash.api.streaming import tenant_streaming
+from tokenflash.api.tenant import TenantContext
+from tokenflash.schemas.clusters import CloudCredential
+from tokenflash.schemas.model_routes import ModelRouteTarget
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.bus import Event, EventBus, EventType
 
 
 @pytest.fixture
@@ -125,7 +125,7 @@ async def test_replay_applies_visibility_and_business_filters_and_cleans_up(
     monkeypatch, ctx, async_business
 ):
     bus = EventBus()
-    monkeypatch.setattr("gpustack.mixins.active_record.event_bus", bus)
+    monkeypatch.setattr("tokenflash.mixins.active_record.event_bus", bus)
     now = datetime(2026, 1, 1, tzinfo=timezone.utc)
     rows = [
         CloudCredential(
@@ -176,7 +176,7 @@ async def test_replay_applies_visibility_and_business_filters_and_cleans_up(
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_replay_failure_cleans_up(monkeypatch, ctx, cancelled):
     bus = EventBus()
-    monkeypatch.setattr("gpustack.mixins.active_record.event_bus", bus)
+    monkeypatch.setattr("tokenflash.mixins.active_record.event_bus", bus)
 
     async def load(**kwargs):
         assert bus.subscribers["cloudcredential"]

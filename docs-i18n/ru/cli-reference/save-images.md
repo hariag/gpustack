@@ -4,12 +4,12 @@ hide:
 translation_status: translated
 ---
 
-# gpustack save-images { #gpustack-save-images }
+# tokenflash save-images { #tokenflash-save-images }
 
 Сохранение образов в формате OCI/Docker Archive в локальный каталог с помощью https://github.com/containers/skopeo.
 
 ```bash
-gpustack save-images [OPTIONS] [output]
+tokenflash save-images [OPTIONS] [output]
 
 ```
 
@@ -17,13 +17,13 @@ gpustack save-images [OPTIONS] [output]
 
 | <div style="width:220px">Флаг</div>                             | <div style="width:120px">По умолчанию</div> | Описание |
 | --------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------- |
-| `--backend` `{cann,corex,cuda,dtk,hggc,maca,musa,neuware,rocm}` | (пусто) | Фильтровать образы gpustack/runner по имени бэкенда |
-| `--backend-version` `BACKEND_VERSION`                           | (пусто) | Фильтровать образы gpustack/runner по точной версии бэкенда |
-| `--backend-version-prefix` `BACKEND_VERSION_PREFIX`             | (пусто) | Фильтровать образы gpustack/runner по префиксу версии бэкенда |
-| `--backend-variant` `BACKEND_VARIANT`                           | (пусто) | Фильтровать образы gpustack/runner по варианту бэкенда |
-| `--service` `{voxbox,vllm,mindie,sglang}`                       | (пусто) | Фильтровать образы gpustack/runner по имени сервиса |
-| `--service-version` `SERVICE_VERSION`                           | (пусто) | Фильтровать образы gpustack/runner по точной версии сервиса |
-| `--service-version-prefix` `SERVICE_VERSION_PREFIX`             | (пусто) | Фильтровать образы gpustack/runner по префиксу версии сервиса |
+| `--backend` `{cann,corex,cuda,dtk,hggc,maca,musa,neuware,rocm}` | (пусто) | Фильтровать образы tokenflash/runner по имени бэкенда |
+| `--backend-version` `BACKEND_VERSION`                           | (пусто) | Фильтровать образы tokenflash/runner по точной версии бэкенда |
+| `--backend-version-prefix` `BACKEND_VERSION_PREFIX`             | (пусто) | Фильтровать образы tokenflash/runner по префиксу версии бэкенда |
+| `--backend-variant` `BACKEND_VARIANT`                           | (пусто) | Фильтровать образы tokenflash/runner по варианту бэкенда |
+| `--service` `{voxbox,vllm,mindie,sglang}`                       | (пусто) | Фильтровать образы tokenflash/runner по имени сервиса |
+| `--service-version` `SERVICE_VERSION`                           | (пусто) | Фильтровать образы tokenflash/runner по точной версии сервиса |
+| `--service-version-prefix` `SERVICE_VERSION_PREFIX`             | (пусто) | Фильтровать образы tokenflash/runner по префиксу версии сервиса |
 | `--repository` `REPOSITORY`                                     | (пусто) | Фильтровать образы по имени репозитория |
 | `--platform` `{linux/amd64,linux/arm64}`                        | (пусто) | Фильтровать образы по платформе |
 | `--deprecated`                                                  |                                        | Включить устаревшие образы в список |

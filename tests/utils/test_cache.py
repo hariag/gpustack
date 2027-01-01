@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from gpustack.utils import cache
+from tokenflash.utils import cache
 
 
 def test_failed_save_leaves_no_temp_file(config, monkeypatch):

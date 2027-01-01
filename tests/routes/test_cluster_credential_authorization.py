@@ -4,10 +4,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import InvalidException, NotFoundException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import cloud_credentials, clusters
-from gpustack.schemas.clusters import (
+from tokenflash.api.exceptions import InvalidException, NotFoundException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import cloud_credentials, clusters
+from tokenflash.schemas.clusters import (
     CloudCredential,
     CloudCredentialUpdate,
     Cluster,
@@ -16,7 +16,7 @@ from gpustack.schemas.clusters import (
     ClusterPublic,
     ClusterUpdate,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 
 
 def context(admin=False, principal_id=101):

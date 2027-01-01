@@ -17,9 +17,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api import exceptions
-from gpustack.routes import billing as routes
-from gpustack.schemas.billing import (
+from tokenflash.api import exceptions
+from tokenflash.routes import billing as routes
+from tokenflash.schemas.billing import (
     BillingLineItem,
     BillingInvoice,
     BillingPlan,
@@ -28,7 +28,7 @@ from gpustack.schemas.billing import (
     PricingRate,
     PricingRateCreate,
 )
-from gpustack.schemas.billing_contracts import (
+from tokenflash.schemas.billing_contracts import (
     CARD,
     MACHINE,
     REQUEST,
@@ -37,22 +37,22 @@ from gpustack.schemas.billing_contracts import (
     PlanCreate,
     TrialRequest,
 )
-from gpustack.schemas.metered_usage import MeteredUsage, METER_INSTANCE_UPTIME
-from gpustack.schemas.model_usage import ModelUsage, OperationEnum
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.principals import Principal, PrincipalType, OrgRole
-from gpustack.server.billing_engine import (
+from tokenflash.schemas.metered_usage import MeteredUsage, METER_INSTANCE_UPTIME
+from tokenflash.schemas.model_usage import ModelUsage, OperationEnum
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.principals import Principal, PrincipalType, OrgRole
+from tokenflash.server.billing_engine import (
     generate_monthly_invoice,
     settle_usage,
     auto_generate_previous_month_invoices,
 )
-from gpustack.server.billing_pricing import (
+from tokenflash.server.billing_pricing import (
     TariffBook,
     preview_charges,
     current_month,
     model_quantities,
 )
-from gpustack.server.deps import get_session, get_tenant_context
+from tokenflash.server.deps import get_session, get_tenant_context
 
 MON = "2027-01-04T17:30:00+08:00"
 START = datetime(2026, 12, 1)
@@ -635,7 +635,7 @@ def test_invalid_plan_and_org_price():
 
 def test_invoice_migration_reentrant_and_no_lossy_downgrade():
     module = import_module(
-        "gpustack.migrations.versions.2027_01_01_1700-d94a68ec40bf_time_of_use_billing"
+        "tokenflash.migrations.versions.2027_01_01_1700-d94a68ec40bf_time_of_use_billing"
     )
     engine = sa.create_engine("sqlite://")
     with engine.begin() as conn, Operations.context(MigrationContext.configure(conn)):

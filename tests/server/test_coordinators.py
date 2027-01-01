@@ -9,20 +9,23 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_admin_user, get_current_user
-from gpustack.api.tenant import get_tenant_context
-from gpustack.routes import system_ha
-from gpustack.schemas.ha import HALease, ServerReplica
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.coordinator.base import Event, EventType
-from gpustack.server.coordinator.postgres import PostgresCoordinator, advisory_lock_key
-from gpustack.server.coordinator.redis import RedisCoordinator
-from gpustack.server.deps import get_session
+from tokenflash.api.auth import get_admin_user, get_current_user
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.routes import system_ha
+from tokenflash.schemas.ha import HALease, ServerReplica
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.coordinator.base import Event, EventType
+from tokenflash.server.coordinator.postgres import (
+    PostgresCoordinator,
+    advisory_lock_key,
+)
+from tokenflash.server.coordinator.redis import RedisCoordinator
+from tokenflash.server.deps import get_session
 
 
 def test_advisory_lock_key_is_deterministic_signed_int64():
-    k1 = advisory_lock_key("gpustack_control_plane_leader")
-    k2 = advisory_lock_key("gpustack_control_plane_leader")
+    k1 = advisory_lock_key("tokenflash_control_plane_leader")
+    k2 = advisory_lock_key("tokenflash_control_plane_leader")
     k3 = advisory_lock_key("other_lease")
     assert k1 == k2 and k1 != k3
     assert -(2**63) <= k1 < 2**63
@@ -76,12 +79,12 @@ async def test_postgres_coordinator_lifecycle_and_notify(monkeypatch):
     assert published[0][1]["sender"] == "srv-1"
 
     # Self-message ignored
-    coord._on_notification(conn, 1, "gpustack_events", json.dumps(published[0][1]))
+    coord._on_notification(conn, 1, "tokenflash_events", json.dumps(published[0][1]))
     assert received == []
 
     # Peer message delivered
     peer_env = {**published[0][1], "sender": "srv-2"}
-    coord._on_notification(conn, 2, "gpustack_events", json.dumps(peer_env))
+    coord._on_notification(conn, 2, "tokenflash_events", json.dumps(peer_env))
     assert len(received) == 1 and received[0].id == 42
 
     # Closed lock connection fails renewal
@@ -132,7 +135,7 @@ async def test_redis_coordinator_lifecycle(monkeypatch):
     assert await other.acquire_leadership(30) is False
 
     await coord.publish("worker", Event(type=EventType.CREATED, data={"id": 7}))
-    assert published[0][0] == "gpustack:events:worker"
+    assert published[0][0] == "tokenflash:events:worker"
     assert published[0][1]["event"]["id"] == 7
 
     await coord.release_leadership()
@@ -142,7 +145,7 @@ async def test_redis_coordinator_lifecycle(monkeypatch):
 def test_system_ha_status_and_step_down():
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     lease = HALease(
-        name="gpustack_control_plane_leader",
+        name="tokenflash_control_plane_leader",
         leader_id="srv-1",
         hostname="host-1",
         term=2,

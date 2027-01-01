@@ -4,12 +4,12 @@ hide:
   - toc
 ---
 
-# gpustack save-images { #gpustack-save-images }
+# tokenflash save-images { #tokenflash-save-images }
 
 使用 https://github.com/containers/skopeo，将镜像以 OCI/Docker Archive 格式保存到本地路径。
 
 ```bash
-gpustack save-images [OPTIONS] [output]
+tokenflash save-images [OPTIONS] [output]
 
 ```
 
@@ -17,13 +17,13 @@ gpustack save-images [OPTIONS] [output]
 
 | <div style="width:220px">参数</div>                             | <div style="width:120px">默认值</div> | 说明                                                             |
 | --------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------- |
-| `--backend` `{cann,corex,cuda,dtk,hggc,maca,musa,neuware,rocm}` | (empty)                                | 按后端名称筛选 gpustack/runner 镜像                           |
-| `--backend-version` `BACKEND_VERSION`                           | (empty)                                | 按精确的后端版本筛选 gpustack/runner 镜像                  |
-| `--backend-version-prefix` `BACKEND_VERSION_PREFIX`             | (empty)                                | 按后端版本前缀筛选 gpustack/runner 镜像                 |
-| `--backend-variant` `BACKEND_VARIANT`                           | (empty)                                | 按后端变体筛选 gpustack/runner 镜像                        |
-| `--service` `{voxbox,vllm,mindie,sglang}`                       | (empty)                                | 按服务名称筛选 gpustack/runner 镜像                           |
-| `--service-version` `SERVICE_VERSION`                           | (empty)                                | 按精确的服务版本筛选 gpustack/runner 镜像                  |
-| `--service-version-prefix` `SERVICE_VERSION_PREFIX`             | (empty)                                | 按服务版本前缀筛选 gpustack/runner 镜像                 |
+| `--backend` `{cann,corex,cuda,dtk,hggc,maca,musa,neuware,rocm}` | (empty)                                | 按后端名称筛选 tokenflash/runner 镜像                           |
+| `--backend-version` `BACKEND_VERSION`                           | (empty)                                | 按精确的后端版本筛选 tokenflash/runner 镜像                  |
+| `--backend-version-prefix` `BACKEND_VERSION_PREFIX`             | (empty)                                | 按后端版本前缀筛选 tokenflash/runner 镜像                 |
+| `--backend-variant` `BACKEND_VARIANT`                           | (empty)                                | 按后端变体筛选 tokenflash/runner 镜像                        |
+| `--service` `{voxbox,vllm,mindie,sglang}`                       | (empty)                                | 按服务名称筛选 tokenflash/runner 镜像                           |
+| `--service-version` `SERVICE_VERSION`                           | (empty)                                | 按精确的服务版本筛选 tokenflash/runner 镜像                  |
+| `--service-version-prefix` `SERVICE_VERSION_PREFIX`             | (empty)                                | 按服务版本前缀筛选 tokenflash/runner 镜像                 |
 | `--repository` `REPOSITORY`                                     | (empty)                                | 按仓库名称筛选镜像                                        |
 | `--platform` `{linux/amd64,linux/arm64}`                        | (empty)                                | 按平台筛选镜像                                               |
 | `--deprecated`                                                  |                                        | 在列表中包含已弃用的镜像                                |

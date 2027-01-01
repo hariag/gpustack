@@ -1,8 +1,8 @@
 import os
 import stat
 
-from gpustack.config import registration
-from gpustack.config.config import Config
+from tokenflash.config import registration
+from tokenflash.config.config import Config
 
 CREDENTIAL_FILENAMES = (
     "jwt_secret_key",
@@ -49,10 +49,10 @@ def test_existing_loose_credentials_are_tightened_on_start(tmp_path):
 
 
 def test_write_token_creates_owner_only_file(tmp_path):
-    registration.write_token(str(tmp_path), "token", "gpustack_access_secret")
+    registration.write_token(str(tmp_path), "token", "tokenflash_access_secret")
 
     path = tmp_path / "token"
-    assert path.read_text() == "gpustack_access_secret\n"
+    assert path.read_text() == "tokenflash_access_secret\n"
     assert file_mode(path) == 0o600
 
 

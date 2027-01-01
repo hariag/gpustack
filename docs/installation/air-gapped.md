@@ -1,6 +1,6 @@
 # Air-Gapped Installation
 
-GPUStack can be installed in an air-gapped (offline) environment with no internet access.
+TokenFlash can be installed in an air-gapped (offline) environment with no internet access.
 
 Once it is running, it serves this documentation itself — see [Documentation](#documentation) below.
 
@@ -20,24 +20,24 @@ If your system supports a container toolkit, install and configure it as needed 
 
 ### Container Images
 
-GPUStack offers an [Image Selector](../image-selector/index.html) to help users easily pick the images they want to download. It runs entirely in the browser against data shipped with these docs, so it works without internet access; its version list only covers releases up to the one it shipped with. For more advanced or automated syncing, GPUStack also provides image management commands:
+TokenFlash offers an [Image Selector](../image-selector/index.html) to help users easily pick the images they want to download. It runs entirely in the browser against data shipped with these docs, so it works without internet access; its version list only covers releases up to the one it shipped with. For more advanced or automated syncing, TokenFlash also provides image management commands:
 
-- `gpustack copy-images`: Sync images from one registry to another
-- `gpustack save-images`: Download images and save them locally
-- `gpustack load-images`: Import images from local packages
-- `gpustack list-images`: Show the manifest of images for the current version
+- `tokenflash copy-images`: Sync images from one registry to another
+- `tokenflash save-images`: Download images and save them locally
+- `tokenflash load-images`: Import images from local packages
+- `tokenflash list-images`: Show the manifest of images for the current version
 
 Below are the details on how to use these CLI commands.
 
 - **Copy Images**
 
-GPUStack provides various container images for different components and inference backends, available on [Docker Hub](https://hub.docker.com/u/gpustack) and [Quay.io](https://quay.io/user/gpustack/).
+TokenFlash provides various container images for different components and inference backends, available on [Docker Hub](https://hub.docker.com/u/tokenflash) and [Quay.io](https://quay.io/user/tokenflash/).
 
-To transfer the required container images to your internal registry from a machine with internet access, use the GPUStack `copy-images` command:
+To transfer the required container images to your internal registry from a machine with internet access, use the TokenFlash `copy-images` command:
 
 ```bash
-sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
-    gpustack copy-images \
+sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+    tokenflash copy-images \
     --destination <your_internal_registry> \
     --destination-username <your_username> \
     --destination-password <your_password>
@@ -46,8 +46,8 @@ sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
 If you cannot pull images from `Docker Hub` or the download is very slow, you can use our `Quay.io` mirror by pointing the source registry to `quay.io`:
 
 ```bash hl_lines="3"
-sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
-    gpustack copy-images \
+sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+    tokenflash copy-images \
     --source quay.io \
     --destination <your_internal_registry> \
     --destination-username <your_username> \
@@ -56,23 +56,23 @@ sudo docker run --rm -it --entrypoint "" gpustack/gpustack \
 
 !!! note
 
-    This uses the latest version by default. To target a specific version, use the full image tag, e.g., gpustack/gpustack:vx.y.z.
+    This uses the latest version by default. To target a specific version, use the full image tag, e.g., tokenflash/tokenflash:vx.y.z.
 
 For more details on `copy-images`, refer to the [CLI Reference](../cli-reference/copy-images.md).
 
 - **List Images**
 
-If you cannot access your internal registry directly, you can first pull the `gpustack/gpustack` image and then use `list-images` command to see which images need to be downloaded:
+If you cannot access your internal registry directly, you can first pull the `tokenflash/tokenflash` image and then use `list-images` command to see which images need to be downloaded:
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
-    gpustack/gpustack \
-    gpustack list-images
+    tokenflash/tokenflash \
+    tokenflash list-images
 ```
 
 !!! note
 
-    This uses the latest version by default. To target a specific version, use the full image tag, e.g., gpustack/gpustack:vx.y.z.
+    This uses the latest version by default. To target a specific version, use the full image tag, e.g., tokenflash/tokenflash:vx.y.z.
 
 The displayed image list includes all supported accelerators, inference backends, versions, and architectures. If you only need a subset, see the [CLI Reference](../cli-reference/list-images.md) for filtering options.
 
@@ -80,7 +80,7 @@ The displayed image list includes all supported accelerators, inference backends
 
 If your target environment is air-gapped or does not have internet access, you can first download the required images on a machine with internet connectivity, then transfer and load them into the offline environment.
 
-GPUStack provides the `save-images` and `load-images` commands for this workflow.
+TokenFlash provides the `save-images` and `load-images` commands for this workflow.
 
 **Copy Images**
 
@@ -88,10 +88,10 @@ Run the following command on a machine that can access the internet to download 
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
- -v ./gpustack-air-gapped:/gpustack-air-gapped \
- --workdir /gpustack-air-gapped \
- gpustack/gpustack \
- gpustack save-images \
+ -v ./tokenflash-air-gapped:/tokenflash-air-gapped \
+ --workdir /tokenflash-air-gapped \
+ tokenflash/tokenflash \
+ tokenflash save-images \
  --platform linux/amd64 \
  --backend cuda \
  --backend-version 12.9 \
@@ -101,11 +101,11 @@ sudo docker run --rm -it --entrypoint "" \
  --max-retries 3
 ```
 
-This command downloads all required container images based on the specified platform, backend, and service configuration, and saves them as local packages under the `gpustack-air-gapped` directory. The example command shows how to apply filtering options to download only a subset of images.
+This command downloads all required container images based on the specified platform, backend, and service configuration, and saves them as local packages under the `tokenflash-air-gapped` directory. The example command shows how to apply filtering options to download only a subset of images.
 
 !!! note
 
-    This uses the latest version by default. To target a specific version, use the full image tag, e.g., gpustack/gpustack:vx.y.z.
+    This uses the latest version by default. To target a specific version, use the full image tag, e.g., tokenflash/tokenflash:vx.y.z.
 
 You can adjust the filters to download only the images you need. See the [CLI Reference](../cli-reference/save-images.md) for all available options.
 
@@ -118,21 +118,21 @@ On the target machine, load the saved images into the local container runtime:
 ```bash
 sudo docker run --rm -it --entrypoint "" \
     --volume /var/run/docker.sock:/var/run/docker.sock \
-    --volume ./gpustack-air-gapped:/gpustack-air-gapped \
-    --workdir /gpustack-air-gapped \
-    gpustack/gpustack \
-    gpustack load-images \
+    --volume ./tokenflash-air-gapped:/tokenflash-air-gapped \
+    --workdir /tokenflash-air-gapped \
+    tokenflash/tokenflash \
+    tokenflash load-images \
     --platform linux/amd64 \
     --max-workers 3 \
     --max-retries 3 \
-    /gpustack-air-gapped
+    /tokenflash-air-gapped
 ```
 
-This command imports all image packages from the specified directory into the local Docker daemon, making them available for GPUStack.
+This command imports all image packages from the specified directory into the local Docker daemon, making them available for TokenFlash.
 
 !!! note
 
-    This uses the latest version by default. To target a specific version, use the full image tag, e.g., gpustack/gpustack:vx.y.z.
+    This uses the latest version by default. To target a specific version, use the full image tag, e.g., tokenflash/tokenflash:vx.y.z.
 
 For more details on `load-images`, see the [CLI Reference](../cli-reference/load-images.md).
 
@@ -140,7 +140,7 @@ For more details on `load-images`, see the [CLI Reference](../cli-reference/load
 
 Promtail and the Higress built-in Plugin Server are disabled by default. If
 you enable either component in the bundled Higress chart, mirror its image
-separately. GPUStack's `copy-images` and `save-images` commands omit these
+separately. TokenFlash's `copy-images` and `save-images` commands omit these
 images, and `global.hub` alone leaves them on the public Higress registry.
 
 - Mirror `higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/promtail:2.9.4`
@@ -177,16 +177,16 @@ requires authentication, add the pull Secret to
 
 ## Installation
 
-After preparing the internal container registry with the required images, you can install GPUStack in the air-gapped environment.
+After preparing the internal container registry with the required images, you can install TokenFlash in the air-gapped environment.
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      --restart unless-stopped \
      --stop-timeout 60 \
      -p 80:80 \
-     --volume gpustack-data:/var/lib/gpustack \
--    gpustack/gpustack
-+    <your_internal_registry>/gpustack/gpustack \
+     --volume tokenflash-data:/var/lib/tokenflash \
+-    tokenflash/tokenflash
++    <your_internal_registry>/tokenflash/tokenflash \
 +    --system-default-container-registry <your_internal_registry>
 
 ```
@@ -194,41 +194,41 @@ After preparing the internal container registry with the required images, you ca
 ### Pulling Inference Backend Images from a Secure Registry
 
 If your internal container registry requires authentication,  
-set the following environment variables when starting the GPUStack worker to allow it to pull the runner image.
+set the following environment variables when starting the TokenFlash worker to allow it to pull the runner image.
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
-     <your_internal_registry>/gpustack/gpustack \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
+     <your_internal_registry>/tokenflash/tokenflash \
      --system-default-container-registry <your_internal_registry>
 
 ```
 
 ### Pulling Inference Backend Images from non-default Namespace
 
-If your internal container registry uses a different namespace than the default `gpustack`,  
-set the following environment variable when starting the GPUStack worker to allow it to pull the runner image.
+If your internal container registry uses a different namespace than the default `tokenflash`,\
+set the following environment variable when starting the TokenFlash worker to allow it to pull the runner image.
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-+    --env GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
-     <your_internal_registry>/gpustack/gpustack \
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
+     <your_internal_registry>/tokenflash/tokenflash \
      --system-default-container-registry <your_internal_registry>
 ```
 
-For workers managed through a GPUStack cluster, you can instead set `container_namespace` in the cluster's [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml). This applies the namespace to the default worker, runner, and runtime images, so a separate `image_repo` is unnecessary unless the worker image needs its own repository override.
+For workers managed through a TokenFlash cluster, you can instead set `container_namespace` in the cluster's [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml). This applies the namespace to the default worker, runner, and runtime images, so a separate `image_repo` is unnecessary unless the worker image needs its own repository override.
 
-When `container_namespace` is set, it also applies to other default `gpustack/*` images resolved by the worker, including `benchmark-runner` and cache service images. Mirror every image required by the workloads you use.
+When `container_namespace` is set, it also applies to other default `tokenflash/*` images resolved by the worker, including `benchmark-runner` and cache service images. Mirror every image required by the workloads you use.
 
 ## Documentation
 
 The server carries this documentation and serves it at `/help/`, so an air-gapped environment does not need access to the online site:
 
 ```
-http://<your_gpustack_server>/help/
+http://<your_tokenflash_server>/help/
 ```
 
 It is the same documentation as the online site, at the version the server image was built from, and its search works offline.

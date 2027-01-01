@@ -17,20 +17,20 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack_runner import list_runners
+from tokenflash_runner import list_runners
 
-from gpustack.server.bus import Event, EventType
-from gpustack.schemas.cache_providers import with_runner_versions
-from gpustack.server.cache_provider_catalog import asset_providers
-from gpustack.api.exceptions import (
+from tokenflash.server.bus import Event, EventType
+from tokenflash.schemas.cache_providers import with_runner_versions
+from tokenflash.server.cache_provider_catalog import asset_providers
+from tokenflash.api.exceptions import (
     AlreadyExistsException,
     BadRequestException,
     InternalServerErrorException,
     NotFoundException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import cache_services as cache_services_route
-from gpustack.schemas.cache_providers import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import cache_services as cache_services_route
+from tokenflash.schemas.cache_providers import (
     CacheProvider,
     CacheProviderField,
     CacheProviderIntegration,
@@ -38,17 +38,17 @@ from gpustack.schemas.cache_providers import (
     CacheProviderL2Field,
     CacheProviderVersionConfig,
 )
-from gpustack.schemas.cache_services import (
+from tokenflash.schemas.cache_services import (
     CacheServiceConfig,
     CacheServiceCreate,
     CacheServiceL2Storage,
     CacheServiceStateEnum,
     CacheServiceUpdate,
 )
-from gpustack.worker.logs import LogOptions
+from tokenflash.worker.logs import LogOptions
 
-from gpustack.schemas.models import ExtendedKVCacheConfig, KVCacheModeEnum, RoleSpec
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.schemas.models import ExtendedKVCacheConfig, KVCacheModeEnum, RoleSpec
+from tokenflash.schemas.principals import PrincipalType
 
 ORG_PRINCIPAL = 42
 
@@ -69,7 +69,7 @@ def catalog_lookup(monkeypatch):
             None,
         )
 
-    for target in ("gpustack.routes.cache_services.get_cache_provider",):
+    for target in ("tokenflash.routes.cache_services.get_cache_provider",):
         monkeypatch.setattr(target, lookup)
 
 
@@ -286,7 +286,7 @@ async def test_create_rejects_a_provider_this_installation_cannot_run(monkeypatc
         monkeypatch,
         CacheProvider(
             name="LMCache",
-            unavailable_reason={"default": "Available in GPUStack Enterprise."},
+            unavailable_reason={"default": "Available in TokenFlash Enterprise."},
         ),
     )
 
@@ -298,7 +298,7 @@ async def test_create_rejects_a_provider_this_installation_cannot_run(monkeypatc
         )
 
     assert "not available" in exc_info.value.message
-    assert "GPUStack Enterprise" in exc_info.value.message
+    assert "TokenFlash Enterprise" in exc_info.value.message
 
 
 @pytest.mark.asyncio
@@ -417,7 +417,7 @@ async def test_create_stores_the_version_an_omitted_one_resolved_to(monkeypatch)
 
 
 def _runtime_split_provider(*, mixed_topology: bool = False) -> CacheProvider:
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     components = (
         {
@@ -444,14 +444,14 @@ def _runtime_split_provider(*, mixed_topology: bool = False) -> CacheProvider:
         versions={
             "0.5.7": CacheProviderVersionConfig(
                 runtime_images={
-                    "cuda": {"13.2": "gpustack/runner:cuda13.2-vllm0.35.0"},
-                    "cpu": {"13.2": "gpustack/runner:cuda13.2-vllm0.35.0"},
+                    "cuda": {"13.2": "tokenflash/runner:cuda13.2-vllm0.35.0"},
+                    "cpu": {"13.2": "tokenflash/runner:cuda13.2-vllm0.35.0"},
                 }
             ),
             "0.5.9": CacheProviderVersionConfig(
                 runtime_images={
-                    "cann-910b": {"9.3": "gpustack/runner:cann9.3-910b-vllm0.34.0"},
-                    "cann-a3": {"9.3": "gpustack/runner:cann9.3-a3-vllm0.34.0"},
+                    "cann-910b": {"9.3": "tokenflash/runner:cann9.3-910b-vllm0.34.0"},
+                    "cann-a3": {"9.3": "tokenflash/runner:cann9.3-a3-vllm0.34.0"},
                 }
             ),
         },
@@ -2112,7 +2112,7 @@ def _grafana_cfg(**overrides):
     fields = dict(
         grafana_url=None,
         server_external_url="http://server.example.com",
-        grafana_cache_service_dashboard_uid="gpustack-cache-service",
+        grafana_cache_service_dashboard_uid="tokenflash-cache-service",
         get_grafana_url=lambda: "http://127.0.0.1:13000",
     )
     fields.update(overrides)
@@ -2140,8 +2140,8 @@ async def test_dashboard_redirects_to_grafana(monkeypatch):
 
     assert response.status_code == 302
     assert response.headers["location"] == (
-        "http://server.example.com/grafana/d/gpustack-cache-service"
-        "/gpustack-cache-service"
+        "http://server.example.com/grafana/d/tokenflash-cache-service"
+        "/tokenflash-cache-service"
         "?var-cluster_name=default&var-cache_service_name=svc"
     )
 
@@ -3414,7 +3414,7 @@ async def test_update_requires_ram_size(monkeypatch):
 
 
 def _fielded_provider():
-    from gpustack.schemas.cache_providers import CacheProviderField
+    from tokenflash.schemas.cache_providers import CacheProviderField
 
     provider = _provider()
     provider.fields = provider.fields + [
@@ -3545,7 +3545,7 @@ async def test_log_proxy_streams_pages_and_preserves_range_headers(monkeypatch):
 async def test_update_rejects_capacity_overrides_before_saving(monkeypatch, override):
     service = _existing_service()
     provider = _provider()
-    from gpustack.schemas.cache_providers import CacheProviderResourceProfile
+    from tokenflash.schemas.cache_providers import CacheProviderResourceProfile
 
     provider.resource_profile = CacheProviderResourceProfile(ram_gib="{{ram_size}}")
     provider.versions[provider.default_version].run_args = "--ram {{ram_size}}"
@@ -3569,7 +3569,7 @@ async def test_update_rejects_capacity_overrides_before_saving(monkeypatch, over
 
 @pytest.mark.asyncio
 async def test_update_resource_validation_uses_stored_config_when_omitted(monkeypatch):
-    from gpustack.schemas.cache_providers import CacheProviderResourceProfile
+    from tokenflash.schemas.cache_providers import CacheProviderResourceProfile
 
     service = _existing_service(config=CacheServiceConfig(fields={"ram_size": 20}))
     provider = _provider()
@@ -3590,7 +3590,7 @@ async def test_update_resource_validation_uses_stored_config_when_omitted(monkey
 
 
 def _memory_worker(worker_id=5, total=16, labels=None):
-    from gpustack.schemas.workers import (
+    from tokenflash.schemas.workers import (
         MemoryInfo,
         SystemReserved,
         Worker,
@@ -3612,7 +3612,7 @@ def _memory_worker(worker_id=5, total=16, labels=None):
 def _patch_create_memory(
     monkeypatch, workers, *, provider=None, cache_ram=0, model_ram=0
 ):
-    from gpustack.schemas.cache_providers import CacheProviderResourceProfile
+    from tokenflash.schemas.cache_providers import CacheProviderResourceProfile
 
     if provider is None:
         provider = _provider()
@@ -3736,7 +3736,7 @@ async def test_create_checks_the_controllers_initial_replica_target(
 async def test_create_per_node_checks_every_selected_worker(
     monkeypatch, selector, accepted
 ):
-    from gpustack.schemas.cache_providers import CacheProviderResourceProfile
+    from tokenflash.schemas.cache_providers import CacheProviderResourceProfile
 
     provider = _provider("per_node")
     provider.resource_profile = CacheProviderResourceProfile(ram_gib="{{ram_size}}")
@@ -3762,7 +3762,7 @@ async def test_create_per_node_checks_every_selected_worker(
 
 @pytest.mark.asyncio
 async def test_create_sums_component_ram_on_the_same_worker(monkeypatch):
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     provider = _provider()
     provider.components = {
@@ -3800,7 +3800,7 @@ async def test_create_sums_component_ram_on_the_same_worker(monkeypatch):
 async def test_create_checks_field_configured_replica_count(
     monkeypatch, fields, accepted
 ):
-    from gpustack.schemas.cache_providers import CacheProviderComponent
+    from tokenflash.schemas.cache_providers import CacheProviderComponent
 
     provider = _provider()
     provider.fields.extend(
@@ -3882,7 +3882,7 @@ async def test_create_cannot_validate_ram_without_worker_capacity(monkeypatch, m
 async def test_create_defaults_missing_system_reservations_to_zero(
     monkeypatch, reserved, gpu, uma, available, exceeds
 ):
-    from gpustack.schemas.workers import GPUDeviceStatus, MemoryInfo, SystemReserved
+    from tokenflash.schemas.workers import GPUDeviceStatus, MemoryInfo, SystemReserved
 
     worker = _memory_worker()
     worker.system_reserved = (

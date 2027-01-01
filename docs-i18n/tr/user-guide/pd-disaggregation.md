@@ -18,11 +18,11 @@ vLLM için **Qwen3-0.6B → Dynamo P/D** şablonunu ve **NIXL** ya da **NIXL + L
 
 Docker kümesi kurun ve sürücüyü [Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility) ile karşılaştırın. vLLM imajı CUDA 13.0 kullanır ve 580 veya üzeri sürücü gerektirir. Worker'lar `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` ile aynı depo ön ekindeki `vllm-runtime:1.7.1` veya `sglang-runtime:1.7.1` imajına erişebilmelidir.
 
-Model ortamı yerine Worker süreçlerinde `GPUSTACK_DYNAMO_ETCD_ENDPOINTS` (ör. `http://etcd.internal:2379`) ve ortak bir `GPUSTACK_DYNAMO_NAMESPACE_PREFIX` (ör. `dev-lab`: harfle başlayıp en çok 24 küçük Latin harfi, rakam veya kısa çizgi) belirtin. Ayrı ve özel bir etcd kurun. etcd, Dynamo RPC, ZMQ ve NIXL erişimini güvenilir ağla sınırlayın; ad alanı bir güvenlik sınırı değildir. Dynamo HTTP sistem portu 32767'yi aşamaz. Worker aralığı daha yüksekse varsayılan 32000–32767 kullanılır, `GPUSTACK_DYNAMO_SERVICE_PORT_RANGE` ile değiştirilebilir. Tüm Worker'larda aynı model sürümünü kullanın ve SGLang Decode'un Prefill başlangıç portuna eriştiğini doğrulayın.
+Model ortamı yerine Worker süreçlerinde `TOKENFLASH_DYNAMO_ETCD_ENDPOINTS` (ör. `http://etcd.internal:2379`) ve ortak bir `TOKENFLASH_DYNAMO_NAMESPACE_PREFIX` (ör. `dev-lab`: harfle başlayıp en çok 24 küçük Latin harfi, rakam veya kısa çizgi) belirtin. Ayrı ve özel bir etcd kurun. etcd, Dynamo RPC, ZMQ ve NIXL erişimini güvenilir ağla sınırlayın; ad alanı bir güvenlik sınırı değildir. Dynamo HTTP sistem portu 32767'yi aşamaz. Worker aralığı daha yüksekse varsayılan 32000–32767 kullanılır, `TOKENFLASH_DYNAMO_SERVICE_PORT_RANGE` ile değiştirilebilir. Tüm Worker'larda aynı model sürümünü kullanın ve SGLang Decode'un Prefill başlangıç portuna eriştiğini doğrulayın.
 
 ### İsteğe bağlı: vLLM Prefill üzerinde LMCache { #optional-lmcache-on-vllm-prefill }
 
-LMCacheConnectorV1, KV verisini Prefill tarafında CPU belleğinden yeniden kullanır. Decode NIXL ile veri almaya devam eder. Standart vLLM imajı LMCache CUDA uzantısını yükleyemez ([Dynamo projesindeki sorun](https://github.com/ai-dynamo/dynamo/issues/18735)). GPUStack kaynak deposundan sabitlenmiş Python 3.12 amd64 imajını oluşturun:
+LMCacheConnectorV1, KV verisini Prefill tarafında CPU belleğinden yeniden kullanır. Decode NIXL ile veri almaya devam eder. Standart vLLM imajı LMCache CUDA uzantısını yükleyemez ([Dynamo projesindeki sorun](https://github.com/ai-dynamo/dynamo/issues/18735)). TokenFlash kaynak deposundan sabitlenmiş Python 3.12 amd64 imajını oluşturun:
 
 ```bash
 docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t dynamo-lmcache:1.7.1 .
@@ -34,7 +34,7 @@ docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t
 
 Frontend ve motor ölçümleri rol ve dağıtım bilgisiyle etiketlenir. En az iki Prefill'e farklı sıcak ön ekler verin; sonraki çağrılarda Worker'ı sabitlemeden seçim günlüklerini kontrol edin. İsabeti yalnızca aynı zaman penceresindeki Prefill ölçümlerinden hesaplayın. Yönlendirici tahmini veya Decode aktarımı gerçek önbellek isabeti değildir; eksik ölçüm sıfır sayılmaz. Kaynak kurulumunda Prometheus'un sunucu ve Worker dışa aktarıcılarını toplamasını sağlayın, dinlemeyi `--metrics-listen-address` ile sınırlayın.
 
-İstek izleri için sunucunun OTLP uç noktasını ve Tempo sorgu URL'sini ayarlayın. Türetilmiş LMCache imajlarına varsayılan olarak güvenilmez. Doğrulanmış kayıt deposu ve manifest özetini GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE ayarında ve Prefill rolünde aynı tam başvuruyla kullanın. Etiket, yerel imaj kimliği ve modeldeki geçersiz kılma kabul edilmez. GPUStack girişi, gerçek Prefill ve Decode adımlarının tek iz kimliğinde görüldüğünü doğrulayın.
+İstek izleri için sunucunun OTLP uç noktasını ve Tempo sorgu URL'sini ayarlayın. Türetilmiş LMCache imajlarına varsayılan olarak güvenilmez. Doğrulanmış kayıt deposu ve manifest özetini TOKENFLASH_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE ayarında ve Prefill rolünde aynı tam başvuruyla kullanın. Etiket, yerel imaj kimliği ve modeldeki geçersiz kılma kabul edilmez. TokenFlash girişi, gerçek Prefill ve Decode adımlarının tek iz kimliğinde görüldüğünü doğrulayın.
 
 ### Destek kapsamı { #current-support-boundary }
 
@@ -81,14 +81,14 @@ Bir rol için arka uç seçtikten sonra aşağıdaki kurallar uygulanır. Öncel
 | Ayar | Kural |
 | --- | --- |
 | Sürüm | Rol için seçilen sürüm kullanılır. **Auto**, bu rolün arka ucunun bir sürüm seçmesini sağlar; dağıtımın sürümünü kullanmaz. |
-| İmaj | Rol için girilen imaj → arka uç/sürüm yapılandırmasındaki imaj → uyumlu GPUStack runner imajı. Girdiğiniz imajı kendi tag veya digest değeri tanımlar. |
-| Prefill / Decode komutu | Rol için girilen komut önceliklidir. Girilmemişse GPUStack, seçilen çıkarım arka ucunun normal başlatma davranışını kullanır. |
+| İmaj | Rol için girilen imaj → arka uç/sürüm yapılandırmasındaki imaj → uyumlu TokenFlash runner imajı. Girdiğiniz imajı kendi tag veya digest değeri tanımlar. |
+| Prefill / Decode komutu | Rol için girilen komut önceliklidir. Girilmemişse TokenFlash, seçilen çıkarım arka ucunun normal başlatma davranışını kullanır. |
 
 Doğrudan bir imaj belirtmek için **Custom** seçin. Prefill ve Decode için bir çalıştırma komutu da gerekir. Router, aşağıdaki komut önceliğini kullanır.
 
 **Router komut önceliği**
 
-GPUStack kaynakları aşağıdaki sırayla kontrol eder ve kullanılabilir ilk komutu kullanır:
+TokenFlash kaynakları aşağıdaki sırayla kontrol eder ve kullanılabilir ilk komutu kullanır:
 
 1. Router rolü için girilen çalıştırma komutu.
 2. Router için seçilen sürümün yapılandırmasında tanımlanan çalıştırma komutu.
@@ -114,7 +114,7 @@ Prefill ve Decode rollerinin kullandığı arka uçlar ve sürümler, seçilen P
 
 ### Router çalışma zamanı komut şablonları { #runtime-router-command-arguments }
 
-Rol veya arka uç komutu tüm bayrakları belirler. GPUStack P/D hazır olduğunda çalışma zamanı verilerini doldurur ve şema bayraklarını eklemez. İkisi de komut sağlamıyorsa PD şemasının varsayılan komutu ve üyelik politikası kullanılır. Şablonlar `custom` PD modunda da çalışır.
+Rol veya arka uç komutu tüm bayrakları belirler. TokenFlash P/D hazır olduğunda çalışma zamanı verilerini doldurur ve şema bayraklarını eklemez. İkisi de komut sağlamıyorsa PD şemasının varsayılan komutu ve üyelik politikası kullanılır. Şablonlar `custom` PD modunda da çalışır.
 
 - `{{worker_ip}}` bu Router’ın Worker IP adresidir; `{{port}}` ayrılan servis portudur; `{{ports.prometheus}}` tarif ayırıyorsa adlandırılmış porttur.
 - `prefill` / `decode` geçerli gruptaki tüm hazır uç noktaları kararlı adres sırasıyla içerir. Her öğenin alanları: `ip`, `port`, `url`, `ports`. Adlandırılmış portlar her uç noktaya aittir; örneğin `{{p.ports.bootstrap}}`.
@@ -154,7 +154,7 @@ Komutun sabit metni POSIX tırnak kurallarını izler. Düzenli ifade veya yolla
 my-router --regex '\d+\s+' --config 'C:\models\router.json' --port {{port}}
 ```
 
-Dağıtım özgün şablonu saklar; örnek yapılandırma anlık görüntüsüne açılmış komut kaydedilir. Eş verilerine başvuran komutlar, üyeler veya yeniden başlatma nesilleri değiştiğinde yeniden açılır ve Router yeniden oluşturulur. Eş verisi kullanmayan özel komutlar elle üyelik güncellemesi gerektirir; GPUStack bayraklardan üyelik API’si çıkarmaz.
+Dağıtım özgün şablonu saklar; örnek yapılandırma anlık görüntüsüne açılmış komut kaydedilir. Eş verilerine başvuran komutlar, üyeler veya yeniden başlatma nesilleri değiştiğinde yeniden açılır ve Router yeniden oluşturulur. Eş verisi kullanmayan özel komutlar elle üyelik güncellemesi gerektirir; TokenFlash bayraklardan üyelik API’si çıkarmaz.
 
 Router veya dağıtım imajı açıkça belirtildiğinde tam komut imajın uygulama ENTRYPOINT ayarını geçersiz kılar; imaj içinde shell gerekmez.
 
@@ -170,9 +170,9 @@ Bu nedenle bir grup servis yapmadan önce bir süre `Partially ready` bildirir v
 
 ### Router CPU yerleşimi { #router-cpu-placement }
 
-GPUStack, Router'ın CPU isteğini (varsayılan 2 çekirdek), Worker'ın bildirdiği kapasiteden diğer PD Router rezervasyonlarını düşerek kontrol eder. CPU, konteyner oluşturulmadan önce, yerleşim kesinleştiğinde ayrılır. CPU kapasitesi bildirmeyen Worker'lar seçilmez. Eski sürümlerde CPU rezervasyonu olmayan örnekler yeniden yerleştirildiklerinde hesaba katılır.
+TokenFlash, Router'ın CPU isteğini (varsayılan 2 çekirdek), Worker'ın bildirdiği kapasiteden diğer PD Router rezervasyonlarını düşerek kontrol eder. CPU, konteyner oluşturulmadan önce, yerleşim kesinleştiğinde ayrılır. CPU kapasitesi bildirmeyen Worker'lar seçilmez. Eski sürümlerde CPU rezervasyonu olmayan örnekler yeniden yerleştirildiklerinde hesaba katılır.
 
-Bu hesap yalnızca GPUStack rezervasyonlarını kapsar; Kubernetes düğümünün boş kapasitesini göstermez. Kubelet Pod'u `OutOfcpu` ile reddederse GPUStack nedeni saklar. Hata durumunda yeniden başlatma etkinse ve Worker durdurma onayını destekliyorsa GPUStack eski Pod'un kaldırılmasını bekler ve geçerli kurtarma döngüsünde Router'ı henüz reddetmemiş uygun Worker'ları tercih eder. Tüm uygun Worker'lar denendiğinde, bekleme süresinden sonra yeni bir döngü başlayabilir. Kademeli yükseltme sırasında durdurma onayını desteklemeyen Worker aynı düğümde yeniden dener.
+Bu hesap yalnızca TokenFlash rezervasyonlarını kapsar; Kubernetes düğümünün boş kapasitesini göstermez. Kubelet Pod'u `OutOfcpu` ile reddederse TokenFlash nedeni saklar. Hata durumunda yeniden başlatma etkinse ve Worker durdurma onayını destekliyorsa TokenFlash eski Pod'un kaldırılmasını bekler ve geçerli kurtarma döngüsünde Router'ı henüz reddetmemiş uygun Worker'ları tercih eder. Tüm uygun Worker'lar denendiğinde, bekleme süresinden sonra yeni bir döngü başlayabilir. Kademeli yükseltme sırasında durdurma onayını desteklemeyen Worker aynı düğümde yeniden dener.
 
 ## Bir grubun durumunu okuma { #reading-a-groups-state }
 
@@ -198,8 +198,8 @@ Değişikliği uygulamak için dağıtımda `Restart` kullanın. Grubun tamamı 
 
 | Politika | Yerleşik tarifler | Ölçeklendirme veya üye kurtarma davranışı |
 | --- | --- | --- |
-| `dynamic` | vLLM NIXL (P/D), vLLM Ascend Mooncake (P/D), SGLang Mooncake/NIXL (`SGLang Model Gateway`) | GPUStack, yönlendiriciyi üyelik API'si aracılığıyla günceller. |
-| `restart` | vLLM Mooncake, SGLang Mooncake/NIXL (`sgl-router`, SGLang `>=0.5.23` için varsayılan), vLLM NIXL (E/P/D), vLLM Ascend Mooncake (E/P/D) | GPUStack, eklenen GPU üyeleri hazır olduğunda yönlendiricinin yerini alır, başlangıç eşlerini ve önyükleme meta verilerini yeniler. Kaldırılan veya yeniden başlatılan üyeler, her iki tarafta da kullanılabilir bir eş bulunduğunda yenilemeyi tetikler. Hayatta kalan GPU örnekleri çalışmaya devam ediyor ancak hizmet kısa süreliğine kullanılamıyor ve yayın sırasındaki istekler başarısız olabilir. |
+| `dynamic` | vLLM NIXL (P/D), vLLM Ascend Mooncake (P/D), SGLang Mooncake/NIXL (`SGLang Model Gateway`) | TokenFlash, yönlendiriciyi üyelik API'si aracılığıyla günceller. |
+| `restart` | vLLM Mooncake, SGLang Mooncake/NIXL (`sgl-router`, SGLang `>=0.5.23` için varsayılan), vLLM NIXL (E/P/D), vLLM Ascend Mooncake (E/P/D) | TokenFlash, eklenen GPU üyeleri hazır olduğunda yönlendiricinin yerini alır, başlangıç eşlerini ve önyükleme meta verilerini yeniler. Kaldırılan veya yeniden başlatılan üyeler, her iki tarafta da kullanılabilir bir eş bulunduğunda yenilemeyi tetikler. Hayatta kalan GPU örnekleri çalışmaya devam ediyor ancak hizmet kısa süreliğine kullanılamıyor ve yayın sırasındaki istekler başarısız olabilir. |
 | `manual` | Özel | Operatör, yönlendirici eşlerini ve önyükleme meta verilerini günceller ve gerektiğinde yönlendiriciyi yeniden başlatır. |
 
 Çalışma zamanı argüman yer tutucuları içermeyen statik Router komutu, üyeliği elle yönetir. Yer tutuculu komutlar yukarıdaki güncelleme kurallarını kullanır. Dağıtım formu ve replika düzenleyicisi seçilen veya bağlı tarifin politikasını gösterir. Örnek silinirken de kurtarma için yönlendirici değişimi veya operatör müdahalesi gerekiyorsa uyarı gösterilir.
@@ -212,7 +212,7 @@ Statik yönlendirici anlık görüntüleri, örnek kimliğini, yeniden başlatma
 
 ## Onunla paylaşılan bir KV önbelleği kullanma { #using-a-shared-kv-cache-with-it }
 
-Ayrıştırılmış dağıtım ve paylaşılan KV önbelleği alternatif olmaktan çok tamamlayıcıdır ve GPUStack bunları sizin için birleştirir: her zamanki gibi bir önbellek hizmeti ekleyin ve iki konektör, motorun kabul ettiği tek bir yapılandırmaya katlanır.
+Ayrıştırılmış dağıtım ve paylaşılan KV önbelleği alternatif olmaktan çok tamamlayıcıdır ve TokenFlash bunları sizin için birleştirir: her zamanki gibi bir önbellek hizmeti ekleyin ve iki konektör, motorun kabul ettiği tek bir yapılandırmaya katlanır.
 
 Önbellek kullanan her vLLM rolü `MultiConnector[PD, Store]` oluşturur. Sarmalayıcı prefill'de `kv_producer`, decode'da `kv_consumer` kullanır. Her alt konnektör kendi aktarımının veya deposunun gerektirdiği rolü korur.
 
@@ -224,24 +224,24 @@ Ayrıştırılmış dağıtım ve paylaşılan KV önbelleği alternatif olmakta
 
 Süreç içi `SimpleCPUOffloadConnector` alt öğesi her iki rolde de `kv_both` kullanır. Paylaşılan LMCache, yalnızca NIXL için önceden doldurmada desteklenir. MP konektörü, MultiConnector isteğin yükünü NIXL'e atadığında bile önbelleğe alınmış bir öneki yükleyebilir; ikinci eşzamansız tamamlama kod çözmeyi çökertebilir ([vLLM #53049](https://github.com/vllm-project/vllm/issues/53049)). NVIDIA Mooncake Store, ön doldurmada `kv_both` ve kod çözmede `kv_consumer` kullanır. Ascend Store, ön doldurmada `kv_producer` ve kod çözmede `kv_consumer` kullanır. Bu konfigürasyonlar [vLLM 0.29 Mooncake Store](https://docs.vllm.ai/en/v0.29.0/features/mooncake_store_connector_usage/#disaggregated-prefill-decode-xpyd) ve [vLLM-Ascend 0.23 KV havuzu](https://docs.vllm.ai/projects/ascend/en/v0.23.0/user_guide/feature_guide/kv_pool.html)'u takip etmektedir.
 
-Ascend, Qwen3, GLM-5 ve DeepSeek V3.1 dahil standart KV düzenleri için `MooncakeConnectorV1`'ı ve DeepSeek V4, V4 Flash ve V4 Pro gibi hibrit düzenler için `MooncakeHybridConnector`'i seçer. Seçim, dağıtım adı yerine sıkıştırılmış dikkat ve yinelenen katmanlar dahil olmak üzere önceden eğitilmiş yapılandırmayı okur. Her iki rol de aynı kayıtlı seçimi kullanır. Düzen meta verileri kullanılamıyorsa karma bağlayıcı, standart düzen geri dönüşünü yönetir. GPUStack, dağıtımın model girişleri için bu seçimi korur; böylece bir üye başladıktan sonra kullanılabilir hale gelen meta veriler, başka bir üyenin farklı bir bağlayıcı kullanmasını sağlayamaz.
+Ascend, Qwen3, GLM-5 ve DeepSeek V3.1 dahil standart KV düzenleri için `MooncakeConnectorV1`'ı ve DeepSeek V4, V4 Flash ve V4 Pro gibi hibrit düzenler için `MooncakeHybridConnector`'i seçer. Seçim, dağıtım adı yerine sıkıştırılmış dikkat ve yinelenen katmanlar dahil olmak üzere önceden eğitilmiş yapılandırmayı okur. Her iki rol de aynı kayıtlı seçimi kullanır. Düzen meta verileri kullanılamıyorsa karma bağlayıcı, standart düzen geri dönüşünü yönetir. TokenFlash, dağıtımın model girişleri için bu seçimi korur; böylece bir üye başladıktan sonra kullanılabilir hale gelen meta veriler, başka bir üyenin farklı bir bağlayıcı kullanmasını sağlayamaz.
 
-NIXL ile önbellek birleştirme, vLLM 0.26'dan itibaren bulunan gerçek blok sözleşmesini kullanır. PD modlarının tanımları desteklenen önbellek sağlayıcılarını ve konnektör ayarlarını bildirir; önbellek hizmeti sürümlerini veya istemci paketi gereksinimlerini tanımlamaz ya da denetlemez. Hizmet ve istemci uyumluluğundan önbellek sağlayıcıları sorumludur. Runner bağımlılığı 0.5.4 olarak kalır. Her iki NVIDIA modu da paketlenen runner için vLLM 0.27.1 veya üstünü temel alır: bu CUDA runner'ları, motor imajından çalışan `vllm-router` 0.1.15'i içerir. Ascend modu aynı nedenle CANN 0.23 temelini kullanır. Bu alt sınırlar her konnektörün ilk upstream sürümünü değil, GPUStack'in paketlediği imajları tanımlar.
+NIXL ile önbellek birleştirme, vLLM 0.26'dan itibaren bulunan gerçek blok sözleşmesini kullanır. PD modlarının tanımları desteklenen önbellek sağlayıcılarını ve konnektör ayarlarını bildirir; önbellek hizmeti sürümlerini veya istemci paketi gereksinimlerini tanımlamaz ya da denetlemez. Hizmet ve istemci uyumluluğundan önbellek sağlayıcıları sorumludur. Runner bağımlılığı 0.5.4 olarak kalır. Her iki NVIDIA modu da paketlenen runner için vLLM 0.27.1 veya üstünü temel alır: bu CUDA runner'ları, motor imajından çalışan `vllm-router` 0.1.15'i içerir. Ascend modu aynı nedenle CANN 0.23 temelini kullanır. Bu alt sınırlar her konnektörün ilk upstream sürümünü değil, TokenFlash'in paketlediği imajları tanımlar.
 
-Paylaşılan Store kullanan NVIDIA Mooncake ayrıca 0.29 temel sürümünü gerektirir. GPUStack'in 0.29 runner'ları, reddedilen yükleme düzeltmesini içerir: Store alt konnektörü PD alt konnektörüne atanan yüklemeyi atlamalıdır. MultiConnector seçilmeyen Store'a sıfır harici token aktarır; düzeltme bekleyen yüklemeyi başlatmadan önce `can_load` kontrolü yapar. Bu, decode tarafındaki önbellek isabetleri için de geçerlidir. Standart vLLM 0.29'a bu düzeltmenin geri taşınması gerekir; upstream 0.30 düzeltmeyi içerir. Bkz. [runner düzeltmesi](https://github.com/gpustack/runner/commit/f0264ed).
+Paylaşılan Store kullanan NVIDIA Mooncake ayrıca 0.29 temel sürümünü gerektirir. TokenFlash'in 0.29 runner'ları, reddedilen yükleme düzeltmesini içerir: Store alt konnektörü PD alt konnektörüne atanan yüklemeyi atlamalıdır. MultiConnector seçilmeyen Store'a sıfır harici token aktarır; düzeltme bekleyen yüklemeyi başlatmadan önce `can_load` kontrolü yapar. Bu, decode tarafındaki önbellek isabetleri için de geçerlidir. Standart vLLM 0.29'a bu düzeltmenin geri taşınması gerekir; upstream 0.30 düzeltmeyi içerir. Bkz. [runner düzeltmesi](https://github.com/tokenflash/runner/commit/f0264ed).
 
 Hizmeti ihtiyaç duyan her role ayrı bağlayın. Açılır menü hizmetleri moda, sağlayıcıya ve role göre filtreler; API bu uyumluluk kurallarını uygular. PD motor sürümü aralıkları tavsiye niteliğindedir: aralık dışındaki yerleşik sürüm seçildiğinde mod veya etkin önbellek için uyarı gösterilir, ancak dağıtıma ve önbellek eklenmesine izin verilir. Özel sürümlerde ve açıkça belirtilen imajlarda bu uyarılar gösterilmez. Başlatma hataları örnek durumu ve günlükleriyle bildirilir.
 
 Otomatik seçim şu anda runner'ı arka uca, hızlandırıcı çalışma ortamına ve platforma göre belirler; sürümleri PD modu veya önbellek birleştirme aralıklarına göre filtrelemez. SGLang, LMCache veya MeshFusion'ı vLLM MultiConnector yerine bayraklar ve yapılandırma dosyasıyla bağlar.
 
-NVIDIA Mooncake, çıkarım imajında aktarım motoru çalışma ortamını ve RDMA desteğini gerektirir. GPUStack runner imajları Mooncake aktarım/sona erme metriklerini de sunar; aktarım sayaçları prefill'den okunur. GPUStack benzersiz bir prefill bootstrap portu ayırıp yönlendiriciye iletir. vllm-router 0.1.15'te üyelik değişiklikleri bootstrap meta verilerini yenilemek için yönlendiriciyi yeniden başlatır; bu trafik akışını kısa süre kesebilir.
+NVIDIA Mooncake, çıkarım imajında aktarım motoru çalışma ortamını ve RDMA desteğini gerektirir. TokenFlash runner imajları Mooncake aktarım/sona erme metriklerini de sunar; aktarım sayaçları prefill'den okunur. TokenFlash benzersiz bir prefill bootstrap portu ayırıp yönlendiriciye iletir. vllm-router 0.1.15'te üyelik değişiklikleri bootstrap meta verilerini yenilemek için yönlendiriciyi yeniden başlatır; bu trafik akışını kısa süre kesebilir.
 
 ### Bağımsız SGLang Router için tokenizer dosyaları { #tokenizer-files-for-the-standalone-sglang-router }
 
 Bağımsız `sgl-router`, KV Event Routing etkinleştirildiğinde önek eşleştirmesi için modelin tokenizer'ını kullanır. Yönlendirici, tokenizer dizinini Docker ve Kubernetes üzerinde salt okunur olarak bağlar.
 
 - Hugging Face ve ModelScope modelleri için Router Worker, tokenizer dosyalarını model önbelleğindeki `_tokenizers` altına indirir. Bu dosyalar model ağırlıklarından ayrı bir ModelFile kaydı kullanır.
-- Bir `local_path` modeli için, model dizinini uygun her Router Worker üzerinde belirtilen yolda erişilebilir hale getirin ve `tokenizer.json` ile `tokenizer_config.json` dosyalarını dahil edin. Yönlendirici UID ve GID 1000 olarak çalışır; dizine girme ve dosyaları okuma iznine ihtiyaç duyar. Standart sahiplikle dizin modu `0755` ve dosya modu `0644` sorunsuz çalışır. Kubernetes üzerinde GPUStack, dizin Worker biriminin bir parçasıysa salt okunur subpath, diğer düğüme yerel dizinler için ise salt okunur ana bilgisayar yolu kullanır.
+- Bir `local_path` modeli için, model dizinini uygun her Router Worker üzerinde belirtilen yolda erişilebilir hale getirin ve `tokenizer.json` ile `tokenizer_config.json` dosyalarını dahil edin. Yönlendirici UID ve GID 1000 olarak çalışır; dizine girme ve dosyaları okuma iznine ihtiyaç duyar. Standart sahiplikle dizin modu `0755` ve dosya modu `0644` sorunsuz çalışır. Kubernetes üzerinde TokenFlash, dizin Worker biriminin bir parçasıysa salt okunur subpath, diğer düğüme yerel dizinler için ise salt okunur ana bilgisayar yolu kullanır.
 - Tarifin `--no-tokenizer` başlatma seçeneği model indirmeyi ve tokenizer bağlamayı atlar.
 
 Uzak modellerde yalnızca tokenizer indirme yolunu kullanmak için hem Sunucuyu hem de Router Worker'ı güncelleyin.
@@ -250,56 +250,56 @@ Uzak modellerde yalnızca tokenizer indirme yolunu kullanmak için hem Sunucuyu 
 
 ### Kubernetes'te: Pod'ların kümeden istediği şey { #on-kubernetes-what-the-pods-ask-the-cluster-for }
 
-Bir grubun üyelerinin ana bilgisayar ağı, ana bilgisayar bağlantı noktası, ana bilgisayar IPC'si ve cihaz bağlantılarına ihtiyacı vardır — dördünün birden aynı anda olması, `baseline` Pod Güvenlik Giriş seviyesinin izin verdiğinden daha fazladır. GPUStack, sahip olduğu ad alanlarını buna göre etiketler; Kendi getirdiğiniz bir kümede bunun ne anlama geldiğini ve *kapsamadığı* konuları da görmek için [Ad Alanları ve Pod Güvenlik Girişi](cluster-management.md#namespaces-and-pod-security-admission)'ye bakın.
+Bir grubun üyelerinin ana bilgisayar ağı, ana bilgisayar bağlantı noktası, ana bilgisayar IPC'si ve cihaz bağlantılarına ihtiyacı vardır — dördünün birden aynı anda olması, `baseline` Pod Güvenlik Giriş seviyesinin izin verdiğinden daha fazladır. TokenFlash, sahip olduğu ad alanlarını buna göre etiketler; Kendi getirdiğiniz bir kümede bunun ne anlama geldiğini ve *kapsamadığı* konuları da görmek için [Ad Alanları ve Pod Güvenlik Girişi](cluster-management.md#namespaces-and-pod-security-admission)'ye bakın.
 
 ### KV Aktarım Arayüzü { #the-kv-transfer-interface }
 
-Yerleşik vLLM NIXL ve SGLang NIXL dağıtımlarında UCX, `docker0`, `br-*` veya `flannel.1` gibi bir konteyner köprüsü seçebilir. UCX karşı ucun erişemeyeceği bir adres duyurursa el sıkışması başarısız olur. GPUStack, her çalışanın KV aktarım arayüzünü aşağıdaki öncelik sırasına göre seçer.
+Yerleşik vLLM NIXL ve SGLang NIXL dağıtımlarında UCX, `docker0`, `br-*` veya `flannel.1` gibi bir konteyner köprüsü seçebilir. UCX karşı ucun erişemeyeceği bir adres duyurursa el sıkışması başarısız olur. TokenFlash, her çalışanın KV aktarım arayüzünü aşağıdaki öncelik sırasına göre seçer.
 
 1. **İşçi Düğümü Düzenle** penceresindeki **KV Aktarım Arayüzü**.
-2. Çalışanın başlangıç ayarı (`--kv-transfer-ifname`, `GPUSTACK_KV_TRANSFER_IFNAME` veya çalışanın yerel YAML dosyasındaki `kv_transfer_ifname`).
+2. Çalışanın başlangıç ayarı (`--kv-transfer-ifname`, `TOKENFLASH_KV_TRANSFER_IFNAME` veya çalışanın yerel YAML dosyasındaki `kv_transfer_ifname`).
 3. Kümenin **Worker Configuration** YAML dosyasındaki `kv_transfer_ifname`.
 4. Otomatik algılama. Örnek başlatılırken birden fazla uygun arayüz bulunursa hata iletisi bu arayüzleri listeler. Bu durumda kullanılacak arayüzü açıkça belirtin.
 
-GPUStack, yalnızca boşluk karakterlerinden oluşan değerleri ayarlanmamış kabul eder. Örnek başlatılırken GPUStack, virgülle ayrılmış her öğenin başındaki ve sonundaki boşluk karakterlerini kaldırır. Cihaz adlarını ve portları belirtilen sırayla `UCX_NET_DEVICES` üzerinden UCX'e iletir. Örnekler arasında Linux ağ arayüzü `ens5f0`, yerel RDMA HCA portu `mlx5_2:1` ve virgülle ayrılmış cihaz listesi `ens5f0,ens6f0` bulunur.
+TokenFlash, yalnızca boşluk karakterlerinden oluşan değerleri ayarlanmamış kabul eder. Örnek başlatılırken TokenFlash, virgülle ayrılmış her öğenin başındaki ve sonundaki boşluk karakterlerini kaldırır. Cihaz adlarını ve portları belirtilen sırayla `UCX_NET_DEVICES` üzerinden UCX'e iletir. Örnekler arasında Linux ağ arayüzü `ens5f0`, yerel RDMA HCA portu `mlx5_2:1` ve virgülle ayrılmış cihaz listesi `ens5f0,ens6f0` bulunur.
 
 Yatay ölçeklendirme ve hata sonrası kurtarma dahil olmak üzere, her Prefill veya Decode örneği başlatıldığında çalışana özel ayarın ve küme varsayılanının güncel değerleri okunur. Çalışan örnekler başlangıçta seçilen cihazları kullanmaya devam eder. Değişiklikleri tüm örneklere uygulamak için PD dağıtımını yeniden başlatın.
 
 ### Ascend Mooncake ağ yapılandırması { #ascend-mooncake-networking }
 
-`vllm-ascend-mooncake` modunda, ana makine tarafındaki el sıkışması için çalışanın kayıtlı IP adresi (`worker_ip`) ve bu adresin atandığı ana makine arayüzü (`Worker.ifname`) kullanılır. KV verileri NPU tarafındaki RoCE portları üzerinden aktarılır. GPUStack, yerel `/etc/hccn.conf` dosyasını hem Prefill hem de Decode konteynerine bağlar.
+`vllm-ascend-mooncake` modunda, ana makine tarafındaki el sıkışması için çalışanın kayıtlı IP adresi (`worker_ip`) ve bu adresin atandığı ana makine arayüzü (`Worker.ifname`) kullanılır. KV verileri NPU tarafındaki RoCE portları üzerinden aktarılır. TokenFlash, yerel `/etc/hccn.conf` dosyasını hem Prefill hem de Decode konteynerine bağlar.
 
 ### Bağlantı Noktaları { #ports }
 
-Her rolün kendi HTTP bağlantı noktasına ve konektörünün gerektirdiği bağlantı noktalarına ihtiyacı vardır ve GPUStack bunları çalışanın hizmet bağlantı noktası aralığından bitişik bantlar olarak tahsis eder, böylece bir ana bilgisayardaki iki üye çarpışamaz.
+Her rolün kendi HTTP bağlantı noktasına ve konektörünün gerektirdiği bağlantı noktalarına ihtiyacı vardır ve TokenFlash bunları çalışanın hizmet bağlantı noktası aralığından bitişik bantlar olarak tahsis eder, böylece bir ana bilgisayardaki iki üye çarpışamaz.
 
 Varsayılan aralık **64 bağlantı noktası** içerir; bu çoğu dağıtım için yeterlidir ancak hepsi için yeterli değildir: sıra başına bağlantı noktasına sahip bir konnektör kullanan tensör paralel-8 üyesi bunlardan dokuzunu tüketir. Ana bilgisayar başına bu türden birkaç üye çalıştırıyorsanız `--service-port-range`'yi genişletin.
 
-!!! warning "GPUStack'in yönetemediği üç tür bağlantı noktası"
+!!! warning "TokenFlash'in yönetemediği üç tür bağlantı noktası"
 
-    Bazı konektörler, çalışma zamanında motor tarafından seçilen ve GPUStack'in okuyabileceği hiçbir yerde bildirilmeyen bağlantı noktalarını bağlar:
+    Bazı konektörler, çalışma zamanında motor tarafından seçilen ve TokenFlash'in okuyabileceği hiçbir yerde bildirilmeyen bağlantı noktalarını bağlar:
 
     - SGLang'ın ana bilgisayarın geçici menzilinden alınan rütbe limanı;
     - Mooncake'in kademe başına transfer motoru el sıkışma bağlantı noktaları;
     - Mooncake'in segment portları.
 
-    Bunlarda yapılandırma dosyasındaki değer, gerçekten bağlanan port **değildir**. GPUStack bu portları ayıramaz veya ana bilgisayar portu olarak bildiremez. Bu portlar 15000–17000 ve 20000–20800 civarında gözlemlenmiştir; varsayılan hizmet aralığı (40000–40063) bunlarla çakışmaz. Çakışmayı önleyen bir rezervasyon değil, aralıkların ayrı olmasıdır.
+    Bunlarda yapılandırma dosyasındaki değer, gerçekten bağlanan port **değildir**. TokenFlash bu portları ayıramaz veya ana bilgisayar portu olarak bildiremez. Bu portlar 15000–17000 ve 20000–20800 civarında gözlemlenmiştir; varsayılan hizmet aralığı (40000–40063) bunlarla çakışmaz. Çakışmayı önleyen bir rezervasyon değil, aralıkların ayrı olmasıdır.
 
     **Bu nedenle `--service-port-range` değerini bu aralıklara taşımayın.** Ölçülen bir durumda konnektör aralığı 20001'den başlıyordu. Üyenin ikinci rank'ı 20003'e bağlanmaya çalıştı; ancak aktarım motoru bu portu birkaç an önce kendisi için seçmişti. Aynı dağıtım varsayılan aralık kullanıldığında ilk denemede başladı.
 
     Bir üye tekrar tekrar yeniden başlarsa ve hiçbir zaman `Running`'a ulaşmazsa, motor günlüğünü `Address already in use` için kontrol edin.
 
-    Port tekilleştirme aynı zamanda yalnızca bir çalışan sürecini kapsar. Aynı ana bilgisayardaki ikinci bir GPUStack çalışanı veya elle başlattığınız bir kapsayıcı onun dışındadır.
+    Port tekilleştirme aynı zamanda yalnızca bir çalışan sürecini kapsar. Aynı ana bilgisayardaki ikinci bir TokenFlash çalışanı veya elle başlattığınız bir kapsayıcı onun dışındadır.
 
 ## Kısıtlamalar { #constraints }
 
 Desteklenen tensör paralelliği topolojileri çıkarım motorunun sürümüne, modele ve KV bağlayıcısına bağlıdır. Uyumsuz bir topoloji başlatma veya KV aktarımı sırasında hata verebilir. Her iki rol başladıktan sonra bir çıkarım isteği gönderin ve Decode rolünün uzak KV verisini aldığını doğrulayın.
 
-Model meta verileri değerlendirilirken hata oluşsa da önizlemenin devam etmesi için dağıtımın en üst düzey `env` alanında `GPUSTACK_SKIP_MODEL_EVALUATION` değişkenine `1` gibi boş olmayan bir değer verin. Katalogdaki model tanımı bu değeri varsayılan olarak belirleyebilir. Önizleme girdileri doğrulamaya, birden fazla makineye yayılması gereken rolleri göstermeye ve mümkün olduğunda kaynak gereksinimlerini hesaplamaya devam eder.
+Model meta verileri değerlendirilirken hata oluşsa da önizlemenin devam etmesi için dağıtımın en üst düzey `env` alanında `TOKENFLASH_SKIP_MODEL_EVALUATION` değişkenine `1` gibi boş olmayan bir değer verin. Katalogdaki model tanımı bu değeri varsayılan olarak belirleyebilir. Önizleme girdileri doğrulamaya, birden fazla makineye yayılması gereken rolleri göstermeye ve mümkün olduğunda kaynak gereksinimlerini hesaplamaya devam eder.
 
-PD için bu ayar, hızlandırıcı türü ön kontrolünü atlar. P/D eşleşme kontrolleri de yalnızca bir [motor doğrulama ilkesi](../environment-variables.md#engine-compatibility-checks) ayarlanmamışsa atlanır. Bir ilke ayarlanmışsa uyumluluk kontrolünü motora bırakabilmek için her iki rolün de uyarıyla devam etmeye izin vermesi gerekir. GPUStack dağıtım yapısını doğrulamaya devam eder. Dağıtımı planlarken uygun çalışanları belirleyip kaynakları ve bağlantı noktalarını ayırır.
+PD için bu ayar, hızlandırıcı türü ön kontrolünü atlar. P/D eşleşme kontrolleri de yalnızca bir [motor doğrulama ilkesi](../environment-variables.md#engine-compatibility-checks) ayarlanmamışsa atlanır. Bir ilke ayarlanmışsa uyumluluk kontrolünü motora bırakabilmek için her iki rolün de uyarıyla devam etmeye izin vermesi gerekir. TokenFlash dağıtım yapısını doğrulamaya devam eder. Dağıtımı planlarken uygun çalışanları belirleyip kaynakları ve bağlantı noktalarını ayırır.
 
-Varsayılan olarak GPUStack, dağıtımı kaydederken aşağıdaki ayarları kontrol eder.
+Varsayılan olarak TokenFlash, dağıtımı kaydederken aşağıdaki ayarları kontrol eder.
 
 - **Ön doldurma ve kod çözme aynı bağlam uzunluğunu bildirmelidir.** Hiçbir motor bunu kontrol etmez ve uzun bir komut gelene kadar bir uyumsuzluk görünmez.
 - **Veri türü, KV önbellek veri türü, blok boyutu ve KV önbellek düzeni iki taraf arasında** aynı olmalıdır.

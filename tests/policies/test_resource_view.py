@@ -2,29 +2,29 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies.candidate_selectors import (
     AscendMindIEResourceFitSelector,
     GGUFResourceFitSelector,
     SGLangResourceFitSelector,
     VGPUResourceFitSelector,
     VLLMResourceFitSelector,
 )
-from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (
     CustomBackendResourceFitSelector,
 )
-from gpustack.policies.candidate_selectors.instance_type_whole_card_selector import (
+from tokenflash.policies.candidate_selectors.instance_type_whole_card_selector import (
     InstanceTypeWholeCardSelector,
 )
-from gpustack.policies.base import Allocated
-from gpustack.policies.resource_view import ResourceView
-from gpustack.schemas.models import (
+from tokenflash.policies.base import Allocated
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.schemas.models import (
     BackendEnum,
     ComputedResourceClaim,
     Model,
     SourceEnum,
     PlacementStrategyEnum,
 )
-from gpustack.schemas.workers import MemoryInfo, SystemReserved, Worker, WorkerStatus
+from tokenflash.schemas.workers import MemoryInfo, SystemReserved, Worker, WorkerStatus
 
 
 def _instance(instance_id, ram=10, vram=20):
@@ -163,8 +163,8 @@ def test_simulated_bindings_share_reservations_without_mutating_the_base_view():
 
 @pytest.mark.asyncio
 async def test_selector_and_scorer_use_the_same_resource_view():
-    from gpustack.scheduler.scheduler import build_candidate_selector
-    from gpustack.policies.scorers.placement_scorer import PlacementScorer
+    from tokenflash.scheduler.scheduler import build_candidate_selector
+    from tokenflash.policies.scorers.placement_scorer import PlacementScorer
 
     model, worker = _model(), _worker()
     view = ResourceView([], {1: Allocated(ram=50, vram={})})
@@ -200,8 +200,8 @@ async def test_selector_and_scorer_use_the_same_resource_view():
 
 @pytest.mark.asyncio
 async def test_group_slot_simulation_retains_cache_reservations():
-    from gpustack.scheduler.group_capacity import GroupCapacity
-    from gpustack.scheduler.offer_slot import count_offer_slots
+    from tokenflash.scheduler.group_capacity import GroupCapacity
+    from tokenflash.scheduler.offer_slot import count_offer_slots
 
     model, worker = _model(), _worker()
     capacity = GroupCapacity(
@@ -250,7 +250,7 @@ def test_allocatable_with_optional_system_reservations(
     )
     view = ResourceView([_instance(1, ram=10, vram=20)])
 
-    with caplog.at_level("DEBUG", logger="gpustack.policies.resource_view"):
+    with caplog.at_level("DEBUG", logger="tokenflash.policies.resource_view"):
         available = view.allocatable(worker, "cuda")
 
     assert available.ram == expected_ram
@@ -268,7 +268,7 @@ def test_allocatable_skips_debug_formatting_when_disabled(caplog):
     worker.name = WorkerName("worker")
     worker.system_reserved = None
 
-    with caplog.at_level("WARNING", logger="gpustack.policies.resource_view"):
+    with caplog.at_level("WARNING", logger="tokenflash.policies.resource_view"):
         available = ResourceView([]).allocatable(worker)
 
     assert available.ram == 100
@@ -277,7 +277,7 @@ def test_allocatable_skips_debug_formatting_when_disabled(caplog):
 
 @pytest.mark.parametrize("ram_claim, expected_groups", [(40, 1), (50, 0)])
 def test_gpu_grouping_uses_shared_memory_after_reservations(ram_claim, expected_groups):
-    from gpustack.policies.utils import group_worker_gpu_by_memory
+    from tokenflash.policies.utils import group_worker_gpu_by_memory
 
     worker = _worker()
     worker.status = WorkerStatus(
@@ -327,8 +327,8 @@ def test_unified_memory_caps_every_reported_gpu(devices, gpu_type, rocm_vram, ex
 
 
 def test_scheduling_policies_require_an_explicit_resource_view():
-    from gpustack.scheduler.scheduler import build_candidate_selector
-    from gpustack.policies.scorers.placement_scorer import PlacementScorer
+    from tokenflash.scheduler.scheduler import build_candidate_selector
+    from tokenflash.policies.scorers.placement_scorer import PlacementScorer
 
     with pytest.raises(TypeError, match="resource_view"):
         build_candidate_selector(SimpleNamespace(), _model(), [])

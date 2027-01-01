@@ -9,10 +9,10 @@ Tests for how the runtime detector reports a MIG-partitioned card:
 
 import pytest
 
-from gpustack_runtime.detector import Device, ManufacturerEnum
+from tokenflash_runtime.detector import Device, ManufacturerEnum
 
-import gpustack.detectors.runtime.runtime as runtime_module
-from gpustack.detectors.runtime.runtime import Runtime
+import tokenflash.detectors.runtime.runtime as runtime_module
+from tokenflash.detectors.runtime.runtime import Runtime
 
 
 def _mig_device(index, uuid, memory=4864):

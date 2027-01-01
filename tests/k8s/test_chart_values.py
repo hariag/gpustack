@@ -22,35 +22,35 @@ from typing import Any, Dict, List
 import pytest
 import yaml
 
-from gpustack.k8s.chart import chart_available
-from gpustack.k8s.manifest_template import TemplateConfig
-from gpustack.k8s.values import (
+from tokenflash.k8s.chart import chart_available
+from tokenflash.k8s.manifest_template import TemplateConfig
+from tokenflash.k8s.values import (
     CANONICAL_GPU_VENDORS,
     applied_revision,
     build_chart_values,
     split_image_reference,
 )
-from gpustack.schemas.clusters import (
+from tokenflash.schemas.clusters import (
     ImageCredential,
     K8sOptions,
     K8sVolumeMount,
     VolumeSource,
 )
-from gpustack_runtime.detector import ManufacturerEnum
+from tokenflash_runtime.detector import ManufacturerEnum
 
 HELM = shutil.which("helm")
 SAFE_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 # Anchored to the repository rather than the working directory, so `pytest` from
 # a subdirectory renders the same chart as `pytest` from the root.
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-CHART = str(REPO_ROOT / "charts" / "gpustack-chart")
+CHART = str(REPO_ROOT / "charts" / "tokenflash-chart")
 
 
 def config(**kwargs) -> TemplateConfig:
     defaults: Dict[str, Any] = {
         "token": "tok",
-        "server_url": "http://gpustack.example.com:30080",
-        "image": "docker.io/gpustack/gpustack:dev",
+        "server_url": "http://tokenflash.example.com:30080",
+        "image": "docker.io/tokenflash/tokenflash:dev",
         "env": {},
         "args": [],
     }
@@ -58,7 +58,7 @@ def config(**kwargs) -> TemplateConfig:
     return TemplateConfig(**defaults)
 
 
-def render(values: Dict[str, Any], namespace: str = "gpustack-system") -> List[dict]:
+def render(values: Dict[str, Any], namespace: str = "tokenflash-system") -> List[dict]:
     if HELM is None or not chart_available():
         pytest.skip("helm or the packaged chart is unavailable")
     # Serialize the complete input so different values and namespaces stay distinct.
@@ -83,7 +83,7 @@ def _render(values_yaml: str, namespace: str) -> List[dict]:
             [
                 HELM,
                 "template",
-                "gpustack",
+                "tokenflash",
                 CHART,
                 "--namespace",
                 namespace,
@@ -100,27 +100,32 @@ def _render(values_yaml: str, namespace: str) -> List[dict]:
 
 
 def worker_daemonset(docs: List[dict]) -> dict:
-    """The gpustack worker DaemonSet, by name.
+    """The tokenflash worker DaemonSet, by name.
 
     The operator's tree contributes DaemonSets of its own — device managers, NFD,
     the CSI node plugins — so picking "the first DaemonSet" silently asserts
     against whichever one helm happened to emit first.
     """
     for doc in docs:
-        if doc["kind"] == "DaemonSet" and doc["metadata"]["name"] == "gpustack-worker":
+        if (
+            doc["kind"] == "DaemonSet"
+            and doc["metadata"]["name"] == "tokenflash-worker"
+        ):
             return doc
-    pytest.fail("the gpustack-worker DaemonSet was not rendered")
+    pytest.fail("the tokenflash-worker DaemonSet was not rendered")
 
 
 def test_trace_endpoint_from_registration_reaches_worker():
     endpoint = "tempo.monitoring.svc.cluster.local:4317"
-    values = build_chart_values(config(env={"GPUSTACK_TRACE_OTLP_ENDPOINT": endpoint}))
+    values = build_chart_values(
+        config(env={"TOKENFLASH_TRACE_OTLP_ENDPOINT": endpoint})
+    )
     assert values["tracing"]["endpoint"] == endpoint
     docs = render(values)
     pod = worker_daemonset(docs)["spec"]["template"]["spec"]
-    worker = next(c for c in pod["containers"] if c["name"] == "gpustack-worker")
+    worker = next(c for c in pod["containers"] if c["name"] == "tokenflash-worker")
     assert any(
-        item["name"] == "GPUSTACK_TRACE_OTLP_ENDPOINT" and item["value"] == endpoint
+        item["name"] == "TOKENFLASH_TRACE_OTLP_ENDPOINT" and item["value"] == endpoint
         for item in worker["env"]
     )
     assert not any(doc["metadata"]["name"].endswith("-tempo") for doc in docs)
@@ -133,16 +138,16 @@ class TestSplitImageReference:
             # A leading segment is a registry only when it carries a "." or ":",
             # which is the only thing telling these two apart.
             (
-                "docker.io/gpustack/gpustack:dev",
-                ("docker.io", "gpustack/gpustack", "dev"),
+                "docker.io/tokenflash/tokenflash:dev",
+                ("docker.io", "tokenflash/tokenflash", "dev"),
             ),
-            ("gpustack/gpustack:dev", (None, "gpustack/gpustack", "dev")),
+            ("tokenflash/tokenflash:dev", (None, "tokenflash/tokenflash", "dev")),
             (
-                "localhost:5000/gpustack/gpustack:v1",
-                ("localhost:5000", "gpustack/gpustack", "v1"),
+                "localhost:5000/tokenflash/tokenflash:v1",
+                ("localhost:5000", "tokenflash/tokenflash", "v1"),
             ),
-            ("localhost/gpustack:v1", ("localhost", "gpustack", "v1")),
-            ("gpustack/gpustack", (None, "gpustack/gpustack", "")),
+            ("localhost/tokenflash:v1", ("localhost", "tokenflash", "v1")),
+            ("tokenflash/tokenflash", (None, "tokenflash/tokenflash", "")),
         ],
     )
     def test_splits(self, reference, expected):
@@ -152,7 +157,7 @@ class TestSplitImageReference:
         # The chart composes `repository:tag`; dropping the digest would deploy
         # a different image than the one named.
         with pytest.raises(ValueError, match="digest"):
-            split_image_reference("gpustack/gpustack@sha256:" + "0" * 64)
+            split_image_reference("tokenflash/tokenflash@sha256:" + "0" * 64)
 
     def test_an_untagged_worker_image_is_refused_here(self):
         # `split_image_reference` returns an empty tag rather than raising, since
@@ -160,7 +165,7 @@ class TestSplitImageReference:
         # not: the chart requires `image.tag`, and left empty the failure lands
         # in the in-cluster Job's logs minutes later instead of in this response.
         with pytest.raises(ValueError, match="no tag"):
-            build_chart_values(config(image="gpustack/gpustack"))
+            build_chart_values(config(image="tokenflash/tokenflash"))
 
 
 class TestOperatorImage:
@@ -175,16 +180,18 @@ class TestOperatorImage:
         # segment: the worker image's registry carries only the host, so the
         # chart would deploy an operator one path short of what the Job ran.
         cfg = config(
-            image="registry.example.com/project/gpustack/gpustack:dev",
-            k8s_options=K8sOptions(operator_image="gpustack/gpustack-operator:v0.10.0"),
+            image="registry.example.com/project/tokenflash/tokenflash:dev",
+            k8s_options=K8sOptions(
+                operator_image="tokenflash/tokenflash-operator:v0.10.0"
+            ),
             system_default_container_registry="registry.example.com/project",
         )
         values = build_chart_values(cfg)
-        operator = values["gpustack-operator"]["image"]
-        assert operator["repository"] == "project/gpustack/gpustack-operator"
+        operator = values["tokenflash-operator"]["image"]
+        assert operator["repository"] == "project/tokenflash/tokenflash-operator"
         assert operator["tag"] == "v0.10.0"
         assert (
-            values["gpustack-operator"]["global"]["imageRegistry"]
+            values["tokenflash-operator"]["global"]["imageRegistry"]
             == "registry.example.com"
         )
 
@@ -192,22 +199,22 @@ class TestOperatorImage:
         self,
     ):
         cfg = config(
-            image="docker.io/gpustack/gpustack:dev",
+            image="docker.io/tokenflash/tokenflash:dev",
             k8s_options=K8sOptions(
                 operator_image=(
-                    "registry.example.com/project/gpustack/gpustack-operator:v0.10.0"
+                    "registry.example.com/project/tokenflash/tokenflash-operator:v0.10.0"
                 )
             ),
             system_default_container_registry="registry.example.com/project",
         )
         values = build_chart_values(cfg)
-        operator = values["gpustack-operator"]["image"]
-        assert operator["repository"] == "project/gpustack/gpustack-operator"
+        operator = values["tokenflash-operator"]["image"]
+        assert operator["repository"] == "project/tokenflash/tokenflash-operator"
         assert operator["tag"] == "v0.10.0"
         # The reference names its own registry, which wins over the host
         # mirrored from the worker image.
         assert (
-            values["gpustack-operator"]["global"]["imageRegistry"]
+            values["tokenflash-operator"]["global"]["imageRegistry"]
             == "registry.example.com"
         )
 
@@ -259,7 +266,7 @@ class TestGpuVendors:
         # out of the chart and check the assumption rather than restate it.
         helper = (pathlib.Path(CHART) / "templates" / "_helper.tpl").read_text()
         match = re.search(
-            r'define "gpustack\.canonicalVendorOrder".*?(\[[^]]*\])', helper, re.S
+            r'define "tokenflash\.canonicalVendorOrder".*?(\[[^]]*\])', helper, re.S
         )
         assert match, "the chart no longer declares a canonical vendor order"
         canonical = json.loads(match.group(1))
@@ -272,7 +279,7 @@ class TestGpuVendors:
         # server refuse a release the chart installs, or hand over an empty one.
         helper = (pathlib.Path(CHART) / "templates" / "_helper.tpl").read_text()
         match = re.search(
-            r'define "gpustack\.canonicalVendorOrder".*?(\[[^]]*\])', helper, re.S
+            r'define "tokenflash\.canonicalVendorOrder".*?(\[[^]]*\])', helper, re.S
         )
         assert match, "the chart no longer declares a canonical vendor order"
         assert set(json.loads(match.group(1))) == CANONICAL_GPU_VENDORS
@@ -288,7 +295,7 @@ class TestCPUWorker:
 
     def test_disabling_it_leaves_the_vendor_daemonsets_suffixed(self):
         # The name is the whole point: were the single remaining DaemonSet
-        # promoted to `gpustack-worker`, it would adopt the CPU DaemonSet's pods
+        # promoted to `tokenflash-worker`, it would adopt the CPU DaemonSet's pods
         # on the upgrade that disables this and reschedule the runtime.
         values = build_chart_values(
             config(runtimes=[ManufacturerEnum.NVIDIA], cpu_worker_enabled=False)
@@ -301,8 +308,8 @@ class TestCPUWorker:
             for doc in render(values)
             if doc["kind"] == "DaemonSet"
         }
-        assert "gpustack-worker-nvidia" in daemonsets
-        assert "gpustack-worker" not in daemonsets
+        assert "tokenflash-worker-nvidia" in daemonsets
+        assert "tokenflash-worker" not in daemonsets
 
     def test_refuses_a_manifest_that_would_deploy_no_worker(self):
         # The chart refuses it too, but there the failure lands in the
@@ -328,8 +335,8 @@ class TestCPUWorker:
             for doc in render(values)
             if doc["kind"] == "DaemonSet"
         }
-        assert "gpustack-worker-intel" in daemonsets
-        assert "gpustack-worker" not in daemonsets
+        assert "tokenflash-worker-intel" in daemonsets
+        assert "tokenflash-worker" not in daemonsets
 
     def test_an_overlay_can_supply_the_runtime_the_request_left_out(self):
         # `helmValues` reaches `worker.gpuVendors`, so the release this asks for
@@ -349,8 +356,8 @@ class TestCPUWorker:
             for doc in render(values)
             if doc["kind"] == "DaemonSet"
         }
-        assert "gpustack-worker-nvidia" in daemonsets
-        assert "gpustack-worker" not in daemonsets
+        assert "tokenflash-worker-nvidia" in daemonsets
+        assert "tokenflash-worker" not in daemonsets
 
     @pytest.mark.parametrize("written", [False, "false", "False"])
     def test_an_overlay_can_be_what_empties_the_release(self, written):
@@ -387,8 +394,8 @@ class TestWorkerOnlyValues:
         kinds = {doc["kind"] for doc in docs}
         names = {doc["metadata"]["name"] for doc in docs}
         assert "StatefulSet" not in kinds
-        assert {"gpustack-worker", "gpustack-worker-nvidia"} <= names
-        assert "gpustack-operator-worker" in names
+        assert {"tokenflash-worker", "tokenflash-worker-nvidia"} <= names
+        assert "tokenflash-operator-worker" in names
 
     def test_workers_are_told_where_the_server_is(self):
         docs = render(build_chart_values(config()))
@@ -400,7 +407,7 @@ class TestWorkerOnlyValues:
             e["name"]: e.get("value")
             for e in daemonset["spec"]["template"]["spec"]["containers"][0]["env"]
         }
-        assert env["GPUSTACK_SERVER_URL"] == "http://gpustack.example.com:30080"
+        assert env["TOKENFLASH_SERVER_URL"] == "http://tokenflash.example.com:30080"
 
     def test_the_chart_does_not_create_the_token_secret(self):
         # The bootstrap manifest owns it, so a re-render must not be able to
@@ -436,7 +443,7 @@ class TestWorkerOnlyValues:
             if doc["kind"] in ("DaemonSet", "Deployment")
             for ref in doc["spec"]["template"]["spec"].get("imagePullSecrets") or []
         }
-        assert referenced == {"gpustack-image-pull-secret-0"}
+        assert referenced == {"tokenflash-image-pull-secret-0"}
 
     def test_no_credentials_means_no_dangling_reference(self):
         # The chart's default references the Secret it would otherwise create;
@@ -449,7 +456,7 @@ class TestWorkerOnlyValues:
 
     def test_registry_reaches_both_subtrees(self):
         values = build_chart_values(
-            config(image="mirror.example.com/gpustack/gpustack:dev")
+            config(image="mirror.example.com/tokenflash/tokenflash:dev")
         )
         docs = render(values)
         images = set()
@@ -468,12 +475,12 @@ class TestWorkerOnlyValues:
         options = K8sOptions(
             volume_mounts=[
                 K8sVolumeMount(
-                    name="gpustack-data-dir",
-                    mountPath="/var/lib/gpustack",
+                    name="tokenflash-data-dir",
+                    mountPath="/var/lib/tokenflash",
                     volumeSource=VolumeSource.model_validate(
                         {
                             "hostPath": {
-                                "path": "/data/gpustack",
+                                "path": "/data/tokenflash",
                                 "type": "DirectoryOrCreate",
                             }
                         }
@@ -492,7 +499,7 @@ class TestWorkerOnlyValues:
         docs = render(build_chart_values(config(k8s_options=options)))
         pod = worker_daemonset(docs)["spec"]["template"]["spec"]
         volumes = {v["name"]: v for v in pod["volumes"]}
-        assert volumes["gpustack-data-dir"]["hostPath"]["path"] == "/data/gpustack"
+        assert volumes["tokenflash-data-dir"]["hostPath"]["path"] == "/data/tokenflash"
         assert volumes["extra-lib"]["hostPath"]["path"] == "/opt/lib"
         mounts = {m["name"]: m for m in pod["containers"][0]["volumeMounts"]}
         assert mounts["extra-lib"]["mountPath"] == "/opt/lib"
@@ -511,7 +518,7 @@ class TestHelmValues:
             build_chart_values(
                 config(
                     k8s_options=self.values(
-                        {"gpustack-operator": {"kueue": {"enabled": False}}}
+                        {"tokenflash-operator": {"kueue": {"enabled": False}}}
                     )
                 )
             )
@@ -519,7 +526,7 @@ class TestHelmValues:
         names = [doc["metadata"]["name"] for doc in docs]
         assert not [n for n in names if "kueue" in n]
         # Only what was asked for: the rest of the release is untouched.
-        assert "gpustack-operator-worker" in names
+        assert "tokenflash-operator-worker" in names
         assert [n for n in names if "node-feature-discovery" in n]
 
     def test_arbitrary_chart_values_reach_the_release(self):
@@ -536,7 +543,7 @@ class TestHelmValues:
             config(k8s_options=self.values({"worker": {"port": 20150}}))
         )
         assert values["worker"]["port"] == 20150
-        assert values["worker"]["serverURL"] == "http://gpustack.example.com:30080"
+        assert values["worker"]["serverURL"] == "http://tokenflash.example.com:30080"
         assert values["worker"]["enabled"] is True
 
     @pytest.mark.parametrize(
@@ -552,18 +559,18 @@ class TestHelmValues:
             {"global": {"hub": "someone-elses-registry.io"}},
             # The operator chart resolves `worker.image` over its chart-level
             # image, so protecting only the latter is a fence with a gate.
-            {"gpustack-operator": {"worker": {"image": {"tag": "someone-elses"}}}},
+            {"tokenflash-operator": {"worker": {"image": {"tag": "someone-elses"}}}},
             # Adoption is by name. Renaming the sub-chart's objects leaves the
             # pre-chart operator running, unowned, beside a new one — and leaves
             # this manifest's cleanup deleting names that no longer exist.
-            {"gpustack-operator": {"nameOverride": "elsewhere"}},
-            {"gpustack-operator": {"fullnameOverride": "elsewhere"}},
-            {"gpustack-operator": {"namespaceOverride": "elsewhere"}},
+            {"tokenflash-operator": {"nameOverride": "elsewhere"}},
+            {"tokenflash-operator": {"fullnameOverride": "elsewhere"}},
+            {"tokenflash-operator": {"namespaceOverride": "elsewhere"}},
             # Not the protected path itself, but something standing where it
             # would have to go. Accepting this stores a row that renders no
             # manifest at all: the merge walks into `image` expecting a mapping
             # and the endpoint fails for that cluster until the row is edited.
-            {"image": "someone-elses/gpustack:v1"},
+            {"image": "someone-elses/tokenflash:v1"},
             {"worker": []},
         ],
     )
@@ -582,7 +589,7 @@ class TestHelmValues:
             helm_values={"worker": {"serverURL": "http://elsewhere"}}
         )
         values = build_chart_values(config(k8s_options=options))
-        assert values["worker"]["serverURL"] == "http://gpustack.example.com:30080"
+        assert values["worker"]["serverURL"] == "http://tokenflash.example.com:30080"
 
 
 class TestAdoptionByName:
@@ -590,7 +597,7 @@ class TestAdoptionByName:
         """The pre-chart manifest deployed the operator itself, and this release
         takes those objects over rather than duplicating them — which works only
         because the chart names its sub-chart `operator`, putting its objects on
-        `gpustack-operator-*`, the names that manifest used. The install script's
+        `tokenflash-operator-*`, the names that manifest used. The install script's
         cleanup also deletes by exact name.
 
         So the names are an invariant, not cosmetics, and the overrides that
@@ -600,13 +607,13 @@ class TestAdoptionByName:
         """
         docs = render(build_chart_values(config()))
         names = {doc["metadata"]["name"] for doc in docs}
-        assert "gpustack-operator-worker" in names
+        assert "tokenflash-operator-worker" in names
         assert {
             doc["metadata"]["namespace"]
             for doc in docs
             if doc["kind"] == "Deployment"
-            and doc["metadata"]["name"] == "gpustack-operator-worker"
-        } == {"gpustack-system"}
+            and doc["metadata"]["name"] == "tokenflash-operator-worker"
+        } == {"tokenflash-system"}
 
 
 class TestRenderedKinds:
@@ -676,7 +683,7 @@ class TestProtectedPathsAroundTheApi:
             build_chart_values(
                 config(
                     k8s_options=K8sOptions.model_construct(
-                        helm_values={"image": "someone-elses/gpustack:v1"}
+                        helm_values={"image": "someone-elses/tokenflash:v1"}
                     )
                 )
             )
@@ -686,7 +693,7 @@ class TestProtectedPathsAroundTheApi:
         # dropped, so an overlay cannot quietly repoint the release's registry.
         values = build_chart_values(
             config(
-                image="mirror.example.com/gpustack/gpustack:v1",
+                image="mirror.example.com/tokenflash/tokenflash:v1",
                 k8s_options=K8sOptions.model_construct(
                     helm_values={"global": {"hub": "someone-elses-registry.io"}}
                 ),
@@ -715,7 +722,7 @@ class TestNodeSelector:
         # component-level selector replaces the global one rather than adding to
         # it.
         assert "nodeSelector" not in values["worker"]
-        assert "nodeSelector" not in values["gpustack-operator"]["worker"]
+        assert "nodeSelector" not in values["tokenflash-operator"]["worker"]
 
     def test_it_confines_the_worker_and_the_operator(self):
         docs = render(
@@ -730,7 +737,7 @@ class TestNodeSelector:
             doc
             for doc in docs
             if doc["kind"] == "Deployment"
-            and doc["metadata"]["name"] == "gpustack-operator-worker"
+            and doc["metadata"]["name"] == "tokenflash-operator-worker"
         )
         assert operator["spec"]["template"]["spec"]["nodeSelector"] == {"pool": "infra"}
 
@@ -750,7 +757,7 @@ class TestNodeSelector:
             doc
             for doc in docs
             if doc["kind"] == "DaemonSet"
-            and doc["metadata"]["name"] == "gpustack-worker-nvidia"
+            and doc["metadata"]["name"] == "tokenflash-worker-nvidia"
         )
         assert vendor["spec"]["template"]["spec"]["nodeSelector"] == {
             "pool": "infra",
@@ -761,20 +768,20 @@ class TestNodeSelector:
 class TestOperatorValues:
     def test_operator_env_is_passed_through(self):
         options = K8sOptions.model_validate(
-            {"operator": {"env": {"GPUSTACK_LOG_LEVEL": "debug"}}}
+            {"operator": {"env": {"TOKENFLASH_LOG_LEVEL": "debug"}}}
         )
         docs = render(build_chart_values(config(k8s_options=options)))
         deployment = next(
             d
             for d in docs
             if d["kind"] == "Deployment"
-            and d["metadata"]["name"] == "gpustack-operator-worker"
+            and d["metadata"]["name"] == "tokenflash-operator-worker"
         )
         env = {
             e["name"]: e.get("value")
             for e in deployment["spec"]["template"]["spec"]["containers"][0]["env"]
         }
-        assert env["GPUSTACK_LOG_LEVEL"] == "debug"
+        assert env["TOKENFLASH_LOG_LEVEL"] == "debug"
 
     def test_gpu_instance_knobs_are_rendered_as_strings(self):
         # Tri-state: an explicit false has to arrive as the string "false", not
@@ -783,8 +790,8 @@ class TestOperatorValues:
             {"gpuInstanceOptions": {"gpuInstanceTypeDerivedFromNode": False}}
         )
         values = build_chart_values(config(k8s_options=options))
-        env = values["gpustack-operator"]["worker"]["env"]
-        assert env["GPUSTACK_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "false"
+        env = values["tokenflash-operator"]["worker"]["env"]
+        assert env["TOKENFLASH_INSTANCE_TYPE_DERIVED_FROM_NODE"] == "false"
 
     def test_values_dump_without_yaml_anchors(self):
         # The node selector used to reach two keys as one dict, and PyYAML

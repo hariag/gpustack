@@ -4,15 +4,15 @@ translation_status: translated
 
 # 使用自定义推理后端 { #using-custom-inference-backends }
 
-本指南介绍如何在 GPUStack 中添加自定义推理后端，包括使用经过验证的社区配置和从头创建配置。
+本指南介绍如何在 TokenFlash 中添加自定义推理后端，包括使用经过验证的社区配置和从头创建配置。
 
 参数说明见[用户指南](../user-guide/inference-backend-management.md)。
 
 ## 后端类型 { #backend-types }
 
-GPUStack 支持三类推理后端：
+TokenFlash 支持三类推理后端：
 
-- **内置**：由 GPUStack 维护的预配置后端，例如 vLLM、MindIE、VoxBox、SGLang，会自动针对不同硬件优化。
+- **内置**：由 TokenFlash 维护的预配置后端，例如 vLLM、MindIE、VoxBox、SGLang，会自动针对不同硬件优化。
 - **社区**：经过预先验证的自定义后端配置，本质上是标记为“community”的 CustomBackends，用于简化手动配置。
 - **自定义**：使用自定义 Docker 镜像和命令自行配置的后端。
 
@@ -71,7 +71,7 @@ version_configs:
 
 ### 声明兼容引擎的自定义后端 { #custom-backends-with-a-compatible-engine }
 
-将以下 YAML 分别导入为独立的自定义后端。把示例镜像替换为所有参与 Worker 都能拉取的兼容镜像。`version_configs` 中的键用于标识镜像配置；`default_version` 选择其中一个键，不表示上游引擎版本。部署时，按配置中的名称选择后端。如需跨 Worker 部署，请打开 **允许跨 Worker 分布式推理**，然后使用自动调度或手动选择不同 Worker 上的 GPU。GPUStack 会为选定引擎添加服务和拓扑参数。
+将以下 YAML 分别导入为独立的自定义后端。把示例镜像替换为所有参与 Worker 都能拉取的兼容镜像。`version_configs` 中的键用于标识镜像配置；`default_version` 选择其中一个键，不表示上游引擎版本。部署时，按配置中的名称选择后端。如需跨 Worker 部署，请打开 **允许跨 Worker 分布式推理**，然后使用自动调度或手动选择不同 Worker 上的 GPU。TokenFlash 会为选定引擎添加服务和拓扑参数。
 
 参见[兼容引擎要求](../user-guide/inference-backend-management.md#compatible-engine)。
 
@@ -105,7 +105,7 @@ version_configs:
     run_command: '--model-path "{{model_path}}"'
 ```
 
-镜像需支持 SGLang 原生的多节点启动参数，包括 `--nnodes`、`--node-rank` 和 `--dist-init-addr`。使用托管路由时，镜像需包含 `sglang-router` 0.3.2。GPUStack 在存在依赖元数据时校验 `sglang-router` 版本，无依赖元数据时尝试启动。
+镜像需支持 SGLang 原生的多节点启动参数，包括 `--nnodes`、`--node-rank` 和 `--dist-init-addr`。使用托管路由时，镜像需包含 `sglang-router` 0.3.2。TokenFlash 在存在依赖元数据时校验 `sglang-router` 版本，无依赖元数据时尝试启动。
 
 ## 高级配置 { #advanced-configuration }
 
@@ -133,7 +133,7 @@ version_configs:
 - 版本 `v1` 将 `LOG_LEVEL` 覆盖为 `debug`。
 - 命令通过 `{{VAR_NAME}}` 语法引用这两个变量。
 
-从 GPUStack v2.4.0 起，环境变量的值也可以包含部署占位符。例如，在部署环境中将 `TP_SIZE` 设为 `{{gpu_count}}`，并在 `run_command` 中使用 `--tp-size {{TP_SIZE}}`。如果某个 Worker 分配到两张 GPU，命令收到的参数就是 `--tp-size 2`。环境变量的值不能引用其他环境变量。部署变量与环境变量同名时，优先使用部署变量。
+从 TokenFlash v2.4.0 起，环境变量的值也可以包含部署占位符。例如，在部署环境中将 `TP_SIZE` 设为 `{{gpu_count}}`，并在 `run_command` 中使用 `--tp-size {{TP_SIZE}}`。如果某个 Worker 分配到两张 GPU，命令收到的参数就是 `--tp-size 2`。环境变量的值不能引用其他环境变量。部署变量与环境变量同名时，优先使用部署变量。
 
 ### 自定义 Entrypoint { #custom-entrypoint }
 

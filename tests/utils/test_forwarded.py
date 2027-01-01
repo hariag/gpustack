@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.forwarded import ForwardedHostPortMiddleware
+from tokenflash.utils.forwarded import ForwardedHostPortMiddleware
 
 
 async def _noop(*args, **kwargs):

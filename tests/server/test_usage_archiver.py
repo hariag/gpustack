@@ -11,14 +11,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-import gpustack.server.usage_archiver as ua
-from gpustack.schemas.metered_usage import (
+import tokenflash.server.usage_archiver as ua
+from tokenflash.schemas.metered_usage import (
     METER_INSTANCE_UPTIME,
     RESOURCE_TYPE_GPU_INSTANCE,
     MeteredUsage,
     MeteredUsageArchive,
 )
-from gpustack.server.usage_archiver import TableArchiver
+from tokenflash.server.usage_archiver import TableArchiver
 
 NOW = datetime(2026, 5, 26, 12, 0, 0)
 

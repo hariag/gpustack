@@ -5,11 +5,15 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.gateway import utils as mcp_handler
-from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget, TargetStateEnum
-from gpustack.schemas.models import ModelInstanceStateEnum
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import (
+from tokenflash.gateway import utils as mcp_handler
+from tokenflash.schemas.model_routes import (
+    ModelRoute,
+    ModelRouteTarget,
+    TargetStateEnum,
+)
+from tokenflash.schemas.models import ModelInstanceStateEnum
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import (
     ModelRouteController,
     _notify_model_instance_endpoints,
     notify_model_route_target,
@@ -60,14 +64,14 @@ async def test_bare_model_event_still_notifies_route_targets(
     publish = AsyncMock()
     with (
         patch(
-            "gpustack.server.controllers.Model.one_by_id",
+            "tokenflash.server.controllers.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.server.controllers.ModelRouteTarget.all_by_fields",
+            "tokenflash.server.controllers.ModelRouteTarget.all_by_fields",
             AsyncMock(return_value=[_target(1)]),
         ),
-        patch("gpustack.server.controllers.event_bus.publish", publish),
+        patch("tokenflash.server.controllers.event_bus.publish", publish),
     ):
         await notify_model_route_target(
             session=None,
@@ -116,9 +120,9 @@ async def test_plain_replica_endpoint_notify(changed_fields, should_notify):
     notify = AsyncMock()
     notify_ai_proxy = AsyncMock()
     with (
-        patch("gpustack.server.controllers.notify_model_route_target", notify),
+        patch("tokenflash.server.controllers.notify_model_route_target", notify),
         patch(
-            "gpustack.server.controllers.notify_model_ai_proxy_change",
+            "tokenflash.server.controllers.notify_model_ai_proxy_change",
             notify_ai_proxy,
         ),
     ):
@@ -170,7 +174,7 @@ async def test_resync_reconciles_every_live_route():
     controller._reconcile = reconcile
     controller._reconcile_lock = asyncio.Lock()
     controller._config = SimpleNamespace(
-        get_namespace=lambda: "gpustack",
+        get_namespace=lambda: "tokenflash",
         gateway_namespace="higress-system",
     )
     controller._k8s_config = object()
@@ -198,25 +202,25 @@ async def test_resync_reconciles_every_live_route():
     with ExitStack() as stack:
         stack.enter_context(
             patch(
-                "gpustack.server.controllers.async_session",
+                "tokenflash.server.controllers.async_session",
                 return_value=_NullSession(),
             )
         )
         stack.enter_context(
             patch(
-                "gpustack.server.controllers.ModelRoute.all_by_fields",
+                "tokenflash.server.controllers.ModelRoute.all_by_fields",
                 all_by_fields,
             )
         )
         stack.enter_context(
             patch(
-                "gpustack.server.controllers.ModelRoute.one_by_id",
+                "tokenflash.server.controllers.ModelRoute.one_by_id",
                 one_by_id,
             )
         )
         for name, mock in cleanups.items():
             stack.enter_context(
-                patch(f"gpustack.server.controllers.mcp_handler.{name}", mock)
+                patch(f"tokenflash.server.controllers.mcp_handler.{name}", mock)
             )
         await controller._resync_all_routes()
 
@@ -240,7 +244,7 @@ async def test_resync_reconciles_every_live_route():
         "expected_names"
     ] == _expected(live.id, created_mid_sweep.id)
     # Fallback and LB filters live in the gateway namespace; no fallback
-    # filter is expected in GPUStack's own.
+    # filter is expected in TokenFlash's own.
     assert {
         (call.kwargs["namespace"], call.kwargs["cleanup_prefix"]): call.kwargs[
             "expected_names"
@@ -248,9 +252,9 @@ async def test_resync_reconciles_every_live_route():
         for call in cleanups["cleanup_fallback_filters"].await_args_list
     } == {
         ("higress-system", "ai-route-route-"): _expected(live.id, created_mid_sweep.id),
-        ("gpustack", "ai-route-route-"): [],
-        ("higress-system", "gpustack-lb-ai-route-route-"): [
-            f"gpustack-lb-{name}" for name in _expected(live.id, created_mid_sweep.id)
+        ("tokenflash", "ai-route-route-"): [],
+        ("higress-system", "tokenflash-lb-ai-route-route-"): [
+            f"tokenflash-lb-{name}" for name in _expected(live.id, created_mid_sweep.id)
         ],
     }
     assert cleanups["cleanup_model_mapper"].await_count == 1

@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, Mock
 import aiohttp
 import pytest
 
-from gpustack.client import worker_filesystem_client as module
+from tokenflash.client import worker_filesystem_client as module
 
 
 @pytest.mark.asyncio

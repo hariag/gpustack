@@ -17,16 +17,16 @@ import pytest
 from kubernetes_asyncio import client as k8s_client
 from kubernetes_asyncio.client import ApiException
 
-from gpustack import gateway
-from gpustack.config.config import Config
-from gpustack.gateway import transformer_plugin
-from gpustack.gateway.client.networking_higress_io_v1_api import McpBridgeRegistry
-from gpustack.gateway.client.networking_istio_io_v1alpha3_api import (
+from tokenflash import gateway
+from tokenflash.config.config import Config
+from tokenflash.gateway import transformer_plugin
+from tokenflash.gateway.client.networking_higress_io_v1_api import McpBridgeRegistry
+from tokenflash.gateway.client.networking_istio_io_v1alpha3_api import (
     get_route_wasm_disable_envoyfilter,
 )
-from gpustack.gateway.ext_auth import ext_auth_resource_name
-from gpustack.gateway.labels_annotations import managed_labels
-from gpustack.gateway.utils import (
+from tokenflash.gateway.ext_auth import ext_auth_resource_name
+from tokenflash.gateway.labels_annotations import managed_labels
+from tokenflash.gateway.utils import (
     HIGRESS_VERSION_LABEL,
     WATCH_ISOLATION_RETAINED_PLUGINS,
     AnchorIngressSettings,
@@ -38,21 +38,21 @@ from gpustack.gateway.utils import (
     higress_supports_watch_isolation,
     parse_higress_version,
 )
-from gpustack.schemas.config import GatewayModeEnum, GatewayWatchIsolationEnum
+from tokenflash.schemas.config import GatewayModeEnum, GatewayWatchIsolationEnum
 
 PUBLISHED_PLUGINS = [
-    "gpustack-llm-ext-auth",
-    "gpustack-ai-statistics",
-    "gpustack-model-router",
-    "gpustack-ai-proxy",
-    "gpustack-set-model-pre-route",
-    "gpustack-header-transformer",
-    "gpustack-token-usage",
-    "gpustack-model-mapper",
-    "gpustack-lb",
-    "gpustack-lb-session-affinity",
-    "gpustack-lb-least-load",
-    "gpustack-lb-decision-service",
+    "tokenflash-llm-ext-auth",
+    "tokenflash-ai-statistics",
+    "tokenflash-model-router",
+    "tokenflash-ai-proxy",
+    "tokenflash-set-model-pre-route",
+    "tokenflash-header-transformer",
+    "tokenflash-token-usage",
+    "tokenflash-model-mapper",
+    "tokenflash-lb",
+    "tokenflash-lb-session-affinity",
+    "tokenflash-lb-least-load",
+    "tokenflash-lb-decision-service",
 ]
 
 DISABLED_PLUGINS = sorted(set(PUBLISHED_PLUGINS) - WATCH_ISOLATION_RETAINED_PLUGINS)
@@ -61,7 +61,7 @@ DISABLED_PLUGINS = sorted(set(PUBLISHED_PLUGINS) - WATCH_ISOLATION_RETAINED_PLUG
 def _registry():
     return McpBridgeRegistry(
         type="static",
-        name="gpustack",
+        name="tokenflash",
         port=30080,
         protocol="http",
         domain="1.2.3.4:30080",
@@ -79,14 +79,14 @@ def _anchor():
 
 class TestNames:
     def test_resources_are_named_after_the_anchor(self):
-        assert api_ingress_name() == "gpustack-api"
-        assert api_envoyfilter_name() == "gpustack-api-disable-wasm"
+        assert api_ingress_name() == "tokenflash-api"
+        assert api_envoyfilter_name() == "tokenflash-api-disable-wasm"
 
     @pytest.mark.parametrize(
         ("namespace", "expected"),
         [
-            ("higress-system", "gpustack-api"),
-            ("gpustack-system", "gpustack-system/gpustack-api"),
+            ("higress-system", "tokenflash-api"),
+            ("tokenflash-system", "tokenflash-system/tokenflash-api"),
         ],
     )
     def test_route_name_is_qualified_only_outside_the_gateway_namespace(
@@ -102,17 +102,17 @@ class TestPluginSet:
     def test_everything_published_but_the_retained_list_is_disabled(self):
         disabled = disableable_watch_isolation_plugins(PUBLISHED_PLUGINS)
         assert disabled == DISABLED_PLUGINS
-        assert "gpustack-llm-ext-auth" not in disabled
-        assert "gpustack-header-transformer" not in disabled
+        assert "tokenflash-llm-ext-auth" not in disabled
+        assert "tokenflash-header-transformer" not in disabled
         # The mapped names, not the manifest names: these are what Higress
         # names the filters after.
-        assert "gpustack-model-router" in disabled
-        assert "gpustack-set-model-pre-route" in disabled
+        assert "tokenflash-model-router" in disabled
+        assert "tokenflash-set-model-pre-route" in disabled
 
     def test_the_retained_list_names_the_plugins_the_server_publishes(self):
         cfg = MagicMock()
         cfg.gateway_plugin = {}
-        cfg.get_namespace.return_value = "gpustack-system"
+        cfg.get_namespace.return_value = "tokenflash-system"
         cfg.gateway_namespace = "higress-system"
         cfg.get_derived_gateway_hop_marker.return_value = "marker"
         assert transformer_plugin(cfg)[0] in WATCH_ISOLATION_RETAINED_PLUGINS
@@ -120,8 +120,8 @@ class TestPluginSet:
 
     def test_duplicates_collapse_and_the_order_is_stable(self):
         assert disableable_watch_isolation_plugins(
-            ["gpustack-lb", "gpustack-ai-proxy", "gpustack-lb"]
-        ) == ["gpustack-ai-proxy", "gpustack-lb"]
+            ["tokenflash-lb", "tokenflash-ai-proxy", "tokenflash-lb"]
+        ) == ["tokenflash-ai-proxy", "tokenflash-lb"]
 
 
 class TestApiIngress:
@@ -129,7 +129,7 @@ class TestApiIngress:
         anchor = _anchor()
         ingress = generate_api_ingress(
             name=api_ingress_name(),
-            namespace="gpustack-system",
+            namespace="tokenflash-system",
             registry=_registry(),
             ingress_class_name="higress",
             hosts=anchor.hosts,
@@ -137,11 +137,11 @@ class TestApiIngress:
             tls_protocol_annotations=anchor.tls_protocol_annotations,
         )
 
-        assert ingress.metadata.name == "gpustack-api"
-        assert ingress.metadata.namespace == "gpustack-system"
+        assert ingress.metadata.name == "tokenflash-api"
+        assert ingress.metadata.namespace == "tokenflash-system"
         assert ingress.metadata.labels == managed_labels
         assert ingress.metadata.annotations == {
-            "higress.io/destination": "gpustack.static:30080",
+            "higress.io/destination": "tokenflash.static:30080",
             "higress.io/ignore-path-case": "false",
             # POST /v2/rerank must stay on the normal model routing path.
             "higress.io/match-method": "GET",
@@ -201,14 +201,14 @@ class TestEnvoyFilterBuilder:
         envoyfilter = get_route_wasm_disable_envoyfilter(
             name=api_envoyfilter_name(),
             namespace="higress-system",
-            route_name="gpustack-system/gpustack-api",
-            plugin_names=["gpustack-ai-proxy", "gpustack-model-router"],
+            route_name="tokenflash-system/tokenflash-api",
+            plugin_names=["tokenflash-ai-proxy", "tokenflash-model-router"],
             gateway_namespace="higress-system",
             labels=dict(managed_labels),
         )
 
         assert envoyfilter.metadata == {
-            "name": "gpustack-api-disable-wasm",
+            "name": "tokenflash-api-disable-wasm",
             "namespace": "higress-system",
             "labels": managed_labels,
         }
@@ -216,16 +216,16 @@ class TestEnvoyFilterBuilder:
         assert patch.applyTo == "HTTP_ROUTE"
         assert patch.match.context == "GATEWAY"
         assert patch.match.routeConfiguration.vhost.route.name == (
-            "gpustack-system/gpustack-api"
+            "tokenflash-system/tokenflash-api"
         )
         assert patch.patch.operation == "MERGE"
         assert patch.patch.value == {
             "typed_per_filter_config": {
-                "extensions.istio.io/wasmplugin/higress-system.gpustack-ai-proxy": {
+                "extensions.istio.io/wasmplugin/higress-system.tokenflash-ai-proxy": {
                     "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig",
                     "disabled": True,
                 },
-                "extensions.istio.io/wasmplugin/higress-system.gpustack-model-router": {
+                "extensions.istio.io/wasmplugin/higress-system.tokenflash-model-router": {
                     "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig",
                     "disabled": True,
                 },
@@ -240,7 +240,7 @@ class TestEnvoyFilterBuilder:
             get_route_wasm_disable_envoyfilter(
                 name=api_envoyfilter_name(),
                 namespace="higress-system",
-                route_name="gpustack-api",
+                route_name="tokenflash-api",
                 plugin_names=[],
                 gateway_namespace="higress-system",
             )
@@ -281,7 +281,7 @@ def _cfg(
     mode=GatewayModeEnum.incluster,
     setting=GatewayWatchIsolationEnum.auto,
     role=Config.ServerRole.SERVER,
-    namespace="gpustack-system",
+    namespace="tokenflash-system",
 ):
     """The inputs of the gate, on an object: ``Config`` refuses to construct
     for the modes that need a cluster."""
@@ -290,7 +290,7 @@ def _cfg(
         gateway_watch_isolation=setting,
         gateway_namespace="higress-system",
         gateway_ingress_class="higress",
-        service_discovery_name="gpustack-server-cluster-ip",
+        service_discovery_name="tokenflash-server-cluster-ip",
         get_namespace=lambda: namespace,
         get_api_port=lambda: 30080,
         server_role=lambda: role,
@@ -526,16 +526,16 @@ class TestEnsure:
             "plugin_names"
         ]
         assert set(published) >= {
-            "gpustack-llm-ext-auth",
-            "gpustack-ai-statistics",
-            "gpustack-model-router",
-            "gpustack-ai-proxy",
-            "gpustack-set-model-pre-route",
-            "gpustack-header-transformer",
-            "gpustack-token-usage",
+            "tokenflash-llm-ext-auth",
+            "tokenflash-ai-statistics",
+            "tokenflash-model-router",
+            "tokenflash-ai-proxy",
+            "tokenflash-set-model-pre-route",
+            "tokenflash-header-transformer",
+            "tokenflash-token-usage",
         }
         # The route plugins' CRs ride the same publication pass.
-        assert "gpustack-model-mapper" in published or "gpustack-lb" in published
+        assert "tokenflash-model-mapper" in published or "tokenflash-lb" in published
         assert "transformer" not in published and "ai-statistics" not in published
         assert gateway.ensure_watch_isolation_resources.await_args.kwargs["cfg"] is cfg
 
@@ -554,16 +554,16 @@ class TestEnsure:
         # the gateway's own here; the next test covers a separate one.
         reads = apis.network.read_namespaced_ingress.await_args_list
         assert [c.kwargs for c in reads] == [
-            {"name": "gpustack", "namespace": "higress-system"},
-            {"name": "gpustack-api", "namespace": "higress-system"},
+            {"name": "tokenflash", "namespace": "higress-system"},
+            {"name": "tokenflash-api", "namespace": "higress-system"},
         ]
         created = apis.network.create_namespaced_ingress.await_args.kwargs
         assert created["namespace"] == "higress-system"
         ingress = created["body"]
-        assert ingress.metadata.name == "gpustack-api"
+        assert ingress.metadata.name == "tokenflash-api"
         assert ingress.metadata.labels == managed_labels
         assert ingress.metadata.annotations["higress.io/destination"] == (
-            "gpustack.dns:30080"
+            "tokenflash.dns:30080"
         )
         assert ingress.spec.ingress_class_name == "higress"
         assert [rule.host for rule in ingress.spec.rules] == [None, "api.example.com"]
@@ -577,18 +577,18 @@ class TestEnsure:
         created_filter = apis.istio.create_envoyfilter.await_args.kwargs
         assert created_filter["namespace"] == "higress-system"
         envoyfilter = created_filter["body"]
-        assert envoyfilter.metadata["name"] == "gpustack-api-disable-wasm"
+        assert envoyfilter.metadata["name"] == "tokenflash-api-disable-wasm"
         assert envoyfilter.metadata["labels"] == managed_labels
         patch = envoyfilter.spec.configPatches[0]
-        assert patch.match.routeConfiguration.vhost.route.name == "gpustack-api"
+        assert patch.match.routeConfiguration.vhost.route.name == "tokenflash-api"
         typed = patch.patch.value["typed_per_filter_config"]
         assert set(typed) == {
             f"extensions.istio.io/wasmplugin/higress-system.{name}"
             for name in DISABLED_PLUGINS
         }
         assert not set(typed) & {
-            "extensions.istio.io/wasmplugin/higress-system.gpustack-llm-ext-auth",
-            "extensions.istio.io/wasmplugin/higress-system.gpustack-header-transformer",
+            "extensions.istio.io/wasmplugin/higress-system.tokenflash-llm-ext-auth",
+            "extensions.istio.io/wasmplugin/higress-system.tokenflash-header-transformer",
         }
         assert all(
             value
@@ -607,18 +607,18 @@ class TestEnsure:
             _anchor_ingress(),
             ApiException(status=404, reason="Not Found"),
         ]
-        await _run(_cfg(namespace="gpustack-system"))
+        await _run(_cfg(namespace="tokenflash-system"))
         # The Ingress goes next to the anchor in the release namespace; the
         # EnvoyFilter goes where the gateway workload lives, and names the
         # route the way Higress does for an Ingress outside that namespace.
         assert (
             apis.network.create_namespaced_ingress.await_args.kwargs["namespace"]
-            == "gpustack-system"
+            == "tokenflash-system"
         )
         envoyfilter = apis.istio.create_envoyfilter.await_args.kwargs["body"]
         assert (
             envoyfilter.spec.configPatches[0].match.routeConfiguration.vhost.route.name
-            == "gpustack-system/gpustack-api"
+            == "tokenflash-system/tokenflash-api"
         )
         assert (
             apis.istio.create_envoyfilter.await_args.kwargs["namespace"]
@@ -629,7 +629,7 @@ class TestEnsure:
     async def test_a_managed_ingress_is_replaced_only_when_it_drifted(self, apis):
         apis.network.read_namespaced_ingress.side_effect = [
             _anchor_ingress(),
-            _managed_ingress("gpustack-api"),
+            _managed_ingress("tokenflash-api"),
         ]
         await _run()
         apis.network.create_namespaced_ingress.assert_not_awaited()
@@ -639,7 +639,7 @@ class TestEnsure:
 
     @pytest.mark.asyncio
     async def test_an_unmanaged_ingress_of_the_same_name_is_left_alone(self, apis):
-        foreign = _managed_ingress("gpustack-api")
+        foreign = _managed_ingress("tokenflash-api")
         foreign.metadata.labels = {"someone-else": "true"}
         apis.network.read_namespaced_ingress.side_effect = [_anchor_ingress(), foreign]
         await _run()
@@ -655,8 +655,8 @@ class TestEnsure:
         stale = get_route_wasm_disable_envoyfilter(
             name=api_envoyfilter_name(),
             namespace="higress-system",
-            route_name="gpustack-api",
-            plugin_names=["gpustack-ai-proxy"],
+            route_name="tokenflash-api",
+            plugin_names=["tokenflash-ai-proxy"],
             gateway_namespace="higress-system",
             labels=dict(managed_labels),
         )
@@ -665,7 +665,7 @@ class TestEnsure:
         await _run()
         apis.istio.create_envoyfilter.assert_not_awaited()
         edited = apis.istio.edit_envoyfilter.await_args.kwargs
-        assert edited["name"] == "gpustack-api-disable-wasm"
+        assert edited["name"] == "tokenflash-api-disable-wasm"
         assert edited["namespace"] == "higress-system"
         typed = (
             edited["body"].spec.configPatches[0].patch.value["typed_per_filter_config"]
@@ -681,7 +681,7 @@ class TestEnsure:
         current = get_route_wasm_disable_envoyfilter(
             name=api_envoyfilter_name(),
             namespace="higress-system",
-            route_name="gpustack-system/gpustack-api",
+            route_name="tokenflash-system/tokenflash-api",
             plugin_names=DISABLED_PLUGINS,
             gateway_namespace="higress-system",
             labels=dict(managed_labels),
@@ -711,15 +711,15 @@ class TestEnsure:
     async def test_off_deletes_what_an_earlier_start_created(self, apis):
         apis.network.list_namespaced_ingress.return_value = SimpleNamespace(
             items=[
-                _managed_ingress("gpustack-api"),
-                _managed_ingress("gpustack"),
-                _managed_ingress("gpustack-model-7"),
+                _managed_ingress("tokenflash-api"),
+                _managed_ingress("tokenflash"),
+                _managed_ingress("tokenflash-model-7"),
             ]
         )
         apis.istio.list_envoyfilters.return_value = {
             "items": [
                 _managed_envoyfilter(api_envoyfilter_name()),
-                _managed_envoyfilter("gpustack-lb-ai-route-route-3.internal"),
+                _managed_envoyfilter("tokenflash-lb-ai-route-route-3.internal"),
             ]
         }
 
@@ -727,10 +727,10 @@ class TestEnsure:
 
         # Only the two resources of this feature, by label and by name prefix.
         apis.network.delete_namespaced_ingress.assert_awaited_once_with(
-            name="gpustack-api", namespace="gpustack-system"
+            name="tokenflash-api", namespace="tokenflash-system"
         )
         apis.istio.delete_envoyfilter.assert_awaited_once_with(
-            name="gpustack-api-disable-wasm", namespace="higress-system"
+            name="tokenflash-api-disable-wasm", namespace="higress-system"
         )
         apis.network.create_namespaced_ingress.assert_not_awaited()
         apis.istio.create_envoyfilter.assert_not_awaited()
@@ -741,7 +741,7 @@ class TestEnsure:
             gateway, "detect_higress_version", AsyncMock(return_value=("2.2.3", "old"))
         )
         apis.network.list_namespaced_ingress.return_value = SimpleNamespace(
-            items=[_managed_ingress("gpustack-api")]
+            items=[_managed_ingress("tokenflash-api")]
         )
         apis.istio.list_envoyfilters.return_value = {
             "items": [_managed_envoyfilter(api_envoyfilter_name())]
@@ -780,5 +780,5 @@ class TestEnsure:
         apis.network.create_namespaced_ingress.assert_awaited_once()
         apis.istio.create_envoyfilter.assert_not_awaited()
         apis.istio.delete_envoyfilter.assert_awaited_once_with(
-            name="gpustack-api-disable-wasm", namespace="higress-system"
+            name="tokenflash-api-disable-wasm", namespace="higress-system"
         )

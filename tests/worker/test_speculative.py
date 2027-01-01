@@ -3,7 +3,7 @@ import logging
 
 import pytest
 
-from gpustack.worker.speculative import (
+from tokenflash.worker.speculative import (
     compose_speculative_config,
     without_speculative_config,
 )
@@ -43,7 +43,7 @@ def test_the_users_options_join_the_deployments_config():
 
 
 def test_the_users_keys_win_over_the_deployments(caplog):
-    with caplog.at_level(logging.WARNING, logger="gpustack.worker.speculative"):
+    with caplog.at_level(logging.WARNING, logger="tokenflash.worker.speculative"):
         arguments = compose_speculative_config(
             [
                 "--speculative-config",

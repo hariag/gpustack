@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.auth import get_worker_principal
-from gpustack.routes import routes as routes_module
+from tokenflash.api.auth import get_worker_principal
+from tokenflash.routes import routes as routes_module
 
 
 def _routes_under(prefix: str):

@@ -19,23 +19,23 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import ModelRequestParameters
 from pydantic_ai.tools import ToolDefinition
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     GatewayTimeoutException,
     ServiceUnavailableException,
     register_handlers,
 )
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import assistant as assistant_routes
-from gpustack.schemas.assistant import AssistantDeployment
-from gpustack.schemas.model_provider import ModelProvider
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.server import assistant_model
-from gpustack.server.assistant_model import (
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import assistant as assistant_routes
+from tokenflash.schemas.assistant import AssistantDeployment
+from tokenflash.schemas.model_provider import ModelProvider
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.server import assistant_model
+from tokenflash.server.assistant_model import (
     assistant_model_settings,
     open_assistant_model,
     test_assistant_model as probe_model,
 )
-from gpustack.server.assistant_stream import StreamingASGITransport
+from tokenflash.server.assistant_stream import StreamingASGITransport
 
 
 def _provider(config, *, tokens=("test-key",), **kwargs):

@@ -8,10 +8,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from gpustack import __version__
-from gpustack.routes import update as update_route
-from gpustack.routes.update import is_newer_version
-from gpustack.server import update_check
+from tokenflash import __version__
+from tokenflash.routes import update as update_route
+from tokenflash.routes.update import is_newer_version
+from tokenflash.server import update_check
 
 
 def test_is_newer_version():

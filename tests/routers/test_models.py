@@ -10,25 +10,25 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     AlreadyExistsException,
     BadRequestException,
     ForbiddenException,
     NotFoundException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import models as models_route
-from gpustack.routes.models import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import models as models_route
+from tokenflash.routes.models import (
     create_model,
     export_models,
     import_models,
     _apply_model_update,
     validate_model_in,
 )
-from gpustack.routes.model_common import ModelStateFilterEnum
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.common import ListParams
-from gpustack.schemas.deployment_document import (
+from tokenflash.routes.model_common import ModelStateFilterEnum
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.common import ListParams
+from tokenflash.schemas.deployment_document import (
     ENTRY_FIELDS,
     OVERWRITABLE_FIELDS,
     DeploymentExportRequest,
@@ -36,19 +36,19 @@ from gpustack.schemas.deployment_document import (
     dump_deployments,
     load_deployments,
 )
-from gpustack.routes.plugins.capability_policy import (
+from tokenflash.routes.plugins.capability_policy import (
     CapabilityPolicy,
     store_capability_policy,
 )
-from gpustack.schemas.links import ModelRoutePrincipalLink
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.links import ModelRoutePrincipalLink
+from tokenflash.schemas.model_routes import (
     AccessPolicyEnum,
     ModelRoute,
     ModelRouteTarget,
     MyModel,
 )
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.models import (
     BackendEnum,
     ExtendedKVCacheConfig,
     GPUSelector,
@@ -64,17 +64,17 @@ from gpustack.schemas.models import (
     ScalingScheduleRule,
     SourceEnum,
 )
-from gpustack.schemas.principals import (
+from tokenflash.schemas.principals import (
     Principal,
     PrincipalMembership,
     PrincipalType,
     platform_principal_id,
 )
-from gpustack.schemas.stmt import (
+from tokenflash.schemas.stmt import (
     model_user_after_create_view_stmt,
     principal_users_after_create_view_stmt,
 )
-from gpustack.utils.export_limits import attachment_headers
+from tokenflash.utils.export_limits import attachment_headers
 
 DEFAULT_ORG_ID = platform_principal_id()
 CUSTOM_ORG_ID = 5
@@ -130,7 +130,7 @@ async def test_create_model_rejects_default_org_cluster_for_custom_org(monkeypat
     """A custom org cannot deploy onto a visible cluster owned by another
     org (e.g. the Default org's shared cluster) — 403, not 404."""
     monkeypatch.setattr(
-        "gpustack.routes.models.Cluster.one_by_id",
+        "tokenflash.routes.models.Cluster.one_by_id",
         AsyncMock(return_value=_cluster(DEFAULT_ORG_ID)),
     )
 
@@ -147,7 +147,7 @@ async def test_create_model_hides_non_visible_cluster_as_missing(monkeypatch):
     """A cluster the caller can't see is reported as missing (404), not
     forbidden (403), so cross-tenant cluster ids can't be probed."""
     monkeypatch.setattr(
-        "gpustack.routes.models.Cluster.one_by_id",
+        "tokenflash.routes.models.Cluster.one_by_id",
         AsyncMock(return_value=_cluster(OTHER_ORG_ID)),
     )
 
@@ -162,7 +162,7 @@ async def test_create_model_hides_non_visible_cluster_as_missing(monkeypatch):
 @pytest.mark.asyncio
 async def test_create_model_rejects_missing_cluster(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.routes.models.Cluster.one_by_id",
+        "tokenflash.routes.models.Cluster.one_by_id",
         AsyncMock(return_value=None),
     )
 
@@ -178,7 +178,7 @@ async def test_create_model_rejects_missing_cluster(monkeypatch):
 async def test_create_model_rejects_deleted_cluster(monkeypatch):
     """A soft-deleted cluster is treated as missing (404)."""
     monkeypatch.setattr(
-        "gpustack.routes.models.Cluster.one_by_id",
+        "tokenflash.routes.models.Cluster.one_by_id",
         AsyncMock(return_value=_cluster(CUSTOM_ORG_ID, deleted=True)),
     )
 
@@ -195,11 +195,11 @@ async def test_create_model_allows_own_org_cluster(monkeypatch):
     """An own-org cluster passes the org-alignment check and proceeds to
     the name-uniqueness check (signalled here by AlreadyExists)."""
     monkeypatch.setattr(
-        "gpustack.routes.models.Cluster.one_by_id",
+        "tokenflash.routes.models.Cluster.one_by_id",
         AsyncMock(return_value=_cluster(CUSTOM_ORG_ID)),
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.Model.one_by_fields",
+        "tokenflash.routes.models.Model.one_by_fields",
         AsyncMock(return_value=MagicMock()),
     )
 
@@ -217,12 +217,12 @@ async def test_create_model_admin_all_mode_derives_owner_from_cluster(monkeypatc
     from the chosen cluster; the ownership check then passes even for a
     non-default org's cluster, and the model is stamped with that owner."""
     monkeypatch.setattr(
-        "gpustack.routes.models.Cluster.one_by_id",
+        "tokenflash.routes.models.Cluster.one_by_id",
         AsyncMock(return_value=_cluster(OTHER_ORG_ID)),
     )
     one_by_fields = AsyncMock(return_value=MagicMock())
     monkeypatch.setattr(
-        "gpustack.routes.models.Model.one_by_fields",
+        "tokenflash.routes.models.Model.one_by_fields",
         one_by_fields,
     )
 
@@ -243,7 +243,7 @@ async def test_create_model_admin_all_mode_rejects_missing_cluster(monkeypatch):
     """Admin "All" mode still rejects a non-existent cluster rather than
     stamping the model with the platform default."""
     monkeypatch.setattr(
-        "gpustack.routes.models.Cluster.one_by_id",
+        "tokenflash.routes.models.Cluster.one_by_id",
         AsyncMock(return_value=None),
     )
 
@@ -288,7 +288,7 @@ async def test_create_model_admin_all_mode_rejects_missing_cluster(monkeypatch):
 async def test_spanning_preview_resolves_scoped_role_backend(
     monkeypatch, ctx, parameters, expected_owner, expected_roles, widest
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     families = {CUSTOM_ORG_ID: BackendEnum.VLLM, OTHER_ORG_ID: BackendEnum.SGLANG}
     definitions = {
@@ -350,15 +350,15 @@ async def _run_update(monkeypatch, ctx, cluster_return):
     model.name = "m1"
     model.owner_principal_id = CUSTOM_ORG_ID
     monkeypatch.setattr(
-        "gpustack.routes.models.Model.one_by_id",
+        "tokenflash.routes.models.Model.one_by_id",
         AsyncMock(return_value=model),
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_resource_visible",
+        "tokenflash.routes.models.assert_resource_visible",
         lambda *a, **k: None,
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.Cluster.one_by_id",
+        "tokenflash.routes.models.Cluster.one_by_id",
         AsyncMock(return_value=cluster_return),
     )
     await _apply_model_update(
@@ -433,17 +433,17 @@ async def _capture_update_patch(
             captured["source"] = source
 
     monkeypatch.setattr(
-        "gpustack.routes.models.Model.one_by_id", AsyncMock(return_value=model)
+        "tokenflash.routes.models.Model.one_by_id", AsyncMock(return_value=model)
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_resource_visible", lambda *a, **k: None
+        "tokenflash.routes.models.assert_resource_visible", lambda *a, **k: None
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_cluster_belongs_to_org",
+        "tokenflash.routes.models.assert_cluster_belongs_to_org",
         AsyncMock(return_value=None),
     )
     monkeypatch.setattr(
-        "gpustack.validation.pd.placement.validate_gather_layer", AsyncMock()
+        "tokenflash.validation.pd.placement.validate_gather_layer", AsyncMock()
     )
     if not apply_schedule:
         monkeypatch.setattr(
@@ -452,7 +452,8 @@ async def _capture_update_patch(
     monkeypatch.setattr(models_route, "validate_shared_kv_cache", AsyncMock())
     monkeypatch.setattr(models_route, "ModelService", _Service)
     monkeypatch.setattr(
-        "gpustack.routes.models.ModelRoute.one_by_fields", AsyncMock(return_value=None)
+        "tokenflash.routes.models.ModelRoute.one_by_fields",
+        AsyncMock(return_value=None),
     )
     monkeypatch.setattr(models_route, "revoke_model_access_cache", AsyncMock())
     # The route-contract check reads the routes targeting the model; what
@@ -473,7 +474,7 @@ async def _capture_update_patch(
             id=7, cluster_id=model.cluster_id, deleted_at=None
         )
         monkeypatch.setattr(
-            "gpustack.routes.models.ModelInstance.all_by_fields",
+            "tokenflash.routes.models.ModelInstance.all_by_fields",
             AsyncMock(
                 return_value=[SimpleNamespace(worker_id=7, distributed_servers=None)]
             ),
@@ -647,17 +648,17 @@ async def test_a_sparse_update_cannot_pin_a_second_runtime(monkeypatch):
     model = _stored_model(BackendEnum.VLLM, backend_version="0.11.0")
 
     monkeypatch.setattr(
-        "gpustack.routes.models.Model.one_by_id", AsyncMock(return_value=model)
+        "tokenflash.routes.models.Model.one_by_id", AsyncMock(return_value=model)
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_resource_visible", lambda *a, **k: None
+        "tokenflash.routes.models.assert_resource_visible", lambda *a, **k: None
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_cluster_belongs_to_org",
+        "tokenflash.routes.models.assert_cluster_belongs_to_org",
         AsyncMock(return_value=None),
     )
     monkeypatch.setattr(
-        "gpustack.validation.pd.placement.validate_gather_layer", AsyncMock()
+        "tokenflash.validation.pd.placement.validate_gather_layer", AsyncMock()
     )
 
     with pytest.raises(BadRequestException) as exc_info:
@@ -989,8 +990,8 @@ async def test_update_model_rejects_gpu_selector_on_vgpu_model(monkeypatch):
     """A sparse PUT setting gpu_selector on a model that already carries
     gpu_type_selector must fail mutual-exclusion validation against the
     merged (stored + request) state, not just the request payload."""
-    from gpustack.api.exceptions import BadRequestException
-    from gpustack.schemas.models import GPUSelector, GPUTypeSelector
+    from tokenflash.api.exceptions import BadRequestException
+    from tokenflash.schemas.models import GPUSelector, GPUTypeSelector
 
     stored = MagicMock()
     stored.owner_principal_id = CUSTOM_ORG_ID
@@ -1004,15 +1005,15 @@ async def test_update_model_rejects_gpu_selector_on_vgpu_model(monkeypatch):
     )
     stored.gpu_selector = None
     monkeypatch.setattr(
-        "gpustack.routes.models.Model.one_by_id",
+        "tokenflash.routes.models.Model.one_by_id",
         AsyncMock(return_value=stored),
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_resource_visible",
+        "tokenflash.routes.models.assert_resource_visible",
         lambda *a, **k: None,
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_cluster_belongs_to_org",
+        "tokenflash.routes.models.assert_cluster_belongs_to_org",
         AsyncMock(),
     )
 
@@ -1126,7 +1127,7 @@ def _exported_row(**overrides) -> Model:
             LoraListEntry(
                 lora_name="qwen3-8b:sql",
                 lora_repo_name="org/sql-lora",
-                path="/var/lib/gpustack/cache/sql",
+                path="/var/lib/tokenflash/cache/sql",
                 model_file_id=9,
             )
         ],
@@ -1150,7 +1151,7 @@ def test_dump_keeps_user_input_and_drops_server_state():
         exported_at=EXPORTED_AT,
     )
 
-    assert text.startswith("# Exported from GPUStack ")
+    assert text.startswith("# Exported from TokenFlash ")
     assert "at 2026-09-07T10:00:00Z\n" in text
     # Each deployment starts at the left margin, never indented into a list.
     assert "\nname: qwen3-8b\n" in text
@@ -1329,7 +1330,7 @@ def test_load_reports_every_entry_problem_and_keeps_the_good_entries():
   - lora_name: sql
     lora_repo_name: org/sql-lora
     colour: red
-    path: /var/lib/gpustack/cache/sql
+    path: /var/lib/tokenflash/cache/sql
 - name: good
   source: huggingface
   huggingface_repo_id: org/again
@@ -1401,7 +1402,7 @@ async def engine():
 @pytest.fixture
 def no_gpu_lookup(monkeypatch):
     """``gpu_selector`` validation needs live workers; placement is not under test."""
-    monkeypatch.setattr("gpustack.routes.models.validate_gpu_ids", AsyncMock())
+    monkeypatch.setattr("tokenflash.routes.models.validate_gpu_ids", AsyncMock())
 
 
 async def _seed(session: AsyncSession, *rows):
@@ -1489,7 +1490,7 @@ async def test_export_scopes_to_the_caller_and_names_the_file(engine):
         assert entries[0]["env"] == {"HF_TOKEN": "hf_xxx"}
         assert "cluster_id" not in entries[0]
         assert response.headers["content-disposition"].startswith(
-            'attachment; filename="gpustack-deployments-'
+            'attachment; filename="tokenflash-deployments-'
         )
 
         # ``cluster_id`` narrows; a single model is named after itself.
@@ -1647,9 +1648,9 @@ def _legacy_pd_edit(change):
 
 @pytest.fixture
 def pd_engine_preview(monkeypatch):
-    from gpustack.routes import pd_modes
-    from gpustack.server.pd import plan_commit
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.routes import pd_modes
+    from tokenflash.server.pd import plan_commit
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     async def resolve(_session, deployment, **kwargs):
         return resolve_pd_deployment(
@@ -1667,7 +1668,7 @@ def pd_engine_preview(monkeypatch):
         models_route, "prepare_pd_plan_probe", AsyncMock(return_value=None)
     )
     monkeypatch.setattr(
-        "gpustack.validation.pd.runtime.cluster_vendors",
+        "tokenflash.validation.pd.runtime.cluster_vendors",
         AsyncMock(return_value={"nvidia"}),
     )
 
@@ -1694,8 +1695,8 @@ def pd_engine_preview(monkeypatch):
 async def test_pd_role_inherits_canonical_engine_on_edit(
     engine, pd_engine_preview, operation, change
 ):
-    from gpustack.routes import pd_modes
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolveRequest
+    from tokenflash.routes import pd_modes
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolveRequest
 
     ctx = _ctx(DEFAULT_ORG_ID)
     model, settings, draft, stored_roles = _legacy_pd_edit(change)
@@ -1769,8 +1770,8 @@ async def test_pd_role_inherits_canonical_engine_on_edit(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("operation", ["description", "round-trip", "scale"])
 async def test_legacy_pd_edits_without_a_new_plan(engine, pd_engine_preview, operation):
-    from gpustack.server.model_revisions import append_revision, latest_revision
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.model_revisions import append_revision, latest_revision
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     ctx = _ctx(DEFAULT_ORG_ID)
     draft = {"name": "legacy", "source": "local_path", "local_path": "/model"}
@@ -1839,7 +1840,7 @@ async def test_legacy_pd_edits_without_a_new_plan(engine, pd_engine_preview, ope
 async def test_pd_edits_keep_unaffected_backend_spelling(
     monkeypatch, backend, role_backend, changes
 ):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     model = _model_row(
         "legacy",
@@ -1861,7 +1862,7 @@ async def test_pd_edits_keep_unaffected_backend_spelling(
 
 @pytest.mark.asyncio
 async def test_enabling_pd_canonicalizes_legacy_backend_on_write(monkeypatch):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     model = Model(
         id=1,
@@ -1897,8 +1898,8 @@ async def test_enabling_pd_canonicalizes_legacy_backend_on_write(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_enabling_pd_preserves_inherited_distributed_setting(monkeypatch):
-    from gpustack.schemas.models import DisaggregationSpec
-    from gpustack.validation.pd.common import effective_model_spec
+    from tokenflash.schemas.models import DisaggregationSpec
+    from tokenflash.validation.pd.common import effective_model_spec
 
     def legacy_model():
         return Model(
@@ -2045,8 +2046,8 @@ async def test_import_pd_overwrite_uses_document_defaults(
 async def _import_overwriting_with_pd(
     engine, monkeypatch, backend_fields, stored_fields
 ):
-    from gpustack.server.pd import plan_commit
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd import plan_commit
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     async def resolve(_session, deployment, **kwargs):
         return resolve_pd_deployment(
@@ -2061,7 +2062,7 @@ async def _import_overwriting_with_pd(
     monkeypatch.setattr(models_route, "load_pd_deployment_resolution", resolve)
     monkeypatch.setattr(plan_commit, "load_pd_deployment_resolution", resolve)
     monkeypatch.setattr(
-        "gpustack.validation.pd.runtime.cluster_vendors",
+        "tokenflash.validation.pd.runtime.cluster_vendors",
         AsyncMock(return_value={"nvidia"}),
     )
     monkeypatch.setattr(
@@ -2568,7 +2569,7 @@ async def test_import_reports_every_problem_on_its_own_entry(engine, no_gpu_look
         assert errors[3] == ["duplicate name, already used by deployment[1]"]
         assert errors[4] == [
             "Setting the port using --port is not supported. Ports are "
-            "automatically allocated by GPUStack."
+            "automatically allocated by TokenFlash."
         ]
         # A name that is not a string is an invalid entry like any other,
         # rather than reaching the lookup and the plan model as itself.
@@ -3249,8 +3250,8 @@ async def test_overwrite_preserves_renamed_primary_route(
 async def test_overwrite_preserves_a_retargeted_primary_route(
     engine, no_gpu_lookup, address
 ):
-    from gpustack.routes.model_routes import update_model_route_target
-    from gpustack.schemas.model_routes import ModelRouteTargetUpdateWithPlugins
+    from tokenflash.routes.model_routes import update_model_route_target
+    from tokenflash.schemas.model_routes import ModelRouteTargetUpdateWithPlugins
 
     ctx = _ctx(DEFAULT_ORG_ID)
     async with AsyncSession(engine, expire_on_commit=False) as session:
@@ -3544,10 +3545,10 @@ async def test_import_stamps_the_callers_org_and_refuses_foreign_clusters(
 async def test_rollback_restores_the_previewed_backend_spelling(
     engine, field, change_parameters
 ):
-    from gpustack.routes.model_revisions import preview_model_rollback, rollback_model
-    from gpustack.schemas.deployment_document import deployment_config_view
-    from gpustack.schemas.model_revisions import ModelRollbackRequest
-    from gpustack.server.model_revisions import append_revision, deployment_spec
+    from tokenflash.routes.model_revisions import preview_model_rollback, rollback_model
+    from tokenflash.schemas.deployment_document import deployment_config_view
+    from tokenflash.schemas.model_revisions import ModelRollbackRequest
+    from tokenflash.server.model_revisions import append_revision, deployment_spec
 
     ctx = _ctx(DEFAULT_ORG_ID, accessible_cluster_ids={1})
     model = _model_row(
@@ -3592,7 +3593,7 @@ async def test_rollback_restores_the_previewed_backend_spelling(
 async def test_sparse_update_validates_family_in_stored_owner_scope(
     monkeypatch, family
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = _stored_model("vendor-engine")
 
@@ -3645,7 +3646,7 @@ async def test_sparse_update_validates_family_in_stored_owner_scope(
 async def test_sparse_backend_switch_recomputes_distributed_default(
     monkeypatch, old_backend, patch, persisted_default
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = Model(
         id=1,
@@ -3704,7 +3705,7 @@ async def test_sparse_backend_switch_recomputes_distributed_default(
 async def test_sparse_update_uses_same_distributed_default_for_validation_and_write(
     monkeypatch, fields, expected
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = Model(
         id=1,
@@ -3754,7 +3755,7 @@ async def test_sparse_update_uses_same_distributed_default_for_validation_and_wr
 async def test_manual_cross_worker_selection_uses_the_scoped_family(
     monkeypatch, family
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = Model(
         id=1,
@@ -3813,7 +3814,7 @@ async def test_manual_cross_worker_selection_uses_the_scoped_family(
 async def test_independent_sglang_validates_native_routing_parameters(
     monkeypatch, version, parameters, message
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = Model(
         id=1,
@@ -3854,7 +3855,7 @@ async def test_independent_sglang_validates_native_routing_parameters(
 async def test_import_resolves_family_before_preview_and_insert(
     engine, no_gpu_lookup, monkeypatch, distributed, family
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     lookup = AsyncMock(
         side_effect=lambda _session, fields: (
@@ -3917,7 +3918,7 @@ async def test_get_model_instances_treats_page_size_below_one_as_unpaginated(
         AsyncMock(return_value=SimpleNamespace(instances=[instance])),
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_resource_visible", lambda *a, **k: None
+        "tokenflash.routes.models.assert_resource_visible", lambda *a, **k: None
     )
 
     result = await models_route.get_model_instances(
@@ -3959,7 +3960,7 @@ async def test_get_model_instances_pagination_metadata_matches_the_unsliced_item
         AsyncMock(return_value=SimpleNamespace(instances=instances)),
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.assert_resource_visible", lambda *a, **k: None
+        "tokenflash.routes.models.assert_resource_visible", lambda *a, **k: None
     )
 
     result = await models_route.get_model_instances(

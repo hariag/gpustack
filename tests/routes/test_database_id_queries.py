@@ -7,12 +7,12 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes.routes import management_router
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.db import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.db import get_session
 
 DATES = {"start_date": "2026-01-01", "end_date": "2026-01-02"}
 

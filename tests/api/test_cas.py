@@ -1,5 +1,5 @@
 """Unit tests for the CAS (Central Authentication Service) flow in
-:mod:`gpustack.routes.auth`. Mock-based; no live CAS server required."""
+:mod:`tokenflash.routes.auth`. Mock-based; no live CAS server required."""
 
 from typing import Optional
 from unittest.mock import AsyncMock, MagicMock
@@ -7,13 +7,13 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     ConflictException,
     InternalServerErrorException,
     UnauthorizedException,
 )
-from gpustack.config.config import Config
-from gpustack.routes import auth as auth_route
+from tokenflash.config.config import Config
+from tokenflash.routes import auth as auth_route
 
 
 class _Response:
@@ -101,7 +101,7 @@ async def test_validate_cas_ticket_parses_namespaced_success(caplog):
     data = await auth_route.validate_cas_ticket(
         _client(_SUCCESS_WITH_NS),
         ticket="ST-123",
-        service="https://gpustack.example.com/auth/cas/callback",
+        service="https://tokenflash.example.com/auth/cas/callback",
         config=_config(),
     )
     assert data["username"] == "alice"
@@ -115,7 +115,7 @@ async def test_validate_cas_ticket_parses_unnamespaced_success():
     data = await auth_route.validate_cas_ticket(
         _client(_SUCCESS_WITHOUT_NS),
         ticket="ST-456",
-        service="https://gpustack.example.com/auth/cas/callback",
+        service="https://tokenflash.example.com/auth/cas/callback",
         config=_config(),
     )
     assert data["username"] == "bob"
@@ -133,7 +133,7 @@ async def test_validate_cas_ticket_surfaces_safe_authentication_failure(
         await auth_route.validate_cas_ticket(
             _client(_FAILURE.replace('code="INVALID_TICKET"', f'code="{code}"')),
             ticket="ST-bad",
-            service="https://gpustack.example.com/auth/cas/callback",
+            service="https://tokenflash.example.com/auth/cas/callback",
             config=_config(),
         )
     msg = str(exc.value.message)
@@ -147,7 +147,7 @@ async def test_validate_cas_ticket_rejects_malformed_xml():
         await auth_route.validate_cas_ticket(
             _client("<not-xml"),
             ticket="ST-bad",
-            service="https://gpustack.example.com/auth/cas/callback",
+            service="https://tokenflash.example.com/auth/cas/callback",
             config=_config(),
         )
     assert "parse" in str(exc.value.message).lower()
@@ -159,7 +159,7 @@ async def test_validate_cas_ticket_rejects_response_without_user():
         await auth_route.validate_cas_ticket(
             _client(_SUCCESS_WITHOUT_USER),
             ticket="ST-789",
-            service="https://gpustack.example.com/auth/cas/callback",
+            service="https://tokenflash.example.com/auth/cas/callback",
             config=_config(),
         )
     assert "username" in str(exc.value.message).lower()
@@ -171,7 +171,7 @@ async def test_validate_cas_ticket_surfaces_http_error():
         await auth_route.validate_cas_ticket(
             _client("ignored", status_code=503),
             ticket="ST-noop",
-            service="https://gpustack.example.com/auth/cas/callback",
+            service="https://tokenflash.example.com/auth/cas/callback",
             config=_config(),
         )
     assert "503" in str(exc.value.message)
@@ -197,7 +197,10 @@ async def test_cas_validation_does_not_log_the_ticket_on_http_error(
     @auth_route._sso_callback_errors_to_redirect
     async def callback():
         await auth_route.validate_cas_ticket(
-            client, ticket, "https://gpustack.example.com/auth/cas/callback", _config()
+            client,
+            ticket,
+            "https://tokenflash.example.com/auth/cas/callback",
+            _config(),
         )
 
     caplog.set_level("DEBUG", logger=auth_route.__name__)
@@ -229,7 +232,7 @@ async def test_validate_cas_ticket_skips_xml_comments_in_attributes():
     data = await auth_route.validate_cas_ticket(
         _client(_SUCCESS_WITH_COMMENT),
         ticket="ST-comment",
-        service="https://gpustack.example.com/auth/cas/callback",
+        service="https://tokenflash.example.com/auth/cas/callback",
         config=_config(),
     )
     assert data["username"] == "carol"
@@ -263,7 +266,7 @@ async def test_validate_cas_ticket_collects_multi_valued_attributes():
     data = await auth_route.validate_cas_ticket(
         _client(_SUCCESS_WITH_MULTI_VALUED_GROUPS),
         ticket="ST-dave",
-        service="https://gpustack.example.com/auth/cas/callback",
+        service="https://tokenflash.example.com/auth/cas/callback",
         config=_config(),
     )
     assert data["username"] == "dave"
@@ -298,7 +301,7 @@ async def test_validate_cas_ticket_does_not_resolve_external_entities():
         await auth_route.validate_cas_ticket(
             _client(_XXE_PAYLOAD),
             ticket="ST-xxe",
-            service="https://gpustack.example.com/auth/cas/callback",
+            service="https://tokenflash.example.com/auth/cas/callback",
             config=_config(),
         )
     msg = str(exc.value.message)
@@ -317,7 +320,7 @@ async def test_validate_cas_ticket_normalizes_endpoint_without_leading_slash():
     await auth_route.validate_cas_ticket(
         client,
         ticket="ST-noslash",
-        service="https://gpustack.example.com/auth/cas/callback",
+        service="https://tokenflash.example.com/auth/cas/callback",
         config=_config(validate_endpoint="p3/serviceValidate"),
     )
     url = client.get.await_args.args[0]
@@ -333,7 +336,7 @@ async def test_validate_cas_ticket_strips_trailing_slash_and_uses_endpoint():
     await auth_route.validate_cas_ticket(
         client,
         ticket="ST-abc",
-        service="https://gpustack.example.com/auth/cas/callback",
+        service="https://tokenflash.example.com/auth/cas/callback",
         config=_config(
             server_url="https://cas.example.com/cas/",
             validate_endpoint="/p3/serviceValidate",
@@ -345,12 +348,12 @@ async def test_validate_cas_ticket_strips_trailing_slash_and_uses_endpoint():
     # ``service`` is fully percent-encoded (``safe=''``) — slashes
     # included — so strict CAS servers / proxies don't misparse the
     # query value.
-    assert "service=https%3A%2F%2Fgpustack.example.com" in url
+    assert "service=https%3A%2F%2Ftokenflash.example.com" in url
     assert "%2Fauth%2Fcas%2Fcallback" in url
 
 
 def test_cas_added_to_auth_provider_enum():
-    from gpustack.schemas.users import AuthProviderEnum
+    from tokenflash.schemas.users import AuthProviderEnum
 
     assert AuthProviderEnum.CAS.value == "CAS"
     assert AuthProviderEnum.CAS == "CAS"
@@ -368,12 +371,12 @@ async def test_cas_callback_rejects_existing_user_from_other_source(monkeypatch)
     """A CAS login carrying a username that already exists as a Local
     / OIDC / SAML user must NOT be silently bound to that account —
     otherwise an attacker who can register the username on the CAS
-    server hijacks the existing GPUStack admin / OIDC user. The
+    server hijacks the existing TokenFlash admin / OIDC user. The
     response is a 303 redirect to ``/login?error=source_conflict``
     rather than a raw JSON 409 page, so the login form can render the
     actionable "ask an admin to link / convert" message via its
     ``?error=`` handler."""
-    from gpustack.schemas.users import AuthProviderEnum
+    from tokenflash.schemas.users import AuthProviderEnum
 
     monkeypatch.setattr(
         auth_route, "validate_cas_ticket", AsyncMock(return_value={"username": "admin"})
@@ -394,7 +397,9 @@ async def test_cas_callback_rejects_existing_user_from_other_source(monkeypatch)
     request = MagicMock()
     request.app.state.server_config.cas_server_url = "https://cas.example.com/cas"
     request.app.state.server_config.cas_callback_url = None
-    request.app.state.server_config.server_external_url = "https://gpustack.example.com"
+    request.app.state.server_config.server_external_url = (
+        "https://tokenflash.example.com"
+    )
     request.app.state.server_config.cas_username_attribute = None
     request.app.state.server_config.cas_full_name_attribute = None
     request.app.state.server_config.cas_avatar_attribute = None
@@ -413,7 +418,7 @@ async def test_resolve_external_user_raises_conflict_on_mismatch(monkeypatch):
     redirect on top of: direct callers (and the existing tests) get a
     typed ``ConflictException`` with the message that surfaces in the
     login UI."""
-    from gpustack.schemas.users import AuthProviderEnum
+    from tokenflash.schemas.users import AuthProviderEnum
 
     existing = MagicMock()
     existing.source = AuthProviderEnum.Local
@@ -436,7 +441,7 @@ async def test_cas_callback_translates_other_failures_to_auth_failed(monkeypatch
     Mirrors the source-conflict redirect: the browser never sees a
     raw JSON error page, and the underlying detail goes to the server
     log via the decorator's ``logger.exception`` call."""
-    from gpustack.api.exceptions import UnauthorizedException
+    from tokenflash.api.exceptions import UnauthorizedException
 
     # validate_cas_ticket raises Unauthorized on a bad ticket — the
     # most representative non-conflict failure for this callback.
@@ -454,7 +459,9 @@ async def test_cas_callback_translates_other_failures_to_auth_failed(monkeypatch
     request = MagicMock()
     request.app.state.server_config.cas_server_url = "https://cas.example.com/cas"
     request.app.state.server_config.cas_callback_url = None
-    request.app.state.server_config.server_external_url = "https://gpustack.example.com"
+    request.app.state.server_config.server_external_url = (
+        "https://tokenflash.example.com"
+    )
     request.app.url_path_for.return_value = "/auth/cas/callback"
     request.query_params = {"ticket": "ST-bad"}
 
@@ -475,7 +482,7 @@ def _auth_config(
     *,
     external_auth_type=None,
     external_auth_provider_name=None,
-    data_dir: str = "/tmp/__gpustack_test_nonexistent__",
+    data_dir: str = "/tmp/__tokenflash_test_nonexistent__",
 ) -> MagicMock:
     cfg = MagicMock()
     cfg.external_auth_type = external_auth_type
@@ -486,7 +493,7 @@ def _auth_config(
 
 @pytest.mark.asyncio
 async def test_get_auth_config_advertises_cas_external_auth():
-    from gpustack.schemas.users import AuthProviderEnum
+    from tokenflash.schemas.users import AuthProviderEnum
 
     request = _request_with_config(
         _auth_config(external_auth_type=AuthProviderEnum.CAS)
@@ -506,7 +513,7 @@ async def test_get_auth_config_advertises_cas_external_auth():
 
 @pytest.mark.asyncio
 async def test_get_auth_config_advertises_oidc_external_auth():
-    from gpustack.schemas.users import AuthProviderEnum
+    from tokenflash.schemas.users import AuthProviderEnum
 
     request = _request_with_config(
         _auth_config(external_auth_type=AuthProviderEnum.OIDC)
@@ -527,7 +534,7 @@ async def test_get_auth_config_advertises_configured_provider_name():
     """``--external-auth-provider-name`` reaches the login page as
     ``display_name``, so the SSO button can name the IdP ("Okta")
     instead of the protocol it speaks."""
-    from gpustack.schemas.users import AuthProviderEnum
+    from tokenflash.schemas.users import AuthProviderEnum
 
     request = _request_with_config(
         _auth_config(
@@ -545,10 +552,10 @@ async def test_get_auth_config_advertises_configured_provider_name():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("blank", ["", "   ", "\n"])
 async def test_get_auth_config_treats_blank_provider_name_as_unset(blank):
-    """A blank env var / Helm value (``GPUSTACK_EXTERNAL_AUTH_PROVIDER_NAME=""``,
+    """A blank env var / Helm value (``TOKENFLASH_EXTERNAL_AUTH_PROVIDER_NAME=""``,
     or whitespace) must not blank out the button — it falls back to the
     protocol name like an unset flag."""
-    from gpustack.schemas.users import AuthProviderEnum
+    from tokenflash.schemas.users import AuthProviderEnum
 
     request = _request_with_config(
         _auth_config(
@@ -599,21 +606,21 @@ def test_cas_service_url_uses_only_starlette_request_surface():
 
     config = MagicMock()
     config.cas_callback_url = None
-    config.server_external_url = "https://gpustack.example.com"
+    config.server_external_url = "https://tokenflash.example.com"
     request = _StrictRequest(_App(), config)
 
     result = auth_route._cas_service_url(request, config)
-    assert result == "https://gpustack.example.com/auth/cas/callback"
+    assert result == "https://tokenflash.example.com/auth/cas/callback"
 
 
 def test_cas_service_url_prefers_explicit_callback_override():
     request = _cas_request(
-        cas_callback_url="https://gpustack.example.com/cas-cb",
-        server_external_url="https://gpustack.example.com",
+        cas_callback_url="https://tokenflash.example.com/cas-cb",
+        server_external_url="https://tokenflash.example.com",
     )
     assert (
         auth_route._cas_service_url(request, request.app.state.server_config)
-        == "https://gpustack.example.com/cas-cb"
+        == "https://tokenflash.example.com/cas-cb"
     )
 
 
@@ -623,12 +630,12 @@ def test_cas_service_url_uses_server_external_url_when_no_override():
     of whatever ``request.base_url`` reflects."""
     request = _cas_request(
         cas_callback_url=None,
-        server_external_url="https://gpustack.example.com/",
+        server_external_url="https://tokenflash.example.com/",
         base_url="http://localhost:8080/",
     )
     assert (
         auth_route._cas_service_url(request, request.app.state.server_config)
-        == "https://gpustack.example.com/auth/cas/callback"
+        == "https://tokenflash.example.com/auth/cas/callback"
     )
 
 
@@ -663,15 +670,15 @@ def test_cas_service_url_fails_closed_when_neither_set(
         {"cas_callback_url": "/auth/cas/callback"},
         {"cas_callback_url": "javascript:alert(1)"},
         {
-            "cas_callback_url": "https://user:pass@gpustack.example.com/auth/cas/callback"
+            "cas_callback_url": "https://user:pass@tokenflash.example.com/auth/cas/callback"
         },
-        {"cas_callback_url": "https://gpustack.example.com/auth/cas/callback#frag"},
-        {"server_external_url": "ftp://gpustack.example.com"},
-        {"server_external_url": "https://gpustack.example.com?x=1"},
-        {"server_external_url": "https://user:pass@gpustack.example.com"},
+        {"cas_callback_url": "https://tokenflash.example.com/auth/cas/callback#frag"},
+        {"server_external_url": "ftp://tokenflash.example.com"},
+        {"server_external_url": "https://tokenflash.example.com?x=1"},
+        {"server_external_url": "https://user:pass@tokenflash.example.com"},
         {
-            "cas_callback_url": "https://gpustack.example.com/auth/cas/callback",
-            "server_external_url": "ftp://gpustack.example.com",
+            "cas_callback_url": "https://tokenflash.example.com/auth/cas/callback",
+            "server_external_url": "ftp://tokenflash.example.com",
         },
     ],
 )
@@ -689,11 +696,11 @@ def test_config_cas_rejects_missing_or_invalid_callback_urls(tmp_path, kwargs):
     "kwargs, expected_callback",
     [
         (
-            {"cas_callback_url": " https://gpustack.example.com/auth/cas/callback "},
-            "https://gpustack.example.com/auth/cas/callback",
+            {"cas_callback_url": " https://tokenflash.example.com/auth/cas/callback "},
+            "https://tokenflash.example.com/auth/cas/callback",
         ),
         (
-            {"server_external_url": "https://gpustack.example.com"},
+            {"server_external_url": "https://tokenflash.example.com"},
             None,
         ),
     ],
@@ -727,15 +734,15 @@ def test_config_skips_cas_callback_requirement_when_higher_priority_sso_active(
     [
         (
             {
-                "server_external_url": "https://gpustack.internal",
-                "trusted_hosts": ["gpustack.internal"],
+                "server_external_url": "https://tokenflash.internal",
+                "trusted_hosts": ["tokenflash.internal"],
             },
-            ["gpustack.internal"],
+            ["tokenflash.internal"],
             {"Host": "evil.example"},
         ),
         (
             {
-                "server_external_url": "https://gpustack.internal",
+                "server_external_url": "https://tokenflash.internal",
                 "trusted_hosts": ["*"],
             },
             ["*"],
@@ -743,21 +750,21 @@ def test_config_skips_cas_callback_requirement_when_higher_priority_sso_active(
         ),
         (
             {
-                "cas_callback_url": "https://gpustack.internal/auth/cas/callback",
+                "cas_callback_url": "https://tokenflash.internal/auth/cas/callback",
             },
             ["*"],
             {"X-Forwarded-Host": "evil.example"},
         ),
         (
             {
-                "cas_callback_url": "https://gpustack.internal/auth/cas/callback",
+                "cas_callback_url": "https://tokenflash.internal/auth/cas/callback",
             },
             ["*"],
             {"Host": "evil.example"},
         ),
         (
             {
-                "cas_callback_url": "https://gpustack.internal/auth/cas/callback",
+                "cas_callback_url": "https://tokenflash.internal/auth/cas/callback",
             },
             ["*"],
             {"Host": "evil.example", "X-Forwarded-Host": "evil.example"},
@@ -773,11 +780,11 @@ def test_cas_routes_ignore_spoofed_host_headers(
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from gpustack.api import exceptions
-    from gpustack.server.deps import get_session
-    from gpustack.utils.forwarded import ForwardedHostPortMiddleware
+    from tokenflash.api import exceptions
+    from tokenflash.server.deps import get_session
+    from tokenflash.utils.forwarded import ForwardedHostPortMiddleware
 
-    expected_service = "https://gpustack.internal/auth/cas/callback"
+    expected_service = "https://tokenflash.internal/auth/cas/callback"
     captured_services = []
 
     async def fake_validate(client, ticket, service, config):
@@ -813,13 +820,13 @@ def test_cas_routes_ignore_spoofed_host_headers(
         yield MagicMock()
 
     app.dependency_overrides[get_session] = _fake_session
-    client = TestClient(app, base_url="http://gpustack.internal")
+    client = TestClient(app, base_url="http://tokenflash.internal")
 
     login_resp = client.get("/auth/cas/login", headers=headers, follow_redirects=False)
     assert login_resp.status_code == 307
     assert (
         login_resp.headers["location"] == "https://cas.example.com/cas/login?service="
-        "https%3A%2F%2Fgpustack.internal%2Fauth%2Fcas%2Fcallback"
+        "https%3A%2F%2Ftokenflash.internal%2Fauth%2Fcas%2Fcallback"
     )
 
     cb_resp = client.get(
@@ -827,7 +834,7 @@ def test_cas_routes_ignore_spoofed_host_headers(
     )
     assert cb_resp.status_code == 303
     assert cb_resp.headers["location"] == auth_route.AUTH_FAILED_LOGIN_URL
-    assert "gpustack_session" not in (cb_resp.headers.get("set-cookie") or "")
+    assert "tokenflash_session" not in (cb_resp.headers.get("set-cookie") or "")
     assert captured_services == [expected_service]
 
 
@@ -836,9 +843,9 @@ def test_cas_routes_fail_closed_at_runtime_when_urls_cleared(monkeypatch, tmp_pa
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from gpustack.api import exceptions
-    from gpustack.server.deps import get_session
-    from gpustack.utils.forwarded import ForwardedHostPortMiddleware
+    from tokenflash.api import exceptions
+    from tokenflash.server.deps import get_session
+    from tokenflash.utils.forwarded import ForwardedHostPortMiddleware
 
     validate_mock = AsyncMock(return_value={"username": "victim-admin"})
     monkeypatch.setattr(auth_route, "validate_cas_ticket", validate_mock)
@@ -846,7 +853,7 @@ def test_cas_routes_fail_closed_at_runtime_when_urls_cleared(monkeypatch, tmp_pa
     cfg = Config(
         data_dir=str(tmp_path),
         cas_server_url="https://cas.example.com/cas",
-        server_external_url="https://gpustack.internal",
+        server_external_url="https://tokenflash.internal",
     )
     cfg.server_external_url = None
     cfg.cas_callback_url = None
@@ -861,7 +868,7 @@ def test_cas_routes_fail_closed_at_runtime_when_urls_cleared(monkeypatch, tmp_pa
         yield MagicMock()
 
     app.dependency_overrides[get_session] = _fake_session
-    client = TestClient(app, base_url="http://gpustack.internal")
+    client = TestClient(app, base_url="http://tokenflash.internal")
 
     login_resp = client.get(
         "/auth/cas/login",
@@ -878,7 +885,7 @@ def test_cas_routes_fail_closed_at_runtime_when_urls_cleared(monkeypatch, tmp_pa
     )
     assert cb_resp.status_code == 303
     assert cb_resp.headers["location"] == auth_route.AUTH_FAILED_LOGIN_URL
-    assert "gpustack_session" not in (cb_resp.headers.get("set-cookie") or "")
+    assert "tokenflash_session" not in (cb_resp.headers.get("set-cookie") or "")
     validate_mock.assert_not_awaited()
 
 
@@ -886,14 +893,14 @@ def test_cas_routes_fail_closed_at_runtime_when_urls_cleared(monkeypatch, tmp_pa
     "server_external_url, cas_callback_url, expected",
     [
         (
-            "https://gpustack.example.com",
+            "https://tokenflash.example.com",
             "https://override.example.com/auth/cas/callback",
-            "https://cas.example.com/cas/logout?service=https%3A%2F%2Fgpustack.example.com",
+            "https://cas.example.com/cas/logout?service=https%3A%2F%2Ftokenflash.example.com",
         ),
         (
             None,
-            "https://gpustack.example.com:8443/auth/cas/callback",
-            "https://cas.example.com/cas/logout?service=https%3A%2F%2Fgpustack.example.com%3A8443%2F",
+            "https://tokenflash.example.com:8443/auth/cas/callback",
+            "https://cas.example.com/cas/logout?service=https%3A%2F%2Ftokenflash.example.com%3A8443%2F",
         ),
         (
             None,

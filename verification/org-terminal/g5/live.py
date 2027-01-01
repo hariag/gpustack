@@ -1,4 +1,4 @@
-"""Run CPU response through stock GPUStack authenticated Worker tunnel on isolated PG."""
+"""Run CPU response through stock TokenFlash authenticated Worker tunnel on isolated PG."""
 
 import asyncio
 import json
@@ -15,43 +15,46 @@ from pathlib import Path
 from uuid import UUID, uuid4
 import uvicorn
 
-from gpustack.api.auth import BearerTokenAuthenticator
-from gpustack.config.config import Config, set_global_config
-from gpustack.logging import setup_logging
-from gpustack.server.app import create_app
-from gpustack.server.db import async_session
-from gpustack.server.init_db import connect_db
-from gpustack.schemas.workers import Worker
-from gpustack.server.workspace_worker_tunnel import BoundWorkspaceTunnel
-from gpustack.websocket_proxy.message_client import MessageClient
+from tokenflash.api.auth import BearerTokenAuthenticator
+from tokenflash.config.config import Config, set_global_config
+from tokenflash.logging import setup_logging
+from tokenflash.server.app import create_app
+from tokenflash.server.db import async_session
+from tokenflash.server.init_db import connect_db
+from tokenflash.schemas.workers import Worker
+from tokenflash.server.workspace_worker_tunnel import BoundWorkspaceTunnel
+from tokenflash.websocket_proxy.message_client import MessageClient
 
 
 from sqlalchemy import insert, select, text, func
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from gpustack.api.workspace_inference import CanonicalRoute, WorkspaceInferenceDecision
-from gpustack.api.workspace_target_lookup import CanonicalLocalTarget
-from gpustack.api.workspace_worker_binding import VettedPilotTarget
-from gpustack.api.workspace_terminal_receipt import PilotAttempt, ObservedWorkerReply
-from gpustack.schemas.model_usage import OperationEnum
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.server.organization_quota import (
+from tokenflash.api.workspace_inference import (
+    CanonicalRoute,
+    WorkspaceInferenceDecision,
+)
+from tokenflash.api.workspace_target_lookup import CanonicalLocalTarget
+from tokenflash.api.workspace_worker_binding import VettedPilotTarget
+from tokenflash.api.workspace_terminal_receipt import PilotAttempt, ObservedWorkerReply
+from tokenflash.schemas.model_usage import OperationEnum
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.server.organization_quota import (
     quota_metadata,
     org_quota_counter,
     org_quota_reservation,
     org_quota_native_detail,
 )
-from gpustack.server.workspace_quota_admission import (
+from tokenflash.server.workspace_quota_admission import (
     EnforcedChatTokenBound,
     WorkspaceQuotaStatus,
     admit_workspace_chat_quota,
 )
-from gpustack.server.workspace_quota_dispatch import open_bound_dispatch
-from gpustack.server.workspace_quota_settlement import (
+from tokenflash.server.workspace_quota_dispatch import open_bound_dispatch
+from tokenflash.server.workspace_quota_settlement import (
     journal_workspace_chat_terminal,
     TerminalJournalOutcome,
 )
-from gpustack.server.workspace_native_detail import (
+from tokenflash.server.workspace_native_detail import (
     project_workspace_native_detail,
     NativeDetailStatus,
 )
@@ -143,7 +146,7 @@ async def live_worker(producer):
                     "/auth/login",
                     data=dict(
                         username="admin",
-                        password=os.environ["GPUSTACK_BOOTSTRAP_PASSWORD"],
+                        password=os.environ["TOKENFLASH_BOOTSTRAP_PASSWORD"],
                     ),
                 )
             ).raise_for_status()

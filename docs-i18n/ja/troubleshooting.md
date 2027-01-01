@@ -4,39 +4,39 @@ translation_status: translated
 
 # トラブルシューティング { #troubleshooting }
 
-## GPUStack ログの表示 { #view-gpustack-logs }
+## TokenFlash ログの表示 { #view-tokenflash-logs }
 
-デフォルトの構成では、次のコマンドで GPUStack のログを確認できます。
+デフォルトの構成では、次のコマンドで TokenFlash のログを確認できます。
 
 ```bash
-docker logs -f gpustack
+docker logs -f tokenflash
 ```
 
 ## デバッグモードの有効化 { #enable-debug-mode }
 
-GPUStack の実行時に `--debug` フラグを指定すると、`DEBUG` モードを有効にできます。
+TokenFlash の実行時に `--debug` フラグを指定すると、`DEBUG` モードを有効にできます。
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --debug
     ...
 ```
 
-**サーバーコンテナー**内で次のコマンドを実行すると、実行中の GPUStack でもデバッグモードを有効にできます。
+**サーバーコンテナー**内で次のコマンドを実行すると、実行中の TokenFlash でもデバッグモードを有効にできます。
 
 ```bash
-gpustack reload-config --set debug=true
+tokenflash reload-config --set debug=true
 ```
 
-`--debug` は詳細ログを有効にしますが、Python のメモリ割り当て追跡は開始しません。メモリプロファイリングを有効にするには、GPUStack の起動前に `GPUSTACK_DEBUG_ENABLE_TRACEMALLOC=true` を設定してください。既定値は `false` で、`--debug` とは独立しており、変更後は再起動が必要です。追跡には CPU とメモリの追加負荷がかかるため、メモリ使用量を調査するときに有効にしてください。
+`--debug` は詳細ログを有効にしますが、Python のメモリ割り当て追跡は開始しません。メモリプロファイリングを有効にするには、TokenFlash の起動前に `TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC=true` を設定してください。既定値は `false` で、`--debug` とは独立しており、変更後は再起動が必要です。追跡には CPU とメモリの追加負荷がかかるため、メモリ使用量を調査するときに有効にしてください。
 
 ## ログレベルの設定 { #configure-log-level }
 
 ログレベルのエンドポイントには認証が必要です。
 
-**サーバーコンテナー**内で次のコマンドを実行すると、GPUStack サーバーのログレベルを実行時に変更できます。管理者 API キーで認証してください。
+**サーバーコンテナー**内で次のコマンドを実行すると、TokenFlash サーバーのログレベルを実行時に変更できます。管理者 API キーで認証してください。
 
 ```bash
 curl -X PUT http://localhost/debug/log_level \
@@ -44,11 +44,11 @@ curl -X PUT http://localhost/debug/log_level \
     -d "debug"
 ```
 
-GPUStack ワーカーでも同様です。ローカルのワーカートークン（デフォルトは `/var/lib/gpustack/worker_token`）で認証してください。
+TokenFlash ワーカーでも同様です。ローカルのワーカートークン（デフォルトは `/var/lib/tokenflash/worker_token`）で認証してください。
 
 ```bash
 curl -X PUT http://localhost:10150/debug/log_level \
-    -H "Authorization: Bearer $(cat /var/lib/gpustack/worker_token)" \
+    -H "Authorization: Bearer $(cat /var/lib/tokenflash/worker_token)" \
     -d "debug"
 ```
 
@@ -59,32 +59,32 @@ curl -X PUT http://localhost:10150/debug/log_level \
 管理者パスワードを忘れた場合は、**サーバーコンテナー**内で次のコマンドを実行してリセットできます。
 
 ```bash
-gpustack reset-admin-password
+tokenflash reset-admin-password
 ```
 
-GPUStack の起動時に `--port` でデフォルトのポートを変更した場合は、`--server-url` パラメーターで GPUStack の URL を指定します。サーバー上でローカルに実行し、`localhost` 経由でアクセスする必要があります。
+TokenFlash の起動時に `--port` でデフォルトのポートを変更した場合は、`--server-url` パラメーターで TokenFlash の URL を指定します。サーバー上でローカルに実行し、`localhost` 経由でアクセスする必要があります。
 
 ```bash
-gpustack reset-admin-password --server-url http://localhost:9090
+tokenflash reset-admin-password --server-url http://localhost:9090
 ```
 
 ## アクセラレーター検出の診断への協力 { #assist-in-accelerators-detection-diagnosis }
 
-[インストールガイド](./installation/requirements.md)に従って GPUStack ワーカーを正常にデプロイした後、  
+[インストールガイド](./installation/requirements.md)に従って TokenFlash ワーカーを正常にデプロイした後、\
 ワーカーがデバイスを検出できない場合は、  
-該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [GPUStack](https://github.com/gpustack/gpustack/issues) に報告してください。
+該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [TokenFlash](https://github.com/tokenflash/tokenflash/issues) に報告してください。
 
 ```bash
-time GPUSTACK_RUNTIME_LOG_LEVEL=debug GPUSTACK_RUNTIME_LOG_EXCEPTION=1 gpustack-runtime detect --format json
+time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
 ```
 
 ## モデルデプロイの診断への協力 { #assist-in-model-deployment-diagnosis }
 
 モデルのデプロイ後に問題が発生した場合は、
-該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [GPUStack](https://github.com/gpustack/gpustack/issues) に報告してください。
+該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [TokenFlash](https://github.com/tokenflash/tokenflash/issues) に報告してください。
 
 ```bash
-gpustack-runtime inspect <model instance name>
+tokenflash-runtime inspect <model instance name>
 ```
 
 ## トンネル Worker が同じアドレスで再登録後に到達不能のままになる { #tunnel-worker-stays-unreachable-after-re-registering-on-the-same-address }
@@ -98,7 +98,7 @@ Please verify the port requirements in the documentation
 
 ハートビートは正常で、Worker は server が再起動するまでこの状態のままになります。
 
-server のログには、数秒ごとに `gpustack.websocket_proxy.message_server` ロガー上で原因が出力されます：
+server のログには、数秒ごとに `tokenflash.websocket_proxy.message_server` ロガー上で原因が出力されます：
 
 ```text
 [Server] Rejecting client <worker-uuid> claiming CIDRs owned by another client: <ip>/32 (owner <other-worker-uuid>)
@@ -127,12 +127,12 @@ server のログには、数秒ごとに `gpustack.websocket_proxy.message_serve
 `Kubernetes` クラスターのいずれかの項目を編集すると、次のエラーで失敗します：
 
 ```text
-The first k8s_options.volumeMounts entry is reserved for the gpustack data dir (/var/lib/gpustack) and is required. Send back the entry the cluster already carries, or omit k8s_options entirely to leave the stored options unchanged.
+The first k8s_options.volumeMounts entry is reserved for the tokenflash data dir (/var/lib/tokenflash) and is required. Send back the entry the cluster already carries, or omit k8s_options entirely to leave the stored options unchanged.
 ```
 
-Kubernetes クラスターの最初の `volumeMounts` エントリーは予約された gpustack データディレクトリであり、送信されるすべての `k8s_options` がこれを含める必要があります — [Volume Mounts](user-guide/cluster-management.md#kubernetes-cluster-options) を参照してください。このクラスターにはそのエントリーが保存されていないため、送り返すものがありません。`GET /v2/clusters/<id>` は応答から `k8s_options` を省くか、`volumeMounts` を含まない `k8s_options` を返します。設定フォームは保存のたびに `k8s_options` オブジェクトを付加するため、どの編集も拒否されます。受け入れられるのは `k8s_options` をまったく含まない `PUT` だけです。
+Kubernetes クラスターの最初の `volumeMounts` エントリーは予約された tokenflash データディレクトリであり、送信されるすべての `k8s_options` がこれを含める必要があります — [Volume Mounts](user-guide/cluster-management.md#kubernetes-cluster-options) を参照してください。このクラスターにはそのエントリーが保存されていないため、送り返すものがありません。`GET /v2/clusters/<id>` は応答から `k8s_options` を省くか、`volumeMounts` を含まない `k8s_options` を返します。設定フォームは保存のたびに `k8s_options` オブジェクトを付加するため、どの編集も拒否されます。受け入れられるのは `k8s_options` をまったく含まない `PUT` だけです。
 
-この問題は、既定クラスターがサーバー自身によって Kubernetes クラスターとして作成され（Helm チャートは `GPUSTACK_DEFAULT_CLUSTER_KUBERNETES=true` を設定します）、そのエントリーを起動時に作成するリリースより前のインストールで発生します。古いクラスターを修復するバックフィルは既定クラスターの作成前に実行されるため、この行を見ることはなく、一度スタンプされると再実行されません。空のオプションはアップグレード後も残ります。サービングには影響しません。ワーカーのマニフェストは引き続きデータディレクトリ付きで生成され、チャートが管理するワーカーはボリュームをチャートから取得します。ブロックされるのは設定の保存だけです。
+この問題は、既定クラスターがサーバー自身によって Kubernetes クラスターとして作成され（Helm チャートは `TOKENFLASH_DEFAULT_CLUSTER_KUBERNETES=true` を設定します）、そのエントリーを起動時に作成するリリースより前のインストールで発生します。古いクラスターを修復するバックフィルは既定クラスターの作成前に実行されるため、この行を見ることはなく、一度スタンプされると再実行されません。空のオプションはアップグレード後も残ります。サービングには影響しません。ワーカーのマニフェストは引き続きデータディレクトリ付きで生成され、チャートが管理するワーカーはボリュームをチャートから取得します。ブロックされるのは設定の保存だけです。
 
 保存済みの行を API で修復します。まずクラスターを読み取ってください。`PUT` は `k8s_options` を丸ごと置き換えるため、保持している他のキー（`namespace`、`gpuInstanceOptions` など）はペイロードにマージする必要があり、`name` はクラスターの現在の名前と一致する必要があります。
 
@@ -148,10 +148,10 @@ curl -X PUT http://<server>/v2/clusters/<id> \
     "name": "<current cluster name>",
     "k8s_options": {
       "volumeMounts": [{
-        "name": "gpustack-data-dir",
-        "mountPath": "/var/lib/gpustack",
+        "name": "tokenflash-data-dir",
+        "mountPath": "/var/lib/tokenflash",
         "readOnly": false,
-        "volumeSource": {"hostPath": {"path": "/var/lib/gpustack", "type": "DirectoryOrCreate"}}
+        "volumeSource": {"hostPath": {"path": "/var/lib/tokenflash", "type": "DirectoryOrCreate"}}
       }]
     }
   }'

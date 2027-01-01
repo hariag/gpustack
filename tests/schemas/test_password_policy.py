@@ -10,13 +10,13 @@ import inspect
 import pytest
 from pydantic import BaseModel, ValidationError
 
-import gpustack.schemas.users as users_schemas
-from gpustack.schemas.users import (
+import tokenflash.schemas.users as users_schemas
+from tokenflash.schemas.users import (
     UpdatePassword,
     UserCreate,
     UserUpdate,
 )
-from gpustack.security import (
+from tokenflash.security import (
     PASSWORD_MIN_LENGTH,
     PASSWORD_SPECIAL_CHARACTERS,
     generate_secure_password,
@@ -204,7 +204,7 @@ def test_the_guard_above_covers_the_known_dtos():
 
 
 def test_generated_passwords_satisfy_the_policy():
-    # `gpustack reset-admin-password` submits a generated password through
+    # `tokenflash reset-admin-password` submits a generated password through
     # UserUpdate, so a generator that drifts from the validator turns that
     # command into a 422.
     for _ in range(50):

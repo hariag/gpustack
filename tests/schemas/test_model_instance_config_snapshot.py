@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 import pytest
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.schemas import models
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas import models
+from tokenflash.server.bus import Event, EventType
 
 
 @pytest.mark.parametrize(

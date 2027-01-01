@@ -9,16 +9,16 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import (
 )
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.routes import worker_logs as logs
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.settings import service
+from tokenflash.api.auth import get_current_user
+from tokenflash.routes import worker_logs as logs
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.settings import service
 
 _PATH = "/v2/logs/otlp"
 _HEADERS = {"Content-Type": "application/x-protobuf"}
 
 
-def _batch(service="gpustack.worker", **attrs):
+def _batch(service="tokenflash.worker", **attrs):
     batch = ExportLogsServiceRequest()
     group = batch.resource_logs.add()
     group.resource.attributes.add(key="service.name").value.string_value = service
@@ -44,7 +44,7 @@ def _engine(**extra):
         model_instance_id="9",
         restart_count="0",
     )
-    return _batch("gpustack.engine", **{**attrs, **extra})
+    return _batch("tokenflash.engine", **{**attrs, **extra})
 
 
 @pytest.fixture
@@ -283,7 +283,7 @@ def test_stale_engine_records_do_not_discard_current_worker_logs(api, reason):
     forwarded = ExportLogsServiceRequest.FromString(api.forward.await_args.args[1])
     assert len(forwarded.resource_logs) == 1
     group = forwarded.resource_logs[0]
-    assert group.resource.attributes[0].value.string_value == "gpustack.worker"
+    assert group.resource.attributes[0].value.string_value == "tokenflash.worker"
     assert len(group.scope_logs[0].log_records) == 1
 
 
@@ -320,9 +320,9 @@ def test_route_rejects_unbound_identities(api, kind):
 @pytest.mark.parametrize(
     "invalid",
     [
-        _batch("gpustack.server"),
+        _batch("tokenflash.server"),
         _batch("higress"),
-        _batch("gpustack.higress"),
+        _batch("tokenflash.higress"),
         _batch("unknown"),
         _batch(worker_id=99),
         _batch(cluster_id=9.0),
@@ -343,7 +343,7 @@ def test_forged_record_rejects_whole_mixed_batch(api, invalid):
     [
         _batch(worker_id=7.5),
         _batch(model_id=3),
-        _batch("gpustack.engine"),
+        _batch("tokenflash.engine"),
         _engine(restart_count="x"),
     ],
 )

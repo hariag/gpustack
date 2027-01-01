@@ -6,8 +6,8 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from gpustack.config.config import Config
-from gpustack.cmd.start import set_server_options, setup_start_cmd
+from tokenflash.config.config import Config
+from tokenflash.cmd.start import set_server_options, setup_start_cmd
 
 
 def parse(values):
@@ -18,7 +18,7 @@ def parse(values):
 
 @pytest.mark.parametrize('maximum', [0, 2**40])
 def test_capacity_flag_reaches_the_settings(maximum, monkeypatch, tmp_path):
-    monkeypatch.delenv('GPUSTACK_BENCHMARK_ARCHIVE_MAX_TOTAL_BYTES', raising=False)
+    monkeypatch.delenv('TOKENFLASH_BENCHMARK_ARCHIVE_MAX_TOTAL_BYTES', raising=False)
     data = {}
     set_server_options(
         parse(['--benchmark-archive-max-total-bytes', str(maximum)]), data
@@ -33,14 +33,14 @@ def test_capacity_flag_reaches_the_settings(maximum, monkeypatch, tmp_path):
 def test_capacity_seed_supports_environment_and_unset_does_not_clobber_yaml(
     monkeypatch, tmp_path
 ):
-    monkeypatch.setenv('GPUSTACK_BENCHMARK_ARCHIVE_MAX_TOTAL_BYTES', str(2**40))
+    monkeypatch.setenv('TOKENFLASH_BENCHMARK_ARCHIVE_MAX_TOTAL_BYTES', str(2**40))
     data = {}
     set_server_options(parse([]), data)
     assert (
         Config(data_dir=str(tmp_path), **data).benchmark_archive_max_total_bytes
         == 2**40
     )
-    monkeypatch.delenv('GPUSTACK_BENCHMARK_ARCHIVE_MAX_TOTAL_BYTES')
+    monkeypatch.delenv('TOKENFLASH_BENCHMARK_ARCHIVE_MAX_TOTAL_BYTES')
     data = {'benchmark_archive_max_total_bytes': 0}
     set_server_options(parse([]), data)
     assert Config(data_dir=str(tmp_path), **data).benchmark_archive_max_total_bytes == 0

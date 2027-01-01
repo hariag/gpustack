@@ -1,38 +1,38 @@
 # Troubleshooting
 
-## View GPUStack Logs
+## View TokenFlash Logs
 
-You can view GPUStack logs with the following commands for the default setup:
+You can view TokenFlash logs with the following commands for the default setup:
 
 ```bash
-docker logs -f gpustack
+docker logs -f tokenflash
 ```
 
 ## Enable Debug Mode
 
-You can enable the `DEBUG` mode by setting the `--debug` flag when running GPUStack:
+You can enable the `DEBUG` mode by setting the `--debug` flag when running TokenFlash:
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --debug
     ...
 ```
 
-You can also enable GPUStack's debug mode at runtime by running the following command inside the **server container**:
+You can also enable TokenFlash's debug mode at runtime by running the following command inside the **server container**:
 
 ```bash
-gpustack reload-config --set debug=true
+tokenflash reload-config --set debug=true
 ```
 
-`--debug` enables verbose logging without starting Python memory allocation tracing. To enable memory profiling, set `GPUSTACK_DEBUG_ENABLE_TRACEMALLOC=true` before starting GPUStack. This setting defaults to `false`, works independently of `--debug`, and requires a restart. Enable it when investigating memory usage, since tracing adds CPU and memory overhead.
+`--debug` enables verbose logging without starting Python memory allocation tracing. To enable memory profiling, set `TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC=true` before starting TokenFlash. This setting defaults to `false`, works independently of `--debug`, and requires a restart. Enable it when investigating memory usage, since tracing adds CPU and memory overhead.
 
 ## Configure Log Level
 
 The log level endpoints require authentication.
 
-You can configure log level of the GPUStack server at runtime by running the following command inside the **server container**. Authenticate with an admin API key:
+You can configure log level of the TokenFlash server at runtime by running the following command inside the **server container**. Authenticate with an admin API key:
 
 ```bash
 curl -X PUT http://localhost/debug/log_level \
@@ -40,11 +40,11 @@ curl -X PUT http://localhost/debug/log_level \
     -d "debug"
 ```
 
-The same applies to GPUStack workers. Authenticate with the local worker token (defaults to `/var/lib/gpustack/worker_token`):
+The same applies to TokenFlash workers. Authenticate with the local worker token (defaults to `/var/lib/tokenflash/worker_token`):
 
 ```bash
 curl -X PUT http://localhost:10150/debug/log_level \
-    -H "Authorization: Bearer $(cat /var/lib/gpustack/worker_token)" \
+    -H "Authorization: Bearer $(cat /var/lib/tokenflash/worker_token)" \
     -d "debug"
 ```
 
@@ -55,32 +55,32 @@ The available log levels are: `trace`, `debug`, `info`, `warning`, `error`, `cri
 In case you forgot the admin password, you can reset it by running the following command inside the **server container**:
 
 ```bash
-gpustack reset-admin-password
+tokenflash reset-admin-password
 ```
 
-If you changed the default port using `--port` when starting GPUStack, specify the GPUStack URL using the `--server-url` parameter. It must be run locally on the server and accessed via `localhost`:
+If you changed the default port using `--port` when starting TokenFlash, specify the TokenFlash URL using the `--server-url` parameter. It must be run locally on the server and accessed via `localhost`:
 
 ```bash
-gpustack reset-admin-password --server-url http://localhost:9090
+tokenflash reset-admin-password --server-url http://localhost:9090
 ```
 
 ## Assist in Accelerators Detection Diagnosis
 
-After successfully deploying the GPUStack Worker as described in the [installation guide](./installation/requirements.md),  
+After successfully deploying the TokenFlash Worker as described in the [installation guide](./installation/requirements.md),\
 if the Worker fails to detect any devices,  
-please enter the corresponding Worker container, run the following command, and report the results to [GPUStack](https://github.com/gpustack/gpustack/issues).
+please enter the corresponding Worker container, run the following command, and report the results to [TokenFlash](https://github.com/tokenflash/tokenflash/issues).
 
 ```bash
-time GPUSTACK_RUNTIME_LOG_LEVEL=debug GPUSTACK_RUNTIME_LOG_EXCEPTION=1 gpustack-runtime detect --format json
+time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
 ```
 
 ## Assist in Model Deployment Diagnosis
 
 If you experience issues after deploying a model, 
-please enter the corresponding Worker container, run the following command, and report the results to [GPUStack](https://github.com/gpustack/gpustack/issues).
+please enter the corresponding Worker container, run the following command, and report the results to [TokenFlash](https://github.com/tokenflash/tokenflash/issues).
 
 ```bash
-gpustack-runtime inspect <model instance name>
+tokenflash-runtime inspect <model instance name>
 ```
 
 ## Tunnel Worker Stays Unreachable After Re-registering on the Same Address
@@ -96,7 +96,7 @@ Please verify the port requirements in the documentation
 
 Heartbeats keep working, and the worker stays in this state until the server restarts.
 
-The server log shows the cause every few seconds, on the `gpustack.websocket_proxy.message_server`
+The server log shows the cause every few seconds, on the `tokenflash.websocket_proxy.message_server`
 logger:
 
 ```text
@@ -136,10 +136,10 @@ restart the server to clear the stale claim, or re-register the worker with a di
 Editing any field of a `Kubernetes` cluster fails with:
 
 ```text
-The first k8s_options.volumeMounts entry is reserved for the gpustack data dir (/var/lib/gpustack) and is required. Send back the entry the cluster already carries, or omit k8s_options entirely to leave the stored options unchanged.
+The first k8s_options.volumeMounts entry is reserved for the tokenflash data dir (/var/lib/tokenflash) and is required. Send back the entry the cluster already carries, or omit k8s_options entirely to leave the stored options unchanged.
 ```
 
-The first `volumeMounts` entry of a Kubernetes cluster is the reserved gpustack data dir, and every
+The first `volumeMounts` entry of a Kubernetes cluster is the reserved tokenflash data dir, and every
 submitted `k8s_options` has to carry it — see
 [Volume Mounts](user-guide/cluster-management.md#kubernetes-cluster-options). This cluster has no
 such entry stored, so there is nothing to send back: `GET /v2/clusters/<id>` either leaves
@@ -148,7 +148,7 @@ such entry stored, so there is nothing to send back: `GET /v2/clusters/<id>` eit
 out entirely is accepted.
 
 It affects installs whose Default Cluster was created by the server itself as a Kubernetes cluster
-(the Helm chart sets `GPUSTACK_DEFAULT_CLUSTER_KUBERNETES=true`) before the release that seeds the
+(the Helm chart sets `TOKENFLASH_DEFAULT_CLUSTER_KUBERNETES=true`) before the release that seeds the
 entry at bootstrap. The backfill that repairs older clusters runs before the Default Cluster is
 created, so it never saw the row, and once stamped it never runs again — the empty options survive
 upgrades. Serving is unaffected: worker manifests still render with the data dir, and chart-managed
@@ -170,10 +170,10 @@ curl -X PUT http://<server>/v2/clusters/<id> \
     "name": "<current cluster name>",
     "k8s_options": {
       "volumeMounts": [{
-        "name": "gpustack-data-dir",
-        "mountPath": "/var/lib/gpustack",
+        "name": "tokenflash-data-dir",
+        "mountPath": "/var/lib/tokenflash",
         "readOnly": false,
-        "volumeSource": {"hostPath": {"path": "/var/lib/gpustack", "type": "DirectoryOrCreate"}}
+        "volumeSource": {"hostPath": {"path": "/var/lib/tokenflash", "type": "DirectoryOrCreate"}}
       }]
     }
   }'

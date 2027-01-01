@@ -1,8 +1,8 @@
 """Contract tests for the static plugin shape and PluginContext.
 
-Covers the invariants of ``gpustack/extension.py``, the loader in
-``gpustack/server/app.py`` and the server-side dispatch in
-``gpustack/server/server.py``:
+Covers the invariants of ``tokenflash/extension.py``, the loader in
+``tokenflash/server/app.py`` and the server-side dispatch in
+``tokenflash/server/server.py``:
 
 * a plugin subclass that does not override ``__init__`` is never
   instantiated — its classmethod hooks are collected with its own
@@ -29,19 +29,19 @@ from typing import List
 import pytest
 from fastapi import FastAPI
 
-from gpustack.extension import (
+from tokenflash.extension import (
     Plugin,
     PluginContext,
     plugin_needs_instantiation,
 )
-from gpustack.server.app import _load_extension_plugins
-from gpustack.server.coordinator.models import (
+from tokenflash.server.app import _load_extension_plugins
+from tokenflash.server.coordinator.models import (
     _ModelRegistry,
     external_topics,
     get_model_for_topic,
     register_topic,
 )
-from gpustack.server.server import Server
+from tokenflash.server.server import Server
 
 
 class StaticPlugin(Plugin):
@@ -104,7 +104,7 @@ def clean_topic_registry(monkeypatch):
 def _load_plugins(monkeypatch, plugins) -> FastAPI:
     """Run the loader over the given ``(name, plugin_class)`` pairs."""
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes",
+        "tokenflash.server.app.iter_plugin_classes",
         lambda: iter(plugins),
     )
     app = FastAPI()
@@ -131,14 +131,18 @@ def _stub_coordinator_plumbing(monkeypatch):
     async def _noop(*args, **kwargs):
         pass
 
-    monkeypatch.setattr("gpustack.server.bus.set_coordinator", lambda coordinator: None)
-    monkeypatch.setattr("gpustack.server.bus.event_bus", SimpleNamespace(start=_noop))
     monkeypatch.setattr(
-        "gpustack.server.cache.set_coordinator", lambda coordinator: None
+        "tokenflash.server.bus.set_coordinator", lambda coordinator: None
+    )
+    monkeypatch.setattr("tokenflash.server.bus.event_bus", SimpleNamespace(start=_noop))
+    monkeypatch.setattr(
+        "tokenflash.server.cache.set_coordinator", lambda coordinator: None
     )
     monkeypatch.setattr(Server, "_prepare_jwt_secret_key", _noop)
     local = _FakeCoordinator("local")
-    monkeypatch.setattr("gpustack.server.server.LocalCoordinator", lambda config: local)
+    monkeypatch.setattr(
+        "tokenflash.server.server.LocalCoordinator", lambda config: local
+    )
     return local
 
 
@@ -172,7 +176,7 @@ def test_coordinator_injection_is_visible_through_context():
 def test_loader_collects_static_hooks_without_instantiating(monkeypatch):
     _reset_marks()
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes",
+        "tokenflash.server.app.iter_plugin_classes",
         lambda: iter([("static", StaticPlugin)]),
     )
     app = FastAPI()
@@ -191,7 +195,7 @@ def test_loader_collects_static_hooks_without_instantiating(monkeypatch):
 def test_loader_keeps_legacy_instance_path(monkeypatch):
     _reset_marks()
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes",
+        "tokenflash.server.app.iter_plugin_classes",
         lambda: iter([("legacy", LegacyPlugin)]),
     )
     app = FastAPI()
@@ -211,7 +215,7 @@ def test_loader_keeps_legacy_instance_path(monkeypatch):
 def test_task_hooks_receive_the_plugin_context(monkeypatch):
     _reset_marks()
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes",
+        "tokenflash.server.app.iter_plugin_classes",
         lambda: iter([("static", StaticPlugin)]),
     )
     app = FastAPI()
@@ -250,7 +254,7 @@ def test_failing_static_hook_refuses_startup(monkeypatch):
             raise RuntimeError("schema diverged")
 
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes",
+        "tokenflash.server.app.iter_plugin_classes",
         lambda: iter([("broken", Broken)]),
     )
     with pytest.raises(RuntimeError, match="broken"):
@@ -359,7 +363,7 @@ def test_register_topic_tracks_extension_topics(clean_topic_registry):
 
 
 def test_register_topic_ignores_core_and_duplicate_topics(clean_topic_registry):
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.workers import Worker
 
     class Impostor:
         pass
@@ -388,7 +392,7 @@ async def test_event_topics_registration_via_server_startup(
     monkeypatch, clean_topic_registry
 ):
     _stub_coordinator_plumbing(monkeypatch)
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.workers import Worker
 
     class Widget:
         pass
@@ -487,7 +491,7 @@ async def test_failing_leader_task_collection_exits_for_restart(monkeypatch):
             raise RuntimeError("collection exploded")
 
     monkeypatch.setattr(
-        "gpustack.server.server.os._exit", lambda code: exited.append(code)
+        "tokenflash.server.server.os._exit", lambda code: exited.append(code)
     )
     app = _load_plugins(monkeypatch, [("broken", Broken)])
     server = Server(SimpleNamespace(), None)
@@ -529,7 +533,7 @@ async def test_dead_leader_task_exits_for_restart(monkeypatch):
             return [_dying_task()]
 
     monkeypatch.setattr(
-        "gpustack.server.server.os._exit", lambda code: exited.append(code)
+        "tokenflash.server.server.os._exit", lambda code: exited.append(code)
     )
     app = _load_plugins(monkeypatch, [("dying", Dying)])
     server = Server(SimpleNamespace(), None)
@@ -546,7 +550,7 @@ async def test_dead_leader_task_exits_for_restart(monkeypatch):
 def test_duplicate_entry_point_names_refuse_startup(monkeypatch):
     _reset_marks()
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes",
+        "tokenflash.server.app.iter_plugin_classes",
         lambda: iter([("dup", StaticPlugin), ("dup", LegacyPlugin)]),
     )
     # A second distribution registering the same entry-point name must

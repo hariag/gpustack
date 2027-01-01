@@ -4,7 +4,7 @@ translation_status: translated
 
 # Shuihua を使った GPU クラスターの追加 { #adding-a-gpu-cluster-using-shuihua }
 
-クラスターの作成時に、GPUStack は SHUIHUA FUTURE でワーカーを作成し、クラスターに追加できます。
+クラスターの作成時に、TokenFlash は SHUIHUA FUTURE でワーカーを作成し、クラスターに追加できます。
 
 ## 事前準備 { #preparation }
 
@@ -12,7 +12,7 @@ SHUIHUA FUTURE のアカウントと、[Shuihua コンソール](https://hub.do.
 
 ![Shuihua API キー](../assets/tutorials/adding-gpucluster-using-shuihua/shuihua-api-key.png)
 
-GPUStack サーバーの起動時に `--server-external-url` を指定します。Shuihua インスタンスはこのアドレスで登録し、トンネル接続を維持するため、そこから到達可能でなければなりません。プロキシの背後にある場合は、そのアドレスを指定します。
+TokenFlash サーバーの起動時に `--server-external-url` を指定します。Shuihua インスタンスはこのアドレスで登録し、トンネル接続を維持するため、そこから到達可能でなければなりません。プロキシの背後にある場合は、そのアドレスを指定します。
 
 ## Shuihua クラスターの作成 { #create-shuihua-cluster }
 
@@ -28,7 +28,7 @@ GPUStack サーバーの起動時に `--server-external-url` を指定します�
 
 ![クラウドプロバイダーの選択](../assets/tutorials/adding-gpucluster-using-shuihua/select-cloud-provider.png)
 
-名前、作成済みのクラウド認証情報、`GPUStack Server URL` を設定します。Shuihua にはリージョンがないため、選択は不要です。
+名前、作成済みのクラウド認証情報、`TokenFlash Server URL` を設定します。Shuihua にはリージョンがないため、選択は不要です。
 
 ここでは `Default Container Registry` が必須です。Shuihua インスタンスは Docker Hub に接続できないため、別のレジストリからワーカーイメージを取得する必要があります。候補は `quay.io` と `swr.cn-south-1.myhuaweicloud.com` ですが、独自の Harbor やミラーなども入力できます。Docker Hub のホストに解決される値は拒否されます。
 

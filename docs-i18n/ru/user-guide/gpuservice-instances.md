@@ -10,21 +10,21 @@ translation_status: translated
 
 Внутри каждый экземпляр службы графического процессора поддерживается подом Kubernetes, поэтому сочетание экземпляров графического процессора и экземпляров только с процессором улучшает использование ресурсов всей машины (виртуальной машины или «голого железа»).
 
-GPUStack управляет несколькими кластерами Kubernetes и предоставляет унифицированный интерфейс для запуска экземпляров службы GPU на любом из них.
+TokenFlash управляет несколькими кластерами Kubernetes и предоставляет унифицированный интерфейс для запуска экземпляров службы GPU на любом из них.
 
-!!! note "Обновление с GPUStack 2.2?"
+!!! note "Обновление с TokenFlash 2.2?"
 
-    GPUStack 2.3 включает актуальный GPUStack Operator, который сам доводит обновление на месте до завершения: Deployment воркера заменяется без перекрытия старого и нового (`Recreate`), на запуск воркера отводится 900 секунд, а существующие Helm-релизы отдельных приложений от v0.5.x принимаются под его управление.
+    TokenFlash 2.3 включает актуальный TokenFlash Operator, который сам доводит обновление на месте до завершения: Deployment воркера заменяется без перекрытия старого и нового (`Recreate`), на запуск воркера отводится 900 секунд, а существующие Helm-релизы отдельных приложений от v0.5.x принимаются под его управление.
 
     После того, как обновленный воркер станет работоспособным, удалите потерянные объекты планирования v0.5.x с помощью сценария очистки оператора:
 
     ```bash
-    curl -fsSLO https://raw.githubusercontent.com/gpustack/gpustack-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
+    curl -fsSLO https://raw.githubusercontent.com/tokenflash/tokenflash-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
     bash cleanup-v0.5-orphans.sh --dry-run   # preview, changes nothing
     bash cleanup-v0.5-orphans.sh             # delete the orphans
     ```
 
-    Если предыдущая попытка обновления уже застряла (CRD Kuueue зависает `Terminating`, воркер так и не становится готовым), см. [устранение неполадок при миграции](https://docs.gpustack.ai/gpustack-operator/main/docs/operate/migration/troubleshooting/) оператора. Полную процедуру см. в [руководстве по миграции](https://docs.gpustack.ai/gpustack-operator/main/docs/operate/migration/from-v0.5/) оператора.
+    Если предыдущая попытка обновления уже застряла (CRD Kuueue зависает `Terminating`, воркер так и не становится готовым), см. [устранение неполадок при миграции](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/troubleshooting/) оператора. Полную процедуру см. в [руководстве по миграции](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/from-v0.5/) оператора.
 
 ## Предварительные условия { #prerequisites }
 
@@ -79,21 +79,21 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 ![Снимок экрана: Настройка статического адреса доступа к службе графического процессора](../assets/gpuservice/instances/cluster-access-address-configure.png)
 
-#### Убедитесь, что воркер GPUStack доступен. { #ensure-the-gpustack-worker-is-reachable }
+#### Убедитесь, что воркер TokenFlash доступен. { #ensure-the-tokenflash-worker-is-reachable }
 
 Большую часть времени службе GPU требуется (обратный) доступ к кластеру Kubernetes для управления экземплярами — их создания, удаления и мониторинга.
 
-Если сервер GPUStack развернут за пределами кластера Kubernetes, установите `proxy_mode=tunnel` в `Worker Configuration`, чтобы включить режим **Tunnel** GPUStack Worker. Это поддерживает долговременное соединение между рабочим устройством и сервером GPUStack и обеспечивает туннель для службы графического процессора для доступа к кластеру.
+Если сервер TokenFlash развернут за пределами кластера Kubernetes, установите `proxy_mode=tunnel` в `Worker Configuration`, чтобы включить режим **Tunnel** TokenFlash Worker. Это поддерживает долговременное соединение между рабочим устройством и сервером TokenFlash и обеспечивает туннель для службы графического процессора для доступа к кластеру.
 
 ![Снимок экрана: установка proxy_mode для туннелирования в рабочей конфигурации](../assets/gpuservice/instances/cluster-worker-proxy-mode-configure.png)
 
-Вы можете проверить соединение между сервером GPUStack и воркером на странице `Resources` > `Workers`, проверив столбец `Status` воркера.
+Вы можете проверить соединение между сервером TokenFlash и воркером на странице `Resources` > `Workers`, проверив столбец `Status` воркера.
 
 ![Скриншот: Проверка состояния подключения воркера](../assets/gpuservice/instances/cluster-worker-connectivity-state-check.png)
 
 ## Автоматическое обнаружение типов экземпляров { #automatic-discovery-of-instance-types }
 
-После добавления кластера Kubernetes с поддержкой `GPU Service` оператор [GPUStack](https://github.com/gpustack/gpustack-operator) автоматически обнаруживает устройства GPU в кластере, собирает их информацию и генерирует соответствующие типы экземпляров для службы GPU.
+После добавления кластера Kubernetes с поддержкой `GPU Service` оператор [TokenFlash](https://github.com/tokenflash/tokenflash-operator) автоматически обнаруживает устройства GPU в кластере, собирает их информацию и генерирует соответствующие типы экземпляров для службы GPU.
 
 Для управления типами экземпляров см. [Типы экземпляров службы графического процессора](gpuservice-instance-types.md). Остальная часть этой страницы посвящена развертыванию экземпляров и управлению ими.
 
@@ -120,7 +120,7 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 #### Ресурсы единиц типа экземпляра { #unit-resources-of-an-instance-type }
 
-Ресурсы единицы — это ЦП и ОЗУ хоста, предоставленные для каждой единицы типа — для типа ускорителя — для всего устройства. Типы, полученные из узлов, имеют размеры на основе предустановок для каждого продукта, поддерживаемых оператором (см. [справку по ресурсам единиц](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/)); затем размер логического среза или физического раздела определяется по заданному размеру по его доле VRAM. Вы также можете [создавать свои собственные типы](gpuservice-instance-types.md#adding-an-instance-type) с помощью пользовательских ресурсов единиц.
+Ресурсы единицы — это ЦП и ОЗУ хоста, предоставленные для каждой единицы типа — для типа ускорителя — для всего устройства. Типы, полученные из узлов, имеют размеры на основе предустановок для каждого продукта, поддерживаемых оператором (см. [справку по ресурсам единиц](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)); затем размер логического среза или физического раздела определяется по заданному размеру по его доле VRAM. Вы также можете [создавать свои собственные типы](gpuservice-instance-types.md#adding-an-instance-type) с помощью пользовательских ресурсов единиц.
 
 #### Выбор целого, фрагментированного или разделенного устройства { #selecting-a-whole-sliced-or-partitioned-device }
 
@@ -139,7 +139,7 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 Чтобы улучшить общее использование ресурсов, служба графического процессора также поддерживает типы экземпляров только для ЦП.
 
-Первоначально оператор GPUStack предоставляет фиксированный профиль для типа экземпляра только для ЦП: `1 CPU + 2 GB RAM`. Чтобы настроить его, см. [Типы экземпляров службы графического процессора](gpuservice-instance-types.md).
+Первоначально оператор TokenFlash предоставляет фиксированный профиль для типа экземпляра только для ЦП: `1 CPU + 2 GB RAM`. Чтобы настроить его, см. [Типы экземпляров службы графического процессора](gpuservice-instance-types.md).
 
 ### Выбор шаблона экземпляра { #instance-template-selection }
 
@@ -181,7 +181,7 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 Число, которое невозможно измерить, отображается пустым, а не нулевым — например, раздел MIG сообщает об отсутствии использования ядра графического процессора (драйвер не может его измерить), поэтому его индикатор `GPU` остается на уровне `--`, а индикатор `VRAM` все еще работает.
 
-Цифры взяты из подресурса метрик экземпляра оператора и экспортера узлов; см. [Справочник по метрикам экземпляра](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-metrics/) для каждого поля, его источника и его ограничений.
+Цифры взяты из подресурса метрик экземпляра оператора и экспортера узлов; см. [Справочник по метрикам экземпляра](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-metrics/) для каждого поля, его источника и его ограничений.
 
 !!! note "О датчиках выше"
 

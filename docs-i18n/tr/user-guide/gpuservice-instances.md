@@ -10,21 +10,21 @@ Bu size öğrenme, çıkarım, test etme ve ince ayar yapma gibi görevler için
 
 Temel olarak, her bir GPU Hizmet Örneği bir Kubernetes Pod tarafından desteklenir, dolayısıyla GPU örnekleri ile yalnızca CPU örneklerinin karıştırılması tüm makinenin (VM veya çıplak donanım) kaynak kullanımını iyileştirir.
 
-GPUStack birden fazla Kubernetes kümesini yönetir ve bunlardan herhangi birinde GPU Hizmet Örneklerini başlatmak için birleşik bir arayüz sağlar.
+TokenFlash birden fazla Kubernetes kümesini yönetir ve bunlardan herhangi birinde GPU Hizmet Örneklerini başlatmak için birleşik bir arayüz sağlar.
 
-!!! note "GPUStack 2.2'den yükseltme mi yapıyorsunuz?"
+!!! note "TokenFlash 2.2'den yükseltme mi yapıyorsunuz?"
 
-    GPUStack 2.3, yerinde yükseltmeyi kendisi tamamlayan güncel GPUStack Operator sürümünü içerir: çalışanın Deployment'ı eskisiyle yenisi aynı anda çalıştırılmadan değiştirilir (`Recreate`), çalışana 900 saniyelik başlangıç süresi tanınır ve v0.5.x'ten kalan uygulama başına eski Helm sürümleri çalışanın yönetimine alınır.
+    TokenFlash 2.3, yerinde yükseltmeyi kendisi tamamlayan güncel TokenFlash Operator sürümünü içerir: çalışanın Deployment'ı eskisiyle yenisi aynı anda çalıştırılmadan değiştirilir (`Recreate`), çalışana 900 saniyelik başlangıç süresi tanınır ve v0.5.x'ten kalan uygulama başına eski Helm sürümleri çalışanın yönetimine alınır.
 
     Yükseltilen çalışan sağlıklı olduktan sonra, operatörün temizleme komut dosyasıyla artık kalan v0.5.x planlama nesnelerini kaldırın:
 
     ```bash
-    curl -fsSLO https://raw.githubusercontent.com/gpustack/gpustack-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
+    curl -fsSLO https://raw.githubusercontent.com/tokenflash/tokenflash-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
     bash cleanup-v0.5-orphans.sh --dry-run   # preview, changes nothing
     bash cleanup-v0.5-orphans.sh             # delete the orphans
     ```
 
-    Daha önceki bir yükseltme girişimi zaten sıkıştıysa (Kueue CRD'leri `Terminating` takılı kaldı, çalışan asla Hazır olmuyor), operatörün [geçiş sorun giderme](https://docs.gpustack.ai/gpustack-operator/main/docs/operate/migration/troubleshooting/) bölümüne bakın. Prosedürün tamamı için operatörün [geçiş kılavuzunu](https://docs.gpustack.ai/gpustack-operator/main/docs/operate/migration/from-v0.5/) izleyin.
+    Daha önceki bir yükseltme girişimi zaten sıkıştıysa (Kueue CRD'leri `Terminating` takılı kaldı, çalışan asla Hazır olmuyor), operatörün [geçiş sorun giderme](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/troubleshooting/) bölümüne bakın. Prosedürün tamamı için operatörün [geçiş kılavuzunu](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/from-v0.5/) izleyin.
 
 ## Önkoşullar { #prerequisites }
 
@@ -79,21 +79,21 @@ Bu durumda, GPU Hizmet Örneklerine erişilebilmesi için `GPU Service Static Ac
 
 ![Ekran görüntüsü: GPU Hizmeti statik erişim adresini yapılandırma](../assets/gpuservice/instances/cluster-access-address-configure.png)
 
-#### GPUStack Çalışanının Ulaşılabilir Olduğundan Emin Olun { #ensure-the-gpustack-worker-is-reachable }
+#### TokenFlash Çalışanının Ulaşılabilir Olduğundan Emin Olun { #ensure-the-tokenflash-worker-is-reachable }
 
 Çoğu zaman, GPU Hizmetinin örnekleri yönetmek, oluşturmak, silmek ve izlemek için Kubernetes kümesine (tersine) ulaşması gerekir.
 
-GPUStack sunucusu Kubernetes kümesinin dışında konuşlandırılmışsa, GPUStack Worker **Tunnel** modunu etkinleştirmek için `Worker Configuration`'de `proxy_mode=tunnel`'i ayarlayın. Bu, çalışandan GPUStack sunucusuna uzun ömürlü bir bağlantı sağlar ve GPU Hizmetinin kümeye ulaşması için bir tünel sağlar.
+TokenFlash sunucusu Kubernetes kümesinin dışında konuşlandırılmışsa, TokenFlash Worker **Tunnel** modunu etkinleştirmek için `Worker Configuration`'de `proxy_mode=tunnel`'i ayarlayın. Bu, çalışandan TokenFlash sunucusuna uzun ömürlü bir bağlantı sağlar ve GPU Hizmetinin kümeye ulaşması için bir tünel sağlar.
 
 ![Ekran görüntüsü: Çalışan Yapılandırmasında proxy_mode'u tünel olarak ayarlama](../assets/gpuservice/instances/cluster-worker-proxy-mode-configure.png)
 
-GPUStack sunucusu ile çalışan arasındaki bağlantıyı `Resources` > `Workers` sayfasında çalışanın `Status` sütununu kontrol ederek doğrulayabilirsiniz.
+TokenFlash sunucusu ile çalışan arasındaki bağlantıyı `Resources` > `Workers` sayfasında çalışanın `Status` sütununu kontrol ederek doğrulayabilirsiniz.
 
 ![Ekran görüntüsü: Çalışan bağlantı durumu kontrol ediliyor](../assets/gpuservice/instances/cluster-worker-connectivity-state-check.png)
 
 ## Örnek Türlerinin Otomatik Keşfi { #automatic-discovery-of-instance-types }
 
-`GPU Service` özellikli bir Kubernetes kümesi ekledikten sonra, [GPUStack Operator](https://github.com/gpustack/gpustack-operator) otomatik olarak kümedeki GPU cihazlarını keşfeder, bilgilerini toplar ve GPU Hizmeti için karşılık gelen örnek türlerini oluşturur.
+`GPU Service` özellikli bir Kubernetes kümesi ekledikten sonra, [TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) otomatik olarak kümedeki GPU cihazlarını keşfeder, bilgilerini toplar ve GPU Hizmeti için karşılık gelen örnek türlerini oluşturur.
 
 Bulut sunucusu türlerini yönetmek için bkz. [GPU Hizmet Bulut Sunucusu Türleri](gpuservice-instance-types.md). Bu sayfanın geri kalanında örneklerin dağıtılması ve yönetilmesi ele alınmaktadır.
 
@@ -120,7 +120,7 @@ Her bulut sunucusu tipi kartı aşağıdaki bilgileri gösterir:
 
 #### Örnek Türüne ait Birim Kaynakları { #unit-resources-of-an-instance-type }
 
-Birim kaynakları, bir hızlandırıcı tipi için, tüm cihaz başına, bir türün birimi başına verilen ana bilgisayar CPU'su ve RAM'dir. Düğümlerden türetilen türlerin boyutu, operatör tarafından sağlanan ürün başına ön ayarlardan belirlenir (bkz. [birim kaynakları referansı](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-type-unit-resources/)); mantıksal dilim veya fiziksel bölüm daha sonra VRAM paylaşımına göre ön ayardan boyutlandırılır. Ayrıca özel birim kaynaklarıyla [kendi türlerinizi](gpuservice-instance-types.md#adding-an-instance-type)yazabilirsiniz.
+Birim kaynakları, bir hızlandırıcı tipi için, tüm cihaz başına, bir türün birimi başına verilen ana bilgisayar CPU'su ve RAM'dir. Düğümlerden türetilen türlerin boyutu, operatör tarafından sağlanan ürün başına ön ayarlardan belirlenir (bkz. [birim kaynakları referansı](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)); mantıksal dilim veya fiziksel bölüm daha sonra VRAM paylaşımına göre ön ayardan boyutlandırılır. Ayrıca özel birim kaynaklarıyla [kendi türlerinizi](gpuservice-instance-types.md#adding-an-instance-type)yazabilirsiniz.
 
 #### Bütün, Dilimlenmiş veya Bölümlenmiş Bir Cihazı Seçme { #selecting-a-whole-sliced-or-partitioned-device }
 
@@ -139,7 +139,7 @@ Hızlandırıcı türü için `Configuration` paneli üç adede kadar tahsis mod
 
 Genel kaynak kullanımını iyileştirmek için GPU Hizmeti ayrıca yalnızca CPU örnek türlerini de destekler.
 
-Başlangıçta, GPUStack Operatörü yalnızca CPU örnek türü için sabit bir profil sağlar: `1 CPU + 2 GB RAM`. Özelleştirmek için [GPU Hizmet Örnek Türleri](gpuservice-instance-types.md)'ye bakın.
+Başlangıçta, TokenFlash Operatörü yalnızca CPU örnek türü için sabit bir profil sağlar: `1 CPU + 2 GB RAM`. Özelleştirmek için [GPU Hizmet Örnek Türleri](gpuservice-instance-types.md)'ye bakın.
 
 ### Örnek Şablonu Seçimi { #instance-template-selection }
 
@@ -181,7 +181,7 @@ Oluşturma işleminden sonra, tüm örneklerin `Name` (ayarlanmışsa görünen 
 
 Ölçülemeyen bir rakam sıfır yerine boş olarak gösterilir - örneğin, bir MIG bölümü GPU çekirdek kullanımı olmadığını bildirir (sürücü bunu ölçemez), dolayısıyla `GPU` göstergesi `--` kalırken `VRAM` göstergesi hala çalışır.
 
-Rakamlar, operatörün örnek metrikleri alt kaynağından ve düğüm aktarıcısından gelir; her alan, kaynağı ve sınırları için [Örnek Metrikleri referansına](https://docs.gpustack.ai/gpustack-operator/main/docs/reference/instance-metrics/) bakın.
+Rakamlar, operatörün örnek metrikleri alt kaynağından ve düğüm aktarıcısından gelir; her alan, kaynağı ve sınırları için [Örnek Metrikleri referansına](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-metrics/) bakın.
 
 !!! note "Yukarıdaki göstergeler hakkında"
 

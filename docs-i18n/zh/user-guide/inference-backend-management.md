@@ -4,7 +4,7 @@ translation_status: translated
 
 # 推理后端管理 { #inference-backend-management }
 
-GPUStack 允许管理员配置推理后端及后端版本。
+TokenFlash 允许管理员配置推理后端及后端版本。
 
 本文是 Inference Backend 页面的操作指南。内置后端及其支持的能力，参见[内置推理后端](built-in-inference-backends.md)。
 
@@ -12,13 +12,13 @@ GPUStack 允许管理员配置推理后端及后端版本。
 
 ## 后端来源 { #backend-sources }
 
-GPUStack 支持三类推理后端：
+TokenFlash 支持三类推理后端：
 
-- **Built-in**：GPUStack 维护的预配置后端（例如 vLLM、MindIE、VoxBox），不可删除。
+- **Built-in**：TokenFlash 维护的预配置后端（例如 vLLM、MindIE、VoxBox），不可删除。
 - **Community**：社区后端市场共享的后端，可按需启用。
 - **Custom**：通过自己的配置创建的后端，可自由添加、编辑和删除。
 
-内置和社区列表可通过 OTA 更新，无需升级 GPUStack。也可以将任一列表指向自己维护的文档。参见 [OTA 内容更新](ota-content-updates.md)。
+内置和社区列表可通过 OTA 更新，无需升级 TokenFlash。也可以将任一列表指向自己维护的文档。参见 [OTA 内容更新](ota-content-updates.md)。
 
 ## 参数说明 { #parameter-description }
 
@@ -26,7 +26,7 @@ GPUStack 支持三类推理后端：
 | --- | --- | --- |
 | Name | 推理后端名称 | 是 |
 | 兼容引擎 | 自定义和社区后端的可选兼容声明。参见[兼容引擎](#compatible-engine)。 | 否 |
-| Health Check Path | 用于检查后端就绪状态的可选路径。省略时，GPUStack 使用相应的引擎探活规则。 | 否 |
+| Health Check Path | 用于检查后端就绪状态的可选路径。省略时，TokenFlash 使用相应的引擎探活规则。 | 否 |
 | Default Execution Command | 容器启动命令/参数。例如（vLLM）：`vllm serve {{model_path}} --port {{port}} --served-model-name {{model_name}} --host {{worker_ip}}`。部署调度到 Worker 时，会自动替换 `{{model_path}}`、`{{model_name}}`、`{{port}}`、`{{worker_ip}}`、`{{gpu_count}}`、`{{gpu_ids}}` 和 `{{VAR_NAME}}`（用于环境变量）占位符；替换后，参数按 POSIX 风格拆分。`{{gpu_count}}` 和 `{{gpu_ids}}` 表示运行该命令的 Worker 上分配的 GPU。包含空格的值请加引号，避免使用 shell 运算符。 | 否 |
 | Default Entrypoint | 容器入口点覆盖值。设置后，会替换此后端的镜像入口点。参数按 POSIX 风格拆分。 | 否 |
 | Default Environment Variables | 为此后端所有版本设置的环境变量，可通过 `{{VAR_NAME}}` 语法在命令中引用。版本级环境变量优先。 | 否 |
@@ -39,13 +39,13 @@ GPUStack 支持三类推理后端：
 
 ## 兼容引擎 { #compatible-engine }
 
-为自定义或社区后端设置 **兼容引擎**（YAML 和 JSON 中的 `backend_family`），即可使用对应内置引擎的兼容性检查、调度和启动规则。可选值为区分大小写的 `vLLM`、`SGLang` 或未声明（`null`）。声明适用于后端的所有版本。GPUStack 仍按该后端自己的名称选择后端，并使用其配置的版本、镜像、命令和环境变量。内置后端的兼容引擎固定。网关也根据同一声明解析部署的引擎，因此请求优先级的传递以及多模态 embeddings 和 rerank 请求体的翻译都遵循所声明的引擎族。
+为自定义或社区后端设置 **兼容引擎**（YAML 和 JSON 中的 `backend_family`），即可使用对应内置引擎的兼容性检查、调度和启动规则。可选值为区分大小写的 `vLLM`、`SGLang` 或未声明（`null`）。声明适用于后端的所有版本。TokenFlash 仍按该后端自己的名称选择后端，并使用其配置的版本、镜像、命令和环境变量。内置后端的兼容引擎固定。网关也根据同一声明解析部署的引擎，因此请求优先级的传递以及多模态 embeddings 和 rerank 请求体的翻译都遵循所声明的引擎族。
 
 每个配置的镜像都必须支持该引擎的启动参数、分布式运行和探活机制。仅兼容 OpenAI API 不足以声明兼容引擎。仅声明兼容引擎也无法证明镜像包含 Ray、SGLang Model Gateway（SMG）或 KV cache connector。启用此功能时，请使用支持此声明的配套 Server、Worker 和 UI 版本。
 
-自定义和社区后端的版本是选择镜像和命令的配置键，即使看起来像版本号，也不代表上游引擎版本。GPUStack 不使用这些键比较引擎版本，也不会自动添加依赖版本的可选参数。镜像作者可在 `default_backend_param` 中配置支持的参数。显式启用本地或共享 KV cache 时，GPUStack 会跳过引擎版本门槛并尝试所请求的集成，同时保留硬件、provider、framework、role 和放置约束检查。如果镜像缺少 connector 或不支持所需参数，引擎可能启动失败。内置后端的版本规则保持不变，包括 prefill/decode（PD）部署中作为参考信息的引擎版本范围。
+自定义和社区后端的版本是选择镜像和命令的配置键，即使看起来像版本号，也不代表上游引擎版本。TokenFlash 不使用这些键比较引擎版本，也不会自动添加依赖版本的可选参数。镜像作者可在 `default_backend_param` 中配置支持的参数。显式启用本地或共享 KV cache 时，TokenFlash 会跳过引擎版本门槛并尝试所请求的集成，同时保留硬件、provider、framework、role 和放置约束检查。如果镜像缺少 connector 或不支持所需参数，引擎可能启动失败。内置后端的版本规则保持不变，包括 prefill/decode（PD）部署中作为参考信息的引擎版本范围。
 
-社区来源作者可在后端 YAML 中声明 `backend_family`。GPUStack 不会根据已有后端的名称推断兼容引擎。对于同名后端，Org 的非空声明覆盖 Platform 声明，Org 声明为 `null` 时继承 Platform 声明。
+社区来源作者可在后端 YAML 中声明 `backend_family`。TokenFlash 不会根据已有后端的名称推断兼容引擎。对于同名后端，Org 的非空声明覆盖 Platform 声明，Org 声明为 `null` 时继承 Platform 声明。
 
 参见 [vLLM 示例](../tutorials/using-custom-backends.md#example-independent-vllm-backend)和 [SGLang 示例](../tutorials/using-custom-backends.md#example-independent-sglang-backend)。
 
@@ -56,7 +56,7 @@ GPUStack 支持三类推理后端：
 - **后端级**（`Default Environment Variables`）：适用于此后端的所有版本。
 - **版本级**（`Environment Variables`）：特定于某个版本，覆盖后端级变量。
 
-在命令中使用 `{{VAR_NAME}}` 引用环境变量。例如，将 `TP` 设为 `{{gpu_count}}`，并在命令中使用 `--tp={{TP}}`。如果 Worker 分配到两张 GPU，结果为 `--tp=2`。从 GPUStack v2.4.0 起，命令引用环境变量时，会将其值中的部署占位符展开一次。环境变量不能相互引用，部署变量优先于同名环境变量。
+在命令中使用 `{{VAR_NAME}}` 引用环境变量。例如，将 `TP` 设为 `{{gpu_count}}`，并在命令中使用 `--tp={{TP}}`。如果 Worker 分配到两张 GPU，结果为 `--tp=2`。从 TokenFlash v2.4.0 起，命令引用环境变量时，会将其值中的部署占位符展开一次。环境变量不能相互引用，部署变量优先于同名环境变量。
 
 **示例：**
 
@@ -94,7 +94,7 @@ Version Configs 参数说明：
 
 ## 参数格式 { #flag-format }
 
-`Flag Format` 控制 GPUStack 组装后端启动命令时，各个 `--key value` 参数对的呈现方式。它在后端级配置，适用于使用此后端的所有模型部署，并在 Worker 组装容器启动命令时生效。
+`Flag Format` 控制 TokenFlash 组装后端启动命令时，各个 `--key value` 参数对的呈现方式。它在后端级配置，适用于使用此后端的所有模型部署，并在 Worker 组装容器启动命令时生效。
 
 可用值：
 
@@ -171,7 +171,7 @@ vllm serve Qwen/Qwen3.5-0.8B --tensor-parallel-size=2 --max-model-len=8192 --lor
 
 !!! note
 
-    vLLM 自 v0.11.1 起更改了 Docker 镜像的入口点。因此，添加 vLLM v0.11.1 或更高版本的自定义版本时，必须指定 `Override Image Entrypoint` 和 `Execution Command` 字段，否则模型无法启动。如果使用较新版本的 `gpustack/runner` 镜像，则无需设置 `Execution Command` 字段。
+    vLLM 自 v0.11.1 起更改了 Docker 镜像的入口点。因此，添加 vLLM v0.11.1 或更高版本的自定义版本时，必须指定 `Override Image Entrypoint` 和 `Execution Command` 字段，否则模型无法启动。如果使用较新版本的 `tokenflash/runner` 镜像，则无需设置 `Execution Command` 字段。
 
     对于通过 `Override Image Entrypoint` 提供可执行程序的后端（例如 vLLM 和 SGLang），`Execution Command` 只能包含参数。不要在 `Execution Command` 中放入可执行程序（例如 `vllm serve` 或 `python -m vllm ...`），否则它会被追加到入口点后，产生类似 `vllm serve python -m vllm ...` 的重复前缀。
 

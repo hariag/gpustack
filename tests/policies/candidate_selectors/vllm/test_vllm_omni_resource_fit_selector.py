@@ -3,33 +3,36 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (
     CustomBackendResourceFitSelector,
 )
-from gpustack.policies.candidate_selectors.vllm_omni_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.vllm_omni_resource_fit_selector import (
     VLLMOmniResourceFitSelector,
 )
-from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
     VLLMResourceFitSelector,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.utils import estimate_diffusion_model_vram
-from gpustack.schemas.models import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.utils import estimate_diffusion_model_vram
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     GPUSelector,
     Model,
     SourceEnum,
 )
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     GPUDeviceStatus,
     MemoryInfo,
     SystemReserved,
     Worker,
     WorkerStatus,
 )
-from gpustack.server.catalog_recipes import load_recipe_document, read_packaged_recipes
-from gpustack.server.recipes import render_variant
+from tokenflash.server.catalog_recipes import (
+    load_recipe_document,
+    read_packaged_recipes,
+)
+from tokenflash.server.recipes import render_variant
 
 GiB = 1024**3
 MiB = 1024**2
@@ -128,21 +131,21 @@ async def _run_omni_selector(
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.vllm_omni_resource_fit_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.vllm_omni_resource_fit_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained_config),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.vllm_omni_resource_fit_selector.get_diffusers_model_index_with_workers",
+            "tokenflash.policies.candidate_selectors.vllm_omni_resource_fit_selector.get_diffusers_model_index_with_workers",
             new=AsyncMock(return_value=model_index),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.vllm_omni_resource_fit_selector.estimate_model_vram",
+            "tokenflash.policies.candidate_selectors.vllm_omni_resource_fit_selector.estimate_model_vram",
             new=AsyncMock(return_value=weight_vram),
         ),
     ):
         if allocatable_override is not None:
             with patch(
-                "gpustack.policies.resource_view.ResourceView.allocatable",
+                "tokenflash.policies.resource_view.ResourceView.allocatable",
                 side_effect=allocatable_override,
             ):
                 candidates = await selector.select_candidates(workers)
@@ -241,13 +244,13 @@ async def test_qwen3_tts_stage_overrides_scales_claim(config):
 
 @pytest.mark.asyncio
 async def test_qwen3_tts_env_vram_claim_overrides_default_fraction(config):
-    """Explicit GPUSTACK_MODEL_VRAM_CLAIM disables default card fraction."""
+    """Explicit TOKENFLASH_MODEL_VRAM_CLAIM disables default card fraction."""
     worker = _make_worker(1, "worker-32g", [32 * GiB])
     override_bytes = 12 * GiB
     model = _make_model(
         "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
         [CategoryEnum.TEXT_TO_SPEECH],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(override_bytes)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(override_bytes)},
     )
 
     _, candidates = await _run_omni_selector(
@@ -402,7 +405,7 @@ async def test_custom_backend_manual_gpu_selection_honors_declared_fraction(conf
         config, model, [], resource_view=ResourceView([])
     )
     with patch(
-        "gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector.estimate_model_vram",
+        "tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector.estimate_model_vram",
         new=AsyncMock(return_value=6 * GiB),
     ):
         candidates = await selector.select_candidates([worker])
@@ -417,11 +420,11 @@ async def test_estimate_diffusion_model_vram_falls_back_when_no_model_index():
     model = _make_model("ByteDance-Seed/BAGEL-7B-MoT", [CategoryEnum.IMAGE])
     with (
         patch(
-            "gpustack.policies.utils.get_diffusion_model_weight_size",
+            "tokenflash.policies.utils.get_diffusion_model_weight_size",
             side_effect=ValueError("No model_index.json in repo"),
         ),
         patch(
-            "gpustack.policies.utils.get_model_weight_size",
+            "tokenflash.policies.utils.get_model_weight_size",
             return_value=14 * GiB,
         ),
     ):
@@ -669,13 +672,13 @@ async def test_manual_selection_allows_overcommit_for_fewer_gpus_than_required_t
 
 @pytest.mark.asyncio
 async def test_env_vram_claim_preserves_multi_gpu_topology(config):
-    """GPUSTACK_MODEL_VRAM_CLAIM overrides memory sizing without dropping required GPU count."""
+    """TOKENFLASH_MODEL_VRAM_CLAIM overrides memory sizing without dropping required GPU count."""
     worker_1g = _make_worker(1, "worker-1g", [80 * GiB])
     worker_2g = _make_worker(2, "worker-2g", [32 * GiB, 32 * GiB])
     model = _make_model(
         "Qwen/Qwen2.5-Omni-7B",
         [CategoryEnum.LLM],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(24 * GiB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(24 * GiB)},
     )
     pretrained = SimpleNamespace(
         model_type="qwen2_5_omni",
@@ -758,7 +761,7 @@ async def test_explicit_tp_flag_derives_gpu_count_for_omni_selector(config):
     ],
 )
 async def test_omni_command_placement(config, command, env, parameters, width):
-    from gpustack.scheduler.scheduler import model_gpus_per_replica
+    from tokenflash.scheduler.scheduler import model_gpus_per_replica
 
     model = _make_model(
         "black-forest-labs/FLUX.2-dev",
@@ -779,7 +782,7 @@ async def test_omni_command_placement(config, command, env, parameters, width):
 
 @pytest.mark.parametrize("text", ["--ulysses-degree=4", "--deploy-config=custom"])
 def test_omni_placement_keeps_quoted_options_inside_values(text):
-    from gpustack.scheduler.scheduler import model_gpus_per_replica
+    from tokenflash.scheduler.scheduler import model_gpus_per_replica
 
     model = _make_model(
         "black-forest-labs/FLUX.2-dev",
@@ -803,8 +806,8 @@ def test_omni_placement_keeps_quoted_options_inside_values(text):
     ],
 )
 async def test_omni_version_command_placement(config, command, env, width):
-    from gpustack.scheduler import scheduler
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.scheduler import scheduler
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = _make_model("black-forest-labs/FLUX.2-dev", [CategoryEnum.IMAGE], env=env)
     model.backend = "vendor-vllm"
@@ -850,12 +853,12 @@ async def test_omni_version_command_placement(config, command, env, width):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "flag", ["GPUSTACK_MANUAL_DP", "GPUSTACK_SKIP_GPU_COUNT_CHECK"]
+    "flag", ["TOKENFLASH_MANUAL_DP", "TOKENFLASH_SKIP_GPU_COUNT_CHECK"]
 )
 @pytest.mark.parametrize("on_model,expected", [(False, 2), (True, 4)])
 async def test_omni_pool_policy_uses_only_model_env(flag, on_model, expected):
-    from gpustack.scheduler.scheduler import set_placement_gpus_per_replica
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.scheduler.scheduler import set_placement_gpus_per_replica
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = _make_model(
         "black-forest-labs/FLUX.2-dev",
@@ -877,8 +880,8 @@ async def test_omni_pool_policy_uses_only_model_env(flag, on_model, expected):
 
 @pytest.mark.asyncio
 async def test_omni_builtin_version_command_requires_a_custom_version():
-    from gpustack.policies.omni_profiles import omni_placement_model
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.policies.omni_profiles import omni_placement_model
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     model = _make_model("black-forest-labs/FLUX.2-dev", [CategoryEnum.IMAGE])
     model.backend_version = "nightly"
@@ -974,11 +977,11 @@ async def test_custom_backend_manual_selection_revalidates_weight_floor(config):
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector.estimate_model_vram",
+            "tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector.estimate_model_vram",
             new=AsyncMock(return_value=20 * GiB),
         ),
         patch(
-            "gpustack.policies.resource_view.ResourceView.allocatable",
+            "tokenflash.policies.resource_view.ResourceView.allocatable",
             return_value=SimpleNamespace(vram={0: 10 * GiB}, ram=128 * GiB),
         ),
     ):
@@ -989,7 +992,7 @@ async def test_custom_backend_manual_selection_revalidates_weight_floor(config):
 
 def test_vllm_backend_skips_auto_tp_for_multi_stage_omni():
     """Multi-stage Omni deployments skip auto --tensor-parallel-size N injection."""
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     omni_model = _make_model("Qwen/Qwen2.5-Omni-7B", [CategoryEnum.LLM])
     server = VLLMServer.__new__(VLLMServer)
@@ -1111,7 +1114,7 @@ async def test_custom_backend_manual_selection_no_false_overcommit_when_weight_f
             config, model, [], resource_view=ResourceView([])
         )
         with patch(
-            "gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector.estimate_model_vram",
+            "tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector.estimate_model_vram",
             new=AsyncMock(return_value=10 * GiB),
         ):
             candidates = await selector.select_candidates([worker])
@@ -1310,7 +1313,7 @@ async def test_hunyuan_image3_dit_honors_explicit_gmu_override(config):
 
 def test_vllm_backend_skips_auto_tp_for_single_stage_explicit_topology():
     """Single-stage VibeVoice (explicit devices='0') skips auto --tensor-parallel-size 2."""
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     vibe_model = _make_model("microsoft/VibeVoice-1.5B", [CategoryEnum.TEXT_TO_SPEECH])
     server = VLLMServer.__new__(VLLMServer)
@@ -1559,7 +1562,7 @@ async def test_set_model_gpus_per_replica_combines_run_command_and_backend_param
     config, gpu_count, replicas
 ):
     """Scheduler width derivation matches Selector when TP/PP span run_command and params."""
-    from gpustack.scheduler.scheduler import set_model_gpus_per_replica
+    from tokenflash.scheduler.scheduler import set_model_gpus_per_replica
 
     worker = _make_worker(1, "worker-8x32g", [32 * GiB] * gpu_count)
     model = _make_model(
@@ -1590,7 +1593,7 @@ async def test_set_model_gpus_per_replica_clamps_single_replica_manual_overcommi
     config,
 ):
     """Single-replica manual selection caps inferred width to selected GPUs and handles backend=None."""
-    from gpustack.scheduler.scheduler import set_model_gpus_per_replica
+    from tokenflash.scheduler.scheduler import set_model_gpus_per_replica
 
     # 2 manually selected GPUs with TP=2 (run_command) + PP=2 (backend_parameters):
     # width is capped at 2 so pre-validation passes and the selector warns & overcommits.
@@ -1617,7 +1620,7 @@ async def test_set_model_gpus_per_replica_clamps_single_replica_manual_overcommi
 
     # Omitted backend (backend=None) still derives world_size=4 instead of 8
     # and routes through VLLMOmniResourceFitSelector in build_candidate_selector.
-    from gpustack.scheduler.scheduler import build_candidate_selector
+    from tokenflash.scheduler.scheduler import build_candidate_selector
 
     omitted_backend_model = _make_model(
         "black-forest-labs/FLUX.2-dev",
@@ -1677,7 +1680,7 @@ async def test_non_device_stage_override_on_flux_preserves_tp2_and_diffusion_siz
 @pytest.mark.asyncio
 async def test_set_model_gpus_per_replica_preserves_omni_stage_topology(config):
     """set_model_gpus_per_replica does not clamp 3-NPU or 2-GPU stage-override omni models."""
-    from gpustack.scheduler.scheduler import set_model_gpus_per_replica
+    from tokenflash.scheduler.scheduler import set_model_gpus_per_replica
 
     ascend_3npu = _make_worker(
         1, "ascend-3n", [64 * GiB] * 3, vendor="ascend", gpu_type="cann"
@@ -1860,13 +1863,13 @@ async def test_custom_deploy_config_on_matched_profile_allows_multi_gpu_fallback
     assert c_auto[0].gpu_indexes == [0, 1]
     assert c_auto[0].computed_resource_claim.vram == {0: 20 * GiB, 1: 20 * GiB}
 
-    # Explicit gpus_per_replica=2 + GPUSTACK_MODEL_VRAM_CLAIM=40GiB
+    # Explicit gpus_per_replica=2 + TOKENFLASH_MODEL_VRAM_CLAIM=40GiB
     gpr_model = _make_model(
         "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
         [CategoryEnum.VIDEO],
         backend_parameters=params,
         gpus_per_replica=2,
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(40 * GiB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(40 * GiB)},
     )
     _, c_gpr = await _run_omni_selector(
         config, gpr_model, [worker], weight_vram=40 * GiB, model_index=model_index
@@ -1893,7 +1896,7 @@ async def test_custom_deploy_config_on_matched_profile_allows_multi_gpu_fallback
 @pytest.mark.asyncio
 async def test_advanced_parallel_flags_do_not_block_explicit_four_gpu_placement(config):
     """--tp=2 --ulysses-degree=2 allows 4-GPU manual/gpus_per_replica/auto placement."""
-    from gpustack.scheduler.scheduler import set_model_gpus_per_replica
+    from tokenflash.scheduler.scheduler import set_model_gpus_per_replica
 
     worker_4x24g = _make_worker(1, "worker-4x24g", [24 * GiB] * 4)
     params = ["--omni", "--tensor-parallel-size=2", "--ulysses-degree=2"]
@@ -1951,13 +1954,13 @@ async def test_advanced_parallel_flags_do_not_block_explicit_four_gpu_placement(
 async def test_non_gmu_stage_overrides_honor_env_vram_claim_in_selector(
     config, override_json
 ):
-    """Qwen3-TTS with GPUSTACK_MODEL_VRAM_CLAIM=12GiB still fits 16GiB free VRAM."""
+    """Qwen3-TTS with TOKENFLASH_MODEL_VRAM_CLAIM=12GiB still fits 16GiB free VRAM."""
     worker = _make_worker(1, "worker-32g", [32 * GiB])
     model = _make_model(
         "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
         [CategoryEnum.TEXT_TO_SPEECH],
         backend_parameters=["--omni", f"--stage-overrides={override_json}"],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(12 * GiB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(12 * GiB)},
     )
     _, candidates = await _run_omni_selector(
         config,
@@ -2084,7 +2087,7 @@ async def test_auto_selection_reports_overcommitted_utilization_message(config):
 
 def test_model_gpus_per_replica_reads_omni_flags_from_run_command():
     """run_command flags like --deploy-config and --ulysses-degree affect width derivation."""
-    from gpustack.scheduler.scheduler import model_gpus_per_replica
+    from tokenflash.scheduler.scheduler import model_gpus_per_replica
 
     model = _make_model(
         "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
@@ -2101,7 +2104,7 @@ async def test_estimate_diffusion_model_vram_propagates_timeout_and_avoids_dupli
 ):
     """TimeoutError is not retried for a second timeout, and missing local path runs one RPC."""
     import asyncio
-    from gpustack.policies import utils as policy_utils
+    from tokenflash.policies import utils as policy_utils
 
     remote_calls = []
 

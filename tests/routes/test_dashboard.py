@@ -10,12 +10,12 @@ from sqlalchemy.sql import visitors
 from sqlalchemy.sql.elements import BinaryExpression
 from sqlmodel import col, select
 
-from gpustack.api.exceptions import ForbiddenException, NotFoundException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import dashboard as route
-from gpustack.schemas.model_usage import ModelUsage
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.api.exceptions import ForbiddenException, NotFoundException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import dashboard as route
+from tokenflash.schemas.model_usage import ModelUsage
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 
 
 def _ctx(owner_id=10, role=OrgRole.OWNER, admin=False, grants=(7,)):
@@ -291,10 +291,10 @@ async def test_dashboard_single_worker_projection_and_tenant_parity():
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-    from gpustack.schemas.models import Model, ModelInstance, SourceEnum
-    from gpustack.schemas.principals import Principal, PrincipalType
-    from gpustack.schemas.workers import (
+    from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+    from tokenflash.schemas.models import Model, ModelInstance, SourceEnum
+    from tokenflash.schemas.principals import Principal, PrincipalType
+    from tokenflash.schemas.workers import (
         CPUInfo,
         GPUCoreInfo,
         GPUDeviceStatus,

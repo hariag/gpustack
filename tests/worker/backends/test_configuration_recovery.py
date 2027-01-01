@@ -5,8 +5,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gpustack.schemas.models import RoleSpec
-from gpustack.worker.backends.base import InferenceServer
+from tokenflash.schemas.models import RoleSpec
+from tokenflash.worker.backends.base import InferenceServer
 from tests.utils.model import new_model
 
 

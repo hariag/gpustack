@@ -33,10 +33,10 @@ function Invoke-CI {
 # main
 #
 
-GPUStack.Log.Info "+++ CI +++"
+TokenFlash.Log.Info "+++ CI +++"
 try {
     Invoke-CI $args
 } catch {
-    GPUStack.Log.Fatal "failed run ci: $($_.Exception.Message)"
+    TokenFlash.Log.Fatal "failed run ci: $($_.Exception.Message)"
 }
-GPUStack.Log.Info "--- CI ---"
+TokenFlash.Log.Info "--- CI ---"

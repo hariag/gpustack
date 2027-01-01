@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.model_routes import ModelRouteTargetCreate
+from tokenflash.schemas.model_routes import ModelRouteTargetCreate
 
 
 def _target(**kwargs):

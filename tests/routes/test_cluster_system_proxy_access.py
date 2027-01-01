@@ -11,14 +11,14 @@ from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from kubernetes_asyncio.client.exceptions import ApiException
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.gpu_instances.cluster_apis import ClusterOps
-from gpustack.k8s.pod_security import NAMESPACE_LABELS
-from gpustack.routes import clusters
-from gpustack.routes.routes import management_router
-from gpustack.schemas.clusters import ClusterProvider
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.gpu_instances.cluster_apis import ClusterOps
+from tokenflash.k8s.pod_security import NAMESPACE_LABELS
+from tokenflash.routes import clusters
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.clusters import ClusterProvider
+from tokenflash.schemas.principals import PrincipalType
 
 
 @pytest.fixture(scope="module")
@@ -79,7 +79,7 @@ def proxy_api(proxy_app, monkeypatch):
             payload = {
                 "apiVersion": "v1",
                 "kind": "Namespace",
-                "metadata": {"name": "gpustack-owner", "labels": NAMESPACE_LABELS},
+                "metadata": {"name": "tokenflash-owner", "labels": NAMESPACE_LABELS},
             }
         elif kwargs["method"] == "GET":
             payload = {"items": [{"metadata": {"name": "gpu"}}]}
@@ -105,8 +105,8 @@ def proxy_api(proxy_app, monkeypatch):
 @pytest.mark.parametrize(
     "path",
     [
-        "apis/worker.gpustack.ai/v1/instancetypes",
-        "apis/worker.gpustack.ai/v1/namespaces/gpustack-tenant-b/instances",
+        "apis/worker.tokenflash.ai/v1/instancetypes",
+        "apis/worker.tokenflash.ai/v1/namespaces/tokenflash-tenant-b/instances",
     ],
 )
 def test_controller_proxy_requires_cluster_identity_and_matching_cluster(
@@ -190,8 +190,8 @@ async def test_cluster_ops_controller_calls_pass_production_proxy_auth(
         (c.kwargs["method"], c.kwargs["path"])
         for c in proxy_api.forwarded.call_args_list
     }
-    root = "cluster-proxy/apis/worker.gpustack.ai/v1"
+    root = "cluster-proxy/apis/worker.tokenflash.ai/v1"
     assert ("GET", f"{root}/instancetypes") in calls
-    assert ("POST", f"{root}/namespaces/gpustack-owner/instances") in calls
-    assert ("PATCH", f"{root}/namespaces/gpustack-owner/instances/demo") in calls
-    assert ("DELETE", f"{root}/namespaces/gpustack-owner/instances/demo") in calls
+    assert ("POST", f"{root}/namespaces/tokenflash-owner/instances") in calls
+    assert ("PATCH", f"{root}/namespaces/tokenflash-owner/instances/demo") in calls
+    assert ("DELETE", f"{root}/namespaces/tokenflash-owner/instances/demo") in calls

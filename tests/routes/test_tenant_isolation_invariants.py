@@ -13,14 +13,14 @@ import pytest
 from sqlalchemy.dialects import postgresql
 from sqlmodel import SQLModel
 
-from gpustack.api.auth import get_admin_user
-from gpustack.api.exceptions import (
+from tokenflash.api.auth import get_admin_user
+from tokenflash.api.exceptions import (
     ForbiddenException,
     InvalidException,
     NotFoundException,
 )
-from gpustack.api.route_invariants import HttpRouteKey, collect_dependency_callables
-from gpustack.api.tenant import (
+from tokenflash.api.route_invariants import HttpRouteKey, collect_dependency_callables
+from tokenflash.api.tenant import (
     TenantContext,
     assert_org_owned_writable,
     assert_resource_visible,
@@ -29,10 +29,10 @@ from gpustack.api.tenant import (
     tenant_list_conditions,
     validate_owner_principal,
 )
-from gpustack.routes.routes import v1_base_router
-import gpustack.schemas
-from gpustack.schemas.clusters import CloudCredential
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.routes.routes import v1_base_router
+import tokenflash.schemas
+from tokenflash.schemas.clusters import CloudCredential
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 from tests.routes.test_tenant_isolation_matrix import RUNTIME_ISOLATION_COVERED_TABLES
 
 # Non-admin routes mounted on v1_base_router whose handlers intentionally do not
@@ -142,7 +142,7 @@ def _route_handler_consumes_tenant_context(route: APIRoute) -> bool:
         if call is get_tenant_context:
             return True
         if call is not None and getattr(call, "__module__", "").startswith(
-            "gpustack.routes."
+            "tokenflash.routes."
         ):
             if get_tenant_context in collect_dependency_callables(dep):
                 return True
@@ -151,7 +151,7 @@ def _route_handler_consumes_tenant_context(route: APIRoute) -> bool:
 
 def _discover_owner_principal_tables() -> Set[str]:
     for modinfo in pkgutil.walk_packages(
-        gpustack.schemas.__path__, gpustack.schemas.__name__ + "."
+        tokenflash.schemas.__path__, tokenflash.schemas.__name__ + "."
     ):
         importlib.import_module(modinfo.name)
 
@@ -164,7 +164,7 @@ def _discover_owner_principal_tables() -> Set[str]:
 
     tables: Set[str] = set()
     for cls in _walk_subclasses(SQLModel):
-        if not cls.__module__.startswith("gpustack."):
+        if not cls.__module__.startswith("tokenflash."):
             continue
         table = getattr(cls, "__table__", None)
         tablename = getattr(cls, "__tablename__", None)
@@ -315,7 +315,7 @@ def test_route_handler_consumes_tenant_context_ignores_router_dependencies():
     ) -> int:
         return ctx.current_principal_id or 0
 
-    _route_module_gate.__module__ = "gpustack.routes.synthetic_test"
+    _route_module_gate.__module__ = "tokenflash.routes.synthetic_test"
 
     router_direct_gate = APIRouter(dependencies=[Depends(get_tenant_context)])
 

@@ -2,7 +2,7 @@ import pytest
 
 
 def test_router_reads_only_tokenizer_assets(tmp_path):
-    from gpustack.utils.model_tokenizer import read_tokenizer_files
+    from tokenflash.utils.model_tokenizer import read_tokenizer_files
 
     assets = {"tokenizer.json": b'{"model": {}}', "tokenizer_config.json": b'{}'}
     for name, contents in assets.items():
@@ -26,7 +26,10 @@ def test_router_reads_only_tokenizer_assets(tmp_path):
     ],
 )
 def test_router_rejects_invalid_tokenizer_assets(tmp_path, filename, contents, message):
-    from gpustack.utils.model_tokenizer import TokenizerAssetError, read_tokenizer_files
+    from tokenflash.utils.model_tokenizer import (
+        TokenizerAssetError,
+        read_tokenizer_files,
+    )
 
     for name in ["tokenizer.json", "tokenizer_config.json"]:
         path = tmp_path / name
@@ -39,7 +42,10 @@ def test_router_rejects_invalid_tokenizer_assets(tmp_path, filename, contents, m
 
 
 def test_router_rejects_symlinked_tokenizer_files(tmp_path):
-    from gpustack.utils.model_tokenizer import TokenizerAssetError, read_tokenizer_files
+    from tokenflash.utils.model_tokenizer import (
+        TokenizerAssetError,
+        read_tokenizer_files,
+    )
 
     (tmp_path / "tokenizer_config.json").write_bytes(b"{}")
     (tmp_path / "data.json").write_bytes(b"{}")

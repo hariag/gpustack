@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from gpustack.worker.kv_transfer import (
+from tokenflash.worker.kv_transfer import (
     KV_TRANSFER_CONFIG_FLAG,
     MULTI_CONNECTOR,
     compose_kv_transfer_config,
@@ -232,7 +232,7 @@ def test_nothing_is_lifted_without_a_declaration():
 
 def test_nothing_is_invented_when_no_connector_states_a_policy():
     """A mode that never renders the setting must not acquire one here — the
-    engine's own default is the answer, not a value GPUStack made up."""
+    engine's own default is the answer, not a value TokenFlash made up."""
     arguments = ["serve", *_flag(PD), *_flag(CACHE)]
 
     composed = _composed(
@@ -266,7 +266,7 @@ def test_connectors_disagreeing_on_a_lifted_setting_take_the_first(caplog):
 
 def test_the_shipped_catalog_declares_the_policy_as_top_level_only():
     """The contract above is only worth anything if the document agrees."""
-    from gpustack.server.pd.mode_catalog import get_composed_cache
+    from tokenflash.server.pd.mode_catalog import get_composed_cache
 
     assert tuple(get_composed_cache("vLLM").top_level_only) == LIFTED
 

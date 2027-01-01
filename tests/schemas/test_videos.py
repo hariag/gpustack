@@ -1,8 +1,8 @@
 import json
 import pytest
 
-from gpustack.schemas.model_usage import USAGE_QUANTITY_MAX
-from gpustack.schemas.videos import (
+from tokenflash.schemas.model_usage import USAGE_QUANTITY_MAX
+from tokenflash.schemas.videos import (
     VIDEO_JOB_KEY_MAX_LEN,
     VideoRequestParams,
     bounded_video_job_key,

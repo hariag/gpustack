@@ -10,8 +10,8 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import ForbiddenException
-from gpustack.routes.resource_usage import (
+from tokenflash.api.exceptions import ForbiddenException
+from tokenflash.routes.resource_usage import (
     ResourceBreakdownRequest,
     ResourceExportRequest,
     _phase_message_of,
@@ -20,7 +20,7 @@ from gpustack.routes.resource_usage import (
     gpu_instances_breakdown,
     usage_summary,
 )
-from gpustack.schemas.metered_usage import (
+from tokenflash.schemas.metered_usage import (
     METER_INSTANCE_UPTIME,
     METER_STORAGE_CAPACITY,
     RESOURCE_TYPE_CPU_INSTANCE,
@@ -28,7 +28,7 @@ from gpustack.schemas.metered_usage import (
     RESOURCE_TYPE_PERSISTENT_VOLUME,
     MeteredUsage,
 )
-from gpustack.schemas.model_usage import ModelUsage
+from tokenflash.schemas.model_usage import ModelUsage
 
 D = date(2026, 5, 26)
 BUCKET = datetime(2026, 5, 26, 10, 0, 0)  # an hour bucket within day D
@@ -53,7 +53,7 @@ def _mu(**kw):
 def _gi(id_: int, name: str):
     """A minimal *live* GPUInstance so its id resolves as 'active' (not deleted)
     in the breakdown's resources count."""
-    from gpustack.schemas.gpu_instances import GPUInstance
+    from tokenflash.schemas.gpu_instances import GPUInstance
 
     return GPUInstance(
         id=id_,
@@ -103,12 +103,12 @@ async def _seed(session):
 
 @pytest_asyncio.fixture
 async def session():
-    from gpustack.schemas.principals import Principal, PrincipalMembership
-    from gpustack.schemas.gpu_instances import GPUInstance
-    from gpustack.schemas.gpu_instance_persistent_volumes import (
+    from tokenflash.schemas.principals import Principal, PrincipalMembership
+    from tokenflash.schemas.gpu_instances import GPUInstance
+    from tokenflash.schemas.gpu_instance_persistent_volumes import (
         GPUInstancePersistentVolume,
     )
-    from gpustack.schemas.resource_events import ResourceEvent
+    from tokenflash.schemas.resource_events import ResourceEvent
 
     engine = create_async_engine("sqlite+aiosqlite://")
     async with engine.begin() as conn:
@@ -209,7 +209,7 @@ async def test_instance_creator_deleted_flag(session):
     UI can tag a since-deleted creator '(Deleted)', keeping the snapshot name."""
     from sqlalchemy import and_
 
-    from gpustack.schemas.principals import Principal
+    from tokenflash.schemas.principals import Principal
 
     # gpu-3 is owned by creator 99, which has no Principal row (deleted user).
     session.add(
@@ -396,12 +396,12 @@ def test_resource_breakdown_request_rejects_other_negative_page():
 
 @pytest.mark.asyncio
 async def test_breakdown_no_pagination_rejects_oversized(session, monkeypatch):
-    from gpustack.api.exceptions import InvalidException
+    from tokenflash.api.exceptions import InvalidException
 
     # resource_type yields two buckets; cap at 1 so page=-1 is rejected rather
     # than silently truncated.
     monkeypatch.setattr(
-        "gpustack.routes.resource_usage.envs.USAGE_BREAKDOWN_MAX_NO_PAGINATION_ROWS",
+        "tokenflash.routes.resource_usage.envs.USAGE_BREAKDOWN_MAX_NO_PAGINATION_ROWS",
         1,
     )
     with pytest.raises(InvalidException):
@@ -810,7 +810,7 @@ async def test_instance_type_rows_are_identifiable_not_just_labelled(session):
         resource_type=RESOURCE_TYPE_GPU_INSTANCE,
         quantity=3600,
         unit="seconds",
-        instance_type_name="gpustack--generic--nvidia-a100-linux-amd64",
+        instance_type_name="tokenflash--generic--nvidia-a100-linux-amd64",
         definition_snapshot="sha1:" + "d" * 40,
         dimensions={"gpu_count": 1},
     )
@@ -837,7 +837,7 @@ async def test_instance_type_rows_are_identifiable_not_just_labelled(session):
     items = [i for i in out["items"] if str(i.get("sku", "")).startswith("sha1:")]
     assert len(items) == 2
     # Readable label, identical on both — exactly why it cannot be the key.
-    assert {i["key"] for i in items} == {"gpustack--generic--nvidia-a100-linux-amd64"}
+    assert {i["key"] for i in items} == {"tokenflash--generic--nvidia-a100-linux-amd64"}
     # The real identity is distinct, and both halves of it are exposed.
     assert len({i["sku"] for i in items}) == 2
     assert all(i["sku_count"] == 1 for i in items)
@@ -912,7 +912,7 @@ async def test_instance_type_shapes_share_a_name_but_not_a_key(session):
 
 @pytest.mark.asyncio
 async def test_gpu_instances_breakdown_by_instance_type(session):
-    from gpustack.schemas.metered_usage import METER_INSTANCE_UPTIME as UPTIME
+    from tokenflash.schemas.metered_usage import METER_INSTANCE_UPTIME as UPTIME
     from sqlalchemy import and_
 
     out = await _run_breakdown(
@@ -982,7 +982,7 @@ async def test_gpu_allocation_preview_with_null_group_key(
 async def test_gpu_instances_breakdown_includes_cpu_instances(session):
     # CPU-only instances are metered as ``cpu_instance`` — the GPU Instances
     # tab must show them too (contributing instance_hours but 0 gpu_hours).
-    from gpustack.schemas.metered_usage import RESOURCE_TYPE_CPU_INSTANCE
+    from tokenflash.schemas.metered_usage import RESOURCE_TYPE_CPU_INSTANCE
 
     session.add(
         _mu(
@@ -990,7 +990,7 @@ async def test_gpu_instances_breakdown_includes_cpu_instances(session):
             resource_type=RESOURCE_TYPE_CPU_INSTANCE,
             resource_id=601,
             resource_name="cpu-1",
-            sku="gpustack--generic-31-ln-a64-1c-2g",
+            sku="tokenflash--generic-31-ln-a64-1c-2g",
             sku_count=1,
             quantity=7200,
             unit="seconds",
@@ -1173,7 +1173,7 @@ async def test_breakdown_filters_by_instance_ids(session):
 
 @pytest.mark.asyncio
 async def test_resource_meta_lists_creators_instances_volumes(session):
-    from gpustack.routes.resource_usage import resource_meta
+    from tokenflash.routes.resource_usage import resource_meta
 
     out = await resource_meta(session, USER, CTX, scope="all")
     labels = {c["id"]: c["label"] for c in out["creators"]}
@@ -1191,7 +1191,7 @@ async def test_resource_meta_lists_creators_instances_volumes(session):
 async def test_resource_meta_deleted_creator_falls_back_to_snapshot_name(session):
     """A creator whose principal row is gone shows the ``creator_name`` login
     snapshot (marked deleted), not a bare ``User <id>``."""
-    from gpustack.routes.resource_usage import resource_meta
+    from tokenflash.routes.resource_usage import resource_meta
 
     # creator_id 99 has no Principal row; its metered_usage rows carry the
     # login-name snapshot captured at event time.
@@ -1220,8 +1220,8 @@ async def test_resource_meta_deleted_creator_falls_back_to_snapshot_name(session
 
 @pytest.mark.asyncio
 async def test_resource_meta_instances_include_cpu_instances(session):
-    from gpustack.routes.resource_usage import resource_meta
-    from gpustack.schemas.metered_usage import RESOURCE_TYPE_CPU_INSTANCE
+    from tokenflash.routes.resource_usage import resource_meta
+    from tokenflash.schemas.metered_usage import RESOURCE_TYPE_CPU_INSTANCE
 
     session.add(
         _mu(
@@ -1229,7 +1229,7 @@ async def test_resource_meta_instances_include_cpu_instances(session):
             resource_type=RESOURCE_TYPE_CPU_INSTANCE,
             resource_id=601,
             resource_name="cpu-1",
-            sku="gpustack--generic-31-ln-a64-1c-2g",
+            sku="tokenflash--generic-31-ln-a64-1c-2g",
             quantity=7200,
             unit="seconds",
         )
@@ -1288,8 +1288,8 @@ def test_phase_message_of():
 @pytest.mark.asyncio
 async def test_resource_events_filters_by_event_type_and_name(session):
     from datetime import datetime
-    from gpustack.routes.resource_usage import resource_events
-    from gpustack.schemas.resource_events import (
+    from tokenflash.routes.resource_usage import resource_events
+    from tokenflash.schemas.resource_events import (
         EVENT_TYPE_PHASE_LEFT_METERED,
         EVENT_TYPE_PHASE_TO_METERED,
         ResourceEvent,
@@ -1385,7 +1385,7 @@ async def test_breakdown_date_sub_group_splits_series(session):
 async def test_buckets_and_last_active_use_rollup_tz(session, monkeypatch):
     # Pin the rollup tz to +08:00 (no DST). A 20:00 UTC bucket is 04:00 the
     # NEXT day there → it must bucket on 05-27, and Last Active reads 05-27.
-    from gpustack import envs
+    from tokenflash import envs
     from sqlalchemy import and_
 
     monkeypatch.setattr(envs, "TIMEZONE", "Asia/Shanghai")
@@ -1460,9 +1460,9 @@ async def test_resource_events_filter_uses_rollup_tz_day(session, monkeypatch):
     # #5523 regression: an event at 2026-05-26 20:00 UTC is 2026-05-27 04:00 in
     # +08:00, so it must match a 05-27 filter and NOT a 05-26 one — matching how
     # occurred_at is displayed (the bug was filtering on the raw UTC day).
-    from gpustack import envs
-    from gpustack.routes.resource_usage import resource_events
-    from gpustack.schemas.resource_events import EVENT_TYPE_CREATED, ResourceEvent
+    from tokenflash import envs
+    from tokenflash.routes.resource_usage import resource_events
+    from tokenflash.schemas.resource_events import EVENT_TYPE_CREATED, ResourceEvent
 
     monkeypatch.setattr(envs, "TIMEZONE", "Asia/Shanghai")
     session.add(
@@ -1513,7 +1513,7 @@ async def test_buckets_use_negative_offset_rollup_tz(session, monkeypatch):
     # Negative-offset zone (America/Bogota, UTC-05:00, no DST). A 02:00 UTC
     # bucket is 21:00 the PREVIOUS day there → it must bucket on 05-25 and Last
     # Active carries the -05:00 offset.
-    from gpustack import envs
+    from tokenflash import envs
     from sqlalchemy import and_
 
     monkeypatch.setattr(envs, "TIMEZONE", "America/Bogota")
@@ -1562,7 +1562,7 @@ async def test_breakdown_range_boundary_includes_shifted_edge(session, monkeypat
     # The row sits at exactly start_day − offset: 2026-05-26 16:00 UTC is
     # 2026-05-27 00:00 in +08:00, the first instant of the selected start day.
     # The half-open shifted window must include it (off-by-one guard).
-    from gpustack import envs
+    from tokenflash import envs
     from sqlalchemy import and_
 
     monkeypatch.setattr(envs, "TIMEZONE", "Asia/Shanghai")
@@ -1605,7 +1605,7 @@ async def test_breakdown_range_boundary_includes_shifted_edge(session, monkeypat
 async def test_breakdown_groups_by_organization_for_admin(session):
     # Two consumer Orgs; the consumer principal id is resolved to a display
     # name live, and a gone principal (no Principal row) is flagged deleted.
-    from gpustack.schemas.principals import Principal
+    from tokenflash.schemas.principals import Principal
 
     session.add(Principal(id=100, kind="org", name="acme", display_name="Acme"))
     # org 200 intentionally left unseeded → since-deleted.
@@ -1710,7 +1710,7 @@ async def test_breakdown_filters_by_organization(session):
 async def test_breakdown_filters_by_user_group_members(session):
     # Group 50 has one direct user member (creator 7); a row from creator 9
     # must be excluded when filtering by that group.
-    from gpustack.schemas.principals import Principal, PrincipalMembership
+    from tokenflash.schemas.principals import Principal, PrincipalMembership
 
     session.add(Principal(id=50, kind="group", name="eng", display_name="Eng"))
     session.add(Principal(id=9, kind="user", name="bob", display_name="Bob"))
@@ -1794,8 +1794,8 @@ async def test_breakdown_rejects_user_group_filter_in_self_scope(session):
 
 @pytest.mark.asyncio
 async def test_resource_meta_lists_organizations_and_user_groups(session):
-    from gpustack.routes.resource_usage import resource_meta
-    from gpustack.schemas.principals import Principal
+    from tokenflash.routes.resource_usage import resource_meta
+    from tokenflash.schemas.principals import Principal
 
     session.add(Principal(id=100, kind="org", name="acme", display_name="Acme"))
     session.add(Principal(id=50, kind="group", name="eng", display_name="Eng"))
@@ -1829,8 +1829,8 @@ async def test_resource_meta_hides_org_and_group_when_pinned_to_org(session):
     # An admin pinned to a single Org (current_principal_id set) is NOT
     # platform-wide: both the org and the user-group filter sources are empty
     # (cross-Org filtering is meaningless within one tenant).
-    from gpustack.routes.resource_usage import resource_meta
-    from gpustack.schemas.principals import Principal
+    from tokenflash.routes.resource_usage import resource_meta
+    from tokenflash.schemas.principals import Principal
 
     session.add(Principal(id=100, kind="org", name="acme", display_name="Acme"))
     session.add(Principal(id=50, kind="group", name="eng", display_name="Eng"))

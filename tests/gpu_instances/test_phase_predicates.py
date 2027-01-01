@@ -6,7 +6,7 @@ predicates on ``GPUInstance`` and the ``FAILED_PHASES`` gating set.
 
 import pytest
 
-from gpustack.schemas.gpu_instances import (
+from tokenflash.schemas.gpu_instances import (
     FAILED_PHASES,
     INTERRUPTED_PHASES,
     TRANSITIONING_PHASES,
@@ -62,7 +62,7 @@ def test_is_failed_matches_every_known_failure_phase():
 
 
 def test_is_failed_is_broad_and_catches_downstream_phases_outside_enum():
-    # The worker CR may report failure phases GPUStack does not define; the
+    # The worker CR may report failure phases TokenFlash does not define; the
     # broad endswith("Failed") check must still treat them as failed, even
     # though they are NOT members of FAILED_PHASES.
     downstream = "SchedulingFailed"
@@ -124,7 +124,7 @@ def test_is_ready_requires_populated_fields_for_exposed_ports():
     assert complete.is_ready() is True
 
 
-def test_failed_phases_are_the_five_gpustack_defined_ones():
+def test_failed_phases_are_the_five_tokenflash_defined_ones():
     assert FAILED_PHASES == frozenset(
         {
             GPUInstancePhase.CREATE_FAILED,

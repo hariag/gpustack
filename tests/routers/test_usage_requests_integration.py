@@ -22,16 +22,16 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.routes import usage_details as audit_routes
-from gpustack.routes import usage_requests as requests_routes
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.model_usage_details import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.routes import usage_details as audit_routes
+from tokenflash.routes import usage_requests as requests_routes
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.model_usage_details import (
     ModelUsageDetails,
     ModelUsageDetailsArchive,
 )
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.server.deps import get_current_user, get_session, get_tenant_context
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.server.deps import get_current_user, get_session, get_tenant_context
 from tests.routers.test_usage_details_integration import (
     NOW,
     _ctx,

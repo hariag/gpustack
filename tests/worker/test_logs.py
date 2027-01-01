@@ -7,9 +7,9 @@ from unittest.mock import patch
 import aiofiles
 import pytest
 
-from gpustack.worker import logs as worker_logs
-from gpustack.worker.log_export import EngineLogExport
-from gpustack.worker.logs import (
+from tokenflash.worker import logs as worker_logs
+from tokenflash.worker.log_export import EngineLogExport
+from tokenflash.worker.logs import (
     LineWindow,
     LogOptions,
     checkpoint_at_or_before,
@@ -37,7 +37,7 @@ def _export_source(tmp_path, export, instance_name, role=None):
 def test_log_export_retains_registered_generation_across_same_name_recreation(
     tmp_path, monkeypatch
 ):
-    from gpustack.worker import log_export
+    from tokenflash.worker import log_export
 
     monkeypatch.setattr(log_export, "time_ns", lambda: 1_000_000_000)
     export = EngineLogExport(tmp_path)
@@ -79,7 +79,7 @@ def test_log_export_publishes_only_the_final_alias(tmp_path, monkeypatch):
 def test_log_export_skips_archives_when_retention_budget_is_full(
     tmp_path, monkeypatch, limit
 ):
-    from gpustack.worker import log_export
+    from tokenflash.worker import log_export
 
     monkeypatch.setattr(log_export, limit, 0)
     export = EngineLogExport(tmp_path)
@@ -614,7 +614,7 @@ def test_a_slow_scan_does_not_hold_up_another_log(tmp_path: Path):
 
 
 def test_component_log_file_has_a_distinct_source_namespace(tmp_path):
-    from gpustack.worker.log_sources import parse_serve_log_path
+    from tokenflash.worker.log_sources import parse_serve_log_path
 
     directory = tmp_path / 'model.42' / '3'
     component = parse_serve_log_path(directory / 'component.sglang_smg.log')
@@ -625,8 +625,8 @@ def test_component_log_file_has_a_distinct_source_namespace(tmp_path):
 
 def _rank_source_archive(tmp_path, multi_port_external=False):
     from tests.utils.model import new_model_instance
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
-    from gpustack.worker.log_sources import (
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.worker.log_sources import (
         write_log_sources,
         restart_log_dir,
         list_log_sources,
@@ -656,7 +656,7 @@ def _rank_source_archive(tmp_path, multi_port_external=False):
 
 
 def test_archived_rank_views_use_trusted_generation_metadata(tmp_path):
-    from gpustack.worker.log_sources import list_log_sources, resolve_log_source
+    from tokenflash.worker.log_sources import list_log_sources, resolve_log_source
 
     instance, directory, sources = _rank_source_archive(tmp_path)
     ranks = [s for s in sources if s.descriptor.kind == 'rank']
@@ -685,7 +685,7 @@ def test_archived_rank_views_use_trusted_generation_metadata(tmp_path):
 
 
 def test_engine_source_reports_empty_archive_without_hiding_readable_source(tmp_path):
-    from gpustack.worker.log_sources import list_log_sources, resolve_log_source
+    from tokenflash.worker.log_sources import list_log_sources, resolve_log_source
 
     _, directory, _ = _rank_source_archive(tmp_path)
     (directory / 'container.log').write_bytes(b'')
@@ -716,7 +716,7 @@ def test_multi_port_external_logs_only_attribute_explicit_api_prefix(tmp_path):
 
 @pytest.mark.asyncio
 async def test_source_filter_precedes_offset_tail_and_download_length(tmp_path):
-    from gpustack.worker.logs import (
+    from tokenflash.worker.logs import (
         plan_source_window,
         source_window_generator,
         LogOptions,
@@ -757,12 +757,12 @@ async def test_rank_follow_preserves_line_attribution_and_closes_on_cancel(
     tmp_path, monkeypatch
 ):
     import asyncio
-    from gpustack.worker.logs import (
+    from tokenflash.worker.logs import (
         plan_source_window,
         source_window_generator,
         LogOptions,
     )
-    from gpustack.worker.log_sources import list_log_sources
+    from tokenflash.worker.log_sources import list_log_sources
 
     _, directory, sources = _rank_source_archive(tmp_path)
     head = directory / 'container.log'
@@ -805,7 +805,7 @@ async def test_rank_follow_preserves_line_attribution_and_closes_on_cancel(
 
 
 def test_component_source_shares_bounded_cap_shards_and_generation_window(tmp_path):
-    from gpustack.worker.log_sources import (
+    from tokenflash.worker.log_sources import (
         CappedLogWriter,
         list_log_sources,
         parse_serve_log_path,
@@ -844,7 +844,7 @@ def test_damaged_source_metadata_only_offers_unattributed_physical_logs(
     tmp_path, damage
 ):
     import json
-    from gpustack.worker.log_sources import list_log_sources
+    from tokenflash.worker.log_sources import list_log_sources
 
     _, directory, _ = _rank_source_archive(tmp_path)
     path = directory / 'sources.json'
@@ -873,7 +873,7 @@ def test_damaged_source_metadata_only_offers_unattributed_physical_logs(
 @pytest.mark.parametrize('damage', ['json', 'shape', 'record'])
 def test_invalid_source_manifest_has_a_debug_diagnostic(tmp_path, caplog, damage):
     import json
-    from gpustack.worker.log_sources import read_log_sources
+    from tokenflash.worker.log_sources import read_log_sources
 
     _, directory, _ = _rank_source_archive(tmp_path)
     path = directory / 'sources.json'
@@ -885,7 +885,7 @@ def test_invalid_source_manifest_has_a_debug_diagnostic(tmp_path, caplog, damage
     else:
         payload['streams'][0]['physical_kind'] = 'untrusted'
         path.write_text(json.dumps(payload))
-    with caplog.at_level('DEBUG', logger='gpustack.worker.log_sources'):
+    with caplog.at_level('DEBUG', logger='tokenflash.worker.log_sources'):
         records = read_log_sources(path, 42, 7, 3)
     assert len(caplog.records) == 1
     assert str(path) in caplog.text
@@ -987,7 +987,7 @@ async def test_cancelled_follow_open_closes_file_when_background_work_finishes(
 
 
 def test_physical_selector_survives_source_manifest_publication(tmp_path):
-    from gpustack.worker.log_sources import list_log_sources
+    from tokenflash.worker.log_sources import list_log_sources
 
     _, directory, sources = _rank_source_archive(tmp_path)
     known = {
@@ -1095,8 +1095,8 @@ def test_hybrid_logs_preserve_current_and_previous_worker_task_without_rank_view
 ):
     from tests.routes.test_worker_proxy import rank_instance
     from tests.worker.test_runtime_metrics import _hybrid_tasks
-    from gpustack.schemas.models import ModelInstanceWorkload
-    from gpustack.worker.log_sources import (
+    from tokenflash.schemas.models import ModelInstanceWorkload
+    from tokenflash.worker.log_sources import (
         write_log_sources,
         restart_log_dir,
         list_log_sources,

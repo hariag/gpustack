@@ -5,7 +5,7 @@ Tests for the vGPU (gpu_type_selector) translation in the worker backend:
   sliced / partitioned resource keys instead of the whole-card device key.
 - ``_transform_workload_plan`` hands the selector's InstanceType name to the
   runtime via ``WorkloadPlan.instance_type`` (the runtime owns Kueue queue
-  admission; gpustack carries no Kueue code).
+  admission; tokenflash carries no Kueue code).
 - Non-vGPU deployments stay bit-identical.
 """
 
@@ -13,14 +13,14 @@ import types
 
 import pytest
 
-from gpustack_runtime.deployer import WorkloadPlan
+from tokenflash_runtime.deployer import WorkloadPlan
 
-import gpustack.worker.backends.base as base_module
-from gpustack.schemas.models import GPUTypeSelector, ModelInstance, SourceEnum
-from gpustack.worker.backends.custom import CustomServer
+import tokenflash.worker.backends.base as base_module
+from tokenflash.schemas.models import GPUTypeSelector, ModelInstance, SourceEnum
+from tokenflash.worker.backends.custom import CustomServer
 
 # An operator-style InstanceType name (see docs/user-guide/gpuservice-instance-types.md).
-TYPE_NAME = "gpustack--generic-ln-x64-12c-46g--nvidia-a10g-1d"
+TYPE_NAME = "tokenflash--generic-ln-x64-12c-46g--nvidia-a10g-1d"
 
 
 def _gpu_device(index=0, device_type="cuda"):
@@ -298,7 +298,7 @@ def test_a_role_that_takes_no_accelerator_claims_no_slice(cpu_millicores):
     carrying three 40% claims where two were intended."""
     from types import SimpleNamespace
 
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         ComputedResourceClaim,
         DisaggregationSpec,
         GPUTypeSelector,
@@ -307,7 +307,7 @@ def test_a_role_that_takes_no_accelerator_claims_no_slice(cpu_millicores):
         RoleSpec,
         SourceEnum,
     )
-    from gpustack.worker.backends.base import InferenceServer
+    from tokenflash.worker.backends.base import InferenceServer
 
     model = Model(
         id=1,
@@ -349,7 +349,7 @@ def test_a_role_that_takes_no_accelerator_claims_no_slice(cpu_millicores):
 
     # Not merely "no slice": a Pod with no requests at all is invisible to
     # kubelet admission, so the router declares the floor it actually needs.
-    from gpustack.schemas.models import ROUTER_DEFAULT_CPU, ROUTER_DEFAULT_MEMORY
+    from tokenflash.schemas.models import ROUTER_DEFAULT_CPU, ROUTER_DEFAULT_MEMORY
 
     assert router["cpu"] == (1.25 if cpu_millicores is not None else ROUTER_DEFAULT_CPU)
     assert router["memory"] == ROUTER_DEFAULT_MEMORY
@@ -392,7 +392,7 @@ def test_should_enable_rdma_respects_vgpu_selector_and_devices_without_resources
 
 
 def test_should_enable_rdma_excludes_accelerator_free_roles():
-    from gpustack.schemas.models import Model, RoleSpec
+    from tokenflash.schemas.models import Model, RoleSpec
 
     model = Model(
         id=1,
@@ -431,7 +431,7 @@ def test_should_enable_rdma_excludes_accelerator_free_roles():
 def test_vllm_create_workload_enables_rdma_on_engine_only_not_ray_head(
     monkeypatch, gpu_type_selector, gpu_indexes, gpu_devices
 ):
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     backend = VLLMServer.__new__(VLLMServer)
     backend._model = types.SimpleNamespace(
@@ -473,7 +473,7 @@ def test_vllm_create_workload_enables_rdma_on_engine_only_not_ray_head(
 
     captured = []
     monkeypatch.setattr(
-        "gpustack.worker.backends.vllm.create_workload", captured.append
+        "tokenflash.worker.backends.vllm.create_workload", captured.append
     )
 
     backend._create_workload(
@@ -499,9 +499,12 @@ def test_vllm_create_workload_enables_rdma_on_engine_only_not_ray_head(
 
 
 def test_sglang_create_workload_enables_rdma_while_smg_stays_disabled(monkeypatch):
-    from gpustack.schemas.models import ModelInstanceComponent
-    from gpustack.utils.model_instance_workers import SGLangRouting
-    from gpustack.worker.backends.sglang import SGLangServer, build_sglang_smg_workload
+    from tokenflash.schemas.models import ModelInstanceComponent
+    from tokenflash.utils.model_instance_workers import SGLangRouting
+    from tokenflash.worker.backends.sglang import (
+        SGLangServer,
+        build_sglang_smg_workload,
+    )
 
     backend = SGLangServer.__new__(SGLangServer)
     backend._model = types.SimpleNamespace(
@@ -535,7 +538,7 @@ def test_sglang_create_workload_enables_rdma_while_smg_stays_disabled(monkeypatc
 
     captured = []
     monkeypatch.setattr(
-        "gpustack.worker.backends.sglang.create_workload", captured.append
+        "tokenflash.worker.backends.sglang.create_workload", captured.append
     )
 
     backend._create_workload(
@@ -565,7 +568,7 @@ def test_sglang_create_workload_enables_rdma_while_smg_stays_disabled(monkeypatc
 
 
 def test_ascend_mindie_create_workload_enables_rdma(monkeypatch):
-    from gpustack.worker.backends.ascend_mindie import AscendMindIEServer
+    from tokenflash.worker.backends.ascend_mindie import AscendMindIEServer
 
     backend = AscendMindIEServer.__new__(AscendMindIEServer)
     backend._model = types.SimpleNamespace(gpu_type_selector=None, roles=[])
@@ -597,7 +600,7 @@ def test_ascend_mindie_create_workload_enables_rdma(monkeypatch):
 
     captured = []
     monkeypatch.setattr(
-        "gpustack.worker.backends.ascend_mindie.create_workload", captured.append
+        "tokenflash.worker.backends.ascend_mindie.create_workload", captured.append
     )
 
     backend._create_workload(
@@ -616,7 +619,7 @@ def test_ascend_mindie_create_workload_enables_rdma(monkeypatch):
 
 
 def test_vox_box_create_workload_enables_rdma_only_when_gpus_present(monkeypatch):
-    from gpustack.worker.backends.vox_box import VoxBoxServer
+    from tokenflash.worker.backends.vox_box import VoxBoxServer
 
     def _run(gpu_indexes, gpu_devices):
         backend = VoxBoxServer.__new__(VoxBoxServer)
@@ -647,7 +650,7 @@ def test_vox_box_create_workload_enables_rdma_only_when_gpus_present(monkeypatch
 
         captured = []
         monkeypatch.setattr(
-            "gpustack.worker.backends.vox_box.create_workload", captured.append
+            "tokenflash.worker.backends.vox_box.create_workload", captured.append
         )
         backend._create_workload(
             types.SimpleNamespace(name="vox-w1"),
@@ -676,7 +679,12 @@ def test_vox_box_create_workload_enables_rdma_only_when_gpus_present(monkeypatch
 def test_custom_create_workload_rdma_follows_accelerator_role(
     monkeypatch, role, expected_rdma, expected_privileged
 ):
-    from gpustack.schemas.models import DisaggregationSpec, Model, PDModeEnum, RoleSpec
+    from tokenflash.schemas.models import (
+        DisaggregationSpec,
+        Model,
+        PDModeEnum,
+        RoleSpec,
+    )
 
     model = Model(
         id=1,
@@ -726,7 +734,7 @@ def test_custom_create_workload_rdma_follows_accelerator_role(
 
     captured = []
     monkeypatch.setattr(
-        "gpustack.worker.backends.custom.create_workload", captured.append
+        "tokenflash.worker.backends.custom.create_workload", captured.append
     )
 
     backend._create_workload(

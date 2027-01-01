@@ -1,8 +1,8 @@
 import pytest
 
-from gpustack.policies.candidate_selectors import GGUFResourceFitSelector
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler.calculator import (
+from tokenflash.policies.candidate_selectors import GGUFResourceFitSelector
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler.calculator import (
     Estimate,
     LayerMemoryEstimate,
     MemoryEstimate,

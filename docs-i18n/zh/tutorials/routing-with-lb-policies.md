@@ -4,11 +4,11 @@ translation_status: translated
 
 # 使用负载均衡策略进行路由 { #routing-with-lb-policies }
 
-本教程演示 GPUStack 的路由级负载均衡策略：在分散负载的同时保持会话粘性，以及通过决策服务为每个请求选择小模型或大模型。配置参考见[模型路由管理](../user-guide/model-route-management.md#load-balancing)。
+本教程演示 TokenFlash 的路由级负载均衡策略：在分散负载的同时保持会话粘性，以及通过决策服务为每个请求选择小模型或大模型。配置参考见[模型路由管理](../user-guide/model-route-management.md#load-balancing)。
 
 ## 前提条件 { #prerequisites }
 
-- GPUStack 已安装并运行。应用这些策略的 AI 网关默认随 GPUStack 部署，标准安装无需额外配置。
+- TokenFlash 已安装并运行。应用这些策略的 AI 网关默认随 TokenFlash 部署，标准安装无需额外配置。
 - 已部署两个模型作为路由目标，例如下文使用的 `qwen3-0.6b` 和 `qwen3-32b`。
 - 对于决策服务部分：需要一个决策服务——可以是已在 `Model` - `Provider` 页面注册为 `TypeSafe Decision Service (Jev)` 提供商的 Jev 决策服务（参见[模型提供商管理](../user-guide/model-provider-management.md)），也可以是本地部署的决策模型（参见[使用决策模型](../using-models/using-decision-models.md)）。
 
@@ -68,19 +68,19 @@ total(candidate) = Σ over plugins ( plugin weight × normalized score )
         - `qwen3-0.6b`：“非常快速、低成本的 0.6B 模型。适合问候、简单事实问答、格式整理和简短闲聊，不擅长多步推理、数学和代码。”
         - `qwen3-32b`：“能力较强的 32B 推理模型。适合复杂推理、数学、代码生成和长上下文分析，每次请求较慢且成本更高。”
 
-2. 保存后，以路由名 `qwen3` 发送两个经过认证的请求。将 `$GPUSTACK_API_KEY` 替换为 `API Keys` 页面创建的密钥：
+2. 保存后，以路由名 `qwen3` 发送两个经过认证的请求。将 `$TOKENFLASH_API_KEY` 替换为 `API Keys` 页面创建的密钥：
 
 ```bash
-curl http://my-gpustack/v1/chat/completions \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl http://my-tokenflash/v1/chat/completions \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "session-id: demo-session" \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Write a one-line greeting card."}]}'
 ```
 
 ```bash
-curl http://my-gpustack/v1/chat/completions \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl http://my-tokenflash/v1/chat/completions \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "session-id: demo-session" \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Prove that there are infinitely many primes, then implement the proof sketch in Python."}]}'
@@ -94,7 +94,7 @@ curl http://my-gpustack/v1/chat/completions \
 
 ### 目标权重（流量份额） { #target-weight-traffic-share }
 
-在 `Target Weight` 模式中，目标权重代表该目标的**总流量份额**，与实例数量无关。GPUStack 会调整实例级权重，确保分流结果始终符合目标权重：
+在 `Target Weight` 模式中，目标权重代表该目标的**总流量份额**，与实例数量无关。TokenFlash 会调整实例级权重，确保分流结果始终符合目标权重：
 
 - 目标 A 的权重为 100、运行 1 个实例，目标 B 的权重为 100、运行 2 个实例，两个目标各获得 50% 的流量，并非每个实例各获得 1/3。
 - 将一个目标从 1 个实例扩容到 2 个实例，不会改变目标的总份额；各实例会各获得该份额的一半。

@@ -1,6 +1,6 @@
 # Built-in Inference Backends
 
-GPUStack supports the following inference backends:
+TokenFlash supports the following inference backends:
 
 - [vLLM](#vllm)
 - [SGLang](#sglang)
@@ -17,7 +17,7 @@ This pre-selection only populates the default value in the deployment form. The 
 
 !!! Note
 
-    For all supported inference backends, we have pre-built Docker images available at [DockerHub](https://hub.docker.com/r/gpustack/runner). When users deploy models, the system will automatically pull and run the corresponding images.
+    For all supported inference backends, we have pre-built Docker images available at [DockerHub](https://hub.docker.com/r/tokenflash/runner). When users deploy models, the system will automatically pull and run the corresponding images.
 
 ## vLLM
 
@@ -31,13 +31,13 @@ vLLM seamlessly supports most state-of-the-art open-source models, including:
 - Embedding Models (e.g. `Qwen3-Embedding`)
 - Reranker Models (e.g. `Qwen3-Reranker`)
 
-By default, GPUStack estimates the VRAM requirement for the model instance based on the model's metadata.
+By default, TokenFlash estimates the VRAM requirement for the model instance based on the model's metadata.
 
 You can customize the parameters to fit your needs. The following vLLM parameters might be useful:
 
 - `--gpu-memory-utilization` (default: 0.9): The fraction of GPU memory to use for the model instance.
-- `--max-model-len`: Model context length. During deployment evaluation in the UI, GPUStack automatically recommends a resource-aware default up to `131072` (using the model's native limit when `<= 131072` and memory allows, or stepping down through standard tiers `131072`, `65536`, `32768`, `16384`, and `8192` based on model architecture and available GPU memory) and pre-populates this parameter so you can review or customize it. When deploying via CLI/API without specifying `--max-model-len`, vLLM uses the model's native maximum context length.
-- `--tensor-parallel-size`: Number of tensor parallel replicas. By default, GPUStack sets this parameter given the GPU resources available and the estimation of the model's memory requirement. You can customize this parameter to fit your needs.
+- `--max-model-len`: Model context length. During deployment evaluation in the UI, TokenFlash automatically recommends a resource-aware default up to `131072` (using the model's native limit when `<= 131072` and memory allows, or stepping down through standard tiers `131072`, `65536`, `32768`, `16384`, and `8192` based on model architecture and available GPU memory) and pre-populates this parameter so you can review or customize it. When deploying via CLI/API without specifying `--max-model-len`, vLLM uses the model's native maximum context length.
+- `--tensor-parallel-size`: Number of tensor parallel replicas. By default, TokenFlash sets this parameter given the GPU resources available and the estimation of the model's memory requirement. You can customize this parameter to fit your needs.
 
 For more details, please refer to [vLLM CLI Reference](https://docs.vllm.ai/en/stable/cli/serve/).
 
@@ -56,27 +56,27 @@ Please refer to the vLLM [documentation](https://docs.vllm.ai/en/stable/models/s
 - **Video Tasks**: Video generation and editing (e.g., `Wan2.2`)
 - **Audio Tasks**: Speech synthesis, voice cloning, and more (e.g., `Qwen3-TTS`)
 
-GPUStack integrates with vLLM-Omni to deliver a seamless experience for deploying and managing omni-modal models. When a model is deployed via the vLLM backend, GPUStack automatically detects whether it is omni-modal based on its metadata and sets the required parameters for vLLM-Omni. Deployments in the `video` category automatically receive `--omni`; the selected runner image must include a compatible vLLM-Omni installation.
+TokenFlash integrates with vLLM-Omni to deliver a seamless experience for deploying and managing omni-modal models. When a model is deployed via the vLLM backend, TokenFlash automatically detects whether it is omni-modal based on its metadata and sets the required parameters for vLLM-Omni. Deployments in the `video` category automatically receive `--omni`; the selected runner image must include a compatible vLLM-Omni installation.
 
 #### Distributed Inference Across Workers (Experimental)
 
-When a single worker lacks enough VRAM or compute to host a model, vLLM can split one model instance across multiple workers and run inference cooperatively. GPUStack orchestrates these cross-node processes as a single model instance and still exposes only one OpenAI-compatible endpoint externally.
+When a single worker lacks enough VRAM or compute to host a model, vLLM can split one model instance across multiple workers and run inference cooperatively. TokenFlash orchestrates these cross-node processes as a single model instance and still exposes only one OpenAI-compatible endpoint externally.
 
 Check `Allow Distributed Inference Across Workers` when deploying a model to enable it.
 
-GPUStack provides two execution paths for vLLM distributed inference, selected by vLLM's `--distributed-executor-backend` parameter. You generally do not need to set it manually — GPUStack picks one automatically based on the container image and vLLM version.
+TokenFlash provides two execution paths for vLLM distributed inference, selected by vLLM's `--distributed-executor-backend` parameter. You generally do not need to set it manually — TokenFlash picks one automatically based on the container image and vLLM version.
 
 ##### Ray Backend
 
-- **When used**: The default path on GPUStack's official runner images — runner images always ship with Ray bundled, regardless of vLLM version. Also used when `--distributed-executor-backend` is explicitly set to `ray` or any non-`mp` value (e.g. `external_launcher`) in the backend parameters.
-- **How it works**: GPUStack starts a [Ray](https://ray.io) sidecar process on every participating node to form a cluster. The leader node runs the main vLLM process and exposes the API server, while Ray coordinates task scheduling across nodes.
+- **When used**: The default path on TokenFlash's official runner images — runner images always ship with Ray bundled, regardless of vLLM version. Also used when `--distributed-executor-backend` is explicitly set to `ray` or any non-`mp` value (e.g. `external_launcher`) in the backend parameters.
+- **How it works**: TokenFlash starts a [Ray](https://ray.io) sidecar process on every participating node to form a cluster. The leader node runs the main vLLM process and exposes the API server, while Ray coordinates task scheduling across nodes.
 
 ##### MultiProcessing Backend
 
-- **When used**: When `--distributed-executor-backend=mp` is set explicitly in the backend parameters; or when running a custom image (backend version with a `-custom` suffix) on vLLM ≥ `0.18.0` — vLLM dropped Ray from its default dependencies in `0.18.0`, so a custom image may not include Ray, and GPUStack falls back to `mp` to avoid startup failures.
-- **How it works**: Uses vLLM's multiprocessing-based multi-node execution directly, without a Ray sidecar. GPUStack injects topology arguments such as `--nnodes`, `--node-rank`, `--master-addr`, and `--master-port` based on the cluster layout.
+- **When used**: When `--distributed-executor-backend=mp` is set explicitly in the backend parameters; or when running a custom image (backend version with a `-custom` suffix) on vLLM ≥ `0.18.0` — vLLM dropped Ray from its default dependencies in `0.18.0`, so a custom image may not include Ray, and TokenFlash falls back to `mp` to avoid startup failures.
+- **How it works**: Uses vLLM's multiprocessing-based multi-node execution directly, without a Ray sidecar. TokenFlash injects topology arguments such as `--nnodes`, `--node-rank`, `--master-addr`, and `--master-port` based on the cluster layout.
 - **Headless followers**: Instances scheduled as followers automatically receive `--headless`, **so they only participate in distributed computation and do not start an OpenAI API server**. Only the leader exposes the HTTP endpoint; all external requests enter through the leader and are dispatched to the followers. Seeing `--headless` in a follower instance's logs is expected behavior, which is also why follower instances do not occupy an API port.
-- **Topology shape**: GPUStack automatically picks one of `dp_only`, `mp_only`, or `nested` parameter layouts based on the parallelism configuration (TP / PP / DP).
+- **Topology shape**: TokenFlash automatically picks one of `dp_only`, `mp_only`, or `nested` parameter layouts based on the parallelism configuration (TP / PP / DP).
 
 
 !!! warning "Known Limitations"
@@ -103,15 +103,15 @@ See the full list of supported parameters for vLLM [here](https://docs.vllm.ai/e
 
 It is designed to deliver low-latency and high-throughput inference across a wide range of setups, from a single GPU to large distributed clusters.
 
-By default, GPUStack estimates the VRAM requirement for the model instance based on model metadata.
+By default, TokenFlash estimates the VRAM requirement for the model instance based on model metadata.
 
-When needed, GPUStack also sets several parameters automatically for large-context models. Common SGLang parameters include:
+When needed, TokenFlash also sets several parameters automatically for large-context models. Common SGLang parameters include:
 
 - `--mem-fraction-static` (default: `0.9`): The per-GPU allocatable VRAM fraction. The scheduler uses this value for resource matching and candidate selection. You can override it via the model's `backend_parameters`.
-- `--context-length`: Model context length. During deployment evaluation in the UI, GPUStack automatically recommends a resource-aware default up to `131072` (using the model's native limit when `<= 131072` and memory allows, or stepping down through standard tiers `131072`, `65536`, `32768`, `16384`, and `8192` based on model architecture and available GPU memory) and pre-populates this parameter so you can review or customize it. When deploying via CLI/API without specifying `--context-length`, SGLang uses the model's native maximum context length.
-- `--tp-size`: Tensor parallel size. When not explicitly provided, GPUStack infers and sets this parameter based on the selected GPUs.
-- `--pp-size`: Pipeline parallel size. In multi-node deployments, GPUStack determines a combination of `--tp-size` and `--pp-size` according to the model and cluster configuration.
-- Multi-node arguments: `--nnodes`, `--node-rank`, `--dist-init-addr`. When distributed inference is enabled, GPUStack injects these arguments to initialize multi-node communication.
+- `--context-length`: Model context length. During deployment evaluation in the UI, TokenFlash automatically recommends a resource-aware default up to `131072` (using the model's native limit when `<= 131072` and memory allows, or stepping down through standard tiers `131072`, `65536`, `32768`, `16384`, and `8192` based on model architecture and available GPU memory) and pre-populates this parameter so you can review or customize it. When deploying via CLI/API without specifying `--context-length`, SGLang uses the model's native maximum context length.
+- `--tp-size`: Tensor parallel size. When not explicitly provided, TokenFlash infers and sets this parameter based on the selected GPUs.
+- `--pp-size`: Pipeline parallel size. In multi-node deployments, TokenFlash determines a combination of `--tp-size` and `--pp-size` according to the model and cluster configuration.
+- Multi-node arguments: `--nnodes`, `--node-rank`, `--dist-init-addr`. When distributed inference is enabled, TokenFlash injects these arguments to initialize multi-node communication.
 - GPU memory balance: With tensor parallelism, SGLang refuses to start when the free VRAM of any GPU is below 90% of that of another, including across workers. Automatic scheduling only combines such workers when the check is off, which you can do by setting the model environment variable `SGLANG_ENABLE_TP_MEMORY_INBALANCE_CHECK=false`.
 
 For more details, please refer to [SGLang documentation](https://docs.sglang.ai/index.html).
@@ -126,27 +126,27 @@ SGLang Diffusion also supports image and video generation. Verified image models
 
 !!! note "SGLang 1.0.0 API and tracing limits"
 
-    The native `sgl-router` returns HTTP 501 for `/v1/responses` and `/v1/conversations`. GPUStack defaults to `--no-tokenizer` for ordinary DP routing and for PD routing without KV Event Routing. This disables `/v1/tokenize` and `/v1/detokenize`. Use a non-PD deployment for `/v1/embeddings` and `/v1/rerank`. The PD Router returns HTTP 400 for both.
+    The native `sgl-router` returns HTTP 501 for `/v1/responses` and `/v1/conversations`. TokenFlash defaults to `--no-tokenizer` for ordinary DP routing and for PD routing without KV Event Routing. This disables `/v1/tokenize` and `/v1/detokenize`. Use a non-PD deployment for `/v1/embeddings` and `/v1/rerank`. The PD Router returns HTTP 400 for both.
 
-    If you enable the Engine's embedded Rust frontend with `SGLANG_RUST_SERVER=1`, GPUStack skips automatic Engine tracing because this frontend rejects `--enable-trace`. Request logging remains available.
+    If you enable the Engine's embedded Rust frontend with `SGLANG_RUST_SERVER=1`, TokenFlash skips automatic Engine tracing because this frontend rejects `--enable-trace`. Request logging remains available.
 
 #### Data-parallel routing
 
-When a non-PD language model has multiple DP ranks, the gateway selects a replica. GPUStack runs a CPU Router on each replica's primary worker. All ranks share one Engine API. The native `sgl-router` serves `/metrics` on the Router API port.
+When a non-PD language model has multiple DP ranks, the gateway selects a replica. TokenFlash runs a CPU Router on each replica's primary worker. All ranks share one Engine API. The native `sgl-router` serves `/metrics` on the Router API port.
 
 With a SGLang 1.0+ Runner, use `--dp-size=2` on one worker or `--tp-size=2 --attn-dp-size=2` for attention DP on one or two workers. Use only one of the two DP options. Replace the legacy `--dp-size=N --enable-dp-attention` with `--attn-dp-size=N`.
 
-GPUStack reads DP sizes from the version entrypoint, then the run command, then Backend Parameters. The last value for each option wins. A model's `run_command` replaces the version's `run_command`. Put Router options such as `--policy` and `--dp-rank-policy` in Backend Parameters.
+TokenFlash reads DP sizes from the version entrypoint, then the run command, then Backend Parameters. The last value for each option wins. A model's `run_command` replaces the version's `run_command`. Put Router options such as `--policy` and `--dp-rank-policy` in Backend Parameters.
 
-For a custom version, GPUStack matches the image against the Runner catalog. An explicit model image takes precedence. If the image is unknown and only the command declares multiple ranks, GPUStack warns and leaves routing to the Engine. Managed Router options and metrics are unavailable in that case.
+For a custom version, TokenFlash matches the image against the Runner catalog. An explicit model image takes precedence. If the image is unknown and only the command declares multiple ranks, TokenFlash warns and leaves routing to the Engine. Managed Router options and metrics are unavailable in that case.
 
-On compatible GPUStack Runners, `--policy` selects the Engine policy and `--dp-rank-policy` breaks ties or selects a rank when there is no match.
+On compatible TokenFlash Runners, `--policy` selects the Engine policy and `--dp-rank-policy` breaks ties or selects a rank when there is no match.
 
 - `--policy=session_aware` keeps requests with the same nonempty `x-session-id` on the same rank within the replica. Only this policy accepts a custom header such as `--session-id-header=session-id`.
-- `--policy=cache_aware` gives `x-session-id` priority. Without it, the Router prefers the longest cached prefix. GPUStack mounts a read-only tokenizer copy. Use a model directory with regular `tokenizer.json` and `tokenizer_config.json` files.
+- `--policy=cache_aware` gives `x-session-id` priority. Without it, the Router prefers the longest cached prefix. TokenFlash mounts a read-only tokenizer copy. Use a model directory with regular `tokenizer.json` and `tokenizer_config.json` files.
 - The default rank policy is `least_in_flight`. Use `--dp-rank-policy=round_robin` to alternate ranks or `--dp-rank-policy=least_tokens` to balance token load. Missing or stale reports fall back to `least_in_flight`. The aliases `--policy=round_robin` and `--policy=least_in_flight` still work.
 
-Native `cache_aware` and `least_tokens` require one worker per replica. GPUStack reserves one loopback KV event port per rank. With `least_tokens` it also reserves one load port per rank, even without cache routing. Load ports listen on all interfaces. Restrict access to these ports and let GPUStack configure both publishers.
+Native `cache_aware` and `least_tokens` require one worker per replica. TokenFlash reserves one loopback KV event port per rank. With `least_tokens` it also reserves one load port per rank, even without cache routing. Load ports listen on all interfaces. Restrict access to these ports and let TokenFlash configure both publishers.
 
 To use the same key at both layers, set `--dp-size=2 --policy=cache_aware`, configure [Policy routing](../tutorials/routing-with-lb-policies.md) with the following route settings and send `x-session-id: conversation-42` on each request. Gateway policies can move a conversation to another replica with a separate cache.
 
@@ -161,13 +161,13 @@ To use the same key at both layers, set `--dp-size=2 --policy=cache_aware`, conf
 }
 ```
 
-SGLang `0.5.23` with `sglang-router` `0.3.2` defaults to the legacy `cache_aware` policy and also supports `random`, `power_of_two`, `round_robin` and `manual`. GPUStack rejects incompatible explicit policies.
+SGLang `0.5.23` with `sglang-router` `0.3.2` defaults to the legacy `cache_aware` policy and also supports `random`, `power_of_two`, `round_robin` and `manual`. TokenFlash rejects incompatible explicit policies.
 
 Upgrade the server and all participating workers first. Existing replicas keep their workloads and ports. Use **Restart Model** to recreate them with managed routing. Each new or recreated multi-rank replica with a managed Router needs one extra workload and 2 GiB of RAM on its primary worker.
 
 #### Distributed Inference Across Workers (Experimental)
 
-You can enable distributed SGLang inference across multiple workers in GPUStack.
+You can enable distributed SGLang inference across multiple workers in TokenFlash.
 
 !!! warning "Known Limitations"
 
@@ -210,7 +210,7 @@ See the full list of supported parameters for SGLang [here](https://docs.sglang.
 
 MindIE supports various models listed [here](https://www.hiascend.com/software/mindie/modellist).
 
-Within GPUStack, support [large language models (LLMs)](https://www.hiascend.com/software/mindie/modellist) and [multimodal language models (VLMs)](https://www.hiascend.com/software/mindie/modellist).
+Within TokenFlash, support [large language models (LLMs)](https://www.hiascend.com/software/mindie/modellist) and [multimodal language models (VLMs)](https://www.hiascend.com/software/mindie/modellist).
 
 However, _embedding models_ and _multimodal generation models_ are not supported yet.
 
@@ -218,7 +218,7 @@ However, _embedding models_ and _multimodal generation models_ are not supported
 
 MindIE owns a variety of features outlined [here](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0001.html).
 
-At present, GPUStack supports a subset of these capabilities, including
+At present, TokenFlash supports a subset of these capabilities, including
 [Quantization](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0279.html),
 [Extending Context Size](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0295.html),
 [Distributed Inference](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0296.html),
@@ -248,7 +248,7 @@ At present, GPUStack supports a subset of these capabilities, including
 
 MindIE has configurable [parameters](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_service0285.html) and [environment variables](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0416.html).
 
-To avoid directly configuring JSON, GPUStack provides a set of command line parameters as below.
+To avoid directly configuring JSON, TokenFlash provides a set of command line parameters as below.
 
 | Parameter                                            | Default | Range                    | Scope                                  | Description                                                                                                                                                                                                                                                                     |
 |------------------------------------------------------|---------|--------------------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -312,35 +312,35 @@ To avoid directly configuring JSON, GPUStack provides a set of command line para
 
 !!! note
 
-    GPUStack allows users to inject custom environment variables during model deployment, however, some variables may be conflicted with GPUStack managment.
+    TokenFlash allows users to inject custom environment variables during model deployment, however, some variables may be conflicted with TokenFlash managment.
 
-    Hence, GPUStack will override/prevent those variables. Please compare the model instance logs' output with your expectations.
+    Hence, TokenFlash will override/prevent those variables. Please compare the model instance logs' output with your expectations.
 
 ## VoxBox
 
-[VoxBox](https://github.com/gpustack/vox-box) is an inference engine designed for deploying Text-to-Speech and Speech-to-Text models. It also provides an API that is fully compatible with the OpenAI audio API.
+[VoxBox](https://github.com/tokenflash/vox-box) is an inference engine designed for deploying Text-to-Speech and Speech-to-Text models. It also provides an API that is fully compatible with the OpenAI audio API.
 
 ### Supported Models
 
 | Model                           | Type           | Link                                                                                                                                                                | Supported Platforms |
 | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Faster-whisper-large-v3         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v3)                 | AMD64,ARM64         |
-| Faster-whisper-large-v2         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v2)                 | AMD64,ARM64         |
-| Faster-whisper-large-v1         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v1)                 | AMD64,ARM64         |
-| Faster-whisper-medium           | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-medium)                     | AMD64,ARM64         |
-| Faster-whisper-medium.en        | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-medium.en)               | AMD64,ARM64         |
-| Faster-whisper-small            | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-small)                       | AMD64,ARM64         |
-| Faster-whisper-small.en         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-small.en)                 | AMD64,ARM64         |
-| Faster-distil-whisper-large-v3  | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-large-v3)   | AMD64,ARM64         |
-| Faster-distil-whisper-large-v2  | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-large-v2)   | AMD64,ARM64         |
-| Faster-distil-whisper-medium.en | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-medium.en) | AMD64,ARM64         |
-| Faster-whisper-tiny             | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-tiny)                         | AMD64,ARM64         |
-| Faster-whisper-tiny.en          | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-tiny.en)                   | AMD64,ARM64         |
-| CosyVoice-300M-Instruct         | Text-to-Speech | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/gpustack/CosyVoice-300M-Instruct)                | AMD64               |
-| CosyVoice-300M-SFT              | Text-to-Speech | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT)                               | AMD64               |
-| CosyVoice-300M                  | Text-to-Speech | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/gpustack/CosyVoice-300M)                                  | AMD64               |
+| Faster-whisper-large-v3         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v3)                 | AMD64,ARM64         |
+| Faster-whisper-large-v2         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v2)                 | AMD64,ARM64         |
+| Faster-whisper-large-v1         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v1)                 | AMD64,ARM64         |
+| Faster-whisper-medium           | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium)                     | AMD64,ARM64         |
+| Faster-whisper-medium.en        | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium.en)               | AMD64,ARM64         |
+| Faster-whisper-small            | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small)                       | AMD64,ARM64         |
+| Faster-whisper-small.en         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small.en)                 | AMD64,ARM64         |
+| Faster-distil-whisper-large-v3  | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v3)   | AMD64,ARM64         |
+| Faster-distil-whisper-large-v2  | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v2)   | AMD64,ARM64         |
+| Faster-distil-whisper-medium.en | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-medium.en) | AMD64,ARM64         |
+| Faster-whisper-tiny             | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny)                         | AMD64,ARM64         |
+| Faster-whisper-tiny.en          | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny.en)                   | AMD64,ARM64         |
+| CosyVoice-300M-Instruct         | Text-to-Speech | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M-Instruct)                | AMD64               |
+| CosyVoice-300M-SFT              | Text-to-Speech | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT)                               | AMD64               |
+| CosyVoice-300M                  | Text-to-Speech | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M)                                  | AMD64               |
 | CosyVoice-300M-25Hz             | Text-to-Speech | [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-25Hz)                                                                                                  | AMD64               |
-| CosyVoice2-0.5B                 | Text-to-Speech | [Hugging Face](https://huggingface.co/gpustack/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B)                                     | AMD64               |
+| CosyVoice2-0.5B                 | Text-to-Speech | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B)                                     | AMD64               |
 | Dia-1.6B                        | Text-to-Speech | [Hugging Face](https://huggingface.co/nari-labs/Dia-1.6B), [ModelScope](https://modelscope.cn/models/nari-labs/Dia-1.6B)                                            | AMD64               |
 
 ### Supported Features

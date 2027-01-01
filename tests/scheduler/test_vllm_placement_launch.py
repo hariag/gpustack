@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import BackendEnum, GPUSelector, PortBand
-from gpustack.utils.command import find_last_parameter
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import BackendEnum, GPUSelector, PortBand
+from tokenflash.utils.command import find_last_parameter
 from tests.fixtures.workers.fixtures import linux_nvidia_19_4090_24gx2
 from tests.scheduler.test_vllm_version_placement import _find_candidate
 from tests.worker.backends.test_backend import _external_backend

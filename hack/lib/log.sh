@@ -14,7 +14,7 @@ log_level="${LOG_LEVEL:-"debug"}"
 log_colorful="${LOG_COLORFUL:-"true"}"
 
 # Handler for when we exit automatically on an error.
-gpustack::log::errexit() {
+tokenflash::log::errexit() {
   local err="${PIPESTATUS[*]}"
 
   # if the shell we are in doesn't have errexit set (common in subshells) then
@@ -22,13 +22,13 @@ gpustack::log::errexit() {
   set +o | grep -qe "-o errexit" || return
 
   set +o xtrace
-  gpustack::log::panic "${BASH_SOURCE[1]}:${BASH_LINENO[0]} '${BASH_COMMAND}' exited with status ${err}" "${1:-1}"
+  tokenflash::log::panic "${BASH_SOURCE[1]}:${BASH_LINENO[0]} '${BASH_COMMAND}' exited with status ${err}" "${1:-1}"
 }
 
-gpustack::log::install_errexit() {
+tokenflash::log::install_errexit() {
   # trap ERR to provide an error handler whenever a command exits nonzero, this
   # is a more verbose version of set -o errexit
-  trap 'gpustack::log::errexit' ERR
+  trap 'tokenflash::log::errexit' ERR
 
   # setting errtrace allows our ERR trap handler to be propagated to functions,
   # expansions and subshells
@@ -36,7 +36,7 @@ gpustack::log::install_errexit() {
 }
 
 # Debug level logging.
-gpustack::log::debug() {
+tokenflash::log::debug() {
   [[ ${log_level} == "debug" ]] || return 0
   local message="${2:-}"
 
@@ -50,7 +50,7 @@ gpustack::log::debug() {
 }
 
 # Info level logging.
-gpustack::log::info() {
+tokenflash::log::info() {
   [[ ${log_level} == "debug" ]] || [[ ${log_level} == "info" ]] || return 0
   local message="${2:-}"
 
@@ -68,7 +68,7 @@ gpustack::log::info() {
 }
 
 # Warn level logging.
-gpustack::log::warn() {
+tokenflash::log::warn() {
   local message="${2:-}"
 
   local timestamp
@@ -85,7 +85,7 @@ gpustack::log::warn() {
 }
 
 # Error level logging, log an error but keep going, don't dump the stack or exit.
-gpustack::log::error() {
+tokenflash::log::error() {
   local message="${2:-}"
 
   local timestamp
@@ -102,7 +102,7 @@ gpustack::log::error() {
 }
 
 # Fatal level logging, log an error but exit with 1, don't dump the stack or exit.
-gpustack::log::fatal() {
+tokenflash::log::fatal() {
   local message="${2:-}"
 
   local timestamp
@@ -125,7 +125,7 @@ gpustack::log::fatal() {
 #   $1 Message to log with the error
 #   $2 The error code to return
 #   $3 The number of stack frames to skip when printing.
-gpustack::log::panic() {
+tokenflash::log::panic() {
   local message="${1:-}"
   local code="${2:-1}"
 

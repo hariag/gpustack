@@ -17,20 +17,20 @@ from typing import Dict
 import pytest
 import yaml
 
-from gpustack.k8s import bootstrap
-from gpustack.k8s.bootstrap import BOOTSTRAP_NAME, RELEASE_NAME, render_bootstrap
-from gpustack.k8s.manifest_template import TemplateConfig
-from gpustack.schemas.clusters import ImageCredential, K8sOptions
-from gpustack.k8s.pod_security import NAMESPACE_LABELS
-from gpustack_runtime.detector import ManufacturerEnum
+from tokenflash.k8s import bootstrap
+from tokenflash.k8s.bootstrap import BOOTSTRAP_NAME, RELEASE_NAME, render_bootstrap
+from tokenflash.k8s.manifest_template import TemplateConfig
+from tokenflash.schemas.clusters import ImageCredential, K8sOptions
+from tokenflash.k8s.pod_security import NAMESPACE_LABELS
+from tokenflash_runtime.detector import ManufacturerEnum
 
 
 def config(**kwargs) -> TemplateConfig:
     defaults = {
         "token": "tok",
-        "server_url": "http://gpustack.example.com:30080",
-        "image": "gpustack/gpustack:dev",
-        "env": {"GPUSTACK_TOKEN": "tok"},
+        "server_url": "http://tokenflash.example.com:30080",
+        "image": "tokenflash/tokenflash:dev",
+        "env": {"TOKENFLASH_TOKEN": "tok"},
         "args": [],
         "cluster_owner_principal_identifier": "1",
     }
@@ -63,7 +63,7 @@ def chart_values(rendered: Dict[str, dict]) -> dict:
 
 
 SCRIPT = (
-    pathlib.Path(__file__).resolve().parents[2] / "gpustack" / "k8s" / "bootstrap.sh"
+    pathlib.Path(__file__).resolve().parents[2] / "tokenflash" / "k8s" / "bootstrap.sh"
 ).read_text()
 
 
@@ -193,7 +193,7 @@ class TestOwnership:
             for doc in rendered.values()
             if doc["kind"] == "Namespace"
         }
-        assert namespaces == {"gpustack-system", "gpustack-1"}
+        assert namespaces == {"tokenflash-system", "tokenflash-1"}
 
     def test_pull_credentials_reach_the_namespace_the_job_pulls_from(self):
         # A Job's own imagePullSecrets resolve in the namespace it runs in, so
@@ -262,7 +262,7 @@ class TestOwnership:
 
         script = (
             pathlib.Path(__file__).resolve().parents[2]
-            / "gpustack"
+            / "tokenflash"
             / "k8s"
             / "bootstrap.sh"
         ).read_text()
@@ -288,7 +288,7 @@ class TestUnrenderedWorkerCleanup:
 
     def test_the_rendered_set_collects_daemonsets_only(self):
         # The chart keeps rendering same-named objects of other kinds — the
-        # `gpustack-worker` ServiceAccount survives `worker.cpuEnabled=false` —
+        # `tokenflash-worker` ServiceAccount survives `worker.cpuEnabled=false` —
         # so a name collected from any kind would mark the retired CPU worker
         # rendered and spare the legacy DaemonSet.
         body = unrendered_workers_body()
@@ -319,15 +319,15 @@ class TestUnrenderedWorkerCleanup:
             "items": [
                 {
                     "kind": "ServiceAccount",
-                    "metadata": {"name": "gpustack-worker"},
+                    "metadata": {"name": "tokenflash-worker"},
                 },
                 {
                     "kind": "DaemonSet",
-                    "metadata": {"name": "gpustack-worker"},
+                    "metadata": {"name": "tokenflash-worker"},
                 },
                 {
                     "kind": "DaemonSet",
-                    "metadata": {"name": "gpustack-worker-nvidia"},
+                    "metadata": {"name": "tokenflash-worker-nvidia"},
                 },
             ],
         }
@@ -340,7 +340,7 @@ class TestUnrenderedWorkerCleanup:
         )
         # One name per line, ServiceAccount name absent: with it present the
         # legacy CPU worker DaemonSet would never be cleaned up.
-        assert out.stdout.split() == ["gpustack-worker", "gpustack-worker-nvidia"]
+        assert out.stdout.split() == ["tokenflash-worker", "tokenflash-worker-nvidia"]
 
     def test_the_jq_filter_drops_a_single_non_daemonset_document(self):
         # `kubectl create -o json` emits a bare object, not a List, when the
@@ -349,7 +349,7 @@ class TestUnrenderedWorkerCleanup:
         out = subprocess.run(
             ["jq", "-r", unrendered_workers_jq()],
             input=json.dumps(
-                {"kind": "ServiceAccount", "metadata": {"name": "gpustack-worker"}}
+                {"kind": "ServiceAccount", "metadata": {"name": "tokenflash-worker"}}
             ),
             capture_output=True,
             text=True,
@@ -361,7 +361,7 @@ class TestUnrenderedWorkerCleanup:
 class TestPodSecurityAdmission:
     """PSA is enforced by the API server at Pod *creation*: a Pod that does not
     fit its namespace's level is rejected outright, not left Pending. So an
-    unlabelled namespace does not degrade GPUStack — it stops the install at the
+    unlabelled namespace does not degrade TokenFlash — it stops the install at the
     first Pod, with an error that reads like a bug.
 
     Both namespaces need `privileged`, for different reasons. The system one
@@ -419,11 +419,11 @@ class TestPodSecurityAdmission:
 def test_the_manifest_and_the_api_apply_the_same_labels():
     """Two places create namespaces — this manifest for the system and
     cluster-owner ones, and `ClusterOps.create_namespace` for every
-    `gpustack-<org>` beyond them. A label in one and not the other leaves a
-    whole family of namespaces rejecting the Pods GPUStack puts in them, and
+    `tokenflash-<org>` beyond them. A label in one and not the other leaves a
+    whole family of namespaces rejecting the Pods TokenFlash puts in them, and
     the template used to carry its own copy with a comment asking that they be
     kept in step by hand."""
-    from gpustack.gpu_instances.cluster_apis import _NAMESPACE_LABELS
+    from tokenflash.gpu_instances.cluster_apis import _NAMESPACE_LABELS
 
     assert _NAMESPACE_LABELS is NAMESPACE_LABELS
 

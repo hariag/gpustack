@@ -1,17 +1,17 @@
 from dataclasses import replace
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 import pytest
-from gpustack.policies.scorers.placement_scorer import PlacementScorer
-from gpustack.policies.candidate_selectors import GGUFResourceFitSelector
-from gpustack.policies.worker_filters.label_matching_filter import LabelMatchingFilter
-from gpustack.scheduler.calculator import (
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer
+from tokenflash.policies.candidate_selectors import GGUFResourceFitSelector
+from tokenflash.policies.worker_filters.label_matching_filter import LabelMatchingFilter
+from tokenflash.scheduler.calculator import (
     GPUOffloadEnum,
     ModelResourceClaim,
 )
 
-from gpustack.scheduler import scheduler
-from gpustack.schemas.models import (
+from tokenflash.scheduler import scheduler
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     GPUSelector,
     Model,
@@ -146,15 +146,15 @@ async def test_schedule_to_single_worker_single_gpu(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -240,15 +240,15 @@ async def test_schedule_to_single_worker_multi_gpu(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -304,19 +304,19 @@ async def test_schedule_to_single_worker_multi_gpu_with_deepseek_r1(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim_for_deepseek_r1,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -426,15 +426,15 @@ async def test_schedule_to_single_worker_multi_gpu_with_binpack_spread(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -579,15 +579,15 @@ async def test_schedule_to_single_worker_multi_gpu_partial_offload(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -690,15 +690,15 @@ async def test_schedule_to_cpu_with_binpack_spread(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -790,27 +790,27 @@ async def test_schedule_to_multi_worker_multi_gpu(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -891,27 +891,27 @@ async def test_manual_schedule_to_multi_worker_multi_gpu(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.model_file_locality_scorer.async_session',
+            'tokenflash.policies.scorers.model_file_locality_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -997,19 +997,19 @@ async def test_manual_schedule_to_multi_worker_multi_gpu_with_deepseek_r1(config
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim_for_deepseek_r1,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1133,19 +1133,19 @@ async def test_manual_schedule_to_multi_worker_multi_gpu_with_deepseek_r1_distil
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim_for_deepseek_r1,
         ),
         patch(
-            'gpustack.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
+            'tokenflash.scheduler.scheduler.BackendFrameworkFilter._has_supported_runners',
             return_value=True,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1262,11 +1262,11 @@ async def test_manual_schedule_to_single_worker_multi_gpu(config):
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1356,11 +1356,11 @@ async def test_manual_schedule_to_single_worker_multi_gpu_partial_offload(config
 
     with (
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_calculate_model_resource_claim,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1395,7 +1395,7 @@ async def test_manual_schedule_to_single_worker_multi_gpu_partial_offload(config
         # Automatic single worker selection.
         # Check point:
         # - Total usage exceeds the available resources,
-        #   see https://github.com/gpustack/gpustack/issues/2451.
+        #   see https://github.com/tokenflash/tokenflash/issues/2451.
         (
             new_model(
                 id=1,
@@ -1410,7 +1410,7 @@ async def test_manual_schedule_to_single_worker_multi_gpu_partial_offload(config
         # Semi-automatic single worker selection.
         # Check point:
         # - Specified offloading requirement still exceeds the available resources,
-        #   see https://github.com/gpustack/gpustack/issues/2451.
+        #   see https://github.com/tokenflash/tokenflash/issues/2451.
         (
             new_model(
                 id=1,
@@ -1477,15 +1477,15 @@ async def test_schedule_candidates_1x_197gx1(config, m, expected):
 
     with (
         patch(
-            "gpustack.schemas.workers.Worker.all_by_ids",
+            "tokenflash.schemas.workers.Worker.all_by_ids",
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+            'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
             side_effect=mock_resource_claim,
         ),
         patch(
-            'gpustack.policies.worker_filters.backend_framework_filter.async_session',
+            'tokenflash.policies.worker_filters.backend_framework_filter.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -1745,7 +1745,7 @@ async def test_negative_gpu_layers_schedule_like_the_default(
     )
 
     with patch(
-        'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+        'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
         side_effect=mock_calculate_model_resource_claim,
     ):
         expected = await GGUFResourceFitSelector(
@@ -1785,7 +1785,7 @@ async def test_gpu_layers_all_does_not_fall_back_to_partial_offload(
     )
 
     with patch(
-        'gpustack.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
+        'tokenflash.policies.candidate_selectors.gguf_resource_fit_selector.calculate_gguf_model_resource_claim',
         side_effect=mock_calculate_model_resource_claim,
     ):
         candidates = await GGUFResourceFitSelector(
@@ -1798,7 +1798,7 @@ async def test_gpu_layers_all_does_not_fall_back_to_partial_offload(
 
 
 def test_gguf_selector_validates_distributed_limit_with_families_by_owner():
-    from gpustack.schemas.models import BackendEnum, DistributedServers
+    from tokenflash.schemas.models import BackendEnum, DistributedServers
 
     worker = linux_nvidia_1_4090_24gx1()
     existing_model = Model(

@@ -11,10 +11,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.routes.pd_modes import list_pd_modes
-from gpustack.schemas.common import ListParams
-from gpustack.schemas.models import PDModeEnum
-from gpustack.server.pd.mode_catalog import load_pd_modes
+from tokenflash.routes.pd_modes import list_pd_modes
+from tokenflash.schemas.common import ListParams
+from tokenflash.schemas.models import PDModeEnum
+from tokenflash.server.pd.mode_catalog import load_pd_modes
 
 
 def params(page=1, perPage=100):
@@ -84,7 +84,7 @@ async def test_list_search_and_pagination():
 
 @pytest.mark.asyncio
 async def test_recipe_search_matches_flat_recipes_and_derives_facets():
-    from gpustack.routes.pd_modes import list_pd_recipes
+    from tokenflash.routes.pd_modes import list_pd_recipes
 
     recipes = await list_pd_recipes(
         hardware='nvidia', version='vLLM 0.29.0', transport='NIXL'
@@ -113,7 +113,7 @@ async def test_recipe_search_matches_flat_recipes_and_derives_facets():
 
 
 def _preview_request():
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolveRequest
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolveRequest
 
     return PDDeploymentResolveRequest.model_validate(
         {
@@ -132,7 +132,7 @@ def _preview_request():
 
 
 def _resolve_preview(request):
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 
     return resolve_pd_deployment(
         request.deployment,
@@ -148,8 +148,8 @@ def _resolve_preview(request):
 async def test_confirm_pd_update_derives_distributed_default_from_canonical_backend(
     monkeypatch, backend
 ):
-    from gpustack.routes import models
-    from gpustack.schemas.models import (
+    from tokenflash.routes import models
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         Model,
         ModelUpdate,
@@ -199,14 +199,14 @@ async def test_confirm_pd_update_derives_distributed_default_from_canonical_back
 
 @pytest.mark.asyncio
 async def test_deployment_preview_token_verifies_for_create_spec(config, monkeypatch):
-    from gpustack.routes import pd_modes
-    from gpustack.schemas.models import ModelCreate
-    from gpustack.schemas.pd_mode_resolution import (
+    from tokenflash.routes import pd_modes
+    from tokenflash.schemas.models import ModelCreate
+    from tokenflash.schemas.pd_mode_resolution import (
         PDDeploymentResolveRequest,
         PDResolutionReason,
     )
-    from gpustack.server.pd import plan_commit as pd_plan_commit
-    from gpustack.server.pd.plan_commit import confirm_pd_plan
+    from tokenflash.server.pd import plan_commit as pd_plan_commit
+    from tokenflash.server.pd.plan_commit import confirm_pd_plan
 
     draft = {
         'name': 'draft',
@@ -283,8 +283,8 @@ async def test_deployment_preview_token_verifies_for_create_spec(config, monkeyp
 async def test_sparse_preview_and_confirm_match_for_inherited_legacy_backend(
     config, monkeypatch
 ):
-    from gpustack.routes import pd_modes
-    from gpustack.schemas.models import (
+    from tokenflash.routes import pd_modes
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         Model,
         ModelUpdate,
@@ -292,10 +292,10 @@ async def test_sparse_preview_and_confirm_match_for_inherited_legacy_backend(
         RoleSpec,
         SourceEnum,
     )
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolveRequest
-    from gpustack.server.pd import plan_commit as pd_plan_commit
-    from gpustack.server.pd.plan_commit import confirm_pd_plan
-    from gpustack.validation.pd.common import effective_model_spec
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolveRequest
+    from tokenflash.server.pd import plan_commit as pd_plan_commit
+    from tokenflash.server.pd.plan_commit import confirm_pd_plan
+    from tokenflash.validation.pd.common import effective_model_spec
 
     stored = Model(
         id=7,
@@ -393,15 +393,15 @@ async def test_sparse_preview_and_confirm_match_for_inherited_legacy_backend(
 
 @pytest.mark.asyncio
 async def test_import_preview_and_confirm_match_for_legacy_backend(config, monkeypatch):
-    from gpustack.routes import models
-    from gpustack.schemas.deployment_document import (
+    from tokenflash.routes import models
+    from tokenflash.schemas.deployment_document import (
         DeploymentActionEnum,
         DeploymentImportRequest,
         DeploymentPlanEntry,
         load_deployments,
         preserve_unchanged_import_backends,
     )
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         Model,
         PDCommitContext,
@@ -409,8 +409,8 @@ async def test_import_preview_and_confirm_match_for_legacy_backend(config, monke
         RoleSpec,
         SourceEnum,
     )
-    from gpustack.server.pd import plan_commit as pd_plan_commit
-    from gpustack.server.pd.plan_commit import confirm_pd_plan
+    from tokenflash.server.pd import plan_commit as pd_plan_commit
+    from tokenflash.server.pd.plan_commit import confirm_pd_plan
 
     stored = Model(
         id=7,
@@ -522,9 +522,9 @@ async def test_import_preview_and_confirm_match_for_legacy_backend(config, monke
 async def test_deployment_preview_hides_env_and_signs_confirmable_plans(
     config, monkeypatch, confirmable
 ):
-    from gpustack.routes import pd_modes
-    from gpustack.schemas.pd_mode_resolution import PDResolutionReason
-    from gpustack.server.pd.mode_resolver import verify_pd_preview_token
+    from tokenflash.routes import pd_modes
+    from tokenflash.schemas.pd_mode_resolution import PDResolutionReason
+    from tokenflash.server.pd.mode_resolver import verify_pd_preview_token
 
     request = _preview_request()
     internal = _resolve_preview(request)
@@ -581,11 +581,11 @@ async def test_deployment_preview_hides_env_and_signs_confirmable_plans(
 async def test_deployment_preview_validates_mounts_before_signing(
     config, monkeypatch, provider, target, error
 ):
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import pd_modes
-    from gpustack.schemas.clusters import ClusterProvider
-    from gpustack.schemas.models import VolumeMount, find_role
-    from gpustack.schemas.principals import Principal, PrincipalType
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import pd_modes
+    from tokenflash.schemas.clusters import ClusterProvider
+    from tokenflash.schemas.models import VolumeMount, find_role
+    from tokenflash.schemas.principals import Principal, PrincipalType
 
     ctx = TenantContext(
         user=Principal(id=22, kind=PrincipalType.USER),
@@ -643,14 +643,14 @@ async def test_deployment_preview_validates_mounts_before_signing(
 async def test_edit_preview_can_save_with_omitted_fields(
     config, monkeypatch, env_patch, mandate
 ):
-    from gpustack.api.exceptions import ConflictException
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import models, pd_modes
-    from gpustack.schemas.models import Model, ModelUpdate, PDCommitContext
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolveRequest
-    from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-    from gpustack.server.pd import plan_commit as pd_plan_commit
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.api.exceptions import ConflictException
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import models, pd_modes
+    from tokenflash.schemas.models import Model, ModelUpdate, PDCommitContext
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolveRequest
+    from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+    from tokenflash.server.pd import plan_commit as pd_plan_commit
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
     from tests.pd_role_catalog import role_catalog
 
     draft = {
@@ -760,11 +760,11 @@ async def test_edit_preview_can_save_with_omitted_fields(
 async def test_deployment_preview_checks_cluster_visibility_before_loading_facts(
     monkeypatch,
 ):
-    from gpustack.api.exceptions import NotFoundException
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import pd_modes
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolveRequest
-    from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
+    from tokenflash.api.exceptions import NotFoundException
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import pd_modes
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolveRequest
+    from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
 
     request = PDDeploymentResolveRequest.model_validate(
         {
@@ -804,7 +804,7 @@ async def test_deployment_preview_checks_cluster_visibility_before_loading_facts
     ],
 )
 async def test_resolve_matches_canonical_builtin_backend(backend, canonical, expected):
-    from gpustack.routes import pd_modes
+    from tokenflash.routes import pd_modes
 
     ctx = SimpleNamespace(current_principal_id=12)
     result = await pd_modes.resolve(None, ctx, backend=backend, vendor='nvidia')
@@ -821,10 +821,10 @@ async def test_resolve_matches_canonical_builtin_backend(backend, canonical, exp
 async def test_resolve_uses_callers_family_on_shared_cluster(
     monkeypatch, principal, expected
 ):
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import pd_modes
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.principals import Principal, PrincipalType
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import pd_modes
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.principals import Principal, PrincipalType
 
     ctx = TenantContext(
         user=Principal(id=22, kind=PrincipalType.USER),
@@ -853,7 +853,7 @@ async def test_resolve_uses_callers_family_on_shared_cluster(
 def test_route_is_registered_under_the_versioned_prefix():
     """The dropdown is fetched by every user who can deploy a model, so the
     route sits on the same read-only catalog surface as cache providers."""
-    from gpustack.routes import routes
+    from tokenflash.routes import routes
 
     paths = {
         route.path
@@ -875,8 +875,8 @@ def test_the_classified_router_parts_survive_the_endpoint():
     is a field the user cannot see — and `connection_args` doubly so, because
     the read-only half of the editor is what tells them which flags are not
     theirs."""
-    from gpustack.schemas.pd_modes import PDMode, PDRouterProtocolEnum
-    from gpustack.server.pd.mode_catalog import get_pd_modes
+    from tokenflash.schemas.pd_modes import PDMode, PDRouterProtocolEnum
+    from tokenflash.server.pd.mode_catalog import get_pd_modes
 
     for mode in get_pd_modes():
         router = mode.router
@@ -898,9 +898,9 @@ def test_the_classified_router_parts_survive_the_endpoint():
 async def test_pd_preview_and_commit_forward_stored_for_unchanged_count_only_role(
     config, monkeypatch
 ):
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import models, pd_modes
-    from gpustack.schemas.models import (
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import models, pd_modes
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         GPUSelector,
         Model,
@@ -909,10 +909,10 @@ async def test_pd_preview_and_commit_forward_stored_for_unchanged_count_only_rol
         RoleSpec,
         SourceEnum,
     )
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolveRequest
-    from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-    from gpustack.server.pd import plan_commit as pd_plan_commit
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolveRequest
+    from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+    from tokenflash.server.pd import plan_commit as pd_plan_commit
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
     from tests.pd_role_catalog import role_catalog
 
     count_only = GPUSelector(gpu_ids=None, gpus_per_replica=8)
@@ -1003,12 +1003,12 @@ async def test_pd_preview_and_commit_forward_stored_for_unchanged_count_only_rol
 
     # Import dry-run preview also forwards stored so re-importing over the same
     # stored deployment keeps an unchanged count-only selector resolvable.
-    from gpustack.schemas.deployment_document import (
+    from tokenflash.schemas.deployment_document import (
         DeploymentActionEnum,
         DeploymentImportRequest,
         DeploymentPlanEntry,
     )
-    from gpustack.schemas.models import ModelCreate
+    from tokenflash.schemas.models import ModelCreate
 
     monkeypatch.setattr(models, "load_pd_deployment_resolution", resolve)
     import_entry = DeploymentPlanEntry(
@@ -1070,8 +1070,8 @@ async def test_pd_preview_and_commit_forward_stored_for_unchanged_count_only_rol
 
 @pytest.mark.asyncio
 async def test_list_pd_modes_uses_default_recipe_policy_and_keeps_legacy_mode():
-    from gpustack.schemas.pd_modes import PDRouterMembershipUpdateEnum
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.schemas.pd_modes import PDRouterMembershipUpdateEnum
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     result = await list_pd_modes(params=params(), search=None)
     listed = {item.name: item for item in result.items}
@@ -1095,7 +1095,7 @@ def _sglang_test_engine():
     return SimpleNamespace(
         service_version="0.5.23",
         platform="linux/amd64",
-        docker_image="gpustack/runner:cuda13.0-sglang0.5.23",
+        docker_image="tokenflash/runner:cuda13.0-sglang0.5.23",
         image_manifest_digest="sha256:" + "b" * 64,
         bundles=[
             {
@@ -1233,20 +1233,20 @@ def test_reported_membership_policy_equals_bound_recipe_policy(
     mode_name, topology, backend, vendor, router_overrides, expected
 ):
     from datetime import datetime, timezone
-    from gpustack.schemas.model_revisions import PDExecutionConfig
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.model_revisions import PDExecutionConfig
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         ModelPublic,
         RoleSpec,
         SourceEnum,
     )
-    from gpustack.server.model_revisions import (
+    from tokenflash.server.model_revisions import (
         model_pd_membership_update,
         public_pd_plan,
     )
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
-    from gpustack.server.pd.router_membership import membership_policy
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.router_membership import membership_policy
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     roles = (
         [RoleSpec(name="encoder"), RoleSpec(name="prefill"), RoleSpec(name="decode")]
@@ -1304,10 +1304,10 @@ async def test_model_api_reports_bound_recipe_and_legacy_membership_policy(
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.routes import models as model_routes
-    from gpustack.schemas.common import PaginatedList, Pagination
-    from gpustack.schemas.model_revisions import ModelRevision, PDExecutionConfig
-    from gpustack.schemas.models import (
+    from tokenflash.routes import models as model_routes
+    from tokenflash.schemas.common import PaginatedList, Pagination
+    from tokenflash.schemas.model_revisions import ModelRevision, PDExecutionConfig
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         Model,
         ModelPublic,
@@ -1316,11 +1316,11 @@ async def test_model_api_reports_bound_recipe_and_legacy_membership_policy(
         RoleSpec,
         SourceEnum,
     )
-    from gpustack.schemas.pd_modes import PDRouterMembershipUpdateEnum
-    from gpustack.server.model_revisions import list_pd_revision_summaries
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
-    from gpustack.server.pd.router_membership import membership_policy
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.schemas.pd_modes import PDRouterMembershipUpdateEnum
+    from tokenflash.server.model_revisions import list_pd_revision_summaries
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.server.pd.router_membership import membership_policy
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     now = datetime.now(timezone.utc)
     sglang_roles = [
@@ -1700,7 +1700,7 @@ async def test_model_api_reports_bound_recipe_and_legacy_membership_policy(
                 ),
             )
 
-            with caplog.at_level("WARNING", logger="gpustack.server.model_revisions"):
+            with caplog.at_level("WARNING", logger="tokenflash.server.model_revisions"):
                 listed = await model_routes.get_models(
                     ctx=ctx,
                     params=params(),

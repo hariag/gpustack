@@ -14,8 +14,8 @@ from datetime import datetime
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     DisaggregationSpec,
@@ -309,7 +309,7 @@ def test_every_role_override_field_is_projected():
     # coverage — a new field nobody declared as role-own still arrives in the
     # override set and still has to find a Model field — while dropping the
     # duplication that made the test fail for a correct change.
-    from gpustack.schemas.models import _ROLE_OWN_FIELDS
+    from tokenflash.schemas.models import _ROLE_OWN_FIELDS
 
     role_fields = set(RoleSpec.model_fields)
     model_fields = set(Model.model_fields)
@@ -400,7 +400,7 @@ def test_a_model_public_projects_the_same_way(role_name):
     ],
 )
 def test_role_projection_resolves_its_own_backend_family(role_name, identity, family):
-    from gpustack.schemas.models import get_backend_family
+    from tokenflash.schemas.models import get_backend_family
 
     model = _model(
         backend="vendor",
@@ -438,7 +438,7 @@ def test_role_projection_keeps_deployment_distributed_setting():
 
 @pytest.mark.parametrize("backend", [None, "vendor"])
 def test_router_projection_does_not_inherit_engine_family(backend):
-    from gpustack.schemas.models import get_backend_family
+    from tokenflash.schemas.models import get_backend_family
 
     model = _model(
         backend="vendor",
@@ -469,7 +469,7 @@ def test_router_projection_does_not_inherit_engine_family(backend):
     ],
 )
 def test_backend_family_normalizes_builtins_without_mutating_identity(backend, family):
-    from gpustack.schemas.models import get_backend_family
+    from tokenflash.schemas.models import get_backend_family
 
     model = _model(backend=backend)
     families = {"vLLM": BackendEnum.SGLANG, "vllm": BackendEnum.SGLANG}
@@ -528,7 +528,7 @@ def test_specs_reject_non_string_backend(schema):
 
 
 def test_canonicalize_helpers_preserve_unchanged_fields_set():
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         canonicalize_model_backend_names,
         canonicalize_role_backends,
     )
@@ -543,7 +543,7 @@ def test_canonicalize_helpers_preserve_unchanged_fields_set():
 
 
 def test_engine_command_changed_ignores_builtin_backend_case_only():
-    from gpustack.routes.models import _engine_command_changed
+    from tokenflash.routes.models import _engine_command_changed
 
     before = {
         "backend": "vLLM",
@@ -573,7 +573,7 @@ def test_engine_command_changed_ignores_builtin_backend_case_only():
 
 
 def test_engine_command_changed_detects_legacy_to_canonical_backend():
-    from gpustack.routes.models import _engine_command_changed
+    from tokenflash.routes.models import _engine_command_changed
 
     before = {
         "backend": "vllm",
@@ -618,7 +618,7 @@ def test_update_preserves_legacy_backend_echo_for_round_trips():
 
 
 def test_custom_backend_requires_resolved_family_context():
-    from gpustack.schemas.models import get_backend_family, require_backend_family
+    from tokenflash.schemas.models import get_backend_family, require_backend_family
 
     model = _model(
         backend="my-custom",
@@ -683,7 +683,7 @@ def test_fresh_model_defaults_after_family_resolution(settings, expected, family
         backend="vendor",
         **settings,
     )
-    from gpustack.routes.models import _default_distributed_inference
+    from tokenflash.routes.models import _default_distributed_inference
 
     _default_distributed_inference(spec, spec, family)
     row = Model.model_validate(spec.model_dump())
@@ -718,7 +718,7 @@ def test_catalog_spec_default_round_trips_and_can_be_recalculated(settings, expe
     assert round_trip.backend == spec.backend
 
     resolved = spec.model_copy()
-    from gpustack.routes.models import _default_distributed_inference
+    from tokenflash.routes.models import _default_distributed_inference
 
     _default_distributed_inference(resolved, resolved, BackendEnum.VLLM)
     assert resolved.backend == spec.backend == "vendor"
@@ -739,8 +739,8 @@ def test_catalog_spec_default_round_trips_and_can_be_recalculated(settings, expe
 def test_sparse_update_uses_stored_backend_and_preserves_explicit_false(
     settings, expected
 ):
-    from gpustack.schemas.models import get_backend_family
-    from gpustack.validation.pd.common import effective_model_spec
+    from tokenflash.schemas.models import get_backend_family
+    from tokenflash.validation.pd.common import effective_model_spec
 
     stored = _model(backend="vendor", distributed_inference_across_workers=False)
     patch = ModelUpdate(
@@ -753,7 +753,7 @@ def test_sparse_update_uses_stored_backend_and_preserves_explicit_false(
         *settings,
     }
     effective = effective_model_spec(patch, stored)
-    from gpustack.routes.models import _default_distributed_inference
+    from tokenflash.routes.models import _default_distributed_inference
 
     family = get_backend_family(effective, {"vendor": BackendEnum.VLLM})
     _default_distributed_inference(patch, effective, family, stored)
@@ -769,7 +769,7 @@ def test_backend_family_context_stays_out_of_orm_api_and_snapshot():
     from sqlalchemy import inspect
     from sqlmodel import Session, create_engine
 
-    from gpustack.schemas.models import get_backend_family
+    from tokenflash.schemas.models import get_backend_family
 
     engine = create_engine("sqlite://")
     Model.__table__.create(engine)
@@ -806,7 +806,7 @@ def test_backend_family_context_stays_out_of_orm_api_and_snapshot():
 
 @pytest.mark.parametrize("role_name", ["prefill", "router"])
 def test_every_frozen_plan_input_survives_projection(role_name):
-    from gpustack.schemas.models import FROZEN_PD_ATTRS
+    from tokenflash.schemas.models import FROZEN_PD_ATTRS
 
     model = _model(roles=_pd_roles())
     now = datetime(2026, 8, 21, 10, 0, 0)
@@ -880,7 +880,7 @@ def test_a_user_supplied_router_takes_no_accelerator_either():
     reachable on that path is `estimate_model_vram`, which returns the MODEL'S
     WEIGHTS — so «a custom router with a GPU» would book a proxy at 164 GiB for
     a 72B model, with no per-role way to override it
-    (`GPUSTACK_MODEL_VRAM_CLAIM` is model-level and would mis-size prefill and
+    (`TOKENFLASH_MODEL_VRAM_CLAIM` is model-level and would mis-size prefill and
     decode too).
 
     So the answer is the role's name, image and command or not. A GPU-bearing
@@ -924,7 +924,7 @@ def test_a_role_less_model_takes_accelerators():
 def test_standalone_non_model_placement_requires_opt_in(enabled):
     model = _model(
         backend="Custom",
-        env={"GPUSTACK_NON_MODEL_WORKLOAD": str(enabled).lower()},
+        env={"TOKENFLASH_NON_MODEL_WORKLOAD": str(enabled).lower()},
     )
 
     assert role_takes_no_accelerator(model, None) is enabled
@@ -934,7 +934,7 @@ def test_standalone_non_model_placement_requires_opt_in(enabled):
 @pytest.mark.parametrize("role", [None, "prefill", "decode", "router"])
 def test_non_model_flag_does_not_change_role_classification(role):
     model = _model(
-        env={"GPUSTACK_NON_MODEL_WORKLOAD": "true"},
+        env={"TOKENFLASH_NON_MODEL_WORKLOAD": "true"},
         roles=_pd_roles(),
     )
 
@@ -943,7 +943,7 @@ def test_non_model_flag_does_not_change_role_classification(role):
 
 def test_non_model_flag_does_not_make_native_pd_accelerator_free():
     model = _model(
-        env={"GPUSTACK_NON_MODEL_WORKLOAD": "true"},
+        env={"TOKENFLASH_NON_MODEL_WORKLOAD": "true"},
         disaggregation=DisaggregationSpec(mode="vllm-nixl"),
     )
 
@@ -956,11 +956,11 @@ def test_non_model_flag_does_not_make_native_pd_accelerator_free():
 def test_non_model_shared_resources_apply_ram_default_and_explicit_overrides(
     cpu, memory
 ):
-    env = {"GPUSTACK_NON_MODEL_WORKLOAD": "true"}
+    env = {"TOKENFLASH_NON_MODEL_WORKLOAD": "true"}
     if cpu is not None:
-        env["GPUSTACK_MODEL_CPU_CLAIM"] = str(cpu)
+        env["TOKENFLASH_MODEL_CPU_CLAIM"] = str(cpu)
     if memory is not None:
-        env["GPUSTACK_MODEL_RAM_CLAIM"] = str(memory)
+        env["TOKENFLASH_MODEL_RAM_CLAIM"] = str(memory)
     model = _model(backend="Custom", env=env)
 
     resources = role_container_resources(model, None)
@@ -989,7 +989,7 @@ def test_router_resources_keep_declared_values_and_default_floor(declared):
 
 @pytest.mark.parametrize("version", [None, "nightly", "0.23.0-custom", "26.0.0"])
 def test_engine_version_does_not_interpret_independent_backend_keys(version):
-    from gpustack.schemas.models import get_engine_version
+    from tokenflash.schemas.models import get_engine_version
 
     model = _model(backend="vendor-vllm", backend_version=version)
     assert get_engine_version(model) is None
@@ -999,7 +999,7 @@ def test_engine_version_does_not_interpret_independent_backend_keys(version):
 @pytest.mark.parametrize("backend", [None, BackendEnum.VLLM, BackendEnum.SGLANG])
 @pytest.mark.parametrize("version", [None, "0.20.0", "0.20.0-custom"])
 def test_engine_version_preserves_builtin_versions(backend, version):
-    from gpustack.schemas.models import get_engine_version
+    from tokenflash.schemas.models import get_engine_version
 
     assert (
         get_engine_version(_model(backend=backend, backend_version=version)) == version
@@ -1019,7 +1019,7 @@ def test_engine_version_preserves_builtin_versions(backend, version):
     ],
 )
 def test_engine_version_respects_role_backend_ownership(role, expected):
-    from gpustack.schemas.models import get_engine_version
+    from tokenflash.schemas.models import get_engine_version
 
     model = _model(backend_version="0.23.0", roles=[role])
     assert get_engine_version(model, role) == expected

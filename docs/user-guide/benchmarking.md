@@ -1,6 +1,6 @@
 # Benchmarking
 
-GPUStack can run benchmarks against running model instances. Benchmarks are executed by workers in a dedicated benchmark container image, with results and logs stored on the worker.
+TokenFlash can run benchmarks against running model instances. Benchmarks are executed by workers in a dedicated benchmark container image, with results and logs stored on the worker.
 
 ## Prerequisites
 
@@ -41,7 +41,7 @@ use a changed URL. Progress reporting keeps the worker's management address.
 ### ShareGPT workload lengths
 
 For the built-in ShareGPT dataset, optionally set a minimum input token length,
-a maximum, or both. GPUStack keeps first-turn prompts whose tokenizer counts
+a maximum, or both. TokenFlash keeps first-turn prompts whose tokenizer counts
 meet the supplied limits. The output token length is optional: when set,
 the same maximum is requested for every retained prompt; when omitted, each
 prompt uses its reference answer length from the dataset. If the range matches
@@ -59,9 +59,9 @@ separately. See [HTTP 403 on render requests](pd-disaggregation.md#http-403-on-r
 
 ## Saved monitoring
 
-GPUStack saves monitoring for new benchmarks in its server database. This is the embedded PostgreSQL database by default, or the database configured with `--database-url`. The **Stages and Monitoring** view can replay the available curves for the full benchmark and individual measured phases after deployment resources are gone. An archive can be partial if source metrics were incomplete. Viewers authorized to access the archived hardware details can see the compressed size alongside the save status. Benchmark results remain available without an archive.
+TokenFlash saves monitoring for new benchmarks in its server database. This is the embedded PostgreSQL database by default, or the database configured with `--database-url`. The **Stages and Monitoring** view can replay the available curves for the full benchmark and individual measured phases after deployment resources are gone. An archive can be partial if source metrics were incomplete. Viewers authorized to access the archived hardware details can see the compressed size alongside the save status. Benchmark results remain available without an archive.
 
-A route benchmark records the running replicas of the selected deployment when the benchmark is created. If GPUStack detects that a recorded replica was restarted, reallocated, or removed, live monitoring for that benchmark becomes unavailable. The archive preserves eligible observations from before the change and marks their coverage as partial.
+A route benchmark records the running replicas of the selected deployment when the benchmark is created. If TokenFlash detects that a recorded replica was restarted, reallocated, or removed, live monitoring for that benchmark becomes unavailable. The archive preserves eligible observations from before the change and marks their coverage as partial.
 
 Archives are compressed, and the per-run limit applies to both compressed and uncompressed data (256 MiB by default). A sizing test compressed data from two roughly six-minute benchmarks to about 177 KiB for one regular deployment and 528 KiB for one PD deployment. Larger runs can produce larger archives. Include archive storage in your database sizing and backups.
 
@@ -83,7 +83,7 @@ Give each configuration a unique `name` and add a `target` such as
 `{"model_name": "new-model", "cluster_id": 3}` using the destination cluster ID.
 You can specify a local `model_id` instead of a name, select a specific
 `model_instance_name`, or add `route_name` in route mode. Send one configuration
-or an array of up to 20 to `POST /v2/benchmarks/import-config`. GPUStack validates the
+or an array of up to 20 to `POST /v2/benchmarks/import-config`. TokenFlash validates the
 whole batch before creating any runs. Synthetic datasets keep pinned seeds and
 draw fresh seeds when `dataset_seed_random` is `true`.
 
@@ -111,7 +111,7 @@ draw fresh seeds when `dataset_seed_random` is `true`.
 
 ## Benchmarks on an HTTPS Server with a Private CA
 
-Progress reporting and route inference follow the worker's TLS policy. Certificate verification is enabled unless the worker has `GPUSTACK_INSECURE_TLS` or the `insecure_tls` configuration option (`--insecure-tls`) enabled. There is no separate benchmark TLS setting.
+Progress reporting and route inference follow the worker's TLS policy. Certificate verification is enabled unless the worker has `TOKENFLASH_INSECURE_TLS` or the `insecure_tls` configuration option (`--insecure-tls`) enabled. There is no separate benchmark TLS setting.
 
 When either entrance uses HTTPS and verification is enabled, the worker injects its trusted CA bundle as file content into the benchmark container. This includes private CAs imported on the worker (see [Additional Trusted CAs](../installation/installation.md#additional-trusted-cas)). The progress client uses `--progress-ca-cert`; HTTPS inference uses the injected bundle through `SSL_CERT_FILE` with backend verification enabled. An HTTP management address does not prevent CA injection for an HTTPS gateway.
 

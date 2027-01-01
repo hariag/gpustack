@@ -16,7 +16,7 @@ def _migration_module():
     config = Config()
     config.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     return ScriptDirectory.from_config(config).get_revision(REVISION).module
 

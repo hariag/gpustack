@@ -1,0 +1,3 @@
+Plugin Name: tokenflash-lb-decision-service
+Size: 5912741 bytes
+SHA256: 39d01ca88b10da2c60fffa5e8b21737f8477f503ad220908d8be6ff7da8bf466

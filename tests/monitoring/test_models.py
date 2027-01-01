@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 
 def _schemas():
-    name = 'gpustack.schemas.model_metrics'
+    name = 'tokenflash.schemas.model_metrics'
     assert importlib.util.find_spec(name) is not None, 'Monitoring DTO is missing'
     return importlib.import_module(name)
 
@@ -62,7 +62,7 @@ def test_histogram_contract_has_four_summary_statistics_and_no_minmax():
 
 
 def _collector():
-    name = 'gpustack.monitoring.models'
+    name = 'tokenflash.monitoring.models'
     assert importlib.util.find_spec(name) is not None, 'Model collector is missing'
     return importlib.import_module(name)
 
@@ -452,11 +452,11 @@ def _prometheus(monkeypatch, module, instant, ranges=None):
 
 
 def _histogram_data(query, counts=10, bounds=('0.1', '0.2')):
-    if 'gpustack:time_to_first_token_seconds_count{' in query:
+    if 'tokenflash:time_to_first_token_seconds_count{' in query:
         return [_entry(counts)]
-    if 'gpustack:time_to_first_token_seconds_sum{' in query:
+    if 'tokenflash:time_to_first_token_seconds_sum{' in query:
         return [_entry(1)]
-    if 'gpustack:time_to_first_token_seconds_bucket{' in query:
+    if 'tokenflash:time_to_first_token_seconds_bucket{' in query:
         return [
             _entry(v, le=le)
             for le, v in [
@@ -486,7 +486,7 @@ async def test_first_bucket_tpot_keeps_average_without_fabricated_percentiles(
     monkeypatch, view, zero_bucket, all_zero
 ):
     module = _collector()
-    prefix = 'gpustack:time_per_output_token_seconds'
+    prefix = 'tokenflash:time_per_output_token_seconds'
     average = 0.0 if all_zero else 0.0032
     later_average = 0.0 if all_zero else 0.008
     bounds = (
@@ -659,7 +659,7 @@ async def test_each_percentile_is_unresolved_only_inside_the_first_bucket(
     monkeypatch, view, buckets, expected, reason
 ):
     module = _collector()
-    prefix = 'gpustack:inter_token_latency_seconds'
+    prefix = 'tokenflash:inter_token_latency_seconds'
     count, average = 10000, 0.0033
     labels = _entry(0)['metric']
     rows = [_entry(value, le=le) for le, value in {**buckets, '+Inf': count}.items()]
@@ -737,7 +737,7 @@ async def test_large_population_keeps_a_rank_just_past_the_last_finite_bucket(
     monkeypatch, view
 ):
     module = _collector()
-    prefix = 'gpustack:inter_token_latency_seconds'
+    prefix = 'tokenflash:inter_token_latency_seconds'
     below, count = 10890098, 11000099
     labels = _entry(0)['metric']
     rows = [
@@ -801,7 +801,7 @@ async def test_large_population_keeps_a_rank_just_past_the_last_finite_bucket(
 @pytest.mark.parametrize('view', ['aggregate', 'instances'])
 async def test_first_bucket_trend_uses_each_points_active_layout(monkeypatch, view):
     module = _collector()
-    prefix = 'gpustack:time_to_first_token_seconds'
+    prefix = 'tokenflash:time_to_first_token_seconds'
     labels = _entry(0)['metric']
     old_labels = _entry(0, restart='1')['metric']
 
@@ -891,7 +891,7 @@ async def test_first_bucket_trend_reports_incomplete_buckets(
         return _histogram_data(query, bounds=('0.01', '0.02'))
 
     def ranges(query):
-        if 'gpustack:time_to_first_token_seconds_' not in query:
+        if 'tokenflash:time_to_first_token_seconds_' not in query:
             return []
         labels = _entry(0)['metric']
         old_labels = _entry(0, restart='1')['metric']
@@ -1034,7 +1034,7 @@ async def test_selected_latency_trends_share_a_window_and_keep_full_summaries(
     module = _collector()
 
     def ranges(query):
-        if 'gpustack:time_to_first_token_seconds_' not in query:
+        if 'tokenflash:time_to_first_token_seconds_' not in query:
             return []
         return [
             {
@@ -1122,7 +1122,7 @@ async def test_incompatible_source_buckets_keep_average_and_hide_aggregate_quant
 
     def instant(query):
         data = _histogram_data(query)
-        if 'gpustack:time_to_first_token_seconds_' not in query:
+        if 'tokenflash:time_to_first_token_seconds_' not in query:
             return data
         if '_bucket{' in query:
             return data + [
@@ -1171,7 +1171,7 @@ async def test_gauge_zero_is_available_and_nonfinite_points_remain_gaps(monkeypa
     module = _collector()
 
     def instant(query):
-        return [_entry(0)] if 'gpustack:num_requests_running{' in query else []
+        return [_entry(0)] if 'tokenflash:num_requests_running{' in query else []
 
     def ranges(query):
         return [
@@ -1199,9 +1199,9 @@ async def test_one_metric_failure_does_not_expose_promql_or_blank_other_metrics(
     module = _collector()
 
     def instant(query):
-        if 'gpustack:time_to_first_token_seconds_' in query:
+        if 'tokenflash:time_to_first_token_seconds_' in query:
             raise ValueError('http://private.invalid/query?token=secret PromQL dump')
-        return [_entry(0)] if 'gpustack:num_requests_running{' in query else []
+        return [_entry(0)] if 'tokenflash:num_requests_running{' in query else []
 
     _prometheus(monkeypatch, module, instant)
     result = await module.collect_model_metrics(
@@ -1252,7 +1252,7 @@ async def test_histogram_summary_deduplicates_jobs_but_adds_streaming_cohorts(
     module = _collector()
 
     def instant(query):
-        if 'gpustack:time_to_first_token_seconds_' not in query:
+        if 'tokenflash:time_to_first_token_seconds_' not in query:
             return []
         rows = []
         for job in ('direct', 'duplicate'):
@@ -1286,7 +1286,7 @@ async def test_missing_histogram_sum_does_not_produce_false_zero_average(monkeyp
         module,
         lambda q: (
             []
-            if 'gpustack:time_to_first_token_seconds_sum{' in q
+            if 'tokenflash:time_to_first_token_seconds_sum{' in q
             else _histogram_data(q)
         ),
     )
@@ -1304,7 +1304,7 @@ async def test_cache_lookup_denominator_without_hits_is_unknown_not_zero(monkeyp
     module = _collector()
 
     def instant(query):
-        return [_entry(1)] if 'gpustack:prefix_cache_queries_total{' in query else []
+        return [_entry(1)] if 'tokenflash:prefix_cache_queries_total{' in query else []
 
     _prometheus(monkeypatch, module, instant)
     result = await module.collect_model_metrics(
@@ -1331,7 +1331,7 @@ async def test_empty_histogram_retains_four_explicit_missing_summary_slots(monke
 async def test_short_model_interval_does_not_enable_benchmark_trend_context(
     monkeypatch,
 ):
-    from gpustack.monitoring.time_range import MonitoringInterval
+    from tokenflash.monitoring.time_range import MonitoringInterval
 
     module = _collector()
     requests = _prometheus(
@@ -1361,7 +1361,7 @@ async def test_router_health_resolves_trusted_dp_peer_and_never_returns_unknown_
     upstream = _instance(12, role='prefill')
 
     def instant(query):
-        if 'gpustack:pd_router_worker_health{' in query:
+        if 'tokenflash:pd_router_worker_health{' in query:
             return [
                 _entry(0, id=14, role='router', worker='http://10.0.0.2:8012@0'),
                 _entry(1, id=14, role='router', worker='http://private.other:99'),
@@ -1432,7 +1432,7 @@ async def test_deadline_marks_incomplete_metric_and_keeps_completed_results(
     module = _collector()
 
     def instant(query):
-        if 'gpustack:num_requests_running{' in query:
+        if 'tokenflash:num_requests_running{' in query:
             return [_entry(0)]
         return _histogram_data(query)
 
@@ -1440,7 +1440,7 @@ async def test_deadline_marks_incomplete_metric_and_keeps_completed_results(
     monkeypatch.setattr(module, '_COLLECT_DEADLINE_SECONDS', 0.05)
 
     async def ranges(client, url, query, start, end, step):
-        if 'gpustack:time_to_first_token_seconds' in query:
+        if 'tokenflash:time_to_first_token_seconds' in query:
             await asyncio.sleep(10)
         return []
 
@@ -1462,7 +1462,7 @@ async def test_selected_window_summary_includes_observed_old_restart_epochs(
 
     def instant(query):
         first = _histogram_data(query, counts=5)
-        if 'gpustack:time_to_first_token_seconds_' not in query:
+        if 'tokenflash:time_to_first_token_seconds_' not in query:
             return first
         second = [
             {**row, 'metric': {**row['metric'], 'restart_count': '1'}} for row in first
@@ -1485,7 +1485,7 @@ async def test_kv_current_summaries_keep_each_instance_and_native_rank(monkeypat
     module = _collector()
 
     def instant(query):
-        if 'gpustack:kv_cache_usage_ratio{' in query:
+        if 'tokenflash:kv_cache_usage_ratio{' in query:
             return [
                 _entry(0.2, engine='0'),
                 _entry(0.8, engine='1'),
@@ -1517,7 +1517,7 @@ async def test_named_nonpd_roles_keep_their_local_source_and_do_not_become_decod
     def instant(query):
         return (
             [_entry(2, role='encoder')]
-            if 'gpustack:num_requests_running{' in query
+            if 'tokenflash:num_requests_running{' in query
             else []
         )
 
@@ -1539,10 +1539,10 @@ async def test_vllm_pd_encoder_queries_normalized_request_metrics_for_encoder_on
     model.roles.append(SimpleNamespace(name='encoder'))
     instances = [_instance(12, 'prefill'), _instance(13, 'encoder')]
     observations = {
-        'gpustack:request_success_total': 2,
-        'gpustack:num_requests_waiting': 0,
-        'gpustack:e2e_request_latency_seconds': 0.25,
-        'gpustack:request_queue_time_seconds': 0.01,
+        'tokenflash:request_success_total': 2,
+        'tokenflash:num_requests_waiting': 0,
+        'tokenflash:e2e_request_latency_seconds': 0.25,
+        'tokenflash:request_queue_time_seconds': 0.01,
     }
     encoder = {'id': 13, 'role': 'encoder'}
 
@@ -1578,10 +1578,10 @@ async def test_vllm_pd_encoder_queries_normalized_request_metrics_for_encoder_on
     )
 
     for key, family in {
-        'encoder_requests': 'gpustack:request_success_total',
-        'encoder_pending_requests': 'gpustack:num_requests_waiting',
-        'encoder_e2e': 'gpustack:e2e_request_latency_seconds',
-        'encoder_queue_wait': 'gpustack:request_queue_time_seconds',
+        'encoder_requests': 'tokenflash:request_success_total',
+        'encoder_pending_requests': 'tokenflash:num_requests_waiting',
+        'encoder_e2e': 'tokenflash:e2e_request_latency_seconds',
+        'encoder_queue_wait': 'tokenflash:request_queue_time_seconds',
     }.items():
         metric = result.metrics[key]
         assert metric.status == 'available'
@@ -1627,7 +1627,7 @@ async def test_mindie_uses_its_mapped_cache_ratio_gauge_without_counter_fallback
     module = _collector()
 
     def instant(query):
-        return [_entry(0.25)] if 'gpustack:prefix_cache_hit_rate{' in query else []
+        return [_entry(0.25)] if 'tokenflash:prefix_cache_hit_rate{' in query else []
 
     _prometheus(monkeypatch, module, instant)
     result = await module.collect_model_metrics(
@@ -1641,8 +1641,8 @@ async def test_mindie_uses_its_mapped_cache_ratio_gauge_without_counter_fallback
 @pytest.mark.parametrize(
     'backend,kind,query_family,expected',
     [
-        ('Dynamo', 'counter', 'gpustack:prefix_cache_hits_total', 50),
-        ('Dynamo SGLang', 'gauge', 'gpustack:prefix_cache_hit_rate', 25),
+        ('Dynamo', 'counter', 'tokenflash:prefix_cache_hits_total', 50),
+        ('Dynamo SGLang', 'gauge', 'tokenflash:prefix_cache_hit_rate', 25),
     ],
 )
 @pytest.mark.asyncio
@@ -1654,7 +1654,7 @@ async def test_dynamo_prefix_cache_ratio_is_prefill_only(
     def instant(query):
         if query_family + '{' in query:
             return [_entry(5 if kind == 'counter' else 0.25, role='prefill')]
-        if 'gpustack:prefix_cache_queries_total{' in query:
+        if 'tokenflash:prefix_cache_queries_total{' in query:
             return [_entry(10, role='prefill')]
         return []
 
@@ -1677,7 +1677,7 @@ async def test_incompatible_prefill_buckets_do_not_hide_decode_quantiles(monkeyp
     module = _collector()
 
     def instant(query):
-        if 'gpustack:time_to_first_token_seconds_' not in query:
+        if 'tokenflash:time_to_first_token_seconds_' not in query:
             return []
         if '_count{' in query or '_sum{' in query:
             value = 10 if '_count{' in query else 1
@@ -1724,13 +1724,13 @@ async def test_partial_cache_hit_cohort_is_not_aggregated_as_zero(
     module = _collector()
 
     def instant(query):
-        if 'gpustack:prefix_cache_hits_total{' in query:
+        if 'tokenflash:prefix_cache_hits_total{' in query:
             return [_entry(5, engine='0')] + (
                 [_entry(5, id=partial_id, engine='1')]
                 if missing_side == 'queries'
                 else []
             )
-        if 'gpustack:prefix_cache_queries_total{' in query:
+        if 'tokenflash:prefix_cache_queries_total{' in query:
             return [_entry(10, engine='0')] + (
                 [_entry(10, id=partial_id, engine='1')]
                 if missing_side == 'hits'
@@ -1753,13 +1753,13 @@ async def test_partial_ratio_population_does_not_hide_complete_pd_role(monkeypat
     module = _collector()
 
     def instant(query):
-        if 'gpustack:prefix_cache_hits_total{' in query:
+        if 'tokenflash:prefix_cache_hits_total{' in query:
             return [
                 _entry(5, role='prefill', engine='0'),
                 _entry(5, role='prefill', engine='1'),
                 _entry(2, id=13, role='decode', engine='0'),
             ]
-        if 'gpustack:prefix_cache_queries_total{' in query:
+        if 'tokenflash:prefix_cache_queries_total{' in query:
             return [
                 _entry(10, role='prefill', engine='0'),
                 _entry(10, id=13, role='decode', engine='0'),
@@ -1789,7 +1789,7 @@ async def test_instance_quantile_trends_survive_incompatible_deployment_summary(
 
     def instant(query):
         first = _histogram_data(query)
-        if 'gpustack:time_to_first_token_seconds_' not in query:
+        if 'tokenflash:time_to_first_token_seconds_' not in query:
             return []
         if '_bucket{' in query:
             return first + [
@@ -1904,7 +1904,7 @@ async def test_pd_missing_ingress_queries_native_gateway_without_engine_fallback
         assert metric.measurement_scope == 'service_ingress'
         assert metric.series == [] and metric.summaries[0].value is None
         assert metric.supported_statistics == ['avg']
-    assert not any('gpustack:service_' in query for _, query in requests)
+    assert not any('tokenflash:service_' in query for _, query in requests)
     assert any(
         'route_upstream_model_consumer_metric_llm_' in query for _, query in requests
     )
@@ -1913,7 +1913,7 @@ async def test_pd_missing_ingress_queries_native_gateway_without_engine_fallback
         ('decode', 'request_decode_time_seconds', 'decode', 13),
         ('router_requests', 'pd_router_requests_total', 'router', 14),
     ):
-        selected = [q for _, q in requests if 'gpustack:' + family in q]
+        selected = [q for _, q in requests if 'tokenflash:' + family in q]
         assert selected, key
         assert all(f'role=~"{role}"' in q for q in selected)
         assert all(f'model_instance_id=~"{identity}"' in q for q in selected)
@@ -1942,9 +1942,9 @@ async def test_sglang_optional_sender_histograms_stay_missing_without_samples(
         assert metric.status == 'no_data'
         assert all(summary.value is None for summary in metric.summaries)
         assert not metric.series
-        queries = [q for _, q in requests if 'gpustack:' + family in q]
+        queries = [q for _, q in requests if 'tokenflash:' + family in q]
         assert queries and all('role=~"prefill"' in query for query in queries)
-    from gpustack.schemas.benchmark_monitoring import BenchmarkModelMetrics
+    from tokenflash.schemas.benchmark_monitoring import BenchmarkModelMetrics
 
     historical = BenchmarkModelMetrics.model_validate(response.model_dump())
     assert (
@@ -2004,7 +2004,7 @@ async def test_complete_pd_query_fanout_remains_bounded(monkeypatch, backend, mo
                     }
                     for role in roles
                 ]
-            part = re.search(r'gpustack:[a-z0-9_]+_(count|sum|bucket)\{', query)
+            part = re.search(r'tokenflash:[a-z0-9_]+_(count|sum|bucket)\{', query)
             if part and part[1] == 'bucket':
                 return [
                     _entry(value, identities[role], role, le=bound)
@@ -2044,7 +2044,7 @@ async def test_complete_pd_query_fanout_remains_bounded(monkeypatch, backend, mo
 
 def _censored_transfer_source(monkeypatch, cdf_state='available', *, short=False):
     module = _collector()
-    prefix = 'gpustack:pd_kv_transfer_seconds'
+    prefix = 'tokenflash:pd_kv_transfer_seconds'
     requests = []
     times = (4990, 4999) if short else (4910, 5000)
 
@@ -2154,7 +2154,7 @@ async def test_instance_bounds_keep_schemas_separate_from_incompatible_summaries
     monkeypatch,
 ):
     module = _collector()
-    prefix = 'gpustack:time_to_first_token_seconds'
+    prefix = 'tokenflash:time_to_first_token_seconds'
     calls = []
 
     async def instant(client, url, query, at):
@@ -2248,7 +2248,7 @@ async def test_average_only_trends_do_not_query_cdf_but_keep_summary_limits(
 async def test_short_phase_limits_do_not_borrow_rolling_observations_for_summaries(
     monkeypatch,
 ):
-    from gpustack.monitoring.time_range import MonitoringInterval
+    from tokenflash.monitoring.time_range import MonitoringInterval
 
     module, requests = _censored_transfer_source(monkeypatch, short=True)
     result = await module.collect_model_metrics(
@@ -2321,7 +2321,7 @@ async def test_numeric_bucket_aliases_fail_closed_only_within_one_native_cohort(
     monkeypatch, case, valid
 ):
     module = _collector()
-    prefix = 'gpustack:time_to_first_token_seconds'
+    prefix = 'tokenflash:time_to_first_token_seconds'
     requests = []
 
     def records(part):

@@ -1,6 +1,6 @@
 # Model Route Management
 
-GPUStack provides model route management capabilities. Through model routes, you can implement model aliases, traffic distribution, disaster recovery, and unified entry for both public and private models.
+TokenFlash provides model route management capabilities. Through model routes, you can implement model aliases, traffic distribution, disaster recovery, and unified entry for both public and private models.
 
 ## Create Route
 
@@ -20,11 +20,11 @@ GPUStack provides model route management capabilities. Through model routes, you
 
 ## Load Balancing
 
-When a model route has multiple targets, GPUStack's gateway-side LB plugin decides which target serves each request. The routing behavior is derived from the route's configuration: the target weights and the enabled policy plugins (Session Affinity, Least Inflight Request, Decision Service Routing) together determine the `Route By` mode shown on the route.
+When a model route has multiple targets, TokenFlash's gateway-side LB plugin decides which target serves each request. The routing behavior is derived from the route's configuration: the target weights and the enabled policy plugins (Session Affinity, Least Inflight Request, Decision Service Routing) together determine the `Route By` mode shown on the route.
 
 ### Route By
 
-The `Route By` column on the route list shows how requests are distributed across the route's targets. It is derived from the configuration — the target weights and the enabled policy plugins — computed by GPUStack on every route change, never client input.
+The `Route By` column on the route list shows how requests are distributed across the route's targets. It is derived from the configuration — the target weights and the enabled policy plugins — computed by TokenFlash on every route change, never client input.
 
 | Route By | Configuration shape | Routing behavior |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Target groups narrow a route's candidate pool per request before weights or poli
 - `match` — conditions AND-ed together; the first group whose conditions all hold wins, and only the targets listing its name remain candidates. Conditions:
     - `headers[]` — request header `name` with exactly one of `exact` or `prefix`.
     - `context_length` — request body length in bytes within `min` / `max`. A bound that cannot be measured never matches, so the request stays on the full pool.
-    - `context_tokens` — the request's **estimated** prompt token count within `min` / `max`: a real tokenizer count of the request text, measured by the gateway's proxy router rather than derived from bytes. Requests the router did not measure match neither bound. Mutually exclusive with `context_length` (the plugin evaluates bytes only and drops the token bounds); needs an LB plugin release that ships the condition and `gpustack-generic-proxy-router` 1.3.0 or later. The router measures by default; there is no gateway setting to turn on.
+    - `context_tokens` — the request's **estimated** prompt token count within `min` / `max`: a real tokenizer count of the request text, measured by the gateway's proxy router rather than derived from bytes. Requests the router did not measure match neither bound. Mutually exclusive with `context_length` (the plugin evaluates bytes only and drops the token bounds); needs an LB plugin release that ships the condition and `tokenflash-generic-proxy-router` 1.3.0 or later. The router measures by default; there is no gateway setting to turn on.
     - `has_image` — `true` / `false`: whether the request carries image content parts. `false` is a real condition ("this pool has no vision"), not "unset". Needs the same plugin release as `context_tokens`.
     - An empty `match` is a catch-all: every request narrows to the group's members.
 
@@ -95,7 +95,7 @@ When a dispatch fails with a retryable status, the request re-enters the route s
 
 They count re-selections, not retries: a cluster is never dispatched twice, so a pool of three clusters stops at three attempts whatever the budget. An explicit `max_reselections: 0` closes main-tier re-selection even on a route without a fallback tier — the first failure reaches the client (or the fallback tier). The two budgets are counted independently -- spending the main budget never decides whether a fallback target is reached. When both are spent the LB plugin answers with its `no_candidate` 503 on the spot, without further redirects.
 
-What counts as retryable depends on the pool. A route without a fallback tier re-enters only on `503` -- the status Envoy produces when the request never reached an engine (cluster not found, connection failure, no healthy upstream). Every other error -- a `400` for an over-long prompt, an engine `500`, a provider `401` or `429` -- reaches the client unchanged after the first attempt. An `503` that comes back from an upstream is not distinguishable from the synthesised one by this matcher, so the pool-draining default is enabled only for pools of GPUStack-managed instances, where a `503` means the engine is unavailable and moving to a healthy peer is the right answer. A provider candidate load-sheds with `503` for real, often with a `Retry-After` hint to honour, so a pool that includes one keeps the opt-in: set `max_reselections` explicitly to drain it. A route with a fallback tier enters it on the configured `fallback_status_codes` -- both 4xx and 5xx when the fallback was set from the UI -- because entering the tier is the answer to those failures too. A single-cluster route installs no redirect policy whatever the budget: there is nowhere to move.
+What counts as retryable depends on the pool. A route without a fallback tier re-enters only on `503` -- the status Envoy produces when the request never reached an engine (cluster not found, connection failure, no healthy upstream). Every other error -- a `400` for an over-long prompt, an engine `500`, a provider `401` or `429` -- reaches the client unchanged after the first attempt. An `503` that comes back from an upstream is not distinguishable from the synthesised one by this matcher, so the pool-draining default is enabled only for pools of TokenFlash-managed instances, where a `503` means the engine is unavailable and moving to a healthy peer is the right answer. A provider candidate load-sheds with `503` for real, often with a `Retry-After` hint to honour, so a pool that includes one keeps the opt-in: set `max_reselections` explicitly to drain it. A route with a fallback tier enters it on the configured `fallback_status_codes` -- both 4xx and 5xx when the fallback was set from the UI -- because entering the tier is the answer to those failures too. A single-cluster route installs no redirect policy whatever the budget: there is nowhere to move.
 
 Fallback targets (`fallback_status_codes`) form the fallback tier of the route's LB candidate pool: they take no share of normal traffic and are entered when the main tier answers with one of the configured status codes, or once it is exhausted or its budget is spent.
 ## Authorize Route Access

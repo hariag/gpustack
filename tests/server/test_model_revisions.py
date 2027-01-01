@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import NotFoundException
-from gpustack.api.tenant import TenantContext
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import NotFoundException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     Model,
     ModelInstance,
@@ -28,8 +28,8 @@ from gpustack.schemas.models import (
     RequestPriorityModeEnum,
     LoraListEntry,
 )
-from gpustack.server import model_revisions
-from gpustack.server.model_revisions import (
+from tokenflash.server import model_revisions
+from tokenflash.server.model_revisions import (
     REVISION_FIELDS,
     append_revision,
     build_rollback_preview,

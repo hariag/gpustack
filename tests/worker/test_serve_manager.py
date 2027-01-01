@@ -11,8 +11,8 @@ from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException, NotFoundException
-from gpustack.routes.worker.logs import (
+from tokenflash.api.exceptions import BadRequestException, NotFoundException
+from tokenflash.routes.worker.logs import (
     combined_log_generator,
     get_all_log_files,
     get_serve_log_options,
@@ -20,8 +20,8 @@ from gpustack.routes.worker.logs import (
     merged_log_generator,
     resolve_restart_count,
 )
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import (
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     DistributedServerCoordinateModeEnum,
@@ -31,10 +31,10 @@ from gpustack.schemas.models import (
     ModelInstanceWorkload,
     SourceEnum,
 )
-from gpustack.server.bus import Event, EventType
-from gpustack.worker import log_sources
-from gpustack.worker.log_export import EngineLogExport
-from gpustack.worker.log_sources import (
+from tokenflash.server.bus import Event, EventType
+from tokenflash.worker import log_sources
+from tokenflash.worker.log_export import EngineLogExport
+from tokenflash.worker.log_sources import (
     CappedLogWriter,
     ServeLogKind,
     ServeLogName,
@@ -57,7 +57,7 @@ from gpustack.worker.log_sources import (
     tail_shard_log_path,
     tail_shard_log_paths,
 )
-from gpustack.worker.logs import (
+from tokenflash.worker.logs import (
     LogOptions,
     index_log_file,
     line_window_generator,
@@ -66,13 +66,13 @@ from gpustack.worker.logs import (
     read_line_slice,
     tail_log_generator,
 )
-from gpustack.worker.serve_manager import (
+from tokenflash.worker.serve_manager import (
     ServeManager,
     is_ready,
     _describe_workload_failure,
     _LogPersistence,
 )
-from gpustack_runtime.deployer import WorkloadStatusStateEnum
+from tokenflash_runtime.deployer import WorkloadStatusStateEnum
 from tests.utils.model import new_model, new_model_instance, new_model_instance_workload
 
 
@@ -127,16 +127,16 @@ def test_new_round_keeps_main_logs_independent(tmp_path, existing_log, family):
         patch.object(manager, '_assign_ports'),
         patch.object(manager, '_start_container_log_persistence'),
         patch.object(manager, '_report_model_instance'),
-        patch('gpustack.worker.serve_manager.multiprocessing.Process', start_process),
-        patch('gpustack.worker.serve_manager.setproctitle.setproctitle'),
-        patch('gpustack.worker.serve_manager.add_signal_handlers'),
-        patch('gpustack.worker.serve_manager.ClientSet'),
+        patch('tokenflash.worker.serve_manager.multiprocessing.Process', start_process),
+        patch('tokenflash.worker.serve_manager.setproctitle.setproctitle'),
+        patch('tokenflash.worker.serve_manager.add_signal_handlers'),
+        patch('tokenflash.worker.serve_manager.ClientSet'),
         patch.dict(
-            'gpustack.worker.serve_manager._SERVER_CLASS_MAPPING',
+            'tokenflash.worker.serve_manager._SERVER_CLASS_MAPPING',
             {family: server_class} if family else {},
         ),
         patch(
-            'gpustack.worker.serve_manager.CustomServer',
+            'tokenflash.worker.serve_manager.CustomServer',
             server_class if not family else MagicMock(),
         ),
     ):
@@ -279,7 +279,7 @@ def test_unlaunched_follower_absence_is_not_a_failure(member_state):
     )
     clientset.model_instances.list.return_value = SimpleNamespace(items=[instance])
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_append_log_diagnosis", side_effect=lambda mi, msg: msg),
         patch.object(manager, "_start_model_instance") as start,
@@ -319,7 +319,7 @@ def test_run_first_follower_absence_is_still_a_failure(member_state):
     )
     clientset.model_instances.list.return_value = SimpleNamespace(items=[instance])
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_append_log_diagnosis", side_effect=lambda mi, msg: msg),
         patch.object(manager, "_update_model_instance") as update,
@@ -358,7 +358,7 @@ def test_follower_waits_before_the_main_worker_reaches_starting(instance_state):
     )
     clientset.model_instances.list.return_value = SimpleNamespace(items=[instance])
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None) as get,
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None) as get,
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_append_log_diagnosis", side_effect=lambda mi, msg: msg),
         patch.object(manager, "_update_model_instance") as update,
@@ -395,7 +395,7 @@ def test_launched_follower_with_missing_workload_still_fails():
     )
     clientset.model_instances.list.return_value = SimpleNamespace(items=[instance])
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_append_log_diagnosis", side_effect=lambda mi, msg: msg),
         patch.object(manager, "_update_model_instance") as update,
@@ -437,7 +437,7 @@ def test_absent_follower_past_the_start_window_is_still_a_failure(instance_state
     )
     clientset.model_instances.list.return_value = SimpleNamespace(items=[instance])
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_append_log_diagnosis", side_effect=lambda mi, msg: msg),
         patch.object(manager, "_update_model_instance") as update,
@@ -525,7 +525,7 @@ def test_sync_model_instances_state_marks_main_unreachable_when_subordinate_unre
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state="running"),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
@@ -562,7 +562,7 @@ def test_restart_error_model_instance_uses_transient_backoff_count():
     with (
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_update_model_instance") as update_model_instance,
-        patch("gpustack.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.logger"),
     ):
         manager._restart_error_model_instance(model_instance)
 
@@ -591,7 +591,7 @@ def test_restart_model_instance_preserves_transient_backoff_count():
         patch.object(manager, "_start_model_instance"),
         # _stop_model_instance runs for real to exercise clear_restart_backoff=
         # False, but its delete_workload side effect would hit the runtime socket.
-        patch("gpustack.worker.serve_manager.delete_workload"),
+        patch("tokenflash.worker.serve_manager.delete_workload"),
     ):
         manager._restart_model_instance(model_instance)
 
@@ -791,7 +791,7 @@ async def test_a_whole_stream_read_states_its_exact_length(tmp_path: Path):
     capped = []
     for marker in [
         "... 3 bytes / 1 lines omitted here by the serving log size cap "
-        "(GPUSTACK_SERVE_LOG_MAX_BYTES), through container.log.1 ...\n",
+        "(TOKENFLASH_SERVE_LOG_MAX_BYTES), through container.log.1 ...\n",
         "... 3 byt",
     ]:
         (directory / "container.log.truncated").write_text(marker, encoding="utf-8")
@@ -1153,7 +1153,8 @@ def test_a_plan_racing_the_cap_keeps_every_number(tmp_path: Path):
         writer.writelines(_numbered_lines(18, 21))
         stale = read(plan_line_window(before_any_drop, 9, 3))
         with patch(
-            "gpustack.worker.logs.read_marker_counts", side_effect=read_marker_then_drop
+            "tokenflash.worker.logs.read_marker_counts",
+            side_effect=read_marker_then_drop,
         ):
             mid_plan = read(plan_line_window(listing(), 15, 3))
         planned = plan_line_window(listing(), 0, 20)
@@ -1467,9 +1468,9 @@ def test_a_capped_log_takes_writes_that_come_back_while_it_rotates(tmp_path: Pat
 
     thread = threading.Thread(target=writer.write, args=("line100\n",), daemon=True)
     with (
-        patch("gpustack.worker.log_sources.logger.warning", side_effect=warning),
+        patch("tokenflash.worker.log_sources.logger.warning", side_effect=warning),
         patch(
-            "gpustack.worker.log_sources._count_lines", side_effect=interrupted_count
+            "tokenflash.worker.log_sources._count_lines", side_effect=interrupted_count
         ),
         patch.object(writer, "_open", side_effect=interrupted_open),
     ):
@@ -1508,7 +1509,7 @@ def test_a_write_interrupting_a_flush_leaves_its_warnings_for_later(tmp_path: Pa
             return getattr(shard, name)
 
     with patch(
-        "gpustack.worker.log_sources.logger.warning",
+        "tokenflash.worker.log_sources.logger.warning",
         side_effect=lambda message: held.append(writer._lock._is_owned()),
     ):
         with patch.object(writer, "_file", InterruptedWhileFlushing()):
@@ -1527,8 +1528,10 @@ def test_a_capped_log_loses_no_warning_to_a_write_that_fails(tmp_path: Path):
     writer.writelines(_numbered_lines(0, 15))
 
     with (
-        patch("gpustack.worker.log_sources.logger.warning") as warning,
-        patch("gpustack.worker.log_sources._count_lines", side_effect=OSError("gone")),
+        patch("tokenflash.worker.log_sources.logger.warning") as warning,
+        patch(
+            "tokenflash.worker.log_sources._count_lines", side_effect=OSError("gone")
+        ),
         pytest.raises(UnicodeEncodeError),
     ):
         # Rolls, fails to drop the oldest shard, then fails to encode.
@@ -1894,7 +1897,7 @@ def test_a_log_directory_that_cannot_be_listed_does_not_stop_a_start(
     manager._serve_log_dir = str(_write_serve_logs(tmp_path, "1.2.log"))
 
     with patch(
-        "gpustack.worker.serve_manager.flat_instance_logs",
+        "tokenflash.worker.serve_manager.flat_instance_logs",
         side_effect=OSError("stale file handle"),
     ):
         manager._cleanup_old_logs(1, restart_count)
@@ -2107,8 +2110,8 @@ def test_permanent_teardown_purges_logs_but_restart_keeps_them(tmp_path: Path):
     )
 
     with (
-        patch("gpustack.worker.serve_manager.logger"),
-        patch("gpustack.worker.serve_manager.delete_workload"),
+        patch("tokenflash.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.delete_workload"),
         patch.object(manager, "_stop_container_log_persistence"),
         patch.object(manager, "_is_provisioning", return_value=False),
     ):
@@ -2136,8 +2139,8 @@ def test_reap_stale_instance_purges_logs(tmp_path: Path):
     clientset.model_instances.list.return_value = SimpleNamespace(items=[])
 
     with (
-        patch("gpustack.worker.serve_manager.logger"),
-        patch("gpustack.worker.serve_manager.delete_workload"),
+        patch("tokenflash.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.delete_workload"),
         patch.object(manager, "_stop_container_log_persistence"),
         patch.object(manager, "_is_provisioning", return_value=False),
     ):
@@ -2164,11 +2167,11 @@ def test_reap_confirmation_skips_when_authoritative_fetch_still_has_instance():
     ]
 
     with (
-        patch("gpustack.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.logger"),
         patch.object(manager, "_stop_model_instance") as stop_model_instance,
         patch.object(manager, "_is_provisioning", return_value=False),
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.INITIALIZING),
         ),
     ):
@@ -2199,7 +2202,7 @@ def test_reap_confirmation_reaps_when_missing_from_authoritative_fetch():
     ]
 
     with (
-        patch("gpustack.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.logger"),
         patch.object(manager, "_stop_model_instance") as stop_model_instance,
         patch.object(manager, "_is_provisioning", return_value=False),
     ):
@@ -2223,15 +2226,15 @@ def test_ghost_in_cache_not_reconciled_when_backstop_disabled():
     clientset.model_instances.list.return_value = SimpleNamespace(items=[ghost])
 
     with (
-        patch("gpustack.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.logger"),
         patch(
-            "gpustack.worker.serve_manager.envs.MODEL_INSTANCE_STATE_RECONCILE_INTERVAL",
+            "tokenflash.worker.serve_manager.envs.MODEL_INSTANCE_STATE_RECONCILE_INTERVAL",
             0,
         ),
         patch.object(manager, "_stop_model_instance") as stop_model_instance,
         patch.object(manager, "_is_provisioning", return_value=False),
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.INITIALIZING),
         ),
     ):
@@ -2260,9 +2263,9 @@ def test_ghost_in_cache_reaped_when_backstop_interval_elapsed():
     ]
 
     with (
-        patch("gpustack.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.logger"),
         patch(
-            "gpustack.worker.serve_manager.envs.MODEL_INSTANCE_STATE_RECONCILE_INTERVAL",
+            "tokenflash.worker.serve_manager.envs.MODEL_INSTANCE_STATE_RECONCILE_INTERVAL",
             60,
         ),
         patch.object(manager, "_stop_model_instance") as stop_model_instance,
@@ -2306,7 +2309,7 @@ def test_delete_event_defers_teardown_to_reap():
     manager._model_instance_by_instance_id[mi.id] = mi
 
     with (
-        patch("gpustack.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.logger"),
         patch.object(manager, "_stop_model_instance") as stop_model_instance,
     ):
         manager._handle_model_instance_event(Event(type=EventType.DELETED, data=mi))
@@ -2325,7 +2328,7 @@ def test_updated_event_error_does_not_crash_watch():
     mi.huggingface_repo_id = "Qwen/Qwen3-0.6B"
 
     with (
-        patch("gpustack.worker.serve_manager.logger"),
+        patch("tokenflash.worker.serve_manager.logger"),
         patch.object(
             manager,
             "_restart_model_instance",
@@ -2394,11 +2397,11 @@ def test_a_reconnect_resumes_at_the_cursor_and_drops_the_replay(tmp_path: Path):
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=fake_logs_workload,
         ),
         patch(
-            "gpustack.worker.container_logs.get_workload",
+            "tokenflash.worker.container_logs.get_workload",
             side_effect=_get_workload_sequence(states),
         ),
     ):
@@ -2430,13 +2433,13 @@ def test_a_runtime_that_stamps_nothing_does_not_pin_the_cursor(tmp_path: Path):
         return iter(streams.pop(0))
 
     with (
-        patch("gpustack.worker.container_logs.time.time", lambda: now[0]),
+        patch("tokenflash.worker.container_logs.time.time", lambda: now[0]),
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=fake_logs_workload,
         ),
         patch(
-            "gpustack.worker.container_logs.get_workload",
+            "tokenflash.worker.container_logs.get_workload",
             side_effect=_get_workload_sequence(states),
         ),
     ):
@@ -2461,11 +2464,11 @@ def test_output_still_short_of_a_newline_reaches_the_archive(tmp_path: Path):
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             return_value=one_stream(),
         ),
         patch(
-            "gpustack.worker.container_logs.get_workload",
+            "tokenflash.worker.container_logs.get_workload",
             side_effect=_get_workload_sequence(
                 [SimpleNamespace(state=WorkloadStatusStateEnum.FAILED)]
             ),
@@ -2499,10 +2502,10 @@ def test_one_uninterrupted_stream_neither_reconnects_nor_marks(tmp_path: Path):
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=fake_logs_workload,
         ),
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
     ):
         manager._persist_container_logs("wl", log_path, _fake_stop_event(), resume=True)
 
@@ -2524,10 +2527,10 @@ def test_persist_container_logs_exits_when_workload_gone(tmp_path: Path):
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=fake_logs_workload,
         ),
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
     ):
         manager._persist_container_logs("wl", log_path, _fake_stop_event())
 
@@ -2553,11 +2556,11 @@ def test_a_line_the_stream_cut_short_is_completed_by_the_reconnect(tmp_path: Pat
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=lambda **kwargs: iter(streams.pop(0)),
         ),
         patch(
-            "gpustack.worker.container_logs.get_workload",
+            "tokenflash.worker.container_logs.get_workload",
             side_effect=_get_workload_sequence(states),
         ),
     ):
@@ -2594,11 +2597,11 @@ def test_an_archive_with_content_is_never_truncated(tmp_path: Path, reconnects, 
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=lambda **kwargs: streams.pop(0),
         ),
         patch(
-            "gpustack.worker.container_logs.get_workload",
+            "tokenflash.worker.container_logs.get_workload",
             side_effect=_get_workload_sequence(states),
         ),
     ):
@@ -2638,13 +2641,13 @@ def test_a_cursor_invented_from_the_clock_always_marks_the_seam(
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             return_value=iter(
                 _stamped((-3600, "long-before\n"), (-1800, "also-before\n"))
             ),
         ),
         patch(
-            "gpustack.worker.container_logs.get_workload",
+            "tokenflash.worker.container_logs.get_workload",
             side_effect=_get_workload_sequence(
                 [SimpleNamespace(state=WorkloadStatusStateEnum.FAILED)]
             ),
@@ -2687,10 +2690,10 @@ def test_only_the_replay_is_skipped(tmp_path: Path, replay, kept):
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             return_value=iter(replay()),
         ),
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
     ):
         manager._persist_container_logs(
             "wl", str(log_path), _fake_stop_event(), resume=True
@@ -2713,10 +2716,10 @@ def test_a_copier_stopped_while_connecting_writes_nothing(tmp_path: Path):
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=connect_after_the_stop,
         ),
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
     ):
         manager._persist_container_logs("wl", str(log_path), stop_event)
 
@@ -2744,7 +2747,7 @@ def test_a_renamed_instance_starts_in_its_renamed_log_directory(
     with (
         patch.object(manager, "_is_provisioning", return_value=False),
         patch(
-            "gpustack.worker.serve_manager.find_instance_log_dir",
+            "tokenflash.worker.serve_manager.find_instance_log_dir",
             side_effect=(
                 OSError("I/O error") if listing_fails else find_instance_log_dir
             ),
@@ -2777,11 +2780,11 @@ def test_a_reconnect_that_cannot_relocate_appends_behind_a_marker(tmp_path: Path
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=lambda **kwargs: iter(streams.pop(0)),
         ),
         patch(
-            "gpustack.worker.container_logs.get_workload",
+            "tokenflash.worker.container_logs.get_workload",
             side_effect=_get_workload_sequence(states),
         ),
     ):
@@ -2806,13 +2809,13 @@ def test_a_worker_restart_resumes_from_the_cursor_on_disk(tmp_path: Path, head_b
     replay = _stamped((11, "l18\n"), (11, "l19\n"), (12, "l20\n"))
 
     with (
-        patch("gpustack.worker.log_sources.envs.SERVE_LOG_MAX_BYTES", 1000),
-        patch("gpustack.worker.log_sources.envs.SERVE_LOG_HEAD_BYTES", head_bytes),
+        patch("tokenflash.worker.log_sources.envs.SERVE_LOG_MAX_BYTES", 1000),
+        patch("tokenflash.worker.log_sources.envs.SERVE_LOG_HEAD_BYTES", head_bytes),
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             side_effect=[iter(_stamped(*history)), iter(replay)],
         ),
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
     ):
         manager._persist_container_logs("wl", str(head), _fake_stop_event())
         # A second thread, as a restarted worker starts one, over the same
@@ -2873,10 +2876,10 @@ def test_a_resumed_archive_keeps_the_runtime_line_framing(
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             return_value=iter(replay),
         ) as logs_workload,
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
     ):
         manager._persist_container_logs(
             "wl", str(log_path), _fake_stop_event(), resume=True
@@ -2900,10 +2903,10 @@ def test_an_archive_of_nothing_but_a_fragment_is_replayed_in_full(tmp_path: Path
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             return_value=iter(replay),
         ) as logs_workload,
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
     ):
         manager._persist_container_logs(
             "wl", str(log_path), _fake_stop_event(), resume=True
@@ -2938,10 +2941,10 @@ def test_a_line_split_across_chunks_reaches_the_archive_whole(tmp_path: Path):
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs",
+            "tokenflash.worker.container_logs._read_runtime_logs",
             return_value=stream(),
         ),
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
     ):
         manager._persist_container_logs("wl", str(log_path), _fake_stop_event())
 
@@ -2972,7 +2975,7 @@ def test_adoption_reattaches_container_log_persistence(tmp_path: Path):
     def sync():
         with (
             patch(
-                "gpustack.worker.serve_manager.get_workload",
+                "tokenflash.worker.serve_manager.get_workload",
                 return_value=SimpleNamespace(state="running"),
             ),
             patch.object(manager, "_is_provisioning", return_value=False),
@@ -3002,7 +3005,7 @@ def test_adoption_reattaches_container_log_persistence(tmp_path: Path):
 
 @pytest.mark.parametrize('chunks', [[], [b''], ['']])
 def test_empty_runtime_stream_does_not_create_an_engine_archive(tmp_path, chunks):
-    from gpustack.worker.container_logs import ContainerLogPersister, _LogCursor
+    from tokenflash.worker.container_logs import ContainerLogPersister, _LogCursor
 
     path = tmp_path / 'container.log'
     ContainerLogPersister()._copy_container_log_stream(
@@ -3014,7 +3017,7 @@ def test_empty_runtime_stream_does_not_create_an_engine_archive(tmp_path, chunks
 @pytest.mark.parametrize('runtime', ['urllib3', 'podman'])
 @pytest.mark.parametrize('phase', ['connecting', 'reading'])
 def test_blocked_runtime_stream_does_not_block_log_stop(tmp_path, runtime, phase):
-    from gpustack.worker.container_logs import ContainerLogPersister
+    from tokenflash.worker.container_logs import ContainerLogPersister
 
     entered, released = threading.Event(), threading.Event()
     stop = threading.Event()
@@ -3050,7 +3053,7 @@ def test_blocked_runtime_stream_does_not_block_log_stop(tmp_path, runtime, phase
             assert released.wait(3)
         return stream
 
-    with patch('gpustack.worker.container_logs._read_runtime_logs', side_effect=logs):
+    with patch('tokenflash.worker.container_logs._read_runtime_logs', side_effect=logs):
         thread.start()
         try:
             assert entered.wait(3)
@@ -3072,8 +3075,8 @@ def test_blocked_runtime_stream_does_not_block_log_stop(tmp_path, runtime, phase
 
 def test_parallel_log_reads_do_not_starve_nested_runtime_lookups(monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
-    from gpustack_runtime.deployer import DockerDeployer
-    from gpustack.worker.container_logs import _read_runtime_logs
+    from tokenflash_runtime.deployer import DockerDeployer
+    from tokenflash.worker.container_logs import _read_runtime_logs
 
     with patch.object(DockerDeployer, '_get_client', return_value=None):
         deployer = DockerDeployer()
@@ -3086,7 +3089,7 @@ def test_parallel_log_reads_do_not_starve_nested_runtime_lookups(monkeypatch):
         return deployer.get(name='engine')
 
     monkeypatch.setattr(
-        'gpustack.worker.container_logs.supported_list', lambda: [deployer]
+        'tokenflash.worker.container_logs.supported_list', lambda: [deployer]
     )
     monkeypatch.setattr(deployer, '_logs', read)
     monkeypatch.setattr(deployer, '_get', lambda *args: None)
@@ -3100,7 +3103,7 @@ def test_parallel_log_reads_do_not_starve_nested_runtime_lookups(monkeypatch):
 
 
 def test_persistent_runtime_log_errors_warn_without_stopping_retries(tmp_path, caplog):
-    from gpustack.worker.container_logs import ContainerLogPersister
+    from tokenflash.worker.container_logs import ContainerLogPersister
 
     stop = threading.Event()
     attempts = []
@@ -3112,9 +3115,9 @@ def test_persistent_runtime_log_errors_warn_without_stopping_retries(tmp_path, c
         raise RuntimeError('runtime unavailable')
 
     with (
-        patch('gpustack.worker.container_logs._read_runtime_logs', side_effect=fail),
+        patch('tokenflash.worker.container_logs._read_runtime_logs', side_effect=fail),
         patch.object(stop, 'wait'),
-        caplog.at_level('WARNING', logger='gpustack.worker.container_logs'),
+        caplog.at_level('WARNING', logger='tokenflash.worker.container_logs'),
     ):
         ContainerLogPersister()._persist_container_logs(
             'engine-workload', str(tmp_path / 'container.log'), stop
@@ -3136,7 +3139,7 @@ def test_stop_container_log_persistence_tears_down_the_whole_generation():
     manager._log_persistence[1] = persistence
 
     with patch(
-        'gpustack.worker.serve_manager.time', SimpleNamespace(monotonic=lambda: 0)
+        'tokenflash.worker.serve_manager.time', SimpleNamespace(monotonic=lambda: 0)
     ):
         manager._stop_container_log_persistence(1)
 
@@ -3168,7 +3171,7 @@ def test_log_stop_uses_one_budget_for_all_threads():
     persistence = _LogPersistence(threading.Event(), threads[0], 0)
     persistence._aux_threads = threads[1:]
     with patch(
-        'gpustack.worker.serve_manager.time',
+        'tokenflash.worker.serve_manager.time',
         SimpleNamespace(monotonic=lambda: clock.now),
     ):
         assert not persistence.stop(1, 2)
@@ -3200,10 +3203,10 @@ def test_starting_log_persistence_retires_the_previous_generation(tmp_path: Path
 
     with (
         patch(
-            "gpustack.worker.container_logs._read_runtime_logs", return_value=iter([])
+            "tokenflash.worker.container_logs._read_runtime_logs", return_value=iter([])
         ),
-        patch("gpustack.worker.container_logs.get_workload", return_value=None),
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.container_logs.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(manager, "_retire_log_persistence", side_effect=probe_lock),
     ):
         manager._start_container_log_persistence(model_instance)
@@ -3243,7 +3246,7 @@ def test_sync_retires_log_persistence_the_server_no_longer_assigns(tmp_path: Pat
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state="running"),
         ),
         # Provisioning: still assigned, so its generation must be left alone.
@@ -3285,11 +3288,11 @@ def test_adoption_aligns_legacy_main_log_with_restart_count(tmp_path: Path):
 
 # --- vGPU allocation read-back (gpu_type_selector) ---
 
-from gpustack.schemas.models import (  # noqa: E402
+from tokenflash.schemas.models import (  # noqa: E402
     ComputedResourceClaim,
     GPUTypeSelector,
 )
-from gpustack.worker.serve_manager import (  # noqa: E402
+from tokenflash.worker.serve_manager import (  # noqa: E402
     _ALLOCATED_ACCELERATORS_ANNOTATION,
     _parse_allocated_accelerators,
 )
@@ -3385,7 +3388,7 @@ def test_sync_vgpu_allocation_patches_main_addresses_and_rekeys_claim():
     )
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_get_model", return_value=model),
         patch.object(manager, "_update_model_instance") as update_model_instance,
@@ -3410,7 +3413,7 @@ def test_state_sync_uses_scheduled_gpu_type_selection(non_model):
     model = _vgpu_model()
     model.backend = BackendEnum.CUSTOM
     selector = model.gpu_type_selector
-    model.env = {"GPUSTACK_NON_MODEL_WORKLOAD": str(not non_model).lower()}
+    model.env = {"TOKENFLASH_NON_MODEL_WORKLOAD": str(not non_model).lower()}
     model.gpu_type_selector = selector if non_model else None
     instance = new_model_instance(
         1,
@@ -3429,7 +3432,7 @@ def test_state_sync_uses_scheduled_gpu_type_selection(non_model):
     workload = SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING)
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_get_model", return_value=model),
         patch.object(manager, "_sync_vgpu_allocation") as sync_allocation,
@@ -3488,7 +3491,7 @@ def test_sync_vgpu_allocation_patches_subordinate_worker(coordinated):
     )
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_get_model", return_value=_vgpu_model()),
         patch.object(manager, "_update_model_instance") as update_model_instance,
@@ -3536,7 +3539,7 @@ def test_sync_vgpu_allocation_noop_without_annotation():
     workload = SimpleNamespace(state="Running", annotations={})
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_get_model", return_value=_vgpu_model()),
         patch.object(manager, "_update_model_instance") as update_model_instance,
@@ -3567,7 +3570,7 @@ def test_error_state_surfaces_workload_state_message():
     )
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_update_model_instance") as update_model_instance,
     ):
@@ -3596,7 +3599,7 @@ def test_error_state_falls_back_to_generic_message():
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state="Failed"),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
@@ -3618,7 +3621,7 @@ def _workload_exit(name="default", exit_code=None, reason="", started_at=""):
 
 
 def test_error_state_surfaces_the_container_exit_code():
-    """gpustack/gpustack#4217: the exit code must reach the instance, not just
+    """tokenflash/tokenflash#4217: the exit code must reach the instance, not just
     the runtime's workload status."""
     manager, clientset = _build_vgpu_manager(worker_id=1)
 
@@ -3644,7 +3647,7 @@ def test_error_state_surfaces_the_container_exit_code():
     )
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_update_model_instance") as update_model_instance,
     ):
@@ -3702,8 +3705,8 @@ async def test_listing_the_restarts_does_not_walk_once_per_stream(tmp_path: Path
         # Counted at both names: the route holds its own reference to the walk.
         counted = MagicMock(side_effect=instance_log_files)
         with (
-            patch("gpustack.routes.worker.logs.instance_log_files", counted),
-            patch("gpustack.worker.log_sources.instance_log_files", counted),
+            patch("tokenflash.routes.worker.logs.instance_log_files", counted),
+            patch("tokenflash.worker.log_sources.instance_log_files", counted),
         ):
             await get_serve_log_options(request, 1)
         return counted.call_count
@@ -3719,7 +3722,7 @@ async def test_listing_the_restarts_does_not_walk_once_per_stream(tmp_path: Path
 
 
 def test_workload_failure_appends_the_exit_code():
-    """Both backends must answer gpustack/gpustack#4217, and they arrive at it
+    """Both backends must answer tokenflash/tokenflash#4217, and they arrive at it
     differently: Docker names the reason on state_message, Kubernetes leaves it
     empty and the exits are the only source."""
     assert (
@@ -3743,7 +3746,7 @@ def test_workload_failure_appends_the_exit_code():
 
 
 def test_workload_failure_keeps_the_image_pull_diagnosis():
-    """gpustack/gpustack#5869: a container blocked on its image pull never
+    """tokenflash/tokenflash#5869: a container blocked on its image pull never
     terminated, so it has no exit code, and its state message already carries
     the registry error the Pod's Events explain it with. Nothing may displace
     or pad it."""
@@ -3823,7 +3826,7 @@ def test_sync_vgpu_allocation_defers_when_card_not_in_reported_devices():
     )
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_get_model", return_value=_vgpu_model()),
         patch.object(manager, "_update_model_instance") as update_model_instance,
@@ -3862,7 +3865,7 @@ def test_sync_vgpu_allocation_steady_state_skips_worker_fetch():
     )
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_get_model", return_value=_vgpu_model()),
         patch.object(manager, "_update_model_instance"),
@@ -3923,7 +3926,7 @@ def test_sync_vgpu_allocation_multi_card_per_card_heal_and_defer(case):
     model.gpu_type_selector = GPUTypeSelector(type="h100-whole")
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(manager, "_is_provisioning", return_value=False),
         patch.object(manager, "_get_model", return_value=model),
         patch.object(manager, "_update_model_instance") as update_model_instance,
@@ -4029,8 +4032,8 @@ def test_sync_vgpu_allocation_fences_stale_restart_round_while_starting(
 
 def _group_model():
     """A 1P1D group with a managed router, as the worker sees the Model row."""
-    from gpustack.schemas.models import DisaggregationSpec, PDModeEnum, RoleSpec
-    from gpustack.server.pd.mode_catalog import load_pd_modes
+    from tokenflash.schemas.models import DisaggregationSpec, PDModeEnum, RoleSpec
+    from tokenflash.server.pd.mode_catalog import load_pd_modes
 
     load_pd_modes()
     model = new_model(
@@ -4046,7 +4049,7 @@ def _group_model():
         RoleSpec(name="router", replicas=1),
     ]
     model.disaggregation = DisaggregationSpec(mode=PDModeEnum.VLLM_NIXL)
-    model.env = {"GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"}
+    model.env = {"TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"}
     return model
 
 
@@ -4086,12 +4089,12 @@ def test_an_engine_role_is_probed_but_not_with_a_real_request():
     inferred, probed = [], []
     with (
         patch(
-            "gpustack.worker.serve_manager.is_inference_ready",
+            "tokenflash.worker.serve_manager.is_inference_ready",
             side_effect=lambda mi, m, timeout=15, **kwargs: inferred.append(mi.role)
             or True,
         ),
         patch(
-            "gpustack.worker.serve_manager.is_ready",
+            "tokenflash.worker.serve_manager.is_ready",
             side_effect=lambda b, mi, p=None, m=None, timeout=1, **kwargs: (
                 probed.append(mi.role) or True
             ),
@@ -4112,14 +4115,14 @@ def test_an_engine_role_that_stops_answering_is_marked_error():
     worker notices that on a member that already reached RUNNING."""
     manager, _ = _build_serve_manager()
     model = _group_model()
-    model.env["GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD"] = "1"
+    model.env["TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD"] = "1"
 
     prefill = _member(1, "prefill")
     manager._model_instance_by_instance_id[prefill.id] = prefill
     manager._model_cache_by_instance[prefill.id] = model
 
     with (
-        patch("gpustack.worker.serve_manager.is_ready", return_value=False),
+        patch("tokenflash.worker.serve_manager.is_ready", return_value=False),
         patch.object(manager, "_update_model_instance") as update,
     ):
         manager.sync_model_instances_inference_health()
@@ -4138,7 +4141,7 @@ def test_a_role_less_instance_is_still_probed():
         huggingface_repo_id="Qwen/Qwen3-0.6B",
         backend=BackendEnum.VLLM,
     )
-    model.env = {"GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"}
+    model.env = {"TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"}
 
     mi = new_model_instance(
         1, "plain", 1, worker_id=1, state=ModelInstanceStateEnum.RUNNING
@@ -4148,7 +4151,7 @@ def test_a_role_less_instance_is_still_probed():
 
     probed = []
     with patch(
-        "gpustack.worker.serve_manager.is_inference_ready",
+        "tokenflash.worker.serve_manager.is_inference_ready",
         side_effect=lambda mi, m, timeout=15, **kwargs: probed.append(mi.name) or True,
     ):
         manager.sync_model_instances_inference_health()
@@ -4187,13 +4190,13 @@ def test_running_probe_uses_health_endpoint_for_unsupported_categories(
         owner_principal_id=42,
     )
     model.env = {
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL": "60",
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT": "23",
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "2",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL": "60",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT": "23",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "2",
     }
     if model_path is not None:
-        model.env["GPUSTACK_MODEL_HEALTH_CHECK_PATH"] = model_path
+        model.env["TOKENFLASH_MODEL_HEALTH_CHECK_PATH"] = model_path
     lookup = manager._inference_backend_manager.get_backend_by_name
     lookup.return_value = InferenceBackend(
         backend_name=backend, health_check_path=backend_path
@@ -4204,9 +4207,9 @@ def test_running_probe_uses_health_endpoint_for_unsupported_categories(
     manager._model_cache_by_instance[mi.id] = model
 
     with (
-        patch("gpustack.worker.serve_manager.requests.get") as get,
-        patch("gpustack.worker.serve_manager.requests.post") as post,
-        patch("gpustack.worker.serve_manager.time.time", return_value=100) as clock,
+        patch("tokenflash.worker.serve_manager.requests.get") as get,
+        patch("tokenflash.worker.serve_manager.requests.post") as post,
+        patch("tokenflash.worker.serve_manager.time.time", return_value=100) as clock,
         patch.object(manager, "_update_model_instance") as update,
     ):
         get.return_value.status_code = 503
@@ -4248,8 +4251,8 @@ def test_running_probe_discards_failure_after_local_assignment_changes(
         1, "plain", huggingface_repo_id="example/model", categories=[category]
     )
     model.env = {
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "1",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "1",
     }
     mi = _member(1, None)
     mi.worker_ip, mi.port = "10.0.0.1", 8000
@@ -4275,7 +4278,7 @@ def test_running_probe_discards_failure_after_local_assignment_changes(
     method = "get" if category == CategoryEnum.TEXT_TO_SPEECH else "post"
     with (
         patch(
-            f"gpustack.worker.serve_manager.requests.{method}", side_effect=fail_probe
+            f"tokenflash.worker.serve_manager.requests.{method}", side_effect=fail_probe
         ) as probe,
         patch.object(manager, "_report_model_instance") as report,
     ):
@@ -4295,8 +4298,8 @@ def test_running_probe_clears_failures_when_assignment_changes_during_error_repo
     manager, _ = _build_serve_manager()
     model = new_model(1, "plain", huggingface_repo_id="example/model")
     model.env = {
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "1",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "1",
     }
     mi = _member(1, None)
     manager._model_instance_by_instance_id[mi.id] = mi
@@ -4332,8 +4335,8 @@ def test_running_probe_reports_error_only_to_observed_server_round(
     manager, clients = _build_serve_manager()
     model = new_model(1, "plain", huggingface_repo_id="example/model")
     model.env = {
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "1",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true",
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD": "1",
     }
     mi = _member(1, None)
     mi.source, mi.local_path = SourceEnum.LOCAL_PATH, "/model"
@@ -4374,7 +4377,7 @@ def test_running_probe_uses_configured_custom_backend_health_endpoint(
     manager, _ = _build_serve_manager()
     model = new_model(1, "custom", huggingface_repo_id="example/model", backend=backend)
     if model_path is not None:
-        model.env = {"GPUSTACK_MODEL_HEALTH_CHECK_PATH": model_path}
+        model.env = {"TOKENFLASH_MODEL_HEALTH_CHECK_PATH": model_path}
     manager._inference_backend_manager.get_backend_by_name.return_value = (
         InferenceBackend(backend_name=backend, health_check_path=backend_path)
     )
@@ -4382,8 +4385,8 @@ def test_running_probe_uses_configured_custom_backend_health_endpoint(
     mi.worker_ip, mi.port = "10.0.0.1", 8000
 
     with (
-        patch("gpustack.worker.serve_manager.requests.get") as get,
-        patch("gpustack.worker.serve_manager.requests.post") as post,
+        patch("tokenflash.worker.serve_manager.requests.get") as get,
+        patch("tokenflash.worker.serve_manager.requests.post") as post,
     ):
         get.return_value.status_code = 200
         assert manager._probe_running_instance(mi, model, timeout=23) is True
@@ -4399,8 +4402,8 @@ def test_the_managed_router_is_not_skipped_as_a_custom_backend():
     """The router is only *launched* as a custom backend; it serves the group's
     OpenAI API, which is precisely what this probe calls. Reading it as "custom,
     so there is no standard API" would skip the one member worth probing."""
-    from gpustack.worker.pd_router import apply_managed_router
-    from gpustack.worker.serve_manager import is_inference_ready
+    from tokenflash.worker.pd_router import apply_managed_router
+    from tokenflash.worker.serve_manager import is_inference_ready
 
     projected = apply_managed_router(_group_model(), "router")
     assert projected.backend == BackendEnum.CUSTOM
@@ -4409,7 +4412,7 @@ def test_the_managed_router_is_not_skipped_as_a_custom_backend():
     router.worker_ip = "192.168.13.3"
     router.port = 40054
 
-    with patch("gpustack.worker.serve_manager.requests.post") as post:
+    with patch("tokenflash.worker.serve_manager.requests.post") as post:
         post.return_value = SimpleNamespace(status_code=200)
         assert is_inference_ready(router, projected) is True
 
@@ -4420,7 +4423,7 @@ def test_the_managed_router_is_not_skipped_as_a_custom_backend():
 @pytest.mark.parametrize("backend", [BackendEnum.CUSTOM, "vendor-engine"])
 def test_a_genuinely_custom_backend_is_still_skipped(backend):
     """Nothing here claims to know what a user's own binary serves."""
-    from gpustack.worker.serve_manager import is_inference_ready
+    from tokenflash.worker.serve_manager import is_inference_ready
 
     model = new_model(
         1,
@@ -4435,14 +4438,14 @@ def test_a_genuinely_custom_backend_is_still_skipped(backend):
     )
     mi.worker_ip, mi.port = "192.168.13.3", 40054
 
-    with patch("gpustack.worker.serve_manager.requests.post") as post:
+    with patch("tokenflash.worker.serve_manager.requests.post") as post:
         assert is_inference_ready(mi, model, backend_family=backend) is True
     post.assert_not_called()
 
 
 @pytest.mark.parametrize("health_check_path", ["/ready", None])
 def test_running_probe_uses_health_endpoint_for_implicit_custom_gguf(health_check_path):
-    from gpustack.worker.serve_manager import is_inference_ready
+    from tokenflash.worker.serve_manager import is_inference_ready
 
     manager, _ = _build_serve_manager()
     model = new_model(
@@ -4461,8 +4464,8 @@ def test_running_probe_uses_health_endpoint_for_implicit_custom_gguf(health_chec
     mi.worker_ip, mi.port = "10.0.0.1", 8000
 
     with (
-        patch("gpustack.worker.serve_manager.requests.get") as get,
-        patch("gpustack.worker.serve_manager.requests.post") as post,
+        patch("tokenflash.worker.serve_manager.requests.get") as get,
+        patch("tokenflash.worker.serve_manager.requests.post") as post,
     ):
         get.return_value.status_code = 200
         assert manager._probe_running_instance(mi, model, timeout=23) is True
@@ -4480,7 +4483,7 @@ def test_running_probe_uses_health_endpoint_for_implicit_custom_gguf(health_chec
 @pytest.mark.parametrize("family", [BackendEnum.VLLM, BackendEnum.SGLANG])
 @pytest.mark.parametrize("status, ready", [(200, True), (503, False)])
 def test_independent_backend_posts_inference_health_probe(family, status, ready):
-    from gpustack.worker.serve_manager import is_inference_ready
+    from tokenflash.worker.serve_manager import is_inference_ready
 
     manager, clientset = _build_serve_manager()
     model = new_model(
@@ -4499,7 +4502,7 @@ def test_independent_backend_posts_inference_health_probe(family, status, ready)
     )
     mi.worker_ip, mi.port = "192.168.13.3", 40054
 
-    with patch("gpustack.worker.serve_manager.requests.post") as post:
+    with patch("tokenflash.worker.serve_manager.requests.post") as post:
         post.return_value.status_code = status
         assert (
             is_inference_ready(
@@ -4531,13 +4534,13 @@ def test_the_probe_does_not_inherit_the_readiness_timeout():
     its own patience — a busy engine answering late is working, not broken."""
     manager, _ = _build_serve_manager()
     model = _group_model()
-    model.env["GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT"] = "20"
+    model.env["TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT"] = "20"
 
     prefill = _member(1, "prefill")
     manager._model_instance_by_instance_id[prefill.id] = prefill
     manager._model_cache_by_instance[prefill.id] = model
 
-    with patch("gpustack.worker.serve_manager.is_ready", return_value=True) as ready:
+    with patch("tokenflash.worker.serve_manager.is_ready", return_value=True) as ready:
         manager.sync_model_instances_inference_health()
 
     assert ready.call_args.kwargs["timeout"] == 20
@@ -4560,7 +4563,7 @@ def test_the_probe_does_not_inherit_the_readiness_timeout():
 def test_running_probe_timeout(
     backend, role, pd_mode, category, configured_timeout, expected_timeout
 ):
-    from gpustack.schemas.models import DisaggregationSpec, PDModeEnum
+    from tokenflash.schemas.models import DisaggregationSpec, PDModeEnum
 
     manager, _ = _build_serve_manager()
     model = new_model(
@@ -4577,9 +4580,11 @@ def test_running_probe_timeout(
             else PDModeEnum.VLLM_NIXL
         )
         model.disaggregation = DisaggregationSpec(mode=mode)
-    model.env = {"GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"}
+    model.env = {"TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"}
     if configured_timeout is not None:
-        model.env["GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT"] = configured_timeout
+        model.env["TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT"] = (
+            configured_timeout
+        )
     mi = _member(1, role)
     manager._model_instance_by_instance_id[mi.id] = mi
     manager._model_cache_by_instance[mi.id] = model
@@ -4615,7 +4620,7 @@ def test_readiness_keeps_its_own_fast_timeout():
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=200)
         assert is_ready(BackendEnum.VLLM, mi) is True
 
@@ -4639,7 +4644,7 @@ def test_built_in_readiness_paths(
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=status_code)
         assert is_ready(backend, mi) is expected_ready
 
@@ -4672,12 +4677,12 @@ def test_custom_builtin_without_health_route_is_ready_with_warning(
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=404)
         assert is_ready(backend, mi, model=model) is True
 
     assert "does not confirm model readiness" in caplog.text
-    assert "GPUSTACK_MODEL_HEALTH_CHECK_PATH" in caplog.text
+    assert "TOKENFLASH_MODEL_HEALTH_CHECK_PATH" in caplog.text
     get.assert_called_once_with(
         "http://10.0.0.1:8000/health",
         timeout=5 if backend == BackendEnum.SGLANG else 1,
@@ -4710,7 +4715,7 @@ def test_unhealthy_builtin_is_not_ready(
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=status_code)
         assert is_ready(backend, mi, path, model) is False
 
@@ -4720,7 +4725,7 @@ def test_health_connection_failure_is_not_ready():
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.side_effect = ConnectionError("server unavailable")
         assert is_ready(BackendEnum.SGLANG, mi) is False
 
@@ -4730,7 +4735,7 @@ def test_sglang_explicit_probe_timeout_is_preserved():
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=200)
         assert is_ready(BackendEnum.SGLANG, mi, timeout=12) is True
 
@@ -4775,7 +4780,7 @@ def test_state_sync_waits_for_sglang_health_before_running(
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
@@ -4783,10 +4788,10 @@ def test_state_sync_waits_for_sglang_health_before_running(
         patch.object(manager, "_get_health_check_path", return_value=health_check_path),
         patch.object(manager, "_report_model_instance") as update,
         patch(
-            "gpustack.worker.serve_manager.get_meta_from_running_instance",
+            "tokenflash.worker.serve_manager.get_meta_from_running_instance",
             return_value={},
         ),
-        patch("gpustack.worker.serve_manager.requests.get") as get,
+        patch("tokenflash.worker.serve_manager.requests.get") as get,
     ):
         get.side_effect = [
             SimpleNamespace(status_code=first_status_code),
@@ -4840,7 +4845,7 @@ def test_state_sync_continues_after_model_is_deleted(cache_deleted_model):
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
@@ -4848,10 +4853,10 @@ def test_state_sync_continues_after_model_is_deleted(cache_deleted_model):
         patch.object(manager, "_get_health_check_path", return_value=None),
         patch.object(manager, "_report_model_instance") as update,
         patch(
-            "gpustack.worker.serve_manager.get_meta_from_running_instance",
+            "tokenflash.worker.serve_manager.get_meta_from_running_instance",
             return_value={},
         ),
-        patch("gpustack.worker.serve_manager.requests.get") as get,
+        patch("tokenflash.worker.serve_manager.requests.get") as get,
     ):
         get.return_value = SimpleNamespace(status_code=200)
         manager.sync_model_instances_state()
@@ -4862,7 +4867,7 @@ def test_state_sync_continues_after_model_is_deleted(cache_deleted_model):
 
 
 def test_refreshed_model_keeps_role_and_router_configuration():
-    from gpustack.schemas.models import RoleSpec
+    from tokenflash.schemas.models import RoleSpec
 
     manager, clientset = _build_serve_manager()
     model = new_model(
@@ -4874,7 +4879,7 @@ def test_refreshed_model_keeps_role_and_router_configuration():
             RoleSpec(
                 name="prefill",
                 backend=BackendEnum.SGLANG,
-                env={"GPUSTACK_MODEL_HEALTH_CHECK_PATH": "/prefill-ready"},
+                env={"TOKENFLASH_MODEL_HEALTH_CHECK_PATH": "/prefill-ready"},
             )
         ],
     )
@@ -4883,7 +4888,7 @@ def test_refreshed_model_keeps_role_and_router_configuration():
     prefill = _member(1, "prefill")
     projected = manager._refresh_model(prefill)
     assert projected.backend == BackendEnum.SGLANG
-    assert projected.env["GPUSTACK_MODEL_HEALTH_CHECK_PATH"] == "/prefill-ready"
+    assert projected.env["TOKENFLASH_MODEL_HEALTH_CHECK_PATH"] == "/prefill-ready"
     assert manager._model_cache_by_instance[prefill.id] is projected
 
     clientset.models.get.return_value = _group_model()
@@ -4918,7 +4923,7 @@ def test_sglang_diffusion_readiness_with_unknown_or_known_version(
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=200)
         assert is_ready(BackendEnum.SGLANG, mi, None, model) is expected_ready
 
@@ -4947,7 +4952,7 @@ def test_auto_role_readiness_uses_the_resolved_instance_version(version, expecte
     )
     mi = new_model_instance(1, "diffusion", 1, worker_id=1)
     mi.worker_ip, mi.port, mi.backend_version = "10.0.0.1", 8000, version
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=200)
         assert is_ready(BackendEnum.SGLANG, mi, None, model) is True
     if expected_path:
@@ -4968,13 +4973,13 @@ def test_sglang_diffusion_custom_image_uses_explicit_health_path(
         backend=BackendEnum.SGLANG,
         categories=[CategoryEnum.IMAGE],
         image_name="sglang/diffusion:custom",
-        env={"GPUSTACK_MODEL_HEALTH_CHECK_PATH": "/ready"},
+        env={"TOKENFLASH_MODEL_HEALTH_CHECK_PATH": "/ready"},
     )
     mi = new_model_instance(1, "diffusion", 1, worker_id=1)
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=status_code)
         assert is_ready(BackendEnum.SGLANG, mi, "/ready", model) is expected_ready
 
@@ -4997,7 +5002,7 @@ def test_sglang_diffusion_custom_image_without_health_route(
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=status_code)
         assert is_ready(BackendEnum.SGLANG, mi, None, model) is expected_ready
 
@@ -5020,7 +5025,7 @@ def test_sglang_diffusion_custom_version_uses_health_path(
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=status_code)
         assert is_ready(BackendEnum.SGLANG, mi, None, model) is expected_ready
 
@@ -5043,7 +5048,7 @@ def test_sglang_diffusion_explicit_path_precedes_version_handling(backend_versio
     mi.worker_ip = "10.0.0.1"
     mi.port = 8000
 
-    with patch("gpustack.worker.serve_manager.requests.get") as get:
+    with patch("tokenflash.worker.serve_manager.requests.get") as get:
         get.return_value = SimpleNamespace(status_code=404)
         assert is_ready(BackendEnum.SGLANG, mi, "/ready", model) is False
 
@@ -5054,8 +5059,8 @@ def test_decision_models_skip_the_inference_probe():
     # A decision-only deployment answers the Jev /v1/systemone contract; the
     # inference probe imitates the OpenAI generation/embedding/rerank
     # endpoints, so probing it would mark a healthy deployment down.
-    from gpustack.schemas.models import Model
-    from gpustack.worker.serve_manager import _get_inference_endpoint_and_payload
+    from tokenflash.schemas.models import Model
+    from tokenflash.worker.serve_manager import _get_inference_endpoint_and_payload
 
     model = Model(id=1, name="laya", categories=["decision"])
     assert _get_inference_endpoint_and_payload(model) is None
@@ -5071,8 +5076,8 @@ def test_decision_models_skip_the_inference_probe():
 def test_llm_and_decision_models_keep_the_chat_inference_probe(categories):
     # A model carrying both llm and decision serves /v1/chat/completions
     # alongside /v1/systemone, so the inference health probe remains enabled.
-    from gpustack.schemas.models import Model
-    from gpustack.worker.serve_manager import _get_inference_endpoint_and_payload
+    from tokenflash.schemas.models import Model
+    from tokenflash.worker.serve_manager import _get_inference_endpoint_and_payload
 
     model = Model(id=1, name="qwen-dual", categories=categories)
     result = _get_inference_endpoint_and_payload(model)
@@ -5085,7 +5090,7 @@ def test_llm_and_decision_models_keep_the_chat_inference_probe(categories):
 @pytest.fixture
 def rank_health(monkeypatch):
     from concurrent.futures import Future
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
     from tests.utils.model import new_model_instance_workload
 
     manager, client = _build_serve_manager(worker_id=2)
@@ -5147,9 +5152,9 @@ def rank_health(monkeypatch):
     def report(*, id, report):
         model_update = report
         state.reports.append(model_update)
-        from gpustack.routes.model_instances import _apply_workload_observations
-        from gpustack.schemas.models import ModelInstanceWorkload
-        from gpustack.utils.model_instance_workers import get_model_instance_workloads
+        from tokenflash.routes.model_instances import _apply_workload_observations
+        from tokenflash.schemas.models import ModelInstanceWorkload
+        from tokenflash.utils.model_instance_workers import get_model_instance_workloads
 
         local = get_model_instance_workloads(state.mi, manager._worker_id)
         if model_update.workloads is not None:
@@ -5181,17 +5186,17 @@ def rank_health(monkeypatch):
     executor = MagicMock()
     executor.submit.side_effect = submit
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.ThreadPoolExecutor',
+        'tokenflash.worker.serve_manager.ThreadPoolExecutor',
         MagicMock(return_value=executor),
         raising=False,
     )
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.time.monotonic', lambda: state.now
+        'tokenflash.worker.serve_manager.time.monotonic', lambda: state.now
     )
     state.get = MagicMock(
         return_value=SimpleNamespace(status_code=200, close=lambda: None)
     )
-    monkeypatch.setattr('gpustack.worker.serve_manager.requests.get', state.get)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.requests.get', state.get)
 
     def finish():
         jobs, state.jobs = state.jobs, []
@@ -5259,7 +5264,7 @@ def test_managed_startup_waits_without_total_timeout(rank_health, failure, caplo
     import requests
 
     s = rank_health
-    caplog.set_level('DEBUG', logger='gpustack.worker.serve_manager')
+    caplog.set_level('DEBUG', logger='tokenflash.worker.serve_manager')
     s.model.image_name = 'custom/image'
     if isinstance(failure, int):
         s.get.return_value.status_code = failure
@@ -5282,7 +5287,7 @@ def test_managed_startup_waits_without_total_timeout(rank_health, failure, caplo
     assert all(report.state_message is None for report in s.reports)
     assert 'waiting for readiness' in caplog.text
     if failure == 404:
-        assert 'GPUSTACK_MODEL_HEALTH_CHECK_PATH' in caplog.text
+        assert 'TOKENFLASH_MODEL_HEALTH_CHECK_PATH' in caplog.text
     s.manager._stop_model_instance.assert_not_called()
 
 
@@ -5315,7 +5320,7 @@ def test_managed_rank_path_resolves_tenant_backend(
 ):
     s = rank_health
     s.model.env = (
-        {'GPUSTACK_MODEL_HEALTH_CHECK_PATH': env_path} if env_path is not None else {}
+        {'TOKENFLASH_MODEL_HEALTH_CHECK_PATH': env_path} if env_path is not None else {}
     )
     s.manager._get_health_check_path.return_value = backend_path
     s.sync()
@@ -5333,10 +5338,10 @@ def test_managed_optional_inference_does_not_mask_get_failures(
 ):
     s = rank_health
     s.mi.state = ModelInstanceStateEnum.RUNNING
-    s.model.env = {'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true'}
+    s.model.env = {'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true'}
     s.manager._last_successful_inference[s.mi.id] = s.now
     post = MagicMock(return_value=SimpleNamespace(status_code=200))
-    monkeypatch.setattr('gpustack.worker.serve_manager.requests.post', post)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.requests.post', post)
     s.get.return_value.status_code = 503
     for _ in range(3):
         s.sync()
@@ -5360,7 +5365,7 @@ def test_managed_get_200_cannot_detect_stalled_inference(rank_health, monkeypatc
     s = rank_health
     s.mi.state = ModelInstanceStateEnum.RUNNING
     post = MagicMock(return_value=SimpleNamespace(status_code=503))
-    monkeypatch.setattr('gpustack.worker.serve_manager.requests.post', post)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.requests.post', post)
     for _ in range(4):
         s.sync()
         s.finish()
@@ -5369,8 +5374,8 @@ def test_managed_get_200_cannot_detect_stalled_inference(rank_health, monkeypatc
     assert s.mi.state == ModelInstanceStateEnum.RUNNING
     post.assert_not_called()
     s.model.env = {
-        'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true',
-        'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL': '10',
+        'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true',
+        'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL': '10',
     }
     for _ in range(3):
         s.sync()
@@ -5385,11 +5390,11 @@ def test_managed_failures_reset_per_rank_and_probe_kind(rank_health, monkeypatch
     s = rank_health
     s.mi.state = ModelInstanceStateEnum.RUNNING
     s.model.env = {
-        'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true',
-        'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL': '10',
+        'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true',
+        'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL': '10',
     }
     post = MagicMock(return_value=SimpleNamespace(status_code=503))
-    monkeypatch.setattr('gpustack.worker.serve_manager.requests.post', post)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.requests.post', post)
     for round_number in range(3):
         s.get.side_effect = (
             lambda url, round_number=round_number, **kw: SimpleNamespace(
@@ -5641,7 +5646,7 @@ def test_managed_runtime_dispatch_rotates_between_instances(rank_health):
 
 
 def test_managed_runtime_uncertainty_does_not_erase_failures(rank_health):
-    from gpustack.schemas.models import ModelInstanceWorkloadStateEnum
+    from tokenflash.schemas.models import ModelInstanceWorkloadStateEnum
 
     s = rank_health
     s.mi.state = ModelInstanceStateEnum.RUNNING
@@ -5678,11 +5683,11 @@ def test_managed_successful_optional_probe_never_reports_failure(
     s = rank_health
     s.mi.state = ModelInstanceStateEnum.RUNNING
     s.model.env = {
-        'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true',
-        'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD': threshold,
+        'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true',
+        'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD': threshold,
     }
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.requests.post',
+        'tokenflash.worker.serve_manager.requests.post',
         MagicMock(return_value=SimpleNamespace(status_code=200)),
     )
     s.sync()
@@ -5694,7 +5699,7 @@ def test_managed_successful_optional_probe_never_reports_failure(
 def test_multi_port_external_health_checks_each_child_and_excludes_supervisor(
     rank_health,
 ):
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     s = rank_health
     s.model.backend_parameters = ['-dpm', '--dp=2']
@@ -5719,7 +5724,7 @@ def test_managed_pd_rank_health_keeps_engine_probes_get_only(rank_health, role):
     s = rank_health
     s.mi.role, s.mi.group_id = role, 'g1'
     s.mi.state = ModelInstanceStateEnum.RUNNING
-    s.model.env = {'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true'}
+    s.model.env = {'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true'}
     s.sync()
     assert len(s.jobs) == 2
     assert all(args[3] == 'get' for _, _, args, _ in s.jobs)
@@ -5727,7 +5732,7 @@ def test_managed_pd_rank_health_keeps_engine_probes_get_only(rank_health, role):
 
 @pytest.fixture
 def component_health(rank_health):
-    from gpustack.schemas.models import ModelInstanceWorkload
+    from tokenflash.schemas.models import ModelInstanceWorkload
 
     s = rank_health
     s.mi.worker_id = 2
@@ -5849,11 +5854,11 @@ def test_native_smg_uses_status_only_readyz_and_checks_engine_ranks(
 def test_native_smg_publisher_readiness_reports_and_clears_mismatch(
     component_health, field, value
 ):
-    from gpustack.schemas.models import ModelInstanceWorkloadStateEnum, PortBand
+    from tokenflash.schemas.models import ModelInstanceWorkloadStateEnum, PortBand
 
     s = component_health
     engine, smg = s.mi.distributed_servers.workloads
-    engine.component.image = 'gpustack/runner:cuda13.0-sglang1.0.0'
+    engine.component.image = 'tokenflash/runner:cuda13.0-sglang1.0.0'
     engine.component.router_version = '0.1.0'
     smg.component.metrics_port = None
     smg.state = ModelInstanceWorkloadStateEnum.PENDING
@@ -5893,7 +5898,7 @@ def test_native_smg_publisher_readiness_reports_and_clears_mismatch(
 
 
 def test_legacy_smg_does_not_probe_unused_auto_publisher_band(component_health):
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     s = component_health
     s.mi.named_ports = {'_sglang_kv_events': PortBand(base=42000, count=2)}
@@ -6105,7 +6110,7 @@ def test_component_engine_server_info_fallback_only_on_legacy_404(
 
 
 def test_component_log_cursor_is_bound_to_runtime_lineage(tmp_path):
-    from gpustack.worker.container_logs import _LogCursor
+    from tokenflash.worker.container_logs import _LogCursor
 
     path = str(tmp_path / 'component.sglang_smg.log')
     old = _LogCursor(path, 'model-r3-smg-a0')
@@ -6122,7 +6127,7 @@ def test_component_log_cursor_is_bound_to_runtime_lineage(tmp_path):
 
 @pytest.mark.parametrize('payload', ['null', '[]', '"broken"', '42'])
 def test_component_log_cursor_discards_non_mapping_records(tmp_path, payload):
-    from gpustack.worker.container_logs import _LogCursor
+    from tokenflash.worker.container_logs import _LogCursor
 
     cursor = _LogCursor(str(tmp_path / 'component.log'), 'current-lineage')
     cursor.path.write_text(payload)
@@ -6134,12 +6139,12 @@ def test_component_log_cursor_discards_non_mapping_records(tmp_path, payload):
 
 def test_smg_source_metadata_is_fixed_size_across_component_attempts(tmp_path):
     from tests.utils.model import new_model_instance
-    from gpustack.worker.log_sources import (
+    from tokenflash.worker.log_sources import (
         write_log_sources,
         restart_log_dir,
         list_log_sources,
     )
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
     import json
 
     mi = new_model_instance(42, 'model', model_id=1, worker_id=7)
@@ -6180,8 +6185,8 @@ def test_smg_source_metadata_is_fixed_size_across_component_attempts(tmp_path):
 def test_smg_log_switch_waits_for_old_writer_without_stopping_engine(
     tmp_path, monkeypatch
 ):
-    from gpustack.worker.serve_manager import _LogPersistence
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.worker.serve_manager import _LogPersistence
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
     from tests.utils.model import new_model_instance
     import threading
 
@@ -6210,7 +6215,7 @@ def test_smg_log_switch_waits_for_old_writer_without_stopping_engine(
         def join(self, timeout):
             pass
 
-    monkeypatch.setattr('gpustack.worker.serve_manager.threading.Thread', Writer)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.threading.Thread', Writer)
 
     def task(attempt):
         mi.distributed_servers = DistributedServers(
@@ -6277,7 +6282,7 @@ def test_smg_lineage_switch_appends_a_boundary_and_replays_new_runtime_from_star
             stopped.set()
 
         with patch(
-            'gpustack.worker.container_logs._read_runtime_logs', return_value=stream()
+            'tokenflash.worker.container_logs._read_runtime_logs', return_value=stream()
         ) as logs:
             manager._persist_container_logs(
                 lineage, path, stopped, resume=True, lineage=lineage
@@ -6290,7 +6295,7 @@ def test_smg_lineage_switch_appends_a_boundary_and_replays_new_runtime_from_star
     data = Path(path).read_text()
     assert data.startswith('old\n')
     assert data.endswith('new\ntail\n')
-    assert data.count('[GPUStack log source]') == 1
+    assert data.count('[TokenFlash log source]') == 1
     assert json.loads(Path(path + '.cursor').read_text())['lineage'] == second
     assert not list(tmp_path.glob('*a0*')) and not list(tmp_path.glob('*a1*'))
 
@@ -6299,12 +6304,12 @@ def test_smg_lineage_switch_appends_a_boundary_and_replays_new_runtime_from_star
 def test_log_launcher_comes_from_registered_generation_not_desired_model(
     tmp_path, multi_port_external
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceWorkload,
         PortBand,
     )
-    from gpustack.worker.log_sources import list_log_sources
+    from tokenflash.worker.log_sources import list_log_sources
     from tests.utils.model import new_model_instance
 
     manager, _ = _build_serve_manager(worker_id=7)
@@ -6378,8 +6383,8 @@ def test_stopped_component_writer_cannot_append_a_new_lineage_boundary(tmp_path)
 
 
 def test_late_old_generation_cannot_touch_new_log_writers_or_metadata(tmp_path):
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
-    from gpustack.worker.log_sources import restart_log_dir
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.worker.log_sources import restart_log_dir
 
     manager, _ = _build_serve_manager(worker_id=7)
     manager._serve_log_dir = str(tmp_path)
@@ -6434,8 +6439,8 @@ def test_late_old_generation_cannot_touch_new_log_writers_or_metadata(tmp_path):
 
 
 def test_new_generation_adopts_its_own_engine_and_smg_log_writers(tmp_path):
-    from gpustack.schemas.models import DistributedServers, ModelInstanceWorkload
-    from gpustack.worker.log_sources import restart_log_dir
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceWorkload
+    from tokenflash.worker.log_sources import restart_log_dir
 
     manager, _ = _build_serve_manager(worker_id=7)
     manager._serve_log_dir = str(tmp_path)
@@ -6488,7 +6493,7 @@ def test_component_transient_failure_keeps_status_message_empty(
     import requests
 
     s = component_health
-    caplog.set_level('DEBUG', logger='gpustack.worker.serve_manager')
+    caplog.set_level('DEBUG', logger='tokenflash.worker.serve_manager')
     if running:
         s.mi.state = ModelInstanceStateEnum.RUNNING
         for workload in s.mi.distributed_servers.workloads:
@@ -6541,9 +6546,9 @@ def test_component_health_waits_for_main_engine_manifest(component_health, caplo
     'kind', ['missing_mode', 'no_router', 'missing_custom_command']
 )
 def test_router_without_a_resolved_launch_keeps_the_generic_probe(monkeypatch, kind):
-    from gpustack.schemas.models import DisaggregationSpec
-    from gpustack.schemas.pd_modes import PDMode
-    from gpustack.worker.serve_manager import is_inference_ready
+    from tokenflash.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.pd_modes import PDMode
+    from tokenflash.worker.serve_manager import is_inference_ready
 
     model = _group_model()
     model.backend = BackendEnum.CUSTOM
@@ -6551,12 +6556,12 @@ def test_router_without_a_resolved_launch_keeps_the_generic_probe(monkeypatch, k
         model.disaggregation = DisaggregationSpec(mode='custom')
     else:
         monkeypatch.setattr(
-            'gpustack.server.pd.mode_catalog.get_pd_mode',
+            'tokenflash.server.pd.mode_catalog.get_pd_mode',
             lambda name: None if kind == 'missing_mode' else PDMode(name='custom'),
         )
     router = _member(3, 'router')
     router.worker_ip, router.port = '10.0.0.3', 9000
-    with patch('gpustack.worker.serve_manager.requests.post') as post:
+    with patch('tokenflash.worker.serve_manager.requests.post') as post:
         post.return_value = SimpleNamespace(status_code=200)
         assert is_inference_ready(router, model) is True
     post.assert_not_called()
@@ -6593,7 +6598,7 @@ def test_independent_backend_readiness_uses_the_engine_route(
     instance.worker_ip = "10.0.0.1"
 
     projected = manager._get_model(instance)
-    with patch("gpustack.worker.serve_manager.requests.get") as request:
+    with patch("tokenflash.worker.serve_manager.requests.get") as request:
         request.return_value.status_code = status
         expected = ready and not (path and status == 404)
         assert (
@@ -6628,7 +6633,7 @@ def test_legacy_disaggregated_model_sends_merged_meta_unless_server_merges(
     has_revision_status,
     role,
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DisaggregationSpec,
         ModelPublic,
         PDModeEnum,
@@ -6681,7 +6686,7 @@ def test_legacy_disaggregated_model_sends_merged_meta_unless_server_merges(
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING),
         ),
         patch.object(manager, "_is_provisioning", return_value=False),
@@ -6689,10 +6694,10 @@ def test_legacy_disaggregated_model_sends_merged_meta_unless_server_merges(
         patch.object(manager, "_get_health_check_path", return_value="/health"),
         patch.object(manager, "_report_model_instance"),
         patch(
-            "gpustack.worker.serve_manager.get_meta_from_running_instance",
+            "tokenflash.worker.serve_manager.get_meta_from_running_instance",
             return_value={"n_ctx": 4096},
         ),
-        patch("gpustack.worker.serve_manager.requests.get") as get,
+        patch("tokenflash.worker.serve_manager.requests.get") as get,
     ):
         get.return_value = SimpleNamespace(status_code=200)
         manager.sync_model_instances_state()
@@ -6720,8 +6725,8 @@ def test_legacy_disaggregated_model_sends_merged_meta_unless_server_merges(
 
 
 def test_motor_process_ready_bypasses_proxy_env():
-    from gpustack.schemas.models import PortBand
-    from gpustack.worker.serve_manager import _motor_process_ready
+    from tokenflash.schemas.models import PortBand
+    from tokenflash.worker.serve_manager import _motor_process_ready
 
     instance = new_model_instance(1, "motor-router", 1, worker_id=1)
     instance.worker_ip = "10.0.0.9"
@@ -6746,7 +6751,7 @@ def test_motor_process_ready_bypasses_proxy_env():
             self.calls.append((url, timeout, self.trust_env))
             return SimpleNamespace(status_code=200, json=lambda: {"ready": True})
 
-    with patch("gpustack.worker.serve_manager.requests.Session", _FakeSession):
+    with patch("tokenflash.worker.serve_manager.requests.Session", _FakeSession):
         assert _motor_process_ready(instance, timeout=3) is True
 
     assert len(created) == 1

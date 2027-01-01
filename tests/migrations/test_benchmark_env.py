@@ -11,7 +11,7 @@ from alembic.operations import Operations
 
 # Match by revision id rather than file name so timestamp renames do not break the test.
 _PATH = next(
-    (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
+    (Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions").glob(
         "*b6e37a509d24*.py"
     )
 )
@@ -23,7 +23,7 @@ _spec.loader.exec_module(migration)
 @pytest.fixture
 def db(tmp_path, monkeypatch):
     """A `benchmarks` table with one pre-existing run, wired to alembic's `op`."""
-    path = tmp_path / "gpustack.db"
+    path = tmp_path / "tokenflash.db"
     engine = sa.create_engine(f"sqlite:///{path}")
     with engine.begin() as conn:
         conn.execute(sa.text("CREATE TABLE benchmarks (id INTEGER PRIMARY KEY)"))

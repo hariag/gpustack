@@ -22,18 +22,20 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.routes import resource_usage as resource_routes
-from gpustack.schemas.gpu_instance_persistent_volumes import GPUInstancePersistentVolume
-from gpustack.schemas.gpu_instances import GPUInstance
-from gpustack.schemas.metered_usage import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.routes import resource_usage as resource_routes
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
+    GPUInstancePersistentVolume,
+)
+from tokenflash.schemas.gpu_instances import GPUInstance
+from tokenflash.schemas.metered_usage import (
     METER_INSTANCE_UPTIME,
     RESOURCE_TYPE_GPU_INSTANCE,
     MeteredUsage,
 )
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.users import User
-from gpustack.server.deps import get_current_user, get_session, get_tenant_context
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.users import User
+from tokenflash.server.deps import get_current_user, get_session, get_tenant_context
 
 NOW = datetime(2026, 4, 1, 0, 0, 0)
 

@@ -11,15 +11,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException, InvalidException
-from gpustack.routes import api_keys
-from gpustack.schemas.api_keys import (
+from tokenflash.api.exceptions import ForbiddenException, InvalidException
+from tokenflash.routes import api_keys
+from tokenflash.schemas.api_keys import (
     ApiKey,
     ApiKeyCreate,
     ApiKeyUpdate,
     PermissionScope,
 )
-from gpustack.schemas.users import User
+from tokenflash.schemas.users import User
 
 CRITICAL, HIGH, NORMAL, BATCH = 1, 2, 3, 4
 _CLASSES = {CRITICAL: 40, HIGH: 20, NORMAL: 0, BATCH: -40}

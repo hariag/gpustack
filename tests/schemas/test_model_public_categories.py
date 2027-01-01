@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from gpustack.schemas.common import PaginatedList, Pagination
-from gpustack.schemas.models import ModelCreate, ModelPublic
+from tokenflash.schemas.common import PaginatedList, Pagination
+from tokenflash.schemas.models import ModelCreate, ModelPublic
 
 
 def _model_payload(**overrides):

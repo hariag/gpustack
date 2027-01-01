@@ -14,7 +14,7 @@ Embedding Playground 用于测试模型将文本（或多模态模型的文本�
 
 对于多模态向量嵌入模型，每个条目最多可附加一张图片，支持本地上传、剪贴板粘贴或输入图片 URL（支持 `PNG`、`JPG`、`JPEG`、`WEBP`，上限 `1 MB`）。
 
-当任一条目包含图片时，Playground 会按 [多模态向量嵌入](../../integrations/inference-apis.md#multimodal-embeddings) 中的批量 `messages` 格式发送请求（需 vLLM `>= 0.24.0`，或通过 GPUStack 网关调用 SGLang）。
+当任一条目包含图片时，Playground 会按 [多模态向量嵌入](../../integrations/inference-apis.md#multimodal-embeddings) 中的批量 `messages` 格式发送请求（需 vLLM `>= 0.24.0`，或通过 TokenFlash 网关调用 SGLang）。
 
 ## 批量输入文本 { #batch-input-text }
 
@@ -37,7 +37,7 @@ Embedding Playground 用于测试模型将文本（或多模态模型的文本�
 
 ## 选择模型 { #select-model }
 
-单击 Playground 界面右上角的模型下拉菜单，选择 GPUStack 中可用的模型。
+单击 Playground 界面右上角的模型下拉菜单，选择 TokenFlash 中可用的模型。
 
 ## 查看代码 { #view-code }
 

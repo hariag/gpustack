@@ -8,9 +8,9 @@ import pytest
 from fastapi import FastAPI
 from multidict import CIMultiDict
 
-from gpustack.api import exceptions
-from gpustack.api.auth import worker_proxy_auth
-from gpustack.routes.worker import proxy
+from tokenflash.api import exceptions
+from tokenflash.api.auth import worker_proxy_auth
+from tokenflash.routes.worker import proxy
 
 
 def worker(client):

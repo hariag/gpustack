@@ -11,7 +11,7 @@ def test_image_dataset_migration_preserves_old_rows_and_is_repeatable():
     config = Config()
     config.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     migration = ScriptDirectory.from_config(config).get_revision("b6e37a509d24").module
     engine = sa.create_engine("sqlite://")

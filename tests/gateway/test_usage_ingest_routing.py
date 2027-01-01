@@ -3,20 +3,20 @@ from kubernetes_asyncio.client.rest import ApiException
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-from gpustack.config.config import Config
-from gpustack.gateway import (
+from tokenflash.config.config import Config
+from tokenflash.gateway import (
     USAGE_INGEST_REGISTRY_NAME,
     ensure_mcp_resources,
     get_usage_ingest_registry,
     mcp_registry_port,
     token_usage_plugin,
 )
-from gpustack.gateway.client.networking_higress_io_v1_api import (
+from tokenflash.gateway.client.networking_higress_io_v1_api import (
     McpBridge,
     McpBridgeRegistry,
     McpBridgeSpec,
 )
-from gpustack.schemas.config import GatewayModeEnum
+from tokenflash.schemas.config import GatewayModeEnum
 
 
 def _cfg(tmp_path, **overrides):
@@ -49,9 +49,11 @@ def test_usage_ingest_enabled_for_embedded_loopback_or_a_named_remote(tmp_path):
         Config.usage_ingest_enabled(_role_cfg(GatewayModeEnum.external, False)) is False
     )
     remote = _role_cfg(GatewayModeEnum.incluster, False)
-    remote.usage_ingest_address = "gpustack-usage-ingest.ns.svc:30081"
+    remote.usage_ingest_address = "tokenflash-usage-ingest.ns.svc:30081"
     assert Config.usage_ingest_enabled(remote) is True
-    assert Config.usage_ingest_endpoint(remote) == "gpustack-usage-ingest.ns.svc:30081"
+    assert (
+        Config.usage_ingest_endpoint(remote) == "tokenflash-usage-ingest.ns.svc:30081"
+    )
     assert Config.usage_ingest_endpoint(_cfg(tmp_path)) == "127.0.0.1:30081"
     assert (
         Config.usage_ingest_enabled(_role_cfg(GatewayModeEnum.disabled, False)) is False
@@ -73,13 +75,13 @@ def test_token_usage_plugin_targets_ingest_service_only_when_enabled(
 ):
     api_registry = McpBridgeRegistry(
         type="static",
-        name="gpustack",
+        name="tokenflash",
         port=80,
         protocol="http",
         domain="127.0.0.1:30080",
     )
     monkeypatch.setattr(
-        "gpustack.gateway.get_gpustack_higress_registry", lambda cfg: api_registry
+        "tokenflash.gateway.get_tokenflash_higress_registry", lambda cfg: api_registry
     )
     cfg = MagicMock()
     cfg.gateway_mode = gateway_mode
@@ -123,16 +125,16 @@ def test_token_usage_plugin_targets_a_named_remote_ingest_service(monkeypatch):
     port."""
     api_registry = McpBridgeRegistry(
         type="dns",
-        name="gpustack",
+        name="tokenflash",
         port=30080,
         protocol="http",
-        domain="gpustack.ns.svc",
+        domain="tokenflash.ns.svc",
     )
     monkeypatch.setattr(
-        "gpustack.gateway.get_gpustack_higress_registry", lambda cfg: api_registry
+        "tokenflash.gateway.get_tokenflash_higress_registry", lambda cfg: api_registry
     )
     remote = _role_cfg(GatewayModeEnum.incluster, False)
-    remote.usage_ingest_address = "gpustack-usage-ingest.ns.svc:30081"
+    remote.usage_ingest_address = "tokenflash-usage-ingest.ns.svc:30081"
     cfg = MagicMock()
     cfg.gateway_mode = remote.gateway_mode
     cfg.disable_usage_ingest = False
@@ -151,7 +153,7 @@ def test_token_usage_plugin_targets_a_named_remote_ingest_service(monkeypatch):
     registry = get_usage_ingest_registry(cfg)
     assert (registry.type, registry.domain, registry.port) == (
         "dns",
-        "gpustack-usage-ingest.ns.svc",
+        "tokenflash-usage-ingest.ns.svc",
         30081,
     )
 
@@ -218,7 +220,7 @@ async def test_mcp_bridge_registers_ingest_service_and_prunes_it_when_disabled(
         spec=McpBridgeSpec(
             registries=[
                 McpBridgeRegistry(
-                    type="static", name="gpustack", port=80, protocol="http"
+                    type="static", name="tokenflash", port=80, protocol="http"
                 ),
                 stale,
             ]
@@ -226,7 +228,7 @@ async def test_mcp_bridge_registers_ingest_service_and_prunes_it_when_disabled(
     )
     api = _bridge_api(existing)
     monkeypatch.setattr(
-        "gpustack.gateway.gw_client.NetworkingHigressIoV1Api", lambda _: api
+        "tokenflash.gateway.gw_client.NetworkingHigressIoV1Api", lambda _: api
     )
 
     await ensure_mcp_resources(cfg, api_client=MagicMock())
@@ -246,9 +248,9 @@ async def test_mcp_bridge_registers_ingest_service_and_prunes_it_when_disabled(
 async def test_worker_trace_route_is_exact_and_removed_when_ingest_is_disabled(
     tmp_path, monkeypatch
 ):
-    from gpustack import gateway
+    from tokenflash import gateway
 
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     cfg = _cfg(tmp_path)
     bridge = _bridge_api(None)
@@ -256,8 +258,8 @@ async def test_worker_trace_route_is_exact_and_removed_when_ingest_is_disabled(
     await gateway.ensure_mcp_resources(cfg, api_client=MagicMock())
     registries = bridge.create_mcpbridge.await_args.kwargs["body"].spec.registries
     assert {(r.name, r.domain) for r in registries} >= {
-        ("gpustack-usage", "127.0.0.1:30081"),
-        ("gpustack-trace", "127.0.0.1:30082"),
+        ("tokenflash-usage", "127.0.0.1:30081"),
+        ("tokenflash-trace", "127.0.0.1:30082"),
     }
     api = AsyncMock()
     api.read_namespaced_ingress.side_effect = gateway.ApiException(status=404)
@@ -271,7 +273,7 @@ async def test_worker_trace_route_is_exact_and_removed_when_ingest_is_disabled(
     assert root.spec.rules[0].http.paths[0].path == "/"
     assert (
         trace.metadata.annotations["higress.io/destination"]
-        == "gpustack-trace.static:80"
+        == "tokenflash-trace.static:80"
     )
     route = trace.spec.rules[0].http.paths[0]
     assert (route.path, route.path_type) == ("/v2/traces/otlp", "Exact")

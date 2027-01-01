@@ -13,3 +13,12 @@ exclude =
     .mypy_cache
     */generated*
     */migrations
+# The low-level hardware SDKs bind C symbols via ctypes and vendor imports.
+# These distributions keep their upstream ABI declarations and dispatch trees.
+per-file-ignores =
+    tokenflash_runtime/detector/py*/__init__.py:F403,F405,F811,F401,E262,E266,E711
+    tokenflash_runtime/deployer/*.py:C901
+    tokenflash_runtime/detector/*.py:C901
+    tokenflash_runner/cmds/images.py:C901
+    tokenflash_runner/router.py:C901
+    tokenflash_runner/runner.py:C901

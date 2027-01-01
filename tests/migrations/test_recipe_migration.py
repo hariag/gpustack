@@ -13,7 +13,7 @@ RECIPE_DOCUMENT_COLUMNS = {
 
 @pytest.fixture
 def migration(monkeypatch):
-    revisions = Path(__file__).resolve().parents[2] / "gpustack/migrations/versions"
+    revisions = Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions"
     (path,) = revisions.glob("*_v2_4_0_database_changes.py")
     spec = importlib.util.spec_from_file_location("recipe_migration", path)
     module = importlib.util.module_from_spec(spec)

@@ -4,12 +4,12 @@ hide:
 translation_status: translated
 ---
 
-# gpustack load-images { #gpustack-load-images }
+# tokenflash load-images { #tokenflash-load-images }
 
 https://github.com/containers/skopeo kullanarak OCI/Docker Archive dosyalarındaki imajları yerel konteyner imajı depolamasına yükler.
 
 ```bash
-gpustack load-images [OPTIONS] [input]
+tokenflash load-images [OPTIONS] [input]
 
 ```
 
@@ -22,8 +22,8 @@ gpustack load-images [OPTIONS] [input]
 | `--deprecated`                                                        |                                                                 | Kullanımdan kaldırılmış imajları listeye dahil eder |
 | `--max-workers` `MAX_WORKERS`                                         | `1`                                                             | İmajları eş zamanlı kopyalamak için kullanılacak en fazla iş parçacığı sayısı |
 | `--max-retries` `MAX_RETRIES`                                         | `1`                                                             | Bir imajı kopyalamak için en fazla yeniden deneme sayısı |
-| `--destination`, `--dest` `DESTINATION`                               | `docker.io` (ortam değişkeni: `GPUSTACK_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) | Hedef kayıt deposunu geçersiz kılar |
-| `--destination-namespace`, `--dest-namespace` `DESTINATION_NAMESPACE` | (ortam değişkeni: `GPUSTACK_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE`)    | Hedef kayıt deposundaki ad alanını geçersiz kılar |
+| `--destination`, `--dest` `DESTINATION`                               | `docker.io` (ortam değişkeni: `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) | Hedef kayıt deposunu geçersiz kılar |
+| `--destination-namespace`, `--dest-namespace` `DESTINATION_NAMESPACE` | (ortam değişkeni: `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE`)    | Hedef kayıt deposundaki ad alanını geçersiz kılar |
 | `--archive-format` `{oci,docker}`                                     | `oci`                                                           | Kaydedilecek arşiv biçimi |
 | `--storage` `{docker,podman}`                                         | `docker`                                                        | İmajların yükleneceği konteyner imajı depolaması |
 | `input`                                                               | (geçerli çalışma dizini) | İmajların yükleneceği kaynak dizin |

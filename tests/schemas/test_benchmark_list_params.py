@@ -1,7 +1,7 @@
 import pytest
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.schemas.benchmark import Benchmark, BenchmarkListParams
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.schemas.benchmark import Benchmark, BenchmarkListParams
 
 # The latency tails and the measured per-interval ITL the benchmark list can
 # sort on. Named here rather than read off the whitelist so dropping one is a

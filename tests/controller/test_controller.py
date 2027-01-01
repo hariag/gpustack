@@ -1,13 +1,13 @@
 from typing import List
 import pytest
-from gpustack.policies.base import ModelInstanceScore
+from tokenflash.policies.base import ModelInstanceScore
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     ModelInstanceStateEnum,
 )
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.controllers import find_scale_down_candidates
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.controllers import find_scale_down_candidates
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_19_4090_24gx2,
     linux_nvidia_2_4080_16gx2,
@@ -81,31 +81,31 @@ async def test_find_scale_down_candidates():
 
     with (
         patch(
-            'gpustack.server.controllers.async_session',
+            'tokenflash.server.controllers.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.schemas.cache_services.CacheServiceInstance.all_by_fields',
+            'tokenflash.schemas.cache_services.CacheServiceInstance.all_by_fields',
             return_value=[],
         ),
         patch(
-            'gpustack.schemas.models.ModelInstance.all_by_field',
+            'tokenflash.schemas.models.ModelInstance.all_by_field',
             return_value=mis,
         ),
         patch(
-            'gpustack.schemas.models.ModelInstance.all',
+            'tokenflash.schemas.models.ModelInstance.all',
             return_value=mis,
         ),
         patch(
-            'gpustack.schemas.workers.Worker.all_by_ids',
+            'tokenflash.schemas.workers.Worker.all_by_ids',
             return_value=workers,
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.status_scorer.async_session',
+            'tokenflash.policies.scorers.status_scorer.async_session',
             return_value=mock_async_session(),
         ),
     ):
@@ -155,7 +155,7 @@ async def test_scale_down_scoring_includes_cache_reservations(
     cache_ram, expected_score
 ):
     from types import SimpleNamespace
-    from gpustack.schemas.models import PlacementStrategyEnum
+    from tokenflash.schemas.models import PlacementStrategyEnum
 
     model = new_model(1, "model", huggingface_repo_id="test/model", cluster_id=1)
     model.placement_strategy = PlacementStrategyEnum.BINPACK
@@ -178,16 +178,16 @@ async def test_scale_down_scoring_includes_cache_reservations(
     cache = SimpleNamespace(worker_id=1, computed_resource_claim={"ram": cache_ram})
     with (
         patch(
-            'gpustack.server.controllers.async_session',
+            'tokenflash.server.controllers.async_session',
             return_value=mock_async_session(),
         ),
         patch(
-            'gpustack.policies.scorers.placement_scorer.async_session',
+            'tokenflash.policies.scorers.placement_scorer.async_session',
             return_value=mock_async_session(),
         ),
-        patch('gpustack.schemas.workers.Worker.all_by_ids', return_value=[worker]),
+        patch('tokenflash.schemas.workers.Worker.all_by_ids', return_value=[worker]),
         patch(
-            'gpustack.schemas.cache_services.CacheServiceInstance.all_by_fields',
+            'tokenflash.schemas.cache_services.CacheServiceInstance.all_by_fields',
             return_value=[cache],
         ) as read,
     ):

@@ -1,4 +1,4 @@
-from gpustack.utils.file import delete_path
+from tokenflash.utils.file import delete_path
 
 
 def test_delete_path_confines_regular_files_and_base_dir(tmp_path):

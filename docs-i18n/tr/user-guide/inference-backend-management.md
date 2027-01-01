@@ -4,7 +4,7 @@ translation_status: translated
 
 # Çıkarım Arka Uç Yönetimi { #inference-backend-management }
 
-GPUStack, yöneticilerin çıkarım arka uçlarını ve arka uç sürümlerini yapılandırmasına olanak tanır.
+TokenFlash, yöneticilerin çıkarım arka uçlarını ve arka uç sürümlerini yapılandırmasına olanak tanır.
 
 Bu makale, Çıkarım Arka Uç sayfası için operasyonel bir kılavuz görevi görmektedir. Desteklenen yerleşik arka uçlar ve bunların yetenekleri için bkz. [Yerleşik Çıkarım Arka Uçları](built-in-inference-backends.md).
 
@@ -12,13 +12,13 @@ Bu makale, Çıkarım Arka Uç sayfası için operasyonel bir kılavuz görevi g
 
 ## Arka Uç Kaynakları { #backend-sources }
 
-GPUStack üç tür çıkarım arka ucunu destekler:
+TokenFlash üç tür çıkarım arka ucunu destekler:
 
-- **Yerleşik**: GPUStack tarafından sağlanan önceden yapılandırılmış arka uçlar (ör. vLLM, MindIE, VoxBox). Bunlar silinemez.
+- **Yerleşik**: TokenFlash tarafından sağlanan önceden yapılandırılmış arka uçlar (ör. vLLM, MindIE, VoxBox). Bunlar silinemez.
 - **Topluluk**: Topluluk Arka Uç Pazarı tarafından paylaşılan arka uçlar. Gerektiğinde bunları etkinleştirebilirsiniz.
 - **Custom**: Kendi konfigürasyonlarınızla oluşturduğunuz arka uçlar. Bunlar serbestçe eklenebilir, düzenlenebilir ve silinebilir.
 
-Yerleşik ve Topluluk listeleri GPUStack'i yükseltmeden kablosuz olarak güncellenir. Ayrıca her iki listeyi de kendi belgenize yönlendirebilirsiniz. Bkz. [OTA İçerik Güncellemeleri](ota-content-updates.md).
+Yerleşik ve Topluluk listeleri TokenFlash'i yükseltmeden kablosuz olarak güncellenir. Ayrıca her iki listeyi de kendi belgenize yönlendirebilirsiniz. Bkz. [OTA İçerik Güncellemeleri](ota-content-updates.md).
 
 ## Parametre Açıklaması { #parameter-description }
 
@@ -26,7 +26,7 @@ Yerleşik ve Topluluk listeleri GPUStack'i yükseltmeden kablosuz olarak güncel
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | Ad | Çıkarım arka uç adı | Evet |
 | Uyumlu Motor | Özel arka uçlar ve topluluk arka uçları için isteğe bağlı uyumluluk bildirimi. Bkz. [Uyumlu Motor](#compatible-engine). | Hayır |
-| Durum Denetimi Yolu | Hazır olma durumunu denetlemek için isteğe bağlı yol. Belirtilmezse GPUStack ilgili motorun hazır olma denetimi kurallarını kullanır. | Hayır |
+| Durum Denetimi Yolu | Hazır olma durumunu denetlemek için isteğe bağlı yol. Belirtilmezse TokenFlash ilgili motorun hazır olma denetimi kurallarını kullanır. | Hayır |
 | Varsayılan Yürütme Komutu | Konteyner başlatma komutu/args. Örneğin (vLLM): `vllm serve {{model_path}} --port {{port}} --served-model-name {{model_name}} --host {{worker_ip}}`. `{{model_path}}`, `{{model_name}}`, `{{port}}`, `{{worker_ip}}`, `{{gpu_count}}`, `{{gpu_ids}}` ve `{{VAR_NAME}}` (ortam değişkenleri için) yer tutucuları, dağıtım bir çalışan için planlandığında otomatik olarak değiştirilir; yer tutucu değişikliğinden sonra argümanlar POSIX stili kullanılarak bölünür. `{{gpu_count}}` ve `{{gpu_ids}}`, komutu çalıştıran Worker'a atanan GPU'ları gösterir. Değerleri boşluklarla alıntılayın ve kabuk operatörlerinden kaçının. | Hayır |
 | Varsayılan Giriş Noktası | Konteyner giriş noktası geçersiz kılma. Ayarlanırsa bu arka uç için görüntü giriş noktasının yerini alır. Argümanlar POSIX stili kullanılarak bölünür.                                                                                                                                                                                                                                                                                                                                                                 | Hayır |
 | Varsayılan Ortam Değişkenleri | Bu arka ucun tüm sürümleri için ayarlanacak ortam değişkenleri. `{{VAR_NAME}}` söz dizimi kullanılarak komutlarda başvurulabilir. Sürüme özgü ortam değişkenleri önceliklidir.                                                                                                                                                                                                                                                                                                                | Hayır |
@@ -39,13 +39,13 @@ Yerleşik ve Topluluk listeleri GPUStack'i yükseltmeden kablosuz olarak güncel
 
 ## Uyumlu Motor { #compatible-engine }
 
-Özel veya topluluk arka ucunda **Uyumlu Motor** alanını (YAML ve JSON'da `backend_family`) ayarlayarak ilgili yerleşik motorun uyumluluk denetimlerini, zamanlama ve başlatma kurallarını kullanabilirsiniz. Büyük ve küçük harfe duyarlı `vLLM` veya `SGLang` değerini seçin ya da alanı belirtilmemiş (`null`) bırakın. Bu bildirim arka ucun tüm sürümlerine uygulanır. GPUStack arka ucu kendi adıyla seçmeye ve onun yapılandırılmış sürümlerini, imajlarını, komutlarını ve ortam değişkenlerini kullanmaya devam eder. Yerleşik arka uçların uyumlu motoru sabittir. Ağ geçidi de dağıtımın motorunu aynı bildirimden çözer; bu nedenle istek önceliği iletimi ve çok modlu embeddings ile rerank yüklerinin çevirisi bildirilen motor ailesini izler.
+Özel veya topluluk arka ucunda **Uyumlu Motor** alanını (YAML ve JSON'da `backend_family`) ayarlayarak ilgili yerleşik motorun uyumluluk denetimlerini, zamanlama ve başlatma kurallarını kullanabilirsiniz. Büyük ve küçük harfe duyarlı `vLLM` veya `SGLang` değerini seçin ya da alanı belirtilmemiş (`null`) bırakın. Bu bildirim arka ucun tüm sürümlerine uygulanır. TokenFlash arka ucu kendi adıyla seçmeye ve onun yapılandırılmış sürümlerini, imajlarını, komutlarını ve ortam değişkenlerini kullanmaya devam eder. Yerleşik arka uçların uyumlu motoru sabittir. Ağ geçidi de dağıtımın motorunu aynı bildirimden çözer; bu nedenle istek önceliği iletimi ve çok modlu embeddings ile rerank yüklerinin çevirisi bildirilen motor ailesini izler.
 
 Yapılandırılan her imaj motorun başlatma argümanlarını, dağıtık çalışma biçimini ve hazır olma denetimlerini desteklemelidir. Tek başına OpenAI API uyumluluğu yeterli değildir. Uyumlu motor bildirimi, imajın Ray, SGLang Model Gateway (SMG) veya bir KV önbellek bağlayıcısı içerdiğini göstermez. Bu özelliği etkinleştirirken uyumlu Server, Worker ve UI sürümlerini kullanın.
 
-Özel ve topluluk arka uçlarının sürümleri, sürüm numarası gibi görünseler bile, üst kaynak motor sürümleri değil imaj ve komut seçme anahtarlarıdır. GPUStack bu anahtarlarla motor sürümü karşılaştırmaz ve sürüme bağlı isteğe bağlı argümanları otomatik eklemez. İmaj yazarları desteklenen argümanları `default_backend_param` içinde yapılandırabilir. Yerel veya paylaşılan KV önbelleği açıkça etkinleştirildiğinde GPUStack motor sürümü kısıtı olmadan istenen entegrasyonu dener; donanım, sağlayıcı, framework, rol ve yerleşim denetimlerini korur. İmaj bağlayıcıyı içermiyorsa veya gerekli argümanları desteklemiyorsa motor başlatılamayabilir. Prefill/decode (PD) dağıtımlarındaki tavsiye niteliğindeki sürüm aralıkları dahil, yerleşik arka uçların sürüm kuralları değişmez.
+Özel ve topluluk arka uçlarının sürümleri, sürüm numarası gibi görünseler bile, üst kaynak motor sürümleri değil imaj ve komut seçme anahtarlarıdır. TokenFlash bu anahtarlarla motor sürümü karşılaştırmaz ve sürüme bağlı isteğe bağlı argümanları otomatik eklemez. İmaj yazarları desteklenen argümanları `default_backend_param` içinde yapılandırabilir. Yerel veya paylaşılan KV önbelleği açıkça etkinleştirildiğinde TokenFlash motor sürümü kısıtı olmadan istenen entegrasyonu dener; donanım, sağlayıcı, framework, rol ve yerleşim denetimlerini korur. İmaj bağlayıcıyı içermiyorsa veya gerekli argümanları desteklemiyorsa motor başlatılamayabilir. Prefill/decode (PD) dağıtımlarındaki tavsiye niteliğindeki sürüm aralıkları dahil, yerleşik arka uçların sürüm kuralları değişmez.
 
-Topluluk kaynağı yazarları arka uç YAML dosyasında `backend_family` bildirebilir. GPUStack mevcut arka uç adlarından uyumlu motoru çıkarmaz. Aynı adlı bir arka uçta Org değeri `null` değilse Platform değerini geçersiz kılar. Org değeri `null` ise Platform değeri devralınır.
+Topluluk kaynağı yazarları arka uç YAML dosyasında `backend_family` bildirebilir. TokenFlash mevcut arka uç adlarından uyumlu motoru çıkarmaz. Aynı adlı bir arka uçta Org değeri `null` değilse Platform değerini geçersiz kılar. Org değeri `null` ise Platform değeri devralınır.
 
 [vLLM örneğine](../tutorials/using-custom-backends.md#example-independent-vllm-backend) ve [SGLang örneğine](../tutorials/using-custom-backends.md#example-independent-sglang-backend) bakın.
 
@@ -56,7 +56,7 @@ Ortam değişkenlerini iki düzeyde tanımlayabilirsiniz:
 - **Arka uç seviyesi** (`Default Environment Variables`): Arka ucun tüm sürümlerine uygulanır
 - **Sürüm düzeyi** (`Environment Variables`): Bir sürüme özeldir, arka uç düzeyi değişkenlerini geçersiz kılar
 
-Komutta bir ortam değişkenine başvurmak için `{{VAR_NAME}}` kullanın. Örneğin, `TP` değerini `{{gpu_count}}` olarak ayarlayın ve komutta `--tp={{TP}}` kullanın. İki GPU atanan bir Worker üzerinde sonuç `--tp=2` olur. GPUStack v2.4.0 ve sonraki sürümlerde başvurulan değerdeki dağıtım yer tutucuları yalnızca bir kez genişletilir. Ortam değişkenleri birbirine başvuramaz. Adlar aynıysa dağıtım değişkenleri önceliklidir.
+Komutta bir ortam değişkenine başvurmak için `{{VAR_NAME}}` kullanın. Örneğin, `TP` değerini `{{gpu_count}}` olarak ayarlayın ve komutta `--tp={{TP}}` kullanın. İki GPU atanan bir Worker üzerinde sonuç `--tp=2` olur. TokenFlash v2.4.0 ve sonraki sürümlerde başvurulan değerdeki dağıtım yer tutucuları yalnızca bir kez genişletilir. Ortam değişkenleri birbirine başvuramaz. Adlar aynıysa dağıtım değişkenleri önceliklidir.
 
 **Örnek:**
 
@@ -94,7 +94,7 @@ Sürüm Yapılandırmaları parametre açıklaması:
 
 ## Bayrak Formatı { #flag-format }
 
-`Flag Format`, arka ucun başlatma komutunu birleştirirken GPUStack'in her `--key value` çiftini nasıl oluşturacağını kontrol eder. Arka uç seviyesinde yapılandırılır, bu arka ucu kullanan tüm model dağıtımları için geçerlidir ve çalışan konteyner başlatma komutunu birleştirdiğinde etkili olur.
+`Flag Format`, arka ucun başlatma komutunu birleştirirken TokenFlash'in her `--key value` çiftini nasıl oluşturacağını kontrol eder. Arka uç seviyesinde yapılandırılır, bu arka ucu kullanan tüm model dağıtımları için geçerlidir ve çalışan konteyner başlatma komutunu birleştirdiğinde etkili olur.
 
 Mevcut değerler:
 
@@ -171,7 +171,7 @@ Kullanımdaki bağımsız bir arka ucun da **Uyumlu Motor** alanını düzenleye
 
 !!! note
 
-    vLLM, v0.11.1'den bu yana Docker görüntüsünün giriş noktasını değiştirdi. Bu nedenle vLLM v0.11.1 veya üzeri için özel bir sürüm eklerken `Override Image Entrypoint` ve `Execution Command` alanını belirtmeniz gerekir; aksi takdirde model başlatılamaz. `gpustack/runner` görsellerinin daha yeni sürümlerini kullanıyorsanız `Execution Command` alanını ayarlamanıza gerek yoktur.
+    vLLM, v0.11.1'den bu yana Docker görüntüsünün giriş noktasını değiştirdi. Bu nedenle vLLM v0.11.1 veya üzeri için özel bir sürüm eklerken `Override Image Entrypoint` ve `Execution Command` alanını belirtmeniz gerekir; aksi takdirde model başlatılamaz. `tokenflash/runner` görsellerinin daha yeni sürümlerini kullanıyorsanız `Execution Command` alanını ayarlamanıza gerek yoktur.
 
     Yürütülebilir dosyayı `Override Image Entrypoint` aracılığıyla sağlayan arka uçlar için (vLLM ve SGLang gibi), `Execution Command` yalnızca argümanlar içermelidir. Yürütülebilir dosyayı (örneğin `vllm serve` veya `python -m vllm ...`) `Execution Command`'e koymayın, aksi takdirde giriş noktasından sonra eklenir ve `vllm serve python -m vllm ...` gibi kopyalanmış bir önek üretir.
 

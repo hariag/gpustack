@@ -12,9 +12,9 @@ from contextlib import contextmanager
 import pytest
 from pydantic import ValidationError
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.validation.pd.roles import validate_roles
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.validation.pd.roles import validate_roles
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     Model,
     ModelCreate,
@@ -519,7 +519,7 @@ def test_a_stored_plain_model_is_unaffected():
 
 
 def _cache(enabled=True):
-    from gpustack.schemas.models import ExtendedKVCacheConfig
+    from tokenflash.schemas.models import ExtendedKVCacheConfig
 
     return ExtendedKVCacheConfig(enabled=enabled)
 
@@ -528,7 +528,7 @@ def test_a_connector_mode_and_an_extended_cache_are_allowed_together():
     """They are complementary, not conflicting. A prefill that can ask a
     shared cache first skips the prefill work for a prefix it already holds,
     and what is left is what disaggregation exists to optimise — so the pair
-    is worth more than either alone. GPUStack folds the two connectors into a
+    is worth more than either alone. TokenFlash folds the two connectors into a
     MultiConnector; the engine has always been able to run them."""
     validate_roles(
         _model(
@@ -558,7 +558,7 @@ def test_custom_mode_has_nothing_to_compose_the_cache_into():
     contract. Quietly injecting a cache connector under a mode that promises
     not to inject anything is the surprise worth rejecting; by hand, both
     still fit in one flag."""
-    with rejects("nothing for GPUStack to compose"):
+    with rejects("nothing for TokenFlash to compose"):
         validate_roles(
             _model(
                 extended_kv_cache=_cache(),
@@ -793,7 +793,7 @@ def test_custom_mode_mindie_motor_requires_image_and_rejects_conductor_for_other
 
 @pytest.mark.parametrize("gpu_ids", [None, []])
 def test_pd_role_rejects_gpus_per_replica_without_gpu_ids(gpu_ids):
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     with rejects("gpu_selector.gpus_per_replica requires gpu_selector.gpu_ids"):
         validate_roles(
@@ -813,7 +813,7 @@ def test_pd_role_rejects_gpus_per_replica_without_gpu_ids(gpu_ids):
 
 
 def test_pd_role_allows_unchanged_stored_count_only_selector_and_rejects_changes():
-    from gpustack.schemas.models import GPUSelector, Model
+    from tokenflash.schemas.models import GPUSelector, Model
 
     count_only = GPUSelector(gpu_ids=None, gpus_per_replica=8)
     roles = [
@@ -868,7 +868,7 @@ def test_pd_role_allows_unchanged_stored_count_only_selector_and_rejects_changes
 
 
 def test_pd_role_allows_gpus_per_replica_with_gpu_type_selector():
-    from gpustack.schemas.models import GPUSelector, GPUTypeSelector
+    from tokenflash.schemas.models import GPUSelector, GPUTypeSelector
 
     validate_roles(
         _model(

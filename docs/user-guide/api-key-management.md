@@ -1,6 +1,6 @@
 # API Key Management
 
-GPUStack supports authentication using API keys. Each GPUStack user can generate and manage their own API keys.
+TokenFlash supports authentication using API keys. Each TokenFlash user can generate and manage their own API keys.
 
 ## Create API Key
 
@@ -9,7 +9,7 @@ GPUStack supports authentication using API keys. Each GPUStack user can generate
 3. Fill in the `Name`, `Description`, and select the `Expiration` of the API key.
 4. Select the `Type` of the API key:
 
-   - **Auto-generated**: GPUStack generates the API key for you.
+   - **Auto-generated**: TokenFlash generates the API key for you.
    - **Custom**: Provide your own key value in the `Key` field. This field is required when choosing **Custom**. Choose a value with the strength of a password you would never have to remember — see the note below.
 
 5. In the `Access Permissions` section, select the permissions for the API key:
@@ -27,12 +27,12 @@ GPUStack supports authentication using API keys. Each GPUStack user can generate
 
 !!! warning "Custom keys carry the strength you give them"
 
-    GPUStack accepts any string as a custom key and cannot tell a random one
+    TokenFlash accepts any string as a custom key and cannot tell a random one
     from `123456`. Auto-generated keys are 128 bits from a cryptographic random
     source, and nothing weaker is ever created by accident.
 
     That difference matters beyond the obvious guessing: to authenticate keys at
-    the API gateway rather than at the server, GPUStack publishes a fast hash of
+    the API gateway rather than at the server, TokenFlash publishes a fast hash of
     each key into the gateway's configuration, which is visible to anyone who can
     read it there and travels in diagnostic bundles. For a custom key that hash
     is unsalted and depends on nothing but the secret, so it is the same value in
@@ -41,7 +41,7 @@ GPUStack supports authentication using API keys. Each GPUStack user can generate
     while a guessable one becomes cheap to recover offline.
 
     Generate custom keys from a random source wherever you can. Where people
-    choose them by hand, set `GPUSTACK_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS=false`.
+    choose them by hand, set `TOKENFLASH_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS=false`.
     Custom keys then authenticate at the server on every request, as they did
     before, and no hash of them is published — the gateway is told only that a
     key with that id exists and when it expires, which is what keeps revoking one
@@ -81,12 +81,12 @@ A request carries an **inference request priority**: a value from -100 to 100 wh
 Priority applies to vLLM and SGLang deployments, and only where the deployment turns it on with `request_priority_mode`. The console offers it as one switch, off or on; on is stored as `AUTO`.
 
 - `OFF`, the default: the gateway leaves a request's priority alone. It translates none, a `priority` sent in the request body reaches the engine as sent, and the engine is started as the deployment specifies.
-- `AUTO`: the gateway overwrites the request's priority with the caller's own, and GPUStack starts every vLLM and SGLang engine of the deployment on priority scheduling: vLLM with `--scheduling-policy priority` (vLLM 0.9.2 and later), SGLang with `--enable-priority-scheduling` (SGLang 0.5.3 and later). A policy the deployment sets itself is kept -- a vLLM given `--scheduling-policy fcfs` runs with it -- and the priority then has no effect on that engine; GPUStack logs a warning naming the deployment. The gateway follows whichever direction each engine reads a priority in, an SGLang started with `--schedule-low-priority-values-first` included.
+- `AUTO`: the gateway overwrites the request's priority with the caller's own, and TokenFlash starts every vLLM and SGLang engine of the deployment on priority scheduling: vLLM with `--scheduling-policy priority` (vLLM 0.9.2 and later), SGLang with `--enable-priority-scheduling` (SGLang 0.5.3 and later). A policy the deployment sets itself is kept -- a vLLM given `--scheduling-policy fcfs` runs with it -- and the priority then has no effect on that engine; TokenFlash logs a warning naming the deployment. The gateway follows whichever direction each engine reads a priority in, an SGLang started with `--schedule-low-priority-values-first` included.
 - `INCREASE` / `DECREASE`: the same overwrite with the direction stated rather than followed, for the API. Each is refused where the engine does not read a priority that way.
 
 Any mode other than `OFF` requires every engine of the deployment to be vLLM or SGLang. Other backends ignore a priority. An engine version from before its priority scheduling flag -- vLLM older than 0.9.2, SGLang older than 0.5.3 -- is started without the flag and gets no priority either.
 
-Turning the mode on or off restarts the instances of a running deployment, since with the mode on GPUStack starts every engine on priority scheduling, and reconfigures the gateway from the same change.
+Turning the mode on or off restarts the instances of a running deployment, since with the mode on TokenFlash starts every engine on priority scheduling, and reconfigures the gateway from the same change.
 
 A deployment that is already running keeps its previous scheduling until its instances are restarted, so restart them after adding the parameter.
 
@@ -120,7 +120,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 
 Deleting a key normally is enough: the server tells the API gateway, and the key
 stops being accepted within seconds. This section is only for the case where a
-key must stop working **now** and the GPUStack server is down — during an
+key must stop working **now** and the TokenFlash server is down — during an
 upgrade, for instance.
 
 The gateway keeps its own copy of the keys it may accept, which is what lets
@@ -128,16 +128,16 @@ inference keep serving while the server is unavailable. That copy lives in
 Kubernetes, not in the server, so it can be edited without one:
 
 ```bash
-kubectl -n higress-system edit wasmplugin gpustack-llm-ext-auth
+kubectl -n higress-system edit wasmplugin tokenflash-llm-ext-auth
 ```
 
 Remove the key's entry under `spec.defaultConfig.local_auth`. Almost always it is
 in `keys`, indexed by the key's access key — the middle segment of
-`gpustack_<access key>_<secret>` for an auto-generated key. A custom key has no
+`tokenflash_<access key>_<secret>` for an auto-generated key. A custom key has no
 access key inside it, so search `keys` for the numeric `user_id` of its owner
 instead, or match the `exp` value against the key's expiration.
 
-Where `GPUSTACK_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS` is set to `false`, custom keys
+Where `TOKENFLASH_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS` is set to `false`, custom keys
 are in `refs` instead, indexed by the key's numeric id as shown in the API.
 
 A key absent from both is already asking the server on every request, so there is
@@ -161,7 +161,7 @@ everywhere at once.
 
     Editing the resource requires access to the cluster the gateway runs in, and
     `higress-system` above is the default gateway namespace — substitute yours if
-    it was changed. Modifying the GPUStack database directly is not a supported
+    it was changed. Modifying the TokenFlash database directly is not a supported
     alternative and can leave the deployment inconsistent.
 
 !!! warning "Who can read this namespace"
@@ -173,7 +173,7 @@ everywhere at once.
 
 ## Use API Key
 
-GPUStack supports using the API key as a bearer token.
+TokenFlash supports using the API key as a bearer token.
 
 The OpenAI-compatible `GET /v1/models` endpoint returns only ready models visible
 to the user and current organization context. If the API key is restricted to
@@ -185,10 +185,10 @@ or empty `allowed_model_names` list imposes no additional model restriction.
 The following is an example using curl:
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/chat/completions \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3",
     "messages": [

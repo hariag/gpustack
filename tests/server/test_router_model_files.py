@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
-from gpustack.server import controllers
-from gpustack.utils import pd_router_launch
+from tokenflash.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
+from tokenflash.server import controllers
+from tokenflash.utils import pd_router_launch
 from tests.utils.model import new_model, new_model_instance
 
 
@@ -122,7 +122,7 @@ async def test_engine_image_router_keeps_full_acquisition(monkeypatch):
 async def test_pd_direct_start_roles_reject_cross_cluster_or_missing_worker(
     monkeypatch, role, needs, local_path, scopes
 ):
-    from gpustack.schemas.models import SourceEnum
+    from tokenflash.schemas.models import SourceEnum
 
     instance = _router()
     instance.role = role

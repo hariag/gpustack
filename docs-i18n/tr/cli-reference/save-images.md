@@ -4,12 +4,12 @@ hide:
 translation_status: translated
 ---
 
-# gpustack save-images { #gpustack-save-images }
+# tokenflash save-images { #tokenflash-save-images }
 
 https://github.com/containers/skopeo kullanarak imajları OCI/Docker Archive biçiminde yerel bir yola kaydeder.
 
 ```bash
-gpustack save-images [OPTIONS] [output]
+tokenflash save-images [OPTIONS] [output]
 
 ```
 
@@ -17,13 +17,13 @@ gpustack save-images [OPTIONS] [output]
 
 | <div style="width:220px">Bayrak</div>                             | <div style="width:120px">Varsayılan</div> | Açıklama |
 | --------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------- |
-| `--backend` `{cann,corex,cuda,dtk,hggc,maca,musa,neuware,rocm}` | (boş) | gpustack/runner imajlarını arka uç adına göre filtreler |
-| `--backend-version` `BACKEND_VERSION`                           | (boş) | gpustack/runner imajlarını tam arka uç sürümüne göre filtreler |
-| `--backend-version-prefix` `BACKEND_VERSION_PREFIX`             | (boş) | gpustack/runner imajlarını arka uç sürümünün önekine göre filtreler |
-| `--backend-variant` `BACKEND_VARIANT`                           | (boş) | gpustack/runner imajlarını arka uç çeşidine göre filtreler |
-| `--service` `{voxbox,vllm,mindie,sglang}`                       | (boş) | gpustack/runner imajlarını servis adına göre filtreler |
-| `--service-version` `SERVICE_VERSION`                           | (boş) | gpustack/runner imajlarını tam servis sürümüne göre filtreler |
-| `--service-version-prefix` `SERVICE_VERSION_PREFIX`             | (boş) | gpustack/runner imajlarını servis sürümünün önekine göre filtreler |
+| `--backend` `{cann,corex,cuda,dtk,hggc,maca,musa,neuware,rocm}` | (boş) | tokenflash/runner imajlarını arka uç adına göre filtreler |
+| `--backend-version` `BACKEND_VERSION`                           | (boş) | tokenflash/runner imajlarını tam arka uç sürümüne göre filtreler |
+| `--backend-version-prefix` `BACKEND_VERSION_PREFIX`             | (boş) | tokenflash/runner imajlarını arka uç sürümünün önekine göre filtreler |
+| `--backend-variant` `BACKEND_VARIANT`                           | (boş) | tokenflash/runner imajlarını arka uç çeşidine göre filtreler |
+| `--service` `{voxbox,vllm,mindie,sglang}`                       | (boş) | tokenflash/runner imajlarını servis adına göre filtreler |
+| `--service-version` `SERVICE_VERSION`                           | (boş) | tokenflash/runner imajlarını tam servis sürümüne göre filtreler |
+| `--service-version-prefix` `SERVICE_VERSION_PREFIX`             | (boş) | tokenflash/runner imajlarını servis sürümünün önekine göre filtreler |
 | `--repository` `REPOSITORY`                                     | (boş) | İmajları depo adına göre filtreler |
 | `--platform` `{linux/amd64,linux/arm64}`                        | (boş) | İmajları platforma göre filtreler |
 | `--deprecated`                                                  |                                        | Kullanımdan kaldırılmış imajları listeye dahil eder |

@@ -5,15 +5,15 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import NotFoundException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import model_provider as route_module
-from gpustack.schemas.model_provider import (
+from tokenflash.api.exceptions import NotFoundException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import model_provider as route_module
+from tokenflash.schemas.model_provider import (
     ModelProviderCreate,
     ModelProviderTypeEnum,
     OpenAIConfig,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 
 SOURCE_TOKEN = "test-source-token"
 SOURCE_HASH = hashlib.sha256(SOURCE_TOKEN.encode()).hexdigest()

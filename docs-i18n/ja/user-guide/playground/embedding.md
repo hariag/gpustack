@@ -10,7 +10,7 @@
 
 マルチモーダル埋め込みモデルでは、ファイルのアップロード、クリップボードからの貼り付け、または画像 URL の入力により、エントリーごとに最大 1 枚の画像を添付できます（`PNG`、`JPG`、`JPEG`、`WEBP`、最大 `1 MB`）。
 
-いずれかのエントリーに画像が含まれる場合、Playground は[マルチモーダル埋め込み](../../integrations/inference-apis.md#multimodal-embeddings)で説明されているバッチ `messages` 形式で送信します（vLLM `>= 0.24.0`、または GPUStack ゲートウェイ経由の SGLang が必要です）。
+いずれかのエントリーに画像が含まれる場合、Playground は[マルチモーダル埋め込み](../../integrations/inference-apis.md#multimodal-embeddings)で説明されているバッチ `messages` 形式で送信します（vLLM `>= 0.24.0`、または TokenFlash ゲートウェイ経由の SGLang が必要です）。
 
 ## テキストの一括入力 { #batch-input-text }
 
@@ -33,7 +33,7 @@ PCA（主成分分析）で次元を削減し、埋め込みの結果を 2 次�
 
 ## モデルの選択 { #select-model }
 
-Playground UI の右上にあるモデルのドロップダウンをクリックして、GPUStack で利用可能なモデルを選択できます。
+Playground UI の右上にあるモデルのドロップダウンをクリックして、TokenFlash で利用可能なモデルを選択できます。
 
 ## コードの表示 { #view-code }
 

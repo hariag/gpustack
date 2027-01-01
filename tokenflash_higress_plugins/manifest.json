@@ -1,0 +1,114 @@
+{
+  "version": "0.7.5",
+  "plugins": {
+    "tokenflash-ip-acl": {
+      "versions": [
+        "0.2.0"
+      ],
+      "latest": "0.2.0",
+      "source": "local"
+    },
+    "tokenflash-mcp-provider": {
+      "versions": [
+        "1.2.1"
+      ],
+      "latest": "1.2.1",
+      "source": "local"
+    },
+    "tokenflash-rate-limit": {
+      "versions": [
+        "1.0.1"
+      ],
+      "latest": "1.0.1",
+      "source": "local"
+    },
+    "tokenflash-lb-session-affinity": {
+      "versions": [
+        "0.1.1"
+      ],
+      "latest": "0.1.1",
+      "source": "local"
+    },
+    "tokenflash-lb-decision-service": {
+      "versions": [
+        "0.2.1"
+      ],
+      "latest": "0.2.1",
+      "source": "local"
+    },
+    "tokenflash-token-usage": {
+      "versions": [
+        "1.8.0"
+      ],
+      "latest": "1.8.0",
+      "source": "local"
+    },
+    "tokenflash-lb": {
+      "versions": [
+        "0.4.1"
+      ],
+      "latest": "0.4.1",
+      "source": "local"
+    },
+    "tokenflash-set-header-pre-route": {
+      "versions": [
+        "1.0.1"
+      ],
+      "latest": "1.0.1",
+      "source": "local"
+    },
+    "tokenflash-ext-auth": {
+      "versions": [
+        "0.8.0"
+      ],
+      "latest": "0.8.0",
+      "source": "local"
+    },
+    "tokenflash-ai-proxy": {
+      "versions": [
+        "2.0.3-patched9"
+      ],
+      "latest": "2.0.3-patched9",
+      "source": "local"
+    },
+    "tokenflash-lb-least-load": {
+      "versions": [
+        "0.1.0"
+      ],
+      "latest": "0.1.0",
+      "source": "local"
+    },
+    "tokenflash-generic-proxy-router": {
+      "versions": [
+        "1.6.0"
+      ],
+      "latest": "1.6.0",
+      "source": "local"
+    },
+    "ai-statistics": {
+      "versions": [
+        "2.0.0"
+      ],
+      "latest": "2.0.0",
+      "source": "local",
+      "digest": "sha256:237a93b4fcaddedc80fc714af4f234ea95ab19ddc13101f6b5f34e7edec5527f",
+      "source_url": "oci://higress-registry.cn-hangzhou.cr.aliyuncs.com/plugins/ai-statistics@sha256:237a93b4fcaddedc80fc714af4f234ea95ab19ddc13101f6b5f34e7edec5527f"
+    },
+    "ai-data-masking": {
+      "versions": [
+        "2.0.3-patched1"
+      ],
+      "latest": "2.0.3-patched1",
+      "source": "local"
+    },
+    "transformer": {
+      "versions": [
+        "2.0.0"
+      ],
+      "latest": "2.0.0",
+      "source": "local",
+      "digest": "sha256:40ff2e000dcfd94da76c36593bdfd50f4d0f094309c013732da8e1c35171f321",
+      "source_url": "oci://higress-registry.cn-hangzhou.cr.aliyuncs.com/plugins/transformer@sha256:40ff2e000dcfd94da76c36593bdfd50f4d0f094309c013732da8e1c35171f321"
+    }
+  }
+}

@@ -4,9 +4,9 @@ translation_status: translated
 
 # Görme Dili Modellerini Kullanmak { #using-vision-language-models }
 
-**Görüntü Dili Modelleri** hem görsel (görüntü) hem de dil (metin) verilerini aynı anda işleyebilir, bu da onları görüntü altyazısı, görsel soru yanıtlama ve daha fazlası gibi çeşitli uygulamalar için çok yönlü araçlar haline getirir. Bu kılavuzda GPUStack'te Görme Dili Modellerini (VLM'ler) nasıl dağıtacağınızı ve bunlarla nasıl etkileşim kuracağınızı öğreneceksiniz.
+**Görüntü Dili Modelleri** hem görsel (görüntü) hem de dil (metin) verilerini aynı anda işleyebilir, bu da onları görüntü altyazısı, görsel soru yanıtlama ve daha fazlası gibi çeşitli uygulamalar için çok yönlü araçlar haline getirir. Bu kılavuzda TokenFlash'te Görme Dili Modellerini (VLM'ler) nasıl dağıtacağınızı ve bunlarla nasıl etkileşim kuracağınızı öğreneceksiniz.
 
-Bu modelleri GPUStack'te dağıtma ve bunlarla etkileşim kurma prosedürü benzerdir. Temel fark, modelleri dağıtırken ayarlamanız gereken parametrelerdir. Ayarlayabileceğiniz parametreler hakkında daha fazla bilgi için lütfen [Arka Uç Parametreleri](../user-guide/built-in-inference-backends.md#parameters-reference_1) konusuna bakın.
+Bu modelleri TokenFlash'te dağıtma ve bunlarla etkileşim kurma prosedürü benzerdir. Temel fark, modelleri dağıtırken ayarlamanız gereken parametrelerdir. Ayarlayabileceğiniz parametreler hakkında daha fazla bilgi için lütfen [Arka Uç Parametreleri](../user-guide/built-in-inference-backends.md#parameters-reference_1) konusuna bakın.
 
 Bu kılavuzda aşağıdaki modellerin dağıtımını ele alacağız:
 
@@ -27,32 +27,32 @@ Başlamadan önce aşağıdakilere sahip olduğunuzdan emin olun:
 
     Bu kılavuz boyunca bir adet H100 (80GB) GPU ile donatılmış bir Ubuntu düğümü kullanılmıştır.
 
-## Adım 1: GPUStack'i yükleyin { #step-1-install-gpustack }
+## Adım 1: TokenFlash'i yükleyin { #step-1-install-tokenflash }
 
-GPUStack'i yüklemek için lütfen [Kurulum Belgelerini](../installation/requirements.md) takip edin.
+TokenFlash'i yüklemek için lütfen [Kurulum Belgelerini](../installation/requirements.md) takip edin.
 
-## Adım 2: GPUStack kullanıcı arayüzünde oturum açın { #step-2-log-in-to-gpustack-ui }
+## Adım 2: TokenFlash kullanıcı arayüzünde oturum açın { #step-2-log-in-to-tokenflash-ui }
 
 Sunucu başladıktan sonra varsayılan yönetici şifresini almak için aşağıdaki komutu çalıştırın:
 
 ```bash
-docker exec gpustack cat /var/lib/gpustack/initial_admin_password
+docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 ```
 
-Tarayıcınızı açın ve GPUStack kullanıcı arayüzüne erişmek için `http://your_host_ip` seçeneğine gidin. Giriş yapmak için varsayılan kullanıcı adı olan `admin`'i ve yukarıda aldığınız şifreyi kullanın.
+Tarayıcınızı açın ve TokenFlash kullanıcı arayüzüne erişmek için `http://your_host_ip` seçeneğine gidin. Giriş yapmak için varsayılan kullanıcı adı olan `admin`'i ve yukarıda aldığınız şifreyi kullanın.
 
 ## Adım 3: vLLM ile Görme Dili Modellerini Dağıtın { #step-3-deploy-vision-language-models-with-vllm }
 
 ### Qwen3-VL'yi dağıtın { #deploy-qwen3-vl }
 
-1. GPUStack kullanıcı arayüzünde `Deployments` sayfasına gidin.
+1. TokenFlash kullanıcı arayüzünde `Deployments` sayfasına gidin.
 2. `Deploy Model` düğmesine tıklayın, ardından açılır menüden `Hugging Face`'i seçin.
 3. Arama çubuğunda `Qwen/Qwen3-VL-4B-Instruct` ifadesini arayın.
 4. `Save` düğmesine tıklayın. Yeterli GPU kaynağınız olduğu sürece varsayılan yapılandırmalar çalışmalıdır.
 
 ### Llama3.2-Vision'ı dağıtın { #deploy-llama32-vision }
 
-1. GPUStack kullanıcı arayüzünde `Deployments` sayfasına gidin.
+1. TokenFlash kullanıcı arayüzünde `Deployments` sayfasına gidin.
 2. `Deploy Model` düğmesine tıklayın, ardından açılır menüden `Hugging Face`'i seçin.
 3. Arama çubuğunda `meta-llama/Llama-3.2-11B-Vision-Instruct` ifadesini arayın.
 4. Yapılandırmalarda `Advanced` bölümünü genişletin ve `Backend Parameters` bölümüne doğru aşağı kaydırın.
@@ -66,7 +66,7 @@ Tarayıcınızı açın ve GPUStack kullanıcı arayüzüne erişmek için `http
 
 ### Pixtral'ı dağıtın { #deploy-pixtral }
 
-1. GPUStack kullanıcı arayüzünde `Deployments` sayfasına gidin.
+1. TokenFlash kullanıcı arayüzünde `Deployments` sayfasına gidin.
 2. `Deploy Model` düğmesine tıklayın, ardından açılır menüden `Hugging Face`'i seçin.
 3. Arama çubuğunda `mistralai/Pixtral-12B-2409` ifadesini arayın.
 4. Yapılandırmalarda `Advanced` bölümünü genişletin ve `Backend Parameters` bölümüne doğru aşağı kaydırın.
@@ -79,7 +79,7 @@ Tarayıcınızı açın ve GPUStack kullanıcı arayüzüne erişmek için `http
 
 ### Phi3.5-Vision'ı dağıtın { #deploy-phi35-vision }
 
-1. GPUStack kullanıcı arayüzünde `Deployments` sayfasına gidin.
+1. TokenFlash kullanıcı arayüzünde `Deployments` sayfasına gidin.
 2. `Deploy Model` düğmesine tıklayın, ardından açılır menüden `Hugging Face`'i seçin.
 3. Arama çubuğunda `microsoft/Phi-3.5-vision-instruct` ifadesini arayın.
 4. Yapılandırmalarda `Advanced` bölümünü genişletin ve `Backend Parameters` bölümüne doğru aşağı kaydırın.
@@ -91,7 +91,7 @@ Tarayıcınızı açın ve GPUStack kullanıcı arayüzüne erişmek için `http
 
 ## Adım 4: Görme Dili Modelleriyle Etkileşim Kurun { #step-4-interact-with-vision-language-models }
 
-1. GPUStack kullanıcı arayüzünde `Chat` sayfasına gidin.
+1. TokenFlash kullanıcı arayüzünde `Chat` sayfasına gidin.
 2. Sağ üstteki açılır menüden dağıtılan modeli seçin.
 3. Giriş metni alanının üstündeki `Upload Image` düğmesine tıklayın ve bir resim yükleyin.
 4. Giriş metni alanına bir istem girin. Örneğin, "Resmi tanımlayın."

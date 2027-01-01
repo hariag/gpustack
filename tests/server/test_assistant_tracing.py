@@ -3,8 +3,11 @@ from unittest.mock import AsyncMock, call
 import httpx
 import pytest
 
-from gpustack.observability.request_traces import RequestTraceDetail, RequestTraceRecord
-from gpustack.server.assistant_tracing import (
+from tokenflash.observability.request_traces import (
+    RequestTraceDetail,
+    RequestTraceRecord,
+)
+from tokenflash.server.assistant_tracing import (
     fetch_request_trace,
     lookup_request_traces,
     parse_trace_reference,
@@ -25,7 +28,7 @@ def _record(**overrides):
         'request_id': 'req-7',
         'started_at_ms': 1500,
         'duration_ms': 4000,
-        'observed_by': 'gpustack.higress',
+        'observed_by': 'tokenflash.higress',
         'path': '/v1/chat/completions',
         'status_code': 200,
         'outcome': 'success',

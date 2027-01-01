@@ -31,18 +31,18 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.auth import gateway_metrics_token_auth
-from gpustack.routes import gateway_metrics
-from gpustack.schemas.api_keys import ApiKey
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.model_provider import ModelProvider
-from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
-from gpustack.schemas.model_usage import ModelUsage
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.models import Model
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.server import metrics_collector as mc
-from gpustack.server.metrics_collector import (
+from tokenflash.api.auth import gateway_metrics_token_auth
+from tokenflash.routes import gateway_metrics
+from tokenflash.schemas.api_keys import ApiKey
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.model_provider import ModelProvider
+from tokenflash.schemas.model_routes import ModelRoute, ModelRouteTarget
+from tokenflash.schemas.model_usage import ModelUsage
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.models import Model
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.server import metrics_collector as mc
+from tokenflash.server.metrics_collector import (
     ModelUsageMetrics,
     accumulate_gateway_metrics,
     flush_gateway_metrics,
@@ -146,7 +146,9 @@ async def db(monkeypatch):
         async def _session():
             yield s
 
-        monkeypatch.setattr("gpustack.server.metrics_collector.async_session", _session)
+        monkeypatch.setattr(
+            "tokenflash.server.metrics_collector.async_session", _session
+        )
         yield SimpleNamespace(session=s)
     await engine.dispose()
 
@@ -179,10 +181,11 @@ async def test_post_commit_usage_counts_only_resolved_rows_once(db, monkeypatch)
         calls.append(values)
 
     monkeypatch.setattr(
-        "gpustack.server.rate_limit_service.record_token_usage_for_rate_limits", record
+        "tokenflash.server.rate_limit_service.record_token_usage_for_rate_limits",
+        record,
     )
     monkeypatch.setattr(
-        "gpustack.server.quota_service.get_cached_quota_snapshot_sync", lambda: None
+        "tokenflash.server.quota_service.get_cached_quota_snapshot_sync", lambda: None
     )
     await accumulate_gateway_metrics(
         [
@@ -226,14 +229,14 @@ async def test_post_commit_usage_rate_failure_does_not_skip_other_counters(
         return 0
 
     monkeypatch.setattr(
-        "gpustack.server.rate_limit_service.record_token_usage_for_rate_limits", rate
+        "tokenflash.server.rate_limit_service.record_token_usage_for_rate_limits", rate
     )
     monkeypatch.setattr(
-        "gpustack.server.quota_service.get_cached_quota_snapshot_sync",
+        "tokenflash.server.quota_service.get_cached_quota_snapshot_sync",
         lambda: SimpleNamespace(has_active_policies=True),
     )
     monkeypatch.setattr(
-        "gpustack.server.quota_service.record_token_usage_for_quotas", quota
+        "tokenflash.server.quota_service.record_token_usage_for_quotas", quota
     )
     await accumulate_gateway_metrics(
         [

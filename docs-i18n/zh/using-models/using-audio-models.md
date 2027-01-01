@@ -4,15 +4,15 @@ translation_status: translated
 
 # 使用音频模型 { #using-audio-models }
 
-GPUStack 支持语音转文本和文本转语音模型。语音转文本模型可以将不同语言的音频输入转换为文字；文本转语音模型则将文字转换为自然、有表现力的语音。
+TokenFlash 支持语音转文本和文本转语音模型。语音转文本模型可以将不同语言的音频输入转换为文字；文本转语音模型则将文字转换为自然、有表现力的语音。
 
-本指南介绍如何在 GPUStack 中部署和使用这两类模型。
+本指南介绍如何在 TokenFlash 中部署和使用这两类模型。
 
 ## 前提条件 { #prerequisites }
 
 开始前，请确认：
 
-- GPUStack 已安装并运行；如未完成，请参考[快速入门](../quickstart.md)。
+- TokenFlash 已安装并运行；如未完成，请参考[快速入门](../quickstart.md)。
 - 可以访问 Hugging Face 或 ModelScope，以下载模型文件。
 
 ## 运行语音转文本模型 { #running-speech-to-text-model }
@@ -21,7 +21,7 @@ GPUStack 支持语音转文本和文本转语音模型。语音转文本模型�
 
 按以下步骤从 Model Catalog 部署模型：
 
-1. 在 GPUStack 界面中打开 `Model Catalog` 页面。
+1. 在 TokenFlash 界面中打开 `Model Catalog` 页面。
 2. 在分类筛选中选择 `Speech-to-Text`，然后选择 `Whisper-Large-V3-Turbo` 模型。
 3. 保持默认设置，点击 `Save` 部署模型。
 
@@ -45,10 +45,10 @@ GPUStack 支持语音转文本和文本转语音模型。语音转文本模型�
 也可以通过 API 获取流式转写结果。以下是使用 curl 的示例：
 
 ```bash
-# Replace ${SERVER_URL} with your GPUStack server URL and ${YOUR_GPUSTACK_API_KEY} with your API key.
+# Replace ${SERVER_URL} with your TokenFlash server URL and ${YOUR_TOKENFLASH_API_KEY} with your API key.
 curl ${SERVER_URL}/v1/audio/transcriptions \
   -H "Content-Type: multipart/form-data" \
-  -H "Authorization: Bearer ${YOUR_GPUSTACK_API_KEY}" \
+  -H "Authorization: Bearer ${YOUR_TOKENFLASH_API_KEY}" \
   -F model="whisper-large-v3-turbo" \
   -F file="@/path/to/audio-file;type=audio/mpeg" \
   -F language="en" \
@@ -67,7 +67,7 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 
 按以下步骤从 Model Catalog 部署模型：
 
-1. 在 GPUStack 界面中打开 `Model Catalog` 页面。
+1. 在 TokenFlash 界面中打开 `Model Catalog` 页面。
 2. 在分类筛选中选择 `Text-to-Speech`，然后选择 `Qwen3-TTS-12Hz-1.7B-CustomVoice` 模型。
 3. 保持默认设置，点击 `Save` 部署模型。
 
@@ -93,10 +93,10 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 也可以通过 API 获取流式音频输出。以下是使用 curl 的示例：
 
 ```bash
-# Replace ${SERVER_URL} with your GPUStack server URL and ${YOUR_GPUSTACK_API_KEY} with your API key.
+# Replace ${SERVER_URL} with your TokenFlash server URL and ${YOUR_TOKENFLASH_API_KEY} with your API key.
 curl ${SERVER_URL}/v1/audio/speech \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer ${YOUR_GPUSTACK_API_KEY}" \
+  -H "Authorization: Bearer ${YOUR_TOKENFLASH_API_KEY}" \
   -d '{
     "model": "qwen3-tts-12hz-1.7b-customvoice",
     "voice": "Vivian",
@@ -116,11 +116,11 @@ curl ${SERVER_URL}/v1/audio/speech \
 
 ## 使用 Qwen3-TTS 克隆音色 { #voice-cloning-using-qwen3-tts }
 
-GPUStack 也支持通过文本转语音模型克隆音色，操作如下：
+TokenFlash 也支持通过文本转语音模型克隆音色，操作如下：
 
 ### 步骤 1：部署音色克隆模型 { #step-1-deploy-voice-cloning-model }
 
-1. 在 GPUStack 界面中打开 `Model Catalog` 页面。
+1. 在 TokenFlash 界面中打开 `Model Catalog` 页面。
 2. 在分类筛选中选择 `Text-to-Speech`，然后选择 `Qwen3-TTS-12Hz-1.7B-Base` 模型。
 3. 保持默认设置，点击 `Save` 部署模型。
 

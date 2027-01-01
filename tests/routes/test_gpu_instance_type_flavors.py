@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.exceptions import NotFoundException
-from gpustack.routes import gpu_instance_type_flavors as flavor_routes
-from gpustack.routes import gpu_instances_helper as helper
-from gpustack.schemas.clusters import GpuInstanceOptions, K8sOptions
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.api.exceptions import NotFoundException
+from tokenflash.routes import gpu_instance_type_flavors as flavor_routes
+from tokenflash.routes import gpu_instances_helper as helper
+from tokenflash.schemas.clusters import GpuInstanceOptions, K8sOptions
+from tokenflash.schemas.principals import PrincipalType
 
 # SYSTEM principal → bypasses tenant filters (visible everywhere).
 CTX = SimpleNamespace(
@@ -255,6 +255,6 @@ def test_flavor_routes_registered():
 
 
 def test_flavor_route_registered_in_app():
-    from gpustack.routes.routes import api_router
+    from tokenflash.routes.routes import api_router
 
     assert any("gpu-instance-type-flavors" in p for p in _all_paths(api_router))

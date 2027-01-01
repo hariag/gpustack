@@ -13,12 +13,12 @@ from transformers.integrations.heterogeneity.configuration_utils import (
 )
 from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     ModelAttentionTypeEnum,
     ModelParameters,
 )
-from gpustack.schemas.models import Model
-from gpustack.utils import model_config
+from tokenflash.schemas.models import Model
+from tokenflash.utils import model_config
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "model_configs"
 CATALOG_CASES = json.loads((FIXTURES / "catalog" / "manifest.json").read_text())[

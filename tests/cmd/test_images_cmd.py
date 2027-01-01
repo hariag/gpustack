@@ -4,17 +4,17 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from gpustack_runner.cmds import images as runner_images
+from tokenflash_runner.cmds import images as runner_images
 
-import gpustack.cmd.images as cmd_images
-import gpustack.extension as extension
-from gpustack.schemas.role_images import (
+import tokenflash.cmd.images as cmd_images
+import tokenflash.extension as extension
+from tokenflash.schemas.role_images import (
     RoleImage,
     RoleImageCatalog,
     embedded_role_images,
 )
-from gpustack.utils.motor_kv_conductor import MOTOR_IMAGE
-from gpustack.utils.pd_router_launch import (
+from tokenflash.utils.motor_kv_conductor import MOTOR_IMAGE
+from tokenflash.utils.pd_router_launch import (
     LEGACY_NATIVE_VLLM_ROUTER_IMAGE,
     NATIVE_VLLM_ROUTER_AMD64_IMAGE,
 )
@@ -55,7 +55,7 @@ def _sample_role_catalog() -> RoleImageCatalog:
                         "entrypoint": ["/usr/local/bin/sgl-router"],
                     }
                 ],
-                "image": "gpustack/mirrored-sgl-router:v0.1.0",
+                "image": "tokenflash/mirrored-sgl-router:v0.1.0",
                 "platform": platform,
                 "manifest_digest": digest,
                 "release": "0.1.0",
@@ -72,7 +72,7 @@ def _sample_role_catalog() -> RoleImageCatalog:
                     "entrypoint": ["/usr/local/bin/vllm-router"],
                 }
             ],
-            "image": "gpustack/mirrored-vllm-router:v0.1.16",
+            "image": "tokenflash/mirrored-vllm-router:v0.1.16",
             "platform": "linux/amd64",
             "manifest_digest": "sha256:" + "b" * 64,
             "release": "0.1.16",
@@ -91,8 +91,8 @@ def test_list_images_includes_pd_cpu_routers_without_db_init(capsys):
     args.func(args).run()
     cuda_lines = capsys.readouterr().out.splitlines()
 
-    assert "gpustack/mirrored-vllm-router:v0.1.17" in cuda_lines
-    assert "gpustack/mirrored-sgl-router:v0.1.0" in cuda_lines
+    assert "tokenflash/mirrored-vllm-router:v0.1.17" in cuda_lines
+    assert "tokenflash/mirrored-sgl-router:v0.1.0" in cuda_lines
     assert any("mirrored-mindie-motor:3.3.0-" in line for line in cuda_lines)
 
     args = parser.parse_args(
@@ -101,8 +101,8 @@ def test_list_images_includes_pd_cpu_routers_without_db_init(capsys):
     args.func(args).run()
     cann_lines = capsys.readouterr().out.splitlines()
 
-    assert "gpustack/mirrored-vllm-router:v0.1.17" in cann_lines
-    assert "gpustack/mirrored-sgl-router:v0.1.0" in cann_lines
+    assert "tokenflash/mirrored-vllm-router:v0.1.17" in cann_lines
+    assert "tokenflash/mirrored-sgl-router:v0.1.0" in cann_lines
     assert any("mirrored-mindie-motor:3.3.0-" in line for line in cann_lines)
 
 
@@ -110,7 +110,7 @@ def test_list_images_falls_back_to_static_pd_cpu_routers_without_embedded_catalo
     monkeypatch, capsys
 ):
     monkeypatch.setattr(
-        "gpustack.schemas.role_images.embedded_role_images", lambda: None
+        "tokenflash.schemas.role_images.embedded_role_images", lambda: None
     )
     parser = _setup_parser()
 
@@ -140,7 +140,7 @@ def test_list_images_includes_embedded_role_catalog_routers_and_skips_deprecated
 ):
     catalog = _sample_role_catalog()
     monkeypatch.setattr(
-        "gpustack.schemas.role_images.embedded_role_images", lambda: catalog
+        "tokenflash.schemas.role_images.embedded_role_images", lambda: catalog
     )
     _setup_parser()
 
@@ -148,21 +148,21 @@ def test_list_images_includes_embedded_role_catalog_routers_and_skips_deprecated
         img.name
         for img in runner_images.list_images(backend="cuda", platform="linux/amd64")
     }
-    assert "gpustack/mirrored-vllm-router:v0.1.18-x86_64" in cuda_amd64
-    assert "gpustack/mirrored-vllm-router:v0.1.17" in cuda_amd64
-    assert "gpustack/mirrored-sgl-router:v0.1.0" in cuda_amd64
-    assert "gpustack/mirrored-vllm-router:v0.1.16" not in cuda_amd64
+    assert "tokenflash/mirrored-vllm-router:v0.1.18-x86_64" in cuda_amd64
+    assert "tokenflash/mirrored-vllm-router:v0.1.17" in cuda_amd64
+    assert "tokenflash/mirrored-sgl-router:v0.1.0" in cuda_amd64
+    assert "tokenflash/mirrored-vllm-router:v0.1.16" not in cuda_amd64
     assert MOTOR_IMAGE not in cuda_amd64
 
     cann_arm64 = {
         img.name
         for img in runner_images.list_images(backend="cann", platform="linux/arm64")
     }
-    assert "gpustack/mirrored-vllm-router:v0.1.17" in cann_arm64
-    assert "gpustack/mirrored-sgl-router:v0.1.0" in cann_arm64
+    assert "tokenflash/mirrored-vllm-router:v0.1.17" in cann_arm64
+    assert "tokenflash/mirrored-sgl-router:v0.1.0" in cann_arm64
     assert MOTOR_IMAGE in cann_arm64
-    assert "gpustack/mirrored-vllm-router:v0.1.18-x86_64" not in cann_arm64
-    assert "gpustack/mirrored-vllm-router:v0.1.16" not in cann_arm64
+    assert "tokenflash/mirrored-vllm-router:v0.1.18-x86_64" not in cann_arm64
+    assert "tokenflash/mirrored-vllm-router:v0.1.16" not in cann_arm64
 
 
 @pytest.mark.parametrize(
@@ -174,7 +174,7 @@ def test_list_images_includes_embedded_role_catalog_routers_and_skips_deprecated
             {
                 NATIVE_VLLM_ROUTER_AMD64_IMAGE,
                 LEGACY_NATIVE_VLLM_ROUTER_IMAGE,
-                "gpustack/mirrored-sgl-router:v0.1.0",
+                "tokenflash/mirrored-sgl-router:v0.1.0",
             },
             {MOTOR_IMAGE},
         ),
@@ -183,7 +183,7 @@ def test_list_images_includes_embedded_role_catalog_routers_and_skips_deprecated
             "linux/arm64",
             {
                 LEGACY_NATIVE_VLLM_ROUTER_IMAGE,
-                "gpustack/mirrored-sgl-router:v0.1.0",
+                "tokenflash/mirrored-sgl-router:v0.1.0",
                 MOTOR_IMAGE,
             },
             {NATIVE_VLLM_ROUTER_AMD64_IMAGE},
@@ -195,7 +195,7 @@ def test_save_images_includes_pd_cpu_routers_without_db_init(
 ):
     catalog = _sample_role_catalog()
     monkeypatch.setattr(
-        "gpustack.schemas.role_images.embedded_role_images", lambda: catalog
+        "tokenflash.schemas.role_images.embedded_role_images", lambda: catalog
     )
     monkeypatch.setattr(runner_images, "_ensure_required_tools", lambda: None)
     monkeypatch.setattr(runner_images.time, "sleep", lambda _s: None)
@@ -233,11 +233,11 @@ def test_save_images_includes_pd_cpu_routers_without_db_init(
         assert image not in saved_refs
 
 
-def test_list_images_uses_gpustack_namespace_for_all_default_images(
+def test_list_images_uses_tokenflash_namespace_for_all_default_images(
     monkeypatch, capsys
 ):
-    """All default exported images must live under gpustack/ for mirror sync."""
-    monkeypatch.delenv("GPUSTACK_IMAGE_REPO", raising=False)
+    """All default exported images must live under tokenflash/ for mirror sync."""
+    monkeypatch.delenv("TOKENFLASH_IMAGE_REPO", raising=False)
     parser = _setup_parser()
 
     args = parser.parse_args(["list-images"])
@@ -245,5 +245,5 @@ def test_list_images_uses_gpustack_namespace_for_all_default_images(
     listed = capsys.readouterr().out.splitlines()
 
     assert listed
-    non_gpustack = [img for img in listed if not img.startswith("gpustack/")]
-    assert non_gpustack == []
+    non_tokenflash = [img for img in listed if not img.startswith("tokenflash/")]
+    assert non_tokenflash == []

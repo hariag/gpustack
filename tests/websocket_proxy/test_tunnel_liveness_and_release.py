@@ -35,9 +35,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.websocket_proxy import message_client, message_server
-from gpustack.websocket_proxy.authenticator import Authenticator, NoOpAuthenticator
-from gpustack.websocket_proxy.message import (
+from tokenflash.websocket_proxy import message_client, message_server
+from tokenflash.websocket_proxy.authenticator import Authenticator, NoOpAuthenticator
+from tokenflash.websocket_proxy.message import (
     ClientUpdateInfo,
     ClientUpdateMessage,
     DisconnectMessage,
@@ -47,7 +47,7 @@ from gpustack.websocket_proxy.message import (
     pack_message,
     parse_message,
 )
-from gpustack.websocket_proxy.message_server import MessageServerHandler
+from tokenflash.websocket_proxy.message_server import MessageServerHandler
 
 
 def _handler(**kwargs) -> MessageServerHandler:
@@ -1638,7 +1638,7 @@ class TestClientHeartbeatSender:
         # heartbeat send fails, the client must close the connection so its
         # retry loop reconnects immediately, rather than staying open in
         # one-way silence until the server's reaper fires.
-        from gpustack.websocket_proxy import message_client
+        from tokenflash.websocket_proxy import message_client
 
         monkeypatch.setattr(message_client, "HEARTBEAT_INTERVAL", 0.01)
         websocket = MagicMock()
@@ -1656,7 +1656,7 @@ class TestClientHeartbeatSender:
 
     @pytest.mark.asyncio
     async def test_healthy_heartbeat_sender_keeps_sending(self, monkeypatch):
-        from gpustack.websocket_proxy import message_client
+        from tokenflash.websocket_proxy import message_client
 
         monkeypatch.setattr(message_client, "HEARTBEAT_INTERVAL", 0.01)
         websocket = MagicMock()
@@ -1833,8 +1833,8 @@ class TestDisconnectCleanup:
         # Closing a session sends a disconnect over the tunnel, bounded by a
         # timeout. On a dead tunnel that send is cancelled, and the reader
         # must still get its EOF instead of waiting out its read timeout.
-        from gpustack.websocket_proxy.connection_manager import ConnectionManager
-        from gpustack.websocket_proxy.connection import TunnelConnection
+        from tokenflash.websocket_proxy.connection_manager import ConnectionManager
+        from tokenflash.websocket_proxy.connection import TunnelConnection
 
         manager = ConnectionManager(_websocket())
         stuck = asyncio.Event()
@@ -1848,7 +1848,7 @@ class TestDisconnectCleanup:
         connection.set_connected()
         manager._connections[connection.session_id] = connection
 
-        import gpustack.websocket_proxy.connection_manager as cm_module
+        import tokenflash.websocket_proxy.connection_manager as cm_module
 
         monkeypatch.setattr(cm_module, "SESSION_CLOSE_TIMEOUT", 0.05)
         reader = asyncio.create_task(connection.read(timeout=5))
@@ -1859,9 +1859,9 @@ class TestDisconnectCleanup:
     @pytest.mark.asyncio
     async def test_blocked_sessions_are_closed_concurrently(self, monkeypatch):
         # Each stalled session close costs one timeout, not one each in turn.
-        from gpustack.websocket_proxy.connection_manager import ConnectionManager
-        from gpustack.websocket_proxy.connection import TunnelConnection
-        import gpustack.websocket_proxy.connection_manager as cm_module
+        from tokenflash.websocket_proxy.connection_manager import ConnectionManager
+        from tokenflash.websocket_proxy.connection import TunnelConnection
+        import tokenflash.websocket_proxy.connection_manager as cm_module
 
         manager = ConnectionManager(_websocket())
         stuck = asyncio.Event()

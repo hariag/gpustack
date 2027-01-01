@@ -14,11 +14,11 @@ Prefill/Decode（PD）分離では、デプロイを別々に実行するロー�
 
 Docker クラスターを用意し、[Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility) の対応ドライバーを確認します。CUDA 13.0 を使う vLLM イメージには 580 系以降が必要です。Worker から `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` と、同じレジストリの `vllm-runtime:1.7.1` または `sglang-runtime:1.7.1` を取得できるようにします。
 
-各 Worker プロセスに `GPUSTACK_DYNAMO_ETCD_ENDPOINTS`（例：`http://etcd.internal:2379`）と共通の `GPUSTACK_DYNAMO_NAMESPACE_PREFIX`（例：`dev-lab`、英字で始まり、小文字の英字、数字、ハイフンの合計 24 文字以内）を設定します。モデルの環境欄には入れません。専用の非公開 etcd を用意し、etcd、RPC、ZMQ、NIXL のアクセス先を信頼できるネットワーク内に限定します。名前空間そのものはセキュリティ境界ではありません。Dynamo の HTTP システムポートは 32767 以下です。Worker の通常範囲がこれを超えるときは既定で 32000–32767 を使い、`GPUSTACK_DYNAMO_SERVICE_PORT_RANGE` で変更できます。各 Worker に同じモデルを置き、Decode から SGLang の Prefill ブートストラップポートに接続できることも確認してください。
+各 Worker プロセスに `TOKENFLASH_DYNAMO_ETCD_ENDPOINTS`（例：`http://etcd.internal:2379`）と共通の `TOKENFLASH_DYNAMO_NAMESPACE_PREFIX`（例：`dev-lab`、英字で始まり、小文字の英字、数字、ハイフンの合計 24 文字以内）を設定します。モデルの環境欄には入れません。専用の非公開 etcd を用意し、etcd、RPC、ZMQ、NIXL のアクセス先を信頼できるネットワーク内に限定します。名前空間そのものはセキュリティ境界ではありません。Dynamo の HTTP システムポートは 32767 以下です。Worker の通常範囲がこれを超えるときは既定で 32000–32767 を使い、`TOKENFLASH_DYNAMO_SERVICE_PORT_RANGE` で変更できます。各 Worker に同じモデルを置き、Decode から SGLang の Prefill ブートストラップポートに接続できることも確認してください。
 
 ### オプション：vLLM Prefill での LMCache { #optional-lmcache-on-vllm-prefill }
 
-LMCacheConnectorV1 は Prefill の CPU メモリで KV を再利用します。Decode への転送には NIXL を使います。標準 vLLM イメージでは LMCache の CUDA 拡張を読み込めないため（[上流の問題](https://github.com/ai-dynamo/dynamo/issues/18735)）、GPUStack のチェックアウトで固定された Python 3.12 amd64 ランタイムをビルドします。
+LMCacheConnectorV1 は Prefill の CPU メモリで KV を再利用します。Decode への転送には NIXL を使います。標準 vLLM イメージでは LMCache の CUDA 拡張を読み込めないため（[上流の問題](https://github.com/ai-dynamo/dynamo/issues/18735)）、TokenFlash のチェックアウトで固定された Python 3.12 amd64 ランタイムをビルドします。
 
 ```bash
 docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t dynamo-lmcache:1.7.1 .
@@ -30,7 +30,7 @@ docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t
 
 Frontend とエンジンのメトリクスはデプロイとロールで識別されます。異なるプレフィックスを 2 台以上の Prefill に保存し、ルーティングを固定せずに再送して選択結果をログで確認します。Prefill の同じ時間窓で実測ヒットを比較し、ルーターの予測や Decode の NIXL 転送と混同しないでください。欠損値はゼロとして扱いません。ソース構成では Prometheus にサーバーと Worker のエクスポーターを登録し、`--metrics-listen-address` で待受範囲を制限します。
 
-トレースにはサーバーの OTLP エンドポイントと Tempo クエリ URL を設定します。派生 LMCache イメージは既定では信頼されません。管理者が検証したレジストリ付きマニフェストダイジェストを GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE と Prefill ロールに同じ完全参照で設定してください。タグ、ローカル ID、モデル側の指定は信頼されません。GPUStack の入口、実際の Prefill と Decode が同じトレース ID にあることを実リクエストで確認します。
+トレースにはサーバーの OTLP エンドポイントと Tempo クエリ URL を設定します。派生 LMCache イメージは既定では信頼されません。管理者が検証したレジストリ付きマニフェストダイジェストを TOKENFLASH_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE と Prefill ロールに同じ完全参照で設定してください。タグ、ローカル ID、モデル側の指定は信頼されません。TokenFlash の入口、実際の Prefill と Decode が同じトレース ID にあることを実リクエストで確認します。
 
 ### サポート範囲 { #current-support-boundary }
 
@@ -76,14 +76,14 @@ Prefill、Decode、Router は、それぞれ異なるバックエンド、バー
 | 設定 | 使用する値 |
 | --- | --- |
 | バージョン | そのロールで選択したバージョンを使用します。**Auto** では、そのロールのバックエンドがバージョンを自動で選びます。デプロイ側のバージョンは使用しません。 |
-| イメージ | ロールに直接入力したイメージ → 選択したバックエンドとバージョンに設定されたイメージ → 互換性のある GPUStack runner イメージ。直接入力したイメージの内容は、その tag または digest で決まります。 |
+| イメージ | ロールに直接入力したイメージ → 選択したバックエンドとバージョンに設定されたイメージ → 互換性のある TokenFlash runner イメージ。直接入力したイメージの内容は、その tag または digest で決まります。 |
 | Prefill / Decode のコマンド | ロールに入力したコマンドが優先されます。入力していない場合は、選択した推論バックエンドの通常の起動方法を使用します。 |
 
 イメージを直接指定するには **Custom** を選択します。Prefill と Decode では実行コマンドも必要です。Router のコマンドは、次の優先順位で決まります。
 
 **Router のコマンドの優先順位**
 
-GPUStack は次の順序で確認し、最初に見つかったコマンドを使用します。
+TokenFlash は次の順序で確認し、最初に見つかったコマンドを使用します。
 
 1. Router ロールに入力した実行コマンド。
 2. Router で選択したバージョンに定義されている実行コマンド。
@@ -109,7 +109,7 @@ Prefill と Decode で使用するバックエンドとバージョンは、選�
 
 ### Router の実行時コマンドテンプレート { #runtime-router-command-arguments }
 
-ロールまたはバックエンドのコマンドが全フラグを所有します。GPUStack は P/D 準備後に実行時データを埋め込み、方式のフラグを追加しません。どちらもコマンドを提供しない場合、PD 方式のデフォルトコマンドとメンバー更新方式を使用します。テンプレートは `custom` PD モードでも使用できます。
+ロールまたはバックエンドのコマンドが全フラグを所有します。TokenFlash は P/D 準備後に実行時データを埋め込み、方式のフラグを追加しません。どちらもコマンドを提供しない場合、PD 方式のデフォルトコマンドとメンバー更新方式を使用します。テンプレートは `custom` PD モードでも使用できます。
 
 - `{{worker_ip}}` はこの Router の Worker IP です; `{{port}}` は割り当てられたサービスポートです; `{{ports.prometheus}}` はレシピで割り当てられる名前付きポートです.
 - `prefill` / `decode` は現在のグループの準備済みエンドポイントをアドレス順に格納します。各要素のフィールドは `ip`, `port`, `url`, `ports`. 名前付きポートは各エンドポイントの値です。例： `{{p.ports.bootstrap}}`.
@@ -165,9 +165,9 @@ Router またはデプロイのイメージを明示した場合、完全なコ�
 
 ### Router の CPU 配置 { #router-cpu-placement }
 
-GPUStack は Worker が報告する CPU 容量から他の PD Router の予約を差し引き、Router の要求（既定は 2 コア）を満たすか確認します。CPU はコンテナーの作成前、配置の確定時に予約されます。CPU 容量が未報告の Worker は対象外です。旧バージョンで CPU 予約なしに配置されたインスタンスは、再配置時から計上されます。
+TokenFlash は Worker が報告する CPU 容量から他の PD Router の予約を差し引き、Router の要求（既定は 2 コア）を満たすか確認します。CPU はコンテナーの作成前、配置の確定時に予約されます。CPU 容量が未報告の Worker は対象外です。旧バージョンで CPU 予約なしに配置されたインスタンスは、再配置時から計上されます。
 
-この計算は GPUStack 内の予約のみを扱い、Kubernetes ノードの空き容量を示すものではありません。Pod が `OutOfcpu` で拒否された場合、GPUStack はその理由を保持します。エラー時の再起動が有効で Worker が停止確認に対応していれば、古い Pod の削除を待ち、今回の復旧でまだ Router を拒否していない適格な Worker を優先します。すべての適格な Worker を試した後は、待機時間を経て新しいサイクルを開始できます。ローリングアップグレード中も、停止確認に未対応の Worker は同じノードで再試行します。
+この計算は TokenFlash 内の予約のみを扱い、Kubernetes ノードの空き容量を示すものではありません。Pod が `OutOfcpu` で拒否された場合、TokenFlash はその理由を保持します。エラー時の再起動が有効で Worker が停止確認に対応していれば、古い Pod の削除を待ち、今回の復旧でまだ Router を拒否していない適格な Worker を優先します。すべての適格な Worker を試した後は、待機時間を経て新しいサイクルを開始できます。ローリングアップグレード中も、停止確認に未対応の Worker は同じノードで再試行します。
 
 ## グループ状態の読み方 { #reading-a-groups-state }
 
@@ -193,8 +193,8 @@ GPUStack は Worker が報告する CPU 容量から他の PD Router の予約�
 
 | ポリシー | 同梱レシピ | スケーリングまたはメンバー復旧時の動作 |
 | --- | --- | --- |
-| `dynamic` | vLLM NIXL（P/D）、vLLM Ascend Mooncake（P/D）、SGLang Mooncake/NIXL（`SGLang Model Gateway`） | GPUStack がメンバーシップ API でルーターを更新します。 |
-| `restart` | vLLM Mooncake、SGLang Mooncake/NIXL（`sgl-router`、SGLang `>=0.5.23` の既定）、vLLM NIXL（E/P/D）、vLLM Ascend Mooncake（E/P/D） | 追加した GPU メンバーが準備できた後、GPUStack がルーターを置き換え、起動時のピアとブートストラップメタデータを更新します。削除または再起動したメンバーについては、両側に利用可能なピアができ次第更新します。存続する GPU インスタンスは動き続けますが、サービスは短時間利用できなくなり、処理中のリクエストが失敗する場合があります。 |
+| `dynamic` | vLLM NIXL（P/D）、vLLM Ascend Mooncake（P/D）、SGLang Mooncake/NIXL（`SGLang Model Gateway`） | TokenFlash がメンバーシップ API でルーターを更新します。 |
+| `restart` | vLLM Mooncake、SGLang Mooncake/NIXL（`sgl-router`、SGLang `>=0.5.23` の既定）、vLLM NIXL（E/P/D）、vLLM Ascend Mooncake（E/P/D） | 追加した GPU メンバーが準備できた後、TokenFlash がルーターを置き換え、起動時のピアとブートストラップメタデータを更新します。削除または再起動したメンバーについては、両側に利用可能なピアができ次第更新します。存続する GPU インスタンスは動き続けますが、サービスは短時間利用できなくなり、処理中のリクエストが失敗する場合があります。 |
 | `manual` | Custom | 運用者がルーターのピアとブートストラップメタデータを更新し、必要に応じてルーターを再起動します。 |
 
 実行時引数のプレースホルダーを含まない静的な Router コマンドでは、メンバーは手動管理になります。プレースホルダーを使用するコマンドは上記の更新方式に従います。デプロイフォームとレプリカ編集画面には、選択またはバインドされたレシピのポリシーを表示します。復旧にルーターの置き換えや運用者の操作が必要な場合は、インスタンス削除時にも警告します。
@@ -207,7 +207,7 @@ GPUStack は Worker が報告する CPU 容量から他の PD Router の予約�
 
 ## 共有 KV キャッシュとの併用 { #using-a-shared-kv-cache-with-it }
 
-分離デプロイと共有 KV キャッシュは、互いを置き換えるものではなく補完的です。GPUStack は通常どおりキャッシュサービスを接続すると、2 つのコネクターをエンジンが受け入れる 1 つの構成にまとめます。
+分離デプロイと共有 KV キャッシュは、互いを置き換えるものではなく補完的です。TokenFlash は通常どおりキャッシュサービスを接続すると、2 つのコネクターをエンジンが受け入れる 1 つの構成にまとめます。
 
 キャッシュを使用する各 vLLM ロールは `MultiConnector[PD, Store]` を生成します。ラッパーは Prefill で `kv_producer`、Decode で `kv_consumer` を使用します。各子コネクターは、転送またはストアが要求するロールを維持します。
 
@@ -219,17 +219,17 @@ GPUStack は Worker が報告する CPU 容量から他の PD Router の予約�
 
 プロセス内の `SimpleCPUOffloadConnector` 子コネクターは、両方のロールで `kv_both` を使用します。NIXL で共有 LMCache を使用できるのは Prefill だけです。MP コネクターは、MultiConnector がリクエストの読み込みを NIXL に割り当てた場合でも、キャッシュ済みプレフィックスを読み込むことがあり、2 回目の非同期完了で Decode がクラッシュする可能性があります（[vLLM #53049](https://github.com/vllm-project/vllm/issues/53049)）。NVIDIA Mooncake Store は Prefill で `kv_both`、Decode で `kv_consumer` を使用します。Ascend Store は Prefill で `kv_producer`、Decode で `kv_consumer` を使用します。これらの構成は、[vLLM 0.29 Mooncake Store](https://docs.vllm.ai/en/v0.29.0/features/mooncake_store_connector_usage/#disaggregated-prefill-decode-xpyd) と [vLLM-Ascend 0.23 KV pool](https://docs.vllm.ai/projects/ascend/en/v0.23.0/user_guide/feature_guide/kv_pool.html) に従います。
 
-Ascend は、Qwen3、GLM-5、DeepSeek V3.1 などの標準 KV レイアウトでは `MooncakeConnectorV1`、DeepSeek V4、V4 Flash、V4 Pro などのハイブリッドレイアウトでは `MooncakeHybridConnector` を選択します。選択はデプロイ名ではなく、圧縮 Attention や再帰層を含む事前学習構成を参照します。両ロールは保存された同じ選択を使用します。レイアウトメタデータを取得できない場合は、ハイブリッドコネクターが標準レイアウトへのフォールバックを処理します。GPUStack は、デプロイのモデル入力に対する選択を保持するため、あるメンバーの起動後にメタデータが利用可能になっても、別のメンバーが異なるコネクターを使用することはありません。
+Ascend は、Qwen3、GLM-5、DeepSeek V3.1 などの標準 KV レイアウトでは `MooncakeConnectorV1`、DeepSeek V4、V4 Flash、V4 Pro などのハイブリッドレイアウトでは `MooncakeHybridConnector` を選択します。選択はデプロイ名ではなく、圧縮 Attention や再帰層を含む事前学習構成を参照します。両ロールは保存された同じ選択を使用します。レイアウトメタデータを取得できない場合は、ハイブリッドコネクターが標準レイアウトへのフォールバックを処理します。TokenFlash は、デプロイのモデル入力に対する選択を保持するため、あるメンバーの起動後にメタデータが利用可能になっても、別のメンバーが異なるコネクターを使用することはありません。
 
-NIXL とキャッシュの組み合わせは、vLLM 0.26 から利用できる実ブロックの契約を使用します。PD レシピは対応するキャッシュプロバイダーとコネクターの設定を宣言しますが、キャッシュサービスのリリースやクライアントパッケージ要件は定義も検証もしません。サービスとクライアントの互換性は、キャッシュプロバイダーが管理します。runner の依存は引き続き 0.5.4 です。NVIDIA の両モードでは、同梱 runner の基準は vLLM 0.27.1 以降です。それらの CUDA runner は、エンジンのイメージから実行する `vllm-router` 0.1.15 を提供します。同じ理由で、Ascend モードは CANN 0.23 を基準にします。これらは GPUStack の同梱イメージの下限であり、各コネクターを初めて提供した upstream リリースを示すものではありません。
+NIXL とキャッシュの組み合わせは、vLLM 0.26 から利用できる実ブロックの契約を使用します。PD レシピは対応するキャッシュプロバイダーとコネクターの設定を宣言しますが、キャッシュサービスのリリースやクライアントパッケージ要件は定義も検証もしません。サービスとクライアントの互換性は、キャッシュプロバイダーが管理します。runner の依存は引き続き 0.5.4 です。NVIDIA の両モードでは、同梱 runner の基準は vLLM 0.27.1 以降です。それらの CUDA runner は、エンジンのイメージから実行する `vllm-router` 0.1.15 を提供します。同じ理由で、Ascend モードは CANN 0.23 を基準にします。これらは TokenFlash の同梱イメージの下限であり、各コネクターを初めて提供した upstream リリースを示すものではありません。
 
-NVIDIA Mooncake で共有 Store を使用する場合には、さらに 0.29 以上が必要です。GPUStack の 0.29 runner には、拒否された読み込みの修正を含みます。Store の子コネクターは、PD の子コネクターに割り当てられた読み込みをスキップする必要があります。MultiConnector は選択していない Store に外部トークン数ゼロを渡し、この修正は保留中の読み込みを発行する前に `can_load` を確認します。Decode 側のキャッシュヒットにも適用します。標準の vLLM 0.29 には、このバックポートが必要で、upstream の 0.30 には含まれます。[runner の修正](https://github.com/gpustack/runner/commit/f0264ed)を参照してください。
+NVIDIA Mooncake で共有 Store を使用する場合には、さらに 0.29 以上が必要です。TokenFlash の 0.29 runner には、拒否された読み込みの修正を含みます。Store の子コネクターは、PD の子コネクターに割り当てられた読み込みをスキップする必要があります。MultiConnector は選択していない Store に外部トークン数ゼロを渡し、この修正は保留中の読み込みを発行する前に `can_load` を確認します。Decode 側のキャッシュヒットにも適用します。標準の vLLM 0.29 には、このバックポートが必要で、upstream の 0.30 には含まれます。[runner の修正](https://github.com/tokenflash/runner/commit/f0264ed)を参照してください。
 
 必要な各ロールに、それぞれサービスを接続してください。ドロップダウンは、モード、プロバイダー、ロールでサービスを絞り込みます。API はこれらの互換性ルールを強制します。PD のエンジンバージョン範囲は助言的なものです。範囲外の組み込みエンジンバージョンを選ぶと、モードまたは有効なキャッシュへの警告を表示しますが、デプロイとキャッシュの注入は許可します。カスタムバージョンと明示的なイメージでは、これらの警告を表示しません。起動失敗は、インスタンスの状態とログで報告します。
 
 現在、Auto はバックエンド、アクセラレーターのランタイム、プラットフォームに基づいて runner を選択します。PD モードやキャッシュ構成の範囲ではバージョンを絞り込みません。SGLang は、vLLM の MultiConnector ではなく、フラグと構成ファイルで LMCache または MeshFusion を接続します。
 
-NVIDIA Mooncake は、推論イメージ内に転送エンジンのランタイムと RDMA 対応が必要です。GPUStack runner イメージは Mooncake の転送および期限切れメトリクスも公開し、転送カウンターは Prefill で読み取ります。GPUStack は一意の Prefill ブートストラップポートを割り当て、ルーターに渡します。vllm-router 0.1.15 では、メンバーシップの変更時にルーターを再起動してブートストラップメタデータを更新するため、トラフィックが短時間中断する場合があります。
+NVIDIA Mooncake は、推論イメージ内に転送エンジンのランタイムと RDMA 対応が必要です。TokenFlash runner イメージは Mooncake の転送および期限切れメトリクスも公開し、転送カウンターは Prefill で読み取ります。TokenFlash は一意の Prefill ブートストラップポートを割り当て、ルーターに渡します。vllm-router 0.1.15 では、メンバーシップの変更時にルーターを再起動してブートストラップメタデータを更新するため、トラフィックが短時間中断する場合があります。
 
 ### スタンドアロン SGLang Router 向けのトークナイザーファイル { #tokenizer-files-for-the-standalone-sglang-router }
 
@@ -245,56 +245,56 @@ NVIDIA Mooncake は、推論イメージ内に転送エンジンのランタイ�
 
 ### Kubernetes：Pod がクラスターに要求するもの { #on-kubernetes-what-the-pods-ask-the-cluster-for }
 
-グループのメンバーには、ホストネットワーク、hostPort、ホスト IPC、デバイスマウントの 4 つすべてが必要です。これは Pod Security Admission の `baseline` レベルを超えます。GPUStack は所有する名前空間に適切なラベルを設定します。独自に用意したクラスターでの意味と、その対象*外*については、[名前空間と Pod Security Admission](cluster-management.md#namespaces-and-pod-security-admission)を参照してください。
+グループのメンバーには、ホストネットワーク、hostPort、ホスト IPC、デバイスマウントの 4 つすべてが必要です。これは Pod Security Admission の `baseline` レベルを超えます。TokenFlash は所有する名前空間に適切なラベルを設定します。独自に用意したクラスターでの意味と、その対象*外*については、[名前空間と Pod Security Admission](cluster-management.md#namespaces-and-pod-security-admission)を参照してください。
 
 ### KV 転送のインターフェース { #the-kv-transfer-interface }
 
-組み込みの vLLM NIXL と SGLang NIXL のデプロイでは、UCX が `docker0`、`br-*`、`flannel.1` などのコンテナブリッジを選択する場合があります。UCX がピアから到達できないアドレスを通知すると、ハンドシェイクに失敗します。GPUStack は Worker ごとに次の優先順で KV 転送インターフェースを選択します。
+組み込みの vLLM NIXL と SGLang NIXL のデプロイでは、UCX が `docker0`、`br-*`、`flannel.1` などのコンテナブリッジを選択する場合があります。UCX がピアから到達できないアドレスを通知すると、ハンドシェイクに失敗します。TokenFlash は Worker ごとに次の優先順で KV 転送インターフェースを選択します。
 
 1. **Workerを編集**の **KV 転送インターフェース**。
-2. Worker の起動設定（`--kv-transfer-ifname`、`GPUSTACK_KV_TRANSFER_IFNAME`、または Worker のローカル YAML の `kv_transfer_ifname`）。
+2. Worker の起動設定（`--kv-transfer-ifname`、`TOKENFLASH_KV_TRANSFER_IFNAME`、または Worker のローカル YAML の `kv_transfer_ifname`）。
 3. クラスターの **Worker Configuration** YAML の `kv_transfer_ifname`。
 4. 自動検出。候補のインターフェースが複数ある場合、インスタンスのエラーメッセージに候補が表示されます。使用するインターフェースを明示的に指定してください。
 
-GPUStack は空白文字だけの値を未設定として扱います。インスタンスの起動時に、カンマ区切りの各項目の前後にある空白文字を取り除き、デバイス名とポートを指定順に `UCX_NET_DEVICES` で UCX に渡します。設定例には、Linux インターフェース `ens5f0`、ローカルの RDMA HCA ポート `mlx5_2:1`、カンマ区切りのデバイス一覧 `ens5f0,ens6f0` があります。
+TokenFlash は空白文字だけの値を未設定として扱います。インスタンスの起動時に、カンマ区切りの各項目の前後にある空白文字を取り除き、デバイス名とポートを指定順に `UCX_NET_DEVICES` で UCX に渡します。設定例には、Linux インターフェース `ens5f0`、ローカルの RDMA HCA ポート `mlx5_2:1`、カンマ区切りのデバイス一覧 `ens5f0,ens6f0` があります。
 
 スケールアウト時や障害からの復旧時も含め、Prefill または Decode インスタンスが起動するたびに、最新の Worker 個別設定とクラスターの既定値が読み込まれます。実行中のインスタンスは、起動時に選択されたデバイスを使い続けます。すべてのインスタンスに変更を適用するには、PD デプロイを再起動してください。
 
 ### Ascend Mooncake のネットワーク設定 { #ascend-mooncake-networking }
 
-`vllm-ascend-mooncake` では、ホスト側のハンドシェイクに Worker の登録 IP アドレス（`worker_ip`）と、そのアドレスが割り当てられているホストインターフェース（`Worker.ifname`）を使用します。KV データは NPU 側の RoCE ポートを通じて転送されます。GPUStack はローカルの `/etc/hccn.conf` を Prefill と Decode の両方のコンテナにマウントします。
+`vllm-ascend-mooncake` では、ホスト側のハンドシェイクに Worker の登録 IP アドレス（`worker_ip`）と、そのアドレスが割り当てられているホストインターフェース（`Worker.ifname`）を使用します。KV データは NPU 側の RoCE ポートを通じて転送されます。TokenFlash はローカルの `/etc/hccn.conf` を Prefill と Decode の両方のコンテナにマウントします。
 
 ### ポート { #ports }
 
-各ロールには独自の HTTP ポートと、コネクターが要求するポートが必要です。GPUStack は Worker のサービスポート範囲から連続した帯域で割り当て、同一ホスト上のメンバー同士が衝突しないようにします。
+各ロールには独自の HTTP ポートと、コネクターが要求するポートが必要です。TokenFlash は Worker のサービスポート範囲から連続した帯域で割り当て、同一ホスト上のメンバー同士が衝突しないようにします。
 
 既定の範囲には **64 ポート**あり、多くのデプロイには十分ですが、すべてには足りません。ランクごとのポートを使うコネクターでテンソル並列 8 のメンバーを実行すると、9 ポートを消費します。同一ホストでそのようなメンバーを複数実行する場合は、`--service-port-range` を広げてください。
 
-!!! warning "GPUStack が管理できない 3 種類のポート"
+!!! warning "TokenFlash が管理できない 3 種類のポート"
 
-    一部のコネクターは、エンジンが実行時に選択し、GPUStack が読める場所には宣言されないポートをバインドします。
+    一部のコネクターは、エンジンが実行時に選択し、TokenFlash が読める場所には宣言されないポートをバインドします。
 
     - ホストのエフェメラルポート範囲から取得する、SGLang のランクポート。
     - Mooncake のランクごとの転送エンジンのハンドシェイクポート。
     - Mooncake のセグメントポート。
 
-    これらは構成ファイルの値が**実際にバインドされるポートではない**ため、GPUStack は予約もホストポートとしての宣言もできません。15000～17000、20000～20800 付近で観測されており、既定のサービスポート範囲（40000～40063）が重ならないのは、予約ではなく範囲が分離されているためです。
+    これらは構成ファイルの値が**実際にバインドされるポートではない**ため、TokenFlash は予約もホストポートとしての宣言もできません。15000～17000、20000～20800 付近で観測されており、既定のサービスポート範囲（40000～40063）が重ならないのは、予約ではなく範囲が分離されているためです。
 
     **そのため、`--service-port-range` をこれらの帯域に移動しないでください。** 実測では、コネクターポート帯域を 20001 からにすると、メンバー自身の 2 番目のランクが 20003 をバインドしようとし、直前にエンジンが選んだ転送エンジンのポートが使用済みであることが分かりました。同じデプロイは、帯域を既定範囲にすると最初の試行で起動しました。
 
     メンバーが再起動を繰り返し、`Running` に到達しない場合は、エンジンログで `Address already in use` を確認してください。
 
-    ポートの重複排除が対象とするのも、1 つの Worker プロセスだけです。同じホスト上の 2 つ目の GPUStack Worker や、手動で起動したコンテナは対象外です。
+    ポートの重複排除が対象とするのも、1 つの Worker プロセスだけです。同じホスト上の 2 つ目の TokenFlash Worker や、手動で起動したコンテナは対象外です。
 
 ## 制約 { #constraints }
 
 利用可能なテンソル並列構成は、推論エンジンのバージョン、モデル、KV コネクタによって決まります。互換性のない構成では、起動時や KV 転送時にエラーが発生することがあります。両方のロールが起動したら、推論リクエストを送り、Decode がリモート KV を受信することを確認します。
 
-デプロイのトップレベルの `env` で `GPUSTACK_SKIP_MODEL_EVALUATION` に `1` などの空でない値を設定すると、モデルのメタデータ評価でエラーが発生してもプレビューを続行します。カタログのモデル仕様でこの値を既定値として指定できます。プレビューでは引き続き入力を検証し、複数のマシンにまたがる必要があるロールを表示して、可能な場合はリソースを見積もります。
+デプロイのトップレベルの `env` で `TOKENFLASH_SKIP_MODEL_EVALUATION` に `1` などの空でない値を設定すると、モデルのメタデータ評価でエラーが発生してもプレビューを続行します。カタログのモデル仕様でこの値を既定値として指定できます。プレビューでは引き続き入力を検証し、複数のマシンにまたがる必要があるロールを表示して、可能な場合はリソースを見積もります。
 
-PD では、この設定でアクセラレータ種別の事前確認を省略します。[エンジンの検証ポリシー](../environment-variables.md#engine-compatibility-checks)が未設定の場合に限り、P/D ペアのチェックも省略します。ポリシーが設定されている場合、互換性の判断をエンジンに委ねるには、両方のロールで警告による続行を許可する必要があります。GPUStack は引き続きデプロイ構造を検証し、実際のスケジューリングで適格なワーカーを確認してリソースとポートを割り当てます。
+PD では、この設定でアクセラレータ種別の事前確認を省略します。[エンジンの検証ポリシー](../environment-variables.md#engine-compatibility-checks)が未設定の場合に限り、P/D ペアのチェックも省略します。ポリシーが設定されている場合、互換性の判断をエンジンに委ねるには、両方のロールで警告による続行を許可する必要があります。TokenFlash は引き続きデプロイ構造を検証し、実際のスケジューリングで適格なワーカーを確認してリソースとポートを割り当てます。
 
-既定では、GPUStack は次の設定を保存時にチェックします。
+既定では、TokenFlash は次の設定を保存時にチェックします。
 
 - **Prefill と Decode は同じコンテキスト長を宣言する必要があります。** エンジンはこの一致を確認せず、不一致は長いプロンプトが来るまで分かりません。
 - 両側で、**データ型、KV キャッシュのデータ型、ブロックサイズ、KV キャッシュレイアウトが一致する必要があります**。

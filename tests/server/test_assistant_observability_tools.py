@@ -7,20 +7,20 @@ from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import FunctionModel
 from starlette.requests import Request
 
-from gpustack.api.tenant import TenantContext
-from gpustack.schemas.assistant import AssistantChatRequest
-from gpustack.schemas.model_provider import DeepseekConfig
-from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-from gpustack.server.assistant_model import AssistantModelSession
-from gpustack.server import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.schemas.assistant import AssistantChatRequest
+from tokenflash.schemas.model_provider import DeepseekConfig
+from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+from tokenflash.server.assistant_model import AssistantModelSession
+from tokenflash.server import (
     assistant_diagnosis,
     assistant_router,
     assistant_source,
     assistant_optimization,
 )
-from gpustack.server.assistant_stream import StreamingASGITransport
-from gpustack.server.assistant_runtime import run_assistant_chat
-from gpustack.server.assistant_tools import AssistantTools
+from tokenflash.server.assistant_stream import StreamingASGITransport
+from tokenflash.server.assistant_runtime import run_assistant_chat
+from tokenflash.server.assistant_tools import AssistantTools
 
 _TRACE_ID = "8bc05f8273a7a8aa92f61b96365b57b5"
 _ENTRY_SPAN_ID = "036464a87abc382e"
@@ -32,7 +32,7 @@ _MODEL_TOOLS = {"inspect_request_trace", "lookup_request_traces", "get_model_met
 _SYSTEM_TOOLS = {
     "inspect_system_health",
     "query_system_logs",
-    "inspect_gpustack_source",
+    "inspect_tokenflash_source",
 }
 
 
@@ -240,7 +240,7 @@ async def test_query_system_logs_redacts_plaintext_credentials():
         admin=True,
         headers=(
             (b"authorization", f"Bearer {secrets[0]}".encode()),
-            (b"cookie", f"gpustack_session={secrets[1]}".encode()),
+            (b"cookie", f"tokenflash_session={secrets[1]}".encode()),
         ),
     )
     admin.headers["x-api-key"] = secrets[2]
@@ -249,7 +249,7 @@ async def test_query_system_logs_redacts_plaintext_credentials():
         (
             "/v2/system/logs",
             {
-                "service": "gpustack.worker",
+                "service": "tokenflash.worker",
                 "severity": "ERROR",
                 "request_id": "request-4",
                 "window": "15m",
@@ -263,7 +263,7 @@ async def test_query_system_logs_redacts_plaintext_credentials():
             api,
             "query_system_logs",
             {
-                "service": "gpustack.worker",
+                "service": "tokenflash.worker",
                 "severity": "ERROR",
                 "request_id": "request-4",
             },
@@ -322,8 +322,8 @@ async def test_observability_permissions_apply_to_both_dispatch_paths(
         ("inspect_model_diagnostics", {}),
         ("inspect_model_diagnostics", {"model_id": 0}),
         ("lookup_runtime_config", {"query": "port", "limit": 21}),
-        ("inspect_gpustack_source", {"mode": "keyword"}),
-        ("inspect_gpustack_source", {"mode": "location", "location": " "}),
+        ("inspect_tokenflash_source", {"mode": "keyword"}),
+        ("inspect_tokenflash_source", {"mode": "location", "location": " "}),
     ],
 )
 async def test_observability_argument_validation_precedes_api_read(name, arguments):
@@ -467,13 +467,13 @@ async def test_member_cluster_context_searches_catalog_without_owner_apis(cluste
     "name,args",
     [
         ("lookup_runtime_config", {"query": "port"}),
-        ("inspect_gpustack_source", {"mode": "keyword", "keyword": "scheduling"}),
+        ("inspect_tokenflash_source", {"mode": "keyword", "keyword": "scheduling"}),
     ],
 )
 async def test_source_tools_await_async_handlers(monkeypatch, stateless, name, args):
     handler = AsyncMock(return_value={"available": True, "total_matches": 1})
     monkeypatch.setattr(assistant_source, name, handler)
-    caller = _tools(admin=name == "inspect_gpustack_source")
+    caller = _tools(admin=name == "inspect_tokenflash_source")
     api, requested = _api()
     async with api:
         if stateless:
@@ -515,7 +515,9 @@ async def test_diagnostics_uses_streaming_log_transport_and_request_credentials(
 
 @pytest.mark.asyncio
 async def test_diagnostics_keep_runtime_values_and_mask_credentials():
-    owner = _tools(headers=[(b"cookie", b"theme=dark; gpustack_session=session-value")])
+    owner = _tools(
+        headers=[(b"cookie", b"theme=dark; tokenflash_session=session-value")]
+    )
     row = {
         "id": 4,
         "name": "demo",
@@ -525,7 +527,7 @@ async def test_diagnostics_keep_runtime_values_and_mask_credentials():
         "state_message": (
             "NCCL error INFO dark session-value hidden-value\n"
             "Authorization: Basic fixture-basic\nBearer private-key\n"
-            "gpustack_example_fixturekey\nLast"
+            "tokenflash_example_fixturekey\nLast"
         ),
         "backend_parameters": ["--tensor-parallel-size=1", "--max-tokens=32"],
         "env": {

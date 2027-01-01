@@ -15,10 +15,10 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import model_provider as route_module
-from gpustack.schemas.model_provider import (
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import model_provider as route_module
+from tokenflash.schemas.model_provider import (
     ClaudeConfig,
     CloudflareConfig,
     DoubaoConfig,
@@ -34,7 +34,7 @@ from gpustack.schemas.model_provider import (
     TestProviderModelInput,
     TypesafeConfig,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 
 STORED_TOKEN = "sk-stored-secret"
 STORED_HASH = hashlib.sha256(STORED_TOKEN.encode()).hexdigest()
@@ -386,7 +386,7 @@ class TestSpecificProviderProbeEndpoints:
             pytest.param(
                 {
                     "config": {
-                        "type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value,
+                        "type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value,
                         "endpoint": "http://attacker.invalid:8010",
                     }
                 },
@@ -403,7 +403,7 @@ class TestSpecificProviderProbeEndpoints:
     ):
         provider = _provider(
             config=TypesafeConfig(
-                type=ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE,
+                type=ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE,
                 endpoint="https://decision.internal.example",
                 model="jev-latest",
             )
@@ -427,7 +427,7 @@ class TestSpecificProviderProbeEndpoints:
     ):
         provider = _provider(
             config=TypesafeConfig(
-                type=ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE,
+                type=ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE,
                 endpoint="https://decision.internal.example/",
                 model="jev-old",
             )
@@ -441,7 +441,7 @@ class TestSpecificProviderProbeEndpoints:
             id=1,
             input=TestDecisionModelInput(
                 config=TypesafeConfig(
-                    type=ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE,
+                    type=ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE,
                     endpoint="https://DECISION.INTERNAL.EXAMPLE:443",
                     model="jev-latest",
                 )
@@ -468,7 +468,7 @@ class TestSpecificProviderProbeEndpoints:
     ):
         provider = _provider(
             config=TypesafeConfig(
-                type=ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE,
+                type=ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE,
                 endpoint="https://decision.internal.example",
             ),
             api_tokens=stored_tokens,
@@ -483,7 +483,7 @@ class TestSpecificProviderProbeEndpoints:
             input=TestDecisionModelInput(
                 api_token=input_token,
                 config=TypesafeConfig(
-                    type=ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE,
+                    type=ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE,
                     endpoint="http://new-decision.example:8010",
                 ),
             ),

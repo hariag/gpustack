@@ -10,12 +10,12 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from starlette.datastructures import FormData
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.middlewares import _MODEL_USAGE_PATHS
-from gpustack.routes import inference_media as media
-from gpustack.routes import openai
-from gpustack.schemas.model_usage import OperationEnum
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.middlewares import _MODEL_USAGE_PATHS
+from tokenflash.routes import inference_media as media
+from tokenflash.routes import openai
+from tokenflash.schemas.model_usage import OperationEnum
 
 
 @pytest.fixture(params=["/v1", "/v1-openai"])

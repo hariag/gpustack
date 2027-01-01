@@ -41,7 +41,7 @@ Bu Davranış Kuralları tüm topluluk alanlarında geçerlidir ve aynı zamanda
 ## Yaptırım { #enforcement }
 
 Taciz edici, taciz edici veya başka şekilde kabul edilemez davranış örnekleri, yaptırımdan sorumlu topluluk liderlerine şu adreste bildirilebilir:
-<contact@gpustack.ai>.
+<contact@tokenflash.ai>.
 Tüm şikayetler derhal ve adil bir şekilde incelenecek ve soruşturulacaktır.
 
 Tüm topluluk liderleri, herhangi bir olayı bildiren kişinin mahremiyetine ve güvenliğine saygı göstermekle yükümlüdür.

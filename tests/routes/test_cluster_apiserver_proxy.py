@@ -1,7 +1,7 @@
-"""G4 (gpustack#5947): a cluster without a reachable worker is an expected
+"""G4 (tokenflash#5947): a cluster without a reachable worker is an expected
 condition, not a server fault.
 
-The gpustack-operator polls this proxy for worker API-service readiness, so
+The tokenflash-operator polls this proxy for worker API-service readiness, so
 logging each 503 at ERROR turns a normal wait into a log flood. The 503 itself —
 status, reason and message — must not change.
 """
@@ -15,22 +15,22 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi import FastAPI
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     HTTPException,
     ForbiddenException,
     InternalServerErrorException,
     ServiceUnavailableException,
     register_handlers,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import clusters as clusters_route
-from gpustack.schemas.clusters import ClusterProvider
-from gpustack.schemas.principals import OrgRole, PrincipalType
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import clusters as clusters_route
+from tokenflash.schemas.clusters import ClusterProvider
+from tokenflash.schemas.principals import OrgRole, PrincipalType
 
 CLUSTER_ID = 1
-PROXY_PATH = "apis/apiregistration.k8s.io/v1/apiservices/v1.worker.gpustack.ai"
+PROXY_PATH = "apis/apiregistration.k8s.io/v1/apiservices/v1.worker.tokenflash.ai"
 NO_WORKERS_MESSAGE = f"No reachable workers in cluster default(id: {CLUSTER_ID})"
-EXCEPTIONS_LOGGER = "gpustack.api.exceptions"
+EXCEPTIONS_LOGGER = "tokenflash.api.exceptions"
 
 
 def _admin_ctx() -> TenantContext:
@@ -123,17 +123,17 @@ async def test_handler_still_logs_an_unmarked_server_error(caplog):
     [
         # Literal dot segment, as it arrives when the server port is reached
         # directly (the gateway normalizes this form before it reaches us).
-        "apis/worker.gpustack.ai/v1/namespaces/own/../kube-system/secrets",
+        "apis/worker.tokenflash.ai/v1/namespaces/own/../kube-system/secrets",
         # Single-encoded dot segment after the gateway normalized plain ones:
         # one decode round in _canonicalize_proxy_path yields "..".
-        "apis/worker.gpustack.ai/v1/namespaces/own/%2e%2e/kube-system/secrets",
+        "apis/worker.tokenflash.ai/v1/namespaces/own/%2e%2e/kube-system/secrets",
         # Double-encoded dot segment, which the gateway forwards verbatim;
         # Starlette has already decoded it once, so the tail arrives as the
         # single-encoded form above. Spelled out anyway to pin the behavior.
-        "apis/worker.gpustack.ai/v1/namespaces/own/%252e%252e/kube-system/secrets",
+        "apis/worker.tokenflash.ai/v1/namespaces/own/%252e%252e/kube-system/secrets",
         # Trailing escapes that survive a decode round, and backslashes.
-        "apis/worker.gpustack.ai/v1%00/namespaces/own/secrets",
-        "apis\\worker.gpustack.ai\\v1\\namespaces\\own\\secrets",
+        "apis/worker.tokenflash.ai/v1%00/namespaces/own/secrets",
+        "apis\\worker.tokenflash.ai\\v1\\namespaces\\own\\secrets",
         # Decoded URL delimiters: '#' or '?' reaching the canonicalizer after
         # Starlette's own decode round (wire form %23 / %3f, or the literal
         # characters for a direct caller) authorizes the suffix as a
@@ -142,11 +142,11 @@ async def test_handler_still_logs_an_unmarked_server_error(caplog):
         # list. The double-encoded forms are included as the wire shape a
         # gateway passes through verbatim; after Starlette's decode round
         # they arrive here as the single-encoded forms above.
-        "apis/worker.gpustack.ai/v1/instances%23/namespaces/gpustack-user-6",
-        "apis/worker.gpustack.ai/v1/instances%3fnamespaces=gpustack-user-6",
-        "apis/worker.gpustack.ai/v1/instances#/namespaces/gpustack-user-6",
-        "apis/worker.gpustack.ai/v1/instances?namespaces=gpustack-user-6",
-        "apis/worker.gpustack.ai/v1/instances%2523/namespaces/gpustack-user-6",
+        "apis/worker.tokenflash.ai/v1/instances%23/namespaces/tokenflash-user-6",
+        "apis/worker.tokenflash.ai/v1/instances%3fnamespaces=tokenflash-user-6",
+        "apis/worker.tokenflash.ai/v1/instances#/namespaces/tokenflash-user-6",
+        "apis/worker.tokenflash.ai/v1/instances?namespaces=tokenflash-user-6",
+        "apis/worker.tokenflash.ai/v1/instances%2523/namespaces/tokenflash-user-6",
     ],
 )
 @pytest.mark.asyncio
@@ -169,18 +169,18 @@ async def test_traversal_shaped_tails_are_rejected_before_any_lookup(raw):
     "raw,canonical",
     [
         (
-            "apis/worker.gpustack.ai/v1/namespaces/own/gpuinstances",
-            "apis/worker.gpustack.ai/v1/namespaces/own/gpuinstances",
+            "apis/worker.tokenflash.ai/v1/namespaces/own/gpuinstances",
+            "apis/worker.tokenflash.ai/v1/namespaces/own/gpuinstances",
         ),
         # Empty segments collapse; leading slashes are not significant.
         (
-            "/apis//worker.gpustack.ai/v1/namespaces/own",
-            "apis/worker.gpustack.ai/v1/namespaces/own",
+            "/apis//worker.tokenflash.ai/v1/namespaces/own",
+            "apis/worker.tokenflash.ai/v1/namespaces/own",
         ),
         # A percent-escape that decodes to an ordinary character is fine.
         (
-            "apis/worker.gpustack.ai/v1/namespaces/ow%6e/secrets",
-            "apis/worker.gpustack.ai/v1/namespaces/own/secrets",
+            "apis/worker.tokenflash.ai/v1/namespaces/ow%6e/secrets",
+            "apis/worker.tokenflash.ai/v1/namespaces/own/secrets",
         ),
     ],
 )
@@ -229,11 +229,11 @@ async def test_proxy_enforces_management_role_and_workload_scope(
         current_is_personal_scope=scope == "personal",
         accessible_cluster_ids={CLUSTER_ID} if scope == "grantee" else set(),
     )
-    namespace = "gpustack-user-1" if scope == "personal" else "gpustack-acme"
-    workload_api = "apis/worker.gpustack.ai/v1"
+    namespace = "tokenflash-user-1" if scope == "personal" else "tokenflash-acme"
+    workload_api = "apis/worker.tokenflash.ai/v1"
     path = {
         "own-workload": f"{workload_api}/namespaces/{namespace}/instances",
-        "foreign-workload": f"{workload_api}/namespaces/gpustack-other/instances",
+        "foreign-workload": f"{workload_api}/namespaces/tokenflash-other/instances",
         "all-workloads": f"{workload_api}/instances",
         "secrets": "api/v1/namespaces/default/secrets",
     }[resource]
@@ -249,10 +249,10 @@ async def test_proxy_enforces_management_role_and_workload_scope(
     request = MagicMock(
         method=method,
         headers={
-            "X-GPUStack-Gateway-Hop": "gateway-hop-marker",
-            "X-GPUStack-Auth-Token": "gateway-token",
-            "Cookie": "gpustack_session=jwt",
-            "X-API-Key": "gpustack_key",
+            "X-TokenFlash-Gateway-Hop": "gateway-hop-marker",
+            "X-TokenFlash-Auth-Token": "gateway-token",
+            "Cookie": "tokenflash_session=jwt",
+            "X-API-Key": "tokenflash_key",
             "Connection": "X-Hop-Only",
             "X-Hop-Only": "drop",
         },
@@ -269,8 +269,8 @@ async def test_proxy_enforces_management_role_and_workload_scope(
         assert forwarded.call_args.kwargs["method"] == method
         assert forwarded.call_args.kwargs["path"] == f"cluster-proxy/{path}"
         forwarded_lower = {k.lower() for k in forwarded.call_args.kwargs["headers"]}
-        assert "x-gpustack-gateway-hop" not in forwarded_lower
-        assert "x-gpustack-auth-token" not in forwarded_lower
+        assert "x-tokenflash-gateway-hop" not in forwarded_lower
+        assert "x-tokenflash-auth-token" not in forwarded_lower
         assert "cookie" not in forwarded_lower
         assert "x-api-key" not in forwarded_lower
         assert "x-hop-only" not in forwarded_lower

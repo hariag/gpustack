@@ -6,13 +6,13 @@ import pytest
 from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.schema import CreateColumn
 
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import BackendEnum
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import BackendEnum
 
 
 @pytest.fixture
 def migration(monkeypatch):
-    revisions = Path(__file__).resolve().parents[2] / "gpustack/migrations/versions"
+    revisions = Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions"
     (path,) = revisions.glob("*_v2_4_0_database_changes.py")
     spec = importlib.util.spec_from_file_location("backend_family_migration", path)
     module = importlib.util.module_from_spec(spec)

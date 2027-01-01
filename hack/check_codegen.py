@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Verify that generated API clients match gpustack/codegen templates.
+"""Verify that generated API clients match tokenflash/codegen templates.
 
-Compares the generated file set and Python ASTs against gpustack/client/ so
+Compares the generated file set and Python ASTs against tokenflash/client/ so
 hand-edits to generated_*.py or stale templates fail fast regardless of minor
 formatter version differences.
 """
@@ -14,11 +14,11 @@ import sys
 import tempfile
 from typing import List, Optional, Sequence
 
-from gpustack.codegen.generate import build_default_config, generate_to
+from tokenflash.codegen.generate import build_default_config, generate_to
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLIENT_DIR = ROOT / "gpustack" / "client"
+CLIENT_DIR = ROOT / "tokenflash" / "client"
 
 
 def _managed_files(directory: Path) -> set[str]:
@@ -35,7 +35,7 @@ def _ast_signature(path: Path) -> str:
 
 
 def check_codegen(client_dir: Path = CLIENT_DIR) -> List[str]:
-    """Return error messages if client_dir drifts from gpustack.codegen output."""
+    """Return error messages if client_dir drifts from tokenflash.codegen output."""
     errors: List[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
@@ -46,19 +46,19 @@ def check_codegen(client_dir: Path = CLIENT_DIR) -> List[str]:
 
         for name in sorted(expected - actual):
             errors.append(
-                f"missing generated client file: gpustack/client/{name} "
+                f"missing generated client file: tokenflash/client/{name} "
                 "(run 'make generate && make lint')"
             )
         for name in sorted(actual - expected):
             errors.append(
-                f"stale generated client file: gpustack/client/{name} "
+                f"stale generated client file: tokenflash/client/{name} "
                 "(remove it or run 'make generate && make lint')"
             )
 
         for name in sorted(expected & actual):
             if _ast_signature(tmp_dir / name) != _ast_signature(client_dir / name):
                 errors.append(
-                    f"gpustack/client/{name} is out of sync with gpustack/codegen/ "
+                    f"tokenflash/client/{name} is out of sync with tokenflash/codegen/ "
                     "(never hand-edit generated_*.py; update templates and run "
                     "'make generate && make lint')"
                 )

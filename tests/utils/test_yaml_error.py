@@ -1,9 +1,9 @@
 import pytest
 
-from gpustack.schemas.cache_provider_source import normalize_cache_provider_yaml
-from gpustack.schemas.catalog_source import normalize_catalog_yaml
-from gpustack.schemas.deployment_document import load_deployments
-from gpustack.schemas.inference_backend_source import normalize_backend_yaml
+from tokenflash.schemas.cache_provider_source import normalize_cache_provider_yaml
+from tokenflash.schemas.catalog_source import normalize_catalog_yaml
+from tokenflash.schemas.deployment_document import load_deployments
+from tokenflash.schemas.inference_backend_source import normalize_backend_yaml
 
 
 @pytest.mark.parametrize(

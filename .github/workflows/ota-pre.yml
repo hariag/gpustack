@@ -1,20 +1,20 @@
 name: OTA Pre
 
-# Tells gpustack/gpustack-ota that a document it publishes from this repo changed
-# on main, so https://ota.gpustack.ai/pre follows main within minutes of the
-# merge. The paths are the ones gpustack-ota's sources.yaml reads from here; a
+# Tells tokenflash/tokenflash-ota that a document it publishes from this repo changed
+# on main, so https://ota.tokenflash.ai/pre follows main within minutes of the
+# merge. The paths are the ones tokenflash-ota's sources.yaml reads from here; a
 # document added there needs its path added here too. Run it by hand to check
-# the announcement reaches gpustack-ota, or to resend one that did not.
+# the announcement reaches tokenflash-ota, or to resend one that did not.
 
 on:
   push:
     branches:
       - main
     paths:
-      - 'gpustack/assets/model-catalog.yaml'
-      - 'gpustack/assets/model-recipes.yaml'
-      - 'gpustack/assets/model-catalog-modelscope.yaml'
-      - 'gpustack/assets/community-inference-backends.yaml'
+      - 'tokenflash/assets/model-catalog.yaml'
+      - 'tokenflash/assets/model-recipes.yaml'
+      - 'tokenflash/assets/model-catalog-modelscope.yaml'
+      - 'tokenflash/assets/community-inference-backends.yaml'
   workflow_dispatch: {}
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # A fork's main is nothing the OTA server publishes.
-    if: github.repository == 'gpustack/gpustack'
+    if: github.repository == 'tokenflash/tokenflash'
     steps:
       - name: Generate dispatch token
         id: token
@@ -33,12 +33,12 @@ jobs:
         with:
           app-id: ${{ secrets.CI_PRT_GENERATOR_ID }}
           private-key: ${{ secrets.CI_PRT_GENERATOR_KEY }}
-          owner: gpustack
-          repositories: gpustack-ota
+          owner: tokenflash
+          repositories: tokenflash-ota
           # All a dispatch needs; unset, it inherits every installation permission.
           permission-contents: write
 
       - name: Announce the change
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-        run: gh api repos/gpustack/gpustack-ota/dispatches -f event_type=source-changed
+        run: gh api repos/tokenflash/tokenflash-ota/dispatches -f event_type=source-changed

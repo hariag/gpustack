@@ -6,11 +6,11 @@ translation_status: translated
 
 ## OpenAI 互換 API { #openai-compatible-apis }
 
-GPUStack は `/v1` エンドポイントで [OpenAI 互換 API](https://platform.openai.com/docs/api-reference) を提供します。
+TokenFlash は `/v1` エンドポイントで [OpenAI 互換 API](https://platform.openai.com/docs/api-reference) を提供します。
 
-OpenAI 互換 API をサポートするアプリケーションやフレームワークで、接続先を GPUStack の OpenAI 互換エンドポイントに指定するだけで、デプロイしたモデルを統合・利用できます。
+OpenAI 互換 API をサポートするアプリケーションやフレームワークで、接続先を TokenFlash の OpenAI 互換エンドポイントに指定するだけで、デプロイしたモデルを統合・利用できます。
 
-GPUStack Server が音声の文字起こしや画像編集などの multipart 推論リクエストをプロキシする際、共通パーサーはテキストのみのフォームも multipart のまま扱い、同じ名前のフィールドを保持します。
+TokenFlash Server が音声の文字起こしや画像編集などの multipart 推論リクエストをプロキシする際、共通パーサーはテキストのみのフォームも multipart のまま扱い、同じ名前のフィールドを保持します。
 
 ### 対応エンドポイント { #supported-endpoints }
 
@@ -32,10 +32,10 @@ GPUStack Server が音声の文字起こしや画像編集などの multipart �
 #### cURL の例 { #curl-example }
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/chat/completions \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3",
     "messages": [
@@ -57,10 +57,10 @@ curl http://your_gpustack_server_url/v1/chat/completions \
 テキストのみのリクエストでは、`POST /v1/embeddings` は標準の `input` フィールドを使用します。いずれかのエントリーに画像が含まれる場合、クライアントおよび埋め込み Playground は、各エントリーを `text` や `image_url` コンテンツパートを含む単一ターンの会話とした 2 次元 `messages` バッチを送信します。
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/embeddings \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/embeddings \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3-vl-embedding-2b",
     "encoding_format": "float",
@@ -89,7 +89,7 @@ curl http://your_gpustack_server_url/v1/embeddings \
 | バックエンド | 要件とゲートウェイの動作 |
 | --- | --- |
 | **vLLM** | 2 次元バッチ `messages` ペイロードには vLLM `>= 0.24.0` が必要です。それより前のバージョンは単一の会話のみを受け付けます。 |
-| **SGLang** | GPUStack ゲートウェイがバッチ `messages`（各エントリーにつき最大 1 枚の画像）を SGLang の `input` オブジェクト配列（`[{ "text": "...", "image": "..." }]`）へ自動的に変換します。 |
+| **SGLang** | TokenFlash ゲートウェイがバッチ `messages`（各エントリーにつき最大 1 枚の画像）を SGLang の `input` オブジェクト配列（`[{ "text": "...", "image": "..." }]`）へ自動的に変換します。 |
 
 ### 動画生成 { #video-generation }
 
@@ -109,9 +109,9 @@ SGLang Diffusion や vLLM-Omni など、OpenAI 動画プロトコルを実装し
 
 カテゴリー自体は参照画像や参照動画への対応を示しません。入力への対応は選択したモデルに依存します。
 
-非同期動画エンドポイント（`/v1/videos`、`/v1/videos/{video_id}`、`/v1/videos/{video_id}/content`）と同期エンドポイント（`/v1/videos/sync`）は、いずれも Higress のモデル Ingress 経由でルーティングされます。利用するには Higress ゲートウェイモードを有効にする必要があります。GPUStack 管理インスタンスと OpenAI 動画プロトコルに対応する外部プロバイダーの双方をモデルルート経由で提供できます。
+非同期動画エンドポイント（`/v1/videos`、`/v1/videos/{video_id}`、`/v1/videos/{video_id}/content`）と同期エンドポイント（`/v1/videos/sync`）は、いずれも Higress のモデル Ingress 経由でルーティングされます。利用するには Higress ゲートウェイモードを有効にする必要があります。TokenFlash 管理インスタンスと OpenAI 動画プロトコルに対応する外部プロバイダーの双方をモデルルート経由で提供できます。
 
-状態確認、コンテンツのダウンロード、タスクの削除には、GPUStack が返した完全な動画 ID を使用します。作成レスポンスが Higress を通過する際、ゲートウェイはエンジンのネイティブタスク ID を自己ルーティング ID としてラップします（管理インスタンスは `gpustack_<route_id>-<instance_id>_<origin_video_id>`、外部プロバイダーは `gpustack_<route_id>-provider-<provider_id>_<origin_video_id>`）。後続リクエストはルートを解決し、ゲートウェイの `ext-auth` で認証・認可したうえで作成元のインスタンスまたはプロバイダーへ固定転送します。インスタンスが削除された場合や上流エンジンがタスクを失った場合は、HTTP 404 が返ることがあります。
+状態確認、コンテンツのダウンロード、タスクの削除には、TokenFlash が返した完全な動画 ID を使用します。作成レスポンスが Higress を通過する際、ゲートウェイはエンジンのネイティブタスク ID を自己ルーティング ID としてラップします（管理インスタンスは `tokenflash_<route_id>-<instance_id>_<origin_video_id>`、外部プロバイダーは `tokenflash_<route_id>-provider-<provider_id>_<origin_video_id>`）。後続リクエストはルートを解決し、ゲートウェイの `ext-auth` で認証・認可したうえで作成元のインスタンスまたはプロバイダーへ固定転送します。インスタンスが削除された場合や上流エンジンがタスクを失った場合は、HTTP 404 が返ることがあります。
 
 MiniMax H3 のデプロイでは、API 呼び出し元は対象エンジンのネイティブパラメーターを直接送信します。SGLang Diffusion は `task`、`conditions`、`target` を使用し、vLLM-Omni は `extra_params` とエンジン固有の参照フィールド（`image_reference`、`video_reference`、`audio_reference`、`frame_indices`）を使用します。Video Playground は `POST /v1/videos` を送信する前に、画面の入力内容を選択したエンジンのネイティブパラメーターへ変換します。
 
@@ -119,15 +119,15 @@ Video Playground のクライアント側アップロード上限は、画像 1 
 
 ## Anthropic 互換 API { #anthropic-compatible-apis }
 
-GPUStack は Anthropic 互換の [`/v1/messages` API](https://platform.claude.com/docs/en/api/messages/create) を提供します。
+TokenFlash は Anthropic 互換の [`/v1/messages` API](https://platform.claude.com/docs/en/api/messages/create) を提供します。
 
 ### 使用方法 { #usage_1 }
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/messages \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/messages \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3",
     "messages": [
@@ -144,17 +144,17 @@ curl http://your_gpustack_server_url/v1/messages \
 
 検索拡張生成（RAG）におけるリランキングとは、検索した文書や知識ソースから、ユーザーへの提示や回答生成に利用する前に、最も関連性の高い情報を選ぶ処理です。
 
-OpenAI 互換 API は `rerank` エンドポイントを**提供しません**。GPUStack はこれを補うため、`/v1/rerank` で [Jina 互換 Rerank API](https://jina.ai/reranker/) を提供します。
+OpenAI 互換 API は `rerank` エンドポイントを**提供しません**。TokenFlash はこれを補うため、`/v1/rerank` で [Jina 互換 Rerank API](https://jina.ai/reranker/) を提供します。
 
 ### 使用方法 { #usage_2 }
 
 #### cURL の例 { #curl-example_1 }
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/rerank \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/rerank \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+    -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
     -d '{
         "model": "bge-reranker-v2-m3",
         "query": "What is a panda?",
@@ -208,10 +208,10 @@ curl http://your_gpustack_server_url/v1/rerank \
 テキストのみのリクエストでは、`POST /v1/rerank` は文字列の `query` と文字列配列の `documents` を受け取ります。画像を含む場合、`query` は文字列または `{ "content": [...] }` を使用でき、いずれかのドキュメントに画像が含まれる場合、`documents` は `{ "content": [...] }` オブジェクトの配列を使用します。
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/rerank \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/rerank \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "jina-reranker-m0",
     "top_n": 2,
@@ -239,23 +239,23 @@ curl http://your_gpustack_server_url/v1/rerank \
 | バックエンド | 要件とゲートウェイの動作 |
 | --- | --- |
 | **vLLM** | マルチモーダル `documents` 配列には vLLM `>= 0.16.0` が必要です。`0.13.0` などの旧バージョンは単一の `documents` オブジェクトまたは文字列配列のみを受け付けます。 |
-| **SGLang** | GPUStack ゲートウェイが各 `content` 配列を自動的に展開し、省略時は `return_documents: false` を設定します。 |
+| **SGLang** | TokenFlash ゲートウェイが各 `content` 配列を自動的に展開し、省略時は `return_documents: false` を設定します。 |
 
 ## System One 判定 API { #system-one-decision-api }
 
-判定モデル（`decision` カテゴリのデプロイ）は、テキストを生成する代わりに System One（Jev）判定契約に応答します。state と一連の questions を渡すと、補完ではなく型付きの回答を返します。GPUStack はこの契約を `/v1/systemone` パスで提供します。
+判定モデル（`decision` カテゴリのデプロイ）は、テキストを生成する代わりに System One（Jev）判定契約に応答します。state と一連の questions を渡すと、補完ではなく型付きの回答を返します。TokenFlash はこの契約を `/v1/systemone` パスで提供します。
 
-`model` フィールドは必須で、`/v1/chat/completions` とまったく同じくモデルルート名を指定します。GPUStack はモデルを解決し、リクエスト本文の残りとレスポンス全体を判定エンジンへそのまま透過します。
+`model` フィールドは必須で、`/v1/chat/completions` とまったく同じくモデルルート名を指定します。TokenFlash はモデルを解決し、リクエスト本文の残りとレスポンス全体を判定エンジンへそのまま透過します。
 
 ### 使用方法 { #usage_3 }
 
 #### cURL の例 { #curl-example_2 }
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/systemone \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/systemone \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
       "model": "qwen3-decision-8b",
       "state": {
@@ -307,7 +307,7 @@ curl http://your_gpustack_server_url/v1/systemone \
 | `score` | 順序付きレベルで state を評価 | レベル説明の順序付きリスト | `score`——レベルのインデックス |
 | `noul` | 二値（はい/いいえ）の質問 | `true` / `false` 両側の任意の説明 | `noul`——真偽値 |
 
-質問への回答は同じ ID で `answers` に返り、判定結果とともに `confidence` と `probabilities` が付きます。契約上の質問セットはオープンで、エンジンはさらに多くのフィールドを受け付けます。GPUStack が検証するのは `model` のみで、残りはそのまま転送します。判定モデルのデプロイについては、[判定モデルの利用](../using-models/using-decision-models.md)を参照してください。
+質問への回答は同じ ID で `answers` に返り、判定結果とともに `confidence` と `probabilities` が付きます。契約上の質問セットはオープンで、エンジンはさらに多くのフィールドを受け付けます。TokenFlash が検証するのは `model` のみで、残りはそのまま転送します。判定モデルのデプロイについては、[判定モデルの利用](../using-models/using-decision-models.md)を参照してください。
 
 ## その他の API { #other-apis }
 
@@ -318,23 +318,23 @@ curl http://your_gpustack_server_url/v1/systemone \
 **パスによる指定（推奨）**：モデルルート ID を `/model/proxy/<model_route_id>/<upstream-path>` のように URL に直接含めます。追加ヘッダーは不要です。
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
+export TOKENFLASH_API_KEY=your_api_key
 # Assume the model route id is 42.
-curl http://your_gpustack_server_url/model/proxy/42/embed \
+curl http://your_tokenflash_server_url/model/proxy/42/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{"inputs": ["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
-**ヘッダーによる指定（非推奨）**：`/model/proxy/<upstream-path>` に送信し、`X-GPUStack-Model` ヘッダーまたは JSON 本文の `model` フィールドで対象モデルを指定します。
+**ヘッダーによる指定（非推奨）**：`/model/proxy/<upstream-path>` に送信し、`X-TokenFlash-Model` ヘッダーまたは JSON 本文の `model` フィールドで対象モデルを指定します。
 
 ```bash
-curl http://your_gpustack_server_url/model/proxy/embed \
+curl http://your_tokenflash_server_url/model/proxy/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs": ["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 

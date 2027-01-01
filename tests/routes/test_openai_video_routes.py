@@ -8,7 +8,7 @@ auto-registration; the synchronous ``/videos/sync`` is an ordinary model
 request and keeps the generic path. The legacy router stays frozen.
 """
 
-from gpustack.routes.openai import get_api_router, get_legacy_api_router
+from tokenflash.routes.openai import get_api_router, get_legacy_api_router
 
 
 def _paths(router):

@@ -11,7 +11,7 @@ means "keep the current request construction".
 
 import pytest
 
-from gpustack.schemas import models
+from tokenflash.schemas import models
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,5 @@
 import os
-from gpustack.scheduler.calculator import GGUFParserOutput
+from tokenflash.scheduler.calculator import GGUFParserOutput
 
 
 def llama3_70b_full_offload():

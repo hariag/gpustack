@@ -1,6 +1,6 @@
 # Model Provider Management
 
-GPUStack leverages Higress capabilities to provide Public MaaS integration. On the `Model` - `Provider` page, you can manage the integration of public model services.
+TokenFlash leverages Higress capabilities to provide Public MaaS integration. On the `Model` - `Provider` page, you can manage the integration of public model services.
 
 The currently supported providers are:
 
@@ -58,7 +58,7 @@ absolute `http(s)` URL, including the port and any path prefix — for example
 Give the origin and the prefix the service is mounted under, **not** its API base: the
 Anthropic paths are appended to what you set, so `claudeCustomUrl` should not end in
 `/v1` even though most Anthropic-compatible services advertise a base URL that does.
-Setting `http://192.168.50.14:8080/v1` makes GPUStack look for `/v1/v1/models` and
+Setting `http://192.168.50.14:8080/v1` makes TokenFlash look for `/v1/v1/models` and
 `/v1/v1/messages`, which usually shows up as `Test Model` failing against an endpoint
 that inference itself reaches. Note this is the opposite of `openaiCustomUrl`, which is
 the full API base and does include `/v1`. Credentials, a query, or a fragment in the URL
@@ -89,7 +89,7 @@ category keeps working on the same entry. A self-hosted or proxied Qwen-compatib
 service is configured the same way.
 
 `qwenDomain` takes the host, plus the port when it is not 443, e.g.
-`maas.aliyuncs.com`: it becomes both the address GPUStack connects to and the Host
+`maas.aliyuncs.com`: it becomes both the address TokenFlash connects to and the Host
 header sent upstream. The scheme is always https.
 
 Image responses carry `data[].url` — a presigned OSS link valid for 24 hours —
@@ -107,7 +107,7 @@ OpenAI token usage.
 
 ## Diagnose Upstream Authorization Errors { #diagnose-upstream-authorization-errors }
 
-When a provider-backed route returns HTTP `502 Bad Gateway`, the failure can come from the upstream model provider rather than GPUStack. For example, the AI gateway can report an upstream HTTP `403` as `502` while preserving the upstream response body.
+When a provider-backed route returns HTTP `502 Bad Gateway`, the failure can come from the upstream model provider rather than TokenFlash. For example, the AI gateway can report an upstream HTTP `403` as `502` while preserving the upstream response body.
 
 Check the gateway logs for `upstream_auth_error_remapped` and its `original_status` field before deciding whether to retry. If the original status indicates an upstream authorization rejection, check the provider credentials, access to the configured model, and the provider's access restrictions. A successful connection test does not rule out a rejection of an individual inference request.
 

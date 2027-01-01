@@ -2,14 +2,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.schemas.inference_backend import (
+from tokenflash.schemas.inference_backend import (
     InferenceBackend,
     VersionConfig,
     VersionConfigDict,
 )
-from gpustack.schemas.models import BackendEnum, BackendSourceEnum
-from gpustack.server.bus import Event, EventType
-from gpustack.worker.inference_backend_manager import InferenceBackendManager
+from tokenflash.schemas.models import BackendEnum, BackendSourceEnum
+from tokenflash.server.bus import Event, EventType
+from tokenflash.worker.inference_backend_manager import InferenceBackendManager
 
 
 def create_backend(
@@ -302,7 +302,7 @@ async def test_failed_watch_connections_preserve_negative_cache(monkeypatch):
             manager._running = False
 
     monkeypatch.setattr(
-        "gpustack.worker.inference_backend_manager.asyncio.sleep", retry
+        "tokenflash.worker.inference_backend_manager.asyncio.sleep", retry
     )
     await manager._watch_changes()
 
@@ -363,7 +363,7 @@ async def test_watch_reconnect_revalidates_scope_once(
             manager._running = False
 
     monkeypatch.setattr(
-        "gpustack.worker.inference_backend_manager.asyncio.sleep", retry
+        "tokenflash.worker.inference_backend_manager.asyncio.sleep", retry
     )
     await manager._watch_changes()
 

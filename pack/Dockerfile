@@ -7,27 +7,27 @@
 #    - Install Python buildkit.
 #    - Install Platform toolkit.
 #    - Install S6-overlay.
-# 2. gpustack target.
+# 2. tokenflash target.
 #    - Install PostgreSQL.
 #    - Install Higress standalone components.
-#    - Install gpustack package from the mounted source code, packaging the
+#    - Install tokenflash package from the mounted source code, packaging the
 #      served Helm chart with the operator image's Helm.
-#    - Setup entrypoint to gpustack command.
+#    - Setup entrypoint to tokenflash command.
 
 # Argument usage:
 # - PYTHON_VERSION: Version of Python to use.
-# - GPUSTACK_BASE_IMAGE: Base image for the gpustack stage.
-# - GPUSTACK_RUNTIME_ROCM_VERSION: Version of ROCm detection library for gpustack-runtime, update this if project dependencies has changed.
-# - GPUSTACK_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS: Semicolon-separated list of labels to filter mirrored images when deploying mirrored deployment.
+# - TOKENFLASH_BASE_IMAGE: Base image for the tokenflash stage.
+# - TOKENFLASH_RUNTIME_ROCM_VERSION: Version of ROCm detection library for tokenflash-runtime, update this if project dependencies has changed.
+# - TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS: Semicolon-separated list of labels to filter mirrored images when deploying mirrored deployment.
 # - HIGRESS_VERSION: Version of Higress to use.
 # - HIGRESS_APISERVER_VERSION: Version of Higress API server to use.
 # - INCLUDE_INTEL_LIBS: Whether to bundle Intel Level Zero libraries on linux/amd64 (set to false to omit ~65 MB).
 ARG PYTHON_VERSION=3.11
-ARG GPUSTACK_BASE_IMAGE=base
-ARG GPUSTACK_OPERATOR_VERSION=v0.13.4
-ARG GPUSTACK_RUNTIME_ROCM_VERSION=7.0.2
+ARG TOKENFLASH_BASE_IMAGE=base
+ARG TOKENFLASH_OPERATOR_VERSION=v0.13.4
+ARG TOKENFLASH_RUNTIME_ROCM_VERSION=7.0.2
 ARG INCLUDE_INTEL_LIBS=true
-ARG GPUSTACK_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS
+ARG TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS
 ARG HIGRESS_VERSION=2.2.8
 ARG HIGRESS_APISERVER_VERSION=0.1.0
 ARG PROMETHEUS_VERSION=3.5.1
@@ -38,16 +38,16 @@ ARG TEMPO_VERSION=2.10.10
 # Stage Base
 #
 # Example build command:
-#   docker build --tag=gpustack/gpustack:base --file=pack/Dockerfile --target=base --progress=plain .
+#   docker build --tag=tokenflash/tokenflash:base --file=pack/Dockerfile --target=base --progress=plain .
 #
 
-FROM gpustack/gpustack-operator:${GPUSTACK_OPERATOR_VERSION} AS gpustack-operator
-FROM gpustack/mirrored-higress-api-server:${HIGRESS_APISERVER_VERSION} AS apiserver
-FROM gpustack/mirrored-higress-higress:${HIGRESS_VERSION} AS controller
-FROM gpustack/mirrored-higress-pilot:${HIGRESS_VERSION} AS pilot
-FROM gpustack/mirrored-higress-gateway:${HIGRESS_VERSION} AS gateway
-FROM gpustack/mirrored-alloy:${ALLOY_VERSION} AS alloy
-FROM gpustack/mirrored-tempo:${TEMPO_VERSION} AS tempo
+FROM tokenflash/tokenflash-operator:${TOKENFLASH_OPERATOR_VERSION} AS tokenflash-operator
+FROM tokenflash/mirrored-higress-api-server:${HIGRESS_APISERVER_VERSION} AS apiserver
+FROM tokenflash/mirrored-higress-higress:${HIGRESS_VERSION} AS controller
+FROM tokenflash/mirrored-higress-pilot:${HIGRESS_VERSION} AS pilot
+FROM tokenflash/mirrored-higress-gateway:${HIGRESS_VERSION} AS gateway
+FROM tokenflash/mirrored-alloy:${ALLOY_VERSION} AS alloy
+FROM tokenflash/mirrored-tempo:${TEMPO_VERSION} AS tempo
 
 FROM ubuntu:24.04@sha256:d1e2e92c075e5ca139d51a140fff46f84315c0fdce203eab2807c7e495eff4f9 AS base
 SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
@@ -291,19 +291,19 @@ ENV S6_KEEP_ENV=1 \
     S6_CMD_WAIT_FOR_SERVICES=1
 
 #
-# Stage GPUStack
+# Stage TokenFlash
 #
 # Example build command:
-#   docker build --tag=gpustack/gpustack:main --file=pack/Dockerfile --progress=plain .
+#   docker build --tag=tokenflash/tokenflash:main --file=pack/Dockerfile --progress=plain .
 #
 
 # Vendor ROCm libraries from ROCm base image.
 # Only the linux/amd64 ROCm source image is available, so pin the source
 # platform explicitly; the build host itself can be any platform.
-FROM --platform=linux/amd64 rocm/dev-ubuntu-22.04:${GPUSTACK_RUNTIME_ROCM_VERSION} AS rocm-base
+FROM --platform=linux/amd64 rocm/dev-ubuntu-22.04:${TOKENFLASH_RUNTIME_ROCM_VERSION} AS rocm-base
 
 # Vendor Intel Level Zero libraries from a throwaway stage.
-# Level Zero Sysman (used by gpustack-runtime's Intel detector via `pyzes`) needs only
+# Level Zero Sysman (used by tokenflash-runtime's Intel detector via `pyzes`) needs only
 # the loader (libze_loader), the Intel GPU user-mode driver (libze_intel_gpu) and
 # libigdgmm, about 65 MB. The packages are unpacked, not installed: the driver package
 # depends on the Intel graphics compiler (~100 MB installed), which is only used to
@@ -353,12 +353,12 @@ EOF
 # Stage Docs
 #
 # Builds the user documentation the server serves at /help/, so an air-gapped
-# deployment has it. Kept out of the gpustack stage because mkdocs-material and
+# deployment has it. Kept out of the tokenflash stage because mkdocs-material and
 # its plugins are needed to build the site and never to serve it: shipping them
 # would add a few hundred packages a vulnerability scan has to answer for.
 #
 # Example build command:
-#   docker build --tag=gpustack/gpustack:docs --file=pack/Dockerfile --target=docs \
+#   docker build --tag=tokenflash/tokenflash:docs --file=pack/Dockerfile --target=docs \
 #     --build-arg GIT_COMMIT="$(git rev-parse HEAD)" --progress=plain .
 #
 FROM base AS docs
@@ -381,7 +381,7 @@ COPY mkdocs.yml mkdocs.offline.yml pyproject.toml uv.lock /workspace/
 WORKDIR /workspace
 
 # Keep the docs dependency cache separate from the parallel application build.
-RUN --mount=type=cache,id=gpustack-docs-python,target=/root/.cache \
+RUN --mount=type=cache,id=tokenflash-docs-python,target=/root/.cache \
     --mount=type=cache,target=/workspace/.cache <<EOF
     # Build the offline documentation site
 
@@ -390,7 +390,7 @@ RUN --mount=type=cache,id=gpustack-docs-python,target=/root/.cache \
     export DOCS_COMMIT="${GIT_COMMIT}"
 
     # The dependency group only, never the project: the site does not import
-    # gpustack, and installing it here would drag in its whole runtime tree.
+    # tokenflash, and installing it here would drag in its whole runtime tree.
     uv sync --frozen --only-group docs --no-install-project
 
     # UV_NO_SYNC stops the `uv run` inside the script from doing it anyway. The
@@ -399,19 +399,19 @@ RUN --mount=type=cache,id=gpustack-docs-python,target=/root/.cache \
     UV_NO_SYNC=1 bash hack/build-docs.sh --offline
 EOF
 
-FROM ${GPUSTACK_BASE_IMAGE} AS gpustack
+FROM ${TOKENFLASH_BASE_IMAGE} AS tokenflash
 SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
 
 ARG TARGETPLATFORM
 ARG TARGETOS
 ARG TARGETARCH
 ## Configure data volume
-VOLUME /var/lib/gpustack
+VOLUME /var/lib/tokenflash
 
 ## Install PostgreSQL
 
 ENV PGCONFIG_FILE=/etc/postgresql/main/postgresql.conf \
-    POSTGRES_DB=gpustack
+    POSTGRES_DB=tokenflash
 
 RUN set -eux; \
 	groupadd -r postgres --gid=9999; \
@@ -496,7 +496,7 @@ RUN --mount=type=bind,from=apiserver,source=/apiserver,dst=/mnt/apiserver,rw \
 EOF
 # Initialize configurations
 COPY pack/rootfs/ /
-COPY charts/gpustack-chart/files/alloy/common.alloy /etc/gpustack/logging/common.alloy
+COPY charts/tokenflash-chart/files/alloy/common.alloy /etc/tokenflash/logging/common.alloy
 COPY --from=alloy /bin/alloy /usr/local/bin/alloy
 COPY --from=tempo /tempo /usr/local/bin/tempo
 COPY docker-compose/grafana/grafana_dashboards/ /etc/dashboards/
@@ -599,21 +599,23 @@ RUN <<EOF
         && rm -rf /var/cache/apt
 EOF
 
-## Install GPUStack
+## Install TokenFlash
 
+# Put the paired frontend build under ui-dist/ in the build context.
 ARG UI_DOWNLOAD=true
+ARG TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL
 
 # Helm is a build dependency, not a runtime one: hack/install.sh packages the
-# GPUStack chart into the UI's static tree, which the server then serves to a
+# TokenFlash chart into the UI's static tree, which the server then serves to a
 # registered cluster's bootstrap Job. It is borrowed from the operator image for
 # the duration of this step rather than installed, so it never reaches the
 # final image — and so the Helm that packages the chart is the same one that
 # installs it in a cluster, since the bootstrap Job runs that image.
 
 RUN --mount=type=cache,target=/root/.cache \
-    --mount=type=bind,from=gpustack-operator,source=/usr/bin/helm,target=/usr/local/bin/helm \
-    --mount=type=bind,target=/workspace/gpustack,rw <<EOF
-    # Install GPUStack
+    --mount=type=bind,from=tokenflash-operator,source=/usr/bin/helm,target=/usr/local/bin/helm \
+    --mount=type=bind,target=/workspace/tokenflash,rw <<EOF
+    # Install TokenFlash
 
     export POETRY_NO_CACHE=0
     export UV_NO_CACHE=0
@@ -621,31 +623,35 @@ RUN --mount=type=cache,target=/root/.cache \
     export UV_LINK_MODE=copy
     export UI_DOWNLOAD=${UI_DOWNLOAD}
 
-    # Build GPUStack with runtime dependencies. The docs stage installs its own.
-    cd /workspace/gpustack \
-        && git config --global --add safe.directory /workspace/gpustack \
+    # Build TokenFlash with runtime dependencies. The docs stage installs its own.
+    cd /workspace/tokenflash \
+        && git config --global --add safe.directory /workspace/tokenflash \
         && UV_NO_DEV=1 make build
 
-    # Install GPUStack.
+    # Install TokenFlash.
     uv pip install --no-build-isolation --extra-index-url https://download.pytorch.org/whl/cpu/ \
-        /workspace/gpustack/dist/*.whl
+        /workspace/tokenflash/dist/*.whl
 
     # Download tools
-    gpustack download-tools
-    tree -hs "$(pip show gpustack | grep Location: | head -n 1 | cut -d" " -f 2)/gpustack/third_party"
+    if [ -s /workspace/tokenflash/tools.tar.gz ]; then
+        tokenflash download-tools --load-archive /workspace/tokenflash/tools.tar.gz
+    else
+        TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL="$TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL" tokenflash download-tools
+    fi
+    tree -hs "$(pip show tokenflash | grep Location: | head -n 1 | cut -d" " -f 2)/tokenflash/third_party"
 
     # Set up environment
     # 0711, not 0700: the embedded PostgreSQL runs as its own user and must
     # traverse the data dir to reach <data_dir>/postgresql. Listing is denied
     # to everyone else, the credential files inside are 0600, and a fresh
     # named volume initialized from this directory inherits its mode.
-    mkdir -p /var/lib/gpustack \
-        && chmod -R 0711 /var/lib/gpustack
+    mkdir -p /var/lib/tokenflash \
+        && chmod -R 0711 /var/lib/tokenflash
 
     # Review
     uv pip tree \
-        --package gpustack
-    gpustack version
+        --package tokenflash
+    tokenflash version
 
     # Try to update PCI IDs
     if ! update-pciids; then
@@ -655,7 +661,7 @@ RUN --mount=type=cache,target=/root/.cache \
     # Cleanup
     rm -rf /var/tmp/* \
         && rm -rf /tmp/* \
-        && rm -rf /workspace/gpustack/dist
+        && rm -rf /workspace/tokenflash/dist
 EOF
 
 ## Entrypoint
@@ -714,7 +720,7 @@ RUN --mount=type=bind,from=rocm-base,source=/opt/rocm/share,target=/opt/rocm/sha
     fi
 EOF
 ENV AMD_VISIBLE_DEVICES="all" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/opt/rocm;/opt/rocm/lib"
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/opt/rocm;/opt/rocm/lib"
 
 ## Active all Ascend devices detection,
 ## works with (default) Ascend container runtime and privileged mode.
@@ -736,7 +742,7 @@ ENV AMD_VISIBLE_DEVICES="all" \
 ##     docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock --security-opt seccomp=unconfined -v /dev:/dev:ro -v /usr/local/dcmi:/usr/local/dcmi:ro -v /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro -v /etc/hccn.conf:/etc/hccn.conf:ro -v /etc/ascend_install.info:/etc/ascend_install.info:ro ...
 ENV ASCEND_HOME_PATH="/usr/local/Ascend/ascend-toolkit/latest" \
     LD_LIBRARY_PATH="/usr/local/Ascend/driver/lib64/common:/usr/local/Ascend/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64:${LD_LIBRARY_PATH}" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/usr/local/Ascend/ascend-toolkit;${GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/usr/local/Ascend/ascend-toolkit;${TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
 
 ## Active all Cambricon devices detection,
 ## works with (default) Cambricon container runtime and privileged mode.
@@ -753,13 +759,13 @@ ENV ASCEND_HOME_PATH="/usr/local/Ascend/ascend-toolkit/latest" \
 ENV CAMBRICON_VISIBLE_DEVICES="all" \
     NEUWARE_HOME="/usr/local/neuware" \
     LD_LIBRARY_PATH="/usr/local/neuware/lib64:${LD_LIBRARY_PATH}" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/usr/local/neuware;${GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/usr/local/neuware;${TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
 
 ## Active all Denglin devices detection,
 ## works with (default) Denglin container runtime (dlrt) and privileged mode.
 ## DLRT injects libdlml.so and the device nodes only when a device-selection
 ## variable is present, so the image declares all devices for detection.
-## See https://github.com/gpustack/gpustack/issues/7066.
+## See https://github.com/tokenflash/tokenflash/issues/7066.
 ## Runs:
 ## - With container runtime installed:
 ##   + If installed Denglin container runtime (dlrt) as default runtime, try with:
@@ -782,7 +788,7 @@ ENV DENGLIN_DEVICES="all"
 ##   + Disallowing privileged, try with:
 ##     docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock --security-opt seccomp=unconfined -v /dev:/dev:ro --group-add video -v /opt/hyhal:/opt/hyhal:ro -v /opt/dtk:/opt/dtk:ro -e ROCM_SMI_LIB_PATH=/opt/hyhal/lib -e ROCM_PATH=/opt/dtk ...
 ENV HYGON_VISIBLE_DEVICES="all" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/opt/dtk;/etc/dmi_mig_config;${GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/opt/dtk;/etc/dmi_mig_config;${TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
 
 ## Active all Iluvatar devices detection,
 ## works with (default) Iluvatar container runtime and privileged mode.
@@ -803,7 +809,7 @@ ENV HYGON_VISIBLE_DEVICES="all" \
 ENV IX_VISIBLE_DEVICES="all" \
     COREX_HOME="/usr/local/corex" \
     LD_LIBRARY_PATH="/usr/local/corex/lib64:${LD_LIBRARY_PATH}" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/usr/local/corex;${GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/usr/local/corex;${TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
 
 ## Active all Intel devices detection (Arc / Battlemage, via Level Zero Sysman),
 ## works with CDI (`intel.com/gpu`) or privileged mode; Intel has no container runtime.
@@ -851,7 +857,7 @@ EOF
 ##   + Disallowing privileged, try with:
 ##     docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock --security-opt seccomp=unconfined -v /dev:/dev:ro -v /opt/mxdriver:/opt/mxdriver:ro -v /opt/maca:/opt/maca:ro ...
 ENV LD_LIBRARY_PATH="/opt/maca/lib:/opt/mxdriver/lib:${LD_LIBRARY_PATH}" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/opt/maca;${GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/opt/maca;${TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
 
 ## Active all MThreads devices detection,
 ## works with (default) MThreads container runtime and privileged mode.
@@ -894,44 +900,44 @@ ENV NVIDIA_DISABLE_REQUIRE="true" \
 ##   [TODO, TBD]
 ## - Without container runtime installed:
 ##   + Allowing privileged, try with:
-##     docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -e GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI -v /var/run/cdi:/var/run/cdi --privileged -v /usr/local/PPU_SDK:/usr/local/PPU_SDK:ro ...
+##     docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -e TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI -v /var/run/cdi:/var/run/cdi --privileged -v /usr/local/PPU_SDK:/usr/local/PPU_SDK:ro ...
 ##   + Disallowing privileged, try with:
-##     docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -e GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI -v /var/run/cdi:/var/run/cdi --security-opt seccomp=unconfined -v /dev:/dev:ro -v /usr/local/PPU_SDK:/usr/local/PPU_SDK:ro ...
+##     docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -e TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI -v /var/run/cdi:/var/run/cdi --security-opt seccomp=unconfined -v /dev:/dev:ro -v /usr/local/PPU_SDK:/usr/local/PPU_SDK:ro ...
 ENV PPU_HOME="/usr/local/PPU_SDK" \
     LD_LIBRARY_PATH="/usr/local/PPU_SDK/CUDA_SDK/lib64:/usr/local/PPU_SDK/lib:${LD_LIBRARY_PATH}" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/usr/local/PPU_SDK;${GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/usr/local/PPU_SDK;${TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}"
 
-## Active GPUStack runtime mirrored deployment mode,
+## Active TokenFlash runtime mirrored deployment mode,
 ## if getting an error like, "Found multiple Containers with the same hostname ...",
-## please use `--env GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME=...` to specify the exact container name.
+## please use `--env TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME=...` to specify the exact container name.
 ##
-ARG GPUSTACK_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS
+ARG TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS
 
-## GPUSTACK_RUNTIME_LOG_EXCEPTION=false: Disable logging exceptions from gpustack-runtime.
-## GPUSTACK_RUNTIME_DETECT_NO_HEALTH_CHECK=false: Enable device health checks during detection.
-## GPUSTACK_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY=/var/run/cdi: Set CDI specs directory.
-## GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT=true: Enable mirrored deployment mode.
-## GPUSTACK_RUNTIME_DEPLOY_CORRECT_RUNNER_IMAGE=false: Disable auto correction of runner images.
-## GPUSTACK_RUNTIME_DOCKER_IMAGE_NO_PULL_VISUALIZATION=true: Disable visualizating image pull progress, instead using simple logs.
-## GPUSTACK_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS: Configure filter labels for mirrored deployment.
-## GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES: Declare volumes to be ignored during mirrored deployment.
+## TOKENFLASH_RUNTIME_LOG_EXCEPTION=false: Disable logging exceptions from tokenflash-runtime.
+## TOKENFLASH_RUNTIME_DETECT_NO_HEALTH_CHECK=false: Enable device health checks during detection.
+## TOKENFLASH_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY=/var/run/cdi: Set CDI specs directory.
+## TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT=true: Enable mirrored deployment mode.
+## TOKENFLASH_RUNTIME_DEPLOY_CORRECT_RUNNER_IMAGE=false: Disable auto correction of runner images.
+## TOKENFLASH_RUNTIME_DOCKER_IMAGE_NO_PULL_VISUALIZATION=true: Disable visualizating image pull progress, instead using simple logs.
+## TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS: Configure filter labels for mirrored deployment.
+## TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES: Declare volumes to be ignored during mirrored deployment.
 ##     /host is the worker's read-only host-root mount; mirroring it into model
 ##     pods would hand them the whole host filesystem.
-## GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS: Declare environments to be ignored during mirrored deployment.
+## TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS: Declare environments to be ignored during mirrored deployment.
 ##     NVIDIA_MIG_CONFIG_DEVICES/NVIDIA_MIG_MONITOR_DEVICES are MIG capability declarations
 ##     set on the worker for MIG visibility; they are only legal in a privileged container,
 ##     so keep them out of the non-privileged model pods the deployer mirrors its env into.
-ENV GPUSTACK_RUNTIME_LOG_EXCEPTION="false" \
-    GPUSTACK_RUNTIME_DETECT_NO_HEALTH_CHECK="false" \
-    GPUSTACK_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY="/var/run/cdi" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT="true" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/host;/var/run/cdi;${GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}" \
-    GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS="NVIDIA_MIG_CONFIG_DEVICES;NVIDIA_MIG_MONITOR_DEVICES" \
-    GPUSTACK_RUNTIME_DEPLOY_CORRECT_RUNNER_IMAGE="false" \
-    GPUSTACK_RUNTIME_DOCKER_IMAGE_NO_PULL_VISUALIZATION="true" \
-    GPUSTACK_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS="${GPUSTACK_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS}"
+ENV TOKENFLASH_RUNTIME_LOG_EXCEPTION="false" \
+    TOKENFLASH_RUNTIME_DETECT_NO_HEALTH_CHECK="false" \
+    TOKENFLASH_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY="/var/run/cdi" \
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT="true" \
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES="/host;/var/run/cdi;${TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES}" \
+    TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS="NVIDIA_MIG_CONFIG_DEVICES;NVIDIA_MIG_MONITOR_DEVICES" \
+    TOKENFLASH_RUNTIME_DEPLOY_CORRECT_RUNNER_IMAGE="false" \
+    TOKENFLASH_RUNTIME_DOCKER_IMAGE_NO_PULL_VISUALIZATION="true" \
+    TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS="${TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS}"
 
-COPY --from=gpustack-operator /usr/bin/gpustack-operator /usr/bin/gpustack-operator
+COPY --from=tokenflash-operator /usr/bin/tokenflash-operator /usr/bin/tokenflash-operator
 COPY --chmod=755 pack/entrypoint.sh /usr/bin/entrypoint.sh
 
 ## Install the user documentation
@@ -940,14 +946,14 @@ COPY --chmod=755 pack/entrypoint.sh /usr/bin/entrypoint.sh
 # a layer this size sitting above the accelerator layers would make a typo in a
 # guide cost a full image rebuild.
 
-RUN --mount=type=bind,from=docs,source=/workspace/gpustack/help,target=/tmp/help <<EOF
+RUN --mount=type=bind,from=docs,source=/workspace/tokenflash/help,target=/tmp/help <<EOF
     # Install the user documentation
 
     # Beside the UI inside the installed package, which is where
-    # gpustack.routes.ui looks for it. The wheel deliberately does not carry the
+    # tokenflash.routes.ui looks for it. The wheel deliberately does not carry the
     # site -- see .gitignore and the artifacts list in pyproject.toml -- so the
     # image is what places it.
-    cp -a /tmp/help "$(python3 -c 'import importlib.util; print(next(iter(importlib.util.find_spec("gpustack").submodule_search_locations)))')/help"
+    cp -a /tmp/help "$(python3 -c 'import importlib.util; print(next(iter(importlib.util.find_spec("tokenflash").submodule_search_locations)))')/help"
 EOF
 
 ## KUBE_FEATURE_WatchListClient=false: Disable WatchListClient to avoid potential issues with Kubernetes API server versions that do not support it.

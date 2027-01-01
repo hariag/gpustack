@@ -4,15 +4,15 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import ConflictException
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import ConflictException
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.models import (
     Model,
     ModelInstanceStateEnum,
     ModelStateEnum,
     PDRevisionState,
 )
-from gpustack.server.pd import runtime as pd_runtime
+from tokenflash.server.pd import runtime as pd_runtime
 
 
 def test_execution_revision_uses_current_generation_before_new_target():
@@ -203,15 +203,15 @@ def test_pd_revision_state_ignores_legacy_extra_fields():
 async def test_conductor_startup_failure_is_bound_to_active_worker_and_revision(
     monkeypatch, condition
 ):
-    from gpustack.api.exceptions import BadRequestException, ForbiddenException
-    from gpustack.routes.model_instances import report_model_instance_workloads
-    from gpustack.schemas.models import (
+    from tokenflash.api.exceptions import BadRequestException, ForbiddenException
+    from tokenflash.routes.model_instances import report_model_instance_workloads
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstance,
         ModelInstanceMemberReport,
     )
-    from gpustack.schemas.principals import PrincipalType
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.principals import PrincipalType
+    from tokenflash.schemas.workers import Worker
 
     instance = ModelInstance(
         id=9,
@@ -249,11 +249,12 @@ async def test_conductor_startup_failure_is_bound_to_active_worker_and_revision(
     lookup = AsyncMock(return_value=instance)
     monkeypatch.setattr(ModelInstance, 'one_by_id', lookup)
     monkeypatch.setattr(
-        'gpustack.routes.model_instances.assert_resource_visible', lambda *a, **kw: None
+        'tokenflash.routes.model_instances.assert_resource_visible',
+        lambda *a, **kw: None,
     )
     persist = AsyncMock()
     monkeypatch.setattr(
-        'gpustack.routes.model_instances._persist_instance_update', persist
+        'tokenflash.routes.model_instances._persist_instance_update', persist
     )
 
     if condition == 'draining':

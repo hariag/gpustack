@@ -15,12 +15,12 @@ from types import SimpleNamespace
 import pytest
 from anyio import BrokenResourceError, ClosedResourceError
 
-from gpustack.api.middlewares import (
+from tokenflash.api.middlewares import (
     ModelUsageMiddleware,
     RefreshTokenMiddleware,
     RequestTimeMiddleware,
 )
-from gpustack.api.responses import StreamingResponseWithStatusCode
+from tokenflash.api.responses import StreamingResponseWithStatusCode
 from starlette.requests import ClientDisconnect
 
 _PATH = "/v2/model-instances/1/logs"
@@ -84,7 +84,7 @@ def _collector():
 
 
 def _status_stream_app(body):
-    """Mirror the middleware order from ``gpustack/server/app.py``."""
+    """Mirror the middleware order from ``tokenflash/server/app.py``."""
 
     class Handler:
         def __init__(self):

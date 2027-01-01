@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.tenant import TenantContext
-from gpustack.mixins import active_record
-from gpustack.routes import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.mixins import active_record
+from tokenflash.routes import (
     gpu_instance_persistent_volume_types,
     gpu_instance_persistent_volumes,
     gpu_instance_ssh_public_keys,
@@ -18,38 +18,38 @@ from gpustack.routes import (
     gpu_instance_types,
     gpu_instances,
 )
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeType,
     GPUInstancePersistentVolumeTypeListParams,
     GPUInstancePersistentVolumeTypeSpec,
 )
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeListParams,
     GPUInstancePersistentVolumeSpec,
 )
-from gpustack.schemas.gpu_instance_ssh_public_keys import (
+from tokenflash.schemas.gpu_instance_ssh_public_keys import (
     GPUInstanceSSHPublicKey,
     GPUInstanceSSHPublicKeyListParams,
     GPUInstanceSSHPublicKeySpec,
 )
-from gpustack.schemas.gpu_instance_templates import (
+from tokenflash.schemas.gpu_instance_templates import (
     GPUInstanceSpecTemplate,
     GPUInstanceTemplate,
     GPUInstanceTemplateListParams,
 )
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.schemas.gpu_instance_types import (
     GPUInstanceType,
     GPUInstanceTypeListParams,
     GPUInstanceTypeSpec,
 )
-from gpustack.schemas.gpu_instances import (
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstanceListParams,
     GPUInstanceSpec,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.bus import Event, EventType
 
 
 def _org_context(org_id: int = 101) -> TenantContext:

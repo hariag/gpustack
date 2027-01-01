@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from pydantic import ValidationError
 
-from gpustack.api.exceptions import ForbiddenException, InvalidException
-from gpustack.routes.resource_usage import (
+from tokenflash.api.exceptions import ForbiddenException, InvalidException
+from tokenflash.routes.resource_usage import (
     _GPU_EXPORT_KWARGS,
     _GPU_METRIC_KEYS,
     _STORAGE_EXPORT_KWARGS,
@@ -18,8 +18,8 @@ from gpustack.routes.resource_usage import (
     export_gpu_instances_breakdown,
     export_storage_breakdown,
 )
-from gpustack.schemas.users import User
-from gpustack.utils.usage_export import (
+from tokenflash.schemas.users import User
+from tokenflash.utils.usage_export import (
     UNTRACKED_ORGANIZATION_NAME,
     build_resource_export_columns,
     resource_export_column_keys,
@@ -90,8 +90,10 @@ def _stubbed_enrichment():
     session_ctx.__aenter__ = AsyncMock(return_value=MagicMock())
     session_ctx.__aexit__ = AsyncMock(return_value=False)
     with (
-        patch("gpustack.routes.resource_usage.async_session", return_value=session_ctx),
-        patch("gpustack.routes.resource_usage._enrich_items", new=AsyncMock()),
+        patch(
+            "tokenflash.routes.resource_usage.async_session", return_value=session_ctx
+        ),
+        patch("tokenflash.routes.resource_usage._enrich_items", new=AsyncMock()),
     ):
         yield
 
@@ -463,7 +465,9 @@ async def test_resource_export_rejects_oversized_with_details(monkeypatch):
     # USAGE_EXPORT_MAX_SPLIT_MEMBERS, so this stays a test of WHICH remedies an
     # ordinary over-limit query gets under the shipped defaults. A ratio that
     # overran the cap would silently turn it into a test of the cap instead.
-    monkeypatch.setattr("gpustack.routes.resource_usage.envs.USAGE_EXPORT_MAX_ROWS", 10)
+    monkeypatch.setattr(
+        "tokenflash.routes.resource_usage.envs.USAGE_EXPORT_MAX_ROWS", 10
+    )
     user = _admin()
     session = _session(counts=[90], stream_rows=[])
     request = ResourceExportRequest(
@@ -566,7 +570,9 @@ def test_sheet_sort_by_reaches_the_breakdown_request():
 async def test_oversized_date_grouping_does_offer_split(monkeypatch):
     # 9 parts — under the member cap, so the offer is not withheld for a
     # reason this test is not about.
-    monkeypatch.setattr("gpustack.routes.resource_usage.envs.USAGE_EXPORT_MAX_ROWS", 10)
+    monkeypatch.setattr(
+        "tokenflash.routes.resource_usage.envs.USAGE_EXPORT_MAX_ROWS", 10
+    )
     user = _admin()
     session = _session(counts=[90], stream_rows=[])
     request = ResourceExportRequest(

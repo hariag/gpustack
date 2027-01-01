@@ -10,7 +10,7 @@ from alembic.operations import Operations
 
 # Match by revision id rather than file name so timestamp renames do not break the test.
 _PATH = next(
-    (Path(__file__).resolve().parents[2] / "gpustack/migrations/versions").glob(
+    (Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions").glob(
         "*a8269a50f211*.py"
     )
 )
@@ -47,7 +47,7 @@ _EXPECTED_OWNERS = {
 
 @pytest.fixture
 def connection(tmp_path, monkeypatch):
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'gpustack.db'}")
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'tokenflash.db'}")
     with engine.begin() as conn:
         conn.execute(
             sa.text(

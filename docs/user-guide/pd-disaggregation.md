@@ -35,15 +35,15 @@ needed.
 
 ### Docker Worker setup
 
-- Use a GPUStack Docker cluster and NVIDIA drivers compatible with
+- Use a TokenFlash Docker cluster and NVIDIA drivers compatible with
   [Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility).
   The vLLM image uses CUDA 13.0 and requires the 580 driver branch or newer.
 - Make `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` and the matching
   engine image (`vllm-runtime:1.7.1` or `sglang-runtime:1.7.1` from the same
   registry and repository prefix) reachable from eligible Workers.
-- Set `GPUSTACK_DYNAMO_ETCD_ENDPOINTS` in the **Worker process environment** of
+- Set `TOKENFLASH_DYNAMO_ETCD_ENDPOINTS` in the **Worker process environment** of
   every eligible Worker (for example, `http://etcd.internal:2379`). Set
-  `GPUSTACK_DYNAMO_NAMESPACE_PREFIX` to the same installation-specific
+  `TOKENFLASH_DYNAMO_NAMESPACE_PREFIX` to the same installation-specific
   lowercase identifier on those Workers (for example, `dev-lab`). It must
   start with a letter and contain at most 24 letters, digits, or hyphens.
   Do not put these settings in a model's Environment field.
@@ -55,7 +55,7 @@ needed.
 - Dynamo 1.7.1 requires its HTTP system port to be at most 32767. A
   Worker range that starts above that limit uses a separate Dynamo range
   (32000–32767 by default). Set the Worker process variable
-  `GPUSTACK_DYNAMO_SERVICE_PORT_RANGE` to use a different low range. Leave
+  `TOKENFLASH_DYNAMO_SERVICE_PORT_RANGE` to use a different low range. Leave
   enough free ports for all three roles; permit peer access only on the
   trusted Worker network. Other backends keep their normal Worker range.
 - Verify peer connectivity on the Worker service port range and the private
@@ -73,7 +73,7 @@ reusable prompt KV in local CPU memory. Prefill uses Dynamo's PdConnector
 with LMCacheConnectorV1 plus a NIXL producer; Decode still consumes KV over
 NIXL. The stock 1.7.1 vLLM image cannot load its bundled LMCache CUDA
 extension ([upstream issue](https://github.com/ai-dynamo/dynamo/issues/18735)).
-Build the pinned Python 3.12 amd64 Prefill runtime from the GPUStack checkout:
+Build the pinned Python 3.12 amd64 Prefill runtime from the TokenFlash checkout:
 
 ```bash
 docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t dynamo-lmcache:1.7.1 .
@@ -98,9 +98,9 @@ a CPU-cache read.
 
 ### Monitoring
 
-GPUStack keeps native metrics from the Dynamo Frontend and both engine roles,
+TokenFlash keeps native metrics from the Dynamo Frontend and both engine roles,
 labelled by deployment and role. Selected engine gauges and transfer metrics
-also use GPUStack metric names. Router attempts and individual engine events
+also use TokenFlash metric names. Router attempts and individual engine events
 are not client completions, so do not add them to gateway request or token
 totals. Use the vLLM LMCache metrics to verify local CPU-cache reads, not
 Dynamo router overlap estimates. The Router request-rate card maps HTTP
@@ -113,7 +113,7 @@ each prefix without pinning the worker. Use request-correlated selection logs
 to verify both directions. A one-worker deployment can demonstrate cache
 reuse but cannot verify worker choice.
 
-For Dynamo, GPUStack's cache cards read Prefill only: vLLM's hit and query
+For Dynamo, TokenFlash's cache cards read Prefill only: vLLM's hit and query
 token counters (local and, when available, external separately) or SGLang's
 reported per-source prefix-cache ratio. An absent counter or no lookup
 traffic is not a measured zero. Use same-window counter deltas under an
@@ -123,20 +123,20 @@ filter to the Prefill phase rather than combining both P/D attempts. Verify
 LMCache CPU hits separately with native Prefill retrieval metrics. Decode's
 same-request NIXL bytes do not prove a cache hit across requests.
 
-For a source installation outside the packaged GPUStack container, provide a
+For a source installation outside the packaged TokenFlash container, provide a
 Prometheus URL to the server, enable the server and Worker exporters, and
 configure the collectors to scrape both. Use `--metrics-listen-address` to
 bind each exporter to a trusted interface; for a single host, use loopback.
-A native GPUStack ingress (gateway disabled) aggregates latency only from
+A native TokenFlash ingress (gateway disabled) aggregates latency only from
 successful completed responses, and TTFT only after a streaming output event.
 Higress installations keep using their gateway metrics.
 
 For **Request Traces**, configure the server's OTLP endpoint and Tempo query URL.
 With authenticated Worker trace ingest and compatible stock images, the Dynamo
 Frontend propagates context and the Python engines can export engine spans.
-The native Dynamo Rust exporter does not supply GPUStack resource identity.
+The native Dynamo Rust exporter does not supply TokenFlash resource identity.
 Derived LMCache Prefill images are not trusted by default. A Worker
-administrator can set GPUSTACK_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE to one
+administrator can set TOKENFLASH_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE to one
 verified, registry-qualified image manifest digest, and reference the
 identical digest on the LMCache Prefill role. A tag, a local image ID, a
 model-provided override, and a different digest are not accepted. Verify
@@ -150,14 +150,14 @@ These recipes are for text P/D on Docker with whole NVIDIA GPUs, one GPU per
 engine replica. The SGLang recipe uses SGLang's own NIXL bootstrap mechanism.
 It does not run the vLLM LMCache connector. Aggregated Dynamo, E/P/D, Dynamo
 Operator-managed Kubernetes, and TensorRT-LLM are not provided by these
-GPUStack recipes. The exact upstream SGLang reference is the
+TokenFlash recipes. The exact upstream SGLang reference is the
 [Dynamo 1.7.1 SGLang P/D example](https://github.com/ai-dynamo/dynamo/blob/v1.7.1/examples/backends/sglang/launch/disagg.sh).
 
 ### First deployment and smoke test
 
 Use a small text model such as Qwen3-0.6B and a 1 Prefill / 1 Decode ratio.
 Open the deployment preview and confirm the resolved plan before saving.
-Allow all three roles to reach Running. From the GPUStack Playground or the
+Allow all three roles to reach Running. From the TokenFlash Playground or the
 authenticated gateway, send a non-streaming request and a streaming request to
 `/v1/chat/completions` using the deployment name. For the streaming request,
 include `stream_options: {"include_usage": true}` and check for non-empty
@@ -167,7 +167,7 @@ Confirm the Frontend has no GPU allocation and both GPU roles have one card.
 For actual P/D evidence, check Decode-side NIXL counters during a cold-prompt
 request; an HTTP success or a listing in `/v1/models` alone is not proof of
 KV transfer. Stop the deployment to verify its three workloads are removed.
-The separately provisioned etcd is not deleted by GPUStack.
+The separately provisioned etcd is not deleted by TokenFlash.
 
 ## When it helps, and when it does not
 
@@ -221,14 +221,14 @@ After selecting a backend for a role, use these rules. In a priority list, the f
 | Setting | Rule |
 | --- | --- |
 | Version | Use the role's selected version. **Auto** lets that role's backend choose a version; it does not use the deployment's version. |
-| Image | Image entered for the role → image configured for its backend/version → compatible GPUStack runner image. An image you enter is identified by its own tag or digest. |
-| Prefill / Decode command | A command entered for the role takes priority. Otherwise, GPUStack uses the selected inference backend's normal startup behavior. |
+| Image | Image entered for the role → image configured for its backend/version → compatible TokenFlash runner image. An image you enter is identified by its own tag or digest. |
+| Prefill / Decode command | A command entered for the role takes priority. Otherwise, TokenFlash uses the selected inference backend's normal startup behavior. |
 
 Select **Custom** to provide an image directly. Prefill and Decode also need an execution command. Router uses the command priority below.
 
 **Router command priority**
 
-GPUStack checks these sources in order and uses the first available command:
+TokenFlash checks these sources in order and uses the first available command:
 
 1. The execution command entered for the Router role.
 2. The execution command defined for the version selected on Router.
@@ -254,7 +254,7 @@ The backends and versions used by Prefill and Decode must meet the selected PD r
 
 ### Runtime Router command templates { #runtime-router-command-arguments }
 
-A role or backend command owns every flag; GPUStack fills runtime data after P/D is ready and does not append recipe flags. If neither provides a command, the PD recipe supplies its default command and membership policy. Data templates also work in the `custom` PD mode.
+A role or backend command owns every flag; TokenFlash fills runtime data after P/D is ready and does not append recipe flags. If neither provides a command, the PD recipe supplies its default command and membership policy. Data templates also work in the `custom` PD mode.
 
 - `{{worker_ip}}` is this Router’s Worker IP; `{{port}}` is its allocated serving port; `{{ports.prometheus}}` is a named port when the recipe allocates it.
 - `prefill` / `decode` contain all ready endpoints in the current group, in stable address order. Each entry has `ip`, `port`, `url`, `ports`. Named ports are per endpoint, for example `{{p.ports.bootstrap}}`.
@@ -294,7 +294,7 @@ Command literals follow POSIX quoting rules. Use single quotes around regular ex
 my-router --regex '\d+\s+' --config 'C:\models\router.json' --port {{port}}
 ```
 
-The original template is saved with the deployment; the rendered command is recorded in the instance configuration snapshot. Commands referencing peer data are rendered again and the Router is recreated when members or their restart generation change. Custom commands without peer references require manual membership updates; GPUStack does not infer a membership API from flags.
+The original template is saved with the deployment; the rendered command is recorded in the instance configuration snapshot. Commands referencing peer data are rendered again and the Router is recreated when members or their restart generation change. Custom commands without peer references require manual membership updates; TokenFlash does not infer a membership API from flags.
 
 With an explicit Router or deployment image, the complete command overrides the image's application ENTRYPOINT and does not require a shell in the image.
 
@@ -318,16 +318,16 @@ that is the normal path rather than a fault.
 
 ### Router CPU placement
 
-GPUStack compares the Router's CPU request (2 cores by default) with the
+TokenFlash compares the Router's CPU request (2 cores by default) with the
 Worker's reported CPU capacity, minus other PD Router reservations. A placement
 reserves CPU before its container is created. A Worker without CPU capacity
 telemetry is not eligible, and assignments from older versions without a CPU
 claim start counting when they are placed again.
 
-This is GPUStack's own resource accounting, not Kubernetes node headroom.
+This is TokenFlash's own resource accounting, not Kubernetes node headroom.
 Kubernetes may still reject a Pod with `OutOfcpu`. With **Restart on error**
-enabled, GPUStack keeps the reason. If the Worker supports stop confirmation,
-GPUStack waits for the old Pod to be removed and tries eligible Workers that
+enabled, TokenFlash keeps the reason. If the Worker supports stop confirmation,
+TokenFlash waits for the old Pod to be removed and tries eligible Workers that
 have not rejected this Router in the current recovery cycle. After backoff it
 can start a new cycle when all eligible Workers have been tried. During a
 rolling upgrade, a Worker without stop confirmation still retries locally.
@@ -376,8 +376,8 @@ selected recipe's `router.membership_update` in `pd-modes.yaml`:
 
 | Policy | Shipped recipes | Behavior on scaling or member recovery |
 | --- | --- | --- |
-| `dynamic` | vLLM NIXL (P/D), vLLM Ascend Mooncake (P/D), SGLang Mooncake/NIXL (`SGLang Model Gateway`) | GPUStack updates the router through its membership API. |
-| `restart` | vLLM Mooncake, SGLang Mooncake/NIXL (`sgl-router`, default on SGLang `>=0.5.23`), vLLM NIXL (E/P/D), vLLM Ascend Mooncake (E/P/D) | GPUStack replaces the router after added GPU members are ready, refreshing startup peers and bootstrap metadata. Removed or restarted members trigger a refresh as soon as both sides have a usable peer. Surviving GPU instances keep running, but service is briefly unavailable and in-flight requests may fail. |
+| `dynamic` | vLLM NIXL (P/D), vLLM Ascend Mooncake (P/D), SGLang Mooncake/NIXL (`SGLang Model Gateway`) | TokenFlash updates the router through its membership API. |
+| `restart` | vLLM Mooncake, SGLang Mooncake/NIXL (`sgl-router`, default on SGLang `>=0.5.23`), vLLM NIXL (E/P/D), vLLM Ascend Mooncake (E/P/D) | TokenFlash replaces the router after added GPU members are ready, refreshing startup peers and bootstrap metadata. Removed or restarted members trigger a refresh as soon as both sides have a usable peer. Surviving GPU instances keep running, but service is briefly unavailable and in-flight requests may fail. |
 | `manual` | Custom | The operator updates router peers and bootstrap metadata and restarts the router when necessary. |
 
 A static user-supplied Router command uses manual membership management.
@@ -402,7 +402,7 @@ member cannot produce a mismatched pair.
 ## Using a shared KV cache with it
 
 A disaggregated deployment and a shared KV cache are complementary rather than
-alternatives, and GPUStack combines them for you: attach a cache service as
+alternatives, and TokenFlash combines them for you: attach a cache service as
 usual and the two connectors are folded into one configuration the engine
 accepts.
 
@@ -431,7 +431,7 @@ GLM-5 and DeepSeek V3.1, and `MooncakeHybridConnector` for hybrid layouts such
 as DeepSeek V4, V4 Flash and V4 Pro. Selection reads the pretrained configuration,
 including compressed attention and recurrent layers, rather than the deployment
 name. Both roles use the same stored selection. If layout metadata is unavailable,
-the hybrid connector handles the standard-layout fallback. GPUStack retains
+the hybrid connector handles the standard-layout fallback. TokenFlash retains
 that choice for the deployment's model inputs so metadata becoming available
 after a member starts cannot make another member use a different connector.
 
@@ -442,16 +442,16 @@ their service and client compatibility. The runner dependency remains at 0.5.4.
 Both NVIDIA modes use vLLM 0.27.1 or later as the bundled runner baseline:
 those CUDA runners provide `vllm-router` 0.1.15, which runs from the engine's
 image. The Ascend mode uses the CANN 0.23 baseline for the same reason. These
-floors describe GPUStack's bundled images, rather than the first upstream
+floors describe TokenFlash's bundled images, rather than the first upstream
 release of each connector.
 
-NVIDIA Mooncake with a shared Store has an additional 0.29 baseline. GPUStack's
+NVIDIA Mooncake with a shared Store has an additional 0.29 baseline. TokenFlash's
 0.29 runners include the rejected-load fix: a Store child must skip a load
 assigned to the PD child. MultiConnector passes zero external tokens to an
 unselected Store, and the fix checks `can_load` before issuing a pending load.
 This also applies to decode-side cache hits. Stock vLLM 0.29 requires that
 backport; upstream 0.30 includes it. See the
-[runner fix](https://github.com/gpustack/runner/commit/f0264ed).
+[runner fix](https://github.com/tokenflash/runner/commit/f0264ed).
 
 Attach a service separately on each role that needs it. The dropdown filters
 services by mode, provider and role. The API enforces these compatibility rules.
@@ -467,8 +467,8 @@ attaches LMCache or MeshFusion through flags and a config file rather than a
 vLLM MultiConnector.
 
 NVIDIA Mooncake requires its transfer-engine runtime and RDMA support in the
-inference image. GPUStack runner images also expose Mooncake transfer/expiry
-metrics; transfer counters are read on prefill. GPUStack allocates a unique
+inference image. TokenFlash runner images also expose Mooncake transfer/expiry
+metrics; transfer counters are read on prefill. TokenFlash allocates a unique
 prefill bootstrap port and passes
 it to the router. With vllm-router 0.1.15, membership changes restart the router
 to refresh bootstrap metadata; they may briefly interrupt traffic.
@@ -487,7 +487,7 @@ read-only on Docker and Kubernetes.
   `tokenizer_config.json`. The Router runs as UID and GID 1000 and needs
   permission to traverse the directory and read the files. Directory mode
   `0755` and file mode `0644` work with standard ownership. On Kubernetes,
-  GPUStack uses a read-only subpath when the directory is part of the Worker
+  TokenFlash uses a read-only subpath when the directory is part of the Worker
   volume and a read-only host path for other node-local directories.
 - The recipe's `--no-tokenizer` launch skips the model download and tokenizer
   mount.
@@ -501,7 +501,7 @@ path for remote models.
 
 A group's members need host networking, hostPort, host IPC and device mounts —
 all four at once, which is more than the `baseline` Pod Security Admission
-level allows. GPUStack labels the namespaces it owns accordingly; see
+level allows. TokenFlash labels the namespaces it owns accordingly; see
 [Namespaces and Pod Security Admission](cluster-management.md#namespaces-and-pod-security-admission)
 for what that means on a cluster you brought yourself, including what it does
 *not* cover.
@@ -510,23 +510,23 @@ for what that means on a cluster you brought yourself, including what it does
 
 In built-in vLLM NIXL and SGLang NIXL deployments, UCX can pick a container bridge
 such as `docker0`, `br-*`, or `flannel.1`. If it advertises an address the peer
-cannot reach, the handshake fails. GPUStack resolves each worker's KV interface
+cannot reach, the handshake fails. TokenFlash resolves each worker's KV interface
 in this order.
 
 1. **KV Transfer Interface** in **Edit Worker**.
 2. The worker startup setting (`--kv-transfer-ifname`,
-   `GPUSTACK_KV_TRANSFER_IFNAME`, or `kv_transfer_ifname` in its local YAML).
+   `TOKENFLASH_KV_TRANSFER_IFNAME`, or `kv_transfer_ifname` in its local YAML).
 3. `kv_transfer_ifname` in the cluster's **Worker Configuration** YAML.
 4. Automatic detection. If multiple candidate interfaces are found, the
    instance error lists them so you can specify the transfer interface.
 
-GPUStack treats a value containing only whitespace as unset. At instance startup,
+TokenFlash treats a value containing only whitespace as unset. At instance startup,
 it trims whitespace around each comma-separated entry and passes device names
 and ports in their specified order to UCX via `UCX_NET_DEVICES`. Examples include
 the Linux interface `ens5f0`, the local RDMA HCA port `mlx5_2:1`, and a
 comma-separated device list such as `ens5f0,ens6f0`.
 
-GPUStack reads the Worker override and cluster default each time a Prefill or
+TokenFlash reads the Worker override and cluster default each time a Prefill or
 Decode instance starts, including during scale-out or recovery. Running
 instances use the device they resolved at startup. Restart the PD deployment to
 apply an edit to all its instances.
@@ -535,13 +535,13 @@ apply an edit to all its instances.
 
 In `vllm-ascend-mooncake`, the host-side handshake uses the Worker's registered
 IP (`worker_ip`) and the host interface that holds it (`Worker.ifname`). KV data
-travels through the NPU-side RoCE ports. GPUStack mounts the local
+travels through the NPU-side RoCE ports. TokenFlash mounts the local
 `/etc/hccn.conf` into both Prefill and Decode containers.
 
 ### Ports
 
 Every role needs its own HTTP port plus the ports its connector requires, and
-GPUStack allocates them from the worker's service port range as contiguous
+TokenFlash allocates them from the worker's service port range as contiguous
 bands so that two members on one host cannot collide.
 
 The default range holds **64 ports**, which is enough for most deployments but
@@ -549,17 +549,17 @@ not for all: a tensor-parallel-8 member using a connector with a per-rank port
 consumes nine of them. If you run several such members per host, widen
 `--service-port-range`.
 
-!!! warning "Three kinds of port GPUStack cannot manage"
+!!! warning "Three kinds of port TokenFlash cannot manage"
 
     Some connectors bind ports that are chosen at run time by the engine and
-    are not declared anywhere GPUStack can read:
+    are not declared anywhere TokenFlash can read:
 
     - SGLang's rank port, taken from the host's ephemeral range;
     - Mooncake's per-rank transfer-engine handshake ports;
     - Mooncake's segment ports.
 
     For these, the value written in a configuration file is **not** the port
-    actually bound, so GPUStack can neither reserve them nor declare them as
+    actually bound, so TokenFlash can neither reserve them nor declare them as
     host ports. They have been observed around 15000–17000 and 20000–20800,
     which is why the default service range (40000–40063) does not meet them —
     the separation is what keeps them apart, not any reservation.
@@ -573,7 +573,7 @@ consumes nine of them. If you run several such members per host, widen
     If a member restarts repeatedly and never reaches `Running`, check its
     engine log for `Address already in use`.
 
-    Port deduplication also only covers one worker process. A second GPUStack
+    Port deduplication also only covers one worker process. A second TokenFlash
     worker on the same host, or a container you started by hand, is outside it.
 
 ## Constraints
@@ -583,7 +583,7 @@ connector. An unsupported topology can fail at startup or during KV transfer.
 After both roles start, send an inference request and confirm that Decode
 receives remote KV.
 
-Set `GPUSTACK_SKIP_MODEL_EVALUATION` to a non-empty value such as `1` in the
+Set `TOKENFLASH_SKIP_MODEL_EVALUATION` to a non-empty value such as `1` in the
 deployment's top-level `env` to continue the preview after model metadata
 evaluation errors. A catalog model spec can supply this value as a default.
 Deployment previews still validate inputs, report which roles must span
@@ -592,10 +592,10 @@ machines, and estimate resources when possible.
 For PD, the flag skips the early accelerator type check. It also skips the
 P/D pairing checks when no [engine validation policy](../environment-variables.md#engine-compatibility-checks)
 is configured. With a policy, both roles must allow warnings to defer an
-engine compatibility check. GPUStack still validates the deployment structure. Actual scheduling checks worker eligibility and
+engine compatibility check. TokenFlash still validates the deployment structure. Actual scheduling checks worker eligibility and
 allocates resources and ports.
 
-By default, GPUStack checks these settings when saving a deployment.
+By default, TokenFlash checks these settings when saving a deployment.
 
 - **Prefill and decode must declare the same context length.** No engine checks
   this, and a mismatch is invisible until a long prompt arrives.

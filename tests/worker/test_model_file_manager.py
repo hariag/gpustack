@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from filelock import Timeout
 
-from gpustack.schemas.model_files import ModelFile, ModelFileStateEnum
-from gpustack.schemas.models import SourceEnum
-from gpustack.worker import model_file_manager
+from tokenflash.schemas.model_files import ModelFile, ModelFileStateEnum
+from tokenflash.schemas.models import SourceEnum
+from tokenflash.worker import model_file_manager
 
 
 @pytest.mark.asyncio
@@ -283,19 +283,19 @@ def test_prerun_names_manager_and_download_processes(
     assert manager._mp_manager is sync_manager
     sync_manager.start.assert_called_once_with(
         initializer=setproctitle.setproctitle,
-        initargs=('gpustack_model_file_manager',),
+        initargs=('tokenflash_model_file_manager',),
     )
     pool_factory.assert_called_once_with(
         max_workers=expected_workers,
         mp_context=model_file_manager.get_context("spawn"),
         initializer=setproctitle.setproctitle,
-        initargs=('gpustack_model_file_download',),
+        initargs=('tokenflash_model_file_download',),
     )
     assert manager._download_pool is pool_factory.return_value
 
 
 def test_tokenizer_model_file_uses_its_small_download_task(monkeypatch, tmp_path):
-    from gpustack.schemas.model_files import TOKENIZER_ONLY_SOURCE_INDEX_PREFIX
+    from tokenflash.schemas.model_files import TOKENIZER_ONLY_SOURCE_INDEX_PREFIX
 
     model_file = ModelFile(
         id=4,
@@ -329,7 +329,7 @@ def test_tokenizer_model_file_uses_its_small_download_task(monkeypatch, tmp_path
 
 
 def test_cancelled_tokenizer_download_is_not_reported_ready(monkeypatch, tmp_path):
-    from gpustack.schemas.model_files import TOKENIZER_ONLY_SOURCE_INDEX_PREFIX
+    from tokenflash.schemas.model_files import TOKENIZER_ONLY_SOURCE_INDEX_PREFIX
 
     model_file = ModelFile(
         id=4,
@@ -358,7 +358,7 @@ def test_cancelled_tokenizer_download_is_not_reported_ready(monkeypatch, tmp_pat
 
 @pytest.mark.asyncio
 async def test_delete_tokenizer_record_only_removes_its_cache(tmp_path):
-    from gpustack.schemas.model_files import TOKENIZER_ONLY_SOURCE_INDEX_PREFIX
+    from tokenflash.schemas.model_files import TOKENIZER_ONLY_SOURCE_INDEX_PREFIX
 
     unrelated = tmp_path / 'model.safetensors'
     unrelated.write_bytes(b'model')

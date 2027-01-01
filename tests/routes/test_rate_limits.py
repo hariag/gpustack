@@ -9,12 +9,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.gateway.rate_limit import build_higress_rate_limit_spec
-from gpustack.routes import rate_limits as rate_limit_routes
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.rate_limits import RateLimitPolicy
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.server.rate_limit_service import (
+from tokenflash.gateway.rate_limit import build_higress_rate_limit_spec
+from tokenflash.routes import rate_limits as rate_limit_routes
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.rate_limits import RateLimitPolicy
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.server.rate_limit_service import (
     check_rate_limit,
     check_rate_limit_sync,
     invalidate_rate_limit_cache,

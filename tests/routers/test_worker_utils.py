@@ -1,4 +1,4 @@
-from gpustack.routes.workers import (
+from tokenflash.routes.workers import (
     filter_workers_by_fields,
     find_available_worker_name,
     retry_create_unique_worker_uuid,

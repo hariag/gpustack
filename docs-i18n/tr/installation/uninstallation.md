@@ -4,12 +4,12 @@ translation_status: translated
 
 # Kaldırma { #uninstallation }
 
-GPUStack genellikle konteynerleştirme kullanılarak kurulur, bu nedenle kaldırma işlemi esas olarak konteynerin ve ilgili veri birimlerinin kaldırılmasını içerir.
+TokenFlash genellikle konteynerleştirme kullanılarak kurulur, bu nedenle kaldırma işlemi esas olarak konteynerin ve ilgili veri birimlerinin kaldırılmasını içerir.
 
-Örneğin, GPUStack `gpustack` adlı bir Docker kapsayıcısında çalışıyorsa şunu çalıştırın:
+Örneğin, TokenFlash `tokenflash` adlı bir Docker kapsayıcısında çalışıyorsa şunu çalıştırın:
 
 ```bash
-docker rm -f gpustack
+docker rm -f tokenflash
 
 ```
 

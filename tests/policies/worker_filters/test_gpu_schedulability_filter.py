@@ -3,17 +3,17 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack_runtime.detector import ManufacturerEnum
+from tokenflash_runtime.detector import ManufacturerEnum
 
-from gpustack.policies.base import ModelInstanceScheduleCandidate
-from gpustack.policies.worker_filters.gpu_schedulability_filter import (
+from tokenflash.policies.base import ModelInstanceScheduleCandidate
+from tokenflash.policies.worker_filters.gpu_schedulability_filter import (
     GPUSchedulabilityFilter,
     candidate_gpus_admitted,
 )
-from gpustack.policies.worker_filters.label_matching_filter import LabelMatchingFilter
-from gpustack.scheduler.evaluator import candidate_gpus, evaluate_environment
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.policies.worker_filters.label_matching_filter import LabelMatchingFilter
+from tokenflash.scheduler.evaluator import candidate_gpus, evaluate_environment
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     BackendEnum,
     ComputedResourceClaim,
     GPUSelector,
@@ -22,7 +22,7 @@ from gpustack.schemas.models import (
     ModelInstanceSubordinateWorker,
     RoleSpec,
 )
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     GPUDeviceConfig,
     GPUDeviceStatus,
     GPUMaintenance,
@@ -31,8 +31,8 @@ from gpustack.schemas.workers import (
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server.cluster_accelerators import cluster_vendors
-from gpustack.server.model_revisions import _normalize_spec
+from tokenflash.server.cluster_accelerators import cluster_vendors
+from tokenflash.server.model_revisions import _normalize_spec
 
 
 def _gpu(index: int, uuid: str, vendor: str = "nvidia", gpu_type: str = "cuda"):
@@ -553,7 +553,7 @@ async def test_evaluate_environment_excludes_maintenance_and_label_filtered_gpus
 
 
 def test_sglang_get_min_gpu_sum_handles_label_selector_with_gpus_per_replica():
-    from gpustack.policies.candidate_selectors.sglang_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.sglang_resource_fit_selector import (
         MemFractionStaticCalculator,
     )
 
@@ -573,8 +573,8 @@ def test_sglang_get_min_gpu_sum_handles_label_selector_with_gpus_per_replica():
 
 
 def test_pd_mode_resolver_excludes_maintenance_and_applies_gpu_label_selector():
-    from gpustack.schemas.models import DisaggregationSpec, ModelSpecBase
-    from gpustack.server.pd.mode_resolver import (
+    from tokenflash.schemas.models import DisaggregationSpec, ModelSpecBase
+    from tokenflash.server.pd.mode_resolver import (
         _worker_accelerators,
         _workers_for_role,
     )
@@ -630,8 +630,8 @@ def test_pd_mode_resolver_excludes_maintenance_and_applies_gpu_label_selector():
 
 
 def test_pd_mode_resolver_excludes_maintenance_pinned_gpu_id():
-    from gpustack.schemas.models import DisaggregationSpec, ModelSpecBase
-    from gpustack.server.pd.mode_resolver import _workers_for_role
+    from tokenflash.schemas.models import DisaggregationSpec, ModelSpecBase
+    from tokenflash.server.pd.mode_resolver import _workers_for_role
 
     worker = _worker(
         1,
@@ -674,7 +674,7 @@ def test_pd_mode_resolver_excludes_maintenance_pinned_gpu_id():
 
 
 def test_candidate_gpus_admitted_enforces_gpu_type_selector_card_count():
-    from gpustack.schemas.models import GPUTypeSelector
+    from tokenflash.schemas.models import GPUTypeSelector
 
     # Two-card whole-card InstanceType claim must be rejected when only one healthy GPU remains.
     worker_one_healthy = _worker(
@@ -727,14 +727,14 @@ def test_worker_backend_sets_preferred_index_for_vgpu_when_maintenance_present(
     monkeypatch,
 ):
     from types import SimpleNamespace
-    from gpustack_runtime.deployer import WorkloadPlan
-    from gpustack.schemas.models import GPUTypeSelector, ModelInstance
-    from gpustack.schemas.workers import (
+    from tokenflash_runtime.deployer import WorkloadPlan
+    from tokenflash.schemas.models import GPUTypeSelector, ModelInstance
+    from tokenflash.schemas.workers import (
         GPUDeviceStatusPublic,
         WorkerPublic,
         WorkerPublicStatus,
     )
-    from gpustack.worker.backends import base as backend_base
+    from tokenflash.worker.backends import base as backend_base
 
     monkeypatch.setattr(
         backend_base,
@@ -799,7 +799,7 @@ def test_worker_backend_sets_preferred_index_for_vgpu_when_maintenance_present(
     transformed = server._transform_workload_plan(plan)
     assert transformed.instance_type == "h100-pool"
     assert transformed.annotations == {
-        "device.gpustack.ai/accelerator.preferred-index": "1"
+        "device.tokenflash.ai/accelerator.preferred-index": "1"
     }
 
     # Without a known gpu_type on the instance, no preferred-index annotation is added.
@@ -819,13 +819,13 @@ def test_worker_backend_sets_preferred_index_for_vgpu_when_maintenance_present(
 @pytest.mark.asyncio
 async def test_group_solver_retries_constrained_role_first():
     from types import SimpleNamespace
-    from gpustack.scheduler.group_solver import (
+    from tokenflash.scheduler.group_solver import (
         GatherRequest,
         GroupPlacement,
         RoleDemand,
         solve_group_placement,
     )
-    from gpustack.topology.tree import build_topology, layer_names
+    from tokenflash.topology.tree import build_topology, layer_names
 
     # Single worker with 2 cards: card 0 (prefill-only) and card 1 (unlabeled).
     # Decode can land on either card and greedily picks card 0 first, starving prefill.
@@ -865,7 +865,7 @@ async def test_group_solver_retries_constrained_role_first():
 
 
 def test_label_selector_skips_cpu_only_fallback_in_gguf_and_admission():
-    from gpustack.policies.candidate_selectors.gguf_resource_fit_selector import (
+    from tokenflash.policies.candidate_selectors.gguf_resource_fit_selector import (
         GGUFResourceFitSelector,
     )
 
@@ -903,11 +903,11 @@ def test_label_selector_skips_cpu_only_fallback_in_gguf_and_admission():
 async def test_custom_backend_selector_enforces_gpus_per_replica_and_no_cpu_fallback(
     monkeypatch,
 ):
-    from gpustack.config.config import Config
-    from gpustack.policies.candidate_selectors import (
+    from tokenflash.config.config import Config
+    from tokenflash.policies.candidate_selectors import (
         custom_backend_resource_fit_selector as custom_mod,
     )
-    from gpustack.policies.resource_view import ResourceView
+    from tokenflash.policies.resource_view import ResourceView
 
     worker = _worker(
         1,
@@ -926,7 +926,7 @@ async def test_custom_backend_selector_enforces_gpus_per_replica_and_no_cpu_fall
             for i in range(4)
         ],
     )
-    from gpustack.schemas.workers import SystemReserved
+    from tokenflash.schemas.workers import SystemReserved
 
     worker.status.memory = MemoryInfo(
         total=128 * 1024**3,

@@ -9,12 +9,12 @@ from alembic.operations import Operations
 import pytest
 import sqlalchemy as sa
 
-from gpustack.schemas.stmt import (
+from tokenflash.schemas.stmt import (
     worker_after_create_view_stmt_opengauss,
     worker_after_drop_view_stmt_postgres,
 )
 
-VERSIONS_DIR = Path(__file__).resolve().parents[2] / "gpustack/migrations/versions"
+VERSIONS_DIR = Path(__file__).resolve().parents[2] / "tokenflash/migrations/versions"
 
 
 def _load_migration(glob_pattern: str, module_name: str):

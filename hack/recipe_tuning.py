@@ -5,8 +5,8 @@ import math
 import re
 from typing import Dict, List, Optional
 
-from gpustack.utils.command import flatten_to_argv
-from gpustack.utils.redaction import redact_text
+from tokenflash.utils.command import flatten_to_argv
+from tokenflash.utils.redaction import redact_text
 
 # The offline build and submission review use the same aliases for each axis.
 _PARALLEL_FLAGS = {
@@ -131,7 +131,7 @@ _PATH = re.compile(
     re.I,
 )
 _RUNTIME = re.compile(
-    r"^(?:GPUSTACK_|.*_VISIBLE_DEVICES$|(?:VLLM|SGLANG)_USE_MODELSCOPE$|(?:LOCAL_)?RANK$|"
+    r"^(?:TOKENFLASH_|.*_VISIBLE_DEVICES$|(?:VLLM|SGLANG)_USE_MODELSCOPE$|(?:LOCAL_)?RANK$|"
     r"WORLD_SIZE$|--(?:model|served-model-name|tokenizer|revision|chat-template|"
     r"nnodes|node-rank|headless|data-parallel-start-rank|lora-modules|middleware|worker-cls)$)",
     re.I,

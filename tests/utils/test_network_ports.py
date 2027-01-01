@@ -12,8 +12,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.utils import network
-from gpustack.utils.network import (
+from tokenflash.utils import network
+from tokenflash.utils.network import (
     PortRangeExhaustedError,
     get_free_band,
     get_free_port,

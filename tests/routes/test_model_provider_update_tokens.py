@@ -13,8 +13,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import gpustack.routes.model_provider as route_module
-from gpustack.schemas.model_provider import (
+import tokenflash.routes.model_provider as route_module
+from tokenflash.schemas.model_provider import (
     ModelProvider,
     ModelProviderTypeEnum,
     ModelProviderUpdate,

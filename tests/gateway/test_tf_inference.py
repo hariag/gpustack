@@ -4,8 +4,8 @@ from copy import deepcopy
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.gateway import policies
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.gateway import policies
 
 
 def _rule(name, **config):

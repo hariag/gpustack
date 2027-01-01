@@ -1,15 +1,15 @@
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     ModelCreate,
     ModelSpecBase,
     RoleSpec,
     SourceEnum,
 )
-from gpustack.validation.pd.pairing import validate_role_pairing
-from gpustack.validation.pd.roles import validate_roles
+from tokenflash.validation.pd.pairing import validate_role_pairing
+from tokenflash.validation.pd.roles import validate_roles
 
 
 def _epd(*, mode="vllm-nixl", topology="epd", roles=None, **kwargs):
@@ -43,14 +43,14 @@ def test_epd_admits_independently_scaled_encoder_and_requires_the_role():
 
 
 def test_epd_limits_the_transport(monkeypatch):
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
 
     catalog = load_pd_mode_catalog().model_copy(deep=True)
     catalog.recipes["vllm-nixl"] = [
         recipe for recipe in catalog.recipes["vllm-nixl"] if recipe.topology == "pd"
     ]
     monkeypatch.setattr(
-        "gpustack.validation.pd.roles.load_pd_mode_catalog", lambda: catalog
+        "tokenflash.validation.pd.roles.load_pd_mode_catalog", lambda: catalog
     )
     _refusal(validate_roles, _epd(), "no E/P/D recipe")
 
@@ -127,7 +127,7 @@ def test_epd_rejects_encoder_and_prefill_version_mismatch():
     ],
 )
 def test_epd_image_input_support_is_tristate(config, expected):
-    from gpustack.validation.pd.pairing import epd_image_input_supported
+    from tokenflash.validation.pd.pairing import epd_image_input_supported
 
     assert epd_image_input_supported(config) is expected
 
@@ -144,7 +144,7 @@ def test_epd_pairing_accepts_model_with_negative_image_input_detection(
 
 
 def test_encoder_replicas_follow_the_gpu_selector():
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     subject = _epd()
     subject.roles[0].replicas = 2

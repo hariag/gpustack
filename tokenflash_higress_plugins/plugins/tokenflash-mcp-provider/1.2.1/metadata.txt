@@ -1,0 +1,3 @@
+Plugin Name: tokenflash-mcp-provider
+Size: 6014025 bytes
+SHA256: 66c0fecb666a9c0be121e498ac47778e05cc0a782df2be89a09b707b6e3be7e0

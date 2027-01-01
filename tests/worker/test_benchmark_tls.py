@@ -1,7 +1,7 @@
 """Worker TLS policy and trust passed to the benchmark container.
 
-The benchmark container is a separate ``gpustack/benchmark-runner`` image whose
-entrypoint is the runner CLI, so it never runs ``gpustack-prerun.sh`` and never
+The benchmark container is a separate ``tokenflash/benchmark-runner`` image whose
+entrypoint is the runner CLI, so it never runs ``tokenflash-prerun.sh`` and never
 sees a private CA an operator imported on the worker. Nothing about the worker's
 trust store reaches it by itself.
 
@@ -26,10 +26,10 @@ import certifi
 import httpx
 import pytest
 
-import gpustack.config.config as config_module
-from gpustack import envs
-import gpustack.worker.benchmark.runner as bm_runner
-from gpustack.worker.benchmark.runner import BenchmarkRunner
+import tokenflash.config.config as config_module
+from tokenflash import envs
+import tokenflash.worker.benchmark.runner as bm_runner
+from tokenflash.worker.benchmark.runner import BenchmarkRunner
 
 
 class TestProgressCAFile:
@@ -52,7 +52,7 @@ class TestProgressCAFile:
         monkeypatch.setattr(bm_runner, "resolve_ca_bundle", lambda: str(source))
 
         ca_file = BenchmarkRunner._progress_ca_file(
-            self._runner("https://gpustack.internal/v2/benchmarks/1/state")
+            self._runner("https://tokenflash.internal/v2/benchmarks/1/state")
         )
 
         assert ca_file is not None
@@ -74,7 +74,7 @@ class TestProgressCAFile:
         before = set(tmp_path.iterdir())
 
         BenchmarkRunner._progress_ca_file(
-            self._runner("https://gpustack.internal/v2/benchmarks/1/state")
+            self._runner("https://tokenflash.internal/v2/benchmarks/1/state")
         )
 
         assert set(tmp_path.iterdir()) == before
@@ -107,7 +107,7 @@ class TestProgressCAFile:
         assert (
             BenchmarkRunner._progress_ca_file(
                 self._runner(
-                    "https://gpustack.internal/v2/benchmarks/1/state", insecure=True
+                    "https://tokenflash.internal/v2/benchmarks/1/state", insecure=True
                 )
             )
             is None
@@ -125,7 +125,7 @@ class TestProgressCAFile:
 
         assert (
             BenchmarkRunner._progress_ca_file(
-                self._runner("https://gpustack.internal/v2/benchmarks/1/state")
+                self._runner("https://tokenflash.internal/v2/benchmarks/1/state")
             )
             is None
         )
@@ -242,7 +242,7 @@ class TestInsecureFlagForwarding:
             _model_endpoint="http://127.0.0.1:8000",
             _model_path="/models/qwen3-0.6b",
             _model_backend_parameters=None,
-            _benchmark_dir="/var/lib/gpustack/benchmarks",
+            _benchmark_dir="/var/lib/tokenflash/benchmarks",
             _api_url=api_url,
             _api_key="token",
             _progress_insecure_skip_tls_verify=insecure,
@@ -257,7 +257,7 @@ class TestInsecureFlagForwarding:
         """
         args = BenchmarkRunner._build_command_args(
             self._runner(
-                "https://gpustack.internal/v2/benchmarks/1/state", insecure=False
+                "https://tokenflash.internal/v2/benchmarks/1/state", insecure=False
             ),
             with_ca_cert=True,
         )
@@ -270,7 +270,7 @@ class TestInsecureFlagForwarding:
     def test_no_ca_cert_when_nothing_was_injected(self):
         args = BenchmarkRunner._build_command_args(
             self._runner(
-                "https://gpustack.internal/v2/benchmarks/1/state", insecure=False
+                "https://tokenflash.internal/v2/benchmarks/1/state", insecure=False
             ),
             with_ca_cert=False,
         )
@@ -280,7 +280,7 @@ class TestInsecureFlagForwarding:
     def test_forwarded_for_https(self):
         args = BenchmarkRunner._build_command_args(
             self._runner(
-                "https://gpustack.internal/v2/benchmarks/1/state", insecure=True
+                "https://tokenflash.internal/v2/benchmarks/1/state", insecure=True
             )
         )
         assert "--progress-insecure-skip-tls-verify" in args
@@ -296,7 +296,7 @@ class TestInsecureFlagForwarding:
     def test_omitted_when_disabled(self):
         args = BenchmarkRunner._build_command_args(
             self._runner(
-                "https://gpustack.internal/v2/benchmarks/1/state", insecure=False
+                "https://tokenflash.internal/v2/benchmarks/1/state", insecure=False
             )
         )
         assert "--progress-insecure-skip-tls-verify" not in args
@@ -311,7 +311,7 @@ class TestInsecureFlagForwarding:
         with caplog.at_level("WARNING"):
             BenchmarkRunner._build_command_args(
                 self._runner(
-                    "https://gpustack.internal/v2/benchmarks/1/state", insecure=True
+                    "https://tokenflash.internal/v2/benchmarks/1/state", insecure=True
                 )
             )
 
@@ -322,7 +322,7 @@ class TestInsecureFlagForwarding:
         # The container needs the real credential; only the LOG of it is redacted.
         args = BenchmarkRunner._build_command_args(
             self._runner(
-                "https://gpustack.internal/v2/benchmarks/1/state", insecure=False
+                "https://tokenflash.internal/v2/benchmarks/1/state", insecure=False
             )
         )
         assert args[args.index("--progress-auth") + 1] == "token"

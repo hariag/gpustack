@@ -4,14 +4,14 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.catalog_source import (
+from tokenflash.schemas.catalog_source import (
     CatalogModelEntry,
     normalize_catalog_yaml,
     reconcile_catalog,
 )
-from gpustack.server import catalog
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack.schemas.workers import GPUDeviceStatus
+from tokenflash.server import catalog
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.schemas.workers import GPUDeviceStatus
 
 CATALOG = {
     "model_sets": [

@@ -12,11 +12,11 @@ from sqlalchemy.orm import sessionmaker
 from sqlmodel import SQLModel, col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.tenant import TenantContext
-from gpustack.mixins import active_record as ar
-from gpustack.routes import model_instances as mi_route
-from gpustack.schemas.common import ListParams
-from gpustack.schemas.models import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.mixins import active_record as ar
+from tokenflash.routes import model_instances as mi_route
+from tokenflash.schemas.common import ListParams
+from tokenflash.schemas.models import (
     DistributedServers,
     ModelInstance,
     ModelInstanceStateEnum,
@@ -24,9 +24,9 @@ from gpustack.schemas.models import (
     ModelInstanceWorkload,
     SourceEnum,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.bus import Event, EventBus, EventType
-from gpustack.utils.model_instance_workers import (
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.bus import Event, EventBus, EventType
+from tokenflash.utils.model_instance_workers import (
     distributed_servers_worker_ids,
     model_instance_assigned_worker_ids,
 )

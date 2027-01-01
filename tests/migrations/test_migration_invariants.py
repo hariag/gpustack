@@ -9,7 +9,7 @@ from hack.check_migrations import check_downgrade_status
 
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSIONS_DIR = ROOT / "gpustack" / "migrations" / "versions"
+VERSIONS_DIR = ROOT / "tokenflash" / "migrations" / "versions"
 
 # Frozen allowlist of immutable released revisions whose downgrade() is an undocumented no-op.
 # New migrations must implement downgrade() or explain irreversibility in a comment/docstring.

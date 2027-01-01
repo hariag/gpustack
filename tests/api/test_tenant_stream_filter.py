@@ -5,21 +5,21 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy.orm.evaluator import _EvaluatorCompiler
 
-from gpustack.api.tenant import (
+from tokenflash.api.tenant import (
     TenantContext,
     tenant_list_conditions,
     tenant_stream_filter,
 )
-from gpustack.schemas.benchmark import Benchmark
-from gpustack.schemas.cache_services import CacheService, CacheServiceInstance
-from gpustack.schemas.clusters import CloudCredential, WorkerPool
-from gpustack.schemas.gpu_devices import GPUDevice
-from gpustack.schemas.gpu_instances import GPUInstance
-from gpustack.schemas.model_files import ModelFile
-from gpustack.schemas.model_provider import ModelProvider
-from gpustack.schemas.models import Model, ModelInstance
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.workers import Worker
+from tokenflash.schemas.benchmark import Benchmark
+from tokenflash.schemas.cache_services import CacheService, CacheServiceInstance
+from tokenflash.schemas.clusters import CloudCredential, WorkerPool
+from tokenflash.schemas.gpu_devices import GPUDevice
+from tokenflash.schemas.gpu_instances import GPUInstance
+from tokenflash.schemas.model_files import ModelFile
+from tokenflash.schemas.model_provider import ModelProvider
+from tokenflash.schemas.models import Model, ModelInstance
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.workers import Worker
 
 
 @pytest.mark.parametrize(

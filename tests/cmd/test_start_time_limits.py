@@ -4,15 +4,15 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from gpustack import envs
-from gpustack.cmd import start
-from gpustack.config.config import Config
+from tokenflash import envs
+from tokenflash.cmd import start
+from tokenflash.config.config import Config
 
 
 @pytest.fixture
 def parse_config(monkeypatch, tmp_path):
-    monkeypatch.delenv("GPUSTACK_JWT_TOKEN_EXPIRE_MINUTES", raising=False)
-    monkeypatch.delenv("GPUSTACK_LOG_STREAM_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.delenv("TOKENFLASH_JWT_TOKEN_EXPIRE_MINUTES", raising=False)
+    monkeypatch.delenv("TOKENFLASH_LOG_STREAM_TIMEOUT_SECONDS", raising=False)
     monkeypatch.setattr(start, "set_global_config", lambda _: None)
 
     def parse(*flags, **settings):
@@ -44,8 +44,8 @@ def test_time_limit_configuration_sources(parse_config, monkeypatch):
     cfg = parse_config(**settings)
     assert (cfg.jwt_token_expire_minutes, cfg.log_stream_timeout_seconds) == (30, 3600)
 
-    monkeypatch.setenv("GPUSTACK_JWT_TOKEN_EXPIRE_MINUTES", "15")
-    monkeypatch.setenv("GPUSTACK_LOG_STREAM_TIMEOUT_SECONDS", "600")
+    monkeypatch.setenv("TOKENFLASH_JWT_TOKEN_EXPIRE_MINUTES", "15")
+    monkeypatch.setenv("TOKENFLASH_LOG_STREAM_TIMEOUT_SECONDS", "600")
     cfg = parse_config(**settings)
     assert (cfg.jwt_token_expire_minutes, cfg.log_stream_timeout_seconds) == (15, 600)
 

@@ -5,16 +5,16 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 import pytest_asyncio
 
-from gpustack import envs
-from gpustack.policies.base import Allocated
-from gpustack.schemas.models import (
+from tokenflash import envs
+from tokenflash.policies.base import Allocated
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     DistributedServers,
     ModelInstance,
     ModelInstanceSubordinateWorker,
 )
-from gpustack.server import cache as server_cache
-from gpustack.server import worker_allocated_cache as allocations
+from tokenflash.server import cache as server_cache
+from tokenflash.server import worker_allocated_cache as allocations
 
 
 @pytest_asyncio.fixture

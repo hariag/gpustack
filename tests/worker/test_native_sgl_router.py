@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, Mock, call
 import docker.errors
 import pytest
 from docker.models.containers import Container as DockerContainer
-from gpustack_runtime import envs as runtime_envs
-from gpustack_runtime.deployer import (
+from tokenflash_runtime import envs as runtime_envs
+from tokenflash_runtime.deployer import (
     DockerDeployer,
     DockerWorkloadStatus,
     KubernetesDeployer,
@@ -18,16 +18,16 @@ from gpustack_runtime.deployer import (
 from httpx import ReadTimeout
 from requests import Response
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.schemas.models import (
     Model,
     ModelInstanceStateEnum,
     ModelInstanceWorkloadStateEnum,
     ModelPublic,
     PortBand,
 )
-from gpustack.server.services import ModelInstanceService
-from gpustack.worker.serve_manager import ServeManager
+from tokenflash.server.services import ModelInstanceService
+from tokenflash.worker.serve_manager import ServeManager
 from tests.worker import test_serve_manager_lifecycle as lifecycle
 from tests.worker import test_sglang_smg_deployer as deployer
 
@@ -98,7 +98,7 @@ def test_native_smg_initial_create_waits_for_running_engines_and_ready_api(
     _, engine, router = _sync(s)
     assert s.create.call_count == 2
     plan = s.create.call_args.args[0]
-    assert plan.labels['gpustack.ai/component-attempt'] == '0'
+    assert plan.labels['tokenflash.ai/component-attempt'] == '0'
     assert plan.containers[0].execution.command == ['sgl-router']
     assert engine.component.ready
     assert router.state == (
@@ -126,7 +126,7 @@ def test_native_router_recovery_keeps_engine_and_policy(native_smg, public_model
     plan = s.create.call_args.args[0]
     assert plan.name == item.name
     assert plan.containers[0].image == engine['component']['image']
-    assert plan.labels['gpustack.ai/component-attempt'] == '1'
+    assert plan.labels['tokenflash.ai/component-attempt'] == '1'
     execution = plan.containers[0].execution
     assert execution.command == ['sgl-router']
     args = execution.args
@@ -184,7 +184,7 @@ def cache_router(pending_native_router, tmp_path, monkeypatch):
         s.create(plan)
 
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.create_sglang_smg_workload',
+        'tokenflash.worker.serve_manager.create_sglang_smg_workload',
         create,
         raising=False,
     )
@@ -197,7 +197,7 @@ def test_cache_router_reuses_snapshot_and_releases_it_only_after_engine_stop(
 ):
     s = cache_router
     if custom:
-        from gpustack.schemas.models import SGLangRoutingPlan
+        from tokenflash.schemas.models import SGLangRoutingPlan
 
         s.model.backend_version = s.instance.backend_version = 'release-custom'
         s.model.backend_parameters = [
@@ -238,7 +238,7 @@ def test_cache_router_reuses_snapshot_and_releases_it_only_after_engine_stop(
 def test_cache_router_does_not_claim_an_attempt_after_inputs_change(
     cache_router, monkeypatch, changed
 ):
-    from gpustack.worker.tokenizer_assets import prepare_sglang_tokenizer
+    from tokenflash.worker.tokenizer_assets import prepare_sglang_tokenizer
 
     s = cache_router
 
@@ -251,7 +251,9 @@ def test_cache_router_does_not_claim_an_attempt_after_inputs_change(
         return directory
 
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.prepare_sglang_tokenizer', prepare, raising=False
+        'tokenflash.worker.serve_manager.prepare_sglang_tokenizer',
+        prepare,
+        raising=False,
     )
     _sync(s)
     assert s.instance.distributed_servers.smg_create_attempt is None
@@ -294,13 +296,13 @@ def test_cache_router_mount_failure_does_not_consume_attempt(
     s = cache_router
     s.model.restart_on_error = True
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.create_sglang_smg_workload',
+        'tokenflash.worker.serve_manager.create_sglang_smg_workload',
         deployer.create_sglang_smg_workload,
     )
     if failure == 'kubernetes':
         client = request.getfixturevalue('kube_client')
         client.call_api.side_effect = deployer._kube_request
-        monkeypatch.setattr(runtime_envs, 'GPUSTACK_RUNTIME_KUBERNETES_NODE_NAME', '')
+        monkeypatch.setattr(runtime_envs, 'TOKENFLASH_RUNTIME_KUBERNETES_NODE_NAME', '')
         monkeypatch.setattr(
             KubernetesDeployer, '_get_default_node_name', lambda self: 'node'
         )
@@ -310,7 +312,7 @@ def test_cache_router_mount_failure_does_not_consume_attempt(
             monkeypatch.delattr(DockerDeployer, '_container_matches_spec')
         else:
             monkeypatch.setattr(
-                runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
+                runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
             )
             monkeypatch.setattr(
                 DockerDeployer, '_find_self_container', lambda self: Mock(attrs={})
@@ -342,11 +344,11 @@ def test_cache_router_uses_same_attempt_after_mount_is_fixed(
     s.model.restart_on_error = False
     mounts = []
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.create_sglang_smg_workload',
+        'tokenflash.worker.serve_manager.create_sglang_smg_workload',
         deployer.create_sglang_smg_workload,
     )
     monkeypatch.setattr(
-        runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
+        runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
     )
     monkeypatch.setattr(
         DockerDeployer,
@@ -402,7 +404,7 @@ def test_load_only_router_recovery_does_not_mount_tokenizer(cache_router):
 def test_cache_router_conflict_adopts_matching_attempt_without_delete(
     cache_router, monkeypatch
 ):
-    from gpustack.worker.sglang_smg_deployer import SGLangSMGConflict
+    from tokenflash.worker.sglang_smg_deployer import SGLangSMGConflict
 
     s = cache_router
 
@@ -413,7 +415,7 @@ def test_cache_router_conflict_adopts_matching_attempt_without_delete(
         raise SGLangSMGConflict()
 
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.create_sglang_smg_workload',
+        'tokenflash.worker.serve_manager.create_sglang_smg_workload',
         conflict,
         raising=False,
     )
@@ -430,7 +432,7 @@ def conflicted_pause(cache_router, docker_client, monkeypatch):
     s = cache_router
     s.model.restart_on_error = True
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.create_sglang_smg_workload',
+        'tokenflash.worker.serve_manager.create_sglang_smg_workload',
         deployer.create_sglang_smg_workload,
     )
     router_name = lifecycle._local_manifest(s)[-1].name
@@ -549,7 +551,7 @@ def test_cache_router_pause_cleanup_requires_same_unstarted_container(
     elif change == 'ambiguous':
         s.runtime.append(s.runtime[-1])
     else:
-        s.runtime[-1].labels['gpustack.ai/component-attempt'] = '1'
+        s.runtime[-1].labels['tokenflash.ai/component-attempt'] = '1'
     _sync(s)
     _sync(s)
     s.remove.assert_called_once_with(s.pause_id)
@@ -641,7 +643,9 @@ def test_existing_pending_router_is_adopted_once(
 
     with monkeypatch.context() as patch:
         if condition == 'capacity':
-            patch.setattr('gpustack.worker.serve_manager._MANAGED_TASK_CONCURRENCY', 0)
+            patch.setattr(
+                'tokenflash.worker.serve_manager._MANAGED_TASK_CONCURRENCY', 0
+            )
         elif condition == 'engine':
             s.instance.distributed_servers.workloads[0].component.ready = False
         elif condition == 'lookup':

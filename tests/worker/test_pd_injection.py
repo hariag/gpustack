@@ -23,7 +23,7 @@ from unittest.mock import Mock, call
 import httpx
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     ExtendedKVCacheConfig,
     KVCacheModeEnum,
@@ -35,8 +35,8 @@ from gpustack.schemas.models import (
     SourceEnum,
     role_effective_model,
 )
-from gpustack.utils.template import deployment_variables
-from gpustack.worker.pd_injection import (
+from tokenflash.utils.template import deployment_variables
+from tokenflash.worker.pd_injection import (
     KV_TRANSFER_CONFIG_FLAG,
     PDInjection,
     PDInjectionError,
@@ -96,7 +96,7 @@ def _variables(**overrides):
         group_id="g1",
     )
     variables["net_device"] = "eth0"
-    variables["runner_image"] = "gpustack/runner:cuda12.8-vllm0.20.0"
+    variables["runner_image"] = "tokenflash/runner:cuda12.8-vllm0.20.0"
     variables.update(overrides)
     return variables
 
@@ -109,8 +109,8 @@ def _connector(injection):
 
 @pytest.fixture
 def render_worker_pd(monkeypatch):
-    from gpustack.worker import net_device
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker import net_device
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     monkeypatch.setattr(net_device, "candidate_kv_interfaces", lambda: ["eth0", "eth1"])
 
@@ -500,8 +500,8 @@ def _backend(model, instance, *, server_class=None):
     former, or a cross-role reference resolves against the running role's
     values.
     """
-    from gpustack.schemas.models import role_effective_model
-    from gpustack.worker.backends.custom import CustomServer
+    from tokenflash.schemas.models import role_effective_model
+    from tokenflash.worker.backends.custom import CustomServer
 
     server_class = server_class or CustomServer
     backend = server_class.__new__(server_class)
@@ -517,13 +517,13 @@ def _backend(model, instance, *, server_class=None):
     # are plausible, so a stub without it makes the outcome depend on how
     # many interfaces the machine running the tests happens to have.
     backend._config = types.SimpleNamespace(
-        data_dir="/var/lib/gpustack", kv_transfer_ifname="eth0"
+        data_dir="/var/lib/tokenflash", kv_transfer_ifname="eth0"
     )
     backend._model_path = "/models/llm"
     backend.inference_backend = None
     backend._get_selected_gpu_devices = lambda: []
     backend._resolve_image = lambda **kwargs: (
-        "gpustack/runner:cuda12.8-vllm0.20.0",
+        "tokenflash/runner:cuda12.8-vllm0.20.0",
         None,
     )
     return backend
@@ -564,9 +564,9 @@ def _backend(model, instance, *, server_class=None):
 def test_nixl_uses_the_resolved_device_in_the_launch_env(
     mode, role_name, rank, from_role, configured, expected, worker_settings
 ):
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.worker.backends.sglang import SGLangServer
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.worker.backends.sglang import SGLangServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     env = {"UCX_NET_DEVICES": configured, "EXPLICIT_ENV": "{{model_name}}"}
     roles = [
@@ -626,7 +626,7 @@ def test_unresolved_model_nixl_device_template_stops_the_launch():
 
 
 def test_managed_nixl_endpoint_renders_its_port_after_base_env():
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     model = _model(env={"UCX_NET_DEVICES": "mlx5_{{port}}:1"})
     backend = _backend(model, _instance(), server_class=VLLMServer)
@@ -641,7 +641,7 @@ def test_managed_nixl_endpoint_renders_its_port_after_base_env():
     assert managed_env["UCX_NET_DEVICES"] == "mlx5_42001:1"
 
 
-def test_start_path_carries_env_args_and_attributes_them_to_gpustack():
+def test_start_path_carries_env_args_and_attributes_them_to_tokenflash():
     model = _model(backend_parameters=["--max-model-len", "8192"])
     backend = _backend(model, _instance())
 
@@ -780,7 +780,7 @@ def test_a_role_that_writes_its_own_connector_keeps_it(caplog):
 
 @pytest.fixture(params=["vLLM", "vendor-custom"])
 def vllm_definition(request):
-    from gpustack.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.inference_backend import InferenceBackend
 
     return InferenceBackend(
         backend_name=request.param,
@@ -791,7 +791,7 @@ def vllm_definition(request):
 def test_bound_nixl_connector_edits_render_once_with_the_recipe_context(
     vllm_definition,
 ):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     model = _model(
         backend=vllm_definition.backend_name,
@@ -823,8 +823,8 @@ def test_bound_nixl_connector_edits_render_once_with_the_recipe_context(
     ("role", "kv_role"), [("prefill", "kv_producer"), ("decode", "kv_consumer")]
 )
 def test_bound_ascend_connector_edits_keep_json_types(vllm_definition, role, kv_role):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     extras = {
         "prefill": {
@@ -875,7 +875,7 @@ def test_bound_ascend_connector_edits_keep_json_types(vllm_definition, role, kv_
 
 
 def test_bound_nixl_endpoint_edit_overrides_the_default_port():
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     model = _model(backend="vLLM", env={"VLLM_NIXL_SIDE_CHANNEL_PORT": "4400"})
     model._frozen_pd_mode = get_pd_mode("vllm-nixl")
@@ -885,10 +885,10 @@ def test_bound_nixl_endpoint_edit_overrides_the_default_port():
 
 
 def test_bound_nixl_removed_device_default_is_not_rendered(monkeypatch):
-    from gpustack.schemas.model_revisions import PDExecutionConfig
-    from gpustack.schemas.models import ModelPublic, RoleDefaultSuppressions
-    from gpustack.server.pd.mode_resolver import resolve_pd_deployment
-    from gpustack.worker.pd_execution import project_pd_execution_model
+    from tokenflash.schemas.model_revisions import PDExecutionConfig
+    from tokenflash.schemas.models import ModelPublic, RoleDefaultSuppressions
+    from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
+    from tokenflash.worker.pd_execution import project_pd_execution_model
 
     monkeypatch.delenv("UCX_NET_DEVICES", raising=False)
     model = _model(backend="vLLM", image_name="example/vllm:0.33.0")
@@ -942,8 +942,8 @@ def test_kv_transfer_override_replaces_last_flag(draft, rendered):
 
 
 def test_injection_files_join_the_shared_cache_files(caplog):
-    from gpustack.schemas.cache_services import CacheConfigSnapshot
-    from gpustack.worker.pd_injection import PDInjection
+    from tokenflash.schemas.cache_services import CacheConfigSnapshot
+    from tokenflash.worker.pd_injection import PDInjection
 
     instance = _instance()
     instance.cache_config = CacheConfigSnapshot(
@@ -995,7 +995,7 @@ def test_a_disaggregated_member_with_a_cache_is_told_what_it_traded(caplog):
     Both configurations run, so this does not refuse. What it must not do is
     decide silently: the person who cares cannot otherwise see the question
     was asked, and both directions are one env away."""
-    from gpustack.schemas.cache_services import CacheConfigSnapshot
+    from tokenflash.schemas.cache_services import CacheConfigSnapshot
 
     instance = _instance()
     instance.cache_config = CacheConfigSnapshot(cache_service_id=7, injected=True)
@@ -1005,13 +1005,13 @@ def test_a_disaggregated_member_with_a_cache_is_told_what_it_traded(caplog):
         assert backend._host_ipc_enabled() is True
 
     assert "/dev/shm" in caplog.text
-    assert "GPUSTACK_HOST_IPC" in caplog.text
+    assert "TOKENFLASH_HOST_IPC" in caplog.text
 
 
 def test_a_role_less_deployment_with_a_cache_is_not_warned(caplog):
     """No connector, no tension — the derivation is just the cache's own
     requirement and there is nothing being traded away."""
-    from gpustack.schemas.cache_services import CacheConfigSnapshot
+    from tokenflash.schemas.cache_services import CacheConfigSnapshot
 
     instance = _instance()
     instance.role = None
@@ -1029,7 +1029,7 @@ def test_a_role_less_deployment_with_a_cache_is_not_warned(caplog):
 def test_the_warning_is_said_once(caplog):
     """It is derived on every workload build; repeating it per build would
     bury the things that happen once."""
-    from gpustack.schemas.cache_services import CacheConfigSnapshot
+    from tokenflash.schemas.cache_services import CacheConfigSnapshot
 
     instance = _instance()
     instance.cache_config = CacheConfigSnapshot(cache_service_id=7, injected=True)
@@ -1039,16 +1039,16 @@ def test_the_warning_is_said_once(caplog):
         backend._host_ipc_enabled()
         backend._host_ipc_enabled()
 
-    assert caplog.text.count("GPUSTACK_HOST_IPC") == 1
+    assert caplog.text.count("TOKENFLASH_HOST_IPC") == 1
 
 
 def test_the_escape_hatch_wins_and_says_nothing(caplog):
     """An explicit answer is not a trade-off being made for anyone."""
-    from gpustack.schemas.cache_services import CacheConfigSnapshot
+    from tokenflash.schemas.cache_services import CacheConfigSnapshot
 
     instance = _instance()
     instance.cache_config = CacheConfigSnapshot(cache_service_id=7, injected=True)
-    backend = _backend(_model(env={"GPUSTACK_HOST_IPC": "false"}), instance)
+    backend = _backend(_model(env={"TOKENFLASH_HOST_IPC": "false"}), instance)
 
     with caplog.at_level(logging.WARNING):
         assert backend._host_ipc_enabled() is False
@@ -1069,7 +1069,7 @@ def test_an_unrendered_env_var_stops_the_launch():
     A placeholder reaches this point when a host has several candidate NICs and
     `derive_net_device` refuses to guess between them. The refusal is
     defensible; its consequence would be invisible — hence the hard stop."""
-    from gpustack.worker.pd_injection import PDInjection, _refuse_unrendered
+    from tokenflash.worker.pd_injection import PDInjection, _refuse_unrendered
 
     injection = PDInjection(
         env={"HCCL_SOCKET_IFNAME": "{{net_device}}", "HCCL_IF_IP": "10.0.0.1"},
@@ -1083,7 +1083,7 @@ def test_an_unrendered_env_var_stops_the_launch():
 
 
 def test_an_unrendered_argument_stops_the_launch_too():
-    from gpustack.worker.pd_injection import PDInjection, _refuse_unrendered
+    from tokenflash.worker.pd_injection import PDInjection, _refuse_unrendered
 
     injection = PDInjection(args=["--port", "{{ports.kv_port}}"])
 
@@ -1094,7 +1094,7 @@ def test_an_unrendered_argument_stops_the_launch_too():
 def test_every_unrendered_placeholder_is_named_not_counted():
     """`{{net_device}}` and `{{ports.kv_port}}` are fixed in entirely different
     places, so a count tells the operator nothing about where to go."""
-    from gpustack.worker.pd_injection import PDInjection, _refuse_unrendered
+    from tokenflash.worker.pd_injection import PDInjection, _refuse_unrendered
 
     injection = PDInjection(env={"A": "{{net_device}}"}, args=["{{ports.kv_port}}"])
 
@@ -1104,7 +1104,7 @@ def test_every_unrendered_placeholder_is_named_not_counted():
 
 
 def test_a_fully_rendered_injection_passes():
-    from gpustack.worker.pd_injection import PDInjection, _refuse_unrendered
+    from tokenflash.worker.pd_injection import PDInjection, _refuse_unrendered
 
     _refuse_unrendered(
         PDInjection(env={"A": "eno1"}, args=["--port", "40001"]), "where"
@@ -1119,7 +1119,7 @@ def test_a_multi_worker_member_leaves_its_parallelism_to_the_engine():
     that fails at handshake, which is worse than the launch refusing."""
     from types import SimpleNamespace
 
-    from gpustack.worker.pd_injection import _implicit_parallelism
+    from tokenflash.worker.pd_injection import _implicit_parallelism
 
     single = SimpleNamespace(gpu_indexes=[0, 1], distributed_servers=None)
     spanning = SimpleNamespace(
@@ -1138,7 +1138,7 @@ def test_a_declared_parallelism_is_never_overwritten():
     """The implicit rule fills gaps; it does not have opinions."""
     from types import SimpleNamespace
 
-    from gpustack.worker.pd_injection import _implicit_parallelism
+    from tokenflash.worker.pd_injection import _implicit_parallelism
 
     instance = SimpleNamespace(gpu_indexes=[0, 1, 2, 3], distributed_servers=None)
 
@@ -1200,8 +1200,8 @@ def test_an_unrendered_mount_path_stops_the_launch(channel):
     """Same class as an unrendered env: the bind either fails or creates an
     empty directory where the transport expects a file, and neither says
     why."""
-    from gpustack.schemas.pd_modes import PDMode, PDModeRole
-    from gpustack.worker import pd_injection as module
+    from tokenflash.schemas.pd_modes import PDMode, PDModeRole
+    from tokenflash.worker import pd_injection as module
 
     mode = PDMode(
         name=PDModeEnum.VLLM_NIXL.value,
@@ -1218,10 +1218,10 @@ def test_an_unrendered_mount_path_stops_the_launch(channel):
 def test_the_mount_reaches_the_container_read_only():
     """The channel only pays off if the container actually gets it, so the
     assertion is on the runtime's mount list rather than on the injection."""
-    from gpustack_runtime.deployer import ContainerMountModeEnum
+    from tokenflash_runtime.deployer import ContainerMountModeEnum
 
-    from gpustack.worker.backends.base import InferenceServer
-    from gpustack.worker.pd_injection import PDInjection
+    from tokenflash.worker.backends.base import InferenceServer
+    from tokenflash.worker.pd_injection import PDInjection
 
     class _Stub:
         _model = _model()
@@ -1239,14 +1239,14 @@ def test_the_mount_reaches_the_container_read_only():
 @pytest.mark.parametrize("mirrored", [True, False])
 def test_host_files_generate_read_only_kubernetes_file_volumes(monkeypatch, mirrored):
     from kubernetes import client as k8s
-    from gpustack_runtime import envs as runtime_envs
-    from gpustack_runtime.deployer import Container, WorkloadPlan
-    from gpustack_runtime.deployer.kubernetes import KubernetesDeployer
-    from gpustack.worker.backends.base import InferenceServer
-    from gpustack.worker.pd_injection import PDInjection
+    from tokenflash_runtime import envs as runtime_envs
+    from tokenflash_runtime.deployer import Container, WorkloadPlan
+    from tokenflash_runtime.deployer.kubernetes import KubernetesDeployer
+    from tokenflash.worker.backends.base import InferenceServer
+    from tokenflash.worker.pd_injection import PDInjection
 
     monkeypatch.setattr(
-        runtime_envs, "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", mirrored
+        runtime_envs, "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT", mirrored
     )
 
     class _Stub:
@@ -1281,8 +1281,8 @@ def test_host_files_generate_read_only_kubernetes_file_volumes(monkeypatch, mirr
 
 
 def test_host_file_paths_are_rendered_and_deduplicated(monkeypatch):
-    from gpustack.schemas.pd_modes import PDMode, PDModeRole
-    from gpustack.worker import pd_injection as module
+    from tokenflash.schemas.pd_modes import PDMode, PDModeRole
+    from tokenflash.worker import pd_injection as module
 
     mode = PDMode(
         name=PDModeEnum.VLLM_NIXL.value,
@@ -1300,9 +1300,9 @@ def test_host_file_paths_are_rendered_and_deduplicated(monkeypatch):
 
 @pytest.mark.parametrize("leader", [True, False])
 def test_vllm_workload_passes_host_files_to_engine_and_ray(monkeypatch, leader):
-    from gpustack.schemas.inference_backend import ContainerEnvConfig
-    from gpustack.worker.backends import vllm
-    from gpustack.worker.pd_injection import PDInjection
+    from tokenflash.schemas.inference_backend import ContainerEnvConfig
+    from tokenflash.worker.backends import vllm
+    from tokenflash.worker.pd_injection import PDInjection
 
     backend = vllm.VLLMServer.__new__(vllm.VLLMServer)
     backend._model = _model()
@@ -1351,7 +1351,7 @@ def test_a_peer_that_pins_its_own_cards_is_not_read_off_the_running_member():
     failure the implicit rule exists to avoid.
 
     A peer that pinned its own cards can be answered from the spec, and is."""
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     model = _model(
         mode=PDModeEnum.VLLM_ASCEND_MOONCAKE,
@@ -1400,7 +1400,7 @@ def test_a_peers_declared_parallelism_still_wins_over_its_pin():
     """The pin only answers for a role that wrote nothing. A decode that
     declares TP2 on four pinned cards is a decode at TP2, and the descriptor
     has to carry what the engine will run."""
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     model = _model(
         mode=PDModeEnum.VLLM_ASCEND_MOONCAKE,
@@ -1435,7 +1435,7 @@ def test_a_placeholder_inside_a_rendered_file_is_refused_too():
     `{{...}}` there fails inside the transfer engine, far from anything that
     names the cause.
     """
-    from gpustack.worker.pd_injection import PDInjection, _refuse_unrendered
+    from tokenflash.worker.pd_injection import PDInjection, _refuse_unrendered
 
     injection = PDInjection(
         files={"/etc/mooncake.json": '{"device_name": "{{net_device}}"}'}
@@ -1459,7 +1459,7 @@ def test_a_peer_pinned_across_machines_refuses_rather_than_borrows():
     contradicts, and a handshake failure is a worse way to learn this than a
     launch that refuses. The placeholder survives to the refusal instead.
     """
-    from gpustack.schemas.models import GPUSelector
+    from tokenflash.schemas.models import GPUSelector
 
     model = _model(
         mode=PDModeEnum.VLLM_ASCEND_MOONCAKE,
@@ -1526,12 +1526,12 @@ def test_ascend_invalid_layout_metadata_uses_the_conservative_default(variant):
 def test_connector_fallback_without_a_usable_default_fails_clearly(
     monkeypatch, default, variant
 ):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     mode = get_pd_mode(PDModeEnum.VLLM_ASCEND_MOONCAKE).model_copy(
         update={"default_connector_variant": default}
     )
-    monkeypatch.setattr("gpustack.worker.pd_injection.get_pd_mode", lambda name: mode)
+    monkeypatch.setattr("tokenflash.worker.pd_injection.get_pd_mode", lambda name: mode)
     model = _model(
         mode=PDModeEnum.VLLM_ASCEND_MOONCAKE,
         backend_parameters=["--tensor-parallel-size=1"],
@@ -1564,8 +1564,8 @@ def test_nvidia_mooncake_renders_bootstrap_and_pd_roles():
 
 
 def test_managed_pd_injection_identifies_each_logical_engine():
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     model = _model(
         backend_parameters=["--data-parallel-external-lb", "--dp=2", "--tp=2"]
@@ -1583,8 +1583,8 @@ def test_managed_pd_injection_identifies_each_logical_engine():
     instance.named_ports["kv_events_replay"] = PortBand(base=42000, count=2)
     rank0 = render_pd_injection(model, instance, _variables(), dp_rank=0)
     rank1 = render_pd_injection(model, instance, _variables(), dp_rank=1)
-    assert _connector(rank0)["engine_id"] == "gpustack-1-r3-dp0"
-    assert _connector(rank1)["engine_id"] == "gpustack-1-r3-dp1"
+    assert _connector(rank0)["engine_id"] == "tokenflash-1-r3-dp0"
+    assert _connector(rank1)["engine_id"] == "tokenflash-1-r3-dp1"
     for launcher in (rank0, rank1):
         config = json.loads(
             launcher.args[launcher.args.index("--kv-events-config") + 1]
@@ -1603,13 +1603,13 @@ def test_managed_pd_injection_identifies_each_logical_engine():
         _connector(render_pd_injection(model, instance, _variables(), dp_rank=1))[
             "engine_id"
         ]
-        == "gpustack-2-r3-dp1"
+        == "tokenflash-2-r3-dp1"
     )
     instance.id = 1
     instance.restart_count += 1
     replacement = render_pd_injection(model, instance, _variables(), dp_rank=0)
-    assert _connector(replacement)["engine_id"] == "gpustack-1-r4-dp0"
-    assert replacement.variables["kv_event_topic"] == "gpustack-1-r4-dp0"
+    assert _connector(replacement)["engine_id"] == "tokenflash-1-r4-dp0"
+    assert replacement.variables["kv_event_topic"] == "tokenflash-1-r4-dp0"
 
 
 @pytest.mark.parametrize('rank', [None, 1])
@@ -1617,8 +1617,8 @@ def test_managed_pd_render_resolves_one_topology_for_all_role_references(
     monkeypatch, rank
 ):
     from unittest.mock import Mock
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.worker import pd_injection
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.worker import pd_injection
 
     model = _model(
         PDModeEnum.VLLM_ASCEND_MOONCAKE,
@@ -1642,7 +1642,7 @@ def test_managed_pd_render_resolves_one_topology_for_all_role_references(
 
 @pytest.mark.parametrize('managed', [False, True])
 def test_pd_rank_diagnostics_distinguish_protocol_from_bounds(managed):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(backend_parameters=['--dp=2', '--tp=2'])
     instance = _instance(
@@ -1656,7 +1656,7 @@ def test_pd_rank_diagnostics_distinguish_protocol_from_bounds(managed):
 
 @pytest.mark.parametrize("rank", [-1, 2])
 def test_managed_pd_injection_refuses_invalid_engine_ranks(rank):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(
         backend_parameters=["--data-parallel-external-lb", "--dp=2", "--tp=2"]
@@ -1670,7 +1670,7 @@ def test_managed_pd_injection_refuses_invalid_engine_ranks(rank):
 
 
 def test_managed_pd_uses_each_roles_effective_parallelism():
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(
         PDModeEnum.VLLM_ASCEND_MOONCAKE,
@@ -1708,7 +1708,7 @@ def test_managed_pd_uses_each_roles_effective_parallelism():
 
 
 def test_managed_ascend_decode_pp_warns_without_refusing(caplog):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(
         PDModeEnum.VLLM_ASCEND_MOONCAKE,
@@ -1739,13 +1739,13 @@ def test_managed_ascend_decode_pp_warns_without_refusing(caplog):
         injection = render_pd_injection(
             model, instance, _variables(role="decode"), dp_rank=0
         )
-    assert _connector(injection)["engine_id"] == "gpustack-1-r0-dp0"
+    assert _connector(injection)["engine_id"] == "tokenflash-1-r0-dp0"
     assert "pipeline parallelism" in caplog.text
 
 
 @pytest.mark.parametrize('role', ['prefill', 'decode'])
 def test_hybrid_pd_uses_the_same_topology_constraints_as_its_launcher(role):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(
         backend_parameters=['--data-parallel-hybrid-lb', '--tp=4', '--dp=2', '--dpl=2']
@@ -1767,7 +1767,7 @@ def test_hybrid_pd_uses_the_same_topology_constraints_as_its_launcher(role):
 def test_hybrid_ascend_pd_keeps_each_roles_global_parallelism_and_local_address(
     role, cards, worker_ip
 ):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(
         PDModeEnum.VLLM_ASCEND_MOONCAKE,
@@ -1825,7 +1825,7 @@ def test_hybrid_ascend_pd_keeps_each_roles_global_parallelism_and_local_address(
 def test_hybrid_nixl_pd_keeps_shared_engine_identity_and_global_port_band(
     role, worker_ip
 ):
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(
         backend_parameters=['--data-parallel-hybrid-lb', '--tp=2', '--dp=4', '--dpl=2']
@@ -1866,13 +1866,13 @@ def test_hybrid_nixl_pd_keeps_shared_engine_identity_and_global_port_band(
 def test_nixl_band_covers_the_dp_world_in_worker_argv(
     monkeypatch, parameters, executor
 ):
-    from gpustack.scheduler.port_budget import member_port_demand
-    from gpustack.schemas.models import BackendEnum, DistributedServers
-    from gpustack.utils.command import find_last_int_parameter, find_last_parameter
-    from gpustack.utils.model_ports import model_port_requests
-    from gpustack.utils.vllm_topology import normalize_vllm_parameters
-    from gpustack.worker.backends.vllm import VLLMServer
-    from gpustack.worker.serve_manager import ServeManager
+    from tokenflash.scheduler.port_budget import member_port_demand
+    from tokenflash.schemas.models import BackendEnum, DistributedServers
+    from tokenflash.utils.command import find_last_int_parameter, find_last_parameter
+    from tokenflash.utils.model_ports import model_port_requests
+    from tokenflash.utils.vllm_topology import normalize_vllm_parameters
+    from tokenflash.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.serve_manager import ServeManager
 
     model = _model(
         backend='vendor-vllm',
@@ -1893,7 +1893,7 @@ def test_nixl_band_covers_the_dp_world_in_worker_argv(
     backend._get_speculative_arguments = lambda: []
     backend._engine_inference_backend = lambda _: None
     backend._resolve_image = lambda **_: ('vendor/vllm:0.17.0', model.backend_version)
-    monkeypatch.setattr('gpustack.utils.network.is_port_available', lambda *_: True)
+    monkeypatch.setattr('tokenflash.utils.network.is_port_available', lambda *_: True)
     manager = ServeManager.__new__(ServeManager)
     taken = set()
     manager._select_ports(
@@ -1932,8 +1932,8 @@ def test_nixl_band_covers_the_dp_world_in_worker_argv(
 def test_external_cuda_mooncake_bootstrap_budget_matches_global_rank_injection(
     counts, explicit
 ):
-    from gpustack.schemas.models import DistributedServers
-    from gpustack.worker.pd_injection import band_specs_for, member_band_width
+    from tokenflash.schemas.models import DistributedServers
+    from tokenflash.worker.pd_injection import band_specs_for, member_band_width
 
     parameters = ['--data-parallel-external-lb', '--tp=1']
     if explicit:
@@ -1959,7 +1959,7 @@ def test_external_cuda_mooncake_bootstrap_budget_matches_global_rank_injection(
 
 
 def test_external_mooncake_refuses_an_undersized_bootstrap_band():
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(
         mode='vllm-mooncake',
@@ -1976,7 +1976,7 @@ def test_external_mooncake_refuses_an_undersized_bootstrap_band():
 
 
 def test_cuda_mooncake_external_rejects_remote_fragments_of_one_rank():
-    from gpustack.schemas.models import DistributedServers
+    from tokenflash.schemas.models import DistributedServers
 
     model = _model(
         mode='vllm-mooncake',
@@ -1995,8 +1995,8 @@ def test_cuda_mooncake_external_rejects_remote_fragments_of_one_rank():
 
 
 def test_frozen_mode_controls_ports_and_connector_after_role_projection(monkeypatch):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
-    from gpustack.utils.model_ports import connector_port_requests
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.utils.model_ports import connector_port_requests
 
     model = _model()
     mode = get_pd_mode("vllm-nixl").model_copy(deep=True)
@@ -2008,7 +2008,7 @@ def test_frozen_mode_controls_ports_and_connector_after_role_projection(monkeypa
         pytest.fail("A bound deployment must use its frozen recipe")
 
     monkeypatch.setattr(
-        "gpustack.worker.pd_injection.get_pd_mode", live_mode_is_unavailable
+        "tokenflash.worker.pd_injection.get_pd_mode", live_mode_is_unavailable
     )
     projected = role_effective_model(model, "prefill")
     assert connector_port_requests(projected, "prefill", [0]) == [
@@ -2023,8 +2023,8 @@ def test_frozen_mode_controls_ports_and_connector_after_role_projection(monkeypa
 def test_ascend_edit_with_connector_placeholder_uses_the_saved_layout(
     role, saved_connector
 ):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     mode = get_pd_mode(PDModeEnum.VLLM_ASCEND_MOONCAKE).model_copy(deep=True)
     edited = dict(mode.role(role).connector)
@@ -2060,7 +2060,7 @@ def epd_execution_model():
 
     import yaml
 
-    from gpustack.schemas.pd_modes import PDRecipe
+    from tokenflash.schemas.pd_modes import PDRecipe
 
     recipe = PDRecipe.model_validate(
         yaml.safe_load(
@@ -2102,8 +2102,8 @@ def test_epd_prefills_hybrid_nixl_state_layout(
     suppress,
     expected,
 ):
-    from gpustack.schemas.models import RoleDefaultSuppressions, find_role
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.schemas.models import RoleDefaultSuppressions, find_role
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     key = "VLLM_SSM_CONV_STATE_LAYOUT"
     epd_execution_model.backend_version = version
@@ -2130,8 +2130,8 @@ def test_epd_prefills_hybrid_nixl_state_layout(
 
 @pytest.mark.parametrize("version", ["nightly", "1.0.0"])
 def test_epd_nixl_layout_ignores_vendor_version_keys(epd_execution_model, version):
-    from gpustack.schemas.models import find_role
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.schemas.models import find_role
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     epd_execution_model.backend_version = "0.33.0"
     role = find_role(epd_execution_model, "prefill")
@@ -2152,8 +2152,8 @@ def test_epd_nixl_layout_ignores_vendor_version_keys(epd_execution_model, versio
 
 
 def test_mooncake_epd_preserves_the_per_rank_bootstrap_band():
-    from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-    from gpustack.worker.pd_injection import band_specs_for
+    from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+    from tokenflash.worker.pd_injection import band_specs_for
 
     model = _model(
         mode="vllm-mooncake",
@@ -2209,7 +2209,7 @@ def test_epd_worker_ec_and_kv_args_follow_the_role(epd_execution_model, name):
 def test_epd_engine_edit_and_suppression_reach_the_launch_arguments(
     epd_execution_model,
 ):
-    from gpustack.schemas.models import RoleDefaultSuppressions
+    from tokenflash.schemas.models import RoleDefaultSuppressions
 
     prefill = next(role for role in epd_execution_model.roles if role.name == "prefill")
     prefill.backend_parameters = [
@@ -2268,7 +2268,7 @@ def test_epd_prefill_requires_the_allocated_ec_control_port(epd_execution_model)
 def test_epd_engine_command_keeps_user_parallelism(
     epd_execution_model, role, parameters, expected
 ):
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     next(
         spec for spec in epd_execution_model.roles if spec.name == role
@@ -2312,8 +2312,8 @@ def test_epd_engine_command_keeps_user_parallelism(
 def test_epd_parallelism_respects_rendered_command_tokens(
     epd_execution_model, response_role, command_flags, parameters, expected_tp
 ):
-    from gpustack.utils.command import find_int_parameter
-    from gpustack.worker.backends.vllm import VLLMServer
+    from tokenflash.utils.command import find_int_parameter
+    from tokenflash.worker.backends.vllm import VLLMServer
 
     encoder = next(role for role in epd_execution_model.roles if role.name == "encoder")
     encoder.run_command = (
@@ -2344,7 +2344,7 @@ def test_epd_parallelism_respects_rendered_command_tokens(
     ],
 )
 def test_epd_reserves_all_connector_listeners(epd_execution_model, role, expected):
-    from gpustack.utils.model_ports import connector_port_requests
+    from tokenflash.utils.model_ports import connector_port_requests
 
     spec = next(spec for spec in epd_execution_model.roles if spec.name == role)
     spec.backend_parameters = ["--tp=2", "--data_parallel_size=2"]

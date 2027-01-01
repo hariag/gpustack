@@ -1,38 +1,38 @@
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from types import SimpleNamespace
 from typing import Dict, List
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack import envs
-from gpustack.policies.base import (
+from tokenflash import envs
+from tokenflash.policies.base import (
     Allocatable,
     ModelInstanceScore,
     ModelInstanceScheduleCandidate,
     ModelInstanceScorer,
     ScheduleCandidatesScorer,
 )
-from gpustack.policies.scorers.model_file_locality_scorer import (
+from tokenflash.policies.scorers.model_file_locality_scorer import (
     ModelFileLocalityScorer,
 )
-from gpustack.policies.scorers.offload_layer_scorer import OffloadLayerScorer
-from gpustack.policies.scorers.placement_scorer import (
+from tokenflash.policies.scorers.offload_layer_scorer import OffloadLayerScorer
+from tokenflash.policies.scorers.placement_scorer import (
     PlacementScorer,
     ScaleTypeEnum,
 )
-from gpustack.policies.scorers.score_chain import (
+from tokenflash.policies.scorers.score_chain import (
     CandidateScoreChain,
     ModelInstanceScoreChain,
 )
-from gpustack.policies.scorers.status_scorer import StatusScorer
-from gpustack.schemas.model_files import ModelFileStateEnum
-from gpustack.schemas.models import (
+from tokenflash.policies.scorers.status_scorer import StatusScorer
+from tokenflash.schemas.model_files import ModelFileStateEnum
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     ModelInstanceStateEnum,
     PlacementStrategyEnum,
 )
-from gpustack.schemas.workers import WorkerStateEnum
+from tokenflash.schemas.workers import WorkerStateEnum
 from tests.fixtures.workers.fixtures import (
     linux_cpu_1,
     linux_cpu_2,
@@ -186,15 +186,15 @@ async def test_candidate_score_chain_spread_locality():
 
     with (
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(return_value=[_mock_model_file(worker2.id)]),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):
@@ -252,19 +252,19 @@ async def test_candidate_score_chain_binpack_and_locality():
 
     with (
         patch(
-            "gpustack.policies.resource_view.ResourceView.allocatable",
+            "tokenflash.policies.resource_view.ResourceView.allocatable",
             side_effect=allocatable_side_effect,
         ),
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(return_value=[_mock_model_file(worker1.id)]),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):
@@ -319,19 +319,19 @@ async def test_candidate_score_chain_binpack_locality_changes_pick():
 
     with (
         patch(
-            "gpustack.policies.resource_view.ResourceView.allocatable",
+            "tokenflash.policies.resource_view.ResourceView.allocatable",
             side_effect=allocatable_side_effect,
         ),
         patch(
-            "gpustack.policies.scorers.model_file_locality_scorer.async_session",
+            "tokenflash.policies.scorers.model_file_locality_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_source_index",
+            "tokenflash.server.services.ModelFileService.get_by_source_index",
             new=AsyncMock(return_value=[_mock_model_file(worker2.id)]),
         ),
         patch(
-            "gpustack.server.services.ModelFileService.get_by_resolved_path",
+            "tokenflash.server.services.ModelFileService.get_by_resolved_path",
             new=AsyncMock(return_value=[]),
         ),
     ):
@@ -440,23 +440,23 @@ async def test_instance_score_chain_with_real_scorers():
 
     with (
         patch(
-            "gpustack.policies.scorers.status_scorer.async_session",
+            "tokenflash.policies.scorers.status_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.policies.resource_view.ResourceView.allocatable",
+            "tokenflash.policies.resource_view.ResourceView.allocatable",
             side_effect=allocatable_side_effect,
         ),
         patch(
-            "gpustack.policies.scorers.placement_scorer.async_session",
+            "tokenflash.policies.scorers.placement_scorer.async_session",
             return_value=mock_async_session,
         ),
         patch(
-            "gpustack.policies.scorers.status_scorer.Worker.all_by_ids",
+            "tokenflash.policies.scorers.status_scorer.Worker.all_by_ids",
             new=AsyncMock(return_value=[worker1, worker2]),
         ),
         patch(
-            "gpustack.policies.scorers.placement_scorer.Worker.all_by_ids",
+            "tokenflash.policies.scorers.placement_scorer.Worker.all_by_ids",
             new=AsyncMock(return_value=[worker1, worker2]),
         ),
     ):

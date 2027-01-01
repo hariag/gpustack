@@ -274,17 +274,17 @@ assert.ok(cambricon.innerHTML.includes('お問い合わせください'));
 assert.equal(cambricon.title, '利用可能なイメージがありません');
 
 Object.assign(page.state, {
-    selectedGpuStackVersion: 'test', selectedCard: 'nvidia',
+    selectedTokenFlashVersion: 'test', selectedCard: 'nvidia',
     selectedFrameworkVersion: '12.8', selectedBackends: [],
     images: [
-        'gpustack/runtime:pause', 'gpustack/benchmark-runner:1', 'postgres:16',
+        'tokenflash/runtime:pause', 'tokenflash/benchmark-runner:1', 'postgres:16',
         'prom/prometheus:v3', 'grafana/grafana:12',
-        'gpustack/mirrored-higress-gateway:v1', 'gpustack/gpustack-operator:v1',
-        'gpustack/ssh-server:v1', 'gpustack/mirrored-kueue:v1',
-        'gpustack/llm-router:v0.3.1', 'gpustack/higress-plugins:0.5.0.post2',
-        'gpustack/model-transfer:v0.1.2-cuda12.9'
+        'tokenflash/mirrored-higress-gateway:v1', 'tokenflash/tokenflash-operator:v1',
+        'tokenflash/ssh-server:v1', 'tokenflash/mirrored-kueue:v1',
+        'tokenflash/llm-router:v0.3.1', 'tokenflash/higress-plugins:0.5.0.post2',
+        'tokenflash/model-transfer:v0.1.2-cuda12.9'
     ],
-    runnerImages: ['gpustack/runner:cuda12.8-vllm0.9.0'],
+    runnerImages: ['tokenflash/runner:cuda12.8-vllm0.9.0'],
     optionalImages: {postgres: true, monitoring: true}
 });
 for (const component of ['all', 'server', 'worker']) {
@@ -302,7 +302,7 @@ for (const component of ['all', 'server', 'worker']) {
                 const categorized = [
                     ['higress-plugins:0.5.0.post2', 'gateway'],
                     ['mirrored-higress-gateway:v1', 'gateway'],
-                    ['gpustack-operator:v1', 'k8s'],
+                    ['tokenflash-operator:v1', 'k8s'],
                     ['ssh-server:v1', 'k8s'],
                     ['mirrored-kueue:v1', 'k8s'],
                     ['llm-router:v0.3.1', 'k8s'],
@@ -330,7 +330,7 @@ for (const component of ['all', 'server', 'worker']) {
                     )
                 );
             }
-            for (const image of ['llm-router:v0.3.1', 'higress-plugins:0.5.0.post2', 'ssh-server:v1', 'gpustack-operator:v1', 'mirrored-higress-gateway:v1', 'mirrored-kueue:v1', 'model-transfer:v0.1.2-cuda12.9']) {
+            for (const image of ['llm-router:v0.3.1', 'higress-plugins:0.5.0.post2', 'ssh-server:v1', 'tokenflash-operator:v1', 'mirrored-higress-gateway:v1', 'mirrored-kueue:v1', 'model-transfer:v0.1.2-cuda12.9']) {
                 const expected = `${page.CONFIG.registries[registry].prefix}${image}`;
                 const included = component !== 'worker';
                 assert.equal(commands[0].some(command => command.endsWith(expected)),

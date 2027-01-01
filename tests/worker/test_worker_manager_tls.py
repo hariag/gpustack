@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 
-from gpustack.worker import worker_manager
+from tokenflash.worker import worker_manager
 
 
 @pytest.mark.asyncio

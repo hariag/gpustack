@@ -4,22 +4,22 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.policies.base import Allocated, ModelInstanceScheduleCandidate
-from gpustack.policies.blocked_gpus import find_blocked_gpus
-from gpustack.policies.resource_view import (
+from tokenflash.policies.base import Allocated, ModelInstanceScheduleCandidate
+from tokenflash.policies.blocked_gpus import find_blocked_gpus
+from tokenflash.policies.resource_view import (
     Allocatable,
     ResourceView,
     compute_allocatable,
 )
-from gpustack.policies.worker_filters.status_filter import ReportedStatusFilter
-from gpustack.scheduler import scheduler
-from gpustack.scheduler.scheduler import (
+from tokenflash.policies.worker_filters.status_filter import ReportedStatusFilter
+from tokenflash.scheduler import scheduler
+from tokenflash.scheduler.scheduler import (
     _METADATA_FILTER_TYPES,
     _load_vram_reservations,
     find_candidate,
     placement_worker_filters,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     ComputedResourceClaim,
@@ -32,8 +32,8 @@ from gpustack.schemas.models import (
     SourceEnum,
     role_effective_model,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.schemas.workers import (
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.schemas.workers import (
     CPUInfo,
     GPUDeviceStatus,
     MemoryInfo,
@@ -71,7 +71,7 @@ def _mock_worker_port_availability(monkeypatch):
         }
 
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.worker_port_snapshots", snapshots
+        "tokenflash.scheduler.port_budget.worker_port_snapshots", snapshots
     )
 
 
@@ -124,7 +124,7 @@ def _model(
         replicas=1,
         gpu_selector=gpu_selector,
         backend_parameters=backend_parameters or [],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(4 * GIB)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(4 * GIB)},
     )
 
 
@@ -218,17 +218,17 @@ async def test_find_candidate_sglang_manual_placement_skips_null_status_worker(c
             AsyncMock(return_value={None: {}}),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector."
+            "tokenflash.policies.candidate_selectors.base_candidate_selector."
             "get_pretrained_config_with_workers",
             AsyncMock(return_value=_FAKE_PRETRAINED_CONFIG),
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter."
+            "tokenflash.policies.worker_filters.backend_framework_filter."
             "BackendFrameworkFilter.filter",
             AsyncMock(side_effect=lambda ws: (ws, [])),
         ),
         patch(
-            "gpustack.policies.worker_filters.local_path_filter."
+            "tokenflash.policies.worker_filters.local_path_filter."
             "LocalPathFilter.filter",
             AsyncMock(side_effect=lambda ws: (ws, [])),
         ),
@@ -287,32 +287,32 @@ async def test_find_candidate_auto_placement_skips_null_status_worker(
             AsyncMock(return_value={None: {}}),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector."
+            "tokenflash.policies.candidate_selectors.base_candidate_selector."
             "get_pretrained_config_with_workers",
             AsyncMock(return_value=_FAKE_PRETRAINED_CONFIG),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.gguf_resource_fit_selector."
+            "tokenflash.policies.candidate_selectors.gguf_resource_fit_selector."
             "GGUFResourceFitSelector._set_offload_resource_claim",
             AsyncMock(return_value=None),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.gguf_resource_fit_selector."
+            "tokenflash.policies.candidate_selectors.gguf_resource_fit_selector."
             "GGUFResourceFitSelector._set_model_parameters",
             return_value=None,
         ),
         patch(
-            "gpustack.policies.candidate_selectors.gguf_resource_fit_selector."
+            "tokenflash.policies.candidate_selectors.gguf_resource_fit_selector."
             "GGUFResourceFitSelector._filter_in_sequence",
             AsyncMock(side_effect=_fake_gguf_filter),
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter."
+            "tokenflash.policies.worker_filters.backend_framework_filter."
             "BackendFrameworkFilter.filter",
             AsyncMock(side_effect=lambda ws: (ws, [])),
         ),
         patch(
-            "gpustack.policies.worker_filters.local_path_filter."
+            "tokenflash.policies.worker_filters.local_path_filter."
             "LocalPathFilter.filter",
             AsyncMock(side_effect=lambda ws: (ws, [])),
         ),
@@ -351,17 +351,17 @@ async def test_find_candidate_deferred_metadata_workers_skips_hydrated_null_stat
             AsyncMock(return_value={None: {}}),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector."
+            "tokenflash.policies.candidate_selectors.base_candidate_selector."
             "get_pretrained_config_with_workers",
             AsyncMock(return_value=_FAKE_PRETRAINED_CONFIG),
         ),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter."
+            "tokenflash.policies.worker_filters.backend_framework_filter."
             "BackendFrameworkFilter.filter",
             AsyncMock(side_effect=lambda ws: (ws, [])),
         ),
         patch(
-            "gpustack.policies.worker_filters.local_path_filter."
+            "tokenflash.policies.worker_filters.local_path_filter."
             "LocalPathFilter.filter",
             AsyncMock(side_effect=lambda ws: (ws, [])),
         ),

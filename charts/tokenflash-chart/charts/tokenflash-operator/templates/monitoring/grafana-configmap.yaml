@@ -1,0 +1,50 @@
+{{- if .Values.observability.standaloneMonitoring.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tokenflash-operator.grafana.fullname" . }}-provisioning
+  namespace: {{ include "tokenflash-operator.namespace" . }}
+  labels:
+    {{- include "tokenflash-operator.grafana.labels" . | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  datasource-prometheus.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://{{ include "tokenflash-operator.prometheus.fullname" . }}.{{ include "tokenflash-operator.namespace" . }}.svc:{{ .Values.observability.standaloneMonitoring.prometheus.port }}
+        isDefault: true
+        editable: false
+  dashboards-provider.yaml: |
+    apiVersion: 1
+    providers:
+      - name: tokenflash-dashboards
+        orgId: 1
+        type: file
+        disableDeletion: false
+        allowUiUpdates: true
+        options:
+          path: /etc/dashboards
+          foldersFromFilesStructure: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tokenflash-operator.grafana.fullname" . }}-dashboards
+  namespace: {{ include "tokenflash-operator.namespace" . }}
+  labels:
+    {{- include "tokenflash-operator.grafana.labels" . | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  forger-live-observability.json: |-
+{{ .Files.Get "files/dashboards/forger-live-observability.json" | indent 4 }}
+{{- end }}

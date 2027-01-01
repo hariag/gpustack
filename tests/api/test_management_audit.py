@@ -6,16 +6,16 @@ from unittest.mock import Mock
 import pytest
 from fastapi import Request
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.api import management_audit
-from gpustack.api.management_audit import ManagementAudit
-from gpustack.api.tenant import TenantContext
-from gpustack.schemas.principals import Principal, PrincipalType
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.api import management_audit
+from tokenflash.api.management_audit import ManagementAudit
+from tokenflash.api.tenant import TenantContext
+from tokenflash.schemas.principals import Principal, PrincipalType
 
 
 @pytest.fixture
 def ctx(caplog):
-    caplog.set_level(logging.INFO, logger="gpustack.api.management_audit")
+    caplog.set_level(logging.INFO, logger="tokenflash.api.management_audit")
     return TenantContext(
         user=Principal(id=3, name="auditor", kind=PrincipalType.USER),
         is_platform_admin=True,
@@ -30,8 +30,8 @@ def test_audit_projects_resource_and_drops_unrecognized_client_headers(ctx, capl
             "type": "http",
             "headers": [
                 (b"authorization", b"Bearer fixture-token"),
-                (b"x-gpustack-source", b"fixture-source"),
-                (b"x-gpustack-correlation-id", b"fixture-correlation"),
+                (b"x-tokenflash-source", b"fixture-source"),
+                (b"x-tokenflash-correlation-id", b"fixture-correlation"),
             ],
         }
     )

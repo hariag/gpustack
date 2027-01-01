@@ -1,0 +1,5 @@
+# Upstream base for this vendored fork. Update only via a full re-sync.
+repo=https://github.com/alibaba/higress
+commit=36f2f1ac5c7305c5a46c296c617b45d1fbacb7d3
+path=plugins/wasm-go/extensions/ai-proxy
+upstream_version=2.0.3

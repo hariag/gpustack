@@ -4,7 +4,7 @@ translation_status: translated
 
 # Встроенные движки инференса { #built-in-inference-backends }
 
-GPUStack поддерживает следующие движки инференса:
+TokenFlash поддерживает следующие движки инференса:
 
 - [vLLM](#vllm)
 - [SGLang](#sglang)
@@ -21,7 +21,7 @@ GPUStack поддерживает следующие движки инферен
 
 !!! Note
 
-    Для всех поддерживаемых бэкендов инференса у нас есть предварительно созданные образы Docker, доступные по адресу [DockerHub](https://hub.docker.com/r/gpustack/runner). Когда пользователи развертывают модели, система автоматически извлекает и запускает соответствующие образы.
+    Для всех поддерживаемых бэкендов инференса у нас есть предварительно созданные образы Docker, доступные по адресу [DockerHub](https://hub.docker.com/r/tokenflash/runner). Когда пользователи развертывают модели, система автоматически извлекает и запускает соответствующие образы.
 
 ## vLLM { #vllm }
 
@@ -35,13 +35,13 @@ vLLM полностью поддерживает большинство совр
 - Модели эмбеддингов (например, `Qwen3-Embedding`)
 - Модели реранкера (например, `Qwen3-Reranker`)
 
-По умолчанию GPUStack оценивает требования к видеопамяти для экземпляра модели на основе метаданных модели.
+По умолчанию TokenFlash оценивает требования к видеопамяти для экземпляра модели на основе метаданных модели.
 
 Вы можете настроить параметры в соответствии со своими потребностями. Следующие параметры vLLM могут быть полезны:
 
 - `--gpu-memory-utilization` (по умолчанию: 0.9): доля памяти графического процессора, используемая для экземпляра модели.
-- `--max-model-len`: Длина контекста модели. При оценке развертывания в UI GPUStack автоматически рекомендует значение по умолчанию до `131072` с учетом архитектуры модели и доступной памяти GPU (используя нативный предел модели, если он `<= 131072` и помещается в память, либо снижая его по стандартным уровням `131072`, `65536`, `32768`, `16384`, `8192`) и предварительно заполняет этот параметр для проверки или изменения. При развертывании через CLI/API без указания `--max-model-len` vLLM использует нативную максимальную длину контекста модели.
-- `--tensor-parallel-size`: количество параллельных реплик тензора. По умолчанию GPUStack устанавливает этот параметр с учетом доступных ресурсов графического процессора и оценки требований к памяти модели. Вы можете настроить этот параметр в соответствии со своими потребностями.
+- `--max-model-len`: Длина контекста модели. При оценке развертывания в UI TokenFlash автоматически рекомендует значение по умолчанию до `131072` с учетом архитектуры модели и доступной памяти GPU (используя нативный предел модели, если он `<= 131072` и помещается в память, либо снижая его по стандартным уровням `131072`, `65536`, `32768`, `16384`, `8192`) и предварительно заполняет этот параметр для проверки или изменения. При развертывании через CLI/API без указания `--max-model-len` vLLM использует нативную максимальную длину контекста модели.
+- `--tensor-parallel-size`: количество параллельных реплик тензора. По умолчанию TokenFlash устанавливает этот параметр с учетом доступных ресурсов графического процессора и оценки требований к памяти модели. Вы можете настроить этот параметр в соответствии со своими потребностями.
 
 Более подробную информацию см. в [Справочнике по vLLM CLI](https://docs.vllm.ai/en/stable/cli/serve/).
 
@@ -60,27 +60,27 @@ vLLM полностью поддерживает большинство совр
 - **Задачи видео**: создание и редактирование видео (например, `Wan2.2`)
 - **Аудио задачи**: синтез речи, клонирование голоса и многое другое (например, `Qwen3-TTS`)
 
-GPUStack интегрируется с vLLM-Omni, обеспечивая удобство развертывания и управления омнимодальными моделями. Когда модель развертывается через серверную часть vLLM, GPUStack автоматически определяет, является ли она омнимодальной, на основе ее метаданных, и устанавливает необходимые параметры для vLLM-Omni. Для развертываний категории `video` автоматически добавляется `--omni`; выбранный образ runner должен содержать совместимую установку vLLM-Omni.
+TokenFlash интегрируется с vLLM-Omni, обеспечивая удобство развертывания и управления омнимодальными моделями. Когда модель развертывается через серверную часть vLLM, TokenFlash автоматически определяет, является ли она омнимодальной, на основе ее метаданных, и устанавливает необходимые параметры для vLLM-Omni. Для развертываний категории `video` автоматически добавляется `--omni`; выбранный образ runner должен содержать совместимую установку vLLM-Omni.
 
 #### Распределенный вывод по воркерам (экспериментальный) { #distributed-inference-across-workers-experimental }
 
-Если одному воркеру не хватает видеопамяти или вычислительных ресурсов для размещения модели, vLLM может разделить один экземпляр модели на несколько воркеров и совместно выполнить логический вывод. GPUStack организует эти межузловые процессы как единый экземпляр модели и по-прежнему предоставляет внешне только одну OpenAI-совместимую конечную точку.
+Если одному воркеру не хватает видеопамяти или вычислительных ресурсов для размещения модели, vLLM может разделить один экземпляр модели на несколько воркеров и совместно выполнить логический вывод. TokenFlash организует эти межузловые процессы как единый экземпляр модели и по-прежнему предоставляет внешне только одну OpenAI-совместимую конечную точку.
 
 Установите флажок `Allow Distributed Inference Across Workers` при развертывании модели, чтобы включить ее.
 
-GPUStack предоставляет два пути выполнения для распределённого инференса vLLM, выбираемых параметром `--distributed-executor-backend` vLLM. Обычно вам не нужно устанавливать его вручную — GPUStack выбирает его автоматически на основе образа контейнера и версии vLLM.
+TokenFlash предоставляет два пути выполнения для распределённого инференса vLLM, выбираемых параметром `--distributed-executor-backend` vLLM. Обычно вам не нужно устанавливать его вручную — TokenFlash выбирает его автоматически на основе образа контейнера и версии vLLM.
 
 ##### Ray Бэкэнд { #ray-backend }
 
-- **При использовании**: путь по умолчанию для официальных образов runner GPUStack — образы runner всегда поставляются вместе с Ray, независимо от версии vLLM. Также используется, когда `--distributed-executor-backend` явно установлено в `ray` или любое значение, отличное от `mp` (например, `external_launcher`) в параметрах серверной части.
-- **Как работает**: GPUStack запускает вспомогательный процесс [Ray](https://ray.io) на каждом участвующем узле, образуя кластер. Лидер запускает основной процесс vLLM и сервер API, а Ray координирует планирование задач между узлами.
+- **При использовании**: путь по умолчанию для официальных образов runner TokenFlash — образы runner всегда поставляются вместе с Ray, независимо от версии vLLM. Также используется, когда `--distributed-executor-backend` явно установлено в `ray` или любое значение, отличное от `mp` (например, `external_launcher`) в параметрах серверной части.
+- **Как работает**: TokenFlash запускает вспомогательный процесс [Ray](https://ray.io) на каждом участвующем узле, образуя кластер. Лидер запускает основной процесс vLLM и сервер API, а Ray координирует планирование задач между узлами.
 
 ##### Бэкенд MultiProcessing { #multiprocessing-backend }
 
-- **При использовании**: Когда `--distributed-executor-backend=mp` задано явно в параметрах серверной части; или при запуске пользовательского образа (бэкенд-версия с суффиксом `-custom`) на vLLM ≥ `0.18.0` — vLLM удалила Ray из зависимостей по умолчанию в `0.18.0`, поэтому пользовательский образ может не включать Ray, а GPUStack возвращается к `mp` во избежание сбоев при запуске.
-- **Как работает**: напрямую используется многопроцессное многоузловое выполнение vLLM без вспомогательного процесса Ray. GPUStack подставляет аргументы топологии, например `--nnodes`, `--node-rank`, `--master-addr` и `--master-port`, исходя из структуры кластера.
+- **При использовании**: Когда `--distributed-executor-backend=mp` задано явно в параметрах серверной части; или при запуске пользовательского образа (бэкенд-версия с суффиксом `-custom`) на vLLM ≥ `0.18.0` — vLLM удалила Ray из зависимостей по умолчанию в `0.18.0`, поэтому пользовательский образ может не включать Ray, а TokenFlash возвращается к `mp` во избежание сбоев при запуске.
+- **Как работает**: напрямую используется многопроцессное многоузловое выполнение vLLM без вспомогательного процесса Ray. TokenFlash подставляет аргументы топологии, например `--nnodes`, `--node-rank`, `--master-addr` и `--master-port`, исходя из структуры кластера.
 - **Ведомые экземпляры без API-сервера**: экземпляры с ролью ведомого автоматически получают `--headless`, поэтому участвуют только в распределённых вычислениях и **не запускают сервер API OpenAI**. Только лидер предоставляет HTTP-конечную точку: все внешние запросы поступают через него и передаются ведомым. Наличие `--headless` в журнале ведомого — нормальное поведение; поэтому такие экземпляры не занимают порт API.
-- **Форма топологии**: GPUStack автоматически выбирает один из макетов параметров `dp_only`, `mp_only` или `nested` на основе конфигурации параллелизма (TP/PP/DP).
+- **Форма топологии**: TokenFlash автоматически выбирает один из макетов параметров `dp_only`, `mp_only` или `nested` на основе конфигурации параллелизма (TP/PP/DP).
 
 
 !!! warning "Известные ограничения"
@@ -107,15 +107,15 @@ GPUStack предоставляет два пути выполнения для 
 
 Он предназначен для обеспечения вывода с малой задержкой и высокой пропускной способностью в широком диапазоне настроек, от одного графического процессора до больших распределенных кластеров.
 
-По умолчанию GPUStack оценивает требования к видеопамяти для экземпляра модели на основе метаданных модели.
+По умолчанию TokenFlash оценивает требования к видеопамяти для экземпляра модели на основе метаданных модели.
 
-При необходимости GPUStack также автоматически устанавливает несколько параметров для моделей с большим контекстом. Общие параметры SGLang включают:
+При необходимости TokenFlash также автоматически устанавливает несколько параметров для моделей с большим контекстом. Общие параметры SGLang включают:
 
 - `--mem-fraction-static` (по умолчанию: `0.9`): доля видеопамяти, выделяемая для каждого графического процессора. Планировщик использует это значение для сопоставления ресурсов и выбора кандидатов. Вы можете переопределить его с помощью `backend_parameters` модели.
-- `--context-length`: Длина контекста модели. При оценке развертывания в UI GPUStack автоматически рекомендует значение по умолчанию до `131072` с учетом архитектуры модели и доступной памяти GPU (используя нативный предел модели, если он `<= 131072` и помещается в память, либо снижая его по стандартным уровням `131072`, `65536`, `32768`, `16384`, `8192`) и предварительно заполняет этот параметр для проверки или изменения. При развертывании через CLI/API без указания `--context-length` SGLang использует нативную максимальную длину контекста модели.
-- `--tp-size`: Размер тензорной параллели. Если это не указано явно, GPUStack выводит и устанавливает этот параметр на основе выбранных графических процессоров.
-- `--pp-size`: Размер параллельности трубопровода. При развертывании с несколькими узлами GPUStack определяет комбинацию `--tp-size` и `--pp-size` в соответствии с моделью и конфигурацией кластера.
-- Многоузловые аргументы: `--nnodes`, `--node-rank`, `--dist-init-addr`. Когда распределённый инференс включен, GPUStack вводит эти аргументы для инициализации многоузловой связи.
+- `--context-length`: Длина контекста модели. При оценке развертывания в UI TokenFlash автоматически рекомендует значение по умолчанию до `131072` с учетом архитектуры модели и доступной памяти GPU (используя нативный предел модели, если он `<= 131072` и помещается в память, либо снижая его по стандартным уровням `131072`, `65536`, `32768`, `16384`, `8192`) и предварительно заполняет этот параметр для проверки или изменения. При развертывании через CLI/API без указания `--context-length` SGLang использует нативную максимальную длину контекста модели.
+- `--tp-size`: Размер тензорной параллели. Если это не указано явно, TokenFlash выводит и устанавливает этот параметр на основе выбранных графических процессоров.
+- `--pp-size`: Размер параллельности трубопровода. При развертывании с несколькими узлами TokenFlash определяет комбинацию `--tp-size` и `--pp-size` в соответствии с моделью и конфигурацией кластера.
+- Многоузловые аргументы: `--nnodes`, `--node-rank`, `--dist-init-addr`. Когда распределённый инференс включен, TokenFlash вводит эти аргументы для инициализации многоузловой связи.
 - Баланс памяти GPU: при тензорном параллелизме SGLang отказывается запускаться, если свободная VRAM любого GPU меньше 90% свободной VRAM другого, в том числе на разных Worker. Автоматическое планирование объединяет такие Worker, только когда эта проверка отключена. Чтобы отключить её, задайте переменную окружения модели `SGLANG_ENABLE_TP_MEMORY_INBALANCE_CHECK=false`.
 
 Более подробную информацию можно найти в [документации SGLang](https://docs.sglang.ai/index.html).
@@ -130,27 +130,27 @@ SGLang Diffusion также поддерживает генерацию изоб
 
 !!! note "Ограничения API и трассировки в SGLang 1.0.0"
 
-    Нативный `sgl-router` возвращает HTTP 501 для `/v1/responses` и `/v1/conversations`. При обычной маршрутизации DP и при маршрутизации PD без KV Event Routing GPUStack по умолчанию передает `--no-tokenizer`. В этом случае `/v1/tokenize` и `/v1/detokenize` недоступны. Для `/v1/embeddings` и `/v1/rerank` используйте развертывание без PD. Маршрутизатор PD возвращает HTTP 400 для обоих запросов.
+    Нативный `sgl-router` возвращает HTTP 501 для `/v1/responses` и `/v1/conversations`. При обычной маршрутизации DP и при маршрутизации PD без KV Event Routing TokenFlash по умолчанию передает `--no-tokenizer`. В этом случае `/v1/tokenize` и `/v1/detokenize` недоступны. Для `/v1/embeddings` и `/v1/rerank` используйте развертывание без PD. Маршрутизатор PD возвращает HTTP 400 для обоих запросов.
 
-    При включении встроенного в движок фронтенда на Rust через `SGLANG_RUST_SERVER=1` GPUStack пропускает автоматическую настройку трассировки движка, поскольку этот фронтенд отклоняет `--enable-trace`. Журналирование запросов остается доступным.
+    При включении встроенного в движок фронтенда на Rust через `SGLANG_RUST_SERVER=1` TokenFlash пропускает автоматическую настройку трассировки движка, поскольку этот фронтенд отклоняет `--enable-trace`. Журналирование запросов остается доступным.
 
 #### Маршрутизация при параллелизме данных { #data-parallel-routing }
 
-Если у языковой модели без разделения PD несколько DP-рангов, шлюз сначала выбирает реплику. GPUStack запускает маршрутизатор на CPU основного воркера каждой реплики. Ранги совместно используют один API движка. Встроенный `sgl-router` обслуживает `/metrics` на порту API маршрутизатора.
+Если у языковой модели без разделения PD несколько DP-рангов, шлюз сначала выбирает реплику. TokenFlash запускает маршрутизатор на CPU основного воркера каждой реплики. Ранги совместно используют один API движка. Встроенный `sgl-router` обслуживает `/metrics` на порту API маршрутизатора.
 
 В Runner с SGLang 1.0 и выше задайте `--dp-size=2` на одном воркере или `--tp-size=2 --attn-dp-size=2` для Attention DP на одном или двух воркерах. Используйте только один из двух параметров DP. Замените прежнюю комбинацию `--dp-size=N --enable-dp-attention` на `--attn-dp-size=N`.
 
-GPUStack читает размеры DP сначала из `entrypoint` версии, затем из команды запуска и в конце из параметров бэкенда. Для каждой опции действует последнее значение. Поле `run_command` модели заменяет `run_command` версии. Задавайте опции маршрутизатора, включая `--policy` и `--dp-rank-policy`, в параметрах бэкенда.
+TokenFlash читает размеры DP сначала из `entrypoint` версии, затем из команды запуска и в конце из параметров бэкенда. Для каждой опции действует последнее значение. Поле `run_command` модели заменяет `run_command` версии. Задавайте опции маршрутизатора, включая `--policy` и `--dp-rank-policy`, в параметрах бэкенда.
 
-Для пользовательской версии GPUStack сверяет образ с каталогом Runner. Приоритет имеет образ, явно заданный в модели. Если образ неизвестен и несколько рангов заданы только в команде, GPUStack выводит предупреждение и передаёт маршрутизацию движку. В этом случае опции и метрики управляемого маршрутизатора недоступны.
+Для пользовательской версии TokenFlash сверяет образ с каталогом Runner. Приоритет имеет образ, явно заданный в модели. Если образ неизвестен и несколько рангов заданы только в команде, TokenFlash выводит предупреждение и передаёт маршрутизацию движку. В этом случае опции и метрики управляемого маршрутизатора недоступны.
 
-В совместимых образах GPUStack Runner параметр `--policy` задаёт политику выбора движка, а `--dp-rank-policy` определяет выбор ранга при отсутствии совпадений или при нескольких равноценных вариантах.
+В совместимых образах TokenFlash Runner параметр `--policy` задаёт политику выбора движка, а `--dp-rank-policy` определяет выбор ранга при отсутствии совпадений или при нескольких равноценных вариантах.
 
 - `--policy=session_aware` направляет запросы с одинаковым непустым `x-session-id` на один и тот же ранг внутри реплики. Только эта политика позволяет указать другой заголовок с помощью параметра `--session-id-header=session-id`.
-- `--policy=cache_aware` отдаёт приоритет `x-session-id`. Если заголовка нет, маршрутизатор предпочитает ранг с самым длинным закешированным префиксом. GPUStack монтирует копию токенизатора только для чтения. В каталоге модели должны быть обычные файлы `tokenizer.json` и `tokenizer_config.json`.
+- `--policy=cache_aware` отдаёт приоритет `x-session-id`. Если заголовка нет, маршрутизатор предпочитает ранг с самым длинным закешированным префиксом. TokenFlash монтирует копию токенизатора только для чтения. В каталоге модели должны быть обычные файлы `tokenizer.json` и `tokenizer_config.json`.
 - Политика рангов по умолчанию — `least_in_flight`. Для циклического выбора укажите `--dp-rank-policy=round_robin`, для распределения по нагрузке в токенах — `--dp-rank-policy=least_tokens`. Если данные о нагрузке отсутствуют или устарели, используется `least_in_flight`. Сохраняется поддержка псевдонимов `--policy=round_robin` и `--policy=least_in_flight`.
 
-Для встроенных политик `cache_aware` и `least_tokens` каждая реплика должна размещаться на одном воркере. GPUStack резервирует для каждого ранга один порт событий KV на петлевом интерфейсе. С `least_tokens` на каждый ранг дополнительно выделяется порт для данных о нагрузке, даже если маршрутизация по кешу отключена. Эти порты прослушиваются на всех интерфейсах. Ограничьте доступ к ним и предоставьте GPUStack настройку обоих каналов публикации.
+Для встроенных политик `cache_aware` и `least_tokens` каждая реплика должна размещаться на одном воркере. TokenFlash резервирует для каждого ранга один порт событий KV на петлевом интерфейсе. С `least_tokens` на каждый ранг дополнительно выделяется порт для данных о нагрузке, даже если маршрутизация по кешу отключена. Эти порты прослушиваются на всех интерфейсах. Ограничьте доступ к ним и предоставьте TokenFlash настройку обоих каналов публикации.
 
 Чтобы использовать один ключ на обоих уровнях, задайте `--dp-size=2 --policy=cache_aware`, настройте [маршрутизацию по политикам](../tutorials/routing-with-lb-policies.md), как показано ниже, и передавайте `x-session-id: conversation-42` в каждом запросе. Политики шлюза могут перенаправить диалог на другую реплику с отдельным кешем.
 
@@ -165,13 +165,13 @@ GPUStack читает размеры DP сначала из `entrypoint` вер�
 }
 ```
 
-SGLang `0.5.23` с `sglang-router` `0.3.2` по умолчанию использует прежнюю политику `cache_aware` и поддерживает `random`, `power_of_two`, `round_robin` и `manual`. GPUStack отклоняет явно заданные несовместимые политики.
+SGLang `0.5.23` с `sglang-router` `0.3.2` по умолчанию использует прежнюю политику `cache_aware` и поддерживает `random`, `power_of_two`, `round_robin` и `manual`. TokenFlash отклоняет явно заданные несовместимые политики.
 
 Сначала обновите сервер и все участвующие воркеры. Существующие реплики сохраняют свои рабочие нагрузки и порты. Чтобы включить управляемую маршрутизацию, пересоздайте реплики с помощью **Restart Model**. Для каждой новой или пересозданной реплики с несколькими рангами и управляемым маршрутизатором на основном воркере нужны дополнительная рабочая нагрузка и 2 ГиБ оперативной памяти.
 
 #### Распределенный вывод по воркерам (экспериментальный) { #distributed-inference-across-workers-experimental_1 }
 
-Вы можете включить распределённый инференс SGLang для нескольких воркеров в GPUStack.
+Вы можете включить распределённый инференс SGLang для нескольких воркеров в TokenFlash.
 
 !!! warning "Известные ограничения"
 
@@ -213,7 +213,7 @@ SGLang Diffusion — это высокопроизводительный дви�
 
 MindIE поддерживает различные модели, перечисленные [здесь](https://www.hiascend.com/software/mindie/modellist).
 
-В GPUStack поддерживается [большие языковые модели (LLM)](https://www.hiascend.com/software/mindie/modellist) и [мультимодальные языковые модели (VLM)](https://www.hiascend.com/software/mindie/modellist).
+В TokenFlash поддерживается [большие языковые модели (LLM)](https://www.hiascend.com/software/mindie/modellist) и [мультимодальные языковые модели (VLM)](https://www.hiascend.com/software/mindie/modellist).
 
 Однако _встраиваемые модели_ и _модели мультимодального создания_ пока не поддерживаются.
 
@@ -221,7 +221,7 @@ MindIE поддерживает различные модели, перечис�
 
 MindIE обладает множеством функций, описанных [здесь](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0001.html).
 
-В настоящее время GPUStack поддерживает подмножество этих возможностей, включая [Квантование](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0279.html), [Расширение размера контекста](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0295.html), [Распределенный вывод](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0296.html), [Mixture of Experts (MoE)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0297.html), [Split Fuse](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0300.html), [Спекулятивное декодирование](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0301.html), [Многотокенное предсказание](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0500.html), [Кэширование префиксов](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0302.html), [Вызов функции](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0303.html), [Мультимодальное понимание](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0304.html), [Многоголовое скрытое внимание (MLA)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0305.html), [Тензорный параллелизм](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0511.html), [Контекстный параллелизм](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0508.html), [Последовательность Параллелизм](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0517.html), [Экспертный параллелизм](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0509.html), [Параллелизм данных](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0424.html), [Ответ буфера (начиная с Ascend MindIE 2.0.RC1)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0425.html). [Пул КВ (начиная с Ascend MindIE 2.2.RC1)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0538.html).
+В настоящее время TokenFlash поддерживает подмножество этих возможностей, включая [Квантование](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0279.html), [Расширение размера контекста](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0295.html), [Распределенный вывод](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0296.html), [Mixture of Experts (MoE)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0297.html), [Split Fuse](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0300.html), [Спекулятивное декодирование](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0301.html), [Многотокенное предсказание](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0500.html), [Кэширование префиксов](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0302.html), [Вызов функции](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0303.html), [Мультимодальное понимание](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0304.html), [Многоголовое скрытое внимание (MLA)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0305.html), [Тензорный параллелизм](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0511.html), [Контекстный параллелизм](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0508.html), [Последовательность Параллелизм](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0517.html), [Экспертный параллелизм](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0509.html), [Параллелизм данных](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0424.html), [Ответ буфера (начиная с Ascend MindIE 2.0.RC1)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0425.html). [Пул КВ (начиная с Ascend MindIE 2.2.RC1)](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0538.html).
 
 !!! note
 
@@ -233,7 +233,7 @@ MindIE обладает множеством функций, описанных 
 
 MindIE имеет настраиваемые [параметры](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_service0285.html) и [переменные среды](https://www.hiascend.com/document/detail/zh/mindie/22RC1/mindiellm/llmdev/mindie_llm0416.html).
 
-Чтобы избежать непосредственной настройки JSON, GPUStack предоставляет набор параметров командной строки, как показано ниже.
+Чтобы избежать непосредственной настройки JSON, TokenFlash предоставляет набор параметров командной строки, как показано ниже.
 
 | Параметр | По умолчанию | Диапазон | Область применения | Описание |
 |------------------------------------------------------|---------|--------------------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -297,35 +297,35 @@ MindIE имеет настраиваемые [параметры](https://www.hi
 
 !!! note
 
-    GPUStack позволяет пользователям вводить пользовательские переменные среды во время развертывания модели, однако некоторые переменные могут конфликтовать с управлением GPUStack.
+    TokenFlash позволяет пользователям вводить пользовательские переменные среды во время развертывания модели, однако некоторые переменные могут конфликтовать с управлением TokenFlash.
 
-    Следовательно, GPUStack переопределит/запретит эти переменные. Сравните результаты журналов экземпляров модели со своими ожиданиями.
+    Следовательно, TokenFlash переопределит/запретит эти переменные. Сравните результаты журналов экземпляров модели со своими ожиданиями.
 
 ## VoxBox { #voxbox }
 
-[VoxBox](https://github.com/gpustack/vox-box) — это движок инференса, предназначенный для развертывания моделей преобразования текста в речь и речи в текст. Он также предоставляет API, полностью совместимый с аудио API OpenAI.
+[VoxBox](https://github.com/tokenflash/vox-box) — это движок инференса, предназначенный для развертывания моделей преобразования текста в речь и речи в текст. Он также предоставляет API, полностью совместимый с аудио API OpenAI.
 
 ### Поддерживаемые модели { #supported-models_3 }
 
 | Модель | Тип | Ссылка | Поддерживаемые платформы |
 | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Faster-whisper-large-v3         | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v3) | AMD64,ARM64 |
-| Faster-whisper-large-v2         | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v2) | AMD64,ARM64 |
-| Faster-whisper-large-v1         | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-large-v1) | AMD64,ARM64 |
-| Faster-whisper-medium           | Речь в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-medium) | AMD64,ARM64 |
-| Faster-whisper-medium.en        | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-medium.en) | AMD64,ARM64 |
-| Faster-whisper-small            | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-small) | AMD64,ARM64 |
-| Faster-whisper-small.en         | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-small.en) | AMD64,ARM64 |
-| Faster-distil-whisper-large-v3  | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-large-v3) | AMD64,ARM64 |
-| Faster-distil-whisper-large-v2  | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-large-v2) | AMD64,ARM64 |
-| Faster-distil-whisper-medium.en | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-distil-whisper-medium.en) | AMD64,ARM64 |
-| Faster-whisper-tiny             | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-tiny) | AMD64,ARM64 |
-| Faster-whisper-tiny.en          | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/gpustack/faster-whisper-tiny.en) | AMD64,ARM64 |
-| CosyVoice-300M-Instruct         | Преобразование текста в речь | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/gpustack/CosyVoice-300M-Instruct) | AMD64 |
-| CosyVoice-300M-SFT              | Преобразование текста в речь | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT) | AMD64 |
-| CosyVoice-300M                  | Преобразование текста в речь | [Hugging Face](https://huggingface.co/gpustack/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/gpustack/CosyVoice-300M) | AMD64 |
+| Faster-whisper-large-v3         | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v3) | AMD64,ARM64 |
+| Faster-whisper-large-v2         | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v2) | AMD64,ARM64 |
+| Faster-whisper-large-v1         | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v1) | AMD64,ARM64 |
+| Faster-whisper-medium           | Речь в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium) | AMD64,ARM64 |
+| Faster-whisper-medium.en        | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium.en) | AMD64,ARM64 |
+| Faster-whisper-small            | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small) | AMD64,ARM64 |
+| Faster-whisper-small.en         | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small.en) | AMD64,ARM64 |
+| Faster-distil-whisper-large-v3  | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v3) | AMD64,ARM64 |
+| Faster-distil-whisper-large-v2  | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v2) | AMD64,ARM64 |
+| Faster-distil-whisper-medium.en | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-medium.en) | AMD64,ARM64 |
+| Faster-whisper-tiny             | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny) | AMD64,ARM64 |
+| Faster-whisper-tiny.en          | Преобразование речи в текст | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny.en) | AMD64,ARM64 |
+| CosyVoice-300M-Instruct         | Преобразование текста в речь | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M-Instruct) | AMD64 |
+| CosyVoice-300M-SFT              | Преобразование текста в речь | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT) | AMD64 |
+| CosyVoice-300M                  | Преобразование текста в речь | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M) | AMD64 |
 | CosyVoice-300M-25Hz             | Преобразование текста в речь | [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-25Hz) | AMD64 |
-| CosyVoice2-0.5B                 | Преобразование текста в речь | [Hugging Face](https://huggingface.co/gpustack/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B) | AMD64 |
+| CosyVoice2-0.5B                 | Преобразование текста в речь | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B) | AMD64 |
 | Dia-1.6B                        | Преобразование текста в речь | [Hugging Face](https://huggingface.co/nari-labs/Dia-1.6B), [ModelScope](https://modelscope.cn/models/nari-labs/Dia-1.6B) | AMD64 |
 
 ### Поддерживаемые функции { #supported-features_3 }

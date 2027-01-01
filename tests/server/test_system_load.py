@@ -5,10 +5,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.system_load import SystemLoad
-from gpustack.schemas.workers import (
+from tokenflash.schemas.clusters import Cluster, ClusterProvider, ClusterStateEnum
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.system_load import SystemLoad
+from tokenflash.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceStatus,
@@ -17,8 +17,8 @@ from gpustack.schemas.workers import (
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server import db as server_db
-from gpustack.server.system_load import SystemLoadCollector, compute_system_load
+from tokenflash.server import db as server_db
+from tokenflash.server.system_load import SystemLoadCollector, compute_system_load
 
 
 def _worker_status(
@@ -151,7 +151,7 @@ async def test_system_load_collector_matches_compute_system_load(monkeypatch):
 
 
 def test_empty_workers_cpu_memory_matches_gpu_default():
-    from gpustack.server.system_load import (
+    from tokenflash.server.system_load import (
         compute_avg_cpu_memory_utilization_rate,
         compute_avg_gpu_utilization_rate,
     )
@@ -161,7 +161,7 @@ def test_empty_workers_cpu_memory_matches_gpu_default():
 
 
 def test_extract_status_rates_handles_json_null_string():
-    from gpustack.server.system_load import _extract_status_rates
+    from tokenflash.server.system_load import _extract_status_rates
 
     assert _extract_status_rates("null") == (0.0, 0.0, 0, 0.0, 0, 0.0)
     assert _extract_status_rates(b"null") == (0.0, 0.0, 0, 0.0, 0, 0.0)
@@ -169,7 +169,7 @@ def test_extract_status_rates_handles_json_null_string():
 
 
 def test_unassigned_worker_does_not_overwrite_fleet_aggregate():
-    from gpustack.server.system_load import _accumulate_cluster_loads
+    from tokenflash.server.system_load import _accumulate_cluster_loads
 
     rows = [
         (1, _worker_status(20.0, 40.0, [(60.0, 80.0)])),

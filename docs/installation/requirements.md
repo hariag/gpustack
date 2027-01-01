@@ -1,21 +1,21 @@
 # Installation Requirements
 
-This page outlines the software and networking requirements for nodes running GPUStack.
+This page outlines the software and networking requirements for nodes running TokenFlash.
 
 ## Operating System Requirements
 
-GPUStack supports most modern Linux distributions on **AMD64** and **ARM64** architectures.
+TokenFlash supports most modern Linux distributions on **AMD64** and **ARM64** architectures.
 
 !!! note
 
-    - Installing GPUStack directly via PyPI is not supported. For best compatibility, use the provided Docker images.
+    - Installing TokenFlash directly via PyPI is not supported. For best compatibility, use the provided Docker images.
     - The Network Time Protocol (NTP) package must be installed to ensure consistent state synchronization between nodes.
 
 ## Database Requirements
 
-The GPUStack server stores its state in a SQL database. The server container image bundles an embedded PostgreSQL database, which works out of the box without any configuration.
+The TokenFlash server stores its state in a SQL database. The server container image bundles an embedded PostgreSQL database, which works out of the box without any configuration.
 
-Alternatively, you can use an external database by setting the `--database-url` argument (or the `GPUSTACK_DATABASE_URL` environment variable). The following databases are compatible:
+Alternatively, you can use an external database by setting the `--database-url` argument (or the `TOKENFLASH_DATABASE_URL` environment variable). The following databases are compatible:
 
 | Database   | Verified Versions     | Database URL Format                              |
 | ---------- | --------------------- | ------------------------------------------------ |
@@ -33,7 +33,7 @@ See [Using an External Database](installation.md#using-an-external-database) for
 
 ## Accelerator Runtime Requirements
 
-GPUStack supports a variety of General-Purpose Accelerators as inference backends, including:
+TokenFlash supports a variety of General-Purpose Accelerators as inference backends, including:
 
 - [x] NVIDIA GPU
 - [x] AMD GPU
@@ -47,7 +47,7 @@ GPUStack supports a variety of General-Purpose Accelerators as inference backend
 - [x] Intel GPU (Experimental)
 - [x] Denglin GPU (Experimental)
 
-Ensure all required drivers and toolkits are installed before running GPUStack.
+Ensure all required drivers and toolkits are installed before running TokenFlash.
 
 ### NVIDIA GPU
 
@@ -58,7 +58,7 @@ Ensure all required drivers and toolkits are installed before running GPUStack.
 
 !!! note "Kubernetes GPU Nodes"
 
-    When the GPUs are provided by Kubernetes nodes, install the driver and toolkit on each node as above, or let the [NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) manage them. If the NVIDIA GPU Operator is already installed, disable its device plugin, GPU Feature Discovery, Node Feature Discovery, MIG Manager, and CDI components, which conflict with GPUStack's device management. See [Vendor Prerequisites](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#nvidia) for details.
+    When the GPUs are provided by Kubernetes nodes, install the driver and toolkit on each node as above, or let the [NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) manage them. If the NVIDIA GPU Operator is already installed, disable its device plugin, GPU Feature Discovery, Node Feature Discovery, MIG Manager, and CDI components, which conflict with TokenFlash's device management. See [Vendor Prerequisites](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#nvidia) for details.
 
 Run the following commands to verify:
 
@@ -75,7 +75,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 - [x] [vLLM](https://github.com/vllm-project/vllm)
 - [x] [SGLang](https://github.com/sgl-project/sglang)
-- [x] [VoxBox](https://github.com/gpustack/vox-box)
+- [x] [VoxBox](https://github.com/tokenflash/vox-box)
 - [x] Custom
 
 ### AMD GPU
@@ -87,7 +87,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 !!! note "Kubernetes GPU Nodes"
 
-    When the GPUs are provided by Kubernetes nodes, install the driver on each node as above, or let the [AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) manage it. If the AMD GPU Operator is already installed, disable its device plugin, node labeller, bundled Node Feature Discovery, and Kernel Module Management components, which conflict with GPUStack's device management. See [Vendor Prerequisites](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#amd) for details.
+    When the GPUs are provided by Kubernetes nodes, install the driver on each node as above, or let the [AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) manage it. If the AMD GPU Operator is already installed, disable its device plugin, node labeller, bundled Node Feature Discovery, and Kernel Module Management components, which conflict with TokenFlash's device management. See [Vendor Prerequisites](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#amd) for details.
 
 Run the following commands to verify:
 
@@ -146,7 +146,7 @@ sudo docker info 2>/dev/null | grep -q "ascend" \
 
 !!! note "Kubernetes GPU Nodes"
 
-    When the DCUs are provided by Kubernetes nodes, install the driver and toolkit on each node as above, or let the [Hygon DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) manage them. If the Hygon DCU Operator is already installed, disable its device plugin and node labeller components, which conflict with GPUStack's device management. See [Vendor Prerequisites](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#hygon) for details.
+    When the DCUs are provided by Kubernetes nodes, install the driver and toolkit on each node as above, or let the [Hygon DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) manage them. If the Hygon DCU Operator is already installed, disable its device plugin and node labeller components, which conflict with TokenFlash's device management. See [Vendor Prerequisites](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#hygon) for details.
 
 Run the following commands to verify:
 
@@ -191,7 +191,7 @@ sudo ppu-smi
 
 !!! note "Kubernetes GPU Nodes"
 
-    When the GPUs are provided by Kubernetes nodes, install the driver and SDK on each node as above, or let the [MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) manage them. The MetaX GPU Operator's device plugin cannot be disabled, so if the operator is already installed, uninstall it — keeping the driver and SDK on the node — before adding the nodes to GPUStack. See [Vendor Prerequisites](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#metax) for details.
+    When the GPUs are provided by Kubernetes nodes, install the driver and SDK on each node as above, or let the [MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) manage them. The MetaX GPU Operator's device plugin cannot be disabled, so if the operator is already installed, uninstall it — keeping the driver and SDK on the node — before adding the nodes to TokenFlash. See [Vendor Prerequisites](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#metax) for details.
 
 Run the following commands to verify:
 
@@ -214,7 +214,7 @@ sudo mx-smi
 
 !!! note "Kubernetes GPU Nodes"
 
-    When the GPUs are provided by Kubernetes nodes, install the driver and toolkit on each node as above, or let the [MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) manage them. The MT GPU Operator's device plugin cannot be disabled in its default `full` mode, so if the operator is already installed, switch to `core` mode without the device plugin or uninstall the operator — keeping the driver and toolkit on the node — before adding the nodes to GPUStack. See [Vendor Prerequisites](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads) for details.
+    When the GPUs are provided by Kubernetes nodes, install the driver and toolkit on each node as above, or let the [MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) manage them. The MT GPU Operator's device plugin cannot be disabled in its default `full` mode, so if the operator is already installed, switch to `core` mode without the device plugin or uninstall the operator — keeping the driver and toolkit on the node — before adding the nodes to TokenFlash. See [Vendor Prerequisites](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads) for details.
 
 Run the following commands to verify:
 
@@ -242,7 +242,7 @@ sudo docker info 2>/dev/null | grep -q "mthreads" \
 
 !!! note "Kubernetes GPU Nodes"
 
-    When the GPUs are provided by Kubernetes nodes, install the driver and toolkit on each node as above, or let the [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) manage them. If the ix-GPU-Operator is already installed, disable its device plugin and feature discovery components, which conflict with GPUStack's device management. See [Vendor Prerequisites](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar) for details.
+    When the GPUs are provided by Kubernetes nodes, install the driver and toolkit on each node as above, or let the [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) manage them. If the ix-GPU-Operator is already installed, disable its device plugin and feature discovery components, which conflict with TokenFlash's device management. See [Vendor Prerequisites](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar) for details.
 
 Run the following commands to verify:
 
@@ -284,14 +284,14 @@ Verified on Intel Arc Pro B60 (Battlemage) with Docker and Kubernetes deployment
 #### Requirements
 
 - An [Intel GPU kernel driver](https://dgpu-docs.intel.com/driver/installation.html) (`i915` or `xe`) that exposes `/dev/dri/card*` and `/dev/dri/renderD*`.
-- **Docker**: Docker with [CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) enabled (`"features": {"cdi": true}` in `/etc/docker/daemon.json` on Docker < 28). Intel does not provide a container runtime, so devices are injected through CDI (`intel.com/gpu`). Pass `-e GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI` and bind-mount the CDI spec directory into the worker container (default `/var/run/cdi:/var/run/cdi`). The worker names a device like Intel's own `intel-cdi-specs-generator` does (`0000-2b-00-0-0xe211`) and writes the same file name (`intel.com-gpu.yaml`), so the two replace each other instead of conflicting.
+- **Docker**: Docker with [CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) enabled (`"features": {"cdi": true}` in `/etc/docker/daemon.json` on Docker < 28). Intel does not provide a container runtime, so devices are injected through CDI (`intel.com/gpu`). Pass `-e TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI` and bind-mount the CDI spec directory into the worker container (default `/var/run/cdi:/var/run/cdi`). The worker names a device like Intel's own `intel-cdi-specs-generator` does (`0000-2b-00-0-0xe211`) and writes the same file name (`intel.com-gpu.yaml`), so the two replace each other instead of conflicting.
 - **Kubernetes**: No container `RuntimeClass` is required. Workers are scheduled onto Intel GPU nodes via a class-scoped NFD `NodeFeatureRule` (`feature.node.kubernetes.io/pci-03_8086.present=true`). Clusters that already publish Intel's own NFD labels (for example `intel.feature.node.kubernetes.io/gpu=true`) can pin the worker with `worker.intel.nodeSelector`.
 
 !!! note "Kubernetes isolation"
 
     By default `worker.intel.injectionPolicy` is left empty so the runtime uses `Auto`: it injects cards through the operator's device plugin (`KDP`) when the cluster's operator manages Intel cards (v0.13.0+), and falls back to `Env` otherwise. Under `Env`, model Pods run privileged and select cards with `ZE_AFFINITY_MASK` and `ZE_ENABLE_PCI_ID_DEVICE_ORDER=1`; the Kubernetes scheduler does not know which card a Pod uses, so do not share those cards with workloads that request them through a device plugin or DRA. Set `worker.intel.injectionPolicy` explicitly to `Auto`, `KDP`, or `Env` to override.
 
-The Level Zero loader and the Intel GPU user-mode driver are bundled in the GPUStack worker image, so no user-space driver is needed on the host for device detection. Inference backend images carry their own copy.
+The Level Zero loader and the Intel GPU user-mode driver are bundled in the TokenFlash worker image, so no user-space driver is needed on the host for device detection. Inference backend images carry their own copy.
 
 Run the following command to verify:
 
@@ -327,10 +327,10 @@ ls /dev/dri/card* /dev/dri/renderD*
 
 - Denglin host driver suite, including DL-SMI (`dlsmi`) and DLML (`libdlml.so`).
 - Denglin container runtime (DLRT), registered as the OCI runtime `dlrt` in Docker or containerd.
-- **Docker**: Start the worker with `--runtime dlrt`. The GPUStack worker image declares `DENGLIN_DEVICES=all`, allowing DLRT to inject DLML and all devices for detection. Model containers receive only their authorized devices.
-- **Kubernetes**: Register the `dlrt` handler in containerd on every Denglin node. The GPUStack Operator publishes the `dlrt` RuntimeClass, and the worker DaemonSet uses it when `worker.gpuVendors` includes `denglin`. See [Denglin vendor prerequisites](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#denglin) for setup and conflict checks.
+- **Docker**: Start the worker with `--runtime dlrt`. The TokenFlash worker image declares `DENGLIN_DEVICES=all`, allowing DLRT to inject DLML and all devices for detection. Model containers receive only their authorized devices.
+- **Kubernetes**: Register the `dlrt` handler in containerd on every Denglin node. The TokenFlash Operator publishes the `dlrt` RuntimeClass, and the worker DaemonSet uses it when `worker.gpuVendors` includes `denglin`. See [Denglin vendor prerequisites](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#denglin) for setup and conflict checks.
 
-The host driver and DLRT are vendor prerequisites; GPUStack does not bundle them.
+The host driver and DLRT are vendor prerequisites; TokenFlash does not bundle them.
 
 Run the following commands to verify the host driver and Docker runtime:
 
@@ -357,7 +357,7 @@ kubectl get runtimeclass dlrt
 
 ### Connectivity Requirements
 
-The following network connectivity is required for GPUStack to function properly:
+The following network connectivity is required for TokenFlash to function properly:
 
 **Server-to-Worker:** The server must be able to reach workers to proxy inference requests.
 
@@ -367,16 +367,16 @@ The following network connectivity is required for GPUStack to function properly
 
 ### Port Requirements
 
-GPUStack uses these ports for communication:
+TokenFlash uses these ports for communication:
 
 #### Server Ports
 
 | Port      | Description                                                  |
 | --------- | ------------------------------------------------------------ |
-| TCP 80    | Default port for GPUStack UI and API endpoints               |
-| TCP 443   | Default port for GPUStack UI and API endpoints (TLS enabled) |
+| TCP 80    | Default port for TokenFlash UI and API endpoints               |
+| TCP 443   | Default port for TokenFlash UI and API endpoints (TLS enabled) |
 | TCP 10161 | Default port for server metrics endpoint                     |
-| TCP 30080 | Default port for GPUStack server internal API                |
+| TCP 30080 | Default port for TokenFlash server internal API                |
 | TCP 30082 | Internal Worker trace receiver. Keep this port private.      |
 | TCP 5432  | Default port for embedded Postgres Database                  |
 
@@ -384,18 +384,18 @@ GPUStack uses these ports for communication:
 
 | Port            | Description                                                    |
 | --------------- | -------------------------------------------------------------- |
-| TCP 10150       | Default port for GPUStack worker                               |
+| TCP 10150       | Default port for TokenFlash worker                               |
 | TCP 10151       | Default port for worker metrics endpoint                       |
 | TCP 40000-40063 | Port range for inference services                              |
 | TCP 41000-41999 | Port range for Ray services(vLLM distributed deployment using) |
 
 ##### Distributed vLLM with Ray Ports
 
-When using distributed vLLM, GPUStack will parse the above port range for Ray services,
+When using distributed vLLM, TokenFlash will parse the above port range for Ray services,
 and assign them in order as below:
 
 1. GCS server port (the first port of the range)
-2. Client Server port (reserved for compatibility, not used anymore, see https://github.com/gpustack/gpustack/issues/4171)
+2. Client Server port (reserved for compatibility, not used anymore, see https://github.com/tokenflash/tokenflash/issues/4171)
 3. Dashboard port
 4. Dashboard gRPC port (no longer used since Ray 2.45.0, kept for backward compatibility)
 5. Dashboard agent gRPC port

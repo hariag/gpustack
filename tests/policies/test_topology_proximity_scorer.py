@@ -12,14 +12,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.policies.scorers.topology_proximity_scorer import (
+from tokenflash.policies.scorers.topology_proximity_scorer import (
     TopologyProximityScorer,
 )
-from gpustack.topology.view import build_view
+from tokenflash.topology.view import build_view
 from tests.utils.topology_layers import layer_obj
 
-RACK = "topology.gpustack.ai/rack"
-ZONE = "topology.gpustack.ai/zone"
+RACK = "topology.tokenflash.ai/rack"
+ZONE = "topology.tokenflash.ai/zone"
 
 
 def _worker(id_: int, rack=None, zone=None):

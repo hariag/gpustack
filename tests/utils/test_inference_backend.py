@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.models import BackendSourceEnum
-from gpustack.utils.inference_backend import merge_backend_definitions
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.models import BackendSourceEnum
+from tokenflash.utils.inference_backend import merge_backend_definitions
 
 
 def test_merging_session_rows_does_not_share_the_owner_orm_state():
@@ -62,8 +62,13 @@ def test_catalog_enabled_is_the_union_of_platform_and_org(
 async def test_model_backend_resolution_distinguishes_model_and_platform_scope(
     monkeypatch, cached
 ):
-    from gpustack.schemas.models import BackendEnum, Model, RoleSpec, get_backend_family
-    from gpustack.utils.inference_backend import (
+    from tokenflash.schemas.models import (
+        BackendEnum,
+        Model,
+        RoleSpec,
+        get_backend_family,
+    )
+    from tokenflash.utils.inference_backend import (
         load_model_backend_families,
         resolve_backend_family_name,
     )
@@ -117,9 +122,9 @@ async def test_model_backend_resolution_distinguishes_model_and_platform_scope(
 
 
 def test_independent_worker_model_reads_resolve_a_family_per_definition():
-    from gpustack.client.generated_model_client import ModelClient
-    from gpustack.schemas.models import BackendEnum, get_backend, get_backend_family
-    from gpustack.utils.inference_backend import backend_family_from_definition
+    from tokenflash.client.generated_model_client import ModelClient
+    from tokenflash.schemas.models import BackendEnum, get_backend, get_backend_family
+    from tokenflash.utils.inference_backend import backend_family_from_definition
 
     http_client = Mock()
     response = http_client.get_httpx_client.return_value.get.return_value
@@ -164,9 +169,9 @@ async def test_model_backend_seeds_follow_the_engines_the_worker_starts(
     """What each engine is seeded with, by backend and version: the run
     command and the backend's default parameters; the deployment's engines
     and no router; a definition not found left out."""
-    from gpustack.schemas.models import Model, RoleSpec
-    from gpustack.utils import inference_backend as module
-    from gpustack.utils.command import BackendSeed
+    from tokenflash.schemas.models import Model, RoleSpec
+    from tokenflash.utils import inference_backend as module
+    from tokenflash.utils.command import BackendSeed
 
     vllm = InferenceBackend(
         backend_name="vLLM",
@@ -213,9 +218,9 @@ async def test_a_version_with_no_command_still_seeds_its_defaults(
     would hide a `fcfs` default from the gateway while the roles run on it.
     Where the definition names a default command -- the engine's fallback
     launch, as in ``build_versioned_command_args`` -- the seed carries it."""
-    from gpustack.schemas.models import Model
-    from gpustack.utils import inference_backend as module
-    from gpustack.utils.command import BackendSeed
+    from tokenflash.schemas.models import Model
+    from tokenflash.utils import inference_backend as module
+    from tokenflash.utils.command import BackendSeed
 
     vllm = InferenceBackend(
         backend_name="vLLM",
@@ -269,8 +274,8 @@ async def test_a_removed_version_falls_back_to_the_default_not_the_latest(
     builds a plain engine from ``root.get(version)`` -- absent -- and launches
     on the backend's default command. The seed matches the worker: a latest
     ``priority`` must not be read as the policy the running engine got."""
-    from gpustack.schemas.models import Model
-    from gpustack.utils import inference_backend as module
+    from tokenflash.schemas.models import Model
+    from tokenflash.utils import inference_backend as module
 
     vllm = InferenceBackend(
         backend_name="vLLM",

@@ -25,7 +25,7 @@ make install
 Используйте режим шлюза `disabled` и подключитесь к своей базе данных для разработки:
 
 ```bash
-uv run gpustack start --database-url postgresql://postgres:mysecretpassword@localhost:5432/postgres --gateway-mode disabled --api-port 80
+uv run tokenflash start --database-url postgresql://postgres:mysecretpassword@localhost:5432/postgres --gateway-mode disabled --api-port 80
 ```
 
 ## Сборка { #build }

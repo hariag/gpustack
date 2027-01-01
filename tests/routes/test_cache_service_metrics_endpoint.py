@@ -15,26 +15,26 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.server.cache_provider_catalog import asset_providers
-from gpustack.api.exceptions import (
+from tokenflash.server.cache_provider_catalog import asset_providers
+from tokenflash.api.exceptions import (
     BadRequestException,
     ForbiddenException,
     NotFoundException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import cache_services as cache_services_route
-from gpustack.routes import models as models_route
-from gpustack.schemas.cache_providers import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import cache_services as cache_services_route
+from tokenflash.routes import models as models_route
+from tokenflash.schemas.cache_providers import (
     CacheProviderMetrics,
     CacheProviderMetricValue,
 )
-from gpustack.schemas.cache_services import CacheServiceAttachedMetrics
-from gpustack.schemas.models import ExtendedKVCacheConfig, RoleSpec
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.monitoring import cache as metrics_module
-from gpustack.monitoring import prometheus as prometheus_query
-from gpustack.monitoring.prometheus import parse_window
-from gpustack.monitoring.cache import (
+from tokenflash.schemas.cache_services import CacheServiceAttachedMetrics
+from tokenflash.schemas.models import ExtendedKVCacheConfig, RoleSpec
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.monitoring import cache as metrics_module
+from tokenflash.monitoring import prometheus as prometheus_query
+from tokenflash.monitoring.prometheus import parse_window
+from tokenflash.monitoring.cache import (
     build_aggregate_query,
     build_metric_query,
     collect_cache_service_metrics,
@@ -62,8 +62,8 @@ def catalog_lookup(monkeypatch):
         )
 
     for target in (
-        "gpustack.routes.cache_services.get_cache_provider",
-        "gpustack.routes.models.get_cache_provider",
+        "tokenflash.routes.cache_services.get_cache_provider",
+        "tokenflash.routes.models.get_cache_provider",
     ):
         monkeypatch.setattr(target, lookup)
 
@@ -461,11 +461,11 @@ async def test_metrics_endpoint_requires_org_owner(monkeypatch):
     platform admins, independent of the router's owner-only mount."""
     with (
         patch(
-            "gpustack.routes.cache_services.CacheService.one_by_id",
+            "tokenflash.routes.cache_services.CacheService.one_by_id",
             AsyncMock(return_value=_service()),
         ),
         patch(
-            "gpustack.routes.cache_services.Model.all_by_fields",
+            "tokenflash.routes.cache_services.Model.all_by_fields",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -546,11 +546,11 @@ async def test_collect_attached_buffers_both_counters(monkeypatch):
 async def test_metrics_endpoint_caps_worker_filter():
     with (
         patch(
-            "gpustack.routes.cache_services.CacheService.one_by_id",
+            "tokenflash.routes.cache_services.CacheService.one_by_id",
             AsyncMock(return_value=_service()),
         ),
         patch(
-            "gpustack.routes.cache_services.Model.all_by_fields",
+            "tokenflash.routes.cache_services.Model.all_by_fields",
             AsyncMock(return_value=[]),
         ),
     ):
@@ -567,7 +567,7 @@ async def test_metrics_endpoint_caps_worker_filter():
 @pytest.mark.asyncio
 async def test_metrics_endpoint_rejects_bad_window():
     with patch(
-        "gpustack.routes.cache_services.CacheService.one_by_id",
+        "tokenflash.routes.cache_services.CacheService.one_by_id",
         AsyncMock(return_value=_service()),
     ):
         with pytest.raises(BadRequestException):
@@ -660,7 +660,7 @@ async def test_collect_attached_engine_hit_accounting(monkeypatch):
     for query in instant_queries:
         # the scraped series carry the client-appended _total suffix
         assert query.startswith(
-            "sum by (model_instance_name) (increase(gpustack:external_prefix_cache_"
+            "sum by (model_instance_name) (increase(tokenflash:external_prefix_cache_"
         )
         assert "_total{" in query
         assert 'cluster_id="1"' in query
@@ -737,7 +737,7 @@ async def test_model_cache_metrics_endpoint_follows_deployment_visibility(monkey
     )
     monkeypatch.setattr(models_route, "collect_model_cache_metrics", collected)
     with patch(
-        "gpustack.routes.models.Model.one_by_id", AsyncMock(return_value=shared)
+        "tokenflash.routes.models.Model.one_by_id", AsyncMock(return_value=shared)
     ):
         result = await models_route.get_model_cache_metrics(
             request=_request(),
@@ -758,7 +758,9 @@ async def test_model_cache_metrics_endpoint_follows_deployment_visibility(monkey
         instances=[],
         extended_kv_cache=SimpleNamespace(is_shared=lambda: False),
     )
-    with patch("gpustack.routes.models.Model.one_by_id", AsyncMock(return_value=local)):
+    with patch(
+        "tokenflash.routes.models.Model.one_by_id", AsyncMock(return_value=local)
+    ):
         result = await models_route.get_model_cache_metrics(
             request=_request(),
             session=MagicMock(),

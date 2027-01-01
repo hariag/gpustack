@@ -4,11 +4,11 @@ translation_status: translated
 
 # 負荷分散ポリシーによるルーティング { #routing-with-lb-policies }
 
-このチュートリアルでは、GPUStack のルート単位の負荷分散ポリシーを実践します。負荷を分散しつつセッションを固定し、判断サービスでリクエストごとに小型・大型モデルを選びます。設定のリファレンスは、[モデルルート管理](../user-guide/model-route-management.md#load-balancing)をご覧ください。
+このチュートリアルでは、TokenFlash のルート単位の負荷分散ポリシーを実践します。負荷を分散しつつセッションを固定し、判断サービスでリクエストごとに小型・大型モデルを選びます。設定のリファレンスは、[モデルルート管理](../user-guide/model-route-management.md#load-balancing)をご覧ください。
 
 ## 前提条件 { #prerequisites }
 
-- GPUStack が稼働していること。ポリシーを適用する AI ゲートウェイはデフォルトでデプロイされるため、標準構成に追加設定は不要です。
+- TokenFlash が稼働していること。ポリシーを適用する AI ゲートウェイはデフォルトでデプロイされるため、標準構成に追加設定は不要です。
 - ルートの対象として使う 2 つのデプロイ済みモデル（以下では `qwen3-0.6b` と `qwen3-32b`）。
 - 判断サービスの例では、判定サービスを用意します。`Model` - `Provider` ページに `TypeSafe Decision Service (Jev)` プロバイダーとして登録した Jev サービス（[モデルプロバイダー管理](../user-guide/model-provider-management.md)を参照）、またはローカルにデプロイした判定モデル（[判定モデルの利用](../using-models/using-decision-models.md)を参照）のどちらでもかまいません。
 
@@ -68,19 +68,19 @@ total(candidate) = Σ over plugins ( plugin weight × normalized score )
         - `qwen3-0.6b`：「非常に高速で低コストの 0.6B モデル。挨拶、単純な事実質問、書式整形、短い雑談に対応します。複数段階の推論、数学、コードには不向きです。」
         - `qwen3-32b`：「高性能な 32B 推論モデル。複雑な推論、数学、コード生成、長いコンテキストの分析に対応します。要求ごとの速度は遅く、費用は高くなります。」
 
-2. 保存後、`qwen3` ルートへ認証付きの 2 要求を送ります（`$GPUSTACK_API_KEY` は `API Keys` ページで作成したキーに置き換えます）。
+2. 保存後、`qwen3` ルートへ認証付きの 2 要求を送ります（`$TOKENFLASH_API_KEY` は `API Keys` ページで作成したキーに置き換えます）。
 
 ```bash
-curl http://my-gpustack/v1/chat/completions \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl http://my-tokenflash/v1/chat/completions \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "session-id: demo-session" \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Write a one-line greeting card."}]}'
 ```
 
 ```bash
-curl http://my-gpustack/v1/chat/completions \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl http://my-tokenflash/v1/chat/completions \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "session-id: demo-session" \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Prove that there are infinitely many primes, then implement the proof sketch in Python."}]}'
@@ -94,7 +94,7 @@ curl http://my-gpustack/v1/chat/completions \
 
 ### 対象の重み（トラフィックの割合） { #target-weight-traffic-share }
 
-`Target Weight` モードでは、重みはインスタンス数に関係なく、対象**全体**のトラフィックの割合を示します。GPUStack はインスタンスごとの重みを調整し、常に設定した割合にします。
+`Target Weight` モードでは、重みはインスタンス数に関係なく、対象**全体**のトラフィックの割合を示します。TokenFlash はインスタンスごとの重みを調整し、常に設定した割合にします。
 
 - 対象 A（重み 100、1 インスタンス）と B（重み 100、2 インスタンス）は、対象間で 50/50 に分配します。各インスタンスが 1/3 ずつではありません。
 - 対象を 1 から 2 インスタンスに増やしても割合は変わらず、各インスタンスがその半分を受け取ります。

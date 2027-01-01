@@ -1,0 +1,42 @@
+annotations:
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/operator: "true"
+apiVersion: v2
+appVersion: 0.13.4
+dependencies:
+- condition: kueue.enabled
+  name: kueue
+  repository: ""
+  version: 0.18.11
+- condition: node-feature-discovery.enabled
+  name: node-feature-discovery
+  repository: ""
+  version: 0.19.0
+- condition: csi-driver-nfs.enabled
+  name: csi-driver-nfs
+  repository: ""
+  version: 4.13.4
+- condition: csi-driver-s3.enabled
+  name: csi-driver-s3
+  repository: ""
+  version: 0.43.7
+- condition: topograph.enabled
+  name: topograph
+  repository: ""
+  version: 1.0.0
+description: A Kubernetes operator that turns raw node hardware into a Kueue-based
+  scheduling chain for accelerators (GPU/NPU/TPU), built on Node Feature Discovery
+  (NFD) and Kueue.
+home: https://www.fanttec.com/
+keywords:
+- tokenflash-operator
+- operator
+- kueue
+- node-feature-discovery
+- gpu
+- npu
+- accelerator
+kubeVersion: '>=1.23.0-0'
+name: tokenflash-operator
+type: application
+version: 0.13.4

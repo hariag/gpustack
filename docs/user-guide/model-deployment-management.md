@@ -1,6 +1,6 @@
 # Model Deployment Management
 
-You can manage model deployments in GPUStack by navigating to the `Models - Deployments` page. A model deployment in GPUStack contains one or multiple replicas of model instances. On deployment, GPUStack automatically computes resource requirements for the model instances from model metadata and schedules them to available workers accordingly.
+You can manage model deployments in TokenFlash by navigating to the `Models - Deployments` page. A model deployment in TokenFlash contains one or multiple replicas of model instances. On deployment, TokenFlash automatically computes resource requirements for the model instances from model metadata and schedules them to available workers accordingly.
 
 ## Deploy Model
 
@@ -44,8 +44,8 @@ You can deploy a model from a local path. The model path can be a directory (e.g
 
 !!! note
 
-    1. GPUStack uses the model files to estimate resource requirements. If the model path is not accessible on the server, GPUStack will attempt to access it from the workers.
-    2. GPUStack does not automatically synchronize model files. You must ensure the model path is accessible on the target workers (e.g., using NFS, rsync, etc.). You can also use the worker selector configuration to deploy the model to specific workers.
+    1. TokenFlash uses the model files to estimate resource requirements. If the model path is not accessible on the server, TokenFlash will attempt to access it from the workers.
+    2. TokenFlash does not automatically synchronize model files. You must ensure the model path is accessible on the target workers (e.g., using NFS, rsync, etc.). You can also use the worker selector configuration to deploy the model to specific workers.
 
 To deploy a local path model:
 
@@ -67,7 +67,7 @@ To deploy a local path model:
 
 ### Backend
 
-Currently, GPUStack supports some built-in backends: vLLM, SGLang, MindIE and VoxBox.
+Currently, TokenFlash supports some built-in backends: vLLM, SGLang, MindIE and VoxBox.
 
 For more details, please refer to the [Inference Backends](built-in-inference-backends.md) section.
 
@@ -77,7 +77,7 @@ Select a backend version. The version availability depend on the selected backen
 
 For a built-in vLLM or SGLang backend, set `image_name` in the deployment configuration to use a container image that is not in the runner catalog. Leave `backend_version` unset: a custom image and a backend version cannot be selected together. When a vLLM deployment uses a custom image, distributed execution defaults to `mp`. If the image includes Ray and you want to use it, set `--distributed-executor-backend=ray` in `backend_parameters`.
 
-For a built-in vLLM or SGLang backend, `run_command` supplies initial startup arguments without the executable; GPUStack still adds its managed arguments, including the serving host and port. For a custom backend, `run_command` specifies the full command, including the executable. See [Using Custom Inference Backends](../tutorials/using-custom-backends.md) for an example.
+For a built-in vLLM or SGLang backend, `run_command` supplies initial startup arguments without the executable; TokenFlash still adds its managed arguments, including the serving host and port. For a custom backend, `run_command` specifies the full command, including the executable. See [Using Custom Inference Backends](../tutorials/using-custom-backends.md) for an example.
 
 ## Edit Model Deployment
 
@@ -88,7 +88,7 @@ For a built-in vLLM or SGLang backend, `run_command` supplies initial startup ar
 
 !!! note
 
-    After editing the model deployment, the configuration will not be applied to existing model instances. You need to delete the existing model instances. GPUStack will recreate new instances based on the updated model configuration.
+    After editing the model deployment, the configuration will not be applied to existing model instances. You need to delete the existing model instances. TokenFlash will recreate new instances based on the updated model configuration.
 
 ## Stop Model Deployment
 
@@ -100,7 +100,7 @@ Stopping a model deployment sets its replica target to zero, deletes its instanc
 
 ## Start Model Deployment
 
-With scheduled scaling enabled, starting clears `scaling_schedule.paused` and GPUStack evaluates the schedule at the current time, without replaying missed windows. The replica target can remain zero outside active windows when the baseline is zero; the deployment is waiting for its schedule rather than paused. The action is labeled `Resume Schedule` for these deployments.
+With scheduled scaling enabled, starting clears `scaling_schedule.paused` and TokenFlash evaluates the schedule at the current time, without replaying missed windows. The replica target can remain zero outside active windows when the baseline is zero; the deployment is waiting for its schedule rather than paused. The action is labeled `Resume Schedule` for these deployments.
 
 Without an enabled schedule, starting sets the replica target to one. Disabling scheduled scaling is a separate configuration choice. Editing the replica count directly in the list switches to manual scaling after confirmation.
 
@@ -115,7 +115,7 @@ Without an enabled schedule, starting sets the replica target to one. Disabling 
 
 ## Export and Import Deployments
 
-Export deployments to a YAML file that holds their full configuration, and import that file to create them again. Typical uses: back up before an upgrade or migration, restore after reinstalling GPUStack, keep deployment configuration under version control, share a deployment template with your team, or reproduce the same deployments on another cluster.
+Export deployments to a YAML file that holds their full configuration, and import that file to create them again. Typical uses: back up before an upgrade or migration, restore after reinstalling TokenFlash, keep deployment configuration under version control, share a deployment template with your team, or reproduce the same deployments on another cluster.
 
 ### Export Deployments
 
@@ -123,12 +123,12 @@ Export deployments to a YAML file that holds their full configuration, and impor
 2. Click the ellipsis button in the `Operations` column, then select `Export YAML`.
 3. To export several deployments at once, select them first, then choose `Export YAML` from the batch actions dropdown above the list.
 
-The browser downloads a YAML file named `<deployment-name>.yaml` for a single deployment, or `gpustack-deployments-<timestamp>.yaml` for several.
+The browser downloads a YAML file named `<deployment-name>.yaml` for a single deployment, or `tokenflash-deployments-<timestamp>.yaml` for several.
 
 The file holds one deployment per YAML document, separated by `---`. Each one is the request body that created the deployment, plus the cluster it belongs to, minus the fields the server generates:
 
 ```yaml
-# Exported from GPUStack v2.3.0 at 2026-09-07T10:00:00Z
+# Exported from TokenFlash v2.3.0 at 2026-09-07T10:00:00Z
 name: qwen3-8b
 cluster_name: production
 source: huggingface
@@ -156,7 +156,7 @@ huggingface_repo_id: BAAI/bge-m3
 replicas: 1
 ```
 
-Because each deployment starts at the left margin, you can copy one out of the file, or write one by hand, without re-indenting it. Importing also accepts a file written as a single YAML list, which is how earlier GPUStack releases exported.
+Because each deployment starts at the left margin, you can copy one out of the file, or write one by hand, without re-indenting it. Importing also accepts a file written as a single YAML list, which is how earlier TokenFlash releases exported.
 
 #### Field Reference
 
@@ -202,7 +202,7 @@ The last group of fields — `gpu_selector`, `gpu_type_selector`, `extended_kv_c
 
 What the file leaves out: IDs, timestamps, runtime state such as ready replicas and pause state, metadata derived by the scheduler, the owning organization, the access policy, and LoRA runtime paths. With scheduled scaling enabled, the exported replica count is the configured baseline rather than the current window target. The server regenerates runtime state on import; overwriting an existing deployment with an enabled paused schedule preserves its pause state.
 
-Selecting deployments from several clusters at once is fine: each entry records its own `cluster_name`, so one file describes them all and imports back whole. The cluster is written by name rather than by ID, so a file still restores correctly into a GPUStack that numbers its clusters differently — as a reinstall does.
+Selecting deployments from several clusters at once is fine: each entry records its own `cluster_name`, so one file describes them all and imports back whole. The cluster is written by name rather than by ID, so a file still restores correctly into a TokenFlash that numbers its clusters differently — as a reinstall does.
 
 A file covers one organization, however many of its clusters. Deployment names are unique within an organization rather than across them, so a selection spanning organizations — which only a platform admin viewing `All` can make — is refused; export each organization on its own.
 
@@ -217,7 +217,7 @@ Where a deployment ran is never exported. A deployment scheduled automatically h
 1. Click the `Deploy Model` button, then select `YAML File` in the dropdown.
 2. Choose a `.yaml` file. The file is the starting point — nothing is read from a cluster first — and the deployments it names are looked up to fill the read-only side of the diff. Choosing a second file replaces the first outright, edits and all.
 3. Decide where the deployments go. `Follow the file`, which is how the drawer starts, lands each entry in the cluster its own `cluster_name` names — that is what restores a backup spanning several clusters in one import. An entry that names no cluster falls back to the one its deployment is already in. Pick a specific cluster instead and every entry goes there, whatever the file says.
-4. Review the diff. The left-hand side is the deployment as GPUStack holds it, the right-hand side is what would be imported. The list beside them starts with the whole document and then indexes each deployment in it, marked `Create`, `Update` or `Unchanged`, with a count of the fields an `Update` would change; pick an entry to edit that deployment on its own, or the first row to edit all of them at once.
+4. Review the diff. The left-hand side is the deployment as TokenFlash holds it, the right-hand side is what would be imported. The list beside them starts with the whole document and then indexes each deployment in it, marked `Create`, `Update` or `Unchanged`, with a count of the fields an `Update` would change; pick an entry to edit that deployment on its own, or the first row to edit all of them at once.
 5. Fix anything the list flags in red. The reason is shown above the diff, and the document is checked again as you edit it — shortly after you stop typing, or straight away when you leave the editor.
 6. Click `Import`. If the plan replaces any existing deployment, confirm it once — the dialog names every deployment that would be replaced. Everything is written at once; if any one entry fails, nothing from the file is written.
 
@@ -232,14 +232,14 @@ The following rules apply when importing:
 - **An overwrite replaces the deployment, it does not merge into it.** The file is the desired state, so a field you delete from it goes back to its default. Removing the `gpu_selector` block is how you return a deployment to automatic scheduling. Entries the plan marks `Unchanged` are not written at all.
 - **Model routes follow `enable_model_route`.** Setting it to `false` on an overwrite deletes the route that deployment created, along with its LoRA child routes. Removing a LoRA adapter from the file deletes that adapter's route on its own, with the rest left alone. Either way, if a route being deleted also serves another deployment, the entry is rejected instead — detach the other targets first.
 - **Replicas come from the file.** Edit `replicas` in the editor when the target environment is a different size from the one the file came from. With hand-picked GPUs, check that `gpu_selector` still holds enough of them for the new count, exactly as you would when editing the deployment. With scheduled scaling enabled the schedule owns the replica count: `scaling_schedule.baseline_replicas` is required, `replicas` may be left out, and an entry that sets both must give them the same count. An entry naming two different counts is rejected, with an error naming both.
-- A field GPUStack does not recognize is rejected rather than silently dropped. This usually means the file came from a newer GPUStack release; remove the field named in the error and retry.
-- **A cluster this GPUStack does not have is named, not guessed at.** Importing a file from another installation, where the clusters are called something else, flags each entry whose `cluster_name` is unknown. Either rename it to a cluster that exists here, or pick a specific cluster to put everything in. An entry that names no cluster at all, for a deployment that does not exist yet, is flagged the same way — there is nowhere to put it.
-- **The file says which organization it lands in.** A platform admin viewing `All` has no organization selected, so `Follow the file` reads one off the clusters the file names. A file naming clusters from two organizations, or none this GPUStack has, is refused rather than defaulting anywhere — pick a specific cluster for the import, or switch to the organization first.
+- A field TokenFlash does not recognize is rejected rather than silently dropped. This usually means the file came from a newer TokenFlash release; remove the field named in the error and retry.
+- **A cluster this TokenFlash does not have is named, not guessed at.** Importing a file from another installation, where the clusters are called something else, flags each entry whose `cluster_name` is unknown. Either rename it to a cluster that exists here, or pick a specific cluster to put everything in. An entry that names no cluster at all, for a deployment that does not exist yet, is flagged the same way — there is nowhere to put it.
+- **The file says which organization it lands in.** A platform admin viewing `All` has no organization selected, so `Follow the file` reads one off the clusters the file names. A file naming clusters from two organizations, or none this TokenFlash has, is refused rather than defaulting anywhere — pick a specific cluster for the import, or switch to the organization first.
 - When an entry lands in a different cluster from the one it was exported from, `gpu_ids` under `gpu_selector` and `worker_selector` still refer to the GPUs and workers of the original cluster. Change them to values from the new cluster, or remove them to let the scheduler place the deployment; otherwise the import fails because the GPUs cannot be found.
 
 ## Deployment Revision History
 
-GPUStack records a configuration revision when you create a model deployment or change its deployment settings, including updates imported from YAML. Saving the same configuration, pausing or resuming scheduled scaling, restarting instances, and automatic changes such as scheduled scaling do not create revisions. Existing deployments receive an initial snapshot when their history is first opened or their configuration is first updated; earlier configurations cannot be recovered.
+TokenFlash records a configuration revision when you create a model deployment or change its deployment settings, including updates imported from YAML. Saving the same configuration, pausing or resuming scheduled scaling, restarting instances, and automatic changes such as scheduled scaling do not create revisions. Existing deployments receive an initial snapshot when their history is first opened or their configuration is first updated; earlier configurations cannot be recovered.
 
 1. Find the deployment in the model deployment list.
 2. Open its `Operations` menu and select `Revision history`.
@@ -279,7 +279,7 @@ History has the same organization and access restrictions as editing the deploym
 
 !!! note
 
-    After a model instance is deleted, GPUStack will recreate a new instance to satisfy the expected replicas of the deployment if necessary.
+    After a model instance is deleted, TokenFlash will recreate a new instance to satisfy the expected replicas of the deployment if necessary.
 
 ## View Model Instance Logs
 
@@ -290,11 +290,11 @@ History has the same organization and access restrictions as editing the deploym
 
 ## Performance-Related Configuration
 
-GPUStack provides the following configuration options to optimize model inference performance.
+TokenFlash provides the following configuration options to optimize model inference performance.
 
 ### Extended KV Cache
 
-You can enable extended KV cache to offload the KV cache to CPU memory or remote storage. This feature is particularly useful for setups with limited GPU memory requiring long context lengths. Under the hood, GPUStack configures the KV cache offloading that the selected backend and framework support, such as vLLM's native CPU offload, HiCache, or a shared cache service like [LMCache](https://github.com/LMCache/LMCache).
+You can enable extended KV cache to offload the KV cache to CPU memory or remote storage. This feature is particularly useful for setups with limited GPU memory requiring long context lengths. Under the hood, TokenFlash configures the KV cache offloading that the selected backend and framework support, such as vLLM's native CPU offload, HiCache, or a shared cache service like [LMCache](https://github.com/LMCache/LMCache).
 
 Available options:
 
@@ -311,7 +311,7 @@ This feature works for certain backends and frameworks only.
 | vLLM    | CUDA, ROCm, CANN |
 | SGLang  | CUDA, ROCm, CANN |
 
-Local extended KV cache with vLLM on CANN requires vLLM Ascend v0.21.0 or later (excluding Atlas 300I Duo / 310P). When using pipeline parallelism, GPUStack may skip automatic cache setup on some vLLM Ascend versions.
+Local extended KV cache with vLLM on CANN requires vLLM Ascend v0.21.0 or later (excluding Atlas 300I Duo / 310P). When using pipeline parallelism, TokenFlash may skip automatic cache setup on some vLLM Ascend versions.
 
 When using vLLM's native CPU offload (vLLM v0.33.0 or later on CUDA/ROCm, and vLLM Ascend on CANN), keep prefix caching enabled (do not pass `--no-enable-prefix-caching`).
 
@@ -321,7 +321,7 @@ When using vLLM's native CPU offload (vLLM v0.33.0 or later on CUDA/ROCm, and vL
 
 #### Auto
 
-GPUStack automatically schedules model instances to appropriate GPUs/Workers based on current resource availability.
+TokenFlash automatically schedules model instances to appropriate GPUs/Workers based on current resource availability.
 
 - **Placement Strategy**
 
@@ -353,11 +353,11 @@ Manual: Select the number of GPUs each replica should use from the dropdown.
 
 ## Advanced Configuration
 
-GPUStack supports tailored configurations for model deployment.
+TokenFlash supports tailored configurations for model deployment.
 
 ### Model Category
 
-The model category helps you organize and filter models. By default, GPUStack automatically detects the model category based on the model's metadata. You can also customize the category by selecting it from the dropdown list.
+The model category helps you organize and filter models. By default, TokenFlash automatically detects the model category based on the model's metadata. You can also customize the category by selecting it from the dropdown list.
 
 ### Backend Parameters
 
@@ -383,7 +383,7 @@ Environment variables used when running the model. These variables are passed to
 
 ### LoRA Adapters
 
-LoRA (Low-Rank Adaptation) is a parameter-efficient fine-tuning method that adapts a base model to a specific domain by loading small adapter files instead of retraining the full weights. GPUStack lets you mount multiple LoRA adapters on a single deployed base LLM and automatically creates one Model Route per adapter.
+LoRA (Low-Rank Adaptation) is a parameter-efficient fine-tuning method that adapts a base model to a specific domain by loading small adapter files instead of retraining the full weights. TokenFlash lets you mount multiple LoRA adapters on a single deployed base LLM and automatically creates one Model Route per adapter.
 
 !!! note
 
@@ -394,7 +394,7 @@ Expand the `Advanced` section on the deployment form, locate `LoRA Adapters`, an
 - Pick an adapter from the dropdown. The list supports search. If your adapter is not shown, first confirm on `Hugging Face` or `ModelScope` that the model actually provides one, then paste its repository ID into the search box to select it.
 - `LoRA name`: Enter the bare adapter name, for example `alpaca`.
 
-After deployment, GPUStack automatically creates a Model Route for each LoRA adapter, named `<base-model-name>:<adapter-name>`. To switch adapters, set the `model` field of the OpenAI-compatible API to the corresponding route name. All adapters share the same GPU instance. GPUStack injects backend startup arguments such as `--enable-lora` automatically, so you usually do not need to repeat them under `Backend Parameters`.
+After deployment, TokenFlash automatically creates a Model Route for each LoRA adapter, named `<base-model-name>:<adapter-name>`. To switch adapters, set the `model` field of the OpenAI-compatible API to the corresponding route name. All adapters share the same GPU instance. TokenFlash injects backend startup arguments such as `--enable-lora` automatically, so you usually do not need to repeat them under `Backend Parameters`.
 
 !!! note
 
@@ -408,7 +408,7 @@ For the full end-to-end workflow, including invocation examples and per-backend 
 
     Available for custom backends only.
 
-When CPU offloading is enabled, GPUStack will allocate CPU memory if GPU resources are insufficient. You must correctly configure the inference backend to use hybrid CPU+GPU or full CPU inference.
+When CPU offloading is enabled, TokenFlash will allocate CPU memory if GPU resources are insufficient. You must correctly configure the inference backend to use hybrid CPU+GPU or full CPU inference.
 
 ### Allow Distributed Inference Across Workers
 
@@ -420,24 +420,24 @@ Enable distributed inference across multiple workers. The primary Model Instance
 
 ### Auto-Restart on Error
 
-Enable automatic restart of the model instance if it encounters an error. This feature ensures high availability and reliability of the model instance. If an error occurs, GPUStack will automatically attempt to restart the model instance using an exponential backoff strategy. The delay between restart attempts increases exponentially, up to a maximum interval of 5 minutes. This approach prevents the system from being overwhelmed by frequent restarts in the case of persistent errors.
+Enable automatic restart of the model instance if it encounters an error. This feature ensures high availability and reliability of the model instance. If an error occurs, TokenFlash will automatically attempt to restart the model instance using an exponential backoff strategy. The delay between restart attempts increases exponentially, up to a maximum interval of 5 minutes. This approach prevents the system from being overwhelmed by frequent restarts in the case of persistent errors.
 
 ### Enable Generic Proxy
 
-While it is common practice to integrate with the OpenAI compatible APIs, users may have different requirements for their use cases. GPUStack supports any inference APIs other than the OpenAI-compatible ones and make it more flexible for AI application development.
+While it is common practice to integrate with the OpenAI compatible APIs, users may have different requirements for their use cases. TokenFlash supports any inference APIs other than the OpenAI-compatible ones and make it more flexible for AI application development.
 
-GPUStack offers two ways to address the target model when Generic Proxy is enabled. The **path-based form** is recommended; the **header-based form** is retained for backward compatibility and is deprecated.
+TokenFlash offers two ways to address the target model when Generic Proxy is enabled. The **path-based form** is recommended; the **header-based form** is retained for backward compatibility and is deprecated.
 
 #### Path-based form (recommended)
 
-Append the numeric model route id to the proxy prefix — `/model/proxy/<model_route_id>/<upstream-path>` — and GPUStack dispatches the request to that route's targets. No extra header is needed.
+Append the numeric model route id to the proxy prefix — `/model/proxy/<model_route_id>/<upstream-path>` — and TokenFlash dispatches the request to that route's targets. No extra header is needed.
 
 ```bash
 # Assume the model route id is 42.
 curl http://<server-url>/model/proxy/42/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <GPUSTACK_API_KEY>" \
+  -H "Authorization: Bearer <TOKENFLASH_API_KEY>" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
@@ -455,23 +455,23 @@ The model route id is stable across renames and can be found on the model detail
 #### Header-based form (deprecated)
 
 !!! warning "Deprecated"
-    The `/model/proxy` + `X-GPUStack-Model` form is kept for backward compatibility and will be removed in a future release. Migrate to the path-based form above.
+    The `/model/proxy` + `X-TokenFlash-Model` form is kept for backward compatibility and will be removed in a future release. Migrate to the path-based form above.
 
 ```bash
 curl http://<server-url>/model/proxy/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <GPUSTACK_API_KEY>" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "Authorization: Bearer <TOKENFLASH_API_KEY>" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
-The path prefix `/model/proxy` is stripped before forwarding. You must provide either the `X-GPUStack-Model` header or the `model` attribute in the JSON body so the gateway can resolve the target model. On the upstream inference server the request looks like:
+The path prefix `/model/proxy` is stripped before forwarding. You must provide either the `X-TokenFlash-Model` header or the `model` attribute in the JSON body so the gateway can resolve the target model. On the upstream inference server the request looks like:
 
 ```bash
 curl http://<inference-server-url>/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```

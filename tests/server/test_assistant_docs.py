@@ -3,8 +3,8 @@ from threading import get_ident
 
 import pytest
 
-from gpustack.server import assistant_docs
-from gpustack.server.assistant_docs import (
+from tokenflash.server import assistant_docs
+from tokenflash.server.assistant_docs import (
     read_doc,
     read_doc_async,
     search_docs,
@@ -35,7 +35,7 @@ def help_dir(tmp_path):
     _write_index(
         tmp_path,
         [
-            ("", "GPUStack", "Manage accelerator resources and run models."),
+            ("", "TokenFlash", "Manage accelerator resources and run models."),
             (
                 "performance-lab/qwen3-235b/",
                 "Qwen3-235B Performance Tuning",
@@ -76,14 +76,18 @@ def help_dir(tmp_path):
             (
                 "environment-variables/",
                 "Environment Variables",
-                "GPUSTACK_DATA_DIR controls where GPUStack stores its state.",
+                "TOKENFLASH_DATA_DIR controls where TokenFlash stores its state.",
             ),
             (
                 "integrations/claude-code/",
                 "Claude Code",
                 "Configure ANTHROPIC_BASE_URL to connect Claude Code.",
             ),
-            ("integrations/dify/", "Dify", "Add GPUStack as a model provider in Dify."),
+            (
+                "integrations/dify/",
+                "Dify",
+                "Add TokenFlash as a model provider in Dify.",
+            ),
             (
                 "user-guide/benchmarking/",
                 "Benchmarking",
@@ -108,7 +112,7 @@ def help_dir(tmp_path):
             (
                 "environment-variables/",
                 "环境变量",
-                "配置 GPUSTACK_DATA_DIR 来设置数据目录。",
+                "配置 TOKENFLASH_DATA_DIR 来设置数据目录。",
             ),
             ("integrations/dify/", "Dify 集成", "在 Dify 应用中添加模型供应商。"),
             (
@@ -136,7 +140,7 @@ def help_dir(tmp_path):
         ("Mooncake transfer", None, "/help/user-guide/pd-disaggregation/#mooncake"),
         ("--max-model-len", None, "/help/troubleshooting/context-length/"),
         ("sm 8.9", None, "/help/troubleshooting/compute-capability/"),
-        ("GPUSTACK_DATA_DIR", None, "/help/environment-variables/"),
+        ("TOKENFLASH_DATA_DIR", None, "/help/environment-variables/"),
         ("ANTHROPIC_BASE_URL", None, "/help/integrations/claude-code/"),
         ("Dify model provider", " INTEGRATIONS ", "/help/integrations/dify/"),
         ("benchmark latency", "user-guide", "/help/user-guide/benchmarking/"),
@@ -177,13 +181,13 @@ def test_search_snippet_is_centered_on_late_exact_term(help_dir):
 
 def test_search_deduplicates_fallback_locations_and_respects_limit(help_dir):
     result = search_docs(
-        "GPUSTACK_DATA_DIR 与 --max-model-len",
+        "TOKENFLASH_DATA_DIR 与 --max-model-len",
         help_dir=help_dir,
         limit=1,
     )
     assert len(result["results"]) == 1
     result = search_docs(
-        "GPUSTACK_DATA_DIR 与 --max-model-len", help_dir=help_dir, limit=9
+        "TOKENFLASH_DATA_DIR 与 --max-model-len", help_dir=help_dir, limit=9
     )
     locations = [hit["location"] for hit in result["results"]]
     assert len(locations) == len(set(locations))

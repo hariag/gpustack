@@ -13,35 +13,35 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.catalog_source import (
+from tokenflash.schemas.catalog_source import (
     CatalogModelEntry,
     CatalogSource,
     normalize_catalog_yaml,
     reconcile_catalog,
 )
-from gpustack.schemas.custom_recipes import CustomRecipe
-from gpustack.schemas.inference_backend_source import (
+from tokenflash.schemas.custom_recipes import CustomRecipe
+from tokenflash.schemas.inference_backend_source import (
     InferenceBackendSource,
     normalize_backend_yaml,
 )
-from gpustack.schemas.role_images import active_role_images
-from gpustack.schemas.router_source import (
+from tokenflash.schemas.role_images import active_role_images
+from tokenflash.schemas.router_source import (
     RouterImageSource,
     RouterOverrideEntry,
     reconcile_router_overrides,
     role_images_from_router_json,
 )
-from gpustack.schemas.runner_source import (
+from tokenflash.schemas.runner_source import (
     InferenceRunnerSource,
     RunnerOverrideEntry,
 )
-from gpustack.server import catalog
-from gpustack.server.catalog_recipes import catalog_source_contents
-from gpustack.server.sources import probe
-from gpustack.server.sources import routes as sources_routes
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack.server.sources.core import OFFICIAL_SOURCE_NAME, sha256_of
-from gpustack.server.sources.probe import OFFICIAL_DEFAULT_HOURS, refresh_sources
+from tokenflash.server import catalog
+from tokenflash.server.catalog_recipes import catalog_source_contents
+from tokenflash.server.sources import probe
+from tokenflash.server.sources import routes as sources_routes
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.server.sources.core import OFFICIAL_SOURCE_NAME, sha256_of
+from tokenflash.server.sources.probe import OFFICIAL_DEFAULT_HOURS, refresh_sources
 
 _REAL_ASYNC_CLIENT = httpx.AsyncClient
 
@@ -144,11 +144,11 @@ class FakeMirror:
     """
 
     def __init__(self):
-        self.refs = {"gpustack/gpustack": "v1", "gpustack/runner": "v1"}
+        self.refs = {"tokenflash/tokenflash": "v1", "tokenflash/runner": "v1"}
         self.repos = {
-            _CATALOG_FILE: "gpustack/gpustack",
-            _BACKEND_FILE: "gpustack/gpustack",
-            _RUNNER_FILE: "gpustack/runner",
+            _CATALOG_FILE: "tokenflash/tokenflash",
+            _BACKEND_FILE: "tokenflash/tokenflash",
+            _RUNNER_FILE: "tokenflash/runner",
         }
         self.files = {
             _CATALOG_FILE: _catalog("Official"),
@@ -236,7 +236,7 @@ def bootstrap_env():
 
     with pytest.MonkeyPatch.context() as mp:
 
-        def set_raw(raw, name="GPUSTACK_BOOTSTRAP_WITH_EMBEDDED_SOURCES"):
+        def set_raw(raw, name="TOKENFLASH_BOOTSTRAP_WITH_EMBEDDED_SOURCES"):
             if raw is None:
                 mp.delenv(name, raising=False)
             else:
@@ -280,7 +280,7 @@ def mirror(monkeypatch):
 async def test_catalog_source_selects_packaged_and_official_files_without_probes(
     monkeypatch, bootstrap_env, source, expected
 ):
-    bootstrap_env(source, "GPUSTACK_MODEL_CATALOG_SOURCE")
+    bootstrap_env(source, "TOKENFLASH_MODEL_CATALOG_SOURCE")
     check = Mock(return_value=False)
     monkeypatch.setattr(catalog, "can_access", check)
     path = Path(catalog.get_builtin_model_catalog_file())
@@ -302,16 +302,16 @@ async def test_catalog_source_selects_packaged_and_official_files_without_probes
 def test_automatic_catalog_source(
     monkeypatch, bootstrap_env, caplog, source, reachable, expected
 ):
-    bootstrap_env(source, "GPUSTACK_MODEL_CATALOG_SOURCE")
+    bootstrap_env(source, "TOKENFLASH_MODEL_CATALOG_SOURCE")
     check = Mock(side_effect=reachable)
     monkeypatch.setattr(catalog, "can_access", check)
     assert Path(catalog.get_builtin_model_catalog_file()).name == expected
     assert check.call_count == len(reachable)
-    assert ("GPUSTACK_MODEL_CATALOG_SOURCE" in caplog.text) == (source == "invalid")
+    assert ("TOKENFLASH_MODEL_CATALOG_SOURCE" in caplog.text) == (source == "invalid")
 
 
 def test_explicit_catalog_file_takes_precedence(bootstrap_env, tmp_path):
-    bootstrap_env("modelscope", "GPUSTACK_MODEL_CATALOG_SOURCE")
+    bootstrap_env("modelscope", "TOKENFLASH_MODEL_CATALOG_SOURCE")
     path = tmp_path / "catalog.yaml"
     path.write_text(_catalog("custom"))
     assert catalog.read_builtin_catalog_text(str(path)) == path.read_text()
@@ -365,10 +365,10 @@ async def test_cached_official_catalog_respects_a_hub_switch(
     monkeypatch.setattr(
         probe, "get_builtin_model_catalog_file", catalog.get_builtin_model_catalog_file
     )
-    bootstrap_env(initial, "GPUSTACK_MODEL_CATALOG_SOURCE")
+    bootstrap_env(initial, "TOKENFLASH_MODEL_CATALOG_SOURCE")
     filename = Path(catalog.get_builtin_model_catalog_file()).name
     mirror.repos.pop(_CATALOG_FILE)
-    mirror.repos[filename] = "gpustack/gpustack"
+    mirror.repos[filename] = "tokenflash/tokenflash"
     mirror.files[filename] = _catalog("Model", source=initial)
     await refresh_sources(session, now=_T0)
     assert await served() == (SourceTypeEnum.OFFICIAL, initial)
@@ -378,7 +378,7 @@ async def test_cached_official_catalog_respects_a_hub_switch(
 
     # The leader restarts with a new packaged catalog before the mirror has it.
     _forget_process_memos()
-    bootstrap_env(selected, "GPUSTACK_MODEL_CATALOG_SOURCE")
+    bootstrap_env(selected, "TOKENFLASH_MODEL_CATALOG_SOURCE")
     await CatalogSource.create(
         session,
         CatalogSource(
@@ -394,7 +394,7 @@ async def test_cached_official_catalog_respects_a_hub_switch(
     assert official.content == cached
 
     filename = Path(catalog.get_builtin_model_catalog_file()).name
-    mirror.repos[filename] = "gpustack/gpustack"
+    mirror.repos[filename] = "tokenflash/tokenflash"
     mirror.files[filename] = _catalog("Updated", source=selected)
     result = await refresh_sources(session, now=_T0 + 4 * _HOUR)
     assert result.changed["catalog"]
@@ -424,7 +424,7 @@ async def test_only_an_explicit_hub_filters_the_platform_layer(bootstrap_env):
     )
 
     async def merged(source):
-        bootstrap_env(source, "GPUSTACK_MODEL_CATALOG_SOURCE")
+        bootstrap_env(source, "TOKENFLASH_MODEL_CATALOG_SOURCE")
         layers = await catalog_source_contents([builtin, official, custom])
         return [layer.name for layer in layers]
 
@@ -435,7 +435,7 @@ async def test_only_an_explicit_hub_filters_the_platform_layer(bootstrap_env):
 
 @pytest.mark.asyncio
 async def test_router_document_refreshes_independently_from_runner(session, mirror):
-    mirror.repos[_ROUTER_FILE] = "gpustack/runner"
+    mirror.repos[_ROUTER_FILE] = "tokenflash/runner"
     mirror.files[_ROUTER_FILE] = json.dumps([_router_entry("0.1.17")])
 
     result = await refresh_sources(session, now=_T0)
@@ -513,7 +513,7 @@ async def test_optional_router_absent_from_older_ota_mirror_skips_cleanly(
 async def test_unreadable_router_row_does_not_hold_back_valid_router_updates(
     session, mirror
 ):
-    mirror.repos[_ROUTER_FILE] = "gpustack/runner"
+    mirror.repos[_ROUTER_FILE] = "tokenflash/runner"
     mirror.files[_ROUTER_FILE] = json.dumps([_router_entry("0.1.17")])
     await refresh_sources(session, now=_T0)
     stored = await _official(session, RouterImageSource)
@@ -601,7 +601,7 @@ async def test_a_round_applies_each_slot_then_returns_early_at_two_levels(
 
     # A release that left these files alone still costs no download, and the
     # reported ref follows it.
-    mirror.refs["gpustack/gpustack"] = "v2"
+    mirror.refs["tokenflash/tokenflash"] = "v2"
     result = await refresh_sources(session, now=_T0 + 26 * _HOUR)
     assert result.changed["catalog"] is False
     assert mirror.file_requests == []
@@ -631,7 +631,7 @@ async def test_a_rejected_document_costs_its_own_kind_and_is_retried(session, mi
     good_catalog = (await _official(session, CatalogSource)).content
 
     # A release whose catalog is invalid; its same-repo sibling still lands.
-    mirror.refs["gpustack/gpustack"] = "v2"
+    mirror.refs["tokenflash/tokenflash"] = "v2"
     mirror.files[_CATALOG_FILE] = "model_sets: not-a-list"
     mirror.files[_BACKEND_FILE] = _backends("v2")
     result = await refresh_sources(session, now=_T0 + 13 * _HOUR)
@@ -681,7 +681,7 @@ async def test_the_index_reports_which_line_each_document_came_from(session, mir
 
     # An index without ``ref_kind`` reads as the release line.
     mirror.pinned.clear()
-    mirror.refs["gpustack/gpustack"] = "v2"
+    mirror.refs["tokenflash/tokenflash"] = "v2"
     mirror.files[_CATALOG_FILE] = _catalog("BackOnRelease")
     monkeypatched = mirror._index
 
@@ -720,7 +720,7 @@ async def test_the_first_round_after_a_start_re_reads_stored_content(
                 "catalog",
                 CatalogSource,
                 new_normalizer,
-                "gpustack/gpustack",
+                "tokenflash/tokenflash",
                 _CATALOG_FILE,
             ),
         ),
@@ -1042,7 +1042,7 @@ async def test_a_slot_the_admin_took_out_of_service_is_left_alone(session, mirro
     mirror.index_requests.clear()
     mirror.file_requests.clear()
     mirror.files[_CATALOG_FILE] = _catalog("Moved")
-    mirror.refs["gpustack/gpustack"] = "v2"
+    mirror.refs["tokenflash/tokenflash"] = "v2"
 
     result = await refresh_sources(session, now=_T0 + 13 * _HOUR)
     assert mirror.index_requests == []
@@ -1146,7 +1146,7 @@ async def test_the_recipes_published_beside_the_official_catalog_move_on_their_o
 ):
     """The OTA server publishes the recipe document beside the catalog, with a
     checksum of its own: when only the recipes move, only they are downloaded."""
-    mirror.repos[_RECIPES_FILE] = "gpustack/gpustack"
+    mirror.repos[_RECIPES_FILE] = "tokenflash/tokenflash"
     mirror.files[_RECIPES_FILE] = _recipes("A")
 
     await refresh_sources(session, now=_T0)
@@ -1177,7 +1177,7 @@ async def test_an_ota_server_publishing_no_recipes_leaves_the_packaged_ones(
 async def test_recipes_the_ota_server_serves_mid_sync_leave_the_catalog_refreshed(
     session, mirror
 ):
-    mirror.repos[_RECIPES_FILE] = "gpustack/gpustack"
+    mirror.repos[_RECIPES_FILE] = "tokenflash/tokenflash"
     mirror.files[_RECIPES_FILE] = _recipes("A")
     mirror.mid_sync.add(_RECIPES_FILE)
 

@@ -13,13 +13,13 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api import exceptions
-from gpustack.api.management_audit import ManagementAuditMiddleware
-from gpustack.routes import billing as billing_routes
-from gpustack.routes import ip_access_rules as ip_routes
-from gpustack.routes import system_ha as system_ha_routes
-from gpustack.schemas.alerts import AlertEvent, AlertRule
-from gpustack.schemas.billing import (
+from tokenflash.api import exceptions
+from tokenflash.api.management_audit import ManagementAuditMiddleware
+from tokenflash.routes import billing as billing_routes
+from tokenflash.routes import ip_access_rules as ip_routes
+from tokenflash.routes import system_ha as system_ha_routes
+from tokenflash.schemas.alerts import AlertEvent, AlertRule
+from tokenflash.schemas.billing import (
     BillingPlan,
     BillingInvoice,
     BillingLineItem,
@@ -28,13 +28,13 @@ from gpustack.schemas.billing import (
     MeterTypeEnum,
     PricingRate,
 )
-from gpustack.schemas.ip_access_rules import IPAccessRule
-from gpustack.schemas.metered_usage import METER_INSTANCE_UPTIME, MeteredUsage
-from gpustack.schemas.model_usage import ModelUsage, OperationEnum
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.quotas import (
+from tokenflash.schemas.ip_access_rules import IPAccessRule
+from tokenflash.schemas.metered_usage import METER_INSTANCE_UPTIME, MeteredUsage
+from tokenflash.schemas.model_usage import ModelUsage, OperationEnum
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.quotas import (
     QuotaActionEnum,
     QuotaPeriodEnum,
     QuotaPolicy,
@@ -43,38 +43,38 @@ from gpustack.schemas.quotas import (
     QuotaScopeEnum,
     QuotaUsageCounter,
 )
-from gpustack.schemas.rate_limits import RateLimitPolicy
-from gpustack.security_ip import build_snapshot, invalidate_ip_rules_cache
-from gpustack.server.alert_engine import (
+from tokenflash.schemas.rate_limits import RateLimitPolicy
+from tokenflash.security_ip import build_snapshot, invalidate_ip_rules_cache
+from tokenflash.server.alert_engine import (
     _validate_smtp_host_ssrf,
     evaluate_gpu_unhealthy_alerts,
     evaluate_instance_crash_loop_alerts,
 )
-from gpustack.server.app import _IPAccessControlMiddleware
-from gpustack.server.billing_engine import (
+from tokenflash.server.app import _IPAccessControlMiddleware
+from tokenflash.server.billing_engine import (
     auto_generate_previous_month_invoices,
     rate_metered_usage_rows,
     rate_model_usage_rows,
 )
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.server.ldap_auth import sync_ldap_users_once
-from gpustack.server.metrics_collector import _record_flushed_details_for_quotas
-from gpustack.server.quota_service import (
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.server.ldap_auth import sync_ldap_users_once
+from tokenflash.server.metrics_collector import _record_flushed_details_for_quotas
+from tokenflash.server.quota_service import (
     check_token_quota_sync,
     count_active_org_model_gpus,
     invalidate_quota_cache,
     refresh_quota_cache,
 )
-from gpustack.server.rate_limit_service import (
+from tokenflash.server.rate_limit_service import (
     acquire_concurrency_limit,
     invalidate_rate_limit_cache,
     refresh_rate_limit_cache,
     release_concurrency_limit,
     reset_local_rate_limiter,
 )
-from gpustack.server.settings.ip_access import IPAccessControlConfig
-from gpustack.topology.resource_graph import build_resource_topology_graph
-from gpustack.utils.url_security import URLSecurityError
+from tokenflash.server.settings.ip_access import IPAccessControlConfig
+from tokenflash.topology.resource_graph import build_resource_topology_graph
+from tokenflash.utils.url_security import URLSecurityError
 
 
 @pytest.mark.asyncio
@@ -117,7 +117,7 @@ async def test_quota_flush_hook_uses_resolved_detail_dict_fields():
                 await self.s.close()
 
         with patch(
-            "gpustack.server.metrics_collector.async_session",
+            "tokenflash.server.metrics_collector.async_session",
             return_value=_Ctx(),
         ):
             await _record_flushed_details_for_quotas(
@@ -243,7 +243,7 @@ async def test_audit_middleware_captures_ip_denied_and_delete_lockout():
         IPAccessControlConfig(enabled=True, default_action="deny"),
         [],
     )
-    from gpustack.schemas.config import GatewayModeEnum
+    from tokenflash.schemas.config import GatewayModeEnum
 
     app = FastAPI()
     app.state.server_config = SimpleNamespace(
@@ -259,11 +259,11 @@ async def test_audit_middleware_captures_ip_denied_and_delete_lockout():
 
     with (
         patch(
-            "gpustack.security_ip.get_cached_ip_snapshot_sync",
+            "tokenflash.security_ip.get_cached_ip_snapshot_sync",
             return_value=deny_snap,
         ),
         patch(
-            "gpustack.api.management_audit._schedule_persist",
+            "tokenflash.api.management_audit._schedule_persist",
             side_effect=lambda rec: captured.append(rec),
         ),
     ):
@@ -314,7 +314,7 @@ async def test_audit_middleware_captures_ip_denied_and_delete_lockout():
         app2.dependency_overrides[get_session] = _override
         app2.dependency_overrides[get_tenant_context] = lambda: ctx
         with patch(
-            "gpustack.routes.ip_access_rules.load_ip_rules_snapshot",
+            "tokenflash.routes.ip_access_rules.load_ip_rules_snapshot",
             new=AsyncMock(return_value=deny_snap),
         ):
             async with AsyncClient(
@@ -583,11 +583,11 @@ async def test_ldap_sync_deactivates_missing_or_disabled_user():
     )
     with (
         patch(
-            "gpustack.server.services.delete_accessible_model_cache",
+            "tokenflash.server.services.delete_accessible_model_cache",
             new=AsyncMock(),
         ),
         patch(
-            "gpustack.server.services.sync_user_group_memberships",
+            "tokenflash.server.services.sync_user_group_memberships",
             new=AsyncMock(),
         ) as sync_groups,
     ):
@@ -615,7 +615,7 @@ async def test_ha_step_down_schedules_exit_when_enabled():
         async def release_leadership(self):
             self.released = True
 
-    from gpustack.schemas.config import GatewayModeEnum
+    from tokenflash.schemas.config import GatewayModeEnum
 
     app = FastAPI()
     app.state.server_config = SimpleNamespace(
@@ -639,9 +639,9 @@ async def test_ha_step_down_schedules_exit_when_enabled():
 
 @pytest.mark.asyncio
 async def test_alert_channel_cross_tenant_idor_and_smtp_validation():
-    from gpustack.routes import alerts as alert_routes
-    from gpustack.schemas.alerts import AlertChannel
-    from gpustack.server.alert_engine import trigger_alert
+    from tokenflash.routes import alerts as alert_routes
+    from tokenflash.schemas.alerts import AlertChannel
+    from tokenflash.server.alert_engine import trigger_alert
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     tables = [AlertChannel.__table__, AlertRule.__table__, AlertEvent.__table__]
@@ -719,7 +719,7 @@ async def test_alert_channel_cross_tenant_idor_and_smtp_validation():
             )
             await session.commit()
             with patch(
-                "gpustack.server.alert_engine.deliver_to_channel",
+                "tokenflash.server.alert_engine.deliver_to_channel",
                 new=AsyncMock(return_value=(True, "http_200")),
             ) as deliver_mock:
                 evt = await trigger_alert(
@@ -741,7 +741,7 @@ async def test_alert_channel_cross_tenant_idor_and_smtp_validation():
 
 @pytest.mark.asyncio
 async def test_ip_acl_disable_last_allow_rule_prevents_lockout():
-    from gpustack.schemas.config import GatewayModeEnum
+    from tokenflash.schemas.config import GatewayModeEnum
 
     deny_snap = build_snapshot(
         IPAccessControlConfig(enabled=True, default_action="deny"), []
@@ -783,7 +783,7 @@ async def test_ip_acl_disable_last_allow_rule_prevents_lockout():
         app.dependency_overrides[get_session] = _override
         app.dependency_overrides[get_tenant_context] = lambda: ctx
         with patch(
-            "gpustack.routes.ip_access_rules.load_ip_rules_snapshot",
+            "tokenflash.routes.ip_access_rules.load_ip_rules_snapshot",
             new=AsyncMock(return_value=deny_snap),
         ):
             async with AsyncClient(
@@ -799,12 +799,12 @@ async def test_ip_acl_disable_last_allow_rule_prevents_lockout():
 
 @pytest.mark.asyncio
 async def test_audit_verify_catches_tampered_genesis_prev_hash():
-    from gpustack.api.management_audit import (
+    from tokenflash.api.management_audit import (
         _canonical_entry_payload,
         compute_entry_hash,
         verify_audit_chain,
     )
-    from gpustack.schemas.management_audit import ManagementAuditLog
+    from tokenflash.schemas.management_audit import ManagementAuditLog
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     try:
@@ -841,8 +841,8 @@ async def test_audit_verify_catches_tampered_genesis_prev_hash():
 @pytest.mark.asyncio
 async def test_postgres_publish_serializes_concurrent_calls():
     import asyncio
-    from gpustack.server.coordinator.base import Event, EventType
-    from gpustack.server.coordinator.postgres import PostgresCoordinator
+    from tokenflash.server.coordinator.base import Event, EventType
+    from tokenflash.server.coordinator.postgres import PostgresCoordinator
 
     in_flight = 0
     overlap = False
@@ -870,8 +870,8 @@ async def test_postgres_publish_serializes_concurrent_calls():
 
 @pytest.mark.asyncio
 async def test_billing_validation_multi_currency_and_double_issue_409():
-    from gpustack.routes.billing import GenerateInvoiceRequest
-    from gpustack.schemas.billing import PricingRateCreate
+    from tokenflash.routes.billing import GenerateInvoiceRequest
+    from tokenflash.schemas.billing import PricingRateCreate
 
     with pytest.raises(ValidationError):
         PricingRateCreate(
@@ -986,7 +986,7 @@ async def test_billing_validation_multi_currency_and_double_issue_409():
 
 @pytest.mark.asyncio
 async def test_quota_partial_update_threshold_and_reenable_hierarchy():
-    from gpustack.routes import quotas as quota_routes
+    from tokenflash.routes import quotas as quota_routes
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     try:
@@ -1050,7 +1050,7 @@ async def test_quota_partial_update_threshold_and_reenable_hierarchy():
 
 
 def test_branding_svg_sanitizer_strips_animate_and_data_svg_uri():
-    from gpustack.schemas.branding import sanitize_svg
+    from tokenflash.schemas.branding import sanitize_svg
 
     dirty = (
         b'<svg xmlns="http://www.w3.org/2000/svg">'

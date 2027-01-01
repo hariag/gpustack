@@ -6,16 +6,16 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     ForbiddenException,
     InternalServerErrorException,
     InvalidException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import inference_backend as ib_route
-from gpustack.schemas import Worker
-from gpustack.schemas.inference_backend import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import inference_backend as ib_route
+from tokenflash.schemas import Worker
+from tokenflash.schemas.inference_backend import (
     InferenceBackend,
     InferenceBackendCreate,
     InferenceBackendPublic,
@@ -23,10 +23,10 @@ from gpustack.schemas.inference_backend import (
     VersionConfig,
     VersionConfigDict,
 )
-from gpustack.schemas.models import BackendEnum, BackendSourceEnum, Model
-from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-from gpustack.schemas.runner_source import RunnerOverrideEntry
-from gpustack.schemas.inference_backend_source import normalize_backend_yaml
+from tokenflash.schemas.models import BackendEnum, BackendSourceEnum, Model
+from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+from tokenflash.schemas.runner_source import RunnerOverrideEntry
+from tokenflash.schemas.inference_backend_source import normalize_backend_yaml
 
 
 @pytest.mark.asyncio
@@ -221,7 +221,7 @@ def _org_ctx(current_principal_id: int) -> TenantContext:
 def test_legacy_community_source_keeps_other_cards_after_router_promotion():
     import yaml
 
-    from gpustack.schemas.inference_backend_source import normalize_backend_yaml
+    from tokenflash.schemas.inference_backend_source import normalize_backend_yaml
 
     old = yaml.safe_dump(
         [
@@ -722,7 +722,7 @@ async def test_custom_backend_framework_must_use_custom_framework(
 ):
     import yaml
 
-    from gpustack.schemas.inference_backend import InferenceBackendCreate
+    from tokenflash.schemas.inference_backend import InferenceBackendCreate
 
     monkeypatch.setattr(InferenceBackend, "one_by_fields", AsyncMock(return_value=None))
     create = AsyncMock(side_effect=lambda session, backend: backend)
@@ -814,7 +814,7 @@ async def test_community_patch_without_version_configs_keeps_user_versions(monke
 
 @pytest.mark.asyncio
 async def test_kv_conductor_is_not_exposed_as_standalone_backend(monkeypatch):
-    from gpustack.schemas.inference_backend import get_built_in_backend
+    from tokenflash.schemas.inference_backend import get_built_in_backend
 
     builtins = get_built_in_backend()
     assert all(row.backend_name != 'KV Conductor' for row in builtins)
@@ -866,7 +866,7 @@ async def test_kv_conductor_is_not_exposed_as_standalone_backend(monkeypatch):
 async def test_init_built_in_backends_does_not_seed_builtin_pd_routers(
     monkeypatch,
 ):
-    from gpustack.server.controllers import InferenceBackendController
+    from tokenflash.server.controllers import InferenceBackendController
 
     engine_vllm = InferenceBackend(
         id=1,
@@ -1885,7 +1885,7 @@ async def test_list_backend_configs_mixed_cluster_and_cpu_only_filtering(monkeyp
     # Pending workers created with WorkerStatus.get_default_status() (cpu=0,
     # memory=0, gpu_devices=[]) also do not hide configured GPU versions.
     from types import SimpleNamespace
-    from gpustack.schemas.workers import WorkerStateEnum, WorkerStatus
+    from tokenflash.schemas.workers import WorkerStateEnum, WorkerStatus
 
     pending_worker = SimpleNamespace(
         state=WorkerStateEnum.PENDING,
@@ -1962,7 +1962,7 @@ async def test_list_backend_configs_skips_worker_with_unreported_gpu_devices(
     (initial registration or GPU detection failure) must not be treated as
     CPU-only and hide GPU-specific configured versions."""
     from types import SimpleNamespace
-    from gpustack.schemas.workers import (
+    from tokenflash.schemas.workers import (
         CPUInfo,
         MemoryInfo,
         WorkerStateEnum,

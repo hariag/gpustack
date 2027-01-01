@@ -5,15 +5,15 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import yaml
 
-import gpustack.routes.benchmarks as benchmarks_route
-from gpustack.schemas.benchmark import (
+import tokenflash.routes.benchmarks as benchmarks_route
+from tokenflash.schemas.benchmark import (
     Benchmark,
     BenchmarkFullPublic,
     BenchmarkPublic,
     BenchmarkSnapshot,
     ModelInstanceSnapshot,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     ExtendedKVCacheConfig,
     KVCacheModeEnum,
     Model,
@@ -25,7 +25,7 @@ from gpustack.schemas.models import (
     SpeculativeConfig,
     role_effective_model,
 )
-from gpustack.utils.command import run_command_trust_remote_code
+from tokenflash.utils.command import run_command_trust_remote_code
 
 
 @pytest.mark.parametrize('schema', [BenchmarkPublic, BenchmarkFullPublic])

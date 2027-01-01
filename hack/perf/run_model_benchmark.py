@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Automated GPUStack serving benchmark runner.
+Automated TokenFlash serving benchmark runner.
 
 This script reads:
 1. A model/run configuration YAML
 2. A benchmark profile YAML
 
-Then it drives the full benchmark lifecycle through GPUStack's HTTP API:
+Then it drives the full benchmark lifecycle through TokenFlash's HTTP API:
 1. Create a model deployment for one run
 2. Wait until the model instance is `running`
 3. Optionally warm up the OpenAI-compatible endpoint
@@ -20,9 +20,9 @@ Typical usage:
 ```bash
 python3 hack/perf/run_model_benchmark.py \
   --config .cache/plan/benchmark/high-throughput/qwen_3.5_35b_fp8.yaml \
-  --profile gpustack/assets/profiles_config/profiles_config.yaml \
-  --gpustack-url https://YOUR_GPUSTACK \
-  --gpustack-token $GPUSTACK_TOKEN \
+  --profile tokenflash/assets/profiles_config/profiles_config.yaml \
+  --tokenflash-url https://YOUR_TOKENFLASH \
+  --tokenflash-token $TOKENFLASH_TOKEN \
   --cluster-id 1 \
   --output-dir benchmark_results
 ```
@@ -33,8 +33,8 @@ Run only a subset of runs:
 python3 hack/perf/run_model_benchmark.py \
   --config .../qwen_3.5_9b.yaml \
   --profile .../profiles_config.yaml \
-  --gpustack-url https://YOUR_GPUSTACK \
-  --gpustack-token $GPUSTACK_TOKEN \
+  --tokenflash-url https://YOUR_TOKENFLASH \
+  --tokenflash-token $TOKENFLASH_TOKEN \
   --cluster-id 1 \
   --run-names vllm-standard,sgl-throughput-bundle
 ```
@@ -45,8 +45,8 @@ Override test cases or request rates from the profile:
 python3 hack/perf/run_model_benchmark.py \
   --config .../qwen_3.5_122b_a10b_fp8.yaml \
   --profile .../profiles_config.yaml \
-  --gpustack-url https://YOUR_GPUSTACK \
-  --gpustack-token $GPUSTACK_TOKEN \
+  --tokenflash-url https://YOUR_TOKENFLASH \
+  --tokenflash-token $TOKENFLASH_TOKEN \
   --cluster-id 1 \
   --test-cases Throughput,Long\\ Context \
   --request-rates 1,4,8
@@ -153,7 +153,7 @@ class Model:
 
 class EngineManager:
     """
-    Translate one benchmark run into concrete GPUStack API operations.
+    Translate one benchmark run into concrete TokenFlash API operations.
 
     Important behavior:
     - one `Model` dataclass instance corresponds to one deployment/run in the YAML
@@ -165,15 +165,15 @@ class EngineManager:
         self,
         model: str,
         source: str,
-        gpustack_url: str,
-        gpustack_token: str,
+        tokenflash_url: str,
+        tokenflash_token: str,
         cluster_id: int,
         output_dir: str = "benchmark_results",
     ):
         self.model_repo_id = model
         self.source = source
-        self.gpustack_url = gpustack_url.rstrip("/")
-        self.gpustack_token = gpustack_token
+        self.tokenflash_url = tokenflash_url.rstrip("/")
+        self.tokenflash_token = tokenflash_token
         self.cluster_id = int(cluster_id)
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -185,7 +185,7 @@ class EngineManager:
         return {
             "Accept": "application/json, text/plain, */*",
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.gpustack_token}",
+            "Authorization": f"Bearer {self.tokenflash_token}",
         }
 
     def _request(
@@ -198,7 +198,7 @@ class EngineManager:
         stream: bool = False,
         timeout: int = 60,
     ) -> Any:
-        url = f"{self.gpustack_url}{path}"
+        url = f"{self.tokenflash_url}{path}"
         if params:
             query_string = urllib.parse.urlencode(params)
             url = f"{url}?{query_string}"
@@ -534,10 +534,10 @@ class EngineManager:
 
     def setup_model(self, model: Model):
         """
-        Create a GPUStack model deployment for one run definition.
+        Create a TokenFlash model deployment for one run definition.
 
         The YAML `backend_parameters`, `envs`, and backend/version fields are passed
-        through almost directly to GPUStack's `/v2/models` API.
+        through almost directly to TokenFlash's `/v2/models` API.
         """
         name = f"{self._repo_model_name()}-{model.name}"
         source = self.source
@@ -601,11 +601,7 @@ class EngineManager:
                 instances = self._list_model_instances(
                     config.model_id, timeout=poll_timeout
                 )
-            except (
-                urllib.error.URLError,
-                TimeoutError,
-                OSError,
-            ) as exc:
+            except OSError as exc:
                 logger.warning(
                     "Polling model startup failed: %s; retrying in %ss",
                     exc,
@@ -725,11 +721,7 @@ class EngineManager:
             try:
                 model = self._get_model(config.model_id)
                 instances = self._list_model_instances(config.model_id, timeout=15)
-            except (
-                urllib.error.URLError,
-                TimeoutError,
-                OSError,
-            ) as exc:
+            except OSError as exc:
                 logger.warning("Polling model scale down failed: %s; retrying", exc)
                 time.sleep(5)
                 continue
@@ -798,7 +790,7 @@ class EngineManager:
         request_rate: Optional[int] = None,
     ):
         """
-        Create one GPUStack benchmark job from one profile definition.
+        Create one TokenFlash benchmark job from one profile definition.
 
         `request_rate` can be overridden from the CLI. If not provided, the script
         uses the `request_rate` defined inside the selected profile YAML.
@@ -858,7 +850,7 @@ class EngineManager:
         Watch the benchmark SSE stream until completion and dump the final payload.
 
         The resulting JSON is the full `/v2/benchmarks/{id}` response, which makes
-        it suitable for later offline analysis without re-querying GPUStack.
+        it suitable for later offline analysis without re-querying TokenFlash.
         """
         if config.benchmark_id is None:
             raise RuntimeError("Benchmark has not been created")
@@ -1104,15 +1096,15 @@ def main():
         "--profile", default="profile.yaml", help="Path to profile YAML file"
     )
     parser.add_argument("--model", help="Override the model repo id from config")
-    parser.add_argument("--gpustack-url", required=True, help="GPUStack URL")
-    parser.add_argument("--gpustack-token", required=True, help="GPUStack token")
+    parser.add_argument("--tokenflash-url", required=True, help="TokenFlash URL")
+    parser.add_argument("--tokenflash-token", required=True, help="TokenFlash token")
     parser.add_argument(
         "--cluster-id",
-        "--gpustack-cluster-id",
+        "--tokenflash-cluster-id",
         dest="cluster_id",
         type=int,
         required=True,
-        help="GPUStack cluster id",
+        help="TokenFlash cluster id",
     )
     parser.add_argument(
         "--output-dir",
@@ -1169,8 +1161,8 @@ def main():
     manager = EngineManager(
         model,
         source,
-        args.gpustack_url,
-        args.gpustack_token,
+        args.tokenflash_url,
+        args.tokenflash_token,
         args.cluster_id,
         output_dir,
     )

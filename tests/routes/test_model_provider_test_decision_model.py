@@ -13,9 +13,9 @@ import pytest
 
 from unittest.mock import ANY, AsyncMock
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.routes import model_provider as route_module
-from gpustack.schemas.model_provider import (
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.routes import model_provider as route_module
+from tokenflash.schemas.model_provider import (
     ModelProviderCreate,
     ModelProviderTypeEnum,
     OpenAIConfig,
@@ -50,7 +50,7 @@ def _stub_upstream(monkeypatch, respond: Callable[[httpx.Request], httpx.Respons
 def _systemone(endpoint="http://jev.tenant-a.internal:8010", model=None):
     return TypesafeConfig.model_validate(
         {
-            "type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value,
+            "type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value,
             "endpoint": endpoint,
             **({"model": model} if model else {}),
         }
@@ -257,7 +257,7 @@ class TestFailoverTokenValidation:
         provider = ModelProviderCreate.model_validate(
             {
                 "name": "jev",
-                "config": {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value},
+                "config": {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value},
                 "models": [{"name": "jev-latest", "category": "decision"}],
                 "api_tokens": [{"input": "primary-key"}, {"input": "fallback-key"}],
             }
@@ -292,7 +292,7 @@ class TestTypeTransition:
 
         from types import SimpleNamespace
 
-        from gpustack.schemas.model_provider import (
+        from tokenflash.schemas.model_provider import (
             ModelProvider,
             ModelProviderTypeEnum,
             ModelProviderUpdate,
@@ -300,8 +300,8 @@ class TestTypeTransition:
             ProviderModel,
             TypesafeConfig,
         )
-        import gpustack.routes.model_provider as route_module
-        import gpustack.schemas.model_routes as mrt
+        import tokenflash.routes.model_provider as route_module
+        import tokenflash.schemas.model_routes as mrt
 
         now = datetime.now(timezone.utc)
         provider = ModelProvider(
@@ -350,7 +350,7 @@ class TestTypeTransition:
         update = ModelProviderUpdate.model_validate(
             {
                 "name": "openai",
-                "config": {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value},
+                "config": {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value},
                 "models": [{"name": "gpt-x"}],
                 "api_tokens": [{"input": "decision-token"}],
             }
@@ -371,15 +371,15 @@ class TestTypeTransition:
     ):
         from types import SimpleNamespace
 
-        from gpustack.api.exceptions import InvalidException
-        from gpustack.schemas.model_provider import (
+        from tokenflash.api.exceptions import InvalidException
+        from tokenflash.schemas.model_provider import (
             ModelProvider,
             ModelProviderTypeEnum,
             ModelProviderUpdate,
             OpenAIConfig,
             ProviderModel,
         )
-        import gpustack.routes.model_provider as route_module
+        import tokenflash.routes.model_provider as route_module
 
         provider = ModelProvider(
             id=5,
@@ -413,7 +413,7 @@ class TestTypeTransition:
         update = ModelProviderUpdate.model_validate(
             {
                 "name": "openai",
-                "config": {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value},
+                "config": {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value},
                 "models": [{"name": "gpt-x"}],
             }
         )
@@ -430,7 +430,7 @@ class TestTypeTransition:
     async def test_the_response_survives_a_failed_route_refresh(self, monkeypatch):
         from types import SimpleNamespace
 
-        from gpustack.schemas.model_provider import (
+        from tokenflash.schemas.model_provider import (
             ModelProvider,
             ModelProviderTypeEnum,
             ModelProviderUpdate,
@@ -438,7 +438,7 @@ class TestTypeTransition:
             ProviderModel,
             TypesafeConfig,
         )
-        import gpustack.routes.model_provider as route_module
+        import tokenflash.routes.model_provider as route_module
 
         # The provider write commits, then the route refresh fails and its
         # rollback expires the session's instances: the response must still
@@ -486,7 +486,7 @@ class TestTypeTransition:
         update = ModelProviderUpdate.model_validate(
             {
                 "name": "openai",
-                "config": {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value},
+                "config": {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value},
                 "models": [{"name": "gpt-x"}],
                 "api_tokens": [{"input": "decision-token"}],
             }
@@ -505,22 +505,22 @@ class TestTypeTransition:
 
         from types import SimpleNamespace
 
-        from gpustack.schemas.model_provider import (
+        from tokenflash.schemas.model_provider import (
             ModelProvider,
             ModelProviderTypeEnum,
             ModelProviderUpdate,
             ProviderModel,
             TypesafeConfig,
         )
-        import gpustack.routes.model_provider as route_module
-        import gpustack.schemas.model_routes as mrt
+        import tokenflash.routes.model_provider as route_module
+        import tokenflash.schemas.model_routes as mrt
 
         now = datetime.now(timezone.utc)
         provider = ModelProvider(
             id=5,
             name="jev",
             config=TypesafeConfig.model_validate(
-                {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value}
+                {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value}
             ),
             models=[ProviderModel(name="jev-latest"), ProviderModel(name="jev-old")],
             created_at=now,
@@ -561,7 +561,7 @@ class TestTypeTransition:
         update = ModelProviderUpdate.model_validate(
             {
                 "name": "jev",
-                "config": {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value},
+                "config": {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value},
                 "models": [{"name": "jev-latest"}],
             }
         )
@@ -587,7 +587,7 @@ class TestTypeTransition:
 
         from types import SimpleNamespace
 
-        from gpustack.schemas.model_provider import (
+        from tokenflash.schemas.model_provider import (
             ModelProvider,
             ModelProviderTypeEnum,
             ModelProviderUpdate,
@@ -595,7 +595,7 @@ class TestTypeTransition:
             ProviderModel,
             TypesafeConfig,
         )
-        import gpustack.routes.model_provider as route_module
+        import tokenflash.routes.model_provider as route_module
 
         now = datetime.now(timezone.utc)
         provider = ModelProvider(
@@ -624,7 +624,7 @@ class TestTypeTransition:
         monkeypatch.setattr(ModelProvider, "one_by_id", classmethod(one_by_id))
         monkeypatch.setattr(ModelProvider, "update", do_update)
         monkeypatch.setattr(route_module, "provider_target_route_ids", route_ids)
-        import gpustack.schemas.model_routes as mrt
+        import tokenflash.schemas.model_routes as mrt
 
         async def no_doomed_targets(cls, session, field, value, for_update=False, **kw):
             return []
@@ -646,7 +646,7 @@ class TestTypeTransition:
         update = ModelProviderUpdate.model_validate(
             {
                 "name": "openai",
-                "config": {"type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value},
+                "config": {"type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value},
                 "models": [{"name": "gpt-x"}],
                 "api_tokens": [{"input": "decision-token"}],
             }
@@ -661,7 +661,7 @@ class TestTypeTransition:
         check.assert_awaited_once_with(session, [3])
         assert lookups == [None, ["gpt-y"]]
         refresh.assert_awaited_once_with(session, [1, 3])
-        assert provider.config.type == ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE
+        assert provider.config.type == ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE
 
     @pytest.mark.asyncio
     async def test_a_same_family_update_refreshes_nothing(self, monkeypatch):
@@ -669,14 +669,14 @@ class TestTypeTransition:
 
         from types import SimpleNamespace
 
-        from gpustack.schemas.model_provider import (
+        from tokenflash.schemas.model_provider import (
             ModelProvider,
             ModelProviderTypeEnum,
             ModelProviderUpdate,
             OpenAIConfig,
             ProviderModel,
         )
-        import gpustack.routes.model_provider as route_module
+        import tokenflash.routes.model_provider as route_module
 
         now = datetime.now(timezone.utc)
         provider = ModelProvider(

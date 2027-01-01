@@ -1,4 +1,4 @@
-# This workflow packs the Docker images for the GPUStack runtime.
+# This workflow packs the Docker images for the TokenFlash runtime.
 
 name: Pack
 
@@ -49,15 +49,15 @@ on:
 
 env:
   INPUT_PYTHON_VERSION: 3.11
-  INPUT_USERNAME: gpustack
+  INPUT_USERNAME: tokenflash
   INPUT_PASSWORD: ${{ secrets.CI_DOCKERHUB_PASSWORD }}
-  INPUT_NAMESPACE: gpustack
-  INPUT_REPOSITORY: gpustack
+  INPUT_NAMESPACE: tokenflash
+  INPUT_REPOSITORY: tokenflash
 
 jobs:
   metadata:
-    # Keep fork PR checks; publishing to gpustack/gpustack belongs to upstream only.
-    if: ${{ github.repository == 'gpustack/gpustack' || github.event_name == 'pull_request' }}
+    # Keep fork PR checks; publishing to tokenflash/tokenflash belongs to upstream only.
+    if: ${{ github.repository == 'tokenflash/tokenflash' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-22.04
     outputs:
       tags: ${{ steps.metadata.outputs.tags }}
@@ -110,27 +110,27 @@ jobs:
           # correctly by registry caching.
           #
           # CACHE_FROM_REF / CACHE_TO_REF format:
-          #   - Release tag vX.Y.Z          -> gpustack/build-cache:gpustack-${VERSION}-${ARCH}
-          #   - PR/Push to branch / default -> gpustack/build-cache:gpustack-${BRANCH}-${ARCH}
-          #   - Fallback when missing       -> gpustack/build-cache:gpustack-main-${ARCH}
+          #   - Release tag vX.Y.Z          -> tokenflash/build-cache:tokenflash-${VERSION}-${ARCH}
+          #   - PR/Push to branch / default -> tokenflash/build-cache:tokenflash-${BRANCH}-${ARCH}
+          #   - Fallback when missing       -> tokenflash/build-cache:tokenflash-main-${ARCH}
           #
           DEFAULT_BRANCH="main"
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             REF="${GITHUB_REF#refs/tags/}"
             IFS="." read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "${REF}"
             VERSION="${VERSION_MAJOR}.${VERSION_MINOR}"
-            BASE_REF="gpustack/build-cache:gpustack-${VERSION}"
+            BASE_REF="tokenflash/build-cache:tokenflash-${VERSION}"
           else
             REF="${GITHUB_BASE_REF:-${GITHUB_REF}}"
             BRANCH="${REF#refs/heads/}"
             BRANCH="${BRANCH%-dev}"
-            BASE_REF="gpustack/build-cache:gpustack-${BRANCH}"
+            BASE_REF="tokenflash/build-cache:tokenflash-${BRANCH}"
           fi
           for ARCH in amd64 arm64; do
             CACHE_FROM_REF="${BASE_REF}-${ARCH}"
             CACHE_TO_REF="${CACHE_FROM_REF}"
             if ! docker manifest inspect "${CACHE_FROM_REF}" >/dev/null 2>&1; then
-              CACHE_FROM_REF="gpustack/build-cache:gpustack-${DEFAULT_BRANCH}-${ARCH}"
+              CACHE_FROM_REF="tokenflash/build-cache:tokenflash-${DEFAULT_BRANCH}-${ARCH}"
             fi
             echo "cache_from_${ARCH}=${CACHE_FROM_REF}" >> $GITHUB_OUTPUT
             echo "cache_to_${ARCH}=${CACHE_TO_REF}" >> $GITHUB_OUTPUT
@@ -166,7 +166,7 @@ jobs:
           echo "need_cleanup=$([[ ${AVAIL_GB} -lt 50 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Maximize Docker Build Space
         if: ${{ steps.disk-space.outputs.need_cleanup == 'true' }}
-        uses: gpustack/.github/.github/actions/maximize-docker-build-space@main
+        uses: tokenflash/.github/.github/actions/maximize-docker-build-space@main
         with:
           deep-clean: true
           root-reserve-mb: 20480
@@ -216,7 +216,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           build-args: |
             PYTHON_VERSION=${{ env.INPUT_PYTHON_VERSION }}
-            GPUSTACK_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS=${{ needs.metadata.outputs.filter_labels }}
+            TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS=${{ needs.metadata.outputs.filter_labels }}
             GIT_COMMIT=${{ github.event.pull_request.head.sha || github.sha }}
           labels: |
             ${{ needs.metadata.outputs.labels }}
@@ -278,8 +278,8 @@ jobs:
 
   chart:
     # Publish the Helm chart to Docker Hub at
-    # docker.io/<INPUT_NAMESPACE>/<chart-name>, i.e. docker.io/gpustack/gpustack-chart.
-    # The chart's internal name in Chart.yaml is `gpustack-chart`, so `helm push`
+    # docker.io/<INPUT_NAMESPACE>/<chart-name>, i.e. docker.io/tokenflash/tokenflash-chart.
+    # The chart's internal name in Chart.yaml is `tokenflash-chart`, so `helm push`
     # naturally lands the artifact under that path — Helm couples three
     # identities (dep name == internal chart name == OCI path last segment),
     # so we keep them aligned end-to-end.
@@ -371,43 +371,43 @@ jobs:
           IMAGE_TAG:   ${{ steps.chart_meta.outputs.image_tag }}
         run: |
           set -euo pipefail
-          # Resolve operator version from gpustack/__init__.py so the chart always
-          # depends on the operator matching the built-in default. The gpustack-operator
+          # Resolve operator version from tokenflash/__init__.py so the chart always
+          # depends on the operator matching the built-in default. The tokenflash-operator
           # chart keeps its version and appVersion equal, and its image tag defaults to
           # `v<appVersion>`, so pinning the dependency version pins the image too —
           # nothing sets an operator image tag. A Helm dependency version is SemVer,
           # hence the stripped `v` prefix.
           # tests/charts/test_operator_version_pin.py asserts the committed pin already
           # agrees with this, so a stale checkout fails review rather than release.
-          OPERATOR_VERSION=$(python3 -c "from gpustack import __operator_version__; print(__operator_version__.lstrip('v'))")
+          OPERATOR_VERSION=$(python3 -c "from tokenflash import __operator_version__; print(__operator_version__.lstrip('v'))")
           if [[ -z "${OPERATOR_VERSION}" ]]; then
-            echo "Failed to resolve __operator_version__ from gpustack/__init__.py" >&2
+            echo "Failed to resolve __operator_version__ from tokenflash/__init__.py" >&2
             exit 1
           fi
           export OPERATOR_VERSION
-          yq -i '.version    = strenv(VERSION)'                       charts/gpustack-chart/Chart.yaml
-          yq -i '.appVersion = strenv(APP_VERSION)'                   charts/gpustack-chart/Chart.yaml
-          yq -i '.image.tag  = strenv(IMAGE_TAG)'                     charts/gpustack-chart/values.yaml
-          yq -i '(.dependencies[] | select(.name == "gpustack-operator") | .version) = strenv(OPERATOR_VERSION)' \
-            charts/gpustack-chart/Chart.yaml
+          yq -i '.version    = strenv(VERSION)'                       charts/tokenflash-chart/Chart.yaml
+          yq -i '.appVersion = strenv(APP_VERSION)'                   charts/tokenflash-chart/Chart.yaml
+          yq -i '.image.tag  = strenv(IMAGE_TAG)'                     charts/tokenflash-chart/values.yaml
+          yq -i '(.dependencies[] | select(.name == "tokenflash-operator") | .version) = strenv(OPERATOR_VERSION)' \
+            charts/tokenflash-chart/Chart.yaml
           # yq's select() silently matches nothing if the dependency is renamed or
           # removed, which would ship whatever version happened to be committed.
-          test "$(yq '.dependencies[] | select(.name == "gpustack-operator") | .version' charts/gpustack-chart/Chart.yaml)" \
+          test "$(yq '.dependencies[] | select(.name == "tokenflash-operator") | .version' charts/tokenflash-chart/Chart.yaml)" \
             = "${OPERATOR_VERSION}"
           echo "--- Chart.yaml ---"
-          cat charts/gpustack-chart/Chart.yaml
+          cat charts/tokenflash-chart/Chart.yaml
           echo "--- values.yaml image stanza ---"
-          yq '.image' charts/gpustack-chart/values.yaml
+          yq '.image' charts/tokenflash-chart/values.yaml
 
       - name: Prepare Helm chart
         run: |
-          helm dependency update charts/gpustack-chart
-          helm lint charts/gpustack-chart
+          helm dependency update charts/tokenflash-chart
+          helm lint charts/tokenflash-chart
 
       - name: Helm package
         run: |
           mkdir -p dist
-          helm package charts/gpustack-chart -d dist/
+          helm package charts/tokenflash-chart -d dist/
 
       - name: Login DockerHub
         uses: docker/login-action@v3

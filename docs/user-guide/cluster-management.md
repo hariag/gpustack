@@ -1,6 +1,6 @@
 # Cluster Management
 
-GPUStack supports cluster-based worker management and provides multiple cluster types. You can provision a cluster through a `Cloud Provider` such as `DigitalOcean`, or create a self-hosted cluster and add workers using `Docker` run commands. Alternatively, you can register all nodes in a self-hosted `Kubernetes` cluster as GPUStack workers.
+TokenFlash supports cluster-based worker management and provides multiple cluster types. You can provision a cluster through a `Cloud Provider` such as `DigitalOcean`, or create a self-hosted cluster and add workers using `Docker` run commands. Alternatively, you can register all nodes in a self-hosted `Kubernetes` cluster as TokenFlash workers.
 
 ## Create Cluster
 
@@ -21,7 +21,7 @@ GPUStack supports cluster-based worker management and provides multiple cluster 
    - `Specify the worker IP`, or let the worker `Auto-detect the Worker IP`. Make sure the worker IP is accessible from the server.
    - Specify a `Additional Volume Mount` for the worker container. The mount path can be used to reuse existing model files.
 
-7. In `Run command`, copy the generated command and run it on the worker node. If you write your own command, pass the cluster registration token with `--token` or set `GPUSTACK_TOKEN` in the worker container.
+7. In `Run command`, copy the generated command and run it on the worker node. If you write your own command, pass the cluster registration token with `--token` or set `TOKENFLASH_TOKEN` in the worker container.
 
 The worker also can be added after the cluster is created.
 
@@ -55,24 +55,24 @@ When creating or editing a `Kubernetes` cluster, the following options are avail
 
 The `Advanced` settings expose the following Kubernetes deployment options:
 
-- `Namespace` — the Kubernetes namespace the cluster's manifests render into. Leave empty to use `gpustack-system`.
-- `Volume Mounts` — the volumes mounted into every worker pod. The first entry is reserved for the gpustack data dir and is owned by the server; every other entry is yours, and for each of them you specify a `Volume Name`, `Container Path`, and `Read Only` flag, then choose a `Source Type`:
+- `Namespace` — the Kubernetes namespace the cluster's manifests render into. Leave empty to use `tokenflash-system`.
+- `Volume Mounts` — the volumes mounted into every worker pod. The first entry is reserved for the tokenflash data dir and is owned by the server; every other entry is yours, and for each of them you specify a `Volume Name`, `Container Path`, and `Read Only` flag, then choose a `Source Type`:
     - `Host Path` — a path on the node, with a `Path Type` (e.g. `Directory`, `Directory (create if not exists)`, `File`, `Socket`, `Character Device`, `Block Device`).
     - `Persistent Volume Claim (PVC)` — an existing `PVC Name`, optionally read-only.
     - `ConfigMap` — a `ConfigMap Name`, optionally marked optional.
 
-    The reserved entry is always the first one, always named `gpustack-data-dir`, always mounted read-write at `/var/lib/gpustack`, and always backed by a `Host Path` — the UI keeps those fields locked and leaves only the host path editable, and the server rewrites them on every save. It cannot be removed, reordered, or given another source type. A `k8s_options` sent through the API has to carry it in that slot: one that does not is refused rather than completed, because `k8s_options` replaces the stored options wholesale and a payload without the entry is usually dropping `Namespace` and `GPU Service` settings in the same breath. Omitting `k8s_options` from an update is what says "leave the stored options unchanged". A cluster whose stored options have no such entry is repaired as described in [Kubernetes Cluster Settings Cannot Be Saved](../troubleshooting.md#kubernetes-cluster-settings-cannot-be-saved).
-- `Image Credentials` — image pull secrets used to pull GPUStack images from a private registry. For each entry, specify a `Registry`, `Username`, and `Password`.
-- `Node Selector` — confines this cluster's GPUStack workloads to nodes whose labels match. It is passed as the chart's `global.nodeSelector`, which each component falls back to, so it reaches the worker DaemonSets and the operator, and the components the operator deploys (Kueue, Node Feature Discovery's control plane, the CSI controllers) from the operator release that honours it. Two kinds of workload are left out on purpose: the ones that have to cover the nodes they serve (Node Feature Discovery's labeller, the CSI node plugins), because confining those would leave every other node unlabelled — including with the labels the workers themselves select on — and the chart's install hooks, which run before the release exists and so cannot wait on a label the release itself applies. A worker DaemonSet keeps its GPU vendor label as well as these; a node has to match both.
-- `Default Container Registry` — the default registry used to resolve GPUStack images for this cluster. Falls back to the server default when unset (placeholder `docker.io`).
-- `Operator Image` — override for the GPUStack Operator container image. Leave empty to use the server default.
+    The reserved entry is always the first one, always named `tokenflash-data-dir`, always mounted read-write at `/var/lib/tokenflash`, and always backed by a `Host Path` — the UI keeps those fields locked and leaves only the host path editable, and the server rewrites them on every save. It cannot be removed, reordered, or given another source type. A `k8s_options` sent through the API has to carry it in that slot: one that does not is refused rather than completed, because `k8s_options` replaces the stored options wholesale and a payload without the entry is usually dropping `Namespace` and `GPU Service` settings in the same breath. Omitting `k8s_options` from an update is what says "leave the stored options unchanged". A cluster whose stored options have no such entry is repaired as described in [Kubernetes Cluster Settings Cannot Be Saved](../troubleshooting.md#kubernetes-cluster-settings-cannot-be-saved).
+- `Image Credentials` — image pull secrets used to pull TokenFlash images from a private registry. For each entry, specify a `Registry`, `Username`, and `Password`.
+- `Node Selector` — confines this cluster's TokenFlash workloads to nodes whose labels match. It is passed as the chart's `global.nodeSelector`, which each component falls back to, so it reaches the worker DaemonSets and the operator, and the components the operator deploys (Kueue, Node Feature Discovery's control plane, the CSI controllers) from the operator release that honours it. Two kinds of workload are left out on purpose: the ones that have to cover the nodes they serve (Node Feature Discovery's labeller, the CSI node plugins), because confining those would leave every other node unlabelled — including with the labels the workers themselves select on — and the chart's install hooks, which run before the release exists and so cannot wait on a label the release itself applies. A worker DaemonSet keeps its GPU vendor label as well as these; a node has to match both.
+- `Default Container Registry` — the default registry used to resolve TokenFlash images for this cluster. Falls back to the server default when unset (placeholder `docker.io`).
+- `Operator Image` — override for the TokenFlash Operator container image. Leave empty to use the server default.
 - `GPU Service Static Access Address` — only shown when `Cluster Type` is `GPU Service`. The static address the operator uses to access GPU instances in this cluster (e.g. a LoadBalancer VIP). Optional.
 - `Worker Configuration YAML` — see [Worker Configuration YAML](#worker-configuration-yaml) below.
 
 #### Namespaces and Pod Security Admission
 
-GPUStack creates the namespaces it owns — `gpustack-system` (or whatever
-`Namespace` is set to) and one `gpustack-<org>` per organization using the
+TokenFlash creates the namespaces it owns — `tokenflash-system` (or whatever
+`Namespace` is set to) and one `tokenflash-<org>` per organization using the
 cluster — and labels each of them for
 [Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/)
 at the `privileged` level:
@@ -104,12 +104,12 @@ That is noise in a namespace where the exemption is expected, and it hides the
 warnings that matter elsewhere.
 
 **Blast radius.** `privileged` means every Pod in those namespaces is exempt
-from Pod Security Admission. That is a reason they are namespaces GPUStack
+from Pod Security Admission. That is a reason they are namespaces TokenFlash
 creates and owns rather than ones shared with your own workloads: nothing else
 should be scheduled into them. The labels also do nothing about Kyverno,
 Gatekeeper or OPA — those are separate admission webhooks, and a policy of
 theirs that forbids host networking or device mounts will still reject these
-Pods. If your cluster runs one, allow the GPUStack namespaces there as well.
+Pods. If your cluster runs one, allow the TokenFlash namespaces there as well.
 
 **Checking what a stricter level would refuse.** Against your own running
 workloads, without changing anything:
@@ -124,7 +124,7 @@ warns about each one that would be rejected, naming the controls it violates.
 
 #### Chart Values
 
-Registering a `Kubernetes` cluster installs the GPUStack Helm chart into it, and the options above are turned into values for that chart. `helmValues` reaches the same chart directly, for what those options do not cover: the keys are the chart's own, taken verbatim, so anything the chart or its sub-charts offer is configurable without waiting for an option of its own here.
+Registering a `Kubernetes` cluster installs the TokenFlash Helm chart into it, and the options above are turned into values for that chart. `helmValues` reaches the same chart directly, for what those options do not cover: the keys are the chart's own, taken verbatim, so anything the chart or its sub-charts offer is configurable without waiting for an option of its own here.
 
 It has no field in the UI yet, so set it through the API. `PUT` replaces the whole cluster, so read the cluster first and send it back with `helmValues` added under `k8sOptions`:
 
@@ -136,7 +136,7 @@ curl -sS -H "Authorization: Bearer <api-key>" \
 # Add the values. This one keeps the chart from installing the S3 CSI driver,
 # for a cluster that already provides its own storage.
 jq '.k8sOptions.helmValues = {
-      "gpustack-operator": {"csi-driver-s3": {"enabled": false}}
+      "tokenflash-operator": {"csi-driver-s3": {"enabled": false}}
     }' cluster.json > updated.json
 
 # Send it back.
@@ -145,7 +145,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
   http://<server>/v2/clusters/<id>
 ```
 
-The values are merged over the ones derived from the cluster, per key and depth-first; a list replaces rather than extends, as it does in Helm itself. Keys are documented by the charts: the GPUStack chart's `values.yaml`, and for anything under `gpustack-operator`, the [GPUStack Operator chart](https://github.com/gpustack/gpustack-operator).
+The values are merged over the ones derived from the cluster, per key and depth-first; a list replaces rather than extends, as it does in Helm itself. Keys are documented by the charts: the TokenFlash chart's `values.yaml`, and for anything under `tokenflash-operator`, the [TokenFlash Operator chart](https://github.com/tokenflash/tokenflash-operator).
 
 Some paths are refused rather than merged: the ones the server derives from this cluster's registration, which decide that the release matches the cluster it was issued for — where its workers report, which image they run, which registry that image comes from, which Secret carries the token. The API names the path it refused, and the `helmValues` field description carries the current list; this page does not repeat it, so the two cannot drift.
 
@@ -160,8 +160,8 @@ Some paths are refused rather than merged: the ones the server derives from this
     A leftover from before this cleanup existed is removed the same way: apply the current manifest once and the Job sweeps it, even when the configuration has not changed since. Only a cluster that cannot run the Job at all needs the manual form:
 
     ```bash
-    kubectl delete daemonset/gpustack-worker -n gpustack-system
-    kubectl delete daemonset/gpustack-worker-<vendor> -n gpustack-system
+    kubectl delete daemonset/tokenflash-worker -n tokenflash-system
+    kubectl delete daemonset/tokenflash-worker-<vendor> -n tokenflash-system
     ```
 
     Keep the `Register Cluster` parameters (GPU vendors, options) identical to the last applied manifest when you only mean to upgrade the version — anything else is a configuration change, not an upgrade.
@@ -172,7 +172,7 @@ Some paths are refused rather than merged: the ones the server derives from this
 
 #### Uninstalling a Kubernetes Cluster
 
-Uninstalling is `helm uninstall` of the release(s) the registration installed, plus the objects Helm never owned. One preparatory step decides whether it finishes cleanly: the operator's tree (Kueue, Node Feature Discovery, the CSI drivers, the device managers) deploys controllers whose custom resources carry finalizers, and uninstalling takes those controllers away — so the resources have to be gone first, or the namespaces they live in (`gpustack-system`, `gpustack-default`) never leave `Terminating`. In order:
+Uninstalling is `helm uninstall` of the release(s) the registration installed, plus the objects Helm never owned. One preparatory step decides whether it finishes cleanly: the operator's tree (Kueue, Node Feature Discovery, the CSI drivers, the device managers) deploys controllers whose custom resources carry finalizers, and uninstalling takes those controllers away — so the resources have to be gone first, or the namespaces they live in (`tokenflash-system`, `tokenflash-default`) never leave `Terminating`. In order:
 
 1. Remove what the cluster runs from the server first — delete (or migrate) the models deployed to it, then delete the cluster record — so the server stops scheduling onto workers that are about to disappear.
 2. Delete the custom resources **while their controllers are still running**, and wait for them to clear. Discover what this cluster's releases own rather than guessing:
@@ -180,10 +180,10 @@ Uninstalling is `helm uninstall` of the release(s) the registration installed, p
     ```bash
     kubectl get crd -o json | jq -r '.items[]
       | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "")
-        | . == "gpustack" or . == "gpustack-kueue"
-          or . == "gpustack-node-feature-discovery"
-          or . == "gpustack-csi-driver-nfs" or . == "gpustack-csi-driver-s3"
-          or . == "gpustack-operator-device-manager")
+        | . == "tokenflash" or . == "tokenflash-kueue"
+          or . == "tokenflash-node-feature-discovery"
+          or . == "tokenflash-csi-driver-nfs" or . == "tokenflash-csi-driver-s3"
+          or . == "tokenflash-operator-device-manager")
       | .metadata.name'
     ```
 
@@ -194,15 +194,15 @@ Uninstalling is `helm uninstall` of the release(s) the registration installed, p
     kubectl get <crd-name> -A                   # empty before you move on
     ```
 
-3. Uninstall the releases. The main one is `gpustack`; the five `gpustack-*` application releases exist on clusters registered before the chart adopted their objects, and `helm uninstall` on a release that does not exist is an error, so check first:
+3. Uninstall the releases. The main one is `tokenflash`; the five `tokenflash-*` application releases exist on clusters registered before the chart adopted their objects, and `helm uninstall` on a release that does not exist is an error, so check first:
 
     ```bash
-    for release in gpustack gpustack-kueue gpustack-node-feature-discovery \
-                   gpustack-csi-driver-nfs gpustack-csi-driver-s3 \
-                   gpustack-operator-device-manager; do
-      kubectl get secret -n gpustack-system \
+    for release in tokenflash tokenflash-kueue tokenflash-node-feature-discovery \
+                   tokenflash-csi-driver-nfs tokenflash-csi-driver-s3 \
+                   tokenflash-operator-device-manager; do
+      kubectl get secret -n tokenflash-system \
         --selector "owner=helm,name=${release}" >/dev/null 2>&1 || continue
-      helm uninstall "${release}" -n gpustack-system --timeout 10m
+      helm uninstall "${release}" -n tokenflash-system --timeout 10m
     done
     ```
 
@@ -210,16 +210,16 @@ Uninstalling is `helm uninstall` of the release(s) the registration installed, p
 
 4. Remove what `helm uninstall` does not. Helm never deletes CRDs, and the operator registers three more kinds of cluster-scoped object that no release owns:
 
-    - **The operator's own CRDs** — `devices`, `instances` and `instancetypes` under `worker.gpustack.ai`. The operator creates them at startup rather than the chart, so they carry no `meta.helm.sh/release-name` annotation and step 2's discovery query does not list them. An `instancetype` object survives with the `gpustack.ai/controlled` finalizer; strip it (see below) before or while deleting the CRDs, or the CRD stays in deletion and the group's API never goes away.
-    - **The operator's admission webhooks** — `gpustack-worker-mutation` (Mutating) and `gpustack-worker-validation` (Validating). They forward to the operator's Service and fail closed, so until they are deleted every write to a `worker.gpustack.ai` object — including the finalizer strip below — is rejected with `service "gpustack-operator-worker" not found`.
-    - **The operator's APIServices** — `v1.gpustack.ai` and `v1.worker.gpustack.ai`, likewise backed by the operator's Service. A namespace stuck deleting reports `stale GroupVersion discovery` for these groups until they are removed, and never finishes.
+    - **The operator's own CRDs** — `devices`, `instances` and `instancetypes` under `worker.tokenflash.ai`. The operator creates them at startup rather than the chart, so they carry no `meta.helm.sh/release-name` annotation and step 2's discovery query does not list them. An `instancetype` object survives with the `tokenflash.ai/controlled` finalizer; strip it (see below) before or while deleting the CRDs, or the CRD stays in deletion and the group's API never goes away.
+    - **The operator's admission webhooks** — `tokenflash-worker-mutation` (Mutating) and `tokenflash-worker-validation` (Validating). They forward to the operator's Service and fail closed, so until they are deleted every write to a `worker.tokenflash.ai` object — including the finalizer strip below — is rejected with `service "tokenflash-operator-worker" not found`.
+    - **The operator's APIServices** — `v1.tokenflash.ai` and `v1.worker.tokenflash.ai`, likewise backed by the operator's Service. A namespace stuck deleting reports `stale GroupVersion discovery` for these groups until they are removed, and never finishes.
 
     ```bash
-    kubectl delete mutatingwebhookconfiguration gpustack-worker-mutation --ignore-not-found
-    kubectl delete validatingwebhookconfiguration gpustack-worker-validation --ignore-not-found
-    kubectl delete apiservice v1.gpustack.ai v1.worker.gpustack.ai --ignore-not-found
-    kubectl delete crd devices.worker.gpustack.ai instances.worker.gpustack.ai \
-      instancetypes.worker.gpustack.ai --ignore-not-found
+    kubectl delete mutatingwebhookconfiguration tokenflash-worker-mutation --ignore-not-found
+    kubectl delete validatingwebhookconfiguration tokenflash-worker-validation --ignore-not-found
+    kubectl delete apiservice v1.tokenflash.ai v1.worker.tokenflash.ai --ignore-not-found
+    kubectl delete crd devices.worker.tokenflash.ai instances.worker.tokenflash.ai \
+      instancetypes.worker.tokenflash.ai --ignore-not-found
     ```
 
     The Node Feature Discovery prune RBAC can outlive `helm uninstall` as well — `ClusterRole/node-feature-discovery-prune` and its binding are the post-delete prune hook's resources (see the `--wait` note above), left ownerless when Helm is killed mid-hook. A later registration refuses to install rather than adopt them, so remove them with the rest:
@@ -229,35 +229,35 @@ Uninstalling is `helm uninstall` of the release(s) the registration installed, p
     kubectl delete clusterrolebinding node-feature-discovery-prune --ignore-not-found
     ```
 
-    Then the cluster-scoped bootstrap RBAC, then the namespaces. `gpustack-system` also holds the bootstrap ConfigMap, ServiceAccount and the registration token Secret — deleting the namespace takes them with it:
+    Then the cluster-scoped bootstrap RBAC, then the namespaces. `tokenflash-system` also holds the bootstrap ConfigMap, ServiceAccount and the registration token Secret — deleting the namespace takes them with it:
 
     ```bash
-    kubectl delete clusterrolebinding gpustack-bootstrap --ignore-not-found
-    kubectl delete namespace gpustack-default gpustack-system
+    kubectl delete clusterrolebinding tokenflash-bootstrap --ignore-not-found
+    kubectl delete namespace tokenflash-default tokenflash-system
     ```
 
-5. *(Optional)* Clean the data each node still carries. Worker pods mount `/var/lib/gpustack` from the host, and nothing in the steps above touches it — it holds downloaded model weights and caches. Nothing in a reinstall objects to it: a cluster registered again on the same nodes picks the directory back up and skips re-downloading what is already there, so remove it only when the storage is needed for something else:
+5. *(Optional)* Clean the data each node still carries. Worker pods mount `/var/lib/tokenflash` from the host, and nothing in the steps above touches it — it holds downloaded model weights and caches. Nothing in a reinstall objects to it: a cluster registered again on the same nodes picks the directory back up and skips re-downloading what is already there, so remove it only when the storage is needed for something else:
 
     ```bash
-    rm -rf /var/lib/gpustack
+    rm -rf /var/lib/tokenflash
     ```
 
-Verify with `kubectl get all -n gpustack-system` (should be `NotFound`), `kubectl get clusterrolebinding | grep gpustack`, `kubectl get ds -A | grep -E 'gpustack|csi'`, and — for the objects only step 4 removes — `kubectl get apiservice,mutatingwebhookconfiguration,validatingwebhookconfiguration 2>/dev/null | grep gpustack` and `kubectl get crd | grep -E 'gpustack|worker\.gpustack'` (both should print nothing).
+Verify with `kubectl get all -n tokenflash-system` (should be `NotFound`), `kubectl get clusterrolebinding | grep tokenflash`, `kubectl get ds -A | grep -E 'tokenflash|csi'`, and — for the objects only step 4 removes — `kubectl get apiservice,mutatingwebhookconfiguration,validatingwebhookconfiguration 2>/dev/null | grep tokenflash` and `kubectl get crd | grep -E 'tokenflash|worker\.tokenflash'` (both should print nothing).
 
 If a namespace is already stuck in `Terminating`, its objects still hold finalizers whose controllers are gone. Find them, then strip the finalizers by hand — safe only on a cluster you are removing. Delete the admission webhooks first (step 4), or the patch itself is intercepted by a webhook whose Service no longer exists:
 
 ```bash
 kubectl api-resources --verbs=list --namespaced -o name |
-  xargs -n1 -I{} sh -c 'kubectl get {} -n gpustack-default -o name 2>/dev/null'
-kubectl patch <kind>/<name> -n gpustack-default \
+  xargs -n1 -I{} sh -c 'kubectl get {} -n tokenflash-default -o name 2>/dev/null'
+kubectl patch <kind>/<name> -n tokenflash-default \
   -p '{"metadata":{"finalizers":null}}' --type=merge
 ```
 
-The same strip applies to cluster-scoped leftovers — an `instancetype.worker.gpustack.ai` object holding the `gpustack.ai/controlled` finalizer keeps its CRD (and with it the whole `worker.gpustack.ai` group) in deletion: `kubectl patch instancetypes.worker.gpustack.ai <name> -p '{"metadata":{"finalizers":null}}' --type=merge`.
+The same strip applies to cluster-scoped leftovers — an `instancetype.worker.tokenflash.ai` object holding the `tokenflash.ai/controlled` finalizer keeps its CRD (and with it the whole `worker.tokenflash.ai` group) in deletion: `kubectl patch instancetypes.worker.tokenflash.ai <name> -p '{"metadata":{"finalizers":null}}' --type=merge`.
 
 ### Creating DigitalOcean Cluster
 
-1. In the `Basic Configuration` step, the `Name` field is required and `Description` is optional. Create or select a Cloud Credential for communicating with the DigitalOcean API. Select a Region that supports GPU Droplets. You must also configure the `GPUStack Server URL`, which will be accessible from the newly created DigitalOcean Droplets.
+1. In the `Basic Configuration` step, the `Name` field is required and `Description` is optional. Create or select a Cloud Credential for communicating with the DigitalOcean API. Select a Region that supports GPU Droplets. You must also configure the `TokenFlash Server URL`, which will be accessible from the newly created DigitalOcean Droplets.
 2. Click `Next`.
 3. Adding one or more `Worker Pools`. For each pool, `Name`, `Instance Type`, `OS Image`, `Replicas`, `Batch Size`, `Labels` and `Volumes` can be specified.
 4. Click `Save` after the worker pools are configured.
@@ -271,7 +271,7 @@ Additional worker pools can be added after the cluster is created.
 
 ### Creating SHUIHUA FUTURE Cluster
 
-1. In the `Basic Configuration` step, the `Name` field is required and `Description` is optional. Create or select a Cloud Credential for communicating with the Shuihua API. Shuihua has no regions, so there is none to select. You must also configure the `GPUStack Server URL`, which will be accessible from the newly created instances.
+1. In the `Basic Configuration` step, the `Name` field is required and `Description` is optional. Create or select a Cloud Credential for communicating with the Shuihua API. Shuihua has no regions, so there is none to select. You must also configure the `TokenFlash Server URL`, which will be accessible from the newly created instances.
 2. `Default Container Registry` is required for this provider: Shuihua instances cannot reach Docker Hub, so a registry that resolves to one is rejected. The field suggests `quay.io` and `swr.cn-south-1.myhuaweicloud.com`, and accepts any other registry you can reach, such as your own Harbor or mirror.
 3. Click `Next`.
 4. Adding one or more `Worker Pools`. For each pool, `Name`, `Instance Type`, `OS Image`, `Replicas`, `Batch Size` and `Labels` can be specified. An `Instance Type` is a Shuihua spec template, listed with its GPU model, hourly price and remaining stock; a sold-out template cannot be selected. Volumes are not offered — Shuihua has no block storage API.
@@ -317,13 +317,13 @@ debug: false
 tools_download_base_url: https://mirror.your_company.com
 # ========= directories ===========
 pipx_path: "/usr/local/bin/pipx"
-cache_dir: "/var/lib/gpustack/cache"
-log_dir: "/var/lib/gpustack/log"
-bin_dir: "/var/lib/gpustack/bin"
+cache_dir: "/var/lib/tokenflash/cache"
+log_dir: "/var/lib/tokenflash/log"
+bin_dir: "/var/lib/tokenflash/bin"
 # ========= container & image ===========
-container_namespace: "gpustack"
-image_name_override: "gpustack/gpustack:main"
-image_repo: "gpustack/gpustack"
+container_namespace: "tokenflash"
+image_name_override: "tokenflash/tokenflash:main"
+image_repo: "tokenflash/tokenflash"
 # ========= service & networking ===========
 worker_ifname: en0
 # kv_transfer_ifname: "ens5f0"
@@ -346,9 +346,9 @@ insecure_tls: false
 
 `kv_transfer_ifname` sets the cluster default for KV transfer in built-in vLLM NIXL and SGLang NIXL deployments. Use **Edit Worker** to select a local device on nodes with different interface names. See [KV interface selection](pd-disaggregation.md#the-kv-transfer-interface).
 
-The above YAML lists all currently supported options for the `Worker Configuration YAML`. For the meaning of each option, refer to the full GPUStack [config file documentation](../cli-reference/start.md#config-file). The `proxy_mode` option controls how the server reaches the worker — see [Worker Connection Modes](#worker-connection-modes).
+The above YAML lists all currently supported options for the `Worker Configuration YAML`. For the meaning of each option, refer to the full TokenFlash [config file documentation](../cli-reference/start.md#config-file). The `proxy_mode` option controls how the server reaches the worker — see [Worker Connection Modes](#worker-connection-modes).
 
-`container_namespace` replaces the default `gpustack` namespace for GPUStack's default worker, runner, and runtime images. For example, with the cluster's `Default Container Registry` set to `registry.example.com` and `container_namespace: gpustack-ai`, the default worker image resolves to `registry.example.com/gpustack-ai/gpustack:<version>`, while runner and runtime images resolve under `registry.example.com/gpustack-ai/runner` and `registry.example.com/gpustack-ai/runtime`. An explicit `image_name_override` takes precedence over this setting. An explicit cluster `image_repo` overrides it for the worker image only; runner and runtime images continue to use `container_namespace`.
+`container_namespace` replaces the default `tokenflash` namespace for TokenFlash's default worker, runner, and runtime images. For example, with the cluster's `Default Container Registry` set to `registry.example.com` and `container_namespace: tokenflash-ai`, the default worker image resolves to `registry.example.com/tokenflash-ai/tokenflash:<version>`, while runner and runtime images resolve under `registry.example.com/tokenflash-ai/runner` and `registry.example.com/tokenflash-ai/runtime`. An explicit `image_name_override` takes precedence over this setting. An explicit cluster `image_repo` overrides it for the worker image only; runner and runtime images continue to use `container_namespace`.
 
 The default container registry is not set in this YAML for either `Docker` or `Kubernetes` clusters; configure it through the cluster-level `Default Container Registry` option in the `Advanced` settings instead. For `Kubernetes` clusters, the `Namespace` option controls the Kubernetes resource namespace, not the container image namespace (see [Kubernetes Cluster Options](#kubernetes-cluster-options)).
 
@@ -384,7 +384,7 @@ To enable it, set the worker's `proxy_mode` to `tunnel`:
 proxy_mode: tunnel
 ```
 
-If the worker needs an HTTP forward proxy, keep `--server-url` set to the GPUStack server (for example, `https://gpustack.example.com`) and set `HTTPS_PROXY=http://proxy.example.com:3128` in the worker's environment. The proxy must allow `CONNECT` to the server's HTTPS port.
+If the worker needs an HTTP forward proxy, keep `--server-url` set to the TokenFlash server (for example, `https://tokenflash.example.com`) and set `HTTPS_PROXY=http://proxy.example.com:3128` in the worker's environment. The proxy must allow `CONNECT` to the server's HTTPS port.
 
 Both `wss://` and `ws://` tunnels use HTTP or HTTPS proxies configured in the worker's environment. For `wss://`, the worker checks `WSS_PROXY` then `HTTPS_PROXY`. For `ws://`, it checks `WS_PROXY`, `HTTPS_PROXY`, then `HTTP_PROXY`. It ignores system proxy settings, `SOCKS_PROXY`, and SOCKS URLs.
 

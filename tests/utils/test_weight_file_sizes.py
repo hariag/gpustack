@@ -5,14 +5,14 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from transformers import PretrainedConfig
 
-from gpustack.policies.candidate_selectors import VLLMResourceFitSelector
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler.calculator import (
+from tokenflash.policies.candidate_selectors import VLLMResourceFitSelector
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler.calculator import (
     calculate_diffusion_model_weight_size,
     calculate_llm_model_weight_size,
 )
-from gpustack.schemas.models import BackendEnum, CategoryEnum, Model, SourceEnum
-from gpustack.utils.hub import get_diffusion_model_weight_size, get_model_weight_size
+from tokenflash.schemas.models import BackendEnum, CategoryEnum, Model, SourceEnum
+from tokenflash.utils.hub import get_diffusion_model_weight_size, get_model_weight_size
 from tests.fixtures.workers.fixtures import linux_nvidia_1_4090_24gx1
 from tests.utils.model import new_model
 
@@ -90,7 +90,7 @@ def test_hub_model_weight_size_counts_one_copy(files, expected):
     model = Model(source=SourceEnum.HUGGING_FACE, huggingface_repo_id="test/repo")
     listing = [{"name": name, "size": size} for name, size in files.items()]
 
-    with patch("gpustack.utils.hub.list_repo", return_value=listing):
+    with patch("tokenflash.utils.hub.list_repo", return_value=listing):
         assert get_model_weight_size(model) == expected
 
 
@@ -125,10 +125,10 @@ async def test_model_with_both_formats_fits_the_gpu_its_weights_fit(config):
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
-        patch("gpustack.utils.hub.list_repo", return_value=listing),
+        patch("tokenflash.utils.hub.list_repo", return_value=listing),
     ):
         candidates = await selector.select_candidates([linux_nvidia_1_4090_24gx1()])
 
@@ -257,10 +257,10 @@ def test_hub_diffusion_weight_size_counts_one_copy_per_component(files, expected
 
     with (
         patch(
-            "gpustack.utils.hub.read_repo_file_content",
+            "tokenflash.utils.hub.read_repo_file_content",
             return_value=DIFFUSION_MODEL_INDEX,
         ),
-        patch("gpustack.utils.hub.list_repo", return_value=listing),
+        patch("tokenflash.utils.hub.list_repo", return_value=listing),
     ):
         assert get_diffusion_model_weight_size(model) == expected
 

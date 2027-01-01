@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from gpustack.utils.file import get_sharded_file_paths
+from tokenflash.utils.file import get_sharded_file_paths
 
 _NO_WINDOWS_WILDCARDS = pytest.mark.skipif(
     sys.platform == "win32", reason="'*' and '?' are not valid Windows file names"

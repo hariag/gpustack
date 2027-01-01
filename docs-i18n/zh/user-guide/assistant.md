@@ -43,7 +43,7 @@ translation_status: translated
 
     - 组织所有者和平台管理员在个人空间以外可直接选择模型提供商。组织成员及个人空间可使用有权访问的已部署 LLM。
     - 限制模型范围的 API 密钥（设置了 `allowed_model_names`）不能直接调用模型提供商。
-    - 提供商连接遵循 `GPUSTACK_PROVIDER_TEST_EGRESS_ALLOWLIST` 限制。详见[环境变量](../environment-variables.md#authentication-security)。
+    - 提供商连接遵循 `TOKENFLASH_PROVIDER_TEST_EGRESS_ALLOWLIST` 限制。详见[环境变量](../environment-variables.md#authentication-security)。
 
 ## 尝试部署、排障与压测 { #capabilities-and-modes }
 
@@ -107,7 +107,7 @@ translation_status: translated
 如果你希望将外部编程或运维 Agent（如 Claude Code、Cursor 或 OpenClaw）直接接入 TokenFlash，而不依赖内置的 Web 界面智能助手，请参阅：
 
 - [MCP 服务器](../integrations/mcp-server.md)：了解 TokenFlash 的只读 Streamable HTTP `/mcp` 端点。
-- 通过 [Agent Skills 接入提示词](../integrations/agent-skills.md#one-prompt-bootstrap) 引导外部 Agent 读取 `/llms.txt`，在线阅读或在本地安装 `gpustack-model-management`。
+- 通过 [Agent Skills 接入提示词](../integrations/agent-skills.md#one-prompt-bootstrap) 引导外部 Agent 读取 `/llms.txt`，在线阅读或在本地安装 `tokenflash-model-management`。
 
 ## 进阶 API 参考 { #api-endpoints }
 

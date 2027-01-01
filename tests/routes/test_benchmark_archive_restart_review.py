@@ -7,12 +7,12 @@ from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.exceptions import ServiceUnavailableException
-from gpustack.routes import benchmarks as routes
-from gpustack.schemas.benchmark import BenchmarkStateEnum
-from gpustack.schemas.benchmark_monitoring import BenchmarkRunEvent
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.deps import get_session
+from tokenflash.api.exceptions import ServiceUnavailableException
+from tokenflash.routes import benchmarks as routes
+from tokenflash.schemas.benchmark import BenchmarkStateEnum
+from tokenflash.schemas.benchmark_monitoring import BenchmarkRunEvent
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.deps import get_session
 from tests.routes.test_benchmark_monitoring import api as monitoring_api
 
 api = monitoring_api

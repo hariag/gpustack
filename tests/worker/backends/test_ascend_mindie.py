@@ -4,7 +4,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from gpustack.worker.backends.ascend_mindie import (
+from tokenflash.worker.backends.ascend_mindie import (
     AscendMindIEParameters,
     AscendMindIEServer,
 )
@@ -416,7 +416,7 @@ def test_backend_parameter_name_keeps_store_true_no_prefix():
 )
 @pytest.mark.parametrize('explicit', [False, True])
 def test_mindie_launch_readers_preserve_opaque_argv(monkeypatch, value, explicit):
-    from gpustack.worker.backends import ascend_mindie as module
+    from tokenflash.worker.backends import ascend_mindie as module
 
     server = AscendMindIEServer.__new__(AscendMindIEServer)
     server._get_selected_gpu_devices = lambda: []
@@ -490,7 +490,7 @@ def test_start_writes_timeouts_into_generated_config(tmp_path):
 
 def test_mindie_worker_follows_placement_and_keeps_resource_and_rendering_checks():
     from types import SimpleNamespace
-    from gpustack.validation.scheduler import EngineValidation
+    from tokenflash.validation.scheduler import EngineValidation
 
     server = AscendMindIEServer.__new__(AscendMindIEServer)
     server._model = SimpleNamespace(scheduler_validation="strict")
@@ -523,7 +523,7 @@ def test_mindie_worker_follows_placement_and_keeps_resource_and_rendering_checks
 
 
 def test_serving_script_env_applies_the_scripts_own_settings():
-    from gpustack.worker.backends.ascend_mindie import serving_script_env
+    from tokenflash.worker.backends.ascend_mindie import serving_script_env
 
     effective = serving_script_env(
         {
@@ -547,7 +547,7 @@ def test_serving_script_env_applies_the_scripts_own_settings():
 
 
 def test_serving_script_env_applies_fallback_to_an_inherited_empty_cann_home():
-    from gpustack.worker.backends.ascend_mindie import serving_script_env
+    from tokenflash.worker.backends.ascend_mindie import serving_script_env
 
     # Shell assignments retain the export status of inherited variables.
     assert serving_script_env({"CANN_HOME": ""})["CANN_HOME"] == "/usr/local/Ascend"
@@ -572,7 +572,7 @@ def test_mindie_records_the_environment_after_its_serving_script(monkeypatch, sc
     server._transform_workload_plan = lambda plan: plan
     server._record_injected_env = Mock()
     monkeypatch.setattr(
-        "gpustack.worker.backends.ascend_mindie.create_workload", Mock()
+        "tokenflash.worker.backends.ascend_mindie.create_workload", Mock()
     )
     env = {"MINDIE_LOG_TO_STDOUT": "0"}
 

@@ -14,15 +14,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.routes import models as models_module
-from gpustack.routes.models import (
+from tokenflash.routes import models as models_module
+from tokenflash.routes.models import (
     _apply_model_update,
     _persist_model_create,
     _persist_model_update,
 )
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.models import Model, ModelCreate, ModelUpdate, SourceEnum
-from gpustack.server.model_revisions import deployment_spec
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.models import Model, ModelCreate, ModelUpdate, SourceEnum
+from tokenflash.server.model_revisions import deployment_spec
 
 
 def _decision_model(meta=None):
@@ -196,8 +196,8 @@ async def test_import_reports_a_contract_refusal_as_a_client_error(monkeypatch):
     it surface as a generic 500."""
     from types import SimpleNamespace
 
-    from gpustack.api.exceptions import BadRequestException, InvalidException
-    from gpustack.schemas.deployment_document import DeploymentActionEnum
+    from tokenflash.api.exceptions import BadRequestException, InvalidException
+    from tokenflash.schemas.deployment_document import DeploymentActionEnum
 
     async def refusing(session, existing, entry, created_by):
         raise InvalidException(message="a route also targets a typesafe provider")

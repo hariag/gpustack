@@ -19,7 +19,7 @@ enabling the feature. Do not expose the engine side endpoints to clients.
 
 ## Reproduce
 
-Use an isolated CPU environment with GPUStack and aiohttp installed,
+Use an isolated CPU environment with TokenFlash and aiohttp installed,
 read-only llama.cpp b10362 under `/engine` and a Qwen GGUF as `/model.gguf`.
 Mount a fresh writable `/state` owned by the local app user, no host sockets
 or GPU devices, and run `python verification/org-terminal/g3/prove.py`.

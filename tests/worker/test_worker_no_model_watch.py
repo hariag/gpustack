@@ -4,10 +4,10 @@ bounded caching/throttling instead of opening cluster-wide Model watch streams."
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from gpustack.schemas.models import BackendEnum, Model, ModelInstance
-from gpustack.worker import serve_manager as serve_manager_mod
-from gpustack.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
-from gpustack.worker.serve_manager import ServeManager
+from tokenflash.schemas.models import BackendEnum, Model, ModelInstance
+from tokenflash.worker import serve_manager as serve_manager_mod
+from tokenflash.worker.runtime_metrics_aggregator import RuntimeMetricsAggregator
+from tokenflash.worker.serve_manager import ServeManager
 
 
 def _make_aggregator(instances, *, model_by_id=None, watch_started=False):

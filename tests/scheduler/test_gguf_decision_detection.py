@@ -2,14 +2,14 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.scheduler.calculator import (
+from tokenflash.scheduler.calculator import (
     Architecture,
     Estimate,
     GGUFParserOutput,
     ModelResourceClaim,
 )
-from gpustack.scheduler.scheduler import evaluate_gguf_model
-from gpustack.schemas.models import CategoryEnum
+from tokenflash.scheduler.scheduler import evaluate_gguf_model
+from tokenflash.schemas.models import CategoryEnum
 from tests.utils.model import new_model
 
 
@@ -42,7 +42,7 @@ def _model(**kwargs) -> object:
 async def test_decision_flag_outranks_reranker_guess():
     model = _model(categories=[])
     with patch(
-        "gpustack.scheduler.scheduler.calculate_gguf_model_resource_claim",
+        "tokenflash.scheduler.scheduler.calculate_gguf_model_resource_claim",
         AsyncMock(return_value=_claim(model, reranking=True, decision=True)),
     ):
         changed = await evaluate_gguf_model(model)
@@ -55,7 +55,7 @@ async def test_decision_flag_outranks_reranker_guess():
 async def test_no_decision_flag_falls_back_to_derived_ladder():
     model = _model(categories=[])
     with patch(
-        "gpustack.scheduler.scheduler.calculate_gguf_model_resource_claim",
+        "tokenflash.scheduler.scheduler.calculate_gguf_model_resource_claim",
         AsyncMock(return_value=_claim(model, reranking=True, decision=False)),
     ):
         changed = await evaluate_gguf_model(model)
@@ -72,7 +72,7 @@ async def test_decision_flag_reclassifies_stale_ladder_guess():
     # decision probe skip and fails its /v1/chat/completions health check.
     model = _model(categories=[CategoryEnum.RERANKER])
     with patch(
-        "gpustack.scheduler.scheduler.calculate_gguf_model_resource_claim",
+        "tokenflash.scheduler.scheduler.calculate_gguf_model_resource_claim",
         AsyncMock(return_value=_claim(model, reranking=True, decision=True)),
     ):
         changed = await evaluate_gguf_model(model)
@@ -87,7 +87,7 @@ async def test_multi_category_declaration_survives_the_decision_flag():
     # one); the flag does not rewrite them.
     model = _model(categories=[CategoryEnum.LLM, CategoryEnum.EMBEDDING])
     with patch(
-        "gpustack.scheduler.scheduler.calculate_gguf_model_resource_claim",
+        "tokenflash.scheduler.scheduler.calculate_gguf_model_resource_claim",
         AsyncMock(return_value=_claim(model, reranking=True, decision=True)),
     ):
         changed = await evaluate_gguf_model(model)
@@ -100,7 +100,7 @@ async def test_multi_category_declaration_survives_the_decision_flag():
 async def test_declared_categories_survive_the_estimate_flags():
     model = _model(categories=[CategoryEnum.DECISION])
     with patch(
-        "gpustack.scheduler.scheduler.calculate_gguf_model_resource_claim",
+        "tokenflash.scheduler.scheduler.calculate_gguf_model_resource_claim",
         AsyncMock(return_value=_claim(model, reranking=True, decision=True)),
     ):
         changed = await evaluate_gguf_model(model)

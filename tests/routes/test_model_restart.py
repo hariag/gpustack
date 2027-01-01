@@ -21,20 +21,20 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi.openapi.utils import get_openapi
 
-from gpustack import envs
-from gpustack.api.exceptions import (
+from tokenflash import envs
+from tokenflash.api.exceptions import (
     ConflictException,
     ForbiddenException,
     InternalServerErrorException,
 )
-from gpustack.routes.models import (
+from tokenflash.routes.models import (
     _restart_after_save,
     _restart_in_flight,
     restart_model,
 )
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.routes.routes import management_router
-from gpustack.schemas.models import (
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.routes.routes import management_router
+from tokenflash.schemas.models import (
     DistributedServers,
     Model,
     ModelInstance,
@@ -109,18 +109,20 @@ async def _restart(model, instances):
         return_value=SimpleNamespace(update=_update, stop_instances=_stop_instances)
     )
     with (
-        patch("gpustack.routes.models.Model.one_by_id", AsyncMock(return_value=model)),
-        patch("gpustack.routes.models.assert_resource_visible", MagicMock()),
         patch(
-            "gpustack.routes.models.model_spec_digest",
+            "tokenflash.routes.models.Model.one_by_id", AsyncMock(return_value=model)
+        ),
+        patch("tokenflash.routes.models.assert_resource_visible", MagicMock()),
+        patch(
+            "tokenflash.routes.models.model_spec_digest",
             AsyncMock(return_value=TARGET),
         ),
         patch(
-            "gpustack.routes.models.ModelInstance.all_by_fields",
+            "tokenflash.routes.models.ModelInstance.all_by_fields",
             AsyncMock(return_value=instances),
         ),
-        patch("gpustack.routes.models.ModelInstanceService", service),
-        patch("gpustack.routes.models.ModelService", model_service),
+        patch("tokenflash.routes.models.ModelInstanceService", service),
+        patch("tokenflash.routes.models.ModelService", model_service),
     ):
         from fastapi import Response
 
@@ -135,7 +137,7 @@ async def test_restart_checks_saved_configuration_before_retiring_instances(
     monkeypatch,
 ):
     from fastapi import Request
-    from gpustack.routes import models
+    from tokenflash.routes import models
 
     model = _model()
     model.created_at = model.updated_at = datetime.now(timezone.utc)
@@ -152,7 +154,10 @@ async def test_restart_checks_saved_configuration_before_retiring_instances(
         {
             "type": "http",
             "headers": [
-                (b"x-gpustack-expected-configuration-fingerprint", fingerprint.encode())
+                (
+                    b"x-tokenflash-expected-configuration-fingerprint",
+                    fingerprint.encode(),
+                )
             ],
         }
     )
@@ -198,7 +203,7 @@ async def test_managed_stop_guard_does_not_expire():
 
 @pytest.mark.asyncio
 async def test_restart_pins_saved_revision_in_same_write_as_stop_requests():
-    from gpustack.server.controllers import _generation_group_id
+    from tokenflash.server.controllers import _generation_group_id
 
     model = _model(roles=_pd_roles())
     model.pd_revision_state = PDRevisionState(
@@ -210,7 +215,7 @@ async def test_restart_pins_saved_revision_in_same_write_as_stop_requests():
     instance.distributed_servers = DistributedServers(workloads=[])
 
     with patch(
-        "gpustack.routes.models.latest_revision", AsyncMock(return_value=revision)
+        "tokenflash.routes.models.latest_revision", AsyncMock(return_value=revision)
     ):
         result, deleted = await _restart(model, [instance])
 
@@ -240,11 +245,11 @@ async def test_restart_after_saving_a_plan_uses_the_member_stop_policy(managed):
     members = SimpleNamespace(batch_delete=AsyncMock(return_value=[instance.name]))
     with (
         patch(
-            "gpustack.routes.models.ModelInstance.all_by_field",
+            "tokenflash.routes.models.ModelInstance.all_by_field",
             AsyncMock(return_value=[instance]),
         ),
-        patch("gpustack.routes.models.ModelService", return_value=models),
-        patch("gpustack.routes.models.ModelInstanceService", return_value=members),
+        patch("tokenflash.routes.models.ModelService", return_value=models),
+        patch("tokenflash.routes.models.ModelInstanceService", return_value=members),
     ):
         await _restart_after_save(session, model, saved)
 
@@ -276,11 +281,11 @@ async def test_restart_after_saving_a_plain_revision_retires_its_instances(runni
     members = SimpleNamespace(batch_delete=AsyncMock(return_value=[instance.name]))
     with (
         patch(
-            "gpustack.routes.models.ModelInstance.all_by_field",
+            "tokenflash.routes.models.ModelInstance.all_by_field",
             AsyncMock(return_value=[instance] if running else []),
         ),
-        patch("gpustack.routes.models.ModelService", return_value=models),
-        patch("gpustack.routes.models.ModelInstanceService", return_value=members),
+        patch("tokenflash.routes.models.ModelService", return_value=models),
+        patch("tokenflash.routes.models.ModelInstanceService", return_value=members),
     ):
         await _restart_after_save(session, model, saved)
 
@@ -309,7 +314,7 @@ async def test_retry_of_empty_pd_group_applies_the_latest_saved_revision(saved_f
     )
     latest = AsyncMock(return_value=revision)
 
-    with patch("gpustack.routes.models.latest_revision", latest):
+    with patch("tokenflash.routes.models.latest_revision", latest):
         result, deleted = await _restart(model, [])
 
     assert result.phase == "restarting" and not deleted
@@ -499,8 +504,8 @@ async def test_a_role_less_model_restarts_the_same_way():
 async def test_independent_sglang_restart_rechecks_family_after_stop(
     monkeypatch, family_retained
 ):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import (
         BackendEnum,
         ModelInstanceWorkload,
         ModelInstanceWorkloadStateEnum,
@@ -508,8 +513,8 @@ async def test_independent_sglang_restart_rechecks_family_after_stop(
         ROUTER_DEFAULT_MEMORY,
         ComputedResourceClaim,
     )
-    from gpustack.server import controllers
-    from gpustack.server.services import ModelInstanceService
+    from tokenflash.server import controllers
+    from tokenflash.server.services import ModelInstanceService
 
     model = _model()
     model.backend = 'vendor-sglang'
@@ -581,7 +586,7 @@ def test_the_endpoint_has_no_role_selection():
     routes = [
         route for route in management_router.routes if route.endpoint is restart_model
     ]
-    schema = get_openapi(title="GPUStack", version="1", routes=routes)
+    schema = get_openapi(title="TokenFlash", version="1", routes=routes)
     operation = schema["paths"]["/v2/models/{id}/restart"]["post"]
 
     params = {
@@ -596,7 +601,7 @@ def test_the_endpoint_has_no_role_selection():
 @pytest.mark.parametrize('action', ['idle', 'restarting', 'stopping'])
 @pytest.mark.parametrize('error', [False, True])
 def test_model_operation_markers_preserve_serving_state(action, error):
-    from gpustack.schemas.models import ModelPublic, ModelStateEnum
+    from tokenflash.schemas.models import ModelPublic, ModelStateEnum
 
     model = _model()
     model.created_at = model.updated_at = datetime.now(timezone.utc)
@@ -619,9 +624,9 @@ def test_model_operation_markers_preserve_serving_state(action, error):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('pd', [False, True])
 async def test_error_model_restart_progress_survives_get_and_watch(monkeypatch, pd):
-    from gpustack.routes import models
-    from gpustack.schemas.models import ModelPublic, ModelStateEnum
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.routes import models
+    from tokenflash.schemas.models import ModelPublic, ModelStateEnum
+    from tokenflash.server.bus import Event, EventType
 
     model = _model(roles=_pd_roles() if pd else None)
     model.created_at = model.updated_at = datetime.now(timezone.utc)
@@ -659,14 +664,14 @@ async def test_model_delete_retains_null_body_and_status(
 ):
     import httpx
     from fastapi import FastAPI
-    from gpustack.api.exceptions import register_handlers
-    from gpustack.routes import models
-    from gpustack.schemas.models import (
+    from tokenflash.api.exceptions import register_handlers
+    from tokenflash.routes import models
+    from tokenflash.schemas.models import (
         ModelPublic,
         ModelStateEnum,
     )
-    from gpustack.server.deps import get_session, get_tenant_context
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.server.deps import get_session, get_tenant_context
+    from tokenflash.server.bus import Event, EventType
 
     model = _model()
     model.created_at = model.updated_at = datetime.now(timezone.utc)
@@ -674,7 +679,7 @@ async def test_model_delete_retains_null_body_and_status(
         model.state = ModelStateEnum.ERROR
     headers = {}
     if fingerprint is not None:
-        headers["X-GPUStack-Expected-Configuration-Fingerprint"] = (
+        headers["X-TokenFlash-Expected-Configuration-Fingerprint"] = (
             models._configuration_fingerprint(ModelPublic.model_validate(model))
         )
     if fingerprint == "stale":
@@ -794,21 +799,23 @@ async def test_a_teardown_that_failed_leaves_no_guard_behind(failure, expected_e
 
     model_service = MagicMock(return_value=SimpleNamespace(update=_update))
     with (
-        patch("gpustack.routes.models.Model.one_by_id", AsyncMock(return_value=model)),
         patch(
-            "gpustack.routes.models.Model.one_by_id",
+            "tokenflash.routes.models.Model.one_by_id", AsyncMock(return_value=model)
+        ),
+        patch(
+            "tokenflash.routes.models.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
-        patch("gpustack.routes.models.assert_resource_visible", MagicMock()),
+        patch("tokenflash.routes.models.assert_resource_visible", MagicMock()),
         patch(
-            "gpustack.routes.models.model_spec_digest", AsyncMock(return_value=TARGET)
+            "tokenflash.routes.models.model_spec_digest", AsyncMock(return_value=TARGET)
         ),
         patch(
-            "gpustack.routes.models.ModelInstance.all_by_fields",
+            "tokenflash.routes.models.ModelInstance.all_by_fields",
             AsyncMock(return_value=[_instance(1, role="prefill")]),
         ),
-        patch("gpustack.routes.models.ModelInstanceService", service),
-        patch("gpustack.routes.models.ModelService", model_service),
+        patch("tokenflash.routes.models.ModelInstanceService", service),
+        patch("tokenflash.routes.models.ModelService", model_service),
     ):
         with pytest.raises(expected_error):
             await restart_model(MagicMock(), MagicMock(), 1)
@@ -826,7 +833,7 @@ async def test_a_teardown_that_failed_leaves_no_guard_behind(failure, expected_e
 async def test_lifecycle_preserves_defined_api_errors(
     monkeypatch, operation, error_type
 ):
-    from gpustack.routes import models, model_instances
+    from tokenflash.routes import models, model_instances
 
     model = _model(roles=_pd_roles())
     instance = _instance(1, role='prefill' if operation == 'managed_restart' else None)
@@ -888,8 +895,8 @@ async def test_delete_bound_instance_allows_current_and_stale_generation_cleanup
 ):
     from fastapi import Response
 
-    from gpustack.routes import model_instances
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.routes import model_instances
+    from tokenflash.schemas.principals import PrincipalType
 
     model = _model(roles=_pd_roles())
     model.replicas = 0 if paused else 1
@@ -967,24 +974,24 @@ async def test_restart_error_preserves_concurrent_pd_revision_state(concurrent_u
     )
 
     with (
-        patch("gpustack.routes.models.assert_resource_visible"),
+        patch("tokenflash.routes.models.assert_resource_visible"),
         patch(
-            "gpustack.routes.models.Model.one_by_id",
+            "tokenflash.routes.models.Model.one_by_id",
             AsyncMock(side_effect=[model, current_model]),
         ),
         patch(
-            "gpustack.routes.models.model_spec_digest",
+            "tokenflash.routes.models.model_spec_digest",
             AsyncMock(return_value=TARGET),
         ),
         patch(
-            "gpustack.routes.models.ModelInstance.all_by_fields",
+            "tokenflash.routes.models.ModelInstance.all_by_fields",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.routes.models.latest_revision", AsyncMock(return_value=revision)
+            "tokenflash.routes.models.latest_revision", AsyncMock(return_value=revision)
         ),
-        patch("gpustack.routes.models.ModelService", model_service),
-        patch("gpustack.routes.models.ModelInstanceService", instance_service),
+        patch("tokenflash.routes.models.ModelService", model_service),
+        patch("tokenflash.routes.models.ModelInstanceService", instance_service),
     ):
         with pytest.raises(InternalServerErrorException) as raised:
             await restart_model(MagicMock(), MagicMock(), 1)

@@ -8,8 +8,8 @@ spec, so stop/start replays and UI link building always see the same token.
 
 import re
 
-from gpustack.gpu_instances.placeholders import substitute_generated_placeholders
-from gpustack.schemas.gpu_instances import (
+from tokenflash.gpu_instances.placeholders import substitute_generated_placeholders
+from tokenflash.schemas.gpu_instances import (
     GPUInstancePort,
     GPUInstanceSpec,
 )

@@ -45,13 +45,13 @@ translation_status: translated
 
 不同模型类型采用不同方式确定资源需求：
 
-- **GGUF 模型：** 使用 [GGUF parser](https://github.com/gpustack/gguf-parser-go) 估算资源需求。
+- **GGUF 模型：** 使用 [GGUF parser](https://github.com/tokenflash/gguf-parser-go) 估算资源需求。
 - **其他模型类型：** 由相应后端估算资源需求，例如 vLLM、SGLang、MindIE 或 VoxBox。
 
 各后端能力不同，可用的回退方案也不同：
 
 - **vLLM、SGLang、MindIE：** 主要使用基于 GPU 的放置方案，此处不采用纯 CPU 或部分卸载回退方案。
-- **GGUF、自定义后端、VoxBox：** 使用 [GGUF parser](https://github.com/gpustack/gguf-parser-go) 估算模型资源需求，支持 GPU 卸载、部分卸载或 CPU 执行。
+- **GGUF、自定义后端、VoxBox：** 使用 [GGUF parser](https://github.com/tokenflash/gguf-parser-go) 估算模型资源需求，支持 GPU 卸载、部分卸载或 CPU 执行。
 - **自定义后端、VoxBox：** 支持 GPU 卸载或 CPU 执行。
 
 随后依次评估候选方案，只要某项策略返回可运行方案，便停止尝试后续策略。通常按以下顺序执行：

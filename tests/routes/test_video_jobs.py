@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi.responses import JSONResponse
 
-from gpustack.api.exceptions import NotFoundException, ServiceUnavailableException
-from gpustack.routes import video_jobs
-from gpustack.schemas.videos import VideoRequestParams
+from tokenflash.api.exceptions import NotFoundException, ServiceUnavailableException
+from tokenflash.routes import video_jobs
+from tokenflash.schemas.videos import VideoRequestParams
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 from typing import Any, Dict
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     CategoryEnum,
     GPUSelector,
     Model,
@@ -41,7 +41,7 @@ def new_model(
     placement_strategy=PlacementStrategyEnum.BINPACK,
     distributable=True,
     extended_kv_cache=None,
-    categories=[CategoryEnum.LLM],
+    categories=(CategoryEnum.LLM,),
     cpu_offloading=True,
     distributed_inference_across_workers=True,
     **kargs,
@@ -63,7 +63,7 @@ def new_model(
         placement_strategy=placement_strategy,
         cpu_offloading=cpu_offloading,
         distributed_inference_across_workers=distributed_inference_across_workers,
-        categories=categories,
+        categories=list(categories) if categories is not None else None,
         extended_kv_cache=extended_kv_cache,
         **kargs,
     )

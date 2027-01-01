@@ -12,7 +12,7 @@ export ENABLE_LEADER_ELECTION="false"
 
 SCRIPT_ROOT=/etc/s6-overlay/scripts
 source "$SCRIPT_ROOT/base.sh"
-source "$GPUSTACK_GATEWAY_CONFIG"
+source "$TOKENFLASH_GATEWAY_CONFIG"
 source "$SCRIPT_ROOT/default-variables.sh"
 
 echo "GATEWAY_HTTP_PORT=$GATEWAY_HTTP_PORT"

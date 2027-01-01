@@ -1,7 +1,7 @@
 """What ``resolve_version_info()`` reports, and the surfaces that report it.
 
 A repackaged distribution ships its own build string through a plugin, and
-every version an operator sees has to carry it. A module-level ``from gpustack
+every version an operator sees has to carry it. A module-level ``from tokenflash
 import __version__`` is bound at import time and cannot, so each surface that
 reports a version is covered here.
 """
@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-import gpustack.extension as extension
-from gpustack import __git_commit__, __version__
-from gpustack.config.config import Config
-from gpustack.extension import resolve_version_info
+import tokenflash.extension as extension
+from tokenflash import __git_commit__, __version__
+from tokenflash.config.config import Config
+from tokenflash.extension import resolve_version_info
 
 PLUGIN_VERSION = "v2.2.3-repack1"
 PLUGIN_COMMIT = "repackcommit"
@@ -55,14 +55,14 @@ def _with_plugins(monkeypatch, *plugins):
 class TestResolveVersionInfo:
     def test_core_values_without_a_plugin(self, monkeypatch):
         _with_plugins(monkeypatch)
-        monkeypatch.setattr("gpustack.__version__", "2.2.3")
-        monkeypatch.setattr("gpustack.__git_commit__", "corecommit")
+        monkeypatch.setattr("tokenflash.__version__", "2.2.3")
+        monkeypatch.setattr("tokenflash.__git_commit__", "corecommit")
 
         assert resolve_version_info() == ("2.2.3", "corecommit")
 
     def test_a_plugin_overrides_both_values(self, monkeypatch):
         _with_plugins(monkeypatch, _Plugin)
-        monkeypatch.setattr("gpustack.__version__", "2.2.3")
+        monkeypatch.setattr("tokenflash.__version__", "2.2.3")
 
         assert resolve_version_info() == (PLUGIN_VERSION, PLUGIN_COMMIT)
 
@@ -97,7 +97,7 @@ class TestReportingSurfaces:
         # A clean interpreter without site-packages catches eager imports of
         # the server, worker, or their dependencies without a timing threshold.
         result = subprocess.run(
-            [sys.executable, "-S", "-m", "gpustack.main", "version"],
+            [sys.executable, "-S", "-m", "tokenflash.main", "version"],
             cwd=Path(__file__).resolve().parents[1],
             capture_output=True,
             text=True,
@@ -110,16 +110,16 @@ class TestReportingSurfaces:
         [([], f"{PLUGIN_VERSION} ({PLUGIN_COMMIT})"), (["--short"], PLUGIN_VERSION)],
     )
     def test_version_cli_honors_plugin(self, monkeypatch, capsys, args, expected):
-        from gpustack.main import main
+        from tokenflash.main import main
 
         _with_plugins(monkeypatch, _Plugin)
-        monkeypatch.setattr(sys, "argv", ["gpustack", "version", *args])
+        monkeypatch.setattr(sys, "argv", ["tokenflash", "version", *args])
         main()
         assert capsys.readouterr().out.strip() == expected
 
     @pytest.mark.asyncio
     async def test_the_version_endpoint(self, monkeypatch):
-        from gpustack.routes import probes
+        from tokenflash.routes import probes
 
         _with_plugins(monkeypatch, _Plugin)
 
@@ -129,13 +129,13 @@ class TestReportingSurfaces:
         }
 
     def test_the_deployment_document_header(self, monkeypatch):
-        from gpustack.schemas.deployment_document import dump_deployments
+        from tokenflash.schemas.deployment_document import dump_deployments
 
         _with_plugins(monkeypatch, _Plugin)
 
         document = dump_deployments([], set(), {})
 
-        assert document.startswith(f"# Exported from GPUStack {PLUGIN_VERSION} ")
+        assert document.startswith(f"# Exported from TokenFlash {PLUGIN_VERSION} ")
 
 
 class TestWorkerVersionCheck:
@@ -149,7 +149,7 @@ class TestWorkerVersionCheck:
 
     @staticmethod
     def _manager(monkeypatch, temp_dir, server_version):
-        from gpustack.worker import worker_manager as wm
+        from tokenflash.worker import worker_manager as wm
 
         async def _skip_tls_bootstrap(server_url):
             return None
@@ -164,7 +164,7 @@ class TestWorkerVersionCheck:
             token="test",
             jwt_secret_key="test",
             data_dir=temp_dir,
-            server_url="https://gpustack.internal",
+            server_url="https://tokenflash.internal",
         )
         return wm.WorkerManager(cfg=cfg, is_embedded=False, collector=None)
 

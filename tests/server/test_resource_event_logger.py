@@ -14,13 +14,13 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from unittest.mock import AsyncMock, patch
 
-import gpustack.server.resource_event_logger as rel
-from gpustack.server.bus import Event, EventBus, EventType
-from gpustack.server.resource_event_logger import (
+import tokenflash.server.resource_event_logger as rel
+from tokenflash.server.bus import Event, EventBus, EventType
+from tokenflash.server.resource_event_logger import (
     ResourceEventLogger,
     _resolve_principals,
 )
-from gpustack.schemas.resource_events import (
+from tokenflash.schemas.resource_events import (
     EVENT_TYPE_CREATED,
     EVENT_TYPE_DELETED,
     EVENT_TYPE_PHASE_LEFT_METERED,
@@ -31,7 +31,7 @@ from gpustack.schemas.resource_events import (
     ResourceEvent,
     ResourceEventArchive,
 )
-from gpustack.utils.task import run_supervised
+from tokenflash.utils.task import run_supervised
 
 
 def _evt(event_type, phase, rid=1):
@@ -65,8 +65,8 @@ def _patch_services(principals: dict, clusters: dict):
     cluster_get = AsyncMock(side_effect=lambda i: clusters.get(i))
     principal_get = AsyncMock(side_effect=lambda i: principals.get(i))
     with (
-        patch("gpustack.server.resource_event_logger.ClusterService") as CS,
-        patch("gpustack.server.resource_event_logger.PrincipalService") as PS,
+        patch("tokenflash.server.resource_event_logger.ClusterService") as CS,
+        patch("tokenflash.server.resource_event_logger.PrincipalService") as PS,
     ):
         CS.return_value.get_by_id = cluster_get
         PS.return_value.get_by_id = principal_get

@@ -42,7 +42,7 @@ Tüm istemleri temizlemek için `Clear` düğmesine tıklayın.
 
 ### Model Seçimi { #select-model }
 
-Deneme alanının sağ üst köşesindeki model açılır menüsünden GPUStack'teki kullanılabilir modelleri seçebilirsiniz. Modellerin nasıl dağıtılacağını öğrenmek için [Model Dağıtımı Yönetimi](../model-deployment-management.md) bölümüne bakın.
+Deneme alanının sağ üst köşesindeki model açılır menüsünden TokenFlash'teki kullanılabilir modelleri seçebilirsiniz. Modellerin nasıl dağıtılacağını öğrenmek için [Model Dağıtımı Yönetimi](../model-deployment-management.md) bölümüne bakın.
 
 ### Parametreleri Özelleştirme { #customize-parameters }
 
@@ -84,7 +84,7 @@ Tüm istemleri temizlemek için `Clear` düğmesine tıklayın.
 
 ### Model Seçimi { #select-model_1 }
 
-Her model panelinin sol üst köşesindeki model açılır menüsünden GPUStack'teki kullanılabilir modelleri seçebilirsiniz.
+Her model panelinin sol üst köşesindeki model açılır menüsünden TokenFlash'teki kullanılabilir modelleri seçebilirsiniz.
 
 ### Parametreleri Özelleştirme { #customize-parameters_1 }
 

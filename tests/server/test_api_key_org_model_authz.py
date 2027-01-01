@@ -23,23 +23,24 @@ from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.datastructures import Headers
 
-import gpustack.schemas  # noqa: F401  (registers every table)
-from gpustack.api.auth import get_current_user, inference_scope
-from gpustack.api.exceptions import ForbiddenException, register_handlers
-from gpustack.api.tenant import get_tenant_context, resolve_tenant_context
-from gpustack.routes import openai as openai_route
-from gpustack.routes import token as token_route
-from gpustack.schemas.api_keys import ApiKey, PermissionScope
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.links import ModelRoutePrincipalLink
-from gpustack.schemas.model_routes import (
+import tokenflash.schemas  # noqa: F401  (registers every table)
+from tokenflash.gateway import tool_store
+from tokenflash.api.auth import get_current_user, inference_scope
+from tokenflash.api.exceptions import ForbiddenException, register_handlers
+from tokenflash.api.tenant import get_tenant_context, resolve_tenant_context
+from tokenflash.routes import openai as openai_route
+from tokenflash.routes import token as token_route
+from tokenflash.schemas.api_keys import ApiKey, PermissionScope
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.links import ModelRoutePrincipalLink
+from tokenflash.schemas.model_routes import (
     AccessPolicyEnum,
     ModelRoute,
     ModelRouteTarget,
     TargetStateEnum,
 )
-from gpustack.schemas.models import Model, SourceEnum
-from gpustack.schemas.principals import (
+from tokenflash.schemas.models import Model, SourceEnum
+from tokenflash.schemas.principals import (
     AUTHENTICATED_PRINCIPAL_NAME,
     OrgRole,
     Principal,
@@ -47,14 +48,14 @@ from gpustack.schemas.principals import (
     PrincipalType,
     platform_principal_id,
 )
-from gpustack.schemas.stmt import (
+from tokenflash.schemas.stmt import (
     model_user_after_create_view_stmt,
     principal_users_after_create_view_stmt,
 )
-from gpustack.security import JWTManager
-from gpustack.server.cache import cache
-from gpustack.server.db import get_session
-from gpustack.server.services import UserService, delete_accessible_model_cache
+from tokenflash.security import JWTManager
+from tokenflash.server.cache import cache
+from tokenflash.server.db import get_session
+from tokenflash.server.services import UserService, delete_accessible_model_cache
 
 PLATFORM = platform_principal_id()
 AUTHENTICATED_GROUP = 30
@@ -130,6 +131,7 @@ async def multi_org_session():
     engine = create_async_engine("sqlite+aiosqlite://")
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+        await conn.run_sync(tool_store.metadata.create_all)
         await conn.execute(text("DROP TABLE IF EXISTS non_admin_user_models"))
         await conn.execute(text(principal_users_after_create_view_stmt()))
         await conn.execute(text(model_user_after_create_view_stmt("sqlite")))
@@ -276,7 +278,7 @@ async def _token_auth_admits(
 ) -> bool:
     async def _resolve_caller(request, _session):
         request.state.api_key = api_key
-        return user, api_key, f"gpustack-{user.id}", True
+        return user, api_key, f"tokenflash-{user.id}", True
 
     async def _allow_scope(request, _user):
         return None

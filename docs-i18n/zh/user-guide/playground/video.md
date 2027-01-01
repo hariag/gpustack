@@ -4,7 +4,7 @@ translation_status: translated
 
 # 视频 Playground { #video-playground }
 
-视频 Playground 可用于测试 GPUStack 的视频生成 API，调整参数、播放生成结果，并查看 API 调用示例。
+视频 Playground 可用于测试 TokenFlash 的视频生成 API，调整参数、播放生成结果，并查看 API 调用示例。
 
 ## 生成视频 { #generate-video }
 

@@ -2,8 +2,8 @@
 
 import pytest
 
-from gpustack.scheduler.evaluator import make_hashable_key
-from gpustack.schemas.model_sets import ModelSpec
+from tokenflash.scheduler.evaluator import make_hashable_key
+from tokenflash.schemas.model_sets import ModelSpec
 
 
 def make_spec(owner_principal_id=None) -> ModelSpec:
@@ -46,9 +46,9 @@ async def test_input_revalidation_uses_the_model_owner_without_an_explicit_scope
     monkeypatch, projection
 ):
     from unittest.mock import AsyncMock
-    from gpustack.scheduler.evaluator import evaluate_model_input
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import (
+    from tokenflash.scheduler.evaluator import evaluate_model_input
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import (
         BackendEnum,
         Model,
         DisaggregationSpec,
@@ -103,13 +103,13 @@ async def test_evaluation_cache_tracks_resolved_family_changes(
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    from gpustack.api.tenant import TenantContext
-    from gpustack.schemas.catalog_source import CatalogModelEntry, reconcile_catalog
-    from gpustack.routes.model_evaluations import create_model_evaluation
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.model_evaluations import ModelEvaluationRequest
-    from gpustack.schemas.models import BackendEnum, get_backend_family
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.schemas.catalog_source import CatalogModelEntry, reconcile_catalog
+    from tokenflash.routes.model_evaluations import create_model_evaluation
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.model_evaluations import ModelEvaluationRequest
+    from tokenflash.schemas.models import BackendEnum, get_backend_family
 
     owner = InferenceBackend(
         backend_name="vendor-vllm",
@@ -188,9 +188,9 @@ async def test_evaluation_binds_existing_distributed_allocation_in_its_own_org(
 ):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import BackendEnum, Model, get_backend_family
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import BackendEnum, Model, get_backend_family
 
     existing = Model.model_validate(
         make_spec().model_dump(),

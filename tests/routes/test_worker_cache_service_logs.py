@@ -3,13 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException, NotFoundException
-from gpustack.routes.worker.logs import (
+from tokenflash.api.exceptions import BadRequestException, NotFoundException
+from tokenflash.routes.worker.logs import (
     get_cache_service_instance_logs,
     get_serve_logs,
 )
-from gpustack.worker.log_sources import CappedLogWriter, main_log_path
-from gpustack.worker.logs import LogOptions
+from tokenflash.worker.log_sources import CappedLogWriter, main_log_path
+from tokenflash.worker.logs import LogOptions
 
 
 @pytest.fixture(params=["cache_services", "serve"])

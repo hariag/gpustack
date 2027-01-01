@@ -18,31 +18,31 @@ from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.datastructures import Headers
 
-import gpustack.schemas  # noqa: F401  (registers every table)
-from gpustack.api.exceptions import ForbiddenException, UnauthorizedException
-from gpustack.routes import token as token_route
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.links import ModelRoutePrincipalLink
-from gpustack.schemas.model_routes import (
+import tokenflash.schemas  # noqa: F401  (registers every table)
+from tokenflash.api.exceptions import ForbiddenException, UnauthorizedException
+from tokenflash.routes import token as token_route
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.links import ModelRoutePrincipalLink
+from tokenflash.schemas.model_routes import (
     AccessPolicyEnum,
     ModelRoute,
     ModelRouteTarget,
 )
-from gpustack.schemas.models import Model, SourceEnum
-from gpustack.schemas.principals import (
+from tokenflash.schemas.models import Model, SourceEnum
+from tokenflash.schemas.principals import (
     OrgRole,
     Principal,
     PrincipalMembership,
     PrincipalType,
     platform_principal_id,
 )
-from gpustack.schemas.stmt import (
+from tokenflash.schemas.stmt import (
     model_user_after_create_view_stmt,
     principal_users_after_create_view_stmt,
 )
-from gpustack.security import JWTManager
-from gpustack.server.cache import cache
-from gpustack.server.services import ModelRouteService, UserService
+from tokenflash.security import JWTManager
+from tokenflash.server.cache import cache
+from tokenflash.server.services import ModelRouteService, UserService
 
 PLATFORM = platform_principal_id()
 ORG_B = 50
@@ -171,7 +171,7 @@ def caller(monkeypatch):
         user = state["user"]
         if user is None:
             return None, None, "none", False
-        return user, None, f"gpustack-{user.id}", True
+        return user, None, f"tokenflash-{user.id}", True
 
     async def _no_priority(*args, **kwargs):
         return None

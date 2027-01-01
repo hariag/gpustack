@@ -9,11 +9,11 @@ from fastapi.responses import JSONResponse
 import pytest
 import uvicorn
 
-import gpustack.server.metrics_collector as mc
-from gpustack.server import app as server_app
-from gpustack.server.app import create_app
-from gpustack.server.server import Server
-from gpustack.utils import process as process_utils
+import tokenflash.server.metrics_collector as mc
+from tokenflash.server import app as server_app
+from tokenflash.server.app import create_app
+from tokenflash.server.server import Server
+from tokenflash.utils import process as process_utils
 
 
 @pytest.mark.asyncio
@@ -35,7 +35,7 @@ async def test_flush_gateway_metrics_loop_survives_error(monkeypatch):
             raise asyncio.CancelledError()
 
     monkeypatch.setattr(mc, "flush_gateway_metrics", _boom)
-    monkeypatch.setattr("gpustack.server.metrics_collector.asyncio.sleep", _sleep)
+    monkeypatch.setattr("tokenflash.server.metrics_collector.asyncio.sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
         await mc.flush_gateway_metrics_to_db()
@@ -115,7 +115,7 @@ async def test_app_lifespan_drains_gateway_metrics_before_tracing_teardown(
     the database flush budget."""
     from contextlib import asynccontextmanager
 
-    monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+    monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     monkeypatch.setattr(server_app.ui, "register", lambda app: None)
     monkeypatch.setattr(server_app, "patch_docs", lambda *args: None)
     events = []
@@ -159,7 +159,7 @@ async def test_server_drain_gateway_metrics_is_single_flight(config, monkeypatch
         completed.append("drained")
 
     monkeypatch.setattr(
-        "gpustack.server.server.drain_gateway_metrics_flusher", _slow_drain
+        "tokenflash.server.server.drain_gateway_metrics_flusher", _slow_drain
     )
     server = Server(config=config, worker_process=None)
     server._gateway_metrics_stop = asyncio.Event()
@@ -188,7 +188,7 @@ async def test_server_graceful_shutdown_waits_for_in_flight_request_before_flush
 ):
     """Graceful shutdown must let an in-flight HTTP request finish and buffer
     its usage row before the final metrics flush runs."""
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     request_entered = asyncio.Event()
     release_request = asyncio.Event()
     flushed = []
@@ -468,8 +468,8 @@ def test_create_managed_uvicorn_server_disables_capture_signals(monkeypatch):
     """create_managed_uvicorn_server leaves signal handling exclusively to
     add_signal_handlers_in_loop so uvicorn never overrides or re-raises SIGTERM,
     without rewriting custom uvicorn.Server subclasses."""
-    from gpustack.exporter import exporter as exporter_module
-    from gpustack.worker import worker as worker_module
+    from tokenflash.exporter import exporter as exporter_module
+    from tokenflash.worker import worker as worker_module
 
     assert (
         worker_module.create_managed_uvicorn_server
@@ -500,9 +500,9 @@ async def test_server_and_metric_exporter_share_loop_without_spurious_second_sig
     add_signal_handlers_in_loop must not install a competing uvicorn signal
     handler or re-raise SIGTERM while an in-flight request drains and flushes."""
     from contextlib import asynccontextmanager
-    from gpustack.exporter import exporter as exporter_module
+    from tokenflash.exporter import exporter as exporter_module
 
-    monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     request_entered = asyncio.Event()
     release_request = asyncio.Event()
     flushed = []

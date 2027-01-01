@@ -6,18 +6,18 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import NotFoundException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes.models import get_model
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import NotFoundException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes.models import get_model
+from tokenflash.schemas.models import (
     Model,
     ModelInstance,
     ModelInstanceStateEnum,
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.controllers import model_spec_digest
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.controllers import model_spec_digest
 
 
 @pytest.fixture
@@ -42,11 +42,11 @@ def deployment(monkeypatch):
         org_role=None,
     )
     monkeypatch.setattr(
-        "gpustack.routes.models.Model.one_by_id", AsyncMock(return_value=model)
+        "tokenflash.routes.models.Model.one_by_id", AsyncMock(return_value=model)
     )
     types = AsyncMock(return_value=[])
     monkeypatch.setattr(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields", types
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields", types
     )
     return session, model, ctx, types
 

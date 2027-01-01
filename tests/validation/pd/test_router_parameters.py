@@ -2,9 +2,9 @@
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.schemas.models import DisaggregationSpec, PDModeEnum, RoleSpec
-from gpustack.validation.pd.roles import validate_roles
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.schemas.models import DisaggregationSpec, PDModeEnum, RoleSpec
+from tokenflash.validation.pd.roles import validate_roles
 
 
 def _roles(router_params):
@@ -31,7 +31,7 @@ def test_router_defaults_are_editable(parameters):
 
 
 def _policy_model(mode, parameters):
-    from gpustack.schemas.models import ModelCreate, SourceEnum
+    from tokenflash.schemas.models import ModelCreate, SourceEnum
 
     return ModelCreate(
         name="policy",
@@ -60,7 +60,7 @@ def test_new_igw_models_reject_ineffective_stage_policies(mode, parameters):
 
 
 def test_existing_igw_stage_policies_survive_updates_until_changed():
-    from gpustack.schemas.models import Model
+    from tokenflash.schemas.models import Model
 
     original = _policy_model(PDModeEnum.VLLM_NIXL, ["--decode-policy=round_robin"])
     stored = Model.model_validate(original.model_dump())

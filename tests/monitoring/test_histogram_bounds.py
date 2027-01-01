@@ -4,12 +4,16 @@ import math
 
 import pytest
 
-from gpustack.monitoring import queries
-from gpustack.schemas.model_metrics import MetricDimensions, MetricSeries, MetricSummary
+from tokenflash.monitoring import queries
+from tokenflash.schemas.model_metrics import (
+    MetricDimensions,
+    MetricSeries,
+    MetricSummary,
+)
 
 
 def _bounds():
-    from gpustack.monitoring import histogram_bounds
+    from tokenflash.monitoring import histogram_bounds
 
     return histogram_bounds
 
@@ -48,7 +52,7 @@ def test_missing_zero_or_incompatible_histograms_cannot_prove_a_lower_bound(
 def test_cdf_query_keeps_cohort_pairing_population_guards_and_bucket_labels():
     scope = queries.MetricQueryScope(1, 9, (12,), ('decode',), 'instances')
     query = queries.build_histogram_cdf_query(
-        'gpustack:pd_kv_transfer_seconds', [(scope, 5.0, ('5.0',))], 75
+        'tokenflash:pd_kv_transfer_seconds', [(scope, 5.0, ('5.0',))], 75
     )
     assert 'le=~"5\\\\.0"' in query
     assert 'sum by (role, model_instance_id)' in query
@@ -56,7 +60,7 @@ def test_cdf_query_keeps_cohort_pairing_population_guards_and_bucket_labels():
     assert 'le="+Inf"' in query
     assert 'histogram_upper_bound' in query
     assert 'model_instance_id=~"12"' in query
-    assert 'gpustack:model_instance_source_info' in query
+    assert 'tokenflash:model_instance_source_info' in query
     assert 'status="success"' in query
     assert '[75s]' in query
     assert ' == ' in query
@@ -65,7 +69,7 @@ def test_cdf_query_keeps_cohort_pairing_population_guards_and_bucket_labels():
 def test_cdf_normalizes_bucket_aliases_and_checks_all_three_populations():
     scope = queries.MetricQueryScope(1, 9, (12,), ('decode',), 'instances')
     query = queries.build_histogram_cdf_query(
-        'gpustack:pd_kv_transfer_seconds', [(scope, 5.0, ('5', '5.0'))], 75
+        'tokenflash:pd_kv_transfer_seconds', [(scope, 5.0, ('5', '5.0'))], 75
     )
     assert 'max without (le)' in query
     assert 'min without (le)' in query

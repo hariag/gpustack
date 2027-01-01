@@ -8,7 +8,7 @@ translation_status: translated
 
 Bu, örnekler arasında paylaşılması gereken veriler, modeller ve diğer dosyalar için kullanışlıdır.
 
-GPUStack, birden fazla Kubernetes kümesini yönetir ve bunlar arasında GPU Hizmet Depolamasını paylaşmak için birleşik bir arayüz sağlar.
+TokenFlash, birden fazla Kubernetes kümesini yönetir ve bunlar arasında GPU Hizmet Depolamasını paylaşmak için birleşik bir arayüz sağlar.
 
 Kaputun altında, her depolama öğesi hedef kümede bir Kubernetes `PersistentVolumeClaim` olarak gerçekleştirilir.
 

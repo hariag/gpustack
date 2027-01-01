@@ -4,7 +4,7 @@ translation_status: translated
 
 # 图像 Playground { #image-playground }
 
-图像 Playground 是用于测试和探索 GPUStack 图像生成 API 的专用空间。用户可以交互式探索不同模型的能力，自定义参数，并查看便于集成 API 的代码示例。
+图像 Playground 是用于测试和探索 TokenFlash 图像生成 API 的专用空间。用户可以交互式探索不同模型的能力，自定义参数，并查看便于集成 API 的代码示例。
 
 ## 生成图像 { #generate-image }
 
@@ -30,7 +30,7 @@ translation_status: translated
 
 ## 选择模型 { #select-model }
 
-单击 Playground 界面右上角的模型下拉菜单，选择 GPUStack 中可用的模型。
+单击 Playground 界面右上角的模型下拉菜单，选择 TokenFlash 中可用的模型。
 
 ## 参数 { #parameters }
 

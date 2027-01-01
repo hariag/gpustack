@@ -14,13 +14,13 @@ import pytest
 import pytest_asyncio
 from pydantic import ValidationError
 import yaml
-from gpustack_runner import list_runners
+from tokenflash_runner import list_runners
 from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.cache_provider_source import (
+from tokenflash.schemas.cache_provider_source import (
     CacheProviderEntry,
     CacheProviderSource,
     dump_cache_providers,
@@ -28,16 +28,16 @@ from gpustack.schemas.cache_provider_source import (
     normalize_cache_provider_yaml,
     reconcile_cache_providers,
 )
-from gpustack.schemas import runner_source
-from gpustack.schemas.runner_source import RunnerOverrideEntry, merged_runners
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack.schemas.cache_providers import (
+from tokenflash.schemas import runner_source
+from tokenflash.schemas.runner_source import RunnerOverrideEntry, merged_runners
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.schemas.cache_providers import (
     CPU_BACKEND,
     CacheProvider,
     CacheProviderVersionConfig,
     with_runner_versions,
 )
-from gpustack.server.cache_provider_catalog import (
+from tokenflash.server.cache_provider_catalog import (
     asset_providers,
     builtin_catalog_text,
     get_cache_provider,
@@ -46,7 +46,7 @@ from gpustack.server.cache_provider_catalog import (
 )
 
 PACKAGED_CATALOG = (
-    files("gpustack.assets").joinpath("cache-providers.yaml").read_text("utf-8")
+    files("tokenflash.assets").joinpath("cache-providers.yaml").read_text("utf-8")
 )
 
 
@@ -93,7 +93,7 @@ async def _entries_session():
 async def session(monkeypatch):
     async with _entries_session() as opened:
         monkeypatch.setattr(
-            "gpustack.server.cache_provider_catalog.async_session",
+            "tokenflash.server.cache_provider_catalog.async_session",
             lambda: AsyncSession(opened.bind, expire_on_commit=False),
         )
         yield opened
@@ -516,7 +516,7 @@ def test_both_source_tables_are_registered_for_migrations():
     module anywhere — including from this test file — registers the tables and
     would answer for an import the package does not make."""
     probe = (
-        "import gpustack.schemas; from sqlmodel import SQLModel; "
+        "import tokenflash.schemas; from sqlmodel import SQLModel; "
         "print(sorted(t for t in SQLModel.metadata.tables "
         "if t.startswith('cache_provider_')))"
     )
@@ -882,7 +882,7 @@ async def test_the_catalog_is_rebuilt_once_the_overrides_are_written(monkeypatch
     orders two subscribers — this catalog would read the rows as they were
     before the rewrite, and nothing would come back for it.
     """
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     rebuilt = []
 
@@ -909,7 +909,7 @@ async def test_two_rewrites_arriving_together_are_serialized(monkeypatch):
     the name uniqueness constraint — and the runner one losing would leave the
     table derived from the packaged catalog, with no event coming back for it.
     """
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     overlapping = []
     inside = 0
@@ -934,7 +934,7 @@ async def test_two_rewrites_arriving_together_are_serialized(monkeypatch):
 async def test_a_materialization_that_failed_rebuilds_nothing(monkeypatch):
     """The override table is as it was, so a catalog current with it still
     is — and a rebuild would only write back what it already holds."""
-    from gpustack.server import controllers
+    from tokenflash.server import controllers
 
     rebuilt = []
 

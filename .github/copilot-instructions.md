@@ -1,6 +1,6 @@
-# Copilot Code Review — GPUStack
+# Copilot Code Review — TokenFlash
 
-GPUStack is an open-source GPU cluster manager for running AI models. The
+TokenFlash is an open-source GPU cluster manager for running AI models. The
 single Python distribution provides server, worker, and CLI runtimes. The
 server exposes FastAPI APIs, manages SQLModel/SQLAlchemy data, schedules work,
 and coordinates controllers. Workers discover and manage local resources and
@@ -15,13 +15,13 @@ formatters and linters.
 ## Review priorities
 
 - Treat every new or changed route as security-sensitive. Check its deliberate
-  tier in `gpustack/routes/routes.py`: authenticated user, tenant-scoped user,
+  tier in `tokenflash/routes/routes.py`: authenticated user, tenant-scoped user,
   platform administrator, or worker/cluster system principal. Flag missing or
   overly broad authentication and authorization dependencies.
 - Treat every tenant-reachable query as security-sensitive. List queries must
   use `tenant_list_conditions`; single-resource access must use
   `assert_resource_visible` or an equivalent established ownership guard from
-  `gpustack/api/tenant.py`. Never allow a missing ownership predicate to expose
+  `tokenflash/api/tenant.py`. Never allow a missing ownership predicate to expose
   another organization’s data.
 - Do not allow API keys, access tokens, passwords, SAML assertions, cloud
   credentials, or other secrets to be logged, returned, serialized into errors,
@@ -40,8 +40,8 @@ formatters and linters.
 - Public functions require type hints. Use `Optional` and `List` from `typing`
   where applicable. Comments explain behavior and rationale, never revision
   history.
-- Generated clients in `gpustack/client/generated_*.py` come from
-  `gpustack/codegen/` and must not be hand-edited. Review the templates or
+- Generated clients in `tokenflash/client/generated_*.py` come from
+  `tokenflash/codegen/` and must not be hand-edited. Review the templates or
   generator and require `make generate` as a reminder when they change; do not
   claim generated output is present or absent.
 - Docs in `docs/` are English-only. A new documentation page must be added to
@@ -64,7 +64,7 @@ formatters and linters.
 
 ## Out of scope
 
-- `gpustack/client/generated_*.py` (generated; review its templates instead).
+- `tokenflash/client/generated_*.py` (generated; review its templates instead).
 - Python bytecode and cache directories such as `__pycache__/`.
 
 ## Known non-findings

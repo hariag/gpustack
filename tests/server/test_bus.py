@@ -10,44 +10,44 @@ import pytest
 from sqlmodel import SQLModel
 from sqlalchemy.orm import Session
 
-from gpustack.mixins.active_record import (
+from tokenflash.mixins.active_record import (
     ActiveRecordMixin,
     CommitEvent,
     send_post_commit_events,
 )
 
-from gpustack.schemas.cache_services import (
+from tokenflash.schemas.cache_services import (
     CacheService,
     CacheServiceInstance,
     CacheServiceStateEnum,
 )
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeType,
     GPUInstancePersistentVolumeTypeSpec,
 )
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumePhase,
     GPUInstancePersistentVolumeSpec,
     GPUInstancePersistentVolumeStatus,
 )
-from gpustack.schemas.gpu_instance_ssh_public_keys import (
+from tokenflash.schemas.gpu_instance_ssh_public_keys import (
     GPUInstanceSSHPublicKey,
     GPUInstanceSSHPublicKeySpec,
 )
-from gpustack.schemas.gpu_instance_templates import (
+from tokenflash.schemas.gpu_instance_templates import (
     GPUInstanceSpecTemplate,
     GPUInstanceTemplate,
 )
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.schemas.gpu_instance_types import (
     GPUInstanceType,
     GPUInstanceTypeSpec,
 )
-from gpustack.schemas.gpu_instances import (
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstanceSpec,
 )
-from gpustack.server.bus import (
+from tokenflash.server.bus import (
     Event,
     EventBus,
     EventType,
@@ -55,7 +55,7 @@ from gpustack.server.bus import (
     event_field,
     resolve_event_id,
 )
-from gpustack.server.coordinator.cache import (
+from tokenflash.server.coordinator.cache import (
     EventCacheManager,
     clear_all_caches,
     get_change_detector,
@@ -140,7 +140,7 @@ async def test_queue_full_log_includes_metadata(caplog):
     subscriber = Subscriber(topic="modelinstance", source="scheduler", queue_size=1)
     await subscriber.enqueue(Event(type=EventType.CREATED, data={"id": 1}, id=1))
 
-    caplog.set_level(logging.WARNING, logger="gpustack.server.bus")
+    caplog.set_level(logging.WARNING, logger="tokenflash.server.bus")
     pending = asyncio.create_task(
         subscriber.enqueue(Event(type=EventType.CREATED, data={"id": 2}, id=2))
     )
@@ -169,7 +169,7 @@ async def test_queue_full_log_includes_metadata(caplog):
 @pytest.mark.asyncio
 async def test_publish_does_not_let_slow_subscriber_block_peers():
     """A full-queue subscriber must not head-of-line block its peers."""
-    from gpustack.server.bus import EventBus
+    from tokenflash.server.bus import EventBus
 
     bus = EventBus()
     topic = "_test_publish_fanout"
@@ -260,7 +260,7 @@ async def test_unsubscribe_drains_pending_puts_and_releases_pending_tasks():
     pin the subscriber + 1024 events alive forever — that's the
     ghost-subscriber half of the issue #5073 leak.
     """
-    from gpustack.server.bus import EventBus
+    from tokenflash.server.bus import EventBus
 
     bus = EventBus()
     topic = "_test_unsubscribe_drain"
@@ -305,7 +305,7 @@ async def test_unsubscribe_unwinds_putters_beyond_queue_capacity():
     beyond ``maxsize`` cannot be reached by drain alone (each get_nowait
     wakes only one putter), so we also cancel residual ``_putters``.
     """
-    from gpustack.server.bus import EventBus
+    from tokenflash.server.bus import EventBus
 
     bus = EventBus()
     topic = "_test_unsubscribe_deep_backlog"
@@ -447,7 +447,7 @@ async def test_the_commit_hook_publishes_a_created_event_with_its_id():
             published.append((name, event))
 
     session = Session(info={"pending_events": [commit_event]})
-    with patch("gpustack.mixins.active_record.event_bus", _RecordingBus()):
+    with patch("tokenflash.mixins.active_record.event_bus", _RecordingBus()):
         send_post_commit_events(session)
         await asyncio.sleep(0)
 
@@ -490,8 +490,8 @@ def test_principal_topic_is_registered_for_cross_instance_enrichment():
     registered, _process_coordinator_event dropped every cross-instance
     principal event before it could reach a subscriber.
     """
-    from gpustack.schemas.users import User
-    from gpustack.server.coordinator.models import get_model_for_topic
+    from tokenflash.schemas.users import User
+    from tokenflash.server.coordinator.models import get_model_for_topic
 
     assert User.__name__.lower() == "principal"
     assert get_model_for_topic("principal") is not None
@@ -504,12 +504,12 @@ def test_every_configurable_content_source_is_registered():
     document configured through a standby would never reach the leader that
     acts on it — silently, since a dropped topic looks exactly like a quiet
     one."""
-    from gpustack.schemas.catalog_source import CatalogSource
-    from gpustack.schemas.inference_backend_source import InferenceBackendSource
-    from gpustack.schemas.runner_source import InferenceRunnerSource
-    from gpustack.schemas.router_source import RouterImageSource
-    from gpustack.schemas.cache_provider_source import CacheProviderSource
-    from gpustack.server.coordinator.models import get_model_for_topic
+    from tokenflash.schemas.catalog_source import CatalogSource
+    from tokenflash.schemas.inference_backend_source import InferenceBackendSource
+    from tokenflash.schemas.runner_source import InferenceRunnerSource
+    from tokenflash.schemas.router_source import RouterImageSource
+    from tokenflash.schemas.cache_provider_source import CacheProviderSource
+    from tokenflash.server.coordinator.models import get_model_for_topic
 
     for model in (
         CatalogSource,
@@ -525,7 +525,7 @@ def test_every_configurable_content_source_is_registered():
 def test_every_gpu_service_model_is_registered():
     """Every GPU service resource has leader controllers, metering subscribers,
     or watch streams, while writes can land on any server replica."""
-    from gpustack.server.coordinator.models import get_model_for_topic
+    from tokenflash.server.coordinator.models import get_model_for_topic
 
     for model in (
         GPUInstance,
@@ -643,14 +643,14 @@ def test_every_subscribed_model_is_registered():
     """Guard against adding a .subscribe() / .streaming() / tenant_streaming()
     caller (direct or via self.MODEL class attributes) without registering the
     model's topic in _ModelRegistry."""
-    from gpustack.server.coordinator.models import get_model_for_topic
+    from tokenflash.server.coordinator.models import get_model_for_topic
 
     # Models that intentionally do not cross server instances via _ModelRegistry:
     # - GPUDevice: read-only SQL view over workers, not published on 'gpudevice'.
     # - ResourceEvent: produced and consumed exclusively on the leader process.
     exempt = {"gpudevice", "resourceevent"}
 
-    root = Path(__file__).resolve().parents[2] / "gpustack"
+    root = Path(__file__).resolve().parents[2] / "tokenflash"
     subscribed_topics = _collect_subscribed_topics(root)
 
     missing = sorted(
@@ -763,8 +763,10 @@ async def test_cross_instance_gpu_service_creation_reaches_subscriber(gpu_servic
     subscriber = bus.subscribe(topic, source="test")
 
     with (
-        patch("gpustack.server.coordinator.cache._cache_manager", EventCacheManager()),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch(
+            "tokenflash.server.coordinator.cache._cache_manager", EventCacheManager()
+        ),
+        patch("tokenflash.server.db.async_session", _FakeSession),
         patch.object(model, "one_by_id", return_value=row),
     ):
         await bus._process_coordinator_event(
@@ -804,7 +806,7 @@ async def test_cross_instance_gpu_service_creation_reaches_subscriber(gpu_servic
 async def test_remote_gpu_service_delete_after_preload_delivers_cached_row(
     model, fields
 ):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     row = model(**fields)
     topic = model.__name__.lower()
@@ -814,11 +816,13 @@ async def test_remote_gpu_service_delete_after_preload_delivers_cached_row(
     subscriber = bus.subscribe(topic, source="test")
 
     with (
-        patch("gpustack.server.coordinator.cache._cache_manager", EventCacheManager()),
-        patch("gpustack.server.server.async_session", _FakeSession),
+        patch(
+            "tokenflash.server.coordinator.cache._cache_manager", EventCacheManager()
+        ),
+        patch("tokenflash.server.server.async_session", _FakeSession),
         patch.object(ActiveRecordMixin, "all", return_value=[]),
         patch.object(model, "all", return_value=[row]),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch("tokenflash.server.db.async_session", _FakeSession),
         patch.object(model, "one_by_id", return_value=None),
     ):
         await server._preload_change_detector_cache()
@@ -883,7 +887,7 @@ async def test_remote_gpu_service_delete_after_preload_delivers_cached_row(
 async def test_first_remote_gpu_service_update_after_preload_reports_changes(
     model, before_fields, after_fields, expected_field
 ):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     before = model(**before_fields)
     after = model(**after_fields)
@@ -894,11 +898,13 @@ async def test_first_remote_gpu_service_update_after_preload_reports_changes(
     subscriber = bus.subscribe(topic, source="test")
 
     with (
-        patch("gpustack.server.coordinator.cache._cache_manager", EventCacheManager()),
-        patch("gpustack.server.server.async_session", _FakeSession),
+        patch(
+            "tokenflash.server.coordinator.cache._cache_manager", EventCacheManager()
+        ),
+        patch("tokenflash.server.server.async_session", _FakeSession),
         patch.object(ActiveRecordMixin, "all", return_value=[]),
         patch.object(model, "all", return_value=[before]),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch("tokenflash.server.db.async_session", _FakeSession),
         patch.object(model, "one_by_id", return_value=after),
     ):
         await server._preload_change_detector_cache()
@@ -936,8 +942,10 @@ async def test_cross_instance_cache_creation_reaches_subscriber(cache_row):
     subscriber = bus.subscribe(topic, source="test")
 
     with (
-        patch("gpustack.server.coordinator.cache._cache_manager", EventCacheManager()),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch(
+            "tokenflash.server.coordinator.cache._cache_manager", EventCacheManager()
+        ),
+        patch("tokenflash.server.db.async_session", _FakeSession),
         patch.object(model, "one_by_id", return_value=row),
     ):
         await bus._process_coordinator_event(
@@ -951,7 +959,7 @@ async def test_cross_instance_cache_creation_reaches_subscriber(cache_row):
 
 @pytest.mark.asyncio
 async def test_first_remote_cache_update_after_preload_reports_changes(cache_row):
-    from gpustack.server.server import Server
+    from tokenflash.server.server import Server
 
     model = type(cache_row)
     topic = model.__name__.lower()
@@ -965,11 +973,13 @@ async def test_first_remote_cache_update_after_preload_reports_changes(cache_row
     subscriber = bus.subscribe(topic, source="test")
 
     with (
-        patch("gpustack.server.coordinator.cache._cache_manager", EventCacheManager()),
-        patch("gpustack.server.server.async_session", _FakeSession),
+        patch(
+            "tokenflash.server.coordinator.cache._cache_manager", EventCacheManager()
+        ),
+        patch("tokenflash.server.server.async_session", _FakeSession),
         patch.object(ActiveRecordMixin, "all", return_value=[]),
         patch.object(model, "all", return_value=[cache_row]),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch("tokenflash.server.db.async_session", _FakeSession),
         patch.object(model, "one_by_id", return_value=updated),
     ):
         await server._preload_change_detector_cache()
@@ -990,8 +1000,10 @@ async def test_coalescing_preserves_an_unknown_remote_diff(cache_row):
     subscriber = bus.subscribe(topic, source="test")
     observer = bus.subscribe(topic, source="test")
     with (
-        patch("gpustack.server.coordinator.cache._cache_manager", EventCacheManager()),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch(
+            "tokenflash.server.coordinator.cache._cache_manager", EventCacheManager()
+        ),
+        patch("tokenflash.server.db.async_session", _FakeSession),
         patch.object(model, "one_by_id", return_value=cache_row),
     ):
         for first in (True, False):
@@ -1017,8 +1029,8 @@ async def _deliver(event_type, warm_cache):
     subscriber = bus.subscribe("modelroute", source="test")
 
     with (
-        patch("gpustack.server.bus.get_model_for_topic", return_value=_FakeRow),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch("tokenflash.server.bus.get_model_for_topic", return_value=_FakeRow),
+        patch("tokenflash.server.db.async_session", _FakeSession),
     ):
         if warm_cache:
             # Only a prior cross-instance non-DELETE warms the detector.
@@ -1114,8 +1126,8 @@ async def test_locally_published_row_warms_the_change_detector():
     row = _FakeRow(5)
 
     with (
-        patch("gpustack.server.bus.get_model_for_topic", return_value=_FakeRow),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch("tokenflash.server.bus.get_model_for_topic", return_value=_FakeRow),
+        patch("tokenflash.server.db.async_session", _FakeSession),
     ):
         # The local publish path: data is the row itself, not an id-only dict.
         await bus._process_coordinator_event(
@@ -1147,8 +1159,8 @@ async def test_local_delete_forgets_the_row():
     row = _FakeRow(5)
 
     with (
-        patch("gpustack.server.bus.get_model_for_topic", return_value=_FakeRow),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch("tokenflash.server.bus.get_model_for_topic", return_value=_FakeRow),
+        patch("tokenflash.server.db.async_session", _FakeSession),
     ):
         await bus._process_coordinator_event(
             Event(type=EventType.CREATED, data=row, id=5), "modelroute"
@@ -1200,8 +1212,8 @@ async def test_local_row_is_not_cached_where_nothing_could_read_it(
     bus.subscribe(topic, source="test")
 
     with (
-        patch("gpustack.server.bus.get_model_for_topic", return_value=None),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch("tokenflash.server.bus.get_model_for_topic", return_value=None),
+        patch("tokenflash.server.db.async_session", _FakeSession),
     ):
         await bus._process_coordinator_event(
             Event(type=EventType.CREATED, data=_FakeRow(5), id=5), topic
@@ -1236,8 +1248,8 @@ async def test_local_write_sharpens_changed_fields_of_a_later_remote_event():
         return remote
 
     with (
-        patch("gpustack.server.bus.get_model_for_topic", return_value=_FakeRow),
-        patch("gpustack.server.db.async_session", _FakeSession),
+        patch("tokenflash.server.bus.get_model_for_topic", return_value=_FakeRow),
+        patch("tokenflash.server.db.async_session", _FakeSession),
         patch.object(_FakeRow, "one_by_id", classmethod(_returns_remote)),
     ):
         # A write this instance served: state becomes READY.
@@ -1281,7 +1293,7 @@ async def test_coalesced_diff_spans_only_updates_queued_for_this_subscriber():
 @pytest.mark.asyncio
 async def test_coalesced_relationship_deltas_keep_additions_and_removals():
     from types import SimpleNamespace
-    from gpustack.schemas.model_routes import ModelRoute
+    from tokenflash.schemas.model_routes import ModelRoute
 
     subscriber = Subscriber()
     route = ModelRoute.model_construct(id=3)
@@ -1309,7 +1321,7 @@ async def test_coalesced_relationship_deltas_keep_additions_and_removals():
 async def test_list_column_membership_merges_remote_and_local_history(mixed):
     from pydantic import BaseModel
 
-    from gpustack.server.coordinator.cache import ChangeDetector
+    from tokenflash.server.coordinator.cache import ChangeDetector
 
     class Row(BaseModel):
         id: int
@@ -1500,7 +1512,7 @@ async def test_route_event_tolerates_unhashable_indexed_field_values():
 async def test_closed_subscriber_skips_unstarted_backpressure_put():
     """Closing a subscriber before a spawned backpressure task starts must not
     enqueue into the drained queue or bump ENQUEUED."""
-    from gpustack.server.bus import EventCountKind
+    from tokenflash.server.bus import EventCountKind
 
     bus = EventBus()
     sub = Subscriber(topic="t", source="test", queue_size=1)
@@ -1554,14 +1566,14 @@ async def test_coordinator_event_enriches_cluster_and_worker_pool_summary_counts
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from gpustack.schemas.clusters import (
+    from tokenflash.schemas.clusters import (
         Cluster,
         ClusterPublic,
         WorkerPool,
         WorkerPoolPublic,
     )
-    from gpustack.schemas.models import Model, SourceEnum
-    from gpustack.schemas.workers import (
+    from tokenflash.schemas.models import Model, SourceEnum
+    from tokenflash.schemas.workers import (
         GPUDeviceStatus,
         MemoryInfo,
         Worker,
@@ -1602,7 +1614,7 @@ async def test_coordinator_event_enriches_cluster_and_worker_pool_summary_counts
                         owner_principal_id=1,
                         instance_type="gpu-1",
                         os_image="ubuntu-22.04",
-                        image_name="gpustack/gpustack:dev",
+                        image_name="tokenflash/tokenflash:dev",
                     ),
                     Worker(
                         id=101,
@@ -1653,7 +1665,7 @@ async def test_coordinator_event_enriches_cluster_and_worker_pool_summary_counts
         pool_sub = bus.subscribe("workerpool", source="streaming")
 
         with patch(
-            "gpustack.server.db.async_session",
+            "tokenflash.server.db.async_session",
             lambda: AsyncSession(engine, expire_on_commit=False),
         ):
             await bus._process_coordinator_event(

@@ -15,12 +15,12 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 from sqlalchemy.dialects import postgresql
 
-from gpustack.api.exceptions import ForbiddenException
-from gpustack.routes import usage_requests
-from gpustack.routes.usage_requests import _build_request_item, _build_requests_query
-from gpustack.schemas.principals import PrincipalType
-from gpustack.schemas.usage_requests import UsageRequestsListParams
-from gpustack.utils.usage_requests_export import (
+from tokenflash.api.exceptions import ForbiddenException
+from tokenflash.routes import usage_requests
+from tokenflash.routes.usage_requests import _build_request_item, _build_requests_query
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.schemas.usage_requests import UsageRequestsListParams
+from tokenflash.utils.usage_requests_export import (
     build_requests_export_columns,
     requests_export_column_keys,
     requests_export_row,
@@ -435,7 +435,7 @@ async def test_stream_request_rows_skips_enrichment_session_and_offloads_build(
 ):
     """Own-requests export opens no second session and builds batches off the loop."""
     import asyncio
-    from gpustack.routes import usage_details
+    from tokenflash.routes import usage_details
 
     calls = []
     real_to_thread = asyncio.to_thread

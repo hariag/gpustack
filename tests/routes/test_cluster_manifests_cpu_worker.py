@@ -17,13 +17,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.api.tenant import TenantContext
-from gpustack.k8s.chart import chart_available
-from gpustack.routes import clusters as clusters_route
-from gpustack.schemas.clusters import ClusterProvider, ClusterRegistrationTokenPublic
-from gpustack.schemas.principals import PrincipalType
-from gpustack_runtime.detector import ManufacturerEnum
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.k8s.chart import chart_available
+from tokenflash.routes import clusters as clusters_route
+from tokenflash.schemas.clusters import ClusterProvider, ClusterRegistrationTokenPublic
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash_runtime.detector import ManufacturerEnum
 
 pytestmark = pytest.mark.skipif(
     not chart_available(),
@@ -76,8 +76,8 @@ def cluster(monkeypatch):
         "get_registration_from_cluster",
         lambda request, cluster: ClusterRegistrationTokenPublic(
             token="tok",
-            server_url="http://gpustack.example.com:30080",
-            image="docker.io/gpustack/gpustack:dev",
+            server_url="http://tokenflash.example.com:30080",
+            image="docker.io/tokenflash/tokenflash:dev",
             env={},
             args=[],
         ),
@@ -86,7 +86,7 @@ def cluster(monkeypatch):
         clusters_route,
         "get_global_config",
         lambda: SimpleNamespace(
-            namespace="gpustack-system",
+            namespace="tokenflash-system",
             operator_image=None,
             system_default_container_registry=None,
         ),

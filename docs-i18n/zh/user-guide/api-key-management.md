@@ -4,7 +4,7 @@ translation_status: translated
 
 # API 密钥管理 { #api-key-management }
 
-GPUStack 支持使用 API 密钥进行身份验证。每位 GPUStack 用户都可以生成和管理自己的 API 密钥。
+TokenFlash 支持使用 API 密钥进行身份验证。每位 TokenFlash 用户都可以生成和管理自己的 API 密钥。
 
 ## 创建 API 密钥 { #create-api-key }
 
@@ -13,7 +13,7 @@ GPUStack 支持使用 API 密钥进行身份验证。每位 GPUStack 用户都�
 3. 填写 API 密钥的 `Name`、`Description`，并选择 `Expiration`。
 4. 选择 API 密钥的 `Type`：
 
-   - **Auto-generated**：由 GPUStack 为你生成 API 密钥。
+   - **Auto-generated**：由 TokenFlash 为你生成 API 密钥。
    - **Custom**：在 `Key` 字段中提供自己的密钥值。选择 **Custom** 时，此字段为必填项。请使用足够强的值，达到无需人工记忆的密码应有的强度，详见下方说明。
 
 5. 在 `Access Permissions` 部分选择 API 密钥的权限：
@@ -31,11 +31,11 @@ GPUStack 支持使用 API 密钥进行身份验证。每位 GPUStack 用户都�
 
 !!! warning "自定义密钥的强度取决于你提供的值"
 
-    GPUStack 接受任意字符串作为自定义密钥，无法区分随机值和 `123456`。自动生成的密钥来自密码学随机源，具有 128 位强度，不会意外生成更弱的密钥。
+    TokenFlash 接受任意字符串作为自定义密钥，无法区分随机值和 `123456`。自动生成的密钥来自密码学随机源，具有 128 位强度，不会意外生成更弱的密钥。
 
-    这种差异不仅关系到密钥是否容易被猜中：为了在 API 网关而非 GPUStack Server 上验证密钥，GPUStack 会将各个密钥的快速哈希值发布到网关配置中。任何能够读取该配置的人都能看到这些哈希值，它们也会出现在诊断包中。自定义密钥的哈希不加盐，且仅由密钥本身决定，因此在所有部署中的值都相同，一份预计算表就能用于所有部署。随机密钥不受影响，因为无论哪种方式，搜索出其原值都不可行；容易被猜中的密钥则可能以较低成本被离线恢复。
+    这种差异不仅关系到密钥是否容易被猜中：为了在 API 网关而非 TokenFlash Server 上验证密钥，TokenFlash 会将各个密钥的快速哈希值发布到网关配置中。任何能够读取该配置的人都能看到这些哈希值，它们也会出现在诊断包中。自定义密钥的哈希不加盐，且仅由密钥本身决定，因此在所有部署中的值都相同，一份预计算表就能用于所有部署。随机密钥不受影响，因为无论哪种方式，搜索出其原值都不可行；容易被猜中的密钥则可能以较低成本被离线恢复。
 
-    请尽可能使用随机源生成自定义密钥。如果密钥由人工选定，请设置 `GPUSTACK_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS=false`。这样，自定义密钥会像此前一样在每次请求时交给 GPUStack Server 验证，且不会发布其哈希值。网关只会获知指定 ID 的密钥存在及其过期时间，这使得 GPUStack Server 停机期间仍可撤销密钥。
+    请尽可能使用随机源生成自定义密钥。如果密钥由人工选定，请设置 `TOKENFLASH_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS=false`。这样，自定义密钥会像此前一样在每次请求时交给 TokenFlash Server 验证，且不会发布其哈希值。网关只会获知指定 ID 的密钥存在及其过期时间，这使得 TokenFlash Server 停机期间仍可撤销密钥。
 
     此设置也适用于现有密钥，而不仅是新密钥：关闭后，下一次协调同步会撤回此前在开启状态下创建的自定义密钥的哈希值。
 
@@ -69,12 +69,12 @@ GPUStack 支持使用 API 密钥进行身份验证。每位 GPUStack 用户都�
 优先级适用于 vLLM 和 SGLang 部署，且仅当部署通过 `request_priority_mode` 开启时才生效。控制台把它做成一个开关——关闭或开启；开启在后台保存为 `AUTO`。
 
 - `OFF`（默认）：网关不处理请求的优先级，不做转换，请求体里的 `priority` 原样到达引擎，引擎按部署自己的参数启动。
-- `AUTO`：网关用调用方自己的优先级覆盖请求的优先级，并且 GPUStack 会把部署里每一个 vLLM / SGLang 引擎都启动在优先级调度上：vLLM 加 `--scheduling-policy priority`（vLLM 0.9.2 及以上），SGLang 加 `--enable-priority-scheduling`（SGLang 0.5.3 及以上）。部署自己指定的策略会被保留——例如给 vLLM 传了 `--scheduling-policy fcfs` 就按 fcfs 运行——此时优先级对该引擎无效，GPUStack 会记录一条指明部署的警告。网关跟随每个引擎读取优先级的方向，包括用 `--schedule-low-priority-values-first` 启动的 SGLang。
+- `AUTO`：网关用调用方自己的优先级覆盖请求的优先级，并且 TokenFlash 会把部署里每一个 vLLM / SGLang 引擎都启动在优先级调度上：vLLM 加 `--scheduling-policy priority`（vLLM 0.9.2 及以上），SGLang 加 `--enable-priority-scheduling`（SGLang 0.5.3 及以上）。部署自己指定的策略会被保留——例如给 vLLM 传了 `--scheduling-policy fcfs` 就按 fcfs 运行——此时优先级对该引擎无效，TokenFlash 会记录一条指明部署的警告。网关跟随每个引擎读取优先级的方向，包括用 `--schedule-low-priority-values-first` 启动的 SGLang。
 - `INCREASE` / `DECREASE`：同样的覆盖，但显式声明方向而不是跟随引擎，供 API 使用。引擎不以该方式读取优先级时会被拒绝。
 
 除 `OFF` 以外的模式都要求部署的每个引擎都是 vLLM 或 SGLang。其他后端忽略优先级。早于优先级调度参数的引擎版本（vLLM 低于 0.9.2、SGLang 低于 0.5.3）启动时不加该参数，同样不获得优先级。
 
-开启或关闭会重启运行中部署的实例——开启时 GPUStack 会以优先级调度启动每个引擎——并同时重新配置网关。
+开启或关闭会重启运行中部署的实例——开启时 TokenFlash 会以优先级调度启动每个引擎——并同时重新配置网关。
 
 已在运行的部署在实例重启之前仍沿用之前的调度策略，因此添加该参数后需要重启实例。
 
@@ -104,31 +104,31 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 3. 单击 `Operations` 列中的 `Delete` 按钮。
 4. 确认删除。
 
-## 在 GPUStack Server 不可用时撤销密钥 { #revoke-a-key-while-the-server-is-unavailable }
+## 在 TokenFlash Server 不可用时撤销密钥 { #revoke-a-key-while-the-server-is-unavailable }
 
-通常，删除密钥就已足够：GPUStack Server 会通知 API 网关，密钥会在几秒内停止被接受。本节仅适用于必须**立即**使密钥失效，而 GPUStack Server 正处于停机状态（例如正在升级）的情况。
+通常，删除密钥就已足够：TokenFlash Server 会通知 API 网关，密钥会在几秒内停止被接受。本节仅适用于必须**立即**使密钥失效，而 TokenFlash Server 正处于停机状态（例如正在升级）的情况。
 
-网关保留一份可接受密钥的副本，因此 GPUStack Server 不可用时仍能提供推理服务。这份副本存储在 Kubernetes 中，而非 GPUStack Server 中，所以无需 GPUStack Server 也可以编辑：
+网关保留一份可接受密钥的副本，因此 TokenFlash Server 不可用时仍能提供推理服务。这份副本存储在 Kubernetes 中，而非 TokenFlash Server 中，所以无需 TokenFlash Server 也可以编辑：
 
 ```bash
-kubectl -n higress-system edit wasmplugin gpustack-llm-ext-auth
+kubectl -n higress-system edit wasmplugin tokenflash-llm-ext-auth
 ```
 
-删除 `spec.defaultConfig.local_auth` 下该密钥的条目。条目几乎总是位于 `keys` 中，并以密钥的 access key 为索引；对于自动生成的密钥，access key 是 `gpustack_<access key>_<secret>` 中间的部分。自定义密钥内部没有 access key，因此请在 `keys` 中搜索其所属用户的数值型 `user_id`，或根据密钥的过期时间匹配 `exp` 值。
+删除 `spec.defaultConfig.local_auth` 下该密钥的条目。条目几乎总是位于 `keys` 中，并以密钥的 access key 为索引；对于自动生成的密钥，access key 是 `tokenflash_<access key>_<secret>` 中间的部分。自定义密钥内部没有 access key，因此请在 `keys` 中搜索其所属用户的数值型 `user_id`，或根据密钥的过期时间匹配 `exp` 值。
 
-当 `GPUSTACK_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS` 设为 `false` 时，自定义密钥位于 `refs` 中，索引是 API 所显示的密钥数值 ID。
+当 `TOKENFLASH_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS` 设为 `false` 时，自定义密钥位于 `refs` 中，索引是 API 所显示的密钥数值 ID。
 
-如果密钥既不在 keys 中，也不在 refs 中，说明它本就会在每次请求时交给 GPUStack Server 验证，因此没有需要移除的条目；GPUStack Server 恢复并处理删除操作后，该密钥就会停止工作。
+如果密钥既不在 keys 中，也不在 refs 中，说明它本就会在每次请求时交给 TokenFlash Server 验证，因此没有需要移除的条目；TokenFlash Server 恢复并处理删除操作后，该密钥就会停止工作。
 
-保存更改后，网关会在几秒内收到更新，其传播方式与此资源的其他更改相同。正在处理的会话也会受到影响：网关在无需询问 GPUStack Server 即可接受请求之前，都会先根据这些条目重新检查密钥，因此移除条目会立即使其在所有位置失效。
+保存更改后，网关会在几秒内收到更新，其传播方式与此资源的其他更改相同。正在处理的会话也会受到影响：网关在无需询问 TokenFlash Server 即可接受请求之前，都会先根据这些条目重新检查密钥，因此移除条目会立即使其在所有位置失效。
 
 !!! warning
 
-    这只是临时措施，不是真正的撤销。GPUStack Server 启动后会在几秒内根据数据库重建此列表，因此**仅在此处移除的密钥会随 GPUStack Server 恢复而重新出现**。GPUStack Server 可用后，还应通过正常方式删除该密钥。
+    这只是临时措施，不是真正的撤销。TokenFlash Server 启动后会在几秒内根据数据库重建此列表，因此**仅在此处移除的密钥会随 TokenFlash Server 恢复而重新出现**。TokenFlash Server 可用后，还应通过正常方式删除该密钥。
 
 !!! note
 
-    编辑此资源需要具备网关所在集群的访问权限。上文的 `higress-system` 是网关的默认命名空间，如果已更改，请使用实际值替换。不支持直接修改 GPUStack 数据库作为替代方案，这可能导致部署状态不一致。
+    编辑此资源需要具备网关所在集群的访问权限。上文的 `higress-system` 是网关的默认命名空间，如果已更改，请使用实际值替换。不支持直接修改 TokenFlash 数据库作为替代方案，这可能导致部署状态不一致。
 
 !!! warning "谁能读取此命名空间"
 
@@ -136,17 +136,17 @@ kubectl -n higress-system edit wasmplugin gpustack-llm-ext-auth
 
 ## 使用 API 密钥 { #use-api-key }
 
-GPUStack 支持将 API 密钥用作 Bearer 令牌。
+TokenFlash 支持将 API 密钥用作 Bearer 令牌。
 
 兼容 OpenAI 的 `GET /v1/models` 端点只返回在当前用户和组织上下文中可见且已就绪的模型。如果 API 密钥被限制为仅可访问指定模型，列表还会进一步按这些模型 ID 过滤，其中包括组织前缀（例如 `team-a/qwen3`）。这一行为也适用于旧版 `GET /v1-openai/models` 端点，以及管理员创建的密钥。如果 `allowed_model_names` 列表未设置或为空，则不会施加额外的模型访问限制。
 
 以下是使用 curl 的示例：
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/chat/completions \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3",
     "messages": [

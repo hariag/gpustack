@@ -5,26 +5,26 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.scheduler import evaluator
-from gpustack.schemas.catalog_source import (
+from tokenflash.scheduler import evaluator
+from tokenflash.schemas.catalog_source import (
     KIND_MODEL_SET,
     CatalogModelEntry,
     build_catalog_entries,
     normalize_catalog_yaml,
 )
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.source import SourceContent, SourceTypeEnum
-from gpustack.schemas.workers import GPUDeviceStatus
-from gpustack.server import catalog
-from gpustack.utils.command import find_parameter
-from gpustack.utils.compat_importlib import pkg_resources
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.source import SourceContent, SourceTypeEnum
+from tokenflash.schemas.workers import GPUDeviceStatus
+from tokenflash.server import catalog
+from tokenflash.utils.command import find_parameter
+from tokenflash.utils.compat_importlib import pkg_resources
 
 
 @pytest.fixture(
     scope="module", params=["model-catalog.yaml", "model-catalog-modelscope.yaml"]
 )
 def catalog_entries(request):
-    path = pkg_resources.files("gpustack.assets").joinpath(request.param)
+    path = pkg_resources.files("tokenflash.assets").joinpath(request.param)
     content = normalize_catalog_yaml(catalog.read_builtin_catalog_text(str(path)))
     entries = [
         CatalogModelEntry(
@@ -119,7 +119,7 @@ def make_worker(name="hopper", vendor="nvidia", cc="9.0", arch_family=None):
 @pytest.mark.asyncio
 async def test_catalog_defaults_preserve_the_declared_environment(monkeypatch):
     catalog_env = {
-        "GPUSTACK_SKIP_MODEL_EVALUATION": "1",
+        "TOKENFLASH_SKIP_MODEL_EVALUATION": "1",
         "VLLM_LOGGING_LEVEL": "INFO",
     }
     model = make_model("model-catalog.yaml")
@@ -287,8 +287,8 @@ async def test_explicit_backend_does_not_receive_another_backend_recipe(
 
 @pytest.mark.asyncio
 async def test_catalog_backend_resolves_family_before_gpu_count_defaults(monkeypatch):
-    from gpustack.schemas.inference_backend import InferenceBackend
-    from gpustack.schemas.models import BackendEnum, get_backend_family
+    from tokenflash.schemas.inference_backend import InferenceBackend
+    from tokenflash.schemas.models import BackendEnum, get_backend_family
 
     model = ModelSpec(
         source="local_path",

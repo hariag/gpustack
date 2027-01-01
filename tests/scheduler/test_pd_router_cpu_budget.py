@@ -5,13 +5,13 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.policies.resource_view import ResourceView
-from gpustack.policies.worker_filters.backend_framework_filter import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.policies.worker_filters.backend_framework_filter import (
     BackendFrameworkFilter,
 )
-from gpustack.scheduler import evaluator, port_budget, scheduler
-from gpustack.scheduler.group_capacity import GroupCapacity
-from gpustack.schemas.models import (
+from tokenflash.scheduler import evaluator, port_budget, scheduler
+from tokenflash.scheduler.group_capacity import GroupCapacity
+from tokenflash.schemas.models import (
     BackendEnum,
     ComputedResourceClaim,
     DistributedServers,
@@ -24,8 +24,8 @@ from gpustack.schemas.models import (
     RouterCPURejection,
     SourceEnum,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.schemas.workers import (
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.schemas.workers import (
     CPUInfo,
     MemoryInfo,
     SystemReserved,
@@ -107,7 +107,7 @@ def scheduling(monkeypatch, config):
     monkeypatch.setattr(BackendFrameworkFilter, "filter", supported)
     monkeypatch.setattr(port_budget, "worker_port_snapshots", port_snapshots)
     monkeypatch.setattr(scheduler, "_group_topology", AsyncMock(return_value=None))
-    monkeypatch.setattr('gpustack.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE', 0)
+    monkeypatch.setattr('tokenflash.envs.SCHEDULER_SCALE_UP_LOCALITY_MAX_SCORE', 0)
     return config
 
 

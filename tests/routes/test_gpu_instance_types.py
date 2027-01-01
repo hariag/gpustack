@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.responses import StreamingResponse
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     AlreadyExistsException,
     BadRequestException,
     ConflictException,
@@ -34,11 +34,11 @@ from gpustack.api.exceptions import (
     NotFoundException,
     ServiceUnavailableException,
 )
-from gpustack.routes import gpu_instance_types as it_routes
-from gpustack.routes import gpu_instances_helper as helper
-from gpustack.routes.gpu_instances_helper import display_name_label
-from gpustack.schemas.clusters import ClusterProvider, GpuInstanceOptions, K8sOptions
-from gpustack.schemas.gpu_instance_types import (
+from tokenflash.routes import gpu_instance_types as it_routes
+from tokenflash.routes import gpu_instances_helper as helper
+from tokenflash.routes.gpu_instances_helper import display_name_label
+from tokenflash.schemas.clusters import ClusterProvider, GpuInstanceOptions, K8sOptions
+from tokenflash.schemas.gpu_instance_types import (
     GPUInstanceType,
     GPUInstanceTypeCreate,
     GPUInstanceTypeDetail,
@@ -49,8 +49,8 @@ from gpustack.schemas.gpu_instance_types import (
     GPUInstanceTypeUpdate,
     GPUInstanceTypesPublic,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.bus import Event, EventType
 
 # SYSTEM principal → bypasses tenant filters (visible + writable everywhere).
 CTX = SimpleNamespace(
@@ -543,7 +543,7 @@ async def test_search_matches_the_spec_display_name(monkeypatch, engine):
     # from the node's features instead.
     await _seed(
         engine,
-        _row(1, "gpustack--generic-linux-amd64", display_name="CPU-only"),
+        _row(1, "tokenflash--generic-linux-amd64", display_name="CPU-only"),
         _row(1, "h100"),
     )
     _patch_db(monkeypatch, engine)
@@ -551,21 +551,21 @@ async def test_search_matches_the_spec_display_name(monkeypatch, engine):
 
     out = await _list(search="CPU-only")
 
-    assert [i.name for i in out.items] == ["gpustack--generic-linux-amd64"]
+    assert [i.name for i in out.items] == ["tokenflash--generic-linux-amd64"]
     assert out.pagination.total == 1
 
 
 @pytest.mark.asyncio
 async def test_search_matches_the_display_name_case_insensitively(monkeypatch, engine):
     await _seed(
-        engine, _row(1, "gpustack--generic-linux-amd64", display_name="CPU-only")
+        engine, _row(1, "tokenflash--generic-linux-amd64", display_name="CPU-only")
     )
     _patch_db(monkeypatch, engine)
     _patch_visible_clusters(monkeypatch, _cluster(1))
 
     out = await _list(search="cpu-ONLY")
 
-    assert [i.name for i in out.items] == ["gpustack--generic-linux-amd64"]
+    assert [i.name for i in out.items] == ["tokenflash--generic-linux-amd64"]
 
 
 @pytest.mark.asyncio
@@ -695,7 +695,7 @@ async def test_sort_by_name_orders_by_the_displayed_label(monkeypatch, engine):
     # the row's ``name`` sorted the column by a value it does not display.
     await _seed(
         engine,
-        _row(1, "gpustack--generic-linux-amd64", display_name="CPU-only"),
+        _row(1, "tokenflash--generic-linux-amd64", display_name="CPU-only"),
         _row(1, "zzz-handmade"),  # no display name -> falls back to name
         _row(1, "aaa-handmade", display_name=""),  # empty -> the UI's falsy ``||``
     )
@@ -794,7 +794,7 @@ def test_the_display_name_hybrid_reads_the_spec_on_an_instance():
 LIVE_ITEM = {
     "metadata": {
         "name": "a10g",
-        "labels": {"schedule.gpustack.ai/derived-from-node": "true"},
+        "labels": {"schedule.tokenflash.ai/derived-from-node": "true"},
     },
     "spec": {
         "acceleratable": True,
@@ -1353,7 +1353,7 @@ def _agg_evt(type_, name, *, once="4", remaining="8"):
 @pytest.mark.asyncio
 async def test_aggregated_watch_wraps_gateway_verbs(monkeypatch):
     # The gateway streams raw Kubernetes verbs; the route must map them to
-    # GPUStack event types (ADDED→1, MODIFIED→2, DELETED→3), drop BOOKMARK, and
+    # TokenFlash event types (ADDED→1, MODIFIED→2, DELETED→3), drop BOOKMARK, and
     # forward the cluster filter as strings with aggregated=True.
     class _FakeSession:
         async def __aenter__(self):
@@ -1785,7 +1785,7 @@ async def test_watch_streams_from_the_bus_under_the_same_narrowing(monkeypatch, 
     assert capture["fuzzy_fields"] == {"name": "CPU-only", "display_name": "CPU-only"}
     matched = capture["fuzzy_fields"]
     shown_only = _event(
-        _row(1, "gpustack--generic-linux-amd64", display_name="CPU-only")
+        _row(1, "tokenflash--generic-linux-amd64", display_name="CPU-only")
     )
     assert GPUInstanceType._match_fuzzy_fields(shown_only, matched) is True
     assert (
@@ -1814,7 +1814,7 @@ async def test_the_watch_filter_and_the_query_agree_on_who_matches(
     shows up as a searched page whose rows stop updating, or one that receives
     rows it does not list."""
     rows = [
-        _row(1, "gpustack--generic-linux-amd64", display_name="CPU-only"),
+        _row(1, "tokenflash--generic-linux-amd64", display_name="CPU-only"),
         _row(1, "cpu-only-handmade"),
         _row(1, "zzz-handmade"),  # no display name at all
         _row(1, "aaa-handmade", display_name=""),  # empty display name

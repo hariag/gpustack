@@ -4,7 +4,7 @@
 set -e
 
 source /etc/s6-overlay/scripts/base.sh
-ARGS_FILE="/run/gpustack/args"
+ARGS_FILE="/run/tokenflash/args"
 mkdir -p "$(dirname "$ARGS_FILE")"
 
 # If any arguments are passed to the container, save them to the args file
@@ -36,9 +36,9 @@ if [ "$CURRENT_NOFILE" != "unlimited" ] && [ "$CURRENT_NOFILE" -lt "$REQUIRED_NO
 fi
 
 # remove generated gateway config to force regeneration
-rm -rf "${GPUSTACK_GATEWAY_CONFIG}"
+rm -rf "${TOKENFLASH_GATEWAY_CONFIG}"
 
-export S6_STAGE2_HOOK="/etc/s6-overlay/scripts/gpustack-prerun.sh"
+export S6_STAGE2_HOOK="/etc/s6-overlay/scripts/tokenflash-prerun.sh"
 
 # shellcheck disable=SC2068
-exec /init gpustack start $@
+exec /init tokenflash start $@

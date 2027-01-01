@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.utils.model_config import safe_pretrained_config_from_dict
-from gpustack.utils.pd_connector import pd_connector_variant
+from tokenflash.utils.model_config import safe_pretrained_config_from_dict
+from tokenflash.utils.pd_connector import pd_connector_variant
 
 
 @pytest.mark.parametrize(

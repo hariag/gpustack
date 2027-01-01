@@ -6,20 +6,20 @@ translation_status: translated
 
 **リランカーモデル**は、クエリーとの関連性に基づいて一覧の順位を改善する専用モデルです。情報検索や検索システムの初期結果を調整し、ユーザーの意図に合う可能性が高い項目を優先します。最初の文書一覧を並べ替え、検索エンジン、推薦システム、質問応答などの精度を向上させます。
 
-このガイドでは、GPUStack でリランカーモデルをデプロイして利用する方法を説明します。
+このガイドでは、TokenFlash でリランカーモデルをデプロイして利用する方法を説明します。
 
 ## 前提条件 { #prerequisites }
 
 開始前に、次の条件を満たしていることを確認します。
 
-- GPUStack がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
+- TokenFlash がインストール済みで、稼働していること。未導入の場合は[クイックスタート](../quickstart.md)をご覧ください。
 - モデルファイルをダウンロードするために Hugging Face にアクセスできること。
 
 ## 手順 1：モデルのデプロイ { #step-1-deploy-the-model }
 
 カタログからモデルをデプロイするには、次の手順を実行します。
 
-1. GPUStack UI の `Catalog` ページに移動します。
+1. TokenFlash UI の `Catalog` ページに移動します。
 2. モデル一覧のドロップダウンで `Reranker` を選択して絞り込みます。
 3. モデルの説明、最大コンテキスト長、対応サイズを確認します。
 
@@ -31,7 +31,7 @@ translation_status: translated
 
 ## 手順 2：API キーの生成 { #step-2-generate-an-api-key }
 
-GPUStack API でモデルを利用します。まず API キーを生成します。
+TokenFlash API でモデルを利用します。まず API キーを生成します。
 
 1. `Access Control` > `API Keys` ページに移動します。
 2. `New API Key` ボタンをクリックします。
@@ -40,14 +40,14 @@ GPUStack API でモデルを利用します。まず API キーを生成しま�
 
 ## 手順 3：リランキング { #step-3-reranking }
 
-モデルをデプロイし API キーを用意したら、GPUStack API で文書の一覧を並べ替えられます。次は `curl` の例です。
+モデルをデプロイし API キーを用意したら、TokenFlash API で文書の一覧を並べ替えられます。次は `curl` の例です。
 
 ```bash
 export SERVER_URL=<your-server-url>
-export GPUSTACK_API_KEY=<your-api-key>
+export TOKENFLASH_API_KEY=<your-api-key>
 curl $SERVER_URL/v1/rerank \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+    -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
     -d '{
         "model": "qwen3-reranker-4b",
         "query": "What is a panda?",
@@ -60,7 +60,7 @@ curl $SERVER_URL/v1/rerank \
     }' | jq
 ```
 
-`<your-server-url>` を GPUStack サーバーの URL、`<your-api-key>` を前の手順で生成した API キーに置き換えます。
+`<your-server-url>` を TokenFlash サーバーの URL、`<your-api-key>` を前の手順で生成した API キーに置き換えます。
 
 レスポンスの例：
 

@@ -1,4 +1,4 @@
-ARG RUNNER=quay.io/gpustack/runner:cuda12.8-voxbox0.0.21
+ARG RUNNER=quay.io/tokenflash/runner:cuda12.8-voxbox0.0.21
 FROM ${RUNNER}
 ARG VOX=/usr/local/lib/python3.12/dist-packages/vox_box
 COPY funasr/funasr.py funasr/asr_enhancer.py ${VOX}/backends/stt/

@@ -13,22 +13,22 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     BadRequestException,
     ForbiddenException,
     NotFoundException,
 )
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import cluster_topology as route
-from gpustack.schemas.clusters import ClusterTopology
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.topology.tree import NODE_LAYER, UNCLASSIFIED
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import cluster_topology as route
+from tokenflash.schemas.clusters import ClusterTopology
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.topology.tree import NODE_LAYER, UNCLASSIFIED
 from tests.utils.topology_layers import layer_dict, layer_obj, lid
 
-RACK = "topology.gpustack.ai/rack"
-ZONE = "topology.gpustack.ai/zone"
+RACK = "topology.tokenflash.ai/rack"
+ZONE = "topology.tokenflash.ai/zone"
 CLIQUE = "nvidia.com/gpu.clique"
-DOMAIN = "topology.gpustack.ai/accelerator-domain"
+DOMAIN = "topology.tokenflash.ai/accelerator-domain"
 # The leaf-switch rung, as a fleet running Topograph publishes it — the one
 # source that fills this rung, which is why the tests read it here.
 SWITCH = "fabric.topograph.run/tier-0"
@@ -74,11 +74,11 @@ def _stubs(workers, saved=None, allocated=None, models=None):
         patch.object(route, "assert_cluster_visible", lambda *a, **k: None),
         patch.object(route, "assert_cluster_writable", lambda *a, **k: None),
         patch(
-            "gpustack.server.worker_allocated_cache.get_workers_allocated",
+            "tokenflash.server.worker_allocated_cache.get_workers_allocated",
             new=AsyncMock(side_effect=fake_allocated),
         ),
         patch(
-            "gpustack.schemas.models.Model.all_by_fields",
+            "tokenflash.schemas.models.Model.all_by_fields",
             new=AsyncMock(return_value=models or []),
         ),
         # These cases are about the tree, not about who may see it: a caller
@@ -362,7 +362,7 @@ async def test_the_matching_key_is_reported_so_a_mixed_fleet_is_readable():
 
 
 @pytest.mark.asyncio
-async def test_the_gpustack_key_wins_when_both_are_present():
+async def test_the_tokenflash_key_wins_when_both_are_present():
     """The owned key is first whatever the mapping says, so a hand-filled value
     cannot lose to a cloud's label."""
     result = await _get(
@@ -529,10 +529,10 @@ async def test_the_domain_and_switch_keys_are_offered_as_candidates():
         "fabric.topograph.run/tier-0",
     } <= offered
     # And one key is deliberately NOT offered: nothing writes
-    # `topology.gpustack.ai/switch`, and its value would be a chassis MAC that
+    # `topology.tokenflash.ai/switch`, and its value would be a chassis MAC that
     # no operator types, so offering it advertises a rung that can only be
     # empty. Topograph's tier-0 above is the same rung with a real source.
-    assert "topology.gpustack.ai/switch" not in offered
+    assert "topology.tokenflash.ai/switch" not in offered
     # And every `fits` points at a rung that still exists.
     for known in result.vocabulary.known_keys:
         assert set(known.fits) <= {"zone", "rack"}, known.key
@@ -575,7 +575,7 @@ async def _set(workers, assignments, saved=None, locked_workers=None):
         stubs[4],
         stubs[5],
         stubs[6],
-        patch("gpustack.server.services.WorkerService", _FakeService),
+        patch("tokenflash.server.services.WorkerService", _FakeService),
         patch.object(_FakeService, "get_workers_for_update", locked_read, create=True),
     ):
         body = route.LocationsRequest(
@@ -802,7 +802,7 @@ async def test_gather_references_are_scoped_to_the_caller():
 
     with (
         patch(
-            "gpustack.schemas.models.Model.all_by_fields",
+            "tokenflash.schemas.models.Model.all_by_fields",
             new=AsyncMock(side_effect=_all_by_fields),
         ),
         patch.object(
@@ -828,7 +828,7 @@ async def test_worker_capacity_batches_reservations_and_fails_closed(unavailable
         side_effect=RuntimeError("reservations unavailable") if unavailable else None,
     )
     with patch(
-        "gpustack.server.worker_allocated_cache.get_workers_allocated", allocations
+        "tokenflash.server.worker_allocated_cache.get_workers_allocated", allocations
     ):
         capacities = await route._worker_capacity([_worker(1, "w1"), _worker(2, "w2")])
     allocations.assert_awaited_once()
@@ -904,11 +904,11 @@ async def test_get_cluster_topology_scopes_workers_to_caller_tenant():
             route.Worker, "all_by_fields", AsyncMock(side_effect=_all_by_fields)
         ),
         patch(
-            "gpustack.schemas.models.Model.all_by_fields",
+            "tokenflash.schemas.models.Model.all_by_fields",
             AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.server.worker_allocated_cache.get_workers_allocated",
+            "tokenflash.server.worker_allocated_cache.get_workers_allocated",
             AsyncMock(return_value={}),
         ),
     ):
@@ -969,11 +969,11 @@ async def test_get_cluster_topology_allows_owner_admin_and_scoped_system(
             route.Worker, "all_by_fields", AsyncMock(side_effect=_all_by_fields)
         ),
         patch(
-            "gpustack.schemas.models.Model.all_by_fields",
+            "tokenflash.schemas.models.Model.all_by_fields",
             AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.server.worker_allocated_cache.get_workers_allocated",
+            "tokenflash.server.worker_allocated_cache.get_workers_allocated",
             AsyncMock(return_value={1: SimpleNamespace(ram=0, vram={})}),
         ),
     ):
@@ -1075,11 +1075,11 @@ async def test_preview_cluster_topology_allows_owner_and_admin_with_scoped_worke
             route.Worker, "all_by_fields", AsyncMock(side_effect=_all_by_fields)
         ),
         patch(
-            "gpustack.schemas.models.Model.all_by_fields",
+            "tokenflash.schemas.models.Model.all_by_fields",
             AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.server.worker_allocated_cache.get_workers_allocated",
+            "tokenflash.server.worker_allocated_cache.get_workers_allocated",
             AsyncMock(return_value={1: SimpleNamespace(ram=0, vram={})}),
         ),
     ):
@@ -1109,14 +1109,14 @@ async def test_set_cluster_topology_locations_scopes_all_worker_reads():
         patch.object(
             route.Worker, "all_by_fields", AsyncMock(side_effect=_all_by_fields)
         ),
-        patch("gpustack.server.services.WorkerService", _FakeService),
+        patch("tokenflash.server.services.WorkerService", _FakeService),
         patch.object(_FakeService, "get_workers_for_update", locked_read, create=True),
         patch(
-            "gpustack.schemas.models.Model.all_by_fields",
+            "tokenflash.schemas.models.Model.all_by_fields",
             AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.server.worker_allocated_cache.get_workers_allocated",
+            "tokenflash.server.worker_allocated_cache.get_workers_allocated",
             AsyncMock(return_value={1: SimpleNamespace(ram=0, vram={})}),
         ),
     ):

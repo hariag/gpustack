@@ -4,13 +4,13 @@ translation_status: translated
 
 # MCP Sunucusu { #mcp-server }
 
-GPUStack, Streamable HTTP üzerinden `/mcp` adresinde yerleşik, durumsuz ve **salt okunur** bir [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) sunucusu sunar. Harici yapay zekâ ajanları ve IDE istemcileri, yerleşik [Asistan](../user-guide/assistant.md) bileşeninden bağımsız olarak küme kaynaklarını incelemek, tek başına veya Prefill/Decode (PD) dağıtımlarını planlamak, yapılandırma farklarını önizlemek, günlükleri, metrikleri ve istek izlerini analiz etmek ve GPUStack'in dahili belgelerinde arama yapmak için `/mcp` uç noktasına bağlanabilir.
+TokenFlash, Streamable HTTP üzerinden `/mcp` adresinde yerleşik, durumsuz ve **salt okunur** bir [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) sunucusu sunar. Harici yapay zekâ ajanları ve IDE istemcileri, yerleşik [Asistan](../user-guide/assistant.md) bileşeninden bağımsız olarak küme kaynaklarını incelemek, tek başına veya Prefill/Decode (PD) dağıtımlarını planlamak, yapılandırma farklarını önizlemek, günlükleri, metrikleri ve istek izlerini analiz etmek ve TokenFlash'in dahili belgelerinde arama yapmak için `/mcp` uç noktasına bağlanabilir.
 
 ## Genel Bakış { #overview }
 
-- **Uç Nokta**: `<gpustack-server-url>/mcp`
+- **Uç Nokta**: `<tokenflash-server-url>/mcp`
 - **Aktarım**: Streamable HTTP (`stateless=True`, JSON yanıtları)
-- **Güvenlik garantisi**: Her MCP aracı `readOnlyHint: true`, `destructiveHint: false` ve `openWorldHint: false` ek açıklamalarına sahiptir. MCP araçları hiçbir zaman kaynak oluşturmaz, değiştirmez, yeniden başlatmaz, ölçeklemez veya silmez. Harici bir ajandan onaylı yazma işlemleri gerçekleştirmek için `/mcp` uç noktasını GPUStack'in REST API'si ve dahili [Ajan Becerileri](agent-skills.md) ile birlikte kullanın.
+- **Güvenlik garantisi**: Her MCP aracı `readOnlyHint: true`, `destructiveHint: false` ve `openWorldHint: false` ek açıklamalarına sahiptir. MCP araçları hiçbir zaman kaynak oluşturmaz, değiştirmez, yeniden başlatmaz, ölçeklemez veya silmez. Harici bir ajandan onaylı yazma işlemleri gerçekleştirmek için `/mcp` uç noktasını TokenFlash'in REST API'si ve dahili [Ajan Becerileri](agent-skills.md) ile birlikte kullanın.
 - **Dinamik izin filtrelemesi**: `tools/list`, yalnızca çağıranın rolü ve etkin kuruluşu için yetkilendirilmiş araçları gösterir.
 
 ## Kimlik Doğrulama ve Kiracı Kapsamı { #authentication-and-tenant-scope }
@@ -28,7 +28,7 @@ GPUStack, Streamable HTTP üzerinden `/mcp` adresinde yerleşik, durumsuz ve **s
 
 ## Aktarım Güvenliği (Host ve Origin) { #transport-security-host-and-origin }
 
-GPUStack, DNS yeniden bağlama ve çapraz kökenli kötüye kullanıma karşı koruma sağlamak için `/mcp` isteklerindeki `Host` ve `Origin` başlıklarını doğrular:
+TokenFlash, DNS yeniden bağlama ve çapraz kökenli kötüye kullanıma karşı koruma sağlamak için `/mcp` isteklerindeki `Host` ve `Origin` başlıklarını doğrular:
 
 - **Host doğrulaması**: `--trusted-hosts` ayarlanmadığında (varsayılan `*`), yerel MCP istemcileri herhangi bir ana makine adını kullanarak bağlanabilir. `--trusted-hosts` (veya `--server-external-url`) yapılandırıldığında, isteğin `Host` başlığı yapılandırılan güvenilir ana makinelerden biriyle eşleşmelidir.
 - **Tarayıcı `Origin` doğrulaması**: Tarayıcı dışı yerel istemciler `Origin` başlığı göndermez ve doğrudan çalışır. Tarayıcı tabanlı MCP istemcileri ise aşağıdakilerden biriyle eşleşmesi gereken bir `Origin` başlığı gönderir:
@@ -41,51 +41,51 @@ Bu bayraklarla ilgili ayrıntılar için [CLI Referansı: Başlat](../cli-refere
 
 ## İstemci Yapılandırması { #client-configuration }
 
-`https://gpustack.example.com` adresini GPUStack sunucu URL'nizle ve `gpustack_...` değerini bir `management` (veya `*`) API anahtarıyla değiştirin.
+`https://tokenflash.example.com` adresini TokenFlash sunucu URL'nizle ve `tokenflash_...` değerini bir `management` (veya `*`) API anahtarıyla değiştirin.
 
 ### Claude Code { #claude-code }
 
-Claude Code CLI kullanarak GPUStack'i bir Streamable HTTP MCP sunucusu olarak kaydedin:
+Claude Code CLI kullanarak TokenFlash'i bir Streamable HTTP MCP sunucusu olarak kaydedin:
 
 ```bash
-claude mcp add --transport http gpustack https://gpustack.example.com/mcp \
-  --header "Authorization: Bearer gpustack_your_management_api_key"
+claude mcp add --transport http tokenflash https://tokenflash.example.com/mcp \
+  --header "Authorization: Bearer tokenflash_your_management_api_key"
 ```
 
 Sabit bir kuruluşu olmayan bir Platform Yöneticisi anahtarı kullanıyorsanız ve oturumu belirli bir kuruluşa kapsamlandırmak istiyorsanız `--header "X-Organization-Id: <org-id>"` seçeneğini ekleyin.
 
 ### Codex { #codex }
 
-Codex CLI kullanarak GPUStack'i bir Streamable HTTP MCP sunucusu olarak kaydedin (API anahtarınızı tutan ortam değişkeninin **adını** belirtin):
+Codex CLI kullanarak TokenFlash'i bir Streamable HTTP MCP sunucusu olarak kaydedin (API anahtarınızı tutan ortam değişkeninin **adını** belirtin):
 
 ```bash
-export GPUSTACK_API_KEY="gpustack_your_management_api_key"
-codex mcp add gpustack \
-  --url https://gpustack.example.com/mcp \
-  --bearer-token-env-var GPUSTACK_API_KEY
+export TOKENFLASH_API_KEY="tokenflash_your_management_api_key"
+codex mcp add tokenflash \
+  --url https://tokenflash.example.com/mcp \
+  --bearer-token-env-var TOKENFLASH_API_KEY
 ```
 
 Alternatif olarak sunucuyu doğrudan `~/.codex/config.toml` (veya proje içindeki `.codex/config.toml`) dosyasına ekleyin:
 
 ```toml
-[mcp_servers.gpustack]
-url = "https://gpustack.example.com/mcp"
-bearer_token_env_var = "GPUSTACK_API_KEY"
+[mcp_servers.tokenflash]
+url = "https://tokenflash.example.com/mcp"
+bearer_token_env_var = "TOKENFLASH_API_KEY"
 ```
 
-Sabit bir kuruluşu olmayan bir Platform Yöneticisi anahtarını belirli bir kuruluşa kapsamlandırmak için `[mcp_servers.gpustack]` altına `http_headers = { "X-Organization-Id" = "<org-id>" }` ekleyin.
+Sabit bir kuruluşu olmayan bir Platform Yöneticisi anahtarını belirli bir kuruluşa kapsamlandırmak için `[mcp_servers.tokenflash]` altına `http_headers = { "X-Organization-Id" = "<org-id>" }` ekleyin.
 
 ### Antigravity { #antigravity }
 
-GPUStack'i `~/.gemini/config/mcp_config.json` (veya çalışma alanı için `.agents/mcp_config.json` dosyasına ya da arayüzde **MCP Servers** > **Manage MCP Servers** > **View raw config** / CLI'da `/mcp` üzerinden ham yapılandırmaya) ekleyin:
+TokenFlash'i `~/.gemini/config/mcp_config.json` (veya çalışma alanı için `.agents/mcp_config.json` dosyasına ya da arayüzde **MCP Servers** > **Manage MCP Servers** > **View raw config** / CLI'da `/mcp` üzerinden ham yapılandırmaya) ekleyin:
 
 ```json
 {
   "mcpServers": {
-    "gpustack": {
-      "serverUrl": "https://gpustack.example.com/mcp",
+    "tokenflash": {
+      "serverUrl": "https://tokenflash.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer gpustack_your_management_api_key"
+        "Authorization": "Bearer tokenflash_your_management_api_key"
       }
     }
   }
@@ -99,11 +99,11 @@ Sabit bir kuruluşu olmayan bir Platform Yöneticisi anahtarı kullanıyorsanız
 ```json
 {
   "mcpServers": {
-    "gpustack": {
+    "tokenflash": {
       "type": "http",
-      "url": "https://gpustack.example.com/mcp",
+      "url": "https://tokenflash.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer gpustack_your_management_api_key"
+        "Authorization": "Bearer tokenflash_your_management_api_key"
       }
     }
   }
@@ -115,8 +115,8 @@ Sabit bir kuruluşu olmayan bir Platform Yöneticisi anahtarı kullanıyorsanız
 Streamable HTTP üzerinden kimlik doğrulamayı doğrudan test edebilir ve yetkili araçları listeleyebilirsiniz:
 
 ```bash
-curl -sS https://gpustack.example.com/mcp \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl -sS https://tokenflash.example.com/mcp \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
@@ -124,13 +124,13 @@ curl -sS https://gpustack.example.com/mcp \
 
 ## Kullanılabilir Araçlar { #available-tools }
 
-`/mcp`, GPUStack'in asistan araç setinden alınan **30** salt okunur araç sunar. Yalnızca Web Arayüzüne özgü etkileşimli araçlar (`ask_user_questions`, `propose_deployment`, `propose_benchmark` ve `enable_capabilities`) `/mcp` kapsamı dışındadır.
+`/mcp`, TokenFlash'in asistan araç setinden alınan **30** salt okunur araç sunar. Yalnızca Web Arayüzüne özgü etkileşimli araçlar (`ask_user_questions`, `propose_deployment`, `propose_benchmark` ve `enable_capabilities`) `/mcp` kapsamı dışındadır.
 
 ### Belgeler ve Yapılandırma { #documentation-and-configuration }
 
 | Araç | Gerekli Rol | Açıklama |
 | --- | --- | --- |
-| `search_docs` | Kimliği doğrulanmış herhangi bir kullanıcı | GPUStack'in dahili çevrimdışı belgelerinde (`/help/`) arama yapar. |
+| `search_docs` | Kimliği doğrulanmış herhangi bir kullanıcı | TokenFlash'in dahili çevrimdışı belgelerinde (`/help/`) arama yapar. |
 | `read_doc` | Kimliği doğrulanmış herhangi bir kullanıcı | Konuma veya `/help/` URL'sine göre çevrimdışı belgelerden bir bölüm okur (çağrı başına en fazla 6.144 bayt). |
 | `lookup_runtime_config` | Kimliği doğrulanmış herhangi bir kullanıcı | Kurulu paketten statik çalışma zamanı yapılandırma alanlarını, ortam değişkenlerini ve CLI bayrak tanımlarını sorgular (gizli varsayılanları maskeler; canlı sunucu gizli bilgilerini açığa çıkarmaz). |
 | `get_deployment_guide` | Kimliği doğrulanmış herhangi bir kullanıcı | Konuya göre yerleşik bir dağıtım kılavuzu okur (`standard_deploy`, `pd_disaggregation`, `compatibility_rules`, `backend_parameters`). |
@@ -182,11 +182,11 @@ Tüm planlama araçları `/mcp` üzerinden durumsuz salt okunur modda çalışı
 | Araç | Gerekli Rol | Açıklama |
 | --- | --- | --- |
 | `inspect_system_health` | Platform Yöneticisi | Kontrol düzlemi sağlığını inceler: veritabanı yoklama gecikmesi, Event Bus kuyruk doygunluğu, sağlıksız worker'lar ve model örnekleri ile günlük/izleme yetenekleri. |
-| `query_system_logs` | Platform Yöneticisi | `GPUSTACK_LOG_QUERY_URL` yapılandırıldığında aktarılan platform günlüklerini (`gpustack.server`, `gpustack.worker`, `higress`, `gpustack.engine`) yapılandırılmış filtrelerle sorgular. Bkz. [Gözlemlenebilirlik](../user-guide/observability.md#system-health-and-exported-log-queries). |
-| `inspect_gpustack_source` | Platform Yöneticisi | Geri izlemeleri yerelleştirmek için konum, hata metni veya anahtar kelimeye göre izin listesindeki GPUStack paket kaynak kodundan sınırlı parçacıkları inceler. Rastgele ana makine dosyalarına erişime izin verilmez. |
+| `query_system_logs` | Platform Yöneticisi | `TOKENFLASH_LOG_QUERY_URL` yapılandırıldığında aktarılan platform günlüklerini (`tokenflash.server`, `tokenflash.worker`, `higress`, `tokenflash.engine`) yapılandırılmış filtrelerle sorgular. Bkz. [Gözlemlenebilirlik](../user-guide/observability.md#system-health-and-exported-log-queries). |
+| `inspect_tokenflash_source` | Platform Yöneticisi | Geri izlemeleri yerelleştirmek için konum, hata metni veya anahtar kelimeye göre izin listesindeki TokenFlash paket kaynak kodundan sınırlı parçacıkları inceler. Rastgele ana makine dosyalarına erişime izin verilmez. |
 
 ## İlgili Belgeler { #related-documentation }
 
 - [Ajan Becerileri bağlantı istemini](agent-skills.md#one-prompt-bootstrap) kullanarak `/llms.txt` üzerinden `/mcp` uç noktasını bulun ve dahili beceriyi okuyun veya kurun.
 - [Asistan](../user-guide/assistant.md) — Etkileşimli onay kartlarıyla yerleşik Web Arayüzü Asistanını kullanın.
-- [Gözlemlenebilirlik](../user-guide/observability.md) — Tanılama araçlarını desteklemek için Prometheus, Tempo ve Loki (`GPUSTACK_LOG_QUERY_URL`) yapılandırın.
+- [Gözlemlenebilirlik](../user-guide/observability.md) — Tanılama araçlarını desteklemek için Prometheus, Tempo ve Loki (`TOKENFLASH_LOG_QUERY_URL`) yapılandırın.

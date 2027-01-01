@@ -1,9 +1,9 @@
-# GPUStack
+# TokenFlash
 
 An open-source GPU cluster manager for running AI models. The Python package
 is a single distribution that ships three runtimes — **server** (API + scheduler +
 controllers), **worker** (runs inference backends on a node), and **CLI** — selected by
-`gpustack <subcommand>`.
+`tokenflash <subcommand>`.
 
 ## Project
 
@@ -15,12 +15,12 @@ PostgreSQL, openGauss, MySQL and OceanBase.
 Directories whose contents are not obvious from the name:
 
 ```
-gpustack/
+tokenflash/
   api/            auth, multi-tenancy (TenantContext), HTTP exceptions, middlewares
   client/         API clients; generated_*.py come from codegen/, never hand-edit them
-  codegen/        Jinja templates that emit gpustack/client/generated_*.py
+  codegen/        Jinja templates that emit tokenflash/client/generated_*.py
   config/         Config settings model — user-facing CLI flags / env / config file
-  envs/           GPUSTACK_* operational tuning knobs, one module
+  envs/           TOKENFLASH_* operational tuning knobs, one module
   gateway/        Higress AI gateway integration, ext_auth, wasm plugins
   gpu_instances/  GPU Service: cloud GPU instances, their CRDs and controllers
   mixins/         ActiveRecordMixin, timestamp mixin
@@ -49,16 +49,16 @@ PostgreSQL, openGauss, MySQL, and OceanBase.
 - **flake8** (`.flake8`): `select = C,E,F,W,B,B950`, `ignore = E203,E501,W503,E701,E704`
   and pre-commit runs it with `--max-complexity=15`; that is the gate you must pass. A
   genuinely irreducible function gets `# noqa: C901` with the reason clear from context.
-- `gpustack/migrations/` is excluded from black and flake8; `*/generated*` is
+- `tokenflash/migrations/` is excluded from black and flake8; `*/generated*` is
   excluded from flake8. Black still formats generated files, so run lint after
   regenerating them. Match the surrounding file's style in excluded files.
 - **shellcheck** runs over `hack/*.sh` with `-x`. New scripts start with
   `set -o errexit -o nounset -o pipefail` and source `hack/lib/init.sh`, like the
   existing ones.
 - **Logging**: `logger = logging.getLogger(__name__)` at module top. There is a custom
-  `TRACE` level (`gpustack/logging.py`) available as `logger.trace(...)` at runtime.
+  `TRACE` level (`tokenflash/logging.py`) available as `logger.trace(...)` at runtime.
 - Type hints on public functions, `Optional[X]` / `List[X]` from `typing`; docstrings in
-  the Google-ish `Args:` / `Returns:` form seen throughout `gpustack/utils/`.
+  the Google-ish `Args:` / `Returns:` form seen throughout `tokenflash/utils/`.
 - **Comments explain what the code does and why — never the change history.**
   Never write comments like "previously X, now Y", "renamed from…", or references to a
   commit, PR, or past bug. The same applies to test comments: state the invariant being
@@ -69,24 +69,24 @@ PostgreSQL, openGauss, MySQL, and OceanBase.
 A mistake in these leaks data rather than breaking a build, so review them deliberately
 and say in the PR what you checked:
 
-- **A new or changed route** — pick the tier deliberately in `gpustack/routes/routes.py`
+- **A new or changed route** — pick the tier deliberately in `tokenflash/routes/routes.py`
   (any authenticated user / tenant-scoped / platform admin / worker system principal).
 - **Any query a tenant can reach** — filter by `TenantContext`: `tenant_list_conditions`
   for lists, `assert_resource_visible` and friends for single rows. Unfiltered means
   other Orgs' rows come back. When in doubt, deny.
 - **Auth, API keys, tokens, SAML, cloud credentials** — never log a secret, never echo
   one back in a response.
-- **Outbound URLs and filesystem paths** — reuse `gpustack/utils/url_security.py`
+- **Outbound URLs and filesystem paths** — reuse `tokenflash/utils/url_security.py`
   (`validate_http_url`, `make_ssrf_request_hook`) for URL/SSRF validation (including
   redirect hops and IPv6-embedded metadata addresses) and
-  `gpustack/utils/path_security.py` (`resolve_safe_path`) for base-directory
+  `tokenflash/utils/path_security.py` (`resolve_safe_path`) for base-directory
   confinement instead of hand-rolling ad-hoc checks.
 - **A migration touching an ownership or permission column** — it silently rewrites who
   can see what.
 
 ## Database migrations
 
-Migrations are Alembic revisions under `gpustack/migrations/versions/`.
+Migrations are Alembic revisions under `tokenflash/migrations/versions/`.
 
 Rules:
 
@@ -99,12 +99,12 @@ Rules:
 - **Every migration must work on PostgreSQL, openGauss, MySQL and OceanBase.** openGauss
   connects as the `postgresql` dialect and OceanBase as `mysql`, so `dialect.name`
   reports only two values for the four databases. Detect the compatible ones explicitly,
-  the way `is_opengauss` in `gpustack/migrations/utils.py` does. The differences are
+  the way `is_opengauss` in `tokenflash/migrations/utils.py` does. The differences are
   real: enum types are shared in PostgreSQL but inlined per column in MySQL (see
-  `gpustack/utils/sql_enum.py`), and openGauss lacks `jsonb_agg` /
+  `tokenflash/utils/sql_enum.py`), and openGauss lacks `jsonb_agg` /
   `jsonb_array_elements`.
 - Make migrations re-runnable: guard with `table_exists` / `column_exists` from
-  `gpustack/migrations/utils.py` rather than assuming a clean starting state.
+  `tokenflash/migrations/utils.py` rather than assuming a clean starting state.
 - Write a real `downgrade()`, or leave `pass` with a comment explaining why the change
   is not reversible.
 - Auto-generated output is a draft. Read it — Alembic routinely emits spurious type
@@ -113,7 +113,7 @@ Rules:
 ## Tests
 
 - `make test` (i.e. `uv run pytest`), or `make test-changed` to run only tests mapped
-  from changed files. `tests/` mirrors the `gpustack/` package layout; put a new test
+  from changed files. `tests/` mirrors the `tokenflash/` package layout; put a new test
   next to its module's mirror directory.
 - Async tests use `@pytest.mark.asyncio` explicitly — there is no `asyncio_mode = auto`.
 - Root `conftest.py` provides module-scoped `temp_dir` and `config` fixtures (the latter

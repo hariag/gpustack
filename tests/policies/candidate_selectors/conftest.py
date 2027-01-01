@@ -12,10 +12,10 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.scheduler.calculator import (
+from tokenflash.scheduler.calculator import (
     get_pretrained_config_with_workers as _orig_get_pretrained_config_with_workers,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
 
 _MOCK_PRETRAINED_DEEPSEEK_R1 = SimpleNamespace(
     architectures=["DeepseekV3ForCausalLM"],
@@ -151,7 +151,7 @@ async def _mock_or_real_get_pretrained_config_with_workers(
 @pytest.fixture(autouse=True)
 def _mock_deepseek_pretrained_configs():
     with patch(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         new=_mock_or_real_get_pretrained_config_with_workers,
     ):
         yield
@@ -173,5 +173,5 @@ def _mock_worker_port_availability(monkeypatch):
         }
 
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.worker_port_snapshots", snapshots
+        "tokenflash.scheduler.port_budget.worker_port_snapshots", snapshots
     )

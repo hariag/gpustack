@@ -1,10 +1,10 @@
 import pytest
 
-from gpustack.gpu_instances.cluster_apis_util import (
+from tokenflash.gpu_instances.cluster_apis_util import (
     SUFFIX,
     spec_persistent_volume_type,
 )
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeNFS,
     GPUInstancePersistentVolumeType,
     GPUInstancePersistentVolumeTypeSpec,

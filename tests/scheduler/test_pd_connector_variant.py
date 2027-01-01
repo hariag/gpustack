@@ -7,9 +7,9 @@ import json
 
 import pytest
 
-from gpustack.scheduler import scheduler
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.scheduler import scheduler
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     RoleSpec,
     ModelInstance,
@@ -60,7 +60,7 @@ async def test_architecture_override_preserves_source_layout(
 ):
     model = _model()
     if skip_evaluation:
-        model.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}
+        model.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}
     parameters = ['--hf-overrides={"architectures":["Qwen3ForCausalLM"]}']
     if override_scope == "model":
         model.backend_parameters = parameters
@@ -201,7 +201,7 @@ def test_layout_recovery_keeps_the_groups_conservative_connector(recovered_confi
     "override", ["bad-json", "model_type=qwen3", "[1]", "null", "1"]
 )
 def test_unreadable_layout_overrides_use_the_catalog_fallback(override):
-    from gpustack.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
 
     model = _model()
     model.backend_parameters = ["--hf-overrides", override]
@@ -231,8 +231,8 @@ async def test_unreadable_override_does_not_abort_other_model_metadata(
 
 @pytest.fixture
 def layout_runner(monkeypatch):
-    from gpustack.utils.template import deployment_variables
-    from gpustack.worker.pd_injection import render_pd_injection
+    from tokenflash.utils.template import deployment_variables
+    from tokenflash.worker.pd_injection import render_pd_injection
 
     persisted = [_model()]
     persisted[0].backend_parameters = ["--tensor-parallel-size=1"]

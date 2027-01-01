@@ -4,10 +4,10 @@ repos:
     hooks:
       - id: check-yaml
         name: check-yaml (safe)
-        exclude: ^(mkdocs\.yml$|charts/.*/templates/|charts/gpustack-chart/charts/higress-core/(crds|files)/)
+        exclude: ^(gateway-plugins/extensions/tokenflash-lb/example\.yaml$|charts/tokenflash-chart/charts/tokenflash-operator/charts/node-feature-discovery/crds/|mkdocs\.yml$|charts/.*/templates/|charts/tokenflash-chart/charts/higress-core/(crds|files)/)
       - id: check-yaml
-        name: check-yaml (Higress manifests)
-        files: ^charts/gpustack-chart/charts/higress-core/crds/
+        name: check-yaml (multi-document Kubernetes manifests)
+        files: ^(gateway-plugins/extensions/tokenflash-lb/example\.yaml$|charts/tokenflash-chart/charts/tokenflash-operator/charts/node-feature-discovery/crds/|charts/tokenflash-chart/charts/higress-core/crds/)
         args: [ --allow-multiple-documents ]
       - id: check-yaml
         name: check-yaml (unsafe for mkdocs)
@@ -16,7 +16,7 @@ repos:
       - id: debug-statements
       - id: end-of-file-fixer
         # Preserve the original bytes of vendored upstream scripts and chat templates.
-        exclude: 'CNAME|^docs/assets/katex/.*\.min\.js$|^gpustack/assets/chat_templates/.*\.jinja$'
+        exclude: 'CNAME|^gateway-plugins/extensions/|^charts/tokenflash-chart/charts/tokenflash-operator/charts/|^docs/assets/katex/.*\.min\.js$|^tokenflash/assets/chat_templates/.*\.jinja$'
   - repo: https://github.com/pycqa/flake8
     rev: 7.0.0
     hooks:

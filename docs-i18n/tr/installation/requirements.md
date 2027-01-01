@@ -4,22 +4,22 @@ translation_status: translated
 
 # Kurulum Gereksinimleri { #installation-requirements }
 
-Bu sayfada GPUStack çalıştıran düğümler için yazılım ve ağ gereksinimleri özetlenmektedir.
+Bu sayfada TokenFlash çalıştıran düğümler için yazılım ve ağ gereksinimleri özetlenmektedir.
 
 ## İşletim Sistemi Gereksinimleri { #operating-system-requirements }
 
-GPUStack, **AMD64** ve **ARM64** mimarilerindeki modern Linux dağıtımlarının çoğunu destekler.
+TokenFlash, **AMD64** ve **ARM64** mimarilerindeki modern Linux dağıtımlarının çoğunu destekler.
 
 !!! note
 
-    - GPUStack'in doğrudan PyPI aracılığıyla kurulması desteklenmez. En iyi uyumluluk için sağlanan Docker görüntülerini kullanın.
+    - TokenFlash'in doğrudan PyPI aracılığıyla kurulması desteklenmez. En iyi uyumluluk için sağlanan Docker görüntülerini kullanın.
     - Düğümler arasında tutarlı durum senkronizasyonu sağlamak için Ağ Zaman Protokolü (NTP) paketi kurulmalıdır.
 
 ## Veritabanı Gereksinimleri { #database-requirements }
 
-GPUStack sunucusu durumunu bir SQL veritabanında saklar. Sunucu kapsayıcı görüntüsü, herhangi bir yapılandırma gerektirmeden kutudan çıktığı gibi çalışan yerleşik bir PostgreSQL veritabanını bir araya getirir.
+TokenFlash sunucusu durumunu bir SQL veritabanında saklar. Sunucu kapsayıcı görüntüsü, herhangi bir yapılandırma gerektirmeden kutudan çıktığı gibi çalışan yerleşik bir PostgreSQL veritabanını bir araya getirir.
 
-Alternatif olarak, `--database-url` bağımsız değişkenini (veya `GPUSTACK_DATABASE_URL` ortam değişkenini) ayarlayarak harici bir veritabanı kullanabilirsiniz. Aşağıdaki veritabanları uyumludur:
+Alternatif olarak, `--database-url` bağımsız değişkenini (veya `TOKENFLASH_DATABASE_URL` ortam değişkenini) ayarlayarak harici bir veritabanı kullanabilirsiniz. Aşağıdaki veritabanları uyumludur:
 
 | Veritabanı | Doğrulanmış Sürümler | Veritabanı URL Formatı |
 | ---------- | --------------------- | ------------------------------------------------ |
@@ -37,7 +37,7 @@ Yapılandırma örnekleri için [Harici Veritabanı Kullanma](installation.md#us
 
 ## Hızlandırıcı Çalışma Zamanı Gereksinimleri { #accelerator-runtime-requirements }
 
-GPUStack, çıkarım arka uçları olarak çeşitli Genel Amaçlı Hızlandırıcıları destekler:
+TokenFlash, çıkarım arka uçları olarak çeşitli Genel Amaçlı Hızlandırıcıları destekler:
 
 - [x] NVIDIA GPU
 - [x] AMD GPU
@@ -51,7 +51,7 @@ GPUStack, çıkarım arka uçları olarak çeşitli Genel Amaçlı Hızlandırı
 - [x] Intel GPU (Deneysel)
 - [x] Denglin GPU (Deneysel)
 
-GPUStack'i çalıştırmadan önce gerekli tüm sürücülerin ve araç setlerinin kurulu olduğundan emin olun.
+TokenFlash'i çalıştırmadan önce gerekli tüm sürücülerin ve araç setlerinin kurulu olduğundan emin olun.
 
 ### NVIDIA GPU { #nvidia-gpu }
 
@@ -62,7 +62,7 @@ GPUStack'i çalıştırmadan önce gerekli tüm sürücülerin ve araç setlerin
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya [NVIDIA GPU Operatörü](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html)'nin bunları yönetmesine izin verin. NVIDIA GPU Operatörü zaten kuruluysa, GPUStack'in cihaz yönetimiyle çakışan cihaz eklentisini, GPU Özellik Keşfi, Düğüm Özellik Keşfi, MIG Yöneticisi ve CDI bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)'e bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya [NVIDIA GPU Operatörü](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html)'nin bunları yönetmesine izin verin. NVIDIA GPU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini, GPU Özellik Keşfi, Düğüm Özellik Keşfi, MIG Yöneticisi ve CDI bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -79,7 +79,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 - [x] [vLLM](https://github.com/vllm-project/vllm)
 - [x] [SGLang](https://github.com/sgl-project/sglang)
-- [x] [VoxBox](https://github.com/gpustack/vox-box)
+- [x] [VoxBox](https://github.com/tokenflash/vox-box)
 - [x] Özel
 
 ### AMD GPU { #amd-gpu }
@@ -91,7 +91,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü yukarıdaki gibi her düğüme yükleyin veya [AMD GPU Operatörü](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html)'nin yönetmesine izin verin. AMD GPU Operatörü zaten kuruluysa, GPUStack'in cihaz yönetimiyle çakışan cihaz eklentisini, düğüm etiketleyicisini, birlikte verilen Node Özellik Keşfi ve Çekirdek Modül Yönetimi bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#amd)'e bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü yukarıdaki gibi her düğüme yükleyin veya [AMD GPU Operatörü](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html)'nin yönetmesine izin verin. AMD GPU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini, düğüm etiketleyicisini, birlikte verilen Node Özellik Keşfi ve Çekirdek Modül Yönetimi bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#amd)'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -150,7 +150,7 @@ sudo docker info 2>/dev/null | grep -q "ascend" \
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    DCU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç kitini her düğüme yukarıdaki gibi yükleyin veya [Hygon DCU Operatörü](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003)'nin bunları yönetmesine izin verin. Hygon DCU Operatörü zaten kuruluysa, GPUStack'in cihaz yönetimiyle çakışan cihaz eklentisini ve düğüm etiketleyici bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#hygon)'e bakın.
+    DCU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç kitini her düğüme yukarıdaki gibi yükleyin veya [Hygon DCU Operatörü](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003)'nin bunları yönetmesine izin verin. Hygon DCU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini ve düğüm etiketleyici bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#hygon)'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -195,7 +195,7 @@ sudo ppu-smi
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında her düğüme yukarıdaki gibi sürücüyü ve SDK'yı yükleyin veya bunları [MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) yönetsin. MetaX GPU Operator'ın cihaz eklentisi devre dışı bırakılamaz. Bu nedenle operatör zaten kuruluysa, düğümdeki sürücü ve SDK'yı koruyarak operatörü kaldırın; ardından düğümleri GPUStack'e ekleyin. Ayrıntılar için [Üretici Önkoşulları](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#metax) bölümüne bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında her düğüme yukarıdaki gibi sürücüyü ve SDK'yı yükleyin veya bunları [MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) yönetsin. MetaX GPU Operator'ın cihaz eklentisi devre dışı bırakılamaz. Bu nedenle operatör zaten kuruluysa, düğümdeki sürücü ve SDK'yı koruyarak operatörü kaldırın; ardından düğümleri TokenFlash'e ekleyin. Ayrıntılar için [Üretici Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#metax) bölümüne bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -218,7 +218,7 @@ sudo mx-smi
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya bunları [MT GPU Operatörünün](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) yönetmesine izin verin. MT GPU Operatörünün cihaz eklentisi varsayılan `full` modunda devre dışı bırakılamaz, bu nedenle operatör zaten yüklüyse, düğümleri GPUStack'e eklemeden önce cihaz eklentisi olmadan `core` moduna geçin veya sürücüyü ve araç setini düğümde tutarak operatörü kaldırın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)'e bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya bunları [MT GPU Operatörünün](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) yönetmesine izin verin. MT GPU Operatörünün cihaz eklentisi varsayılan `full` modunda devre dışı bırakılamaz, bu nedenle operatör zaten yüklüyse, düğümleri TokenFlash'e eklemeden önce cihaz eklentisi olmadan `core` moduna geçin veya sürücüyü ve araç setini düğümde tutarak operatörü kaldırın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -246,7 +246,7 @@ sudo docker info 2>/dev/null | grep -q "mthreads" \
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator)'in bunları yönetmesine izin verin. ix-GPU-Operator zaten kuruluysa, GPUStack'in cihaz yönetimiyle çakışan cihaz eklentisini ve özellik bulma bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)'e bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator)'in bunları yönetmesine izin verin. ix-GPU-Operator zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini ve özellik bulma bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -288,14 +288,14 @@ Docker ve Kubernetes dağıtımlarıyla Intel Arc Pro B60 (Battlemage) üzerinde
 #### Gereksinimler { #requirements_9 }
 
 - `/dev/dri/card*` ve `/dev/dri/renderD*` aygıtlarını sunan bir [Intel GPU çekirdek sürücüsü](https://dgpu-docs.intel.com/driver/installation.html) (`i915` veya `xe`).
-- **Docker**: [CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) etkinleştirilmiş Docker (Docker < 28 için `/etc/docker/daemon.json` içinde `"features": {"cdi": true}`). Intel bir kapsayıcı çalışma zamanı sağlamaz, bu nedenle aygıtlar CDI (`intel.com/gpu`) aracılığıyla enjekte edilir. `-e GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI` parametresini geçirin ve CDI belirtim dizinini çalışan kapsayıcısına bağlayın (varsayılan `/var/run/cdi:/var/run/cdi`). Çalışan, aygıtları Intel'in kendi `intel-cdi-specs-generator` aracıyla aynı biçimde adlandırır (`0000-2b-00-0-0xe211`) ve aynı dosya adını (`intel.com-gpu.yaml`) yazar; böylece ikisi çakışmak yerine birbirinin yerini alır.
+- **Docker**: [CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) etkinleştirilmiş Docker (Docker < 28 için `/etc/docker/daemon.json` içinde `"features": {"cdi": true}`). Intel bir kapsayıcı çalışma zamanı sağlamaz, bu nedenle aygıtlar CDI (`intel.com/gpu`) aracılığıyla enjekte edilir. `-e TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI` parametresini geçirin ve CDI belirtim dizinini çalışan kapsayıcısına bağlayın (varsayılan `/var/run/cdi:/var/run/cdi`). Çalışan, aygıtları Intel'in kendi `intel-cdi-specs-generator` aracıyla aynı biçimde adlandırır (`0000-2b-00-0-0xe211`) ve aynı dosya adını (`intel.com-gpu.yaml`) yazar; böylece ikisi çakışmak yerine birbirinin yerini alır.
 - **Kubernetes**: Kapsayıcı `RuntimeClass` gerekmez. Çalışanlar, sınıf kapsamlı bir NFD `NodeFeatureRule` (`feature.node.kubernetes.io/pci-03_8086.present=true`) aracılığıyla Intel GPU düğümlerine zamanlanır. Intel'in kendi NFD etiketlerini zaten yayınlayan kümeler (örneğin `intel.feature.node.kubernetes.io/gpu=true`), çalışanı `worker.intel.nodeSelector` ile sabitleyebilir.
 
 !!! note "Kubernetes izolasyonu"
 
     Varsayılan olarak `worker.intel.injectionPolicy` boş bırakılır ve seçim çalışma zamanının `Auto` moduna devredilir: kümenin operatörü Intel kartlarını yönetiyorsa (v0.13.0+) kartlar cihaz eklentisi (`KDP`) aracılığıyla enjekte edilir, aksi halde `Env` moduna geri dönülür. `Env` modunda model Pod'ları ayrıcalıklı çalışır ve kartları `ZE_AFFINITY_MASK` ile `ZE_ENABLE_PCI_ID_DEVICE_ORDER=1` kullanarak seçer; Kubernetes zamanlayıcısı bir Pod'un hangi kartı kullandığını bilmez, bu nedenle kartları bir cihaz eklentisi veya DRA üzerinden talep eden iş yükleriyle paylaşmayın. Varsayılanı geçersiz kılmak için `worker.intel.injectionPolicy` değerini açıkça `Auto`, `KDP` veya `Env` olarak ayarlayın.
 
-Level Zero yükleyicisi ve Intel GPU kullanıcı modu sürücüsü GPUStack çalışan görüntüsüne dahil edilmiştir; bu nedenle aygıt algılaması için ana makinede kullanıcı alanı sürücüsü gerekmez. Çıkarım arka uç görüntüleri kendi kopyalarını taşır.
+Level Zero yükleyicisi ve Intel GPU kullanıcı modu sürücüsü TokenFlash çalışan görüntüsüne dahil edilmiştir; bu nedenle aygıt algılaması için ana makinede kullanıcı alanı sürücüsü gerekmez. Çıkarım arka uç görüntüleri kendi kopyalarını taşır.
 
 Doğrulamak için aşağıdaki komutu çalıştırın:
 
@@ -331,10 +331,10 @@ ls /dev/dri/card* /dev/dri/renderD*
 
 - DL-SMI (`dlsmi`) ve DLML (`libdlml.so`) içeren Denglin ana makine sürücü paketi.
 - Docker veya containerd içinde OCI çalışma zamanı `dlrt` olarak kaydedilmiş Denglin konteyner çalışma zamanı (DLRT).
-- **Docker**: Çalışanı `--runtime dlrt` ile başlatın. GPUStack çalışan görüntüsü `DENGLIN_DEVICES=all` bildirir; böylece DLRT, algılama için DLML ve tüm aygıtları enjekte edebilir. Model kapsayıcıları yalnızca yetkilendirilmiş aygıtları alır.
-- **Kubernetes**: Her Denglin düğümünde containerd içine `dlrt` işleyicisini kaydedin. GPUStack Operator `dlrt` RuntimeClass nesnesini yayınlar ve `worker.gpuVendors` `denglin` içerdiğinde çalışan DaemonSet bunu kullanır. Kurulum ve çakışma kontrolleri için [Denglin satıcı ön koşullarına](https://docs.gpustack.ai/gpustack-operator/main/docs/getting-started/vendor-prerequisites/#denglin) bakın.
+- **Docker**: Çalışanı `--runtime dlrt` ile başlatın. TokenFlash çalışan görüntüsü `DENGLIN_DEVICES=all` bildirir; böylece DLRT, algılama için DLML ve tüm aygıtları enjekte edebilir. Model kapsayıcıları yalnızca yetkilendirilmiş aygıtları alır.
+- **Kubernetes**: Her Denglin düğümünde containerd içine `dlrt` işleyicisini kaydedin. TokenFlash Operator `dlrt` RuntimeClass nesnesini yayınlar ve `worker.gpuVendors` `denglin` içerdiğinde çalışan DaemonSet bunu kullanır. Kurulum ve çakışma kontrolleri için [Denglin satıcı ön koşullarına](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#denglin) bakın.
 
-Ana makine sürücüsü ve DLRT, satıcı tarafından sağlanan ön koşullardır; GPUStack bunları paketlemez.
+Ana makine sürücüsü ve DLRT, satıcı tarafından sağlanan ön koşullardır; TokenFlash bunları paketlemez.
 
 Ana makine sürücüsünü ve Docker çalışma zamanını doğrulamak için şu komutları çalıştırın:
 
@@ -361,7 +361,7 @@ kubectl get runtimeclass dlrt
 
 ### Bağlantı Gereksinimleri { #connectivity-requirements }
 
-GPUStack'in düzgün çalışması için aşağıdaki ağ bağlantısı gereklidir:
+TokenFlash'in düzgün çalışması için aşağıdaki ağ bağlantısı gereklidir:
 
 **Sunucudan Çalışana:** Sunucu, proxy çıkarım istekleri için çalışanlara ulaşabilmelidir.
 
@@ -371,16 +371,16 @@ GPUStack'in düzgün çalışması için aşağıdaki ağ bağlantısı gereklid
 
 ### Bağlantı Noktası Gereksinimleri { #port-requirements }
 
-GPUStack iletişim için bu bağlantı noktalarını kullanır:
+TokenFlash iletişim için bu bağlantı noktalarını kullanır:
 
 #### Sunucu Bağlantı Noktaları { #server-ports }
 
 | Bağlantı Noktası | Açıklama |
 | --------- | ------------------------------------------------------------ |
-| TCP 80 | GPUStack UI ve API uç noktaları için varsayılan bağlantı noktası |
-| TCP 443 | GPUStack UI ve API uç noktaları için varsayılan bağlantı noktası (TLS etkin) |
+| TCP 80 | TokenFlash UI ve API uç noktaları için varsayılan bağlantı noktası |
+| TCP 443 | TokenFlash UI ve API uç noktaları için varsayılan bağlantı noktası (TLS etkin) |
 | TCP 10161 | Sunucu ölçümleri uç noktası için varsayılan bağlantı noktası |
-| TCP 30080 | GPUStack sunucu dahili API'si için varsayılan bağlantı noktası |
+| TCP 30080 | TokenFlash sunucu dahili API'si için varsayılan bağlantı noktası |
 | TCP 30082 | Worker izlerini alan dahili port. Bu portu dış erişime açmayın. |
 | TCP 5432 | Gömülü Postgres Veritabanı için varsayılan bağlantı noktası |
 
@@ -388,17 +388,17 @@ GPUStack iletişim için bu bağlantı noktalarını kullanır:
 
 | Bağlantı Noktası | Açıklama |
 | --------------- | -------------------------------------------------------------- |
-| TCP 10150 | GPUStack çalışan için varsayılan bağlantı noktası |
+| TCP 10150 | TokenFlash çalışan için varsayılan bağlantı noktası |
 | TCP 10151 | Çalışan ölçümleri uç noktası için varsayılan bağlantı noktası |
 | TCP 40000-40063 | Çıkarım hizmetleri için bağlantı noktası aralığı |
 | TCP 41000-41999 | Ray hizmetleri için bağlantı noktası aralığı (vLLM kullanılarak dağıtılmış dağıtım) |
 
 ##### Ray Bağlantı Noktalarıyla Dağıtılmış vLLM { #distributed-vllm-with-ray-ports }
 
-Dağıtılmış vLLM kullanıldığında GPUStack, Ray hizmetleri için yukarıdaki bağlantı noktası aralığını ayrıştıracak ve bunları aşağıdaki sırayla atayacaktır:
+Dağıtılmış vLLM kullanıldığında TokenFlash, Ray hizmetleri için yukarıdaki bağlantı noktası aralığını ayrıştıracak ve bunları aşağıdaki sırayla atayacaktır:
 
 1. GCS sunucu bağlantı noktası (aralığın ilk bağlantı noktası)
-2. İstemci Sunucu bağlantı noktası (uyumluluk için ayrılmıştır, artık kullanılmamaktadır, bkz. https://github.com/gpustack/gpustack/issues/4171)
+2. İstemci Sunucu bağlantı noktası (uyumluluk için ayrılmıştır, artık kullanılmamaktadır, bkz. https://github.com/tokenflash/tokenflash/issues/4171)
 3. Kontrol paneli bağlantı noktası
 4. Kontrol paneli gRPC bağlantı noktası (Ray 2.45.0'dan beri artık kullanılmıyor, geriye dönük uyumluluk için saklanıyor)
 5. Kontrol paneli aracısı gRPC bağlantı noktası

@@ -10,10 +10,10 @@ from typing import Optional
 
 import pytest
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.routes import model_routes
-from gpustack.schemas.model_routes import ModelPrincipalRef
-from gpustack.schemas.principals import Principal, PrincipalType
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.routes import model_routes
+from tokenflash.schemas.model_routes import ModelPrincipalRef
+from tokenflash.schemas.principals import Principal, PrincipalType
 
 
 def _principal(

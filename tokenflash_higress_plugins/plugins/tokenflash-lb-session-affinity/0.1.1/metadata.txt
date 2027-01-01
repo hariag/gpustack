@@ -1,0 +1,3 @@
+Plugin Name: tokenflash-lb-session-affinity
+Size: 5815017 bytes
+SHA256: b34469685ab3af282757a30a1d8a4bd482f32740a4212146461100fb145dad69

@@ -3,12 +3,12 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from gpustack.server.pd.mode_catalog import load_pd_mode_catalog
-from gpustack.server.pd.recipe_features import apply_pd_recipe_features
-from gpustack.worker.backends.base import _refuse_unrendered_router
-from gpustack.worker.pd_injection import PDInjectionError
-from gpustack.worker.pd_router import PeerAddress, group_peer_addresses, render_router
-from gpustack.worker.sglang_pd_router import (
+from tokenflash.server.pd.mode_catalog import load_pd_mode_catalog
+from tokenflash.server.pd.recipe_features import apply_pd_recipe_features
+from tokenflash.worker.backends.base import _refuse_unrendered_router
+from tokenflash.worker.pd_injection import PDInjectionError
+from tokenflash.worker.pd_router import PeerAddress, group_peer_addresses, render_router
+from tokenflash.worker.sglang_pd_router import (
     SGLangPeerNotReady,
     TOKENIZER_TEMPLATE,
     bind_sglang_tokenizer,
@@ -183,7 +183,7 @@ def test_sglang_events_router_verifies_the_prefillers_publisher(publisher_port):
 def test_sglang_kv_events_ranks_match_reserved_band(
     dp, attention, advertised, count, valid
 ):
-    from gpustack.schemas.models import PortBand
+    from tokenflash.schemas.models import PortBand
 
     instance = SimpleNamespace(
         group_id='g',

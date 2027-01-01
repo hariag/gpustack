@@ -2,7 +2,7 @@
 
 The selector books a member at its weights unless the engine says it will
 take a fraction of the whole card up front. Only a declared fraction counts —
-guessing one for an engine GPUStack does not model would make every backend
+guessing one for an engine TokenFlash does not model would make every backend
 that does not pre-allocate ask for most of a card — so the reading has to see
 everywhere a declaration can be written.
 """
@@ -16,7 +16,7 @@ def test_a_fraction_written_into_the_run_command_is_read():
     booked at its weights while it holds most of the card."""
     from types import SimpleNamespace
 
-    from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
+    from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
         CustomBackendResourceFitSelector,
     )
 
@@ -36,7 +36,7 @@ def test_the_parameters_win_over_the_command():
     """They are appended after it, so argparse takes theirs."""
     from types import SimpleNamespace
 
-    from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
+    from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
         CustomBackendResourceFitSelector,
     )
 
@@ -56,7 +56,7 @@ def test_an_unquotable_command_still_reads_the_parameters():
     costs its own half of the reading and no more."""
     from types import SimpleNamespace
 
-    from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
+    from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
         CustomBackendResourceFitSelector,
     )
 
@@ -76,7 +76,7 @@ def test_json_values_and_line_continuations_preserve_fraction():
     or corrupt arguments while reading the whole-card memory fraction."""
     from types import SimpleNamespace
 
-    from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
+    from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
         CustomBackendResourceFitSelector,
     )
 
@@ -103,7 +103,7 @@ def test_embedded_fraction_flag_inside_json_is_ignored():
     """Flag-like text inside a JSON value is data, not a memory fraction."""
     from types import SimpleNamespace
 
-    from gpustack.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
+    from tokenflash.policies.candidate_selectors.custom_backend_resource_fit_selector import (  # noqa: E501
         CustomBackendResourceFitSelector,
     )
 
@@ -122,7 +122,7 @@ def test_embedded_fraction_flag_inside_json_is_ignored():
     # normal-backend state explicitly and verify the Dynamo default separately.
     selector._dynamo = False
     assert selector._find_whole_card_fraction() is None
-    from gpustack.utils.dynamo import dynamo_memory_tuning
+    from tokenflash.utils.dynamo import dynamo_memory_tuning
 
     selector._dynamo = True
     selector._dynamo_mode = "dynamo-nixl-lmcache"

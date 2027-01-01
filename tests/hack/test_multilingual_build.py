@@ -40,11 +40,11 @@ def _write_multilingual_source(root: Path) -> Path:
             "tr": "Küme yönetimi",
         }
         bodies = {
-            "en": "Deploy language models safely with GPUStack.",
+            "en": "Deploy language models safely with TokenFlash.",
             "zh": "使用集群管理功能安全部署语言模型。",
-            "ja": "GPUStackは言語モデルを安全にデプロイします。クラスター管理を試します。",
-            "ru": "Управление кластерами: безопасное развертывание языковых моделей GPUStack.",
-            "tr": "Küme yönetimi ile GPUStack dil modellerini güvenle dağıtın.",
+            "ja": "TokenFlashは言語モデルを安全にデプロイします。クラスター管理を試します。",
+            "ru": "Управление кластерами: безопасное развертывание языковых моделей TokenFlash.",
+            "tr": "Küme yönetimi ile TokenFlash dil modellerini güvenle dağıtın.",
         }
         (source / "user-guide/guide.md").write_text(
             f"# {titles[language]}\n\n{bodies[language]}\n", encoding="utf-8"
@@ -67,7 +67,7 @@ def _write_multilingual_source(root: Path) -> Path:
     (root / "mkdocs.yml").write_text(
         yaml.safe_dump(
             {
-                "site_name": "GPUStack",
+                "site_name": "TokenFlash",
                 "site_url": "https://docs.example.test/docs/",
                 "theme": {"name": "material", "font": False},
                 "plugins": {"search": {}},
@@ -229,12 +229,12 @@ def test_native_preview_rebuilds_after_translation_and_label_changes(
                 in (server.root / language / "user-guide/added/index.html").read_text()
             )
 
-        for language, source in guides.items():
+        for source in guides.values():
             source.unlink()
         rebuild(guides["zh"])
         for language in languages:
             assert (
-                "Deploy language models safely with GPUStack."
+                "Deploy language models safely with TokenFlash."
                 in (server.root / language / "user-guide/guide/index.html").read_text()
             )
 
@@ -643,7 +643,7 @@ vm.runInContext(fs.readFileSync(worker, "utf8"), context);
   data.options = { suggest: false };
   await listener({ data: { type: 0, data } });
   const results = {};
-  for (const query of ["言語モデル", "クラスター管理", "デプロイ", "GPUStack", "title:管理"]) {
+  for (const query of ["言語モデル", "クラスター管理", "デプロイ", "TokenFlash", "title:管理"]) {
     await listener({ data: { type: 2, data: query } });
     results[query] = reply.data.items.flat().map(item => item.location);
   }
@@ -833,8 +833,8 @@ def _search_site(node: str, site: Path, language: str, queries):
 @pytest.mark.parametrize(
     "language,queries",
     [
-        ("ru", ["управление", "кластерами", "языковых", "GPUStack"]),
-        ("tr", ["küme", "yönetimi", "modellerini", "GPUStack"]),
+        ("ru", ["управление", "кластерами", "языковых", "TokenFlash"]),
+        ("tr", ["küme", "yönetimi", "modellerini", "TokenFlash"]),
     ],
 )
 def test_new_language_workers_find_native_queries(
@@ -875,7 +875,7 @@ def test_language_workers_find_technical_identifiers(
         )
         with (source / "user-guide/guide.md").open("a", encoding="utf-8") as guide:
             guide.write(
-                "\nSet `GPUSTACK_KV_TRANSFER_IFNAME` for the cache service. "
+                "\nSet `TOKENFLASH_KV_TRANSFER_IFNAME` for the cache service. "
                 "Check the memory configuration.\n"
             )
             if language == "ja":
@@ -909,9 +909,9 @@ def test_language_workers_find_technical_identifiers(
     for language, native_query in native_queries.items():
         site = output / i18n.language_prefix(language)
         queries = [
-            "GPUSTACK_KV_TRANSFER_IFNAME",
-            "gpustack_kv_transfer_ifname",
-            "GPUSTACK_KV_TRANSFER_IFNAM",
+            "TOKENFLASH_KV_TRANSFER_IFNAME",
+            "tokenflash_kv_transfer_ifname",
+            "TOKENFLASH_KV_TRANSFER_IFNAM",
             "cache service",
             "service",
             "memory",

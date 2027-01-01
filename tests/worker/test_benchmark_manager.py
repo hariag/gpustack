@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import gpustack.worker.benchmark_manager as bm
-from gpustack.schemas import benchmark as bm_schemas
-from gpustack.worker.benchmark import analysis, artifacts
-from gpustack.worker.benchmark.runner import BenchmarkRunner
-from gpustack.worker.benchmark_manager import BenchmarkManager, CollectedResults
+import tokenflash.worker.benchmark_manager as bm
+from tokenflash.schemas import benchmark as bm_schemas
+from tokenflash.worker.benchmark import analysis, artifacts
+from tokenflash.worker.benchmark.runner import BenchmarkRunner
+from tokenflash.worker.benchmark_manager import BenchmarkManager, CollectedResults
 
 
 def _bare_manager(benchmark_dir="/tmp/does-not-matter"):
@@ -363,7 +363,7 @@ class TestBuildCommandArgs:
             _model_endpoint="http://127.0.0.1:8000",
             _model_path="/models/qwen3-0.6b",
             _model_backend_parameters=None,
-            _benchmark_dir="/var/lib/gpustack/benchmarks",
+            _benchmark_dir="/var/lib/tokenflash/benchmarks",
             _api_url="http://127.0.0.1:80/v2/benchmarks/1/state",
             _api_key="token",
             # Plain-HTTP progress endpoint, so the TLS gating stays out of the way
@@ -2309,7 +2309,7 @@ class TestTerminalSyncReportsLostPoints:
 def test_terminal_failure_log_accounts_for_sampling_cancellations(
     with_results, monkeypatch
 ):
-    from gpustack.worker.schemas.benchmark_runner import GenerativeRequestStats
+    from tokenflash.worker.schemas.benchmark_runner import GenerativeRequestStats
 
     termination = {"reason": "min_requests", "cancelled_at_boundary": 8}
     point = _point(
@@ -2391,7 +2391,7 @@ class TestAllSloThresholdsReachTheRunner:
         assert len(set(flags)) == len(flags)
 
     def test_each_row_points_at_a_real_column_and_a_real_metric(self):
-        from gpustack.schemas.benchmark import BenchmarkBase, BenchmarkMetricsLite
+        from tokenflash.schemas.benchmark import BenchmarkBase, BenchmarkMetricsLite
 
         for t in bm_schemas.SLO_THRESHOLDS:
             assert t.attr in BenchmarkBase.model_fields
@@ -2574,7 +2574,7 @@ class TestTpotSloIsDecodeOnly:
                 assert t.fallback is None, t.attr
 
     def test_every_fallback_points_at_a_real_column(self):
-        from gpustack.schemas.benchmark import BenchmarkMetricsLite
+        from tokenflash.schemas.benchmark import BenchmarkMetricsLite
 
         for t in bm_schemas.SLO_THRESHOLDS:
             if t.fallback:
@@ -2617,7 +2617,7 @@ class TestOneMissingPercentileDoesNotCostThePoint:
     "1 of 12 measured point(s) could not be read" on state_message)."""
 
     def test_a_percentile_left_out_validates_as_absent(self):
-        from gpustack.worker.schemas.benchmark_runner import Percentiles
+        from tokenflash.worker.schemas.benchmark_runner import Percentiles
 
         # p50 present, the tail missing: no exception, and the gaps read as unknown.
         p = Percentiles.model_validate({"p50": 12.0})
@@ -2627,7 +2627,7 @@ class TestOneMissingPercentileDoesNotCostThePoint:
     def test_absence_is_not_zero(self):
         # 0 would be indistinguishable from a real measurement of 0 ms, and it is
         # what a SLO verdict or an IQR band would then be computed from.
-        from gpustack.worker.schemas.benchmark_runner import Percentiles
+        from tokenflash.worker.schemas.benchmark_runner import Percentiles
 
         dumped = Percentiles.model_validate({"p50": 12.0}).model_dump()
         assert dumped["p99"] is None
@@ -2635,7 +2635,7 @@ class TestOneMissingPercentileDoesNotCostThePoint:
     def test_every_percentile_is_optional(self):
         # Pinned as a set so the next percentile added has to make the same choice
         # deliberately rather than by copying the line above it.
-        from gpustack.worker.schemas.benchmark_runner import Percentiles
+        from tokenflash.worker.schemas.benchmark_runner import Percentiles
 
         assert not [
             name for name, f in Percentiles.model_fields.items() if f.is_required()
@@ -2968,7 +2968,7 @@ class TestVanishedWorkloadIsNotAutomaticallyAFailure:
 
 def _dist(*, mean=1.0, p95=2.0, p99=3.0, maximum=4.0, count=10):
     """A StatusDistributionSummary whose `successful` branch carries the values."""
-    from gpustack.worker.schemas.benchmark_runner import (
+    from tokenflash.worker.schemas.benchmark_runner import (
         DistributionSummary,
         Percentiles,
         StatusDistributionSummary,
@@ -2989,7 +2989,7 @@ def _dist(*, mean=1.0, p95=2.0, p99=3.0, maximum=4.0, count=10):
 
 def _metrics(**overrides):
     """A GenerativeMetrics with every required distribution filled in."""
-    from gpustack.worker.schemas.benchmark_runner import (
+    from tokenflash.worker.schemas.benchmark_runner import (
         GenerativeMetrics,
         StatusBreakdown,
     )
@@ -3012,7 +3012,7 @@ def _itl_kwargs(metrics):
     ``_point_metrics_kwargs`` only reads ``bm.metrics``, so a namespace stands
     in for the whole GenerativeBenchmark.
     """
-    from gpustack.worker.schemas.benchmark_runner import GenerativeBenchmarksReport
+    from tokenflash.worker.schemas.benchmark_runner import GenerativeBenchmarksReport
 
     return GenerativeBenchmarksReport._point_metrics_kwargs(
         SimpleNamespace(metrics=metrics)
@@ -3020,8 +3020,8 @@ def _itl_kwargs(metrics):
 
 
 def test_worker_report_upload_keeps_per_stage_image_workload(tmp_path):
-    from gpustack.schemas.benchmark import BenchmarkResultCreate
-    from gpustack.worker.schemas.benchmark_runner import (
+    from tokenflash.schemas.benchmark import BenchmarkResultCreate
+    from tokenflash.worker.schemas.benchmark_runner import (
         GenerativeBenchmarksReport,
         SchedulerMetrics,
     )
@@ -3190,11 +3190,11 @@ class TestForeignBenchmarksAreLeftAlone:
 
 
 class TestTpotThresholdsAreForwardedAsItlFlags:
-    """gpustack says TPOT; benchmark-runner and guidellm say ITL.
+    """tokenflash says TPOT; benchmark-runner and guidellm say ITL.
 
     Both names denote the decode-only per-token time. The vocabularies differ on
     purpose: benchmark-runner is a wrapper around guidellm, so it speaks
-    guidellm's, while TPOT is what gpustack's API field, form and column have
+    guidellm's, while TPOT is what tokenflash's API field, form and column have
     always been called. SLO_THRESHOLDS carries the translation — the attr stays
     `slo_*_tpot_ms`, the flag goes out as `--slo-*-itl-ms` — so it happens once
     here instead of at each call site.

@@ -24,15 +24,18 @@ from typing import Dict, List, Optional, Sequence
 
 import pytest
 
-from gpustack.policies.scorers.group_placement_scorer import group_scorer, pair_locality
-from gpustack.scheduler.group_solver import (
+from tokenflash.policies.scorers.group_placement_scorer import (
+    group_scorer,
+    pair_locality,
+)
+from tokenflash.scheduler.group_solver import (
     GatherRequest,
     GroupInfeasible,
     GroupPlacement,
     RoleDemand,
     solve_group_placement,
 )
-from gpustack.topology.tree import (
+from tokenflash.topology.tree import (
     NODE_LAYER,
     TopologyLayerSpec,
     build_topology,
@@ -40,7 +43,7 @@ from gpustack.topology.tree import (
 )
 
 ZONE = "topology.kubernetes.io/zone"
-RACK = "topology.gpustack.ai/rack"
+RACK = "topology.tokenflash.ai/rack"
 
 
 def host(worker_id: int, zone: Optional[str] = None, rack: Optional[str] = None):

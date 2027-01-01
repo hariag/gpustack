@@ -1,12 +1,12 @@
-# The documentation as GPUStack serves it itself, at /help/ on the server.
+# The documentation as TokenFlash serves it itself, at /help/ on the server.
 #
 # An air-gapped deployment is the only reason this build exists, so anything the
 # page fetches over the network has to be gone. What is overridden below is only
 # that: everything else is inherited, which is what keeps the bundled site and
-# docs.gpustack.ai from drifting apart in content.
+# docs.tokenflash.ai from drifting apart in content.
 INHERIT: mkdocs.yml
 
-# Canonical links and a sitemap pointing at docs.gpustack.ai would be wrong in a
+# Canonical links and a sitemap pointing at docs.tokenflash.ai would be wrong in a
 # copy served from the customer's own host. Nothing in the site needs an absolute
 # URL to link within itself.
 site_url: ''
@@ -32,7 +32,7 @@ theme:
 
 extra:
   offline: true
-  # mike serves several versions at docs.gpustack.ai. A bundled copy is exactly
+  # mike serves several versions at docs.tokenflash.ai. A bundled copy is exactly
   # one version — the server's — so the selector has nothing to offer, and left
   # in place it fetches a versions.json this build does not produce.
   version: null

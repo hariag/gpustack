@@ -1,4 +1,4 @@
-from gpustack.config import registration
+from tokenflash.config import registration
 
 
 class _FakeClientSet:
@@ -30,7 +30,7 @@ def _registration_client(
 
     registration.registration_client(
         data_dir=str(tmp_path),
-        server_url="http://gpustack.example",
+        server_url="http://tokenflash.example",
         registration_token=token,
     )
     assert len(clients) == 1
@@ -55,7 +55,7 @@ def test_existing_worker_uses_legacy_registration_token(monkeypatch, tmp_path):
         legacy_uuid="worker-uuid",
     )
 
-    assert client.api_key == "gpustack_worker-uuid_cluster-token"
+    assert client.api_key == "tokenflash_worker-uuid_cluster-token"
 
 
 def test_existing_worker_without_legacy_uuid_sends_raw_registration_token(
@@ -72,7 +72,7 @@ def test_existing_worker_without_legacy_uuid_sends_raw_registration_token(
 
 
 def test_standard_api_key_is_unchanged(monkeypatch, tmp_path):
-    token = "gpustack_access-secret"
+    token = "tokenflash_access-secret"
     client = _registration_client(monkeypatch, tmp_path, token)
 
     assert client.api_key == token

@@ -17,19 +17,19 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.api.exceptions import NotFoundException, register_handlers
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import model_evaluations
-from gpustack.routes.model_evaluations import router
-from gpustack.scheduler import evaluator
-from gpustack.schemas.model_evaluations import (
+from tokenflash.api.exceptions import NotFoundException, register_handlers
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import model_evaluations
+from tokenflash.routes.model_evaluations import router
+from tokenflash.scheduler import evaluator
+from tokenflash.schemas.model_evaluations import (
     ModelEvaluationRequest,
     ModelEvaluationResult,
 )
-from gpustack.schemas.models import BackendEnum, ModelInstance, PDModeEnum
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.scheduler.evaluator import evaluate_environment, make_hashable_key
+from tokenflash.schemas.models import BackendEnum, ModelInstance, PDModeEnum
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.scheduler.evaluator import evaluate_environment, make_hashable_key
 
 
 def _request(roles):
@@ -62,7 +62,7 @@ def test_evaluation_cache_key_tracks_independent_engine_family():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("role", ["decode", "router"])
 async def test_evaluation_checks_hardware_for_each_engine_role(role):
-    from gpustack_runtime.detector import ManufacturerEnum
+    from tokenflash_runtime.detector import ManufacturerEnum
 
     roles = [{"name": name} for name in ("prefill", "decode", "router")]
     next(spec for spec in roles if spec["name"] == role)["backend"] = "vendor-sglang"

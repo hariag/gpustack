@@ -3,9 +3,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.schemas.models import CategoryEnum, Model, SourceEnum
-from gpustack.utils import hub
-from gpustack.utils.diffusion import (
+from tokenflash.schemas.models import CategoryEnum, Model, SourceEnum
+from tokenflash.utils import hub
+from tokenflash.utils.diffusion import (
     VIDEO_PIPELINES,
     diffusion_model_category,
     normalize_diffusers_model_index,

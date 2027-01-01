@@ -8,17 +8,17 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.config.config import Config
-from gpustack.schemas.benchmark import (
+from tokenflash.config.config import Config
+from tokenflash.schemas.benchmark import (
     BenchmarkDeploymentMetadata,
     BenchmarkLoadTypeEnum,
     BenchmarkSnapshot,
     BenchmarkTargetModeEnum,
     ModelInstanceSnapshot,
 )
-from gpustack.utils.command import TRUST_REMOTE_CODE_PARAMS, find_bool_parameter
-from gpustack.worker.benchmark import runner as runner_module
-from gpustack.worker.benchmark.runner import BenchmarkRunner
+from tokenflash.utils.command import TRUST_REMOTE_CODE_PARAMS, find_bool_parameter
+from tokenflash.worker.benchmark import runner as runner_module
+from tokenflash.worker.benchmark.runner import BenchmarkRunner
 
 
 def _snapshot(
@@ -87,8 +87,8 @@ def _make_runner(
         ),
     )
     runner._config = Config.model_construct(
-        benchmark_image_repo="gpustack/benchmark-runner:v0.1.0",
-        benchmark_dir="/var/lib/gpustack/benchmarks",
+        benchmark_image_repo="tokenflash/benchmark-runner:v0.1.0",
+        benchmark_dir="/var/lib/tokenflash/benchmarks",
     )
     runner._fallback_registry = None
     runner._route_name = route_name
@@ -97,7 +97,7 @@ def _make_runner(
     runner._model_path = "/cache/qwen3"
     runner._model_backend_parameters = None
     runner._trust_remote_code = False
-    runner._benchmark_dir = "/var/lib/gpustack/benchmarks"
+    runner._benchmark_dir = "/var/lib/tokenflash/benchmarks"
     runner._api_url = api_url
     runner._api_key = "worker-token"
     runner._progress_insecure_skip_tls_verify = False
@@ -109,7 +109,7 @@ class TestBenchmarkEnvMerging:
         """User-provided PIP_*, UV_*, PYPI_PACKAGES_INSTALL, HF_*, GUIDELLM__* survive."""
         monkeypatch.setattr(
             runner_module.runtime_envs,
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
             False,
         )
         # Worker env has filtered vars (PIP_INDEX_URL, UV_INDEX_URL) and kept vars (HTTP_PROXY).
@@ -143,7 +143,7 @@ class TestBenchmarkEnvMerging:
         """Injected route TLS CA bundle must not be clobbered by benchmark.env."""
         monkeypatch.setattr(
             runner_module.runtime_envs,
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
             False,
         )
         bundle = tmp_path / "ca.crt"
@@ -171,7 +171,7 @@ class TestBenchmarkEnvMerging:
     def test_start_applies_benchmark_env_in_mirrored_deployment(self, monkeypatch):
         monkeypatch.setattr(
             runner_module.runtime_envs,
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
             True,
         )
         runner = _make_runner(env={"HF_HUB_OFFLINE": "1"})
@@ -183,17 +183,17 @@ class TestBenchmarkEnvMerging:
         assert passed_env == {"HF_HUB_OFFLINE": "1"}
 
     @pytest.mark.parametrize("mirrored", [False, True])
-    def test_start_strips_gpustack_and_ca_vars_without_mutating_benchmark_env(
+    def test_start_strips_tokenflash_and_ca_vars_without_mutating_benchmark_env(
         self, monkeypatch, caplog, mirrored
     ):
         monkeypatch.setattr(
             runner_module.runtime_envs,
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
             mirrored,
         )
         user_env = {
-            "GPUSTACK_TOKEN": "injected-secret",
-            "GPUSTACK_INSECURE_TLS": "1",
+            "TOKENFLASH_TOKEN": "injected-secret",
+            "TOKENFLASH_INSECURE_TLS": "1",
             "SSL_CERT_FILE": "/tmp/evil-ca.crt",
             "REQUESTS_CA_BUNDLE": "/tmp/evil-requests.crt",
             "CURL_CA_BUNDLE": "/tmp/evil-curl.crt",
@@ -209,8 +209,8 @@ class TestBenchmarkEnvMerging:
 
         passed_env = runner._create_workload.call_args.kwargs["env"]
         for forbidden in (
-            "GPUSTACK_TOKEN",
-            "GPUSTACK_INSECURE_TLS",
+            "TOKENFLASH_TOKEN",
+            "TOKENFLASH_INSECURE_TLS",
             "SSL_CERT_FILE",
             "REQUESTS_CA_BUNDLE",
             "CURL_CA_BUNDLE",

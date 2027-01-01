@@ -43,7 +43,7 @@ Gerekli alanları doldurduktan sonra `Save` tuşuna basarak şablonu oluşturun.
 
 ## Üretilen Değer Yer Tutucuları { #generated-value-placeholders }
 
-Bir örnek oluştururken, GPUStack, başlangıç komutunda ve bağlantı noktası erişim parametrelerinde bulunan `{{generated_*}}` yer tutucuları çözer, örnek başına bir değer oluşturur ve bunu örnek spesifikasyonunda sürdürür; böylece değer, örneğin durdurulması/başlatılması sırasında aynı kalır. Şu anda desteklenenler:
+Bir örnek oluştururken, TokenFlash, başlangıç komutunda ve bağlantı noktası erişim parametrelerinde bulunan `{{generated_*}}` yer tutucuları çözer, örnek başına bir değer oluşturur ve bunu örnek spesifikasyonunda sürdürür; böylece değer, örneğin durdurulması/başlatılması sırasında aynı kalır. Şu anda desteklenenler:
 
 - `{{generated_token}}`: rastgele 32 karakterlik onaltılık token. Örneğin, yerleşik JupyterLab şablonları, başlatma komutu olarak `--ServerApp.token={{generated_token}}` kullanır ve JUPYTER bağlantı noktasının erişim parametrelerinde aynı yer tutucuyu taşır; dolayısıyla `Connect` sütununda gösterilen web erişim bağlantısı, otomatik oturum açma için `?token=` sorgu parametresi olarak belirteci içerir.
 

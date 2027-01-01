@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock, Mock, patch
 import aiohttp
 import pytest
 
-from gpustack.policies.worker_filters.local_path_filter import LocalPathFilter
-from gpustack.schemas.filesystem import FileExistsResponse
-from gpustack.schemas.models import (
+from tokenflash.policies.worker_filters.local_path_filter import LocalPathFilter
+from tokenflash.schemas.filesystem import FileExistsResponse
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     DisaggregationSpec,
@@ -20,11 +20,11 @@ from gpustack.schemas.models import (
     SourceEnum,
     role_effective_model,
 )
-from gpustack.scheduler import calculator, evaluator, scheduler
-from gpustack.schemas.model_evaluations import ModelEvaluationResult
-from gpustack.scheduler.calculator import read_local_path_file_from_workers
-from gpustack.scheduler.evaluator import evaluate_model_metadata
-from gpustack.server.worker_selector import WorkerPathCheckError, WorkerSelector
+from tokenflash.scheduler import calculator, evaluator, scheduler
+from tokenflash.schemas.model_evaluations import ModelEvaluationResult
+from tokenflash.scheduler.calculator import read_local_path_file_from_workers
+from tokenflash.scheduler.evaluator import evaluate_model_metadata
+from tokenflash.server.worker_selector import WorkerPathCheckError, WorkerSelector
 
 
 def make_local_path_model() -> Model:
@@ -38,7 +38,7 @@ def make_local_path_model() -> Model:
 
 @pytest.mark.asyncio
 async def test_remote_gguf_claim_uses_family_for_worker_filter(monkeypatch, tmp_path):
-    from gpustack.policies.worker_filters import label_matching_filter
+    from tokenflash.policies.worker_filters import label_matching_filter
 
     model = make_local_path_model()
     model.backend = "vendor-vllm"
@@ -134,7 +134,7 @@ def test_config_json_fallbacks_require_valid_local_directory(tmp_path, error, ru
     [
         (True, "0", {"ROLE_VAR": "decode"}, True),
         (True, "false", {}, True),
-        (True, None, {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}, True),
+        (True, None, {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}, True),
         (True, None, {}, False),
         (False, "1", {}, False),
     ],
@@ -147,7 +147,9 @@ async def test_projected_pd_metadata_read_honors_deployment_opt_out(
     model.local_path = str(tmp_path / "model")
     model.disaggregation = DisaggregationSpec(mode="vllm-nixl") if pd else None
     model.env = (
-        {"GPUSTACK_SKIP_MODEL_EVALUATION": deployment_flag} if deployment_flag else None
+        {"TOKENFLASH_SKIP_MODEL_EVALUATION": deployment_flag}
+        if deployment_flag
+        else None
     )
     model.roles = [RoleSpec(name="prefill"), RoleSpec(name="decode", env=role_env)]
     read_config = AsyncMock(side_effect=ValueError("metadata unavailable"))
@@ -178,7 +180,7 @@ async def test_read_local_path_file_from_workers_cancels_losers():
 
     before = asyncio.all_tasks()
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
         new=fake_read_model_config,
     ):
         result = await read_local_path_file_from_workers(model, "config.json", workers)
@@ -197,7 +199,7 @@ async def test_read_local_path_file_from_workers_reports_all_errors():
         raise RuntimeError(f"boom from {worker.name}")
 
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
         new=fake_read_model_config,
     ):
         with pytest.raises(ValueError, match="Failed to read 'config.json'"):
@@ -219,7 +221,7 @@ async def test_negative_index_result_requires_every_worker_to_confirm_absence(
         return None
 
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
         new=read,
     ):
         if unavailable:
@@ -245,7 +247,7 @@ async def test_null_index_and_missing_peer_do_not_confirm_absence():
             return Mock(status=200), b'null'
         return Mock(status=404), b'{}'
 
-    with patch("gpustack.client.worker_filesystem_client.request_to_worker", request):
+    with patch("tokenflash.client.worker_filesystem_client.request_to_worker", request):
         with pytest.raises(ValueError, match="JSON null"):
             await read_local_path_file_from_workers(
                 make_local_path_model(), "model_index.json", workers, missing_ok=True
@@ -256,7 +258,7 @@ async def test_null_index_and_missing_peer_do_not_confirm_absence():
 async def test_empty_metadata_is_a_successful_read():
     workers = [SimpleNamespace(name="worker")]
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
         new=AsyncMock(return_value={}),
     ):
         assert (
@@ -290,7 +292,7 @@ async def test_local_path_filter_distinguishes_failed_checks_from_missing_paths(
     )
 
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
         probe,
     ):
         candidates, messages = await LocalPathFilter(model).filter(workers)
@@ -319,7 +321,7 @@ async def test_local_path_filter_recovers_when_the_worker_filesystem_api_is_read
     path_filter = LocalPathFilter(model)
 
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
         probe,
     ):
         first_candidates, first_messages = await path_filter.filter(workers)
@@ -350,7 +352,7 @@ async def test_local_path_filter_summarizes_missing_and_unchecked_workers_separa
         return FileExistsResponse(exists=False, path=path)
 
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
         AsyncMock(side_effect=probe),
     ):
         candidates, messages = await LocalPathFilter(model).filter(workers)
@@ -372,15 +374,15 @@ async def test_config_broadcast_preserves_worker_path_check_failure_reason():
     read_config = AsyncMock()
     with (
         patch(
-            "gpustack.scheduler.calculator.GPUMatchingFilter.filter",
+            "tokenflash.scheduler.calculator.GPUMatchingFilter.filter",
             AsyncMock(return_value=(workers, [])),
         ),
         patch(
-            "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+            "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
             probe,
         ),
         patch(
-            "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
+            "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
             read_config,
         ),
     ):
@@ -444,7 +446,7 @@ async def test_metadata_check_preserves_missing_unknown_and_accessible_paths(
     outcomes, skip_evaluation
 ):
     model = make_local_path_model()
-    model.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"} if skip_evaluation else {}
+    model.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"} if skip_evaluation else {}
     workers = [SimpleNamespace(id=i, name=f"worker-{i}") for i in range(2)]
 
     async def probe(worker, path):
@@ -454,13 +456,13 @@ async def test_metadata_check_preserves_missing_unknown_and_accessible_paths(
         return FileExistsResponse(exists=result, path=path)
 
     with (
-        patch("gpustack.scheduler.evaluator.os.path.exists", return_value=False),
+        patch("tokenflash.scheduler.evaluator.os.path.exists", return_value=False),
         patch(
-            "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+            "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
             AsyncMock(side_effect=probe),
         ),
         patch(
-            "gpustack.scheduler.evaluator.scheduler.evaluate_pretrained_config",
+            "tokenflash.scheduler.evaluator.scheduler.evaluate_pretrained_config",
             AsyncMock(),
         ),
     ):
@@ -488,7 +490,7 @@ async def test_metadata_check_preserves_missing_unknown_and_accessible_paths(
 
 @pytest.mark.asyncio
 async def test_metadata_check_without_workers_does_not_claim_the_path_is_missing():
-    with patch("gpustack.scheduler.evaluator.os.path.exists", return_value=False):
+    with patch("tokenflash.scheduler.evaluator.os.path.exists", return_value=False):
         with pytest.raises(WorkerPathCheckError, match="could not be checked"):
             await evaluate_model_metadata(
                 SimpleNamespace(), make_local_path_model(), []
@@ -552,7 +554,7 @@ async def test_worker_path_check_failure_is_not_cached_as_model_incompatibility(
     monkeypatch.setattr(evaluator.os.path, "exists", lambda path: False)
     monkeypatch.setattr(evaluator.scheduler, "evaluate_pretrained_config", AsyncMock())
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
         probe,
     ):
         failed = await evaluator.evaluate_model_with_cache(
@@ -575,7 +577,7 @@ async def test_worker_path_check_failure_is_not_cached_as_model_incompatibility(
 
 @pytest.mark.asyncio
 async def test_automatic_placement_checks_local_path_on_each_worker():
-    from gpustack.policies.worker_filters.local_path_filter import reuse_path_checks
+    from tokenflash.policies.worker_filters.local_path_filter import reuse_path_checks
 
     model = make_local_path_model()
     model.backend = BackendEnum.VLLM
@@ -612,7 +614,7 @@ async def test_read_local_path_file_probes_in_bounded_batches_with_early_stop():
         return None
 
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
         new=fake_read,
     ):
         result = await read_local_path_file_from_workers(model, "config.json", workers)
@@ -625,7 +627,7 @@ async def test_read_local_path_file_probes_in_bounded_batches_with_early_stop():
 @pytest.mark.asyncio
 async def test_get_local_model_weight_size_advances_batches_until_hit():
     """When batch 1 fails, probing moves to batch 2 and stops before batch 3."""
-    from gpustack.policies.utils import get_local_model_weight_size
+    from tokenflash.policies.utils import get_local_model_weight_size
 
     workers = [SimpleNamespace(id=i, name=f"worker-{i}") for i in range(25)]
     touched = []
@@ -637,9 +639,9 @@ async def test_get_local_model_weight_size_advances_batches_until_hit():
         raise RuntimeError("missing")
 
     with (
-        patch("gpustack.policies.utils.os.path.exists", return_value=False),
+        patch("tokenflash.policies.utils.os.path.exists", return_value=False),
         patch(
-            "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.get_model_weight_size",
+            "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.get_model_weight_size",
             new=fake_size,
         ),
     ):
@@ -655,7 +657,7 @@ async def test_probe_workers_sliding_window_does_not_stall_on_hung_hosts():
     """Hung workers in early slots must not block later workers from being probed."""
     import time
 
-    from gpustack.client.worker_filesystem_client import probe_workers_until_first
+    from tokenflash.client.worker_filesystem_client import probe_workers_until_first
 
     workers = [SimpleNamespace(id=i, name=f"worker-{i}") for i in range(40)]
     hung_ids = {0, 8, 16, 24}
@@ -686,8 +688,8 @@ async def test_probe_workers_sliding_window_does_not_stall_on_hung_hosts():
 @pytest.mark.asyncio
 async def test_probe_workers_tries_ready_workers_before_non_ready():
     """READY workers are probed ahead of NOT_READY workers."""
-    from gpustack.client.worker_filesystem_client import probe_workers_until_first
-    from gpustack.schemas.workers import WorkerStateEnum
+    from tokenflash.client.worker_filesystem_client import probe_workers_until_first
+    from tokenflash.schemas.workers import WorkerStateEnum
 
     workers = [
         SimpleNamespace(id=1, name="w-offline", state=WorkerStateEnum.NOT_READY),
@@ -724,7 +726,7 @@ async def test_read_local_path_file_from_workers_scopes_to_model_cluster():
         return None
 
     with patch(
-        "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
+        "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
         new=fake_read_model_config,
     ):
         with pytest.raises(ValueError):
@@ -751,11 +753,11 @@ async def test_read_local_path_file_filters_cluster_before_local_path_probe():
 
     with (
         patch(
-            "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+            "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
             new=path_probe,
         ),
         patch(
-            "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
+            "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_model_config",
             new=read_config,
         ),
     ):
@@ -811,7 +813,7 @@ async def test_calculate_gguf_claim_filters_cluster_before_local_path_probe(
     )
     monkeypatch.setattr(calculator, "_try_parse_on_workers", parse)
     monkeypatch.setattr(
-        "gpustack.policies.worker_filters.local_path_filter.WorkerFilesystemClient",
+        "tokenflash.policies.worker_filters.local_path_filter.WorkerFilesystemClient",
         client_cls,
     )
 
@@ -827,7 +829,7 @@ async def test_calculate_gguf_claim_filters_cluster_before_local_path_probe(
 @pytest.mark.asyncio
 async def test_read_lookup_tensors_scopes_to_model_cluster():
     """Safetensors header reads only probe workers in the model's cluster."""
-    from gpustack.policies.lookup_table import _read_lookup_tensors
+    from tokenflash.policies.lookup_table import _read_lookup_tensors
 
     model = make_local_path_model()
     model.cluster_id = 1
@@ -842,9 +844,9 @@ async def test_read_lookup_tensors_scopes_to_model_cluster():
         return None
 
     with (
-        patch("gpustack.policies.lookup_table.os.path.exists", return_value=False),
+        patch("tokenflash.policies.lookup_table.os.path.exists", return_value=False),
         patch(
-            "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.read_safetensors_tensors",
+            "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.read_safetensors_tensors",
             new=fake_read_tensors,
         ),
     ):
@@ -859,8 +861,8 @@ async def test_read_lookup_tensors_scopes_to_model_cluster():
         side_effect=AssertionError("WorkerFilesystemClient should not open for []")
     )
     with (
-        patch("gpustack.policies.lookup_table.os.path.exists", return_value=False),
-        patch("gpustack.policies.lookup_table.WorkerFilesystemClient", client_cls),
+        patch("tokenflash.policies.lookup_table.os.path.exists", return_value=False),
+        patch("tokenflash.policies.lookup_table.WorkerFilesystemClient", client_cls),
     ):
         with pytest.raises(FileNotFoundError):
             await _read_lookup_tensors(model, "embed", None, [foreign_worker])
@@ -882,9 +884,9 @@ async def test_evaluate_model_metadata_scopes_local_path_probe_to_model_cluster(
         return FileExistsResponse(exists=(worker.cluster_id == 2), path=path)
 
     with (
-        patch("gpustack.scheduler.evaluator.os.path.exists", return_value=False),
+        patch("tokenflash.scheduler.evaluator.os.path.exists", return_value=False),
         patch(
-            "gpustack.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
+            "tokenflash.client.worker_filesystem_client.WorkerFilesystemClient.path_exists",
             new=fake_path_exists,
         ),
     ):
@@ -904,7 +906,7 @@ async def test_scheduler_evaluate_instance_scopes_worker_query_to_cluster(
     """Metadata evaluation queries only model.cluster_id and skips querying when cluster_id is None."""
     from contextlib import asynccontextmanager
     from datetime import datetime, timezone
-    from gpustack.schemas.models import ModelInstance, ModelInstanceStateEnum
+    from tokenflash.schemas.models import ModelInstance, ModelInstanceStateEnum
 
     now = datetime.now(timezone.utc)
 

@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 from sqlmodel import select
 
-from gpustack.schemas.cache_services import (
+from tokenflash.schemas.cache_services import (
     CacheService,
     CacheServiceInstance,
     CacheServiceStateEnum,

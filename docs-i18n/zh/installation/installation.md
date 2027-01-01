@@ -2,50 +2,50 @@
 
 ## 前提条件 { #prerequisites }
 
-**GPUStack Server：**
+**TokenFlash Server：**
 
 - 必须安装 [Docker](https://docs.docker.com/engine/install/)，也支持 Docker Desktop（Windows 和 macOS）。
 
-**GPUStack Worker：**
+**TokenFlash Worker：**
 
 - 必须安装 [Docker](https://docs.docker.com/engine/install/)，**不支持** Docker Desktop。
-- GPUStack Worker 仅支持 Linux。如果使用 Windows，请考虑使用 WSL2，并避免使用 Docker Desktop。GPUStack Worker 不支持 macOS。
+- TokenFlash Worker 仅支持 Linux。如果使用 Windows，请考虑使用 WSL2，并避免使用 Docker Desktop。TokenFlash Worker 不支持 macOS。
 - 确保已安装适合硬件的 GPU 驱动和容器工具包。详细信息见[安装要求](./requirements.md)。
 
-## 安装 GPUStack Server { #install-gpustack-server }
+## 安装 TokenFlash Server { #install-tokenflash-server }
 
-运行以下命令，使用 Docker 安装并启动 GPUStack Server：
+运行以下命令，使用 Docker 安装并启动 TokenFlash Server：
 
 ```bash
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
-    --volume gpustack-data:/var/lib/gpustack \
-    gpustack/gpustack
+    --volume tokenflash-data:/var/lib/tokenflash \
+    tokenflash/tokenflash
 ```
 
 !!! note
 
-    GPUStack v2 对所有 GPU 设备类型使用同一个统一容器镜像。
+    TokenFlash v2 对所有 GPU 设备类型使用同一个统一容器镜像。
 
 ## 启动 { #startup }
 
-查看 GPUStack 容器日志：
+查看 TokenFlash 容器日志：
 
 ```bash
-sudo docker logs -f gpustack
+sudo docker logs -f tokenflash
 ```
 
-GPUStack Server 启动后，在浏览器中打开 `http://your_host_ip` 访问 GPUStack UI。
+TokenFlash Server 启动后，在浏览器中打开 `http://your_host_ip` 访问 TokenFlash UI。
 
-首次登录界面中的命令使用 Docker Compose 的容器名 `gpustack-server`。如果使用上面的 `docker run` 示例，请将其替换为 `gpustack`。如果自定义了名称，请使用 `docker ps` 显示的服务器容器名或 ID。
+首次登录界面中的命令使用 Docker Compose 的容器名 `tokenflash-server`。如果使用上面的 `docker run` 示例，请将其替换为 `tokenflash`。如果自定义了名称，请使用 `docker ps` 显示的服务器容器名或 ID。
 
 使用用户名 `admin` 和默认密码登录。通过以下命令获取初始密码：
 
 ```bash
-sudo docker exec -it gpustack \
-    cat /var/lib/gpustack/initial_admin_password
+sudo docker exec -it tokenflash \
+    cat /var/lib/tokenflash/initial_admin_password
 ```
 
 ## 添加 GPU 集群和 Worker { #add-gpu-clusters-and-worker-nodes }
@@ -54,31 +54,31 @@ sudo docker exec -it gpustack \
 
 ## 自定义配置 { #custom-configuration }
 
-以下内容介绍启动 GPUStack Server 容器时的自定义配置示例。完整可用选项见 [CLI 参考](../cli-reference/start.md)。
+以下内容介绍启动 TokenFlash Server 容器时的自定义配置示例。完整可用选项见 [CLI 参考](../cli-reference/start.md)。
 
 ### 使用自定义证书启用 HTTPS { #enable-https-with-custom-certificate }
 
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
      -p 80:80 \
 +    -p 443:443 \
-     --volume gpustack-data:/var/lib/gpustack \
+     --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/cert_files:/path/to/cert_files:ro \
-+    -e GPUSTACK_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
-+    -e GPUSTACK_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
-     gpustack/gpustack
++    -e TOKENFLASH_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
++    -e TOKENFLASH_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
+     tokenflash/tokenflash
      ...
 ```
 
-`GPUSTACK_SSL_CERTFILE` 应先包含服务器证书，再包含所有中间证书。如果服务器证书由私有 CA 签发，还应添加 PEM 格式的 CA 证书包，使 Worker 和基准测试容器能够自动验证服务器：
+`TOKENFLASH_SSL_CERTFILE` 应先包含服务器证书，再包含所有中间证书。如果服务器证书由私有 CA 签发，还应添加 PEM 格式的 CA 证书包，使 Worker 和基准测试容器能够自动验证服务器：
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-+    -e GPUSTACK_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
-     gpustack/gpustack
++    -e TOKENFLASH_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
+     tokenflash/tokenflash
      ...
 ```
 
@@ -88,43 +88,43 @@ sudo docker exec -it gpustack \
 
 Worker 首先尝试将验证过的 CA 安装到系统信任库。如果无法更新该信任库，或者 Worker 的 TLS 客户端使用其他证书包，Worker 会通过 `SSL_CERT_FILE` 为自身及其子进程使用临时合并的证书包。现有的运维人员提供的证书会保留；替换注入的引导 CA 时，不会保留先前注入的证书包。
 
-如果 Worker 始终无法验证服务器证书，最后可以在启动该 Worker 时使用 `--insecure-tls`（或 `GPUSTACK_INSECURE_TLS=true`），跳过与服务器连接时的证书验证。流量仍会加密，但不再受到防截获保护，因此仅应在可信网络中使用。参见 [CLI 参考](../cli-reference/start.md)。
+如果 Worker 始终无法验证服务器证书，最后可以在启动该 Worker 时使用 `--insecure-tls`（或 `TOKENFLASH_INSECURE_TLS=true`），跳过与服务器连接时的证书验证。流量仍会加密，但不再受到防截获保护，因此仅应在可信网络中使用。参见 [CLI 参考](../cli-reference/start.md)。
 
 ### 使用外部数据库 { #using-an-external-database }
 
-默认情况下，GPUStack 使用内嵌 PostgreSQL 数据库。如需使用 PostgreSQL 或 MySQL 等外部数据库，请在启动 GPUStack 容器时设置 `GPUSTACK_DATABASE_URL` 环境变量，或使用 `--database-url` 参数。兼容数据库和已验证版本列表见[数据库要求](requirements.md#database-requirements)。
+默认情况下，TokenFlash 使用内嵌 PostgreSQL 数据库。如需使用 PostgreSQL 或 MySQL 等外部数据库，请在启动 TokenFlash 容器时设置 `TOKENFLASH_DATABASE_URL` 环境变量，或使用 `--database-url` 参数。兼容数据库和已验证版本列表见[数据库要求](requirements.md#database-requirements)。
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-     --volume gpustack-data:/var/lib/gpustack \
-+    -e GPUSTACK_DATABASE_URL="postgresql://username:password@host:port/dbname" \
-     gpustack/gpustack
+     --volume tokenflash-data:/var/lib/tokenflash \
++    -e TOKENFLASH_DATABASE_URL="postgresql://username:password@host:port/dbname" \
+     tokenflash/tokenflash
      ...
 ```
 
-### 配置外部 GPUStack Server URL { #configure-external-server-url }
+### 配置外部 TokenFlash Server URL { #configure-external-server-url }
 
-如果通过云提供方创建 Worker，请设置用于 Worker 注册的外部 GPUStack Server URL，确保 Worker 能够正确连接 GPUStack Server。
+如果通过云提供方创建 Worker，请设置用于 Worker 注册的外部 TokenFlash Server URL，确保 Worker 能够正确连接 TokenFlash Server。
 
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-+   -e GPUSTACK_SERVER_EXTERNAL_URL="https://your_external_server_url" \
-    gpustack/gpustack
++   -e TOKENFLASH_SERVER_EXTERNAL_URL="https://your_external_server_url" \
+    tokenflash/tokenflash
     ...
 ```
 
 ### 添加受信任的 CA { #additional-trusted-cas }
 
-如果 GPUStack 需要访问使用私有或企业 CA 签发证书的服务，例如自托管身份提供方、Hugging Face 镜像或内部 API 端点，请将 CA 证书挂载到容器的 `/usr/local/share/ca-certificates/` 目录。GPUStack 会在启动时自动导入挂载的 CA 证书，并将其添加到系统信任库。
+如果 TokenFlash 需要访问使用私有或企业 CA 签发证书的服务，例如自托管身份提供方、Hugging Face 镜像或内部 API 端点，请将 CA 证书挂载到容器的 `/usr/local/share/ca-certificates/` 目录。TokenFlash 会在启动时自动导入挂载的 CA 证书，并将其添加到系统信任库。
 
 ```diff
- sudo docker run -d --name gpustack \
+ sudo docker run -d --name tokenflash \
      ...
-     --volume gpustack-data:/var/lib/gpustack \
+     --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
-     gpustack/gpustack
+     tokenflash/tokenflash
      ...
 ```
 
@@ -141,35 +141,35 @@ sudo docker run -d --name gpustack \
 
 ### 部署 { #deployment }
 
-Docker Compose 文件和配置文件维护在 [GPUStack 仓库](https://github.com/gpustack/gpustack/tree/main/docker-compose)中。
+Docker Compose 文件和配置文件维护在 [TokenFlash 仓库](https://github.com/tokenflash/tokenflash/tree/main/docker-compose)中。
 
 运行以下命令，克隆最新稳定版本：
 
 ```bash
 LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/gpustack/gpustack/releases" \
+    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
     | grep '"tag_name"' \
     | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
     | grep -Ev 'rc|beta|alpha|preview' \
     | head -1
 )
 echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/gpustack/gpustack.git
-cd gpustack/docker-compose
+git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+cd tokenflash/docker-compose
 ```
 
-启动 GPUStack Server：
+启动 TokenFlash Server：
 
 ```bash
 sudo docker compose -f docker-compose.server.yaml up -d
 ```
 
-GPUStack Server 启动后，在浏览器中打开 `http://your_host_ip` 访问 GPUStack UI。
+TokenFlash Server 启动后，在浏览器中打开 `http://your_host_ip` 访问 TokenFlash UI。
 
 使用用户名 `admin` 和默认密码登录。通过以下命令获取初始密码：
 
 ```bash
-sudo docker exec -it gpustack-server cat /var/lib/gpustack/initial_admin_password
+sudo docker exec -it tokenflash-server cat /var/lib/tokenflash/initial_admin_password
 ```
 
 内置和外部可观测性选项见[可观测性](../user-guide/observability.md)。

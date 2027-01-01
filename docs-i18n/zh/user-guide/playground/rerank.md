@@ -14,7 +14,7 @@ Rerank Playground 用于测试重排序模型，根据多条文档（文本、�
 
 对于多模态重排序模型，可为查询和每条文档分别附加最多一张图片，支持本地上传、剪贴板粘贴或输入图片 URL（支持 `PNG`、`JPG`、`JPEG`、`WEBP`，上限 `1 MB`）。
 
-包含图片时，Playground 会按 [多模态重排序](../../integrations/inference-apis.md#multimodal-rerank) 中的多模态请求格式发送请求（需 vLLM `>= 0.16.0`，或通过 GPUStack 网关调用 SGLang）。
+包含图片时，Playground 会按 [多模态重排序](../../integrations/inference-apis.md#multimodal-rerank) 中的多模态请求格式发送请求（需 vLLM `>= 0.16.0`，或通过 TokenFlash 网关调用 SGLang）。
 
 ## 批量输入文本 { #batch-input-text }
 
@@ -32,7 +32,7 @@ Rerank Playground 用于测试重排序模型，根据多条文档（文本、�
 
 ## 选择模型 { #select-model }
 
-单击 Playground 界面右上角的模型下拉菜单，选择 GPUStack 中可用的重排序模型。
+单击 Playground 界面右上角的模型下拉菜单，选择 TokenFlash 中可用的重排序模型。
 
 ## 自定义参数 { #customize-parameters }
 

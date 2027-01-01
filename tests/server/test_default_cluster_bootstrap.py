@@ -12,16 +12,16 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.clusters import (
+from tokenflash.schemas.clusters import (
     Cluster,
     ClusterProvider,
     DATA_DIR_MOUNT_NAME,
     DATA_DIR_MOUNT_PATH,
     DEFAULT_DATA_DIR_HOST_PATH,
 )
-from gpustack.schemas.principals import Principal
-from gpustack.server import server as server_module
-from gpustack.server.server import Server
+from tokenflash.schemas.principals import Principal
+from tokenflash.server import server as server_module
+from tokenflash.server.server import Server
 
 
 @pytest_asyncio.fixture

@@ -4,8 +4,8 @@ from unittest import mock
 
 import pytest
 
-from gpustack.config import config as config_module
-from gpustack.config.config import Config
+from tokenflash.config import config as config_module
+from tokenflash.config.config import Config
 
 
 @pytest.mark.parametrize(

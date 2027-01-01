@@ -7,22 +7,22 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.routes.quotas import get_quota_status, list_quotas
-from gpustack.schemas.gpu_instances import (
+from tokenflash.routes.quotas import get_quota_status, list_quotas
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstanceEphemeralVolume,
     GPUInstanceSpec,
     GPUInstanceStatus,
     GPUInstanceVolume,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     Model,
     ModelInstance,
     ModelInstanceStateEnum,
 )
-from gpustack.schemas.quotas import QuotaPolicy, QuotaUsageCounter
-from gpustack.server.quota_service import (
+from tokenflash.schemas.quotas import QuotaPolicy, QuotaUsageCounter
+from tokenflash.server.quota_service import (
     _model_allocation,
     count_active_org_gpu_instances,
     count_active_org_model_gpus,

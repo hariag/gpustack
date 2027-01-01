@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.utils.pd_router_membership import (
+from tokenflash.utils.pd_router_membership import (
     instance_router_peers,
     router_peer_snapshot,
 )
@@ -21,9 +21,9 @@ from gpustack.utils.pd_router_membership import (
 def test_role_peer_edits_take_precedence_over_dynamic_registration(
     parameters, suppressions, expected
 ):
-    from gpustack.schemas.models import RoleDefaultSuppressions, RoleSpec
-    from gpustack.server.pd.mode_catalog import get_pd_mode
-    from gpustack.utils.pd_router_membership import membership_update_policy
+    from tokenflash.schemas.models import RoleDefaultSuppressions, RoleSpec
+    from tokenflash.server.pd.mode_catalog import get_pd_mode
+    from tokenflash.utils.pd_router_membership import membership_update_policy
 
     role = RoleSpec(
         name="router",
@@ -100,7 +100,7 @@ def test_snapshot_is_order_independent_and_requires_resolved_addresses():
 def test_hybrid_snapshot_preserves_two_worker_addresses_and_shared_bootstrap_on_restart(
     caplog,
 ):
-    from gpustack.schemas.models import (
+    from tokenflash.schemas.models import (
         DistributedServers,
         ModelInstanceSubordinateWorker,
         PortBand,
@@ -136,7 +136,7 @@ def test_hybrid_snapshot_preserves_two_worker_addresses_and_shared_bootstrap_on_
         )
         for ip in ('10.0.0.1', '10.0.0.2')
     ]
-    with caplog.at_level('DEBUG', logger='gpustack.utils.pd_router_membership'):
+    with caplog.at_level('DEBUG', logger='tokenflash.utils.pd_router_membership'):
         assert router_peer_snapshot([instance], 'g', {1: '10.0.0.1'}) == []
     assert 'instance 7: no current address for Workers [2]' in caplog.text
     instance.restart_count = 1
@@ -146,7 +146,7 @@ def test_hybrid_snapshot_preserves_two_worker_addresses_and_shared_bootstrap_on_
 
 @pytest.mark.parametrize('workers', [1, 2])
 def test_external_rank_snapshots_pair_each_api_with_its_bootstrap_port(workers):
-    from gpustack.schemas.models import DistributedServers, PortBand
+    from tokenflash.schemas.models import DistributedServers, PortBand
     from tests.utils.model import new_model_instance, new_model_instance_workload
 
     instance = new_model_instance(

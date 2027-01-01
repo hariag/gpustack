@@ -17,19 +17,19 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext, get_tenant_context
-from gpustack.routes import clusters as clusters_routes
-from gpustack.schemas.clusters import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext, get_tenant_context
+from tokenflash.routes import clusters as clusters_routes
+from tokenflash.schemas.clusters import (
     Cluster,
     DATA_DIR_MOUNT_NAME,
     DATA_DIR_MOUNT_PATH,
     DEFAULT_DATA_DIR_HOST_PATH,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server import server as server_module
-from gpustack.server.db import get_session
-from gpustack.server.server import Server
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server import server as server_module
+from tokenflash.server.db import get_session
+from tokenflash.server.server import Server
 
 CANONICAL_MOUNT = {
     "name": DATA_DIR_MOUNT_NAME,

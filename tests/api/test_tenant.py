@@ -5,16 +5,16 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException, InvalidException
-from gpustack.api.tenant import (
+from tokenflash.api.exceptions import ForbiddenException, InvalidException
+from tokenflash.api.tenant import (
     TenantContext,
     _resolve_requested_principal_id,
     resolve_tenant_context,
     require_org_role,
     require_platform_admin,
 )
-from gpustack.schemas import principals as principals_module
-from gpustack.schemas.principals import (
+from tokenflash.schemas import principals as principals_module
+from tokenflash.schemas.principals import (
     OrgRole,
     PrincipalType,
 )

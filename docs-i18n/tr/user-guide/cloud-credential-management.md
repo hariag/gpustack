@@ -4,7 +4,7 @@ translation_status: translated
 
 # Bulut Kimlik Bilgisi Yönetimi { #cloud-credential-management }
 
-GPUStack, bulut kimlik bilgisi yönetimini destekleyerek harici bulut sağlayıcılarına güvenli bağlantılara olanak tanır. Bulut kimlik bilgileri, API erişimi için gereken sağlayıcı bilgilerini, anahtarları ve seçenekleri içerir.
+TokenFlash, bulut kimlik bilgisi yönetimini destekleyerek harici bulut sağlayıcılarına güvenli bağlantılara olanak tanır. Bulut kimlik bilgileri, API erişimi için gereken sağlayıcı bilgilerini, anahtarları ve seçenekleri içerir.
 
 ## Desteklenen Sağlayıcılar { #supported-providers }
 

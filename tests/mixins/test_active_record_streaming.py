@@ -17,8 +17,8 @@ from datetime import datetime
 
 import pytest
 
-from gpustack.schemas.gpu_instance_types import GPUInstanceType, GPUInstanceTypeSpec
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.gpu_instance_types import GPUInstanceType, GPUInstanceTypeSpec
+from tokenflash.server.bus import Event, EventType
 
 RETIRED_AT = datetime(2020, 1, 1)
 
@@ -166,7 +166,7 @@ async def test_seen_id_only_delete_needs_no_row_for_the_predicate(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_streaming_shares_serialized_frame_for_cacheable_events(monkeypatch):
-    from gpustack.server.coordinator import base as coordinator_base
+    from tokenflash.server.coordinator import base as coordinator_base
 
     shared_event = _event(EventType.UPDATED, _row())
     convert_calls = 0
@@ -192,7 +192,7 @@ async def test_streaming_shares_serialized_frame_for_cacheable_events(monkeypatc
         GPUInstanceType, "_convert_to_public_class", classmethod(counting_convert)
     )
     monkeypatch.setattr(
-        "gpustack.mixins.active_record.encode_watch_event", counting_encode
+        "tokenflash.mixins.active_record.encode_watch_event", counting_encode
     )
 
     frames_a = [frame async for frame in GPUInstanceType.streaming()]
@@ -226,7 +226,7 @@ async def test_streaming_shares_serialized_frame_for_cacheable_events(monkeypatc
 
 def test_encode_watch_event_matches_jsonable_encoder_wire_format():
     from fastapi.encoders import jsonable_encoder
-    from gpustack.server.coordinator.base import encode_watch_event
+    from tokenflash.server.coordinator.base import encode_watch_event
 
     row = _row()
     public = GPUInstanceType._convert_to_public_class(row)
@@ -246,10 +246,10 @@ def test_encode_watch_event_matches_jsonable_encoder_wire_format():
 @pytest.mark.asyncio
 async def test_tenant_streaming_derives_route_key_for_scoped_callers(monkeypatch):
     from types import SimpleNamespace
-    from gpustack.api.streaming import tenant_streaming
-    from gpustack.api.tenant import TenantContext
-    from gpustack.schemas.models import ModelInstance
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.api.streaming import tenant_streaming
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.schemas.models import ModelInstance
+    from tokenflash.schemas.principals import PrincipalType
 
     captured = []
 
@@ -322,12 +322,12 @@ async def test_tenant_streaming_disables_indexing_for_transfer_then_delete_tombs
     import asyncio
     from types import SimpleNamespace
 
-    from gpustack.api.streaming import tenant_streaming
-    from gpustack.api.tenant import TenantContext
-    from gpustack.mixins import active_record as ar
-    from gpustack.schemas.gpu_instances import GPUInstance, GPUInstanceSpec
-    from gpustack.schemas.principals import PrincipalType
-    from gpustack.server.bus import EventBus
+    from tokenflash.api.streaming import tenant_streaming
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.schemas.gpu_instances import GPUInstance, GPUInstanceSpec
+    from tokenflash.schemas.principals import PrincipalType
+    from tokenflash.server.bus import EventBus
 
     bus = EventBus()
     monkeypatch.setattr(ar, "event_bus", bus)
@@ -400,8 +400,8 @@ async def _async_empty():
 @pytest.mark.asyncio
 async def test_streaming_strips_non_public_and_retyped_changed_fields(monkeypatch):
     """SSE changed_fields omits non-public columns and retyped secret fields."""
-    from gpustack.schemas.clusters import CloudCredential, ClusterProvider
-    from gpustack.schemas.model_provider import (
+    from tokenflash.schemas.clusters import CloudCredential, ClusterProvider
+    from tokenflash.schemas.model_provider import (
         ModelProvider,
         ModelProviderTypeEnum,
         OpenAIConfig,
@@ -474,9 +474,9 @@ async def test_streaming_strips_relationship_orms_excluded_fields_and_isolates_d
 ):
     """SSE changed_fields strips ORM relationships, Field(exclude=True) fields,
     ID-only payloads, and avoids sharing a mutable dict with event_transform."""
-    from gpustack.schemas.clusters import Cluster, ClusterProvider
-    from gpustack.schemas.model_routes import ModelRouteTarget
-    from gpustack.schemas.workers import Worker
+    from tokenflash.schemas.clusters import Cluster, ClusterProvider
+    from tokenflash.schemas.model_routes import ModelRouteTarget
+    from tokenflash.schemas.workers import Worker
 
     worker = Worker(
         id=11,
@@ -582,8 +582,8 @@ async def test_streaming_strips_relationship_orms_excluded_fields_and_isolates_d
 
 def test_copy_event_data_preserves_private_summary_counts():
     from datetime import datetime, timezone
-    from gpustack.mixins.active_record import _copy_event_data
-    from gpustack.schemas.clusters import (
+    from tokenflash.mixins.active_record import _copy_event_data
+    from tokenflash.schemas.clusters import (
         Cluster,
         ClusterPublic,
         WorkerPool,
@@ -613,7 +613,7 @@ def test_copy_event_data_preserves_private_summary_counts():
         owner_principal_id=1,
         instance_type="gpu-1",
         os_image="ubuntu-22.04",
-        image_name="gpustack/gpustack:dev",
+        image_name="tokenflash/tokenflash:dev",
         created_at=now,
         updated_at=now,
     )
@@ -629,8 +629,8 @@ def test_copy_event_data_preserves_private_summary_counts():
 @pytest.mark.asyncio
 async def test_heartbeat_wheel_delivers_heartbeats_and_cleans_up_task(monkeypatch):
     import asyncio
-    from gpustack.mixins import active_record as ar
-    from gpustack.server.bus import Subscriber
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.server.bus import Subscriber
 
     monkeypatch.setattr(ar, "_HEARTBEAT_TICK_SECONDS", 0.01)
     monkeypatch.setattr(ar, "_HEARTBEAT_INTERVAL_SECONDS", 0.03)
@@ -658,8 +658,8 @@ async def test_heartbeat_wheel_dedupes_pending_and_skips_closed_subscribers(
     monkeypatch,
 ):
     import asyncio
-    from gpustack.mixins import active_record as ar
-    from gpustack.server.bus import Subscriber
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.server.bus import Subscriber
 
     monkeypatch.setattr(ar, "_HEARTBEAT_TICK_SECONDS", 0.01)
     monkeypatch.setattr(ar, "_HEARTBEAT_INTERVAL_SECONDS", 0.02)
@@ -688,8 +688,8 @@ async def test_heartbeat_wheel_dedupes_pending_and_skips_closed_subscribers(
 async def test_heartbeat_wheel_reschedules_to_deadline_after_activity(monkeypatch):
     import asyncio
     import time
-    from gpustack.mixins import active_record as ar
-    from gpustack.server.bus import Subscriber
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.server.bus import Subscriber
 
     monkeypatch.setattr(ar, "_HEARTBEAT_TICK_SECONDS", 0.01)
     monkeypatch.setattr(ar, "_HEARTBEAT_INTERVAL_SECONDS", 0.08)
@@ -722,8 +722,8 @@ async def test_streaming_heartbeats_not_starved_by_periodic_filtered_events(
     heartbeat deadline or starve idle clients of heartbeat frames."""
     import asyncio
     import time
-    from gpustack.mixins import active_record as ar
-    from gpustack.server.bus import EventBus
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.server.bus import EventBus
 
     interval = 0.06
     monkeypatch.setattr(ar, "_HEARTBEAT_TICK_SECONDS", 0.01)
@@ -780,10 +780,10 @@ async def test_cache_service_instances_worker_id_zero_leaves_route_key_unset(
     monkeypatch,
 ):
     from types import SimpleNamespace
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import cache_service_instances as route
-    from gpustack.schemas.common import ListParams
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import cache_service_instances as route
+    from tokenflash.schemas.common import ListParams
+    from tokenflash.schemas.principals import PrincipalType
 
     captured = {}
 
@@ -817,10 +817,10 @@ async def test_tenant_streaming_honors_explicit_route_key_with_delete_tracking(
     monkeypatch,
 ):
     from types import SimpleNamespace
-    from gpustack.api.streaming import tenant_streaming
-    from gpustack.api.tenant import TenantContext
-    from gpustack.schemas.cache_services import CacheServiceInstance
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.api.streaming import tenant_streaming
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.schemas.cache_services import CacheServiceInstance
+    from tokenflash.schemas.principals import PrincipalType
 
     captured = []
 

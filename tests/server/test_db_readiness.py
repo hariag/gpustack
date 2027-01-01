@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.exc import OperationalError
 
-from gpustack.server.db_readiness import DatabaseReadiness
+from tokenflash.server.db_readiness import DatabaseReadiness
 
 
 class FakeDriverConnection:

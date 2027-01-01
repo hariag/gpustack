@@ -43,7 +43,7 @@ GPU 服务 实例模板用于为 GPU 服务 实例定义可复用模板。
 
 ## 生成值占位符 { #generated-value-placeholders }
 
-创建实例时，GPUStack 会解析启动命令和端口访问参数中的 `{{generated_*}}` 占位符，为每个实例生成一个值并保存在实例规格中，因此实例停止再启动后，该值仍保持不变。目前支持：
+创建实例时，TokenFlash 会解析启动命令和端口访问参数中的 `{{generated_*}}` 占位符，为每个实例生成一个值并保存在实例规格中，因此实例停止再启动后，该值仍保持不变。目前支持：
 
 - `{{generated_token}}`：随机生成的 32 字符十六进制令牌。例如，内置 JupyterLab 模板使用 `--ServerApp.token={{generated_token}}` 作为启动命令，并在 JUPYTER 端口的访问参数中使用相同占位符，因此 `Connect` 列显示的 Web 访问链接会包含 `?token=` 查询参数，以实现自动登录。
 

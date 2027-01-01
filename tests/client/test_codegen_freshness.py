@@ -1,4 +1,4 @@
-"""Generated API clients under gpustack/client/ stay in sync with gpustack/codegen/."""
+"""Generated API clients under tokenflash/client/ stay in sync with tokenflash/codegen/."""
 
 import shutil
 from pathlib import Path

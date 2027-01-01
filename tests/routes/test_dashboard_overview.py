@@ -6,11 +6,11 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from gpustack.api.auth import get_current_user
-from gpustack.routes import dashboard_overview as route
-from gpustack.routes import dashboard as legacy_route
-from gpustack.schemas.model_usage import ModelUsage
-from gpustack.server.db import get_session
+from tokenflash.api.auth import get_current_user
+from tokenflash.routes import dashboard_overview as route
+from tokenflash.routes import dashboard as legacy_route
+from tokenflash.schemas.model_usage import ModelUsage
+from tokenflash.server.db import get_session
 
 
 def context(admin=False, org=None):

@@ -14,7 +14,7 @@ translation_status: translated
 
 模型发布新版本时，管理员可以在保持模型名称不变的情况下升级：部署新版本时禁用模型路由，再编辑现有路由切换流量。
 
-1. 为新版本模型向 GPUStack 添加足够的 GPU 资源。
+1. 为新版本模型向 TokenFlash 添加足够的 GPU 资源。
 2. 部署新版本模型，在部署抽屉中取消勾选 `Enable Model Route`。
 3. 在 `Routes` 页面找到指向旧版本模型的路由。
 4. 编辑路由，将目标替换为新版本模型部署。
@@ -28,7 +28,7 @@ translation_status: translated
 2. 按需添加提供商，并选择要使用的模型。
 3. 打开 `Routes` 页面，找到待编辑的模型。
 4. 编辑该模型，为模型路由添加目标。
-5. 同一路由中可以同时选择 GPUStack `Deployments` 中的模型和 `Providers` 中的模型作为目标。
+5. 同一路由中可以同时选择 TokenFlash `Deployments` 中的模型和 `Providers` 中的模型作为目标。
 6. 各目标的权重决定流量比例，默认权重为 100。例如，目标 A 权重为 100，目标 B 权重为 200，则 33% 的请求转发给 A，67% 转发给 B。
 
 ## 模型路由回退 { #model-route-fallback }
@@ -36,12 +36,12 @@ translation_status: translated
 将公共 MaaS 模型设为路由目标很方便，但也可能产生较高费用。流量分配规则始终生效，即使自托管模型负载不高，也会按配置向公共 MaaS 转发流量。此时可以使用模型路由的 `Fallback` 功能。
 
 1. 在 `Routes` 页面找到需要配置回退的模型路由。
-2. 编辑路由，配置 `Fallback Route Target`。与其他路由目标一样，它可以来自 GPUStack `Deployments`，也可以来自 `Providers`。
+2. 编辑路由，配置 `Fallback Route Target`。与其他路由目标一样，它可以来自 TokenFlash `Deployments`，也可以来自 `Providers`。
 3. 回退目标与流量分配策略互斥，因此不能为它配置权重。
 
 ## 通过模型路由代理 OpenAI 兼容推理服务 { #proxy-openai-compatible-inference-service-via-model-route }
 
-已有推理服务，例如 ollama 或 lm-studio，如需使用 GPUStack 的代理、访问控制和 token 用量统计，可以创建使用自定义路径的 `OpenAI` Model Provider。
+已有推理服务，例如 ollama 或 lm-studio，如需使用 TokenFlash 的代理、访问控制和 token 用量统计，可以创建使用自定义路径的 `OpenAI` Model Provider。
 
 1. 打开 `Providers` 页面，点击 `Add Provider`。
 2. 将类型设为 `OpenAI`，将 `Custom Base URL` 设为 OpenAI 兼容推理服务的地址，格式为 `http://<ip>:<port>/v1`。按需填写名称、API 密钥和说明。
@@ -49,5 +49,5 @@ translation_status: translated
 4. 点击 `Save`。
 5. 在该提供商的 `Operations` 列中点击 `Add Route`。
 6. 默认使用提供商的第一个模型预填路由配置，可按需调整。
-7. 点击 `Save` 应用模型路由，此时 GPUStack 已开始代理该模型。
+7. 点击 `Save` 应用模型路由，此时 TokenFlash 已开始代理该模型。
 8. 在 `Operations` 列的 `Access Setting` 中授权对该路由的访问。

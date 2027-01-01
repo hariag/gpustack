@@ -6,17 +6,17 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import Request, Response
 
-from gpustack.api import management_audit as audit
-from gpustack.api.access_audit import (
+from tokenflash.api import management_audit as audit
+from tokenflash.api.access_audit import (
     access_event,
     bind_change,
     remember_actor,
     remember_login_attempt,
 )
-from gpustack.api.auth import authorize_login
-from gpustack.api.exceptions import ForbiddenException
-from gpustack.routes import auth
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.api.auth import authorize_login
+from tokenflash.api.exceptions import ForbiddenException
+from tokenflash.routes import auth
+from tokenflash.schemas.principals import PrincipalType
 
 
 def _request(path, method="GET"):
@@ -30,7 +30,7 @@ def _request(path, method="GET"):
                 (b"authorization", b"Bearer private"),
                 (b"cookie", b"private"),
                 (b"user-agent", b"private"),
-                (b"x-gpustack-organization", b"456"),
+                (b"x-tokenflash-organization", b"456"),
             ],
             "query_string": b"password=private",
             "client": ("127.0.0.1", 1234),
@@ -186,7 +186,7 @@ async def test_propagate_500_once_and_do_not_log_exception(records):
 
 @pytest.mark.asyncio
 async def test_ldap_denial_precedes_group_sync_and_cookie(monkeypatch):
-    from gpustack.server import ldap_auth
+    from tokenflash.server import ldap_auth
 
     req = _request("/auth/ldap/login", "POST")
     req.app.state.server_config = SimpleNamespace(
@@ -217,3 +217,20 @@ async def test_ldap_denial_precedes_group_sync_and_cookie(monkeypatch):
         )
     sync.assert_not_awaited()
     assert "set-cookie" not in response.headers
+
+
+@pytest.mark.asyncio
+async def test_ldap_disabled_returns_forbidden_without_starting_a_session():
+    req = _request("/auth/ldap/login", "POST")
+    req.app.state.server_config = SimpleNamespace(external_auth_type=None)
+    response = Response()
+    session = AsyncMock()
+    with pytest.raises(ForbiddenException):
+        await auth.ldap_login(
+            req,
+            response,
+            auth._LDAPLoginRequest(username="test", password="unused"),
+            session,
+        )
+    assert "set-cookie" not in response.headers
+    session.commit.assert_not_awaited()

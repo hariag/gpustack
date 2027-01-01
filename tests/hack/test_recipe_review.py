@@ -269,7 +269,7 @@ def test_exact_match_links_to_the_published_or_pending_version(
         "GITHUB_OUTPUT": str(tmp_path / "output"),
         "RUNNER_TEMP": str(tmp_path),
         "GITHUB_SHA": "abc",
-        "GITHUB_REPOSITORY": "gpustack/gpustack",
+        "GITHUB_REPOSITORY": "tokenflash/tokenflash",
         "GITHUB_SERVER_URL": "https://github.com",
         "ISSUE": "11",
     }.items():
@@ -280,7 +280,7 @@ def test_exact_match_links_to_the_published_or_pending_version(
     staging.mkdir(parents=True)
     (staging / "issue-11.json").write_text(staged)
     catalog = export(repo_id="other/model") if pending else export()
-    catalog["recipes"][0]["variants"][0]["origin"] = {"source": "gpustack-recipes"}
+    catalog["recipes"][0]["variants"][0]["origin"] = {"source": "tokenflash-recipes"}
     review._CATALOG.parent.mkdir(parents=True)
     review._CATALOG.write_text(yaml.safe_dump(catalog, sort_keys=False))
     if pending:
@@ -295,7 +295,7 @@ def test_exact_match_links_to_the_published_or_pending_version(
     assert (tmp_path / "output").read_text() == "draft=false\n"
     text = (tmp_path / "recipe-review.md").read_text()
     assert (
-        "/pull/42" if pending else "/blob/abc/gpustack/assets/model-recipes.yaml#L"
+        "/pull/42" if pending else "/blob/abc/tokenflash/assets/model-recipes.yaml#L"
     ) in text
 
 
@@ -683,7 +683,7 @@ def test_workflow_only_binds_external_review_config_on_canonical_repo():
     workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
     steps = next(iter(workflow["jobs"].values()))["steps"]
     env = next(step["env"] for step in steps if step.get("id") == "review")
-    gate = "github.repository == 'gpustack/gpustack'"
+    gate = "github.repository == 'tokenflash/tokenflash'"
     assert env["RECIPE_EXTERNAL_REVIEW_ENABLED"] == (
         "${{ " + gate + " && 'true' || 'false' }}"
     )

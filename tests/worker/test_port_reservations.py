@@ -6,18 +6,18 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
-from gpustack_runtime.deployer import (
+from tokenflash_runtime.deployer import (
     OperationError,
     UnsupportedError,
     WorkloadStatusStateEnum,
 )
 
-from gpustack.schemas.cache_services import (
+from tokenflash.schemas.cache_services import (
     CacheServiceInstance,
     CacheServiceStateEnum,
 )
-from gpustack.schemas.common import ItemList
-from gpustack.schemas.models import (
+from tokenflash.schemas.common import ItemList
+from tokenflash.schemas.models import (
     DistributedServers,
     ModelInstance,
     ModelInstanceStateEnum,
@@ -25,7 +25,7 @@ from gpustack.schemas.models import (
     ModelInstanceWorkload,
     PortBand,
 )
-from gpustack.worker.port_reservations import (
+from tokenflash.worker.port_reservations import (
     WorkerPortReservations,
     model_instance_listener_ports,
     model_instance_ports,
@@ -216,7 +216,9 @@ def _claim(
 
 
 def test_concurrent_recovery_has_one_owner_and_fences_old_requests(monkeypatch):
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     reservations = WorkerPortReservations()
     generation = reservations.claim_generation(7)
     assert _claim(reservations, generation=generation).accepted
@@ -254,7 +256,7 @@ def test_stop_waits_for_claim_registration_before_releasing(monkeypatch):
         releasing.set()
         reservations.release_model(7)
 
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", probe)
+    monkeypatch.setattr("tokenflash.utils.network.is_port_available", probe)
     with ThreadPoolExecutor(max_workers=2) as executor:
         claim = executor.submit(_claim, reservations, generation=generation)
         try:
@@ -273,7 +275,9 @@ def test_stop_waits_for_claim_registration_before_releasing(monkeypatch):
 
 @pytest.mark.parametrize("blocker", ["missing_version", "wrong_version", "committed"])
 def test_recovery_requires_the_revision_of_an_uncommitted_claim(monkeypatch, blocker):
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     reservations = WorkerPortReservations()
     assert _claim(reservations).accepted
     generation, version = reservations.claim_state(7)
@@ -294,7 +298,9 @@ def test_recovery_requires_the_revision_of_an_uncommitted_claim(monkeypatch, blo
 
 
 def test_tentative_claim_blocks_cache_and_other_models(monkeypatch):
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     reservations = WorkerPortReservations()
     assert _claim(reservations).accepted
     with reservations.allocation(_clientset(), 1, cache_instance_id=7) as taken:
@@ -311,7 +317,7 @@ def test_tentative_claim_rechecks_occupancy_atomically(monkeypatch, source):
     if source == "model":
         reservations.model_ports[2] = {40021}
     monkeypatch.setattr(
-        "gpustack.utils.network.is_port_available",
+        "tokenflash.utils.network.is_port_available",
         lambda port, host: source != "socket" or port != 40021,
     )
     result = _claim(reservations)
@@ -322,7 +328,9 @@ def test_tentative_claim_rechecks_occupancy_atomically(monkeypatch, source):
 
 
 def test_rollback_cannot_release_a_different_attempt(monkeypatch):
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     reservations = WorkerPortReservations()
     generation = reservations.claim_generation(7)
     assert _claim(reservations).accepted
@@ -336,7 +344,9 @@ def test_rollback_cannot_release_a_different_attempt(monkeypatch):
 
 
 def test_cleanup_releases_claim_only_after_workload_cleanup(monkeypatch):
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     reservations = WorkerPortReservations()
     generation = reservations.claim_generation(7)
     assert _claim(reservations).accepted
@@ -351,7 +361,9 @@ def test_cleanup_releases_claim_only_after_workload_cleanup(monkeypatch):
 
 
 def test_repeated_claim_cancellation_uses_constant_per_instance_state(monkeypatch):
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     reservations = WorkerPortReservations()
     original = reservations.claim_generation(7)
     for attempt in range(1000):
@@ -367,7 +379,9 @@ def test_repeated_claim_cancellation_uses_constant_per_instance_state(monkeypatc
 
 
 def test_concurrent_claims_have_exactly_one_owner(monkeypatch):
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     reservations = WorkerPortReservations()
 
     def claim(instance_id):
@@ -560,15 +574,15 @@ def _k8s_workload(
 
 def _enable_k8s_deployer(monkeypatch, workloads):
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.DockerDeployer.is_supported",
+        "tokenflash.worker.port_reservations.DockerDeployer.is_supported",
         staticmethod(lambda: False),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer.is_supported",
+        "tokenflash.worker.port_reservations.KubernetesDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads",
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads",
         lambda: list(workloads),
     )
 
@@ -742,7 +756,7 @@ def test_owner_id_label_mismatch_does_not_fall_back_to_name_match(monkeypatch):
         "model-7",
         phase="Pending",
         deletion_timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
-        labels={"gpustack.ai/model-instance-id": "99"},
+        labels={"tokenflash.ai/model-instance-id": "99"},
         containers=[[{"host_port": 40000, "container_port": 40000}]],
     )
     same_name_other_cache = _k8s_workload(
@@ -772,17 +786,17 @@ def test_non_kubernetes_deployer_skips_runtime_workload_listing(
     monkeypatch, deploy_mode
 ):
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.runtime_envs.GPUSTACK_RUNTIME_DEPLOY",
+        "tokenflash.worker.port_reservations.runtime_envs.TOKENFLASH_RUNTIME_DEPLOY",
         deploy_mode,
     )
     if deploy_mode == "auto":
         monkeypatch.setattr(
-            "gpustack.worker.port_reservations.DockerDeployer.is_supported",
+            "tokenflash.worker.port_reservations.DockerDeployer.is_supported",
             staticmethod(lambda: True),
         )
     list_mock = MagicMock(side_effect=AssertionError("should not list workloads"))
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads", list_mock
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads", list_mock
     )
     reservations = WorkerPortReservations()
 
@@ -793,16 +807,16 @@ def test_non_kubernetes_deployer_skips_runtime_workload_listing(
 
 def test_podman_host_with_stale_kubeconfig_does_not_fail_closed(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.PodmanDeployer.is_supported",
+        "tokenflash.worker.port_reservations.PodmanDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer._get_client",
+        "tokenflash.worker.port_reservations.KubernetesDeployer._get_client",
         staticmethod(lambda **kwargs: object()),
     )
     list_mock = MagicMock(side_effect=AssertionError("should not list workloads"))
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads", list_mock
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads", list_mock
     )
     reservations = WorkerPortReservations()
 
@@ -817,8 +831,8 @@ def test_older_generation_terminating_pod_is_not_excluded_on_restart(monkeypatch
         phase="Pending",
         deletion_timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
         labels={
-            "gpustack.ai/model-instance-id": "7",
-            "gpustack.ai/restart-count": "1",
+            "tokenflash.ai/model-instance-id": "7",
+            "tokenflash.ai/restart-count": "1",
         },
         containers=[[{"host_port": 40000, "container_port": 40000}]],
     )
@@ -826,8 +840,8 @@ def test_older_generation_terminating_pod_is_not_excluded_on_restart(monkeypatch
         "model-7-cur",
         phase="Running",
         labels={
-            "gpustack.ai/model-instance-id": "7",
-            "gpustack.ai/restart-count": "2",
+            "tokenflash.ai/model-instance-id": "7",
+            "tokenflash.ai/restart-count": "2",
         },
         containers=[[{"host_port": 40001, "container_port": 40001}]],
     )
@@ -845,7 +859,7 @@ def test_older_generation_terminating_pod_is_not_excluded_on_restart(monkeypatch
 def test_missing_private_get_client_does_not_abort_non_kubernetes_allocation(
     monkeypatch,
 ):
-    from gpustack.worker import port_reservations
+    from tokenflash.worker import port_reservations
 
     monkeypatch.delattr(port_reservations.KubernetesDeployer, "_get_client")
     reservations = WorkerPortReservations()
@@ -855,7 +869,7 @@ def test_missing_private_get_client_does_not_abort_non_kubernetes_allocation(
 
 
 def test_fallback_kubernetes_deployer_is_cached_across_calls(monkeypatch):
-    from gpustack.worker import port_reservations
+    from tokenflash.worker import port_reservations
 
     created = []
 
@@ -871,7 +885,7 @@ def test_fallback_kubernetes_deployer_is_cached_across_calls(monkeypatch):
         port_reservations, "KubernetesDeployer", _FakeKubernetesDeployer
     )
     monkeypatch.setattr(
-        port_reservations.runtime_envs, "GPUSTACK_RUNTIME_DEPLOY", "kubernetes"
+        port_reservations.runtime_envs, "TOKENFLASH_RUNTIME_DEPLOY", "kubernetes"
     )
     reservations = WorkerPortReservations()
 
@@ -897,7 +911,7 @@ def test_unreachable_kubernetes_api_fails_closed(monkeypatch, scenario):
 
     if scenario == "explicit_env":
         monkeypatch.setattr(
-            "gpustack.worker.port_reservations.runtime_envs.GPUSTACK_RUNTIME_DEPLOY",
+            "tokenflash.worker.port_reservations.runtime_envs.TOKENFLASH_RUNTIME_DEPLOY",
             "kubernetes",
         )
     elif scenario == "latched_outage":
@@ -909,7 +923,7 @@ def test_unreachable_kubernetes_api_fails_closed(monkeypatch, scenario):
         monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.96.0.1")
     else:
         monkeypatch.setattr(
-            "gpustack.worker.port_reservations.KubernetesDeployer._get_client",
+            "tokenflash.worker.port_reservations.KubernetesDeployer._get_client",
             staticmethod(fake_get_client),
         )
 
@@ -958,11 +972,11 @@ def test_incomplete_k8s_workload_metadata_aborts_allocation(
     monkeypatch, bad_result, match
 ):
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer.is_supported",
+        "tokenflash.worker.port_reservations.KubernetesDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads",
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads",
         lambda: bad_result,
     )
     reservations = WorkerPortReservations()
@@ -974,11 +988,11 @@ def test_incomplete_k8s_workload_metadata_aborts_allocation(
 
 def test_unreadable_k8s_workloads_abort_allocation(monkeypatch):
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations.KubernetesDeployer.is_supported",
+        "tokenflash.worker.port_reservations.KubernetesDeployer.is_supported",
         staticmethod(lambda: True),
     )
     monkeypatch.setattr(
-        "gpustack.worker.port_reservations._list_kubernetes_workloads",
+        "tokenflash.worker.port_reservations._list_kubernetes_workloads",
         MagicMock(side_effect=RuntimeError("Kubernetes API unavailable")),
     )
     reservations = WorkerPortReservations()
@@ -991,7 +1005,9 @@ def test_unreadable_k8s_workloads_abort_allocation(monkeypatch):
 
 
 def test_distributed_claim_rejects_ports_held_by_terminating_k8s_pod(monkeypatch):
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     terminating = _k8s_workload(
         "old-model-abc",
         phase="Pending",

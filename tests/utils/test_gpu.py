@@ -1,5 +1,5 @@
 import pytest
-from gpustack.utils.gpu import parse_gpu_id, compare_compute_capability
+from tokenflash.utils.gpu import parse_gpu_id, compare_compute_capability
 
 
 expected_matched_inputs = {

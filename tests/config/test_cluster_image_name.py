@@ -11,12 +11,12 @@ from types import SimpleNamespace
 
 import pytest
 
-import gpustack.config.config as config_module
-from gpustack.config.config import get_cluster_image_name
-from gpustack.schemas.config import PredefinedConfigNoDefaults
+import tokenflash.config.config as config_module
+from tokenflash.config.config import get_cluster_image_name
+from tokenflash.schemas.config import PredefinedConfigNoDefaults
 
 _VERSION = "v9.9.9"
-_OVERRIDE = "registry.example.com/gpustack/gpustack:2.2.0"
+_OVERRIDE = "registry.example.com/tokenflash/tokenflash:2.2.0"
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +25,7 @@ def hermetic_resolution(monkeypatch):
     # real resolver probes Docker Hub reachability whenever nothing overrides
     # it, which has no place in a unit test.
     monkeypatch.setattr(
-        "gpustack.extension.resolve_version_info", lambda: (_VERSION, "commit")
+        "tokenflash.extension.resolve_version_info", lambda: (_VERSION, "commit")
     )
     monkeypatch.setattr(
         config_module, "determine_default_registry", lambda override=None: override
@@ -37,7 +37,7 @@ def _server_config(monkeypatch, **cfg):
     # (and now the enterprise repository as image_repo) while leaving the
     # registry at the chart's hub.
     cfg.setdefault("image_name_override", _OVERRIDE)
-    cfg.setdefault("image_repo", "gpustack/gpustack")
+    cfg.setdefault("image_repo", "tokenflash/tokenflash")
     cfg.setdefault("system_default_container_registry", "registry.example.com")
     cfg.setdefault("container_namespace", None)
     monkeypatch.setattr(
@@ -56,11 +56,11 @@ def test_cluster_registry_and_repo_win_over_the_server_override(monkeypatch):
     # The Helm chart always injects the server's image as an override; a
     # cluster that pins its own pull location must not have it applied.
     _server_config(monkeypatch)
-    worker_config = PredefinedConfigNoDefaults(image_repo="myorg/gpustack")
+    worker_config = PredefinedConfigNoDefaults(image_repo="myorg/tokenflash")
 
     image = get_cluster_image_name(worker_config, "mirror.example.com")
 
-    assert image == f"mirror.example.com/myorg/gpustack:{_VERSION}"
+    assert image == f"mirror.example.com/myorg/tokenflash:{_VERSION}"
 
 
 def test_cluster_registry_alone_repoints_the_default(monkeypatch):
@@ -68,28 +68,28 @@ def test_cluster_registry_alone_repoints_the_default(monkeypatch):
 
     image = get_cluster_image_name(None, "mirror.example.com")
 
-    assert image == f"mirror.example.com/gpustack/gpustack:{_VERSION}"
+    assert image == f"mirror.example.com/tokenflash/tokenflash:{_VERSION}"
 
 
 def test_cluster_repo_alone_wins_over_the_server_override(monkeypatch):
     _server_config(monkeypatch)
-    worker_config = PredefinedConfigNoDefaults(image_repo="myorg/gpustack")
+    worker_config = PredefinedConfigNoDefaults(image_repo="myorg/tokenflash")
 
     image = get_cluster_image_name(worker_config)
 
-    assert image == f"registry.example.com/myorg/gpustack:{_VERSION}"
+    assert image == f"registry.example.com/myorg/tokenflash:{_VERSION}"
 
 
 def test_cluster_level_override_decides_the_image_outright(monkeypatch):
     _server_config(monkeypatch)
     worker_config = PredefinedConfigNoDefaults(
-        image_name_override="mirror.example.com/myorg/gpustack:custom",
-        container_namespace="gpustack-ai",
+        image_name_override="mirror.example.com/myorg/tokenflash:custom",
+        container_namespace="tokenflash-ai",
     )
 
     image = get_cluster_image_name(worker_config, "other.example.com")
 
-    assert image == "mirror.example.com/myorg/gpustack:custom"
+    assert image == "mirror.example.com/myorg/tokenflash:custom"
 
 
 def test_an_explicitly_empty_registry_still_counts_as_pinned(monkeypatch):
@@ -99,7 +99,7 @@ def test_an_explicitly_empty_registry_still_counts_as_pinned(monkeypatch):
 
     image = get_cluster_image_name(None, "")
 
-    assert image == f"registry.example.com/gpustack/gpustack:{_VERSION}"
+    assert image == f"registry.example.com/tokenflash/tokenflash:{_VERSION}"
 
 
 def test_an_explicitly_empty_repo_still_counts_as_pinned(monkeypatch):
@@ -108,7 +108,7 @@ def test_an_explicitly_empty_repo_still_counts_as_pinned(monkeypatch):
 
     image = get_cluster_image_name(worker_config)
 
-    assert image == f"registry.example.com/gpustack/gpustack:{_VERSION}"
+    assert image == f"registry.example.com/tokenflash/tokenflash:{_VERSION}"
 
 
 def test_server_repo_and_registry_apply_without_an_override(monkeypatch):
@@ -117,42 +117,42 @@ def test_server_repo_and_registry_apply_without_an_override(monkeypatch):
     _server_config(
         monkeypatch,
         image_name_override=None,
-        image_repo="myorg/gpustack",
+        image_repo="myorg/tokenflash",
         system_default_container_registry="registry.example.com",
     )
 
     image = get_cluster_image_name(PredefinedConfigNoDefaults())
 
-    assert image == f"registry.example.com/myorg/gpustack:{_VERSION}"
+    assert image == f"registry.example.com/myorg/tokenflash:{_VERSION}"
 
 
 def test_cluster_namespace_repoints_the_default_worker_image(monkeypatch):
     _server_config(monkeypatch)
-    worker_config = PredefinedConfigNoDefaults(container_namespace="gpustack-ai")
+    worker_config = PredefinedConfigNoDefaults(container_namespace="tokenflash-ai")
 
     image = get_cluster_image_name(worker_config)
 
-    assert image == f"registry.example.com/gpustack-ai/gpustack:{_VERSION}"
+    assert image == f"registry.example.com/tokenflash-ai/tokenflash:{_VERSION}"
 
 
 def test_server_namespace_applies_without_a_cluster_override(monkeypatch):
     _server_config(
         monkeypatch,
         image_name_override=None,
-        container_namespace="gpustack-ai",
+        container_namespace="tokenflash-ai",
     )
 
     image = get_cluster_image_name(PredefinedConfigNoDefaults())
 
-    assert image == f"registry.example.com/gpustack-ai/gpustack:{_VERSION}"
+    assert image == f"registry.example.com/tokenflash-ai/tokenflash:{_VERSION}"
 
 
-@pytest.mark.parametrize("image_repo", ["gpustack/gpustack", "myorg/gpustack"])
+@pytest.mark.parametrize("image_repo", ["tokenflash/tokenflash", "myorg/tokenflash"])
 def test_cluster_repo_overrides_container_namespace(monkeypatch, image_repo):
     _server_config(monkeypatch)
     worker_config = PredefinedConfigNoDefaults(
         image_repo=image_repo,
-        container_namespace="gpustack-ai",
+        container_namespace="tokenflash-ai",
     )
 
     image = get_cluster_image_name(worker_config)
@@ -161,14 +161,14 @@ def test_cluster_repo_overrides_container_namespace(monkeypatch, image_repo):
 
 
 def test_server_override_wins_over_the_server_namespace(monkeypatch):
-    _server_config(monkeypatch, container_namespace="gpustack-ai")
+    _server_config(monkeypatch, container_namespace="tokenflash-ai")
 
     image = get_cluster_image_name(PredefinedConfigNoDefaults())
 
     assert image == _OVERRIDE
 
 
-@pytest.mark.parametrize("container_namespace", ["", "gpustack"])
+@pytest.mark.parametrize("container_namespace", ["", "tokenflash"])
 def test_noop_cluster_namespace_preserves_the_server_override(
     monkeypatch, container_namespace
 ):

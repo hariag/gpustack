@@ -1,7 +1,7 @@
 """Logging configuration and structured application output.
 
 Both Kubernetes clients log full request and response bodies at DEBUG for
-every API call. During workload state sync those dumps crowd out GPUStack's
+every API call. During workload state sync those dumps crowd out TokenFlash's
 own --debug output, so both clients must stay disabled whatever the level.
 """
 
@@ -14,8 +14,8 @@ import pytest
 import uvicorn
 from pydantic import SecretStr
 
-from gpustack import envs
-from gpustack import logging as app_logging
+from tokenflash import envs
+from tokenflash import logging as app_logging
 
 KUBERNETES_REST_LOGGERS = (
     "kubernetes.client.rest",
@@ -193,7 +193,7 @@ def test_uvicorn_startup_keeps_structured_console_output(
 ):
     handler = configure_logging(tmp_path)
     uvicorn.Config(
-        app="gpustack.server.app:create_app",
+        app="tokenflash.server.app:create_app",
         log_config=app_logging.uvicorn_log_config(),
     )
 
@@ -242,7 +242,7 @@ def test_application_log_only_exports_allowed_fields():
     expected = {
         "timestamp": "1970-01-01T00:00:00.000000+00:00",
         "severity": "INFO",
-        "service": "gpustack.server",
+        "service": "tokenflash.server",
         "logger": "test.application",
         "message": "request received",
         **context,
@@ -318,7 +318,7 @@ def test_application_log_preserves_context_on_console(
     assert "继续" in console
     assert not (tmp_path / "application").exists()
     start, failure = [json.loads(line) for line in console.splitlines()]
-    assert start["service"] == f"gpustack.{role}"
+    assert start["service"] == f"tokenflash.{role}"
     assert "worker_id" not in start
     assert failure["message"] == "failed\n继续"
     assert failure["severity"] == "ERROR"

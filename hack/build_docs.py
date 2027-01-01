@@ -390,7 +390,7 @@ def build_docs(
 ) -> Path:
     """Publish the combined site only after every language passes its build."""
     root = root.resolve()
-    destination = destination or root / ("gpustack/help" if offline else "site")
+    destination = destination or root / ("tokenflash/help" if offline else "site")
     destination = destination.resolve()
     validate_destination(root, destination)
     if offline and not stamp:

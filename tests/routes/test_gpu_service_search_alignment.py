@@ -28,42 +28,42 @@ from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.responses import StreamingResponse
 
-from gpustack.routes import gpu_instance_persistent_volume_types as pvt_routes
-from gpustack.routes import gpu_instance_persistent_volumes as pv_routes
-from gpustack.routes import gpu_instance_ssh_public_keys as key_routes
-from gpustack.routes import gpu_instance_templates as template_routes
-from gpustack.routes import gpu_instances as instance_routes
-from gpustack.routes.gpu_instances_helper import (
+from tokenflash.routes import gpu_instance_persistent_volume_types as pvt_routes
+from tokenflash.routes import gpu_instance_persistent_volumes as pv_routes
+from tokenflash.routes import gpu_instance_ssh_public_keys as key_routes
+from tokenflash.routes import gpu_instance_templates as template_routes
+from tokenflash.routes import gpu_instances as instance_routes
+from tokenflash.routes.gpu_instances_helper import (
     display_name_label,
     order_by_display_label,
 )
-from gpustack.schemas.gpu_instance_persistent_volume_types import (
+from tokenflash.schemas.gpu_instance_persistent_volume_types import (
     GPUInstancePersistentVolumeType,
     GPUInstancePersistentVolumeTypeListParams,
     GPUInstancePersistentVolumeTypeSpec,
 )
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeListParams,
     GPUInstancePersistentVolumeSpec,
 )
-from gpustack.schemas.gpu_instance_ssh_public_keys import (
+from tokenflash.schemas.gpu_instance_ssh_public_keys import (
     GPUInstanceSSHPublicKey,
     GPUInstanceSSHPublicKeyListParams,
     GPUInstanceSSHPublicKeySpec,
 )
-from gpustack.schemas.gpu_instance_templates import (
+from tokenflash.schemas.gpu_instance_templates import (
     GPUInstanceSpecTemplate,
     GPUInstanceTemplate,
     GPUInstanceTemplateListParams,
 )
-from gpustack.schemas.gpu_instances import (
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstanceListParams,
     GPUInstanceSpec,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.bus import Event, EventType
 
 # SYSTEM principal → bypasses every tenant filter, so each handler reduces to the
 # narrowing under test rather than to its own visibility rules.
@@ -371,12 +371,12 @@ def test_every_gpu_service_list_route_is_covered():
     covered = {p.values[0].__name__ for p in ROUTES} | {
         # Instance types are exercised in tests/routes/test_gpu_instance_types.py,
         # which has the cluster-visibility scaffolding this module does not.
-        "gpustack.routes.gpu_instance_types"
+        "tokenflash.routes.gpu_instance_types"
     }
 
     family = set()
     for path in sorted(Path(instance_routes.__file__).parent.glob("gpu_instance*.py")):
-        module = importlib.import_module(f"gpustack.routes.{path.stem}")
+        module = importlib.import_module(f"tokenflash.routes.{path.stem}")
         for name, obj in vars(module).items():
             if not (name.startswith("get_gpu") and inspect.iscoroutinefunction(obj)):
                 continue

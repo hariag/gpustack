@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.routes import benchmarks as routes
-from gpustack.schemas.benchmark import BenchmarkStateEnum
+from tokenflash.routes import benchmarks as routes
+from tokenflash.schemas.benchmark import BenchmarkStateEnum
 from tests.routes.test_benchmark_monitoring import api as monitoring_api
 
 api = monitoring_api

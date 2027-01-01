@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 
-from gpustack.schemas.workers import Worker
-from gpustack.server import services
+from tokenflash.schemas.workers import Worker
+from tokenflash.server import services
 
 
 @pytest.mark.asyncio

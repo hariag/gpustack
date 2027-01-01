@@ -110,7 +110,7 @@ function runGatewayWithDrain() {
     return "$exit_status"
 }
 
-function stopGPUStackServer() {
+function stopTokenFlashServer() {
     # $1=pid_file
     # $2=timeout_seconds (default 4)
     local pid_file="$1"
@@ -126,22 +126,22 @@ function stopGPUStackServer() {
     if [ -r "/proc/${pid}/cmdline" ]; then
         local cmdline
         cmdline=$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null || true)
-        if [[ "$cmdline" != *"gpustack"* ]] || [[ "$cmdline" != *"start"* ]] || [[ "$cmdline" == *"serve-usage"* ]]; then
+        if [[ "$cmdline" != *"tokenflash"* ]] || [[ "$cmdline" != *"start"* ]] || [[ "$cmdline" == *"serve-usage"* ]]; then
             echo "[WARN] Skipping SIGTERM for PID ${pid} from ${pid_file}: unexpected command line." >&2
             return 0
         fi
     fi
-    echo "[INFO] Sending SIGTERM to GPUStack server (PID ${pid}) before stopping PostgreSQL."
+    echo "[INFO] Sending SIGTERM to TokenFlash server (PID ${pid}) before stopping PostgreSQL."
     kill -TERM "$pid" 2>/dev/null || true
     local deadline=$((SECONDS + timeout))
     while kill -0 "$pid" 2>/dev/null; do
         if [ "$SECONDS" -ge "$deadline" ]; then
-            echo "[WARN] GPUStack server (PID ${pid}) did not exit within ${timeout}s; continuing shutdown." >&2
+            echo "[WARN] TokenFlash server (PID ${pid}) did not exit within ${timeout}s; continuing shutdown." >&2
             return 0
         fi
         sleep 0.1
     done
-    echo "[INFO] GPUStack server (PID ${pid}) exited cleanly."
+    echo "[INFO] TokenFlash server (PID ${pid}) exited cleanly."
     return 0
 }
 
@@ -163,7 +163,7 @@ function waitForConfig() {
         ((count++))
             if [ $count -le 10 ]; then
                 if [ "$silent_mode" != "true" ]; then
-                    echo "Waiting for $name configuration from GPUStack..."
+                    echo "Waiting for $name configuration from TokenFlash..."
                 fi
                 sleep_time=1
         else
@@ -304,14 +304,14 @@ function handleOptionalServiceExit() {
   fi
 }
 
-export GPUSTACK_RUN_DIR="${GPUSTACK_RUN_DIR:-/run/gpustack}"
-createDir "$GPUSTACK_RUN_DIR"
+export TOKENFLASH_RUN_DIR="${TOKENFLASH_RUN_DIR:-/run/tokenflash}"
+createDir "$TOKENFLASH_RUN_DIR"
 
 # shellcheck disable=SC2034
-export GPUSTACK_GATEWAY_CONFIG="${GPUSTACK_RUN_DIR}/gateway/.env"
+export TOKENFLASH_GATEWAY_CONFIG="${TOKENFLASH_RUN_DIR}/gateway/.env"
 
 # shellcheck disable=SC2034
-export GPUSTACK_POSTGRES_CONFIG="${GPUSTACK_RUN_DIR}/postgresql/.env"
+export TOKENFLASH_POSTGRES_CONFIG="${TOKENFLASH_RUN_DIR}/postgresql/.env"
 
 # shellcheck disable=SC2034
-export GPUSTACK_OBSERVABILITY_CONFIG="${GPUSTACK_RUN_DIR}/observability/.env"
+export TOKENFLASH_OBSERVABILITY_CONFIG="${TOKENFLASH_RUN_DIR}/observability/.env"

@@ -16,9 +16,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.detectors.base import GPUDetectExepction
-from gpustack.schemas.workers import WorkerCreate, WorkerStatusStored
-from gpustack.worker.collector import WorkerStatusCollector
+from tokenflash.detectors.base import GPUDetectExepction
+from tokenflash.schemas.workers import WorkerCreate, WorkerStatusStored
+from tokenflash.worker.collector import WorkerStatusCollector
 
 
 def _collector(system_info_error=None, gpu_error=None):
@@ -142,10 +142,10 @@ def test_discovery_status_validates_settings_without_exporting_them(
     monkeypatch, port_override, configured
 ):
     monkeypatch.setenv(
-        "GPUSTACK_DYNAMO_ETCD_ENDPOINTS", "http://private-etcd.test:2379"
+        "TOKENFLASH_DYNAMO_ETCD_ENDPOINTS", "http://private-etcd.test:2379"
     )
-    monkeypatch.setenv("GPUSTACK_DYNAMO_NAMESPACE_PREFIX", "dynamo-test")
-    monkeypatch.setenv("GPUSTACK_DYNAMO_SERVICE_PORT_RANGE", port_override)
+    monkeypatch.setenv("TOKENFLASH_DYNAMO_NAMESPACE_PREFIX", "dynamo-test")
+    monkeypatch.setenv("TOKENFLASH_DYNAMO_SERVICE_PORT_RANGE", port_override)
     collector = _collector()
     collector._cfg.service_port_range = "40000-40100"
     report = collector.collect()

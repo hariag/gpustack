@@ -16,9 +16,9 @@ body:
         - Providing the diagnostic information below will significantly accelerate troubleshooting.
 
   - type: input
-    id: gpustack-version
+    id: tokenflash-version
     attributes:
-      label: GPUStack version
+      label: TokenFlash version
       placeholder: e.g. v0.7.1
     validations:
       required: true
@@ -75,7 +75,7 @@ body:
     attributes:
       label: 🔍 Accelerator detection diagnosis (if applicable)
       description: |
-        If detection fails, run the following diagnostic command inside the problematic worker container and provide the output: `time GPUSTACK_RUNTIME_LOG_LEVEL=debug GPUSTACK_RUNTIME_LOG_EXCEPTION=1 gpustack-runtime detect --format json`.
+        If detection fails, run the following diagnostic command inside the problematic worker container and provide the output: `time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json`.
       placeholder: |
         Output(wrap with code block)
     validations:
@@ -86,7 +86,7 @@ body:
     attributes:
       label: 🐳 Model deployment / container diagnosis (if applicable)
       description: |
-        If deploying fails, run the following diagnostic command inside the problematic worker container and provide the output: `gpustack-runtime inspect <model instance name>`.
+        If deploying fails, run the following diagnostic command inside the problematic worker container and provide the output: `tokenflash-runtime inspect <model instance name>`.
       placeholder: |
         Output(wrap with code block or file attachment)
     validations:

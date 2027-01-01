@@ -17,11 +17,11 @@ that passes a nullable ``display_name`` — but the fix is in the mixin, so ever
 route that passes ``fuzzy_fields`` inherits it.
 """
 
-from gpustack.schemas.gpu_instance_ssh_public_keys import (
+from tokenflash.schemas.gpu_instance_ssh_public_keys import (
     GPUInstanceSSHPublicKey,
     GPUInstanceSSHPublicKeySpec,
 )
-from gpustack.server.bus import Event, EventType
+from tokenflash.server.bus import Event, EventType
 
 BOTH_NAMES = {"name": "none", "display_name": "none"}
 

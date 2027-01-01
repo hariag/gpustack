@@ -1,4 +1,4 @@
-"""``gateway_plugin["gpustack-token-usage"].config`` — which request headers
+"""``gateway_plugin["tokenflash-token-usage"].config`` — which request headers
 are recorded as tags on usage-detail rows.
 
 Recorded by default (the client's user agent) so an audit row answers "what
@@ -12,14 +12,14 @@ from typing import Any, Dict, Optional
 
 import pytest
 
-from gpustack.config.config import Config, GatewayPluginEntry
-from gpustack.gateway.utils import DEFAULT_ATTRIBUTION_HEADERS, attribution_headers
+from tokenflash.config.config import Config, GatewayPluginEntry
+from tokenflash.gateway.utils import DEFAULT_ATTRIBUTION_HEADERS, attribution_headers
 
-PLUGIN = "gpustack-token-usage"
+PLUGIN = "tokenflash-token-usage"
 
 
 def _cfg(config: Optional[Dict[str, Any]]) -> Config:
-    cfg = Config(data_dir="/tmp/gpustack-test-data")
+    cfg = Config(data_dir="/tmp/tokenflash-test-data")
     cfg.gateway_plugin = {PLUGIN: GatewayPluginEntry(config=config)} if config else {}
     return cfg
 
@@ -58,7 +58,7 @@ def test_empty_list_switches_tag_recording_off():
 
 
 def test_a_header_that_only_names_the_caller_is_attribution():
-    # Higress's consumer is ``<access key>.gpustack-<user id>``. The access
+    # Higress's consumer is ``<access key>.tokenflash-<user id>``. The access
     # key is what a key is looked up by and authenticates nothing on its own
     # — the secret key does — so recording it is attribution, not a leak.
     assert attribution_headers(
@@ -103,9 +103,9 @@ def test_invalid_config_names_the_offending_field(config):
         # The gateway's own namespace: the auth token this very plugin is
         # handed, the identity ext-auth asserts once it has verified a key,
         # and anything added under it later.
-        "X-GPUStack-Auth-Token",
-        "x-gpustack-access-key",
-        "X-GPUStack-Something-New",
+        "X-TokenFlash-Auth-Token",
+        "x-tokenflash-access-key",
+        "X-TokenFlash-Something-New",
     ],
 )
 def test_a_header_that_carries_a_credential_is_refused(header):
@@ -130,11 +130,11 @@ def test_the_refusal_names_the_entry_and_says_why():
 
 
 def test_every_header_the_gateway_trusts_is_in_the_refused_namespace():
-    # The standard credential carriers are refused by name and GPUStack's own
+    # The standard credential carriers are refused by name and TokenFlash's own
     # headers by namespace. A header the gateway trusts that is spelled
     # outside that namespace would not be refused, so this fails when one is
     # added rather than letting it slip through.
-    from gpustack.api import auth
+    from tokenflash.api import auth
 
     trusted = [
         value
@@ -144,7 +144,7 @@ def test_every_header_the_gateway_trusts_is_in_the_refused_namespace():
 
     assert trusted
     for header in trusted:
-        assert header.lower().startswith("x-gpustack-")
+        assert header.lower().startswith("x-tokenflash-")
 
 
 def test_default_list_is_a_copy():

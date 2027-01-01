@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     Model,
     ModelInstance,
@@ -19,7 +19,7 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.server.controllers import model_members_stale, model_spec_digest
+from tokenflash.server.controllers import model_members_stale, model_spec_digest
 
 
 def _model(**kwargs) -> Model:
@@ -54,7 +54,7 @@ def _instance(digest, version=None) -> ModelInstance:
 
 
 _no_types = patch(
-    "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+    "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
     AsyncMock(return_value=[]),
 )
 

@@ -1,0 +1,16 @@
+go 1.24.4
+
+use (
+	./extensions/tokenflash-ai-proxy
+	./extensions/tokenflash-ext-auth
+	./extensions/tokenflash-generic-proxy-router
+	./extensions/tokenflash-ip-acl
+	./extensions/tokenflash-lb
+	./extensions/tokenflash-lb-decision-service
+	./extensions/tokenflash-lb-least-load
+	./extensions/tokenflash-lb-session-affinity
+	./extensions/tokenflash-mcp-provider
+	./extensions/tokenflash-rate-limit
+	./extensions/tokenflash-set-header-pre-route
+	./extensions/tokenflash-token-usage
+)

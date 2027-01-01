@@ -4,7 +4,7 @@ translation_status: translated
 
 # Kubernetes Kullanarak GPU Kümesi Ekleme { #adding-a-gpu-cluster-using-kubernetes }
 
-GPUStack, Kubernetes kümesinin GPU kümesi olarak eklenmesini destekler.
+TokenFlash, Kubernetes kümesinin GPU kümesi olarak eklenmesini destekler.
 
 ## Hazırlık { #preparation }
 

@@ -1,5 +1,5 @@
 # This workflow runs AI code review on pull requests by calling the reusable workflow in
-# gpustack/.github. Trigger gating and the concurrency group are owned by that reusable
+# tokenflash/.github. Trigger gating and the concurrency group are owned by that reusable
 # workflow now, so this file only owns the "on:" triggers (required because GitHub has no
 # way to invoke a workflow_call workflow without a concrete event trigger living here),
 # the "permissions:" grant (GITHUB_TOKEN cannot be granted more than this declares), and
@@ -26,19 +26,19 @@ on:
 
 jobs:
   review:
-    uses: gpustack/.github/.github/workflows/code-review.yml@main
+    uses: tokenflash/.github/.github/workflows/code-review.yml@main
     with:
       # This repository's review backing: the org-level LLM endpoint/model
       # (OCR appends /chat/completions to the base URL), thinking mode, and
       # reasoning effort.
-      llm-url: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_URL }}"
-      llm-model: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_MODEL }}"
-      llm-thinking: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_THINKING }}"
-      llm-reasoning-effort: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_REASONING_EFFORT }}"
-      llm-temperature: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_TEMPERATURE }}"
-      llm-top-p: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_TOP_P }}"
-      llm-thinking-clear: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_THINKING_CLEAR }}"
+      llm-url: "${{ vars.CI_TOKENFLASH_CODEREVIEW_LLM_URL }}"
+      llm-model: "${{ vars.CI_TOKENFLASH_CODEREVIEW_LLM_MODEL }}"
+      llm-thinking: "${{ vars.CI_TOKENFLASH_CODEREVIEW_LLM_THINKING }}"
+      llm-reasoning-effort: "${{ vars.CI_TOKENFLASH_CODEREVIEW_LLM_REASONING_EFFORT }}"
+      llm-temperature: "${{ vars.CI_TOKENFLASH_CODEREVIEW_LLM_TEMPERATURE }}"
+      llm-top-p: "${{ vars.CI_TOKENFLASH_CODEREVIEW_LLM_TOP_P }}"
+      llm-thinking-clear: "${{ vars.CI_TOKENFLASH_CODEREVIEW_LLM_THINKING_CLEAR }}"
     secrets:
-      llm-auth-token: ${{ secrets.CI_GPUSTACK_CODEREVIEW_LLM_AUTH_TOKEN }}
-      app-id: ${{ secrets.CI_GPUSTACK_CODEREVIEW_APP_ID }}
-      app-private-key: ${{ secrets.CI_GPUSTACK_CODEREVIEW_APP_PRIVATE_KEY }}
+      llm-auth-token: ${{ secrets.CI_TOKENFLASH_CODEREVIEW_LLM_AUTH_TOKEN }}
+      app-id: ${{ secrets.CI_TOKENFLASH_CODEREVIEW_APP_ID }}
+      app-private-key: ${{ secrets.CI_TOKENFLASH_CODEREVIEW_APP_PRIVATE_KEY }}

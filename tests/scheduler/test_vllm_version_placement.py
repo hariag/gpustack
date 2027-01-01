@@ -8,14 +8,14 @@ from uuid import uuid4
 import pytest
 from sqlmodel import Session, create_engine
 
-from gpustack.policies.candidate_selectors import base_candidate_selector
-from gpustack.policies.candidate_selectors import vgpu_resource_fit_selector as vgpu
-from gpustack.policies.candidate_selectors import vllm_resource_fit_selector as vllm
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import evaluator, scheduler
-from gpustack.scheduler.calculator import Estimate, ModelResourceClaim
-from gpustack.schemas.inference_backend import InferenceBackend
-from gpustack.schemas.models import (
+from tokenflash.policies.candidate_selectors import base_candidate_selector
+from tokenflash.policies.candidate_selectors import vgpu_resource_fit_selector as vgpu
+from tokenflash.policies.candidate_selectors import vllm_resource_fit_selector as vllm
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import evaluator, scheduler
+from tokenflash.scheduler.calculator import Estimate, ModelResourceClaim
+from tokenflash.schemas.inference_backend import InferenceBackend
+from tokenflash.schemas.models import (
     BackendEnum,
     CategoryEnum,
     GPUSelector,
@@ -24,7 +24,7 @@ from gpustack.schemas.models import (
     ModelInstance,
     ModelInstanceStateEnum,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_1_4090_24gx1,
     linux_nvidia_5_a100_80gx2,
@@ -160,7 +160,7 @@ async def test_managed_lb_checks_only_effective_command(
     model, _ = deployment
     model.backend_parameters = ["--data-parallel-external-lb", "--dp=1"]
     if manual:
-        model.env["GPUSTACK_MANUAL_DP"] = "1"
+        model.env["TOKENFLASH_MANUAL_DP"] = "1"
     else:
         model.run_command = 'serve {{model_path}} --served-model-name "foo --tp=2"'
     candidate, messages = await _find_candidate(
@@ -237,7 +237,7 @@ async def test_omni_whole_cards_render_version_env(config, monkeypatch, omni_poo
     model.backend = backend.backend_name = "vendor"
     backend.backend_family = BackendEnum.VLLM
     version = backend.version_configs.root[model.backend_version]
-    version.env = {"TP": "2", "GPUSTACK_MODEL_RAM_CLAIM": "12345"}
+    version.env = {"TP": "2", "TOKENFLASH_MODEL_RAM_CLAIM": "12345"}
     worker = linux_nvidia_19_4090_24gx2()
     before = model.model_dump()
     candidate, messages = await _find_candidate(
@@ -253,7 +253,7 @@ async def test_omni_whole_cards_render_version_env(config, monkeypatch, omni_poo
 async def test_omni_pool_capacity_uses_the_same_version_width(
     config, monkeypatch, omni_pool
 ):
-    from gpustack.scheduler.group_capacity import GroupCapacity
+    from tokenflash.scheduler.group_capacity import GroupCapacity
 
     model, backend = omni_pool
     backend.version_configs.root[model.backend_version].run_command = "serve --tp=2"
@@ -278,11 +278,11 @@ async def _find_candidate(config, monkeypatch, model, worker, backend_families=N
         for worker in workers
     }
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.worker_port_snapshots",
+        "tokenflash.scheduler.port_budget.worker_port_snapshots",
         AsyncMock(return_value=snapshots),
     )
     monkeypatch.setattr(
-        "gpustack.scheduler.port_budget.CacheServiceInstance.all_by_fields",
+        "tokenflash.scheduler.port_budget.CacheServiceInstance.all_by_fields",
         AsyncMock(return_value=[]),
     )
     monkeypatch.setattr(
@@ -430,7 +430,7 @@ async def test_family_version_uses_owner_env_for_rendering_only(deployment, vers
     owner = InferenceBackend(
         backend_name="vendor",
         owner_principal_id=42,
-        default_env={"TP": "2", "GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"},
+        default_env={"TP": "2", "TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"},
     )
     InferenceBackend.cached_all.return_value = [backend, owner]
     result = await scheduler.set_vllm_version_width(None, model, BackendEnum.VLLM)

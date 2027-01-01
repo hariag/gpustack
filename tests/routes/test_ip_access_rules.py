@@ -5,17 +5,17 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 import pytest
 
-from gpustack.api.auth import get_current_user
-from gpustack.api.tenant import get_tenant_context
-from gpustack.schemas.ip_access_rules import IPAccessRule
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.security_ip import (
+from tokenflash.api.auth import get_current_user
+from tokenflash.api.tenant import get_tenant_context
+from tokenflash.schemas.ip_access_rules import IPAccessRule
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.security_ip import (
     build_snapshot,
     check_platform_lockout,
     evaluate_ip_access,
 )
-from gpustack.server.deps import get_session
-from gpustack.server.settings.ip_access import IPAccessControlConfig
+from tokenflash.server.deps import get_session
+from tokenflash.server.settings.ip_access import IPAccessControlConfig
 
 
 def _rule(rid, scope_type, rule_type, cidr, scope_id=None, priority=100):

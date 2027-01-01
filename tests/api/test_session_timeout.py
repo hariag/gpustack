@@ -6,17 +6,17 @@ from unittest.mock import AsyncMock
 from fastapi import Request, Response
 from fastapi.testclient import TestClient
 
-from gpustack.api.auth import (
+from tokenflash.api.auth import (
     OIDC_ID_TOKEN_COOKIE_NAME,
     SESSION_COOKIE_NAME,
     SSO_LOGIN_COOKIE_NAME,
 )
-from gpustack.api import middlewares
-from gpustack.config.config import Config
-from gpustack.routes import auth
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server import app as server_app
-from gpustack.server.db import get_session
+from tokenflash.api import middlewares
+from tokenflash.config.config import Config
+from tokenflash.routes import auth
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server import app as server_app
+from tokenflash.server.db import get_session
 
 
 def _build_session_app(monkeypatch, tmp_path, expire_minutes: int = 5):

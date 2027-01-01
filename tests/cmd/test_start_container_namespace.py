@@ -2,8 +2,8 @@ import argparse
 
 import pytest
 
-from gpustack.cmd.start import set_common_options, setup_start_cmd
-from gpustack.config.config import Config
+from tokenflash.cmd.start import set_common_options, setup_start_cmd
+from tokenflash.config.config import Config
 
 
 def _parse(argv):
@@ -14,18 +14,18 @@ def _parse(argv):
 
 @pytest.fixture(autouse=True)
 def no_ambient_env(monkeypatch):
-    monkeypatch.delenv("GPUSTACK_CONTAINER_NAMESPACE", raising=False)
+    monkeypatch.delenv("TOKENFLASH_CONTAINER_NAMESPACE", raising=False)
 
 
 def test_flag_default_comes_from_the_env_var(monkeypatch):
-    monkeypatch.setenv("GPUSTACK_CONTAINER_NAMESPACE", "gpustack-ai")
-    assert _parse([]).container_namespace == "gpustack-ai"
+    monkeypatch.setenv("TOKENFLASH_CONTAINER_NAMESPACE", "tokenflash-ai")
+    assert _parse([]).container_namespace == "tokenflash-ai"
 
 
 def test_flag_reaches_the_config(tmp_path):
     config_data = {"data_dir": str(tmp_path / "data")}
-    set_common_options(_parse(["--container-namespace", "gpustack-ai"]), config_data)
-    assert Config(**config_data).container_namespace == "gpustack-ai"
+    set_common_options(_parse(["--container-namespace", "tokenflash-ai"]), config_data)
+    assert Config(**config_data).container_namespace == "tokenflash-ai"
 
 
 def test_unset_flag_does_not_overwrite_the_config_file_value(tmp_path):

@@ -14,9 +14,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import sync_gateway
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import sync_gateway
 
 
 def _route(**changes):
@@ -51,41 +51,41 @@ async def test_alias_entry_is_written_for_generic_proxy_or_video_routes(
     cfg = SimpleNamespace(
         gateway_namespace="higress-system",
         gateway_ingress_class="higress",
-        get_namespace=lambda: "gpustack",
+        get_namespace=lambda: "tokenflash",
     )
 
     with (
         patch(
-            "gpustack.server.controllers.ModelRoute.one_by_id",
+            "tokenflash.server.controllers.ModelRoute.one_by_id",
             AsyncMock(return_value=fresh_route),
         ),
         patch(
-            "gpustack.server.controllers.calculate_destinations",
+            "tokenflash.server.controllers.calculate_destinations",
             AsyncMock(return_value=([], [])),
         ),
         patch(
-            "gpustack.server.controllers.Principal.one_by_id",
+            "tokenflash.server.controllers.Principal.one_by_id",
             AsyncMock(return_value=None),
         ),
         patch(
-            "gpustack.server.controllers.effective_route_name",
+            "tokenflash.server.controllers.effective_route_name",
             return_value="org/r",
         ),
         # The decision image refresh is this reconcile's other derived-meta
         # writer; not what the alias decision under test depends on.
         patch(
-            "gpustack.server.controllers.refresh_decision_image_input",
+            "tokenflash.server.controllers.refresh_decision_image_input",
             AsyncMock(),
         ),
         patch(
-            "gpustack.server.controllers.dispatch_route_reconcile", AsyncMock()
+            "tokenflash.server.controllers.dispatch_route_reconcile", AsyncMock()
         ) as dispatch,
         patch(
-            "gpustack.server.controllers.mcp_handler.ensure_model_ingress",
+            "tokenflash.server.controllers.mcp_handler.ensure_model_ingress",
             AsyncMock(),
         ),
         patch(
-            "gpustack.server.controllers.ensure_route_generic_proxy_router_config",
+            "tokenflash.server.controllers.ensure_route_generic_proxy_router_config",
             AsyncMock(),
         ) as ensure_alias,
     ):

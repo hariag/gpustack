@@ -1,19 +1,19 @@
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 import pytest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from transformers import PretrainedConfig
 
 from tests.utils.model import new_model
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies.candidate_selectors import (
     AscendMindIEResourceFitSelector,
     base_candidate_selector,
 )
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     RequestEstimateUsage,
 )
-from gpustack.scheduler.offer_slot import count_offer_slots
-from gpustack.schemas.models import (
+from tokenflash.scheduler.offer_slot import count_offer_slots
+from tokenflash.schemas.models import (
     BackendEnum,
     LoraListEntry,
     ModelInstance,
@@ -22,7 +22,7 @@ from gpustack.schemas.models import (
     GPUSelector,
     SourceEnum,
 )
-from gpustack.validation.scheduler import EngineCompatibilityError
+from tokenflash.validation.scheduler import EngineCompatibilityError
 from tests.fixtures.workers.fixtures import (
     linux_ascend_1_910b_64gx8,
     linux_ascend_2_910b_64gx8,
@@ -105,7 +105,7 @@ async def test_heterogeneous_heads_parallelism(
         per_layer_config={1: {"num_attention_heads": 16}},
     )
     with patch(
-        "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+        "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
         new=AsyncMock(return_value=pretrained),
     ):
         await selector._init_model_parameters([])
@@ -143,11 +143,11 @@ async def test_heterogeneous_heads_reject_invalid_manual_candidate(config):
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
+            "tokenflash.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
             return_value=0,
         ),
     ):
@@ -171,7 +171,7 @@ async def test_manual_mindie_replicas_use_disjoint_worker_pairs(config):
         huggingface_repo_id="test/mindie",
         backend=BackendEnum.ASCEND_MINDIE,
         backend_parameters=["--tensor-parallel-size=16", "--npu-memory-fraction=0.8"],
-        env={"GPUSTACK_MODEL_VRAM_CLAIM": str(16 << 30)},
+        env={"TOKENFLASH_MODEL_VRAM_CLAIM": str(16 << 30)},
         gpu_selector=GPUSelector(
             gpu_ids=[
                 f"{worker.name}:cann:{index}"
@@ -239,11 +239,11 @@ async def test_heterogeneous_kv_estimate_covers_all_layers(
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
+            "tokenflash.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
             return_value=0,
         ),
     ):
@@ -540,15 +540,15 @@ async def test_select_candidates_3x_64gx1_1x_64gx0(config, m, expected):
 
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=_MOCK_PRETRAINED_QWEN3_4B),
         ),
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=model_instances,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -670,11 +670,11 @@ async def test_select_candidates_2x_64gx4_2x_64gx2(config, m, expected):
     )
     with (
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=model_instances,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -800,11 +800,11 @@ async def test_select_candidates_3x_64gx2(config, m, expected):
 
     with (
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=model_instances,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -1363,15 +1363,15 @@ async def test_select_candidates_3x_64gx8(config, m, expected):
 
     with (
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=model_instances,
         ),
         patch(
-            'gpustack.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances',
+            'tokenflash.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances',
             return_value=model_instances,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -1834,19 +1834,19 @@ async def test_select_candidates_4x_64gx8(config, m, expected):
 
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=_MOCK_PRETRAINED_DEEPSEEK_R1_0528),
         ),
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=model_instances,
         ),
         patch(
-            'gpustack.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances',
+            'tokenflash.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances',
             return_value=model_instances,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -1973,11 +1973,11 @@ async def test_select_candidates_2x_64gx4_2x_64gx2_check_msg(
 
     with (
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=model_instances,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -2198,23 +2198,23 @@ async def test_select_candidates_4x_64gx4_manually_check_msg(  # noqa: C901
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
+            "tokenflash.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
             return_value=int(135.4275 * 1024**3),
         ),
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=model_instances,
         ),
         patch(
-            'gpustack.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances',
+            'tokenflash.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances',
             return_value=model_instances,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -2320,15 +2320,15 @@ async def test_select_candidates(config, case_name, m, workers, expected_candida
 
     with (
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=model_instances,
         ),
         patch(
-            'gpustack.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances',
+            'tokenflash.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances',
             return_value=model_instances,
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -2455,23 +2455,23 @@ async def test_lora_vram_estimation(config, case_name, lora_list):
 
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=_MOCK_PRETRAINED_MINDIE_LORA_EST),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
+            "tokenflash.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
             side_effect=fake_weight_size,
         ),
         patch(
-            "gpustack.policies.utils.get_model_weight_size",
+            "tokenflash.policies.utils.get_model_weight_size",
             side_effect=fake_weight_size,
         ),
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=[],
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):
@@ -2555,27 +2555,27 @@ async def test_lora_vram_claim_in_diagnostic_message(config):
 
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=mock_pretrained),
         ),
         patch(
-            "gpustack.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
+            "tokenflash.policies.candidate_selectors.ascend_mindie_resource_fit_selector.get_model_weight_size",
             side_effect=fake_get_model_weight_size,
         ),
         patch(
-            "gpustack.policies.utils.get_model_weight_size",
+            "tokenflash.policies.utils.get_model_weight_size",
             side_effect=fake_get_model_weight_size,
         ),
         patch(
-            "gpustack.policies.utils.get_worker_model_instances",
+            "tokenflash.policies.utils.get_worker_model_instances",
             return_value=[],
         ),
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_worker_model_instances",
             return_value=[],
         ),
         patch(
-            "gpustack.schemas.workers.Worker.all",
+            "tokenflash.schemas.workers.Worker.all",
             return_value=workers,
         ),
     ):

@@ -1,4 +1,4 @@
-"""Tests for GPUStack Enterprise official-page parity items (G1-G7)."""
+"""Tests for TokenFlash Enterprise official-page parity items (G1-G7)."""
 
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -13,12 +13,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api import exceptions
-from gpustack.routes import api_keys as api_key_routes
-from gpustack.routes import billing as billing_routes
-from gpustack.routes import rate_limits as rate_limit_routes
-from gpustack.routes import system_ha as system_ha_routes
-from gpustack.schemas.billing import (
+from tokenflash.api import exceptions
+from tokenflash.routes import api_keys as api_key_routes
+from tokenflash.routes import billing as billing_routes
+from tokenflash.routes import rate_limits as rate_limit_routes
+from tokenflash.routes import system_ha as system_ha_routes
+from tokenflash.schemas.billing import (
     BillingPlan,
     BillingInvoice,
     BillingLineItem,
@@ -27,25 +27,25 @@ from gpustack.schemas.billing import (
     MeterTypeEnum,
     PricingRate,
 )
-from gpustack.schemas.branding import BrandingConfig
-from gpustack.schemas.ha import HALease, ServerReplica
-from gpustack.schemas.model_usage import ModelUsage, OperationEnum
-from gpustack.schemas.model_usage_details import ModelUsageDetails
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.schemas.rate_limits import RateLimitPolicy
-from gpustack.server.billing_engine import (
+from tokenflash.schemas.branding import BrandingConfig
+from tokenflash.schemas.ha import HALease, ServerReplica
+from tokenflash.schemas.model_usage import ModelUsage, OperationEnum
+from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.schemas.rate_limits import RateLimitPolicy
+from tokenflash.server.billing_engine import (
     rate_model_usage_rows,
     resolve_cost_center_id,
 )
-from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.server.rate_limit_service import (
+from tokenflash.server.deps import get_session, get_tenant_context
+from tokenflash.server.rate_limit_service import (
     check_rate_limit,
     invalidate_rate_limit_cache,
     record_token_usage_for_rate_limits,
     refresh_rate_limit_cache,
     reset_local_rate_limiter,
 )
-from gpustack.topology.resource_graph import build_resource_topology_graph
+from tokenflash.topology.resource_graph import build_resource_topology_graph
 
 
 @pytest.mark.asyncio
@@ -107,7 +107,7 @@ async def test_g1_api_key_rotate_preserves_id_and_updates_both_verifiers():
     assert resp.status_code == 200
     body = resp.json()
     assert body["id"] == 42
-    assert body["value"].startswith("gpustack_ak1234567890abcd_")
+    assert body["value"].startswith("tokenflash_ak1234567890abcd_")
     assert updated_payload["hashed_secret_key"] != "old-hash"
     assert updated_payload["secret_key_digest"] == "sha256$new"
     assert updated_payload["expires_at"] is not None
@@ -179,7 +179,12 @@ async def test_g2_g3_tpm_custom_window_and_gateway_spec():
             async with factory() as s:
                 yield s
 
-        admin = SimpleNamespace(id=1, is_admin=True)
+        admin = SimpleNamespace(
+            user=SimpleNamespace(id=1, is_admin=True),
+            is_platform_admin=True,
+            current_principal_id=None,
+            scoped_cluster_id=None,
+        )
         app.dependency_overrides[get_session] = _override
         app.dependency_overrides[
             rate_limit_routes.PlatformAdminDep.__metadata__[0].dependency

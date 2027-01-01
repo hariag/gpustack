@@ -13,9 +13,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from gpustack.scheduler.scheduler import Scheduler
-from gpustack.schemas.cache_services import CacheConfigSnapshot
-from gpustack.schemas.models import (
+from tokenflash.scheduler.scheduler import Scheduler
+from tokenflash.schemas.cache_services import CacheConfigSnapshot
+from tokenflash.schemas.models import (
     ExtendedKVCacheConfig,
     KVCacheModeEnum,
     ModelInstanceStateEnum,
@@ -89,42 +89,42 @@ def _schedule_patches(model, model_instance, candidate, resolve_mock, service_mo
     worker = candidate.worker
     return (
         patch(
-            "gpustack.scheduler.scheduler.async_session",
+            "tokenflash.scheduler.scheduler.async_session",
             lambda: _FakeSessionCtx(),
         ),
         patch(
-            "gpustack.scheduler.scheduler.Worker.all_by_fields",
+            "tokenflash.scheduler.scheduler.Worker.all_by_fields",
             AsyncMock(return_value=[worker]),
         ),
         patch(
-            "gpustack.scheduler.scheduler.Worker.all_by_ids",
+            "tokenflash.scheduler.scheduler.Worker.all_by_ids",
             AsyncMock(return_value=[worker]),
         ),
         patch(
-            "gpustack.scheduler.scheduler.Model.one_by_id",
+            "tokenflash.scheduler.scheduler.Model.one_by_id",
             AsyncMock(return_value=model),
         ),
         patch(
-            "gpustack.scheduler.scheduler.ModelInstance.one_by_id",
+            "tokenflash.scheduler.scheduler.ModelInstance.one_by_id",
             AsyncMock(return_value=model_instance),
         ),
         patch(
-            "gpustack.scheduler.scheduler.ModelInstance.all_by_field",
+            "tokenflash.scheduler.scheduler.ModelInstance.all_by_field",
             AsyncMock(return_value=[model_instance]),
         ),
         patch(
-            "gpustack.scheduler.scheduler.ModelInstance.all",
+            "tokenflash.scheduler.scheduler.ModelInstance.all",
             AsyncMock(return_value=[]),
         ),
         patch(
-            "gpustack.scheduler.scheduler.find_candidate",
+            "tokenflash.scheduler.scheduler.find_candidate",
             AsyncMock(return_value=(candidate, [])),
         ),
         patch(
-            "gpustack.scheduler.scheduler.resolve_instance_cache_config_safe",
+            "tokenflash.scheduler.scheduler.resolve_instance_cache_config_safe",
             resolve_mock,
         ),
-        patch("gpustack.scheduler.scheduler.ModelInstanceService", service_mock),
+        patch("tokenflash.scheduler.scheduler.ModelInstanceService", service_mock),
     )
 
 

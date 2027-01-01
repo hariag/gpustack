@@ -13,9 +13,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.schemas.model_routes import ModelRoute
-from gpustack.server.bus import Event, EventType
-from gpustack.server.controllers import sync_gateway
+from tokenflash.schemas.model_routes import ModelRoute
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.controllers import sync_gateway
 
 
 def _route():
@@ -70,7 +70,7 @@ async def test_ingress_write_order_by_direction(
     cfg = SimpleNamespace(
         gateway_namespace="higress-system",
         gateway_ingress_class="higress",
-        get_namespace=lambda: "gpustack",
+        get_namespace=lambda: "tokenflash",
     )
     route = _route()
     calls = []
@@ -83,35 +83,35 @@ async def test_ingress_write_order_by_direction(
 
     with (
         patch(
-            "gpustack.server.controllers.ModelRoute.one_by_id",
+            "tokenflash.server.controllers.ModelRoute.one_by_id",
             AsyncMock(return_value=fresh_route),
         ),
         patch(
-            "gpustack.server.controllers.calculate_destinations",
+            "tokenflash.server.controllers.calculate_destinations",
             AsyncMock(return_value=(destinations, fallback_destinations)),
         ),
         patch(
-            "gpustack.server.controllers.Principal.one_by_id",
+            "tokenflash.server.controllers.Principal.one_by_id",
             AsyncMock(return_value=None),
         ),
         patch(
-            "gpustack.server.controllers.effective_route_name",
+            "tokenflash.server.controllers.effective_route_name",
             return_value="org/r",
         ),
         patch(
-            "gpustack.server.controllers.refresh_decision_image_input",
+            "tokenflash.server.controllers.refresh_decision_image_input",
             AsyncMock(),
         ),
         patch(
-            "gpustack.server.controllers.dispatch_route_reconcile",
+            "tokenflash.server.controllers.dispatch_route_reconcile",
             AsyncMock(side_effect=_record("dispatch")),
         ),
         patch(
-            "gpustack.server.controllers.mcp_handler.ensure_model_ingress",
+            "tokenflash.server.controllers.mcp_handler.ensure_model_ingress",
             AsyncMock(side_effect=_record("ingress")),
         ) as ensure_ingress,
         patch(
-            "gpustack.server.controllers.ensure_route_generic_proxy_router_config",
+            "tokenflash.server.controllers.ensure_route_generic_proxy_router_config",
             AsyncMock(),
         ),
     ):

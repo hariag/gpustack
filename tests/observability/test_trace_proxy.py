@@ -20,17 +20,17 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 import pytest
 
-from gpustack.api import exceptions
-from gpustack.api.auth import get_current_user
-from gpustack.observability.trace_proxy import (
+from tokenflash.api import exceptions
+from tokenflash.api.auth import get_current_user
+from tokenflash.observability.trace_proxy import (
     LocalOTLPTraceProxy,
     TRACE_TOKEN_HEADER,
     trace_token,
     authorize_local_traces,
 )
 
-from gpustack.routes import request_traces as trace_routes
-from gpustack.schemas.principals import PrincipalType
+from tokenflash.routes import request_traces as trace_routes
+from tokenflash.schemas.principals import PrincipalType
 
 _WORKER_HEADERS = {"Authorization": "Bearer worker-secret"}
 _PLATFORM_HEADERS = {TRACE_TOKEN_HEADER: trace_token(_WORKER_HEADERS)}
@@ -45,7 +45,7 @@ def trace_db_session(monkeypatch):
 
 
 def _make_ingest_app(monkeypatch, ingest_url, tempo_response):
-    from gpustack.routes.routes import worker_client_router
+    from tokenflash.routes.routes import worker_client_router
 
     monkeypatch.setattr(
         trace_routes,
@@ -111,8 +111,8 @@ def test_local_otlp_trace_proxy_forwards_grpc_spans_to_authenticated_server(
                 resource=Resource.create(
                     {
                         "service.name": "vllm",
-                        "gpustack.model_id": "42",
-                        "gpustack.engine_instance_id": "7",
+                        "tokenflash.model_id": "42",
+                        "tokenflash.engine_instance_id": "7",
                     }
                 )
             )
@@ -190,22 +190,22 @@ def test_ingest_worker_traces_validates_headers_and_size(
 @pytest.mark.parametrize(
     "service,model_id,instance_ids,status,rejected",
     [
-        ("gpustack.worker", 42, [8], 200, 0),  # Subordinate Worker.
+        ("tokenflash.worker", 42, [8], 200, 0),  # Subordinate Worker.
         ("sglang", 42, [8], 200, 0),
-        ("gpustack.worker", 43, [9], 403, 0),  # Another cluster's Worker.
+        ("tokenflash.worker", 43, [9], 403, 0),  # Another cluster's Worker.
         ("vllm", 43, [9], 403, 0),
-        ("gpustack.worker", 43, [7], 403, 0),  # Wrong model.
+        ("tokenflash.worker", 43, [7], 403, 0),  # Wrong model.
         ("vllm", 42, [10], 403, 0),  # Stale assignment from another cluster.
         ("vllm", 42, [11], 200, 1),  # Soft-deleted.
         ("sglang", 42, [999], 200, 1),  # Missing from the database.
-        ("gpustack.worker", 42, [12], 200, 1),  # Reassigned within the cluster.
+        ("tokenflash.worker", 42, [12], 200, 1),  # Reassigned within the cluster.
         ("vllm", 42, [12], 200, 1),
         ("vllm", 42, [11, 12, 12, 999], 200, 4),  # Count spans, not instances.
-        ("gpustack.worker", 42, [None], 403, 0),
-        ("gpustack.worker", None, [None], 403, 0),
+        ("tokenflash.worker", 42, [None], 403, 0),
+        ("tokenflash.worker", None, [None], 403, 0),
         ("vllm", None, [7], 403, 0),
-        ("gpustack.server", 42, [7], 403, 0),
-        ("gpustack.higress", 42, [7], 403, 0),
+        ("tokenflash.server", 42, [7], 403, 0),
+        ("tokenflash.higress", 42, [7], 403, 0),
     ],
 )
 @pytest.mark.parametrize("with_assigned", [False, True], ids=["alone", "mixed"])
@@ -253,24 +253,24 @@ def test_ingest_authorizes_every_workload_before_forwarding(
     batch = ExportTraceServiceRequest()
     spans = [(service, model_id, instance_id) for instance_id in instance_ids]
     if with_assigned:
-        spans.insert(0, ("gpustack.worker", 42, 7))
+        spans.insert(0, ("tokenflash.worker", 42, 7))
     for name, model, instance in spans:
         group = batch.resource_spans.add()
         resource = group.resource.attributes
         resource.add(key="service.name").value.string_value = name
         span = group.scope_spans.add().spans.add()
-        if name == "gpustack.worker":
+        if name == "tokenflash.worker":
             if model is not None:
-                span.attributes.add(key="gpustack.model_id").value.int_value = model
+                span.attributes.add(key="tokenflash.model_id").value.int_value = model
             if instance is not None:
                 span.attributes.add(
-                    key="gpustack.model_instance_id"
+                    key="tokenflash.model_instance_id"
                 ).value.int_value = instance
         else:
             if model is not None:
-                resource.add(key="gpustack.model_id").value.string_value = str(model)
+                resource.add(key="tokenflash.model_id").value.string_value = str(model)
             if instance is not None:
-                resource.add(key="gpustack.engine_instance_id").value.string_value = (
+                resource.add(key="tokenflash.engine_instance_id").value.string_value = (
                     str(instance)
                 )
     body = gzip.compress(batch.SerializeToString())
@@ -313,8 +313,8 @@ def _engine_trace_batch(*instance_ids):
         group = batch.resource_spans.add()
         attributes = group.resource.attributes
         attributes.add(key="service.name").value.string_value = "vllm"
-        attributes.add(key="gpustack.model_id").value.string_value = "42"
-        attributes.add(key="gpustack.engine_instance_id").value.string_value = str(
+        attributes.add(key="tokenflash.model_id").value.string_value = "42"
+        attributes.add(key="tokenflash.engine_instance_id").value.string_value = str(
             instance_id
         )
         group.scope_spans.add().spans.add()
@@ -569,7 +569,7 @@ def test_local_otlp_trace_proxy_propagates_server_errors_without_crashing():
 
 
 def test_trace_ingest_route_is_restricted_to_worker_principal():
-    from gpustack.routes import routes
+    from tokenflash.routes import routes
 
     assert ("POST", trace_routes.ingest_worker_traces) in routes.SYSTEM_ROUTES
     worker_routes = {
@@ -641,14 +641,15 @@ def test_local_otlp_trace_proxy_drains_exports_before_closing_client(monkeypatch
         )
     )
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.futures.ThreadPoolExecutor",
+        "tokenflash.observability.trace_proxy.futures.ThreadPoolExecutor",
         lambda *a, **kw: executor,
     )
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.grpc.server", lambda *a, **kw: fake_server
+        "tokenflash.observability.trace_proxy.grpc.server", lambda *a, **kw: fake_server
     )
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.httpx.Client", lambda *a, **kw: fake_client
+        "tokenflash.observability.trace_proxy.httpx.Client",
+        lambda *a, **kw: fake_client,
     )
 
     proxy = LocalOTLPTraceProxy(
@@ -675,10 +676,10 @@ def test_local_otlp_trace_proxy_does_not_create_client_when_bind_fails(monkeypat
         stop=MagicMock(),
     )
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.grpc.server", lambda *a, **kw: fake_server
+        "tokenflash.observability.trace_proxy.grpc.server", lambda *a, **kw: fake_server
     )
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.httpx.Client",
+        "tokenflash.observability.trace_proxy.httpx.Client",
         lambda *a, **kw: created.append(True),
     )
 
@@ -698,10 +699,10 @@ def test_local_otlp_trace_proxy_cleans_up_after_start_failure(monkeypatch, owns_
     server.start.side_effect = RuntimeError("gRPC startup failed")
     client = MagicMock()
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.grpc.server", lambda *a, **kw: server
+        "tokenflash.observability.trace_proxy.grpc.server", lambda *a, **kw: server
     )
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.httpx.Client", lambda *a, **kw: client
+        "tokenflash.observability.trace_proxy.httpx.Client", lambda *a, **kw: client
     )
     proxy = LocalOTLPTraceProxy(
         server_url="http://testserver",
@@ -718,13 +719,15 @@ def test_local_otlp_trace_proxy_cleans_up_after_start_failure(monkeypatch, owns_
 
 
 def test_worker_reuses_trace_proxy_port_after_restart(monkeypatch, tmp_path):
-    from gpustack.worker.worker import Worker
+    from tokenflash.worker.worker import Worker
 
     server = MagicMock()
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.grpc.server", lambda *a, **kw: server
+        "tokenflash.observability.trace_proxy.grpc.server", lambda *a, **kw: server
     )
-    monkeypatch.setattr("gpustack.observability.trace_proxy.httpx.Client", MagicMock())
+    monkeypatch.setattr(
+        "tokenflash.observability.trace_proxy.httpx.Client", MagicMock()
+    )
 
     for configured, port in [(None, 0), (None, 49152), (45123, 45123)]:
         server.add_insecure_port.return_value = port or 49152
@@ -792,17 +795,17 @@ def test_local_proxy_capabilities_cannot_claim_another_workload(attack):
     group = batch.resource_spans.add()
     attrs = group.resource.attributes
     service = (
-        f"gpustack.{attack}" if attack in {"server", "worker", "higress"} else "vllm"
+        f"tokenflash.{attack}" if attack in {"server", "worker", "higress"} else "vllm"
     )
     attrs.add(key="service.name").value.string_value = service
-    attrs.add(key="gpustack.model_id").value.string_value = "42"
-    attrs.add(key="gpustack.engine_instance_id").value.string_value = "7"
+    attrs.add(key="tokenflash.model_id").value.string_value = "42"
+    attrs.add(key="tokenflash.engine_instance_id").value.string_value = "7"
     span = group.scope_spans.add().spans.add(name="llm_request")
     if attack == "span_identity":
-        span.attributes.add(key="gpustack.model_id").value.int_value = 43
-        span.attributes.add(key="gpustack.model_instance_id").value.int_value = 8
+        span.attributes.add(key="tokenflash.model_id").value.int_value = 43
+        span.attributes.add(key="tokenflash.model_instance_id").value.int_value = 8
     if attack == "duplicate_identity":
-        attrs.add(key="gpustack.model_id").value.string_value = "43"
+        attrs.add(key="tokenflash.model_id").value.string_value = "43"
     token = trace_token(_WORKER_HEADERS, 42, 8 if attack == "other_instance" else 7)
     if attack == "anonymous":
         token = ""
@@ -813,8 +816,8 @@ def test_local_proxy_capabilities_cannot_claim_another_workload(attack):
 
 
 def test_instance_trace_capability_survives_worker_restart_without_exposing_api_key():
-    from gpustack.observability.trace_proxy import configure_engine_trace_proxy_env
-    from gpustack.utils.envs import sanitize_env
+    from tokenflash.observability.trace_proxy import configure_engine_trace_proxy_env
+    from tokenflash.utils.envs import sanitize_env
 
     env = {}
     configure_engine_trace_proxy_env(env, _WORKER_HEADERS, 42, 7)
@@ -837,7 +840,7 @@ def test_unused_automatic_proxy_port_recovers_and_persists(
         [RuntimeError("occupied"), 45001] if saved == "45000" else [45001]
     )
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.grpc.server", lambda *a, **kw: server
+        "tokenflash.observability.trace_proxy.grpc.server", lambda *a, **kw: server
     )
     proxy = LocalOTLPTraceProxy(
         "http://server",
@@ -860,7 +863,7 @@ def test_proxy_keeps_fixed_or_live_workload_port(monkeypatch, tmp_path, explicit
     server = MagicMock()
     server.add_insecure_port.side_effect = RuntimeError("occupied")
     monkeypatch.setattr(
-        "gpustack.observability.trace_proxy.grpc.server", lambda *a, **kw: server
+        "tokenflash.observability.trace_proxy.grpc.server", lambda *a, **kw: server
     )
     proxy = LocalOTLPTraceProxy(
         "http://server",
@@ -898,7 +901,7 @@ def test_local_proxy_rejects_anonymous_export_before_forwarding():
 def test_worker_retries_the_stable_proxy_endpoint_after_port_release(
     monkeypatch, tmp_path, explicit
 ):
-    from gpustack.worker.worker import Worker
+    from tokenflash.worker.worker import Worker
 
     port_file = tmp_path / "otlp-trace-proxy-port"
     port_file.write_text("45123")
@@ -906,7 +909,7 @@ def test_worker_retries_the_stable_proxy_endpoint_after_port_release(
     proxy.start.side_effect = [RuntimeError("occupied"), "127.0.0.1:45123"]
     ports = []
     monkeypatch.setattr(
-        "gpustack.worker.worker.LocalOTLPTraceProxy",
+        "tokenflash.worker.worker.LocalOTLPTraceProxy",
         lambda **kwargs: (ports.append(kwargs["port"]), proxy)[1],
     )
     worker = Worker.__new__(Worker)
@@ -941,7 +944,7 @@ def test_worker_retries_the_stable_proxy_endpoint_after_port_release(
 async def test_worker_trace_proxy_lifecycle_runs_off_event_loop(monkeypatch):
     from threading import get_ident
 
-    from gpustack.worker import worker as worker_module
+    from tokenflash.worker import worker as worker_module
 
     worker = worker_module.Worker.__new__(worker_module.Worker)
     worker._worker_manager = SimpleNamespace(check_server_version=AsyncMock())
@@ -972,8 +975,8 @@ async def test_worker_api_tracing_recovers_after_proxy_retry(
     import asyncio
     from contextlib import asynccontextmanager
 
-    from gpustack.config.config import Config
-    from gpustack.worker import worker as worker_module
+    from tokenflash.config.config import Config
+    from tokenflash.worker import worker as worker_module
 
     class WorkerConfig(SimpleNamespace):
         effective_trace_otlp_endpoint = Config.effective_trace_otlp_endpoint
@@ -1129,11 +1132,11 @@ async def test_slow_ingest_io_does_not_hold_cpu_slots(
     batch = ExportTraceServiceRequest()
     group = batch.resource_spans.add()
     group.resource.attributes.add(key="service.name").value.string_value = (
-        "gpustack.worker"
+        "tokenflash.worker"
     )
     span = group.scope_spans.add().spans.add()
-    span.attributes.add(key="gpustack.model_id").value.int_value = 42
-    span.attributes.add(key="gpustack.model_instance_id").value.int_value = 7
+    span.attributes.add(key="tokenflash.model_id").value.int_value = 42
+    span.attributes.add(key="tokenflash.model_instance_id").value.int_value = 7
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://server"
     ) as client:
@@ -1205,7 +1208,7 @@ async def test_trace_cpu_slots_bound_threads_without_rejecting_waiters():
 def test_trace_proxy_start_and_stop_are_serialized(monkeypatch, tmp_path):
     import threading
     from concurrent.futures import ThreadPoolExecutor
-    from gpustack.worker.worker import Worker
+    from tokenflash.worker.worker import Worker
 
     starting, release, stopping = (
         threading.Event(),
@@ -1221,7 +1224,7 @@ def test_trace_proxy_start_and_stop_are_serialized(monkeypatch, tmp_path):
 
     proxy.start.side_effect = start
     monkeypatch.setattr(
-        "gpustack.worker.worker.LocalOTLPTraceProxy", lambda **kwargs: proxy
+        "tokenflash.worker.worker.LocalOTLPTraceProxy", lambda **kwargs: proxy
     )
     worker = Worker.__new__(Worker)
     worker._trace_proxy_lock = Lock()
@@ -1282,9 +1285,9 @@ def test_ingest_does_not_fall_back_to_shared_http_client(monkeypatch, client_mis
 async def test_dedicated_ingest_checks_worker_and_instance_before_forwarding(
     monkeypatch, trace_db_session
 ):
-    from gpustack import trace_ingest
-    from gpustack.api import auth
-    from gpustack.config.config import Config
+    from tokenflash import trace_ingest
+    from tokenflash.api import auth
+    from tokenflash.config.config import Config
 
     cfg = MagicMock(spec=Config)
     cfg.get_trace_ingest_url.return_value = "https://tempo:4318/v1/traces"
@@ -1387,9 +1390,9 @@ async def test_ingest_runs_authentication_policies_without_serving_plugin_routes
     from fastapi.dependencies.utils import get_dependant
     from fastapi.routing import APIRoute
 
-    from gpustack import trace_ingest
-    from gpustack.api import auth
-    from gpustack.extension import Plugin
+    from tokenflash import trace_ingest
+    from tokenflash.api import auth
+    from tokenflash.extension import Plugin
 
     events = []
     api_events = []
@@ -1448,7 +1451,7 @@ async def test_ingest_runs_authentication_policies_without_serving_plugin_routes
             pytest.fail("The receiver does not install legacy API extensions")
 
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes",
+        "tokenflash.server.app.iter_plugin_classes",
         lambda: [("unused", Unrelated), ("legacy", Legacy), ("audit", Audit)],
     )
     monkeypatch.setattr(auth, "async_session", MagicMock())
@@ -1498,10 +1501,10 @@ async def test_ingest_runs_authentication_policies_without_serving_plugin_routes
 async def test_receiver_checks_live_policy_without_changing_api_cache(monkeypatch):
     from aiocache import Cache
 
-    from gpustack import trace_ingest
-    from gpustack.api import auth
-    from gpustack.extension import Plugin
-    from gpustack.server.cache import locked_cached
+    from tokenflash import trace_ingest
+    from tokenflash.api import auth
+    from tokenflash.extension import Plugin
+    from tokenflash.server.cache import locked_cached
 
     class Rules:
         @locked_cached(cache=Cache(Cache.MEMORY))
@@ -1522,7 +1525,7 @@ async def test_receiver_checks_live_policy_without_changing_api_cache(monkeypatc
         id=7, worker=SimpleNamespace(id=1), is_active=True, kind=PrincipalType.SYSTEM
     )
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes", lambda: [("policy", Policy)]
+        "tokenflash.server.app.iter_plugin_classes", lambda: [("policy", Policy)]
     )
     monkeypatch.setattr(auth, "async_session", MagicMock())
     monkeypatch.setattr(auth, "verify_api_key", AsyncMock(return_value=True))
@@ -1548,9 +1551,9 @@ async def test_receiver_checks_live_policy_without_changing_api_cache(monkeypatc
 
 @pytest.mark.asyncio
 async def test_worker_policy_and_identity_share_the_auth_deadline(monkeypatch):
-    from gpustack import trace_ingest
-    from gpustack.api import auth
-    from gpustack.extension import Plugin
+    from tokenflash import trace_ingest
+    from tokenflash.api import auth
+    from tokenflash.extension import Plugin
 
     started = asyncio.Event()
     finished = asyncio.Event()
@@ -1566,7 +1569,7 @@ async def test_worker_policy_and_identity_share_the_auth_deadline(monkeypatch):
                     finished.set()
 
     monkeypatch.setattr(
-        "gpustack.server.app.iter_plugin_classes", lambda: [("policy", Policy)]
+        "tokenflash.server.app.iter_plugin_classes", lambda: [("policy", Policy)]
     )
     session = MagicMock()
     session.__aenter__.return_value = session
@@ -1610,8 +1613,8 @@ async def test_dedicated_ingest_rejects_expired_and_disabled_worker_credentials(
 ):
     from datetime import datetime, timezone
 
-    from gpustack import trace_ingest
-    from gpustack.api import auth
+    from tokenflash import trace_ingest
+    from tokenflash.api import auth
 
     app = SimpleNamespace(state=SimpleNamespace())
     request = SimpleNamespace(app=app, state=SimpleNamespace())
@@ -1636,8 +1639,8 @@ async def test_dedicated_ingest_rejects_expired_and_disabled_worker_credentials(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("access", ["", "689f2fb6-98a5-4096-945f-c52711bf35be"])
 async def test_trace_ingest_rejects_unbound_worker_tokens(monkeypatch, access):
-    from gpustack import trace_ingest
-    from gpustack.security import API_KEY_PREFIX
+    from tokenflash import trace_ingest
+    from tokenflash.security import API_KEY_PREFIX
 
     lookup = AsyncMock()
     monkeypatch.setattr(trace_ingest, "_worker_binding", lookup)
@@ -1649,7 +1652,7 @@ async def test_trace_ingest_rejects_unbound_worker_tokens(monkeypatch, access):
 
 @pytest.fixture(scope="module")
 def trace_management_app():
-    from gpustack.routes.routes import management_router
+    from tokenflash.routes.routes import management_router
 
     app = FastAPI()
     app.include_router(management_router)
@@ -1662,7 +1665,7 @@ def trace_management_app():
 async def test_direct_api_trace_upload_bounds_uncached_credential_lookup(
     monkeypatch, trace_management_app
 ):
-    from gpustack.api import auth
+    from tokenflash.api import auth
 
     monkeypatch.setattr(trace_routes, "_TRACE_INGEST_TIMEOUT", 0.1)
     release, finished = asyncio.Event(), asyncio.Event()
@@ -1698,10 +1701,10 @@ async def test_upload_policy_database_errors_are_redacted_and_throttled(
 ):
     from sqlalchemy.exc import OperationalError
 
-    from gpustack import trace_ingest
-    from gpustack.api import auth
-    from gpustack.extension import Plugin, PluginContext
-    from gpustack.server import trace_db
+    from tokenflash import trace_ingest
+    from tokenflash.api import auth
+    from tokenflash.extension import Plugin, PluginContext
+    from tokenflash.server import trace_db
 
     class Policy(Plugin):
         @classmethod
@@ -1718,7 +1721,7 @@ async def test_upload_policy_database_errors_are_redacted_and_throttled(
     principal = SimpleNamespace(is_active=True)
     if dedicated:
         monkeypatch.setattr(
-            "gpustack.server.app.iter_plugin_classes", lambda: [("policy", Policy)]
+            "tokenflash.server.app.iter_plugin_classes", lambda: [("policy", Policy)]
         )
         monkeypatch.setattr(auth, "verify_api_key", AsyncMock(return_value=True))
         lookup = AsyncMock(return_value=(key, principal))
@@ -1758,7 +1761,7 @@ async def test_trace_upload_redacts_wrapped_api_credential_errors(
 ):
     from sqlalchemy.exc import OperationalError
 
-    from gpustack.api import auth
+    from tokenflash.api import auth
 
     failure = OperationalError(
         "select sensitive_column",
@@ -1784,8 +1787,8 @@ async def test_trace_upload_redacts_wrapped_api_credential_errors(
 async def test_trace_lookup_deadline_does_not_wait_for_database_cleanup(
     monkeypatch, trace_db_session, caplog, stage, stall
 ):
-    from gpustack import trace_ingest
-    from gpustack.server import trace_db
+    from tokenflash import trace_ingest
+    from tokenflash.server import trace_db
 
     monkeypatch.setattr(trace_db, "_logged", {})
     release = asyncio.Event()
@@ -1884,7 +1887,7 @@ async def test_trace_database_log_is_actionable_redacted_and_throttled(
 
 @pytest.mark.asyncio
 async def test_stalled_worker_lookup_expires_and_can_be_retried(monkeypatch):
-    from gpustack import trace_ingest
+    from tokenflash import trace_ingest
 
     session = MagicMock()
     session.__aenter__.return_value = session
@@ -1924,7 +1927,7 @@ async def test_worker_auth_does_not_hold_upload_slot_and_database_errors_return_
 ):
     from sqlalchemy.exc import OperationalError
 
-    from gpustack import trace_ingest
+    from tokenflash import trace_ingest
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1963,7 +1966,7 @@ async def test_worker_auth_does_not_hold_upload_slot_and_database_errors_return_
 async def test_serve_trace_ingest_listens_separately_and_reports_start_failure(
     mode, host, monkeypatch
 ):
-    from gpustack import trace_ingest
+    from tokenflash import trace_ingest
 
     cfg = SimpleNamespace(
         gateway_mode=mode,

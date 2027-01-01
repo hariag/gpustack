@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.utils.recipes import (
+from tokenflash.utils.recipes import (
     UNQUANTIZED,
     declares_quantization,
     external_repos,

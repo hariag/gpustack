@@ -7,10 +7,10 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy.dialects.postgresql import base as pg_base
 
-from gpustack.cmd import db_migration
-from gpustack.server import init_db
-from gpustack.utils import db as db_utils
-from gpustack.utils.db import patch_pg_version_info
+from tokenflash.cmd import db_migration
+from tokenflash.server import init_db
+from tokenflash.utils import db as db_utils
+from tokenflash.utils.db import patch_pg_version_info
 
 
 def _version_info(version_string: str):
@@ -77,7 +77,7 @@ async def test_probe_dsn_drops_parameters_that_would_refuse_a_standby(monkeypatc
     monkeypatch.setattr(db_utils.asyncpg, "connect", _fake_connect)
 
     result = await db_utils.is_opengauss(
-        "postgresql://user:pw@db.example.com:5432/gpustack"
+        "postgresql://user:pw@db.example.com:5432/tokenflash"
         "?target_session_attrs=read-write&sslmode=require"
         "&options=-csearch_path=tenant_a"
     )
@@ -95,7 +95,7 @@ async def test_opengauss_version_string_is_detected(monkeypatch):
         return _FakeConnection("(openGauss 7.0.0-RC3 build abc) compiled at ...")
 
     monkeypatch.setattr(db_utils.asyncpg, "connect", _fake_connect)
-    assert await db_utils.is_opengauss("postgresql://user:pw@h:5432/gpustack") is True
+    assert await db_utils.is_opengauss("postgresql://user:pw@h:5432/tokenflash") is True
 
 
 @pytest.mark.asyncio
@@ -113,7 +113,7 @@ async def test_probe_dsn_moves_a_host_list_into_the_netloc(monkeypatch):
     monkeypatch.setattr(db_utils.asyncpg, "connect", _fake_connect)
 
     await db_utils.is_opengauss(
-        "postgresql://user:pw@db-a.example.com:5432/gpustack"
+        "postgresql://user:pw@db-a.example.com:5432/tokenflash"
         "?host=db-a.example.com,db-b.example.com&port=5432,5433"
         "&target_session_attrs=read-write"
     )
@@ -197,7 +197,7 @@ async def test_probe_dsn_rewrites_only_a_paired_host_list(
             "none of the server's SASL authentication mechanisms are supported",
             True,
         ),
-        ("password authentication failed for user 'gpustack'", False),
+        ("password authentication failed for user 'tokenflash'", False),
     ],
 )
 def test_opengauss_sha256_auth_hint(error_message, expected_hint):
@@ -220,7 +220,7 @@ async def test_is_opengauss_adds_hint_on_sasl_auth_failure(monkeypatch):
     with pytest.raises(
         RuntimeError, match=r"password_encryption_type = 1.*gs_guc reload"
     ):
-        await db_utils.is_opengauss("postgresql://user:pw@h:5432/gpustack")
+        await db_utils.is_opengauss("postgresql://user:pw@h:5432/tokenflash")
 
 
 @pytest.mark.asyncio
@@ -230,7 +230,7 @@ async def test_is_opengauss_reraises_unrelated_connection_errors(monkeypatch):
 
     monkeypatch.setattr(db_utils.asyncpg, "connect", _fail_other)
     with pytest.raises(ConnectionRefusedError, match="connection refused"):
-        await db_utils.is_opengauss("postgresql://user:pw@h:5432/gpustack")
+        await db_utils.is_opengauss("postgresql://user:pw@h:5432/tokenflash")
 
 
 def test_connect_with_opengauss_auth_hint_wraps_postgresql_sasl_error():
@@ -325,7 +325,9 @@ def test_disable_mysql_autocommit_leaves_other_dialects_alone():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("module", [init_db, db_migration])
 async def test_mysql_engines_disable_autocommit(module):
-    engine = await module.init_db_engine("mysql://user:pw@db.example.com:3306/gpustack")
+    engine = await module.init_db_engine(
+        "mysql://user:pw@db.example.com:3306/tokenflash"
+    )
     try:
         assert sa.event.contains(
             engine.sync_engine, "connect", db_utils._set_autocommit_off
@@ -338,9 +340,9 @@ def test_alembic_engine_disables_autocommit(monkeypatch, tmp_path):
     """The migration environment builds its own engine from the URL."""
     engines = []
     monkeypatch.setattr(db_utils, "disable_mysql_autocommit", engines.append)
-    url = f"sqlite:///{tmp_path / 'gpustack.db'}"
+    url = f"sqlite:///{tmp_path / 'tokenflash.db'}"
     config = Config()
-    config.set_main_option("script_location", "gpustack:migrations")
+    config.set_main_option("script_location", "tokenflash:migrations")
     config.set_main_option("sqlalchemy.url", url)
 
     command.current(config)

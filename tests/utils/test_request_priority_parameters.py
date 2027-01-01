@@ -1,6 +1,6 @@
 """The engine parameters the request priority switch starts an engine with.
 
-With ``request_priority_mode`` on, GPUStack starts vLLM and SGLang on
+With ``request_priority_mode`` on, TokenFlash starts vLLM and SGLang on
 priority scheduling itself; a policy the deployment set is what the engine
 runs with, and is never replaced.
 """
@@ -9,8 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import RequestPriorityModeEnum
-from gpustack.utils.command import (
+from tokenflash.schemas.models import RequestPriorityModeEnum
+from tokenflash.utils.command import (
     engine_version_schedules_by_priority,
     extend_sglang_priority_scheduling_arguments,
     extend_vllm_priority_scheduling_arguments,
@@ -118,7 +118,7 @@ def test_what_the_deployment_set_is_what_runs(backend, extend, state, on, other)
 )
 def test_a_command_already_seeded_is_left_to_it(extend, key, value):
     """A version's run command that sets the parameter is the engine's to
-    run with; GPUStack adds nothing beside it."""
+    run with; TokenFlash adds nothing beside it."""
     arguments = ["/model", key] + ([value] if value else [])
 
     assert extend(arguments, []) is False

@@ -14,9 +14,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException
-from gpustack.routes import model_provider as route_module
-from gpustack.schemas.model_provider import (
+from tokenflash.api.exceptions import BadRequestException
+from tokenflash.routes import model_provider as route_module
+from tokenflash.schemas.model_provider import (
     ModelProviderTypeEnum,
     TypesafeConfig,
 )
@@ -56,7 +56,7 @@ def _session() -> SimpleNamespace:
 def _decision_config() -> TypesafeConfig:
     return TypesafeConfig.model_validate(
         {
-            "type": ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE.value,
+            "type": ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE.value,
             "endpoint": "http://jev.example",
         }
     )

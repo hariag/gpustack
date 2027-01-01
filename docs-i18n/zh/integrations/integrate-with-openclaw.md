@@ -8,11 +8,11 @@ translation_status: translated
 
 ## 部署模型 { #deploy-the-model }
 
-请参考 GPUStack 文档中的[**模型部署**](../user-guide/model-deployment-management.md#deploy-model)部分完成模型部署。
+请参考 TokenFlash 文档中的[**模型部署**](../user-guide/model-deployment-management.md#deploy-model)部分完成模型部署。
 
 ## API 访问信息 { #api-access-info }
 
-1. 登录 GPUStack Web 界面。
+1. 登录 TokenFlash Web 界面。
 2. 打开 **Routes** 页面。
 3. 在目标模型右侧菜单中选择 **API Access Info**。
 
@@ -31,7 +31,7 @@ translation_status: translated
 按照 OpenClaw 官方文档完成安装：
 [https://docs.openclaw.ai/install](https://docs.openclaw.ai/install)
 
-## 在 OpenClaw 中配置 GPUStack { #configure-gpustack-in-openclaw }
+## 在 OpenClaw 中配置 TokenFlash { #configure-tokenflash-in-openclaw }
 
 1. 启动交互式配置向导：
 
@@ -43,7 +43,7 @@ translation_status: translated
 
    ![](../assets/integrations/openclaw-03.png)
 
-3. 按提示填写 GPUStack 提供的信息：
+3. 按提示填写 TokenFlash 提供的信息：
 
     * **API Base URL**：Access URL
     * **API Key**：API Key
@@ -51,7 +51,7 @@ translation_status: translated
 
    ![](../assets/integrations/openclaw-04.png)
 
-完成以上步骤后，OpenClaw 会通过 GPUStack 调用对应模型进行推理。
+完成以上步骤后，OpenClaw 会通过 TokenFlash 调用对应模型进行推理。
 
 ## 配置渠道 { #configure-channels }
 

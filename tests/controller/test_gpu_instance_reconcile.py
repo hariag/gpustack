@@ -29,10 +29,13 @@ from kubernetes_asyncio import client
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.gpu_instances.controllers import GPUInstanceController, _TRANSPORT_ERRORS
-from gpustack.schemas.clusters import Cluster
-from gpustack.schemas.principals import Principal, PrincipalType
-from gpustack.schemas.gpu_instances import (
+from tokenflash.gpu_instances.controllers import (
+    GPUInstanceController,
+    _TRANSPORT_ERRORS,
+)
+from tokenflash.schemas.clusters import Cluster
+from tokenflash.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.gpu_instances import (
     GPUInstance,
     GPUInstancePersistentVolumeReference,
     GPUInstancePersistentVolumeTemplate,
@@ -41,16 +44,16 @@ from gpustack.schemas.gpu_instances import (
     GPUInstanceStatus,
     GPUInstanceVolume,
 )
-from gpustack.schemas.gpu_instance_persistent_volumes import (
+from tokenflash.schemas.gpu_instance_persistent_volumes import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeSpec,
     GPUInstancePersistentVolumeStatus,
 )
-from gpustack.schemas.workers import Worker, WorkerStateEnum
-from gpustack.server.bus import Event, EventType
-from gpustack.server.workqueue import WorkEvent, WorkEventType
+from tokenflash.schemas.workers import Worker, WorkerStateEnum
+from tokenflash.server.bus import Event, EventType
+from tokenflash.server.workqueue import WorkEvent, WorkEventType
 
-NAMESPACE = "gpustack-user-1"
+NAMESPACE = "tokenflash-user-1"
 
 # The cluster the seeded instance lives in.
 CLUSTER_ID = 2
@@ -117,7 +120,7 @@ async def engine():
 @pytest.fixture
 def controller(engine, monkeypatch):
     monkeypatch.setattr(
-        "gpustack.gpu_instances.controllers.async_session",
+        "tokenflash.gpu_instances.controllers.async_session",
         lambda: AsyncSession(engine, expire_on_commit=False),
     )
     return GPUInstanceController(SimpleNamespace(get_api_port=lambda: 80))

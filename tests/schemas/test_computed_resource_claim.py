@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy.dialects import mysql, postgresql
 
-from gpustack.schemas.common import pydantic_column_type
-from gpustack.schemas.models import (
+from tokenflash.schemas.common import pydantic_column_type
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     GPUTypeSelector,
     instance_gpu_type_selector,

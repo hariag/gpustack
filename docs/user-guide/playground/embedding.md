@@ -10,7 +10,7 @@ Add at least two text entries and click the `Submit` button to generate embeddin
 
 For multimodal embedding models, you can attach up to one image per entry by uploading a file, pasting from the clipboard, or entering an image URL (`PNG`, `JPG`, `JPEG`, or `WEBP`, up to `1 MB`).
 
-When any entry contains an image, the Playground sends the batched `messages` format described in [Multimodal Embeddings](../../integrations/inference-apis.md#multimodal-embeddings) (requires vLLM `>= 0.24.0`, or SGLang through the GPUStack gateway).
+When any entry contains an image, the Playground sends the batched `messages` format described in [Multimodal Embeddings](../../integrations/inference-apis.md#multimodal-embeddings) (requires vLLM `>= 0.24.0`, or SGLang through the TokenFlash gateway).
 
 ## Batch Input Text
 
@@ -33,7 +33,7 @@ Click the `Clear` button to reset text entries and clear the output.
 
 ## Select Model
 
-You can select available models in GPUStack by clicking the model dropdown at the top-right corner of the playground UI.
+You can select available models in TokenFlash by clicking the model dropdown at the top-right corner of the playground UI.
 
 ## View Code
 

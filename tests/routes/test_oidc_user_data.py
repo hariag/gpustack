@@ -19,16 +19,16 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
-from gpustack.api.exceptions import UnauthorizedException
-from gpustack.config.config import Config
-from gpustack.routes import auth
-from gpustack.routes.auth import get_oidc_user_data
+from tokenflash.api.exceptions import UnauthorizedException
+from tokenflash.config.config import Config
+from tokenflash.routes import auth
+from tokenflash.routes.auth import get_oidc_user_data
 
-ISSUER = "https://idp.example.com/realms/gpustack"
+ISSUER = "https://idp.example.com/realms/tokenflash"
 ENTRA_ISSUER = "https://login.microsoftonline.com/{tenantid}/v2.0"
 ENTRA_TENANT_ISSUER = "https://login.microsoftonline.com/t1/v2.0"
-CLIENT_ID = "gpustack"
-CLIENT_SECRET = "gpustack-test-client-secret-0123456789"
+CLIENT_ID = "tokenflash"
+CLIENT_SECRET = "tokenflash-test-client-secret-0123456789"
 
 
 @pytest.fixture(scope="module")
@@ -352,7 +352,7 @@ async def test_id_token_is_not_validated_when_access_token_claims_are_used(
         pytest.param({"iss": "https://other-idp.example.com"}, id="wrong-issuer"),
         pytest.param({"iss": None}, id="missing-issuer"),
         pytest.param(
-            {"iss": "idp.example.com/realms/gpustack"}, id="issuer-without-scheme"
+            {"iss": "idp.example.com/realms/tokenflash"}, id="issuer-without-scheme"
         ),
         pytest.param({"iss": ISSUER + "/"}, id="issuer-with-extra-trailing-slash"),
         pytest.param({"exp": None}, id="missing-expiry"),

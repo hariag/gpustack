@@ -4,7 +4,7 @@ translation_status: translated
 
 # 模型部署管理 { #model-deployment-management }
 
-进入 `Models - Deployments` 页面即可管理 GPUStack 中的模型部署。一个模型部署包含一个或多个模型实例副本。部署时，GPUStack 自动根据模型元数据计算实例所需资源，并将其调度到可用 Worker 上。
+进入 `Models - Deployments` 页面即可管理 TokenFlash 中的模型部署。一个模型部署包含一个或多个模型实例副本。部署时，TokenFlash 自动根据模型元数据计算实例所需资源，并将其调度到可用 Worker 上。
 
 ## 部署模型 { #deploy-model }
 
@@ -48,8 +48,8 @@ translation_status: translated
 
 !!! note
 
-    1. GPUStack 使用模型文件估算资源需求。如果 GPUStack Server 无法访问模型路径，会尝试从 Worker 访问。
-    2. GPUStack 不会自动同步模型文件。必须确保目标 Worker 能够访问模型路径（例如使用 NFS、rsync 等）。也可以通过 Worker 选择器配置，将模型部署到指定 Worker。
+    1. TokenFlash 使用模型文件估算资源需求。如果 TokenFlash Server 无法访问模型路径，会尝试从 Worker 访问。
+    2. TokenFlash 不会自动同步模型文件。必须确保目标 Worker 能够访问模型路径（例如使用 NFS、rsync 等）。也可以通过 Worker 选择器配置，将模型部署到指定 Worker。
 
 部署本地路径模型：
 
@@ -71,7 +71,7 @@ translation_status: translated
 
 ### 后端 { #backend }
 
-GPUStack 目前支持 vLLM、SGLang、MindIE 和 VoxBox 等内置后端。
+TokenFlash 目前支持 vLLM、SGLang、MindIE 和 VoxBox 等内置后端。
 
 更多详情参见[推理后端](built-in-inference-backends.md)。
 
@@ -81,7 +81,7 @@ GPUStack 目前支持 vLLM、SGLang、MindIE 和 VoxBox 等内置后端。
 
 对于内置 vLLM 或 SGLang 后端，可在部署配置中设置 `image_name`，使用 runner 目录未收录的容器镜像。此时请不要设置 `backend_version`，自定义镜像与后端版本不能同时选择。vLLM 部署使用自定义镜像时，分布式执行默认采用 `mp`。如果镜像包含 Ray 且希望使用它，请在 `backend_parameters` 中设置 `--distributed-executor-backend=ray`。
 
-对于内置 vLLM 或 SGLang 后端，`run_command` 提供不含可执行程序的初始启动参数；GPUStack 仍会添加其管理的参数，包括服务主机和端口。对于自定义后端，`run_command` 指定包含可执行程序的完整命令。示例参见[使用自定义推理后端](../tutorials/using-custom-backends.md)。
+对于内置 vLLM 或 SGLang 后端，`run_command` 提供不含可执行程序的初始启动参数；TokenFlash 仍会添加其管理的参数，包括服务主机和端口。对于自定义后端，`run_command` 指定包含可执行程序的完整命令。示例参见[使用自定义推理后端](../tutorials/using-custom-backends.md)。
 
 ## 编辑模型部署 { #edit-model-deployment }
 
@@ -92,7 +92,7 @@ GPUStack 目前支持 vLLM、SGLang、MindIE 和 VoxBox 等内置后端。
 
 !!! note
 
-    编辑模型部署后，配置不会应用到已有模型实例。需要删除已有模型实例，GPUStack 会按更新后的模型配置重新创建实例。
+    编辑模型部署后，配置不会应用到已有模型实例。需要删除已有模型实例，TokenFlash 会按更新后的模型配置重新创建实例。
 
 ## 停止模型部署 { #stop-model-deployment }
 
@@ -104,7 +104,7 @@ GPUStack 目前支持 vLLM、SGLang、MindIE 和 VoxBox 等内置后端。
 
 ## 启动模型部署 { #start-model-deployment }
 
-启用定时伸缩时，启动会清除 `scaling_schedule.paused`，GPUStack 会按当前时间评估计划，不会重放错过的时间窗口。如果基准副本数为零，在非活跃窗口内目标副本数仍可能为零；此时部署是在等待计划，而非暂停。对于此类部署，操作标签显示为 `Resume Schedule`。
+启用定时伸缩时，启动会清除 `scaling_schedule.paused`，TokenFlash 会按当前时间评估计划，不会重放错过的时间窗口。如果基准副本数为零，在非活跃窗口内目标副本数仍可能为零；此时部署是在等待计划，而非暂停。对于此类部署，操作标签显示为 `Resume Schedule`。
 
 未启用计划时，启动会将目标副本数设为一。禁用定时伸缩是独立的配置选择。在列表中直接编辑副本数，经确认后会切换为手动伸缩。
 
@@ -119,7 +119,7 @@ GPUStack 目前支持 vLLM、SGLang、MindIE 和 VoxBox 等内置后端。
 
 ## 导出和导入部署 { #export-and-import-deployments }
 
-可将部署导出为包含完整配置的 YAML 文件，再导入该文件重新创建部署。典型用途包括：升级或迁移前备份、重新安装 GPUStack 后恢复、将部署配置纳入版本控制、与团队共享部署模板，或在另一个集群中复现相同部署。
+可将部署导出为包含完整配置的 YAML 文件，再导入该文件重新创建部署。典型用途包括：升级或迁移前备份、重新安装 TokenFlash 后恢复、将部署配置纳入版本控制、与团队共享部署模板，或在另一个集群中复现相同部署。
 
 ### 导出部署 { #export-deployments }
 
@@ -127,12 +127,12 @@ GPUStack 目前支持 vLLM、SGLang、MindIE 和 VoxBox 等内置后端。
 2. 单击 `Operations` 列中的省略号按钮，然后选择 `Export YAML`。
 3. 要同时导出多个部署，先选择它们，再从列表上方的批量操作下拉菜单中选择 `Export YAML`。
 
-浏览器会下载 YAML 文件；单个部署的文件名为 `<deployment-name>.yaml`，多个部署为 `gpustack-deployments-<timestamp>.yaml`。
+浏览器会下载 YAML 文件；单个部署的文件名为 `<deployment-name>.yaml`，多个部署为 `tokenflash-deployments-<timestamp>.yaml`。
 
-文件中每个 YAML 文档对应一个部署，以 `---` 分隔。每个文档包含创建部署的请求体及其所属集群，去掉 GPUStack Server 生成的字段：
+文件中每个 YAML 文档对应一个部署，以 `---` 分隔。每个文档包含创建部署的请求体及其所属集群，去掉 TokenFlash Server 生成的字段：
 
 ```yaml
-# Exported from GPUStack v2.3.0 at 2026-09-07T10:00:00Z
+# Exported from TokenFlash v2.3.0 at 2026-09-07T10:00:00Z
 name: qwen3-8b
 cluster_name: production
 source: huggingface
@@ -160,7 +160,7 @@ huggingface_repo_id: BAAI/bge-m3
 replicas: 1
 ```
 
-由于每个部署都从左侧顶格开始，可以直接从文件中复制单个部署，或手动编写，而无需重新调整缩进。导入也接受单个 YAML 列表形式的文件，这是较早 GPUStack 版本采用的导出格式。
+由于每个部署都从左侧顶格开始，可以直接从文件中复制单个部署，或手动编写，而无需重新调整缩进。导入也接受单个 YAML 列表形式的文件，这是较早 TokenFlash 版本采用的导出格式。
 
 #### 字段参考 { #field-reference }
 
@@ -177,6 +177,9 @@ replicas: 1
 | `replicas` | `Replicas` |
 | `categories` | [`Model Category`](#model-category) |
 | `placement_strategy` | `Scheduling` → [`Auto`](#auto)，放置策略 |
+| `placement` | 设置副本分散偏好和拓扑键 |
+| `inference_health_check` | 启用推理健康检查，设置探测路径、间隔、超时和失败阈值 |
+| `failover_policy` | 控制托管工作负载迁移及故障转移宽限期 |
 | `cpu_offloading` | [`Allow CPU Offloading`](#allow-cpu-offloading) |
 | `distributed_inference_across_workers` | [`Allow Distributed Inference Across Workers`](#allow-distributed-inference-across-workers) |
 | `worker_selector` | `Scheduling` → [`Manual`](#manual) → `Selector` |
@@ -201,9 +204,9 @@ replicas: 1
 
 `description` 和 `distributable` 会随文件传递，但表单中没有对应控件。
 
-文件不包含以下内容：ID、时间戳、就绪副本数和暂停状态等运行时状态、调度器推导的元数据、所属组织、访问策略和 LoRA 运行时路径。启用定时伸缩时，导出的副本数是配置的基准值，而非当前窗口的目标值。GPUStack Server 会在导入时重新生成运行时状态；覆盖一个已启用且暂停计划的现有部署时，会保留其暂停状态。
+文件不包含以下内容：ID、时间戳、就绪副本数和暂停状态等运行时状态、调度器推导的元数据、所属组织、访问策略和 LoRA 运行时路径。启用定时伸缩时，导出的副本数是配置的基准值，而非当前窗口的目标值。TokenFlash Server 会在导入时重新生成运行时状态；覆盖一个已启用且暂停计划的现有部署时，会保留其暂停状态。
 
-可以同时选择来自多个集群的部署：每个条目记录自己的 `cluster_name`，因此一个文件就能描述全部部署并完整导入。集群按名称而非 ID 写入，所以即使目标 GPUStack 的集群编号不同（例如重新安装后），文件仍可正确恢复。
+可以同时选择来自多个集群的部署：每个条目记录自己的 `cluster_name`，因此一个文件就能描述全部部署并完整导入。集群按名称而非 ID 写入，所以即使目标 TokenFlash 的集群编号不同（例如重新安装后），文件仍可正确恢复。
 
 但是，一个文件只能涵盖一个组织，无论其中涉及多少集群。部署名称在组织内唯一，而非跨组织唯一，因此跨组织的选择会被拒绝；只有查看 `All` 的平台管理员能进行此类选择，请按组织分别导出。
 
@@ -218,7 +221,7 @@ replicas: 1
 1. 单击 `Deploy Model` 按钮，然后从下拉菜单中选择 `YAML File`。
 2. 选择 `.yaml` 文件。文件是起点，不会先从集群读取内容；系统会根据文件中的部署名称查找现有部署，填充差异视图的只读一侧。选择第二个文件会完整替换第一个文件及其所有编辑。
 3. 确定部署的目标位置。抽屉默认的 `Follow the file` 会将每个条目放到其 `cluster_name` 指定的集群，可一次恢复横跨多个集群的备份。未指定集群的条目会回退到其现有部署所在集群。如果改为选择具体集群，则无论文件如何指定，所有条目都会放到该集群。
-4. 检查差异。左侧为 GPUStack 当前保存的部署，右侧为将要导入的内容。旁边的列表首先显示完整文档，再逐一列出各部署，并标记 `Create`、`Update` 或 `Unchanged`；`Update` 还会显示将更改的字段数。选择单个条目可单独编辑该部署，选择第一行可同时编辑所有部署。
+4. 检查差异。左侧为 TokenFlash 当前保存的部署，右侧为将要导入的内容。旁边的列表首先显示完整文档，再逐一列出各部署，并标记 `Create`、`Update` 或 `Unchanged`；`Update` 还会显示将更改的字段数。选择单个条目可单独编辑该部署，选择第一行可同时编辑所有部署。
 5. 修正列表中标红的内容。原因会显示在差异视图上方；编辑时会重新检查文档，在停止输入片刻后或离开编辑器时立即触发。
 6. 单击 `Import`。如果计划替换任何现有部署，需要确认一次，对话框会列出所有将被替换的部署。所有内容一次性写入；任何条目失败，都不会写入文件中的任何内容。
 
@@ -233,19 +236,19 @@ replicas: 1
 - **覆盖是替换部署，而不是合并。** 文件表示期望状态，因此从文件中删除的字段会恢复默认值。移除 `gpu_selector` 块即可使部署恢复自动调度。计划标记为 `Unchanged` 的条目完全不会写入。
 - **模型路由遵循 `enable_model_route`。** 覆盖时将其设为 `false`，会删除此部署创建的路由及其 LoRA 子路由。从文件中移除某个 LoRA 适配器，只会删除该适配器的路由，其他路由不受影响。无论哪种情况，如果要删除的路由还服务于其他部署，条目会被拒绝，请先解除其他目标。
 - **副本数来自文件。** 如果目标环境的规模与源环境不同，请在编辑器中修改 `replicas`。手动选择 GPU 时，请像编辑部署一样，检查 `gpu_selector` 中仍有足够 GPU 满足新的副本数。启用定时伸缩时，副本数由计划控制：必须提供 `scaling_schedule.baseline_replicas`，`replicas` 可以省略；两者都填写时数值必须一致。如果条目中给出两个不同的数值，导入会被拒绝，并在错误中同时列出这两个数值。
-- GPUStack 无法识别的字段会被拒绝，不会静默丢弃。通常表示文件来自更新的 GPUStack 版本；请移除错误中指出的字段并重试。
+- TokenFlash 无法识别的字段会被拒绝，不会静默丢弃。通常表示文件来自更新的 TokenFlash 版本；请移除错误中指出的字段并重试。
 - **不存在的集群会明确报出，不会猜测。** 从另一个安装导入文件时，如果集群名称不同，每个 `cluster_name` 未知的条目都会被标记。请改成此处已有的集群名称，或选择具体集群放置所有部署。对于尚不存在的部署，如果条目完全没有指定集群，也会同样标记，因为没有可放置的位置。
-- **文件决定目标组织。** 查看 `All` 的平台管理员没有选定组织，因此 `Follow the file` 会根据文件指定的集群确定组织。如果文件指定两个组织的集群，或没有指定此 GPUStack 中已有的集群，会被拒绝，不会默认放到某处。请为导入选择具体集群，或先切换到目标组织。
+- **文件决定目标组织。** 查看 `All` 的平台管理员没有选定组织，因此 `Follow the file` 会根据文件指定的集群确定组织。如果文件指定两个组织的集群，或没有指定此 TokenFlash 中已有的集群，会被拒绝，不会默认放到某处。请为导入选择具体集群，或先切换到目标组织。
 - 条目导入到不同于导出时的集群时，`gpu_selector` 下的 `gpu_ids` 和 `worker_selector` 仍指向原集群的 GPU 和 Worker。请改为新集群中的值，或移除它们，让调度器安排部署；否则导入会因找不到 GPU 而失败。
 
 ## 部署修订历史 { #deployment-revision-history }
 
-创建模型部署或更改部署设置时，GPUStack 会记录配置修订，包括从 YAML 导入的更新。保存相同配置、暂停或恢复定时伸缩、重启实例，以及定时伸缩等自动更改，都不会创建修订。现有部署在首次打开历史记录或首次更新配置时会获得初始快照，更早的配置无法恢复。
+创建模型部署或更改部署设置时，TokenFlash 会记录配置修订，包括从 YAML 导入的更新。保存相同配置、暂停或恢复定时伸缩、重启实例，以及定时伸缩等自动更改，都不会创建修订。现有部署在首次打开历史记录或首次更新配置时会获得初始快照，更早的配置无法恢复。
 
 1. 在模型部署列表中找到部署。
 2. 打开其 `Operations` 菜单，选择 `Revision history`。
 3. 选择修订，在只读 YAML 差异视图中与紧邻的上一修订比较。例如，选择 `v2` 时，左侧显示 `v1`，右侧显示 `v2`。最新修订仍可查看。对于初始修订，或上一修订已删除或被清理的修订，改为显示完整配置。
-4. 在较旧修订的行中单击 `Roll back to this revision`。同一抽屉切换为标题为 `Roll back <name> to vN` 的预览，将当前部署配置与目标修订比较。检查回滚时，修订列表会隐藏。单击 `Back to history` 可返回先前选择和页码。要应用配置，直接在预览中单击 `Roll back`，不会再显示额外确认对话框。最新修订没有回滚操作。配置相同时，回滚被禁用。GPUStack Server 使用与正常编辑相同的规则验证配置。成功回滚且配置发生更改时，会创建新修订。
+4. 在较旧修订的行中单击 `Roll back to this revision`。同一抽屉切换为标题为 `Roll back <name> to vN` 的预览，将当前部署配置与目标修订比较。检查回滚时，修订列表会隐藏。单击 `Back to history` 可返回先前选择和页码。要应用配置，直接在预览中单击 `Roll back`，不会再显示额外确认对话框。最新修订没有回滚操作。配置相同时，回滚被禁用。TokenFlash Server 使用与正常编辑相同的规则验证配置。成功回滚且配置发生更改时，会创建新修订。
 
 回滚会恢复部署设置，包括后端配置、环境变量、放置设置、副本数、定时伸缩和 LoRA 适配器。它会保留部署名称、描述、组织、集群、访问策略和修订保留设置。独立模型路由设置不会恢复；派生 LoRA 路由则跟随恢复后的适配器。
 
@@ -280,7 +283,7 @@ replicas: 1
 
 !!! note
 
-    模型实例删除后，GPUStack 会在需要时重新创建实例，以满足部署的预期副本数。
+    模型实例删除后，TokenFlash 会在需要时重新创建实例，以满足部署的预期副本数。
 
 ## 查看模型实例日志 { #view-model-instance-logs }
 
@@ -291,11 +294,11 @@ replicas: 1
 
 ## 性能相关配置 { #performance-related-configuration }
 
-GPUStack 提供以下配置选项来优化模型推理性能。
+TokenFlash 提供以下配置选项来优化模型推理性能。
 
 ### 扩展 KV 缓存 { #extended-kv-cache }
 
-可以启用扩展 KV 缓存，将 KV 缓存卸载到 CPU 内存或远程存储。此功能尤其适用于 GPU 内存有限但需要长上下文的环境。底层 GPUStack 会配置所选后端和框架支持的 KV 缓存卸载，例如 vLLM 原生 CPU 卸载、HiCache 或共享缓存服务（如 [LMCache](https://github.com/LMCache/LMCache)）。
+可以启用扩展 KV 缓存，将 KV 缓存卸载到 CPU 内存或远程存储。此功能尤其适用于 GPU 内存有限但需要长上下文的环境。底层 TokenFlash 会配置所选后端和框架支持的 KV 缓存卸载，例如 vLLM 原生 CPU 卸载、HiCache 或共享缓存服务（如 [LMCache](https://github.com/LMCache/LMCache)）。
 
 可用选项：
 
@@ -322,7 +325,7 @@ GPUStack 提供以下配置选项来优化模型推理性能。
 
 #### 自动 { #auto }
 
-GPUStack 根据当前资源可用情况，将模型实例自动调度到合适的 GPU/Worker。
+TokenFlash 根据当前资源可用情况，将模型实例自动调度到合适的 GPU/Worker。
 
 - **放置策略**
 
@@ -354,11 +357,11 @@ Manual：从下拉菜单中选择每个副本使用的 GPU 数量。
 
 ## 高级配置 { #advanced-configuration }
 
-GPUStack 支持针对模型部署进行定制配置。
+TokenFlash 支持针对模型部署进行定制配置。
 
 ### 模型类别 { #model-category }
 
-模型类别便于组织和筛选模型。GPUStack 默认根据模型元数据自动检测类别，也可以从下拉列表中选择来自定义类别。
+模型类别便于组织和筛选模型。TokenFlash 默认根据模型元数据自动检测类别，也可以从下拉列表中选择来自定义类别。
 
 ### 后端参数 { #backend-parameters }
 
@@ -384,7 +387,7 @@ GPUStack 支持针对模型部署进行定制配置。
 
 ### LoRA 适配器 { #lora-adapters }
 
-LoRA（Low-Rank Adaptation）是一种参数高效微调方法，通过加载小型适配器文件，使基础模型适应特定领域，而无需重新训练全部权重。GPUStack 支持在单个已部署的基础 LLM 上挂载多个 LoRA 适配器，并自动为每个适配器创建一个模型路由。
+LoRA（Low-Rank Adaptation）是一种参数高效微调方法，通过加载小型适配器文件，使基础模型适应特定领域，而无需重新训练全部权重。TokenFlash 支持在单个已部署的基础 LLM 上挂载多个 LoRA 适配器，并自动为每个适配器创建一个模型路由。
 
 !!! note
 
@@ -395,7 +398,7 @@ LoRA（Low-Rank Adaptation）是一种参数高效微调方法，通过加载小
 - 从下拉菜单选择适配器。列表支持搜索。如果未显示目标适配器，请先在 `Hugging Face` 或 `ModelScope` 确认模型确实提供该适配器，然后将其仓库 ID 粘贴到搜索框进行选择。
 - `LoRA name`：输入不带前缀的适配器名称，例如 `alpaca`。
 
-部署后，GPUStack 为每个 LoRA 适配器自动创建模型路由，名称为 `<base-model-name>:<adapter-name>`。要切换适配器，请将兼容 OpenAI 的 API 的 `model` 字段设置为对应路由名称。所有适配器共享同一 GPU 实例。GPUStack 会自动注入 `--enable-lora` 等后端启动参数，因此通常无需在 `Backend Parameters` 中重复设置。
+部署后，TokenFlash 为每个 LoRA 适配器自动创建模型路由，名称为 `<base-model-name>:<adapter-name>`。要切换适配器，请将兼容 OpenAI 的 API 的 `model` 字段设置为对应路由名称。所有适配器共享同一 GPU 实例。TokenFlash 会自动注入 `--enable-lora` 等后端启动参数，因此通常无需在 `Backend Parameters` 中重复设置。
 
 !!! note
 
@@ -409,7 +412,7 @@ LoRA（Low-Rank Adaptation）是一种参数高效微调方法，通过加载小
 
     仅自定义后端可用。
 
-启用 CPU 卸载后，如果 GPU 资源不足，GPUStack 会分配 CPU 内存。必须正确配置推理后端，使其使用 CPU+GPU 混合推理或纯 CPU 推理。
+启用 CPU 卸载后，如果 GPU 资源不足，TokenFlash 会分配 CPU 内存。必须正确配置推理后端，使其使用 CPU+GPU 混合推理或纯 CPU 推理。
 
 ### 允许跨 Worker 分布式推理 { #allow-distributed-inference-across-workers }
 
@@ -421,24 +424,24 @@ LoRA（Low-Rank Adaptation）是一种参数高效微调方法，通过加载小
 
 ### 出错时自动重启 { #auto-restart-on-error }
 
-启用后，模型实例遇到错误时会自动重启，以确保高可用性和可靠性。出错时，GPUStack 会采用指数退避策略自动尝试重启模型实例。重启尝试之间的延迟指数增长，最大间隔为 5 分钟。这种方式可以防止持续错误情况下的频繁重启使系统过载。
+启用后，模型实例遇到错误时会自动重启，以确保高可用性和可靠性。出错时，TokenFlash 会采用指数退避策略自动尝试重启模型实例。重启尝试之间的延迟指数增长，最大间隔为 5 分钟。这种方式可以防止持续错误情况下的频繁重启使系统过载。
 
 ### 启用通用代理 { #enable-generic-proxy }
 
-集成兼容 OpenAI 的 API 是常见做法，但用户在不同场景下可能有不同需求。GPUStack 也支持兼容 OpenAI 之外的任意推理 API，为 AI 应用开发提供更多灵活性。
+集成兼容 OpenAI 的 API 是常见做法，但用户在不同场景下可能有不同需求。TokenFlash 也支持兼容 OpenAI 之外的任意推理 API，为 AI 应用开发提供更多灵活性。
 
-启用 Generic Proxy 后，GPUStack 提供两种指定目标模型的方式。建议使用**基于路径的形式**；**基于请求头的形式**仅为向后兼容保留，已弃用。
+启用 Generic Proxy 后，TokenFlash 提供两种指定目标模型的方式。建议使用**基于路径的形式**；**基于请求头的形式**仅为向后兼容保留，已弃用。
 
 #### 基于路径的形式（推荐） { #path-based-form-recommended }
 
-将数值型模型路由 ID 追加到代理前缀，即 `/model/proxy/<model_route_id>/<upstream-path>`，GPUStack 会将请求分发到该路由的目标，无需额外请求头。
+将数值型模型路由 ID 追加到代理前缀，即 `/model/proxy/<model_route_id>/<upstream-path>`，TokenFlash 会将请求分发到该路由的目标，无需额外请求头。
 
 ```bash
 # Assume the model route id is 42.
 curl http://<server-url>/model/proxy/42/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <GPUSTACK_API_KEY>" \
+  -H "Authorization: Bearer <TOKENFLASH_API_KEY>" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
@@ -456,23 +459,23 @@ curl http://<inference-server-url>/embed \
 #### 基于请求头的形式（已弃用） { #header-based-form-deprecated }
 
 !!! warning "已弃用"
-    `/model/proxy` + `X-GPUStack-Model` 形式仅为向后兼容保留，将在未来版本移除。请迁移到上方基于路径的形式。
+    `/model/proxy` + `X-TokenFlash-Model` 形式仅为向后兼容保留，将在未来版本移除。请迁移到上方基于路径的形式。
 
 ```bash
 curl http://<server-url>/model/proxy/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <GPUSTACK_API_KEY>" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "Authorization: Bearer <TOKENFLASH_API_KEY>" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
-转发前会去掉路径前缀 `/model/proxy`。必须提供 `X-GPUStack-Model` 请求头，或 JSON 请求体中的 `model` 属性，让网关可以解析目标模型。上游推理服务器看到的请求如下：
+转发前会去掉路径前缀 `/model/proxy`。必须提供 `X-TokenFlash-Model` 请求头，或 JSON 请求体中的 `model` 属性，让网关可以解析目标模型。上游推理服务器看到的请求如下：
 
 ```bash
 curl http://<inference-server-url>/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs":["What is Deep Learning?", "Deep Learning is not..."]}'
 ```

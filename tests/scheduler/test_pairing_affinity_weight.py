@@ -11,35 +11,35 @@ soon as another scorer joins the chain. These tests pin the derivation instead
 of a number.
 """
 
-from gpustack.policies.resource_view import ResourceView
+from tokenflash.policies.resource_view import ResourceView
 from types import SimpleNamespace
 from typing import List
 
 import pytest
 
-from gpustack import envs
-from gpustack.policies.base import (
+from tokenflash import envs
+from tokenflash.policies.base import (
     ModelInstanceScheduleCandidate,
     ScheduleCandidatesScorer,
 )
-from gpustack.policies.scorers.model_file_locality_scorer import (
+from tokenflash.policies.scorers.model_file_locality_scorer import (
     ModelFileLocalityScorer,
 )
-from gpustack.policies.scorers.pairing_affinity_scorer import PairingAffinityScorer
-from gpustack.policies.scorers.placement_scorer import PlacementScorer
-from gpustack.policies.scorers.score_chain import CandidateScoreChain
-from gpustack.policies.scorers.topology_proximity_scorer import (
+from tokenflash.policies.scorers.pairing_affinity_scorer import PairingAffinityScorer
+from tokenflash.policies.scorers.placement_scorer import PlacementScorer
+from tokenflash.policies.scorers.score_chain import CandidateScoreChain
+from tokenflash.policies.scorers.topology_proximity_scorer import (
     TopologyProximityScorer,
 )
-from gpustack.scheduler.scheduler import _group_scorer, _pairing_affinity_max_score
-from gpustack.topology.view import build_view
-from gpustack.schemas.models import ComputedResourceClaim, RoleNameEnum
+from tokenflash.scheduler.scheduler import _group_scorer, _pairing_affinity_max_score
+from tokenflash.topology.view import build_view
+from tokenflash.schemas.models import ComputedResourceClaim, RoleNameEnum
 from tests.utils.model import new_model
 from tests.utils.topology_layers import layer_obj
 
 GROUP = "g-1"
-RACK = "topology.gpustack.ai/rack"
-ZONE = "topology.gpustack.ai/zone"
+RACK = "topology.tokenflash.ai/rack"
+ZONE = "topology.tokenflash.ai/zone"
 
 # The 3P1D board these tests score against. Worker 1 carries the prefills;
 # worker 2 is the empty machine in their rack; worker 3 is a rack away and
@@ -247,7 +247,7 @@ async def test_the_topology_scorers_ceiling_counts_its_rungs_not_its_step():
 def test_zero_switches_the_scorer_off_and_is_never_raised_to_the_floor():
     """The configured value is a floor for every value but this one.
 
-    `GPUSTACK_SCHEDULER_PAIRING_AFFINITY_MAX_SCORE=0` is documented as "scale a
+    `TOKENFLASH_SCHEDULER_PAIRING_AFFINITY_MAX_SCORE=0` is documented as "scale a
     group out by resource fit alone". A floor that applied here would turn the
     off switch into the loudest scorer on the chain -- the exact opposite of
     what the operator asked for.

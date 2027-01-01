@@ -32,7 +32,7 @@ Her yanıt kendi soru kimliği altında döner ve kart olarak görüntülenir: s
 
 ## Model Seçme { #select-model }
 
-Playground arayüzünün sağ üst köşesindeki model açılır listesine tıklayarak GPUStack'te kullanılabilir bir karar modeli seçin. Yalnızca `decision` kategorisindeki modeller listelenir — bir model eksikse, çalıştığından ve doğru şekilde kategorilendirildiğinden emin olun; gerekirse modelin ayarlarından kategoriyi düzeltin.
+Playground arayüzünün sağ üst köşesindeki model açılır listesine tıklayarak TokenFlash'te kullanılabilir bir karar modeli seçin. Yalnızca `decision` kategorisindeki modeller listelenir — bir model eksikse, çalıştığından ve doğru şekilde kategorilendirildiğinden emin olun; gerekirse modelin ayarlarından kategoriyi düzeltin.
 
 ## Kod Görüntüleme { #view-code }
 

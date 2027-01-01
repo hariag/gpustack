@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import JSON, column, select
 from sqlalchemy.dialects import mysql, postgresql, sqlite
 
-from gpustack.utils.labels import LabelFilter
+from tokenflash.utils.labels import LabelFilter
 
 
 @pytest.mark.parametrize(

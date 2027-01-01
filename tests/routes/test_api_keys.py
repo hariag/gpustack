@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException, InvalidException
-from gpustack.routes import api_keys
-from gpustack.schemas.api_keys import (
+from tokenflash.api.exceptions import ForbiddenException, InvalidException
+from tokenflash.routes import api_keys
+from tokenflash.schemas.api_keys import (
     ApiKey,
     ApiKeyCreate,
     ApiKeyListParams,
@@ -14,9 +14,9 @@ from gpustack.schemas.api_keys import (
     ApiKeyUpdate,
     PermissionScope,
 )
-from gpustack.schemas.common import Pagination
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.users import User
+from tokenflash.schemas.common import Pagination
+from tokenflash.schemas.principals import OrgRole
+from tokenflash.schemas.users import User
 
 
 def _request(api_key=None):

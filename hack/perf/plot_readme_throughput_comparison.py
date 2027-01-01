@@ -1,7 +1,7 @@
 """
 Generate the throughput-comparison figure used in the top-level README.
 
-Each bar pair compares default vLLM against the GPUStack-optimized
+Each bar pair compares default vLLM against the TokenFlash-optimized
 configuration for a recent model on NVIDIA H200 GPUs. The workload differs
 per model: we use the profile that each model's Performance Lab report
 recommends as its optimization target, shown under the model name.
@@ -36,7 +36,9 @@ width = 0.35
 
 _, ax = plt.subplots(figsize=(11, 6.5))
 ax.bar(x - width / 2, baseline_tps, width, label="vLLM Baseline", color="#1f77b4")
-ax.bar(x + width / 2, optimized_tps, width, label="GPUStack-Optimized", color="#ff7f0e")
+ax.bar(
+    x + width / 2, optimized_tps, width, label="TokenFlash-Optimized", color="#ff7f0e"
+)
 
 for i in range(len(entries)):
     ax.text(

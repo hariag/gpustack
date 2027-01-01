@@ -71,7 +71,7 @@ Deploy the model as in [Attach a Deployment](#attach-a-deployment), choosing the
 
 ## Customize Cache Providers
 
-The providers you can pick from are the ones this release carries, plus any an installed extension adds. Platform admins can replace that set with a document of their own — to pin a different image, add a version, or declare a provider GPUStack does not ship.
+The providers you can pick from are the ones this release carries, plus any an installed extension adds. Platform admins can replace that set with a document of their own — to pin a different image, add a version, or declare a provider TokenFlash does not ship.
 
 1. Navigate to the `Cache Service` page.
 2. Click the `Manage Providers` button.
@@ -93,6 +93,6 @@ A save is also refused when it would take away a provider, or the version, that 
 
 !!! note
 
-    Running instances keep the declaration they started with. A new one takes effect when an instance is recreated, the same way a provider changes across a GPUStack upgrade.
+    Running instances keep the declaration they started with. A new one takes effect when an instance is recreated, the same way a provider changes across a TokenFlash upgrade.
 
-    Nothing updates the providers on a schedule: a URL source is read when you save it and when you click `Update Now`. While a document of your own is configured, providers added by a GPUStack upgrade or by a newly installed extension do not appear until you fold them in — download the built-in file again to see what they added.
+    Nothing updates the providers on a schedule: a URL source is read when you save it and when you click `Update Now`. While a document of your own is configured, providers added by a TokenFlash upgrade or by a newly installed extension do not appear until you fold them in — download the built-in file again to see what they added.

@@ -4,15 +4,15 @@ from datetime import datetime, timezone
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     DistributedServers,
     ModelInstanceSubordinateWorker,
     ModelPublic,
     PortBand,
 )
-from gpustack.utils.command import find_parameter
-from gpustack.utils.sglang_port_layout import (
+from tokenflash.utils.command import find_parameter
+from tokenflash.utils.sglang_port_layout import (
     sglang_port_layout,
     sglang_port_layout_for_instance,
 )
@@ -236,14 +236,14 @@ def test_router_recovery_checks_bands_without_reselecting_the_runner(monkeypatch
         pytest.fail('The registered Engine already selected its Router')
 
     monkeypatch.setattr(
-        'gpustack.utils.model_instance_workers.list_runners', unexpected
+        'tokenflash.utils.model_instance_workers.list_runners', unexpected
     )
     now = datetime.now(timezone.utc)
     model = ModelPublic.model_validate(
         {
             **_model().model_dump(),
             'backend_version': None,
-            'image_name': 'gpustack/runner:cuda13.0-sglang1.0.0',
+            'image_name': 'tokenflash/runner:cuda13.0-sglang1.0.0',
             'backend_parameters': ['--dp=2', '--dp-rank-policy=least_tokens'],
             'created_at': now,
             'updated_at': now,
@@ -509,7 +509,7 @@ def test_kv_events_local_tp_pipeline_reserves_only_valid_publisher_layouts(
 ):
     from types import SimpleNamespace
 
-    from gpustack.utils.command import SGLangPDLaunch, sglang_run_command_args
+    from tokenflash.utils.command import SGLangPDLaunch, sglang_run_command_args
 
     model = _model(pd=True)
     model._frozen_pd_mode = SimpleNamespace(
@@ -529,8 +529,8 @@ def test_kv_events_local_tp_pipeline_reserves_only_valid_publisher_layouts(
 def test_kv_events_local_tp_pipeline_checks_rendered_publisher_placement():
     from types import SimpleNamespace
 
-    from gpustack.utils.command import SGLangPDLaunch, sglang_run_command_args
-    from gpustack.worker.backends.sglang import get_auto_parallelism_arguments
+    from tokenflash.utils.command import SGLangPDLaunch, sglang_run_command_args
+    from tokenflash.worker.backends.sglang import get_auto_parallelism_arguments
 
     model = _model(pd=True)
     model._frozen_pd_mode = SimpleNamespace(

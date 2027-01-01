@@ -2,14 +2,14 @@
 
 Use one file per weight repository under `recipes/<publisher>/<checkpoint>.yaml`.
 Use lowercase for the path and preserve the repository ID's original spelling
-in model metadata. Run the commands below from the GPUStack repository root
+in model metadata. Run the commands below from the TokenFlash repository root
 with [uv](https://docs.astral.sh/uv/) and Make installed.
 
 ## Contribute an exported recipe
 
 1. In **Model Catalog → Recipes**, select the configurations you want to share
    and click **Export YAML**. **Contribute Recipe** opens a guide and a link to
-   the [recipe issue form](https://github.com/gpustack/gpustack/issues/new?template=6_recipe.yml).
+   the [recipe issue form](https://github.com/tokenflash/tokenflash/issues/new?template=6_recipe.yml).
 2. Review the entire export before posting. Remove credentials, internal
    addresses, local paths and private model names. Check environment variables,
    launch arguments, feature settings and any role-specific configuration.
@@ -17,9 +17,9 @@ with [uv](https://docs.astral.sh/uv/) and Make installed.
 3. Paste the complete YAML into **Recipe YAML**, including `schema_version`
    and `recipes`. You can share several configurations in one issue.
    Hardware details, test results, screenshots and tuning notes are optional.
-4. Choose whether GPUStack may display your GitHub username, confirm that the
+4. Choose whether TokenFlash may display your GitHub username, confirm that the
    submission can be shared publicly and submit the issue. Declining credit
-   hides the username and contribution link in GPUStack. The GitHub issue
+   hides the username and contribution link in TokenFlash. The GitHub issue
    and its author remain public.
 
 The template sets the **Enhancement** issue type and the `recipe` label.
@@ -67,11 +67,11 @@ A manual publish run or an issue edit can replace a queued approval run.
 If that happens, review the latest issue body, then remove and reapply
 `recipe-approved` to approve it. Dry runs use a separate queue.
 
-The workflow uses the same `CI_GPUSTACK_CODEREVIEW_LLM_URL` and
-`CI_GPUSTACK_CODEREVIEW_LLM_MODEL` variables and
-`CI_GPUSTACK_CODEREVIEW_LLM_AUTH_TOKEN` secret as code review. It also honors
-`CI_GPUSTACK_CODEREVIEW_LLM_THINKING` and
-`CI_GPUSTACK_CODEREVIEW_LLM_REASONING_EFFORT` when configured. If the service
+The workflow uses the same `CI_TOKENFLASH_CODEREVIEW_LLM_URL` and
+`CI_TOKENFLASH_CODEREVIEW_LLM_MODEL` variables and
+`CI_TOKENFLASH_CODEREVIEW_LLM_AUTH_TOKEN` secret as code review. It also honors
+`CI_TOKENFLASH_CODEREVIEW_LLM_THINKING` and
+`CI_TOKENFLASH_CODEREVIEW_LLM_REASONING_EFFORT` when configured. If the service
 is unavailable, its answer is invalid or the bot cannot list pending PRs,
 the bot requests human review. If only the explanation format is invalid,
 the bot keeps the decision and uses standard wording. An unreadable staging
@@ -81,13 +81,13 @@ The bot creates the `recipe-approved` label the first time it holds a submission
 
 ### Rerun a review by issue number
 
-In [Review a community recipe](https://github.com/gpustack/gpustack/actions/workflows/recipe-submission.yml),
+In [Review a community recipe](https://github.com/tokenflash/tokenflash/actions/workflows/recipe-submission.yml),
 choose **Run workflow**, select `main` and enter the issue number. Check
 **Dry run** to preview the result in the run summary. From the CLI, replace
 `1234` with the issue number and run
 
 ```sh
-gh workflow run recipe-submission.yml -R gpustack/gpustack --ref main \
+gh workflow run recipe-submission.yml -R tokenflash/tokenflash --ref main \
   -f issue_number=1234 -f dry_run=true
 ```
 
@@ -109,7 +109,7 @@ has the `recipe-approved` label.
   issues can only be previewed.
 
 > Fork behavior: external AI review is disabled by default outside the canonical
-> `gpustack/gpustack` repository. A fork preview can perform local validation
+> `tokenflash/tokenflash` repository. A fork preview can perform local validation
 > and duplicate comparison, but does not send evidence to the external reviewer.
 
 ### Prepare a draft for review
@@ -126,18 +126,18 @@ Convert split flag and value pairs to `--flag=value`. Review each role's
 arguments and environment before publishing.
 
 Copy the staged issue number (e.g. `issue: 1234`) into each contributed
-profile. Check the latest **Credit in GPUStack** answer on the issue before
+profile. Check the latest **Credit in TokenFlash** answer on the issue before
 publishing, since later edits do not update the draft automatically.
 
 - **Yes** — copy the staged `contributor` (e.g. `contributor: octocat`).
   Verify the login against the issue author. The username links to the issue.
   A reviewed public HTTP(S) `contribution_url` can override that destination.
 - **No** or missing — keep only `issue`. Do not add `contributor` or
-  `contribution_url`. GPUStack displays **Community** without a name or link.
+  `contribution_url`. TokenFlash displays **Community** without a name or link.
 
 For direct PRs, include `contributor` only with permission. Without an issue
 or a contribution URL, the username links to the GitHub profile. Omit all
-three fields for GPUStack-maintained defaults.
+three fields for TokenFlash-maintained defaults.
 
 Remove the staged file and rebuild the packaged recipes before marking the PR ready.
 Accepted recipes ship with the next recipe update.
@@ -145,7 +145,7 @@ Accepted recipes ship with the next recipe update.
 ## Add hardware to an existing checkpoint
 
 Find the exact weight repository in the Model Catalog or the
-[packaged recipes](../gpustack/assets/model-recipes.yaml). Check the repository
+[packaged recipes](../tokenflash/assets/model-recipes.yaml). Check the repository
 ID, including any quantization suffix. A catalog card can offer several
 quantizations of the same weights. Keep different releases, fine-tunes and
 tasks separate even if their architectures match.
@@ -156,7 +156,7 @@ record the same relationship in
 [quantization-bases.yaml](../hack/recipes/quantization-bases.yaml).
 
 If the file exists, append to its list or its `profiles` field. Otherwise
-create a file containing a YAML list. GPUStack reuses the existing card and
+create a file containing a YAML list. TokenFlash reuses the existing card and
 hub mappings. A profile that depends solely on a catalog is available only
 when that catalog is active.
 
@@ -182,7 +182,7 @@ list entry when a different device needs different parameters. See
 For the same checkpoint, backend and hardware matcher, single-worker,
 multi-worker, P/D and E/P/D launches can coexist. Each disaggregated mode
 (e.g. `vllm-nixl` and `vllm-mooncake`) is distinct within its topology.
-GPUStack accepts one maintained profile per combination. Changes to counts,
+TokenFlash accepts one maintained profile per combination. Changes to counts,
 router settings or tuning flags alone do not create another entry.
 If upstream covers the same combination, the build logs the overlap and
 uses the upstream launch. Check the generated diff to confirm your
@@ -208,7 +208,7 @@ uses eight GPUs across two workers.
 For P/D, choose a managed mode from `GET /v2/pd-recipes` and supply
 `prefill` and `decode`. For a model accepting images, E/P/D also requires
 `topology: epd` and an `encoder`. Omit the top-level counts to derive them
-from the roles. GPUStack supplies the default router when omitted.
+from the roles. TokenFlash supplies the default router when omitted.
 
 ```yaml
 - backend: SGLang
@@ -318,7 +318,7 @@ Omit top-level `backend_version` when the latest
 packaged Runner for each target device meets the launch requirements.
 Use a PEP 440 constraint only when the launch needs a different version.
 The build checks that a packaged Runner is available on each target device.
-GPUStack selects the highest available version that satisfies the constraint.
+TokenFlash selects the highest available version that satisfies the constraint.
 
 Match the card count to the parallelism flags. Recipe Builder derives the strategy
 and parallel degrees from the launch flags. Do not supply a display name or infer
@@ -346,7 +346,7 @@ without Omni.
 ```bash
 make build-recipes
 uv run pytest tests/hack/test_maintained_recipes.py
-git diff -- gpustack/assets/model-recipes.yaml recipes/schema.json
+git diff -- tokenflash/assets/model-recipes.yaml recipes/schema.json
 ```
 
 The offline build uses the checked-in upstream snapshot. Both
@@ -355,9 +355,9 @@ from the profile types and hardware IDs when writing the packaged document.
 Deleting a source file withdraws its profiles on the next build.
 Leave upstream refreshes to a separate change.
 
-Commit the source YAML and the rebuilt `gpustack/assets/model-recipes.yaml`.
+Commit the source YAML and the rebuilt `tokenflash/assets/model-recipes.yaml`.
 Include `recipes/schema.json` if it changed. Open a pull request against
-`gpustack/gpustack` on `main`. In the description, include:
+`tokenflash/tokenflash` on `main`. In the description, include:
 
 - The exact weight repository and the hardware coverage this adds.
 - The device model, card count, backend version and Runner image you tested.
@@ -366,5 +366,5 @@ Include `recipes/schema.json` if it changed. Open a pull request against
 - Any required remote code, model access restrictions or known limitations.
 
 CI checks the build, Runner compatibility and rendering for both catalogs.
-The UI labels these configurations as provided by GPUStack. Real hardware
+The UI labels these configurations as provided by TokenFlash. Real hardware
 verification requires deploying on the listed devices.

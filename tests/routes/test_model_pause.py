@@ -6,13 +6,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException, NotFoundException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import models as routes
-from gpustack.routes.models import validate_model_in
-from gpustack.schemas.deployment_document import deployment_entry
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import BadRequestException, NotFoundException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import models as routes
+from tokenflash.routes.models import validate_model_in
+from tokenflash.schemas.deployment_document import deployment_entry
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.models import (
     Model,
     ModelCreate,
     ModelPublic,
@@ -26,8 +26,8 @@ from gpustack.schemas.models import (
     ScalingSchedule,
     SourceEnum,
 )
-from gpustack.server.model_revisions import deployment_spec
-from gpustack.server.scaling_scheduler import compute_desired_replicas
+from tokenflash.server.model_revisions import deployment_spec
+from tokenflash.server.scaling_scheduler import compute_desired_replicas
 
 
 def deployment(**values):
@@ -94,7 +94,7 @@ def boundary(monkeypatch):
         routes.ModelRoute, 'one_by_fields', AsyncMock(return_value=None)
     )
     monkeypatch.setattr(routes, 'revoke_model_access_cache', AsyncMock())
-    monkeypatch.setattr('gpustack.envs.TIMEZONE', 'UTC')
+    monkeypatch.setattr('tokenflash.envs.TIMEZONE', 'UTC')
     # Operational actions must not enter the configuration-history path.
     history = AsyncMock(
         side_effect=AssertionError('lifecycle must not create a revision')
@@ -543,7 +543,7 @@ async def test_stop_after_engine_policy_tightens(
         model.disaggregation = DisaggregationSpec(mode="vllm-nixl")
         prefill, decode = "--dtype=float16", "--dtype=bfloat16"
         if case == "legacy":
-            model.env = {"GPUSTACK_SKIP_MODEL_EVALUATION": "1"}
+            model.env = {"TOKENFLASH_SKIP_MODEL_EVALUATION": "1"}
             prefill, decode = "--max-model-len=4096", "--max-model-len=2048"
         model.roles = [
             RoleSpec(name="prefill", backend_parameters=[prefill]),
@@ -733,8 +733,8 @@ async def test_yaml_overwrite_preserves_execution_pause_on_an_enabled_plan(
 
 @pytest.mark.asyncio
 async def test_rollback_updates_plan_without_resuming_execution(boundary, monkeypatch):
-    from gpustack.routes import model_revisions as revisions
-    from gpustack.schemas.model_revisions import ModelRevision, ModelRollbackRequest
+    from tokenflash.routes import model_revisions as revisions
+    from tokenflash.schemas.model_revisions import ModelRevision, ModelRollbackRequest
 
     session, ctx, _ = boundary
     model = deployment(replicas=0, scaling_schedule=schedule(paused=True))
@@ -762,7 +762,7 @@ async def test_rollback_updates_plan_without_resuming_execution(boundary, monkey
 
 @pytest.mark.asyncio
 async def test_worker_version_report_cannot_resume_a_paused_schedule(boundary):
-    from gpustack.schemas.principals import PrincipalType
+    from tokenflash.schemas.principals import PrincipalType
 
     session, ctx, _ = boundary
     ctx.user.kind = PrincipalType.SYSTEM

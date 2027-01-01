@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 
-from gpustack.api.exceptions import AlreadyExistsException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import models as routes
-from gpustack.schemas.models import Model, ModelUpdate, RoleSpec, SourceEnum
+from tokenflash.api.exceptions import AlreadyExistsException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import models as routes
+from tokenflash.schemas.models import Model, ModelUpdate, RoleSpec, SourceEnum
 
 
 def model(**values):

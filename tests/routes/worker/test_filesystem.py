@@ -7,12 +7,12 @@ from fastapi import FastAPI, HTTPException
 import httpx
 import pytest
 
-from gpustack import envs
-from gpustack.api import exceptions
-from gpustack.routes.worker import filesystem
-from gpustack.scheduler import calculator
-from gpustack.schemas.filesystem import GGUFParseRequest
-from gpustack.schemas.models import Model, SourceEnum
+from tokenflash import envs
+from tokenflash.api import exceptions
+from tokenflash.routes.worker import filesystem
+from tokenflash.scheduler import calculator
+from tokenflash.schemas.filesystem import GGUFParseRequest
+from tokenflash.schemas.models import Model, SourceEnum
 
 
 def _make_request(cache_dir: Path, data_dir: Path = None) -> SimpleNamespace:
@@ -211,7 +211,7 @@ async def test_filesystem_blocks_worker_data_dir_outside_cache_dir(
 ):
     """Worker runtime state under data_dir outside cache_dir is inaccessible via /files/*."""
     monkeypatch.setattr(envs, "WORKER_ALLOWED_MODEL_PATHS", [])
-    data_dir = tmp_path / "gpustack_data"
+    data_dir = tmp_path / "tokenflash_data"
     cache_dir = data_dir / "cache"
     higress_dir = data_dir / "higress"
     external_dir = tmp_path / "external_models"
@@ -299,7 +299,7 @@ async def test_filesystem_blocks_worker_data_dir_outside_cache_dir(
 
 @pytest.mark.asyncio
 async def test_filesystem_enforces_worker_allowed_model_paths(monkeypatch, tmp_path):
-    """Configured GPUSTACK_WORKER_ALLOWED_MODEL_PATHS confines all /files/* access."""
+    """Configured TOKENFLASH_WORKER_ALLOWED_MODEL_PATHS confines all /files/* access."""
     data_dir = tmp_path / "data"
     cache_dir = data_dir / "cache"
     allowed_dir = tmp_path / "models"
@@ -573,7 +573,7 @@ async def test_data_dir_remains_blocked_when_cache_dir_equals_or_contains_data_d
 ):
     """Misconfiguring cache_dir to data_dir or its parent does not expose worker state."""
     monkeypatch.setattr(envs, "WORKER_ALLOWED_MODEL_PATHS", [])
-    data_dir = tmp_path / "gpustack"
+    data_dir = tmp_path / "tokenflash"
     data_dir.mkdir(parents=True)
     token_file = data_dir / "worker_token"
     token_file.write_text("secret", encoding="utf-8")

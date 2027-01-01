@@ -6,11 +6,11 @@ translation_status: translated
 
 ## OpenAI Uyumlu API'ler { #openai-compatible-apis }
 
-GPUStack, `/v1` uç noktasında [OpenAI uyumlu API'ler](https://platform.openai.com/docs/api-reference) sağlar.
+TokenFlash, `/v1` uç noktasında [OpenAI uyumlu API'ler](https://platform.openai.com/docs/api-reference) sağlar.
 
-GPUStack'te dağıtılan modelleri, OpenAI uyumlu API'yi destekleyen herhangi bir uygulama veya çerçeveyle, yalnızca GPUStack'in OpenAI uyumlu uç noktasına işaret ederek entegre edebilir ve kullanabilirsiniz.
+TokenFlash'te dağıtılan modelleri, OpenAI uyumlu API'yi destekleyen herhangi bir uygulama veya çerçeveyle, yalnızca TokenFlash'in OpenAI uyumlu uç noktasına işaret ederek entegre edebilir ve kullanabilirsiniz.
 
-GPUStack Server, ses transkripsiyonu ve görsel düzenleme gibi multipart çıkarım isteklerini iletirken ortak ayrıştırıcı, yalnızca metin içeren formların multipart biçimini ve yinelenen alanları korur.
+TokenFlash Server, ses transkripsiyonu ve görsel düzenleme gibi multipart çıkarım isteklerini iletirken ortak ayrıştırıcı, yalnızca metin içeren formların multipart biçimini ve yinelenen alanları korur.
 
 ### Desteklenen Uç Noktalar { #supported-endpoints }
 
@@ -32,10 +32,10 @@ Aşağıdaki API uç noktaları desteklenir:
 #### cURL Örneği { #curl-example }
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/chat/completions \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3",
     "messages": [
@@ -57,10 +57,10 @@ curl http://your_gpustack_server_url/v1/chat/completions \
 Yalnızca metin içeren isteklerde `POST /v1/embeddings` standart `input` alanını kullanır. Herhangi bir giriş görsel içerdiğinde istemciler ve Vektör Gömme Deneme Alanı, her girişin `text` ve/veya `image_url` içerik parçalarından oluşan tek turlu bir konuşma olduğu 2B `messages` toplu isteği gönderir:
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/embeddings \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/embeddings \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3-vl-embedding-2b",
     "encoding_format": "float",
@@ -89,7 +89,7 @@ curl http://your_gpustack_server_url/v1/embeddings \
 | Arka Uç | Gereksinim ve Ağ Geçidi Davranışı |
 | --- | --- |
 | **vLLM** | Toplu 2B `messages` yükleri için vLLM `>= 0.24.0` gerekir; önceki sürümler yalnızca tek bir konuşma kabul eder. |
-| **SGLang** | GPUStack ağ geçidi, toplu `messages` yükünü (giriş başına en fazla bir görsel) otomatik olarak SGLang'in `input` nesne dizisine (`[{ "text": "...", "image": "..." }]`) dönüştürür. |
+| **SGLang** | TokenFlash ağ geçidi, toplu `messages` yükünü (giriş başına en fazla bir görsel) otomatik olarak SGLang'in `input` nesne dizisine (`[{ "text": "...", "image": "..." }]`) dönüştürür. |
 
 ### Video üretimi { #video-generation }
 
@@ -109,9 +109,9 @@ Yeni kategoriyi kullanmadan önce Server ve Worker bileşenlerini birlikte yüks
 
 Kategori, referans görseli veya video desteği belirtmez; bu girdiler seçilen modele bağlıdır.
 
-Eşzamansız video uç noktaları (`/v1/videos`, `/v1/videos/{video_id}`, `/v1/videos/{video_id}/content`) ve eşzamanlı uç nokta (`/v1/videos/sync`) Higress model Ingress üzerinden yönlendirilir. Bunun için Higress ağ geçidi modunun etkin olması gerekir. Hem GPUStack tarafından yönetilen örnekler hem de OpenAI video protokolünü destekleyen harici sağlayıcılar model rotaları üzerinden sunulabilir.
+Eşzamansız video uç noktaları (`/v1/videos`, `/v1/videos/{video_id}`, `/v1/videos/{video_id}/content`) ve eşzamanlı uç nokta (`/v1/videos/sync`) Higress model Ingress üzerinden yönlendirilir. Bunun için Higress ağ geçidi modunun etkin olması gerekir. Hem TokenFlash tarafından yönetilen örnekler hem de OpenAI video protokolünü destekleyen harici sağlayıcılar model rotaları üzerinden sunulabilir.
 
-Durumu sorgulamak, videoyu indirmek veya görevi silmek için GPUStack'in döndürdüğü tam video kimliğini kullanın. Oluşturma yanıtı Higress'ten geçerken ağ geçidi motorun özgün görev kimliğini kendi yönlendirmesini taşıyan bir kimlik olarak sarmalar: yönetilen örnekler için `gpustack_<route_id>-<instance_id>_<origin_video_id>`, harici sağlayıcılar için `gpustack_<route_id>-provider-<provider_id>_<origin_video_id>`. Sonraki istekler rotayı çözümler, ağ geçidi `ext-auth` üzerinden kimlik doğrulama ve yetkilendirme yapar ve görevi oluşturan örneğe ya da sağlayıcıya sabitler. Örnek silinirse veya motor görevi kaybederse istek HTTP 404 döndürebilir.
+Durumu sorgulamak, videoyu indirmek veya görevi silmek için TokenFlash'in döndürdüğü tam video kimliğini kullanın. Oluşturma yanıtı Higress'ten geçerken ağ geçidi motorun özgün görev kimliğini kendi yönlendirmesini taşıyan bir kimlik olarak sarmalar: yönetilen örnekler için `tokenflash_<route_id>-<instance_id>_<origin_video_id>`, harici sağlayıcılar için `tokenflash_<route_id>-provider-<provider_id>_<origin_video_id>`. Sonraki istekler rotayı çözümler, ağ geçidi `ext-auth` üzerinden kimlik doğrulama ve yetkilendirme yapar ve görevi oluşturan örneğe ya da sağlayıcıya sabitler. Örnek silinirse veya motor görevi kaybederse istek HTTP 404 döndürebilir.
 
 MiniMax H3 dağıtımlarında API istemcileri hedef motorun kendi parametrelerini doğrudan gönderir: SGLang Diffusion `task`, `conditions` ve `target` alanlarını; vLLM-Omni ise `extra_params` ile motora özgü referans alanlarını (`image_reference`, `video_reference`, `audio_reference`, `frame_indices`) kullanır. Video Playground, `POST /v1/videos` isteğini göndermeden önce form değerlerini seçilen hedefin özgün parametrelerine dönüştürür.
 
@@ -119,15 +119,15 @@ Video Playground istemci tarafında görseller için 1 MiB ve videolar için 2 M
 
 ## Anthropic Uyumlu API'ler { #anthropic-compatible-apis }
 
-GPUStack, Anthropic uyumlu [`/v1/messages` API](https://platform.claude.com/docs/en/api/messages/create)'yi sağlar.
+TokenFlash, Anthropic uyumlu [`/v1/messages` API](https://platform.claude.com/docs/en/api/messages/create)'yi sağlar.
 
 ### Kullanım { #usage_1 }
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/messages \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/messages \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "qwen3",
     "messages": [
@@ -144,17 +144,17 @@ curl http://your_gpustack_server_url/v1/messages \
 
 Erişimle Artırılmış Üretim (RAG) bağlamında yeniden sıralama, alınan belgelerden veya bilgi kaynaklarından en uygun bilgilerin kullanıcıya sunulmadan veya yanıt oluşturmak için kullanılmadan önce seçilmesi sürecini ifade eder.
 
-OpenAI uyumlu API'lerin **bir `rerank` uç noktası sağlamadığını** unutmayın. Bu boşluğu doldurmak için GPUStack, `/v1/rerank` yolunda [Jina uyumlu bir Rerank API](https://jina.ai/reranker/) sağlar.
+OpenAI uyumlu API'lerin **bir `rerank` uç noktası sağlamadığını** unutmayın. Bu boşluğu doldurmak için TokenFlash, `/v1/rerank` yolunda [Jina uyumlu bir Rerank API](https://jina.ai/reranker/) sağlar.
 
 ### Kullanım { #usage_2 }
 
 #### cURL Örneği { #curl-example_1 }
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/rerank \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/rerank \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+    -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
     -d '{
         "model": "bge-reranker-v2-m3",
         "query": "What is a panda?",
@@ -208,10 +208,10 @@ curl http://your_gpustack_server_url/v1/rerank \
 Yalnızca metin içeren isteklerde `POST /v1/rerank`, dize türünde `query` ve dize dizisi türünde `documents` alır. Görseller eklendiğinde `query` bir dize veya `{ "content": [...] }` olabilir; herhangi bir belge görsel içerdiğinde `documents` alanı `{ "content": [...] }` nesnelerinden oluşan bir dizi kullanır:
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/rerank \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/rerank \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
     "model": "jina-reranker-m0",
     "top_n": 2,
@@ -239,23 +239,23 @@ curl http://your_gpustack_server_url/v1/rerank \
 | Arka Uç | Gereksinim ve Ağ Geçidi Davranışı |
 | --- | --- |
 | **vLLM** | Çok modlu `documents` dizileri için vLLM `>= 0.16.0` gerekir; `0.13.0` gibi daha eski sürümler yalnızca tek bir `documents` nesnesi veya düz dize dizisi kabul eder. |
-| **SGLang** | GPUStack ağ geçidi her `content` dizisini otomatik olarak açar ve belirtilmediğinde `return_documents: false` ayarlar. |
+| **SGLang** | TokenFlash ağ geçidi her `content` dizisini otomatik olarak açar ve belirtilmediğinde `return_documents: false` ayarlar. |
 
 ## System One Karar API'si { #system-one-decision-api }
 
-Karar modelleri — `decision` kategorisindeki dağıtımlar — metin üretmek yerine System One (Jev) karar sözleşmesine göre yanıt verir: bir state ve bir dizi soru verildiğinde tamamlama yerine tiplendirilmiş yanıtlar döndürür. GPUStack bu sözleşmeyi `/v1/systemone` yolunda sunar.
+Karar modelleri — `decision` kategorisindeki dağıtımlar — metin üretmek yerine System One (Jev) karar sözleşmesine göre yanıt verir: bir state ve bir dizi soru verildiğinde tamamlama yerine tiplendirilmiş yanıtlar döndürür. TokenFlash bu sözleşmeyi `/v1/systemone` yolunda sunar.
 
-`model` alanı zorunludur ve `/v1/chat/completions` ile tam olarak aynı şekilde model rotası adını alır. GPUStack modeli çözer ve istek gövdesinin geri kalanını ve tüm yanıtı karar motoruna dokunulmadan iletir.
+`model` alanı zorunludur ve `/v1/chat/completions` ile tam olarak aynı şekilde model rotası adını alır. TokenFlash modeli çözer ve istek gövdesinin geri kalanını ve tüm yanıtı karar motoruna dokunulmadan iletir.
 
 ### Kullanım { #usage_3 }
 
 #### cURL Örneği { #curl-example_2 }
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
-curl http://your_gpustack_server_url/v1/systemone \
+export TOKENFLASH_API_KEY=your_api_key
+curl http://your_tokenflash_server_url/v1/systemone \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{
       "model": "qwen3-decision-8b",
       "state": {
@@ -307,34 +307,34 @@ curl http://your_gpustack_server_url/v1/systemone \
 | `score` | Durumu sıralı düzeylere göre puanlayın | Düzey açıklamalarının sıralı listesi | `score` — düzey dizini |
 | `noul` | İkili (evet/hayır) soru | `true` / `false` taraflarının isteğe bağlı açıklamaları | `noul` — bir boole değeri |
 
-Bir sorunun yanıtı `answers` içinde aynı kimlikle döner ve sonuçla birlikte `confidence` ve `probabilities` taşır. Sözleşmedeki soru seti açıktır — motorlar başka alanlar kabul edebilir — ve GPUStack yalnızca `model` alanını doğrular, geri kalanı olduğu gibi iletir. Karar modellerinin dağıtımı için [Karar Modellerini Kullanma](../using-models/using-decision-models.md) bölümüne bakın.
+Bir sorunun yanıtı `answers` içinde aynı kimlikle döner ve sonuçla birlikte `confidence` ve `probabilities` taşır. Sözleşmedeki soru seti açıktır — motorlar başka alanlar kabul edebilir — ve TokenFlash yalnızca `model` alanını doğrular, geri kalanı olduğu gibi iletir. Karar modellerinin dağıtımı için [Karar Modellerini Kullanma](../using-models/using-decision-models.md) bölümüne bakın.
 
 ## Diğer API'ler { #other-apis }
 
-Diğer API türleri için GPUStack, bir modeli dağıtırken **Generic Proxy** özelliğini etkinleştirmenize olanak tanır.
+Diğer API türleri için TokenFlash, bir modeli dağıtırken **Generic Proxy** özelliğini etkinleştirmenize olanak tanır.
 
 Etkinleştirildiğinde hedef modele ulaşmanın iki yolu vardır:
 
 **Yol tabanlı form (önerilir)** — model rota kimliğini doğrudan URL'de `/model/proxy/<model_route_id>/<upstream-path>` olarak kodlayın. Ekstra başlığa gerek yoktur:
 
 ```bash
-export GPUSTACK_API_KEY=your_api_key
+export TOKENFLASH_API_KEY=your_api_key
 # Assume the model route id is 42.
-curl http://your_gpustack_server_url/model/proxy/42/embed \
+curl http://your_tokenflash_server_url/model/proxy/42/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -d '{"inputs": ["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 
-**Başlık tabanlı form (kullanımdan kaldırıldı)** — `/model/proxy/<upstream-path>`'ye gönderin ve `X-GPUStack-Model` başlığı veya JSON gövdesindeki `model` alanı aracılığıyla hedef modeli belirtin:
+**Başlık tabanlı form (kullanımdan kaldırıldı)** — `/model/proxy/<upstream-path>`'ye gönderin ve `X-TokenFlash-Model` başlığı veya JSON gövdesindeki `model` alanı aracılığıyla hedef modeli belirtin:
 
 ```bash
-curl http://your_gpustack_server_url/model/proxy/embed \
+curl http://your_tokenflash_server_url/model/proxy/embed \
   -X POST \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
-  -H "X-GPUStack-Model: bge-m3" \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
+  -H "X-TokenFlash-Model: bge-m3" \
   -d '{"inputs": ["What is Deep Learning?", "Deep Learning is not..."]}'
 ```
 

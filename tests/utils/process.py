@@ -18,7 +18,7 @@ def wait_for_shutdown(ready: Event, mode: str = "terminate") -> None:
     if mode == "kill":
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
     elif mode == "handler":
-        from gpustack.utils.process import add_signal_handlers
+        from tokenflash.utils.process import add_signal_handlers
 
         add_signal_handlers()
     ready.set()

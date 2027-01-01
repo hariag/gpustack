@@ -4,7 +4,7 @@ translation_status: translated
 
 # Model Rotaları Yönetimi { #model-route-management }
 
-GPUStack model rotası yönetimi sağlar. Model rotalarıyla model takma adları, trafik dağıtımı, olağanüstü durum kurtarma ve hem herkese açık hem de özel modeller için ortak bir giriş noktası oluşturabilirsiniz.
+TokenFlash model rotası yönetimi sağlar. Model rotalarıyla model takma adları, trafik dağıtımı, olağanüstü durum kurtarma ve hem herkese açık hem de özel modeller için ortak bir giriş noktası oluşturabilirsiniz.
 
 ## Rota Oluştur { #create-route }
 
@@ -24,11 +24,11 @@ GPUStack model rotası yönetimi sağlar. Model rotalarıyla model takma adları
 
 ## Yük Dengeleme { #load-balancing }
 
-Bir model rotasının birden fazla hedefi varsa her isteği hangi hedefin karşılayacağını GPUStack ağ geçidindeki yük dengeleme (LB) eklentisi seçer. Davranış rota yapılandırmasından türetilir: hedef ağırlıkları ve etkin politika eklentileri (Oturum Yakınlığı, En Az İşlenmekte Olan İstek, Karar Hizmeti Yönlendirmesi) birlikte gösterilen `Route By` modunu belirler.
+Bir model rotasının birden fazla hedefi varsa her isteği hangi hedefin karşılayacağını TokenFlash ağ geçidindeki yük dengeleme (LB) eklentisi seçer. Davranış rota yapılandırmasından türetilir: hedef ağırlıkları ve etkin politika eklentileri (Oturum Yakınlığı, En Az İşlenmekte Olan İstek, Karar Hizmeti Yönlendirmesi) birlikte gösterilen `Route By` modunu belirler.
 
 ### Yönlendirme Yöntemi { #route-by }
 
-Rota listesindeki `Route By` sütunu, isteklerin hedeflere nasıl dağıtıldığını gösterir. GPUStack bu değeri her rota değişikliğinde hedef ağırlıklarından ve etkin politika eklentilerinden hesaplar; değer istemci tarafından girilmez.
+Rota listesindeki `Route By` sütunu, isteklerin hedeflere nasıl dağıtıldığını gösterir. TokenFlash bu değeri her rota değişikliğinde hedef ağırlıklarından ve etkin politika eklentilerinden hesaplar; değer istemci tarafından girilmez.
 
 | Şuna Göre Yönlendir | Yapılandırma şekli | Yönlendirme davranışı |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ Hedef grupları, ağırlıklar veya ilke eklentileri uygulanmadan önce her iste
 - `match` — birlikte VE'lenen koşullar; tüm koşulları sağlayan ilk grup kazanır ve yalnızca adını listeleyen hedefler aday olarak kalır. Koşullar:
     - `headers[]` — `exact` veya `prefix` seçeneklerinden tam olarak biriyle istek başlığı `name`.
     - `context_length` — istek gövdesinin bayt cinsinden uzunluğu `min` / `max` aralığında. Ölçülemeyen bir sınır hiçbir zaman eşleşmez; bu durumda istek tam havuzda kalır.
-    - `context_tokens` — isteğin **tahmini** prompt token sayısı `min` / `max` aralığında: baytlardan türetilmiş bir oran değil, ağ geçidinin proxy yönlendiricisinin istek metni üzerinde yaptığı gerçek belirteç sayımı. Yönlendiricinin ölçmediği istekler hiçbir sınırla eşleşmez. `context_length` ile karşılıklı dışlar (eklenti yalnızca baytları değerlendirir, token sınırlarını yok sayar); bu koşulu içeren bir LB eklentisi sürümü ve `gpustack-generic-proxy-router` 1.3.0 veya üzeri gerekir. Yönlendirici varsayılan olarak ölçüm yapar; etkinleştirmek için ayrı bir ağ geçidi ayarı gerekmez.
+    - `context_tokens` — isteğin **tahmini** prompt token sayısı `min` / `max` aralığında: baytlardan türetilmiş bir oran değil, ağ geçidinin proxy yönlendiricisinin istek metni üzerinde yaptığı gerçek belirteç sayımı. Yönlendiricinin ölçmediği istekler hiçbir sınırla eşleşmez. `context_length` ile karşılıklı dışlar (eklenti yalnızca baytları değerlendirir, token sınırlarını yok sayar); bu koşulu içeren bir LB eklentisi sürümü ve `tokenflash-generic-proxy-router` 1.3.0 veya üzeri gerekir. Yönlendirici varsayılan olarak ölçüm yapar; etkinleştirmek için ayrı bir ağ geçidi ayarı gerekmez.
     - `has_image` — `true` / `false`: istek görüntü içerik parçaları taşıyor mu. `false` gerçek bir koşuldur ("bu havuz görme desteklemez"), "ayarlanmadı" değil. `context_tokens` ile aynı eklenti sürümünü gerektirir.
     - Boş bir `match` her şeyle eşleşir: her istek grubun üyelerine daraltılır.
 
@@ -99,7 +99,7 @@ Bir gönderim yönlendirilebilir bir durum koduyla başarısız olduğunda istek
 
 Bunlar yeniden seçim sayar, yeniden deneme saymaz: aynı kümeye istek hiçbir zaman iki kez gönderilmez, dolayısıyla üç kümeli bir havuz bütçeden bağımsız olarak üç denemede durur. Açık bir `max_reselections: 0`, yedekleme katmanı olmayan rotalarda bile ana katman yeniden seçimini kapatır — ilk hata istemciye (veya yedekleme katmanına) ulaşır. İki bütçe bağımsız sayılır: ana bütçenin tükenmesi bir yedek hedefe ulaşılıp ulaşılmayacağını belirlemez. İkisi de tükendiğinde LB eklentisi ek yönlendirme yapmadan `no_candidate` 503 yanıtını anında verir.
 
-Neyin yeniden denenabilir olduğu havuza bağlıdır. Yedekleme katmanı olmayan bir rota yalnızca `503` durumunda yeniden girer — isteğin bir motora hiç ulaşmadığını gösteren, Envoy'nun ürettiği durum kodu (küme bulunamadı, bağlantı hatası, sağlıklı üst akış yok). Diğer her hata — çok uzun bir istem için `400`, motordan `500`, sağlayıcıdan `401` veya `429` — ilk denemeden sonra istemciye değişmeden ulaşır. Üst akıştan dönen bir `503` bu eşleştiriciyle sentezlenenden ayırt edilemediğinden, havuz boşaltma varsayılanı yalnızca GPUStack tarafından yönetilen örneklerden oluşan havuzlarda etkindir; burada `503` motorun kullanılamadığı anlamına gelir ve sağlıklı bir eşe geçmek doğru yanıttır. Bir sağlayıcı adayı gerçekten `503` ile yük atar ve çoğunlukla uyulması gereken bir `Retry-After` ipucu taşır; bu yüzden sağlayıcı içeren havuz açık seçimi korur: onu da boşaltmak için `max_reselections` değerini elle belirleyin. Yedekleme katmanı olan rota, yapılandırılan `fallback_status_codes` ile bu katmana girer — yedekleme arayüzden ayarlandıysa 4xx ve 5xx'in her ikisi; bu katmana girmek bu hataların yanıtıdır. Tek kümeli bir rota bütçeden bağımsız olarak hiçbir yönlendirme politikası kurmaz: isteğin gidecek yeri yoktur.
+Neyin yeniden denenabilir olduğu havuza bağlıdır. Yedekleme katmanı olmayan bir rota yalnızca `503` durumunda yeniden girer — isteğin bir motora hiç ulaşmadığını gösteren, Envoy'nun ürettiği durum kodu (küme bulunamadı, bağlantı hatası, sağlıklı üst akış yok). Diğer her hata — çok uzun bir istem için `400`, motordan `500`, sağlayıcıdan `401` veya `429` — ilk denemeden sonra istemciye değişmeden ulaşır. Üst akıştan dönen bir `503` bu eşleştiriciyle sentezlenenden ayırt edilemediğinden, havuz boşaltma varsayılanı yalnızca TokenFlash tarafından yönetilen örneklerden oluşan havuzlarda etkindir; burada `503` motorun kullanılamadığı anlamına gelir ve sağlıklı bir eşe geçmek doğru yanıttır. Bir sağlayıcı adayı gerçekten `503` ile yük atar ve çoğunlukla uyulması gereken bir `Retry-After` ipucu taşır; bu yüzden sağlayıcı içeren havuz açık seçimi korur: onu da boşaltmak için `max_reselections` değerini elle belirleyin. Yedekleme katmanı olan rota, yapılandırılan `fallback_status_codes` ile bu katmana girer — yedekleme arayüzden ayarlandıysa 4xx ve 5xx'in her ikisi; bu katmana girmek bu hataların yanıtıdır. Tek kümeli bir rota bütçeden bağımsız olarak hiçbir yönlendirme politikası kurmaz: isteğin gidecek yeri yoktur.
 
 Yedek hedefler (`fallback_status_codes`), rotanın LB aday havuzunun yedekleme katmanını oluşturur: normal trafiğe katılmazlar; yalnızca ana katman yapılandırılmış durum kodlarından biriyle yanıt verdiğinde ya da tükendiğinde veya bütçesi harcandığında kullanılırlar.
 ## Rota Erişimini Yetkilendir { #authorize-route-access }

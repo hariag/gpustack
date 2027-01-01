@@ -12,15 +12,15 @@ from sqlalchemy.orm import sessionmaker
 from sqlmodel import SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.scheduler import evaluator, scheduler
-from gpustack.schemas.clusters import Cluster, ClusterProvider
-from gpustack.schemas.model_sets import ModelSpec
-from gpustack.schemas.models import (
+from tokenflash.scheduler import evaluator, scheduler
+from tokenflash.schemas.clusters import Cluster, ClusterProvider
+from tokenflash.schemas.model_sets import ModelSpec
+from tokenflash.schemas.models import (
     ComputedResourceClaim,
     RoleSpec,
     SourceEnum,
 )
-from gpustack.schemas.workers import (
+from tokenflash.schemas.workers import (
     CPUInfo,
     GPUCoreInfo,
     GPUDeviceConfig,
@@ -32,9 +32,9 @@ from gpustack.schemas.workers import (
     WorkerStateEnum,
     WorkerStatus,
 )
-from gpustack.server import cache as server_cache
-from gpustack.server.worker_status_buffer import _carry_forward_eval_digests
-from gpustack.utils.gpu_config import gpu_slot_key
+from tokenflash.server import cache as server_cache
+from tokenflash.server.worker_status_buffer import _carry_forward_eval_digests
+from tokenflash.utils.gpu_config import gpu_slot_key
 
 
 @pytest.fixture(autouse=True)
@@ -503,8 +503,8 @@ async def test_local_path_evaluation_is_not_cached_across_filesystem_changes(
 ):
     """Negative LOCAL_PATH verdicts caused by missing paths must not stick in the
     evaluation cache, while a subsequent compatible result is cached normally."""
-    from gpustack.client.worker_filesystem_client import FileExistsResponse
-    from gpustack.policies.worker_filters.local_path_filter import _path_checks
+    from tokenflash.client.worker_filesystem_client import FileExistsResponse
+    from tokenflash.policies.worker_filters.local_path_filter import _path_checks
 
     model_dir = tmp_path / "local-qwen"
     model = ModelSpec(
@@ -635,7 +635,7 @@ async def test_huggingface_auth_failure_is_not_cached_across_access_grant(config
         if auth_calls == 1:
             raise Exception(
                 "Access to the model is restricted. Please set a valid Huggingface "
-                "token with proper permissions in the GPUStack server configuration."
+                "token with proper permissions in the TokenFlash server configuration."
             )
 
     async def run_eval(*args, **kwargs):
@@ -721,7 +721,7 @@ async def test_huggingface_auth_failure_is_not_cached_across_access_grant(config
 async def test_worker_eval_digest_matches_across_db_snapshot_and_dict_order(tmp_path):
     """Digest must be identical whether a Worker is loaded directly from DB,
     hydrated via the deferred-status snapshot path, or has differently ordered dicts."""
-    from gpustack.server.cluster_load import (
+    from tokenflash.server.cluster_load import (
         invalidate_worker_status_snapshot,
         record_worker_status_snapshot,
     )

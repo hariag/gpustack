@@ -1,9 +1,9 @@
 from unittest.mock import AsyncMock
 
 import pytest
-from gpustack.cloud_providers.digital_ocean import DigitalOceanClient
-from gpustack.cloud_providers.abstract import CloudInstanceCreate, InstanceState
-from gpustack.cloud_providers.abstract import Volume
+from tokenflash.cloud_providers.digital_ocean import DigitalOceanClient
+from tokenflash.cloud_providers.abstract import CloudInstanceCreate, InstanceState
+from tokenflash.cloud_providers.abstract import Volume
 
 
 class DummyClient:
@@ -62,7 +62,7 @@ class DummyClient:
 
 @pytest.fixture
 def do_client(monkeypatch):
-    monkeypatch.setattr('gpustack.cloud_providers.digital_ocean.Client', DummyClient)
+    monkeypatch.setattr('tokenflash.cloud_providers.digital_ocean.Client', DummyClient)
     return DigitalOceanClient(token='dummy-token')
 
 
@@ -81,7 +81,7 @@ async def test_create_instance(do_client, monkeypatch, caplog):
     create_droplet = AsyncMock(wraps=do_client.client.droplets.create)
     monkeypatch.setattr(do_client.client.droplets, "create", create_droplet)
 
-    with caplog.at_level("DEBUG", logger="gpustack.cloud_providers.digital_ocean"):
+    with caplog.at_level("DEBUG", logger="tokenflash.cloud_providers.digital_ocean"):
         droplet_id = await do_client.create_instance(instance)
 
     assert droplet_id == '12345'

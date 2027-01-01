@@ -5,7 +5,7 @@ import httpx
 import pytest
 import pytest_asyncio
 
-from gpustack.worker import worker as worker_module
+from tokenflash.worker import worker as worker_module
 
 
 @pytest_asyncio.fixture
@@ -242,13 +242,13 @@ async def test_failed_worker_routes_cannot_poison_trace_batch(
         InMemorySpanExporter,
     )
     from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
-    from gpustack.api.exceptions import ServiceUnavailableException
-    from gpustack.routes import request_traces
-    from gpustack.utils.model_instance_workers import ModelInstanceEndpoint
+    from tokenflash.api.exceptions import ServiceUnavailableException
+    from tokenflash.routes import request_traces
+    from tokenflash.utils.model_instance_workers import ModelInstanceEndpoint
 
     exporter = InMemorySpanExporter()
     provider = TracerProvider(
-        resource=Resource.create({"service.name": "gpustack.worker"})
+        resource=Resource.create({"service.name": "tokenflash.worker"})
     )
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     worker_app.state.inference_tracer = provider.get_tracer(__name__)
@@ -296,7 +296,7 @@ async def test_failed_worker_routes_cannot_poison_trace_batch(
                 "traceparent": f"00-{'a' * 32}-{'b' * 16}-01",
             }
             if target:
-                headers["X-GPUStack-Model-Instance"] = target
+                headers["X-TokenFlash-Model-Instance"] = target
             response = await client.post(path, headers=headers)
             assert response.status_code == expected
             assert not exporter.get_finished_spans()
@@ -307,7 +307,7 @@ async def test_failed_worker_routes_cannot_poison_trace_batch(
             path,
             headers={
                 **auth_headers,
-                "X-GPUStack-Model-Instance": "model-42-7.static",
+                "X-TokenFlash-Model-Instance": "model-42-7.static",
                 "traceparent": f"00-{trace_id}-{parent_id}-01",
             },
         )

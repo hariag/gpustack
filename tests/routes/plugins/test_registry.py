@@ -1,7 +1,7 @@
 import pytest
 from typing import Any, Dict, List
 
-from gpustack.routes.plugins import (
+from tokenflash.routes.plugins import (
     RoutePlugin,
     dispatch_route_hooks,
     dispatch_target_hooks,
@@ -11,8 +11,8 @@ from gpustack.routes.plugins import (
     register_route_plugin,
     route_plugins,
 )
-from gpustack.routes.plugins import registry as plugin_registry
-from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
+from tokenflash.routes.plugins import registry as plugin_registry
+from tokenflash.schemas.model_routes import ModelRoute, ModelRouteTarget
 
 
 class RecordingPlugin(RoutePlugin):

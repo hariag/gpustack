@@ -12,7 +12,7 @@ def test_recipe_repair_preserves_old_rows_and_is_repeatable(tmp_path):
     config = Config()
     config.set_main_option(
         "script_location",
-        str(Path(__file__).resolve().parents[2] / "gpustack/migrations"),
+        str(Path(__file__).resolve().parents[2] / "tokenflash/migrations"),
     )
     config.set_main_option("sqlalchemy.url", str(engine.url))
     with engine.begin() as conn:

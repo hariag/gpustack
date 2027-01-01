@@ -7,16 +7,16 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from gpustack.monitoring import config
-from gpustack.monitoring.catalog import (
+from tokenflash.monitoring import config
+from tokenflash.monitoring.catalog import (
     HARDWARE_KEYS,
     HARDWARE_KINDS,
     RDMA_COUNTER_SUPPORT_KEY,
     RDMA_HARDWARE_KEYS,
     model_metric_definitions,
 )
-from gpustack.schemas.model_metrics import MetricDimensions
-from gpustack.monitoring.queries import (
+from tokenflash.schemas.model_metrics import MetricDimensions
+from tokenflash.monitoring.queries import (
     MetricQueryScope,
     build_gauge_query,
     build_counter_query,
@@ -43,36 +43,36 @@ def test_packaged_expressions_match_reviewed_query_fixtures(view):
     )
     scope = MetricQueryScope(1, 9, (12, 13), ('prefill', 'decode'), view)
     actual = {
-        'gauge': build_gauge_query('gpustack:num_requests_running', scope),
+        'gauge': build_gauge_query('tokenflash:num_requests_running', scope),
         'gauge_max': build_gauge_query(
-            'gpustack:pd_router_worker_health',
+            'tokenflash:pd_router_worker_health',
             scope,
             aggregate='max',
             group_by=('role', 'model_instance_id', 'worker'),
         ),
-        'counter': build_counter_query('gpustack:generation_tokens_total', scope, 90),
+        'counter': build_counter_query('tokenflash:generation_tokens_total', scope, 90),
         'counter_summary': build_counter_query(
-            'gpustack:generation_tokens_total', scope, 3600, summary=True
+            'tokenflash:generation_tokens_total', scope, 3600, summary=True
         ),
         'counter_observations': build_counter_observations(
-            'gpustack:prefix_cache_hits_total', scope, 3600, summary=True
+            'tokenflash:prefix_cache_hits_total', scope, 3600, summary=True
         ),
         'ratio': build_ratio_query(
-            'gpustack:prefix_cache_hits_total',
-            'gpustack:prefix_cache_queries_total',
+            'tokenflash:prefix_cache_hits_total',
+            'tokenflash:prefix_cache_queries_total',
             scope,
             90,
         ),
         **{
             f'histogram_{s}': build_histogram_query(
-                'gpustack:time_to_first_token_seconds', scope, s, 90
+                'tokenflash:time_to_first_token_seconds', scope, s, 90
             )
             for s in ('avg', 'p50', 'p95', 'p99')
         },
         **{
             f'histogram_summary_{k}': v
             for k, v in build_histogram_components(
-                'gpustack:time_to_first_token_seconds', scope, 3600
+                'tokenflash:time_to_first_token_seconds', scope, 3600
             ).items()
         },
     }
@@ -142,8 +142,8 @@ def test_scheduler_totals_select_empty_priority_before_guarding_and_aggregation(
         sample_selector = scope.selector({'priority': ''})
         assert definition.family + sample_selector in query
         assert f'timestamp({definition.family}{sample_selector}) >= 1000.25' in query
-        assert 'gpustack:runtime_metrics_scrape_status' in query
-        assert 'gpustack:model_instance_source_info' in query
+        assert 'tokenflash:runtime_metrics_scrape_status' in query
+        assert 'tokenflash:model_instance_source_info' in query
         assert 'sum by (role)' in query
     regular = {m.key: m for m in model_metric_definitions('vllm')}
     assert regular['running_requests'].query_profile == 'gauge'
@@ -170,9 +170,9 @@ def test_native_sample_labels_do_not_change_non_engine_gauge_profiles(profile):
 
 
 def test_pd_query_kinds_match_independent_worker_normalization_definitions():
-    from gpustack.utils.metrics import get_builtin_metrics_config
+    from tokenflash.utils.metrics import get_builtin_metrics_config
 
-    worker = get_builtin_metrics_config()['gpustack_metrics']
+    worker = get_builtin_metrics_config()['tokenflash_metrics']
     declaration = config.get_query_config()
     for key in (
         'pd_kv_transfer',
@@ -204,14 +204,14 @@ def test_changing_only_a_declared_expression_changes_the_query_and_keeps_scope(
     declaration = config.MonitoringQueries.model_validate(document)
     monkeypatch.setattr(config, 'get_query_config', lambda: declaration)
     query = build_counter_query(
-        'gpustack:generation_tokens_total',
+        'tokenflash:generation_tokens_total',
         MetricQueryScope(1, 9, (12,), ('decode',)),
         90,
     )
-    assert 'irate(gpustack:generation_tokens_total{' in query
+    assert 'irate(tokenflash:generation_tokens_total{' in query
     assert 'model_instance_id=~"12"' in query
-    assert 'gpustack:runtime_metrics_scrape_status' in query
-    assert 'gpustack:model_instance_source_info' in query
+    assert 'tokenflash:runtime_metrics_scrape_status' in query
+    assert 'tokenflash:model_instance_source_info' in query
 
 
 def test_metric_can_select_a_specialized_profile_without_changing_other_metrics(
@@ -418,7 +418,7 @@ async def test_model_collector_consumes_metric_profile_and_time_policy(monkeypat
 async def test_direct_resource_collector_consumes_hardware_expression_and_window(
     monkeypatch,
 ):
-    from gpustack.monitoring.resources import (
+    from tokenflash.monitoring.resources import (
         collect_resource_metrics,
         inventory_devices,
     )
@@ -516,7 +516,7 @@ def test_hardware_counter_default_profile_cannot_disappear():
 
 def test_hardware_counter_profile_renders_rate_increase_and_window_rate():
     declaration = config.get_query_config()
-    selector = 'gpustack:worker_rdma_link_down_total{worker_id="7"}'
+    selector = 'tokenflash:worker_rdma_link_down_total{worker_id="7"}'
     inc = declaration.query(
         'hardware_counter',
         'counter',

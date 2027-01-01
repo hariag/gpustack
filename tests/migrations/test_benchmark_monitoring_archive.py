@@ -13,7 +13,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.dialects import mysql, postgresql
 from sqlalchemy.schema import CreateColumn, CreateTable
 
-from gpustack.schemas.benchmark import Benchmark
+from tokenflash.schemas.benchmark import Benchmark
 
 
 def test_archive_upgrade_before_benchmarks_table_is_created(tmp_path):
@@ -42,7 +42,7 @@ def migration_config(url=None):
     config = Config()
     config.set_main_option(
         'script_location',
-        str(Path(__file__).resolve().parents[2] / 'gpustack/migrations'),
+        str(Path(__file__).resolve().parents[2] / 'tokenflash/migrations'),
     )
     if url is not None:
         config.set_main_option('sqlalchemy.url', url)
@@ -207,7 +207,7 @@ def test_alembic_upgrade_to_monitoring_preserves_kv_settings(tmp_path, backport_
 )
 def test_new_revision_emits_portable_archive_ddl(monkeypatch, dialect, binary):
     migration = importlib.import_module(
-        'gpustack.migrations.versions.'
+        'tokenflash.migrations.versions.'
         '2026_11_19_0100-f8c4a291bd65_benchmark_monitoring_payloads'
     )
     operations = MagicMock()

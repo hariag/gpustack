@@ -2,12 +2,12 @@ import pytest
 import yaml
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
-from gpustack.cloud_providers.digital_ocean import DigitalOceanClient
-from gpustack.cloud_providers.shuihua import ShuihuaProviderClient
-from gpustack.config.config import Config
-from gpustack.schemas.config import PredefinedConfigNoDefaults
-from gpustack.schemas.workers import Worker, WorkerStateEnum
-from gpustack.schemas.clusters import (
+from tokenflash.cloud_providers.digital_ocean import DigitalOceanClient
+from tokenflash.cloud_providers.shuihua import ShuihuaProviderClient
+from tokenflash.config.config import Config
+from tokenflash.schemas.config import PredefinedConfigNoDefaults
+from tokenflash.schemas.workers import Worker, WorkerStateEnum
+from tokenflash.schemas.clusters import (
     Cluster,
     WorkerPool,
     CloudCredential,
@@ -15,8 +15,8 @@ from gpustack.schemas.clusters import (
     ClusterStateEnum,
     CloudOptions,
 )
-from gpustack.server.controllers import WorkerProvisioningController
-from gpustack.cloud_providers.abstract import CloudInstance, InstanceState, Volume
+from tokenflash.server.controllers import WorkerProvisioningController
+from tokenflash.cloud_providers.abstract import CloudInstance, InstanceState, Volume
 
 
 @pytest.mark.asyncio
@@ -52,29 +52,29 @@ async def test_provisioning_flow(monkeypatch, caplog):
     cfg.server_external_url = "http://dummy-server"
     cfg.effective_trace_otlp_endpoint = None
     cfg.image_name_override = "dummy-image"
-    monkeypatch.setattr("gpustack.config.config.get_global_config", lambda: cfg)
+    monkeypatch.setattr("tokenflash.config.config.get_global_config", lambda: cfg)
     mock_sshkey = MagicMock()
     mock_sshkey.id = "ssh-key-id"
     monkeypatch.setattr(
-        "gpustack.schemas.clusters.Credential.create",
+        "tokenflash.schemas.clusters.Credential.create",
         AsyncMock(return_value=mock_sshkey),
     )
     monkeypatch.setattr(
-        "gpustack.cloud_providers.common.get_client_from_provider",
+        "tokenflash.cloud_providers.common.get_client_from_provider",
         lambda provider, credential: client,
     )
     monkeypatch.setattr(
-        "gpustack.schemas.clusters.Credential.one_by_id",
+        "tokenflash.schemas.clusters.Credential.one_by_id",
         AsyncMock(return_value=MagicMock(id=1, external_id="ssh-key-id")),
     )
     monkeypatch.setattr(
-        "gpustack.schemas.workers.Worker.one_by_id", AsyncMock(return_value=worker)
+        "tokenflash.schemas.workers.Worker.one_by_id", AsyncMock(return_value=worker)
     )
     monkeypatch.setattr(
-        "gpustack.schemas.clusters.CloudCredential.one_by_id",
+        "tokenflash.schemas.clusters.CloudCredential.one_by_id",
         AsyncMock(return_value=credential),
     )
-    monkeypatch.setattr("gpustack.server.services.WorkerService.update", AsyncMock())
+    monkeypatch.setattr("tokenflash.server.services.WorkerService.update", AsyncMock())
 
     mock_instance = MagicMock()
     mock_instance.id = "instance-id"
@@ -107,7 +107,7 @@ async def test_provisioning_flow(monkeypatch, caplog):
     assert worker.ssh_key_id == "ssh-key-id"
     assert worker.state_message == "Creating cloud instance"
     # Third call, should enter the cloud instance creation process
-    with caplog.at_level("DEBUG", logger="gpustack.server.controllers"):
+    with caplog.at_level("DEBUG", logger="tokenflash.server.controllers"):
         await WorkerProvisioningController._provisioning_instance(
             session, client, worker, cfg
         )
@@ -196,9 +196,9 @@ async def test_cloud_worker_receives_trace_endpoint(
 ):
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     if docker_runtime:
-        monkeypatch.setenv("GPUSTACK_RUN_DIR", str(tmp_path / "run"))
+        monkeypatch.setenv("TOKENFLASH_RUN_DIR", str(tmp_path / "run"))
     else:
-        monkeypatch.delenv("GPUSTACK_RUN_DIR", raising=False)
+        monkeypatch.delenv("TOKENFLASH_RUN_DIR", raising=False)
     cfg = Config(data_dir=str(tmp_path), advertise_address="192.0.2.10", **options)
     if provider == "digitalocean":
         client = DigitalOceanClient("test-token")
@@ -219,7 +219,7 @@ async def test_cloud_worker_receives_trace_endpoint(
     monkeypatch.setattr(client, "create_instance", create_instance)
     ssh_key_id = "key" if provider == "digitalocean" else None
     monkeypatch.setattr(
-        "gpustack.schemas.clusters.Credential.one_by_id",
+        "tokenflash.schemas.clusters.Credential.one_by_id",
         AsyncMock(
             return_value=SimpleNamespace(external_id=ssh_key_id, public_key="ssh-key")
         ),
@@ -256,7 +256,7 @@ async def test_cloud_worker_receives_trace_endpoint(
     (entry,) = [
         file
         for file in document["write_files"]
-        if file["path"] == "/var/lib/gpustack/config.yaml"
+        if file["path"] == "/var/lib/tokenflash/config.yaml"
     ]
     config = yaml.safe_load(entry["content"])
     assert config["server_url"] == worker.cluster.server_url
@@ -413,17 +413,17 @@ async def test_deleting_flow(monkeypatch):
     credential = CloudCredential(id=1, token="dummy")
 
     monkeypatch.setattr(
-        "gpustack.cloud_providers.common.get_client_from_provider",
+        "tokenflash.cloud_providers.common.get_client_from_provider",
         lambda provider, credential: client,
     )
     monkeypatch.setattr(
-        "gpustack.schemas.workers.Worker.one_by_id", AsyncMock(return_value=worker)
+        "tokenflash.schemas.workers.Worker.one_by_id", AsyncMock(return_value=worker)
     )
     monkeypatch.setattr(
-        "gpustack.schemas.clusters.CloudCredential.one_by_id",
+        "tokenflash.schemas.clusters.CloudCredential.one_by_id",
         AsyncMock(return_value=credential),
     )
-    monkeypatch.setattr("gpustack.server.services.WorkerService.delete", AsyncMock())
+    monkeypatch.setattr("tokenflash.server.services.WorkerService.delete", AsyncMock())
 
     client.delete_instance = AsyncMock()
 

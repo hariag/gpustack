@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.resource_events import (
+from tokenflash.schemas.resource_events import (
     EVENT_TYPE_CREATED,
     EVENT_TYPE_DELETED,
     EVENT_TYPE_PHASE_LEFT_METERED,
@@ -18,7 +18,7 @@ from gpustack.schemas.resource_events import (
     ResourceEvent,
     ResourceEventArchive,
 )
-from gpustack.server.resource_metering_events import recent_closed_windows
+from tokenflash.server.resource_metering_events import recent_closed_windows
 
 
 @pytest.mark.asyncio

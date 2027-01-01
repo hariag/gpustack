@@ -14,16 +14,16 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import ForbiddenException, NotFoundException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import cache_service_instances as instances_route
-from gpustack.schemas.cache_services import (
+from tokenflash.api.exceptions import ForbiddenException, NotFoundException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import cache_service_instances as instances_route
+from tokenflash.schemas.cache_services import (
     CacheServiceInstancePublic,
     CacheServiceInstanceUpdate,
     CacheServiceStateEnum,
 )
-from gpustack.schemas.principals import PrincipalType
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.principals import PrincipalType
+from tokenflash.server.bus import Event, EventType
 
 ORG_PRINCIPAL = 42
 
@@ -601,7 +601,7 @@ async def test_update_missing_instance_is_not_found(monkeypatch):
 
 def test_client_serializes_the_complete_runtime_update():
     import json
-    from gpustack.client.generated_cache_service_instance_client import (
+    from tokenflash.client.generated_cache_service_instance_client import (
         CacheServiceInstanceClient,
     )
 

@@ -6,10 +6,10 @@ import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.exceptions import ConflictException, ForbiddenException
-from gpustack.monitoring import archive
-from gpustack.monitoring.benchmark_payload import encode_payload
-from gpustack.schemas.benchmark_monitoring_payload import BenchmarkMonitoringPayload
+from tokenflash.api.exceptions import ConflictException, ForbiddenException
+from tokenflash.monitoring import archive
+from tokenflash.monitoring.benchmark_payload import encode_payload
+from tokenflash.schemas.benchmark_monitoring_payload import BenchmarkMonitoringPayload
 from tests.monitoring.test_benchmarks import _ctx, _history
 
 
@@ -101,7 +101,7 @@ def test_capture_enrollment_respects_source_resolution(
 ):
     from unittest.mock import Mock
 
-    from gpustack.schemas.benchmark import Benchmark, BenchmarkSnapshot
+    from tokenflash.schemas.benchmark import Benchmark, BenchmarkSnapshot
 
     monkeypatch.setattr(
         archive,
@@ -143,8 +143,8 @@ async def test_worker_updates_cannot_backfill_preexisting_benchmark(monkeypatch)
 
 @pytest.mark.asyncio
 async def test_archive_status_and_completion_respect_payload_too_large_stop():
-    from gpustack.monitoring.benchmark_payload import _TERMINAL_RETRY_AT
-    from gpustack.schemas.benchmark import BenchmarkSnapshot, BenchmarkStateEnum
+    from tokenflash.monitoring.benchmark_payload import _TERMINAL_RETRY_AT
+    from tokenflash.schemas.benchmark import BenchmarkSnapshot, BenchmarkStateEnum
 
     history = _history()
     package = encode_payload(
@@ -250,9 +250,9 @@ async def test_archive_status_and_completion_respect_payload_too_large_stop():
 
 @pytest.mark.asyncio
 async def test_mid_run_payload_too_large_refreshes_snapshot_for_manual_retry():
-    from gpustack.monitoring.benchmark_payload import _TERMINAL_RETRY_AT
-    from gpustack.schemas.benchmark import BenchmarkSnapshot, BenchmarkStateEnum
-    from gpustack.server.benchmark_monitoring_archiver import frozen_history
+    from tokenflash.monitoring.benchmark_payload import _TERMINAL_RETRY_AT
+    from tokenflash.schemas.benchmark import BenchmarkSnapshot, BenchmarkStateEnum
+    from tokenflash.server.benchmark_monitoring_archiver import frozen_history
 
     engine = create_async_engine('sqlite+aiosqlite:///:memory:')
     async with engine.begin() as conn:

@@ -5,10 +5,10 @@ from types import SimpleNamespace
 import pytest
 from kubernetes import client as k
 
-from gpustack_runtime import envs as runtime_envs
-from gpustack.utils.model_tokenizer import TokenizerAssetError
-from gpustack.worker.motor_deployer import CPUDockerDeployer, CPUKubernetesDeployer
-from gpustack.worker.tokenizer_assets import (
+from tokenflash_runtime import envs as runtime_envs
+from tokenflash.utils.model_tokenizer import TokenizerAssetError
+from tokenflash.worker.motor_deployer import CPUDockerDeployer, CPUKubernetesDeployer
+from tokenflash.worker.tokenizer_assets import (
     SGLANG_TOKENIZER_DIR,
     docker_tokenizer_mount,
     kubernetes_tokenizer_volume,
@@ -51,7 +51,7 @@ def test_validate_read_only_tokenizer_directory(tmp_path, failure):
 
 def test_docker_cpu_retains_only_the_exact_worker_tokenizer_mount(monkeypatch):
     monkeypatch.setattr(
-        runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
+        runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
     )
     deployer = object.__new__(CPUDockerDeployer)
     deployer._cpu_env = {}
@@ -103,7 +103,7 @@ def _mirrored_pod(cache, *, node='worker-node'):
             volumes=[
                 k.V1Volume(
                     name='data',
-                    host_path=k.V1HostPathVolumeSource(path='/host/gpustack'),
+                    host_path=k.V1HostPathVolumeSource(path='/host/tokenflash'),
                 ),
                 cache,
                 k.V1Volume(
@@ -114,10 +114,10 @@ def _mirrored_pod(cache, *, node='worker-node'):
                 k.V1Container(
                     name='default',
                     volume_mounts=[
-                        k.V1VolumeMount(name='data', mount_path='/var/lib/gpustack'),
+                        k.V1VolumeMount(name='data', mount_path='/var/lib/tokenflash'),
                         k.V1VolumeMount(
                             name='cache',
-                            mount_path='/var/lib/gpustack/cache',
+                            mount_path='/var/lib/tokenflash/cache',
                             sub_path='workers/node1',
                         ),
                         k.V1VolumeMount(name='secret', mount_path='/private'),
@@ -131,7 +131,7 @@ def _mirrored_pod(cache, *, node='worker-node'):
 @pytest.mark.parametrize('persistent', [False, True])
 def test_kubernetes_cpu_keeps_only_worker_cache_subpath(monkeypatch, persistent):
     monkeypatch.setattr(
-        runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
+        runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', True
     )
     cache = (
         k.V1Volume(
@@ -150,7 +150,9 @@ def test_kubernetes_cpu_keeps_only_worker_cache_subpath(monkeypatch, persistent)
     deployer._cpu_env = {}
     deployer._cpu_configmap_names = []
     deployer._cpu_mirror_mutator = lambda pod: pod
-    deployer._cpu_tokenizer_directory = Path('/var/lib/gpustack/cache/_tokenizers/key')
+    deployer._cpu_tokenizer_directory = Path(
+        '/var/lib/tokenflash/cache/_tokenizers/key'
+    )
     worker = _worker_pod()
     worker.spec.containers[0].volume_mounts = (
         _mirrored_pod(cache).spec.containers[0].volume_mounts
@@ -181,7 +183,7 @@ def test_kubernetes_tokenizer_volume_requires_the_worker_node():
     cache = k.V1Volume(name='cache', empty_dir=k.V1EmptyDirVolumeSource())
     with pytest.raises(TokenizerAssetError, match='requires the tokenizer Worker node'):
         kubernetes_tokenizer_volume(
-            Path('/var/lib/gpustack/cache/_tokenizers/key'),
+            Path('/var/lib/tokenflash/cache/_tokenizers/key'),
             _mirrored_pod(cache, node='other-node'),
             _worker_pod(),
         )
@@ -234,13 +236,13 @@ def test_kubernetes_directory_at_worker_mount_root_has_no_subpath():
     )
     worker = _worker_pod()
     worker.spec.containers[0].volume_mounts = [
-        k.V1VolumeMount(name='cache', mount_path='/var/lib/gpustack/cache')
+        k.V1VolumeMount(name='cache', mount_path='/var/lib/tokenflash/cache')
     ]
     pod = _mirrored_pod(cache)
     pod.spec.containers[0].volume_mounts = list(worker.spec.containers[0].volume_mounts)
 
     volume, mount = kubernetes_tokenizer_volume(
-        Path('/var/lib/gpustack/cache'), pod, worker
+        Path('/var/lib/tokenflash/cache'), pod, worker
     )
 
     assert volume.host_path.path == '/host/cache'
@@ -264,13 +266,15 @@ def test_docker_mount_destination_below_symlinked_parent(tmp_path):
 
 def test_cpu_kubernetes_requires_the_configured_worker_node(monkeypatch):
     monkeypatch.setattr(
-        runtime_envs, 'GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', False
+        runtime_envs, 'TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT', False
     )
-    monkeypatch.setattr(runtime_envs, 'GPUSTACK_RUNTIME_KUBERNETES_NODE_NAME', None)
+    monkeypatch.setattr(runtime_envs, 'TOKENFLASH_RUNTIME_KUBERNETES_NODE_NAME', None)
     deployer = object.__new__(CPUKubernetesDeployer)
     deployer._cpu_env = {}
     deployer._cpu_configmap_names = []
-    deployer._cpu_tokenizer_directory = Path('/var/lib/gpustack/cache/_tokenizers/key')
+    deployer._cpu_tokenizer_directory = Path(
+        '/var/lib/tokenflash/cache/_tokenizers/key'
+    )
     # The runtime falls back to the cluster's first node, which need not hold
     # the Worker's files.
     deployer._node_name = 'worker-node'
@@ -280,7 +284,7 @@ def test_cpu_kubernetes_requires_the_configured_worker_node(monkeypatch):
         deployer._secure_pod(_mirrored_pod(cache))
 
     monkeypatch.setattr(
-        runtime_envs, 'GPUSTACK_RUNTIME_KUBERNETES_NODE_NAME', 'worker-node'
+        runtime_envs, 'TOKENFLASH_RUNTIME_KUBERNETES_NODE_NAME', 'worker-node'
     )
     pod = deployer._secure_pod(_mirrored_pod(cache))
     mount = next(m for m in pod.spec.containers[0].volume_mounts if m.read_only)
@@ -291,12 +295,12 @@ def test_kubernetes_unapproved_nested_worker_mount_does_not_fall_back():
     cache = k.V1Volume(name='cache', empty_dir=k.V1EmptyDirVolumeSource())
     worker = _worker_pod()
     worker.spec.containers[0].volume_mounts = [
-        k.V1VolumeMount(name='data', mount_path='/var/lib/gpustack'),
-        k.V1VolumeMount(name='hidden', mount_path='/var/lib/gpustack/models'),
+        k.V1VolumeMount(name='data', mount_path='/var/lib/tokenflash'),
+        k.V1VolumeMount(name='hidden', mount_path='/var/lib/tokenflash/models'),
     ]
     with pytest.raises(TokenizerAssetError, match='could not map'):
         kubernetes_tokenizer_volume(
-            Path('/var/lib/gpustack/models/model'),
+            Path('/var/lib/tokenflash/models/model'),
             _mirrored_pod(cache),
             worker,
         )

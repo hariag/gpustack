@@ -4,11 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.worker.kv_conductor_metrics import (
+from tokenflash.worker.kv_conductor_metrics import (
     kv_conductor_health_metrics,
     parse_kv_conductor_workers,
 )
-from gpustack.worker.runtime_metrics_client import Client, MetricsScrapeResult
+from tokenflash.worker.runtime_metrics_client import Client, MetricsScrapeResult
 from tests.worker.test_runtime_metrics import _managed_instance, _source_aggregator
 
 
@@ -75,20 +75,20 @@ def test_worker_probes_conductor_instead_of_polling_the_engine(
     aggregator.aggregate()
     assert sorted(calls) == ['/health', '/workers']
     metrics = aggregator._cache['unified']
-    health = metrics['gpustack:kv_conductor_health'].samples[0]
+    health = metrics['tokenflash:kv_conductor_health'].samples[0]
     assert health.value == 1
     assert (
         health.labels['source_kind'] == health.labels['source_name'] == 'kv_conductor'
     )
     assert health.labels['worker_id'] == '1'
-    status = metrics['gpustack:runtime_metrics_scrape_status'].samples[0]
+    status = metrics['tokenflash:runtime_metrics_scrape_status'].samples[0]
     assert status.labels['status'] == scrape_status
     if registry_status == 200:
-        sample = metrics['gpustack:kv_conductor_index_blocks'].samples[0]
+        sample = metrics['tokenflash:kv_conductor_index_blocks'].samples[0]
         assert sample.value == 0
         assert sample.labels['model_instance_id'] == str(instance.id)
     else:
-        assert 'gpustack:kv_conductor_index_blocks' not in metrics
+        assert 'tokenflash:kv_conductor_index_blocks' not in metrics
 
 
 def test_missing_conductor_registry_probe_keeps_health_only():
@@ -100,7 +100,7 @@ def test_missing_conductor_registry_probe_keeps_health_only():
     }
     merged = Client._merge_kv_conductor_probes(endpoint, results)
 
-    assert set(merged) == {'gpustack:kv_conductor_health'}
+    assert set(merged) == {'tokenflash:kv_conductor_health'}
     assert merged.status == 'error'
 
 
@@ -140,7 +140,7 @@ def test_conductor_health_transport_failure_emits_unhealthy_and_supports_ipv6(
 
     assert seen == [('fd00::1', 8050)]
     assert result.status == 'error'
-    assert result['gpustack:kv_conductor_health'].samples[0].value == 0.0
+    assert result['tokenflash:kv_conductor_health'].samples[0].value == 0.0
 
 
 def test_malformed_rows_and_worker_entries_are_skipped_without_dropping_valid_metrics(
@@ -198,17 +198,17 @@ def test_malformed_rows_and_worker_entries_are_skipped_without_dropping_valid_me
         ],
     }
 
-    with caplog.at_level('WARNING', logger='gpustack.worker.kv_conductor_metrics'):
+    with caplog.at_level('WARNING', logger='tokenflash.worker.kv_conductor_metrics'):
         metrics = parse_kv_conductor_workers(json.dumps(payload).encode(), 'model')
 
-    assert metrics['gpustack:kv_conductor_index_blocks'].samples[0].value == 17
+    assert metrics['tokenflash:kv_conductor_index_blocks'].samples[0].value == 17
     registered = {
         (
             sample.labels['native_publisher_id'],
             sample.labels['dp_rank'],
             sample.labels['event_endpoint'],
         )
-        for sample in metrics['gpustack:kv_conductor_publisher_registered'].samples
+        for sample in metrics['tokenflash:kv_conductor_publisher_registered'].samples
     }
     assert registered == {
         ('vllm-prefill-2', '0', 'tcp://10.0.0.2:5557'),

@@ -5,11 +5,11 @@ from unittest.mock import AsyncMock
 import pytest
 import yaml
 
-from gpustack.api.exceptions import InvalidException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import benchmarks as route
-from gpustack.schemas.benchmark import Benchmark, BenchmarkCreate, BenchmarkSnapshot
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import benchmarks as route
+from tokenflash.schemas.benchmark import Benchmark, BenchmarkCreate, BenchmarkSnapshot
+from tokenflash.schemas.models import (
     Model,
     ModelInstance,
     ModelInstanceStateEnum,
@@ -71,7 +71,7 @@ class TestBenchmarkEnvRouteValidation:
             "1ABC",
             "A B",
             "FOO\x00BAR",
-            "GPUSTACK_TOKEN",
+            "TOKENFLASH_TOKEN",
             "SSL_CERT_FILE",
             "REQUESTS_CA_BUNDLE",
             "CURL_CA_BUNDLE",
@@ -144,7 +144,7 @@ class TestExportBenchmarksEnvSanitization:
             "DB_SECRET": "top-secret",
             "PROXY_PASSWORD": "pw",
             "BASIC_PASS": "p",
-            "GPUSTACK_TOKEN": "worker-token",
+            "TOKENFLASH_TOKEN": "worker-token",
             "PIP_INDEX_URL": "https://user:pass@private.pypi.local/simple",
             "PIP_EXTRA_INDEX_URL": "https://token@extra.pypi.local/simple",
             "PYPI_PACKAGES_INSTALL": (

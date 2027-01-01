@@ -2,7 +2,7 @@
 
 `Config.prometheus_url` has existed and been read by the metric-backed
 features all along, but only the config file and the environment could set
-it: there was no CLI flag, so `gpustack start --prometheus-url ...` exited
+it: there was no CLI flag, so `tokenflash start --prometheus-url ...` exited
 with `unrecognized arguments` and the operator's next guess was usually that
 the field did not exist. Its sibling `--grafana-url` did have one, which is
 what made the gap look like a typo rather than an omission.
@@ -12,8 +12,8 @@ import argparse
 
 import pytest
 
-from gpustack.cmd.start import set_server_options, setup_start_cmd
-from gpustack.config.config import Config
+from tokenflash.cmd.start import set_server_options, setup_start_cmd
+from tokenflash.config.config import Config
 
 
 def _parse(argv):
@@ -25,8 +25,8 @@ def _parse(argv):
 @pytest.fixture(autouse=True)
 def no_ambient_env(monkeypatch):
     """The default is read from the environment when the parser is built, so
-    an ambient GPUSTACK_PROMETHEUS_URL would silently pass these tests."""
-    monkeypatch.delenv("GPUSTACK_PROMETHEUS_URL", raising=False)
+    an ambient TOKENFLASH_PROMETHEUS_URL would silently pass these tests."""
+    monkeypatch.delenv("TOKENFLASH_PROMETHEUS_URL", raising=False)
 
 
 def test_flag_is_accepted():
@@ -40,12 +40,12 @@ def test_flag_defaults_to_none():
 
 
 def test_flag_default_comes_from_the_env_var(monkeypatch):
-    monkeypatch.setenv("GPUSTACK_PROMETHEUS_URL", "http://prom:9090")
+    monkeypatch.setenv("TOKENFLASH_PROMETHEUS_URL", "http://prom:9090")
     assert _parse([]).prometheus_url == "http://prom:9090"
 
 
 def test_flag_overrides_the_env_var(monkeypatch):
-    monkeypatch.setenv("GPUSTACK_PROMETHEUS_URL", "http://prom:9090")
+    monkeypatch.setenv("TOKENFLASH_PROMETHEUS_URL", "http://prom:9090")
     assert _parse(["--prometheus-url", "http://other:9090"]).prometheus_url == (
         "http://other:9090"
     )

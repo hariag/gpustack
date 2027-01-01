@@ -8,22 +8,22 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.tenant import TenantContext
-from gpustack.mixins import active_record
-from gpustack.routes import cloud_credentials, model_provider, worker_pools
-from gpustack.schemas.clusters import (
+from tokenflash.api.tenant import TenantContext
+from tokenflash.mixins import active_record
+from tokenflash.routes import cloud_credentials, model_provider, worker_pools
+from tokenflash.schemas.clusters import (
     CloudCredential,
     CloudCredentialListParams,
     WorkerPool,
 )
-from gpustack.schemas.common import ListParams
-from gpustack.schemas.model_provider import (
+from tokenflash.schemas.common import ListParams
+from tokenflash.schemas.model_provider import (
     ModelProvider,
     ModelProviderListParams,
     OpenAIConfig,
 )
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server.bus import Event, EventType
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server.bus import Event, EventType
 
 
 def _context(scope):

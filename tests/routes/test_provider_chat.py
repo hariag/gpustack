@@ -15,18 +15,22 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api import exceptions, middlewares
-from gpustack.routes import openai, provider_chat
-from gpustack.schemas.model_provider import DeepseekConfig, ModelProvider, ProviderModel
-from gpustack.schemas.model_routes import (
+from tokenflash.api import exceptions, middlewares
+from tokenflash.routes import openai, provider_chat
+from tokenflash.schemas.model_provider import (
+    DeepseekConfig,
+    ModelProvider,
+    ProviderModel,
+)
+from tokenflash.schemas.model_routes import (
     AccessPolicyEnum,
     ModelRoute,
     ModelRouteTarget,
     TargetStateEnum,
 )
-from gpustack.schemas.principals import PrincipalType, platform_principal_id
-from gpustack.server.cache import cache
-from gpustack.server.services import ModelRouteService
+from tokenflash.schemas.principals import PrincipalType, platform_principal_id
+from tokenflash.server.cache import cache
+from tokenflash.server.services import ModelRouteService
 
 ALIAS = "service-flash"
 UPSTREAM = "deepseek-flash"

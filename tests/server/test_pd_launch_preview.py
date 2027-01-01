@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DisaggregationSpec,
     ModelCreate,
     ModelSpecBase,
@@ -12,16 +12,16 @@ from gpustack.schemas.models import (
     PDPlanCommit,
     RoleDefaultSuppressions,
 )
-from gpustack.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
-from gpustack.server.pd import (
+from tokenflash.schemas.workers import GPUDeviceStatus, Worker, WorkerStatus
+from tokenflash.server.pd import (
     mode_resolver as pd_mode_resolver,
     plan_commit as pd_plan_commit,
 )
-from gpustack.server.pd.mode_resolver import (
+from tokenflash.server.pd.mode_resolver import (
     load_pd_deployment_resolution,
     resolve_pd_deployment,
 )
-from gpustack.utils.pd_router_launch import LEGACY_NATIVE_VLLM_ROUTER_IMAGE
+from tokenflash.utils.pd_router_launch import LEGACY_NATIVE_VLLM_ROUTER_IMAGE
 from tests.pd_role_catalog import role_catalog, use_test_role_catalog  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("use_test_role_catalog")
@@ -48,7 +48,7 @@ def _ascend_runner(version: str = "0.30.0"):
         backend_version="8.0",
         service="vllm",
         service_version=version,
-        docker_image=f"docker.io/gpustack/runner:cann9.2-910b-vllm{version}",
+        docker_image=f"docker.io/tokenflash/runner:cann9.2-910b-vllm{version}",
         platform="linux/arm64",
         image_manifest_digest="sha256:" + "a" * 64,
         dependencies={
@@ -69,11 +69,11 @@ def _cuda_vllm_runner(
     dependencies = {"nixl-cu12": "1", "mooncake-transfer-engine": "0.3.9"}
     probe = None
     if discovery:
-        dependencies["gpustack-kv-event-sources"] = "1.0.0"
+        dependencies["tokenflash-kv-event-sources"] = "1.0.0"
         probe = {
             "schema_version": 1,
             "status": "complete",
-            "checked": ["gpustack-kv-event-sources"],
+            "checked": ["tokenflash-kv-event-sources"],
             "mapping_digest": "fixture",
             "image_manifest_digest": manifest,
             "platform": "linux/amd64",
@@ -144,7 +144,7 @@ def _sglang_runner(version: str = "0.5.23"):
 async def test_ascend_motor_kv_events_launch_preview(
     monkeypatch, model_type, expected_connector
 ):
-    from gpustack.scheduler import scheduler
+    from tokenflash.scheduler import scheduler
 
     draft = ModelSpecBase(
         name="ascend-motor-model",
@@ -308,12 +308,12 @@ def test_vllm_max_model_len_preview_only_when_known_and_gt_8192(
 
 @pytest.mark.asyncio
 async def test_nixl_preview_commits_decode_only_mtp_despite_warning(monkeypatch):
-    from gpustack.api.tenant import TenantContext
-    from gpustack.routes import models, pd_modes
-    from gpustack.scheduler import evaluator
-    from gpustack.schemas.model_evaluations import ModelSpec
-    from gpustack.schemas.pd_mode_resolution import PDDeploymentResolveRequest
-    from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
+    from tokenflash.api.tenant import TenantContext
+    from tokenflash.routes import models, pd_modes
+    from tokenflash.scheduler import evaluator
+    from tokenflash.schemas.model_evaluations import ModelSpec
+    from tokenflash.schemas.pd_mode_resolution import PDDeploymentResolveRequest
+    from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
 
     flag = "--speculative-config"
     mtp = {"method": "mtp", "num_speculative_tokens": 2}
@@ -485,7 +485,7 @@ def test_vllm_nixl_pd_and_kv_events_launch_preview():
     assert legacy_res.status == "satisfied", legacy_res.reasons
     _assert_no_templates(legacy_res.plan)
     assert legacy_res.plan.roles["prefill"].launch_preview[:2] == [
-        "gpustack-vllm-kv-events",
+        "tokenflash-vllm-kv-events",
         "serve",
     ]
     assert json.loads(
@@ -704,7 +704,7 @@ def test_custom_jinja_run_command_launch_preview_strips_templates():
 
 @pytest.mark.asyncio
 async def test_user_connector_override_and_suppression_in_launch_preview(monkeypatch):
-    from gpustack.scheduler import scheduler
+    from tokenflash.scheduler import scheduler
 
     draft = ModelSpecBase(
         name="override-test",
@@ -800,7 +800,7 @@ async def test_user_connector_override_and_suppression_in_launch_preview(monkeyp
 async def test_preview_commit_token_remains_deterministic_with_launch_preview(
     monkeypatch,
 ):
-    from gpustack.scheduler import scheduler
+    from tokenflash.scheduler import scheduler
 
     monkeypatch.setattr(
         pd_mode_resolver,

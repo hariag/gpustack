@@ -7,18 +7,18 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.gpu_devices import GPUDevice
-from gpustack.schemas.stmt import (
+from tokenflash.schemas.gpu_devices import GPUDevice
+from tokenflash.schemas.stmt import (
     worker_after_create_view_stmt_mysql,
     worker_after_create_view_stmt_opengauss,
     worker_after_create_view_stmt_postgres,
     worker_after_create_view_stmt_sqlite,
 )
-from gpustack.schemas.workers import Worker
-from gpustack.server.init_db import init_db_engine, listen_events
+from tokenflash.schemas.workers import Worker
+from tokenflash.server.init_db import init_db_engine, listen_events
 
-MYSQL_URL = "mysql://user:pw@db.example.com:3306/gpustack"
-POSTGRES_URL = "postgresql://user:pw@db.example.com:5432/gpustack"
+MYSQL_URL = "mysql://user:pw@db.example.com:3306/tokenflash"
+POSTGRES_URL = "postgresql://user:pw@db.example.com:5432/tokenflash"
 SQLITE_URL = "sqlite+aiosqlite:///:memory:"
 
 VIEW_NAMES = ("gpu_devices_view", "non_admin_user_models", "principal_users")
@@ -72,10 +72,10 @@ async def _register_and_fire(url, monkeypatch, existing_views=()):
     ``inspect`` call inside the drop guard is pointed at ``existing_views``.
     """
     monkeypatch.setattr(
-        "gpustack.server.init_db.sa_inspect",
+        "tokenflash.server.init_db.sa_inspect",
         lambda _conn: SimpleNamespace(get_view_names=lambda: list(existing_views)),
     )
-    monkeypatch.setattr("gpustack.server.init_db.is_opengauss", _not_opengauss)
+    monkeypatch.setattr("tokenflash.server.init_db.is_opengauss", _not_opengauss)
     if url.startswith("sqlite"):
         # ``init_db_engine`` only accepts server URLs; the sqlite branch of
         # the listeners exists for the built-in single-node database.
@@ -114,7 +114,7 @@ async def test_existing_views_are_still_dropped_on_mysql(
     """When a view survives from an earlier run it must be dropped before the
     create, so the refresh semantics of the listeners are unchanged.
     """
-    from gpustack.schemas.stmt import (
+    from tokenflash.schemas.stmt import (
         model_user_after_create_view_stmt,
         principal_users_after_create_view_stmt,
         worker_after_create_view_stmt_mysql,
@@ -140,10 +140,10 @@ async def test_other_dialects_keep_unconditional_drops(
     pay the information_schema lookup.
     """
     monkeypatch.setattr(
-        "gpustack.server.init_db.sa_inspect",
+        "tokenflash.server.init_db.sa_inspect",
         lambda _conn: pytest.fail("non-mysql dialects must not inspect views"),
     )
-    monkeypatch.setattr("gpustack.server.init_db.is_opengauss", _not_opengauss)
+    monkeypatch.setattr("tokenflash.server.init_db.is_opengauss", _not_opengauss)
     connection = await _register_and_fire(url, monkeypatch)
     assert _drop_statement(url, view_name) in connection.executed
 

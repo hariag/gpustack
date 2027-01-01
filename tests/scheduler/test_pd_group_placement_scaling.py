@@ -6,22 +6,22 @@ from uuid import uuid4
 
 import pytest
 
-from gpustack.policies import utils as policy_utils
-from gpustack.policies.base import Allocated, ModelInstanceScheduleCandidate
-from gpustack.policies.candidate_selectors.base_candidate_selector import (
+from tokenflash.policies import utils as policy_utils
+from tokenflash.policies.base import Allocated, ModelInstanceScheduleCandidate
+from tokenflash.policies.candidate_selectors.base_candidate_selector import (
     ScheduleCandidatesSelector,
 )
-from gpustack.policies.candidate_selectors.instance_type_whole_card_selector import (
+from tokenflash.policies.candidate_selectors.instance_type_whole_card_selector import (
     InstanceTypeWholeCardSelector,
 )
-from gpustack.policies.candidate_selectors.vgpu_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.vgpu_resource_fit_selector import (
     VGPUResourceFitSelector,
 )
-from gpustack.policies.candidate_selectors.vllm_resource_fit_selector import (
+from tokenflash.policies.candidate_selectors.vllm_resource_fit_selector import (
     VLLMResourceFitSelector,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import (
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import (
     calculator,
     group_capacity,
     group_schedule,
@@ -29,22 +29,22 @@ from gpustack.scheduler import (
     port_budget,
     scheduler,
 )
-from gpustack.scheduler.group_capacity import (
+from tokenflash.scheduler.group_capacity import (
     GroupCapacity,
     _RoleProjection,
     _idle_worker_profile_key,
 )
-from gpustack.scheduler.group_schedule import schedule_group
-from gpustack.scheduler.group_solver import (
+from tokenflash.scheduler.group_schedule import schedule_group
+from tokenflash.scheduler.group_solver import (
     GatherRequest,
     GroupInfeasible,
     GroupPlacement,
     RoleDemand,
     solve_group_placement,
 )
-from gpustack.schemas.cache_services import CacheServiceInstanceBase
-from gpustack.schemas.clusters import GatherStrategyEnum
-from gpustack.schemas.models import (
+from tokenflash.schemas.cache_services import CacheServiceInstanceBase
+from tokenflash.schemas.clusters import GatherStrategyEnum
+from tokenflash.schemas.models import (
     BackendEnum,
     ComputedResourceClaim,
     DisaggregationSpec,
@@ -58,10 +58,10 @@ from gpustack.schemas.models import (
     SourceEnum,
     role_effective_model,
 )
-from gpustack.schemas.port_reservations import WorkerPortAvailability
-from gpustack.schemas.workers import CPUInfo, GPUMaintenance, GPUNetworkInfo
-from gpustack.utils.gpu_config import update_gpu_device_configs
-from gpustack.topology.view import build_view
+from tokenflash.schemas.port_reservations import WorkerPortAvailability
+from tokenflash.schemas.workers import CPUInfo, GPUMaintenance, GPUNetworkInfo
+from tokenflash.utils.gpu_config import update_gpu_device_configs
+from tokenflash.topology.view import build_view
 from tests.fixtures.workers.fixtures import linux_nvidia_22_H100_80gx8
 
 GIB = 1024**3
@@ -297,7 +297,7 @@ async def test_idle_profile_offer_reuse_on_large_fleet(monkeypatch, config):
         ),
         patch.object(policy_utils, "get_model_weight_size", return_value=16 * GIB),
         patch(
-            "gpustack.policies.worker_filters.backend_framework_filter.async_session",
+            "tokenflash.policies.worker_filters.backend_framework_filter.async_session",
             side_effect=_session_cm,
         ),
     ):
@@ -592,7 +592,7 @@ async def test_schedule_group_lazy_port_probing_retry_and_escalation(
             ),
             patch.object(policy_utils, "get_model_weight_size", return_value=16 * GIB),
             patch(
-                "gpustack.policies.worker_filters.backend_framework_filter.async_session",
+                "tokenflash.policies.worker_filters.backend_framework_filter.async_session",
                 side_effect=_session_cm,
             ),
         ):

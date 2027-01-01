@@ -4,11 +4,11 @@ translation_status: translated
 
 # LB Politikalarıyla Yönlendirme { #routing-with-lb-policies }
 
-Bu eğitimde GPUStack'in rota düzeyinde yük dengeleme politikaları pratikte anlatılmaktadır: yükü dağıtırken oturumları sabit tutmak ve karar hizmetinin istek başına küçük ve büyük bir model arasında seçim yapmasına izin vermek. Yapılandırma referansı için bkz. [Model Rota Yönetimi](../user-guide/model-route-management.md#load-balancing).
+Bu eğitimde TokenFlash'in rota düzeyinde yük dengeleme politikaları pratikte anlatılmaktadır: yükü dağıtırken oturumları sabit tutmak ve karar hizmetinin istek başına küçük ve büyük bir model arasında seçim yapmasına izin vermek. Yapılandırma referansı için bkz. [Model Rota Yönetimi](../user-guide/model-route-management.md#load-balancing).
 
 ## Önkoşullar { #prerequisites }
 
-- Çalışan bir GPUStack kurulumu. Bu politikaları uygulayan AI ağ geçidi, varsayılan olarak GPUStack ile dağıtılır, dolayısıyla standart kurulumun ekstra kuruluma ihtiyacı yoktur.
+- Çalışan bir TokenFlash kurulumu. Bu politikaları uygulayan AI ağ geçidi, varsayılan olarak TokenFlash ile dağıtılır, dolayısıyla standart kurulumun ekstra kuruluma ihtiyacı yoktur.
 - Rota hedefi olarak hizmet veren iki konuşlandırılmış model, ör. `qwen3-0.6b` ve `qwen3-32b` (aşağıdaki örneklerde bunlar kullanılmaktadır).
 - Karar hizmeti kısmı için: bir karar hizmeti — `Model` - `Provider` sayfasında `TypeSafe Decision Service (Jev)` sağlayıcısı olarak kayıtlı bir Jev karar hizmeti (bkz. [Model Sağlayıcı Yönetimi](../user-guide/model-provider-management.md)) veya yerel olarak dağıtılmış bir karar modeli (bkz. [Karar Modellerini Kullanma](../using-models/using-decision-models.md)).
 
@@ -68,19 +68,19 @@ Her yolda gerçekte hangi anahtar kaynakların geçerli olduğuna dikkat edin: b
         - `qwen3-0.6b` — "Çok hızlı, düşük maliyetli 0,6B modeli. Selamlaşmayı, basit gerçek soruları, biçimlendirmeyi ve kısa sohbetleri yönetir. Çok adımlı akıl yürütme, matematik ve kod konularında başarısız olur."
         - `qwen3-32b` — "Yüksek kapasiteli 32B akıl yürütme modeli. Karmaşık akıl yürütme, matematik, kod oluşturma ve uzun bağlam analizini yönetir. İstek başına daha yavaş ve daha pahalı."
 
-2. Kaydedin ve ardından `qwen3` rota adına karşı iki kimliği doğrulanmış istek gönderin (`$GPUSTACK_API_KEY`'i `API Keys` sayfasında oluşturulan bir API anahtarıyla değiştirin):
+2. Kaydedin ve ardından `qwen3` rota adına karşı iki kimliği doğrulanmış istek gönderin (`$TOKENFLASH_API_KEY`'i `API Keys` sayfasında oluşturulan bir API anahtarıyla değiştirin):
 
 ```bash
-curl http://my-gpustack/v1/chat/completions \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl http://my-tokenflash/v1/chat/completions \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "session-id: demo-session" \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Write a one-line greeting card."}]}'
 ```
 
 ```bash
-curl http://my-gpustack/v1/chat/completions \
-  -H "Authorization: Bearer $GPUSTACK_API_KEY" \
+curl http://my-tokenflash/v1/chat/completions \
+  -H "Authorization: Bearer $TOKENFLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "session-id: demo-session" \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Prove that there are infinitely many primes, then implement the proof sketch in Python."}]}'
@@ -94,7 +94,7 @@ Ağırlıklar iki farklı yerde farklı anlamlarla görünür:
 
 ### Hedef Ağırlık (trafik payı) { #target-weight-traffic-share }
 
-`Target Weight` modunda, bir hedefin ağırlığı, kaç örnek çalıştırdığına bakılmaksızın hedefin trafikteki **toplam** payıdır. GPUStack, bölünmenin her zaman yapılandırılmış hedef ağırlıklarla eşleşmesi için örnek başına ağırlıkları ölçeklendirir:
+`Target Weight` modunda, bir hedefin ağırlığı, kaç örnek çalıştırdığına bakılmaksızın hedefin trafikteki **toplam** payıdır. TokenFlash, bölünmenin her zaman yapılandırılmış hedef ağırlıklarla eşleşmesi için örnek başına ağırlıkları ölçeklendirir:
 
 - Hedef A (ağırlık 100, 1 örnek) ve Hedef B (ağırlık 100, 2 örnek) trafiği iki hedef arasında 50/50 böler — örnek başına 1/3 değil.
 - Bir hedefin ölçeğini 1'den 2'ye çıkarmak payını değiştirmez; her örnek bunun yarısını alır.

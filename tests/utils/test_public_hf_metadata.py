@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.utils import public_hf_metadata as metadata
+from tokenflash.utils import public_hf_metadata as metadata
 
 REPO = "Qwen/Qwen3-0.6B"
 ENDPOINT = "https://hf-mirror.com"
@@ -134,7 +134,7 @@ def test_metadata_failure_does_not_poison_a_retry(mirror, monkeypatch):
 
 
 def test_hub_integration_never_opens_sdk(mirror, monkeypatch):
-    from gpustack.utils import hub
+    from tokenflash.utils import hub
 
     def forbidden(*args, **kwargs):
         pytest.fail("Anonymous model metadata must not use the HF SDK")
@@ -152,7 +152,7 @@ def test_hub_integration_never_opens_sdk(mirror, monkeypatch):
 
 
 def test_worker_integration_reads_only_verified_local_config(monkeypatch):
-    from gpustack.worker.backends import base
+    from tokenflash.worker.backends import base
 
     def forbidden(*args, **kwargs):
         pytest.fail("An already verified snapshot must not re-fetch metadata")
@@ -172,8 +172,8 @@ def test_worker_integration_reads_only_verified_local_config(monkeypatch):
 async def test_scheduler_integration_never_uses_default_hub_or_cache(
     mirror, monkeypatch
 ):
-    from gpustack.policies.utils import _weight_size_cache_key
-    from gpustack.scheduler import calculator, evaluator
+    from tokenflash.policies.utils import _weight_size_cache_key
+    from tokenflash.scheduler import calculator, evaluator
 
     def forbidden(*args, **kwargs):
         pytest.fail("Pinned public revisions must not use the default hub")
@@ -192,7 +192,7 @@ async def test_scheduler_integration_never_uses_default_hub_or_cache(
 
 
 def _skip_spec(*, public=True, skip="1"):
-    from gpustack.schemas.model_sets import ModelSpec
+    from tokenflash.schemas.model_sets import ModelSpec
 
     env = model().env if public else {}
     return ModelSpec(
@@ -200,7 +200,7 @@ def _skip_spec(*, public=True, skip="1"):
         source="huggingface",
         huggingface_repo_id=REPO,
         distributed_inference_across_workers=False,
-        env={**env, "GPUSTACK_SKIP_MODEL_EVALUATION": skip},
+        env={**env, "TOKENFLASH_SKIP_MODEL_EVALUATION": skip},
     )
 
 
@@ -210,8 +210,8 @@ def _skip_spec(*, public=True, skip="1"):
 async def test_skip_still_requires_a_public_snapshot(
     mirror, monkeypatch, skip, failure
 ):
-    from gpustack.scheduler import evaluator
-    from gpustack.utils import public_hf
+    from tokenflash.scheduler import evaluator
+    from tokenflash.utils import public_hf
 
     async def response(session, url):
         assert url == f"{ENDPOINT}/api/models/{REPO}/revision/{SHA}?blobs=true"
@@ -231,7 +231,7 @@ async def test_skip_still_requires_a_public_snapshot(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("public", [False, True])
 async def test_skip_keeps_optional_metadata_behavior(mirror, monkeypatch, public):
-    from gpustack.scheduler import evaluator
+    from tokenflash.scheduler import evaluator
 
     def ordinary_auth(**kwargs):
         raise ValueError("Ordinary hub access denied")

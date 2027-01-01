@@ -3,11 +3,11 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from gpustack.server.assistant_system_diagnosis import (
+from tokenflash.server.assistant_system_diagnosis import (
     fetch_system_health,
     fetch_system_logs,
 )
-from gpustack.server.assistant_tools import _SystemLogsQuery
+from tokenflash.server.assistant_tools import _SystemLogsQuery
 
 
 def _http_error(status):
@@ -58,7 +58,7 @@ async def test_system_diagnostic_calls_propagate_access_denials(status, endpoint
 @pytest.mark.asyncio
 async def test_system_logs_redact_credentials_before_clipping():
     message = (
-        "key gpustack_accessid_confidential\n"
+        "key tokenflash_accessid_confidential\n"
         "Authorization: Bearer\nopaque-access-token\n"
         'password="multiline\nsecret-value"\n' + "x" * 290 + "PRIVATE\nMARKER"
     )
@@ -68,7 +68,7 @@ async def test_system_logs_redact_credentials_before_clipping():
         "entries": [
             {
                 "timestamp": "2026-12-10T08:00:00Z",
-                "service": "gpustack.server",
+                "service": "tokenflash.server",
                 "severity": "ERROR",
                 "message": message,
             }
@@ -79,20 +79,20 @@ async def test_system_logs_redact_credentials_before_clipping():
         read_json=read_json,
         secrets=("PRIVATE\nMARKER",),
         request_id="abc",
-        service="gpustack.server",
+        service="tokenflash.server",
         limit=20,
     )
     read_json.assert_awaited_once_with(
         "/v2/system/logs",
         params={
-            "service": "gpustack.server",
+            "service": "tokenflash.server",
             "window": "15m",
             "request_id": "abc",
             "limit": 20,
         },
     )
     assert result["available"]
-    assert "gpustack.server ERROR" in result["text"]
+    assert "tokenflash.server ERROR" in result["text"]
     for secret in (
         "confidential",
         "opaque-access-token",

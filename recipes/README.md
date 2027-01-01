@@ -1,8 +1,8 @@
-# GPUStack deployment recipes
+# TokenFlash deployment recipes
 
-A recipe tells GPUStack how to launch a model on specific hardware. This
-directory holds community contributions and GPUStack-maintained profiles.
-GPUStack combines them with vLLM Recipes and the SGLang Cookbook for the
+A recipe tells TokenFlash how to launch a model on specific hardware. This
+directory holds community contributions and TokenFlash-maintained profiles.
+TokenFlash combines them with vLLM Recipes and the SGLang Cookbook for the
 Model Catalog and Recipe Builder.
 
 **[Contribute a recipe](CONTRIBUTING.md)** · [Hardware IDs](hardware.yaml) · [Editor schema](schema.json)
@@ -22,6 +22,6 @@ For multi-worker launches, P/D and E/P/D, see the
 They show how to size each role and keep cluster-specific settings out of a profile.
 
 Use `make build-recipes` for local contributions. It rebuilds the packaged
-[recipe document](../gpustack/assets/model-recipes.yaml) and editor schema
+[recipe document](../tokenflash/assets/model-recipes.yaml) and editor schema
 from local files. Maintainers use `make sync-recipes` to refresh upstream
 recipes as well. OTA reads the packaged document from this repository.

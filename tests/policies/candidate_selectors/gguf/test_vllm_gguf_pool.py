@@ -2,18 +2,23 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.policies.candidate_selectors import gguf_resource_fit_selector as gguf
-from gpustack.policies.resource_view import ResourceView
-from gpustack.scheduler import evaluator, scheduler
-from gpustack.scheduler.calculator import (
+from tokenflash.policies.candidate_selectors import gguf_resource_fit_selector as gguf
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.scheduler import evaluator, scheduler
+from tokenflash.scheduler.calculator import (
     Estimate,
     LayerMemoryEstimate,
     MemoryEstimate,
     ModelResourceClaim,
 )
-from gpustack.schemas.inference_backend import InferenceBackend, VersionConfigDict
-from gpustack.schemas.models import BackendEnum, GPUSelector, ModelInstance, SourceEnum
-from gpustack.validation.scheduler import EngineCompatibilityError
+from tokenflash.schemas.inference_backend import InferenceBackend, VersionConfigDict
+from tokenflash.schemas.models import (
+    BackendEnum,
+    GPUSelector,
+    ModelInstance,
+    SourceEnum,
+)
+from tokenflash.validation.scheduler import EngineCompatibilityError
 from tests.fixtures.workers.fixtures import linux_nvidia_4_4080_16gx4
 from tests.utils.model import new_model
 
@@ -172,7 +177,9 @@ async def test_explicit_width_must_cover_the_effective_world_size(deployment, so
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("key", ["GPUSTACK_MANUAL_DP", "GPUSTACK_SKIP_GPU_COUNT_CHECK"])
+@pytest.mark.parametrize(
+    "key", ["TOKENFLASH_MANUAL_DP", "TOKENFLASH_SKIP_GPU_COUNT_CHECK"]
+)
 async def test_count_opt_out_keeps_pinned_width(deployment, key):
     model, worker, _ = deployment
     model.env = {key: "1"}
@@ -335,7 +342,7 @@ async def test_gguf_family_env_only_renders_the_command(deployment):
     model, worker, definition = deployment
     model.backend = definition.backend_name = "team-vllm"
     definition.is_built_in = False
-    definition.default_env = {"TP": "1", "GPUSTACK_SKIP_GPU_COUNT_CHECK": "1"}
+    definition.default_env = {"TP": "1", "TOKENFLASH_SKIP_GPU_COUNT_CHECK": "1"}
     definition.version_configs.root["custom"].run_command = "--tp={{TP}}"
     model.env = {"TP": "2"}
     await scheduler.evaluate_gguf_model(
@@ -346,7 +353,9 @@ async def test_gguf_family_env_only_renders_the_command(deployment):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("key", ["GPUSTACK_MANUAL_DP", "GPUSTACK_SKIP_GPU_COUNT_CHECK"])
+@pytest.mark.parametrize(
+    "key", ["TOKENFLASH_MANUAL_DP", "TOKENFLASH_SKIP_GPU_COUNT_CHECK"]
+)
 async def test_operator_managed_pool_retains_all_devices(deployment, key):
     model, worker, _ = deployment
     model.env = {key: "1"}

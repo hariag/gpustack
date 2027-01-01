@@ -3,7 +3,7 @@ import stat
 
 import pytest
 
-from gpustack.utils.file import (
+from tokenflash.utils.file import (
     CREDENTIAL_FILE_MODE,
     DATA_DIR_MODE,
     ensure_dir,
@@ -47,7 +47,7 @@ class TestWriteCredentialFile:
 
 class TestEnsureDir:
     def test_enforces_mode_despite_umask(self, tmp_path, permissive_umask):
-        path = tmp_path / "var" / "lib" / "gpustack"
+        path = tmp_path / "var" / "lib" / "tokenflash"
 
         ensure_dir(str(path), DATA_DIR_MODE)
 

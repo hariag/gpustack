@@ -8,9 +8,9 @@ import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from gpustack.api.exceptions import register_handlers
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import (
+from tokenflash.api.exceptions import register_handlers
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import (
     cloud_credentials,
     gpu_instance_persistent_volume_types,
     gpu_instance_persistent_volumes,
@@ -19,17 +19,17 @@ from gpustack.routes import (
     model_instances,
     models,
 )
-from gpustack.schemas import (
+from tokenflash.schemas import (
     GPUInstancePersistentVolume,
     GPUInstancePersistentVolumeType,
     GPUInstanceSSHPublicKey,
     GPUInstanceTemplate,
 )
-from gpustack.schemas.clusters import CloudCredential
-from gpustack.schemas.models import Model, ModelInstance
-from gpustack.schemas.principals import OrgRole, PrincipalType
-from gpustack.server import services
-from gpustack.server.deps import get_session, get_tenant_context
+from tokenflash.schemas.clusters import CloudCredential
+from tokenflash.schemas.models import Model, ModelInstance
+from tokenflash.schemas.principals import OrgRole, PrincipalType
+from tokenflash.server import services
+from tokenflash.server.deps import get_session, get_tenant_context
 
 CASES = [
     pytest.param(

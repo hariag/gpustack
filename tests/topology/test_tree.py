@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.topology.tree import (
+from tokenflash.topology.tree import (
     NODE_LAYER,
     ROOT_LAYER,
     UNCLASSIFIED,
@@ -16,7 +16,7 @@ from gpustack.topology.tree import (
     unclassified_at,
 )
 
-RACK = "topology.gpustack.ai/rack"
+RACK = "topology.tokenflash.ai/rack"
 ZONE = "topology.kubernetes.io/zone"
 
 

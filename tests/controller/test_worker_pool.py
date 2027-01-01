@@ -10,15 +10,15 @@ import warnings
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from gpustack.schemas.clusters import (
+from tokenflash.schemas.clusters import (
     Cluster,
     ClusterProvider,
     CloudOptions,
     WorkerPool,
     WorkerPoolCreate,
 )
-from gpustack.schemas.workers import Worker, WorkerStateEnum
-from gpustack.server.controllers import new_workers_from_pool
+from tokenflash.schemas.workers import Worker, WorkerStateEnum
+from tokenflash.server.controllers import new_workers_from_pool
 
 
 def _pool(**kwargs) -> WorkerPool:

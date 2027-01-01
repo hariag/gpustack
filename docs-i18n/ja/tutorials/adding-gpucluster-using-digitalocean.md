@@ -4,7 +4,7 @@ translation_status: translated
 
 # DigitalOcean を使った GPU クラスターの追加 { #adding-a-gpu-cluster-using-digitalocean }
 
-クラスターの作成時に、GPUStack は DigitalOcean でワーカーを作成し、クラスターに追加できます。
+クラスターの作成時に、TokenFlash は DigitalOcean でワーカーを作成し、クラスターに追加できます。
 
 ## 事前準備 { #preparation }
 
@@ -14,7 +14,7 @@ DigitalOcean アカウントを作成し、API ページで Personal Access Toke
 
 > 注意：トークンのスコープは Full Access にしてください。Custom Scopes で権限を選ぶと、Droplet を削除できない場合があります。
 
-GPUStack サーバーの起動時に `--server-external-url` を指定します。これは Droplet 作成後のワーカーの `--server-url` に使われます。サーバーがプロキシの背後にある場合は、パブリックネットワーク上の Droplet が起動後に GPUStack Server API にアクセスできるよう、プロキシのアドレスを指定してください。
+TokenFlash サーバーの起動時に `--server-external-url` を指定します。これは Droplet 作成後のワーカーの `--server-url` に使われます。サーバーがプロキシの背後にある場合は、パブリックネットワーク上の Droplet が起動後に TokenFlash Server API にアクセスできるよう、プロキシのアドレスを指定してください。
 
 ## DigitalOcean クラスターの作成 { #create-digitalocean-cluster }
 
@@ -54,7 +54,7 @@ AMD GPU Droplet は利用できないことが多いため、現在は NVIDIA �
 - Debian ディストリビューションでは、cloud-init により `nvidia-open` ドライバー、CUDA 12.8、nvidia-container-toolkit 1.17.8-1 を導入します。
 - Ubuntu ディストリビューションでは、cloud-init により `nvidia-driver-570`、CUDA 12.8、nvidia-container-toolkit 1.17.8-1 を導入します。
 
-ワーカープールではラベルとボリュームを設定できます。Droplet に作成・接続したボリュームはワーカーコンテナーへ自動マウントされません。必要に応じて `/opt/gpustack-run-worker.sh` を変更してマウントします。
+ワーカープールではラベルとボリュームを設定できます。Droplet に作成・接続したボリュームはワーカーコンテナーへ自動マウントされません。必要に応じて `/opt/tokenflash-run-worker.sh` を変更してマウントします。
 
 設定が完了したら `Save` をクリックします。
 

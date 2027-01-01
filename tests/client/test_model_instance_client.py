@@ -5,10 +5,10 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from gpustack.api.exceptions import ServiceUnavailableException
-from gpustack.client import ClientSet
-from gpustack.client.model_instance_client import ModelInstanceClient
-from gpustack.schemas.models import (
+from tokenflash.api.exceptions import ServiceUnavailableException
+from tokenflash.client import ClientSet
+from tokenflash.client.model_instance_client import ModelInstanceClient
+from tokenflash.schemas.models import (
     ModelInstancePublic,
     ModelInstanceMemberReport,
     ModelInstanceStopReport,
@@ -167,8 +167,8 @@ def test_sdk_restart_exposes_pending_replacement_startup():
 async def test_id_only_delete_enriches_from_cache_without_extra_status(
     instance, resource, present
 ):
-    from gpustack.schemas.models import ModelPublic
-    from gpustack.server.bus import Event, EventType
+    from tokenflash.schemas.models import ModelPublic
+    from tokenflash.server.bus import Event, EventType
 
     clientset = ClientSet('http://server.example')
     api = getattr(clientset, resource)
@@ -200,7 +200,7 @@ async def test_id_only_delete_enriches_from_cache_without_extra_status(
 
 @pytest.mark.parametrize('status', [200, 409])
 def test_configuration_checked_get_bypasses_watch_cache(instance, status):
-    from gpustack.api.exceptions import HTTPException
+    from tokenflash.api.exceptions import HTTPException
 
     transport = MagicMock()
     send = transport.get_httpx_client.return_value.get
@@ -228,7 +228,7 @@ def test_configuration_checked_get_bypasses_watch_cache(instance, status):
 
 @pytest.mark.parametrize('status', [200, 412])
 def test_conditional_delete_sends_the_expected_placement(status):
-    from gpustack.api.exceptions import PreconditionFailedException
+    from tokenflash.api.exceptions import PreconditionFailedException
 
     transport = MagicMock()
     send = transport.get_httpx_client.return_value.delete

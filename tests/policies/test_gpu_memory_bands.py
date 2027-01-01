@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.policies.utils import (
+from tokenflash.policies.utils import (
     group_workers_by_gpu_memory_size,
     worker_largest_gpu_memory,
 )

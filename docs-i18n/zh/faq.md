@@ -8,7 +8,7 @@ translation_status: translated
 
 ### 异构集群支持 { #hybrid-cluster-support }
 
-GPUStack 支持由 NVIDIA、AMD、昇腾 NPU、海光 DCU、平头哥 PPU、沐曦、摩尔线程、天数智芯、寒武纪、Intel GPU 和登临 GPU 组成的异构集群，同时支持 AMD64 和 ARM64 架构。
+TokenFlash 支持由 NVIDIA、AMD、昇腾 NPU、海光 DCU、平头哥 PPU、沐曦、摩尔线程、天数智芯、寒武纪、Intel GPU 和登临 GPU 组成的异构集群，同时支持 AMD64 和 ARM64 架构。
 
 ### 分布式推理支持 { #distributed-inference-support }
 
@@ -38,76 +38,76 @@ GPUStack 支持由 NVIDIA、AMD、昇腾 NPU、海光 DCU、平头哥 PPU、沐�
 
 ### 如何修改注册的 Worker 名称？ { #how-can-i-change-the-registered-worker-name }
 
-运行 GPUStack 时，可通过 `--worker-name` 参数指定自定义名称：
+运行 TokenFlash 时，可通过 `--worker-name` 参数指定自定义名称：
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-name New-Name
 ```
 
 ### 如何修改注册的 Worker IP？ { #how-can-i-change-the-registered-worker-ip }
 
-运行 GPUStack 时，可通过 `--worker-ip` 参数指定自定义 IP：
+运行 TokenFlash 时，可通过 `--worker-ip` 参数指定自定义 IP：
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    gpustack/gpustack \
+    tokenflash/tokenflash \
 +    --worker-ip xx.xx.xx.xx
 ```
 
-### GPUStack 的数据存储在哪里？ { #where-are-gpustacks-data-stored }
+### TokenFlash 的数据存储在哪里？ { #where-are-tokenflashs-data-stored }
 
-运行 GPUStack 容器时，通过 `--volume/-v` 参数挂载 Docker 卷。默认数据路径位于 Docker 数据目录下的 volumes 子目录中，具体路径为：
+运行 TokenFlash 容器时，通过 `--volume/-v` 参数挂载 Docker 卷。默认数据路径位于 Docker 数据目录下的 volumes 子目录中，具体路径为：
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data
+/var/lib/docker/volumes/tokenflash-data/_data
 ```
 
 可通过以下方式查看：
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
-如果需要使用自定义路径，请在运行容器时修改挂载配置。例如，挂载宿主机目录 `/data/gpustack`：
+如果需要使用自定义路径，请在运行容器时修改挂载配置。例如，挂载宿主机目录 `/data/tokenflash`：
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
     --volume /var/run/docker.sock:/var/run/docker.sock \
--    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/gpustack:/var/lib/gpustack \
+-    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/tokenflash:/var/lib/tokenflash \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ### 模型文件存储在哪里？ { #where-are-model-files-stored }
 
-运行 GPUStack 容器时，通过 `--volume/-v` 参数挂载 Docker 卷。默认缓存路径位于 Docker 数据目录下的 volumes 子目录中，具体路径为：
+运行 TokenFlash 容器时，通过 `--volume/-v` 参数挂载 Docker 卷。默认缓存路径位于 Docker 数据目录下的 volumes 子目录中，具体路径为：
 ```bash
-/var/lib/docker/volumes/gpustack-data/_data/cache
+/var/lib/docker/volumes/tokenflash-data/_data/cache
 ```
 
 可通过以下方式查看：
 ```bash
 docker volume ls
-docker volume inspect gpustack-data
+docker volume inspect tokenflash-data
 ```
 
 如果需要使用自定义路径，请在运行容器时修改挂载配置。
 
 例如，挂载宿主机目录 `/data/model-cache`：
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
     ...
-    --volume gpustack-data:/var/lib/gpustack \
-+    --volume /data/model-cache:/var/lib/gpustack/cache \
+    --volume tokenflash-data:/var/lib/tokenflash \
++    --volume /data/model-cache:/var/lib/tokenflash/cache \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
-### 可以在同一台宿主机上运行多个 GPUStack Worker 吗？ { #can-i-run-multiple-gpustack-workers-on-the-same-host }
+### 可以在同一台宿主机上运行多个 TokenFlash Worker 吗？ { #can-i-run-multiple-tokenflash-workers-on-the-same-host }
 
-不可以。GPUStack 每台宿主机仅支持运行一个 Worker（每个 Docker daemon 或 Kubernetes 节点一个）。在同一台宿主机上运行多个 Worker（包括在启用 `--enable-worker` 的 Server 同机再启动独立 Worker）不受支持，并会导致冲突：
+不可以。TokenFlash 每台宿主机仅支持运行一个 Worker（每个 Docker daemon 或 Kubernetes 节点一个）。在同一台宿主机上运行多个 Worker（包括在启用 `--enable-worker` 的 Server 同机再启动独立 Worker）不受支持，并会导致冲突：
 
 - **孤儿工作负载清理**：每个 Worker 会清理宿主机上未分配给自身的 runtime 工作负载，可能会删除另一个 Worker 上正在运行的模型容器。
 - **资源重复统计**：每个 Worker 都会上报宿主机的 GPU、CPU、内存和磁盘，导致调度器对共享硬件超额分配。
@@ -117,7 +117,7 @@ sudo docker run -d --name gpustack \
 
 !!! note
 
-    仅限测试用途：可在每个 Worker 上设置较大的 `GPUSTACK_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD`（例如 `99999`）以延迟自动孤儿清理，同时分别指定独立的数据目录、端口和 `GPUSTACK_RUNTIME_DEPLOY_MIRRORED_NAME`。超过该宽限期的工作负载仍会被删除，且该配置不适用于生产环境。
+    仅限测试用途：可在每个 Worker 上设置较大的 `TOKENFLASH_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD`（例如 `99999`）以延迟自动孤儿清理，同时分别指定独立的数据目录、端口和 `TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME`。超过该宽限期的工作负载仍会被删除，且该配置不适用于生产环境。
 
 ---
 
@@ -129,10 +129,10 @@ sudo docker run -d --name gpustack \
 
 例如，配置 `hf-mirror.com` 镜像站：
 ```diff
-sudo docker run -d --name gpustack \
+sudo docker run -d --name tokenflash \
 +    -e HF_ENDPOINT=https://hf-mirror.com \
     ...
-    gpustack/gpustack
+    tokenflash/tokenflash
 ```
 
 ---
@@ -172,7 +172,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 
 **注意**：如果模型运行后报错，且日志显示 `CUDA: out of memory`，则说明分配的显存不足。需要进一步调整 `--gpu-memory-utilization`、增加资源，或部署更小的模型。
 
-模型的上下文长度也会影响显存需求。可通过 `--max-model-len` 参数（SGLang 为 `--context-length`）设置更短的上下文。在 UI 部署评估阶段，GPUStack 会根据可用显存自动推荐最高不超过 `131072` 的默认上下文长度（显存紧张时回退到 `8192`）并预填到后端参数中；如果通过 CLI/API 部署且未指定此参数，后端将使用模型的原生最大上下文长度。
+模型的上下文长度也会影响显存需求。可通过 `--max-model-len` 参数（SGLang 为 `--context-length`）设置更短的上下文。在 UI 部署评估阶段，TokenFlash 会根据可用显存自动推荐最高不超过 `131072` 的默认上下文长度（显存紧张时回退到 `8192`）并预填到后端参数中；如果通过 CLI/API 部署且未指定此参数，后端将使用模型的原生最大上下文长度。
 
 可根据需要调小上下文，例如 `--max-model-len=2048`。但每次推理请求的最大 tokens 数不能超过 `--max-model-len` 的值，因此上下文设置过小可能导致推理截断。
 
@@ -184,7 +184,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 
 ### 模型一直处于 `Scheduled` 状态怎么办？ { #what-should-i-do-if-the-model-is-stuck-in-scheduled-state }
 
-尝试重启模型调度到的 GPUStack 容器。如果问题仍然存在，请查看 [Worker 日志](troubleshooting.md#view-gpustack-logs)并分析原因。
+尝试重启模型调度到的 TokenFlash 容器。如果问题仍然存在，请查看 [Worker 日志](troubleshooting.md#view-tokenflash-logs)并分析原因。
 
 ### 模型一直处于 `Error` 状态怎么办？ { #what-should-i-do-if-the-model-is-stuck-in-error-state }
 
@@ -196,7 +196,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 
 可能出现类似以下错误：
 ```bash
-/gpustack-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
+/tokenflash-command-xxxxxxxx: 40: /path/to/your_model: Permission denied
 ```
 
 原因是容器通过自定义命令启动，而不是使用镜像的默认入口点。
@@ -220,15 +220,15 @@ vllm serve
 
 ---
 
-## 管理 GPUStack { #managing-gpustack }
+## 管理 TokenFlash { #managing-tokenflash }
 
-### 如何通过代理使用 GPUStack？ { #how-do-i-use-gpustack-behind-a-proxy }
+### 如何通过代理使用 TokenFlash？ { #how-do-i-use-tokenflash-behind-a-proxy }
 
-建议在运行 GPUStack 时传入标准代理环境变量。
+建议在运行 TokenFlash 时传入标准代理环境变量。
 
 以下示例展示如何将所有请求转发至目标代理，但 NO_PROXY 环境变量中指定的地址除外。
 ```bash
-docker run -d --name gpustack \
+docker run -d --name tokenflash \
     -e HTTPS_PROXY="http://proxy-server:port" \
     -e HTTP_PROXY="http://proxy-server:port" \
     -e NO_PROXY="127.0.0.1,10.0.0.0/8,192.168.0.0/16,172.16.0.0/16,localhost,cluster.local" \

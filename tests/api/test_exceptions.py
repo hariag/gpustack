@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 import httpx
 import pytest
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     ErrorResponse,
     HTTPException,
     OpenAIAPIException,
@@ -16,14 +16,14 @@ from gpustack.api.exceptions import (
     InternalServerErrorException,
     NotFoundException,
 )
-from gpustack.api.middlewares import RequestTimeMiddleware
-from gpustack.schemas.users import (
+from tokenflash.api.middlewares import RequestTimeMiddleware
+from tokenflash.schemas.users import (
     UpdatePassword,
     UserCreate,
     UserSelfUpdate,
     UserUpdate,
 )
-from gpustack.security import PASSWORD_MIN_LENGTH
+from tokenflash.security import PASSWORD_MIN_LENGTH
 
 
 @pytest.mark.asyncio
@@ -46,18 +46,18 @@ async def test_video_id_is_omitted_from_error_logs(handled, method, suffix, capl
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
         response = await client.request(
-            method, f"/v1/videos/gpustack_7-12_engine-task{suffix}"
+            method, f"/v1/videos/tokenflash_7-12_engine-task{suffix}"
         )
 
     assert response.status_code == 500
     assert f"/v1/videos/{{video_id}}{suffix}" in caplog.text
-    assert "gpustack_7-12_engine-task" not in caplog.text
+    assert "tokenflash_7-12_engine-task" not in caplog.text
 
 
 @pytest.mark.parametrize(
     "path, expected",
     [
-        ("/v1/videos/gpustack_7-provider-3_engine-task", "/v1/videos/{video_id}"),
+        ("/v1/videos/tokenflash_7-provider-3_engine-task", "/v1/videos/{video_id}"),
         ("/v1/videos/video_old-reference", "/v1/videos/{video_id}"),
         ("/v1/videos/sync", "/v1/videos/sync"),
     ],

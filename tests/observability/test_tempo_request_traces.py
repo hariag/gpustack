@@ -7,9 +7,9 @@ from unittest.mock import MagicMock
 import aiohttp
 import pytest
 
-from gpustack.api.exceptions import ServiceUnavailableException
-from gpustack.observability import request_traces
-from gpustack.observability.request_traces import get_request_trace
+from tokenflash.api.exceptions import ServiceUnavailableException
+from tokenflash.observability import request_traces
+from tokenflash.observability.request_traces import get_request_trace
 
 _REQUEST = "a0000000-0000-4000-8000-000000000001"
 _OTHER_REQUEST = "a0000000-0000-4000-8000-000000000002"
@@ -58,7 +58,7 @@ def _client(body, status=200):
 async def test_search_uses_its_filters_and_never_caches_by_endpoint():
     client = _client({"traces": []})
     url = "http://tempo/api/search"
-    for query in ('{span.gpustack.model_id=42}', '{span.gpustack.model_id=43}'):
+    for query in ('{span.tokenflash.model_id=42}', '{span.tokenflash.model_id=43}'):
         params = {"q": query, "limit": 20}
         assert await client.get_json(url, params) == {"traces": []}
         assert client.http.get.call_args.kwargs["params"] == params
@@ -76,13 +76,13 @@ async def test_missing_search_endpoint_is_a_service_error():
 @pytest.mark.asyncio
 async def test_query_cache_reuses_bytes_but_filters_each_model():
     batch = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         1,
         None,
         "POST inference proxy",
         100,
         1,
-        **{"gpustack.model_id": 42, "gpustack.request_id": _REQUEST},
+        **{"tokenflash.model_id": 42, "tokenflash.request_id": _REQUEST},
     )
     client = _client({"batches": [batch]})
     detail = await get_request_trace(client, "http://tempo", 42, _TRACE, _REQUEST)
@@ -191,7 +191,7 @@ async def test_query_decoding_and_grouping_run_off_event_loop(monkeypatch):
 
     monkeypatch.setattr(request_traces.json, "loads", checked_loads)
     batch = _span(
-        "gpustack.worker", 1, None, "proxy", 100, 1, **{"gpustack.model_id": 42}
+        "tokenflash.worker", 1, None, "proxy", 100, 1, **{"tokenflash.model_id": 42}
     )
     client = _client({"batches": [batch]})
     assert await get_request_trace(client, "http://tempo", 42, _TRACE, None)
@@ -286,38 +286,38 @@ async def test_detail_follows_only_the_selected_request_branch():
     batches = [
         _span("external", 1, None, "client", 90, 100),
         _span(
-            "gpustack.higress",
+            "tokenflash.higress",
             2,
             1,
             "egress",
             100,
             4,
-            **{"gpustack.request_id": _REQUEST, "http.status_code": "200"},
+            **{"tokenflash.request_id": _REQUEST, "http.status_code": "200"},
         ),
         _span(
-            "gpustack.higress",
+            "tokenflash.higress",
             3,
             2,
             "router outbound|80||model-42-8.static egress",
             100,
             4,
-            **{"gpustack.request_id": _REQUEST},
+            **{"tokenflash.request_id": _REQUEST},
         ),
         _span(
-            "gpustack.worker",
+            "tokenflash.worker",
             4,
             3,
             "POST inference proxy",
             100,
             3,
             **{
-                "gpustack.model_id": 42,
-                "gpustack.model_instance_id": 8,
-                "gpustack.model_instance_name": "removed-instance",
-                "gpustack.request_id": _REQUEST,
+                "tokenflash.model_id": 42,
+                "tokenflash.model_instance_id": 8,
+                "tokenflash.model_instance_name": "removed-instance",
+                "tokenflash.request_id": _REQUEST,
                 "http.route": "/v1/chat/completions",
-                "gpustack.stream": True,
-                "gpustack.cancelled": True,
+                "tokenflash.stream": True,
+                "tokenflash.cancelled": True,
                 "gen_ai.prompt": "private prompt",
             },
         ),
@@ -336,13 +336,13 @@ async def test_detail_follows_only_the_selected_request_branch():
             },
         ),
         _span(
-            "gpustack.server",
+            "tokenflash.server",
             6,
             1,
             "POST /v1/chat/completions",
             110,
             2,
-            **{"gpustack.model_id": 78, "gpustack.request_id": _OTHER_REQUEST},
+            **{"tokenflash.model_id": 78, "tokenflash.request_id": _OTHER_REQUEST},
         ),
     ]
     # Tempo can return the Worker and engine resource batches first.
@@ -353,7 +353,7 @@ async def test_detail_follows_only_the_selected_request_branch():
     assert detail.request.instance_name == "removed-instance"
     assert detail.request.outcome == "cancelled"
     assert detail.request.status_code == 200
-    assert detail.request.observed_by == "gpustack.higress"
+    assert detail.request.observed_by == "tokenflash.higress"
     assert detail.request.duration_ms == 4000
     assert detail.request.engine.ttft_ms == 125
     assert detail.request.engine_by_phase is None
@@ -374,13 +374,13 @@ async def test_detail_follows_only_the_selected_request_branch():
 @pytest.mark.asyncio
 async def test_detail_exposes_pd_phases_and_explicit_span_errors():
     entry = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         1,
         None,
         "POST inference proxy",
         100,
         10,
-        **{"gpustack.model_id": 42, "gpustack.request_id": _REQUEST},
+        **{"tokenflash.model_id": 42, "tokenflash.request_id": _REQUEST},
     )
     router = _span("vllm-router", 2, 1, "POST /v1/chat/completions", 100, 10)
     batches = [entry, router]
@@ -437,13 +437,13 @@ async def test_detail_exposes_pd_phases_and_explicit_span_errors():
 async def test_detail_keeps_metrics_by_pd_phase(backend, prefill_retry):
     def worker(id, model_id, request_id):
         return _span(
-            "gpustack.worker",
+            "tokenflash.worker",
             id,
             None,
             "POST inference proxy",
             100,
             6,
-            **{"gpustack.model_id": model_id, "gpustack.request_id": request_id},
+            **{"tokenflash.model_id": model_id, "tokenflash.request_id": request_id},
         )
 
     def engine(service, id, parent, input_tokens, output_tokens, ttft):
@@ -522,13 +522,13 @@ async def test_detail_resolves_unnamed_vllm_from_reported_resource_metadata(
     reported, module, service, raw
 ):
     entry = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         1,
         None,
         "POST inference proxy",
         100,
         3,
-        **{"gpustack.model_id": 42, "gpustack.request_id": _REQUEST},
+        **{"tokenflash.model_id": 42, "tokenflash.request_id": _REQUEST},
     )
     engine = _span(reported, 2, 1, "llm_request", 101, 2)
     engine["resource"]["attributes"].extend(
@@ -556,23 +556,23 @@ async def test_unavailable_tempo_does_not_report_empty_results(failure):
 @pytest.mark.asyncio
 async def test_stream_error_preserves_the_committed_http_status():
     worker = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         2,
         1,
         "POST inference proxy",
         100,
         4,
-        **{"gpustack.model_id": 42, "http.response.status_code": 200},
+        **{"tokenflash.model_id": 42, "http.response.status_code": 200},
     )
     worker["scopeSpans"][0]["spans"][0]["status"] = {"code": "STATUS_CODE_ERROR"}
     gateway = _span(
-        "gpustack.higress",
+        "tokenflash.higress",
         1,
         None,
         "egress",
         99,
         6,
-        **{"gpustack.request_id": _REQUEST, "http.status_code": "200"},
+        **{"tokenflash.request_id": _REQUEST, "http.status_code": "200"},
     )
     detail = await get_request_trace(
         _client({"batches": [worker, gateway]}), "http://tempo", 42, _TRACE, _REQUEST
@@ -608,22 +608,22 @@ def _sglang_thread_span(root, id, name, thread_label, *, error=False):
 @pytest.mark.parametrize("prefill_failed", [True, False])
 async def test_in_stream_pd_engine_error_marks_outcome_as_error(prefill_failed):
     gateway = _span(
-        "gpustack.higress",
+        "tokenflash.higress",
         1,
         None,
         "egress",
         99,
         6,
-        **{"gpustack.request_id": _REQUEST, "http.status_code": "200"},
+        **{"tokenflash.request_id": _REQUEST, "http.status_code": "200"},
     )
     worker = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         2,
         1,
         "POST inference proxy",
         100,
         5,
-        **{"gpustack.model_id": 42, "http.response.status_code": 200},
+        **{"tokenflash.model_id": 42, "http.response.status_code": 200},
     )
     prefill = _native_request("sglang.prefill", 3, 2, role="prefill")
     prefill_tok = _sglang_thread_span(
@@ -666,22 +666,22 @@ async def test_in_stream_pd_engine_error_marks_outcome_as_error(prefill_failed):
 @pytest.mark.asyncio
 async def test_in_stream_sglang_non_pd_engine_error_marks_outcome_as_error():
     gateway = _span(
-        "gpustack.higress",
+        "tokenflash.higress",
         1,
         None,
         "egress",
         99,
         6,
-        **{"gpustack.request_id": _REQUEST, "http.status_code": "200"},
+        **{"tokenflash.request_id": _REQUEST, "http.status_code": "200"},
     )
     worker = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         2,
         1,
         "POST inference proxy",
         100,
         5,
-        **{"gpustack.model_id": 42, "http.response.status_code": 200},
+        **{"tokenflash.model_id": 42, "http.response.status_code": 200},
     )
     req = _native_request("sglang", 3, 2, role="engine")
     tok = _sglang_thread_span(req, 13, "Tokenizer", "Tokenizer")
@@ -699,22 +699,22 @@ async def test_in_stream_sglang_non_pd_engine_error_marks_outcome_as_error():
 @pytest.mark.asyncio
 async def test_in_stream_vllm_engine_error_marks_outcome_as_error():
     gateway = _span(
-        "gpustack.higress",
+        "tokenflash.higress",
         1,
         None,
         "egress",
         99,
         6,
-        **{"gpustack.request_id": _REQUEST, "http.status_code": "200"},
+        **{"tokenflash.request_id": _REQUEST, "http.status_code": "200"},
     )
     worker = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         2,
         1,
         "POST inference proxy",
         100,
         5,
-        **{"gpustack.model_id": 42, "http.response.status_code": 200},
+        **{"tokenflash.model_id": 42, "http.response.status_code": 200},
     )
     engine = _span("vllm", 3, 2, "llm_request", 101, 4)
     engine["scopeSpans"][0]["spans"][0]["status"] = {"code": "STATUS_CODE_ERROR"}
@@ -732,15 +732,15 @@ async def test_in_stream_vllm_engine_error_marks_outcome_as_error():
 @pytest.mark.parametrize("cancel_mode", ["worker_attr", "gateway_499"])
 async def test_cancelled_stream_with_engine_error_stays_cancelled(cancel_mode):
     gateway_attrs = {
-        "gpustack.request_id": _REQUEST,
+        "tokenflash.request_id": _REQUEST,
         "http.status_code": "499" if cancel_mode == "gateway_499" else "200",
     }
-    worker_attrs = {"gpustack.model_id": 42, "http.response.status_code": 200}
+    worker_attrs = {"tokenflash.model_id": 42, "http.response.status_code": 200}
     if cancel_mode == "worker_attr":
-        worker_attrs["gpustack.cancelled"] = True
-    gateway = _span("gpustack.higress", 1, None, "egress", 99, 6, **gateway_attrs)
+        worker_attrs["tokenflash.cancelled"] = True
+    gateway = _span("tokenflash.higress", 1, None, "egress", 99, 6, **gateway_attrs)
     worker = _span(
-        "gpustack.worker", 2, 1, "POST inference proxy", 100, 5, **worker_attrs
+        "tokenflash.worker", 2, 1, "POST inference proxy", 100, 5, **worker_attrs
     )
     decode = _native_request("sglang.decode", 3, 2, role="decode")
     decode_sched = _sglang_thread_span(
@@ -760,23 +760,23 @@ async def test_cancelled_stream_with_engine_error_stays_cancelled(cancel_mode):
 )
 async def test_retried_engine_error_with_successful_attempt_stays_success(mode):
     gateway = _span(
-        "gpustack.higress",
+        "tokenflash.higress",
         1,
         None,
         "egress",
         99,
         10,
-        **{"gpustack.request_id": _REQUEST, "http.status_code": "200"},
+        **{"tokenflash.request_id": _REQUEST, "http.status_code": "200"},
     )
     if mode == "same_phase_retry":
         worker = _span(
-            "gpustack.worker",
+            "tokenflash.worker",
             2,
             1,
             "POST inference proxy",
             100,
             9,
-            **{"gpustack.model_id": 42, "http.response.status_code": 200},
+            **{"tokenflash.model_id": 42, "http.response.status_code": 200},
         )
         prefill_fail = _native_request("sglang.prefill", 3, 2, role="prefill")
         prefill_fail_tok = _sglang_thread_span(
@@ -814,37 +814,37 @@ async def test_retried_engine_error_with_successful_attempt_stays_success(mode):
         ]
     elif mode == "platform_fallback":
         failed_worker = _span(
-            "gpustack.worker",
+            "tokenflash.worker",
             2,
             1,
             "POST inference proxy",
             100,
             2,
-            **{"gpustack.model_id": 42, "http.response.status_code": 503},
+            **{"tokenflash.model_id": 42, "http.response.status_code": 503},
         )
         failed_engine = _span("vllm", 3, 2, "llm_request", 100, 1)
         failed_engine["scopeSpans"][0]["spans"][0]["status"] = {
             "code": "STATUS_CODE_ERROR"
         }
         ok_worker = _span(
-            "gpustack.worker",
+            "tokenflash.worker",
             4,
             1,
             "POST inference proxy",
             103,
             5,
-            **{"gpustack.model_id": 42, "http.response.status_code": 200},
+            **{"tokenflash.model_id": 42, "http.response.status_code": 200},
         )
         batches = [gateway, failed_worker, failed_engine, ok_worker]
     else:
         failed_worker = _span(
-            "gpustack.worker",
+            "tokenflash.worker",
             2,
             1,
             "POST inference proxy",
             100,
             2,
-            **{"gpustack.model_id": 42},
+            **{"tokenflash.model_id": 42},
         )
         failed_worker["scopeSpans"][0]["spans"][0]["status"] = {
             "code": "STATUS_CODE_ERROR"
@@ -854,13 +854,13 @@ async def test_retried_engine_error_with_successful_attempt_stays_success(mode):
             failed_req, 13, "Scheduler [TP 0]", "Scheduler", error=True
         )
         ok_worker = _span(
-            "gpustack.worker",
+            "tokenflash.worker",
             4,
             1,
             "POST inference proxy",
             103,
             5,
-            **{"gpustack.model_id": 42, "http.response.status_code": 200},
+            **{"tokenflash.model_id": 42, "http.response.status_code": 200},
         )
         batches = [gateway, failed_worker, failed_req, failed_sched, ok_worker]
 
@@ -874,22 +874,22 @@ async def test_retried_engine_error_with_successful_attempt_stays_success(mode):
 @pytest.mark.asyncio
 async def test_internal_engine_subspan_error_without_request_root_error_stays_success():
     gateway = _span(
-        "gpustack.higress",
+        "tokenflash.higress",
         1,
         None,
         "egress",
         99,
         6,
-        **{"gpustack.request_id": _REQUEST, "http.status_code": "200"},
+        **{"tokenflash.request_id": _REQUEST, "http.status_code": "200"},
     )
     worker = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         2,
         1,
         "POST inference proxy",
         100,
         5,
-        **{"gpustack.model_id": 42, "http.response.status_code": 200},
+        **{"tokenflash.model_id": 42, "http.response.status_code": 200},
     )
     prefill = _native_request("sglang.prefill", 3, 2, role="prefill")
     subspan = _span(
@@ -919,20 +919,20 @@ async def test_internal_engine_subspan_error_without_request_root_error_stays_su
 @pytest.mark.asyncio
 async def test_direct_trace_keeps_the_name_of_its_selected_engine():
     gateway = _span(
-        "gpustack.higress",
+        "tokenflash.higress",
         1,
         None,
         "router outbound|80||model-42-8.static egress",
         100,
         4,
-        **{"gpustack.request_id": _REQUEST},
+        **{"tokenflash.request_id": _REQUEST},
     )
     engine = _span("vllm", 2, 1, "llm_request", 101, 3)
     engine["resource"]["attributes"].extend(
         _attributes(
             **{
-                "gpustack.engine_instance_id": "8",
-                "gpustack.engine_instance_name": "removed-8",
+                "tokenflash.engine_instance_id": "8",
+                "tokenflash.engine_instance_name": "removed-8",
             }
         )
     )
@@ -940,8 +940,8 @@ async def test_direct_trace_keeps_the_name_of_its_selected_engine():
     other["resource"]["attributes"].extend(
         _attributes(
             **{
-                "gpustack.engine_instance_id": "90",
-                "gpustack.engine_instance_name": "unrelated",
+                "tokenflash.engine_instance_id": "90",
+                "tokenflash.engine_instance_name": "unrelated",
             }
         )
     )
@@ -976,10 +976,10 @@ def _native_request(service, id, parent=None, *, role="engine", model_id=42):
     batch["resource"]["attributes"].extend(
         _attributes(
             **{
-                "gpustack.model_id": str(model_id),
-                "gpustack.engine_role": role,
-                "gpustack.engine_instance_id": str(id + 10),
-                "gpustack.engine_instance_name": f"removed-instance-{id}",
+                "tokenflash.model_id": str(model_id),
+                "tokenflash.engine_role": role,
+                "tokenflash.engine_instance_id": str(id + 10),
+                "tokenflash.engine_instance_name": f"removed-instance-{id}",
             }
         )
     )
@@ -1045,13 +1045,13 @@ async def test_router_and_platform_requests_do_not_duplicate_engine_entries():
     assert row.status_code == 200
     assert row.has_engine
     platform = _span(
-        "gpustack.worker",
+        "tokenflash.worker",
         1,
         None,
         "POST inference proxy",
         100,
         4,
-        **{"gpustack.model_id": 42, "gpustack.request_id": _REQUEST},
+        **{"tokenflash.model_id": 42, "tokenflash.request_id": _REQUEST},
     )
     row = (
         await get_request_trace(
@@ -1108,9 +1108,9 @@ async def test_oversized_trace_detail_is_rejected(monkeypatch):
 
 
 def test_public_inference_paths_cover_all_inference_router_post_routes():
-    from gpustack.gateway.utils import openai_model_prefixes, anthropic_model_exact
-    from gpustack.observability.tracing import PUBLIC_INFERENCE_PATHS
-    from gpustack.routes.routes import inference_router
+    from tokenflash.gateway.utils import openai_model_prefixes, anthropic_model_exact
+    from tokenflash.observability.tracing import PUBLIC_INFERENCE_PATHS
+    from tokenflash.routes.routes import inference_router
 
     router_post_paths = {
         route.path for route in inference_router.routes if "POST" in route.methods
@@ -1152,16 +1152,16 @@ def test_public_inference_paths_cover_all_inference_router_post_routes():
 )
 async def test_inference_paths_are_preserved_for_platform_and_router_spans(path):
     platform_span = _span(
-        "gpustack.server",
+        "tokenflash.server",
         1,
         None,
         f"POST {path}",
         100,
         2,
         **{
-            "gpustack.model_id": 42,
-            "gpustack.model_instance_id": 7,
-            "gpustack.request_id": _REQUEST,
+            "tokenflash.model_id": 42,
+            "tokenflash.model_instance_id": 7,
+            "tokenflash.request_id": _REQUEST,
             "http.route": path,
             "http.response.status_code": 200,
         },
@@ -1171,9 +1171,9 @@ async def test_inference_paths_are_preserved_for_platform_and_router_spans(path)
             "attributes": _attributes(
                 **{
                     "service.name": "vllm-router",
-                    "gpustack.model_id": "42",
-                    "gpustack.engine_instance_id": "9",
-                    "gpustack.engine_role": "router",
+                    "tokenflash.model_id": "42",
+                    "tokenflash.engine_instance_id": "9",
+                    "tokenflash.engine_role": "router",
                 }
             )
         },

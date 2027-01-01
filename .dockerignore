@@ -12,5 +12,5 @@ dist/
 .data
 
 # Offline docs are built in their own stage.
-gpustack/help/
+tokenflash/help/
 mkdocs.offline.generated.yml

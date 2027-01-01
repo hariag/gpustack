@@ -17,27 +17,27 @@ from hack.changed_files import (
 
 def test_filter_python_lint_files_skips_migrations_generated_and_non_python():
     files = [
-        "gpustack/api/auth.py",
-        "gpustack/client/generated_model_client.py",
-        "gpustack/migrations/versions/2026_11_26_1000-b6e37a509d24_v2_4_0_database_changes.py",
+        "tokenflash/api/auth.py",
+        "tokenflash/client/generated_model_client.py",
+        "tokenflash/migrations/versions/2026_11_26_1000-b6e37a509d24_v2_4_0_database_changes.py",
         "hack/lint-changed.sh",
         "README.md",
         "tests/hack/test_changed_scripts.py",
     ]
     assert filter_python_lint_files(files) == [
-        "gpustack/api/auth.py",
+        "tokenflash/api/auth.py",
         "tests/hack/test_changed_scripts.py",
     ]
 
 
 def test_map_changed_to_test_targets_maps_packages_and_prunes_redundant_children():
     changed = [
-        "gpustack/routes/models.py",
+        "tokenflash/routes/models.py",
         "tests/routes/test_model_rename.py",
-        "gpustack/codegen/templates/client.py.jinja",
-        "gpustack/scheduler/scheduler.py",
-        "gpustack/logging.py",
-        "charts/gpustack-chart/Chart.yaml",
+        "tokenflash/codegen/templates/client.py.jinja",
+        "tokenflash/scheduler/scheduler.py",
+        "tokenflash/logging.py",
+        "charts/tokenflash-chart/Chart.yaml",
     ]
     targets = map_changed_to_test_targets(ROOT, changed)
     assert targets == [
@@ -73,9 +73,9 @@ def test_resolve_base_ref_fails_when_explicit_ref_does_not_exist(capsys):
 
 def test_deleted_source_file_maps_to_tests_while_excluded_from_lint(tmp_path):
     repo = tmp_path / "repo"
-    (repo / "gpustack" / "utils").mkdir(parents=True)
+    (repo / "tokenflash" / "utils").mkdir(parents=True)
     (repo / "tests" / "utils").mkdir(parents=True)
-    src = repo / "gpustack" / "utils" / "search.py"
+    src = repo / "tokenflash" / "utils" / "search.py"
     test = repo / "tests" / "utils" / "test_search.py"
     src.write_text("VALUE = 1\n", encoding="utf-8")
     test.write_text("def test_ok():\n    assert True\n", encoding="utf-8")
@@ -107,7 +107,7 @@ def test_deleted_source_file_maps_to_tests_while_excluded_from_lint(tmp_path):
     # Uncommitted deletion: excluded from lint files, preserved for test mapping.
     assert list_changed_files(repo, base_sha, include_deleted=False) == []
     deleted_included = list_changed_files(repo, base_sha, include_deleted=True)
-    assert deleted_included == ["gpustack/utils/search.py"]
+    assert deleted_included == ["tokenflash/utils/search.py"]
     assert map_changed_to_test_targets(repo, deleted_included) == ["tests/utils"]
 
     # Committed deletion + deleted test file: deleted source still triggers tests/utils,
@@ -126,29 +126,31 @@ def test_deleted_source_file_maps_to_tests_while_excluded_from_lint(tmp_path):
     committed_deleted = list_changed_files(
         repo, base_sha, include_working_tree=False, include_deleted=True
     )
-    assert committed_deleted == ["gpustack/utils/search.py"]
+    assert committed_deleted == ["tokenflash/utils/search.py"]
     assert map_changed_to_test_targets(
         repo, [*committed_deleted, "tests/utils/test_removed.py"]
     ) == ["tests/utils"]
 
 
 def test_map_changed_to_test_targets_runs_tenant_isolation_tests():
-    assert map_changed_to_test_targets(ROOT, ["gpustack/api/auth.py"]) == [
+    assert map_changed_to_test_targets(ROOT, ["tokenflash/api/auth.py"]) == [
         "tests/api",
         "tests/routes/test_route_auth_invariants.py",
         "tests/routes/test_tenant_isolation_matrix.py",
     ]
-    assert map_changed_to_test_targets(ROOT, ["gpustack/api/route_invariants.py"]) == [
+    assert map_changed_to_test_targets(
+        ROOT, ["tokenflash/api/route_invariants.py"]
+    ) == [
         "tests/routes/test_route_auth_invariants.py",
         "tests/routes/test_tenant_isolation_invariants.py",
     ]
-    assert map_changed_to_test_targets(ROOT, ["gpustack/api/tenant.py"]) == [
+    assert map_changed_to_test_targets(ROOT, ["tokenflash/api/tenant.py"]) == [
         "tests/api",
         "tests/routes/test_route_auth_invariants.py",
         "tests/routes/test_tenant_isolation_invariants.py",
         "tests/routes/test_tenant_isolation_matrix.py",
     ]
-    assert map_changed_to_test_targets(ROOT, ["gpustack/schemas/models.py"]) == [
+    assert map_changed_to_test_targets(ROOT, ["tokenflash/schemas/models.py"]) == [
         "tests/routes/test_tenant_isolation_invariants.py",
         "tests/routes/test_tenant_isolation_matrix.py",
         "tests/schemas",

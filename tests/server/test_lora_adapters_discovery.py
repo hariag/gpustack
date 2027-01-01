@@ -3,8 +3,8 @@ from typing import Any, Dict, List, Tuple
 import httpx
 import pytest
 
-import gpustack.server.lora_adapters_discovery as discovery
-from gpustack.schemas.models import SourceEnum
+import tokenflash.server.lora_adapters_discovery as discovery
+from tokenflash.schemas.models import SourceEnum
 
 
 def _ms_lineage_payload(entries: List[Dict[str, Any]]) -> Dict[str, Any]:

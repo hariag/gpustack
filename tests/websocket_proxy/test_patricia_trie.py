@@ -4,7 +4,7 @@ Tests for patricia_trie.py - CIDR Registry using py-radix
 """
 
 import uuid
-from gpustack.websocket_proxy.patricia_trie import CIDRRegistry
+from tokenflash.websocket_proxy.patricia_trie import CIDRRegistry
 
 
 class TestCIDRRegistry:

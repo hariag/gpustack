@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, call
 import httpx
 import pytest
 
-from gpustack.server.assistant_optimization import (
+from tokenflash.server.assistant_optimization import (
     fetch_benchmarks,
     fetch_model_metrics,
     fetch_resource_metrics,

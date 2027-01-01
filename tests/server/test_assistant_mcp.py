@@ -10,26 +10,26 @@ from fastapi import APIRouter, Depends, Request
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from gpustack.api import auth, tenant
-from gpustack.schemas.api_keys import ApiKey, PermissionScope
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.models import Model, ModelInstance
-from gpustack.schemas.principals import OrgRole, Principal, PrincipalType
-from gpustack.security import new_secret_key_digest
-from gpustack.server import (
+from tokenflash.api import auth, tenant
+from tokenflash.schemas.api_keys import ApiKey, PermissionScope
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.models import Model, ModelInstance
+from tokenflash.schemas.principals import OrgRole, Principal, PrincipalType
+from tokenflash.security import new_secret_key_digest
+from tokenflash.server import (
     app as server_app,
     assistant_config,
     assistant_docs,
     assistant_source,
 )
-from gpustack.server.assistant_deployment import DeploymentPlanner
-from gpustack.server.assistant_tools import (
+from tokenflash.server.assistant_deployment import DeploymentPlanner
+from tokenflash.server.assistant_tools import (
     ADMIN_ONLY_TOOLS,
     UI_ONLY_TOOLS,
     _TOOLS,
 )
-from gpustack.server.deps import TenantContextDep
-from gpustack.server.model_revisions import build_rollback_preview
+from tokenflash.server.deps import TenantContextDep
+from tokenflash.server.model_revisions import build_rollback_preview
 
 _BASE_URL = "http://testserver"
 _SECRET = "a" * 32
@@ -55,7 +55,7 @@ def _access_key(name):
 
 
 def _api_key(name, secret=_SECRET):
-    return f"gpustack_{_access_key(name)}_{secret}"
+    return f"tokenflash_{_access_key(name)}_{secret}"
 
 
 def _bearer(name, secret=_SECRET):
@@ -118,7 +118,7 @@ def app_factory(config, monkeypatch):
         "assistant_deployment",
         "assistant_optimization",
     ):
-        monkeypatch.setattr(f"gpustack.server.{module}.async_session", session)
+        monkeypatch.setattr(f"tokenflash.server.{module}.async_session", session)
     monkeypatch.setattr(
         auth.APIKeyService, "get_by_access_key", AsyncMock(side_effect=keys.get)
     )
@@ -171,7 +171,7 @@ def app_factory(config, monkeypatch):
     @router.get("/{path:path}")
     async def read(path: str, request: Request, ctx: TenantContextDep):
         assert not active_sessions
-        assert "x-gpustack-access-key" not in request.headers
+        assert "x-tokenflash-access-key" not in request.headers
         assert "x-unrelated" not in request.headers
         if path == "model-sets" and not request.query_params.get("search"):
             return _page({"id": 1, "name": f"catalog-{ctx.current_principal_id}"})
@@ -254,7 +254,7 @@ async def test_direct_initialize_and_lifespan(app_factory):
                 _bearer("admin"),
             )
             assert response.status_code == 200, response.text
-            assert response.json()["result"]["serverInfo"]["name"] == "GPUStack"
+            assert response.json()["result"]["serverInfo"]["name"] == "TokenFlash"
             assert "mcp-session-id" not in response.headers
         assert app.state.http_client.closed
         assert app.state.http_client_no_proxy.closed
@@ -304,7 +304,7 @@ async def test_stateless_role_visibility_and_tenant_loopback(app_factory):
     owner_headers = {
         **_bearer("owner"),
         "x-organization-id": "71",
-        "x-gpustack-access-key": "ignored",
+        "x-tokenflash-access-key": "ignored",
         "x-unrelated": "ignored",
     }
     member_headers = {
@@ -332,7 +332,7 @@ async def test_stateless_role_visibility_and_tenant_loopback(app_factory):
         system_diagnostics = {
             "inspect_system_health",
             "query_system_logs",
-            "inspect_gpustack_source",
+            "inspect_tokenflash_source",
         }
         assert admin_names == exposed
         assert owner_names == exposed - ADMIN_ONLY_TOOLS
@@ -447,7 +447,7 @@ async def test_host_and_origin_checked_before_authentication(app_factory):
 
 @pytest.mark.asyncio
 async def test_mcp_diagnostics_and_source_tools(app_factory, monkeypatch):
-    from gpustack.server import assistant_optimization
+    from tokenflash.server import assistant_optimization
 
     create, _ = app_factory
     app = create()
@@ -455,7 +455,7 @@ async def test_mcp_diagnostics_and_source_tools(app_factory, monkeypatch):
     source = AsyncMock(return_value={"available": True, "matches": []})
     metrics = AsyncMock(return_value={"available": True})
     monkeypatch.setattr(assistant_source, "lookup_runtime_config", lookup)
-    monkeypatch.setattr(assistant_source, "inspect_gpustack_source", source)
+    monkeypatch.setattr(assistant_source, "inspect_tokenflash_source", source)
     monkeypatch.setattr(assistant_optimization, "fetch_model_metrics", metrics)
     async with (
         app.router.lifespan_context(app),
@@ -471,13 +471,13 @@ async def test_mcp_diagnostics_and_source_tools(app_factory, monkeypatch):
         assert "organization owner" in diagnosis.structured_content["error"]
         metrics.assert_not_awaited()
         denied = await member.call_tool(
-            "inspect_gpustack_source", {"mode": "keyword", "keyword": "worker"}
+            "inspect_tokenflash_source", {"mode": "keyword", "keyword": "worker"}
         )
         assert denied.is_error
         assert "platform administrator" in denied.structured_content["error"]
         source.assert_not_awaited()
         inspected = await _tool(
-            admin, "inspect_gpustack_source", mode="keyword", keyword="worker"
+            admin, "inspect_tokenflash_source", mode="keyword", keyword="worker"
         )
         assert inspected == source.return_value
         ui_only = await admin.call_tool("enable_capabilities", {"domains": ["deploy"]})

@@ -18,8 +18,8 @@ import pytest
 import sqlalchemy as sa
 from sqlmodel import SQLModel
 
-from gpustack.schemas.common import UTCDateTime
-from gpustack.schemas.models import (
+from tokenflash.schemas.common import UTCDateTime
+from tokenflash.schemas.models import (
     Model,
     ModelInstance,
     ModelInstanceStateEnum,
@@ -27,8 +27,8 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.server.pd import membership as pd_membership
-from gpustack.server.controllers import (
+from tokenflash.server.pd import membership as pd_membership
+from tokenflash.server.controllers import (
     _next_drain_due,
     _reap_drained,
     _scale_down_role,
@@ -95,12 +95,12 @@ class TestPicking:
         picked = candidates if candidates is not None else have
         with (
             patch(
-                "gpustack.server.controllers.Model.one_by_id",
+                "tokenflash.server.controllers.Model.one_by_id",
                 AsyncMock(return_value=model),
             ),
-            patch("gpustack.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", window),
+            patch("tokenflash.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", window),
             patch(
-                "gpustack.server.controllers.find_scale_down_candidates",
+                "tokenflash.server.controllers.find_scale_down_candidates",
                 AsyncMock(
                     return_value=[
                         SimpleNamespace(model_instance=i, score=0) for i in picked
@@ -108,7 +108,7 @@ class TestPicking:
                 ),
             ),
             patch(
-                "gpustack.server.controllers._release_and_delete", AsyncMock()
+                "tokenflash.server.controllers._release_and_delete", AsyncMock()
             ) as release,
         ):
             await _scale_down_role(
@@ -178,9 +178,9 @@ class TestPicking:
 class TestReaping:
     async def _reap(self, instances, window=WINDOW):
         with (
-            patch("gpustack.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", window),
+            patch("tokenflash.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", window),
             patch(
-                "gpustack.server.controllers._release_and_delete", AsyncMock()
+                "tokenflash.server.controllers._release_and_delete", AsyncMock()
             ) as release,
         ):
             survivors = await _reap_drained(None, instances)
@@ -275,7 +275,7 @@ class TestTheMarkCanActuallyBeStored:
         """The invariant rather than the one column, because the bug is a
         declaration that looks entirely ordinary. A bare `Optional[datetime]`
         is the natural thing to write and is wrong on every table here."""
-        import gpustack.schemas as schemas
+        import tokenflash.schemas as schemas
 
         for module in pkgutil.iter_modules(schemas.__path__):
             importlib.import_module(f"{schemas.__name__}.{module.name}")
@@ -303,7 +303,7 @@ class TestBookingTheReap:
         assert _next_drain_due([_instance("p1"), _instance("p2")]) is None
 
     def test_the_delay_is_what_is_left_of_the_window(self):
-        with patch("gpustack.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", WINDOW):
+        with patch("tokenflash.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", WINDOW):
             due = _next_drain_due(
                 [
                     _instance(
@@ -317,7 +317,7 @@ class TestBookingTheReap:
 
     def test_the_earliest_deadline_wins(self):
         now = datetime.now(timezone.utc)
-        with patch("gpustack.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", WINDOW):
+        with patch("tokenflash.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", WINDOW):
             due = _next_drain_due(
                 [
                     _instance("p1", draining_since=now - timedelta(seconds=10)),
@@ -330,7 +330,7 @@ class TestBookingTheReap:
         """Not a negative delay: `add_after` treats <= 0 as "enqueue now",
         which is right, but only by accident — say it here so a window that
         elapsed while the server was down cannot turn into a skipped reap."""
-        with patch("gpustack.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", WINDOW):
+        with patch("tokenflash.envs.SCHEDULER_DRAIN_WINDOW_SECONDS", WINDOW):
             due = _next_drain_due(
                 [
                     _instance(
@@ -360,7 +360,7 @@ async def test_cancelling_a_drain_puts_it_back():
 @pytest.mark.parametrize('managed', [False, True])
 def test_elapsed_stop_barrier_schedules_release_then_waits_for_worker_reports(managed):
     from uuid import uuid4
-    from gpustack.schemas.models import DistributedServers, ModelInstanceLegacyStop
+    from tokenflash.schemas.models import DistributedServers, ModelInstanceLegacyStop
 
     instance = _instance(
         'guarded', draining_since=datetime.now(timezone.utc) - timedelta(days=2)

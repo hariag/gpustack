@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.utils.grafana import resolve_grafana_base_url
+from tokenflash.utils.grafana import resolve_grafana_base_url
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "[::1]"])

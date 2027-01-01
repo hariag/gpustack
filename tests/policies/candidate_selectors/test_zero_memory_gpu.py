@@ -3,12 +3,12 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from transformers import PretrainedConfig
 
-from gpustack.policies.candidate_selectors import (
+from tokenflash.policies.candidate_selectors import (
     SGLangResourceFitSelector,
     VLLMResourceFitSelector,
 )
-from gpustack.policies.resource_view import ResourceView
-from gpustack.schemas.models import BackendEnum, GPUSelector
+from tokenflash.policies.resource_view import ResourceView
+from tokenflash.schemas.models import BackendEnum, GPUSelector
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_4_4080_16gx4,
     linux_nvidia_5_a100_80gx2,
@@ -46,11 +46,11 @@ async def _select(config, selector_class, workers, weight_size=1024**3, **model_
     )
     with (
         patch(
-            "gpustack.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
+            "tokenflash.policies.candidate_selectors.base_candidate_selector.get_pretrained_config_with_workers",
             new=AsyncMock(return_value=pretrained),
         ),
         patch(
-            "gpustack.policies.utils.get_model_weight_size", return_value=weight_size
+            "tokenflash.policies.utils.get_model_weight_size", return_value=weight_size
         ),
     ):
         return await selector.select_candidates(workers)

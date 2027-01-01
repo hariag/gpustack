@@ -36,7 +36,7 @@ H100 GPU 上で Qwen3-8B のレイテンシーを最適化するための推奨�
     4. 量子化は精度に影響する場合がありますが、多くのモデルでは FP8 量子化による精度低下は 1% 未満です。詳細は[評価結果](https://github.com/Tencent/AngelSlim/blob/main/README_en.md#-benchmark)を参照してください。そのため、低レイテンシーでのモデル提供には FP8 量子化を強く推奨します。
     5. 投機的デコーディングは、低並列度のリクエストのレイテンシーを大きく短縮できます。ただし、ベンチマークデータセットの分布やドラフトモデルの選択によって効果が異なります。たとえば、ここで選んだドラフトモデルは英語データで学習されているため、他の言語では十分な性能が得られない場合があります。
 
-記載漏れや最新の変更を反映すべき点があれば、[お知らせください](https://github.com/gpustack/gpustack/issues/new/choose)。
+記載漏れや最新の変更を反映すべき点があれば、[お知らせください](https://github.com/tokenflash/tokenflash/issues/new/choose)。
 
 ## 最適化の目標 { #optimization-objective }
 

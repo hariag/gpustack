@@ -16,8 +16,8 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-import gpustack.server.resource_usage_collector as rc
-from gpustack.schemas.resource_events import (
+import tokenflash.server.resource_usage_collector as rc
+from tokenflash.schemas.resource_events import (
     EVENT_TYPE_CREATED,
     EVENT_TYPE_DELETED,
     EVENT_TYPE_PHASE_LEFT_METERED,
@@ -26,7 +26,7 @@ from gpustack.schemas.resource_events import (
     ResourceEvent,
     ResourceEventArchive,
 )
-from gpustack.server.resource_usage_collector import (
+from tokenflash.server.resource_usage_collector import (
     ResourceUsageCollector,
     _clamped_seconds,
     _open_window_from_event,
@@ -49,7 +49,7 @@ def make_event(
         # Device descriptor blob (JSON string) carrying per-card VRAM.
         "description": '{"spec": {"product": "NVIDIA-H100", "memory": "80Gi"}}',
         "spec": {
-            "type_": "gpustack-nvidia-h100-c9bjn",
+            "type_": "tokenflash-nvidia-h100-c9bjn",
             "resources": {"cpu": "8", "ram": "125Gi", "accelerator": "2"},
             "volume": {"ephemeral": {"capacity": "500Gi"}},
         },
@@ -87,7 +87,7 @@ def test_open_window_extracts_sku_and_dims():
     assert w.resource_type == RESOURCE_TYPE_GPU_INSTANCE
     assert w.gpu_count == 2
     # sku = the spec's ``type`` verbatim (the flavor name).
-    assert w.sku == "gpustack-nvidia-h100-c9bjn"
+    assert w.sku == "tokenflash-nvidia-h100-c9bjn"
     assert w.dimensions["gpu_type"] == "nvidia-h100"
     assert w.dimensions["memory_mib"] == 125 * 1024
     assert w.dimensions["vram_mib"] == 80 * 1024  # per-card VRAM from description
@@ -100,7 +100,7 @@ def test_open_window_extracts_sku_and_dims():
 
 
 def test_resolve_sku_count():
-    from gpustack.server.resource_usage_collector import _resolve_sku_count
+    from tokenflash.server.resource_usage_collector import _resolve_sku_count
 
     # GPU: accelerator card count.
     assert _resolve_sku_count(2, 8000, 128000, None, None) == 2
@@ -120,7 +120,7 @@ def test_open_window_cpu_unit_count():
         "display_name": "CPU 1",
         "description": '{"spec": {"unitResources": {"cpu": "1000m", "ram": "2Gi"}}}',
         "spec": {
-            "type_": "gpustack--generic-1c-2g",
+            "type_": "tokenflash--generic-1c-2g",
             "resources": {"cpu": "2", "ram": "4Gi"},
         },
     }
@@ -600,7 +600,7 @@ def _ue(**kw):
         spec_snapshot={
             "name": "g1",
             "spec": {
-                "type": "gpustack-nvidia-geforce-rtx-5090-d-xpw9t",
+                "type": "tokenflash-nvidia-geforce-rtx-5090-d-xpw9t",
                 "resources": {"cpu": "2", "ram": "2Gi", "accelerator": "1"},
             },
         },
@@ -613,7 +613,7 @@ def _ue(**kw):
 
 @pytest_asyncio.fixture
 async def events_session():
-    from gpustack.schemas.metered_usage import MeteredUsage, MeteredUsageArchive
+    from tokenflash.schemas.metered_usage import MeteredUsage, MeteredUsageArchive
 
     engine = create_async_engine("sqlite+aiosqlite://")
     async with engine.begin() as conn:
@@ -653,7 +653,7 @@ async def test_reconcile_seeds_open_window(events_session):
     assert 1 in c._open
     w = c._open[1]
     assert w.gpu_count == 1
-    assert w.sku == "gpustack-nvidia-geforce-rtx-5090-d-xpw9t"
+    assert w.sku == "tokenflash-nvidia-geforce-rtx-5090-d-xpw9t"
 
 
 @pytest.mark.asyncio
@@ -712,7 +712,7 @@ async def test_reconcile_remetered_window_is_open(events_session):
 async def test_reconcile_seeds_settled_through_from_high_water_mark(events_session):
     """On restart, a long-running instance resumes from MAX(settled_until)
     instead of re-iterating back to window_start."""
-    from gpustack.schemas.metered_usage import (
+    from tokenflash.schemas.metered_usage import (
         METER_INSTANCE_UPTIME,
         MeteredUsage,
     )
@@ -736,7 +736,7 @@ async def test_reconcile_seeds_settled_through_from_high_water_mark(events_sessi
                 bucket_start=datetime(2026, 5, 29, 10, 0, 0),
                 quantity=3600,
                 unit="seconds",
-                sku="gpustack-nvidia-geforce-rtx-5090-d-xpw9t",
+                sku="tokenflash-nvidia-geforce-rtx-5090-d-xpw9t",
                 settled_until=datetime(2026, 5, 29, 11, 0, 0),
             ),
             MeteredUsage(
@@ -747,7 +747,7 @@ async def test_reconcile_seeds_settled_through_from_high_water_mark(events_sessi
                 bucket_start=datetime(2026, 5, 29, 11, 0, 0),
                 quantity=1800,
                 unit="seconds",
-                sku="gpustack-nvidia-geforce-rtx-5090-d-xpw9t",
+                sku="tokenflash-nvidia-geforce-rtx-5090-d-xpw9t",
                 settled_until=hwm,
             ),
         ]
@@ -791,7 +791,7 @@ async def _closing_yield(session):
 
 @pytest_asyncio.fixture
 async def metered_session():
-    from gpustack.schemas.metered_usage import MeteredUsage
+    from tokenflash.schemas.metered_usage import MeteredUsage
 
     engine = create_async_engine("sqlite+aiosqlite://")
     async with engine.begin() as conn:
@@ -802,7 +802,7 @@ async def metered_session():
 
 
 def _mu_row(bucket_hour: int, resource_id: Optional[int] = 1):
-    from gpustack.schemas.metered_usage import (
+    from tokenflash.schemas.metered_usage import (
         METER_INSTANCE_UPTIME,
         MeteredUsage,
     )
@@ -822,7 +822,7 @@ def _mu_row(bucket_hour: int, resource_id: Optional[int] = 1):
 async def test_seal_due_seals_elapsed_only(metered_session):
     from sqlmodel import select
 
-    from gpustack.schemas.metered_usage import (
+    from tokenflash.schemas.metered_usage import (
         METER_INSTANCE_UPTIME,
         MeteredUsage,
     )
@@ -847,7 +847,7 @@ async def test_seal_due_seals_elapsed_only(metered_session):
 async def test_seal_due_excludes_resource_with_pending_close(metered_session):
     from sqlmodel import select
 
-    from gpustack.schemas.metered_usage import (
+    from tokenflash.schemas.metered_usage import (
         METER_INSTANCE_UPTIME,
         MeteredUsage,
     )
@@ -879,7 +879,7 @@ async def test_seal_due_excludes_resource_with_pending_close(metered_session):
 async def test_seal_due_within_grace_stays_open(metered_session):
     from sqlmodel import select
 
-    from gpustack.schemas.metered_usage import (
+    from tokenflash.schemas.metered_usage import (
         METER_INSTANCE_UPTIME,
         MeteredUsage,
     )
@@ -910,7 +910,7 @@ async def _session_from(engine):
 async def test_close_tail_is_billed_once_after_failed_settlement(close_event_type):
     from sqlmodel import select
 
-    from gpustack.schemas.metered_usage import MeteredUsage
+    from tokenflash.schemas.metered_usage import MeteredUsage
 
     engine = create_async_engine("sqlite+aiosqlite://")
     async with engine.begin() as conn:

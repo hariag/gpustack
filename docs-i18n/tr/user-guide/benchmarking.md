@@ -4,7 +4,7 @@ translation_status: translated
 
 # Karşılaştırma { #benchmarking }
 
-GPUStack, çalışan model örnekleri üzerinde benchmark çalıştırabilir. Benchmark'lar çalışanlar tarafından özel bir konteyner imajında yürütülür; sonuçlar ve günlükler çalışanda saklanır.
+TokenFlash, çalışan model örnekleri üzerinde benchmark çalıştırabilir. Benchmark'lar çalışanlar tarafından özel bir konteyner imajında yürütülür; sonuçlar ve günlükler çalışanda saklanır.
 
 ## Önkoşullar { #prerequisites }
 
@@ -31,7 +31,7 @@ Hedef, benchmark oluşturulurken sabitlenir. Değiştirilen URL'yi kullanmak iç
 
 ### ShareGPT İş Yükü Uzunlukları { #sharegpt-workload-lengths }
 
-Yerleşik ShareGPT veri kümesinde giriş token uzunluğu için isteğe bağlı alt sınır, üst sınır veya ikisini birden belirleyebilirsiniz. GPUStack, tokenleştiricinin saydığı token sayısı bu sınırlara uyan ilk tur istemlerini tutar. Çıkış token uzunluğu isteğe bağlıdır: ayarlanırsa seçilen her istem için aynı üst sınır istenir; ayarlanmazsa her istemin veri kümesindeki referans yanıt uzunluğu kullanılır. Aralığa uyan istem yoksa çalışma benchmark istekleri gönderilmeden başarısız olur.
+Yerleşik ShareGPT veri kümesinde giriş token uzunluğu için isteğe bağlı alt sınır, üst sınır veya ikisini birden belirleyebilirsiniz. TokenFlash, tokenleştiricinin saydığı token sayısı bu sınırlara uyan ilk tur istemlerini tutar. Çıkış token uzunluğu isteğe bağlıdır: ayarlanırsa seçilen her istem için aynı üst sınır istenir; ayarlanmazsa her istemin veri kümesindeki referans yanıt uzunluğu kullanılır. Aralığa uyan istem yoksa çalışma benchmark istekleri gönderilmeden başarısız olur.
 
 ## Karşılaştırma Sonuçlarını Görüntüle { #view-benchmark-results }
 
@@ -43,9 +43,9 @@ PD kıyaslaması sırasında Prefill veya Decode motorunun günlüğünde `/v1/c
 
 ## Kaydedilen izleme verileri { #saved-monitoring }
 
-GPUStack, yeni kıyaslamaların izleme verilerini sunucu veritabanına kaydeder. Varsayılan olarak gömülü PostgreSQL kullanılır. `--database-url` ile başka bir veritabanı yapılandırılabilir. Dağıtım kaynakları kaldırıldıktan sonra da **Stages and Monitoring** görünümünde kıyaslamanın tamamına ve ölçüm aşamalarına ait mevcut grafikler açılabilir. Kaynak metrikleri eksikse arşiv kısmi olabilir. Arşivlenmiş donanım ayrıntılarını görüntüleme yetkisi olan kullanıcılar, kayıt durumunun yanında sıkıştırılmış boyutu görebilir. Kıyaslama sonuçları arşivden bağımsız olarak görüntülenebilir.
+TokenFlash, yeni kıyaslamaların izleme verilerini sunucu veritabanına kaydeder. Varsayılan olarak gömülü PostgreSQL kullanılır. `--database-url` ile başka bir veritabanı yapılandırılabilir. Dağıtım kaynakları kaldırıldıktan sonra da **Stages and Monitoring** görünümünde kıyaslamanın tamamına ve ölçüm aşamalarına ait mevcut grafikler açılabilir. Kaynak metrikleri eksikse arşiv kısmi olabilir. Arşivlenmiş donanım ayrıntılarını görüntüleme yetkisi olan kullanıcılar, kayıt durumunun yanında sıkıştırılmış boyutu görebilir. Kıyaslama sonuçları arşivden bağımsız olarak görüntülenebilir.
 
-Rota üzerinden çalışan bir kıyaslama oluşturulduğunda, seçilen dağıtımın çalışan replikaları kaydedilir. GPUStack, kaydedilen bir replikanın yeniden başlatıldığını, kaynaklarının yeniden tahsis edildiğini veya kaldırıldığını algılarsa kıyaslamanın canlı izleme verileri kullanılamaz. Arşiv, değişiklikten önceki uygun gözlemleri saklar ve kapsamı kısmi olarak işaretler.
+Rota üzerinden çalışan bir kıyaslama oluşturulduğunda, seçilen dağıtımın çalışan replikaları kaydedilir. TokenFlash, kaydedilen bir replikanın yeniden başlatıldığını, kaynaklarının yeniden tahsis edildiğini veya kaldırıldığını algılarsa kıyaslamanın canlı izleme verileri kullanılamaz. Arşiv, değişiklikten önceki uygun gözlemleri saklar ve kapsamı kısmi olarak işaretler.
 
 Arşivler sıkıştırılır. Çalıştırma başına boyut sınırı hem sıkıştırılmış hem sıkıştırılmamış verilere uygulanır ve varsayılan olarak 256 MiB'dir. Yaklaşık altı dakika süren iki kıyaslamayla yapılan kapasite ölçümünde sıkıştırılmış veri, standart bir dağıtım için yaklaşık 177 KiB ve bir PD dağıtımı için 528 KiB olmuştur. Daha büyük çalıştırmalar daha büyük arşivler oluşturabilir. Veritabanı kapasitesini ve yedekleri planlarken arşivleri de hesaba katın.
 
@@ -59,7 +59,7 @@ Tamamlanan bir arşiv, önceki onarım denemesinin bitiminden en az bir arşiv y
 
 `POST /v2/benchmarks/export-config` uç noktasına en fazla 20 karşılaştırma kimliği içeren bir JSON dizisi (örneğin `[12, 13]`) gönderin. Yanıt, yapılandırmaların JSON dizisidir. `source` alanında önceki hedef adları bilgi amaçlı yer alır. Dışa aktarma sırasında hassas anahtarlar filtrelenir ve URL'lerdeki kimlik bilgileri maskelenir. Dosyayı paylaşmadan veya çalıştırmadan önce `env` alanını inceleyin ve gerekli kimlik bilgilerini hedef sunucuda yeniden girin.
 
-Her yapılandırmaya benzersiz bir `name` verin ve hedef kümenin kimliğini kullanarak `{"model_name": "new-model", "cluster_id": 3}` gibi bir `target` ekleyin. Model adı yerine yerel `model_id` kullanabilir, belirli bir `model_instance_name` seçebilir veya yönlendirme modunda `route_name` ekleyebilirsiniz. `POST /v2/benchmarks/import-config` uç noktasına tek bir yapılandırma veya en fazla 20 yapılandırma içeren bir dizi gönderin. GPUStack tüm yapılandırmaları doğruladıktan sonra çalıştırmaları oluşturur. Sentetik veri kümelerinde sabit tohum korunur ve `dataset_seed_random` değeri `true` olduğunda yeni bir tohum üretilir.
+Her yapılandırmaya benzersiz bir `name` verin ve hedef kümenin kimliğini kullanarak `{"model_name": "new-model", "cluster_id": 3}` gibi bir `target` ekleyin. Model adı yerine yerel `model_id` kullanabilir, belirli bir `model_instance_name` seçebilir veya yönlendirme modunda `route_name` ekleyebilirsiniz. `POST /v2/benchmarks/import-config` uç noktasına tek bir yapılandırma veya en fazla 20 yapılandırma içeren bir dizi gönderin. TokenFlash tüm yapılandırmaları doğruladıktan sonra çalıştırmaları oluşturur. Sentetik veri kümelerinde sabit tohum korunur ve `dataset_seed_random` değeri `true` olduğunda yeni bir tohum üretilir.
 
 ## Karşılaştırma Sonuçlarını Dışa Aktarma { #export-benchmark-results }
 
@@ -85,7 +85,7 @@ Her yapılandırmaya benzersiz bir `name` verin ve hedef kümenin kimliğini kul
 
 ## Özel CA'lı HTTPS Sunucusunda Karşılaştırmalar { #benchmarks-on-an-https-server-with-a-private-ca }
 
-İlerleme bildirimi ve rota çıkarımı çalışanın TLS politikasını izler. Çalışanda `GPUSTACK_INSECURE_TLS` veya `insecure_tls` yapılandırma seçeneği (`--insecure-tls`) etkin olmadıkça sertifika doğrulaması açıktır. Benchmark için ayrı bir TLS ayarı yoktur.
+İlerleme bildirimi ve rota çıkarımı çalışanın TLS politikasını izler. Çalışanda `TOKENFLASH_INSECURE_TLS` veya `insecure_tls` yapılandırma seçeneği (`--insecure-tls`) etkin olmadıkça sertifika doğrulaması açıktır. Benchmark için ayrı bir TLS ayarı yoktur.
 
 Girişlerden biri HTTPS kullanıyor ve doğrulama etkinse çalışan, güvendiği CA paketini dosya içeriği olarak benchmark konteynerine aktarır. Buna çalışana içe aktarılan özel CA'lar da dahildir (bkz. [Ek Güvenilir CA'lar](../installation/installation.md#additional-trusted-cas)). İlerleme istemcisi `--progress-ca-cert` kullanır; HTTPS çıkarımı, arka uç doğrulaması açıkken aktarılan paketi `SSL_CERT_FILE` üzerinden kullanır. Yönetim adresinin HTTP olması, HTTPS ağ geçidi için CA aktarılmasını engellemez.
 

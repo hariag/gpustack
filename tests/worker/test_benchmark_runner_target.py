@@ -14,16 +14,16 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
-from gpustack.config.config import Config
-from gpustack.schemas.config import GatewayModeEnum
-from gpustack.schemas.benchmark import (
+from tokenflash.config.config import Config
+from tokenflash.schemas.config import GatewayModeEnum
+from tokenflash.schemas.benchmark import (
     BenchmarkLoadTypeEnum,
     BenchmarkTargetModeEnum,
     BenchmarkSnapshot,
     ModelInstanceSnapshot,
 )
-from gpustack.worker.benchmark.runner import BenchmarkRunner, _local_model_snapshot
-from gpustack.worker.benchmark import runner as runner_module
+from tokenflash.worker.benchmark.runner import BenchmarkRunner, _local_model_snapshot
+from tokenflash.worker.benchmark import runner as runner_module
 
 
 def _snapshot(name, worker_id, path, ports=None) -> ModelInstanceSnapshot:
@@ -120,7 +120,7 @@ class TestModelIsNamed:
         runner._model_endpoint = "http://10.0.0.1:40050"
         runner._model_path = "/cache/qwen3"
         runner._model_backend_parameters = []
-        runner._benchmark_dir = "/var/lib/gpustack/benchmarks"
+        runner._benchmark_dir = "/var/lib/tokenflash/benchmarks"
         runner._api_url = "http://10.0.0.1:9091/v2/benchmarks/1/state"
         runner._api_key = "token"
         runner._progress_insecure_skip_tls_verify = False
@@ -194,7 +194,7 @@ class TestRouteModeAimsAtTheDeployment:
         runner._model_endpoint = "http://10.0.0.1:40050"
         runner._model_path = "/cache/qwen3"
         runner._model_backend_parameters = []
-        runner._benchmark_dir = "/var/lib/gpustack/benchmarks"
+        runner._benchmark_dir = "/var/lib/tokenflash/benchmarks"
         runner._api_url = "http://10.0.0.9:9091/v2/benchmarks/1/state"
         runner._api_key = "worker-token"
         runner._progress_insecure_skip_tls_verify = insecure
@@ -209,7 +209,7 @@ class TestRouteModeAimsAtTheDeployment:
             mode=BenchmarkTargetModeEnum.ROUTE, route_name="org1/qwen"
         )
         runner._config.gateway_mode = gateway_mode
-        runner._config.server_url = "http://gpustack-server.default.svc:30080"
+        runner._config.server_url = "http://tokenflash-server.default.svc:30080"
         runner._config.server_external_url = "https://another-entrance.example"
 
         args = runner._build_command_args()
@@ -218,7 +218,7 @@ class TestRouteModeAimsAtTheDeployment:
         assert runner._api_url in args
 
     @pytest.mark.parametrize(
-        "url", ["https://gpu.example:8443/", "https://gpu.example/gpustack/"]
+        "url", ["https://gpu.example:8443/", "https://gpu.example/tokenflash/"]
     )
     def test_gateway_preserves_scheme_port_and_prefix(self, url):
         runner = self._runner(mode=BenchmarkTargetModeEnum.ROUTE, route_name="qwen")
@@ -228,7 +228,7 @@ class TestRouteModeAimsAtTheDeployment:
 
         assert args[args.index("--target") + 1] == url.rstrip("/")
 
-    def test_health_probe_uses_gpustack_healthz(self):
+    def test_health_probe_uses_tokenflash_healthz(self):
         args = self._args(mode=BenchmarkTargetModeEnum.ROUTE, route_name="qwen")
         kwargs = json.loads(args[args.index("--backend-kwargs") + 1])
         assert kwargs["api_routes"]["/health"] == "healthz"
@@ -275,7 +275,7 @@ class TestRouteModeAimsAtTheDeployment:
         monkeypatch.setattr(runner_module, "resolve_ca_bundle", lambda: str(bundle))
         monkeypatch.setattr(
             runner_module.runtime_envs,
-            "GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
+            "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT",
             mirrored,
         )
         monkeypatch.setenv("SSL_CERT_FILE", "/worker-only/ca.crt")
@@ -466,7 +466,7 @@ def test_progress_url_carries_only_the_execution_identity(config, monkeypatch, r
     monkeypatch.setattr(runner_module, 'read_worker_token', lambda _: 'token')
     endpoint = _snapshot('decode', worker_id=12, path='/cache/qwen3')
     runner = BenchmarkRunner(
-        clientset=SimpleNamespace(base_url='http://server/gpustack/'),
+        clientset=SimpleNamespace(base_url='http://server/tokenflash/'),
         benchmark=_benchmark(
             worker_id=12,
             members=[endpoint],
@@ -477,7 +477,7 @@ def test_progress_url_carries_only_the_execution_identity(config, monkeypatch, r
     )
 
     progress = urlsplit(runner._api_url)
-    assert progress.path == '/gpustack/v2/benchmarks/1/state'
+    assert progress.path == '/tokenflash/v2/benchmarks/1/state'
     assert progress.fragment == ''
     assert parse_qsl(progress.query) == (
         [('run_id', run_id)] if run_id is not None else []
@@ -500,7 +500,7 @@ class TestTransientPhaseAxis:
     """
 
     def test_fraction_is_sent_as_a_request_percentage(self):
-        from gpustack.worker.benchmark.runner import _transient_phase_arg
+        from tokenflash.worker.benchmark.runner import _transient_phase_arg
 
         assert json.loads(_transient_phase_arg(0.1)) == {
             "percent": 0.1,
@@ -509,7 +509,7 @@ class TestTransientPhaseAxis:
 
     def test_one_and_above_stays_an_absolute_count(self):
         """The column keeps guidellm's scalar convention; only the axis is pinned."""
-        from gpustack.worker.benchmark.runner import _transient_phase_arg
+        from tokenflash.worker.benchmark.runner import _transient_phase_arg
 
         assert json.loads(_transient_phase_arg(10)) == {
             "value": 10,
@@ -517,14 +517,14 @@ class TestTransientPhaseAxis:
         }
 
     def test_the_boundary_is_one_not_zero(self):
-        from gpustack.worker.benchmark.runner import _transient_phase_arg
+        from tokenflash.worker.benchmark.runner import _transient_phase_arg
 
         assert "percent" in json.loads(_transient_phase_arg(0.999))
         assert "value" in json.loads(_transient_phase_arg(1.0))
 
     def test_mode_is_always_pinned(self):
         """Without this the duration axis wins and the trim is time-based."""
-        from gpustack.worker.benchmark.runner import _transient_phase_arg
+        from tokenflash.worker.benchmark.runner import _transient_phase_arg
 
         for v in (0.05, 0.5, 1, 300):
             assert json.loads(_transient_phase_arg(v))["mode"] == "requests"

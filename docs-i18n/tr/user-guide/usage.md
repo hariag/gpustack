@@ -4,7 +4,7 @@ translation_status: translated
 
 # Kullanım { #usage }
 
-**Kullanım** sayfası, GPUStack kaynaklarınızın zaman içinde nasıl tüketildiğini (LLM token'lari, GPU/CPU örneği çalışma zamanı ve depolama kapasitesi) bildirir; böylece benimsemeyi izleyebilir, tüketimi kullanıcılara atfedebilir ve maliyetle ilgili nedenleri öğrenebilirsiniz.
+**Kullanım** sayfası, TokenFlash kaynaklarınızın zaman içinde nasıl tüketildiğini (LLM token'lari, GPU/CPU örneği çalışma zamanı ve depolama kapasitesi) bildirir; böylece benimsemeyi izleyebilir, tüketimi kullanıcılara atfedebilir ve maliyetle ilgili nedenleri öğrenebilirsiniz.
 
 ## Kullanım Sayfasına Erişim { #accessing-the-usage-page }
 
@@ -30,7 +30,7 @@ Sekmeler şunlardır:
 
 ## Görünürlük { #visibility }
 
-GPUStack'in iki rolü vardır — **Admin** ve **User** (bkz. [Kullanıcı Yönetimi](user-management.md)):
+TokenFlash'in iki rolü vardır — **Admin** ve **User** (bkz. [Kullanıcı Yönetimi](user-management.md)):
 
 - **Yönetici** — tüm kullanıcılar arasındaki kullanımı görüntüleyebilir ve **Kullanıcıya göre filtrele** kontrolüyle görünümü daraltabilir.
 - **Kullanıcı** — yalnızca kendi kullanımlarını görüntüleyebilir; Kullanıcı bazında dökümler mevcut değildir.
@@ -124,15 +124,15 @@ Filtreler: **tarih aralığı**, **kaynak türü** (GPU Örneği / Depolama), **
 
 ## Saat Dilimi { #timezone }
 
-Kullanım sayfasındaki tüm tarihler ve saatler (eğilim grupları, **Son Aktif** ve kaynak olayı saatleri) tek bir yapılandırılabilir **toplama zaman diliminde** gösterilir, böylece her sekme aynı takvim sınırları üzerinde sıralanır. `GPUSTACK_TIMEZONE` sunucu ortamı değişkeni tarafından kontrol edilir (eski `GPUSTACK_USAGE_ROLLUP_TIMEZONE` hala kullanımdan kaldırılmış bir takma ad olarak çalışır) ve varsayılan olarak sunucunun işletim sistemi yerel saat dilimini kullanır. Yaz Saati Uygulaması notu da dahil olmak üzere ayrıntılar için [Ortam Değişkenleri](../environment-variables.md#usage-tracking-configuration)'ye bakın.
+Kullanım sayfasındaki tüm tarihler ve saatler (eğilim grupları, **Son Aktif** ve kaynak olayı saatleri) tek bir yapılandırılabilir **toplama zaman diliminde** gösterilir, böylece her sekme aynı takvim sınırları üzerinde sıralanır. `TOKENFLASH_TIMEZONE` sunucu ortamı değişkeni tarafından kontrol edilir (eski `TOKENFLASH_USAGE_ROLLUP_TIMEZONE` hala kullanımdan kaldırılmış bir takma ad olarak çalışır) ve varsayılan olarak sunucunun işletim sistemi yerel saat dilimini kullanır. Yaz Saati Uygulaması notu da dahil olmak üzere ayrıntılar için [Ortam Değişkenleri](../environment-variables.md#usage-tracking-configuration)'ye bakın.
 
 ## Veri saklama { #data-retention }
 
-Token, bilgi işlem ve depolama toplamaları yaklaşık 13 ay boyunca saklanır ve sonrasında bir arka plan işi ile arşiv tablolarına taşınırlar. Saklama pencereleri ve arşiv programları `GPUSTACK_*_RETENTION_MONTHS` ve `GPUSTACK_*_ARCHIVE_CRON` ortam değişkenleri aracılığıyla yapılandırılabilir.
+Token, bilgi işlem ve depolama toplamaları yaklaşık 13 ay boyunca saklanır ve sonrasında bir arka plan işi ile arşiv tablolarına taşınırlar. Saklama pencereleri ve arşiv programları `TOKENFLASH_*_RETENTION_MONTHS` ve `TOKENFLASH_*_ARCHIVE_CRON` ortam değişkenleri aracılığıyla yapılandırılabilir.
 
 ## Eşzamansız video kullanım kaynakları { #asynchronous-video-quantity-sources }
 
-Gateway Audit ve My Requests, kesinleşmiş klip adedi, toplam süre (saniye) ve çözünürlük (piksel) için kaynağı gösterir. Üst kaynak bildirimi, tamamlanma yanıtındaki değerdir; GPUStack'in video baytlarını bağımsız ölçtüğü anlamına gelmez. İstekten gelen değer, oluşturma parametrelerini veya varsayılanları içerir. Karma süre, bildirilen klip süresini istenen adetle ya da istenen klip süresini bildirilen adetle birleştirir. Bilinmeyen bir değer, bilinen sıfır değildir. Kaynağı kaydedilmemiş geçmiş veya eşzamanlı kullanım kayıtsız olarak gösterilir. Dışa aktarımlara kaynak ve depolama sınırı bilgisi eklenir; miktarlar, fiyatlar ve toplamlar değişmez.
+Gateway Audit ve My Requests, kesinleşmiş klip adedi, toplam süre (saniye) ve çözünürlük (piksel) için kaynağı gösterir. Üst kaynak bildirimi, tamamlanma yanıtındaki değerdir; TokenFlash'in video baytlarını bağımsız ölçtüğü anlamına gelmez. İstekten gelen değer, oluşturma parametrelerini veya varsayılanları içerir. Karma süre, bildirilen klip süresini istenen adetle ya da istenen klip süresini bildirilen adetle birleştirir. Bilinmeyen bir değer, bilinen sıfır değildir. Kaynağı kaydedilmemiş geçmiş veya eşzamanlı kullanım kayıtsız olarak gösterilir. Dışa aktarımlara kaynak ve depolama sınırı bilgisi eklenir; miktarlar, fiyatlar ve toplamlar değişmez.
 
 Depolama sınırına ulaşıldığında özgün miktar daha büyük olabilir. Çok büyük sayılar tarayıcıda veya sayısal XLSX hücrelerinde yaklaşık olabilir; saklanan tam klip adedini CSV dosyasından kontrol edin.
 

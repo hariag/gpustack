@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiocache import Cache
 
-from gpustack.logging import TRACE_LEVEL, setup_logging
-from gpustack.server import cache as cache_module
-from gpustack.server.cache import (
+from tokenflash.logging import TRACE_LEVEL, setup_logging
+from tokenflash.server import cache as cache_module
+from tokenflash.server.cache import (
     build_cache_key,
     bypass_locked_cache,
     delete_cache_by_key,
@@ -506,8 +506,8 @@ async def test_invalidate_cache_by_key_sync_evicts_and_broadcasts(monkeypatch):
 @pytest.mark.asyncio
 async def test_post_commit_hook_failure_does_not_skip_event_bus_publish(monkeypatch):
     from types import SimpleNamespace
-    from gpustack.mixins import active_record as ar
-    from gpustack.server.bus import EventType
+    from tokenflash.mixins import active_record as ar
+    from tokenflash.server.bus import EventType
 
     published = []
 
@@ -568,9 +568,9 @@ async def test_simple_memory_cache_uses_eager_ttl_handlers():
 @pytest.mark.asyncio
 async def test_cluster_post_commit_hook_invalidates_cached_cluster(monkeypatch):
     from types import SimpleNamespace
-    from gpustack.mixins.active_record import CommitEvent, send_post_commit_events
-    from gpustack.server.bus import EventType
-    from gpustack.server.services import ClusterService
+    from tokenflash.mixins.active_record import CommitEvent, send_post_commit_events
+    from tokenflash.server.bus import EventType
+    from tokenflash.server.services import ClusterService
 
     coordinator = MagicMock()
     coordinator.publish = AsyncMock()
@@ -597,9 +597,9 @@ async def test_cluster_post_commit_hook_invalidates_cached_cluster(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_worker_post_commit_hook_evicts_cached_worker():
-    from gpustack.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
-    from gpustack.server.bus import Event, EventType
-    from gpustack.server.services import (
+    from tokenflash.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
+    from tokenflash.server.bus import Event, EventType
+    from tokenflash.server.services import (
         WorkerService,
         _invalidate_worker_cache_on_commit,
         get_worker_commit_gen,
@@ -671,7 +671,7 @@ async def test_locked_cached_skips_store_when_invalidated_during_fetch():
 
 def test_is_distributed_cache_enabled(monkeypatch):
     from types import SimpleNamespace
-    from gpustack.server.coordinator.local import LocalCoordinator
+    from tokenflash.server.coordinator.local import LocalCoordinator
 
     monkeypatch.setattr(cache_module, "_coordinator", None)
     assert cache_module.is_distributed_cache_enabled() is False

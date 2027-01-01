@@ -1,0 +1,5 @@
+Plugin Name: ai-statistics
+Size: 6172846 bytes
+Last Modified: 2026-12-31T06:39:31.882998
+Created: 2026-12-31T06:39:31.882998
+MD5: 8a785c271fc75f1b05a6931c9f907425

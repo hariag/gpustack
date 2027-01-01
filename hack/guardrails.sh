@@ -10,10 +10,10 @@ source "${ROOT_DIR}/hack/lib/init.sh"
 function require_flake8_bugbear() {
   local version_out
   if ! version_out="$(uv run flake8 --version 2>&1)"; then
-    gpustack::log::fatal "flake8 is required for bugbear checks: ${version_out}"
+    tokenflash::log::fatal "flake8 is required for bugbear checks: ${version_out}"
   fi
   if [[ "${version_out}" != *"flake8-bugbear"* ]]; then
-    gpustack::log::fatal "flake8-bugbear plugin is not installed in the active environment (${version_out})"
+    tokenflash::log::fatal "flake8-bugbear plugin is not installed in the active environment (${version_out})"
   fi
 }
 
@@ -40,13 +40,13 @@ function run_guardrails() {
     migration_args+=(--require-release-tag)
   fi
 
-  gpustack::log::info "checking Alembic migration guardrails (base: ${base_ref})"
+  tokenflash::log::info "checking Alembic migration guardrails (base: ${base_ref})"
   uv run python "${ROOT_DIR}/hack/check_migrations.py" "${migration_args[@]}"
 
-  gpustack::log::info "checking generated client freshness"
+  tokenflash::log::info "checking generated client freshness"
   uv run python "${ROOT_DIR}/hack/check_codegen.py"
 
-  gpustack::log::info "checking AST security guardrails"
+  tokenflash::log::info "checking AST security guardrails"
   uv run python "${ROOT_DIR}/hack/check_security.py" --all
 
   local py_output
@@ -64,10 +64,10 @@ function run_guardrails() {
 
   if (( ${#py_files[@]} > 0 )); then
     require_flake8_bugbear
-    gpustack::log::info "running flake8-bugbear on ${#py_files[@]} changed Python file(s)"
+    tokenflash::log::info "running flake8-bugbear on ${#py_files[@]} changed Python file(s)"
     uv run flake8 --select=B --ignore=B008,B950 "${py_files[@]}"
   else
-    gpustack::log::info "no changed Python files for flake8-bugbear"
+    tokenflash::log::info "no changed Python files for flake8-bugbear"
   fi
 }
 
@@ -75,6 +75,6 @@ function run_guardrails() {
 # main
 #
 
-gpustack::log::info "+++ GUARDRAILS +++"
+tokenflash::log::info "+++ GUARDRAILS +++"
 run_guardrails
-gpustack::log::info "--- GUARDRAILS ---"
+tokenflash::log::info "--- GUARDRAILS ---"

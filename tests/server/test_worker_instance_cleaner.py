@@ -3,15 +3,15 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DistributedServerCoordinateModeEnum,
     DistributedServers,
     ModelInstanceSubordinateWorker,
     ModelInstanceStateEnum,
 )
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.worker_instance_cleaner import WorkerInstanceCleaner
-from gpustack.utils import observation
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.worker_instance_cleaner import WorkerInstanceCleaner
+from tokenflash.utils import observation
 from tests.fixtures.workers.fixtures import (
     linux_nvidia_1_4090_24gx1,
     linux_nvidia_2_4080_16gx2,
@@ -57,23 +57,23 @@ async def test_cleanup_offline_worker_instances_deletes_main_worker_instances():
 
     with (
         patch(
-            "gpustack.server.worker_instance_cleaner.async_session",
+            "tokenflash.server.worker_instance_cleaner.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.Worker.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.Worker.all_by_fields",
             AsyncMock(return_value=[offline_worker, other_worker]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstance.all",
+            "tokenflash.server.worker_instance_cleaner.ModelInstance.all",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
+            "tokenflash.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
             batch_delete,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
+            "tokenflash.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
             300,
         ),
     ):
@@ -114,23 +114,23 @@ async def test_cleanup_offline_worker_instances_deletes_distributed_instances_wi
 
     with (
         patch(
-            "gpustack.server.worker_instance_cleaner.async_session",
+            "tokenflash.server.worker_instance_cleaner.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.Worker.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.Worker.all_by_fields",
             AsyncMock(return_value=[main_worker, offline_subordinate]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstance.all",
+            "tokenflash.server.worker_instance_cleaner.ModelInstance.all",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
+            "tokenflash.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
             batch_delete,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
+            "tokenflash.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
             300,
         ),
     ):
@@ -172,7 +172,7 @@ async def test_offline_grace_does_not_delete_or_reschedule_managed_instances(
     )
     if manifest == "guarded":
         from uuid import uuid4
-        from gpustack.schemas.models import ModelInstanceLegacyStop
+        from tokenflash.schemas.models import ModelInstanceLegacyStop
 
         instance.distributed_servers.legacy_stop = ModelInstanceLegacyStop(
             token=uuid4(),
@@ -182,19 +182,19 @@ async def test_offline_grace_does_not_delete_or_reschedule_managed_instances(
         )
     with (
         patch(
-            "gpustack.server.worker_instance_cleaner.async_session",
+            "tokenflash.server.worker_instance_cleaner.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.Worker.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.Worker.all_by_fields",
             AsyncMock(return_value=[main, subordinate]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstance.all",
+            "tokenflash.server.worker_instance_cleaner.ModelInstance.all",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
+            "tokenflash.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
             AsyncMock(),
         ) as delete,
     ):
@@ -229,23 +229,23 @@ async def test_cleanup_keeps_instances_while_the_server_has_just_started(monkeyp
 
     with (
         patch(
-            "gpustack.server.worker_instance_cleaner.async_session",
+            "tokenflash.server.worker_instance_cleaner.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.Worker.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.Worker.all_by_fields",
             AsyncMock(return_value=[offline_worker]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstance.all",
+            "tokenflash.server.worker_instance_cleaner.ModelInstance.all",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
+            "tokenflash.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
             batch_delete,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
+            "tokenflash.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
             300,
         ),
     ):
@@ -278,23 +278,23 @@ async def test_cleanup_still_reschedules_once_the_observation_window_expires(
 
     with (
         patch(
-            "gpustack.server.worker_instance_cleaner.async_session",
+            "tokenflash.server.worker_instance_cleaner.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.Worker.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.Worker.all_by_fields",
             AsyncMock(return_value=[offline_worker]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstance.all",
+            "tokenflash.server.worker_instance_cleaner.ModelInstance.all",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
+            "tokenflash.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
             batch_delete,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
+            "tokenflash.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
             300,
         ),
     ):
@@ -342,27 +342,27 @@ async def test_cleanup_follows_the_same_reschedule_grace_after_a_restart(
 
     with (
         patch(
-            "gpustack.server.worker_instance_cleaner.async_session",
+            "tokenflash.server.worker_instance_cleaner.async_session",
             return_value=mock_async_session(),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.Worker.all_by_fields",
+            "tokenflash.server.worker_instance_cleaner.Worker.all_by_fields",
             AsyncMock(return_value=[offline_worker]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstance.all",
+            "tokenflash.server.worker_instance_cleaner.ModelInstance.all",
             AsyncMock(return_value=[instance]),
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
+            "tokenflash.server.worker_instance_cleaner.ModelInstanceService.batch_delete",
             batch_delete,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.envs.WORKER_HEARTBEAT_GRACE_PERIOD",
+            "tokenflash.server.worker_instance_cleaner.envs.WORKER_HEARTBEAT_GRACE_PERIOD",
             150,
         ),
         patch(
-            "gpustack.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
+            "tokenflash.server.worker_instance_cleaner.envs.MODEL_INSTANCE_RESCHEDULE_GRACE_PERIOD",
             300,
         ),
     ):
@@ -382,7 +382,7 @@ async def test_cleanup_queries_only_not_ready_workers_and_defers_status(monkeypa
     from sqlalchemy.orm import sessionmaker
     from sqlmodel import SQLModel
     from sqlmodel.ext.asyncio.session import AsyncSession
-    from gpustack.schemas.workers import Worker, WorkerStatus
+    from tokenflash.schemas.workers import Worker, WorkerStatus
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
@@ -435,7 +435,7 @@ async def test_cleanup_queries_only_not_ready_workers_and_defers_status(monkeypa
             yield s
 
     monkeypatch.setattr(
-        "gpustack.server.worker_instance_cleaner.async_session", _session
+        "tokenflash.server.worker_instance_cleaner.async_session", _session
     )
     await WorkerInstanceCleaner()._cleanup_offline_worker_instances()
     await engine.dispose()

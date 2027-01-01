@@ -11,13 +11,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from httpx import ReadTimeout
 
-from gpustack.api.exceptions import (
+from tokenflash.api.exceptions import (
     ConflictException,
     ForbiddenException,
     HTTPException,
     NotFoundException,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     BackendEnum,
     DistributedServerCoordinateModeEnum,
     DistributedServers,
@@ -30,20 +30,20 @@ from gpustack.schemas.models import (
     RoleSpec,
     SourceEnum,
 )
-from gpustack.server.bus import Event, EventType
-from gpustack.schemas.workers import WorkerStateEnum
-from gpustack.server.controllers import model_members_stale, model_spec_digest
-from gpustack.utils import network
-from gpustack.utils.model_instance_workers import WORKLOAD_RESTART_COUNT_LABEL
-from gpustack.utils.process import terminate_multiprocessing_process
-from gpustack.worker.log_sources import (
+from tokenflash.server.bus import Event, EventType
+from tokenflash.schemas.workers import WorkerStateEnum
+from tokenflash.server.controllers import model_members_stale, model_spec_digest
+from tokenflash.utils import network
+from tokenflash.utils.model_instance_workers import WORKLOAD_RESTART_COUNT_LABEL
+from tokenflash.utils.process import terminate_multiprocessing_process
+from tokenflash.worker.log_sources import (
     container_log_path,
     engine_log_targets,
     sidecar_container_log_path,
 )
-from gpustack.worker.serve_manager import ServeManager
-from gpustack.worker.backends.base import InferenceServer
-from gpustack_runtime.deployer import Container, WorkloadPlan, WorkloadStatusStateEnum
+from tokenflash.worker.serve_manager import ServeManager
+from tokenflash.worker.backends.base import InferenceServer
+from tokenflash_runtime.deployer import Container, WorkloadPlan, WorkloadStatusStateEnum
 from tests.utils.model import new_model, new_model_instance, new_model_instance_workload
 from tests.worker.test_port_reservations import _cache_instance
 from tests.worker.test_serve_manager_ports import (
@@ -97,11 +97,11 @@ def managed(manager, monkeypatch):
         model_update = report
         assert isinstance(model_update, ModelInstanceMemberReport)
         assert model_update.restart_count == state.instance.restart_count
-        from gpustack.routes.model_instances import (
+        from tokenflash.routes.model_instances import (
             _apply_workload_observations,
             _claim_smg_create,
         )
-        from gpustack.utils.model_instance_workers import get_model_instance_workloads
+        from tokenflash.utils.model_instance_workers import get_model_instance_workloads
 
         local = get_model_instance_workloads(state.instance, serve._worker_id)
         if model_update.smg_create_attempt is not None:
@@ -154,10 +154,10 @@ def managed(manager, monkeypatch):
             (item for item in state.runtime if item.name == name), None
         )
     )
-    monkeypatch.setattr("gpustack.worker.serve_manager.create_workload", state.create)
-    monkeypatch.setattr("gpustack.worker.serve_manager.delete_workload", state.delete)
-    monkeypatch.setattr("gpustack.worker.serve_manager.list_workloads", state.list)
-    monkeypatch.setattr("gpustack.worker.serve_manager.get_workload", state.get)
+    monkeypatch.setattr("tokenflash.worker.serve_manager.create_workload", state.create)
+    monkeypatch.setattr("tokenflash.worker.serve_manager.delete_workload", state.delete)
+    monkeypatch.setattr("tokenflash.worker.serve_manager.list_workloads", state.list)
+    monkeypatch.setattr("tokenflash.worker.serve_manager.get_workload", state.get)
     return state
 
 
@@ -193,9 +193,9 @@ def _running_managed(state):
             SimpleNamespace(
                 name=item.name,
                 labels={
-                    "gpustack.ai/model-instance-id": str(state.instance.id),
-                    "gpustack.ai/restart-count": str(state.instance.restart_count),
-                    "gpustack.ai/worker-id": str(state.serve._worker_id),
+                    "tokenflash.ai/model-instance-id": str(state.instance.id),
+                    "tokenflash.ai/restart-count": str(state.instance.restart_count),
+                    "tokenflash.ai/worker-id": str(state.serve._worker_id),
                 },
                 state=WorkloadStatusStateEnum.RUNNING,
             )
@@ -239,8 +239,8 @@ def test_managed_log_failure_does_not_fail_workload_creation(managed):
 def test_managed_collectors_use_registered_names_and_separate_archives(
     managed, monkeypatch
 ):
-    from gpustack.worker.log_sources import list_log_sources
-    from gpustack.worker.container_logs import _LogCursor
+    from tokenflash.worker.log_sources import list_log_sources
+    from tokenflash.worker.container_logs import _LogCursor
 
     state = managed
     threads = []
@@ -251,7 +251,7 @@ def test_managed_collectors_use_registered_names_and_separate_archives(
         threads.append((result, kwargs))
         return result
 
-    monkeypatch.setattr('gpustack.worker.serve_manager.threading.Thread', thread)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.threading.Thread', thread)
     ServeManager._start_container_log_persistence(
         state.serve, state.instance, resume=True
     )
@@ -317,8 +317,8 @@ def test_managed_registration_precedes_every_runtime_creation(managed, hybrid):
     assert state.events[0] == "report"
     assert state.create.call_count == (1 if hybrid else 2)
     for call in state.create.call_args_list:
-        assert call.args[0].labels["gpustack.ai/restart-count"] == "3"
-        assert call.args[0].labels["gpustack.ai/worker-id"] == str(
+        assert call.args[0].labels["tokenflash.ai/restart-count"] == "3"
+        assert call.args[0].labels["tokenflash.ai/worker-id"] == str(
             state.serve._worker_id
         )
 
@@ -868,7 +868,7 @@ def test_managed_stop_retries_give_other_instances_smg_cleanup_a_turn(smg):
     state.serve._port_reservations.release_model(state.instance.id)
     state.instance.id = 100
     for item in state.runtime:
-        item.labels['gpustack.ai/model-instance-id'] = str(state.instance.id)
+        item.labels['tokenflash.ai/model-instance-id'] = str(state.instance.id)
     cpu = state.instance.distributed_servers.workloads[-1]
     cpu.state = ModelInstanceWorkloadStateEnum.FAILED
     cpu.component.ready = False
@@ -1101,7 +1101,7 @@ def preparing_external(managed, monkeypatch):
     receive, send = MagicMock(), MagicMock()
     receive.poll.return_value = False
     monkeypatch.setattr(
-        "gpustack.worker.serve_manager.multiprocessing.Pipe",
+        "tokenflash.worker.serve_manager.multiprocessing.Pipe",
         MagicMock(return_value=(receive, send)),
     )
     state.serve._sync_managed_model_instance(mi)
@@ -1143,7 +1143,7 @@ def test_external_preparer_stop_releases_the_old_generation(
     ready = context.Event()
     process = context.Process(target=wait_for_shutdown, args=(ready,))
     monkeypatch.setattr(
-        "gpustack.worker.serve_manager.terminate_multiprocessing_process",
+        "tokenflash.worker.serve_manager.terminate_multiprocessing_process",
         terminate_multiprocessing_process,
     )
     try:
@@ -1210,7 +1210,7 @@ def test_managed_launch_payloads_precede_local_registration(managed, monkeypatch
     receiver, sender = MagicMock(), MagicMock()
     receiver.poll.return_value = False
     monkeypatch.setattr(
-        "gpustack.worker.serve_manager.multiprocessing.Pipe",
+        "tokenflash.worker.serve_manager.multiprocessing.Pipe",
         MagicMock(return_value=(receiver, sender)),
     )
     normal_report = state.client.model_instances.report_workloads.side_effect
@@ -1403,7 +1403,7 @@ def test_managed_replayed_start_adopts_existing_workloads(managed):
 def test_managed_partial_create_failure_cleans_up_even_a_lost_create_response(
     managed, monkeypatch, response_lost
 ):
-    from gpustack.worker.log_sources import (
+    from tokenflash.worker.log_sources import (
         container_log_path,
         engine_log_targets,
         list_log_sources,
@@ -1455,7 +1455,7 @@ def test_managed_partial_create_failure_cleans_up_even_a_lost_create_response(
             yield f'2026-11-08T00:00:00Z {name} {message}\n'
         assert removed[name].wait(3)
 
-    monkeypatch.setattr('gpustack.worker.container_logs._read_runtime_logs', logs)
+    monkeypatch.setattr('tokenflash.worker.container_logs._read_runtime_logs', logs)
 
     def create(plan):
         if state.create.call_count == 2 and not response_lost:
@@ -1524,16 +1524,16 @@ def test_managed_log_flush_retries_archive_rotation(
         clock.now += seconds
 
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.time',
+        'tokenflash.worker.serve_manager.time',
         SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep),
     )
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.list_log_sources', lambda *a: [source]
+        'tokenflash.worker.serve_manager.list_log_sources', lambda *a: [source]
     )
     ServeManager._wait_for_managed_engine_logs(
         state.serve,
         state.instance,
-        {name: [SimpleNamespace(labels={'gpustack.ai/restart-count': '3'})]},
+        {name: [SimpleNamespace(labels={'tokenflash.ai/restart-count': '3'})]},
     )
     # One stat per snapshot; a failed sample cannot establish archive stability.
     expected_samples = 2 if stat_error_at is None else stat_error_at + 3
@@ -1551,10 +1551,12 @@ def test_managed_cleanup_continues_after_flush_deadline(managed, monkeypatch, ca
         clock.now += seconds
 
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.time',
+        'tokenflash.worker.serve_manager.time',
         SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep),
     )
-    monkeypatch.setattr('gpustack.worker.serve_manager.list_log_sources', lambda *a: [])
+    monkeypatch.setattr(
+        'tokenflash.worker.serve_manager.list_log_sources', lambda *a: []
+    )
     monkeypatch.setattr(
         state.serve,
         '_wait_for_managed_engine_logs',
@@ -1577,7 +1579,7 @@ def test_managed_cleanup_continues_when_archive_inspection_fails(
         ServeManager._wait_for_managed_engine_logs.__get__(state.serve),
     )
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.list_log_sources',
+        'tokenflash.worker.serve_manager.list_log_sources',
         MagicMock(side_effect=OSError('archive unavailable')),
     )
     assert state.serve._stop_model_instance(state.instance)
@@ -1760,7 +1762,7 @@ def test_managed_running_instance_does_not_use_legacy_health_or_proxy_port(manag
     state.instance.distributed_servers.orchestration_mode = "managed"
     state.serve._model_instance_by_instance_id[state.instance.id] = state.instance
     state.serve._get_model.return_value.env = {
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"
     }
     with patch.object(state.serve, "_probe_running_instance") as probe:
         state.serve.sync_model_instances_inference_health()
@@ -2014,7 +2016,7 @@ def test_managed_runtime_identity_mismatch_never_deletes_a_foreign_workload(
     state = managed
     instance = _running_managed(state)
     state.runtime[0].labels = dict(state.runtime[0].labels)
-    state.runtime[0].labels[f"gpustack.ai/{label}"] = "999"
+    state.runtime[0].labels[f"tokenflash.ai/{label}"] = "999"
     assert not state.serve._stop_model_instance(instance)
     state.delete.assert_not_called()
     assert instance.id in state.serve._assigned_ports
@@ -2171,7 +2173,7 @@ def _instance(instance_id=1):
 def test_member_reporting_keeps_server_policy_after_worker_reload(
     manager, group_recovery, missing_policy
 ):
-    from gpustack.schemas.models import ModelInstancePublic
+    from tokenflash.schemas.models import ModelInstancePublic
 
     serve, client = manager
     mi = _instance()
@@ -2240,7 +2242,9 @@ def test_instance_failure_does_not_starve_peers_or_prevent_retry(
         ConnectionError('Server unavailable') if failure == 'read_failure' else None
     )
     client.model_instances.get.return_value = current
-    monkeypatch.setattr('gpustack.worker.serve_manager.get_workload', lambda name: None)
+    monkeypatch.setattr(
+        'tokenflash.worker.serve_manager.get_workload', lambda name: None
+    )
     monkeypatch.setattr(
         serve, '_append_log_diagnosis', lambda instance, message: message
     )
@@ -2257,8 +2261,8 @@ def test_instance_failure_does_not_starve_peers_or_prevent_retry(
 
     if operation == 'inference':
         serve._get_model.return_value.env = {
-            'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true',
-            'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD': '1',
+            'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true',
+            'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD': '1',
         }
         monkeypatch.setattr(
             serve, '_probe_running_instance', lambda *args, **kwargs: False
@@ -2269,7 +2273,7 @@ def test_instance_failure_does_not_starve_peers_or_prevent_retry(
             for instance in (first, second)
         }
         monkeypatch.setattr(
-            'gpustack.worker.serve_manager.asyncio.sleep',
+            'tokenflash.worker.serve_manager.asyncio.sleep',
             AsyncMock(side_effect=asyncio.CancelledError),
         )
 
@@ -2324,7 +2328,7 @@ def test_legacy_failed_member_reports_without_restarting_locally(manager, state)
     mi.distributed_servers.subordinate_workers[0].state = ModelInstanceStateEnum.RUNNING
     client.model_instances.get.return_value = mi.model_copy(update={'restart_count': 8})
     with (
-        patch('gpustack.worker.serve_manager.get_workload', return_value=None),
+        patch('tokenflash.worker.serve_manager.get_workload', return_value=None),
         patch.object(serve, '_start_model_instance') as start,
         patch.object(serve, '_stop_model_instance') as stop,
     ):
@@ -2347,7 +2351,7 @@ def test_legacy_failed_member_reports_without_restarting_locally(manager, state)
 
 @pytest.mark.parametrize('newer_local', [False, True])
 def test_late_legacy_stop_cannot_delete_or_forget_a_new_round(managed, newer_local):
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     s = managed
     old = s.instance
@@ -2382,7 +2386,7 @@ def test_late_legacy_stop_cannot_delete_or_forget_a_new_round(managed, newer_loc
 
 
 def test_legacy_stop_finishes_when_server_advances_after_its_ack(managed, monkeypatch):
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     s = managed
     old = s.instance
@@ -2397,7 +2401,7 @@ def test_legacy_stop_finishes_when_server_advances_after_its_ack(managed, monkey
         confirmed_worker_ids=[3 - s.serve._worker_id],
     )
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.process_iter', lambda *a, **k: []
+        'tokenflash.worker.serve_manager.psutil.process_iter', lambda *a, **k: []
     )
     s.serve._model_instance_by_instance_id[old.id] = old
     s.serve._assigned_ports[old.id] = {40000}
@@ -2427,7 +2431,7 @@ def test_legacy_stop_finishes_when_server_advances_after_its_ack(managed, monkey
 
 @pytest.mark.parametrize('policy', [False, True])
 def test_legacy_preparer_rejects_a_later_starting_round(policy):
-    from gpustack.worker.backends.base import ModelInstanceStateError
+    from tokenflash.worker.backends.base import ModelInstanceStateError
 
     mi = _instance()
     mi.backend = BackendEnum.VLLM
@@ -2452,7 +2456,7 @@ def test_legacy_preparer_rejects_a_later_starting_round(policy):
 def test_confirmed_legacy_stop_waits_for_peers_without_deleting_again(
     managed, monkeypatch
 ):
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     s = managed
     mi = s.instance
@@ -2513,7 +2517,7 @@ def test_legacy_follower_preparation_is_not_reported_as_a_missing_runtime(manage
     mi.state = ModelInstanceStateEnum.STARTING
     mi.distributed_servers.subordinate_workers[0].state = ModelInstanceStateEnum.RUNNING
     with (
-        patch('gpustack.worker.serve_manager.get_workload', return_value=None),
+        patch('tokenflash.worker.serve_manager.get_workload', return_value=None),
         patch.object(serve, '_is_provisioning', return_value=True),
     ):
         serve._start_or_restart_subordinate(mi)
@@ -2573,21 +2577,23 @@ def manager(request, tmp_path, monkeypatch):
     process.is_alive.return_value = False
     process.pid = 1234
     monkeypatch.setattr(
-        "gpustack.worker.serve_manager.multiprocessing.Process",
+        "tokenflash.worker.serve_manager.multiprocessing.Process",
         MagicMock(return_value=process),
     )
     monkeypatch.setattr(
-        "gpustack.worker.serve_manager.terminate_multiprocessing_process", MagicMock()
+        "tokenflash.worker.serve_manager.terminate_multiprocessing_process", MagicMock()
     )
     monkeypatch.setattr(
-        "gpustack.worker.serve_manager.registration.determine_default_registry",
+        "tokenflash.worker.serve_manager.registration.determine_default_registry",
         lambda *args: None,
     )
     monkeypatch.setattr(
-        "gpustack.worker.serve_manager.get_workload",
+        "tokenflash.worker.serve_manager.get_workload",
         MagicMock(return_value=SimpleNamespace(state=WorkloadStatusStateEnum.RUNNING)),
     )
-    monkeypatch.setattr("gpustack.utils.network.is_port_available", lambda *args: True)
+    monkeypatch.setattr(
+        "tokenflash.utils.network.is_port_available", lambda *args: True
+    )
     yield manager, clientset
     if manager._managed_task_executor is not None:
         manager._managed_task_executor.shutdown(wait=True)
@@ -2598,7 +2604,7 @@ def manager(request, tmp_path, monkeypatch):
 @pytest.mark.parametrize("delete_event", [False, True])
 def test_repeated_recreation_releases_all_local_ports(manager, delete_event):
     serve, _ = manager
-    with patch("gpustack.worker.serve_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.serve_manager.delete_workload") as delete:
         for instance_id in range(1, 21):
             instance = _instance(instance_id)
             serve._update_model_instance.reset_mock()
@@ -2634,7 +2640,7 @@ def test_failed_cleanup_keeps_reservations_until_retry_succeeds(manager):
         assert serve._assigned_ports[instance.id] == ports
 
     with patch(
-        "gpustack.worker.serve_manager.delete_workload",
+        "tokenflash.worker.serve_manager.delete_workload",
         side_effect=RuntimeError("runtime unavailable"),
     ):
         serve.sync_model_instances_state()
@@ -2642,7 +2648,7 @@ def test_failed_cleanup_keeps_reservations_until_retry_succeeds(manager):
     assert instance.id in serve._model_instance_by_instance_id
 
     with patch(
-        "gpustack.worker.serve_manager.delete_workload", side_effect=delete_workload
+        "tokenflash.worker.serve_manager.delete_workload", side_effect=delete_workload
     ) as delete:
         serve.sync_model_instances_state()
     delete.assert_called_once()
@@ -2654,8 +2660,8 @@ def test_cleanup_waits_for_in_flight_start(manager):
     instance = _instance()
     observed = []
     with (
-        patch("gpustack.worker.serve_manager.delete_workload") as delete,
-        patch("gpustack.worker.serve_manager.multiprocessing.Process") as process,
+        patch("tokenflash.worker.serve_manager.delete_workload") as delete,
+        patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process,
     ):
         process.return_value.pid = 1234
         process.return_value.is_alive.return_value = False
@@ -2724,9 +2730,9 @@ def test_delayed_events_cannot_start_a_deleted_instance(manager, restart_on_erro
     event_type = EventType.CREATED if serve._worker_id == 1 else EventType.UPDATED
 
     with (
-        patch("gpustack.worker.serve_manager.delete_workload") as delete,
-        patch("gpustack.worker.serve_manager.multiprocessing.Process") as process,
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.delete_workload") as delete,
+        patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process,
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(serve, "_assign_ports", wraps=serve._assign_ports) as assign,
     ):
         process.return_value.is_alive.return_value = False
@@ -2762,9 +2768,9 @@ def test_failed_existence_lookup_reports_error_and_retains_recovery(
         serve._update_model_instance.side_effect = ReadTimeout("update unavailable")
     event_type = EventType.CREATED if serve._worker_id == 1 else EventType.UPDATED
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
-        patch("gpustack.worker.serve_manager.delete_workload") as delete,
-        patch("gpustack.worker.serve_manager.multiprocessing.Process") as process,
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.delete_workload") as delete,
+        patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process,
     ):
         serve._handle_model_instance_event(Event(type=event_type, data=instance))
     delete.assert_not_called()
@@ -2842,7 +2848,7 @@ def test_replayed_instance_is_not_launched(manager, state, queued_for_recovery):
 
 
 def _terminate_mock():
-    from gpustack.worker import serve_manager
+    from tokenflash.worker import serve_manager
 
     return serve_manager.terminate_multiprocessing_process
 
@@ -2860,7 +2866,7 @@ def test_failed_state_write_keeps_running_workload(manager):
     serve, _ = manager
     instance = _failing_state_write(serve)
 
-    with patch("gpustack.worker.serve_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.serve_manager.delete_workload") as delete:
         serve._start_model_instance(instance)
 
     delete.assert_not_called()
@@ -2881,7 +2887,7 @@ def test_failed_state_write_keeps_workload_without_tracked_process(manager):
 
     serve._update_model_instance.side_effect = fail_after_process_is_untracked
 
-    with patch("gpustack.worker.serve_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.serve_manager.delete_workload") as delete:
         serve._start_model_instance(instance)
 
     delete.assert_not_called()
@@ -2924,8 +2930,8 @@ def test_router_cpu_report_uses_observed_workload_generation(
             409, 'Conflict', 'CPU rejection does not match the active Router'
         )
     with (
-        patch('gpustack.worker.serve_manager.get_workload', return_value=workload),
-        caplog.at_level('DEBUG', logger='gpustack.worker.serve_manager'),
+        patch('tokenflash.worker.serve_manager.get_workload', return_value=workload),
+        caplog.at_level('DEBUG', logger='tokenflash.worker.serve_manager'),
     ):
         serve.sync_model_instances_state()
 
@@ -2983,7 +2989,7 @@ def test_failed_state_write_cancels_queued_recovery_of_running_workload(manager)
     serve._error_model_instances[instance.id] = instance
     serve._pending_model_instance_errors[instance.id] = {"state_message": "unreported"}
 
-    with patch("gpustack.worker.serve_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.serve_manager.delete_workload") as delete:
         serve._start_model_instance(instance)
 
     delete.assert_not_called()
@@ -2997,10 +3003,10 @@ def test_failed_state_write_keeps_workload_when_lookup_fails(manager):
 
     with (
         patch(
-            "gpustack.worker.serve_manager.get_workload",
+            "tokenflash.worker.serve_manager.get_workload",
             side_effect=RuntimeError("runtime unavailable"),
         ),
-        patch("gpustack.worker.serve_manager.delete_workload") as delete,
+        patch("tokenflash.worker.serve_manager.delete_workload") as delete,
     ):
         serve._start_model_instance(instance)
 
@@ -3027,8 +3033,8 @@ def test_failed_state_write_without_workload_to_keep_fails_launch(
     instance.state = state
 
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
-        patch("gpustack.worker.serve_manager.delete_workload") as delete,
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.delete_workload") as delete,
         pytest.raises(ReadTimeout, match="update unavailable"),
     ):
         serve._start_model_instance(instance)
@@ -3047,7 +3053,7 @@ def test_failed_state_write_under_group_recovery_fails_launch(manager):
     )
 
     with (
-        patch("gpustack.worker.serve_manager.delete_workload") as delete,
+        patch("tokenflash.worker.serve_manager.delete_workload") as delete,
         pytest.raises(ReadTimeout, match="update unavailable"),
     ):
         serve._launch_model_instance(instance)
@@ -3100,7 +3106,7 @@ def test_remote_release_failure_does_not_block_local_cleanup(manager):
     coordinator = MagicMock()
     coordinator.release.side_effect = RuntimeError("coordinator unavailable")
     serve._distributed_port_client = coordinator
-    with patch("gpustack.worker.serve_manager.delete_workload"):
+    with patch("tokenflash.worker.serve_manager.delete_workload"):
         serve._stop_model_instance(instance)
     assert instance.id not in serve._assigned_ports
     assert instance.id not in serve._model_instance_by_instance_id
@@ -3146,10 +3152,11 @@ def test_local_pd_allocation_waits_for_deleted_owner_cleanup(manager, source):
 
     with (
         patch(
-            "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+            "tokenflash.worker.pd_injection.get_pd_mode",
+            return_value=_wide_band_mode(4),
         ),
         patch(
-            "gpustack.worker.serve_manager.time.sleep", side_effect=finish_cleanup
+            "tokenflash.worker.serve_manager.time.sleep", side_effect=finish_cleanup
         ) as sleep,
     ):
         serve._assign_ports(instance, model, BackendEnum.VLLM)
@@ -3166,9 +3173,10 @@ def test_local_pd_exhaustion_without_cleanup_does_not_wait(manager):
     clientset.cache_service_instances.list.return_value = SimpleNamespace(items=[cache])
     with (
         patch(
-            "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+            "tokenflash.worker.pd_injection.get_pd_mode",
+            return_value=_wide_band_mode(4),
         ),
-        patch("gpustack.worker.serve_manager.time.sleep") as sleep,
+        patch("tokenflash.worker.serve_manager.time.sleep") as sleep,
     ):
         with pytest.raises(network.PortRangeExhaustedError, match="No band of 4"):
             serve._assign_ports(instance, model, BackendEnum.VLLM)
@@ -3192,12 +3200,13 @@ def test_instance_deleted_during_port_cleanup_wait_cannot_start(manager):
 
     with (
         patch(
-            "gpustack.worker.pd_injection.get_pd_mode", return_value=_wide_band_mode(4)
+            "tokenflash.worker.pd_injection.get_pd_mode",
+            return_value=_wide_band_mode(4),
         ),
         patch(
-            "gpustack.worker.serve_manager.time.sleep", side_effect=delete_instance
+            "tokenflash.worker.serve_manager.time.sleep", side_effect=delete_instance
         ) as sleep,
-        patch("gpustack.worker.serve_manager.multiprocessing.Process") as process,
+        patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process,
     ):
         serve._start_model_instance(instance)
 
@@ -3237,7 +3246,7 @@ def test_failed_backend_lookup_reports_error_without_reserving_ports(manager):
     serve._inference_backend_manager.get_backend_by_name.side_effect = RuntimeError(
         "backend unavailable"
     )
-    with patch("gpustack.worker.serve_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.serve_manager.delete_workload") as delete:
         serve._start_model_instance(instance)
 
     delete.assert_not_called()
@@ -3256,9 +3265,9 @@ def test_failed_launch_reports_error_even_when_cleanup_fails(manager):
     serve, _ = manager
     instance = _instance()
     with (
-        patch("gpustack.worker.serve_manager.multiprocessing.Process") as process,
+        patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process,
         patch(
-            "gpustack.worker.serve_manager.delete_workload",
+            "tokenflash.worker.serve_manager.delete_workload",
             side_effect=RuntimeError("runtime unavailable"),
         ) as delete,
     ):
@@ -3288,7 +3297,7 @@ def test_cleanup_does_not_release_ports_on_authoritative_read_failure(manager):
         SimpleNamespace(items=[]),
         RuntimeError("server unavailable"),
     ]
-    with patch("gpustack.worker.serve_manager.delete_workload") as delete:
+    with patch("tokenflash.worker.serve_manager.delete_workload") as delete:
         with pytest.raises(RuntimeError, match="server unavailable"):
             serve.sync_model_instances_state()
     delete.assert_not_called()
@@ -3304,7 +3313,7 @@ def test_reconnect_snapshot_cannot_reap_an_instance_still_assigned(manager):
         SimpleNamespace(items=[instance]),
     ]
     with (
-        patch("gpustack.worker.serve_manager.delete_workload") as delete,
+        patch("tokenflash.worker.serve_manager.delete_workload") as delete,
         patch.object(serve, "_is_provisioning", return_value=True),
     ):
         serve.sync_model_instances_state()
@@ -3332,7 +3341,7 @@ def test_reap_cannot_delete_router_reassigned_during_reconciliation(manager):
         return SimpleNamespace(items=[remote])
 
     clientset.model_instances.list.side_effect = list_instances
-    with patch('gpustack.worker.serve_manager.delete_workload') as delete:
+    with patch('tokenflash.worker.serve_manager.delete_workload') as delete:
         serve.sync_model_instances_state()
 
     delete.assert_not_called()
@@ -3367,7 +3376,8 @@ def test_router_returning_to_same_worker_stops_retired_workload(manager, event_t
 
     with (
         patch(
-            'gpustack.worker.serve_manager.delete_workload', side_effect=deleted.append
+            'tokenflash.worker.serve_manager.delete_workload',
+            side_effect=deleted.append,
         ),
         patch.object(serve, '_start_model_instance', side_effect=start) as launch,
     ):
@@ -3384,7 +3394,7 @@ def test_recreation_can_retry_after_old_instance_finishes_cleanup(manager):
     clientset.model_instances.list.return_value = SimpleNamespace(items=[replacement])
 
     with (
-        patch("gpustack.worker.serve_manager.delete_workload") as delete,
+        patch("tokenflash.worker.serve_manager.delete_workload") as delete,
         patch.object(serve, "_is_provisioning", return_value=True),
     ):
         serve.sync_model_instances_state()
@@ -3415,7 +3425,7 @@ def test_followers_are_not_used_as_inference_entrypoints(manager):
     instance = _instance()
     serve._model_instance_by_instance_id[instance.id] = instance
     serve._get_model.return_value.env = {
-        "GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"
+        "TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED": "true"
     }
     with patch.object(serve, "_probe_running_instance", return_value=True) as probe:
         serve.sync_model_instances_inference_health()
@@ -3472,7 +3482,7 @@ def test_follower_retries_respect_restart_on_error(
         SimpleNamespace(state=workload_state) if workload_state is not None else None
     )
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=workload),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=workload),
         patch.object(serve, "_start_model_instance") as start,
         patch.object(serve, "_stop_model_instance") as stop,
     ):
@@ -3500,7 +3510,7 @@ def test_follower_initial_start_is_allowed_without_auto_restart(manager, local_s
     instance.distributed_servers.subordinate_workers[0].state = local_state
     serve._get_model.return_value.restart_on_error = False
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(serve, "_start_model_instance") as start,
     ):
         serve._dispatch_model_instance_event(
@@ -3524,7 +3534,7 @@ def test_port_allocation_failure_is_not_retried_when_auto_restart_is_disabled(ma
 
     serve._update_model_instance.side_effect = publish
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(serve, "_assign_ports", wraps=serve._assign_ports) as assign,
     ):
         for _ in range(3):
@@ -3589,7 +3599,7 @@ def test_missing_parent_model_is_reported_as_launch_failure(manager):
 
     with (
         patch.object(serve, "_stop_model_instance") as stop,
-        patch("gpustack.worker.serve_manager.multiprocessing.Process") as process,
+        patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process,
     ):
         serve._start_model_instance(instance)
 
@@ -3634,7 +3644,7 @@ def test_pending_configuration_blocks_follower_recovery(manager, role):
     clientset.model_instances.get.return_value = instance
     clientset.models.get.return_value.stale = True
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(serve, "_start_model_instance") as start,
     ):
         serve._start_or_restart_subordinate(instance)
@@ -3723,7 +3733,7 @@ def test_edit_after_recovery_decision_blocks_actual_launch(manager, role):
     )
 
     with (
-        patch("gpustack.worker.serve_manager.multiprocessing.Process") as process,
+        patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process,
         patch.object(serve, "_assign_ports") as assign,
     ):
         serve._start_model_instance(instance)
@@ -3745,7 +3755,7 @@ def test_group_launch_waits_when_current_configuration_is_unknown(manager):
     instance.group_id = "1-old"
     clientset.models.get.side_effect = ReadTimeout("configuration unavailable")
 
-    with patch("gpustack.worker.serve_manager.multiprocessing.Process") as process:
+    with patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process:
         serve._start_model_instance(instance)
 
     process.assert_not_called()
@@ -3763,7 +3773,7 @@ def test_rebuilt_group_launch_uses_fresh_staleness(manager):
         update={"stale": False}
     )
 
-    with patch("gpustack.worker.serve_manager.multiprocessing.Process") as process:
+    with patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process:
         serve._start_model_instance(instance)
 
     process.return_value.start.assert_called_once()
@@ -3821,7 +3831,7 @@ def test_follower_recovery_uses_current_restart_policy(manager):
         update={"restart_on_error": False}
     )
     with (
-        patch("gpustack.worker.serve_manager.get_workload", return_value=None),
+        patch("tokenflash.worker.serve_manager.get_workload", return_value=None),
         patch.object(serve, "_start_model_instance") as start,
     ):
         serve._dispatch_model_instance_event(
@@ -3853,7 +3863,7 @@ def test_starting_main_observes_follower_recovery_policy(
     serve._get_model.return_value.restart_on_error = restart_on_error
     clientset.model_instances.list.return_value = SimpleNamespace(items=[instance])
     with patch(
-        "gpustack.worker.serve_manager.get_workload",
+        "tokenflash.worker.serve_manager.get_workload",
         return_value=SimpleNamespace(state=WorkloadStatusStateEnum.INITIALIZING),
     ):
         serve.sync_model_instances_state()
@@ -3888,7 +3898,7 @@ async def test_watch_waits_for_launch_callback_before_dispatching_next_event(man
 
     import httpx
 
-    from gpustack.client.generated_model_instance_client import ModelInstanceClient
+    from tokenflash.client.generated_model_instance_client import ModelInstanceClient
 
     serve, _ = manager
     instance = _instance()
@@ -3942,7 +3952,7 @@ def test_staggered_group_startup_allows_version_writeback_but_blocks_edits(
     model.backend_version = None
     model.roles = [RoleSpec(name="prefill"), RoleSpec(name="decode")]
     monkeypatch.setattr(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     )
     session = MagicMock()
@@ -3973,7 +3983,7 @@ def test_staggered_group_startup_allows_version_writeback_but_blocks_edits(
     if edit_stage == "manager":
         model.roles[0].backend_parameters = ["--max-model-len=8192"]
 
-    with patch("gpustack.worker.serve_manager.multiprocessing.Process") as process:
+    with patch("tokenflash.worker.serve_manager.multiprocessing.Process") as process:
         serve._start_model_instance(waiting)
         assert process.return_value.start.call_count == int(edit_stage != "manager")
 
@@ -4010,7 +4020,7 @@ def test_group_can_launch_and_recover_between_actual_version_writeback_requests(
     model.restart_on_error = True
     model.roles = [RoleSpec(name="prefill"), RoleSpec(name="decode")]
     monkeypatch.setattr(
-        "gpustack.server.controllers.GPUInstanceType.all_by_fields",
+        "tokenflash.server.controllers.GPUInstanceType.all_by_fields",
         AsyncMock(return_value=[]),
     )
     session = MagicMock()
@@ -4170,9 +4180,13 @@ def test_guarded_legacy_stop_holds_claims_until_proved_and_reported(
     managed, monkeypatch, blocked, worker_state
 ):
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.process_iter', lambda *args, **kwargs: []
+        'tokenflash.worker.serve_manager.psutil.process_iter',
+        lambda *args, **kwargs: [],
     )
-    from gpustack.schemas.models import ModelInstanceLegacyStop, ModelInstanceStopReport
+    from tokenflash.schemas.models import (
+        ModelInstanceLegacyStop,
+        ModelInstanceStopReport,
+    )
 
     s = managed
     mi = s.instance
@@ -4207,7 +4221,7 @@ def test_guarded_legacy_stop_holds_claims_until_proved_and_reported(
     process.is_alive.return_value = blocked == 'preparer'
     s.serve._provisioning_processes[mi.id] = process
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.terminate_multiprocessing_process', MagicMock()
+        'tokenflash.worker.serve_manager.terminate_multiprocessing_process', MagicMock()
     )
     if blocked == 'terminating':
         s.runtime.append(SimpleNamespace(name=name))
@@ -4233,9 +4247,10 @@ def test_legacy_stop_proves_all_known_names_and_refuses_ambiguous_objects(
     managed, kind, monkeypatch
 ):
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.process_iter', lambda *args, **kwargs: []
+        'tokenflash.worker.serve_manager.psutil.process_iter',
+        lambda *args, **kwargs: [],
     )
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     s = managed
     mi = s.instance
@@ -4260,7 +4275,7 @@ def test_legacy_stop_proves_all_known_names_and_refuses_ambiguous_objects(
         else 'unmapped-task'
     )
     labels = (
-        {'gpustack.ai/model-instance-id': str(mi.id)} if kind == 'own_label' else {}
+        {'tokenflash.ai/model-instance-id': str(mi.id)} if kind == 'own_label' else {}
     )
     s.runtime.append(SimpleNamespace(name=name, labels=labels))
     if kind == 'tracked_old':
@@ -4303,11 +4318,11 @@ def test_legacy_stop_after_worker_restart_checks_preparer_identity(
             if w.worker_id == s.serve._worker_id
         ).pid = 81
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.pid_exists',
+        'tokenflash.worker.serve_manager.psutil.pid_exists',
         lambda pid: kind
         not in ('missing', 'infra_manager', 'infra_download', 'unknown_fork'),
     )
-    title = f'gpustack_model_instance_{mi.id}'
+    title = f'tokenflash_model_instance_{mi.id}'
     process = MagicMock()
     process.pid = 81
     process.info = {'pid': 81, 'name': title, 'cmdline': [title]}
@@ -4325,22 +4340,22 @@ def test_legacy_stop_after_worker_restart_checks_preparer_identity(
         )
     elif kind.startswith('infra_'):
         infra_title = (
-            'gpustack_model_file_manager'
+            'tokenflash_model_file_manager'
             if kind == 'infra_manager'
-            else 'gpustack_model_file_download'
+            else 'tokenflash_model_file_download'
         )
         process.pid = 82
         process.info.update(pid=82, name=infra_title, cmdline=[infra_title])
     elif kind == 'unknown':
         process.info.update(name=title[:15], cmdline=None)
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.process_iter',
+        'tokenflash.worker.serve_manager.psutil.process_iter',
         lambda *args, **kwargs: [] if kind == 'missing' else [process],
     )
     terminate = MagicMock(
         side_effect=lambda proc: alive.__setitem__(0, kind == 'still_alive')
     )
-    monkeypatch.setattr('gpustack.worker.serve_manager.terminate_process', terminate)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.terminate_process', terminate)
     assert s.serve._legacy_preparers_absent(mi) is (
         kind in ('owned', 'missing', 'infra_manager', 'infra_download')
     )
@@ -4382,8 +4397,8 @@ def test_legacy_stop_excludes_proven_other_preparers(managed, monkeypatch, kind)
     other.pid = 81 if kind == 'recycled_pid' else 82
     other.info = {
         'pid': other.pid,
-        'name': f'gpustack_model_instance_{other_id}'[:15],
-        'cmdline': [f'gpustack_model_instance_{other_id}'],
+        'name': f'tokenflash_model_instance_{other_id}'[:15],
+        'cmdline': [f'tokenflash_model_instance_{other_id}'],
         'ppid': 1,
     }
     processes = [other]
@@ -4402,17 +4417,17 @@ def test_legacy_stop_excludes_proven_other_preparers(managed, monkeypatch, kind)
         }
         processes.insert(0, child)
     elif kind == 'infra':
-        other.info['cmdline'] = ['gpustack_model_file_download']
+        other.info['cmdline'] = ['tokenflash_model_file_download']
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.process_iter',
+        'tokenflash.worker.serve_manager.psutil.process_iter',
         lambda *args, **kwargs: processes,
     )
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.pid_exists',
+        'tokenflash.worker.serve_manager.psutil.pid_exists',
         lambda pid: any(process.pid == pid for process in processes),
     )
     terminate = MagicMock()
-    monkeypatch.setattr('gpustack.worker.serve_manager.terminate_process', terminate)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.terminate_process', terminate)
     assert s.serve._legacy_preparers_absent(mi) is (kind != 'dead_tracked_fork')
     terminate.assert_not_called()
 
@@ -4420,7 +4435,7 @@ def test_legacy_stop_excludes_proven_other_preparers(managed, monkeypatch, kind)
 def test_stale_start_snapshot_cannot_launch_after_legacy_stop_intent(
     manager, monkeypatch
 ):
-    from gpustack.schemas.models import ModelInstanceLegacyStop
+    from tokenflash.schemas.models import ModelInstanceLegacyStop
 
     serve, client = manager
     stale = _instance()
@@ -4507,7 +4522,7 @@ def older_engine(managed):
     labels = {
         **state.serve._managed_workload_labels(state.instance),
         **state.serve._component_workload_labels(engine),
-        'gpustack.ai/restart-count': str(state.instance.restart_count - 1),
+        'tokenflash.ai/restart-count': str(state.instance.restart_count - 1),
     }
     state.runtime.append(
         SimpleNamespace(
@@ -4547,7 +4562,8 @@ def test_owned_older_engine_cleanup_allows_the_next_generation_to_start(
     )
     assert state.create.call_count == len(local)
     assert all(
-        status.labels['gpustack.ai/restart-count'] == str(state.instance.restart_count)
+        status.labels['tokenflash.ai/restart-count']
+        == str(state.instance.restart_count)
         for status in state.runtime
     )
 
@@ -4594,7 +4610,7 @@ def test_owned_older_engine_is_never_adopted_as_current(older_engine):
 def test_older_engine_cleanup_preserves_runtime_identity_fences(older_engine, labels):
     state = older_engine
     for key, value in labels.items():
-        name = f'gpustack.ai/{key}'
+        name = f'tokenflash.ai/{key}'
         if value is None:
             state.runtime[0].labels.pop(name)
         else:
@@ -4658,8 +4674,8 @@ def test_sglang_component_registration_precedes_both_creates(managed):
     assert managed.create.call_count == len(local)
     for call in managed.create.call_args_list:
         labels = call.args[0].labels
-        assert labels['gpustack.ai/component-kind'] in ('sglang_engine', 'sglang_smg')
-        assert labels['gpustack.ai/component-attempt'] == '0'
+        assert labels['tokenflash.ai/component-kind'] in ('sglang_engine', 'sglang_smg')
+        assert labels['tokenflash.ai/component-attempt'] == '0'
 
 
 @pytest.mark.parametrize('change', ['generation', 'attempt', 'stop', 'cluster'])
@@ -4784,7 +4800,7 @@ def test_managed_sglang_starts_preparer_without_waiting_for_peer_health(
     receiver, sender = MagicMock(), MagicMock()
     receiver.poll.return_value = False
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.multiprocessing.Pipe',
+        'tokenflash.worker.serve_manager.multiprocessing.Pipe',
         MagicMock(return_value=(receiver, sender)),
     )
     state.serve._sync_managed_model_instance(mi)
@@ -4814,8 +4830,8 @@ def test_sglang_component_runtime_labels_fail_closed(managed):
             state=WorkloadStatusStateEnum.RUNNING,
             labels={
                 **state.serve._managed_workload_labels(state.instance),
-                'gpustack.ai/component-kind': 'wrong',
-                'gpustack.ai/component-attempt': '0',
+                'tokenflash.ai/component-kind': 'wrong',
+                'tokenflash.ai/component-attempt': '0',
             },
         )
     ]
@@ -4886,7 +4902,7 @@ def smg(managed, monkeypatch):
             )
         )
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.transform_workload_plan',
+        'tokenflash.worker.serve_manager.transform_workload_plan',
         lambda config, plan, fallback=None: plan,
         raising=False,
     )
@@ -4936,7 +4952,7 @@ def test_smg_server_pending_attempt_creates_only_cpu_and_is_adopted(
     s = smg
     s.serve._config.log_pod_release = "trace-test"
     if public_model:
-        from gpustack.schemas.models import ModelPublic
+        from tokenflash.schemas.models import ModelPublic
 
         s.model = ModelPublic.model_validate(
             {
@@ -4976,8 +4992,8 @@ def test_smg_server_pending_attempt_creates_only_cpu_and_is_adopted(
         plan = s.create.call_args.args[0]
         assert plan.name == item.name
         assert plan.containers[0].image == 'mirror/engine:v1'
-        assert plan.labels['gpustack.ai/component-attempt'] == '1'
-        assert plan.labels['gpustack.ai/log-role'] == 'router'
+        assert plan.labels['tokenflash.ai/component-attempt'] == '1'
+        assert plan.labels['tokenflash.ai/log-role'] == 'router'
 
 
 @pytest.mark.parametrize('unknown', ['list', 'lookup', 'worker', 'delete_pending'])
@@ -5061,7 +5077,7 @@ def test_pending_cpu_create_obeys_fresh_model_engine_and_identity(smg, fence):
     elif fence == 'stale':
         s.model.stale = True
     elif fence == 'public_stale':
-        from gpustack.schemas.models import ModelPublic
+        from tokenflash.schemas.models import ModelPublic
 
         s.model = ModelPublic.model_validate(
             {
@@ -5087,7 +5103,7 @@ def test_pending_cpu_create_obeys_fresh_model_engine_and_identity(smg, fence):
     elif fence == 'runtime_unknown':
         s.list.side_effect = RuntimeError('unavailable')
     else:
-        s.runtime[0].labels['gpustack.ai/component-kind'] = 'foreign'
+        s.runtime[0].labels['tokenflash.ai/component-kind'] = 'foreign'
     s.serve._sync_managed_model_instance(s.instance)
     _finish_managed_tasks(s)
     s.create.assert_not_called()
@@ -5164,7 +5180,9 @@ def test_initial_cpu_create_failure_keeps_already_created_engine(smg):
     s.create.side_effect = fail_cpu
     assert s.serve._start_managed_workloads(s.instance, local, _managed_plans(local))
     assert {
-        plan.labels['gpustack.ai/component-kind']: plan.labels['gpustack.ai/log-role']
+        plan.labels['tokenflash.ai/component-kind']: plan.labels[
+            'tokenflash.ai/log-role'
+        ]
         for (plan,), _kwargs in s.create.call_args_list
     } == {'sglang_engine': 'engine', 'sglang_smg': 'router'}
     assert any(w.name == 'engine-1' for w in s.runtime)
@@ -5462,14 +5480,14 @@ def test_legacy_stop_reaps_owned_zombie_before_orphan_identity_scan(
     s.serve._provisioning_processes[mi.id] = owned
     zombie = SimpleNamespace(pid=81, info={'pid': 81, 'name': 'python', 'cmdline': []})
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.process_iter',
+        'tokenflash.worker.serve_manager.psutil.process_iter',
         lambda *args, **kwargs: [] if reaped else [zombie],
     )
     monkeypatch.setattr(
-        'gpustack.worker.serve_manager.psutil.pid_exists', lambda pid: not reaped
+        'tokenflash.worker.serve_manager.psutil.pid_exists', lambda pid: not reaped
     )
     terminate = MagicMock()
-    monkeypatch.setattr('gpustack.worker.serve_manager.terminate_process', terminate)
+    monkeypatch.setattr('tokenflash.worker.serve_manager.terminate_process', terminate)
     s.serve._legacy_stop_other_workloads_known = MagicMock(return_value=True)
 
     assert s.serve._legacy_stop_runtime_absent(mi, {'legacy-router'}) is True
@@ -5482,7 +5500,7 @@ def test_legacy_router_cleanup_does_not_delete_replacement(managed, monkeypatch)
     old = s.instance
     old.role = 'router'
     old.distributed_servers = None
-    labels = {'gpustack.ai/model-instance-id': str(old.id)}
+    labels = {'tokenflash.ai/model-instance-id': str(old.id)}
     retired = SimpleNamespace(name=old.name, labels=labels)
     replacement = SimpleNamespace(name=f'{old.name}-replacement', labels=labels)
     s.runtime.append(retired)
@@ -5550,7 +5568,7 @@ def test_hybrid_health_uses_shared_api_and_optional_inference_probe(managed, sta
         huggingface_repo_id='org/moe',
         backend=BackendEnum.VLLM,
         backend_parameters=['--data-parallel-hybrid-lb', '--dp=2'],
-        env={'GPUSTACK_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true'},
+        env={'TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED': 'true'},
     )
     state.serve._get_model = MagicMock(return_value=model)
     state.client.workers.get.return_value.ip = '10.0.0.1'
@@ -5562,7 +5580,7 @@ def test_hybrid_health_uses_shared_api_and_optional_inference_probe(managed, sta
     )
     if not submissions:
         return
-    from gpustack.worker.serve_manager import _probe_rank_health
+    from tokenflash.worker.serve_manager import _probe_rank_health
 
     assert all(call.args[0] is _probe_rank_health for call in submissions)
     assert {call.args[4] for call in submissions} == (
@@ -5577,7 +5595,7 @@ def test_hybrid_completed_startup_probe_is_fenced_by_current_generation(
     managed, epoch_changed
 ):
     from concurrent.futures import Future
-    from gpustack.worker.serve_manager import _RankHealthCheck
+    from tokenflash.worker.serve_manager import _RankHealthCheck
     from tests.utils.model import new_hybrid_workload
 
     state = managed
@@ -5628,7 +5646,7 @@ def test_hybrid_failed_health_cannot_be_revived_by_same_batch_success(
     managed, failing_kind, failure_first
 ):
     from concurrent.futures import Future
-    from gpustack.worker.serve_manager import _RankHealthCheck
+    from tokenflash.worker.serve_manager import _RankHealthCheck
     from tests.utils.model import new_hybrid_workload
 
     state = managed
@@ -5682,7 +5700,7 @@ def test_component_health_path_preserves_sglang_contract(managed, hybrid, custom
         'model',
         huggingface_repo_id='org/model',
         backend='Modular MAX',
-        env={'GPUSTACK_MODEL_HEALTH_CHECK_PATH': custom_path} if custom_path else {},
+        env={'TOKENFLASH_MODEL_HEALTH_CHECK_PATH': custom_path} if custom_path else {},
     )
     state.client.workers.get.return_value.ip = '10.0.0.1'
     state.serve._schedule_rank_health = MagicMock()
@@ -5729,8 +5747,8 @@ def hybrid_managed(managed):
     for runtime in state.runtime:
         runtime.labels.update(
             {
-                'gpustack.ai/component-kind': 'vllm_hybrid',
-                'gpustack.ai/component-attempt': '0',
+                'tokenflash.ai/component-kind': 'vllm_hybrid',
+                'tokenflash.ai/component-attempt': '0',
             }
         )
     state.serve._hold_managed_instance(state.instance)
@@ -5741,7 +5759,7 @@ def hybrid_managed(managed):
 def test_hybrid_runtime_failure_withdraws_whole_group_and_retains_pending_claims(
     hybrid_managed,
 ):
-    from gpustack.utils.model_instance_workers import model_instance_endpoints
+    from tokenflash.utils.model_instance_workers import model_instance_endpoints
 
     state = hybrid_managed
     assert len(model_instance_endpoints(state.instance)) == 2

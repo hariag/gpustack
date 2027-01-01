@@ -2,7 +2,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpustack.client.generated_http_client import (
+from tokenflash.client.generated_http_client import (
     AuthenticatedHTTPClient,
     HTTPClient,
 )

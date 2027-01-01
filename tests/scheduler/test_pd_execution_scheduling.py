@@ -5,10 +5,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gpustack.scheduler import scheduler
-from gpustack.schemas.model_revisions import ModelRevision
-from gpustack.schemas.models import ModelInstanceStateEnum
-from gpustack.server.pd import runtime as pd_runtime
+from tokenflash.scheduler import scheduler
+from tokenflash.schemas.model_revisions import ModelRevision
+from tokenflash.schemas.models import ModelInstanceStateEnum
+from tokenflash.server.pd import runtime as pd_runtime
 from tests.utils.model import new_model, new_model_instance
 
 

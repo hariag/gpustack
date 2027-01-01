@@ -8,8 +8,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.gateway import utils as gateway_utils
-from gpustack.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
+from tokenflash.gateway import utils as gateway_utils
+from tokenflash.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
 
 
 @pytest.mark.asyncio
@@ -110,8 +110,8 @@ def test_app_wires_tunnel_disconnect_callback_with_expected_proxy_address(
 ):
     from functools import partial
 
-    from gpustack.config.config import Config
-    from gpustack.server import app as server_app
+    from tokenflash.config.config import Config
+    from tokenflash.server import app as server_app
 
     monkeypatch.setattr(server_app.ui, "register", lambda _: None)
     monkeypatch.setattr(server_app, "patch_docs", lambda *_: None)

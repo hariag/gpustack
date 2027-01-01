@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.scheduler import calculator, scheduler
-from gpustack.schemas.models import CategoryEnum, SourceEnum, Model
+from tokenflash.scheduler import calculator, scheduler
+from tokenflash.schemas.models import CategoryEnum, SourceEnum, Model
 from tests.utils.model import new_model
 
 

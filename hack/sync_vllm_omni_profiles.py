@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Extract vLLM-Omni default stage memory/device profiles into gpustack/assets.
+"""Extract vLLM-Omni default stage memory/device profiles into tokenflash/assets.
 
-Extracts only the stable scheduling fields needed by GPUStack (``stage_id``,
+Extracts only the stable scheduling fields needed by TokenFlash (``stage_id``,
 ``type``, ``devices``, ``gpu_memory_utilization``, platform overrides,
 ``base_config`` inheritance, and ``config_variants``), deliberately excluding
 upstream parallel-config internals so the bundled snapshot stays compact and
@@ -26,7 +26,7 @@ import urllib.request
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_OUTPUT = REPO_ROOT / "gpustack" / "assets" / "vllm-omni-profiles.yaml"
+DEFAULT_OUTPUT = REPO_ROOT / "tokenflash" / "assets" / "vllm-omni-profiles.yaml"
 DEFAULT_REF = "v0.34.0"
 UPSTREAM_REPO = "vllm-project/vllm-omni"
 
@@ -35,7 +35,7 @@ _SUPPORTED_PLATFORMS = ("cuda", "npu", "rocm", "musa", "xpu")
 
 def _download_tarball(ref: str, dest: Path) -> Path:
     url = f"https://github.com/{UPSTREAM_REPO}/archive/refs/tags/{ref}.tar.gz"
-    req = urllib.request.Request(url, headers={"User-Agent": "gpustack-sync"})
+    req = urllib.request.Request(url, headers={"User-Agent": "tokenflash-sync"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         raw = resp.read()
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tar:
@@ -740,7 +740,7 @@ def extract_profiles(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Sync vLLM-Omni stage profiles into gpustack/assets."
+        description="Sync vLLM-Omni stage profiles into tokenflash/assets."
     )
     parser.add_argument(
         "--ref",

@@ -25,19 +25,19 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-import gpustack.schemas  # noqa: F401  (registers every table)
-from gpustack.api.exceptions import InvalidException, NotFoundException
-from gpustack.api.tenant import TenantContext
-from gpustack.routes import model_provider as provider_routes
-from gpustack.routes import model_routes
-from gpustack.schemas.model_provider import (
+import tokenflash.schemas  # noqa: F401  (registers every table)
+from tokenflash.api.exceptions import InvalidException, NotFoundException
+from tokenflash.api.tenant import TenantContext
+from tokenflash.routes import model_provider as provider_routes
+from tokenflash.routes import model_routes
+from tokenflash.schemas.model_provider import (
     ModelProvider,
     ModelProviderTypeEnum,
     ModelProviderUpdate,
     ProviderModel,
     TypesafeConfig,
 )
-from gpustack.schemas.model_routes import (
+from tokenflash.schemas.model_routes import (
     ModelRoute,
     ModelRouteCreate,
     ModelRouteTarget,
@@ -46,7 +46,7 @@ from gpustack.schemas.model_routes import (
     ModelRouteUpdate,
     TargetStateEnum,
 )
-from gpustack.schemas.principals import Principal, PrincipalType
+from tokenflash.schemas.principals import Principal, PrincipalType
 
 ROUTES = "model_routes"
 TARGETS = "model_route_targets"
@@ -56,7 +56,7 @@ POLICIES = "model_route_capability_policies"
 
 def _decision_config() -> TypesafeConfig:
     return TypesafeConfig(
-        type=ModelProviderTypeEnum.GPUSTACK_LB_TYPESAFE,
+        type=ModelProviderTypeEnum.TOKENFLASH_LB_TYPESAFE,
         endpoint="http://decision.local:8000",
     )
 
@@ -377,7 +377,7 @@ def _decision_provider_not_found(route: str) -> str:
     return (
         f"Invalid plugins section for ModelRoute '{route}': providerId {{id}} "
         "does not reference a decision-service ModelProvider "
-        "(gpustack-lb-typesafe type)"
+        "(tokenflash-lb-typesafe type)"
     )
 
 

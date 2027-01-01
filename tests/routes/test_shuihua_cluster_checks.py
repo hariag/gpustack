@@ -8,22 +8,22 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import gpustack.routes.clusters as clusters
-from gpustack.api.exceptions import InvalidException
-from gpustack.routes.clusters import (
+import tokenflash.routes.clusters as clusters
+from tokenflash.api.exceptions import InvalidException
+from tokenflash.routes.clusters import (
     apply_shuihua_defaults,
     check_shuihua_requirements,
     create_update_check,
     image_ref_registry,
     is_docker_hub_registry,
 )
-from gpustack.schemas.clusters import (
+from tokenflash.schemas.clusters import (
     Cluster,
     ClusterCreate,
     ClusterProvider,
     ClusterUpdate,
 )
-from gpustack.schemas.config import (
+from tokenflash.schemas.config import (
     ModelInstanceProxyModeEnum,
     PredefinedConfigNoDefaults,
 )
@@ -35,7 +35,7 @@ PRIVATE_REGISTRY = "swr.cn-south-1.myhuaweicloud.com"
 def server_config(monkeypatch):
     """Server-level settings the checks read, with nothing configured."""
     cfg = MagicMock()
-    cfg.server_external_url = "https://gpustack.test"
+    cfg.server_external_url = "https://tokenflash.test"
     cfg.system_default_container_registry = None
     cfg.image_name_override = None
     cfg.shuihua_api_base_url = "https://api.test"
@@ -53,18 +53,18 @@ def server_config(monkeypatch):
     [
         # No slash at all: a bare name, so the registry is implicit. The tag
         # colon must not be mistaken for a port.
-        ("gpustack:v1", None),
-        ("gpustack", None),
+        ("tokenflash:v1", None),
+        ("tokenflash", None),
         # A single path segment before the name is a Docker Hub namespace.
-        ("gpustack/gpustack:v1", None),
+        ("tokenflash/tokenflash:v1", None),
         # A dot, a port or localhost in the first segment makes it a host.
-        ("reg.cn/gpustack:v1", "reg.cn"),
+        ("reg.cn/tokenflash:v1", "reg.cn"),
         (
-            "swr.cn-south-1.myhuaweicloud.com/gpustack/gpustack:v1",
+            "swr.cn-south-1.myhuaweicloud.com/tokenflash/tokenflash:v1",
             "swr.cn-south-1.myhuaweicloud.com",
         ),
-        ("localhost:5000/gpustack:v1", "localhost:5000"),
-        ("localhost/gpustack:v1", "localhost"),
+        ("localhost:5000/tokenflash:v1", "localhost:5000"),
+        ("localhost/tokenflash:v1", "localhost"),
     ],
 )
 def test_image_ref_registry(image_ref, expected):
@@ -79,7 +79,7 @@ def test_image_ref_registry(image_ref, expected):
         ("registry-1.docker.io", True),
         ("registry.hub.docker.com", True),
         ("DOCKER.IO", True),
-        ("docker.io/gpustack", True),
+        ("docker.io/tokenflash", True),
         ("reg.cn", False),
         ("mydocker.io.cn", False),
     ],
@@ -199,7 +199,7 @@ def test_create_accepts_the_server_image_override(server_config):
     """get_cluster_image_name hands the image to the server-level override for
     a cluster pinning nothing about its pull location, so the host inside it —
     not a missing registry setting — decides whether the instance can pull."""
-    server_config.image_name_override = f"{PRIVATE_REGISTRY}/gpustack/gpustack:v1"
+    server_config.image_name_override = f"{PRIVATE_REGISTRY}/tokenflash/tokenflash:v1"
     request = ClusterCreate(name="c", provider=ClusterProvider.Shuihua, credential_id=1)
 
     check_shuihua_requirements(request)
@@ -208,8 +208,8 @@ def test_create_accepts_the_server_image_override(server_config):
 def test_create_rejects_a_server_image_override_on_docker_hub(server_config):
     # The full override decides the worker image even when the server also
     # configures a namespace for its inference images.
-    server_config.image_name_override = "gpustack/gpustack:v1"
-    server_config.container_namespace = "gpustack-ai"
+    server_config.image_name_override = "tokenflash/tokenflash:v1"
+    server_config.container_namespace = "tokenflash-ai"
     request = ClusterCreate(name="c", provider=ClusterProvider.Shuihua, credential_id=1)
 
     with pytest.raises(InvalidException):
@@ -219,13 +219,13 @@ def test_create_rejects_a_server_image_override_on_docker_hub(server_config):
 def test_cluster_repo_suppresses_the_server_image_override(server_config):
     """A cluster pinning a repository composes its image, so the server
     override is not what gets validated even when it points at Docker Hub."""
-    server_config.image_name_override = "gpustack/gpustack:v1"
+    server_config.image_name_override = "tokenflash/tokenflash:v1"
     server_config.system_default_container_registry = PRIVATE_REGISTRY
     request = ClusterCreate(
         name="c",
         provider=ClusterProvider.Shuihua,
         credential_id=1,
-        worker_config={"image_repo": "myorg/gpustack"},
+        worker_config={"image_repo": "myorg/tokenflash"},
     )
 
     check_shuihua_requirements(request)
@@ -235,23 +235,23 @@ def test_cluster_namespace_suppresses_the_server_image_override(server_config):
     """A namespace composes the worker image from the resolved registry,
     just like an explicit repository, so the server override no longer decides
     which pull source needs validation."""
-    server_config.image_name_override = "gpustack/gpustack:v1"
+    server_config.image_name_override = "tokenflash/tokenflash:v1"
     server_config.system_default_container_registry = PRIVATE_REGISTRY
     request = ClusterCreate(
         name="c",
         provider=ClusterProvider.Shuihua,
         credential_id=1,
-        worker_config={"container_namespace": "gpustack-ai"},
+        worker_config={"container_namespace": "tokenflash-ai"},
     )
 
     check_shuihua_requirements(request)
 
 
-@pytest.mark.parametrize("container_namespace", ["", "gpustack"])
+@pytest.mark.parametrize("container_namespace", ["", "tokenflash"])
 def test_noop_cluster_namespace_keeps_the_server_override_in_validation(
     server_config, container_namespace
 ):
-    server_config.image_name_override = "gpustack/gpustack:v1"
+    server_config.image_name_override = "tokenflash/tokenflash:v1"
     server_config.system_default_container_registry = PRIVATE_REGISTRY
     request = ClusterCreate(
         name="c",
@@ -282,10 +282,10 @@ def test_create_rejects_docker_hub(server_config, registry):
     [
         # A full override decides where the pull comes from, so it is what gets
         # checked -- and one with no host resolves to Docker Hub.
-        ("gpustack/gpustack:v1", True),
-        ("gpustack:v1", True),
-        ("docker.io/gpustack/gpustack:v1", True),
-        (f"{PRIVATE_REGISTRY}/gpustack/gpustack:v1", False),
+        ("tokenflash/tokenflash:v1", True),
+        ("tokenflash:v1", True),
+        ("docker.io/tokenflash/tokenflash:v1", True),
+        (f"{PRIVATE_REGISTRY}/tokenflash/tokenflash:v1", False),
     ],
 )
 def test_create_checks_an_image_override_over_the_registry(
@@ -336,7 +336,7 @@ def test_update_registry_edit_keeps_the_stored_override_deciding(server_config):
     stored = Cluster(
         name="c",
         worker_config=PredefinedConfigNoDefaults(
-            image_name_override=f"{PRIVATE_REGISTRY}/gpustack/gpustack:v1"
+            image_name_override=f"{PRIVATE_REGISTRY}/tokenflash/tokenflash:v1"
         ),
     )
     request = ClusterUpdate(name="c", system_default_container_registry=None)

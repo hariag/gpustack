@@ -11,7 +11,7 @@ function Publish-Pypi {
     uv run twine check dist/*.whl
     uv run twine upload dist/*.whl
     if ($LASTEXITCODE -ne 0) {
-        GPUStack.Log.Fatal "twine upload failed."
+        TokenFlash.Log.Fatal "twine upload failed."
     }
 }
 
@@ -19,11 +19,11 @@ function Publish-Pypi {
 # main
 #
 
-GPUStack.Log.Info "+++ Publish Pypi +++"
+TokenFlash.Log.Info "+++ Publish Pypi +++"
 try {
     Publish-Pypi
 }
 catch {
-    GPUStack.Log.Fatal "failed to publish Pypi: $($_.Exception.Message)"
+    TokenFlash.Log.Fatal "failed to publish Pypi: $($_.Exception.Message)"
 }
-GPUStack.Log.Info "--- Publish Pypi ---"
+TokenFlash.Log.Info "--- Publish Pypi ---"

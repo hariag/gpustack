@@ -11,16 +11,16 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from gpustack.api.exceptions import BadRequestException, NotFoundException
-from gpustack.routes import (
+from tokenflash.api.exceptions import BadRequestException, NotFoundException
+from tokenflash.routes import (
     cache_services as cache_services_route,
     models as models_route,
 )
-from gpustack.schemas.cache_providers import (
+from tokenflash.schemas.cache_providers import (
     CacheProvider,
     CacheProviderIntegration,
 )
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     ExtendedKVCacheConfig,
     KVCacheModeEnum,
     RoleSpec,
@@ -671,7 +671,7 @@ async def test_clearing_happens_after_the_service_is_accepted(monkeypatch):
     ],
 )
 async def test_pd_decode_lmcache_provider_is_not_supported(monkeypatch, mode, version):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     service = _service()
     service.provider_version = version
@@ -691,7 +691,7 @@ async def test_pd_decode_lmcache_provider_is_not_supported(monkeypatch, mode, ve
 
 @pytest.mark.asyncio
 async def test_inherited_pd_cache_cannot_attach_lmcache_to_decode(monkeypatch):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     service = _service()
     service.provider_version = "0.5.4"
@@ -725,7 +725,7 @@ async def test_inherited_pd_cache_cannot_attach_lmcache_to_decode(monkeypatch):
 async def test_pd_explicit_engine_versions_do_not_block_cache_admission(
     monkeypatch, mode, provider, version, cache_mode
 ):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     service = _service()
     service.provider_name = provider
@@ -751,7 +751,7 @@ async def test_pd_explicit_engine_versions_do_not_block_cache_admission(
 
 
 def _stored_pd_model(mode="vllm-nixl", ext=None):
-    from gpustack.schemas.models import Model, DisaggregationSpec, SourceEnum
+    from tokenflash.schemas.models import Model, DisaggregationSpec, SourceEnum
 
     return Model(
         id=1,
@@ -774,7 +774,7 @@ def _stored_pd_model(mode="vllm-nixl", ext=None):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("change", ["cache", "mode", "roles"])
 async def test_sparse_pd_updates_validate_effective_cache_policy(monkeypatch, change):
-    from gpustack.schemas.models import ModelUpdate, DisaggregationSpec
+    from tokenflash.schemas.models import ModelUpdate, DisaggregationSpec
 
     _patch_lookups(monkeypatch, _service())
     stored = _stored_pd_model("vllm-mooncake")
@@ -800,7 +800,7 @@ async def test_sparse_pd_updates_validate_effective_cache_policy(monkeypatch, ch
 
 @pytest.mark.asyncio
 async def test_sparse_cache_validation_preserves_unsubmitted_fields(monkeypatch):
-    from gpustack.schemas.models import ModelUpdate
+    from tokenflash.schemas.models import ModelUpdate
 
     _patch_lookups(monkeypatch, _service())
     ext = _shared_ext()
@@ -824,7 +824,7 @@ async def test_sparse_cache_validation_preserves_unsubmitted_fields(monkeypatch)
 
 @pytest.mark.asyncio
 async def test_explicit_cache_removal_does_not_validate_the_stored_cache(monkeypatch):
-    from gpustack.schemas.models import ModelUpdate
+    from tokenflash.schemas.models import ModelUpdate
 
     _patch_lookups(monkeypatch, _service())
     stored = _stored_pd_model("custom", _shared_ext())
@@ -844,7 +844,7 @@ async def test_explicit_cache_removal_does_not_validate_the_stored_cache(monkeyp
 async def test_sparse_shared_cache_update_preserves_explicit_role_local_cache_sizes(
     monkeypatch,
 ):
-    from gpustack.schemas.models import ModelUpdate
+    from tokenflash.schemas.models import ModelUpdate
 
     _patch_lookups(monkeypatch, _service())
     local = ExtendedKVCacheConfig(enabled=True, ram_ratio=2.0, ram_size=16)
@@ -881,7 +881,7 @@ async def test_sparse_shared_cache_update_preserves_explicit_role_local_cache_si
 async def test_router_does_not_inherit_shared_cache_for_admission(
     monkeypatch, mode, provider, backend, action
 ):
-    from gpustack.schemas.models import ModelUpdate
+    from tokenflash.schemas.models import ModelUpdate
 
     service = _service()
     service.provider_name = provider
@@ -910,7 +910,7 @@ async def test_router_does_not_inherit_shared_cache_for_admission(
 
 @pytest.mark.asyncio
 async def test_router_explicit_shared_cache_is_still_rejected(monkeypatch):
-    from gpustack.schemas.models import DisaggregationSpec
+    from tokenflash.schemas.models import DisaggregationSpec
 
     service = _service()
     service.provider_name = "Mooncake"
@@ -933,7 +933,7 @@ async def test_router_explicit_shared_cache_is_still_rejected(monkeypatch):
 async def test_overridden_cache_can_be_deleted_without_blocking_updates(
     monkeypatch, cache_mode, full, action
 ):
-    from gpustack.schemas.models import ModelUpdate
+    from tokenflash.schemas.models import ModelUpdate
 
     stored = _stored_pd_model("vllm-mooncake", _shared_ext())
     override = (
@@ -994,7 +994,7 @@ async def test_overridden_cache_can_be_deleted_without_blocking_updates(
 async def test_active_cache_references_are_protected_and_validated(
     monkeypatch, inherit
 ):
-    from gpustack.schemas.models import ModelUpdate
+    from tokenflash.schemas.models import ModelUpdate
 
     stored = _stored_pd_model("vllm-mooncake", _shared_ext())
     if inherit:
@@ -1071,7 +1071,7 @@ async def test_cache_version_checks_follow_role_backend_ownership(
 
 @pytest.mark.asyncio
 async def test_stop_skips_cache_engine_version_only(monkeypatch):
-    from gpustack.schemas.models import ModelUpdate
+    from tokenflash.schemas.models import ModelUpdate
 
     stored = _stored_pd_model(ext=_shared_ext())
     stored.roles = stored.disaggregation = None
@@ -1104,7 +1104,7 @@ async def test_stop_skips_cache_engine_version_only(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_cache_floor_waiver_never_grants_access_to_a_foreign_service(monkeypatch):
-    from gpustack.api.exceptions import NotFoundException
+    from tokenflash.api.exceptions import NotFoundException
 
     model = _model_in(_shared_ext(), backend_version="0.24.1")
     model.scheduler_validation = "warn"
@@ -1125,7 +1125,7 @@ async def test_cache_floor_waiver_never_grants_access_to_a_foreign_service(monke
 async def test_builtin_lmcache_allows_cann_vllm_0_34_and_rejects_older_or_sglang(
     monkeypatch,
 ):
-    from gpustack.server.cache_provider_catalog import asset_providers
+    from tokenflash.server.cache_provider_catalog import asset_providers
 
     lmcache = next(p for p in asset_providers() if p.name == "LMCache")
     monkeypatch.setattr(

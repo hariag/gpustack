@@ -1,8 +1,8 @@
 import pytest
 
-from gpustack.schemas.cache_providers import CacheProvider
-from gpustack.schemas.cache_service_resources import cache_service_resource_claim
-from gpustack.schemas.cache_services import CacheService, CacheServiceConfig
+from tokenflash.schemas.cache_providers import CacheProvider
+from tokenflash.schemas.cache_service_resources import cache_service_resource_claim
+from tokenflash.schemas.cache_services import CacheService, CacheServiceConfig
 
 
 def provider(**kwargs):

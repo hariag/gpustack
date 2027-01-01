@@ -8,7 +8,7 @@
 SCRIPT_ROOT=/etc/s6-overlay/scripts
 source "$SCRIPT_ROOT/base.sh"
 # The config should be ready before starting
-source "$GPUSTACK_OBSERVABILITY_CONFIG"
+source "$TOKENFLASH_OBSERVABILITY_CONFIG"
 source "$SCRIPT_ROOT/default-variables.sh"
 
 set -e
@@ -26,11 +26,11 @@ fi
 
 # Leave unspecified flags out so Prometheus selects its own retention defaults.
 retention_args=()
-if [[ -n "${GPUSTACK_BUILTIN_PROMETHEUS_RETENTION_TIME:-}" ]]; then
-    retention_args+=("--storage.tsdb.retention.time=$GPUSTACK_BUILTIN_PROMETHEUS_RETENTION_TIME")
+if [[ -n "${TOKENFLASH_BUILTIN_PROMETHEUS_RETENTION_TIME:-}" ]]; then
+    retention_args+=("--storage.tsdb.retention.time=$TOKENFLASH_BUILTIN_PROMETHEUS_RETENTION_TIME")
 fi
-if [[ -n "${GPUSTACK_BUILTIN_PROMETHEUS_RETENTION_SIZE:-}" ]]; then
-    retention_args+=("--storage.tsdb.retention.size=$GPUSTACK_BUILTIN_PROMETHEUS_RETENTION_SIZE")
+if [[ -n "${TOKENFLASH_BUILTIN_PROMETHEUS_RETENTION_SIZE:-}" ]]; then
+    retention_args+=("--storage.tsdb.retention.size=$TOKENFLASH_BUILTIN_PROMETHEUS_RETENTION_SIZE")
 fi
 
 echo "[INFO] Starting Prometheus."

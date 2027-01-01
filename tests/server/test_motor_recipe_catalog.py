@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpustack.schemas.models import ModelCreate
-from gpustack.schemas.motor_artifacts import MotorCompatibility
-from gpustack.schemas.router_source import role_images_from_router_json
-from gpustack.server.pd.mode_resolver import resolve_pd_deployment
+from tokenflash.schemas.models import ModelCreate
+from tokenflash.schemas.motor_artifacts import MotorCompatibility
+from tokenflash.schemas.router_source import role_images_from_router_json
+from tokenflash.server.pd.mode_resolver import resolve_pd_deployment
 from tests.pd_role_catalog import role_catalog
 
 
@@ -302,7 +302,7 @@ def test_motor_recipe_selects_matching_chip_and_newest_release(
                     'service_version': release,
                     'variant': variant,
                     'platform': 'linux/arm64',
-                    'docker_image': f'gpustack/mirrored-mindie-motor:{release}-{variant}',
+                    'docker_image': f'tokenflash/mirrored-mindie-motor:{release}-{variant}',
                     'image_manifest_digest': 'sha256:' + hex_char * 64,
                     'role_image': {
                         'motor': {
@@ -378,6 +378,6 @@ def test_motor_recipe_selects_matching_chip_and_newest_release(
         conductor_platforms={'linux/arm64'},
     )
     assert result.plan is not None, result.reasons
-    expected_image = f'gpustack/mirrored-mindie-motor:3.3.0-vllm_ascend0.32.0rc1-{expected_chip}-ubuntu22.04-py3.12'
+    expected_image = f'tokenflash/mirrored-mindie-motor:3.3.0-vllm_ascend0.32.0rc1-{expected_chip}-ubuntu22.04-py3.12'
     assert result.plan.roles['router'].image_name == expected_image
     assert result.plan.roles['kv-conductor'].image_name == expected_image

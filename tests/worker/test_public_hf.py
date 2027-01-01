@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, Mock
 import aiohttp
 import pytest
 
-from gpustack.utils import public_hf as hf
+from tokenflash.utils import public_hf as hf
 
 REPO = "Qwen/Qwen3-0.6B"
 REV = "a" * 40
@@ -145,7 +145,7 @@ def test_rejects_untrusted_manifest(override):
 
 
 def test_complete_snapshot_verifies_git_blob_and_lfs(tmp_path, monkeypatch):
-    from gpustack.worker import public_hf as worker
+    from tokenflash.worker import public_hf as worker
 
     client = FakeSession(
         (308, META.replace("hf-mirror.com", "huggingface.co")),
@@ -176,7 +176,7 @@ async def _session(client):
 def test_snapshot_rejects_incomplete_or_corrupt_bytes(
     tmp_path, monkeypatch, config, weight
 ):
-    from gpustack.worker import public_hf as worker
+    from tokenflash.worker import public_hf as worker
 
     replies = FakeSession(
         (200, json.dumps(manifest()).encode()), (200, config), (200, weight)
@@ -187,7 +187,7 @@ def test_snapshot_rejects_incomplete_or_corrupt_bytes(
 
 
 def test_public_progress_uses_single_manifest_and_actual_bytes(tmp_path, monkeypatch):
-    from gpustack.worker import public_hf as worker
+    from tokenflash.worker import public_hf as worker
 
     client = FakeSession(
         (200, json.dumps(manifest()).encode()), (200, CONFIG), (200, WEIGHT)
@@ -215,9 +215,9 @@ def test_public_progress_uses_single_manifest_and_actual_bytes(tmp_path, monkeyp
 def test_pinned_public_progress_stops_before_terminal_state(
     tmp_path, monkeypatch, outcome
 ):
-    from gpustack.schemas.model_files import ModelFile, ModelFileStateEnum
-    from gpustack.utils.source_revision import revision_index
-    from gpustack.worker import model_file_manager as manager, public_hf as worker
+    from tokenflash.schemas.model_files import ModelFile, ModelFileStateEnum
+    from tokenflash.utils.source_revision import revision_index
+    from tokenflash.worker import model_file_manager as manager, public_hf as worker
 
     model = ModelFile(
         id=10, worker_id=3, source="huggingface", huggingface_repo_id=REPO
@@ -295,9 +295,9 @@ def test_pinned_public_progress_stops_before_terminal_state(
 def test_explicit_public_endpoint_never_reuses_or_passes_sdk_token(
     tmp_path, monkeypatch
 ):
-    from gpustack.schemas.model_files import ModelFile
-    from gpustack.utils.source_revision import revision_index
-    from gpustack.worker import downloaders
+    from tokenflash.schemas.model_files import ModelFile
+    from tokenflash.utils.source_revision import revision_index
+    from tokenflash.worker import downloaders
 
     def sdk(**kwargs):
         assert kwargs["token"] == "sdk-only"

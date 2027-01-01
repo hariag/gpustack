@@ -1,6 +1,6 @@
 import pytest
 
-from gpustack.schemas.models import (
+from tokenflash.schemas.models import (
     DistributedServers,
     ModelInstance,
     ModelInstanceSubordinateWorker,

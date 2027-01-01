@@ -12,14 +12,14 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy.dialects import postgresql
 
-from gpustack.routes.usage import (
+from tokenflash.routes.usage import (
     _apply_usage_scope_and_filters,
     _base_statement,
     _metric_columns,
     get_usage_breakdown,
 )
-from gpustack.schemas.model_usage import OperationEnum
-from gpustack.schemas.usage import (
+from tokenflash.schemas.model_usage import OperationEnum
+from tokenflash.schemas.usage import (
     USAGE_SCOPE_ALL,
     USAGE_SCOPE_SELF,
     UsageBreakdownDimension,
@@ -30,8 +30,8 @@ from gpustack.schemas.usage import (
     UsageIdentityCurrent,
     UsageIdentityValue,
 )
-from gpustack.schemas.users import User
-from gpustack.utils.usage_export import build_export_columns, export_row
+from tokenflash.schemas.users import User
+from tokenflash.utils.usage_export import build_export_columns, export_row
 
 ADMIN = User(id=1, name="admin", is_admin=True)
 ALICE = User(id=2, name="alice", is_admin=False)
