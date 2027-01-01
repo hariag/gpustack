@@ -11,8 +11,11 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlmodel import select
 
 from gpustack.api.exceptions import BadRequestException
+from gpustack.schemas.model_routes import ModelRouteTarget, TargetStateEnum
+from gpustack.schemas.models import Model
 
 logger = logging.getLogger(__name__)
 
@@ -144,14 +147,51 @@ def _presets():
         return None
 
 
-def speech_meta(route):
+def _matches_route(route, config):
+    return (
+        config is not None
+        and getattr(route, "id", None) == config.route_id
+        and route.name == config.route_name
+    )
+
+
+async def speech_presets_available(session, routes) -> bool:
+    """Verify the one configured route, once per list or speech dispatch."""
+    config = _presets()
+    if not config or not any(_matches_route(route, config) for route in routes):
+        return False
+
+    # The dispatch resolver only returns active local targets. Include providers
+    # and unavailable targets here, so a mixed route cannot advertise a preset
+    # that would stop working after a failover.
+    statement = (
+        select(
+            Model.id, Model.name, ModelRouteTarget.state, ModelRouteTarget.provider_id
+        )
+        .select_from(ModelRouteTarget)
+        .outerjoin(
+            Model,
+            (Model.id == ModelRouteTarget.model_id) & Model.deleted_at.is_(None),
+        )
+        .where(
+            ModelRouteTarget.route_id == config.route_id,
+            ModelRouteTarget.deleted_at.is_(None),
+        )
+        .limit(2)
+    )
+    targets = (await session.exec(statement)).all()
+    return len(targets) == 1 and targets[0] == (
+        config.model_id,
+        config.model_name,
+        TargetStateEnum.ACTIVE,
+        None,
+    )
+
+
+def speech_meta(route, *, available: bool = False):
     meta = getattr(route, "meta", None)
     config = _presets()
-    if (
-        not config
-        or getattr(route, "id", None) != config.route_id
-        or route.name != config.route_name
-    ):
+    if not available or not _matches_route(route, config):
         return meta
     return {
         **(meta or {}),
@@ -160,7 +200,7 @@ def speech_meta(route):
     }
 
 
-def speech_payload(route, model, body):
+def speech_payload(route, model, body, *, available: bool = False):
     """Apply a local voice after authorization and actual target selection.
 
     Validate caller-supplied ``ref_audio`` on every speech route so inference
@@ -175,20 +215,19 @@ def speech_payload(route, model, body):
             body = {**body, "ref_audio": validated_ref}
 
     config = _presets()
-    if (
-        not config
-        or not isinstance(body, dict)
-        or getattr(route, "id", None) != config.route_id
-        or route.name != config.route_name
-        or getattr(model, "id", None) != config.model_id
-        or getattr(model, "name", None) != config.model_name
-    ):
+    if not isinstance(body, dict) or not _matches_route(route, config):
         return body
 
     voice = body.get("voice")
     ref = body.get("ref_audio")
     text = body.get("ref_text")
+    matches_model = (
+        getattr(model, "id", None) == config.model_id
+        and getattr(model, "name", None) == config.model_name
+    )
     if ref or text:
+        if not matches_model:
+            return body
         if not (
             isinstance(ref, str)
             and ref.strip()
@@ -202,13 +241,24 @@ def speech_payload(route, model, body):
         # Explicit samples win, including for clients that always send a default voice.
         return {key: value for key, value in body.items() if key != "voice"}
 
-    if voice is None or voice == "":
-        preset = config.voices[0]
-    else:
-        preset = next((v for v in config.voices if v.name == voice), None)
-        if not preset:
-            # The serving engine can have independently registered voices.
-            return body
+    preset = None
+    if available and matches_model:
+        preset = (
+            config.voices[0]
+            if voice is None or voice == ""
+            else next((v for v in config.voices if v.name == voice), None)
+        )
+    if not preset:
+        if voice in ("tokenflash-female", "tokenflash-male"):
+            raise BadRequestException(
+                message=(
+                    "This voice preset is unavailable for the current deployment. "
+                    "Refresh the model list and select an available voice."
+                ),
+                is_openai_exception=True,
+            )
+        # The serving engine can have independently registered voices.
+        return body
     data = {key: value for key, value in body.items() if key != "voice"}
     data["ref_audio"] = "data:audio/wav;base64," + preset.wav
     data["ref_text"] = preset.transcript

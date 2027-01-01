@@ -50,7 +50,11 @@ from gpustack.routes.inference_media import (
     prepare_audio_operation,
 )
 from gpustack.routes.model_common import build_category_conditions
-from gpustack.routes.speech_presets import speech_meta, speech_payload
+from gpustack.routes.speech_presets import (
+    speech_meta,
+    speech_payload,
+    speech_presets_available,
+)
 from gpustack.schemas.audio import (
     AUDIO_SPEECH_ENDPOINTS,
     parse_audio_speech_characters,
@@ -250,8 +254,12 @@ async def list_models(
 
     routes = (await session.exec(statement)).all()
     principal_by_id = await _prefetch_owner_principals(session, routes)
+    presets_available = bool(with_meta) and await speech_presets_available(
+        session, routes
+    )
     models = [
-        _route_to_oai_model(route, principal_by_id, with_meta) for route in routes
+        _route_to_oai_model(route, principal_by_id, with_meta, presets_available)
+        for route in routes
     ]
     api_key = getattr(request.state, "api_key", None)
     if api_key is not None and api_key.allowed_model_names:
@@ -276,7 +284,10 @@ async def retrieve_model(
 
 
 def _route_to_oai_model(
-    route, principal_by_id: Dict[int, Principal], with_meta: Optional[bool]
+    route,
+    principal_by_id: Dict[int, Principal],
+    with_meta: Optional[bool],
+    presets_available: bool,
 ) -> OAIModel:
     # Wrap the route name through ``effective_route_name`` so non-platform
     # owners get a `<name>/` prefix in the published id — this matches the
@@ -295,7 +306,7 @@ def _route_to_oai_model(
         object="model",
         created=int(route.created_at.timestamp()),
         owned_by="gpustack",
-        meta=speech_meta(route) if with_meta else None,
+        meta=speech_meta(route, available=presets_available) if with_meta else None,
     )
 
 
@@ -591,6 +602,8 @@ async def _proxy_standard_request(
                 message=f"Worker with ID {lookup_worker_id} not found",
                 is_openai_exception=True,
             )
+        if endpoint in AUDIO_SPEECH_ENDPOINTS:
+            presets_available = await speech_presets_available(session, [model_route])
     extra_headers = {
         router_header_key: (
             f"{rank_endpoint.registry_name}.static"
@@ -610,7 +623,9 @@ async def _proxy_standard_request(
     if endpoint == OCR_ENDPOINT:
         return await _proxy_document(request, model_name, worker, extra_headers)
     if endpoint in AUDIO_SPEECH_ENDPOINTS:
-        body_json = speech_payload(model_route, model, body_json)
+        body_json = speech_payload(
+            model_route, model, body_json, available=presets_available
+        )
     from gpustack.api.auth import client_ip_getter
     from gpustack.api.exceptions import ForbiddenException
     from gpustack.security_ip import evaluate_ip_access, get_cached_ip_snapshot_sync
