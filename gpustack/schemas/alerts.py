@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Any, ClassVar, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field as PydanticField
-from sqlalchemy import Boolean, Column, Integer, String, Text
+from sqlalchemy import Boolean, Column, Integer, String, Text, true as sa_true
 from sqlmodel import Field, SQLModel
 
 from gpustack.mixins import BaseModelMixin
@@ -61,7 +61,8 @@ class AlertChannel(SQLModel, BaseModelMixin, table=True):
         default=None, sa_column=Column(Text(), nullable=True)
     )
     enabled: bool = Field(
-        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+        default=True,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_true()),
     )
     created_by: Optional[int] = Field(
         default=None, sa_column=Column(Integer, nullable=True)
@@ -97,7 +98,8 @@ class AlertRule(SQLModel, BaseModelMixin, table=True):
         default=15, sa_column=Column(Integer, nullable=False, server_default="15")
     )
     enabled: bool = Field(
-        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+        default=True,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_true()),
     )
     created_by: Optional[int] = Field(
         default=None, sa_column=Column(Integer, nullable=True)

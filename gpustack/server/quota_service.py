@@ -27,7 +27,7 @@ from gpustack.server.cache import delete_cache_by_key, register_key_invalidation
 logger = logging.getLogger(__name__)
 
 QUOTA_CACHE_KEY = "quota"
-_CACHE_TTL_SECONDS = 5.0
+_CACHE_TTL_SECONDS = 60.0
 _DEFAULT_RESERVATION_TTL_SECONDS = 300
 _RECONCILE_INTERVAL_SECONDS = 30.0
 MAX_OVERSHOOT_NOTE = (
@@ -728,6 +728,50 @@ async def count_active_org_gpu_instances(session: AsyncSession, org_id: int) -> 
         GPUInstance.phase != GPUInstancePhase.DELETING,
     )
     return int((await session.exec(stmt)).one() or 0)
+
+
+async def count_active_org_model_gpus(session: AsyncSession, org_id: int) -> int:
+    """Count GPUs committed by active models and their instances for an org."""
+    from gpustack.schemas.models import Model, ModelInstance
+
+    models = (
+        await session.exec(
+            select(Model).where(
+                Model.owner_principal_id == org_id,
+                Model.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    if not models:
+        return 0
+    model_ids = [m.id for m in models if m.id is not None]
+    instances_by_model: Dict[int, List[ModelInstance]] = {}
+    if model_ids:
+        instances = (
+            await session.exec(
+                select(ModelInstance).where(
+                    ModelInstance.model_id.in_(model_ids),
+                    ModelInstance.deleted_at.is_(None),
+                )
+            )
+        ).all()
+        for inst in instances:
+            if inst.model_id is not None:
+                instances_by_model.setdefault(inst.model_id, []).append(inst)
+
+    total = 0
+    for model in models:
+        insts = instances_by_model.get(model.id, [])
+        if insts:
+            for inst in insts:
+                gpu_count = len(getattr(inst, "gpu_indexes", None) or [])
+                dist = getattr(inst, "distributed_servers", None)
+                for sw in getattr(dist, "subordinate_workers", None) or []:
+                    gpu_count += len(getattr(sw, "gpu_indexes", None) or [])
+                total += max(1, gpu_count)
+        else:
+            total += max(0, int(getattr(model, "replicas", 0) or 0))
+    return total
 
 
 class QuotaReservationReconciler:

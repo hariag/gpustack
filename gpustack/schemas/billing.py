@@ -14,6 +14,8 @@ from sqlalchemy import (
     Numeric,
     String,
     UniqueConstraint,
+    false as sa_false,
+    true as sa_true,
 )
 from sqlmodel import Field, SQLModel
 
@@ -64,7 +66,8 @@ class CostCenter(SQLModel, BaseModelMixin, table=True):
         default=None, sa_column=Column(String(255), nullable=True)
     )
     enabled: bool = Field(
-        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+        default=True,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_true()),
     )
 
     model_config = ConfigDict(protected_namespaces=())
@@ -114,7 +117,8 @@ class PricingRate(SQLModel, BaseModelMixin, table=True):
         default=None, sa_column=Column(UTCDateTime(), nullable=True)
     )
     enabled: bool = Field(
-        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+        default=True,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_true()),
     )
     created_by: Optional[int] = Field(
         default=None, sa_column=Column(Integer, nullable=True)
@@ -178,7 +182,8 @@ class BillingLineItem(SQLModel, BaseModelMixin, table=True):
         default=None, sa_column=Column(Integer, nullable=True, index=True)
     )
     frozen: bool = Field(
-        default=False, sa_column=Column(Boolean, nullable=False, server_default="0")
+        default=False,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_false()),
     )
 
     model_config = ConfigDict(protected_namespaces=())
@@ -261,7 +266,8 @@ class BillingBudget(SQLModel, BaseModelMixin, table=True):
         default=None, sa_column=Column(String(7), nullable=True)
     )
     enabled: bool = Field(
-        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+        default=True,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_true()),
     )
 
     model_config = ConfigDict(protected_namespaces=())
@@ -405,4 +411,5 @@ class BillingSummaryPublic(BaseModel):
     currency: str
     total_amount: Decimal
     by_meter_type: Dict[str, str]
+    by_currency: Dict[str, str] = PydanticField(default_factory=dict)
     line_item_count: int

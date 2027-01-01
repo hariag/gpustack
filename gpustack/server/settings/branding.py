@@ -25,7 +25,7 @@ from gpustack.server.settings.reader import read_online_typed
 
 BRANDING_SETTING_KEY = "branding"
 BRANDING_CACHE_KEY = "branding"
-_BRANDING_CACHE_TTL_SECONDS = 30.0
+_BRANDING_CACHE_TTL_SECONDS = 60.0
 
 _branding_cache: Optional[tuple[float, BrandingPublic]] = None
 

@@ -25,7 +25,7 @@ IPNetwork = Union[ipaddress.IPv4Network, ipaddress.IPv6Network]
 IPAddress = Union[ipaddress.IPv4Address, ipaddress.IPv6Address]
 
 IP_RULES_CACHE_KEY = "ip_rules"
-_IP_RULES_CACHE_TTL_SECONDS = 10.0
+_IP_RULES_CACHE_TTL_SECONDS = 60.0
 
 
 @dataclass(frozen=True)

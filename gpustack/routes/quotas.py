@@ -32,6 +32,7 @@ from gpustack.server.quota_service import (
     broadcast_quota_invalidation,
     compute_utilization,
     current_period_key,
+    refresh_quota_cache,
     reset_policy_counter,
     validate_hierarchy_bounds,
 )
@@ -292,6 +293,7 @@ async def create_quota(
         await session.commit()
         await session.refresh(policy)
         await broadcast_quota_invalidation()
+        await refresh_quota_cache(session)
         audit.record("created", resource=policy)
         return _to_public(policy, None)
 
@@ -350,6 +352,7 @@ async def update_quota(
         await session.commit()
         await session.refresh(policy)
         await broadcast_quota_invalidation()
+        await refresh_quota_cache(session)
         audit.record("updated", resource=policy)
         counters = await _load_counters(session, [policy])
         return _to_public(
@@ -384,6 +387,7 @@ async def delete_quota(
         session.add(policy)
         await session.commit()
         await broadcast_quota_invalidation()
+        await refresh_quota_cache(session)
         audit.record("deleted", resource=policy)
 
 

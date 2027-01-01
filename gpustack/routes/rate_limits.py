@@ -27,6 +27,7 @@ from gpustack.server.deps import SessionDep, TenantContextDep
 from gpustack.server.rate_limit_service import (
     broadcast_rate_limit_invalidation,
     is_distributed_rate_limit_enabled,
+    refresh_rate_limit_cache,
 )
 
 router = APIRouter()
@@ -159,6 +160,7 @@ async def create_rate_limit(
         await session.commit()
         await session.refresh(policy)
         await broadcast_rate_limit_invalidation()
+        await refresh_rate_limit_cache(session)
         audit.record("created", resource=policy)
         return _to_public(policy)
 
@@ -195,6 +197,7 @@ async def update_rate_limit(
         await session.commit()
         await session.refresh(policy)
         await broadcast_rate_limit_invalidation()
+        await refresh_rate_limit_cache(session)
         audit.record("updated", resource=policy)
         return _to_public(policy)
 
@@ -220,4 +223,5 @@ async def delete_rate_limit(
         session.add(policy)
         await session.commit()
         await broadcast_rate_limit_invalidation()
+        await refresh_rate_limit_cache(session)
         audit.record("deleted", resource=policy)

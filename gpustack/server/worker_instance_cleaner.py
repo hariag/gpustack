@@ -66,7 +66,7 @@ class WorkerInstanceCleaner:
             for instance in instances
             if has_model_instance_stop_barrier(instance)
         ]
-        migrate_model_ids = set()
+        migrate_models: Dict[int, object] = {}
         if managed_instances:
             model_ids = {
                 inst.model_id
@@ -80,17 +80,17 @@ class WorkerInstanceCleaner:
                     if fp is not None and getattr(
                         fp, "migrate_managed_workloads", False
                     ):
-                        migrate_model_ids.add(model.id)
+                        migrate_models[model.id] = fp
         return [
             instance
             for instance in instances
             if not has_model_instance_stop_barrier(instance)
-            or getattr(instance, "model_id", None) in migrate_model_ids
-        ]
+            or getattr(instance, "model_id", None) in migrate_models
+        ], migrate_models
 
     async def _cleanup_offline_worker_instances(self):
         """
-        Retain managed assignments and reschedule only legacy offline instances.
+        Retain managed assignments unless failover_policy enables migration.
         """
         async with async_session() as session:
             workers = await Worker.all_by_fields(
@@ -111,6 +111,7 @@ class WorkerInstanceCleaner:
                 return
 
             offline_workers = self._offline_workers(workers)
+            worker_by_name = {w.name: w for w in workers}
 
             if not offline_workers:
                 return
@@ -130,8 +131,16 @@ class WorkerInstanceCleaner:
 
             instances_to_delete = []
             impacted_instances_by_worker = defaultdict(list)
-            eligible_instances = await self._eligible_instances(session, instances)
+            eligible_instances, migrate_models = await self._eligible_instances(
+                session, instances
+            )
             for instance in eligible_instances:
+                fp = migrate_models.get(getattr(instance, "model_id", None))
+                custom_grace = (
+                    getattr(fp, "grace_period_seconds", None)
+                    if fp is not None
+                    else None
+                )
                 impacted_worker_names = []
                 for worker_name, worker_info in offline_workers.items():
                     match = get_model_instance_worker_match(
@@ -139,8 +148,15 @@ class WorkerInstanceCleaner:
                         worker_name=worker_name,
                         worker_id=worker_info["id"],
                     )
-                    if match.matched:
-                        impacted_worker_names.append(worker_name)
+                    if not match.matched:
+                        continue
+                    if custom_grace is not None:
+                        w_obj = worker_by_name.get(worker_name)
+                        if w_obj is not None:
+                            is_off, _ = is_heartbeat_offline(w_obj, custom_grace)
+                            if not is_off:
+                                continue
+                    impacted_worker_names.append(worker_name)
                 if not impacted_worker_names:
                     continue
 

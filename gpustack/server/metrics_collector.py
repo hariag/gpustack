@@ -1016,6 +1016,42 @@ def _maybe_warn_missing_route_id(
         )
 
 
+async def _record_flushed_details_for_quotas(pending_details: List[dict]) -> None:
+    """Increment token quota counters from resolved detail dicts after DB flush."""
+    from gpustack.server.quota_service import (
+        get_cached_quota_snapshot_sync,
+        record_token_usage_for_quotas,
+        refresh_quota_cache,
+    )
+
+    q_snap = get_cached_quota_snapshot_sync()
+    if q_snap is None or not q_snap.has_active_policies:
+        return
+    try:
+        async with async_session() as q_session:
+            updated = 0
+            for row in pending_details:
+                total_tokens = int(row.get("prompt_token_count") or 0) + int(
+                    row.get("completion_token_count") or 0
+                )
+                if total_tokens <= 0:
+                    continue
+                updated += await record_token_usage_for_quotas(
+                    q_session,
+                    tokens=total_tokens,
+                    org_id=row.get("consumer_principal_id")
+                    or row.get("owner_principal_id"),
+                    user_id=row.get("user_id"),
+                    api_key_id=row.get("api_key_id"),
+                    model_route_id=row.get("model_route_id"),
+                )
+            if updated:
+                await q_session.commit()
+                await refresh_quota_cache(q_session)
+    except Exception:
+        logger.debug("Token quota counter update failed", exc_info=True)
+
+
 async def flush_gateway_metrics():
     async with gateway_buffers_lock:
         _compact_details_buffer_locked()
@@ -1039,6 +1075,7 @@ async def flush_gateway_metrics():
             len(pending_details),
         )
         await store_usage_metrics(pending_rollups, pending_details)
+        await _record_flushed_details_for_quotas(pending_details)
     except BaseException as e:
         # The buffer was drained above, so whatever happens next has to put
         # the batch back or it is lost -- including a cancellation at shutdown,
@@ -1921,35 +1958,6 @@ async def ingest_gateway_metrics(metrics: List[ModelUsageMetrics]) -> None:
             raise VideoUsageUnavailable() from exc
     if to_accumulate:
         await accumulate_gateway_metrics(to_accumulate)
-        from gpustack.server.quota_service import get_cached_quota_snapshot_sync
-
-        q_snap = get_cached_quota_snapshot_sync()
-        if q_snap is not None and q_snap.has_active_policies:
-            from gpustack.server.db import async_session
-            from gpustack.server.quota_service import record_token_usage_for_quotas
-
-            try:
-                async with async_session() as q_session:
-                    updated = 0
-                    for item in to_accumulate:
-                        total_tokens = int(item.prompt_token_count or 0) + int(
-                            item.completion_token_count or 0
-                        )
-                        if total_tokens <= 0:
-                            continue
-                        updated += await record_token_usage_for_quotas(
-                            q_session,
-                            tokens=total_tokens,
-                            org_id=getattr(item, "consumer_principal_id", None)
-                            or getattr(item, "owner_principal_id", None),
-                            user_id=getattr(item, "user_id", None),
-                            api_key_id=getattr(item, "api_key_id", None),
-                            model_route_id=getattr(item, "model_route_id", None),
-                        )
-                    if updated:
-                        await q_session.commit()
-            except Exception:
-                logger.debug("Token quota counter update failed", exc_info=True)
 
 
 async def cleanup_expired_video_usage_jobs(

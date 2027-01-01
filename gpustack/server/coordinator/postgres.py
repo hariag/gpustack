@@ -125,6 +125,10 @@ class PostgresCoordinator(Coordinator):
                 )
                 backoff = 1.0
                 logger.info("Reconnected PostgreSQL LISTEN/NOTIFY event bus")
+                with suppress(Exception):
+                    from gpustack.server import cache as cache_module
+
+                    await cache_module.cache.clear()
             except Exception as exc:
                 logger.warning(
                     "Failed to reconnect PostgreSQL event listener (%s)",

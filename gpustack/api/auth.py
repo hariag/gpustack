@@ -492,6 +492,10 @@ async def _settle_authentication(
         ip_snapshot = get_cached_ip_snapshot_sync()
         if ip_snapshot is not None and ip_snapshot.has_active_rules:
             org_id = getattr(api_key, "owner_principal_id", None)
+            if org_id is None:
+                raw_org_hdr = request.headers.get("X-GPUStack-Organization-Id")
+                if raw_org_hdr and raw_org_hdr.strip().isdigit():
+                    org_id = int(raw_org_hdr.strip())
             api_key_id = getattr(api_key, "id", None)
             decision = evaluate_ip_access(
                 client_ip_getter(request),

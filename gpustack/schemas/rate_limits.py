@@ -4,7 +4,14 @@ from datetime import datetime
 from typing import ClassVar, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field as PydanticField
-from sqlalchemy import Boolean, Column, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Integer,
+    String,
+    UniqueConstraint,
+    true as sa_true,
+)
 from sqlmodel import Field, SQLModel
 
 from gpustack.mixins import BaseModelMixin
@@ -41,7 +48,8 @@ class RateLimitPolicy(SQLModel, BaseModelMixin, table=True):
         default=None, sa_column=Column(Integer, nullable=True)
     )
     enabled: bool = Field(
-        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+        default=True,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_true()),
     )
     description: Optional[str] = Field(
         default=None, sa_column=Column(String(255), nullable=True)

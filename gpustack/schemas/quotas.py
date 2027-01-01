@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from typing import ClassVar, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field as PydanticField
+from pydantic import BaseModel, ConfigDict, Field as PydanticField, model_validator
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    true as sa_true,
 )
 from sqlmodel import Field, SQLModel
 
@@ -94,7 +95,8 @@ class QuotaPolicy(SQLModel, BaseModelMixin, table=True):
         default=95, sa_column=Column(Integer, nullable=False, server_default="95")
     )
     enabled: bool = Field(
-        default=True, sa_column=Column(Boolean, nullable=False, server_default="1")
+        default=True,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_true()),
     )
     description: Optional[str] = Field(
         default=None, sa_column=Column(String(255), nullable=True)
@@ -186,6 +188,12 @@ class QuotaPolicyCreate(BaseModel):
     enabled: bool = True
     description: Optional[str] = PydanticField(default=None, max_length=255)
 
+    @model_validator(mode="after")
+    def _validate_thresholds(self):
+        if self.warn_threshold_pct > self.critical_threshold_pct:
+            raise ValueError("warn_threshold_pct must be <= critical_threshold_pct")
+        return self
+
 
 class QuotaPolicyUpdate(BaseModel):
     limit_value: Optional[int] = PydanticField(default=None, ge=0)
@@ -194,6 +202,16 @@ class QuotaPolicyUpdate(BaseModel):
     critical_threshold_pct: Optional[int] = PydanticField(default=None, ge=1, le=100)
     enabled: Optional[bool] = None
     description: Optional[str] = PydanticField(default=None, max_length=255)
+
+    @model_validator(mode="after")
+    def _validate_thresholds(self):
+        if (
+            self.warn_threshold_pct is not None
+            and self.critical_threshold_pct is not None
+            and self.warn_threshold_pct > self.critical_threshold_pct
+        ):
+            raise ValueError("warn_threshold_pct must be <= critical_threshold_pct")
+        return self
 
 
 class QuotaPolicyPublic(BaseModel):

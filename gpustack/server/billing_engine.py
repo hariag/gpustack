@@ -1,7 +1,7 @@
 """Decimal-accurate billing rating engine, invoice generator, and budget loop."""
 
 import asyncio
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import logging
 from typing import Dict, List, Optional, Tuple
@@ -190,6 +190,8 @@ async def _upsert_line_item(
 async def rate_metered_usage_rows(
     session: AsyncSession,
     rates: Optional[List[PricingRate]] = None,
+    *,
+    since: Optional[datetime] = None,
 ) -> int:
     """Rate only sealed ``metered_usage`` buckets using pure Decimal math."""
     active_rates = (
@@ -206,14 +208,13 @@ async def rate_metered_usage_rows(
     )
     if not active_rates:
         return 0
-    rows = (
-        await session.exec(
-            select(MeteredUsage).where(
-                MeteredUsage.sealed_at.is_not(None),
-                MeteredUsage.deleted_at.is_(None),
-            )
-        )
-    ).all()
+    stmt = select(MeteredUsage).where(
+        MeteredUsage.sealed_at.is_not(None),
+        MeteredUsage.deleted_at.is_(None),
+    )
+    if since is not None:
+        stmt = stmt.where(MeteredUsage.sealed_at >= since)
+    rows = (await session.exec(stmt)).all()
     rated = 0
     for row in rows:
         if row.meter_key == METER_INSTANCE_UPTIME:
@@ -297,6 +298,8 @@ async def rate_model_usage_rows(
     session: AsyncSession,
     rates: Optional[List[PricingRate]] = None,
     today: Optional[date] = None,
+    *,
+    since_date: Optional[date] = None,
 ) -> int:
     """Rate ``model_usages`` rows separating cached vs uncached prompt tokens."""
     active_rates = (
@@ -314,7 +317,10 @@ async def rate_model_usage_rows(
     if not active_rates:
         return 0
     ref_today = today or _utc_now().date()
-    rows = (await session.exec(select(ModelUsage))).all()
+    stmt = select(ModelUsage)
+    if since_date is not None:
+        stmt = stmt.where(ModelUsage.date >= since_date)
+    rows = (await session.exec(stmt)).all()
     rated = 0
     for row in rows:
         at_time = datetime(row.date.year, row.date.month, row.date.day)
@@ -489,22 +495,83 @@ async def evaluate_budgets(session: AsyncSession, period: Optional[str] = None) 
     return alerts_fired
 
 
-class BillingRatingWorker:
-    """Leader-only worker rating sealed usage rows and checking budgets."""
+async def auto_generate_previous_month_invoices(
+    session: AsyncSession, now: Optional[datetime] = None
+) -> int:
+    """Generate draft invoices for the previous UTC month if not yet created."""
+    ts = now or _utc_now()
+    prev_year = ts.year - 1 if ts.month == 1 else ts.year
+    prev_month = 12 if ts.month == 1 else ts.month - 1
+    period = f"{prev_year:04d}-{prev_month:02d}"
+    start, end = _billing_period_bounds(period)
+    org_rows = (
+        await session.exec(
+            select(BillingLineItem.owner_principal_id, BillingLineItem.currency)
+            .where(
+                BillingLineItem.billing_date >= start,
+                BillingLineItem.billing_date < end,
+                BillingLineItem.owner_principal_id.is_not(None),
+                BillingLineItem.deleted_at.is_(None),
+            )
+            .distinct()
+        )
+    ).all()
+    if not org_rows:
+        return 0
+    existing_rows = (
+        await session.exec(
+            select(BillingInvoice.owner_principal_id).where(
+                BillingInvoice.billing_period == period,
+                BillingInvoice.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    existing_orgs = set(existing_rows)
+    created = 0
+    seen: set[int] = set()
+    for org_id, currency in org_rows:
+        if org_id is None or org_id in existing_orgs or org_id in seen:
+            continue
+        seen.add(org_id)
+        await generate_monthly_invoice(
+            session,
+            owner_principal_id=org_id,
+            billing_period=period,
+            currency=currency or "USD",
+        )
+        created += 1
+    if created:
+        await session.flush()
+    return created
 
-    def __init__(self, interval_seconds: float = _RATING_INTERVAL_SECONDS):
+
+class BillingRatingWorker:
+    """Leader-only worker rating sealed usage rows, invoicing, and checking budgets."""
+
+    def __init__(
+        self,
+        interval_seconds: float = _RATING_INTERVAL_SECONDS,
+        lookback_days: int = 7,
+    ):
         self._interval = interval_seconds
+        self._lookback_days = lookback_days
 
     async def run(self) -> None:
         from gpustack.server.db import async_session
 
         while True:
             try:
+                now = _utc_now()
+                since_dt = now - timedelta(days=self._lookback_days)
+                since_d = since_dt.date()
                 async with async_session() as session:
-                    rated_m = await rate_metered_usage_rows(session)
-                    rated_t = await rate_model_usage_rows(session)
+                    rated_m = await rate_metered_usage_rows(session, since=since_dt)
+                    rated_t = await rate_model_usage_rows(session, since_date=since_d)
+                    invoiced = await auto_generate_previous_month_invoices(
+                        session, now=now
+                    )
                     alerts = await evaluate_budgets(session)
-                    if rated_m or rated_t or alerts:
+                    if rated_m or rated_t or invoiced or alerts:
                         await session.commit()
             except asyncio.CancelledError:
                 raise

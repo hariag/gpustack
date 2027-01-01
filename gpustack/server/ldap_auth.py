@@ -290,6 +290,119 @@ async def test_ldap_connection(
     return await asyncio.to_thread(_run)
 
 
+_AD_ACCOUNT_DISABLE_FLAG = 0x2
+
+
+def _is_ldap_entry_disabled(entry: Any) -> bool:
+    raw_uac = _extract_attr(entry, "userAccountControl")
+    if not raw_uac:
+        return False
+    try:
+        return bool(int(raw_uac) & _AD_ACCOUNT_DISABLE_FLAG)
+    except ValueError:
+        return False
+
+
+def _lookup_ldap_user_status(
+    conn: Any, cfg: Any, username: str
+) -> tuple[bool, List[str]]:
+    """Return ``(is_active, groups)`` for one LDAP user on an open service bind."""
+    user_base_dn = getattr(cfg, "ldap_user_base_dn", None)
+    if not user_base_dn:
+        return True, []
+    user_filter_tpl = (
+        getattr(cfg, "ldap_user_filter", None)
+        or "(&(objectClass=person)(uid={username}))"
+    )
+    user_filter = user_filter_tpl.format(username=escape_ldap_filter(username))
+    conn.search(
+        search_base=user_base_dn,
+        search_filter=user_filter,
+        attributes=["memberOf", "userAccountControl"],
+    )
+    entries = list(getattr(conn, "entries", []) or [])
+    if len(entries) != 1:
+        return False, []
+    entry = entries[0]
+    if _is_ldap_entry_disabled(entry):
+        return False, []
+    raw_member_of = (
+        entry.get("memberOf")
+        if isinstance(entry, dict)
+        else getattr(entry, "entry_attributes_as_dict", {}).get("memberOf")
+    )
+    return True, _extract_group_names(raw_member_of)
+
+
+async def sync_ldap_users_once(
+    session: Any,
+    cfg: Any,
+    *,
+    connection_factory: Optional[
+        Callable[[Any, Optional[str], Optional[str]], Any]
+    ] = None,
+) -> dict:
+    """Reconcile active LDAP-sourced users and groups against the directory."""
+    from sqlmodel import select
+    from gpustack.schemas.principals import AuthProviderEnum
+    from gpustack.schemas.users import User
+    from gpustack.server.services import (
+        delete_accessible_model_cache,
+        sync_user_group_memberships,
+    )
+
+    users = (
+        await session.exec(
+            select(User).where(
+                User.source == AuthProviderEnum.LDAP,
+                User.is_active.is_(True),
+                User.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    if not users:
+        return {"checked": 0, "deactivated": 0, "synced_groups": 0}
+
+    factory = connection_factory or _default_connection_factory
+    bind_dn = getattr(cfg, "ldap_bind_dn", None) or None
+    bind_password = getattr(cfg, "ldap_bind_password", None) or None
+
+    def _query_all():
+        conn = factory(cfg, bind_dn, bind_password)
+        try:
+            return {u.name: _lookup_ldap_user_status(conn, cfg, u.name) for u in users}
+        finally:
+            try:
+                conn.unbind()
+            except Exception:
+                pass
+
+    results = await asyncio.to_thread(_query_all)
+    deactivated = 0
+    synced_groups = 0
+    group_sync = bool(getattr(cfg, "ldap_group_sync_enabled", False))
+    for user in users:
+        is_active, groups = results.get(user.name, (True, []))
+        if not is_active:
+            user.is_active = False
+            session.add(user)
+            deactivated += 1
+            await delete_accessible_model_cache(user.id)
+        elif group_sync:
+            await sync_user_group_memberships(
+                session, user.id, AuthProviderEnum.LDAP, groups
+            )
+            synced_groups += 1
+            await delete_accessible_model_cache(user.id)
+    if deactivated or synced_groups:
+        await session.commit()
+    return {
+        "checked": len(users),
+        "deactivated": deactivated,
+        "synced_groups": synced_groups,
+    }
+
+
 class LdapDirectorySyncer:
     """Leader-only periodic loop for LDAP directory user/group reconciliation."""
 
@@ -298,6 +411,7 @@ class LdapDirectorySyncer:
 
     async def run(self) -> None:
         from gpustack.config.config import get_global_config
+        from gpustack.schemas.principals import AuthProviderEnum
         from gpustack.server.db import async_session
         from gpustack.server.settings.authentication import resolve_authentication
 
@@ -305,8 +419,12 @@ class LdapDirectorySyncer:
             try:
                 async with async_session() as session:
                     _, cfg = await resolve_authentication(session, get_global_config())
-                    if getattr(cfg, "ldap_enabled", False):
-                        logger.debug("LDAP directory sync check completed")
+                    if (
+                        getattr(cfg, "external_auth_type", None)
+                        == AuthProviderEnum.LDAP
+                    ):
+                        stats = await sync_ldap_users_once(session, cfg)
+                        logger.debug("LDAP directory sync completed: %s", stats)
             except asyncio.CancelledError:
                 raise
             except Exception:

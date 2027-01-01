@@ -181,7 +181,8 @@ def _export_tabular_response(
         ws = wb.add_worksheet("billing")
         ws.write_row(0, 0, headers)
         for idx, row in enumerate(rows, start=1):
-            ws.write_row(idx, 0, [str(v) if v is not None else "" for v in row])
+            for col_idx, val in enumerate(row):
+                ws.write_string(idx, col_idx, "" if val is None else str(val))
         wb.close()
         return Response(
             content=buf.getvalue(),
@@ -379,6 +380,19 @@ async def create_cost_center(
     owner_org = tenant_scope if tenant_scope is not None else payload.owner_principal_id
     with ManagementAudit(ctx, "cost_center.create", request) as audit:
         audit.bind_tenant(owner_org)
+        dup = (
+            await session.exec(
+                select(CostCenter).where(
+                    CostCenter.owner_principal_id == owner_org,
+                    CostCenter.code == payload.code,
+                    CostCenter.deleted_at.is_(None),
+                )
+            )
+        ).first()
+        if dup is not None:
+            raise ConflictException(
+                message=f"Cost center with code '{payload.code}' already exists"
+            )
         cc = CostCenter(
             owner_principal_id=owner_org,
             code=payload.code,
@@ -596,6 +610,7 @@ async def get_billing_summary(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     owner_principal_id: Optional[int] = None,
+    currency: Optional[str] = None,
 ) -> BillingSummaryPublic:
     org_scope, user_scope = _billing_scope(ctx)
     today = datetime.now(timezone.utc).date()
@@ -610,20 +625,29 @@ async def get_billing_summary(
         meter_type=None,
         owner_principal_id=owner_principal_id,
     )
+    if currency:
+        stmt = stmt.where(BillingLineItem.currency == currency)
     items = (await session.exec(stmt)).all()
-    total = Decimal("0")
+    by_currency: Dict[str, Decimal] = {}
     by_meter: Dict[str, Decimal] = {}
-    currency = items[0].currency if items else "USD"
     for item in items:
         amt = Decimal(str(item.amount))
-        total += amt
+        item_cur = item.currency or "USD"
+        by_currency[item_cur] = by_currency.get(item_cur, Decimal("0")) + amt
         by_meter[item.meter_type] = by_meter.get(item.meter_type, Decimal("0")) + amt
+    primary_currency = currency or (
+        next(iter(sorted(by_currency))) if by_currency else "USD"
+    )
+    total = by_currency.get(primary_currency, Decimal("0"))
+    if len(by_currency) == 1:
+        total = next(iter(by_currency.values()))
     return BillingSummaryPublic(
         start_date=eff_start,
         end_date=eff_end,
-        currency=currency,
+        currency=primary_currency,
         total_amount=total,
         by_meter_type={k: str(v) for k, v in sorted(by_meter.items())},
+        by_currency={k: str(v) for k, v in sorted(by_currency.items())},
         line_item_count=len(items),
     )
 

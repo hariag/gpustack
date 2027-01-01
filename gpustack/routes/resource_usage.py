@@ -2786,7 +2786,8 @@ async def export_resource_events(
         ws = wb.add_worksheet("resource_events")
         ws.write_row(0, 0, headers)
         for idx, row in enumerate(data_rows, start=1):
-            ws.write_row(idx, 0, [str(v) if v is not None else "" for v in row])
+            for col_idx, val in enumerate(row):
+                ws.write_string(idx, col_idx, "" if val is None else str(val))
         wb.close()
         return Response(
             content=buf.getvalue(),

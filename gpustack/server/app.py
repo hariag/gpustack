@@ -162,9 +162,12 @@ def create_app(cfg: Config) -> FastAPI:
     app.add_middleware(middlewares.RefreshTokenMiddleware)
     from gpustack.api.management_audit import ManagementAuditMiddleware
 
-    app.add_middleware(ManagementAuditMiddleware)
+    # Register IP ACL before ManagementAuditMiddleware so the audit middleware
+    # is outermost (Starlette runs last-added first) and records platform-level
+    # 403 ip.denied responses.
     if getattr(cfg, "ip_access_control_middleware", True):
         app.add_middleware(_IPAccessControlMiddleware, cfg=cfg)
+    app.add_middleware(ManagementAuditMiddleware)
     if cfg.enable_cors:
         app.add_middleware(
             CORSMiddleware,
@@ -240,10 +243,21 @@ class _IPAccessControlMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         if request.url.path in ("/healthz", "/readyz"):
             return await call_next(request)
+        from contextlib import suppress
         from gpustack.api.auth import client_ip_getter
-        from gpustack.security_ip import evaluate_ip_access, get_cached_ip_snapshot_sync
+        from gpustack.security_ip import (
+            evaluate_ip_access,
+            get_cached_ip_snapshot_sync,
+            load_ip_rules_snapshot,
+        )
 
         snapshot = get_cached_ip_snapshot_sync()
+        if snapshot is None and self._cfg is not None:
+            from gpustack.server.db import async_session
+
+            with suppress(Exception):
+                async with async_session() as session:
+                    snapshot = await load_ip_rules_snapshot(session, self._cfg)
         if snapshot is not None and snapshot.has_active_rules:
             decision = evaluate_ip_access(
                 client_ip_getter(request),
@@ -251,9 +265,21 @@ class _IPAccessControlMiddleware(BaseHTTPMiddleware):
                 check_platform_only=True,
             )
             if not decision.allowed:
+                request.state.management_audit_meta = {
+                    "action": "ip.denied",
+                    "category": "security",
+                    "resource_type": "ip_access_rule",
+                    "resource_id": (
+                        str(decision.matched_rule_id)
+                        if decision.matched_rule_id is not None
+                        else None
+                    ),
+                }
                 return JSONResponse(
                     status_code=403,
-                    content={"message": f"Access denied by IP policy ({decision.reason})"},
+                    content={
+                        "message": f"Access denied by IP policy ({decision.reason})"
+                    },
                 )
         return await call_next(request)
 

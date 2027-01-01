@@ -202,9 +202,22 @@ async def test_topology_routes_and_sse_watch():
     app.dependency_overrides[get_session] = _fake_session
     app.dependency_overrides[get_tenant_context] = lambda: ctx
 
-    with patch(
-        "gpustack.routes.resource_topology.load_resource_topology_graph",
-        new=AsyncMock(return_value=fake_graph),
+    class _FakeSessionCtx:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *args):
+            return False
+
+    with (
+        patch(
+            "gpustack.routes.resource_topology.load_resource_topology_graph",
+            new=AsyncMock(return_value=fake_graph),
+        ),
+        patch(
+            "gpustack.routes.resource_topology.async_session",
+            return_value=_FakeSessionCtx(),
+        ),
     ):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"

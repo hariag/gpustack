@@ -77,6 +77,34 @@ def format_channel_payload(
     return event_payload
 
 
+def _validate_smtp_host_ssrf(host: str, port: int) -> None:
+    """Block loopback, private, and cloud-metadata SMTP destinations."""
+    import ipaddress
+    import socket
+
+    validate_http_url(f"http://{host}:{port}", allow_credentials=False)
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        raise URLSecurityError(f"Unable to resolve SMTP host '{host}'") from None
+    for info in infos:
+        addr_str = info[4][0]
+        try:
+            ip = ipaddress.ip_address(addr_str)
+        except ValueError:
+            continue
+        if (
+            ip.is_loopback
+            or ip.is_private
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            raise URLSecurityError(
+                f"SMTP host '{host}' resolves to a disallowed internal address"
+            )
+
+
 def _send_smtp_sync(
     config: Dict[str, Any],
     secrets: Dict[str, str],
@@ -88,6 +116,7 @@ def _send_smtp_sync(
     recipients = config.get("to_addresses") or []
     if not host or not sender or not recipients:
         raise ValueError("SMTP channel requires host, from_address, and to_addresses")
+    _validate_smtp_host_ssrf(host, port)
     msg = EmailMessage()
     severity_label = event_payload.get("severity", "warning").upper()
     title_text = event_payload.get("title", "Alert")
@@ -343,6 +372,123 @@ async def evaluate_worker_offline_alerts(session: AsyncSession) -> int:
     return fired
 
 
+async def evaluate_gpu_unhealthy_alerts(session: AsyncSession) -> int:
+    """Emit alerts for unhealthy or over-temperature GPU devices."""
+    from gpustack.schemas.workers import Worker
+
+    rules = (
+        await session.exec(
+            select(AlertRule).where(
+                AlertRule.rule_type == AlertRuleTypeEnum.GPU_UNHEALTHY.value,
+                AlertRule.enabled.is_(True),
+                AlertRule.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    if not rules:
+        return 0
+    workers = (
+        await session.exec(select(Worker).where(Worker.deleted_at.is_(None)))
+    ).all()
+    fired = 0
+    for worker in workers:
+        status = getattr(worker, "status", None)
+        for gpu in getattr(status, "gpu_devices", None) or []:
+            idx = getattr(gpu, "index", None)
+            if idx is None:
+                continue
+            key = f"gpu_unhealthy:{worker.id}:{idx}"
+            state = str(getattr(gpu, "state", "") or "").lower()
+            temp = getattr(gpu, "temperature", None)
+            unhealthy = state in ("unhealthy", "error", "fault") or (
+                temp is not None and temp >= 90
+            )
+            if unhealthy:
+                for rule in rules:
+                    evt = await trigger_alert(
+                        session,
+                        rule_type=rule.rule_type,
+                        dedup_key=key,
+                        severity=rule.severity,
+                        title=f"GPU unhealthy: {worker.name}:GPU{idx}",
+                        message=(
+                            f"GPU {idx} on worker {worker.name} "
+                            f"(state={state or 'unknown'}, temp={temp})."
+                        ),
+                        owner_principal_id=rule.owner_principal_id,
+                        rule_id=rule.id,
+                        cooldown_minutes=rule.cooldown_minutes,
+                        channel_ids=rule.channel_ids,
+                        payload={
+                            "worker_id": worker.id,
+                            "worker_name": worker.name,
+                            "gpu_index": idx,
+                            "temperature": temp,
+                        },
+                        deliver=True,
+                    )
+                    if evt is not None:
+                        fired += 1
+            else:
+                await resolve_alert(session, key)
+    return fired
+
+
+async def evaluate_instance_crash_loop_alerts(session: AsyncSession) -> int:
+    """Emit alerts for model instances stuck in ERROR or restart loops."""
+    from gpustack.schemas.models import ModelInstance, ModelInstanceStateEnum
+
+    rules = (
+        await session.exec(
+            select(AlertRule).where(
+                AlertRule.rule_type == AlertRuleTypeEnum.INSTANCE_CRASH_LOOP.value,
+                AlertRule.enabled.is_(True),
+                AlertRule.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    if not rules:
+        return 0
+    instances = (
+        await session.exec(
+            select(ModelInstance).where(ModelInstance.deleted_at.is_(None))
+        )
+    ).all()
+    fired = 0
+    for inst in instances:
+        key = f"instance_crash:{inst.id}"
+        restarts = int(getattr(inst, "restart_count", 0) or 0)
+        is_bad = inst.state == ModelInstanceStateEnum.ERROR or restarts >= 5
+        if is_bad:
+            for rule in rules:
+                evt = await trigger_alert(
+                    session,
+                    rule_type=rule.rule_type,
+                    dedup_key=key,
+                    severity=rule.severity,
+                    title=f"Instance crash loop: {inst.name}",
+                    message=(
+                        f"Model instance {inst.name} (id={inst.id}) "
+                        f"state={inst.state}, restarts={restarts}."
+                    ),
+                    owner_principal_id=rule.owner_principal_id,
+                    rule_id=rule.id,
+                    cooldown_minutes=rule.cooldown_minutes,
+                    channel_ids=rule.channel_ids,
+                    payload={
+                        "model_instance_id": inst.id,
+                        "model_instance_name": inst.name,
+                        "restart_count": restarts,
+                    },
+                    deliver=True,
+                )
+                if evt is not None:
+                    fired += 1
+        else:
+            await resolve_alert(session, key)
+    return fired
+
+
 class AlertEvaluator:
     """Leader-only periodic evaluator for cluster health alert rules."""
 
@@ -356,6 +502,8 @@ class AlertEvaluator:
             try:
                 async with async_session() as session:
                     fired = await evaluate_worker_offline_alerts(session)
+                    fired += await evaluate_gpu_unhealthy_alerts(session)
+                    fired += await evaluate_instance_crash_loop_alerts(session)
                     if fired:
                         await session.commit()
             except asyncio.CancelledError:

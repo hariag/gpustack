@@ -192,6 +192,7 @@ def test_system_ha_status_and_step_down():
     app.dependency_overrides[get_tenant_context] = lambda: ctx
     app.dependency_overrides[get_session] = lambda: FakeSession()
     app.state.coordinator = coord
+    app.state.ha_exit_on_step_down = False
 
     with TestClient(app) as client:
         res = client.get("/v2/system/ha/status")

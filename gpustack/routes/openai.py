@@ -633,16 +633,25 @@ async def _proxy_standard_request(
 
     from fastapi import HTTPException
     from gpustack.server.quota_service import check_token_quota_sync
-    from gpustack.server.rate_limit_service import check_rate_limit_sync
+    from gpustack.server.rate_limit_service import (
+        acquire_concurrency_limit,
+        check_rate_limit,
+        release_concurrency_limit,
+    )
 
     _api_key_obj = getattr(getattr(request, "state", None), "api_key", None)
     _req_user = getattr(getattr(request, "state", None), "user", None)
-    _rl_decision = check_rate_limit_sync(
-        org_id=getattr(_api_key_obj, "owner_principal_id", None)
-        or getattr(model_route, "owner_principal_id", None),
-        user_id=getattr(_req_user, "id", None),
-        api_key_id=getattr(_api_key_obj, "id", None),
-        model_route_id=getattr(model_route, "id", None),
+    _rl_org_id = getattr(_api_key_obj, "owner_principal_id", None) or getattr(
+        model_route, "owner_principal_id", None
+    )
+    _rl_user_id = getattr(_req_user, "id", None)
+    _rl_key_id = getattr(_api_key_obj, "id", None)
+    _rl_route_id = getattr(model_route, "id", None)
+    _rl_decision = await check_rate_limit(
+        org_id=_rl_org_id,
+        user_id=_rl_user_id,
+        api_key_id=_rl_key_id,
+        model_route_id=_rl_route_id,
     )
     if not _rl_decision.allowed:
         raise HTTPException(
@@ -651,11 +660,10 @@ async def _proxy_standard_request(
             headers=_rl_decision.headers(),
         )
     _q_decision = check_token_quota_sync(
-        org_id=getattr(_api_key_obj, "owner_principal_id", None)
-        or getattr(model_route, "owner_principal_id", None),
-        user_id=getattr(_req_user, "id", None),
-        api_key_id=getattr(_api_key_obj, "id", None),
-        model_route_id=getattr(model_route, "id", None),
+        org_id=_rl_org_id,
+        user_id=_rl_user_id,
+        api_key_id=_rl_key_id,
+        model_route_id=_rl_route_id,
     )
     if not _q_decision.allowed:
         raise HTTPException(
@@ -663,6 +671,26 @@ async def _proxy_standard_request(
             detail="Quota exceeded",
             headers=_q_decision.headers(),
         )
+    _conc_decision, _conc_keys = acquire_concurrency_limit(
+        org_id=_rl_org_id,
+        user_id=_rl_user_id,
+        api_key_id=_rl_key_id,
+        model_route_id=_rl_route_id,
+    )
+    if not _conc_decision.allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Concurrency limit exceeded",
+            headers=_conc_decision.headers(),
+        )
+
+    _conc_released = False
+
+    def _release_conc() -> None:
+        nonlocal _conc_released
+        if not _conc_released and _conc_keys:
+            _conc_released = True
+            release_concurrency_limit(_conc_keys)
 
     try:
         headers, data = _prepare_proxy_request(
@@ -674,16 +702,24 @@ async def _proxy_standard_request(
         )
         proxy_client, no_proxy_client = get_worker_http_clients(request.app.state)
         if stream:
+
+            async def _guarded_stream():
+                try:
+                    async for chunk in _stream_response(
+                        worker,
+                        request.method,
+                        path,
+                        headers,
+                        data,
+                        proxy_client,
+                        no_proxy_client,
+                    ):
+                        yield chunk
+                finally:
+                    _release_conc()
+
             return StreamingResponseWithStatusCode(
-                _stream_response(
-                    worker,
-                    request.method,
-                    path,
-                    headers,
-                    data,
-                    proxy_client,
-                    no_proxy_client,
-                ),
+                _guarded_stream(),
                 media_type="text/event-stream",
             )
         else:
@@ -692,22 +728,26 @@ async def _proxy_standard_request(
             # malformed body) carries the status and message the caller needs,
             # and raising would flatten every 4xx into the 503 below. The
             # streaming branch forwards the same statuses for the same reason.
-            result = await _request_until_disconnect(
-                request,
-                request_to_worker(
-                    worker=worker,
-                    method=request.method,
-                    path=path,
-                    proxy_client=proxy_client,
-                    no_proxy_client=no_proxy_client,
-                    data=data,
-                    headers=headers,
-                    timeout=_proxy_timeout(),
-                    raise_on_error=False,
-                ),
-            )
-            return _worker_response(result)
+            try:
+                result = await _request_until_disconnect(
+                    request,
+                    request_to_worker(
+                        worker=worker,
+                        method=request.method,
+                        path=path,
+                        proxy_client=proxy_client,
+                        no_proxy_client=no_proxy_client,
+                        data=data,
+                        headers=headers,
+                        timeout=_proxy_timeout(),
+                        raise_on_error=False,
+                    ),
+                )
+                return _worker_response(result)
+            finally:
+                _release_conc()
     except HTTPException as exc:
+        _release_conc()
         raise OpenAIAPIException(
             status_code=exc.status_code, reason="InvalidRequest", message=exc.detail
         ) from exc

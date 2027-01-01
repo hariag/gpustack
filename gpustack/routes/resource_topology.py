@@ -4,9 +4,10 @@ import asyncio
 import json
 from typing import AsyncIterator, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
+from gpustack.server.db import async_session
 from gpustack.server.deps import SessionDep, TenantContextDep
 from gpustack.topology.resource_graph import (
     TopologyGraphResponse,
@@ -45,7 +46,7 @@ async def get_resource_topology_graph(
 
 @router.get("/graph/watch")
 async def watch_resource_topology_graph(
-    session: SessionDep,
+    request: Request,
     ctx: TenantContextDep,
     cluster_id: Optional[int] = None,
     model_id: Optional[int] = None,
@@ -55,22 +56,30 @@ async def watch_resource_topology_graph(
     aggregate_level: str = "full",
     max_events: Optional[int] = _MAX_EVENTS_QUERY,
 ) -> StreamingResponse:
-    """Stream debounced tenant-scoped resource topology snapshots via SSE."""
+    """Stream debounced tenant-scoped resource topology snapshots via SSE.
+
+    Opens a short-lived DB session per refresh tick so long-lived streams never
+    pin connections from the pool or read stale identity-map snapshots.
+    """
 
     async def _event_stream() -> AsyncIterator[str]:
         sent = 0
+        idle_ticks = 0
         last_digest: Optional[str] = None
         while max_events is None or sent < max_events:
-            graph = await load_resource_topology_graph(
-                session,
-                ctx,
-                cluster_id=cluster_id,
-                model_id=model_id,
-                only_anomalies=only_anomalies,
-                include_routes=include_routes,
-                include_gpu_instances=include_gpu_instances,
-                aggregate_level=aggregate_level,
-            )
+            if await request.is_disconnected():
+                break
+            async with async_session() as poll_session:
+                graph = await load_resource_topology_graph(
+                    poll_session,
+                    ctx,
+                    cluster_id=cluster_id,
+                    model_id=model_id,
+                    only_anomalies=only_anomalies,
+                    include_routes=include_routes,
+                    include_gpu_instances=include_gpu_instances,
+                    aggregate_level=aggregate_level,
+                )
             payload = graph.model_dump(mode="json")
             digest = json.dumps(
                 {"nodes": payload["nodes"], "edges": payload["edges"]},
@@ -78,8 +87,14 @@ async def watch_resource_topology_graph(
             )
             if digest != last_digest or max_events is not None:
                 last_digest = digest
+                idle_ticks = 0
                 sent += 1
                 yield f"event: topology\ndata: {json.dumps(payload)}\n\n"
+            else:
+                idle_ticks += 1
+                if idle_ticks >= 30:
+                    idle_ticks = 0
+                    yield ": keepalive\n\n"
             if max_events is not None and sent >= max_events:
                 break
             await asyncio.sleep(_DEBOUNCE_SECONDS)

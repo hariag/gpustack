@@ -325,9 +325,20 @@ def register(app: FastAPI):
         async def online_help(request: Request, path: str = ""):
             # Resolve at the server so existing worker messages also keep
             # working when the installation has no bundled documentation.
-            from gpustack.server.settings.branding import get_cached_branding_sync
+            from contextlib import suppress
+            from gpustack.server.db import async_session
+            from gpustack.server.settings.branding import (
+                get_cached_branding_sync,
+                get_public_branding,
+            )
 
             cached = get_cached_branding_sync()
+            if cached is None:
+                cfg = getattr(request.app.state, "server_config", None)
+                if cfg is not None:
+                    with suppress(Exception):
+                        async with async_session() as session:
+                            cached = await get_public_branding(session, cfg)
             base_url = (
                 cached.docs_url.rstrip("/") + "/"
                 if cached and cached.docs_url
@@ -339,7 +350,7 @@ def register(app: FastAPI):
             return RedirectResponse(url, headers={"Cache-Control": CACHE_REVALIDATE})
 
     @app.get("/", include_in_schema=False)
-    async def index():
+    async def index(request: Request):
         # Revalidate the entry point on every load. Its own name is fixed
         # while every asset it points at is content-addressed, so a copy
         # reused without asking is what pins a browser to the previous build's
@@ -351,9 +362,20 @@ def register(app: FastAPI):
             "Cache-Control": CACHE_REVALIDATE,
             "Link": '</llms.txt>; rel="describedby"',
         }
-        from gpustack.server.settings.branding import get_cached_branding_sync
+        from contextlib import suppress
+        from gpustack.server.db import async_session
+        from gpustack.server.settings.branding import (
+            get_cached_branding_sync,
+            get_public_branding,
+        )
 
         cached = get_cached_branding_sync()
+        if cached is None:
+            cfg = getattr(request.app.state, "server_config", None)
+            if cfg is not None:
+                with suppress(Exception):
+                    async with async_session() as session:
+                        cached = await get_public_branding(session, cfg)
         if cached is None:
             return FileResponse(index_path, headers=headers)
         with open(index_path, "r", encoding="utf-8") as handle:

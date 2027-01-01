@@ -467,7 +467,21 @@ def build_resource_topology_graph(
             metadata={"cluster_id": cluster.id},
         )
 
-    for model in models:
+    sc_model_ids = {
+        getattr(mi, "model_id", None)
+        for mi in sc_mis
+        if getattr(mi, "model_id", None) is not None
+    }
+    sc_models = (
+        [
+            m
+            for m in models
+            if getattr(m, "cluster_id", None) == cluster_id or m.id in sc_model_ids
+        ]
+        if cluster_id is not None
+        else list(models)
+    )
+    for model in sc_models:
         if model.id is None:
             continue
         nodes[f"model:{model.id}"] = TopologyNode(

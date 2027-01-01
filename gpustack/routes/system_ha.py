@@ -1,5 +1,7 @@
 """Admin-only control-plane HA status and graceful leader step-down API."""
 
+import asyncio
+import os
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -74,6 +76,12 @@ async def get_ha_status(
     )
 
 
+def _schedule_step_down_exit(delay_seconds: float = 0.5) -> None:
+    """Exit shortly after releasing leadership so leader tasks cannot linger."""
+    loop = asyncio.get_running_loop()
+    loop.call_later(delay_seconds, os._exit, 0)
+
+
 @router.post("/step-down")
 async def step_down_leader(request: Request, ctx: PlatformAdminDep):
     """Release distributed leadership so another healthy replica can take over."""
@@ -81,4 +89,6 @@ async def step_down_leader(request: Request, ctx: PlatformAdminDep):
     if not is_distributed or coordinator is None or not coordinator.is_leader():
         raise ConflictException(message="This replica is not a distributed leader")
     await coordinator.release_leadership()
+    if getattr(request.app.state, "ha_exit_on_step_down", True):
+        _schedule_step_down_exit()
     return {"stepped_down": True}

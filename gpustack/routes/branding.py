@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from gpustack.api.exceptions import InvalidException, NotFoundException
+from gpustack.api.management_audit import ManagementAudit
 from gpustack.schemas.branding import (
     BRANDING_SLOTS,
     BrandingAsset,
@@ -89,41 +90,43 @@ _UPLOAD_FILE = File(...)
 @admin_router.post("/branding/assets/{slot}", response_model=BrandingAssetRef)
 async def upload_branding_asset(
     slot: str,
+    request: Request,
     session: SessionDep,
     ctx: PlatformAdminDep,
     file: UploadFile = _UPLOAD_FILE,
 ):
     """Validate and store a white-label image asset for the given slot."""
-    if slot not in BRANDING_SLOTS:
-        raise InvalidException(message=f"Unsupported branding asset slot: {slot}")
-    limit = max_bytes_for_slot(slot)
-    raw = await file.read(limit + 1)
-    if len(raw) > limit:
-        raise InvalidException(
-            message=f"Asset exceeds the {limit // (1024 * 1024)} MiB size limit"
-        )
-    try:
-        content_type, normalized, sha256 = validate_and_normalize_asset(
-            slot, raw, file.content_type
-        )
-    except ValueError as exc:
-        raise InvalidException(message=str(exc)) from None
+    with ManagementAudit(ctx, "branding.asset.upload", request) as audit:
+        if slot not in BRANDING_SLOTS:
+            raise InvalidException(message=f"Unsupported branding asset slot: {slot}")
+        limit = max_bytes_for_slot(slot)
+        raw = await file.read(limit + 1)
+        if len(raw) > limit:
+            raise InvalidException(
+                message=f"Asset exceeds the {limit // (1024 * 1024)} MiB size limit"
+            )
+        try:
+            content_type, normalized, sha256 = validate_and_normalize_asset(
+                slot, raw, file.content_type
+            )
+        except ValueError as exc:
+            raise InvalidException(message=str(exc)) from None
 
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    existing = (
-        await session.exec(select(BrandingAsset).where(BrandingAsset.slot == slot))
-    ).first()
-    if existing is not None:
-        existing.content_type = content_type
-        existing.sha256 = sha256
-        existing.size_bytes = len(normalized)
-        existing.data = normalized
-        existing.updated_by = ctx.user.id
-        existing.updated_at = now
-        session.add(existing)
-    else:
-        session.add(
-            BrandingAsset(
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        existing = (
+            await session.exec(select(BrandingAsset).where(BrandingAsset.slot == slot))
+        ).first()
+        if existing is not None:
+            existing.content_type = content_type
+            existing.sha256 = sha256
+            existing.size_bytes = len(normalized)
+            existing.data = normalized
+            existing.updated_by = ctx.user.id
+            existing.updated_at = now
+            session.add(existing)
+            target = existing
+        else:
+            target = BrandingAsset(
                 id=str(uuid4()),
                 slot=slot,
                 content_type=content_type,
@@ -133,34 +136,38 @@ async def upload_branding_asset(
                 updated_by=ctx.user.id,
                 updated_at=now,
             )
+            session.add(target)
+        await session.commit()
+        await broadcast_branding_invalidation()
+        audit.record("uploaded", resource=target)
+        return BrandingAssetRef(
+            slot=slot,
+            url=build_asset_url(slot, sha256),
+            sha256=sha256,
+            content_type=content_type,
+            size_bytes=len(normalized),
         )
-    await session.commit()
-    await broadcast_branding_invalidation()
-    return BrandingAssetRef(
-        slot=slot,
-        url=build_asset_url(slot, sha256),
-        sha256=sha256,
-        content_type=content_type,
-        size_bytes=len(normalized),
-    )
 
 
 @admin_router.delete("/branding/assets/{slot}")
 async def delete_branding_asset(
     slot: str,
+    request: Request,
     session: SessionDep,
     ctx: PlatformAdminDep,
 ):
     """Remove a custom branding image asset so the console reverts to its default."""
-    if slot not in BRANDING_SLOTS:
-        raise InvalidException(message=f"Unsupported branding asset slot: {slot}")
-    existing = (
-        await session.exec(select(BrandingAsset).where(BrandingAsset.slot == slot))
-    ).first()
-    deleted = False
-    if existing is not None:
-        await session.delete(existing)
-        await session.commit()
-        deleted = True
-    await broadcast_branding_invalidation()
-    return JSONResponse({"slot": slot, "deleted": deleted})
+    with ManagementAudit(ctx, "branding.asset.delete", request) as audit:
+        if slot not in BRANDING_SLOTS:
+            raise InvalidException(message=f"Unsupported branding asset slot: {slot}")
+        existing = (
+            await session.exec(select(BrandingAsset).where(BrandingAsset.slot == slot))
+        ).first()
+        deleted = False
+        if existing is not None:
+            await session.delete(existing)
+            await session.commit()
+            deleted = True
+        await broadcast_branding_invalidation()
+        audit.record("deleted", resource=existing)
+        return JSONResponse({"slot": slot, "deleted": deleted})

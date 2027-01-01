@@ -2787,6 +2787,7 @@ async def create_model(
 
         from gpustack.server.quota_service import (
             check_gpu_quota,
+            count_active_org_model_gpus,
             get_cached_quota_snapshot_sync,
         )
 
@@ -2795,12 +2796,13 @@ async def create_model(
             from fastapi import HTTPException
             from gpustack.schemas.quotas import QuotaResourceEnum
 
+            current_gpus = await count_active_org_model_gpus(session, target_org_id)
             q_decision = await check_gpu_quota(
                 session,
                 org_id=target_org_id,
                 resource_type=QuotaResourceEnum.GPU_COUNT.value,
                 requested_units=max(1, int(getattr(model_in, "replicas", 1) or 1)),
-                current_used_units=0,
+                current_used_units=current_gpus,
             )
             if not q_decision.allowed:
                 raise HTTPException(

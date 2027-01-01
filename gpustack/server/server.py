@@ -1785,8 +1785,14 @@ class Server:
         self._coordinator = coordinator
         app.state.coordinator = coordinator
         await self._coordinator.start()
+        from gpustack.server.rate_limit_service import configure_redis_rate_limiter
+
+        configure_redis_rate_limiter(getattr(self._config, "redis_url", None))
         self._replica_heartbeat_task = self._create_supervised_task(
             "ServerReplicaHeartbeat", self._server_replica_heartbeat_loop
+        )
+        self._policy_cache_refresh_task = self._create_supervised_task(
+            "PolicyCacheRefresher", self._policy_cache_refresh_loop
         )
 
         for ctx in getattr(app.state, "plugin_contexts", {}).values():
@@ -2017,6 +2023,26 @@ class Server:
         self._create_supervised_task("AlertEvaluator", AlertEvaluator().run)
         self._create_supervised_task("BillingRatingWorker", BillingRatingWorker().run)
         self._create_supervised_task("LdapDirectorySyncer", LdapDirectorySyncer().run)
+
+    async def _policy_cache_refresh_loop(self):
+        """Warm security, governance, and branding caches on every replica."""
+        from gpustack.security_ip import load_ip_rules_snapshot
+        from gpustack.server.quota_service import refresh_quota_cache
+        from gpustack.server.rate_limit_service import refresh_rate_limit_cache
+        from gpustack.server.settings.branding import get_public_branding
+
+        while True:
+            try:
+                async with async_session() as session:
+                    await load_ip_rules_snapshot(session, self._config, use_cache=False)
+                    await refresh_quota_cache(session)
+                    await refresh_rate_limit_cache(session)
+                    await get_public_branding(session, self._config, use_cache=False)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.debug("Policy cache refresh tick failed", exc_info=True)
+            await asyncio.sleep(5.0)
 
     async def _server_replica_heartbeat_loop(self):
         """Periodically upsert this server replica's heartbeat row."""

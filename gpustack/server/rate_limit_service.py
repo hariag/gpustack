@@ -17,7 +17,7 @@ from gpustack.server.cache import delete_cache_by_key, register_key_invalidation
 logger = logging.getLogger(__name__)
 
 RATE_LIMIT_CACHE_KEY = "rate_limit"
-_CACHE_TTL_SECONDS = 5.0
+_CACHE_TTL_SECONDS = 60.0
 _WINDOW_SECONDS = 60.0
 
 _REDIS_SLIDING_WINDOW_LUA = """
@@ -287,6 +287,53 @@ def check_rate_limit_sync(
                 distributed=False,
             )
     return tightest
+
+
+def acquire_concurrency_limit(
+    *,
+    org_id: Optional[int] = None,
+    user_id: Optional[int] = None,
+    api_key_id: Optional[int] = None,
+    model_route_id: Optional[int] = None,
+) -> tuple[RateLimitDecision, List[str]]:
+    """Acquire per-policy concurrency slots; returns ``(decision, acquired_keys)``."""
+    snap = get_cached_rate_limit_snapshot_sync()
+    if snap is None or not snap.has_active_policies:
+        return RateLimitDecision(allowed=True), []
+    matched = _match_policies(
+        snap,
+        org_id=org_id,
+        user_id=user_id,
+        api_key_id=api_key_id,
+        model_route_id=model_route_id,
+    )
+    acquired: List[str] = []
+    for entry in matched:
+        if entry.max_concurrent_requests is None:
+            continue
+        key = f"rl:conc:{entry.policy_id}"
+        if not _local_limiter.acquire_concurrency(key, entry.max_concurrent_requests):
+            release_concurrency_limit(acquired)
+            return (
+                RateLimitDecision(
+                    allowed=False,
+                    policy_id=entry.policy_id,
+                    limit=entry.max_concurrent_requests,
+                    remaining=0,
+                    retry_after_seconds=1,
+                    reason="concurrency_limit_exceeded",
+                    distributed=False,
+                ),
+                [],
+            )
+        acquired.append(key)
+    return RateLimitDecision(allowed=True), acquired
+
+
+def release_concurrency_limit(acquired_keys: List[str]) -> None:
+    """Release concurrency slots previously acquired by ``acquire_concurrency_limit``."""
+    for key in acquired_keys:
+        _local_limiter.release_concurrency(key)
 
 
 async def check_rate_limit(

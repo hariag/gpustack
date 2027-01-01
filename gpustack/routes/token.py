@@ -414,7 +414,7 @@ async def server_auth(
         get_cached_quota_snapshot_sync,
     )
     from gpustack.server.rate_limit_service import (
-        check_rate_limit_sync,
+        check_rate_limit,
         get_cached_rate_limit_snapshot_sync,
     )
 
@@ -428,7 +428,7 @@ async def server_auth(
         _org_id = getattr(api_key, "owner_principal_id", None)
         _uid = getattr(user, "id", None)
         _kid = getattr(api_key, "id", None)
-        _rl = check_rate_limit_sync(org_id=_org_id, user_id=_uid, api_key_id=_kid)
+        _rl = await check_rate_limit(org_id=_org_id, user_id=_uid, api_key_id=_kid)
         if not _rl.allowed:
             raise HTTPException(
                 status_code=429,
