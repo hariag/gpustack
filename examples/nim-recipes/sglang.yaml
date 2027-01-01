@@ -1,0 +1,4 @@
+context_length: 4096
+mem_fraction_static: 0.38
+max_running_requests: 8
+disable_cuda_graph: true

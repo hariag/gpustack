@@ -1,0 +1,3 @@
+gpu_memory_utilization: 0.38
+max_num_seqs: 8
+enforce_eager: true
