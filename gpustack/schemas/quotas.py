@@ -27,6 +27,21 @@ class QuotaScopeEnum(str, Enum):
     MODEL_ROUTE = "model_route"
 
 
+def policy_applies_to_owner(
+    owner_id: Optional[int], org_id: Optional[int], scope_type: str
+) -> bool:
+    """A key identifies one unique owner even on legacy key-only request paths.
+
+    User IDs can span organizations. A scoped user policy must never apply to
+    personal traffic or to another workspace. Explicit scope always wins.
+    """
+    return (
+        owner_id is None
+        or owner_id == org_id
+        or (org_id is None and scope_type == QuotaScopeEnum.API_KEY.value)
+    )
+
+
 class QuotaResourceEnum(str, Enum):
     TOKENS = "tokens"
     GPU_COUNT = "gpu_count"
@@ -245,6 +260,8 @@ class QuotaPoliciesPublic(PaginatedList[QuotaPolicyPublic]):
 
 class QuotaStatusItem(BaseModel):
     policy_id: int
+    warn_threshold_pct: int = 80
+    critical_threshold_pct: int = 95
     scope_type: str
     scope_id: int
     resource_type: str

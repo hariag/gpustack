@@ -8,13 +8,17 @@ from sqlmodel import select
 
 from gpustack.api.exceptions import (
     ConflictException,
-    ForbiddenException,
     InvalidException,
     NotFoundException,
 )
 from gpustack.api.management_audit import ManagementAudit
+from gpustack.routes.governance_scope import (
+    ensure_writable,
+    policy_owner,
+    policy_scope,
+    validate_subject,
+)
 from gpustack.schemas.common import DatabaseId, Pagination
-from gpustack.schemas.principals import OrgRole
 from gpustack.schemas.quotas import (
     QuotaPoliciesPublic,
     QuotaPolicy,
@@ -33,6 +37,8 @@ from gpustack.server.quota_service import (
     broadcast_quota_invalidation,
     compute_utilization,
     current_period_key,
+    org_model_allocations,
+    org_instance_counts,
     refresh_quota_cache,
     reset_policy_counter,
     validate_hierarchy_bounds,
@@ -44,27 +50,13 @@ _PAGE_QUERY = Query(default=1, ge=1)
 _PER_PAGE_QUERY = Query(default=50, ge=1, le=200)
 
 
-def _require_quota_manager(ctx) -> Optional[int]:
-    if ctx.is_platform_admin:
-        return None
-    if ctx.org_role == OrgRole.OWNER and ctx.current_principal_id is not None:
-        return ctx.current_principal_id
-    raise ForbiddenException(
-        message="Managing quotas requires platform admin or organization owner"
-    )
-
-
-def _require_quota_reader(ctx) -> Optional[int]:
-    if ctx.is_platform_admin:
-        return None
-    if ctx.current_principal_id is not None:
-        return ctx.current_principal_id
-    raise ForbiddenException(message="Organization context required")
-
-
-def _enforcement_mode(resource_type: str) -> str:
-    if resource_type == QuotaResourceEnum.TOKENS.value:
+def _enforcement_mode(policy: QuotaPolicy) -> str:
+    if policy.resource_type == QuotaResourceEnum.TOKENS.value:
         return "eventual_consistent"
+    if not _organization_resource(policy):
+        return "unavailable"
+    if policy.resource_type == QuotaResourceEnum.GPU_MEMORY_MIB.value:
+        return "monitor_only"
     return "exact"
 
 
@@ -95,47 +87,65 @@ def _to_public(
         remaining_value=remaining,
         utilization_pct=compute_utilization(policy.limit_value, used, reserved),
         period_key=pkey,
-        enforcement_mode=_enforcement_mode(policy.resource_type),
+        enforcement_mode=_enforcement_mode(policy),
         created_at=policy.created_at,
         updated_at=policy.updated_at,
+    )
+
+
+def _organization_resource(policy: QuotaPolicy) -> bool:
+    return (
+        policy.resource_type != QuotaResourceEnum.TOKENS.value
+        and policy.scope_type == QuotaScopeEnum.ORGANIZATION.value
+        and not policy.model_route_id
+        and policy.owner_principal_id in (None, policy.scope_id)
     )
 
 
 async def _load_counters(
     session, policies: List[QuotaPolicy]
 ) -> dict[tuple[int, str], QuotaUsageCounter]:
-    if not policies:
-        return {}
-    ids = [p.id for p in policies if p.id is not None]
-    rows = (
-        await session.exec(
-            select(QuotaUsageCounter).where(
-                QuotaUsageCounter.policy_id.in_(ids),
-                QuotaUsageCounter.deleted_at.is_(None),
+    """Token counters accumulate over time. GPU inventory is a live gauge.
+
+    Never persist a gauge or treat a stale counter as the available quantity.
+    Read all relevant scopes in batches even when the summary spans many pages.
+    """
+    ids = [p.id for p in policies if p.resource_type == QuotaResourceEnum.TOKENS.value]
+    counters = {}
+    if ids:
+        periods = {current_period_key(p.period) for p in policies}
+        rows = (
+            await session.exec(
+                select(QuotaUsageCounter).where(
+                    QuotaUsageCounter.policy_id.in_(ids),
+                    QuotaUsageCounter.period_key.in_(periods),
+                    QuotaUsageCounter.deleted_at.is_(None),
+                )
             )
+        ).all()
+        counters = {(r.policy_id, r.period_key): r for r in rows}
+
+    gauges = [p for p in policies if _organization_resource(p)]
+    instances = QuotaResourceEnum.GPU_INSTANCES.value
+    allocated = await org_model_allocations(
+        session, {p.scope_id for p in gauges if p.resource_type != instances}
+    )
+    provisioned = await org_instance_counts(
+        session, {p.scope_id for p in gauges if p.resource_type == instances}
+    )
+    for policy in gauges:
+        scope = policy.scope_id
+        slots, memory = allocated.get(scope, (0, 0))
+        used = {
+            QuotaResourceEnum.GPU_COUNT.value: slots,
+            QuotaResourceEnum.GPU_MEMORY_MIB.value: memory,
+            instances: provisioned.get(scope, 0),
+        }[policy.resource_type]
+        key = current_period_key(policy.period)
+        counters[policy.id, key] = QuotaUsageCounter(
+            policy_id=policy.id, period_key=key, used_value=used, reserved_value=0
         )
-    ).all()
-    return {(r.policy_id, r.period_key): r for r in rows}
-
-
-def _resolve_owner_org(
-    tenant_scope: Optional[int], payload: QuotaPolicyCreate
-) -> Optional[int]:
-    if payload.scope_type == QuotaScopeEnum.ORGANIZATION:
-        target_org = payload.scope_id
-    else:
-        target_org = payload.owner_principal_id
-    if tenant_scope is not None:
-        if payload.scope_type == QuotaScopeEnum.ORGANIZATION:
-            raise ForbiddenException(
-                message="Only platform admins can manage organization-level quotas"
-            )
-        if target_org is not None and target_org != tenant_scope:
-            raise ForbiddenException(
-                message="Cannot manage quotas outside your organization"
-            )
-        return tenant_scope
-    return target_org
+    return counters
 
 
 @router.get("", response_model=QuotaPoliciesPublic)
@@ -148,7 +158,7 @@ async def list_quotas(
     scope_id: Optional[DatabaseId] = None,
     resource_type: Optional[str] = None,
 ) -> QuotaPoliciesPublic:
-    tenant_scope = _require_quota_reader(ctx)
+    tenant_scope = policy_scope(ctx)
     stmt = select(QuotaPolicy).where(QuotaPolicy.deleted_at.is_(None))
     if tenant_scope is not None:
         stmt = stmt.where(QuotaPolicy.owner_principal_id == tenant_scope)
@@ -192,7 +202,7 @@ async def get_quota_status(
     scope_type: Optional[str] = None,
     scope_id: Optional[DatabaseId] = None,
 ) -> QuotaStatusResponse:
-    tenant_scope = _require_quota_reader(ctx)
+    tenant_scope = policy_scope(ctx)
     stmt = select(QuotaPolicy).where(
         QuotaPolicy.deleted_at.is_(None),
         QuotaPolicy.enabled.is_(True),
@@ -212,7 +222,7 @@ async def get_quota_status(
         used = counter.used_value if counter else 0
         reserved = counter.reserved_value if counter else 0
         remaining = max(0, policy.limit_value - (used + reserved))
-        mode = _enforcement_mode(policy.resource_type)
+        mode = _enforcement_mode(policy)
         items.append(
             QuotaStatusItem(
                 policy_id=policy.id,
@@ -222,6 +232,8 @@ async def get_quota_status(
                 period=policy.period,
                 model_route_id=policy.model_route_id,
                 period_key=pkey,
+                warn_threshold_pct=policy.warn_threshold_pct,
+                critical_threshold_pct=policy.critical_threshold_pct,
                 limit_value=policy.limit_value,
                 used_value=used,
                 reserved_value=reserved,
@@ -244,9 +256,18 @@ async def create_quota(
     ctx: TenantContextDep,
     request: Request,
 ) -> QuotaPolicyPublic:
-    tenant_scope = _require_quota_manager(ctx)
-    owner_org = _resolve_owner_org(tenant_scope, payload)
+    owner_org = policy_owner(ctx, payload)
+    await validate_subject(session, ctx, payload, owner_org)
     route_id = payload.model_route_id or 0
+    if payload.resource_type != QuotaResourceEnum.TOKENS and (
+        payload.scope_type != QuotaScopeEnum.ORGANIZATION or route_id
+    ):
+        raise InvalidException(message="Live GPU quotas require an organization scope")
+    if (
+        payload.resource_type == QuotaResourceEnum.GPU_MEMORY_MIB
+        and payload.action.value == "block"
+    ):
+        raise InvalidException(message="GPU memory usage supports monitoring only")
     with ManagementAudit(ctx, "quota.create", request) as audit:
         audit.bind_tenant(owner_org)
         dup = (
@@ -309,7 +330,10 @@ async def create_quota(
         await broadcast_quota_invalidation()
         await refresh_quota_cache(session)
         audit.record("created", resource=policy)
-        return _to_public(policy, None)
+        counters = await _load_counters(session, [policy])
+        return _to_public(
+            policy, counters.get((policy.id, current_period_key(policy.period)))
+        )
 
 
 @router.put("/{policy_id}", response_model=QuotaPolicyPublic)
@@ -320,19 +344,12 @@ async def update_quota(
     ctx: TenantContextDep,
     request: Request,
 ) -> QuotaPolicyPublic:
-    tenant_scope = _require_quota_manager(ctx)
+    policy_scope(ctx)
     with ManagementAudit(ctx, "quota.update", request) as audit:
         policy = await session.get(QuotaPolicy, policy_id)
         if policy is None or policy.deleted_at is not None:
             raise NotFoundException(message=f"Quota policy {policy_id} not found")
-        if tenant_scope is not None:
-            if (
-                policy.owner_principal_id != tenant_scope
-                or policy.scope_type == QuotaScopeEnum.ORGANIZATION.value
-            ):
-                raise ForbiddenException(
-                    message="Not permitted to update this quota policy"
-                )
+        ensure_writable(ctx, policy)
         audit.bind_tenant(policy.owner_principal_id)
         new_limit = (
             payload.limit_value
@@ -359,6 +376,14 @@ async def update_quota(
         if payload.limit_value is not None:
             policy.limit_value = new_limit
         if payload.action is not None:
+            if (
+                policy.resource_type == QuotaResourceEnum.GPU_MEMORY_MIB.value
+                and payload.action.value == "block"
+                and policy.action != "block"
+            ):
+                raise InvalidException(
+                    message="GPU memory usage supports monitoring only"
+                )
             policy.action = payload.action.value
         if payload.warn_threshold_pct is not None:
             policy.warn_threshold_pct = payload.warn_threshold_pct
@@ -391,19 +416,12 @@ async def delete_quota(
     ctx: TenantContextDep,
     request: Request,
 ) -> None:
-    tenant_scope = _require_quota_manager(ctx)
+    policy_scope(ctx)
     with ManagementAudit(ctx, "quota.delete", request) as audit:
         policy = await session.get(QuotaPolicy, policy_id)
         if policy is None or policy.deleted_at is not None:
             raise NotFoundException(message=f"Quota policy {policy_id} not found")
-        if tenant_scope is not None:
-            if (
-                policy.owner_principal_id != tenant_scope
-                or policy.scope_type == QuotaScopeEnum.ORGANIZATION.value
-            ):
-                raise ForbiddenException(
-                    message="Not permitted to delete this quota policy"
-                )
+        ensure_writable(ctx, policy)
         audit.bind_tenant(policy.owner_principal_id)
         from datetime import datetime, timezone
 
@@ -422,14 +440,15 @@ async def reset_quota(
     ctx: TenantContextDep,
     request: Request,
 ) -> QuotaPolicyPublic:
-    tenant_scope = _require_quota_manager(ctx)
+    policy_scope(ctx)
     with ManagementAudit(ctx, "quota.reset", request) as audit:
         policy = await session.get(QuotaPolicy, policy_id)
         if policy is None or policy.deleted_at is not None:
             raise NotFoundException(message=f"Quota policy {policy_id} not found")
-        if tenant_scope is not None and policy.owner_principal_id != tenant_scope:
-            raise ForbiddenException(message="Not permitted to reset this quota policy")
+        ensure_writable(ctx, policy)
         audit.bind_tenant(policy.owner_principal_id)
+        if policy.resource_type != QuotaResourceEnum.TOKENS.value:
+            raise InvalidException(message="Live GPU inventory cannot be reset")
         counter = await reset_policy_counter(session, policy)
         await session.commit()
         audit.record("reset", resource=policy)

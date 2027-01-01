@@ -40,7 +40,11 @@ from gpustack.server.quota_service import (
 
 async def _make_session_factory():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    from gpustack.schemas.models import Model, ModelInstance
+
     tables = [
+        Model.__table__,
+        ModelInstance.__table__,
         QuotaPolicy.__table__,
         QuotaUsageCounter.__table__,
         QuotaReservation.__table__,
@@ -200,6 +204,7 @@ async def test_quota_hierarchy_bounds_and_crud_routes():
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
+            admin_ctx.current_principal_id = 2
             resp = await client.post(
                 "/v2/quotas",
                 json={
@@ -220,6 +225,11 @@ async def test_quota_hierarchy_bounds_and_crud_routes():
                 it for it in status_resp.json()["items"] if it["policy_id"] == pid
             ]
             assert token_items[0]["max_overshoot_note"] is not None
+            assert token_items[0]["warn_threshold_pct"] == 80
+            admin_ctx.current_principal_id = 1
+            other = (await client.get("/v2/quotas/status")).json()["items"]
+            assert all(it["policy_id"] != pid for it in other)
+            admin_ctx.current_principal_id = 2
 
             reset_resp = await client.post(f"/v2/quotas/{pid}/reset")
             assert reset_resp.status_code == 200

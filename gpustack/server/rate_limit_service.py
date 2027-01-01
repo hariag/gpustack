@@ -10,7 +10,7 @@ from typing import Deque, Dict, List, Optional, Tuple
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.schemas.quotas import QuotaScopeEnum
+from gpustack.schemas.quotas import QuotaScopeEnum, policy_applies_to_owner
 from gpustack.schemas.rate_limits import RateLimitPolicy
 from gpustack.server.cache import delete_cache_by_key, register_key_invalidation_hook
 
@@ -242,6 +242,10 @@ def _match_policies(
         return []
     matched = []
     for entry in snap.entries:
+        if not policy_applies_to_owner(
+            entry.owner_principal_id, org_id, entry.scope_type
+        ):
+            continue
         if (entry.scope_type, entry.scope_id) not in scopes:
             continue
         if entry.model_route_id != 0 and entry.model_route_id != model_route_id:

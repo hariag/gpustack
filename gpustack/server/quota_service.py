@@ -7,7 +7,7 @@ import logging
 import time
 from typing import Dict, List, Optional, Tuple
 
-from sqlalchemy import func
+from sqlalchemy import JSON, func, type_coerce
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -21,6 +21,7 @@ from gpustack.schemas.quotas import (
     QuotaResourceEnum,
     QuotaScopeEnum,
     QuotaUsageCounter,
+    policy_applies_to_owner,
 )
 from gpustack.server.cache import delete_cache_by_key, register_key_invalidation_hook
 
@@ -578,6 +579,10 @@ def check_token_quota_sync(
     for entry in snap.entries:
         if entry.resource_type != QuotaResourceEnum.TOKENS.value:
             continue
+        if not policy_applies_to_owner(
+            entry.owner_principal_id, org_id, entry.scope_type
+        ):
+            continue
         if (entry.scope_type, entry.scope_id) not in scopes:
             continue
         if not _route_matches(entry.model_route_id, model_route_id):
@@ -684,6 +689,10 @@ async def record_token_usage_for_quotas(
     updated = 0
     crossed_block = False
     for policy in policies:
+        if not policy_applies_to_owner(
+            policy.owner_principal_id, org_id, policy.scope_type
+        ):
+            continue
         if (policy.scope_type, policy.scope_id) not in scope_set:
             continue
         if not _route_matches(policy.model_route_id, model_route_id):
@@ -719,59 +728,97 @@ async def reset_policy_counter(
     return counter
 
 
-async def count_active_org_gpu_instances(session: AsyncSession, org_id: int) -> int:
+async def org_instance_counts(
+    session: AsyncSession, org_ids: set[int]
+) -> Dict[int, int]:
+    """Count provisioned GPU instances in one query for all visible policies."""
     from gpustack.schemas.gpu_instances import GPUInstance, GPUInstancePhase
 
-    stmt = select(func.count(GPUInstance.id)).where(
-        GPUInstance.owner_principal_id == org_id,
-        GPUInstance.deleted_at.is_(None),
-        GPUInstance.phase != GPUInstancePhase.DELETING,
+    if not org_ids:
+        return {}
+    owner = GPUInstance.owner_principal_id
+    # Phase is nested in the JSON status. A not-yet-reconciled instance
+    # already reserves a slot, even if its status or phase is null.
+    phase = type_coerce(GPUInstance.status, JSON)["phase"].as_string()
+    stmt = (
+        select(owner, func.count(GPUInstance.id))
+        .where(
+            owner.in_(org_ids),
+            GPUInstance.deleted_at.is_(None),
+            func.coalesce(phase, "") != GPUInstancePhase.DELETING.value,
+        )
+        .group_by(owner)
     )
-    return int((await session.exec(stmt)).one() or 0)
+    return {org: count for org, count in (await session.exec(stmt)).all()}
+
+
+def _model_allocation(indexes, claim, servers) -> Tuple[int, int]:
+    """Use the same committed GPU slots as admission; claims are stored in bytes."""
+    slots = len(indexes or [])
+    vram = sum((getattr(claim, "vram", None) or {}).values())
+    for worker in getattr(servers, "subordinate_workers", None) or []:
+        slots += len(getattr(worker, "gpu_indexes", None) or [])
+        extra = getattr(worker, "computed_resource_claim", None)
+        vram += sum((getattr(extra, "vram", None) or {}).values())
+    if getattr(claim, "non_model_workload", False) and not slots:
+        return 0, vram
+    return max(1, slots), vram
+
+
+async def org_model_allocations(
+    session: AsyncSession, org_ids: set[int]
+) -> Dict[int, Tuple[int, int]]:
+    """Batch the exact same deployment inventory for status, list and admission.
+
+    Count an unscheduled replica once, never in addition to its instance.
+    Only assigned claims contribute to VRAM. Round once per org to MiB.
+    """
+    from gpustack.schemas.models import Model, ModelInstance
+
+    if not org_ids:
+        return {}
+    stmt = (
+        select(
+            Model.owner_principal_id,
+            Model.replicas,
+            ModelInstance.id,
+            ModelInstance.gpu_indexes,
+            ModelInstance.computed_resource_claim,
+            ModelInstance.distributed_servers,
+        )
+        .select_from(Model)
+        .outerjoin(
+            ModelInstance,
+            (ModelInstance.model_id == Model.id) & ModelInstance.deleted_at.is_(None),
+        )
+        .where(
+            Model.owner_principal_id.in_(org_ids),
+            Model.deleted_at.is_(None),
+        )
+    )
+    usage: Dict[int, Tuple[int, int]] = {}
+    for org, replicas, inst_id, indexes, claim, servers in (
+        await session.exec(stmt)
+    ).all():
+        slots, memory = usage.get(org, (0, 0))
+        if inst_id is None:
+            extra, size = max(0, int(replicas or 0)), 0
+        else:
+            extra, size = _model_allocation(indexes, claim, servers)
+        usage[org] = (slots + extra, memory + size)
+    mib = 1024 * 1024
+    return {
+        org: (slots, (memory + mib - 1) // mib)
+        for org, (slots, memory) in usage.items()
+    }
+
+
+async def count_active_org_gpu_instances(session: AsyncSession, org_id: int) -> int:
+    return (await org_instance_counts(session, {org_id})).get(org_id, 0)
 
 
 async def count_active_org_model_gpus(session: AsyncSession, org_id: int) -> int:
-    """Count GPUs committed by active models and their instances for an org."""
-    from gpustack.schemas.models import Model, ModelInstance
-
-    models = (
-        await session.exec(
-            select(Model).where(
-                Model.owner_principal_id == org_id,
-                Model.deleted_at.is_(None),
-            )
-        )
-    ).all()
-    if not models:
-        return 0
-    model_ids = [m.id for m in models if m.id is not None]
-    instances_by_model: Dict[int, List[ModelInstance]] = {}
-    if model_ids:
-        instances = (
-            await session.exec(
-                select(ModelInstance).where(
-                    ModelInstance.model_id.in_(model_ids),
-                    ModelInstance.deleted_at.is_(None),
-                )
-            )
-        ).all()
-        for inst in instances:
-            if inst.model_id is not None:
-                instances_by_model.setdefault(inst.model_id, []).append(inst)
-
-    total = 0
-    for model in models:
-        insts = instances_by_model.get(model.id, [])
-        if insts:
-            for inst in insts:
-                gpu_count = len(getattr(inst, "gpu_indexes", None) or [])
-                dist = getattr(inst, "distributed_servers", None)
-                for sw in getattr(dist, "subordinate_workers", None) or []:
-                    gpu_count += len(getattr(sw, "gpu_indexes", None) or [])
-                total += max(1, gpu_count)
-        else:
-            total += max(0, int(getattr(model, "replicas", 0) or 0))
-    return total
+    return (await org_model_allocations(session, {org_id})).get(org_id, (0, 0))[0]
 
 
 class QuotaReservationReconciler:

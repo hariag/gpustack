@@ -60,22 +60,24 @@ async def test_local_and_redis_sliding_window_rate_limits():
             await session.commit()
             await refresh_rate_limit_cache(session)
 
-            d1 = check_rate_limit_sync(api_key_id=42)
-            d2 = check_rate_limit_sync(api_key_id=42)
-            d3 = check_rate_limit_sync(api_key_id=42)
+            d1 = check_rate_limit_sync(org_id=5, api_key_id=42)
+            d2 = check_rate_limit_sync(org_id=5, api_key_id=42)
+            d3 = check_rate_limit_sync(org_id=5, api_key_id=42)
             assert d1.allowed is True
             assert d2.allowed is True
             assert d3.allowed is False
+            assert check_rate_limit_sync(org_id=6, api_key_id=42).allowed
+            assert not check_rate_limit_sync(api_key_id=42).allowed
             hdrs = d3.headers()
             assert hdrs["X-RateLimit-Limit-Requests"] == "2"
             assert int(hdrs["Retry-After"]) >= 1
 
             fake_redis = _FakeRedis()
             r1 = await check_rate_limit(
-                api_key_id=42, estimated_tokens=60, redis_client=fake_redis
+                org_id=5, api_key_id=42, estimated_tokens=60, redis_client=fake_redis
             )
             r2 = await check_rate_limit(
-                api_key_id=42, estimated_tokens=60, redis_client=fake_redis
+                org_id=5, api_key_id=42, estimated_tokens=60, redis_client=fake_redis
             )
             assert r1.allowed is True and r1.distributed is True
             assert r2.allowed is False and r2.distributed is True

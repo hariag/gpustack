@@ -9,13 +9,16 @@ from sqlmodel import select
 
 from gpustack.api.exceptions import (
     ConflictException,
-    ForbiddenException,
     NotFoundException,
 )
 from gpustack.api.management_audit import ManagementAudit
+from gpustack.routes.governance_scope import (
+    ensure_writable,
+    policy_owner,
+    policy_scope,
+    validate_subject,
+)
 from gpustack.schemas.common import DatabaseId, Pagination
-from gpustack.schemas.principals import OrgRole
-from gpustack.schemas.quotas import QuotaScopeEnum
 from gpustack.schemas.rate_limits import (
     RateLimitPoliciesPublic,
     RateLimitPolicy,
@@ -34,16 +37,6 @@ router = APIRouter()
 
 _PAGE_QUERY = Query(default=1, ge=1)
 _PER_PAGE_QUERY = Query(default=50, ge=1, le=200)
-
-
-def _require_manager(ctx) -> Optional[int]:
-    if ctx.is_platform_admin:
-        return None
-    if ctx.org_role == OrgRole.OWNER and ctx.current_principal_id is not None:
-        return ctx.current_principal_id
-    raise ForbiddenException(
-        message="Managing rate limits requires platform admin or organization owner"
-    )
 
 
 def _to_public(policy: RateLimitPolicy) -> RateLimitPolicyPublic:
@@ -75,7 +68,7 @@ async def list_rate_limits(
     scope_type: Optional[str] = None,
     scope_id: Optional[DatabaseId] = None,
 ) -> RateLimitPoliciesPublic:
-    tenant_scope = _require_manager(ctx)
+    tenant_scope = policy_scope(ctx)
     stmt = select(RateLimitPolicy).where(RateLimitPolicy.deleted_at.is_(None))
     if tenant_scope is not None:
         stmt = stmt.where(RateLimitPolicy.owner_principal_id == tenant_scope)
@@ -113,14 +106,14 @@ async def get_rate_limit_gateway_spec(
     """Return the rendered Higress ``key-rate-limit`` plugin spec."""
     from gpustack.gateway.rate_limit import build_higress_rate_limit_spec
 
-    rows = (
-        await session.exec(
-            select(RateLimitPolicy).where(
-                RateLimitPolicy.deleted_at.is_(None),
-                RateLimitPolicy.enabled.is_(True),
-            )
-        )
-    ).all()
+    scope = policy_scope(admin)
+    stmt = select(RateLimitPolicy).where(
+        RateLimitPolicy.deleted_at.is_(None),
+        RateLimitPolicy.enabled.is_(True),
+    )
+    if scope is not None:
+        stmt = stmt.where(RateLimitPolicy.owner_principal_id == scope)
+    rows = (await session.exec(stmt)).all()
     return build_higress_rate_limit_spec(list(rows))
 
 
@@ -131,22 +124,8 @@ async def create_rate_limit(
     ctx: TenantContextDep,
     request: Request,
 ) -> RateLimitPolicyPublic:
-    tenant_scope = _require_manager(ctx)
-    owner_org = (
-        payload.scope_id
-        if payload.scope_type == QuotaScopeEnum.ORGANIZATION
-        else payload.owner_principal_id
-    )
-    if tenant_scope is not None:
-        if payload.scope_type == QuotaScopeEnum.ORGANIZATION:
-            raise ForbiddenException(
-                message="Only platform admins can manage organization rate limits"
-            )
-        if owner_org is not None and owner_org != tenant_scope:
-            raise ForbiddenException(
-                message="Cannot manage rate limits outside your organization"
-            )
-        owner_org = tenant_scope
+    owner_org = policy_owner(ctx, payload)
+    await validate_subject(session, ctx, payload, owner_org)
     route_id = payload.model_route_id or 0
     with ManagementAudit(ctx, "rate_limit.create", request) as audit:
         audit.bind_tenant(owner_org)
@@ -205,15 +184,12 @@ async def update_rate_limit(
     ctx: TenantContextDep,
     request: Request,
 ) -> RateLimitPolicyPublic:
-    tenant_scope = _require_manager(ctx)
+    policy_scope(ctx)
     with ManagementAudit(ctx, "rate_limit.update", request) as audit:
         policy = await session.get(RateLimitPolicy, policy_id)
         if policy is None or policy.deleted_at is not None:
             raise NotFoundException(message=f"Rate limit policy {policy_id} not found")
-        if tenant_scope is not None and policy.owner_principal_id != tenant_scope:
-            raise ForbiddenException(
-                message="Not permitted to update this rate limit policy"
-            )
+        ensure_writable(ctx, policy)
         audit.bind_tenant(policy.owner_principal_id)
         if payload.rpm is not None:
             policy.rpm = payload.rpm
@@ -243,15 +219,12 @@ async def delete_rate_limit(
     ctx: TenantContextDep,
     request: Request,
 ) -> None:
-    tenant_scope = _require_manager(ctx)
+    policy_scope(ctx)
     with ManagementAudit(ctx, "rate_limit.delete", request) as audit:
         policy = await session.get(RateLimitPolicy, policy_id)
         if policy is None or policy.deleted_at is not None:
             raise NotFoundException(message=f"Rate limit policy {policy_id} not found")
-        if tenant_scope is not None and policy.owner_principal_id != tenant_scope:
-            raise ForbiddenException(
-                message="Not permitted to delete this rate limit policy"
-            )
+        ensure_writable(ctx, policy)
         audit.bind_tenant(policy.owner_principal_id)
         policy.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
         session.add(policy)
