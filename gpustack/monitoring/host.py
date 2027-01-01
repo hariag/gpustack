@@ -92,6 +92,105 @@ class HostAlert(BaseModel):
     item: Optional[str] = None
 
 
+class ActiveHostAlert(HostAlert):
+    worker_id: int
+    worker_name: str
+    resource: Literal["host", "cpu", "network", "storage"]
+
+
+class ActiveHostAlerts(BaseModel):
+    status: Literal["online", "unavailable", "unconfigured", "partial", "empty"]
+    total: int = 0
+    items: list[ActiveHostAlert] = Field(default_factory=list)
+
+
+_RULES = {
+    "TokenFlashCPUHigh": "cpu",
+    "TokenFlashNetworkHigh": "network",
+    "TokenFlashStorageHigh": "storage",
+    "TokenFlashHostDown": "host",
+    "TokenFlashNetworkDown": "network",
+    "TokenFlashNetworkErrors": "network",
+    "TokenFlashNetworkDrops": "network",
+    "TokenFlashStorageReadOnly": "storage",
+    "TokenFlashInodesHigh": "storage",
+    "TokenFlashThresholdsDown": "host",
+}
+
+
+def _active_host_alerts(rows, workers):
+    monitored = set()
+    active = {}
+    for row in rows:
+        labels = row.get("metric") or {}
+        pair = (labels.get("worker_id"), labels.get("cluster_id"))
+        if pair not in workers or instant_value(row) is None:
+            continue
+        if labels.get("__name__") == "up" and labels.get("job") == _NODE:
+            monitored.add(pair)
+            continue
+        name = labels.get("alertname")
+        if (
+            labels.get("__name__") != "ALERTS"
+            or labels.get("alertstate") != "firing"
+            or instant_value(row) != 1
+            or name not in _RULES
+            or labels.get("resource") != _RULES[name]
+        ):
+            continue
+        worker_id, worker_name = workers[pair]
+        item = labels.get("mountpoint") or labels.get("device")
+        active[(worker_id, name, item)] = ActiveHostAlert(
+            worker_id=worker_id,
+            worker_name=worker_name,
+            resource=_RULES[name],
+            name=name,
+            state="firing",
+            item=item,
+            severity="critical" if labels.get("severity") == "critical" else "warning",
+        )
+    items = sorted(
+        active.values(), key=lambda a: (a.severity, a.worker_id, a.name, a.item or "")
+    )
+    return ActiveHostAlerts(
+        status=(
+            "online"
+            if len(monitored) == len(workers)
+            else "partial" if monitored or items else "unconfigured"
+        ),
+        total=len(items),
+        items=items[:100],
+    )
+
+
+async def collect_active_host_alerts(visible, client):
+    """One bounded query per refresh. No device, IP or owner data from unowned workers."""
+    workers = {
+        (str(wid), str(cluster)): (wid, name)
+        for wid, name, cluster in visible
+        if cluster is not None
+    }
+    if not workers:
+        return ActiveHostAlerts(status="empty")
+    base = prometheus_url()
+    if not base or client is None:
+        return ActiveHostAlerts(status="unconfigured")
+    # These ids come exclusively from the authorized inventory. Verify the
+    # worker/cluster pair again before projecting an allowlisted rule.
+    ids = "|".join(str(int(wid)) for wid, _ in workers)
+    scope = f'worker_id=~"{ids}"'
+    expr = (
+        f'ALERTS{{{scope},alertname=~"TokenFlash.+",alertstate="firing",'
+        'resource=~"host|cpu|network|storage"}'
+        f' or up{{{scope},job="{_NODE}"}}'
+    )
+    try:
+        rows = await query_instant(client, base, expr, int(time.time()))
+    except (ValueError, aiohttp.ClientError, OSError):
+        return ActiveHostAlerts(status="unavailable")
+    return _active_host_alerts(rows, workers)
+
+
 class HostSnapshot(BaseModel):
     worker_id: int
     kind: HostKind

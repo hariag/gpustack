@@ -47,7 +47,7 @@ _PER_PAGE_QUERY = Query(default=50, ge=1, le=200)
 
 def _require_alert_manager(ctx) -> Optional[int]:
     if ctx.is_platform_admin:
-        return None
+        return ctx.current_principal_id
     if ctx.org_role == OrgRole.OWNER and ctx.current_principal_id is not None:
         return ctx.current_principal_id
     raise ForbiddenException(

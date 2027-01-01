@@ -19,6 +19,7 @@ from gpustack.api.tenant import (
     assert_resource_visible,
     assert_org_owned_writable,
     bypass_tenant_filter,
+    inventory_owner_id,
 )
 from gpustack.config.config import get_global_config
 from gpustack.routes import workers as worker_routes
@@ -35,6 +36,8 @@ from gpustack.schemas.workers import RDMAPortStatus, Worker, WorkerTopology
 from gpustack.server.deps import SessionDep, TenantContextDep
 from gpustack.monitoring.clusters import collect_cluster_metrics
 from gpustack.monitoring.host import (
+    ActiveHostAlerts,
+    collect_active_host_alerts,
     HostKind,
     HostSnapshot,
     HostWindow,
@@ -182,6 +185,26 @@ def can_edit_worker(ctx: TenantContext, worker: Worker) -> bool:
         return True
     except HTTPException:
         return False
+
+
+@router.get('/host-alerts', response_model=ActiveHostAlerts)
+async def get_active_host_alerts(
+    request: Request, session: SessionDep, ctx: TenantContextDep
+):
+    if getattr(ctx.user, "kind", None) != PrincipalType.USER:
+        raise ForbiddenException(
+            message="Resource monitoring requires a user principal"
+        )
+    owner = inventory_owner_id(ctx)
+    stmt = select(Worker.id, Worker.name, Worker.cluster_id).where(
+        Worker.deleted_at.is_(None)
+    )
+    if owner is not None:
+        stmt = stmt.where(Worker.owner_principal_id == owner)
+    visible = (await session.exec(stmt)).all()
+    return await collect_active_host_alerts(
+        visible, getattr(request.app.state, "http_client_no_proxy", None)
+    )
 
 
 @router.get('/workers/{id}/host-metrics', response_model=HostSnapshot)

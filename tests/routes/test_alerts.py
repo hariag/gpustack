@@ -155,6 +155,11 @@ async def test_alert_cooldown_resolve_and_routes():
 
             events = await client.get("/v2/alerts/events")
             assert events.status_code == 200
+            # An org-scoped admin must not see a platform event.
+            assert events.json()["items"] == []
+            ctx.current_principal_id = None
+            events = await client.get("/v2/alerts/events")
+            assert events.status_code == 200
             eid = events.json()["items"][0]["id"]
             ack = await client.post(f"/v2/alerts/events/{eid}/ack")
             assert ack.status_code == 200
