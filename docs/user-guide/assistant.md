@@ -2,23 +2,31 @@
 
 Open **TokenFlash Assistant** (小闪) at the lower right of the console. Use **Skills** to run a read-only check with live platform data. For an investigation or proposed change, select a model and start a conversation. Review each change on its confirmation card.
 
-## Sessions, memory and skills
+## Sessions, memory and skills { #sessions-memory-and-skills }
 
-Open the grid button in the assistant header. The assistant shows your current role and workspace.
+Select **Flash workspace** in the assistant header. The assistant shows your current role and workspace.
 
 - **Skills** lists only the checks available to you. Choosing one sends the skill name, locale and optional preference revision or temporary flag. These checks use fixed platform endpoints and work without an inference model. Results are excluded from subsequent model history.
-- **Sessions** shows message and attachment counts and the model context limit. Messages, drafts and attachments stay in the current tab's memory. Explicitly opening the conversation in a new tab transfers it once after the receiving tab verifies the same login, workspace and role. Ordinary conversations clear after 30 minutes of assistant inactivity. Closing a browser tab also discards its in-memory conversation.
-- **Temporary chat** starts with an empty conversation, omits automatic page context, ignores saved preferences, disables transfer and clears on minimize. The selected model can still receive messages, manually attached material and authorized tool results.
-- **Personal memory** is opt-in. Save a response format, language and up to three favorite skills for 1, 7 or 30 days. The assistant never copies a transcript, file, arbitrary instructions or credentials into this store. Pause without extending expiry, resume or forget the saved settings. Response preferences apply to local deployments and read-only checks. Provider models and restricted turns do not receive them. Device-local model and message-limit settings remain separate.
-- **Access** explains the current role. Use an individual account for every person. Two logins with the same account, workspace and role share saved preferences. The server cannot distinguish humans who share an account.
+- **Session** shows message and attachment counts and the model context limit. Messages, drafts and attachments stay in the current tab's memory. Explicitly opening the conversation in a new tab transfers it once after the receiving tab verifies the same login, workspace and role. Ordinary conversations clear after 30 minutes of assistant inactivity. Closing a browser tab also discards its in-memory conversation.
+- **Private session** starts with an empty conversation, omits automatic page context, ignores saved preferences, disables transfer and clears on minimize. The selected model can still receive messages, manually attached material and authorized tool results.
+- **Memory** is opt-in. Save a response format, language and up to three favorite skills for 1, 7 or 30 days. The assistant never copies a transcript, file, arbitrary instructions or credentials into this store. Pause without extending expiry, resume or forget the saved settings. Response preferences apply to local deployments and read-only checks. Provider models and restricted turns do not receive them. Device-local model and message-limit settings remain separate.
+- **Access** explains the current role. Use an individual account for every person. Two logins with the same account, workspace and role share saved preferences. Anyone using an unlocked browser with the same login can see its current chat. Sign out before handing over a shared workstation.
 
-**Clear current conversation** clears drafts, attachments, retries and local cards. **Clear matching conversations** also asks other tabs with the same login, workspace and role in the same browser profile to clear. It relies on browser storage notifications. Neither action cancels submitted operations, erases audit or usage records, or deletes records retained by model providers. The assistant service retains only short-lived tool-domain routing hints for up to 15 minutes in memory, scoped to each conversation. Clearing an active conversation also requests deletion of these hints.
+**Clear this chat** clears drafts, attachments, retries and local cards. **Clear matching tabs** also asks other tabs with the same login, workspace and role in the same browser profile to clear. It relies on browser storage notifications. Neither action cancels submitted operations, erases audit or usage records, or deletes records retained by model providers. The assistant service retains only short-lived tool-domain routing hints for up to 15 minutes in memory, scoped to each conversation. Clearing an active conversation also requests deletion of these hints.
+
+### How do I forget saved preferences? { #forget-preferences }
+
+Open **Flash workspace → Memory → Forget preferences** and confirm removal. This affects your current account, workspace and role. Clear the chat separately if you also want to discard the current conversation.
+
+### How do I start a temporary chat? { #temporary-chat }
+
+Choose **Session → Private session** and confirm that the draft and current chat can be discarded. Close the panel when finished. To avoid losing work, review pending changes before switching.
 
 ## Choose and Test an Assistant Model { #supported-models }
 
 1. Open **Assistant settings** and select the model that will answer your questions. You can also switch models below the message box.
-2. Click **Test tool calling**. GPUStack asks the model for a `get_resources` call and validates the reply without executing the tool. If the test fails, check connectivity and tool-calling support or choose another model.
-3. Save your settings and ask “Which GPUs are available in my organization?”
+2. Click **Test tool calling**. TokenFlash asks the model for a `get_resources` call and validates the reply without executing the tool. If the test fails, check connectivity and tool-calling support or choose another model.
+3. Save your settings and ask “Where do I find the model catalog?”
 
 If the list is empty, check that you have access to one of these options.
 
@@ -27,11 +35,13 @@ If the list is empty, check that you have access to one of these options.
 
 !!! note
 
-    - Only organization owners and platform administrators can select a Model Provider directly. Organization members can use visible deployed LLMs.
+    - Organization owners and platform administrators outside personal workspaces may select a Model Provider directly. Members and personal workspaces can use visible deployed LLMs.
     - A model-restricted API key (`allowed_model_names` set) cannot invoke a Model Provider directly.
     - Provider connections honor `GPUSTACK_PROVIDER_TEST_EGRESS_ALLOWLIST`. See [Environment Variables](../environment-variables.md#authentication-security).
 
 ## Try a Deployment, Diagnosis, or Benchmark { #capabilities-and-modes }
+
+The examples below require an organization owner or platform administrator outside a personal workspace. For a personal check, open **Skills** and review your permissions or usage.
 
 By default, `auto` selects tools from your message and the current page. Try these examples with your own cluster and model names. If the Assistant asks for a preference, select an answer or type your own.
 
@@ -43,7 +53,7 @@ By default, `auto` selects tools from your message and the current page. Try the
 
 During a reply, adjacent tool calls share one progress line. Expand it to see the result and tool name for each step. Log reads identify the instance and serving attempt when available. Unresolved errors appear on the progress line. After a successful retry, expand the group to see the retry count and initial error.
 
-## Context, Mentions, and Attachments
+## Context, Mentions, and Attachments { #context-mentions-and-attachments }
 
 Owners and platform administrators can open a relevant deployment, instance, worker, benchmark or Playground page before asking a question. Type `/` to mention up to **3** authorized resources per request. Members and personal workspaces can reference catalog entries. Resource and log lookups require operator permissions. Text files and links can be added to a message.
 
@@ -62,27 +72,35 @@ A chat reply can propose a deployment, update, scale, restart, deletion, rollbac
 
 ## Permissions and Data Sharing { #permissions-and-multi-tenancy }
 
-The server derives the caller's identity, workspace and grants from the authenticated request. It checks them when loading a workspace, running a skill, constructing and dispatching model tools and submitting an operation. A change in login, organization, role or cluster grants invalidates the previous workspace stamp.
+The server derives the caller's identity, workspace and grants from the authenticated request. It checks them when loading a workspace, running a skill, constructing and dispatching model tools and submitting an operation. A change in login, organization, role or cluster grants invalidates the previous workspace stamp. The server checks the stamp on the next request. While open, the assistant refreshes on focus and about every 30 seconds. On detecting a change it clears the conversation and draft.
 
 | Role | What the Assistant Can Do |
 | --- | --- |
-| **Organization Member or personal workspace** | Five checks cover permissions, visible models, personal usage, media and billing. Chat can search documentation and the catalog. No infrastructure lookups, service logs, provider selection or change proposals. |
+| **Organization Member or non-admin personal workspace** | Five checks cover permissions, visible models, personal usage, media and billing. Chat can search documentation and the catalog. No infrastructure lookups, service logs, provider selection or change proposals. |
 | **Organization Owner** | Nineteen checks include organization usage, billing, compute and services. Owners can investigate authorized resources in their own organization and prepare deployment, model-change, rollback and benchmark proposals. |
 | **Platform Administrator, all workspaces** | Twenty checks include platform health. Model tools can query configured platform logs and inspect allowlisted source snippets. Personal memory remains private to its owner. |
 | **Platform Administrator, organization selected** | Seventeen checks. Platform diagnostics, aggregate usage and billing summaries are withheld. Operations are scoped to the selected organization and its authorized resources. |
-| **Platform Administrator, personal workspace** | Four personal checks. Billing summaries, operational diagnostics and change proposals are disabled. |
+| **Platform Administrator, personal workspace** | Four checks cover permissions, visible models, personal usage and media. Billing summaries, operational diagnostics and change proposals are disabled. |
 
 !!! warning "What the selected model receives"
 
     A provider model may receive messages, recent history, attachments, page context, mentions and authorized tool results, including diagnostic data. Tool calls within model chat can send information before you confirm an operation. Dedicated skill checks do not use the model.
 
-    GPUStack masks some recognizable secrets in diagnostic output and configuration defaults. Other sensitive information can remain. Remove credentials and private data before sending anything, and choose a model approved for the data involved.
+    TokenFlash masks some recognizable secrets in diagnostic output and configuration defaults. Other sensitive information can remain. Remove credentials and private data before sending anything, and choose a model approved for the data involved.
 
-## External AI Agents
+### Can multiple people share an assistant login? { #multiple-users-and-roles }
 
-If you want to connect external coding or operations agents (such as Claude Code, Cursor, or OpenClaw) directly to GPUStack without using the built-in Web UI Assistant, see:
+Give each person a separate account. An open page still displays the conversation to the next person at the keyboard. After an owner becomes a member, the server rejects requests with the old scope. Reload the workspace to see the five member checks.
 
-- [MCP Server](../integrations/mcp-server.md) for GPUStack's read-only Streamable HTTP `/mcp` endpoint.
+### Can administrators see billing in a personal workspace? { #personal-workspace-billing }
+
+No. The assistant withholds billing in both personal and organization views for a platform administrator because the underlying summary can include other workspaces. In the platform view the bill covers the platform. Organization owners see their organization’s bill. Members see their own bill in the current space.
+
+## External AI Agents { #external-ai-agents }
+
+If you want to connect external coding or operations agents (such as Claude Code, Cursor, or OpenClaw) directly to TokenFlash without using the built-in Web UI Assistant, see:
+
+- [MCP Server](../integrations/mcp-server.md) for TokenFlash's read-only Streamable HTTP `/mcp` endpoint.
 - Use [Agent Skills](../integrations/agent-skills.md#one-prompt-bootstrap) to connect an external agent through `/llms.txt` and read or install `gpustack-model-management`.
 
 ## Advanced API Reference { #api-endpoints }
