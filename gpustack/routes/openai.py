@@ -413,7 +413,7 @@ async def _capture_video_request_params(
     JSON metadata, so metering reads the parameters captured here once the
     response finishes cleanly. ``request.form()`` is cached by Starlette.
     """
-    if endpoint not in VIDEO_SYNC_ENDPOINTS:
+    if endpoint != "videos" and endpoint not in VIDEO_SYNC_ENDPOINTS:
         return
     request.state.video_request_params = VideoRequestParams.from_mapping(
         body_json if body_json is not None else await request.form()
@@ -453,6 +453,10 @@ async def proxy_request_by_model(
         stream, body_json, form_data = False, None, None
     else:
         model_name, stream, body_json, form_data = await parse_request_body(request)
+    if endpoint == "videos" and stream:
+        raise BadRequestException(
+            message="Video jobs do not support SSE creation", is_openai_exception=True
+        )
     if endpoint in (
         "chat/completions",
         "completions",
@@ -509,6 +513,28 @@ def _select_weighted_target(
     if sum(weights) > 0:
         return random.choices(route_targets, weights=weights, k=1)[0]
     return random.choice(route_targets)
+
+
+def check_proxy_ip(request: Request, model_route: Optional[ModelRoute]) -> None:
+    from gpustack.api.auth import client_ip_getter
+    from gpustack.api.exceptions import ForbiddenException
+    from gpustack.security_ip import evaluate_ip_access, get_cached_ip_snapshot_sync
+
+    ip_snapshot = get_cached_ip_snapshot_sync()
+    if ip_snapshot is not None and ip_snapshot.has_active_rules:
+        api_key_obj = getattr(getattr(request, "state", None), "api_key", None)
+        ip_decision = evaluate_ip_access(
+            client_ip_getter(request),
+            ip_snapshot,
+            org_id=getattr(api_key_obj, "owner_principal_id", None)
+            or getattr(model_route, "owner_principal_id", None),
+            api_key_id=getattr(api_key_obj, "id", None),
+            route_id=getattr(model_route, "id", None),
+        )
+        if not ip_decision.allowed:
+            raise ForbiddenException(
+                message=f"Access denied by IP policy ({ip_decision.reason})"
+            )
 
 
 async def _proxy_standard_request(
@@ -583,6 +609,17 @@ async def _proxy_standard_request(
             session, model, target.overridden_model_name
         )
         instance, rank_endpoint = await _select_managed_endpoint(session, instance)
+        if endpoint == "videos":
+            if not model_route or (
+                rank_endpoint is not None
+                and len(model_instance_endpoints(instance)) != 1
+            ):
+                raise BadRequestException(
+                    message="Async video requires a single engine per instance",
+                    is_openai_exception=True,
+                )
+            request.state.video_instance_id = instance.id
+            request.state.video_route_name = model_name
         span.set_attribute("gpustack.model_instance_id", instance.id)
         span.set_attribute("gpustack.model_instance_name", instance.name)
         lookup_worker_id = (
@@ -626,27 +663,15 @@ async def _proxy_standard_request(
         body_json = speech_payload(
             model_route, model, body_json, available=presets_available
         )
-    from gpustack.api.auth import client_ip_getter
-    from gpustack.api.exceptions import ForbiddenException
-    from gpustack.security_ip import evaluate_ip_access, get_cached_ip_snapshot_sync
+    check_proxy_ip(request, model_route)
 
-    ip_snapshot = get_cached_ip_snapshot_sync()
-    if ip_snapshot is not None and ip_snapshot.has_active_rules:
-        api_key_obj = getattr(getattr(request, "state", None), "api_key", None)
-        ip_decision = evaluate_ip_access(
-            client_ip_getter(request),
-            ip_snapshot,
-            org_id=getattr(api_key_obj, "owner_principal_id", None)
-            or getattr(model_route, "owner_principal_id", None),
-            api_key_id=getattr(api_key_obj, "id", None),
-            route_id=getattr(model_route, "id", None),
-        )
-        if not ip_decision.allowed:
-            raise ForbiddenException(
-                message=f"Access denied by IP policy ({ip_decision.reason})"
-            )
+    return await _dispatch_standard_request(
+        request, model_route, body_json, form_data, extra_headers, worker, path, stream
+    )
 
-    from fastapi import HTTPException
+
+async def _acquire_inference_limits(request: Request, model_route, body_json):
+    """Apply limits once and return an idempotent concurrency release callback."""
     from gpustack.server.quota_service import check_token_quota_sync
     from gpustack.server.rate_limit_service import (
         acquire_concurrency_limit,
@@ -711,6 +736,20 @@ async def _proxy_standard_request(
             _conc_released = True
             release_concurrency_limit(_conc_keys)
 
+    return _release_conc
+
+
+async def _dispatch_standard_request(
+    request: Request,
+    model_route,
+    body_json,
+    form_data,
+    extra_headers,
+    worker,
+    path,
+    stream,
+):
+    _release_conc = await _acquire_inference_limits(request, model_route, body_json)
     try:
         headers, data = _prepare_proxy_request(
             request,
@@ -771,6 +810,7 @@ async def _proxy_standard_request(
             status_code=exc.status_code, reason="InvalidRequest", message=exc.detail
         ) from exc
     except asyncio.TimeoutError as e:
+        _release_conc()
         error_message = f"Request to worker {worker.id} timed out"
         if str(e):
             error_message += f": {e}"
@@ -779,6 +819,7 @@ async def _proxy_standard_request(
             is_openai_exception=True,
         )
     except Exception as e:
+        _release_conc()
         error_message = "An unexpected error occurred"
         if str(e):
             error_message += f": {e}"

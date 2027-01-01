@@ -67,6 +67,7 @@ from gpustack.routes import (
     usage,
     usage_details,
     usage_requests,
+    video_jobs,
     resource_usage,
     resource_monitoring,
     cloud_credentials,
@@ -703,6 +704,12 @@ inference_router.include_router(
     rerank.router,
     prefix="/v1",
     tags=["Rerank"],
+)
+inference_router.include_router(
+    video_jobs.router,
+    prefix="/v1",
+    responses=openai_api_error_responses,
+    tags=["Video jobs"],
 )
 
 
