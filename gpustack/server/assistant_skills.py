@@ -287,6 +287,26 @@ def _billing(out, data, workspace):
     out.destinations.append("billing")
 
 
+def _replica_readiness(row):
+    """Return desired, covered and extra ready replicas, without masking a missing role."""
+    desired, ready = _count(row["replicas"]), _count(row["ready_replicas"])
+    roles = row.get("roles")
+    # With split serving, replicas is an on/off switch. Each role has
+    # its own target and a surplus router cannot make up for a missing decoder.
+    if desired and roles:
+        status = row.get("role_status") or {}
+        desired = sum(_count(role["replicas"]) for role in roles)
+        if status:
+            covered = sum(
+                min(_count(role["replicas"]), _count(status[role["name"]]["ready"]))
+                for role in roles
+            )
+            if covered > ready:
+                raise ValueError("Inconsistent role readiness")
+            return desired, covered, ready - covered
+    return desired, min(desired, ready), max(0, ready - desired)
+
+
 def _readiness(out, kind, rows):
     targets = {
         "clusters": ("workers", "ready_workers"),
@@ -299,11 +319,21 @@ def _readiness(out, kind, rows):
         "deployments": (out.t("模型部署", "Deployments"), out.t("副本", "replicas")),
         "routes": (out.t("模型路由", "Model routes"), out.t("目标", "targets")),
     }[kind]
+    if not rows:
+        out.section(
+            label,
+            out.t("当前范围内暂无可见记录。", "No visible entries in this workspace."),
+        )
+        return
     issues = []
-    zero = ready = total = 0
+    zero = ready = total = extra = 0
     for row in rows:
-        expected = _count(row[total_key])
-        observed = _count(row[ready_key])
+        if kind == "deployments":
+            expected, observed, surplus = _replica_readiness(row)
+            extra += surplus
+        else:
+            expected = _count(row[total_key])
+            observed = _count(row[ready_key])
         ready += observed
         total += expected
         if expected == 0:
@@ -316,15 +346,34 @@ def _readiness(out, kind, rows):
         else out.t(f"未配置{unit}", f"without {unit}")
     )
     out.section(
-        out.t(
-            f"{label} · {ready}/{total} 个{unit}就绪",
-            f"{label} · {ready}/{total} {unit} ready",
+        (
+            out.t(
+                f"{label} · {ready}/{total} 个{unit}就绪",
+                f"{label} · {ready}/{total} {unit} ready",
+            )
+            if total
+            else out.t(
+                (
+                    f"{label} · {idle}"
+                    if kind != "deployments"
+                    else "模型部署 · 均已缩至零副本"
+                ),
+                f"{label} · {idle}",
+            )
         ),
         out.t(
             f"检查 {len(rows)} 项 · 未完全就绪 {len(issues)} 项 · {idle} {zero} 项",
             f"Checked {len(rows)} · not fully ready {len(issues)} · {idle} {zero}",
         ),
         " · ".join(issues[:4]),
+        (
+            out.t(
+                f"另有 {extra} 个已就绪副本超出对应角色的目标数，未计入就绪比例。",
+                f"{extra} ready replicas above their targets are excluded from this ratio.",
+            )
+            if extra
+            else ""
+        ),
         (
             out.t(
                 "先查看未就绪项的目标状态和实例事件。",
@@ -337,6 +386,17 @@ def _readiness(out, kind, rows):
 
 
 def _statuses(out, kind, rows):
+    if not rows and kind in ("files", "cache"):
+        label = (
+            out.t("模型文件", "Model files")
+            if kind == "files"
+            else out.t("缓存服务", "Cache services")
+        )
+        out.section(
+            label,
+            out.t("当前范围内暂无可见记录。", "No visible entries in this workspace."),
+        )
+        return
     states = Counter(row["state"] for row in rows)
     if kind == "files":
         sizes = [row.get("size") for row in rows if _number(row.get("size"))]

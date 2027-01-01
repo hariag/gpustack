@@ -21,9 +21,11 @@ from gpustack.schemas.principals import OrgRole, PrincipalType
 from gpustack.security import JWTManager
 from gpustack.server import assistant_workspace as aw
 from gpustack.server.assistant import Assistant
-from gpustack.server.assistant_inspection import direct_check, run_check
+from gpustack.server.assistant_findings import Findings
+from gpustack.server.assistant_inspection import _present, direct_check, run_check
 from gpustack.server.assistant_router import _DomainStickinessCache
 from gpustack.server.assistant_runtime import _caller_key
+from gpustack.server.assistant_skills import _readiness, _replica_readiness, _statuses
 from gpustack.server.assistant_tools import (
     _TOOLS,
     ADMIN_ONLY_TOOLS,
@@ -149,6 +151,41 @@ async def test_browser_login_binding_survives_refresh_but_not_relogin():
     renewed.state.session_authenticated = False
     with pytest.raises(ForbiddenException):
         aw.browser_workspace(renewed, ctx)
+
+
+def test_split_serving_replica_coverage_and_scale_to_zero():
+    roles = [{"name": name, "replicas": 1} for name in ("prefill", "decode", "router")]
+    row = {"replicas": 1, "ready_replicas": 3, "roles": roles}
+    assert _replica_readiness(row) == (3, 3, 0)
+    row["role_status"] = {role["name"]: {"ready": 1} for role in roles}
+    assert _replica_readiness(row) == (3, 3, 0)
+    row["role_status"]["decode"]["ready"] = 0
+    row["role_status"]["router"]["ready"] = 2
+    assert _replica_readiness(row) == (3, 2, 1)
+    row["replicas"] = 0
+    assert _replica_readiness(row) == (0, 0, 3)
+    assert _replica_readiness({"replicas": 4, "ready_replicas": 2}) == (4, 2, 0)
+
+
+@pytest.mark.parametrize(
+    "kind", ["routes", "deployments", "clusters", "files", "cache"]
+)
+def test_empty_skill_results_are_not_presented_as_a_health_ratio(kind):
+    out = Findings(zh=True, secrets=())
+    render = _statuses if kind in ("files", "cache") else _readiness
+    render(out, kind, [])
+    assert "暂无可见记录" in out.message()
+    assert "0/0" not in out.message()
+    assert _present(out, Preferences(style="steps")) == out.message()
+
+
+def test_steps_for_a_single_skill_keep_the_title_and_all_caveats():
+    out = Findings(zh=False, secrets=())
+    _readiness(out, "deployments", [{"replicas": 0, "ready_replicas": 1}])
+    text = _present(out, Preferences(style="steps"))
+    assert text.startswith("**Deployments · scaled to zero**")
+    assert "0/0" not in text
+    assert "1. Checked 1" in text and "2. 1 ready" in text
 
 
 def test_interactive_tools_require_an_explicit_tier():

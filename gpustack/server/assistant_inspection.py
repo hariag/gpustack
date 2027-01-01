@@ -248,7 +248,14 @@ async def run_check(
 
 def _present(out, pref):
     if pref and pref.style == "steps":
-        return "\n\n".join(f"{i}. {text}" for i, text in enumerate(out.sections, 1))
+        parts = out.sections
+        heading = ""
+        if len(parts) == 1:
+            title, *parts = parts[0].split("\n\n")
+            if len(parts) < 2:
+                return out.message()
+            heading = f"{title}\n\n"
+        return heading + "\n\n".join(f"{i}. {text}" for i, text in enumerate(parts, 1))
     if pref and pref.style == "brief":
         # Keep every warning, time range and coverage caveat in the short layout.
         return "\n\n".join(section.replace("\n\n", "  \n") for section in out.sections)
