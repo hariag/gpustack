@@ -118,6 +118,7 @@ from gpustack.policies.worker_filters.gpu_schedulability_filter import (
     candidate_gpus_admitted,
 )
 from gpustack.policies.worker_filters.local_path_filter import LocalPathFilter
+from gpustack.policies.worker_filters.model_artifact_filter import ModelArtifactFilter
 from gpustack.policies.worker_filters.pd_mode_filter import (
     DynamoDiscoveryFilter,
     PDModeRuntimeFilter,
@@ -4023,6 +4024,10 @@ def placement_worker_filters(
         ),
         ReportedStatusFilter(),
     ]
+    # Delivery capabilities are only present on hydrated Worker status.
+    artifacts = ModelArtifactFilter(getattr(model, "env", None))
+    if artifacts.required:
+        common.append(artifacts)
     from gpustack.utils.dynamo import DYNAMO_PD_MODES
 
     if getattr(getattr(model, "disaggregation", None), "mode", None) in DYNAMO_PD_MODES:

@@ -40,6 +40,7 @@ from gpustack.utils.lora_model_source import (
 )
 from gpustack.utils.math import largest_power_of_2_leq
 from gpustack.utils.model_env import get_ram_claim_from_model_env
+from gpustack.utils.public_hf_metadata import metadata_source_key
 from gpustack.utils.vllm_topology import manual_dp_enabled
 
 logger = logging.getLogger(__name__)
@@ -434,7 +435,7 @@ def _weight_size_cache_key(
         return None
     if not identifier:
         return None
-    return (source, identifier, is_diffusion)
+    return (source, metadata_source_key(model, identifier), is_diffusion)
 
 
 def _store_weight_size(cache_key: Optional[Tuple[Any, str, bool]], size: int) -> int:
@@ -523,7 +524,8 @@ async def estimate_model_vram(
     cached_vram = _CACHED_ESTIMATE_VRAM.get()
     if (
         cached_vram is not None
-        and cached_vram[0] == getattr(model, "model_source_key", None)
+        and cached_vram[0]
+        == metadata_source_key(model, getattr(model, "model_source_key", None))
         and cached_vram[1] > 0
     ):
         return cached_vram[1]

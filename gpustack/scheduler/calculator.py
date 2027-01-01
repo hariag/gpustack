@@ -51,6 +51,8 @@ from gpustack.utils.hub import (
 )
 from gpustack.utils.model_config import safe_pretrained_config_from_dict
 from gpustack.utils.path_security import PathSecurityError, resolve_safe_path
+from gpustack.utils.public_hf_metadata import metadata_source_key
+from gpustack.utils.source_revision import public_endpoint
 from gpustack.utils import platform
 from gpustack.utils.diffusion import normalize_diffusers_model_index
 
@@ -834,7 +836,7 @@ def _pretrained_config_cache_key(model: Model) -> Optional[Tuple[Any, str]]:
         return None
     if not identifier:
         return None
-    return (source, identifier)
+    return (source, metadata_source_key(model, identifier))
 
 
 async def get_pretrained_config_with_workers(
@@ -867,7 +869,8 @@ async def get_pretrained_config_with_workers(
     cached = _CACHED_PRETRAINED_CONFIG.get()
     if (
         cached is not None
-        and cached[0] == getattr(model, "model_source_key", None)
+        and cached[0]
+        == metadata_source_key(model, getattr(model, "model_source_key", None))
         and cached[1] is not None
     ):
         return cached[1]
@@ -901,7 +904,9 @@ async def get_pretrained_config_with_workers(
         if configs is not None and cache_key and pretrained_config is not None:
             configs[cache_key] = pretrained_config
     except Exception as e:
-        if should_fallback_load_config_json(e, model, backend_family=backend_family):
+        if not public_endpoint(model) and should_fallback_load_config_json(
+            e, model, backend_family=backend_family
+        ):
             config_dict = await asyncio.wait_for(
                 asyncio.to_thread(
                     read_repo_file_content,
@@ -1003,7 +1008,11 @@ async def get_diffusers_model_index_with_workers(
             asyncio.to_thread(
                 get_diffusers_model_index,
                 model,
-                token=get_global_config().huggingface_token,
+                token=(
+                    None
+                    if public_endpoint(model)
+                    else get_global_config().huggingface_token
+                ),
             ),
             timeout=_DIFFUSERS_INDEX_TIMEOUT_SECONDS,
         )

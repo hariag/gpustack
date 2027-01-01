@@ -39,11 +39,13 @@ from gpustack.utils.hub import (
 )
 from gpustack.utils.locks import HeartbeatSoftFileLock
 from gpustack.utils.source_revision import (
+    file_public_endpoint,
     file_revision,
     prepare_snapshot_mount,
     snapshot_path,
     verify_pinned_path,
 )
+from gpustack.worker.public_hf import download_public_snapshot
 from gpustack.utils.model_tokenizer import (
     MAX_TOKENIZER_BYTES,
     REQUIRED_TOKENIZER_FILES,
@@ -103,8 +105,9 @@ def _download_revision(
     cache_dir: str,
     token: Optional[str],
     cancel_check: Optional[Callable[[], None]],
+    public_hf_progress: Optional[Callable[[str, int, int], None]],
 ) -> List[str]:
-    """Publish an entire SDK snapshot atomically. Never reuse the default branch."""
+    """Publish an entire snapshot atomically. Never reuse the default branch."""
     target = snapshot_path(model, model.worker_id, revision, cache_dir)
     target.parent.mkdir(parents=True, exist_ok=True)
     with _snapshot_lock(target, model):
@@ -112,7 +115,15 @@ def _download_revision(
             cancel_check()
         if not target.exists():
             with TemporaryDirectory(dir=target.parent, prefix=".staging-") as stage:
-                if model.source == SourceEnum.HUGGING_FACE:
+                if file_public_endpoint(model):
+                    download_public_snapshot(
+                        model.huggingface_repo_id,
+                        revision,
+                        Path(stage),
+                        cancel_check,
+                        progress=public_hf_progress,
+                    )
+                elif model.source == SourceEnum.HUGGING_FACE:
                     hf_snapshot_download(
                         repo_id=model.huggingface_repo_id,
                         revision=revision,
@@ -154,13 +165,19 @@ def download_model(
     model_scope_files: Optional[List[str]] = None,
     huggingface_progress: Optional[Callable[[str, int], None]] = None,
     huggingface_cancel_check: Optional[Callable[[], None]] = None,
+    public_hf_progress: Optional[Callable[[str, int, int], None]] = None,
 ) -> List[str]:
     revision = file_revision(model)
     if revision:
         if local_dir or model_scope_files or getattr(model, "local_dir", None):
             raise ValueError("A pinned snapshot must use its managed directory")
         return _download_revision(
-            model, revision, cache_dir, huggingface_token, huggingface_cancel_check
+            model,
+            revision,
+            cache_dir,
+            huggingface_token,
+            huggingface_cancel_check,
+            public_hf_progress,
         )
     if model.source == SourceEnum.HUGGING_FACE:
         return HfDownloader.download(

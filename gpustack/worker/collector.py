@@ -150,7 +150,11 @@ class WorkerStatusCollector:
         status.supports_router_cpu_recovery = True
         status.supports_non_model_workload = True
         status.pd_execution_versions = [PD_EXECUTION_SCHEMA_VERSION]
-        status.model_artifact_features = ["source_revision_v1", "nim_recipe_v1"]
+        status.model_artifact_features = [
+            "source_revision_v1",
+            "nim_recipe_v1",
+            "public_hf_v1",
+        ]
         status.pd_execution_features = [
             PD_CONFIGURED_KV_CONDUCTOR,
             PD_FROZEN_BACKEND_FAMILY,

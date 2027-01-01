@@ -40,6 +40,7 @@ from gpustack.schemas.models import MMPROJ_GGUF_PATTERN
 from gpustack.utils.cache import is_cached, load_cache, save_cache
 from gpustack.utils import model_config
 from gpustack.utils.diffusion import normalize_diffusers_model_index
+from gpustack.utils.public_hf_metadata import public_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -415,6 +416,9 @@ def read_repo_file_content(  # noqa: C901
     """
     try:
         if model.source == SourceEnum.HUGGING_FACE:
+            snapshot = public_snapshot(model)
+            if snapshot:
+                return snapshot.read_json(file_path)
             if raise_on_error:
                 api = HfApi(token=token)
                 if not api.file_exists(model.huggingface_repo_id, file_path):
@@ -817,6 +821,13 @@ def read_safetensors_tensors(
     safetensors files exist or a header is unreadable.
     """
     matcher_key, matches = _compile_tensor_matcher(marker=marker, pattern=pattern)
+    snapshot = public_snapshot(model)
+    if snapshot:
+        names = [file["name"] for file in snapshot.files(root_only=True)]
+        if require_index and not _find_safetensors_index(names):
+            return {}
+        # The optional offload estimate must never consult the default branch.
+        raise ValueError("Tensor header inspection is unavailable for public mirrors")
     if model.source == SourceEnum.LOCAL_PATH:
         return read_local_safetensors_tensors(
             model.local_path or "",
@@ -912,7 +923,12 @@ def get_model_weight_size(model: Model, token: Optional[str] = None) -> int:
         repo_id = model.model_scope_model_id
     else:
         raise ValueError(f"Unknown source {model.source}")
-    repo_file_infos = list_repo(repo_id, model.source, token=token, root_dir_only=True)
+    snapshot = public_snapshot(model)
+    repo_file_infos = (
+        snapshot.files(root_only=True)
+        if snapshot
+        else list_repo(repo_id, model.source, token=token, root_dir_only=True)
+    )
     return sum_weight_file_sizes(
         (file.get("name", ""), file.get("size", 0)) for file in repo_file_infos
     )
@@ -948,7 +964,12 @@ def get_diffusion_model_weight_size(model: Model, token: Optional[str] = None) -
         pipeline_data = pipeline_data[0]
 
     component_files: Dict[str, List[Tuple[str, int]]] = {}
-    repo_file_infos = list_repo(repo_id, model.source, token=token, root_dir_only=False)
+    snapshot = public_snapshot(model)
+    repo_file_infos = (
+        snapshot.files(root_only=False)
+        if snapshot
+        else list_repo(repo_id, model.source, token=token, root_dir_only=False)
+    )
     for file_info in repo_file_infos:
         name_split = file_info.get("name", "").split("/", 1)
         if len(name_split) <= 1 or pipeline_data.get(name_split[0], None) is None:
@@ -970,6 +991,13 @@ def get_pretrained_config(model: Model, **kwargs):
         model: Model to get the pretrained config for.
         kwargs: Legacy options, ignored. Backend trust flags only apply to inference.
     """
+
+    snapshot = public_snapshot(model)
+    if snapshot:
+        config_dict = snapshot.read_json("config.json")
+        if not config_dict:
+            raise ValueError("The public HF revision has no readable config.json")
+        return model_config.safe_pretrained_config_from_dict(config_dict)
 
     global_config = get_global_config()
     if model.source == SourceEnum.HUGGING_FACE:
@@ -1091,6 +1119,10 @@ def auth_check(
     huggingface_token: Optional[str] = None,
 ):
     if model.source == SourceEnum.HUGGING_FACE:
+        snapshot = public_snapshot(model)
+        if snapshot:
+            snapshot.files(root_only=True)
+            return
         api = HfApi(token=huggingface_token)
         try:
             api.auth_check(model.huggingface_repo_id)

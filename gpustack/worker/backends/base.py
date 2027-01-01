@@ -31,6 +31,7 @@ from gpustack_runtime import envs as runtime_envs
 from gpustack.utils.source_revision import (
     model_revision,
     prepare_snapshot_mount,
+    public_endpoint,
     verify_pinned_path,
 )
 from gpustack_runtime.envs import (
@@ -717,7 +718,12 @@ class InferenceServer(ABC):
 
         config_load_error: Optional[Exception] = None
         try:
-            pretrained_config = get_pretrained_config(self._model)
+            if public_endpoint(self._model) and model_revision(self._model):
+                pretrained_config = (
+                    self._load_pretrained_config_from_local_config_json()
+                )
+            else:
+                pretrained_config = get_pretrained_config(self._model)
             if isinstance(pretrained_config, dict):
                 # Ensure we have a PretrainedConfig object, not a dict, for consistency.
                 pretrained_config = safe_pretrained_config_from_dict(pretrained_config)

@@ -28,7 +28,7 @@ from gpustack.api.exceptions import NotFoundException
 from gpustack.config.config import Config
 from gpustack.logging import setup_logging
 from gpustack.schemas.model_files import ModelFile, ModelFileUpdate, ModelFileStateEnum
-from gpustack.utils.source_revision import is_pinned
+from gpustack.utils.source_revision import file_public_endpoint, is_pinned
 from gpustack.client import ClientSet
 from gpustack.schemas.models import SourceEnum
 from gpustack.server.bus import Event, EventType
@@ -489,7 +489,10 @@ class ModelFileDownloadTask:
             api_key=read_worker_token(self._config.data_dir),
         )
         self._clientset = ClientSet(**client_options)
-        if self._model_file.tokenizer_only or is_pinned(self._model_file):
+        pinned = is_pinned(self._model_file)
+        if self._model_file.tokenizer_only or (
+            pinned and not file_public_endpoint(self._model_file)
+        ):
             self._setup_instance_log_files()
             return
         if self._model_file.source == SourceEnum.HUGGING_FACE:
@@ -497,7 +500,8 @@ class ModelFileDownloadTask:
             # join callbacks and reporters without waiting for the API default.
             self._progress_clientset = ClientSet(**client_options, timeout=2.0)
         self._download_start_time = time.time()
-        self._ensure_model_file_size_and_paths()
+        if not pinned:
+            self._ensure_model_file_size_and_paths()
 
         self._speed_lock = threading.Lock()
         self._huggingface_progress_event = threading.Event()
@@ -512,8 +516,10 @@ class ModelFileDownloadTask:
         self._setup_instance_log_files()
 
         logger.debug(f"Initializing task for {self._model_file.readable_source}")
-        self._model_file_size = self._model_file.size
-        self.hijack_tqdm_progress()
+        # A public snapshot gets its exact size from its pinned manifest.
+        self._model_file_size = None if pinned else self._model_file.size
+        if not pinned:
+            self.hijack_tqdm_progress()
 
     def _setup_instance_log_files(self):
         try:
@@ -872,24 +878,53 @@ class ModelFileDownloadTask:
             f"Successfully downloaded {self._model_file.readable_source}"
         )
 
+    def _report_public_hf_progress(
+        self, filename: str, downloaded: int, total: int
+    ) -> None:
+        self._model_file_size = total
+        self._report_huggingface_progress(filename, downloaded)
+
     def _download_pinned_snapshot(self) -> None:
         # Neither the transfer nor its progress accounting may enumerate HEAD.
-        paths = downloaders.download_model(
-            self._model_file,
-            cache_dir=self._config.cache_dir,
-            huggingface_token=self._config.huggingface_token,
-            huggingface_cancel_check=self._check_cancelled,
-        )
+        public = file_public_endpoint(self._model_file)
+        monitor = None
+        if public:
+            stop = threading.Event()
+            monitor = threading.Thread(
+                target=self._poll_huggingface_progress, args=(stop,), daemon=True
+            )
+            monitor.start()
+        try:
+            paths = downloaders.download_model(
+                self._model_file,
+                cache_dir=self._config.cache_dir,
+                huggingface_token=None if public else self._config.huggingface_token,
+                huggingface_cancel_check=self._check_cancelled,
+                public_hf_progress=self._report_public_hf_progress if public else None,
+            )
+        finally:
+            if monitor:
+                stop.set()
+                self._huggingface_progress_event.set()
+                monitor.join()
         self._check_cancelled()
         self._download_completed = True
+        root = Path(paths[0])
+        # Cache hits have no transfer callbacks. Exclude the local marker from
+        # the public repository size on both cold and warm downloads.
+        size = self._model_file_size if public else None
+        if size is None:
+            size = sum(
+                p.stat().st_size
+                for p in root.rglob("*")
+                if p.is_file() and (not public or p != root / ".tokenflash-revision")
+            )
         self._update_model_file(
             self._model_file.id,
             state=ModelFileStateEnum.READY,
             download_progress=100,
             resolved_paths=paths,
-            size=sum(
-                p.stat().st_size for p in Path(paths[0]).rglob("*") if p.is_file()
-            ),
+            size=size,
         )
 
     def _download_tokenizer_file(self):

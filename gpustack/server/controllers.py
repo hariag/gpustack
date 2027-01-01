@@ -257,6 +257,7 @@ from gpustack.utils.source_revision import (
     REVISION,
     is_pinned,
     model_revision,
+    public_endpoint,
     revision_index,
 )
 from gpustack import envs
@@ -4035,7 +4036,10 @@ def _prepare_managed_artifacts(instance, model, worker) -> Optional[str]:
             or model.model_source_index != instance.model_source_index
         ):
             raise ValueError("Worker assignment does not match the pinned checkpoint")
-        index = revision_index(instance, instance.worker_id, revision)
+        endpoint = public_endpoint(model)
+        if endpoint and "public_hf_v1" not in features:
+            raise ValueError("Upgrade the Worker to support the public HF mirror")
+        index = revision_index(instance, instance.worker_id, revision, endpoint)
         retained = [
             f
             for f in files
@@ -4117,7 +4121,7 @@ async def ensure_instance_model_file(
         )
     elif revision:
         model_files = await get_or_create_model_files_for_instance(
-            session, instance, revision=revision
+            session, instance, revision=revision, endpoint=public_endpoint(model)
         )
     else:
         model_files = await get_or_create_model_files_for_instance(session, instance)
@@ -4241,6 +4245,7 @@ async def get_or_create_model_files_for_instance(
     *,
     tokenizer_only: bool = False,
     revision: Optional[str] = None,
+    endpoint: str = "",
 ) -> List[ModelFile]:
     """
     Get or create model files for the given model instance.
@@ -4248,6 +4253,8 @@ async def get_or_create_model_files_for_instance(
     """
 
     options = {"revision": revision} if revision else {}
+    if endpoint:
+        options["endpoint"] = endpoint
     model_files = await get_model_files_for_instance(
         session, instance, is_draft_model, tokenizer_only=tokenizer_only, **options
     )
@@ -4294,7 +4301,7 @@ async def get_or_create_model_files_for_instance(
             state=ModelFileStateEnum.DOWNLOADING,
             worker_id=worker_id,
             source_index=(
-                revision_index(model_source, worker_id, revision)
+                revision_index(model_source, worker_id, revision, endpoint)
                 if revision
                 else (
                     tokenizer_only_source_index(model_source, worker_id)
@@ -4323,6 +4330,7 @@ async def get_model_files_for_instance(
     *,
     tokenizer_only: bool = False,
     revision: Optional[str] = None,
+    endpoint: str = "",
 ) -> List[ModelFile]:
     """
     Get the model files for the given model instance.
@@ -4342,7 +4350,7 @@ async def get_model_files_for_instance(
             session,
             "source_index",
             (
-                revision_index(model_source, worker_id, revision)
+                revision_index(model_source, worker_id, revision, endpoint)
                 if revision
                 else tokenizer_only_source_index(model_source, worker_id)
             ),

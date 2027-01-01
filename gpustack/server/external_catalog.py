@@ -131,6 +131,8 @@ def normalize(source: str, data: dict) -> Optional[dict]:
     if source == "nvcr":
         return _image(data)
     ms = source == "model_scope"
+    if not ms and (data.get("private") or data.get("disabled")):
+        return None
     key = (
         f"{data.get('Path', '')}/{data.get('Name', '')}"
         if ms

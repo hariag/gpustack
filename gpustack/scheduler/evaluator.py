@@ -209,6 +209,8 @@ from gpustack.utils.hub import (
 from gpustack.utils.task import run_in_thread
 from gpustack.utils.profiling import time_decorator
 from gpustack.utils.model_resources import non_model_workload_enabled
+from gpustack.utils.public_hf_metadata import metadata_source_key
+from gpustack.utils.source_revision import HF_ENDPOINT_KEY, public_endpoint
 
 # Tracks whether the incoming evaluation spec already carried backend_parameters
 # before set_default_spec ran, without changing evaluate_model's signature.
@@ -2011,6 +2013,7 @@ def _needs_gguf_file_path(model: ModelSpec) -> bool:
         return (
             not model.huggingface_filename
             and "gguf" in (model.huggingface_repo_id or "").lower()
+            and not public_endpoint(model)
         )
     if model.source == SourceEnum.MODEL_SCOPE:
         return (
@@ -2699,14 +2702,15 @@ async def _check_remote_repo_auth(config: Config, model: ModelSpec) -> None:
         if model.source == SourceEnum.MODEL_SCOPE
         else model.huggingface_repo_id
     )
-    if is_repo_cached(repo_id, model.source):
+    public = public_endpoint(model)
+    if not public and is_repo_cached(repo_id, model.source):
         return
     try:
         await run_in_thread(
             auth_check,
             timeout=15,
             model=model,
-            huggingface_token=config.huggingface_token,
+            huggingface_token=None if public else config.huggingface_token,
         )
     except Exception:
         if model.source == SourceEnum.HUGGING_FACE:
@@ -2751,6 +2755,9 @@ async def evaluate_model_metadata(
 ) -> Tuple[bool, List[str]]:
     warnings = []
     workers = await _scope_workers_to_model_cluster(model, workers)
+    # A public mirror must confirm anonymous access to the requested revision
+    # before a deployment may skip optional architecture checks.
+    snapshot_pending = HF_ENDPOINT_KEY in (getattr(model, "env", None) or {})
     try:
         if model.source == SourceEnum.LOCAL_PATH:
             # Check if local path exists on server
@@ -2792,6 +2799,7 @@ async def evaluate_model_metadata(
             SourceEnum.MODEL_SCOPE,
         ]:
             await _check_remote_repo_auth(config, model)
+            snapshot_pending = False
 
         await _evaluate_model_architecture(
             model,
@@ -2806,7 +2814,7 @@ async def evaluate_model_metadata(
             if isinstance(e, scheduler.SGLangLaunchUnavailable)
             else transient_metadata_error(e)
         )
-        if _ignore_metadata_error(model, e):
+        if not snapshot_pending and _ignore_metadata_error(model, e):
             secrets = _evaluation_secrets(config, model)
             logger.warning(
                 "Ignore model evaluation error for model %s: %s",
@@ -3198,7 +3206,9 @@ async def _simulate_replica_candidates(
         _context_stand_in(first_candidate, sim_model, backend_family=family)
     )
 
-    source_key = getattr(sim_model, "model_source_key", None)
+    source_key = metadata_source_key(
+        sim_model, getattr(sim_model, "model_source_key", None)
+    )
     cached_cfg = getattr(first_candidate, "pretrained_config", None)
     cached_vram = getattr(first_candidate, "estimated_vram_claim", None)
     cfg_token = (
