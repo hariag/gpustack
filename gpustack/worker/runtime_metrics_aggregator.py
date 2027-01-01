@@ -578,15 +578,23 @@ class RuntimeMetricsAggregator:
                         mi.pid,
                         mi.spec_digest,
                     )
-                endpoint = (
-                    f"{router_peer_url_host(self._worker.ip)}:{source.metrics_port}"
-                )
+                # Workloads adopted after a worker IP change keep their bind
+                # address. Match the local inference proxy for primary legacy
+                # instances. Never dial a host supplied by the instance.
+                host = self._worker.ip
+                if (
+                    source.kind == "legacy"
+                    and mi.worker_id == worker_id
+                    and mi.worker_ip == "127.0.0.1"
+                ):
+                    host = "127.0.0.1"
+                endpoint = f"{router_peer_url_host(host)}:{source.metrics_port}"
                 if endpoint in conflicting:
                     continue
                 context = _RuntimeMetricsEndpoint(
                     mi,
                     source,
-                    self._worker.ip,
+                    host,
                     self._worker.name,
                     runtime,
                     runtime_family,

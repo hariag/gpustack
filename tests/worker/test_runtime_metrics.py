@@ -1299,6 +1299,42 @@ def test_managed_version_probe_retries_failure_and_caches_success(fallback):
     assert list(aggregator._runtime_version_cache.values()) == ['0.19.0']
 
 
+@pytest.mark.parametrize(
+    'launched_on, expected',
+    [
+        ('127.0.0.1', '127.0.0.1'),
+        ('10.0.0.7', '10.0.0.1'),
+        ('localhost', '10.0.0.1'),
+        (None, '10.0.0.1'),
+    ],
+)
+def test_adopted_local_metrics_only_preserve_explicit_loopback(launched_on, expected):
+    instance = _managed_instance(
+        worker_ip=launched_on,
+        port=40000,
+        ports=[40000],
+        named_ports={'prometheus': {'base': 41000}},
+    )
+    aggregator, _ = _source_aggregator(instance, worker_id=1)
+    endpoints, sources, _ = aggregator._find_active_model_endpoints(
+        1, get_builtin_metrics_config()
+    )
+    endpoint = f'{expected}:41000'
+    assert endpoints == {endpoint}
+    assert sources[endpoint].host == expected
+    assert sources[endpoint].source.api_port == 40000
+
+
+def test_subordinate_metrics_do_not_inherit_primary_loopback():
+    instance = _managed_instance([_rank_task(2, 0)], worker_ip='127.0.0.1')
+    aggregator, _ = _source_aggregator(instance, worker_id=2)
+    endpoints, sources, _ = aggregator._find_active_model_endpoints(
+        2, get_builtin_metrics_config()
+    )
+    assert len(endpoints) == 1
+    assert next(iter(sources.values())).host == '10.0.0.2'
+
+
 def test_conflicting_socket_ownership_is_rejected_instead_of_overwritten():
     instance = _managed_instance([_rank_task(2, 0)])
     other = _managed_instance([_rank_task(2, 0)], id=1000)
