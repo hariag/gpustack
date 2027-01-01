@@ -25,7 +25,12 @@ from gpustack.server.assistant_findings import Findings
 from gpustack.server.assistant_inspection import _present, direct_check, run_check
 from gpustack.server.assistant_router import _DomainStickinessCache
 from gpustack.server.assistant_runtime import _caller_key
-from gpustack.server.assistant_skills import _readiness, _replica_readiness, _statuses
+from gpustack.server.assistant_skills import (
+    _health,
+    _readiness,
+    _replica_readiness,
+    _statuses,
+)
 from gpustack.server.assistant_tools import (
     _TOOLS,
     ADMIN_ONLY_TOOLS,
@@ -177,6 +182,25 @@ def test_empty_skill_results_are_not_presented_as_a_health_ratio(kind):
     assert "暂无可见记录" in out.message()
     assert "0/0" not in out.message()
     assert _present(out, Preferences(style="steps")) == out.message()
+
+
+def test_component_health_distinguishes_no_inventory_from_an_outage():
+    data = {
+        "database": {"ok": True},
+        "workers": {"ready": 0, "total": 0},
+        "model_instances": {"running": 0, "total": 0},
+        "event_bus": {"queue_depth": 0, "full_queues": 0},
+    }
+    zh = Findings(zh=True, secrets=())
+    _health(zh, data)
+    assert "暂无节点 · 暂无实例" in zh.message() and "0/0" not in zh.message()
+    data["workers"]["total"] = 1
+    en = Findings(zh=False, secrets=())
+    _health(en, data)
+    assert "Workers ready 0/1 · no instances" in en.message()
+    data["model_instances"]["running"] = 1
+    with pytest.raises(ValueError):
+        _health(en, data)
 
 
 def test_steps_for_a_single_skill_keep_the_title_and_all_caveats():

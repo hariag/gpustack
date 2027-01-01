@@ -103,18 +103,27 @@ def _health(out, result):
     db_status = (
         out.t("正常", "available") if db["ok"] is True else out.t("异常", "unavailable")
     )
-    ready = f"{_count(workers['ready'])}/{_count(workers['total'])}"
-    running = f"{_count(instances['running'])}/{_count(instances['total'])}"
+    ready, nodes = _count(workers["ready"]), _count(workers["total"])
+    running, models = _count(instances["running"]), _count(instances["total"])
+    if ready > nodes or running > models:
+        raise ValueError("Inconsistent health counters")
+    node_status = (
+        out.t(f"节点就绪 {ready}/{nodes}", f"Workers ready {ready}/{nodes}")
+        if nodes
+        else out.t("暂无节点", "No workers")
+    )
+    instance_status = (
+        out.t(f"实例运行 {running}/{models}", f"instances running {running}/{models}")
+        if models
+        else out.t("暂无实例", "no instances")
+    )
     depth, full = _count(bus["queue_depth"]), _count(bus["full_queues"])
     out.section(
         out.t(
             f"平台组件 · 数据库{db_status}",
             f"Platform components · database {db_status}",
         ),
-        out.t(
-            f"节点就绪 {ready} · 实例运行 {running}",
-            f"Workers ready {ready} · instances running {running}",
-        ),
+        f"{node_status} · {instance_status}",
         out.t(
             f"事件总线积压 {depth} 条 · 满队列 {full} 个。",
             f"Event bus backlog {depth} · full queues {full}.",
