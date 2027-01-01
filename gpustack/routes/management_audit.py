@@ -12,7 +12,7 @@ from sqlmodel import select
 
 from gpustack.api.exceptions import ForbiddenException
 from gpustack.api.management_audit import verify_audit_chain
-from gpustack.schemas.common import Pagination
+from gpustack.schemas.common import DatabaseId, Pagination
 from gpustack.schemas.management_audit import (
     ManagementAuditLog,
     ManagementAuditLogPublic,
@@ -107,9 +107,9 @@ async def list_management_audit_logs(
     end: Optional[datetime] = None,
     category: Optional[str] = None,
     action: Optional[str] = None,
-    actor_id: Optional[int] = None,
+    actor_id: Optional[DatabaseId] = None,
     actor_ip: Optional[str] = None,
-    tenant_principal_id: Optional[int] = None,
+    tenant_principal_id: Optional[DatabaseId] = None,
     resource_type: Optional[str] = None,
     result: Optional[str] = None,
     status_code: Optional[int] = None,
@@ -276,8 +276,8 @@ async def export_management_audit_logs(
 async def verify_management_audit_integrity(
     session: SessionDep,
     ctx: PlatformAdminDep,
-    start_id: Optional[int] = None,
-    end_id: Optional[int] = None,
+    start_id: Optional[DatabaseId] = None,
+    end_id: Optional[DatabaseId] = None,
 ) -> ManagementAuditVerifyResult:
     """Verify SHA-256 hash-chain integrity across sealed management audit logs."""
     result = await verify_audit_chain(session, start_id=start_id, end_id=end_id)

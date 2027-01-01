@@ -13,6 +13,7 @@ from gpustack.api.exceptions import (
 )
 from gpustack.api.management_audit import ManagementAudit
 from gpustack.schemas.api_keys import ApiKey
+from gpustack.schemas.common import DatabaseId
 from gpustack.schemas.ip_access_rules import (
     IPAccessRule,
     IPAccessRuleCreate,
@@ -90,7 +91,7 @@ async def list_ip_access_rules(
     session: SessionDep,
     ctx: TenantContextDep,
     scope_type: Optional[IPRuleScopeEnum] = None,
-    scope_id: Optional[int] = None,
+    scope_id: Optional[DatabaseId] = None,
 ) -> IPAccessRulesList:
     """List IP access rules visible to the caller."""
     stmt = select(IPAccessRule).where(IPAccessRule.deleted_at.is_(None))

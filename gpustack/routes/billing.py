@@ -46,7 +46,7 @@ from gpustack.schemas.billing import (
     PricingRateUpdate,
     PricingScopeEnum,
 )
-from gpustack.schemas.common import Pagination
+from gpustack.schemas.common import DatabaseId, Pagination
 from gpustack.schemas.principals import OrgRole
 from gpustack.server.billing_engine import (
     _billing_period_bounds,
@@ -691,7 +691,7 @@ async def get_billing_report(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     currency: Optional[str] = None,
-    owner_principal_id: Optional[int] = None,
+    owner_principal_id: Optional[DatabaseId] = None,
 ) -> BillingReportPublic:
     return await _build_report_rows(
         session,
@@ -879,7 +879,7 @@ async def get_billing_summary(
     ctx: TenantContextDep,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
-    owner_principal_id: Optional[int] = None,
+    owner_principal_id: Optional[DatabaseId] = None,
     currency: Optional[str] = None,
 ) -> BillingSummaryPublic:
     org_scope, user_scope = _billing_scope(ctx)
@@ -933,7 +933,7 @@ async def get_billing_breakdown(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     meter_type: Optional[str] = None,
-    owner_principal_id: Optional[int] = None,
+    owner_principal_id: Optional[DatabaseId] = None,
 ) -> BillingLineItemsPublic:
     org_scope, user_scope = _billing_scope(ctx)
     stmt = _apply_line_filters(

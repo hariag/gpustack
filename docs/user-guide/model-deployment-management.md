@@ -173,6 +173,9 @@ Every field in the file is something you set on the deploy form. Below is what e
 | `replicas` | `Replicas` |
 | `categories` | [`Model Category`](#model-category) |
 | `placement_strategy` | `Scheduling` → [`Auto`](#auto), the placement strategy |
+| `placement` | Replica spread preference and topology key |
+| `inference_health_check` | Enable inference probes and set their path, interval, timeout and failure threshold |
+| `failover_policy` | Control migration of managed workloads and the failover grace period |
 | `cpu_offloading` | [`Allow CPU Offloading`](#allow-cpu-offloading) |
 | `distributed_inference_across_workers` | [`Allow Distributed Inference Across Workers`](#allow-distributed-inference-across-workers) |
 | `worker_selector` | `Scheduling` → [`Manual`](#manual) → `Selector` |

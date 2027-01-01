@@ -13,7 +13,7 @@ from gpustack.api.exceptions import (
     NotFoundException,
 )
 from gpustack.api.management_audit import ManagementAudit
-from gpustack.schemas.common import Pagination
+from gpustack.schemas.common import DatabaseId, Pagination
 from gpustack.schemas.principals import OrgRole
 from gpustack.schemas.quotas import QuotaScopeEnum
 from gpustack.schemas.rate_limits import (
@@ -73,7 +73,7 @@ async def list_rate_limits(
     page: int = _PAGE_QUERY,
     perPage: int = _PER_PAGE_QUERY,
     scope_type: Optional[str] = None,
-    scope_id: Optional[int] = None,
+    scope_id: Optional[DatabaseId] = None,
 ) -> RateLimitPoliciesPublic:
     tenant_scope = _require_manager(ctx)
     stmt = select(RateLimitPolicy).where(RateLimitPolicy.deleted_at.is_(None))

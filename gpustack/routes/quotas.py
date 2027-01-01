@@ -13,7 +13,7 @@ from gpustack.api.exceptions import (
     NotFoundException,
 )
 from gpustack.api.management_audit import ManagementAudit
-from gpustack.schemas.common import Pagination
+from gpustack.schemas.common import DatabaseId, Pagination
 from gpustack.schemas.principals import OrgRole
 from gpustack.schemas.quotas import (
     QuotaPoliciesPublic,
@@ -145,7 +145,7 @@ async def list_quotas(
     page: int = _PAGE_QUERY,
     perPage: int = _PER_PAGE_QUERY,
     scope_type: Optional[str] = None,
-    scope_id: Optional[int] = None,
+    scope_id: Optional[DatabaseId] = None,
     resource_type: Optional[str] = None,
 ) -> QuotaPoliciesPublic:
     tenant_scope = _require_quota_reader(ctx)
@@ -190,7 +190,7 @@ async def get_quota_status(
     session: SessionDep,
     ctx: TenantContextDep,
     scope_type: Optional[str] = None,
-    scope_id: Optional[int] = None,
+    scope_id: Optional[DatabaseId] = None,
 ) -> QuotaStatusResponse:
     tenant_scope = _require_quota_reader(ctx)
     stmt = select(QuotaPolicy).where(

@@ -7,6 +7,7 @@ from typing import AsyncIterator, Optional
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
+from gpustack.schemas.common import DatabaseId
 from gpustack.server.db import async_session
 from gpustack.server.deps import SessionDep, TenantContextDep
 from gpustack.topology.resource_graph import (
@@ -24,8 +25,8 @@ _MAX_EVENTS_QUERY = Query(default=None, ge=1, le=100)
 async def get_resource_topology_graph(
     session: SessionDep,
     ctx: TenantContextDep,
-    cluster_id: Optional[int] = None,
-    model_id: Optional[int] = None,
+    cluster_id: Optional[DatabaseId] = None,
+    model_id: Optional[DatabaseId] = None,
     only_anomalies: bool = False,
     include_routes: bool = True,
     include_gpu_instances: bool = True,
@@ -48,8 +49,8 @@ async def get_resource_topology_graph(
 async def watch_resource_topology_graph(
     request: Request,
     ctx: TenantContextDep,
-    cluster_id: Optional[int] = None,
-    model_id: Optional[int] = None,
+    cluster_id: Optional[DatabaseId] = None,
+    model_id: Optional[DatabaseId] = None,
     only_anomalies: bool = False,
     include_routes: bool = True,
     include_gpu_instances: bool = True,

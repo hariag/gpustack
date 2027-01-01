@@ -455,9 +455,11 @@ async def test_draft_save_login_mapping_logout_and_disable(
         assert set(public) == {
             "is_oidc",
             "is_saml",
+            "ldap_enabled",
             "external_auth",
             "scheduler_validation",
         }
+        assert public["ldap_enabled"] is False
         assert db.cfg.external_auth_type is None
         db.events.clear()
         login = await client.get(public["external_auth"]["login_url"])
@@ -546,7 +548,11 @@ async def test_draft_save_login_mapping_logout_and_disable(
 async def test_unknown_source_and_switch_away_cannot_rebind_accounts(
     db, provider, saml
 ):
-    draft = _draft(provider, saml)
+    draft = {
+        **_draft(provider, saml),
+        "external_auth_groups": "previous_groups",
+        "external_auth_group_sync": True,
+    }
     db.account = provider.upper()
     with pytest.raises(ConflictException) as conflict:
         await db.save(**draft)
@@ -554,11 +560,22 @@ async def test_unknown_source_and_switch_away_cannot_rebind_accounts(
     assert db.row is None
     db.account = None
     await db.save(**draft)
+    assert db.row.value["external_auth_groups"] == "previous_groups"
+    assert db.row.value["external_auth_group_sync"] is True
     db.account = provider.upper()
     await db.save(enabled=False)
     alternate = CAS if provider != "cas" else OIDC
     await db.save(**alternate)
-    assert not set(db.row.value).intersection(set(draft) - set(alternate) - sso._COMMON)
+    # OIDC, SAML and CAS share mapping keys, but not the previous provider's values.
+    previous_only = set(draft) - set(alternate) - sso._COMMON - sso._MAPPINGS
+    assert previous_only.isdisjoint(db.row.value)
+    assert {key: db.row.value[key] for key in sso._MAPPINGS} == {
+        "external_auth_name": alternate.get("external_auth_name"),
+        "external_auth_full_name": alternate.get("external_auth_full_name"),
+        "external_auth_avatar_url": alternate.get("external_auth_avatar_url"),
+        "external_auth_groups": None,
+        "external_auth_group_sync": False,
+    }
     assert set(db.row.value["_bindings"]) == {provider, alternate["provider"]}
     change = {
         "oidc": {"oidc_client_id": "other"},

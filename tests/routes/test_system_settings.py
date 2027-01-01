@@ -166,6 +166,8 @@ def test_default_and_extension_groups(client, session, groups):
     descriptors = client.get(BASE).json()["items"]
     assert {d["key"] for d in descriptors} == {
         "authentication",
+        "branding",
+        "ip_access_control",
         "trace_export",
         "log_export",
         "log_query",
@@ -673,6 +675,13 @@ def test_deployment_inputs_and_server_only_key(client, tmp_path, monkeypatch):
     for group in registered_groups():
         path = f"{BASE}/{group}"
         view = client.get(path).json()
+        if group in {"branding", "ip_access_control"}:
+            # These groups are managed in the database and have no deployment inputs.
+            assert registered_groups()[group].deployment_fields == ()
+            assert view["source"] == "default" and view["editable"]
+            assert view["locked_by"] == []
+            assert view["key_ready"] and key not in str(view)
+            continue
         assert view["source"] == "deployment" and not view["editable"]
         assert (
             set(view["locked_by"])
