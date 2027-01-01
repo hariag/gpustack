@@ -50,6 +50,11 @@ from gpustack.routes.inference_media import (
     prepare_audio_operation,
 )
 from gpustack.routes.model_common import build_category_conditions
+from gpustack.routes.provider_chat import (
+    external_route_ids,
+    prepare_provider_chat,
+    provider_chunks,
+)
 from gpustack.routes.speech_presets import (
     speech_meta,
     speech_payload,
@@ -257,8 +262,15 @@ async def list_models(
     presets_available = bool(with_meta) and await speech_presets_available(
         session, routes
     )
+    external = await external_route_ids(session, routes) if with_meta else set()
     models = [
-        _route_to_oai_model(route, principal_by_id, with_meta, presets_available)
+        _route_to_oai_model(
+            route,
+            principal_by_id,
+            with_meta,
+            presets_available,
+            route.id in external if external else False,
+        )
         for route in routes
     ]
     api_key = getattr(request.state, "api_key", None)
@@ -288,6 +300,7 @@ def _route_to_oai_model(
     principal_by_id: Dict[int, Principal],
     with_meta: Optional[bool],
     presets_available: bool,
+    external: bool = False,
 ) -> OAIModel:
     # Wrap the route name through ``effective_route_name`` so non-platform
     # owners get a `<name>/` prefix in the published id — this matches the
@@ -297,6 +310,9 @@ def _route_to_oai_model(
         if route.owner_principal_id
         else None
     )
+    meta = speech_meta(route, available=presets_available) if with_meta else None
+    if external:
+        meta = {**(meta or {}), "external_provider": True}
     return OAIModel(
         id=effective_route_name(
             route.name,
@@ -306,7 +322,7 @@ def _route_to_oai_model(
         object="model",
         created=int(route.created_at.timestamp()),
         owned_by="gpustack",
-        meta=speech_meta(route, available=presets_available) if with_meta else None,
+        meta=meta,
     )
 
 
@@ -565,6 +581,8 @@ async def _proxy_standard_request(
         route_targets: List[RouteTargetResolution] = (
             await model_route_service.resolve_route_targets(model_name)
         )
+        if endpoint != "chat/completions":
+            route_targets = [t for t in route_targets if t.model_id is not None]
         _check_assistant_deployment(request, route_targets)
         if not route_targets:
             # resolve_route_targets filters on TargetStateEnum.ACTIVE, so an
@@ -586,61 +604,73 @@ async def _proxy_standard_request(
             )
         request.state.stream = stream
         target = _select_weighted_target(route_targets)
-        model = await ModelService(session).get_by_id(target.model_id)
-        if not model:
-            raise NotFoundException(
-                message="Model not found",
-                is_openai_exception=True,
+        dispatch = None
+        if target.model_id is None:
+            model_route = await model_route_service.get_by_name(model_name)
+            dispatch = await prepare_provider_chat(
+                session, request, user, model_route, target, body_json
             )
-        request.state.model = model
-        request.state.overridden_model_name = target.overridden_model_name
-        span = current_inference_span()
-        span.set_attribute("gpustack.model_id", model.id)
-
-        # Resolve the route id so downstream middleware (usage recording) can
-        # attribute the request to the route it entered through. The lookup
-        # is @locked_cached so repeat hits within the same session are cheap.
-        model_route = await model_route_service.get_by_name(model_name)
-        request.state.model_route_id = model_route.id if model_route else None
-
-        mutate_request(request, model_name, body_json, form_data)
-
-        instance = await get_running_instance(
-            session, model, target.overridden_model_name
-        )
-        instance, rank_endpoint = await _select_managed_endpoint(session, instance)
-        if endpoint == "videos":
-            if not model_route or (
-                rank_endpoint is not None
-                and len(model_instance_endpoints(instance)) != 1
-            ):
-                raise BadRequestException(
-                    message="Async video requires a single engine per instance",
+        else:
+            model = await ModelService(session).get_by_id(target.model_id)
+            if not model:
+                raise NotFoundException(
+                    message="Model not found",
                     is_openai_exception=True,
                 )
-            request.state.video_instance_id = instance.id
-            request.state.video_route_name = model_name
-        span.set_attribute("gpustack.model_instance_id", instance.id)
-        span.set_attribute("gpustack.model_instance_name", instance.name)
-        lookup_worker_id = (
-            rank_endpoint.worker_id if rank_endpoint else instance.worker_id
-        )
-        access = getattr(request.state, "inference_access", None)
-        if access is not None:
-            access.update(
-                model_route_id=request.state.model_route_id,
-                model_id=model.id,
-                model_instance_id=instance.id,
-                worker_id=lookup_worker_id,
+            request.state.model = model
+            request.state.overridden_model_name = target.overridden_model_name
+            span = current_inference_span()
+            span.set_attribute("gpustack.model_id", model.id)
+
+            # Resolve the route id so downstream middleware (usage recording) can
+            # attribute the request to the route it entered through. The lookup
+            # is @locked_cached so repeat hits within the same session are cheap.
+            model_route = await model_route_service.get_by_name(model_name)
+            request.state.model_route_id = model_route.id if model_route else None
+
+            mutate_request(request, model_name, body_json, form_data)
+
+            instance = await get_running_instance(
+                session, model, target.overridden_model_name
             )
-        worker: Worker = await _get_dispatch_worker(session, lookup_worker_id)
-        if not worker or getattr(worker, "deleted_at", None) is not None:
-            raise InternalServerErrorException(
-                message=f"Worker with ID {lookup_worker_id} not found",
-                is_openai_exception=True,
+            instance, rank_endpoint = await _select_managed_endpoint(session, instance)
+            if endpoint == "videos":
+                if not model_route or (
+                    rank_endpoint is not None
+                    and len(model_instance_endpoints(instance)) != 1
+                ):
+                    raise BadRequestException(
+                        message="Async video requires a single engine per instance",
+                        is_openai_exception=True,
+                    )
+                request.state.video_instance_id = instance.id
+                request.state.video_route_name = model_name
+            span.set_attribute("gpustack.model_instance_id", instance.id)
+            span.set_attribute("gpustack.model_instance_name", instance.name)
+            lookup_worker_id = (
+                rank_endpoint.worker_id if rank_endpoint else instance.worker_id
             )
-        if endpoint in AUDIO_SPEECH_ENDPOINTS:
-            presets_available = await speech_presets_available(session, [model_route])
+            access = getattr(request.state, "inference_access", None)
+            if access is not None:
+                access.update(
+                    model_route_id=request.state.model_route_id,
+                    model_id=model.id,
+                    model_instance_id=instance.id,
+                    worker_id=lookup_worker_id,
+                )
+            worker: Worker = await _get_dispatch_worker(session, lookup_worker_id)
+            if not worker or getattr(worker, "deleted_at", None) is not None:
+                raise InternalServerErrorException(
+                    message=f"Worker with ID {lookup_worker_id} not found",
+                    is_openai_exception=True,
+                )
+            if endpoint in AUDIO_SPEECH_ENDPOINTS:
+                presets_available = await speech_presets_available(
+                    session, [model_route]
+                )
+    if dispatch is not None:
+        check_proxy_ip(request, model_route)
+        return await _dispatch_provider_request(request, model_route, dispatch, stream)
     extra_headers = {
         router_header_key: (
             f"{rank_endpoint.registry_name}.static"
@@ -737,6 +767,31 @@ async def _acquire_inference_limits(request: Request, model_route, body_json):
             release_concurrency_limit(_conc_keys)
 
     return _release_conc
+
+
+async def _dispatch_provider_request(request, route, dispatch, stream):
+    """Release concurrency exactly once, including errors and disconnects."""
+    release = await _acquire_inference_limits(request, route, dispatch.payload)
+
+    async def chunks():
+        try:
+            async with aclosing(provider_chunks(dispatch)) as upstream:
+                async for payload, headers, code in upstream:
+                    request.state.provider_status = code
+                    yield payload, headers, code
+        finally:
+            release()
+
+    if stream:
+        return StreamingResponseWithStatusCode(chunks(), media_type="text/event-stream")
+
+    async def complete():
+        async with aclosing(chunks()) as upstream:
+            payload, headers, code = await anext(upstream)
+            return Response(payload, status_code=code, headers=headers)
+
+    response = await _request_until_disconnect(request, complete())
+    return response if response is not None else Response(status_code=499)
 
 
 async def _dispatch_standard_request(

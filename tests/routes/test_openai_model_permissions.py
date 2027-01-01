@@ -45,6 +45,7 @@ async def test_model_list_respects_key_permissions(
     )
     routes = [
         SimpleNamespace(
+            id=owner_id or 1,
             name="qwen3",
             owner_principal_id=owner_id,
             created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
@@ -61,6 +62,7 @@ async def test_model_list_respects_key_permissions(
         side_effect=[
             MagicMock(all=MagicMock(return_value=routes)),
             MagicMock(all=MagicMock(return_value=owners)),
+            MagicMock(all=MagicMock(return_value=[43])),
         ]
     )
 
@@ -92,6 +94,10 @@ async def test_model_list_respects_key_permissions(
     assert body["object"] == "list"
     assert [model["id"] for model in body["data"]] == expected
     assert all(model["meta"]["description"] for model in body["data"])
+    for model in body["data"]:
+        assert model["meta"].get("external_provider", False) == (
+            model["id"] == "team-b/qwen3"
+        )
 
     # Listing and invocation must agree on the published (Org-prefixed) names.
     names = ["qwen3", "team-a/qwen3", "team-b/qwen3"]

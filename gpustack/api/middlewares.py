@@ -611,6 +611,10 @@ class _ModelUsageResponder:
     async def _handle_start(self, message: Message) -> None:
         self._status_code = message["status"]
         if self._status_code != 200:
+            if self._scope.get("state", {}).get("inference_provider") is not None:
+                await _record_provider_result(
+                    Request(self._scope), self._operation, self._status_code
+                )
             self._clear_buffered_state()
             self._passthrough = True
             await self._send(message)
@@ -669,6 +673,12 @@ class _ModelUsageResponder:
             # usage recording awaits organization resolution.
             if not more_body and self._operation == OperationEnum.IMAGE_GENERATION:
                 await _record_streamed_image_usage(self._request, self._status_code)
+            if not more_body and getattr(
+                self._request.state, "inference_provider", None
+            ):
+                await _record_provider_result(
+                    self._request, self._operation, self._status_code
+                )
             await self._send(out_message)
             return
 
@@ -797,6 +807,26 @@ async def _resolve_direct_consumer_org(
         return None
 
 
+async def _record_provider_result(request, operation, code):
+    """Record one final success or failure, including streams without a usage frame."""
+    final = getattr(request.state, "provider_status", code)
+    complete = final == 200 and getattr(request.state, "stream_done", False)
+    if final == 200 and not complete:
+        final = 502
+    request.state.provider_status = final
+    usage, upstream_id = getattr(request.state, "provider_last_usage", (None, None))
+    try:
+        await record_model_usage(
+            request,
+            usage,
+            operation,
+            completed=complete,
+            upstream_response_id=upstream_id,
+        )
+    except Exception as exc:
+        logger.error("Failed to record provider request (%s)", type(exc).__name__)
+
+
 async def record_model_usage(
     request: Request,
     usage: Union[CompletionUsage, EmbeddingUsage, RerankUsage, None],
@@ -840,7 +870,10 @@ async def record_model_usage(
             input_cached_tokens = getattr(prompt_token_details, "cached_tokens", 0) or 0
 
     user: User = request.state.user
-    model: Model = request.state.model
+    provider = getattr(request.state, "inference_provider", None)
+    model: Optional[Model] = None if provider is not None else request.state.model
+    if provider is not None and not input_cached_tokens:
+        input_cached_tokens = getattr(usage, "prompt_cache_hit_tokens", 0) or 0
     api_key: ApiKey | None = getattr(request.state, "api_key", None)
 
     # Active tenant of this call. An api_key pins the consumer to its owner
@@ -879,7 +912,7 @@ async def record_model_usage(
         _warn_about_missing_start_time()
         started_at = now
     metric = ModelUsageMetrics(
-        model=model.name,
+        model=provider.model if provider is not None else model.name,
         input_token=prompt_tokens,
         output_token=completion_tokens,
         total_token=total_tokens,
@@ -902,7 +935,10 @@ async def record_model_usage(
             request.method.upper() if getattr(request, "method", None) else None
         ),
         user_id=user.id if user is not None else None,
-        model_id=model.id,
+        model_id=model.id if model is not None else None,
+        provider_id=provider.provider_id if provider is not None else None,
+        provider_name=provider.provider_name if provider is not None else None,
+        status_code=getattr(request.state, "provider_status", None),
         model_route_id=getattr(request.state, "model_route_id", None),
         # Capture cluster_id at request time so it survives a later model
         # delete; the unified flusher prefers this over re-reading the
@@ -1097,6 +1133,13 @@ async def process_chunk(
                     # A client can still drop the stream after this event;
                     # keep it for the stream-end record instead of billing now.
                     request.state.image_stream_usage = response_chunk.usage
+                elif getattr(request.state, "inference_provider", None):
+                    # Providers may send cumulative usage on multiple chunks.
+                    # Only the last one counts, and only a clean end is billable.
+                    request.state.provider_last_usage = (
+                        response_chunk.usage,
+                        _response_id(response_dict),
+                    )
                 else:
                     await record_model_usage(
                         request,

@@ -125,6 +125,28 @@ class ModelProviderTypeEnum(str, Enum):
     # VLLM       = "vllm"
 
 
+# Only configs whose configured endpoint accepts Chat Completions with Bearer
+# auth. BaseProviderConfig's default path alone cannot establish compatibility.
+CHAT_COMPLETIONS_TYPES = {
+    ModelProviderTypeEnum.DEEPSEEK,
+    ModelProviderTypeEnum.DOUBAO,
+    ModelProviderTypeEnum.FIREWORKS,
+    ModelProviderTypeEnum.GEMINI,
+    ModelProviderTypeEnum.GROK,
+    ModelProviderTypeEnum.GROQ,
+    ModelProviderTypeEnum.MISTRAL,
+    ModelProviderTypeEnum.MOONSHOT,
+    ModelProviderTypeEnum.OLLAMA,
+    ModelProviderTypeEnum.OPENAI,
+    ModelProviderTypeEnum.OPENROUTER,
+    ModelProviderTypeEnum.QWEN,
+    ModelProviderTypeEnum.STEPFUN,
+    ModelProviderTypeEnum.TOGETHERAI,
+    ModelProviderTypeEnum.YI,
+    ModelProviderTypeEnum.ZHIPUAI,
+}
+
+
 def requires_qwen_thinking(
     provider_type: ModelProviderTypeEnum, status_code: int, response_text: str
 ) -> bool:

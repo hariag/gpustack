@@ -23,6 +23,7 @@ from gpustack.schemas.assistant import (
 )
 from gpustack.schemas.model_provider import (
     BaseProviderConfig,
+    CHAT_COMPLETIONS_TYPES,
     ModelProvider,
     ModelProviderTypeEnum,
 )
@@ -50,32 +51,11 @@ from gpustack.server.assistant_stream import Emit
 from gpustack.server.assistant_tools import AssistantTools, _can_use_provider
 from gpustack.server.db import async_session
 
-# Only configs whose configured endpoint accepts Chat Completions with Bearer
-# auth. BaseProviderConfig's default path alone cannot establish compatibility.
-_CHAT_COMPLETIONS_TYPES = {
-    ModelProviderTypeEnum.DEEPSEEK,
-    ModelProviderTypeEnum.DOUBAO,
-    ModelProviderTypeEnum.FIREWORKS,
-    ModelProviderTypeEnum.GEMINI,
-    ModelProviderTypeEnum.GROK,
-    ModelProviderTypeEnum.GROQ,
-    ModelProviderTypeEnum.MISTRAL,
-    ModelProviderTypeEnum.MOONSHOT,
-    ModelProviderTypeEnum.OLLAMA,
-    ModelProviderTypeEnum.OPENAI,
-    ModelProviderTypeEnum.OPENROUTER,
-    ModelProviderTypeEnum.QWEN,
-    ModelProviderTypeEnum.STEPFUN,
-    ModelProviderTypeEnum.TOGETHERAI,
-    ModelProviderTypeEnum.YI,
-    ModelProviderTypeEnum.ZHIPUAI,
-}
-
 
 def _supports_provider_chat(config: Optional[BaseProviderConfig]) -> bool:
     if config is None or (
         config.type != ModelProviderTypeEnum.CLAUDE
-        and config.type not in _CHAT_COMPLETIONS_TYPES
+        and config.type not in CHAT_COMPLETIONS_TYPES
     ):
         return False
     return all(config.get_chat_url())
