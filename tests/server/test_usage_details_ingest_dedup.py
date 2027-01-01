@@ -172,6 +172,114 @@ def _capture_flush(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_post_commit_usage_counts_only_resolved_rows_once(db, monkeypatch):
+    calls = []
+
+    def record(**values):
+        calls.append(values)
+
+    monkeypatch.setattr(
+        "gpustack.server.rate_limit_service.record_token_usage_for_rate_limits", record
+    )
+    monkeypatch.setattr(
+        "gpustack.server.quota_service.get_cached_quota_snapshot_sync", lambda: None
+    )
+    await accumulate_gateway_metrics(
+        [
+            _metric(request_id=REQUEST_ID),
+            _metric(request_id=OTHER_REQUEST_ID, organization_id="88"),
+            _metric(
+                request_id=THIRD_REQUEST_ID,
+                model="missing",
+                model_id=999,
+                user_id=999,
+                model_route_id=None,
+            ),
+        ]
+    )
+    await flush_gateway_metrics()
+    assert not gateway_details_buffer and not gateway_details_by_id
+    assert not mc._writing_by_id
+    await flush_gateway_metrics()
+    rows = await _details(db)
+    assert len(rows) == 2
+    assert sum(r.request_count for r in await _rollups(db)) == 2
+    assert sorted(c["org_id"] for c in calls) == [7, 88]
+    assert all(c["tokens"] == 15 and c["user_id"] == 7 for c in calls)
+    assert all(c["api_key_id"] is None and c["model_route_id"] == 1 for c in calls)
+
+
+@pytest.mark.asyncio
+async def test_post_commit_usage_rate_failure_does_not_skip_other_counters(
+    db, monkeypatch
+):
+    rates = []
+    quotas = []
+
+    def rate(**values):
+        rates.append(values["org_id"])
+        if values["org_id"] == 8:
+            raise RuntimeError("rate window unavailable")
+
+    async def quota(session, **values):
+        quotas.append((values["org_id"], values["tokens"]))
+        return 0
+
+    monkeypatch.setattr(
+        "gpustack.server.rate_limit_service.record_token_usage_for_rate_limits", rate
+    )
+    monkeypatch.setattr(
+        "gpustack.server.quota_service.get_cached_quota_snapshot_sync",
+        lambda: SimpleNamespace(has_active_policies=True),
+    )
+    monkeypatch.setattr(
+        "gpustack.server.quota_service.record_token_usage_for_quotas", quota
+    )
+    await accumulate_gateway_metrics(
+        [
+            _metric(request_id=REQUEST_ID, organization_id="8"),
+            _metric(request_id=OTHER_REQUEST_ID, organization_id="9"),
+        ]
+    )
+    await flush_gateway_metrics()
+    await flush_gateway_metrics()
+    assert sorted(rates) == [8, 9]
+    assert sorted(quotas) == [(8, 15), (9, 15)]
+    assert len(await _details(db)) == 2
+    assert not gateway_details_buffer
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cancel", [False, True])
+async def test_post_commit_usage_counter_failure_never_requeues(
+    db, monkeypatch, cancel
+):
+    called = []
+
+    async def counter(rows):
+        called.append(rows)
+        if cancel:
+            raise asyncio.CancelledError()
+        raise RuntimeError("counter unavailable")
+
+    monkeypatch.setattr(mc, "_record_flushed_details_for_quotas", counter)
+    await accumulate_gateway_metrics([_metric(request_id=REQUEST_ID)])
+    if cancel:
+        with pytest.raises(asyncio.CancelledError):
+            await flush_gateway_metrics()
+    else:
+        await flush_gateway_metrics()
+    assert not gateway_details_buffer and not gateway_details_by_id
+    assert REQUEST_ID not in mc._writing_by_id
+    await flush_gateway_metrics()
+    assert len(called) == 1
+    assert len(await _details(db)) == 1
+    assert sum(r.request_count for r in await _rollups(db)) == 1
+    assert "access_key" not in called[0][0]
+    assert called[0][0]["consumer_principal_id"] == 7
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "creator, target_model, override, deleted, expected",
     [

@@ -1026,13 +1026,14 @@ async def _record_flushed_details_for_quotas(pending_details: List[dict]) -> Non
 
     from gpustack.server.rate_limit_service import record_token_usage_for_rate_limits
 
-    q_snap = get_cached_quota_snapshot_sync()
-    has_quotas = q_snap is not None and q_snap.has_active_policies
+    failed_rates = 0
     for row in pending_details:
         total_tokens = int(row.get("prompt_token_count") or 0) + int(
             row.get("completion_token_count") or 0
         )
-        if total_tokens > 0:
+        if total_tokens <= 0:
+            continue
+        try:
             record_token_usage_for_rate_limits(
                 tokens=total_tokens,
                 org_id=row.get("consumer_principal_id")
@@ -1041,7 +1042,15 @@ async def _record_flushed_details_for_quotas(pending_details: List[dict]) -> Non
                 api_key_id=row.get("api_key_id"),
                 model_route_id=row.get("model_route_id"),
             )
-    if not has_quotas:
+        except Exception:
+            # The local TPM window is independent of the durable quota ledger.
+            failed_rates += 1
+    if failed_rates:
+        logger.warning(
+            "Usage committed but %d local rate counter updates failed", failed_rates
+        )
+    q_snap = get_cached_quota_snapshot_sync()
+    if q_snap is None or not q_snap.has_active_policies:
         return
     try:
         async with async_session() as q_session:
@@ -1064,8 +1073,12 @@ async def _record_flushed_details_for_quotas(pending_details: List[dict]) -> Non
             if updated:
                 await q_session.commit()
                 await refresh_quota_cache(q_session)
-    except Exception:
-        logger.debug("Token quota counter update failed", exc_info=True)
+    except Exception as exc:
+        logger.warning(
+            "Usage committed but token quota update or refresh failed for %d details (%s)",
+            len(pending_details),
+            type(exc).__name__,
+        )
 
 
 async def flush_gateway_metrics():
@@ -1090,8 +1103,7 @@ async def flush_gateway_metrics():
             len(pending_rollups),
             len(pending_details),
         )
-        await store_usage_metrics(pending_rollups, pending_details)
-        await _record_flushed_details_for_quotas(pending_details)
+        counter_rows = await store_usage_metrics(pending_rollups, pending_details)
     except BaseException as e:
         # The buffer was drained above, so whatever happens next has to put
         # the batch back or it is lost -- including a cancellation at shutdown,
@@ -1129,6 +1141,18 @@ async def flush_gateway_metrics():
             request_id = _dedup_request_id(row)
             if request_id is not None and _writing_by_id.get(request_id) is row:
                 del _writing_by_id[request_id]
+
+    # These audit rows and rollups are committed. A counter error (or task
+    # cancellation here) must never send those requests through storage again.
+    if counter_rows:
+        try:
+            await _record_flushed_details_for_quotas(counter_rows)
+        except Exception as exc:
+            logger.warning(
+                "Usage committed but token counter update failed for %d details (%s)",
+                len(counter_rows),
+                type(exc).__name__,
+            )
 
 
 GATEWAY_METRICS_SHUTDOWN_BUDGET_SECONDS = 2.5
@@ -2386,15 +2410,17 @@ async def _usage_write_session(needs_rollups: bool):
 async def store_usage_metrics(
     metrics: List[ModelUsageMetrics],
     detail_metrics: Optional[List[ModelUsageMetrics]] = None,
-):
+) -> List[dict]:
+    """Return counter inputs for validated details only after a successful commit."""
     detail_metrics = list(detail_metrics or [])
     if not metrics and not detail_metrics:
-        return
+        return []
 
+    counter_rows: List[dict] = []
     try:
         async with _usage_write_session(bool(metrics)) as session:
             rollup_dropped, detail_dropped = await _write_usage_rows(
-                session, metrics, detail_metrics
+                session, metrics, detail_metrics, counter_rows=counter_rows
             )
     except Exception:
         # Propagate so flush_gateway_metrics can re-buffer the pending rows.
@@ -2412,12 +2438,15 @@ async def store_usage_metrics(
         len(detail_metrics),
         detail_dropped,
     )
+    return counter_rows
 
 
 async def _write_usage_rows(
     session: AsyncSession,
     metrics: List[ModelUsageMetrics],
     detail_metrics: List[ModelUsageMetrics],
+    *,
+    counter_rows: Optional[List[dict]] = None,
 ) -> Tuple[int, int]:
     """Stage both writes, returning validation drops. The caller owns commit."""
     all_metrics = list(metrics) + detail_metrics
@@ -2694,6 +2723,23 @@ async def _write_usage_rows(
             }
         )
         detail_rows.append(row)
+        if counter_rows is not None:
+            # Use the resolved billing attribution and token counts from the
+            # exact row being inserted. Keep names and credentials out.
+            counter_rows.append(
+                {
+                    field: row.get(field)
+                    for field in (
+                        "prompt_token_count",
+                        "completion_token_count",
+                        "consumer_principal_id",
+                        "owner_principal_id",
+                        "user_id",
+                        "api_key_id",
+                        "model_route_id",
+                    )
+                }
+            )
 
     for i in range(0, len(detail_rows), _DETAIL_INSERT_BATCH_SIZE):
         await session.exec(
