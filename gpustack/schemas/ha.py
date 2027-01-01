@@ -64,6 +64,7 @@ class ServerReplicaPublic(BaseModel):
     db_ready: bool
     started_at: datetime
     last_heartbeat_at: datetime
+    status: str = "online"
 
 
 class HAStatusPublic(BaseModel):

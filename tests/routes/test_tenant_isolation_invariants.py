@@ -113,6 +113,7 @@ AUDITED_SPECIALIZED_TENANT_TABLES: FrozenSet[str] = frozenset(
         "alert_rules",
         "alert_events",
         "cost_centers",
+        "cost_center_assignments",
         "pricing_rates",
         "billing_line_items",
         "billing_invoices",

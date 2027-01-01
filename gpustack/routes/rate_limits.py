@@ -23,7 +23,7 @@ from gpustack.schemas.rate_limits import (
     RateLimitPolicyPublic,
     RateLimitPolicyUpdate,
 )
-from gpustack.server.deps import SessionDep, TenantContextDep
+from gpustack.server.deps import PlatformAdminDep, SessionDep, TenantContextDep
 from gpustack.server.rate_limit_service import (
     broadcast_rate_limit_invalidation,
     is_distributed_rate_limit_enabled,
@@ -56,6 +56,7 @@ def _to_public(policy: RateLimitPolicy) -> RateLimitPolicyPublic:
         rpm=policy.rpm,
         tpm=policy.tpm,
         max_concurrent_requests=policy.max_concurrent_requests,
+        window_seconds=int(getattr(policy, "window_seconds", 60) or 60),
         enabled=policy.enabled,
         description=policy.description,
         created_by=policy.created_by,
@@ -102,6 +103,25 @@ async def list_rate_limits(
             totalPage=(total + perPage - 1) // perPage if total else 0,
         ),
     )
+
+
+@router.get("/gateway-spec")
+async def get_rate_limit_gateway_spec(
+    session: SessionDep,
+    admin: PlatformAdminDep,
+) -> dict:
+    """Return the rendered Higress ``key-rate-limit`` plugin spec."""
+    from gpustack.gateway.rate_limit import build_higress_rate_limit_spec
+
+    rows = (
+        await session.exec(
+            select(RateLimitPolicy).where(
+                RateLimitPolicy.deleted_at.is_(None),
+                RateLimitPolicy.enabled.is_(True),
+            )
+        )
+    ).all()
+    return build_higress_rate_limit_spec(list(rows))
 
 
 @router.post("", response_model=RateLimitPolicyPublic, status_code=201)
@@ -152,6 +172,7 @@ async def create_rate_limit(
             rpm=payload.rpm,
             tpm=payload.tpm,
             max_concurrent_requests=payload.max_concurrent_requests,
+            window_seconds=payload.window_seconds,
             enabled=payload.enabled,
             description=payload.description,
             created_by=getattr(ctx.user, "id", None),
@@ -189,6 +210,8 @@ async def update_rate_limit(
             policy.tpm = payload.tpm
         if payload.max_concurrent_requests is not None:
             policy.max_concurrent_requests = payload.max_concurrent_requests
+        if payload.window_seconds is not None:
+            policy.window_seconds = payload.window_seconds
         if payload.enabled is not None:
             policy.enabled = payload.enabled
         if payload.description is not None:

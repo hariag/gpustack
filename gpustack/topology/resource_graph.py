@@ -81,16 +81,54 @@ def _worker_health(worker: Any) -> str:
     return TopologyHealthEnum.DEGRADED.value
 
 
-def _gpu_health(gpu: Any, worker_health: str) -> str:
+def _gpu_metrics(gpu: Any) -> Dict[str, Any]:
+    mem = getattr(gpu, "memory", None)
+    core = getattr(gpu, "core", None)
+    mem_total = getattr(mem, "total", None) if mem is not None else None
+    mem_used = getattr(mem, "used", None) if mem is not None else None
+    mem_alloc = getattr(mem, "allocated", None) if mem is not None else None
+    mem_util = getattr(mem, "utilization_rate", None) if mem is not None else None
+    if mem_util is None and mem_total:
+        used_or_alloc = mem_used if mem_used is not None else mem_alloc
+        if used_or_alloc is not None:
+            mem_util = round((float(used_or_alloc) / float(mem_total)) * 100.0, 2)
+    core_util = getattr(core, "utilization_rate", None) if core is not None else None
+    temp = getattr(gpu, "temperature", None)
+    power_used = getattr(gpu, "power_used", None)
+    return {
+        "memory_total": mem_total,
+        "memory_used": mem_used,
+        "memory_allocated": mem_alloc,
+        "memory_utilization_pct": mem_util,
+        "core_utilization_pct": core_util,
+        "temperature": temp,
+        "power_used": power_used,
+    }
+
+
+def _gpu_health(gpu: Any, worker_health: str) -> tuple[str, Optional[str]]:
     if worker_health == TopologyHealthEnum.UNHEALTHY.value:
-        return TopologyHealthEnum.UNHEALTHY.value
+        return TopologyHealthEnum.UNHEALTHY.value, "worker_unhealthy"
     state = getattr(gpu, "state", None)
     if state is not None and str(state).lower() in ("unhealthy", "error", "fault"):
-        return TopologyHealthEnum.UNHEALTHY.value
-    temp = getattr(gpu, "temperature", None)
-    if temp is not None and temp >= 90:
-        return TopologyHealthEnum.DEGRADED.value
-    return TopologyHealthEnum.HEALTHY.value
+        return TopologyHealthEnum.UNHEALTHY.value, f"device_{str(state).lower()}"
+    metrics = _gpu_metrics(gpu)
+    reasons: List[str] = []
+    if metrics["temperature"] is not None and metrics["temperature"] >= 90:
+        reasons.append("high_temperature")
+    if (
+        metrics["memory_utilization_pct"] is not None
+        and metrics["memory_utilization_pct"] >= 95.0
+    ):
+        reasons.append("memory_overloaded")
+    if (
+        metrics["core_utilization_pct"] is not None
+        and metrics["core_utilization_pct"] >= 95.0
+    ):
+        reasons.append("core_overloaded")
+    if reasons:
+        return TopologyHealthEnum.DEGRADED.value, ",".join(reasons)
+    return TopologyHealthEnum.HEALTHY.value, None
 
 
 def _model_instance_health(instance: Any) -> str:
@@ -186,24 +224,35 @@ def _add_worker_and_gpu_nodes(
             continue
         status = getattr(worker, "status", None)
         gpu_devices = getattr(status, "gpu_devices", None) or []
+        gpu_models = sorted(
+            {str(g.name) for g in gpu_devices if getattr(g, "name", None)}
+        )
+        nodes[w_node_id].metadata["gpu_count"] = len(gpu_devices)
+        nodes[w_node_id].metadata["gpu_models"] = gpu_models
         for gpu in gpu_devices:
             gidx = getattr(gpu, "index", None)
             if gidx is None:
                 continue
             g_node_id = f"gpu:{wid}:{gidx}"
+            g_health, overload_reason = _gpu_health(gpu, w_health)
+            g_metrics = _gpu_metrics(gpu)
+            g_meta = {
+                "worker_id": wid,
+                "gpu_index": gidx,
+                "name": getattr(gpu, "name", None),
+                "vendor": getattr(gpu, "vendor", None),
+                **g_metrics,
+            }
+            if overload_reason is not None:
+                g_meta["overload_reason"] = overload_reason
             nodes[g_node_id] = TopologyNode(
                 id=g_node_id,
                 node_type=TopologyNodeTypeEnum.GPU_DEVICE.value,
                 label=f"{worker.name}:GPU{gidx}",
-                health=_gpu_health(gpu, w_health),
+                health=g_health,
                 owner_principal_id=getattr(worker, "owner_principal_id", None),
                 cluster_id=cid,
-                metadata={
-                    "worker_id": wid,
-                    "gpu_index": gidx,
-                    "name": getattr(gpu, "name", None),
-                    "vendor": getattr(gpu, "vendor", None),
-                },
+                metadata=g_meta,
             )
             _add_edge(edges, w_node_id, g_node_id, "has_gpu")
     return worker_by_cluster_name, worker_health_map

@@ -133,6 +133,8 @@ class BrandingConfig(BaseModel):
     show_login_footer: bool = True
     color_primary: Optional[str] = None
     color_link: Optional[str] = None
+    color_accent: Optional[str] = None
+    custom_domain: Optional[str] = Field(default=None, max_length=253)
     default_theme_mode: Literal["light", "realDark", "auto"] = "auto"
     custom_css: Optional[str] = Field(default=None, max_length=MAX_CUSTOM_CSS_CHARS)
     docs_url: Optional[str] = None
@@ -151,10 +153,30 @@ class BrandingConfig(BaseModel):
             raise ValueError("product_name must not be blank")
         return stripped
 
-    @field_validator("color_primary", "color_link")
+    @field_validator("color_primary", "color_link", "color_accent")
     @classmethod
     def check_color(cls, value: Optional[str]) -> Optional[str]:
         return _validate_optional_hex(value)
+
+    @field_validator("custom_domain")
+    @classmethod
+    def check_custom_domain(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        stripped = value.strip().lower()
+        if not stripped:
+            return None
+        if (
+            "://" in stripped
+            or "/" in stripped
+            or any(ch.isspace() for ch in stripped)
+            or not re.match(
+                r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$",
+                stripped,
+            )
+        ):
+            raise ValueError("custom_domain must be a valid hostname without scheme")
+        return stripped
 
     @field_validator("docs_url", "website_url", "support_url", "changelog_url")
     @classmethod

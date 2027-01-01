@@ -681,6 +681,61 @@ def _api_key_in_scope(api_key: ApiKey, ctx) -> bool:
     return False
 
 
+from pydantic import BaseModel
+
+
+class ApiKeyRotateRequest(BaseModel):
+    expires_in: Optional[int] = None
+
+
+@router.post("/{id}/rotate", response_model=ApiKeyPublic)
+async def rotate_api_key(
+    request: Request,
+    session: SessionDep,
+    ctx: TenantContextDep,
+    id: int,
+    body: Optional[ApiKeyRotateRequest] = None,
+):
+    """Rotate an API key's secret while keeping its ID, scopes, and policies."""
+    from gpustack.api.management_audit import ManagementAudit
+
+    api_key = await ApiKey.one_by_id(session, id, options=[selectinload(ApiKey.user)])
+    if not api_key or not _api_key_in_scope(api_key, ctx):
+        raise NotFoundException(message="Api key not found")
+    if api_key.is_custom:
+        raise InvalidException(
+            message="Custom API keys cannot be rotated automatically"
+        )
+    user_name = api_key.user.name if api_key.user else None
+    with ManagementAudit(ctx, "api_key.rotate", request) as audit:
+        audit.bind_tenant(api_key.owner_principal_id)
+        secret_key = generate_secret_key()
+        hashed_secret_key = await asyncio.to_thread(get_secret_hash, secret_key)
+        digest = new_secret_key_digest(
+            secret_key=secret_key,
+            is_custom=False,
+            access_key=api_key.access_key,
+        )
+        source = {
+            "hashed_secret_key": hashed_secret_key,
+            "secret_key_digest": digest,
+        }
+        if body is not None and body.expires_in is not None:
+            if body.expires_in <= 0:
+                source["expires_at"] = None
+            else:
+                source["expires_at"] = datetime.now(timezone.utc) + timedelta(
+                    seconds=body.expires_in
+                )
+        try:
+            await APIKeyService(session).update(api_key=api_key, source=source)
+        except Exception as e:
+            raise InternalServerErrorException(message=f"Failed to rotate api key: {e}")
+        audit.record("rotated", resource=api_key)
+        value = f"{API_KEY_PREFIX}_{api_key.access_key}_{secret_key}"
+        return _api_key_to_public(api_key, value=value, user_name=user_name)
+
+
 @router.delete("/{id}")
 async def delete_api_key(session: SessionDep, ctx: TenantContextDep, id: int):
     api_key = await ApiKey.one_by_id(session, id)

@@ -1024,8 +1024,24 @@ async def _record_flushed_details_for_quotas(pending_details: List[dict]) -> Non
         refresh_quota_cache,
     )
 
+    from gpustack.server.rate_limit_service import record_token_usage_for_rate_limits
+
     q_snap = get_cached_quota_snapshot_sync()
-    if q_snap is None or not q_snap.has_active_policies:
+    has_quotas = q_snap is not None and q_snap.has_active_policies
+    for row in pending_details:
+        total_tokens = int(row.get("prompt_token_count") or 0) + int(
+            row.get("completion_token_count") or 0
+        )
+        if total_tokens > 0:
+            record_token_usage_for_rate_limits(
+                tokens=total_tokens,
+                org_id=row.get("consumer_principal_id")
+                or row.get("owner_principal_id"),
+                user_id=row.get("user_id"),
+                api_key_id=row.get("api_key_id"),
+                model_route_id=row.get("model_route_id"),
+            )
+    if not has_quotas:
         return
     try:
         async with async_session() as q_session:

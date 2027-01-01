@@ -29,8 +29,13 @@ from gpustack.schemas.billing import (
     BillingLineItem,
     BillingLineItemPublic,
     BillingLineItemsPublic,
+    BillingReportPublic,
+    BillingReportRow,
     BillingSummaryPublic,
     CostCenter,
+    CostCenterAssignment,
+    CostCenterAssignmentCreate,
+    CostCenterAssignmentPublic,
     CostCenterCreate,
     CostCenterPublic,
     CostCenterUpdate,
@@ -118,6 +123,7 @@ def _line_public(item: BillingLineItem) -> BillingLineItemPublic:
         billing_date=item.billing_date,
         owner_principal_id=item.owner_principal_id,
         user_id=item.user_id,
+        api_key_id=item.api_key_id,
         cost_center_id=item.cost_center_id,
         target_key=item.target_key,
         resource_name=item.resource_name,
@@ -468,6 +474,255 @@ async def delete_cost_center(
         session.add(cc)
         await session.commit()
         audit.record("deleted", resource=cc)
+
+
+@router.get(
+    "/cost-centers/{cost_center_id}/assignments",
+    response_model=List[CostCenterAssignmentPublic],
+)
+async def list_cost_center_assignments(
+    cost_center_id: int,
+    session: SessionDep,
+    ctx: TenantContextDep,
+) -> List[CostCenterAssignmentPublic]:
+    tenant_scope = _require_org_manager(ctx)
+    cc = await session.get(CostCenter, cost_center_id)
+    if cc is None or cc.deleted_at is not None:
+        raise NotFoundException(message=f"Cost center {cost_center_id} not found")
+    if tenant_scope is not None and cc.owner_principal_id != tenant_scope:
+        raise ForbiddenException(message="Not permitted to view cost center")
+    rows = (
+        await session.exec(
+            select(CostCenterAssignment).where(
+                CostCenterAssignment.cost_center_id == cost_center_id,
+                CostCenterAssignment.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    return [
+        CostCenterAssignmentPublic(
+            id=r.id,
+            owner_principal_id=r.owner_principal_id,
+            cost_center_id=r.cost_center_id,
+            scope_type=r.scope_type,
+            target_ref=r.target_ref,
+        )
+        for r in rows
+    ]
+
+
+@router.post(
+    "/cost-centers/{cost_center_id}/assignments",
+    response_model=CostCenterAssignmentPublic,
+    status_code=201,
+)
+async def create_cost_center_assignment(
+    cost_center_id: int,
+    payload: CostCenterAssignmentCreate,
+    session: SessionDep,
+    ctx: TenantContextDep,
+    request: Request,
+) -> CostCenterAssignmentPublic:
+    tenant_scope = _require_org_manager(ctx)
+    cc = await session.get(CostCenter, cost_center_id)
+    if cc is None or cc.deleted_at is not None:
+        raise NotFoundException(message=f"Cost center {cost_center_id} not found")
+    if tenant_scope is not None and cc.owner_principal_id != tenant_scope:
+        raise ForbiddenException(message="Not permitted to modify cost center")
+    with ManagementAudit(ctx, "cost_center.assignment.create", request) as audit:
+        audit.bind_tenant(cc.owner_principal_id)
+        dup = (
+            await session.exec(
+                select(CostCenterAssignment).where(
+                    CostCenterAssignment.owner_principal_id == cc.owner_principal_id,
+                    CostCenterAssignment.scope_type == payload.scope_type.value,
+                    CostCenterAssignment.target_ref == payload.target_ref,
+                    CostCenterAssignment.deleted_at.is_(None),
+                )
+            )
+        ).first()
+        if dup is not None:
+            raise ConflictException(
+                message="Cost center assignment already exists for this scope"
+            )
+        row = CostCenterAssignment(
+            owner_principal_id=cc.owner_principal_id,
+            cost_center_id=cc.id,
+            scope_type=payload.scope_type.value,
+            target_ref=payload.target_ref,
+        )
+        session.add(row)
+        await session.commit()
+        await session.refresh(row)
+        audit.record("created", resource=row)
+        return CostCenterAssignmentPublic(
+            id=row.id,
+            owner_principal_id=row.owner_principal_id,
+            cost_center_id=row.cost_center_id,
+            scope_type=row.scope_type,
+            target_ref=row.target_ref,
+        )
+
+
+@router.delete(
+    "/cost-centers/{cost_center_id}/assignments/{assignment_id}", status_code=204
+)
+async def delete_cost_center_assignment(
+    cost_center_id: int,
+    assignment_id: int,
+    session: SessionDep,
+    ctx: TenantContextDep,
+    request: Request,
+) -> None:
+    tenant_scope = _require_org_manager(ctx)
+    row = await session.get(CostCenterAssignment, assignment_id)
+    if (
+        row is None
+        or row.deleted_at is not None
+        or row.cost_center_id != cost_center_id
+    ):
+        raise NotFoundException(
+            message=f"Cost center assignment {assignment_id} not found"
+        )
+    if tenant_scope is not None and row.owner_principal_id != tenant_scope:
+        raise ForbiddenException(message="Not permitted to delete assignment")
+    with ManagementAudit(ctx, "cost_center.assignment.delete", request) as audit:
+        audit.bind_tenant(row.owner_principal_id)
+        row.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        session.add(row)
+        await session.commit()
+        audit.record("deleted", resource=row)
+
+
+ReportDimension = Literal[
+    "organization", "user", "api_key", "model", "cost_center", "meter_type", "day"
+]
+
+
+class BillingReportExportRequest(BaseModel):
+    dimension: ReportDimension = "model"
+    format: ExportFmt = "csv"
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    currency: Optional[str] = None
+    owner_principal_id: Optional[int] = None
+
+
+def _dimension_key_of(item: BillingLineItem, dimension: str) -> str:
+    if dimension == "organization":
+        return str(item.owner_principal_id or "platform")
+    if dimension == "user":
+        return str(item.user_id or "unknown")
+    if dimension == "api_key":
+        return str(item.api_key_id or "session")
+    if dimension == "cost_center":
+        return str(item.cost_center_id or "unassigned")
+    if dimension == "meter_type":
+        return item.meter_type
+    if dimension == "day":
+        return item.billing_date.isoformat()
+    return item.target_key
+
+
+async def _build_report_rows(
+    session,
+    ctx,
+    *,
+    dimension: str,
+    start_date: Optional[date],
+    end_date: Optional[date],
+    currency: Optional[str],
+    owner_principal_id: Optional[int],
+) -> BillingReportPublic:
+    org_scope, user_scope = _billing_scope(ctx)
+    today = datetime.now(timezone.utc).date()
+    eff_start = start_date or date(today.year, today.month, 1)
+    eff_end = end_date or today
+    stmt = _apply_line_filters(
+        select(BillingLineItem).where(BillingLineItem.deleted_at.is_(None)),
+        org_scope=org_scope,
+        user_scope=user_scope,
+        start_date=eff_start,
+        end_date=eff_end,
+        meter_type=None,
+        owner_principal_id=owner_principal_id,
+    )
+    if currency:
+        stmt = stmt.where(BillingLineItem.currency == currency)
+    items = (await session.exec(stmt)).all()
+    grouped: Dict[tuple[str, str], List[Decimal]] = {}
+    counts: Dict[tuple[str, str], int] = {}
+    for it in items:
+        key = (_dimension_key_of(it, dimension), it.currency or "USD")
+        grouped.setdefault(key, []).append(Decimal(str(it.amount)))
+        counts[key] = counts.get(key, 0) + 1
+    rows = [
+        BillingReportRow(
+            dimension_key=dim_key,
+            currency=cur,
+            amount=sum(vals, Decimal("0")),
+            line_item_count=counts[(dim_key, cur)],
+        )
+        for (dim_key, cur), vals in sorted(grouped.items())
+    ]
+    return BillingReportPublic(
+        dimension=dimension,
+        start_date=eff_start,
+        end_date=eff_end,
+        items=rows,
+    )
+
+
+@router.get("/report", response_model=BillingReportPublic)
+async def get_billing_report(
+    session: SessionDep,
+    ctx: TenantContextDep,
+    dimension: ReportDimension = "model",
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    currency: Optional[str] = None,
+    owner_principal_id: Optional[int] = None,
+) -> BillingReportPublic:
+    return await _build_report_rows(
+        session,
+        ctx,
+        dimension=dimension,
+        start_date=start_date,
+        end_date=end_date,
+        currency=currency,
+        owner_principal_id=owner_principal_id,
+    )
+
+
+@router.post("/report/export")
+async def export_billing_report(
+    payload: BillingReportExportRequest,
+    session: SessionDep,
+    ctx: TenantContextDep,
+) -> Response:
+    report = await _build_report_rows(
+        session,
+        ctx,
+        dimension=payload.dimension,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        currency=payload.currency,
+        owner_principal_id=payload.owner_principal_id,
+    )
+    headers = ["Dimension", "Key", "Currency", "Amount", "Line Item Count"]
+    rows = [
+        [
+            report.dimension,
+            r.dimension_key,
+            r.currency,
+            r.amount,
+            r.line_item_count,
+        ]
+        for r in report.items
+    ]
+    return _export_tabular_response(
+        payload.format, f"billing_report_{report.dimension}", headers, rows
+    )
 
 
 # ---------------------------------------------------------------------------

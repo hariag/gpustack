@@ -192,6 +192,13 @@ HANDLER_AUTHORIZED_OR_USER_WRITE_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("DELETE", "/v2/billing/budgets/{budget_id}"),
         ("POST", "/v2/billing/breakdown/export"),
         ("POST", "/v2/billing/breakdown/export/estimate"),
+        ("POST", "/v2/billing/cost-centers/{cost_center_id}/assignments"),
+        (
+            "DELETE",
+            "/v2/billing/cost-centers/{cost_center_id}/assignments/{assignment_id}",
+        ),
+        ("POST", "/v2/billing/report/export"),
+        ("POST", "/v2/api-keys/{id}/rotate"),
         ("POST", "/v2/usage/resource-events/export"),
         ("POST", "/v2/usage/resource-events/export/estimate"),
         # Role-aware assistant endpoints (gated by caller tenant context).

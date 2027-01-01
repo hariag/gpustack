@@ -14,6 +14,8 @@ from gpustack.schemas.billing import (
     BillingBudget,
     BillingInvoice,
     BillingLineItem,
+    CostCenterAssignment,
+    CostCenterAssignmentScopeEnum,
     InvoiceStatusEnum,
     MeterTypeEnum,
     PricingRate,
@@ -122,6 +124,49 @@ def resolve_effective_rate(
     return candidates[0][2]
 
 
+def resolve_cost_center_id(
+    assignments: List[CostCenterAssignment],
+    *,
+    org_id: Optional[int],
+    user_id: Optional[int],
+    api_key_id: Optional[int],
+    target_key: str,
+) -> Optional[int]:
+    """Resolve cost center using precedence: api_key > user > model > organization."""
+    if not assignments:
+        return None
+    lookup: Dict[Tuple[Optional[int], str, str], int] = {}
+    for row in assignments:
+        if row.deleted_at is not None:
+            continue
+        lookup[(row.owner_principal_id, row.scope_type, row.target_ref)] = (
+            row.cost_center_id
+        )
+    candidates: List[Tuple[str, Optional[str]]] = [
+        (
+            CostCenterAssignmentScopeEnum.API_KEY.value,
+            str(api_key_id) if api_key_id is not None else None,
+        ),
+        (
+            CostCenterAssignmentScopeEnum.USER.value,
+            str(user_id) if user_id is not None else None,
+        ),
+        (CostCenterAssignmentScopeEnum.MODEL.value, target_key),
+        (
+            CostCenterAssignmentScopeEnum.ORGANIZATION.value,
+            str(org_id) if org_id is not None else None,
+        ),
+    ]
+    for scope_type, ref in candidates:
+        if ref is None:
+            continue
+        if (org_id, scope_type, ref) in lookup:
+            return lookup[(org_id, scope_type, ref)]
+        if (None, scope_type, ref) in lookup:
+            return lookup[(None, scope_type, ref)]
+    return None
+
+
 def _compute_amount(
     raw_quantity: Decimal, unit_scale: Decimal, unit_price: Decimal
 ) -> Decimal:
@@ -142,6 +187,8 @@ async def _upsert_line_item(
     raw_quantity: Decimal,
     rate: PricingRate,
     frozen: bool,
+    api_key_id: Optional[int] = None,
+    cost_center_id: Optional[int] = None,
 ) -> Optional[BillingLineItem]:
     existing = (
         await session.exec(
@@ -162,6 +209,8 @@ async def _upsert_line_item(
         existing.unit_price = _quantize(rate.unit_price)
         existing.amount = amount
         existing.rate_id = rate.id
+        existing.api_key_id = api_key_id
+        existing.cost_center_id = cost_center_id
         existing.frozen = frozen
         session.add(existing)
         return existing
@@ -173,6 +222,8 @@ async def _upsert_line_item(
         billing_date=billing_date,
         owner_principal_id=owner_principal_id,
         user_id=user_id,
+        api_key_id=api_key_id,
+        cost_center_id=cost_center_id,
         target_key=target_key,
         resource_name=resource_name,
         raw_quantity=_quantize(raw_quantity),
@@ -215,6 +266,15 @@ async def rate_metered_usage_rows(
     if since is not None:
         stmt = stmt.where(MeteredUsage.sealed_at >= since)
     rows = (await session.exec(stmt)).all()
+    assignments: List[CostCenterAssignment] = []
+    if rows:
+        assignments = (
+            await session.exec(
+                select(CostCenterAssignment).where(
+                    CostCenterAssignment.deleted_at.is_(None)
+                )
+            )
+        ).all()
     rated = 0
     for row in rows:
         if row.meter_key == METER_INSTANCE_UPTIME:
@@ -226,12 +286,13 @@ async def rate_metered_usage_rows(
         else:
             continue
         target_key = row.sku or row.definition_snapshot or "*"
+        org_id = row.consumer_principal_id or row.owner_principal_id
         rate = resolve_effective_rate(
             active_rates,
             meter_type=meter_type,
             target_key=target_key,
             at_time=row.bucket_start,
-            org_id=row.consumer_principal_id or row.owner_principal_id,
+            org_id=org_id,
         )
         if rate is None:
             continue
@@ -239,19 +300,27 @@ async def rate_metered_usage_rows(
             f"{row.meter_key}:{row.resource_id}:"
             f"{row.bucket_start.isoformat()}:{target_key}:{row.sku_count}"
         )
+        cc_id = resolve_cost_center_id(
+            assignments,
+            org_id=org_id,
+            user_id=row.creator_id,
+            api_key_id=None,
+            target_key=target_key,
+        )
         res = await _upsert_line_item(
             session,
             source_table="metered_usage",
             source_key=source_key,
             meter_type=meter_type,
             billing_date=row.bucket_start.date(),
-            owner_principal_id=row.consumer_principal_id or row.owner_principal_id,
+            owner_principal_id=org_id,
             user_id=row.creator_id,
             target_key=target_key,
             resource_name=row.instance_type_name or row.resource_name,
             raw_quantity=raw_qty,
             rate=rate,
             frozen=True,
+            cost_center_id=cc_id,
         )
         if res is not None:
             rated += 1
@@ -321,10 +390,27 @@ async def rate_model_usage_rows(
     if since_date is not None:
         stmt = stmt.where(ModelUsage.date >= since_date)
     rows = (await session.exec(stmt)).all()
+    assignments: List[CostCenterAssignment] = []
+    if rows:
+        assignments = (
+            await session.exec(
+                select(CostCenterAssignment).where(
+                    CostCenterAssignment.deleted_at.is_(None)
+                )
+            )
+        ).all()
     rated = 0
     for row in rows:
         at_time = datetime(row.date.year, row.date.month, row.date.day)
         org_id = row.consumer_principal_id or row.owner_principal_id
+        api_key_id = getattr(row, "api_key_id", None)
+        cc_id = resolve_cost_center_id(
+            assignments,
+            org_id=org_id,
+            user_id=row.user_id,
+            api_key_id=api_key_id,
+            target_key=row.model_name,
+        )
         for meter_type, raw_qty in _model_usage_meter_quantities(row):
             rate = resolve_effective_rate(
                 active_rates,
@@ -349,6 +435,8 @@ async def rate_model_usage_rows(
                 raw_quantity=raw_qty,
                 rate=rate,
                 frozen=row.date < ref_today,
+                api_key_id=api_key_id,
+                cost_center_id=cc_id,
             )
             if res is not None:
                 rated += 1

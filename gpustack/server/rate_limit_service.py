@@ -49,6 +49,7 @@ class RateLimitPolicyEntry:
     rpm: Optional[int]
     tpm: Optional[int]
     max_concurrent_requests: Optional[int]
+    window_seconds: int = 60
 
 
 @dataclass
@@ -67,6 +68,8 @@ class RateLimitDecision:
     policy_id: Optional[int] = None
     limit: Optional[int] = None
     remaining: Optional[int] = None
+    token_limit: Optional[int] = None
+    token_remaining: Optional[int] = None
     retry_after_seconds: int = 0
     reason: str = ""
     distributed: bool = False
@@ -77,6 +80,10 @@ class RateLimitDecision:
             hdrs["X-RateLimit-Limit-Requests"] = str(self.limit)
         if self.remaining is not None:
             hdrs["X-RateLimit-Remaining-Requests"] = str(max(0, self.remaining))
+        if self.token_limit is not None:
+            hdrs["X-RateLimit-Limit-Tokens"] = str(self.token_limit)
+        if self.token_remaining is not None:
+            hdrs["X-RateLimit-Remaining-Tokens"] = str(max(0, self.token_remaining))
         if not self.allowed and self.retry_after_seconds > 0:
             hdrs["Retry-After"] = str(self.retry_after_seconds)
         return hdrs
@@ -204,6 +211,7 @@ async def refresh_rate_limit_cache(session: AsyncSession) -> RateLimitSnapshot:
             rpm=row.rpm,
             tpm=row.tpm,
             max_concurrent_requests=row.max_concurrent_requests,
+            window_seconds=int(getattr(row, "window_seconds", 60) or 60),
         )
         for row in rows
         if row.id is not None
@@ -336,6 +344,46 @@ def release_concurrency_limit(acquired_keys: List[str]) -> None:
         _local_limiter.release_concurrency(key)
 
 
+def record_token_usage_for_rate_limits(
+    *,
+    tokens: int,
+    org_id: Optional[int] = None,
+    user_id: Optional[int] = None,
+    api_key_id: Optional[int] = None,
+    model_route_id: Optional[int] = None,
+) -> int:
+    """Charge actual completed tokens into matching local TPM sliding windows."""
+    if tokens <= 0:
+        return 0
+    snap = get_cached_rate_limit_snapshot_sync()
+    if snap is None or not snap.has_active_policies:
+        return 0
+    matched = _match_policies(
+        snap,
+        org_id=org_id,
+        user_id=user_id,
+        api_key_id=api_key_id,
+        model_route_id=model_route_id,
+    )
+    now = time.monotonic()
+    recorded = 0
+    for entry in matched:
+        if entry.tpm is None:
+            continue
+        key = f"rl:tpm:{entry.policy_id}"
+        window = float(entry.window_seconds or _WINDOW_SECONDS)
+        cutoff = now - window
+        with _local_limiter._lock:
+            dq = _local_limiter._buckets.setdefault(key, deque())
+            while dq and dq[0] <= cutoff:
+                dq.popleft()
+            # Cap per-call append to keep memory bounded on very large limits.
+            for _ in range(min(tokens, entry.tpm + 1)):
+                dq.append(now)
+        recorded += 1
+    return recorded
+
+
 async def check_rate_limit(
     *,
     org_id: Optional[int] = None,
@@ -345,7 +393,7 @@ async def check_rate_limit(
     estimated_tokens: int = 0,
     redis_client=None,
 ) -> RateLimitDecision:
-    """Check RPM and optional TPM using Redis Lua when available, else local."""
+    """Check RPM and TPM using Redis Lua when available, else local limiter."""
     snap = get_cached_rate_limit_snapshot_sync()
     if snap is None or not snap.has_active_policies:
         return RateLimitDecision(allowed=True)
@@ -362,30 +410,60 @@ async def check_rate_limit(
     distributed = client is not None
     tightest = RateLimitDecision(allowed=True, distributed=distributed)
     for entry in matched:
+        window = float(entry.window_seconds or _WINDOW_SECONDS)
         checks = []
         if entry.rpm is not None:
-            checks.append((f"rl:rpm:{entry.policy_id}", entry.rpm, 1))
-        if entry.tpm is not None and estimated_tokens > 0:
-            checks.append((f"rl:tpm:{entry.policy_id}", entry.tpm, estimated_tokens))
-        for key, limit, cost in checks:
+            checks.append(("rpm", f"rl:rpm:{entry.policy_id}", entry.rpm, 1))
+        if entry.tpm is not None:
+            cost = max(0, estimated_tokens)
+            checks.append(("tpm", f"rl:tpm:{entry.policy_id}", entry.tpm, cost))
+        for kind, key, limit, cost in checks:
             if client is not None:
                 res = await client.eval(
                     _REDIS_SLIDING_WINDOW_LUA,
                     1,
                     key,
                     time.time(),
-                    _WINDOW_SECONDS,
+                    window,
                     limit,
                     cost,
                 )
                 allowed = bool(int(res[0]))
                 remaining = int(res[1])
-                retry_after = 0 if allowed else int(_WINDOW_SECONDS)
+                retry_after = 0 if allowed else max(1, int(window))
             else:
-                allowed, remaining, retry_after = _local_limiter.allow(
-                    key, limit, cost=cost
-                )
+                if kind == "tpm" and cost == 0:
+                    now = time.monotonic()
+                    cutoff = now - window
+                    with _local_limiter._lock:
+                        dq = _local_limiter._buckets.setdefault(key, deque())
+                        while dq and dq[0] <= cutoff:
+                            dq.popleft()
+                        used = len(dq)
+                        allowed = used < limit
+                        remaining = max(0, limit - used)
+                        retry_after = (
+                            0
+                            if allowed
+                            else max(
+                                1, int(((dq[0] if dq else now) + window) - now) + 1
+                            )
+                        )
+                else:
+                    allowed, remaining, retry_after = _local_limiter.allow(
+                        key, limit, cost=cost, window=window
+                    )
             if not allowed:
+                if kind == "tpm":
+                    return RateLimitDecision(
+                        allowed=False,
+                        policy_id=entry.policy_id,
+                        token_limit=limit,
+                        token_remaining=remaining,
+                        retry_after_seconds=retry_after,
+                        reason="token_rate_limit_exceeded",
+                        distributed=distributed,
+                    )
                 return RateLimitDecision(
                     allowed=False,
                     policy_id=entry.policy_id,
@@ -395,12 +473,15 @@ async def check_rate_limit(
                     reason="rate_limit_exceeded",
                     distributed=distributed,
                 )
-            if tightest.remaining is None or remaining < tightest.remaining:
-                tightest = RateLimitDecision(
-                    allowed=True,
-                    policy_id=entry.policy_id,
-                    limit=limit,
-                    remaining=remaining,
-                    distributed=distributed,
-                )
+            if kind == "tpm":
+                if (
+                    tightest.token_remaining is None
+                    or remaining < tightest.token_remaining
+                ):
+                    tightest.token_limit = limit
+                    tightest.token_remaining = remaining
+            elif tightest.remaining is None or remaining < tightest.remaining:
+                tightest.policy_id = entry.policy_id
+                tightest.limit = limit
+                tightest.remaining = remaining
     return tightest

@@ -647,11 +647,15 @@ async def _proxy_standard_request(
     _rl_user_id = getattr(_req_user, "id", None)
     _rl_key_id = getattr(_api_key_obj, "id", None)
     _rl_route_id = getattr(model_route, "id", None)
+    _est_tokens = (
+        max(1, len(json.dumps(body_json)) // 8) if isinstance(body_json, dict) else 0
+    )
     _rl_decision = await check_rate_limit(
         org_id=_rl_org_id,
         user_id=_rl_user_id,
         api_key_id=_rl_key_id,
         model_route_id=_rl_route_id,
+        estimated_tokens=_est_tokens,
     )
     if not _rl_decision.allowed:
         raise HTTPException(

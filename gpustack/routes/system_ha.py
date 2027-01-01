@@ -1,6 +1,7 @@
 """Admin-only control-plane HA status and graceful leader step-down API."""
 
 import asyncio
+from datetime import datetime, timezone
 import os
 from typing import Any
 
@@ -58,6 +59,18 @@ async def get_ha_status(
             select(ServerReplica).order_by(ServerReplica.last_heartbeat_at.desc())
         )
     ).all()
+    lease_ttl = int(getattr(cfg, "ha_lease_ttl_seconds", 30) or 30)
+    stale_after = max(60, lease_ttl * 2)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    replica_items = []
+    for row in replicas:
+        hb = row.last_heartbeat_at
+        if hb is not None and hb.tzinfo is not None:
+            hb = hb.replace(tzinfo=None)
+        age = (now - hb).total_seconds() if hb is not None else stale_after + 1
+        item = ServerReplicaPublic.model_validate(row, from_attributes=True)
+        item.status = "online" if age <= stale_after else "stale"
+        replica_items.append(item)
     return HAStatusPublic(
         mode=mode,
         coordinator=name,
@@ -69,10 +82,7 @@ async def get_ha_status(
             if lease is not None
             else None
         ),
-        replicas=[
-            ServerReplicaPublic.model_validate(row, from_attributes=True)
-            for row in replicas
-        ],
+        replicas=replica_items,
     )
 
 

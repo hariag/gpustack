@@ -72,6 +72,7 @@ from gpustack.schemas.billing import (  # noqa: F401  table registration
     BillingInvoice,
     BillingLineItem,
     CostCenter,
+    CostCenterAssignment,
     PricingRate,
 )
 from gpustack.schemas.custom_recipes import (  # noqa: F401  table registration

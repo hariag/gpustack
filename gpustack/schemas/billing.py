@@ -73,6 +73,37 @@ class CostCenter(SQLModel, BaseModelMixin, table=True):
     model_config = ConfigDict(protected_namespaces=())
 
 
+class CostCenterAssignmentScopeEnum(str, Enum):
+    ORGANIZATION = "organization"
+    USER = "user"
+    API_KEY = "api_key"
+    MODEL = "model"
+
+
+class CostCenterAssignment(SQLModel, BaseModelMixin, table=True):
+    """Map an organization, user, API key, or model to a billing cost center."""
+
+    __tablename__: ClassVar[str] = "cost_center_assignments"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_principal_id",
+            "scope_type",
+            "target_ref",
+            name="uq_cost_center_assignments_scope",
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_principal_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    cost_center_id: int = Field(sa_column=Column(Integer, nullable=False, index=True))
+    scope_type: str = Field(sa_column=Column(String(32), nullable=False))
+    target_ref: str = Field(sa_column=Column(String(191), nullable=False))
+
+    model_config = ConfigDict(protected_namespaces=())
+
+
 class PricingRate(SQLModel, BaseModelMixin, table=True):
     """Versioned unit price rule for token, media, GPU instance, or storage meters."""
 
@@ -150,6 +181,9 @@ class BillingLineItem(SQLModel, BaseModelMixin, table=True):
         default=None, sa_column=Column(Integer, nullable=True, index=True)
     )
     user_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    api_key_id: Optional[int] = Field(
         default=None, sa_column=Column(Integer, nullable=True, index=True)
     )
     cost_center_id: Optional[int] = Field(
@@ -394,6 +428,7 @@ class BillingLineItemPublic(BaseModel):
     billing_date: date
     owner_principal_id: Optional[int] = None
     user_id: Optional[int] = None
+    api_key_id: Optional[int] = None
     cost_center_id: Optional[int] = None
     target_key: str
     resource_name: Optional[str] = None
@@ -425,6 +460,33 @@ class BillingInvoicePublic(BaseModel):
 
 class BillingInvoicesPublic(PaginatedList[BillingInvoicePublic]):
     items: List[BillingInvoicePublic]
+
+
+class CostCenterAssignmentCreate(BaseModel):
+    scope_type: CostCenterAssignmentScopeEnum
+    target_ref: str = PydanticField(min_length=1, max_length=191)
+
+
+class CostCenterAssignmentPublic(BaseModel):
+    id: int
+    owner_principal_id: Optional[int] = None
+    cost_center_id: int
+    scope_type: str
+    target_ref: str
+
+
+class BillingReportRow(BaseModel):
+    dimension_key: str
+    currency: str
+    amount: Decimal
+    line_item_count: int
+
+
+class BillingReportPublic(BaseModel):
+    dimension: str
+    start_date: date
+    end_date: date
+    items: List[BillingReportRow]
 
 
 class BillingSummaryPublic(BaseModel):

@@ -18,6 +18,7 @@ from gpustack.schemas.billing import (
     BillingInvoice,
     BillingLineItem,
     CostCenter,
+    CostCenterAssignment,
     MeterTypeEnum,
     PricingRate,
     PricingScopeEnum,
@@ -39,6 +40,7 @@ async def _make_session_factory():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     tables = [
         CostCenter.__table__,
+        CostCenterAssignment.__table__,
         PricingRate.__table__,
         BillingLineItem.__table__,
         BillingInvoice.__table__,
