@@ -9,6 +9,7 @@ from sqlmodel import select
 from gpustack.api.exceptions import (
     ConflictException,
     ForbiddenException,
+    InvalidException,
     NotFoundException,
 )
 from gpustack.api.management_audit import ManagementAudit
@@ -325,7 +326,12 @@ async def update_quota(
             if payload.limit_value is not None
             else policy.limit_value
         )
-        if payload.limit_value is not None:
+        effective_enabled = (
+            payload.enabled if payload.enabled is not None else policy.enabled
+        )
+        if effective_enabled and (
+            payload.limit_value is not None or payload.enabled is True
+        ):
             await validate_hierarchy_bounds(
                 session,
                 scope_type=policy.scope_type,
@@ -337,6 +343,7 @@ async def update_quota(
                 limit_value=new_limit,
                 exclude_policy_id=policy.id,
             )
+        if payload.limit_value is not None:
             policy.limit_value = new_limit
         if payload.action is not None:
             policy.action = payload.action.value
@@ -344,6 +351,10 @@ async def update_quota(
             policy.warn_threshold_pct = payload.warn_threshold_pct
         if payload.critical_threshold_pct is not None:
             policy.critical_threshold_pct = payload.critical_threshold_pct
+        if policy.warn_threshold_pct > policy.critical_threshold_pct:
+            raise InvalidException(
+                message="warn_threshold_pct must be <= critical_threshold_pct"
+            )
         if payload.enabled is not None:
             policy.enabled = payload.enabled
         if payload.description is not None:

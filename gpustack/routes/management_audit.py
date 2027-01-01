@@ -244,18 +244,13 @@ async def export_management_audit_logs(
         ws = wb.add_worksheet("audit_logs")
         ws.write_row(0, 0, headers)
         for idx, row_vals in enumerate(data_rows, start=1):
-            ws.write_row(
-                idx,
-                0,
-                [
-                    (
-                        ""
-                        if v is None
-                        else (v.isoformat() if isinstance(v, datetime) else v)
-                    )
-                    for v in row_vals
-                ],
-            )
+            for col_idx, val in enumerate(row_vals):
+                text = (
+                    ""
+                    if val is None
+                    else (val.isoformat() if isinstance(val, datetime) else str(val))
+                )
+                ws.write_string(idx, col_idx, text)
         wb.close()
         buf.seek(0)
         return Response(

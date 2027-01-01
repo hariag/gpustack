@@ -629,3 +629,429 @@ async def test_ha_step_down_schedules_exit_when_enabled():
             resp = await client.post("/v2/system/ha/step-down")
     assert resp.status_code == 200
     sched.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_alert_channel_cross_tenant_idor_and_smtp_validation():
+    from gpustack.routes import alerts as alert_routes
+    from gpustack.schemas.alerts import AlertChannel
+    from gpustack.server.alert_engine import trigger_alert
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    tables = [AlertChannel.__table__, AlertRule.__table__, AlertEvent.__table__]
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(
+                lambda sc: [t.create(sc, checkfirst=True) for t in tables]
+            )
+        factory = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with factory() as session:
+            ch_b = AlertChannel(
+                owner_principal_id=2,
+                name="org-b-hook",
+                channel_type="webhook",
+                config={"url": "https://hooks.example.com/b"},
+            )
+            session.add(ch_b)
+            await session.commit()
+            await session.refresh(ch_b)
+            ch_b_id = ch_b.id
+
+        app = FastAPI()
+        exceptions.register_handlers(app)
+        app.include_router(alert_routes.router, prefix="/v2/alerts")
+
+        async def _override():
+            async with factory() as s:
+                yield s
+
+        org_a_ctx = SimpleNamespace(
+            is_platform_admin=False,
+            org_role=OrgRole.OWNER,
+            current_principal_id=1,
+            user=SimpleNamespace(id=11, is_admin=False),
+        )
+        app.dependency_overrides[get_session] = _override
+        app.dependency_overrides[get_tenant_context] = lambda: org_a_ctx
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            # Org A cannot attach Org B's channel to its rule.
+            r_idor = await client.post(
+                "/v2/alerts/rules",
+                json={
+                    "name": "evil",
+                    "rule_type": "worker_offline",
+                    "channel_ids": [ch_b_id],
+                },
+            )
+            assert r_idor.status_code == 403
+            # SMTP localhost rejected at creation time.
+            r_smtp = await client.post(
+                "/v2/alerts/channels",
+                json={
+                    "name": "local-smtp",
+                    "channel_type": "smtp",
+                    "config": {
+                        "host": "localhost",
+                        "from_address": "a@example.com",
+                        "to_addresses": ["b@example.com"],
+                    },
+                },
+            )
+            assert r_smtp.status_code == 400
+
+        # trigger_alert for Org A must not deliver to Org B's rule/channel.
+        async with factory() as session:
+            session.add(
+                AlertRule(
+                    owner_principal_id=2,
+                    name="org-b-rule",
+                    rule_type="quota_threshold",
+                    channel_ids=[ch_b_id],
+                )
+            )
+            await session.commit()
+            with patch(
+                "gpustack.server.alert_engine.deliver_to_channel",
+                new=AsyncMock(return_value=(True, "http_200")),
+            ) as deliver_mock:
+                evt = await trigger_alert(
+                    session,
+                    rule_type="quota_threshold",
+                    dedup_key="org-a-q",
+                    severity="warning",
+                    title="Org A Quota",
+                    message="80%",
+                    owner_principal_id=1,
+                    deliver=True,
+                )
+            assert evt is not None
+            assert evt.delivery_status == "no_channels"
+            deliver_mock.assert_not_awaited()
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ip_acl_disable_last_allow_rule_prevents_lockout():
+    from gpustack.schemas.config import GatewayModeEnum
+
+    deny_snap = build_snapshot(
+        IPAccessControlConfig(enabled=True, default_action="deny"), []
+    )
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(lambda sc: IPAccessRule.__table__.create(sc))
+        factory = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with factory() as session:
+            rule = IPAccessRule(
+                scope_type="platform",
+                rule_type="allow",
+                cidr="127.0.0.1/32",
+                enabled=True,
+            )
+            session.add(rule)
+            await session.commit()
+            await session.refresh(rule)
+            rid = rule.id
+
+        app = FastAPI()
+        exceptions.register_handlers(app)
+        app.state.server_config = SimpleNamespace(
+            gateway_mode=GatewayModeEnum.disabled, trusted_proxy_cidrs=[]
+        )
+        app.include_router(ip_routes.router, prefix="/v2/ip-access-rules")
+
+        async def _override():
+            async with factory() as s:
+                yield s
+
+        ctx = SimpleNamespace(
+            is_platform_admin=True,
+            org_role=OrgRole.OWNER,
+            current_principal_id=1,
+            user=SimpleNamespace(id=1, is_admin=True),
+        )
+        app.dependency_overrides[get_session] = _override
+        app.dependency_overrides[get_tenant_context] = lambda: ctx
+        with patch(
+            "gpustack.routes.ip_access_rules.load_ip_rules_snapshot",
+            new=AsyncMock(return_value=deny_snap),
+        ):
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                resp = await client.put(
+                    f"/v2/ip-access-rules/{rid}", json={"enabled": False}
+                )
+        assert resp.status_code == 422
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_verify_catches_tampered_genesis_prev_hash():
+    from gpustack.api.management_audit import (
+        _canonical_entry_payload,
+        compute_entry_hash,
+        verify_audit_chain,
+    )
+    from gpustack.schemas.management_audit import ManagementAuditLog
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(lambda sc: ManagementAuditLog.__table__.create(sc))
+        factory = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with factory() as session:
+            row = ManagementAuditLog(
+                created_at=datetime(2026, 12, 31, 0, 0),
+                action="user.create",
+                category="iam",
+                http_method="POST",
+                request_path="/v2/users",
+                status_code=201,
+                result="success",
+                seal_id=1,
+                prev_hash="f" * 64,
+            )
+            session.add(row)
+            await session.commit()
+            await session.refresh(row)
+            row.entry_hash = compute_entry_hash(
+                row.prev_hash, _canonical_entry_payload(row)
+            )
+            session.add(row)
+            await session.commit()
+            res = await verify_audit_chain(session)
+            assert res["valid"] is False
+            assert res["first_broken_id"] == row.id
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_postgres_publish_serializes_concurrent_calls():
+    import asyncio
+    from gpustack.server.coordinator.base import Event, EventType
+    from gpustack.server.coordinator.postgres import PostgresCoordinator
+
+    in_flight = 0
+    overlap = False
+
+    class _Conn:
+        def is_closed(self):
+            return False
+
+        async def execute(self, *args):
+            nonlocal in_flight, overlap
+            in_flight += 1
+            if in_flight > 1:
+                overlap = True
+            await asyncio.sleep(0.01)
+            in_flight -= 1
+
+    coord = PostgresCoordinator(SimpleNamespace(), instance_id="p1")
+    coord._listen_conn = _Conn()
+    ev = Event(type=EventType.CREATED, data={"id": 1})
+    await asyncio.gather(
+        coord.publish("c", ev), coord.publish("c", ev), coord.publish("c", ev)
+    )
+    assert overlap is False
+
+
+@pytest.mark.asyncio
+async def test_billing_validation_multi_currency_and_double_issue_409():
+    from gpustack.routes.billing import GenerateInvoiceRequest
+    from gpustack.schemas.billing import PricingRateCreate
+
+    with pytest.raises(ValidationError):
+        PricingRateCreate(
+            meter_type=MeterTypeEnum.TOKEN_PROMPT,
+            unit_scale=Decimal("1000"),
+            unit_price=Decimal("1.0"),
+            effective_from=datetime(2026, 6, 1),
+            effective_to=datetime(2026, 5, 1),
+        )
+    with pytest.raises(ValidationError):
+        GenerateInvoiceRequest(owner_principal_id=1, billing_period="2026-99")
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    tables = [BillingLineItem.__table__, BillingInvoice.__table__]
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(
+                lambda sc: [t.create(sc, checkfirst=True) for t in tables]
+            )
+        factory = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with factory() as session:
+            session.add_all(
+                [
+                    BillingLineItem(
+                        source_table="model_usages",
+                        source_key="u1",
+                        meter_type="token_prompt",
+                        billing_date=date(2026, 12, 10),
+                        owner_principal_id=5,
+                        target_key="m",
+                        raw_quantity=Decimal("10"),
+                        unit_scale=Decimal("1"),
+                        unit_price=Decimal("1"),
+                        amount=Decimal("10"),
+                        currency="USD",
+                    ),
+                    BillingLineItem(
+                        source_table="model_usages",
+                        source_key="u2",
+                        meter_type="token_prompt",
+                        billing_date=date(2026, 12, 10),
+                        owner_principal_id=5,
+                        target_key="m",
+                        raw_quantity=Decimal("5"),
+                        unit_scale=Decimal("1"),
+                        unit_price=Decimal("1"),
+                        amount=Decimal("5"),
+                        currency="EUR",
+                    ),
+                ]
+            )
+            inv = BillingInvoice(
+                owner_principal_id=5,
+                billing_period="2026-12",
+                status="issued",
+                total_amount=Decimal("10"),
+                line_item_count=1,
+            )
+            session.add(inv)
+            await session.commit()
+            await session.refresh(inv)
+            inv_id = inv.id
+
+        app = FastAPI()
+        exceptions.register_handlers(app)
+        app.include_router(billing_routes.router, prefix="/v2/billing")
+
+        async def _override():
+            async with factory() as s:
+                yield s
+
+        admin = SimpleNamespace(id=1, is_admin=True)
+        ctx = SimpleNamespace(
+            is_platform_admin=True,
+            org_role=OrgRole.OWNER,
+            current_principal_id=5,
+            user=admin,
+        )
+        app.dependency_overrides[get_session] = _override
+        app.dependency_overrides[get_tenant_context] = lambda: ctx
+        app.dependency_overrides[
+            billing_routes.PlatformAdminDep.__metadata__[0].dependency
+        ] = lambda: admin
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            summ = await client.get(
+                "/v2/billing/summary?start_date=2026-12-01&end_date=2026-12-31&currency=USD"
+            )
+            assert summ.status_code == 200
+            assert Decimal(summ.json()["total_amount"]) == Decimal("10")
+            assert Decimal(summ.json()["by_meter_type"]["token_prompt"]) == Decimal(
+                "10"
+            )
+            assert "EUR" not in summ.json()["by_currency"]
+
+            summ_all = await client.get(
+                "/v2/billing/summary?start_date=2026-12-01&end_date=2026-12-31"
+            )
+            assert Decimal(summ_all.json()["by_currency"]["EUR"]) == Decimal("5")
+            assert Decimal(summ_all.json()["by_currency"]["USD"]) == Decimal("10")
+            # Primary currency (EUR alphabetically) keeps by_meter_type isolated.
+            assert Decimal(summ_all.json()["by_meter_type"]["token_prompt"]) == Decimal(
+                "5"
+            )
+
+            reissue = await client.post(f"/v2/billing/invoices/{inv_id}/issue")
+            assert reissue.status_code == 409
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_quota_partial_update_threshold_and_reenable_hierarchy():
+    from gpustack.routes import quotas as quota_routes
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(lambda sc: QuotaPolicy.__table__.create(sc))
+        factory = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with factory() as session:
+            parent = QuotaPolicy(
+                owner_principal_id=1,
+                scope_type="organization",
+                scope_id=1,
+                resource_type="gpu_count",
+                period="concurrent",
+                limit_value=5,
+                enabled=True,
+            )
+            child = QuotaPolicy(
+                owner_principal_id=1,
+                scope_type="user",
+                scope_id=9,
+                resource_type="gpu_count",
+                period="concurrent",
+                limit_value=10,
+                enabled=False,
+                warn_threshold_pct=80,
+                critical_threshold_pct=95,
+            )
+            session.add_all([parent, child])
+            await session.commit()
+            await session.refresh(child)
+            cid = child.id
+
+        app = FastAPI()
+        exceptions.register_handlers(app)
+        app.include_router(quota_routes.router, prefix="/v2/quotas")
+
+        async def _override():
+            async with factory() as s:
+                yield s
+
+        ctx = SimpleNamespace(
+            is_platform_admin=True,
+            org_role=OrgRole.OWNER,
+            current_principal_id=1,
+            user=SimpleNamespace(id=1, is_admin=True),
+        )
+        app.dependency_overrides[get_session] = _override
+        app.dependency_overrides[get_tenant_context] = lambda: ctx
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            bad_thr = await client.put(
+                f"/v2/quotas/{cid}", json={"warn_threshold_pct": 99}
+            )
+            assert bad_thr.status_code == 422
+
+            bad_enable = await client.put(f"/v2/quotas/{cid}", json={"enabled": True})
+            assert bad_enable.status_code == 409
+    finally:
+        await engine.dispose()
+
+
+def test_branding_svg_sanitizer_strips_animate_and_data_svg_uri():
+    from gpustack.schemas.branding import sanitize_svg
+
+    dirty = (
+        b'<svg xmlns="http://www.w3.org/2000/svg">'
+        b'<animate attributeName="href" values="javascript:alert(1)"/>'
+        b'<image href="data:image/svg+xml;base64,PHN2Zz4="/>'
+        b"</svg>"
+    )
+    cleaned = sanitize_svg(dirty).decode("utf-8").lower()
+    assert "<animate" not in cleaned
+    assert "data:image/svg+xml" not in cleaned

@@ -5,7 +5,7 @@ import ipaddress
 import time
 from typing import Dict, List, Optional, Tuple, Union
 
-from sqlalchemy import select
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from gpustack.schemas.ip_access_rules import (

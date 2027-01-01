@@ -10,7 +10,7 @@ import socket
 import struct
 from typing import Any, Awaitable, Callable, Optional
 
-from sqlalchemy import select
+from sqlmodel import select
 
 from gpustack.schemas.ha import HALease
 from gpustack.server.coordinator.base import Coordinator, Event
@@ -65,6 +65,7 @@ class PostgresCoordinator(Coordinator):
         self._lock_conn: Any = None
         self._listen_conn: Any = None
         self._listen_task: Optional[asyncio.Task] = None
+        self._publish_lock = asyncio.Lock()
         self._stopped = False
 
     @property
@@ -284,4 +285,5 @@ class PostgresCoordinator(Coordinator):
             finally:
                 await self._close_conn(conn)
             return
-        await conn.execute("SELECT pg_notify($1, $2)", _EVENT_CHANNEL, payload)
+        async with self._publish_lock:
+            await conn.execute("SELECT pg_notify($1, $2)", _EVENT_CHANNEL, payload)

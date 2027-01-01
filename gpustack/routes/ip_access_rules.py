@@ -181,19 +181,21 @@ async def update_ip_access_rule(
             if hasattr(val, "value"):
                 val = val.value
             setattr(row, field, val)
-        if row.scope_type == IPRuleScopeEnum.PLATFORM.value and row.enabled:
+        if row.scope_type == IPRuleScopeEnum.PLATFORM.value:
             snapshot = await load_ip_rules_snapshot(session, cfg, use_cache=False)
             others = (
                 await session.exec(
                     select(IPAccessRule).where(
                         IPAccessRule.scope_type == IPRuleScopeEnum.PLATFORM.value,
                         IPAccessRule.deleted_at.is_(None),
+                        IPAccessRule.enabled.is_(True),
                         IPAccessRule.id != row.id,
                     )
                 )
             ).all()
+            candidate_rules = [*others, row] if row.enabled else list(others)
             caller_ip = client_ip_getter(request)
-            if check_platform_lockout(caller_ip, snapshot.config, [*others, row]):
+            if check_platform_lockout(caller_ip, snapshot.config, candidate_rules):
                 raise InvalidException(
                     message="This update would lock out your current IP address"
                 )

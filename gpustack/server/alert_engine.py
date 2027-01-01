@@ -189,15 +189,19 @@ async def _deliver_event_with_retry(
 ) -> str:
     if not channel_ids:
         return "no_channels"
-    channels = (
-        await session.exec(
-            select(AlertChannel).where(
-                AlertChannel.id.in_(channel_ids),
-                AlertChannel.deleted_at.is_(None),
-                AlertChannel.enabled.is_(True),
-            )
+    ch_stmt = select(AlertChannel).where(
+        AlertChannel.id.in_(channel_ids),
+        AlertChannel.deleted_at.is_(None),
+        AlertChannel.enabled.is_(True),
+    )
+    if event.owner_principal_id is not None:
+        ch_stmt = ch_stmt.where(
+            (AlertChannel.owner_principal_id == event.owner_principal_id)
+            | AlertChannel.owner_principal_id.is_(None)
         )
-    ).all()
+    else:
+        ch_stmt = ch_stmt.where(AlertChannel.owner_principal_id.is_(None))
+    channels = (await session.exec(ch_stmt)).all()
     if not channels:
         return "no_channels"
     payload = {
@@ -284,15 +288,19 @@ async def trigger_alert(
 
     target_channels = list(channel_ids or [])
     if not target_channels and deliver:
-        rules = (
-            await session.exec(
-                select(AlertRule).where(
-                    AlertRule.rule_type == rule_type,
-                    AlertRule.enabled.is_(True),
-                    AlertRule.deleted_at.is_(None),
-                )
+        rule_stmt = select(AlertRule).where(
+            AlertRule.rule_type == rule_type,
+            AlertRule.enabled.is_(True),
+            AlertRule.deleted_at.is_(None),
+        )
+        if owner_principal_id is not None:
+            rule_stmt = rule_stmt.where(
+                (AlertRule.owner_principal_id == owner_principal_id)
+                | AlertRule.owner_principal_id.is_(None)
             )
-        ).all()
+        else:
+            rule_stmt = rule_stmt.where(AlertRule.owner_principal_id.is_(None))
+        rules = (await session.exec(rule_stmt)).all()
         for rule in rules:
             target_channels.extend(rule.channel_ids or [])
         target_channels = list(dict.fromkeys(target_channels))

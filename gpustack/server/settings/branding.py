@@ -5,7 +5,7 @@ import json
 import time
 from typing import Dict, Optional
 
-from sqlalchemy import select
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from gpustack.config.config import Config

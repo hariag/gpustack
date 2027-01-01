@@ -52,10 +52,17 @@ _FORBIDDEN_SVG_TAGS = frozenset(
         "meta",
         "link",
         "base",
+        "animate",
+        "set",
+        "animatetransform",
+        "animatemotion",
+        "handler",
     }
 )
 _DANGEROUS_URI_RE = re.compile(
-    r"^\s*(?:javascript|vbscript|data\s*:\s*text/html)\s*:", re.IGNORECASE
+    r"^\s*(?:(?:javascript|vbscript)\s*:|"
+    r"data\s*:\s*(?:text/html|text/javascript|image/svg\+xml)\b)",
+    re.IGNORECASE,
 )
 _SVG_URI_ATTRS = frozenset({"href", "xlink:href", "src", "action", "formaction"})
 

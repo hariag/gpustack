@@ -57,6 +57,42 @@ def _require_alert_manager(ctx) -> Optional[int]:
 
 def _validate_channel_url(channel_type: str, config: dict) -> None:
     if channel_type == AlertChannelTypeEnum.SMTP.value:
+        host = config.get("host")
+        if not isinstance(host, str) or not host.strip():
+            raise BadRequestException(message="SMTP host is required")
+        cleaned_host = host.strip()
+        if cleaned_host.lower() == "localhost":
+            raise BadRequestException(
+                message="SMTP host must not target loopback or internal addresses"
+            )
+        import ipaddress
+
+        try:
+            ip = ipaddress.ip_address(cleaned_host)
+        except ValueError:
+            ip = None
+        if ip is not None and (
+            ip.is_loopback
+            or ip.is_private
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            raise BadRequestException(
+                message="SMTP host must not target loopback or internal addresses"
+            )
+        from_addr = config.get("from_address")
+        if not isinstance(from_addr, str) or not from_addr.strip():
+            raise BadRequestException(message="SMTP from_address is required")
+        to_addrs = config.get("to_addresses")
+        if (
+            not isinstance(to_addrs, list)
+            or not to_addrs
+            or not all(isinstance(a, str) and a.strip() for a in to_addrs)
+        ):
+            raise BadRequestException(
+                message="SMTP to_addresses must be a non-empty list of addresses"
+            )
         return
     url = config.get("url")
     if not isinstance(url, str) or not url.strip():
@@ -67,6 +103,30 @@ def _validate_channel_url(channel_type: str, config: dict) -> None:
         )
     except URLSecurityError as exc:
         raise BadRequestException(message=str(exc)) from None
+
+
+async def _validate_channel_ids(
+    session, tenant_scope: Optional[int], channel_ids: list[int]
+) -> None:
+    if not channel_ids:
+        return
+    unique_ids = list(dict.fromkeys(channel_ids))
+    rows = (
+        await session.exec(
+            select(AlertChannel).where(
+                AlertChannel.id.in_(unique_ids),
+                AlertChannel.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    if len(rows) != len(unique_ids):
+        raise BadRequestException(message="Referenced alert channel not found")
+    if tenant_scope is not None:
+        for ch in rows:
+            if ch.owner_principal_id != tenant_scope:
+                raise ForbiddenException(
+                    message="Cannot attach alert channels from another organization"
+                )
 
 
 def _channel_public(ch: AlertChannel) -> AlertChannelPublic:
@@ -304,6 +364,7 @@ async def create_alert_rule(
 ) -> AlertRulePublic:
     tenant_scope = _require_alert_manager(ctx)
     owner_org = tenant_scope if tenant_scope is not None else payload.owner_principal_id
+    await _validate_channel_ids(session, tenant_scope, payload.channel_ids)
     with ManagementAudit(ctx, "alert_rule.create", request) as audit:
         audit.bind_tenant(owner_org)
         rule = AlertRule(
@@ -347,6 +408,7 @@ async def update_alert_rule(
         if payload.condition is not None:
             rule.condition = payload.condition
         if payload.channel_ids is not None:
+            await _validate_channel_ids(session, tenant_scope, payload.channel_ids)
             rule.channel_ids = payload.channel_ids
         if payload.cooldown_minutes is not None:
             rule.cooldown_minutes = payload.cooldown_minutes

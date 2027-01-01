@@ -7,13 +7,14 @@ from typing import Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy import func
 from sqlmodel import select
 
 from gpustack.api.exceptions import (
     ConflictException,
     ForbiddenException,
+    InvalidException,
     NotFoundException,
 )
 from gpustack.api.management_audit import ManagementAudit
@@ -68,7 +69,7 @@ class BillingExportRequest(BaseModel):
 
 class GenerateInvoiceRequest(BaseModel):
     owner_principal_id: int
-    billing_period: str
+    billing_period: str = PydanticField(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     currency: str = "USD"
 
 
@@ -569,6 +570,10 @@ async def update_budget(
             budget.warn_threshold_pct = payload.warn_threshold_pct
         if payload.critical_threshold_pct is not None:
             budget.critical_threshold_pct = payload.critical_threshold_pct
+        if budget.warn_threshold_pct > budget.critical_threshold_pct:
+            raise InvalidException(
+                message="warn_threshold_pct must be <= critical_threshold_pct"
+            )
         if payload.enabled is not None:
             budget.enabled = payload.enabled
         session.add(budget)
@@ -629,18 +634,20 @@ async def get_billing_summary(
         stmt = stmt.where(BillingLineItem.currency == currency)
     items = (await session.exec(stmt)).all()
     by_currency: Dict[str, Decimal] = {}
-    by_meter: Dict[str, Decimal] = {}
     for item in items:
         amt = Decimal(str(item.amount))
         item_cur = item.currency or "USD"
         by_currency[item_cur] = by_currency.get(item_cur, Decimal("0")) + amt
-        by_meter[item.meter_type] = by_meter.get(item.meter_type, Decimal("0")) + amt
     primary_currency = currency or (
         next(iter(sorted(by_currency))) if by_currency else "USD"
     )
+    by_meter: Dict[str, Decimal] = {}
+    for item in items:
+        if (item.currency or "USD") != primary_currency:
+            continue
+        amt = Decimal(str(item.amount))
+        by_meter[item.meter_type] = by_meter.get(item.meter_type, Decimal("0")) + amt
     total = by_currency.get(primary_currency, Decimal("0"))
-    if len(by_currency) == 1:
-        total = next(iter(by_currency.values()))
     return BillingSummaryPublic(
         start_date=eff_start,
         end_date=eff_end,
@@ -872,6 +879,8 @@ async def issue_invoice(
         inv = await session.get(BillingInvoice, invoice_id)
         if inv is None or inv.deleted_at is not None:
             raise NotFoundException(message=f"Invoice {invoice_id} not found")
+        if inv.status == InvoiceStatusEnum.ISSUED.value:
+            raise ConflictException(message="Invoice is already issued")
         audit.bind_tenant(inv.owner_principal_id)
         inv.status = InvoiceStatusEnum.ISSUED.value
         inv.issued_at = datetime.now(timezone.utc).replace(tzinfo=None)

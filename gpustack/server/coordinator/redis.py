@@ -8,7 +8,7 @@ import logging
 import socket
 from typing import Any, Optional
 
-from sqlalchemy import select
+from sqlmodel import select
 
 from gpustack.schemas.ha import HALease
 from gpustack.server.coordinator.base import Coordinator, Event
@@ -201,13 +201,31 @@ class RedisCoordinator(Coordinator):
             self._set_leader(False)
             return False
 
+    async def _clear_lease(self) -> None:
+        async with async_session() as session:
+            row = (
+                await session.exec(
+                    select(HALease).where(
+                        HALease.name == self._lease_name,
+                        HALease.leader_id == self._instance_id,
+                    )
+                )
+            ).first()
+            if row is not None:
+                await session.delete(row)
+                await session.commit()
+
     async def release_leadership(self) -> None:
+        was_leader = self.is_leader()
         self._set_leader(False)
         if self._client is not None:
             with suppress(Exception):
                 await self._client.eval(
                     _RELEASE_LUA, 1, self._lock_key, self._instance_id
                 )
+        if was_leader:
+            with suppress(Exception):
+                await self._clear_lease()
 
     async def publish(self, channel: str, event: Event) -> None:
         envelope = {

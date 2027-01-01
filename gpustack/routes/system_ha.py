@@ -5,7 +5,7 @@ import os
 from typing import Any
 
 from fastapi import APIRouter, Request
-from sqlalchemy import select
+from sqlmodel import select
 
 from gpustack.api.exceptions import ConflictException
 from gpustack.schemas.ha import (

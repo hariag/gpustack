@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, File, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlmodel import select
 
 from gpustack.api.exceptions import InvalidException, NotFoundException
 from gpustack.api.management_audit import ManagementAudit

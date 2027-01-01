@@ -10,7 +10,7 @@ import re
 from typing import Any, Dict, Optional, Sequence
 
 from fastapi import Request
-from sqlalchemy import select
+from sqlmodel import select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -159,7 +159,7 @@ async def verify_audit_chain(
     rows = (await session.exec(stmt)).all()
     checked = 0
     unsealed = 0
-    expected_prev: Optional[str] = None
+    expected_prev: Optional[str] = GENESIS_HASH if start_id is None else None
     for row in rows:
         if row.entry_hash is None:
             unsealed += 1

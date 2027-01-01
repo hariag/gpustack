@@ -5,7 +5,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import Any, ClassVar, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field as PydanticField
+from pydantic import BaseModel, ConfigDict, Field as PydanticField, model_validator
 from sqlalchemy import (
     Boolean,
     Column,
@@ -308,6 +308,12 @@ class PricingRateCreate(BaseModel):
     effective_to: Optional[datetime] = None
     enabled: bool = True
 
+    @model_validator(mode="after")
+    def _validate_effective_window(self):
+        if self.effective_to is not None and self.effective_to <= self.effective_from:
+            raise ValueError("effective_to must be after effective_from")
+        return self
+
 
 class PricingRateUpdate(BaseModel):
     unit_scale: Optional[Decimal] = PydanticField(default=None, gt=0)
@@ -341,6 +347,12 @@ class BillingBudgetCreate(BaseModel):
     critical_threshold_pct: int = PydanticField(default=95, ge=1, le=100)
     enabled: bool = True
 
+    @model_validator(mode="after")
+    def _validate_thresholds(self):
+        if self.warn_threshold_pct > self.critical_threshold_pct:
+            raise ValueError("warn_threshold_pct must be <= critical_threshold_pct")
+        return self
+
 
 class BillingBudgetUpdate(BaseModel):
     name: Optional[str] = PydanticField(default=None, min_length=1, max_length=128)
@@ -348,6 +360,16 @@ class BillingBudgetUpdate(BaseModel):
     warn_threshold_pct: Optional[int] = PydanticField(default=None, ge=1, le=100)
     critical_threshold_pct: Optional[int] = PydanticField(default=None, ge=1, le=100)
     enabled: Optional[bool] = None
+
+    @model_validator(mode="after")
+    def _validate_thresholds(self):
+        if (
+            self.warn_threshold_pct is not None
+            and self.critical_threshold_pct is not None
+            and self.warn_threshold_pct > self.critical_threshold_pct
+        ):
+            raise ValueError("warn_threshold_pct must be <= critical_threshold_pct")
+        return self
 
 
 class BillingBudgetPublic(BaseModel):
