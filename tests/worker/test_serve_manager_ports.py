@@ -124,6 +124,55 @@ def all_ports_free(monkeypatch):
     monkeypatch.setattr("gpustack.worker.serve_manager.time.sleep", lambda _: None)
 
 
+def test_nim_host_network_reserves_both_ports_for_every_replica(monkeypatch):
+    monkeypatch.setattr(
+        network, "is_port_available", lambda port, host=None: port != 40000
+    )
+    model = new_model(
+        1,
+        "nim",
+        backend=BackendEnum.CUSTOM,
+        huggingface_repo_id="org/model",
+        env={"TOKENFLASH_NIM_MODE": "vllm"},
+        distributed_inference_across_workers=False,
+    )
+    manager = _manager()
+    first, second = _instance(1, role=None), _instance(2, role=None)
+    for mi in (first, second):
+        manager._assign_ports(mi, model, BackendEnum.CUSTOM)
+        assert len(mi.ports) == 2
+        assert mi.port == mi.ports[0]
+        assert 40000 not in mi.ports
+        assert manager._assigned_ports[mi.id] == set(mi.ports)
+    assert len(set(first.ports + second.ports)) == 4
+
+
+def test_nim_upgrade_reserves_extra_port_and_probes_only_published_port():
+    from gpustack.worker.serve_manager import is_ready
+
+    model = new_model(
+        1,
+        "nim",
+        backend=BackendEnum.CUSTOM,
+        huggingface_repo_id="org/model",
+        env={"TOKENFLASH_NIM_MODE": "sglang"},
+        distributed_inference_across_workers=False,
+    )
+    manager = _manager()
+    mi = _instance(1, role=None)
+    mi.port, mi.ports = 40000, [40000]
+    manager._assign_ports(mi, model, BackendEnum.CUSTOM)
+    assert mi.port == 40000 and len(mi.ports) == 2
+    assert mi.ports[0] == mi.port and mi.ports[1] != mi.port
+    assert manager._assigned_ports[mi.id] == set(mi.ports)
+    with patch("gpustack.worker.serve_manager.requests.get") as get:
+        get.return_value.status_code = 404
+        assert not is_ready(BackendEnum.CUSTOM, mi, model=model, timeout=3)
+        get.assert_called_once_with("http://127.0.0.1:40000/v1/health/ready", timeout=3)
+        get.return_value.status_code = 200
+        assert is_ready(BackendEnum.CUSTOM, mi, model=model, timeout=3)
+
+
 def _wide_band_mode(count: int = 4) -> PDMode:
     """A mode whose prefill role wants a band wider than one port."""
     return PDMode(

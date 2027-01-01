@@ -5603,6 +5603,18 @@ class ServeManager(ContainerLogPersister):
                     f"Model instance ports {sorted(conflicts)} are reserved "
                     "by another instance. Recreate the conflicting instance."
                 )
+            if (getattr(model, "env", None) or {}).get("TOKENFLASH_NIM_MODE") and len(
+                mi.ports or []
+            ) < 2:
+                # Keep the published API port across upgrades, adding a backend
+                # port inside the very same Worker reservation transaction.
+                extra = self._allocate_port_plan(
+                    mi,
+                    [("_nim_backend", 1, None)],
+                    set(unavailable_ports) | {mi.port},
+                    port_range,
+                )
+                mi.ports = [mi.port, extra["_nim_backend"].base]
             self._register_assigned_ports(mi)
             return
 
@@ -5828,6 +5840,8 @@ class ServeManager(ContainerLogPersister):
             named[SGLANG_CONNECTING_BAND] = sglang_connecting
         api = bands["_api"].base
         ports = [api]
+        if "_nim_backend" in bands:
+            ports.append(bands["_nim_backend"].base)
         ports.extend(
             band.base for name, band in bands.items() if name.startswith("_cross_")
         )
@@ -6804,6 +6818,11 @@ def is_ready(
     )
     backend = family
     is_built_in = is_built_in_backend(backend)
+    health_check_path = (
+        "/v1/health/ready"
+        if (getattr(model, "env", None) or {}).get("TOKENFLASH_NIM_MODE")
+        else health_check_path
+    )
     allow_missing_health_route = custom_image and not health_check_path
     if (not is_built_in or backend == BackendEnum.CUSTOM) and (not health_check_path):
         # If custom backend does not have health check path, consider it always ready.

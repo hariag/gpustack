@@ -28,6 +28,7 @@ from gpustack.api.exceptions import NotFoundException
 from gpustack.config.config import Config
 from gpustack.logging import setup_logging
 from gpustack.schemas.model_files import ModelFile, ModelFileUpdate, ModelFileStateEnum
+from gpustack.utils.source_revision import is_pinned
 from gpustack.client import ClientSet
 from gpustack.schemas.models import SourceEnum
 from gpustack.server.bus import Event, EventType
@@ -347,7 +348,13 @@ class ModelFileManager:
 
     async def _delete_model_file(self, model_file: ModelFile):
         try:
-            if model_file.tokenizer_only:
+            if is_pinned(model_file):
+                await asyncio.to_thread(
+                    downloaders.delete_revision_cache,
+                    model_file,
+                    self._config.cache_dir,
+                )
+            elif model_file.tokenizer_only:
                 await asyncio.to_thread(
                     downloaders.delete_tokenizer_cache,
                     model_file,
@@ -482,7 +489,7 @@ class ModelFileDownloadTask:
             api_key=read_worker_token(self._config.data_dir),
         )
         self._clientset = ClientSet(**client_options)
-        if self._model_file.tokenizer_only:
+        if self._model_file.tokenizer_only or is_pinned(self._model_file):
             self._setup_instance_log_files()
             return
         if self._model_file.source == SourceEnum.HUGGING_FACE:
@@ -792,6 +799,9 @@ class ModelFileDownloadTask:
         if self._model_file.tokenizer_only:
             self._download_tokenizer_file()
             return
+        if is_pinned(self._model_file):
+            self._download_pinned_snapshot()
+            return
 
         is_modelscope = self._model_file.source == SourceEnum.MODEL_SCOPE
         is_huggingface = self._model_file.source == SourceEnum.HUGGING_FACE
@@ -860,6 +870,26 @@ class ModelFileDownloadTask:
         )
         self._write_to_instance_download_logs(
             f"Successfully downloaded {self._model_file.readable_source}"
+        )
+
+    def _download_pinned_snapshot(self) -> None:
+        # Neither the transfer nor its progress accounting may enumerate HEAD.
+        paths = downloaders.download_model(
+            self._model_file,
+            cache_dir=self._config.cache_dir,
+            huggingface_token=self._config.huggingface_token,
+            huggingface_cancel_check=self._check_cancelled,
+        )
+        self._check_cancelled()
+        self._download_completed = True
+        self._update_model_file(
+            self._model_file.id,
+            state=ModelFileStateEnum.READY,
+            download_progress=100,
+            resolved_paths=paths,
+            size=sum(
+                p.stat().st_size for p in Path(paths[0]).rglob("*") if p.is_file()
+            ),
         )
 
     def _download_tokenizer_file(self):

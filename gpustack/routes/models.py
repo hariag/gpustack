@@ -181,6 +181,9 @@ from gpustack.schemas.model_routes import (
 )
 from gpustack.schemas.links import ModelRoutePrincipalLink
 from gpustack.schemas.principals import OrgRole, PrincipalType, platform_principal_id
+from gpustack.schemas.nim_recipes import RECIPE_ID as NIM_RECIPE_ID
+from gpustack.server.nim_recipes import check_nim_binding
+from gpustack.utils.source_revision import model_revision
 from gpustack.server.services import (
     ModelInstanceService,
     ModelService,
@@ -1218,6 +1221,27 @@ def _validate_request_priority_mode(
         raise BadRequestException(message=problem)
 
 
+async def _validate_model_artifacts(
+    session, effective, owner, stored, stopping_only, actor_id, for_evaluation
+):
+    if stopping_only:
+        return
+    try:
+        model_revision(effective)
+    except ValueError as exc:
+        raise BadRequestException(message=str(exc)) from exc
+    previous = (getattr(stored, "env", None) or {}).get(NIM_RECIPE_ID)
+    current = (getattr(effective, "env", None) or {}).get(NIM_RECIPE_ID)
+    await check_nim_binding(
+        session,
+        effective,
+        owner,
+        actor_id=actor_id,
+        existing=bool(previous and previous == current),
+        for_evaluation=for_evaluation,
+    )
+
+
 async def validate_model_in(
     session: SessionDep,
     model_in: Union[ModelCreate, ModelUpdate, ModelSpecBase],
@@ -1231,6 +1255,7 @@ async def validate_model_in(
     validation_warnings: Optional[List[str]] = None,
     pd_plan: Optional[object] = None,
     backend_canonicalized_only: bool = False,
+    nim_actor_id: Optional[int] = None,
 ) -> Mapping[str, str]:
     from gpustack.validation.pd.common import effective_model_spec
 
@@ -1307,6 +1332,9 @@ async def validate_model_in(
     # A stricter engine policy must not prevent releasing an existing allocation.
     # A zero-replica edit can still change runtime settings and needs validation.
     stopping_only = _is_stop_only_update(model_in, stored, effective)
+    await _validate_model_artifacts(
+        session, effective, owner, stored, stopping_only, nim_actor_id, for_evaluation
+    )
     pause_only = (
         stopping_only
         and effective.scaling_schedule
@@ -2500,6 +2528,7 @@ async def _validate_model_spec(
     plan_verified: bool = False,
     for_evaluation: bool = False,
     pd_plan: Optional[object] = None,
+    nim_actor_id: Optional[int] = None,
 ) -> List[str]:
     """Validate the spec itself, independent of whether it is new or replaces
     an existing row.
@@ -2515,6 +2544,8 @@ async def _validate_model_spec(
         validation["for_evaluation"] = True
     if pd_plan is not None:
         validation["pd_plan"] = pd_plan
+    if nim_actor_id is not None and NIM_RECIPE_ID in (model_in.env or {}):
+        validation["nim_actor_id"] = nim_actor_id
     warnings = []
     backend_families = await validate_model_in(
         session,
@@ -2560,6 +2591,8 @@ async def _check_model_create(
     )
     await _assert_model_name_available(session, model_in, target_org_id)
     validation = {"plan_verified": True, "pd_plan": plan} if plan is not None else {}
+    if NIM_RECIPE_ID in (getattr(model_in, "env", None) or {}):
+        validation["nim_actor_id"] = ctx.user.id
     if for_evaluation:
         validation["for_evaluation"] = True
     return await _validate_model_spec(session, model_in, target_org_id, **validation)
@@ -3309,6 +3342,8 @@ async def _plan_import(
     import_in: DeploymentImportRequest,
     target_org_id: int,
     clusters: _ClusterMaps,
+    *,
+    nim_actor_id: Optional[int] = None,
 ) -> List[_ImportItem]:
     """Work out what importing this document would do, writing nothing.
 
@@ -3453,6 +3488,7 @@ async def _plan_import(
                 model_in,
                 target_org_id,
                 backend_families=backend_families,
+                nim_actor_id=nim_actor_id,
                 **validation,
             )
         except (BadRequestException, NotFoundException) as e:
@@ -3510,7 +3546,14 @@ async def import_models(
     )
 
     clusters = await _org_cluster_maps(session, target_org_id)
-    items = await _plan_import(session, loaded, import_in, target_org_id, clusters)
+    items = await _plan_import(
+        session,
+        loaded,
+        import_in,
+        target_org_id,
+        clusters,
+        nim_actor_id=getattr(getattr(ctx, "user", None), "id", None),
+    )
     plans = [item.plan for item in items]
     valid = not any(plan.errors for plan in plans)
     if import_in.dry_run:
@@ -3688,6 +3731,17 @@ async def _persist_deployments(
             models.append(item.existing)
             continue
         try:
+            # Any locks taken during planning ended at rollback. Validate the
+            # replacement as a new binding under the final write transaction.
+            await _validate_model_artifacts(
+                session,
+                item.entry,
+                target_org_id,
+                stored=None,
+                stopping_only=False,
+                actor_id=created_by,
+                for_evaluation=False,
+            )
             plan_options = {}
             if item.pd_draft is not None:
                 probe_options = {"probe": pd_probes[idx]} if idx in pd_probes else {}
@@ -4609,6 +4663,8 @@ async def _apply_model_update(
     }
     if pd_plan is not None:
         validation["pd_plan"] = pd_plan
+    if NIM_RECIPE_ID in (getattr(model_in, "env", None) or {}):
+        validation["nim_actor_id"] = ctx.user.id
     backend_families = await validate_model_in(
         session,
         model_in,

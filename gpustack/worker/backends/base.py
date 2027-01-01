@@ -28,6 +28,11 @@ from gpustack_runtime.detector import (
 )
 from gpustack_runtime.detector.ascend import get_ascend_cann_variant
 from gpustack_runtime import envs as runtime_envs
+from gpustack.utils.source_revision import (
+    model_revision,
+    prepare_snapshot_mount,
+    verify_pinned_path,
+)
 from gpustack_runtime.envs import (
     to_bool,
 )
@@ -357,7 +362,12 @@ class InferenceServer(ABC):
             if (
                 not inference_backend
                 and self._model.image_name
-                and self._model.run_command
+                and (
+                    self._model.run_command
+                    or (getattr(self._model, "env", None) or {}).get(
+                        "TOKENFLASH_NIM_MODE"
+                    )
+                )
             ):
                 # Any deployment that directly specifies an image and command is treated as a Custom backend.
                 # A basic InferenceBackend object is created to prevent exceptions in subsequent workflows.
@@ -373,6 +383,16 @@ class InferenceServer(ABC):
             logger.info("Preparing model files...")
 
             self._until_model_instance_starting()
+            revision = model_revision(self._model)
+            if revision:
+                verify_pinned_path(
+                    self._model,
+                    worker_id,
+                    revision,
+                    self._model_path,
+                    self._config.cache_dir,
+                )
+                prepare_snapshot_mount(Path(self._model_path))
 
             if self._model_instance.worker_id == worker_id:
                 try:
@@ -1883,7 +1903,24 @@ class InferenceServer(ABC):
                 pd_injection.host_files,
             )
 
-        if (
+        if self._model_path and model_revision(self._model):
+            # Mirroring only guarantees the default provider caches. Bind the
+            # verified revision explicitly, excluding sibling versions and locks.
+            target = posixpath.normpath(str(self._model_path))
+            if any(
+                posixpath.commonpath([target, path]) in (target, path)
+                for path in declared
+            ):
+                raise ValueError("Mount conflicts with the pinned model snapshot")
+            mounts.append(
+                ContainerMount(
+                    path=target,
+                    mode=ContainerMountModeEnum.ROX,
+                    volume=ContainerMountVolume(host_path=target),
+                )
+            )
+            declared.add(target)
+        elif (
             self._model_path
             and not runtime_envs.GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT
         ):

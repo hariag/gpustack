@@ -25,6 +25,7 @@ from gpustack.api.tenant import (
 from gpustack.schemas.clusters import Cluster
 from gpustack.schemas.common import DatabaseId
 from gpustack.schemas.models import ModelSource, SourceEnum
+from gpustack.utils.source_revision import is_pinned
 from gpustack.schemas.principals import PrincipalType
 from gpustack.schemas.workers import Worker
 from gpustack.server.db import async_session
@@ -287,11 +288,17 @@ async def update_model_file(
         and model_file_in.worker_id != model_file.worker_id
     ):
         raise InvalidException(message="The target worker cannot be changed")
-    if model_file.tokenizer_only and any(
+    if (model_file.tokenizer_only or is_pinned(model_file)) and any(
         getattr(model_file_in, name) != getattr(model_file, name)
         for name in _TOKENIZER_FILE_IDENTITY_FIELDS & model_file_in.model_fields_set
     ):
-        raise InvalidException(message="Tokenizer file identity cannot be changed")
+        raise InvalidException(
+            message=(
+                "Pinned file identity cannot be changed"
+                if is_pinned(model_file)
+                else "Tokenizer file identity cannot be changed"
+            )
+        )
     existing_source = getattr(model_file, "source", None)
     existing_local_dir = getattr(model_file, "local_dir", None)
     existing_cleanup = getattr(model_file, "cleanup_on_delete", None)

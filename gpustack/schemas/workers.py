@@ -380,6 +380,9 @@ class WorkerStatus(SystemInfo):
     pd_execution_features: List[str] = Field(default_factory=list)
     """Optional features supported by the Worker's stored PD plan runtime."""
 
+    model_artifact_features: List[str] = Field(default_factory=list)
+    """Worker support for immutable checkpoint and NIM recipe delivery."""
+
     dynamo_discovery_configured: Optional[bool] = None
     """Local discovery and service port settings passed syntax validation."""
 

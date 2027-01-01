@@ -24,6 +24,9 @@ from gpustack.utils.pd_router_launch import (
 )
 from gpustack.worker.backends.base import InferenceServer, is_ascend
 from gpustack.worker.motor_deployer import private_cpu_deployer
+from gpustack.worker.nim_docker import nim_docker_deployer
+from gpustack.worker.nim_recipes import prepare_nim_launch
+from gpustack.schemas.nim_recipes import MODE as NIM_MODE
 from gpustack.worker.pd_router import apply_router_observability, is_managed_router
 from gpustack.worker.sglang_pd_router import TOKENIZER_TEMPLATE, bind_sglang_tokenizer
 from gpustack.worker.tokenizer_assets import (
@@ -124,6 +127,26 @@ class CustomServer(InferenceServer):
             env=env,
         )
 
+    def _prepare_nim_container(self, env, mounts):
+        if NIM_MODE not in (getattr(self._model, "env", None) or {}):
+            return None
+        deployer = nim_docker_deployer(
+            self._model_instance.gpu_indexes, self._get_selected_gpu_devices()
+        )
+        if deployer is not None:
+            env.update(deployer.visibility)
+        prepare_nim_launch(
+            self._clientset,
+            self._model,
+            self._model_instance,
+            self._config.data_dir,
+            self._model_path,
+            self._get_serving_port(),
+            env,
+            mounts,
+        )
+        return deployer
+
     def _create_workload(
         self,
         deployment_metadata: ModelInstanceDeploymentMetadata,
@@ -152,6 +175,7 @@ class CustomServer(InferenceServer):
         isolate_router = is_isolated_catalog_router(source_model, role_name)
         tokenizer_directory = self._standalone_tokenizer_directory
         mounts = [] if isolate_router else self._get_configured_mounts()
+        nim_deployer = self._prepare_nim_container(env, mounts)
         # Only the bundled Runner is known to support the shell wrapper.
         managed_router = is_managed_router(source_model, role_name)
         launch = getattr(self, '_router_launch', None)
@@ -223,7 +247,7 @@ class CustomServer(InferenceServer):
             profile=ContainerProfileEnum.RUN,
             restart_policy=ContainerRestartPolicyEnum.NEVER,
             execution=ContainerExecution(
-                privileged=not accelerator_free,
+                privileged=not accelerator_free and nim_deployer is None,
                 command=command,
                 command_script=command_script,
                 args=command_args,
@@ -296,6 +320,9 @@ class CustomServer(InferenceServer):
                 runtime_env, tokenizer_directory=tokenizer_directory
             )
             deployer.create(workload=workload_plan)
+        elif nim_deployer is not None:
+            self._record_workload_env(workload_plan)
+            nim_deployer.create(workload=workload_plan)
         else:
             self._record_workload_env(workload_plan)
             create_workload(workload_plan)
@@ -346,6 +373,12 @@ class CustomServer(InferenceServer):
     ) -> Tuple[List[str], List[str]]:
         self._standalone_tokenizer_directory = None
         command_args = []
+
+        # The NIM image owns its entrypoint and CMD. Looking up the Custom
+        # stub's version would fail, and a positional model would override
+        # the path of the verified checkpoint.
+        if NIM_MODE in (getattr(self._model, "env", None) or {}):
+            return [], []
 
         source_model = getattr(self, "_model_spec", None) or self._model
         role_name = getattr(self._model_instance, "role", None)

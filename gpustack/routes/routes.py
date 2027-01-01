@@ -35,8 +35,10 @@ from gpustack.routes import (
     model_files,
     model_instances,
     model_instance_ports,
+    nim_recipes,
     model_revisions,
     model_sets,
+    external_catalog,
     organization_members,
     organizations,
     ota_sources,
@@ -120,6 +122,7 @@ SYSTEM_ROUTES = frozenset(
         ("GET", model_instances.get_model_instances),
         ("GET", model_instances.get_model_instance),
         ("GET", model_instances.get_pd_execution_config),
+        ("GET", nim_recipes.get_instance_nim_recipe),
         ("GET", model_instances.get_motor_router_launch_config),
         ("PUT", model_instances.update_model_instance),
         ("PUT", model_instances.report_model_instance_workloads),
@@ -411,6 +414,11 @@ model_routers = [
 # Worker-only paths complement the shared runtime routes on v1_base_router.
 worker_client_router = APIRouter(dependencies=[Depends(_system_route_access)])
 worker_client_router.include_router(
+    nim_recipes.worker_router,
+    prefix="/model-instances",
+    include_in_schema=False,
+)
+worker_client_router.include_router(
     model_instance_ports.router,
     prefix="/model-instances",
     include_in_schema=False,
@@ -488,9 +496,21 @@ tenant_routers = model_routers + [
         "tags": ["Custom Recipes"],
         "dependencies": _org_management_only,
     },
+    {
+        "router": nim_recipes.router,
+        "prefix": "/nim-recipes",
+        "tags": ["NIM Recipes"],
+        "dependencies": _org_management_only,
+    },
     # Read-only platform catalogs (no tenant data) — every logged-in user
     # needs them to deploy models, including Org owners/managers.
     {"router": model_sets.router, "prefix": "/model-sets", "tags": ["Model Sets"]},
+    {
+        "router": external_catalog.router,
+        "prefix": "/model-catalog/external",
+        "tags": ["External Model Catalog"],
+        "dependencies": _org_owner_only,
+    },
     {
         "router": draft_models.router,
         "prefix": "/draft-models",

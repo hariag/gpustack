@@ -281,5 +281,8 @@ def model_port_requests(
     if connecting == 1:
         requests.append(("_connecting", 1, None))
     requests.append(("_api", 1, None))
+    if (getattr(model, "env", None) or {}).get("TOKENFLASH_NIM_MODE"):
+        # NIM starts a second HTTP listener in the same host namespace.
+        requests.append(("_nim_backend", 1, None))
     requests.extend((f"_cross_{index}", 1, None) for index in range(cross))
     return requests

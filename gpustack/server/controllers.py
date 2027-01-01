@@ -252,6 +252,13 @@ from gpustack.server.bus import (
 )
 from gpustack.server.cache import delete_cache_by_key
 from gpustack.utils.model_source import get_draft_model_source
+from gpustack.schemas.nim_recipes import MODE as NIM_MODE
+from gpustack.utils.source_revision import (
+    REVISION,
+    is_pinned,
+    model_revision,
+    revision_index,
+)
 from gpustack import envs
 from gpustack.server.db import async_session
 from gpustack.server.settings.container_registry import effective_registry
@@ -3995,6 +4002,56 @@ async def _prepare_instance_file_profile(
     return model, tokenizer_only
 
 
+async def _file_allocation_worker(session, instance):
+    """Lock the Worker before the instance to serialize scoped file acquisition."""
+    if instance.role == "router" and instance.pd_revision_id is not None:
+        needs_lock = True
+    else:
+        model = await Model.one_by_id(session, instance.model_id)
+        env = getattr(model, "env", None) or {}
+        needs_lock = REVISION in env or NIM_MODE in env
+    if needs_lock:
+        return await Worker.one_by_id(
+            session, instance.worker_id, for_update=True, refresh=True
+        )
+    return None
+
+
+def _prepare_managed_artifacts(instance, model, worker) -> Optional[str]:
+    """Detach stale links before either the fast path or a fresh download."""
+    env = getattr(model, "env", None) or {}
+    features = getattr(getattr(worker, "status", None), "model_artifact_features", [])
+    if NIM_MODE in env and "nim_recipe_v1" not in features:
+        raise ValueError("Upgrade the assigned Worker to support NIM artifact delivery")
+    revision = model_revision(model)
+    files = instance.model_files or []
+    if revision:
+        if "source_revision_v1" not in features:
+            raise ValueError("Upgrade the assigned Worker to support pinned revisions")
+        if (
+            instance.role
+            or instance.draft_model_source
+            or len(_get_worker_ids_for_file_download(instance)) != 1
+            or model.model_source_index != instance.model_source_index
+        ):
+            raise ValueError("Worker assignment does not match the pinned checkpoint")
+        index = revision_index(instance, instance.worker_id, revision)
+        retained = [
+            f
+            for f in files
+            if f.source_index == index
+            and f.worker_id == instance.worker_id
+            and not f.is_lora
+            and _model_file_matches_instance_cluster(instance, f)
+        ]
+        _retain_router_model_files(instance, retained)
+    elif instance.source != SourceEnum.LOCAL_PATH and any(is_pinned(f) for f in files):
+        instance.model_files = [f for f in files if not is_pinned(f)]
+        instance.resolved_path = None
+        instance.download_progress = None
+    return revision
+
+
 async def ensure_instance_model_file(
     session: AsyncSession,
     instance: ModelInstance,
@@ -4010,13 +4067,7 @@ async def ensure_instance_model_file(
 
     worker_id = instance.worker_id
     restart_count = instance.restart_count or 0
-    worker = None
-    if instance.role == "router" and instance.pd_revision_id is not None:
-        # Match scheduling's Worker-before-instance lock order. Two new Router
-        # instances on this Worker can reuse one scoped file without racing.
-        worker = await Worker.one_by_id(
-            session, worker_id, for_update=True, refresh=True
-        )
+    worker = await _file_allocation_worker(session, instance)
     instance = await ModelInstance.one_by_id(
         session,
         instance.id,
@@ -4042,6 +4093,14 @@ async def ensure_instance_model_file(
     if tokenizer_only is None:
         return
 
+    try:
+        revision = _prepare_managed_artifacts(instance, model, worker)
+    except ValueError as exc:
+        instance.state = ModelInstanceStateEnum.ERROR
+        instance.state_message = str(exc)
+        await ModelInstanceService(session).update(instance)
+        return
+
     # Early-return: skip expensive get_or_create queries when all files are ready
     if (
         not force_acquire
@@ -4055,6 +4114,10 @@ async def ensure_instance_model_file(
     if tokenizer_only:
         model_files = await get_or_create_model_files_for_instance(
             session, instance, tokenizer_only=True
+        )
+    elif revision:
+        model_files = await get_or_create_model_files_for_instance(
+            session, instance, revision=revision
         )
     else:
         model_files = await get_or_create_model_files_for_instance(session, instance)
@@ -4177,14 +4240,16 @@ async def get_or_create_model_files_for_instance(
     is_draft_model: bool = False,
     *,
     tokenizer_only: bool = False,
+    revision: Optional[str] = None,
 ) -> List[ModelFile]:
     """
     Get or create model files for the given model instance.
     If is_draft_model is True, get or create model files for the draft model.
     """
 
+    options = {"revision": revision} if revision else {}
     model_files = await get_model_files_for_instance(
-        session, instance, is_draft_model, tokenizer_only=tokenizer_only
+        session, instance, is_draft_model, tokenizer_only=tokenizer_only, **options
     )
     worker_ids = (
         [instance.worker_id]
@@ -4229,9 +4294,13 @@ async def get_or_create_model_files_for_instance(
             state=ModelFileStateEnum.DOWNLOADING,
             worker_id=worker_id,
             source_index=(
-                tokenizer_only_source_index(model_source, worker_id)
-                if tokenizer_only
-                else model_source.model_source_index
+                revision_index(model_source, worker_id, revision)
+                if revision
+                else (
+                    tokenizer_only_source_index(model_source, worker_id)
+                    if tokenizer_only
+                    else model_source.model_source_index
+                )
             ),
             cluster_id=cluster_id,
             owner_principal_id=owner_principal_id,
@@ -4243,7 +4312,7 @@ async def get_or_create_model_files_for_instance(
 
     # After creating the model files, fetch them again to return the complete list.
     return await get_model_files_for_instance(
-        session, instance, is_draft_model, tokenizer_only=tokenizer_only
+        session, instance, is_draft_model, tokenizer_only=tokenizer_only, **options
     )
 
 
@@ -4253,6 +4322,7 @@ async def get_model_files_for_instance(
     is_draft_model: bool = False,
     *,
     tokenizer_only: bool = False,
+    revision: Optional[str] = None,
 ) -> List[ModelFile]:
     """
     Get the model files for the given model instance.
@@ -4264,14 +4334,18 @@ async def get_model_files_for_instance(
     if is_draft_model:
         model_source = instance.draft_model_source
 
-    if tokenizer_only:
+    if tokenizer_only or revision:
         worker_id = instance.worker_id
         # Use a current read after serializing on the Worker row, even if the
         # caller previously read an older MySQL snapshot.
         model_files = await ModelFile.all_by_field(
             session,
             "source_index",
-            tokenizer_only_source_index(model_source, worker_id),
+            (
+                revision_index(model_source, worker_id, revision)
+                if revision
+                else tokenizer_only_source_index(model_source, worker_id)
+            ),
             for_update=True,
         )
         return [

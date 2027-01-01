@@ -14,6 +14,7 @@ from packaging.version import Version
 from tqdm.contrib.concurrent import thread_map
 
 from huggingface_hub import HfApi, hf_hub_download
+from huggingface_hub import snapshot_download as hf_snapshot_download
 from huggingface_hub.utils import tqdm as hf_tqdm
 from modelscope.hub.api import HubApi
 from modelscope.hub.file_download import model_file_download
@@ -37,6 +38,12 @@ from gpustack.utils.hub import (
     FileEntry,
 )
 from gpustack.utils.locks import HeartbeatSoftFileLock
+from gpustack.utils.source_revision import (
+    file_revision,
+    prepare_snapshot_mount,
+    snapshot_path,
+    verify_pinned_path,
+)
 from gpustack.utils.model_tokenizer import (
     MAX_TOKENIZER_BYTES,
     REQUIRED_TOKENIZER_FILES,
@@ -62,6 +69,83 @@ class HfDownloadProgress(hf_tqdm):
         super().__init__(*args, **kwargs)
 
 
+def _snapshot_lock(target: Path, model: ModelFile) -> HeartbeatSoftFileLock:
+    return HeartbeatSoftFileLock(
+        str(target.parent / "snapshot.lock"), owner_worker_id=model.worker_id
+    )
+
+
+def delete_revision_cache(model: ModelFile, cache_dir: str) -> None:
+    """An asynchronous delete may arrive after a new row acquired the same SHA."""
+    revision = file_revision(model)
+    if not revision or not model.id:
+        raise ValueError("Missing pinned model file identity")
+    target = snapshot_path(model, model.worker_id, revision, cache_dir)
+    if not target.parent.exists():
+        return
+    with _snapshot_lock(target, model):
+        owner = target.parent / ".model-file"
+        if (
+            owner.is_symlink()
+            or not owner.is_file()
+            or owner.read_text() != str(model.id)
+        ):
+            return
+        if target.exists():
+            verify_pinned_path(model, model.worker_id, revision, str(target), cache_dir)
+            shutil.rmtree(target)
+        owner.unlink()
+
+
+def _download_revision(
+    model: ModelFile,
+    revision: str,
+    cache_dir: str,
+    token: Optional[str],
+    cancel_check: Optional[Callable[[], None]],
+) -> List[str]:
+    """Publish an entire SDK snapshot atomically. Never reuse the default branch."""
+    target = snapshot_path(model, model.worker_id, revision, cache_dir)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with _snapshot_lock(target, model):
+        if cancel_check:
+            cancel_check()
+        if not target.exists():
+            with TemporaryDirectory(dir=target.parent, prefix=".staging-") as stage:
+                if model.source == SourceEnum.HUGGING_FACE:
+                    hf_snapshot_download(
+                        repo_id=model.huggingface_repo_id,
+                        revision=revision,
+                        token=token,
+                        local_dir=stage,
+                    )
+                else:
+                    modelscope_snapshot_download(
+                        model_id=model.model_scope_model_id,
+                        revision=revision,
+                        local_dir=stage,
+                    )
+                if cancel_check:
+                    cancel_check()
+                root = Path(stage)
+                if any(p.is_symlink() for p in root.rglob("*")):
+                    raise ValueError("Unexpected symlink in pinned snapshot")
+                if not any(p.is_file() for p in root.iterdir()):
+                    raise ValueError("The pinned snapshot has no model files")
+                with (root / ".tokenflash-revision").open("x") as marker:
+                    marker.write(revision)
+                root.rename(target)
+        verify_pinned_path(model, model.worker_id, revision, str(target), cache_dir)
+        prepare_snapshot_mount(target)
+        # Claim a cache hit as well as a fresh download under the same lock.
+        # Keep this server-side id outside the mounted model directory.
+        with TemporaryDirectory(dir=target.parent) as directory:
+            owner = Path(directory) / ".model-file"
+            owner.write_text(str(model.id))
+            owner.replace(target.parent / owner.name)
+    return [str(target)]
+
+
 def download_model(
     model: ModelSource,
     local_dir: Optional[str] = None,
@@ -71,6 +155,13 @@ def download_model(
     huggingface_progress: Optional[Callable[[str, int], None]] = None,
     huggingface_cancel_check: Optional[Callable[[], None]] = None,
 ) -> List[str]:
+    revision = file_revision(model)
+    if revision:
+        if local_dir or model_scope_files or getattr(model, "local_dir", None):
+            raise ValueError("A pinned snapshot must use its managed directory")
+        return _download_revision(
+            model, revision, cache_dir, huggingface_token, huggingface_cancel_check
+        )
     if model.source == SourceEnum.HUGGING_FACE:
         return HfDownloader.download(
             repo_id=model.huggingface_repo_id,

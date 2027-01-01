@@ -16,6 +16,7 @@ from gpustack.schemas.workers import Worker
 from gpustack.schemas.model_evaluations import (
     ModelEvaluationRequest,
     ModelEvaluationResponse,
+    ModelEvaluationResult,
 )
 
 from gpustack.api.exceptions import (
@@ -24,8 +25,37 @@ from gpustack.api.exceptions import (
     NotFoundException,
 )
 from gpustack.server.deps import SessionDep, TenantContextDep
+from gpustack.server.nim_recipes import check_nim_binding
+from gpustack.schemas.nim_recipes import RECIPE_ID as NIM_RECIPE_ID
+from gpustack.schemas.principals import platform_principal_id
+from gpustack.utils.source_revision import model_revision
 
 router = APIRouter()
+
+
+async def _check_evaluation_artifacts(session, ctx, specs):
+    """Check each binding before the shared compatibility cache is consulted."""
+    accepted, rejected = [], {}
+    for index, spec in enumerate(specs):
+        try:
+            model_revision(spec)
+            if spec.owner_principal_id is None and NIM_RECIPE_ID in (spec.env or {}):
+                spec.owner_principal_id = platform_principal_id()
+            await check_nim_binding(
+                session,
+                spec,
+                spec.owner_principal_id,
+                actor_id=getattr(ctx.user, "id", None),
+                check_only=True,
+            )
+        except (BadRequestException, ValueError) as exc:
+            message = exc.message if isinstance(exc, BadRequestException) else str(exc)
+            rejected[index] = ModelEvaluationResult(
+                compatible=False, compatibility_messages=[message]
+            )
+        else:
+            accepted.append(spec)
+    return accepted, rejected
 
 
 @router.post("", response_model=ModelEvaluationResponse)
@@ -37,6 +67,8 @@ async def create_model_evaluation(
 ):
     config: Config = request.app.state.server_config
     model_specs = model_evaluation_in.model_specs
+    if not model_specs:
+        raise BadRequestException(message="Provide at least one model specification.")
 
     # If a specific cluster was named, gate access through cluster visibility.
     cluster = None
@@ -90,6 +122,9 @@ async def create_model_evaluation(
         # request's cluster so those checks see it.
         spec.cluster_id = model_evaluation_in.cluster_id
 
+    model_specs, rejected = await _check_evaluation_artifacts(session, ctx, model_specs)
+    if not model_specs:
+        return ModelEvaluationResponse(results=list(rejected.values()))
     try:
         results = await evaluate_models(
             cluster_id=model_evaluation_in.cluster_id,
@@ -109,4 +144,6 @@ async def create_model_evaluation(
             message="Failed to evaluate model compatibility."
         ) from e
 
+    for index, refusal in rejected.items():
+        results.insert(index, refusal)
     return ModelEvaluationResponse(results=results)
