@@ -185,9 +185,7 @@ async def settle_usage(
     if batch.empty:
         return 0
     at = local(now)
-    previous = at.replace(day=1) - timedelta(days=1)
-    for month in (previous, at):
-        await batch.monthly_fees(month.strftime("%Y-%m"))
+    await batch.monthly_fees(at.strftime("%Y-%m"))
     since = utc(now) - timedelta(days=lookback_days)
     await batch.resources(since)
     await batch.models(since.date(), at.date())

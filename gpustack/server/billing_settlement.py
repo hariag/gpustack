@@ -38,6 +38,7 @@ from gpustack.server.billing_pricing import (
     compute_quantities,
     local,
     model_quantities,
+    subscription_months,
 )
 
 
@@ -329,33 +330,42 @@ class RatingBatch:
                 if charge.plan_id is None and charge.band == "standard":
                     self._add(source, charge)
 
-    async def monthly_fees(self, period):
-        start = datetime.strptime(period, "%Y-%m").replace(tzinfo=BILLING_TZ)
+    async def monthly_fees(self, through):
+        """Recover missing fixed fees even after more than one idle month.
+
+        Use the same plan-month keys as immediate enrollment. Already posted
+        lines and issued invoices remain immutable on every retry.
+        """
         for plan in self.plans.values():
-            if plan.first_month > period or (
-                plan.last_month and period > plan.last_month
-            ):
+            end = min(through, plan.last_month or through)
+            if plan.first_month > end:
                 continue
-            source = Source(
-                "billing_plans",
-                f"{plan.id}:{period}",
-                plan.owner_principal_id,
-                plan.name,
+            months = subscription_months(
+                datetime.strptime(plan.first_month, "%Y-%m").replace(tzinfo=BILLING_TZ),
+                datetime.strptime(end, "%Y-%m").replace(tzinfo=BILLING_TZ),
             )
-            if await self._known(source.table, [source.key]):
-                continue
-            charge = Charge(
-                FIXED_FEE,
-                plan.name,
-                ONE,
-                ONE,
-                plan.monthly_fee,
-                plan.currency,
-                "monthly",
-                start,
-                plan_id=plan.id,
-            )
-            self._add(source, charge)
+            due = {f"{plan.id}:{start:%Y-%m}": start for start in months}
+            keys = list(due)
+            for index in range(0, len(keys), 500):
+                posted = await self._known("billing_plans", keys[index : index + 500])
+                for key in keys[index : index + 500]:
+                    if key in posted:
+                        continue
+                    source = Source(
+                        "billing_plans", key, plan.owner_principal_id, plan.name
+                    )
+                    charge = Charge(
+                        FIXED_FEE,
+                        plan.name,
+                        ONE,
+                        ONE,
+                        plan.monthly_fee,
+                        plan.currency,
+                        "monthly",
+                        due[key],
+                        plan_id=plan.id,
+                    )
+                    self._add(source, charge)
 
     async def finish(self):
         from gpustack.server.billing_engine import generate_monthly_invoice

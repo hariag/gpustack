@@ -145,6 +145,25 @@ def test_cache_is_part_of_the_input():
     }
 
 
+def test_trial_includes_idle_months_regardless_of_event_order():
+    result = trial(
+        [term(REQUEST, "0.5", included_units=10)],
+        [
+            fact(at="2027-03-02T17:30:00+08:00", requests=8),
+            fact(at="2027-01-04T17:30:00+08:00", requests=8),
+        ],
+        monthly_fee=39,
+    )
+    assert result.total_amount == 117
+    fees = [r for r in result.lines if r.meter_type == FIXED_FEE]
+    assert [r.at.strftime("%Y-%m-%d") for r in fees] == [
+        "2027-01-01",
+        "2027-02-01",
+        "2027-03-01",
+    ]
+    assert all(r.amount == 39 for r in fees)
+
+
 def test_monthly_renewal_and_split_bucket():
     result = trial(
         [term(REQUEST, "0.5", included_units=10)],
@@ -314,6 +333,34 @@ async def test_shared_quota_late_delivery_and_draft_refresh(ledger):
     s.add(call(user=4))
     assert await settle_usage(s, NOW) == 0
     assert invoice.total_amount == 44
+
+
+@pytest.mark.asyncio
+async def test_idle_subscription_recovers_only_missing_unissued_months(ledger):
+    ledger.add(plan(first="2026-12", last="2027-04"))
+    assert await settle_usage(ledger, datetime(2026, 12, 12)) == 1
+    locked = await generate_monthly_invoice(
+        ledger, owner_principal_id=10, billing_period="2027-01", currency="CNY"
+    )
+    locked.status = "issued"
+    draft = await generate_monthly_invoice(
+        ledger, owner_principal_id=10, billing_period="2027-02", currency="CNY"
+    )
+    assert locked.total_amount == draft.total_amount == 0
+    # No worker runs from December through April. A second recovery or a
+    # later pass after expiry must not post the same subscription twice.
+    assert await settle_usage(ledger, datetime(2027, 5, 15)) == 3
+    assert await settle_usage(ledger, datetime(2027, 5, 16)) == 0
+    assert await settle_usage(ledger, datetime(2027, 6, 1)) == 0
+    rows = await lines(ledger)
+    assert [(r.billing_date, r.amount) for r in rows] == [
+        (date(2026, 12, 1), 39),
+        (date(2027, 2, 1), 39),
+        (date(2027, 3, 1), 39),
+        (date(2027, 4, 1), 39),
+    ]
+    assert locked.total_amount == 0
+    assert draft.total_amount == 39
 
 
 @pytest.mark.asyncio

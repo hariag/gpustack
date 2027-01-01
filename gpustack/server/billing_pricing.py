@@ -41,6 +41,15 @@ def current_month() -> str:
     return datetime.now(BILLING_TZ).strftime("%Y-%m")
 
 
+def subscription_months(first: datetime, last: datetime):
+    """Inclusive local billing months. Empty months still incur the base fee."""
+    cursor = local(first).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    until = local(last)
+    while cursor <= until:
+        yield cursor
+        cursor = (cursor + timedelta(days=32)).replace(day=1)
+
+
 def billing_amount(raw: Decimal, scale: Decimal, price: Decimal) -> Decimal:
     with localcontext() as ctx:
         ctx.prec = 60
@@ -327,7 +336,7 @@ def preview_charges(trial: TrialRequest) -> TrialResult:
                 unmatched += 1
             usage.extend(charges)
     if trial.monthly_fee is not None:
-        for start in months:
+        for start in subscription_months(min(months), max(months)):
             usage.append(
                 Charge(
                     FIXED_FEE,
