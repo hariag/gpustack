@@ -1,17 +1,23 @@
 """Read-only management audit log query, export, and integrity verification API."""
 
-import io
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Query
-from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlmodel import select
 
 from gpustack.api.exceptions import ForbiddenException
 from gpustack.api.management_audit import verify_audit_chain
+from gpustack.routes.audit_common import (
+    EXPORT_LIMIT,
+    AuditExportFormat,
+    export_file,
+    operations_only,
+    require_audit_reader as _require_audit_reader,
+    utc_time,
+)
 from gpustack.schemas.common import DatabaseId, Pagination
 from gpustack.schemas.management_audit import (
     ManagementAuditLog,
@@ -20,34 +26,20 @@ from gpustack.schemas.management_audit import (
     ManagementAuditMeta,
     ManagementAuditVerifyResult,
 )
-from gpustack.schemas.principals import OrgRole
 from gpustack.server.deps import PlatformAdminDep, SessionDep, TenantContextDep
-from gpustack.utils.tabular_export import _encode_csv_rows
 
 router = APIRouter()
-
-AuditExportFormat = Literal["csv", "xlsx"]
 
 
 class ManagementAuditExportRequest(BaseModel):
     format: AuditExportFormat = "csv"
+    operations: bool = False
     start: Optional[datetime] = None
     end: Optional[datetime] = None
     category: Optional[str] = None
     action: Optional[str] = None
     result: Optional[str] = None
     actor_ip: Optional[str] = None
-
-
-def _require_audit_reader(ctx) -> Optional[int]:
-    """Return tenant filter (None for platform admin, org_id for org owner)."""
-    if ctx.is_platform_admin:
-        return None
-    if ctx.org_role == OrgRole.OWNER and ctx.current_principal_id is not None:
-        return ctx.current_principal_id
-    raise ForbiddenException(
-        message="Management audit logs require platform admin or organization owner"
-    )
 
 
 def _apply_filters(
@@ -65,15 +57,18 @@ def _apply_filters(
     result: Optional[str] = None,
     status_code: Optional[int] = None,
     request_id: Optional[str] = None,
+    operations: bool = False,
 ):
+    if operations:
+        stmt = operations_only(stmt)
     if tenant_scope is not None:
         stmt = stmt.where(ManagementAuditLog.tenant_principal_id == tenant_scope)
     elif tenant_principal_id is not None:
         stmt = stmt.where(ManagementAuditLog.tenant_principal_id == tenant_principal_id)
     if start is not None:
-        stmt = stmt.where(ManagementAuditLog.created_at >= start.replace(tzinfo=None))
+        stmt = stmt.where(ManagementAuditLog.created_at >= utc_time(start))
     if end is not None:
-        stmt = stmt.where(ManagementAuditLog.created_at <= end.replace(tzinfo=None))
+        stmt = stmt.where(ManagementAuditLog.created_at <= utc_time(end))
     if category:
         stmt = stmt.where(ManagementAuditLog.category == category)
     if action:
@@ -114,10 +109,12 @@ async def list_management_audit_logs(
     result: Optional[str] = None,
     status_code: Optional[int] = None,
     request_id: Optional[str] = None,
+    operations: bool = False,
 ) -> ManagementAuditLogsPublic:
     """List management audit events visible to the caller."""
     tenant_scope = _require_audit_reader(ctx)
     filter_kwargs = dict(
+        operations=operations,
         start=start,
         end=end,
         category=category,
@@ -131,11 +128,14 @@ async def list_management_audit_logs(
         request_id=request_id,
     )
     count_stmt = _apply_filters(
-        select(func.count(ManagementAuditLog.id)), tenant_scope, **filter_kwargs
+        select(func.count(ManagementAuditLog.id), func.max(ManagementAuditLog.id)),
+        tenant_scope,
+        **filter_kwargs,
     )
-    total = int((await session.exec(count_stmt)).one() or 0)
+    total, latest = (await session.exec(count_stmt)).one()
     data_stmt = (
         _apply_filters(select(ManagementAuditLog), tenant_scope, **filter_kwargs)
+        .where(ManagementAuditLog.id <= (latest or 0))
         .order_by(ManagementAuditLog.id.desc())
         .offset((page - 1) * perPage)
         .limit(perPage)
@@ -155,12 +155,15 @@ async def list_management_audit_logs(
 
 @router.get("/meta", response_model=ManagementAuditMeta)
 async def get_management_audit_meta(
-    session: SessionDep, ctx: TenantContextDep
+    session: SessionDep, ctx: TenantContextDep, operations: bool = False
 ) -> ManagementAuditMeta:
     """Return available audit filter categories and actions."""
     tenant_scope = _require_audit_reader(ctx)
     cat_stmt = select(ManagementAuditLog.category).distinct()
     act_stmt = select(ManagementAuditLog.action).distinct()
+    if operations:
+        cat_stmt = operations_only(cat_stmt)
+        act_stmt = operations_only(act_stmt)
     if tenant_scope is not None:
         cat_stmt = cat_stmt.where(
             ManagementAuditLog.tenant_principal_id == tenant_scope
@@ -190,6 +193,7 @@ async def estimate_management_audit_export(
         action=body.action,
         result=body.result,
         actor_ip=body.actor_ip,
+        operations=body.operations,
     )
     total = int((await session.exec(count_stmt)).one() or 0)
     return {"estimated_rows": total, "format": body.format}
@@ -213,9 +217,10 @@ async def export_management_audit_logs(
             action=body.action,
             result=body.result,
             actor_ip=body.actor_ip,
+            operations=body.operations,
         )
         .order_by(ManagementAuditLog.id.desc())
-        .limit(50000)
+        .limit(EXPORT_LIMIT + 1)
     )
     rows = (await session.exec(stmt)).all()
     headers = [
@@ -236,40 +241,7 @@ async def export_management_audit_logs(
         "entry_hash",
     ]
     data_rows = [[getattr(row, col) for col in headers] for row in rows]
-    if body.format == "xlsx":
-        import xlsxwriter
-
-        buf = io.BytesIO()
-        wb = xlsxwriter.Workbook(buf, {"in_memory": True, "constant_memory": True})
-        ws = wb.add_worksheet("audit_logs")
-        ws.write_row(0, 0, headers)
-        for idx, row_vals in enumerate(data_rows, start=1):
-            for col_idx, val in enumerate(row_vals):
-                text = (
-                    ""
-                    if val is None
-                    else (val.isoformat() if isinstance(val, datetime) else str(val))
-                )
-                ws.write_string(idx, col_idx, text)
-        wb.close()
-        buf.seek(0)
-        return Response(
-            content=buf.getvalue(),
-            media_type=(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            ),
-            headers={
-                "Content-Disposition": 'attachment; filename="management-audit-logs.xlsx"'
-            },
-        )
-    csv_bytes = b"\xef\xbb\xbf" + _encode_csv_rows([headers, *data_rows])
-    return StreamingResponse(
-        iter([csv_bytes]),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="management-audit-logs.csv"'
-        },
-    )
+    return export_file("management-audit-logs", body.format, headers, data_rows)
 
 
 @router.get("/verify", response_model=ManagementAuditVerifyResult)
@@ -280,5 +252,7 @@ async def verify_management_audit_integrity(
     end_id: Optional[DatabaseId] = None,
 ) -> ManagementAuditVerifyResult:
     """Verify SHA-256 hash-chain integrity across sealed management audit logs."""
+    if _require_audit_reader(ctx) is not None:
+        raise ForbiddenException(message="Chain verification requires platform scope")
     result = await verify_audit_chain(session, start_id=start_id, end_id=end_id)
     return ManagementAuditVerifyResult(**result)

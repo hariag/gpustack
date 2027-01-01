@@ -17,6 +17,7 @@ from jwt.algorithms import RSAAlgorithm
 from gpustack.config.config import Config
 from typing import Annotated, Callable, Dict, List, Optional, Tuple
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
+from gpustack.api.access_audit import remember_login_attempt
 from gpustack.api.exceptions import (
     ConflictException,
     ErrorResponse,
@@ -452,6 +453,13 @@ def _sso_callback_errors_to_redirect(fn):
         try:
             return await fn(*args, **kwargs)
         except Exception as exc:
+            request = kwargs.get("request") or (args[0] if args else None)
+            if hasattr(request, "state"):
+                request.state.audit_login_failure = (
+                    "denied"
+                    if 400 <= getattr(exc, "status_code", 500) < 500
+                    else "error"
+                )
             if isinstance(exc, ConflictException) and not is_policy_rejection(exc):
                 return _source_conflict_redirect()
 
@@ -1852,6 +1860,7 @@ async def cas_callback(request: Request, session: SessionDep, snapshot: AuthDep 
         is_active=not config.external_auth_default_inactive,
         revision=revision,
     )
+    await authorize_login(request, session, user)
     if _group_sync_enabled(config):
         raw_groups = user_data.get(config.external_auth_groups)
         await sync_user_group_memberships(
@@ -1859,8 +1868,6 @@ async def cas_callback(request: Request, session: SessionDep, snapshot: AuthDep 
         )
         await session.commit()
         await delete_accessible_model_cache(user.id)
-
-    await authorize_login(request, session, user)
     jwt_manager: JWTManager = request.app.state.jwt_manager
     access_token = jwt_manager.create_jwt_token(
         username=user.name,
@@ -1901,6 +1908,7 @@ async def login(
     username: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
 ):
+    remember_login_attempt(request, username)
     user = await authenticate_user(session, username, password)
     await authorize_login(request, session, user)
     jwt_manager: JWTManager = request.app.state.jwt_manager
@@ -1941,8 +1949,11 @@ async def _revoke_session_cookie(request: Request) -> None:
         payload = jwt_manager.decode_jwt_token(token)
     except Exception:
         return
-    if parse_session_jwt_claims(payload) is None:
+    claims = parse_session_jwt_claims(payload)
+    if claims is None:
         return
+    if hasattr(request, "state"):
+        request.state.audit_actor = (claims[1], claims[0], "user")
 
     now = datetime.now(timezone.utc)
     exp = payload.get("exp")
@@ -2217,6 +2228,7 @@ async def ldap_login(
         raise ForbiddenException(message="LDAP authentication is not enabled")
     from gpustack.server.ldap_auth import authenticate_ldap
 
+    remember_login_attempt(request, body.username)
     identity = await authenticate_ldap(config, body.username, body.password)
     user = await _resolve_or_provision_external_user(
         session,
@@ -2226,13 +2238,13 @@ async def ldap_login(
         is_active=not config.external_auth_default_inactive,
         revision=revision,
     )
+    await authorize_login(request, session, user)
     if getattr(config, "ldap_group_sync_enabled", False):
         await sync_user_group_memberships(
             session, user.id, AuthProviderEnum.LDAP, identity.groups
         )
         await session.commit()
         await delete_accessible_model_cache(user.id)
-    await authorize_login(request, session, user)
     jwt_manager: JWTManager = request.app.state.jwt_manager
     access_token = jwt_manager.create_jwt_token(username=user.name, user_id=user.id)
     response.set_cookie(

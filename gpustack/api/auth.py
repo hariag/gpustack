@@ -35,6 +35,7 @@ from fastapi.security import (
 from fastapi.security.utils import get_authorization_scheme_param
 from sqlalchemy import update
 from sqlmodel.ext.asyncio.session import AsyncSession
+from gpustack.api.access_audit import remember_actor
 from gpustack.api.exceptions import (
     ForbiddenException,
     InternalServerErrorException,
@@ -484,6 +485,7 @@ async def _settle_authentication(
         error = UnauthorizedException(message="User account is deactivated")
     if error is None and user is not None:
         request.state.user = user
+        remember_actor(request, user)
         if api_key is not None:
             request.state.api_key = api_key
         # Enforce org / API-key IP access rules when cached rules are active.
@@ -563,6 +565,7 @@ def _has_authenticated_hooks(request: Request) -> bool:
 
 async def authorize_login(request: Request, session: AsyncSession, user: User) -> None:
     """Let plugins check the resolved login before group sync and JWT issuance."""
+    remember_actor(request, user)
     if not _get_plugin_contexts(request) or not user.is_active:
         return
     request.state.user = user

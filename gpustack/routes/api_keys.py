@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from sqlmodel import select
 
 from gpustack.api.streaming import tenant_streaming
+from gpustack.api.access_audit import bind_change
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     ForbiddenException,
@@ -654,6 +655,7 @@ async def create_api_key(
         if key_in.custom
         else f"{API_KEY_PREFIX}_{access_key}_{secret_key}"
     )
+    bind_change(request, api_key.id, owner_id=api_key.owner_principal_id)
     return _api_key_to_public(api_key, value=value, user_name=user.name)
 
 
@@ -733,16 +735,20 @@ async def rotate_api_key(
             raise InternalServerErrorException(message=f"Failed to rotate api key: {e}")
         audit.record("rotated", resource=api_key)
         value = f"{API_KEY_PREFIX}_{api_key.access_key}_{secret_key}"
+        bind_change(request, id, owner_id=api_key.owner_principal_id)
         return _api_key_to_public(api_key, value=value, user_name=user_name)
 
 
 @router.delete("/{id}")
-async def delete_api_key(session: SessionDep, ctx: TenantContextDep, id: int):
+async def delete_api_key(
+    session: SessionDep, ctx: TenantContextDep, id: int, request: Request = None
+):
     api_key = await ApiKey.one_by_id(session, id)
     if not api_key or not _api_key_in_scope(api_key, ctx):
         raise NotFoundException(message="Api key not found")
 
     try:
+        bind_change(request, id, owner_id=api_key.owner_principal_id)
         await APIKeyService(session).delete(api_key)
     except Exception as e:
         raise InternalServerErrorException(message=f"Failed to delete api key: {e}")
@@ -822,4 +828,5 @@ async def update_api_key(
         )
     except Exception as e:
         raise InternalServerErrorException(message=f"Failed to update api key: {e}")
+    bind_change(request, id, owner_id=api_key.owner_principal_id)
     return _api_key_to_public(api_key, user_name=user_name)

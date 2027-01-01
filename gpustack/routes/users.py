@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import aliased
 from sqlmodel import select
 
+from gpustack.api.access_audit import bind_change
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     ForbiddenException,
@@ -181,8 +182,14 @@ async def list_user_memberships(session: SessionDep, id: int):
     ]
 
 
+def _audit_flags(user: User) -> dict:
+    return {"is_admin": user.is_admin, "is_active": user.is_active}
+
+
 @router.post("", response_model=UserPublic)
-async def create_user(session: SessionDep, user_in: UserCreate):
+async def create_user(
+    session: SessionDep, user_in: UserCreate, request: Request = None
+):
     # USER has its own name namespace (see partitioning rationale on
     # ``Principal.name``); a same-named ORG / SYSTEM / GROUP lives in a
     # separate partition and does not block USER creation.
@@ -257,15 +264,19 @@ async def create_user(session: SessionDep, user_in: UserCreate):
     except Exception as e:
         raise InternalServerErrorException(message=f"Failed to create user: {e}")
 
+    bind_change(request, user.id, user.name, after=_audit_flags(user))
     return await _to_user_public(session, user)
 
 
 @router.put("/{id}", response_model=UserPublic)
-async def update_user(session: SessionDep, id: int, user_in: UserUpdate):
+async def update_user(
+    session: SessionDep, id: int, user_in: UserUpdate, request: Request = None
+):
     user = await User.one_by_id(session, id)
     if not user:
         raise NotFoundException(message="User not found")
 
+    previous = _audit_flags(user)
     if (
         user.is_active
         and user_in.is_active is False
@@ -373,12 +384,16 @@ async def update_user(session: SessionDep, id: int, user_in: UserUpdate):
     except Exception as e:
         raise InternalServerErrorException(message=f"Failed to update user: {e}")
 
+    bind_change(request, user.id, user.name, before=previous, after=_audit_flags(user))
     return await _to_user_public(session, user)
 
 
 @router.patch("/{id}/activation", response_model=UserPublic)
 async def update_user_activation(
-    session: SessionDep, id: int, activation_data: UserActivationUpdate
+    session: SessionDep,
+    id: int,
+    activation_data: UserActivationUpdate,
+    request: Request = None,
 ):
     """
     Activate or deactivate a user account.
@@ -388,6 +403,13 @@ async def update_user_activation(
     if not user:
         raise NotFoundException(message="User not found")
 
+    bind_change(
+        request,
+        id,
+        user.name,
+        before={"is_active": user.is_active},
+        after={"is_active": activation_data.is_active},
+    )
     changed = user.is_active != activation_data.is_active
     if not changed:
         return await _to_user_public(session, user)
@@ -412,7 +434,7 @@ async def update_user_activation(
 
 
 @router.delete("/{id}")
-async def delete_user(session: SessionDep, id: int):
+async def delete_user(session: SessionDep, id: int, request: Request = None):
     user_service = UserService(session)
     user = await user_service.get_by_id(id)
     if not user:
@@ -425,6 +447,7 @@ async def delete_user(session: SessionDep, id: int):
     # deleting the user row also tears down every resource owned by
     # ``owner_principal_id == user.id`` via FK CASCADE. No separate
     # principal row to clean up.
+    bind_change(request, id, user.name, before=_audit_flags(user))
     try:
         await user_service.delete(user)
     except Exception as e:

@@ -7,13 +7,14 @@ on/off the unified principals table.
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlmodel import select
 
 from gpustack.server.db import async_session
 
+from gpustack.api.access_audit import bind_change
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     ConflictException,
@@ -94,7 +95,9 @@ async def get_organization(session: SessionDep, id: int):
 
 
 @router.post("", response_model=OrganizationPublic)
-async def create_organization(session: SessionDep, org_in: OrganizationCreate):
+async def create_organization(
+    session: SessionDep, org_in: OrganizationCreate, request: Request = None
+):
     # Block reserved display-names ("Personal" / "Global") and name
     # patterns ("user-N") on the input side. Validation lives in the
     # route, not the schema, so the same model can serialize
@@ -130,6 +133,13 @@ async def create_organization(session: SessionDep, org_in: OrganizationCreate):
             description=org_in.description,
         )
         created = await Principal.create(session, to_create)
+        bind_change(
+            request,
+            created.id,
+            created.name,
+            owner_id=created.id,
+            tenant_name=created.name,
+        )
         return _to_public(created)
     except Exception as e:
         raise InternalServerErrorException(
@@ -138,7 +148,9 @@ async def create_organization(session: SessionDep, org_in: OrganizationCreate):
 
 
 @router.put("/{id}", response_model=OrganizationPublic)
-async def update_organization(session: SessionDep, id: int, org_in: OrganizationUpdate):
+async def update_organization(
+    session: SessionDep, id: int, org_in: OrganizationUpdate, request: Request = None
+):
     org = await Principal.one_by_id(session, id)
     if not org or org.deleted_at is not None or org.kind != PrincipalType.ORG:
         raise NotFoundException(message="Organization not found")
@@ -154,11 +166,12 @@ async def update_organization(session: SessionDep, id: int, org_in: Organization
         raise InternalServerErrorException(
             message=f"Failed to update organization: {e}"
         )
+    bind_change(request, id, org.name, owner_id=id, tenant_name=org.name)
     return _to_public(org)
 
 
 @router.delete("/{id}")
-async def delete_organization(session: SessionDep, id: int):
+async def delete_organization(session: SessionDep, id: int, request: Request = None):
     org = await Principal.one_by_id(session, id)
     if not org or org.deleted_at is not None or org.kind != PrincipalType.ORG:
         raise NotFoundException(message="Organization not found")
@@ -180,6 +193,7 @@ async def delete_organization(session: SessionDep, id: int):
         )
 
     try:
+        bind_change(request, id, org.name, owner_id=id, tenant_name=org.name)
         await org.delete(session)
     except Exception as e:
         raise InternalServerErrorException(

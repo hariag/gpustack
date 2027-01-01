@@ -14,10 +14,11 @@ Permission gates:
 
 from typing import List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sqlmodel import select
 
+from gpustack.api.access_audit import bind_change
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     InvalidException,
@@ -123,6 +124,7 @@ async def grant_cluster_access(
     ctx: TenantContextDep,
     cluster_id: int,
     body: ClusterAccessGrant,
+    request: Request = None,
 ):
     cluster = await _load_cluster(session, ctx, cluster_id)
     # Cluster owner Org's owner (and platform admin) can delegate
@@ -151,6 +153,13 @@ async def grant_cluster_access(
         await session.rollback()
         raise InvalidException(message=f"Failed to grant cluster access: {e}")
 
+    bind_change(
+        request,
+        cluster_id,
+        cluster.name,
+        owner_id=cluster.owner_principal_id,
+        after={"member_ids": [body.principal_id]},
+    )
     enriched = await _resolve_principal_views(session, [access])
     return enriched[0]
 
@@ -161,6 +170,7 @@ async def revoke_cluster_access(
     ctx: TenantContextDep,
     cluster_id: int,
     principal_id: int,
+    request: Request = None,
 ):
     cluster = await _load_cluster(session, ctx, cluster_id)
     assert_cluster_writable(ctx, cluster)
@@ -172,6 +182,13 @@ async def revoke_cluster_access(
     if not access:
         raise NotFoundException(message="Access grant not found")
 
+    bind_change(
+        request,
+        cluster_id,
+        cluster.name,
+        owner_id=cluster.owner_principal_id,
+        before={"member_ids": [principal_id]},
+    )
     try:
         await access.delete(session)
     except Exception as e:

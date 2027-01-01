@@ -3,6 +3,7 @@ import os
 from fastapi import APIRouter, Depends, Request
 
 from gpustack.routes import (
+    access_audit,
     alerts,
     api_keys,
     artifact_storage,
@@ -211,6 +212,9 @@ management_router.include_router(
 v1_base_router = APIRouter(dependencies=[Depends(get_current_user)])
 v1_base_router.include_router(
     capabilities.router, prefix="/capabilities", tags=["Capabilities"]
+)
+v1_base_router.include_router(
+    access_audit.router, prefix="/audit/access", tags=["Audit"]
 )
 v1_base_router.include_router(
     management_audit.router, prefix="/audit/management", tags=["Audit"]

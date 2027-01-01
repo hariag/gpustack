@@ -13,11 +13,12 @@ User membership in a Group lives in ``principal_memberships`` too
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import func, text
 from sqlmodel import select
 
+from gpustack.api.access_audit import bind_change
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     InvalidException,
@@ -204,7 +205,9 @@ async def get_group(session: SessionDep, group_id: int):
     response_model=UserGroupPublic,
     dependencies=[Depends(require_platform_admin)],
 )
-async def create_group(session: SessionDep, body: UserGroupCreate):
+async def create_group(
+    session: SessionDep, body: UserGroupCreate, request: Request = None
+):
     if is_reserved_principal_name(body.name):
         # ``system/`` is reserved for built-in principals
         # (``system/authenticated``, ``system/cluster-…``, …) that the
@@ -239,6 +242,7 @@ async def create_group(session: SessionDep, body: UserGroupCreate):
     except Exception as e:
         raise InvalidException(message=f"Failed to create group: {e}")
     # New group has no members yet; skip the COUNT round trip.
+    bind_change(request, created.id, created.name)
     return UserGroupPublic.from_principal(created, member_count=0)
 
 
@@ -247,7 +251,9 @@ async def create_group(session: SessionDep, body: UserGroupCreate):
     response_model=UserGroupPublic,
     dependencies=[Depends(require_platform_admin)],
 )
-async def update_group(session: SessionDep, group_id: int, body: UserGroupUpdate):
+async def update_group(
+    session: SessionDep, group_id: int, body: UserGroupUpdate, request: Request = None
+):
     group = await _load_group(session, group_id)
 
     if body.name != group.name:
@@ -276,6 +282,7 @@ async def update_group(session: SessionDep, group_id: int, body: UserGroupUpdate
     except Exception as e:
         raise InvalidException(message=f"Failed to update group: {e}")
     counts = await _bulk_member_counts(session, [group.id])
+    bind_change(request, group_id, group.name)
     return UserGroupPublic.from_principal(group, member_count=counts.get(group.id, 0))
 
 
@@ -283,11 +290,12 @@ async def update_group(session: SessionDep, group_id: int, body: UserGroupUpdate
     "/groups/{group_id}",
     dependencies=[Depends(require_platform_admin)],
 )
-async def delete_group(session: SessionDep, group_id: int):
+async def delete_group(session: SessionDep, group_id: int, request: Request = None):
     group = await _load_group(session, group_id)
     # Read the members while the group still exists: once it is deleted
     # nothing names the users it covered.
     member_ids = await _group_user_ids(session, group.id)
+    bind_change(request, group_id, group.name)
     try:
         await group.delete(session)
     except Exception as e:
@@ -351,6 +359,7 @@ async def add_group_members(
     session: SessionDep,
     group_id: int,
     body: GroupMembershipCreate,
+    request: Request = None,
 ):
     """Add one or more users to a group in a single request.
 
@@ -424,6 +433,11 @@ async def add_group_members(
         await session.rollback()
         raise InvalidException(message=f"Failed to add group members: {e}")
 
+    bind_change(
+        request,
+        group_id,
+        after={"member_count": len(user_ids), "member_ids": user_ids[:50]},
+    )
     # Joining the group grants every route shared with it. Drop each added
     # user's cached accessible-model set so the grant applies to their next
     # request instead of after TTL expiry.
@@ -446,9 +460,7 @@ async def add_group_members(
     dependencies=[Depends(require_platform_admin)],
 )
 async def remove_group_member(
-    session: SessionDep,
-    group_id: int,
-    user_id: int,
+    session: SessionDep, group_id: int, user_id: int, request: Request = None
 ):
     await _lock_group_for_membership_update(session, group_id)
 
@@ -465,6 +477,7 @@ async def remove_group_member(
     if not link:
         raise NotFoundException(message="Group membership not found")
 
+    bind_change(request, group_id, before={"member_count": 1, "member_ids": [user_id]})
     try:
         await link.delete(session, soft=True)
     except Exception as e:

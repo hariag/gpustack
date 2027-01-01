@@ -14,6 +14,7 @@ from sqlmodel import select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from gpustack.api.access_audit import access_event, audit_identity
 from gpustack.api.auth import client_ip_getter
 from gpustack.api.exceptions import HTTPException
 from gpustack.api.tenant import TenantContext
@@ -380,65 +381,111 @@ class ManagementAudit:
                 )
 
 
-class ManagementAuditMiddleware(BaseHTTPMiddleware):
-    """Capture all /v2 and /auth write requests plus 401/403 denials into DB."""
+def _outcome(request: Request, status: int, category: str) -> str:
+    failure = getattr(request.state, "audit_login_failure", None)
+    if category == "login" and failure in ("denied", "error"):
+        return failure
+    if status in (401, 403):
+        return "denied"
+    if status >= 400:
+        return "error"
+    if category == "login" and request.url.path.endswith("/callback"):
+        # Some failed IdP callbacks redirect to the sign-in page with 303.
+        if "/logout/" not in request.url.path and not getattr(
+            request.state, "audit_actor", None
+        ):
+            return "denied"
+    return "success"
 
-    async def dispatch(self, request: Request, call_next):
-        path = request.url.path
-        method = request.method.upper()
-        if not path.startswith(_AUDITED_PREFIXES):
-            return await call_next(request)
-        if path.startswith("/v2/audit/management"):
-            return await call_next(request)
 
-        response = await call_next(request)
-        status_code = response.status_code
-        is_write = method in _WRITE_METHODS
-        is_denial = status_code in (401, 403)
-        if not (is_write or is_denial):
-            return response
+def _audit_path(request: Request, security: bool) -> str:
+    path = request.url.path
+    if security:
+        # access_event only accepts literal segments and numeric IDs.
+        return path[:512]
+    # Do not save arbitrary user-controlled path components or raw tokens.
+    route = getattr(request.scope.get("route"), "path", None)
+    if not route:
+        return "/auth/" if path.startswith("/auth/") else "/v2/"
+    for key, val in request.path_params.items():
+        if str(val).isdecimal():
+            route = route.replace("{" + key + "}", str(val))
+    return route[:512]
 
-        meta = getattr(request.state, "management_audit_meta", None) or {}
-        default_action, default_category, default_res_type = _classify_path(
-            method, path
-        )
-        user = getattr(request.state, "user", None)
-        api_key = getattr(request.state, "api_key", None)
-        actor_kind = getattr(user, "kind", None)
-        result = (
-            "denied"
-            if status_code in (401, 403)
-            else ("success" if status_code < 400 else "error")
-        )
-        actor_ip = None
-        with suppress(Exception):
-            actor_ip = client_ip_getter(request)
-        record = {
+
+def _capture_outcome(request: Request, response) -> None:
+    path = request.url.path
+    method = request.method.upper()
+    status = response.status_code if response is not None else 500
+    meta = getattr(request.state, "management_audit_meta", None) or {}
+    security = access_event(request, status, meta)
+    if security is None:
+        if path.startswith("/v2/audit/"):
+            return
+        if method not in _WRITE_METHODS and status not in (401, 403):
+            return
+    else:
+        meta = security
+
+    action, category, resource_type = _classify_path(method, path)
+    category = meta.get("category") or category
+    actor = audit_identity(request, category, status)
+    api_key = getattr(request.state, "api_key", None)
+    actor_ip = None
+    with suppress(Exception):
+        actor_ip = client_ip_getter(request)
+    request_id = (
+        response.headers.get("X-GPUStack-Request-Id") if response is not None else None
+    )
+    _schedule_persist(
+        {
             "created_at": datetime.now(timezone.utc).replace(tzinfo=None),
-            "action": meta.get("action") or default_action,
-            "category": meta.get("category") or default_category,
-            "actor_id": getattr(user, "id", None),
-            "actor_name": getattr(user, "username", None),
-            "actor_kind": (
-                actor_kind.value if isinstance(actor_kind, PrincipalType) else None
-            ),
+            "action": meta.get("action") or action,
+            "category": category,
+            **actor,
             "actor_ip": actor_ip,
-            "user_agent": (request.headers.get("user-agent") or "")[:512] or None,
+            "user_agent": (
+                None
+                if security
+                else (request.headers.get("user-agent") or "")[:512] or None
+            ),
             "api_key_id": getattr(api_key, "id", None),
-            "api_key_name": getattr(api_key, "name", None),
+            "api_key_name": None if security else getattr(api_key, "name", None),
             "tenant_principal_id": meta.get("tenant_principal_id"),
-            "resource_type": meta.get("resource_type") or default_res_type,
+            "tenant_name": meta.get("tenant_name"),
+            "resource_type": meta.get("resource_type") or resource_type,
             "resource_id": meta.get("resource_id"),
+            "resource_name": meta.get("resource_name"),
             "http_method": method,
-            "request_path": path[:512],
-            "request_id": response.headers.get("X-GPUStack-Request-Id"),
-            "status_code": status_code,
-            "result": result,
+            "request_path": _audit_path(request, security is not None),
+            "request_id": (
+                request_id
+                if request_id and _CORRELATION_ID.fullmatch(request_id)
+                else None
+            ),
+            "status_code": status,
+            "result": _outcome(request, status, category),
             "before_redacted": redact_payload(meta.get("before_redacted")),
             "after_redacted": redact_payload(meta.get("after_redacted")),
         }
-        _schedule_persist(record)
-        return response
+    )
+
+
+class ManagementAuditMiddleware(BaseHTTPMiddleware):
+    """Record one final outcome. A storage failure must not change the response."""
+
+    async def dispatch(self, request: Request, call_next):
+        if not request.url.path.startswith(_AUDITED_PREFIXES):
+            return await call_next(request)
+        response = None
+        try:
+            response = await call_next(request)
+            return response
+        finally:
+            try:
+                _capture_outcome(request, response)
+            except Exception:
+                logger.warning("Failed to collect management audit outcome")
 
 
 class AuditSealer:

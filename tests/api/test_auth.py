@@ -2650,6 +2650,8 @@ async def test_sso_checks_policy_before_group_sync_and_session(
     elif provider == "cas":
         request.query_params = {"ticket": "ticket"}
         config.cas_username_attribute = None
+        config.external_auth_group_sync = True
+        config.external_auth_groups = "groups"
         monkeypatch.setattr(
             auth_route,
             "validate_cas_ticket",
@@ -2671,13 +2673,17 @@ async def test_sso_checks_policy_before_group_sync_and_session(
     sync = AsyncMock()
     monkeypatch.setattr(auth_route, "_sync_saml_groups_if_enabled", sync)
     monkeypatch.setattr(auth_route, "_sync_oidc_groups_if_enabled", sync)
+    if provider == "cas":
+        session = AsyncMock()
+        monkeypatch.setattr(auth_route, "sync_user_group_memberships", sync)
+        monkeypatch.setattr(auth_route, "delete_accessible_model_cache", AsyncMock())
 
     callback = getattr(auth_route, f"{provider}_callback")
     response = await callback(request=request, session=session)
 
     assert seen == [(user, session, None)]
     if policy_error is None:
-        assert sync.await_count == (0 if provider == "cas" else 1)
+        sync.assert_awaited_once()
         issue.assert_called_once_with(username=user.name, user_id=user.id)
         assert response.headers["location"] == "/"
         assert any(

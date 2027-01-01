@@ -18,12 +18,13 @@ group's principal id.
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sqlalchemy import and_, exists, or_
 from sqlalchemy.orm import aliased
 from sqlmodel import select
 
+from gpustack.api.access_audit import bind_change
 from gpustack.api.exceptions import (
     AlreadyExistsException,
     ConflictException,
@@ -277,6 +278,7 @@ async def add_org_members(
     ctx: TenantContextDep,
     org_id: int,
     body: MembershipCreate,
+    request: Request = None,
 ):
     """Add one or more principals (Users or Groups) as Org members.
 
@@ -366,6 +368,19 @@ async def add_org_members(
         await session.rollback()
         raise InvalidException(message=f"Failed to add members: {e}")
 
+    bind_change(
+        request,
+        principal_ids[0] if len(principal_ids) == 1 else org_id,
+        stored[0][0].name if len(stored) == 1 else org.name,
+        owner_id=org_id,
+        tenant_name=org.name,
+        after={
+            "role": body.role,
+            "member_count": len(principal_ids),
+            "member_ids": principal_ids[:50],
+        },
+    )
+
     # Bust each affected user's accessible-models cache so a session that
     # queried before being added doesn't see a stale empty set.
     affected = await _affected_user_ids(session, [p for p, _ in stored])
@@ -387,8 +402,9 @@ async def update_org_member(
     org_id: int,
     principal_id: int,
     body: MembershipUpdate,
+    request: Request = None,
 ):
-    await _load_org(session, org_id)
+    org = await _load_org(session, org_id)
     p = await _resolve_member_principal(session, principal_id)
     if not p:
         raise NotFoundException(message="Membership not found")
@@ -408,6 +424,15 @@ async def update_org_member(
                 message="Cannot demote the only owner of this organization"
             )
 
+    bind_change(
+        request,
+        principal_id,
+        p.name,
+        owner_id=org_id,
+        tenant_name=org.name,
+        before={"role": membership.role},
+        after={"role": body.role},
+    )
     try:
         membership.role = body.role
         session.add(membership)
@@ -428,8 +453,9 @@ async def remove_org_member(
     ctx: TenantContextDep,
     org_id: int,
     principal_id: int,
+    request: Request = None,
 ):
-    await _load_org(session, org_id)
+    org = await _load_org(session, org_id)
     p = await _resolve_member_principal(session, principal_id)
     if not p:
         raise NotFoundException(message="Membership not found")
@@ -482,6 +508,14 @@ async def remove_org_member(
                 )
             )
 
+    bind_change(
+        request,
+        principal_id,
+        p.name,
+        owner_id=org_id,
+        tenant_name=org.name,
+        before={"role": membership.role},
+    )
     try:
         await membership.delete(session, soft=True)
     except Exception as e:
