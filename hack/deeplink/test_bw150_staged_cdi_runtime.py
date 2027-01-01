@@ -192,6 +192,43 @@ def test_staged_plan_matches_real_cdi_preflight_and_modes(tmp_path, monkeypatch,
         )
 
 
+def _change_staged_material_or_scope(case, start, kwargs):
+    from pathlib import Path
+
+    plugs = Path(kwargs["inputs"].plugin_dir)
+    stage = Path(kwargs["stage_dir"])
+    if case == "plugin-bytes":
+        (plugs / "kv_wire.py").write_text("changed")
+    elif case == "plugin-extra":
+        (plugs / "extra.py").write_text("unexpected")
+    elif case == "plugin-mode":
+        (plugs / "kv_wire.py").chmod(0o666)
+    elif case == "plugin-link":
+        (plugs / "kv_wire.py").unlink()
+        (plugs / "kv_wire.py").symlink_to(plugs / "kv_tensor.py")
+    elif case == "sidecar":
+        Path(kwargs["inputs"].sidecar_program).write_text("changed")
+    elif case == "model-tree":
+        (Path(start.resolved_model_path) / "test.safetensors").write_bytes(b"changed")
+    elif case == "stage-mode":
+        stage.chmod(0o755)
+    elif case == "stage-nonempty":
+        (stage / "stale").write_text("bad")
+    elif case == "stage-alias":
+        stage.rmdir()
+        stage.symlink_to(plugs, target_is_directory=True)
+    elif case == "root":
+        kwargs["runtime_uid"] = 0
+    elif case == "render":
+        kwargs["render_gid"] = 999
+    elif case == "source-generation":
+        kwargs["source_generation"] = f"{start.role_binding.server_generation}/3"
+    elif case == "served-model":
+        kwargs["served_model"] = "bad;string"
+    else:
+        raise AssertionError(f"unhandled case: {case}")
+
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -220,10 +257,6 @@ def test_staged_plan_matches_real_cdi_preflight_and_modes(tmp_path, monkeypatch,
 )
 def test_staged_plan_rejects_material_or_scope_change(tmp_path, monkeypatch, case):
     start, kwargs = fixture(tmp_path, monkeypatch)
-    from pathlib import Path
-
-    plugs = Path(kwargs["inputs"].plugin_dir)
-    stage = Path(kwargs["stage_dir"])
     if case == "env-policy":
         monkeypatch.setattr(
             runtime_envs, "GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY", "Env"
@@ -250,34 +283,8 @@ def test_staged_plan_rejects_material_or_scope_change(tmp_path, monkeypatch, cas
         kwargs["inputs"] = kwargs["inputs"].model_copy(
             update={"wire_model_fingerprint": "f" * 64}
         )
-    elif case == "plugin-bytes":
-        (plugs / "kv_wire.py").write_text("changed")
-    elif case == "plugin-extra":
-        (plugs / "extra.py").write_text("unexpected")
-    elif case == "plugin-mode":
-        (plugs / "kv_wire.py").chmod(0o666)
-    elif case == "plugin-link":
-        (plugs / "kv_wire.py").unlink()
-        (plugs / "kv_wire.py").symlink_to(plugs / "kv_tensor.py")
-    elif case == "sidecar":
-        Path(kwargs["inputs"].sidecar_program).write_text("changed")
-    elif case == "model-tree":
-        (Path(start.resolved_model_path) / "test.safetensors").write_bytes(b"changed")
-    elif case == "stage-mode":
-        stage.chmod(0o755)
-    elif case == "stage-nonempty":
-        (stage / "stale").write_text("bad")
-    elif case == "stage-alias":
-        stage.rmdir()
-        stage.symlink_to(plugs, target_is_directory=True)
-    elif case == "root":
-        kwargs["runtime_uid"] = 0
-    elif case == "render":
-        kwargs["render_gid"] = 999
-    elif case == "source-generation":
-        kwargs["source_generation"] = f"{start.role_binding.server_generation}/3"
-    elif case == "served-model":
-        kwargs["served_model"] = "bad;string"
+    else:
+        _change_staged_material_or_scope(case, start, kwargs)
     with pytest.raises(ValueError):
         staged_bw150_cdi_role_workload(start, **kwargs)
 

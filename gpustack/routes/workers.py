@@ -1551,7 +1551,9 @@ async def create_worker_status(
     async with worker_status_flush_buffer_lock:
         worker_status_flush_buffer[user.worker.id] = input_dict
 
-    worker = await WorkerService().get_by_id(user.worker.id) if include_identity else None
+    worker = (
+        await WorkerService().get_by_id(user.worker.id) if include_identity else None
+    )
     return _status_response(worker)
 
 

@@ -5,6 +5,8 @@ The Worker must be standalone, non-root and inside a loopback-only namespace.
 """
 
 import hashlib
+from importlib.abc import SourceLoader
+from importlib.util import module_from_spec, spec_from_loader
 import json
 import os
 import re
@@ -12,7 +14,6 @@ import socket
 import stat
 import sys
 from pathlib import Path, PurePosixPath
-from types import ModuleType
 
 from gpustack.server.pd.deeplink_staged_activation import STAGED_ENABLE_ENV
 from gpustack.worker.deeplink_staged_runtime import IsolatedStagedRuntimeOwner
@@ -114,6 +115,24 @@ def read_reviewed_adapter_package(root, manifest_digest):
     return path, entry_source
 
 
+class _ReviewedEntryLoader(SourceLoader):
+    """Load only the fixed entry from its verified bytes, never disk or bytecode."""
+
+    def __init__(self, root: Path, source: bytes):
+        self._filename = str(root / ENTRY)
+        self._source = source
+
+    def get_filename(self, fullname: str) -> str:
+        if fullname != Path(ENTRY).stem:
+            raise ImportError("unexpected staged adapter name")
+        return self._filename
+
+    def get_data(self, path: str) -> bytes:
+        if path != self._filename:
+            raise OSError("only the verified staged entry is available")
+        return self._source
+
+
 async def install_after_registration(worker):
     if os.environ.get(STAGED_ENABLE_ENV) != "1":
         return
@@ -131,25 +150,36 @@ async def install_after_registration(worker):
     )
     # All package bytes were checked before importing any adapter code. The
     # process is a single explicitly isolated operator-owned Worker lifetime.
-    entry_name = "gpustack_deeplink_staged_adapter"
+    entry_name = Path(ENTRY).stem
     imports = {p.stem for p in root.glob("*.py")}
     if (root / "exact-router").is_dir():
         imports.add("dlrouter")
     if any(name in sys.modules for name in imports):
         raise ValueError("staged adapter module already imported before review")
-    sys.dont_write_bytecode = True
-    sys.path.insert(0, str(root))
-    if (root / "exact-router").is_dir():
-        sys.path.insert(0, str(root / "exact-router"))
-    module = ModuleType(entry_name)
-    module.__file__ = str(root / ENTRY)
-    sys.modules[entry_name] = module
-    exec(compile(source, module.__file__, "exec"), module.__dict__)
-    await module.install(worker)
-    if not isinstance(
-        getattr(worker._serve_manager, "_staged_bw150_runtime", None),
-        IsolatedStagedRuntimeOwner,
-    ):
-        raise ValueError(
-            "reviewed staged adapter did not install the expected runtime owner"
-        )
+    loader = _ReviewedEntryLoader(root, source)
+    spec = spec_from_loader(entry_name, loader)
+    if spec is None:
+        raise ImportError("missing staged adapter module spec")
+    module = module_from_spec(spec)
+    old_path = sys.path[:]
+    old_bytecode_policy = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(root))
+        if (root / "exact-router").is_dir():
+            sys.path.insert(0, str(root / "exact-router"))
+        sys.modules[entry_name] = module
+        loader.exec_module(module)
+        await module.install(worker)
+        if not isinstance(
+            getattr(worker._serve_manager, "_staged_bw150_runtime", None),
+            IsolatedStagedRuntimeOwner,
+        ):
+            raise ValueError(
+                "reviewed staged adapter did not install the expected runtime owner"
+            )
+    except BaseException:
+        sys.modules.pop(entry_name, None)
+        sys.path[:] = old_path
+        sys.dont_write_bytecode = old_bytecode_policy
+        raise

@@ -918,25 +918,7 @@ class Scheduler:
                 return True
             placed.append(row)
 
-        # One commit for the whole group, and the log comes after it: saying a
-        # member was scheduled before the transaction lands would leave a
-        # record of a placement a rollback then took away.
-        if not await guard_native_bw150_placement(session, model, placed):
-            return True
-        await ModelInstanceService(session).batch_update(placed)
-        for row in placed:
-            _log_validation_warnings(model, row)
-            # INFO, unlike the single-instance path's debug: a group forms
-            # once per generation and its member-to-card mapping is the thing
-            # anyone diagnosing a disaggregated deployment asks for first.
-            # The per-instance path logs at debug because it runs constantly.
-            logger.info(
-                "Scheduled group member %s (role %s) to worker %s gpu %s",
-                row.name,
-                row.role,
-                row.worker_name,
-                row.gpu_indexes,
-            )
+        await _commit_scheduled_group(session, model, placed)
         return True
 
     async def _schedule_one(self, instance: ModelInstance):  # noqa: C901
@@ -1286,6 +1268,31 @@ def _open_workers(
 def _join_messages(messages: Sequence[str]) -> str:
     """All messages in one text, each of them starting on its own line."""
     return "\n".join(message.rstrip("\n") for message in messages)
+
+
+async def _commit_scheduled_group(
+    session: AsyncSession, model: Model, placed: List[ModelInstance]
+) -> None:
+    """Publish a group only if the native placement guard accepts every member."""
+    # One commit for the whole group, and the log comes after it: saying a
+    # member was scheduled before the transaction lands would leave a
+    # record of a placement a rollback then took away.
+    if not await guard_native_bw150_placement(session, model, placed):
+        return
+    await ModelInstanceService(session).batch_update(placed)
+    for row in placed:
+        _log_validation_warnings(model, row)
+        # INFO, unlike the single-instance path's debug: a group forms
+        # once per generation and its member-to-card mapping is the thing
+        # anyone diagnosing a disaggregated deployment asks for first.
+        # The per-instance path logs at debug because it runs constantly.
+        logger.info(
+            "Scheduled group member %s (role %s) to worker %s gpu %s",
+            row.name,
+            row.role,
+            row.worker_name,
+            row.gpu_indexes,
+        )
 
 
 def _group_refusal(

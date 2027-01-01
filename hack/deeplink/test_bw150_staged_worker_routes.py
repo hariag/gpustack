@@ -27,7 +27,9 @@ from gpustack.server.pd.deeplink_reservation_seal import (
 )
 from hack.deeplink.test_bw150_role_start import data
 from hack.deeplink.test_bw150_staged_review_contract import staged_fixture
-from tests.routes.test_model_instance_pd_config import launch_config
+from tests.routes import test_model_instance_pd_config as pd_config
+
+launch_config = pd_config.launch_config
 
 
 def fixture(launch_config, monkeypatch, tmp_path):

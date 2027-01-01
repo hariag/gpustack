@@ -9,8 +9,11 @@ import asyncio
 
 class StagedAdmissionRejected(RuntimeError):
     def __init__(self, status_code: int, reason: str):
-        super().__init__(reason)
+        super().__init__(status_code, reason)
         self.status_code = status_code
+
+    def __str__(self) -> str:
+        return self.args[1]
 
 
 class IsolatedStagedSingleFlight:

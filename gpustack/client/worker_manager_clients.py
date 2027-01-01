@@ -81,13 +81,21 @@ class WorkerRegistrationClient:
         self._url = "/workers"
 
     @staticmethod
-    def _headers(idempotency_key: Optional[str], native_inventory: bool) -> Dict[str, str]:
+    def _headers(
+        idempotency_key: Optional[str], native_inventory: bool
+    ) -> Dict[str, str]:
         headers = WorkerRegistrationClient._registration_headers(native_inventory)
         if idempotency_key:
             headers[REGISTRATION_IDEMPOTENCY_HEADER] = idempotency_key
         return headers
 
-    def create(self, model_create: WorkerCreate, idempotency_key: Optional[str] = None, *, native_inventory: bool = False):
+    def create(
+        self,
+        model_create: WorkerCreate,
+        idempotency_key: Optional[str] = None,
+        *,
+        native_inventory: bool = False,
+    ):
         response = self._client.get_httpx_client().post(
             self._url,
             content=model_create.model_dump_json(),
@@ -97,7 +105,11 @@ class WorkerRegistrationClient:
         return WorkerRegistrationPublic.model_validate(response.json())
 
     async def create_async(
-        self, model_create: WorkerCreate, idempotency_key: Optional[str] = None, *, native_inventory: bool = False
+        self,
+        model_create: WorkerCreate,
+        idempotency_key: Optional[str] = None,
+        *,
+        native_inventory: bool = False,
     ):
         response = await self._client.get_async_httpx_client().post(
             self._url,

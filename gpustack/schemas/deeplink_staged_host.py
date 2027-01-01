@@ -13,12 +13,13 @@ from pydantic import (
     model_validator,
 )
 
-from gpustack.schemas.deeplink import (
-    DeepLinkBW150LocalStagedLab,
-    Digest,
-    PinnedImage,
-)
+from gpustack.schemas import deeplink
+from gpustack.schemas.deeplink import Digest, PinnedImage
 from gpustack.schemas.deeplink_inventory import NativeBW150Device
+
+
+# Keep the staged profile available to policy readers through this module.
+DeepLinkBW150LocalStagedLab = deeplink.DeepLinkBW150LocalStagedLab
 
 
 class BW150StagedRuntimeArtifact(BaseModel):

@@ -19,8 +19,10 @@ from gpustack.server.pd import deeplink_role_start_read as read
 from gpustack.server.pd import deeplink_reservation_seal as seal
 from gpustack.server.pd.deeplink_artifacts import DeepLinkArtifactMismatch
 from hack.deeplink.test_bw150_role_start_read import setup
-from hack.deeplink.test_bw150_staged_scheduler import staged_setup, db
+from hack.deeplink import test_bw150_staged_scheduler as staged_scheduler
 from hack.deeplink.test_bw150_staged_review_contract import staged_fixture
+
+db = staged_scheduler.db
 
 
 def ports(row, port):
@@ -113,6 +115,51 @@ async def test_staged_preparation_start_active_and_current_heartbeat(
     session.commit.assert_not_called()
 
 
+def _invalidate_staged_runtime(failure, member, peer, model):
+    if failure == "wrong-state":
+        member.state = State.RUNNING
+    elif failure == "peer-error":
+        peer.state = State.ERROR
+    elif failure == "extra-ports":
+        member.ports.append(30001)
+    elif failure == "named-port":
+        member.named_ports = {"kv_side_channel": 30001}
+    elif failure == "port-overlap":
+        peer.state = State.STARTING
+        ports(peer, 30000)
+    elif failure == "unresolved-path":
+        member.resolved_path = None
+    elif failure == "relative-path":
+        member.resolved_path = "models/reviewed"
+    elif failure == "noncanonical-path":
+        member.resolved_path = "/models//reviewed"
+    elif failure == "wrong-mode":
+        model.disaggregation.mode = "vllm-nixl"
+    else:
+        raise AssertionError(f"unhandled case: {failure}")
+
+
+def _invalidate_staged_artifact(failure, resolver):
+    old = resolver.return_value
+    updates = {}
+    if failure == "old-generation":
+        updates["server_generation"] = uuid4()
+    elif failure == "old-sequence":
+        updates["server_sequence"] = old.prefill.server_sequence - 1
+    elif failure == "changed-artifact":
+        updates["artifact"] = old.prefill.artifact.model_copy(
+            update={"image_config_digest": "sha256:" + "f" * 64}
+        )
+    else:
+        updates["minimum_vram_bytes"] = 513
+    resolver.return_value = BW150StagedRolePair(
+        **{
+            role: getattr(old, role).model_copy(update=updates)
+            for role in ("prefill", "decode")
+        }
+    )
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "failure",
@@ -175,43 +222,9 @@ async def test_staged_start_rejects_invalid(monkeypatch, tmp_path, failure):
         "changed-artifact",
         "changed-minimum",
     ):
-        old = resolver.return_value
-        updates = {}
-        if failure == "old-generation":
-            updates["server_generation"] = uuid4()
-        elif failure == "old-sequence":
-            updates["server_sequence"] = old.prefill.server_sequence - 1
-        elif failure == "changed-artifact":
-            updates["artifact"] = old.prefill.artifact.model_copy(
-                update={"image_config_digest": "sha256:" + "f" * 64}
-            )
-        else:
-            updates["minimum_vram_bytes"] = 513
-        resolver.return_value = BW150StagedRolePair(
-            **{
-                role: getattr(old, role).model_copy(update=updates)
-                for role in ("prefill", "decode")
-            }
-        )
-    elif failure == "wrong-state":
-        member.state = State.RUNNING
-    elif failure == "peer-error":
-        peer.state = State.ERROR
-    elif failure == "extra-ports":
-        member.ports.append(30001)
-    elif failure == "named-port":
-        member.named_ports = {"kv_side_channel": 30001}
-    elif failure == "port-overlap":
-        peer.state = State.STARTING
-        ports(peer, 30000)
-    elif failure == "unresolved-path":
-        member.resolved_path = None
-    elif failure == "relative-path":
-        member.resolved_path = "models/reviewed"
-    elif failure == "noncanonical-path":
-        member.resolved_path = "/models//reviewed"
-    elif failure == "wrong-mode":
-        model.disaggregation.mode = "vllm-nixl"
+        _invalidate_staged_artifact(failure, resolver)
+    else:
+        _invalidate_staged_runtime(failure, member, peer, model)
     with pytest.raises(DeepLinkArtifactMismatch):
         await read.read_staged_bw150_role_start_v1(session, **args)
     session.commit.assert_not_called()
@@ -237,7 +250,9 @@ async def test_active_checks_current_api_and_prep_cannot_reuse_ports(
 
 @pytest.mark.asyncio
 async def test_staged_seal_atomic_and_independent(db, monkeypatch, tmp_path):
-    model, rows, _, _, _, _, _ = await staged_setup(db, monkeypatch, tmp_path)
+    model, rows, _, _, _, _, _ = await staged_scheduler.staged_setup(
+        db, monkeypatch, tmp_path
+    )
     from gpustack.server.pd import deeplink_scheduled_binding as binding
 
     model.disaggregation = binding.load_pd_execution_model.return_value.disaggregation

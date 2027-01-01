@@ -23,8 +23,10 @@ from gpustack.server.pd.mode_resolver import (
 from gpustack.validation.pd import validate_pd_config
 from hack.deeplink.test_bw150_local_pd import local_spec
 from hack.deeplink.test_bw150_native_review import NOW
-from hack.deeplink.test_bw150_scheduled_binding import db, setup
+from hack.deeplink import test_bw150_scheduled_binding as scheduled_binding
 from hack.deeplink.test_bw150_staged_review_contract import staged_fixture
+
+db = scheduled_binding.db
 
 
 def staged_spec():
@@ -70,7 +72,9 @@ def test_staged_draft_and_generic_artifact_are_rejected():
 
 
 async def staged_setup(db, monkeypatch, tmp_path):
-    model, rows, worker_lock, row_lock, args = await setup(db, monkeypatch)
+    model, rows, worker_lock, row_lock, args = await scheduled_binding.setup(
+        db, monkeypatch
+    )
     _, profile, data, path, _ = staged_fixture(tmp_path)
     worker = worker_lock.return_value
     worker.ip = "127.0.0.1"
@@ -112,6 +116,25 @@ async def test_staged_current_scheduler_reservation(db, monkeypatch, tmp_path):
         for c in row_lock.await_args_list
     )
     assert worker_lock.await_count == 2
+
+
+def _invalidate_staged_policy(failure, execution, worker_lock, monkeypatch):
+    if failure == "missing-profile":
+        execution.disaggregation = None
+    elif failure == "missing-revision":
+        binding.load_pd_execution_model.side_effect = ConflictException(
+            message="missing"
+        )
+    elif failure == "stock-mode":
+        execution.disaggregation.mode = "vllm-nixl"
+    elif failure == "multi-prefill":
+        execution.roles[0].replicas = 2
+    elif failure == "worker-principal":
+        worker_lock.return_value.system_principal_id = 88
+    elif failure == "no-policy":
+        monkeypatch.delenv("GPUSTACK_DEEPLINK_BW150_STAGED_REVIEW_POLICY_FILE")
+    else:
+        raise AssertionError(f"unhandled case: {failure}")
 
 
 @pytest.mark.asyncio
@@ -174,20 +197,8 @@ async def test_staged_invalid_scheduler_reservations(
         row.computed_resource_claim = None
     elif failure == "wrong-claim":
         row.computed_resource_claim.vram = {1: 1024}
-    elif failure == "missing-profile":
-        execution.disaggregation = None
-    elif failure == "missing-revision":
-        binding.load_pd_execution_model.side_effect = ConflictException(
-            message="missing"
-        )
-    elif failure == "stock-mode":
-        execution.disaggregation.mode = "vllm-nixl"
-    elif failure == "multi-prefill":
-        execution.roles[0].replicas = 2
-    elif failure == "worker-principal":
-        worker_lock.return_value.system_principal_id = 88
-    elif failure == "no-policy":
-        monkeypatch.delenv("GPUSTACK_DEEPLINK_BW150_STAGED_REVIEW_POLICY_FILE")
+    else:
+        _invalidate_staged_policy(failure, execution, worker_lock, monkeypatch)
     async with AsyncSession(db) as session:
         with pytest.raises(DeepLinkArtifactMismatch):
             await binding.resolve_staged_bw150_scheduled_pair(session, **args)

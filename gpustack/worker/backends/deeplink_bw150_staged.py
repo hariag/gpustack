@@ -27,7 +27,6 @@ from gpustack.schemas.deeplink import Digest
 from gpustack.schemas.deeplink_staged_host import BW150StagedRoleStartV1
 from gpustack.worker.backends.deeplink_bw150 import (
     MANIFEST_PATH,
-    MODEL_MOUNT,
     PREFLIGHT_PATH,
     _build_role_workload,
     verify_local_image_config,

@@ -12,6 +12,8 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from tests.worker_inventory_db import create_native_generation
+
 from gpustack.api.auth import get_current_user
 from gpustack.api.exceptions import register_handlers
 from gpustack.client.worker_manager_clients import REGISTRATION_IDEMPOTENCY_HEADER
@@ -46,6 +48,7 @@ async def registration(monkeypatch, tmp_path):
     async with engine.begin() as conn:
         for model in (Principal, ApiKey, Cluster, Worker, Model, ModelInstance):
             await conn.run_sync(model.__table__.create)
+        await conn.run_sync(create_native_generation)
 
     @asynccontextmanager
     async def session_context():

@@ -31,6 +31,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from tests.worker_inventory_db import create_native_generation
+
 from gpustack.schemas.workers import Worker, WorkerStateEnum, WorkerStatus
 from gpustack.server import worker_status_buffer as buffer
 from gpustack.server.services import WorkerService
@@ -81,18 +83,7 @@ async def engine():
     async with engine.begin() as conn:
         await conn.run_sync(Worker.__table__.create)
 
-        def create_private_generation(connection):
-            from importlib import import_module
-            from alembic.migration import MigrationContext
-            from alembic.operations import Operations
-
-            revision = import_module(
-                "gpustack.migrations.versions.2026_12_22_0920-9299d1f807ab_native_inventory_generation"
-            )
-            with Operations.context(MigrationContext.configure(connection)):
-                revision.upgrade()
-
-        await conn.run_sync(create_private_generation)
+        await conn.run_sync(create_native_generation)
     yield engine
     await engine.dispose()
 
@@ -1032,7 +1023,9 @@ async def test_fenced_legacy_packet_is_ignored_in_batch_and_retry(monkeypatch, e
 
 
 @pytest.mark.asyncio
-async def test_native_fence_protects_hot_telemetry_while_peer_advances(monkeypatch, engine):
+async def test_native_fence_protects_hot_telemetry_while_peer_advances(
+    monkeypatch, engine
+):
     from gpustack.server.deeplink_inventory_generation import rotate_generation
     from gpustack.schemas.workers import CPUInfo
 
@@ -1044,9 +1037,12 @@ async def test_native_fence_protects_hot_telemetry_while_peer_advances(monkeypat
         await rotate_generation(session, 1, "a" * 64)
         await session.commit()
     from gpustack.server import cache
+
     async with AsyncSession(engine) as session:
         hot = {str(w.id): w for w in await Worker.all_by_ids(session, [1, 2])}
-    monkeypatch.setattr(cache, "fast_memory_cache_dict_and_affixes", lambda *_: (hot, "", ""))
+    monkeypatch.setattr(
+        cache, "fast_memory_cache_dict_and_affixes", lambda *_: (hot, "", "")
+    )
     checked = []
     orig = buffer._row_matches_telemetry_fast_path
 
@@ -1055,7 +1051,7 @@ async def test_native_fence_protects_hot_telemetry_while_peer_advances(monkeypat
         return orig(row, *args)
 
     monkeypatch.setattr(buffer, "_row_matches_telemetry_fast_path", capture)
-    received, = _recent_times(1)
+    (received,) = _recent_times(1)
     for wid in (1, 2):
         buffer.worker_status_flush_buffer[wid] = {
             "status": WorkerStatus(cpu=CPUInfo(total=31, utilization_rate=25.0)),

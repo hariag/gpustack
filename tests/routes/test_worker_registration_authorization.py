@@ -7,6 +7,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
+from tests.worker_inventory_db import create_native_generation
+
 from gpustack.api.auth import get_current_user
 from gpustack.api.exceptions import InvalidException, register_handlers
 from gpustack.routes import workers
@@ -499,17 +501,6 @@ async def test_version_mismatch_reregistration_preserves_identity_and_assignment
 
         # The production database has run Alembic. This narrow SQLite
         # fixture creates the new private table through the real revision.
-        def create_native_generation(connection):
-            from importlib import import_module
-            from alembic.migration import MigrationContext
-            from alembic.operations import Operations
-
-            revision = import_module(
-                "gpustack.migrations.versions.2026_12_22_0920-9299d1f807ab_native_inventory_generation"
-            )
-            with Operations.context(MigrationContext.configure(connection)):
-                revision.upgrade()
-
         await conn.run_sync(create_native_generation)
 
     @asynccontextmanager

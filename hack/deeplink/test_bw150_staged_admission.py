@@ -1,4 +1,5 @@
 import asyncio
+from copy import copy
 
 import pytest
 
@@ -6,6 +7,14 @@ from gpustack.worker.deeplink_staged_admission import (
     IsolatedStagedSingleFlight,
     StagedAdmissionRejected,
 )
+
+
+@pytest.mark.parametrize("status_code", [429, 503])
+def test_admission_rejection_preserves_status_and_reason_when_copied(status_code):
+    original = StagedAdmissionRejected(status_code, "Busy")
+    copied = copy(original)
+    assert copied.status_code == original.status_code == status_code
+    assert str(copied) == str(original) == "Busy"
 
 
 @pytest.mark.asyncio

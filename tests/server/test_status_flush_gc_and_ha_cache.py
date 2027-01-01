@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from tests.worker_inventory_db import create_native_generation
+
 from gpustack.mixins.active_record import _REPLAY_INDEX_CACHE
 from gpustack.schemas.common import (
     PreSerializedJSON,
@@ -158,6 +160,7 @@ async def test_core_status_flush_fast_path_preserves_digests_and_snapshots():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+        await conn.run_sync(create_native_generation)
 
     await cache_mod.cache.clear()
     try:
@@ -463,6 +466,7 @@ async def test_non_finite_status_report_is_dropped_without_breaking_other_worker
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+        await conn.run_sync(create_native_generation)
 
     await cache_mod.cache.clear()
     buffer_mod.worker_status_flush_buffer.clear()

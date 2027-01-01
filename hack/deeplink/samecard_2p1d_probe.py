@@ -204,7 +204,7 @@ def produce(idx, body, barrier):
     )
     assert offer["expires_ns"] > time.time_ns()
     assert digest((ps / (attempt + ".kv")).read_bytes()) == offer["payload_sha256"]
-    assert not (root / f"p{1-idx}-stage" / (attempt + ".json")).exists()
+    assert not (root / f"p{1 - idx}-stage" / (attempt + ".json")).exists()
     print("PREFILL_EXPORT", idx, n, offer["nbytes"], flush=True)
     return dict(
         idx=idx, body=body, attempt=attempt, offer=offer, ps=ps, ds=ds, start=t0, end=t1

@@ -23,12 +23,16 @@ from gpustack.server.pd.deeplink_native_binding import (
     resolve_native_bw150_role_pair,
     resolve_staged_bw150_role_pair,
 )
-from hack.deeplink.test_bw150_native_launch import current, db
+from hack.deeplink import test_bw150_native_launch as native_launch
 from hack.deeplink.test_bw150_staged_review_contract import staged_fixture
+
+db = native_launch.db
 
 
 async def staged_current(db, monkeypatch, tmp_path):
-    native, artifact, worker, lock, kwargs = await current(db, monkeypatch)
+    native, artifact, worker, lock, kwargs = await native_launch.current(
+        db, monkeypatch
+    )
     worker.ip = "127.0.0.1"
     _, profile, data, path, _ = staged_fixture(tmp_path)
     data.update(

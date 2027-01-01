@@ -1,8 +1,6 @@
 from types import SimpleNamespace as NS
 from unittest.mock import Mock, MagicMock
 
-import pytest
-
 from gpustack.schemas.models import ModelInstanceStateEnum as State
 from gpustack.worker import deeplink_staged_worker as staged
 from gpustack.worker import deeplink_staged_runtime as runtime

@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import sys
+from pathlib import Path
 from datetime import timedelta
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock
@@ -18,15 +20,16 @@ from gpustack.server.pd.deeplink_staged_activation import (
     eligible_staged_worker,
 )
 from gpustack.worker import deeplink_staged_bootstrap as bootstrap
-from hack.deeplink.test_bw150_staged_scheduler import staged_setup, db
-from hack.deeplink.test_bw150_staged_worker_routes import (
-    fixture as route_fixture,
-    launch_config,
-)
+from hack.deeplink import test_bw150_staged_scheduler as staged_scheduler
+from hack.deeplink import test_bw150_staged_worker_routes as worker_routes
+
+launch_config = worker_routes.launch_config
+
+db = staged_scheduler.db
 
 
 async def activation_fixture(db, monkeypatch, tmp_path):
-    model, rows, worker_lock, _, args, _, _ = await staged_setup(
+    model, rows, worker_lock, _, args, _, _ = await staged_scheduler.staged_setup(
         db, monkeypatch, tmp_path
     )
     from gpustack.server.pd import deeplink_scheduled_binding as binding
@@ -111,7 +114,7 @@ async def test_explicit_isolated_seal_dispatch(db, monkeypatch, tmp_path):
 async def test_private_route_activation_can_be_revoked(
     launch_config, monkeypatch, tmp_path
 ):
-    _, readers = route_fixture(launch_config, monkeypatch, tmp_path)
+    _, readers = worker_routes.fixture(launch_config, monkeypatch, tmp_path)
     monkeypatch.delenv(STAGED_ENABLE_ENV)
     with pytest.raises(ConflictException):
         await routes.prepare_staged_bw150_v1(
@@ -124,7 +127,10 @@ def package(tmp_path):
     root = tmp_path / "reviewed"
     root.mkdir(mode=0o700)
     entry = root / bootstrap.ENTRY
-    entry.write_text("async def install(worker): pass\n")
+    entry.write_text(
+        "async def install(worker):\n"
+        "    worker._serve_manager._staged_bw150_runtime = worker.owner\n"
+    )
     entry.chmod(0o600)
     manifest = root / bootstrap.MANIFEST
     entries = {
@@ -176,3 +182,63 @@ async def test_bootstrap_off_and_external_namespace_denied(monkeypatch):
     )
     with pytest.raises(ValueError, match="isolated"):
         await bootstrap.install_after_registration(worker)
+
+
+def test_reviewed_loader_rejects_other_names_and_paths(tmp_path):
+    root, entry, _, digest = package(tmp_path)
+    _, source = bootstrap.read_reviewed_adapter_package(str(root), digest)
+    loader = bootstrap._ReviewedEntryLoader(root, source)
+    with pytest.raises(ImportError):
+        loader.get_filename("another_adapter")
+    with pytest.raises(OSError):
+        loader.get_data(str(entry.with_suffix(".pyc")))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("installed", [True, False])
+async def test_bootstrap_uses_reviewed_entry_and_restores_failed_import(
+    tmp_path, monkeypatch, installed
+):
+    root, entry, _, digest = package(tmp_path)
+    read = bootstrap.read_reviewed_adapter_package
+
+    def replace_after_review(path, pin):
+        checked = read(path, pin)
+        entry.write_text("raise AssertionError('unreviewed entry read from disk')")
+        return checked
+
+    monkeypatch.setattr(
+        bootstrap, "read_reviewed_adapter_package", replace_after_review
+    )
+    monkeypatch.setenv(STAGED_ENABLE_ENV, "1")
+    monkeypatch.setenv(bootstrap.ADAPTER_ROOT_ENV, str(root))
+    monkeypatch.setenv(bootstrap.ADAPTER_MANIFEST_ENV, digest)
+    monkeypatch.setattr(bootstrap.socket, "if_nameindex", lambda: [(1, "lo")])
+    if bootstrap.os.geteuid() == 0:
+        monkeypatch.setattr(bootstrap.os, "geteuid", lambda: 1000)
+    owner = object.__new__(bootstrap.IsolatedStagedRuntimeOwner) if installed else None
+    worker = NS(
+        _is_embedded=False,
+        worker_ip=lambda: "127.0.0.1",
+        owner=owner,
+        _serve_manager=NS(_staged_bw150_runtime=None),
+    )
+    name = Path(bootstrap.ENTRY).stem
+    assert name not in sys.modules
+    previous = sys.path[:]
+    policy = sys.dont_write_bytecode
+    try:
+        if installed:
+            await bootstrap.install_after_registration(worker)
+            assert worker._serve_manager._staged_bw150_runtime is owner
+            assert sys.modules[name].__file__ == str(entry)
+            assert not (root / "__pycache__").exists()
+        else:
+            with pytest.raises(ValueError, match="expected runtime owner"):
+                await bootstrap.install_after_registration(worker)
+            assert name not in sys.modules and sys.path == previous
+            assert sys.dont_write_bytecode is policy
+    finally:
+        sys.modules.pop(name, None)
+        sys.path[:] = previous
+        sys.dont_write_bytecode = policy

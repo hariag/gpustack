@@ -1,6 +1,5 @@
 """Concrete staged owner keeps real workload and Sidecar authority together."""
 
-from dataclasses import replace
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 

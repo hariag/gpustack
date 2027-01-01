@@ -11,4 +11,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Graph-only merge: Alembic restores both parent markers; no DDL to undo."""
     pass

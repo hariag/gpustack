@@ -710,7 +710,9 @@ async def _write_worker_status(reports: Dict[int, dict]) -> None:  # noqa: C901
                 for row in locked_rows:
                     if row.deleted_at is not None or row.id in fenced:
                         continue
-                    if getattr(reports[row.id].get("status"), "native_bw150_inventory", None):
+                    if getattr(
+                        reports[row.id].get("status"), "native_bw150_inventory", None
+                    ):
                         slow_ids.append(row.id)
                         continue
                     prev_cached = warm_cache.get(row.id)

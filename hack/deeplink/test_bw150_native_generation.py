@@ -131,7 +131,9 @@ async def test_native_endpoint_uses_locked_authoritative_worker(db, monkeypatch)
     monkeypatch.setattr(WorkerService, "batch_update", commit_batch)
     worker.heartbeat_time = datetime.now(timezone.utc) + timedelta(seconds=3)
     heartbeat = worker.heartbeat_time
-    out = await workers_route.create_worker_status(user(), status(report), native_capability=A, native_sequence=1)
+    out = await workers_route.create_worker_status(
+        user(), status(report), native_capability=A, native_sequence=1
+    )
     assert worker.heartbeat_time == heartbeat
     assert out.status_code == 204
     assert lock.await_args.kwargs == {"for_update": True, "refresh": True}
@@ -146,14 +148,20 @@ async def test_native_endpoint_uses_locked_authoritative_worker(db, monkeypatch)
     assert "native_bw150_inventory" not in public
     for cap, seq in [(A, 1), (B, 2), (None, 2)]:
         with pytest.raises(ForbiddenException):
-            await workers_route.create_worker_status(user(), status(report), native_capability=cap, native_sequence=seq)
+            await workers_route.create_worker_status(
+                user(), status(report), native_capability=cap, native_sequence=seq
+            )
     stale = report.model_copy(
         update={"collected_at": datetime.now(timezone.utc) - timedelta(minutes=6)}
     )
     with pytest.raises(ForbiddenException):
-        await workers_route.create_worker_status(user(), status(stale), native_capability=A, native_sequence=2)
+        await workers_route.create_worker_status(
+            user(), status(stale), native_capability=A, native_sequence=2
+        )
     assert (
-        await workers_route.create_worker_status(user(), status(None), native_capability=A, native_sequence=2)
+        await workers_route.create_worker_status(
+            user(), status(None), native_capability=A, native_sequence=2
+        )
     ).status_code == 204
     assert worker.status.native_bw150_inventory is None
 
