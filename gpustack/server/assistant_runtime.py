@@ -61,10 +61,11 @@ from gpustack.server.assistant_stream import (
 from gpustack.server.assistant_tools import (
     _DUPLICATE_TOOL,
     _TOOLS,
+    _can_use_provider,
     _chat_mode,
+    _chat_permission_error,
     _is_platform_admin,
     _model_change_schema,
-    _tool_permission_error,
     _tool_schema,
     AssistantTools,
     DOC_TOOLS,
@@ -122,7 +123,11 @@ async def _conversation(
                 "as a new operation.\nUI operation receipt: "
                 + message.receipt.model_dump_json()
             )
-        if not chat.restrict_tools and (evidence := message.evidence):
+        if (
+            not chat.restrict_tools
+            and (evidence := message.evidence)
+            and _can_use_provider(owner.ctx)
+        ):
             if evidence.instance_id not in instance_secrets:
                 try:
                     row = await owner._read(
@@ -510,7 +515,10 @@ def _caller_key(owner: AssistantTools) -> str:
             ctx.user.id,
             ctx.current_principal_id,
             ctx.org_role,
-            _is_platform_admin(ctx),
+            ctx.is_platform_admin,
+            sorted(ctx.accessible_cluster_ids),
+            sorted(ctx.accessible_cluster_owner_ids),
+            getattr(owner, "workspace_scope", None),
         ],
         separators=(",", ":"),
     )
@@ -579,7 +587,7 @@ def _toolset(policy: _AssistantPolicy) -> FunctionToolset[None]:
         return toolset
     mode = _chat_mode(policy.chat)
     for name in _TOOLS:
-        if _tool_permission_error(policy.owner.ctx, name) is not None:
+        if _chat_permission_error(policy.owner.ctx, name) is not None:
             continue
         description, arguments = _TOOLS[name]
         schema = (

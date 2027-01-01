@@ -280,7 +280,7 @@ def compose_system_prompt(
         if is_org_member:
             parts.append(
                 "\nThe verified caller is an organization member. Use available "
-                "documentation, catalog and hardware tools. Deployment details, "
+                "documentation and catalog tools. Hardware, deployment details, "
                 "instance logs and benchmarks require an owner or platform administrator."
             )
         parts.append(
@@ -356,6 +356,10 @@ class _DomainStickinessCache:
         while self._entries and len(self._entries) > self.max_entries:
             self._entries.popitem(last=False)
         return merged
+
+    def discard(self, caller_key: str, conversation_id: str) -> None:
+        """Forget one caller's tool domains without disturbing parallel conversations."""
+        self._entries.pop((caller_key, conversation_id), None)
 
     def clear(self) -> None:
         """Discard all conversation domains."""

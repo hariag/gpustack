@@ -5046,8 +5046,13 @@ def test_benchmark_proposal_rejects_ineligible_target(
 @pytest.mark.parametrize("mode", ["auto", "deploy", "troubleshoot", "optimize"])
 @pytest.mark.parametrize(
     "org_role,is_admin",
-    [(OrgRole.OWNER, False), (OrgRole.MEMBER, True), (OrgRole.MEMBER, False)],
-    ids=["owner", "platform_admin", "member"],
+    [
+        (OrgRole.OWNER, False),
+        (None, True),
+        (OrgRole.MEMBER, True),
+        (OrgRole.MEMBER, False),
+    ],
+    ids=["owner", "platform_admin", "admin_in_org", "member"],
 )
 def test_outbound_tools_match_caller_permissions(
     assistant_deployment, monkeypatch, mode, org_role, is_admin
@@ -5067,8 +5072,10 @@ def test_outbound_tools_match_caller_permissions(
         mode=mode,
         messages=[{"role": "user", "content": "部署 Qwen 后测一下吞吐量"}],
     )
+    platform_view = is_admin and org_role is None
+    headers = {"Cookie": _COOKIE["Cookie"]} if platform_view else _COOKIE
     reply = client.post(
-        "/v2/assistant/chat", headers=_COOKIE, json=chat.model_dump(mode="json")
+        "/v2/assistant/chat", headers=headers, json=chat.model_dump(mode="json")
     )
     assert reply.status_code == 200, reply.text
     domains = {
@@ -5077,14 +5084,25 @@ def test_outbound_tools_match_caller_permissions(
         "troubleshoot": ("troubleshoot", "admin_ops"),
         "auto": assistant_router.CANONICAL_DOMAINS,
     }[mode]
-    if not is_admin:
+    if not platform_view:
         domains = tuple(domain for domain in domains if domain != "admin_ops")
     selected = assistant_router.select_domain_tools(domains)
     guarded = set()
-    if not is_admin:
+    if not platform_view:
         guarded.update(assistant_tools.ADMIN_ONLY_TOOLS)
     if not (is_admin or org_role == OrgRole.OWNER):
-        guarded.update(assistant_tools.OWNER_ONLY_TOOLS)
+        # A member's interactive model receives no cluster discovery tools
+        # even if the underlying documentation or MCP endpoint is available.
+        personal = {
+            "search_docs",
+            "read_doc",
+            "search_catalog",
+            "lookup_runtime_config",
+            "get_deployment_guide",
+            "ask_user_questions",
+            "enable_capabilities",
+        }
+        guarded.update(set(selected) - personal)
     expected = [name for name in selected if name not in guarded]
     (outbound,) = state.deployment_requests
     names = [tool["function"]["name"] for tool in outbound["tools"]]

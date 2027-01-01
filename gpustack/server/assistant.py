@@ -120,6 +120,8 @@ def _tool_call_priority(model: Model) -> int:
 class Assistant(AssistantTools):
     """Select the authorized model and run a request through the assistant."""
 
+    interactive = True
+
     def __init__(self, request, ctx):
         super().__init__(request, ctx)
         self.compact_windows: dict[int, int] = {}

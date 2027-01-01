@@ -1357,6 +1357,9 @@ async def test_enable_capabilities_expands_next_turn_and_persists(
     classifier.return_value = ModelResponse(parts=[TextPart('{"domains": []}')])
     owner = _owner()
     owner.ctx.is_platform_admin = admin
+    if admin:
+        owner.ctx.current_principal_id = None
+        owner.ctx.org_role = None
     executions = AsyncMock(return_value={"available": True})
     monkeypatch.setattr(owner, "_read_evidence", executions)
     requests = 0
@@ -1473,6 +1476,8 @@ async def test_compaction_keeps_latest_two_rounds_and_history(monkeypatch):
 async def test_budgets_and_dedup_reserved_before_await(monkeypatch, name, field):
     owner = _owner()
     owner.ctx.is_platform_admin = True
+    owner.ctx.current_principal_id = None
+    owner.ctx.org_role = None
     handler = AsyncMock(return_value={"available": True})
     if name == "inspect_gpustack_source":
         monkeypatch.setattr(assistant_source, name, handler)

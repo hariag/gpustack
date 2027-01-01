@@ -205,6 +205,12 @@ HANDLER_AUTHORIZED_OR_USER_WRITE_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("POST", "/v2/assistant/chat"),
         ("POST", "/v2/assistant/chat/stream"),
         ("POST", "/v2/assistant/test"),
+        # Browser workspace + scope precondition. Checks are read-only. Preferences
+        # and routing hints are private to the server-resolved actor and space.
+        ("POST", "/v2/assistant/inspect"),
+        ("PUT", "/v2/assistant/memory"),
+        ("DELETE", "/v2/assistant/memory"),
+        ("DELETE", "/v2/assistant/conversations/{conversation_id}"),
         # Allowlisted server-side proxy (enforces URL/method rules and token gating).
         ("DELETE", "/proxy"),
         ("POST", "/proxy"),

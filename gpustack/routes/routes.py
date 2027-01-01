@@ -325,7 +325,7 @@ model_routers = [
         "router": models.router,
         "prefix": "/models",
         "tags": ["Models"],
-        "dependencies": _org_owner_only,
+        "dependencies": [*_org_owner_only, Depends(assistant.match_assistant_action)],
     },
     {
         "router": request_traces.router,
@@ -361,7 +361,7 @@ model_routers = [
         "router": benchmarks.router,
         "prefix": "/benchmarks",
         "tags": ["Benchmarks"],
-        "dependencies": _org_owner_only,
+        "dependencies": [*_org_owner_only, Depends(assistant.match_assistant_action)],
     },
     {
         "router": benchmark_profiles.router,

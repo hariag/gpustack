@@ -8,6 +8,8 @@ from typing import Optional
 import httpx
 
 from gpustack.api.exceptions import BadRequestException
+from gpustack.schemas.assistant_workspace import Preferences
+from gpustack.server import assistant_skills, assistant_workspace
 from gpustack.schemas.assistant import (
     AssistantChatRequest,
     AssistantChatResponse,
@@ -93,6 +95,8 @@ def direct_check(text: str) -> Optional[InspectionKind]:
         or _NAMED_RESOURCE.search(text)
     ):
         return None
+    if skill := assistant_skills.match_skill(text):
+        return skill
     if _INSTANCE.search(text):
         return "instances"
     if _GPU.search(text):
@@ -198,36 +202,36 @@ async def inspect_platform(owner, chat, kind: InspectionKind, emit):
         re.search(r"[\u4e00-\u9fff]", chat.messages[-1].content)
         and not (chat.locale or "").lower().startswith("ja")
     )
+    return await run_check(
+        owner,
+        kind,
+        "zh" if zh else "en",
+        Preferences(style=chat._answer_style, language=chat._answer_language),
+        emit,
+    )
+
+
+async def run_check(
+    owner, kind: InspectionKind, locale: str, pref: Optional[Preferences], emit=None
+):
+    workspace = assistant_workspace.workspace_for(owner.ctx)
+    assistant_workspace.check_skill(workspace, kind)
+    zh = (
+        (pref.language if pref and pref.language != "auto" else locale)
+        .lower()
+        .startswith("zh")
+    )
     out = Findings(zh, owner._secrets({}))
     async with owner._platform_api() as api:
-        paths = []
-        if kind != "instances":
-            paths.append("/workers")
-        if kind in ("overview", "gpu"):
-            paths.append("/gpu-devices")
-        if kind in ("overview", "instances"):
-            paths.append("/model-instances")
-        data = dict(
-            zip(
-                paths, await asyncio.gather(*(_inventory(owner, api, p) for p in paths))
-            )
-        )
-        workers = data.get("/workers")
-        if kind == "overview":
-            describe_workers(out, workers)
-        if kind in ("overview", "alerts", *_KINDS):
-            kinds = [kind] if kind in _KINDS else _KINDS
-            readings = await _monitors(
-                owner, api, (workers or {}).get("items") or [], kinds
-            )
-            describe_alerts(out, workers, readings, kind, _MAX_HOSTS)
-        if "/model-instances" in data:
-            describe_instances(out, data["/model-instances"], short=kind == "overview")
-        if "/gpu-devices" in data:
-            describe_devices(
-                out, data["/gpu-devices"], workers, short=kind == "overview"
-            )
-    message = out.message()
+        if kind in ("overview", "alerts", "gpu", "instances", *_KINDS):
+            await _infra(owner, api, kind, out)
+        else:
+            try:
+                async with asyncio.timeout(8):
+                    await assistant_skills.summarize(owner, api, kind, out, workspace)
+            except TimeoutError:
+                out.unavailable(out.t("当前技能的", "Skill"))
+    message = _present(out, pref)
     if emit:
         await emit("text", message)
     return AssistantChatResponse(
@@ -240,3 +244,38 @@ async def inspect_platform(owner, chat, kind: InspectionKind, emit):
             destinations=list(dict.fromkeys(out.destinations)),
         ),
     )
+
+
+def _present(out, pref):
+    if pref and pref.style == "steps":
+        return "\n\n".join(f"{i}. {text}" for i, text in enumerate(out.sections, 1))
+    if pref and pref.style == "brief":
+        # Keep every warning, time range and coverage caveat in the short layout.
+        return "\n\n".join(section.replace("\n\n", "  \n") for section in out.sections)
+    return out.message()
+
+
+async def _infra(owner, api, kind, out):
+    paths = []
+    if kind != "instances":
+        paths.append("/workers")
+    if kind in ("overview", "gpu"):
+        paths.append("/gpu-devices")
+    if kind in ("overview", "instances"):
+        paths.append("/model-instances")
+    data = dict(
+        zip(paths, await asyncio.gather(*(_inventory(owner, api, p) for p in paths)))
+    )
+    workers = data.get("/workers")
+    if kind == "overview":
+        describe_workers(out, workers)
+    if kind in ("overview", "alerts", *_KINDS):
+        kinds = [kind] if kind in _KINDS else _KINDS
+        readings = await _monitors(
+            owner, api, (workers or {}).get("items") or [], kinds
+        )
+        describe_alerts(out, workers, readings, kind, _MAX_HOSTS)
+    if "/model-instances" in data:
+        describe_instances(out, data["/model-instances"], short=kind == "overview")
+    if "/gpu-devices" in data:
+        describe_devices(out, data["/gpu-devices"], workers, short=kind == "overview")

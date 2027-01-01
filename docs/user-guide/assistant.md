@@ -1,6 +1,18 @@
 # Assistant
 
-Open **Assistant** from the Web UI header to inspect your cluster, plan deployments, diagnose failures, or benchmark a running model. The Assistant can investigate immediately. You review proposed changes on a confirmation card.
+Open **TokenFlash Assistant** (小闪) at the lower right of the console. Use **Skills** to run a read-only check with live platform data. For an investigation or proposed change, select a model and start a conversation. Review each change on its confirmation card.
+
+## Sessions, memory and skills
+
+Open the grid button in the assistant header. The assistant shows your current role and workspace.
+
+- **Skills** lists only the checks available to you. Choosing one sends the skill name, locale and optional preference revision or temporary flag. These checks use fixed platform endpoints and work without an inference model. Results are excluded from subsequent model history.
+- **Sessions** shows message and attachment counts and the model context limit. Messages, drafts and attachments stay in the current tab's memory. Explicitly opening the conversation in a new tab transfers it once after the receiving tab verifies the same login, workspace and role. Ordinary conversations clear after 30 minutes of assistant inactivity. Closing a browser tab also discards its in-memory conversation.
+- **Temporary chat** starts with an empty conversation, omits automatic page context, ignores saved preferences, disables transfer and clears on minimize. The selected model can still receive messages, manually attached material and authorized tool results.
+- **Personal memory** is opt-in. Save a response format, language and up to three favorite skills for 1, 7 or 30 days. The assistant never copies a transcript, file, arbitrary instructions or credentials into this store. Pause without extending expiry, resume or forget the saved settings. Response preferences apply to local deployments and read-only checks. Provider models and restricted turns do not receive them. Device-local model and message-limit settings remain separate.
+- **Access** explains the current role. Use an individual account for every person. Two logins with the same account, workspace and role share saved preferences. The server cannot distinguish humans who share an account.
+
+**Clear current conversation** clears drafts, attachments, retries and local cards. **Clear matching conversations** also asks other tabs with the same login, workspace and role in the same browser profile to clear. It relies on browser storage notifications. Neither action cancels submitted operations, erases audit or usage records, or deletes records retained by model providers. The assistant service retains only short-lived tool-domain routing hints for up to 15 minutes in memory, scoped to each conversation. Clearing an active conversation also requests deletion of these hints.
 
 ## Choose and Test an Assistant Model { #supported-models }
 
@@ -33,7 +45,7 @@ During a reply, adjacent tool calls share one progress line. Expand it to see th
 
 ## Context, Mentions, and Attachments
 
-Open the relevant deployment, instance, worker, benchmark or Playground page before asking a question. Type `/` to mention up to **3** deployments, workers or catalog entries per request. You can attach an instance log excerpt or include text files and links in your message.
+Owners and platform administrators can open a relevant deployment, instance, worker, benchmark or Playground page before asking a question. Type `/` to mention up to **3** authorized resources per request. Members and personal workspaces can reference catalog entries. Resource and log lookups require operator permissions. Text files and links can be added to a message.
 
 With a vision-capable model, each user message accepts up to **4** images (`png`, `jpeg`, `webp` or `gif`). Each base64 data URI can contain up to **2,800,000 characters**. The combined limit is **11,200,000 characters** across all image data URIs in the request, including messages outside the active context window.
 
@@ -50,17 +62,19 @@ A chat reply can propose a deployment, update, scale, restart, deletion, rollbac
 
 ## Permissions and Data Sharing { #permissions-and-multi-tenancy }
 
-Every Assistant request and tool call runs under your authenticated identity and active organization (`TenantContext`). The Assistant cannot bypass GPUStack's role-based access control:
+The server derives the caller's identity, workspace and grants from the authenticated request. It checks them when loading a workspace, running a skill, constructing and dispatching model tools and submitting an operation. A change in login, organization, role or cluster grants invalidates the previous workspace stamp.
 
 | Role | What the Assistant Can Do |
 | --- | --- |
-| **Organization Member** | Search offline docs, look up static runtime configuration, and inspect visible clusters, workers, GPUs, hardware metrics, Model Catalog entries, and inference backends. Members cannot prepare confirmation cards. |
-| **Organization Owner** | Everything an Organization Member can do, plus inspecting deployments, instances and their logs, model configurations, runtime metrics, request traces, cache services, model files, and benchmarks in their organization. Owners can evaluate placements and prepare deployment, model-change, rollback, and benchmark confirmation cards. |
-| **Platform Administrator** | Everything an Organization Owner can do across organizations, plus platform-level diagnostics: inspecting control-plane health (`GET /v2/system/health`), querying exported system logs (`GET /v2/system/logs` when `GPUSTACK_LOG_QUERY_URL` is configured), and inspecting allowlisted GPUStack source snippets to localize tracebacks. |
+| **Organization Member or personal workspace** | Five checks cover permissions, visible models, personal usage, media and billing. Chat can search documentation and the catalog. No infrastructure lookups, service logs, provider selection or change proposals. |
+| **Organization Owner** | Nineteen checks include organization usage, billing, compute and services. Owners can investigate authorized resources in their own organization and prepare deployment, model-change, rollback and benchmark proposals. |
+| **Platform Administrator, all workspaces** | Twenty checks include platform health. Model tools can query configured platform logs and inspect allowlisted source snippets. Personal memory remains private to its owner. |
+| **Platform Administrator, organization selected** | Seventeen checks. Platform diagnostics, aggregate usage and billing summaries are withheld. Operations are scoped to the selected organization and its authorized resources. |
+| **Platform Administrator, personal workspace** | Four personal checks. Billing summaries, operational diagnostics and change proposals are disabled. |
 
 !!! warning "What the selected model receives"
 
-    An external provider can receive your message, recent conversation history, attachments (including file contents, images and log excerpts), page context, mentions, tool definitions and tool results. Depending on your permissions and the task, results can include resource names, deployment settings, logs, metrics, request traces or source snippets. Read-only checks can send data before you confirm any changes.
+    A provider model may receive messages, recent history, attachments, page context, mentions and authorized tool results, including diagnostic data. Tool calls within model chat can send information before you confirm an operation. Dedicated skill checks do not use the model.
 
     GPUStack masks some recognizable secrets in diagnostic output and configuration defaults. Other sensitive information can remain. Remove credentials and private data before sending anything, and choose a model approved for the data involved.
 
@@ -73,10 +87,16 @@ If you want to connect external coding or operations agents (such as Claude Code
 
 ## Advanced API Reference { #api-endpoints }
 
-For API clients, `/v2/assistant` requires an authenticated session or an API key with `management` scope. Listing, testing and chatting with deployed models also use `/v1`, so the same key needs `inference` as well. A `*` key covers both scopes. A management-only key can still use eligible providers directly, subject to the restrictions above.
+The browser first requests `GET /v2/assistant/workspace` using its authenticated session and the active organization header. Include the returned `scope` as `X-TokenFlash-Assistant-Scope` on subsequent assistant requests and assistant confirmation writes. Both chat endpoints also require the same `workspace_scope` in the body for browser sessions. A scope stamp is a freshness check. It grants no permissions. On a workspace conflict, discard the old conversation and reload the workspace. On a preference revision conflict, read the current settings before editing again.
+
+Programmatic model clients may use an API key with management scope for model endpoints. Deployed model access also needs inference scope. Keys do not inherit personal preferences or browser-only skills. The separate MCP integration uses its own authorized read-only tool list.
 
 | Method | Path | Description |
 | --- | --- | --- |
+| `GET` | `/v2/assistant/workspace` | Return the current scope, role, space, check list and proposal capability. |
+| `GET`, `PUT`, `DELETE` | `/v2/assistant/memory` | Read or change the caller's preferences. Send the current revision on update, or as a query parameter for deletion. New preferences require a retention period. |
+| `POST` | `/v2/assistant/inspect` | Run one authorized read-only check without model inference, messages or attachments. |
+| `DELETE` | `/v2/assistant/conversations/{conversation_id}` | Discard the current login's routing hints for this conversation. |
 | `GET` | `/v2/assistant/models` | List available deployed LLMs and eligible Model Provider LLMs for the caller. |
 | `GET` | `/v2/assistant/mentions` | Search mentionable deployments, workers, and catalog entries (optional `q` query parameter). |
 | `POST` | `/v2/assistant/test` | Validate connectivity and a tool call without executing the tool. Returns `204 No Content` on success. |

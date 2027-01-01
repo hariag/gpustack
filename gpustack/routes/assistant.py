@@ -10,6 +10,7 @@ from contextlib import aclosing
 from pathlib import Path
 import traceback
 from typing import Annotated, Optional
+from uuid import UUID
 
 import anyio
 from fastapi import APIRouter, Query, Request, Response
@@ -37,6 +38,14 @@ from gpustack.schemas.assistant import (
     AssistantModels,
 )
 from gpustack.schemas.model_provider import ModelProvider
+from gpustack.schemas.assistant_workspace import (
+    MemoryView,
+    RunInspection,
+    SaveMemory,
+    Workspace,
+)
+from gpustack.server import assistant_inspection, assistant_workspace
+from gpustack.server import assistant_router, assistant_runtime
 from gpustack.server.assistant import Assistant, get_selected_provider
 from gpustack.server.deps import TenantContextDep
 
@@ -48,14 +57,19 @@ class _AssistantRoute(APIRoute):
 
     def get_route_handler(self):
         handler = super().get_route_handler()
-        if (
-            self.body_field is None
-            or self.body_field.field_info.annotation is not AssistantChatRequest
+        if self.body_field is None or self.body_field.field_info.annotation not in (
+            AssistantChatRequest,
+            SaveMemory,
+            RunInspection,
         ):
             return handler
 
         async def chat(request: Request) -> Response:
-            remaining = _MAX_CHAT_BYTES
+            remaining = (
+                _MAX_CHAT_BYTES
+                if self.body_field.field_info.annotation is AssistantChatRequest
+                else 4096
+            )
 
             async def receive():
                 nonlocal remaining
@@ -83,12 +97,101 @@ router = APIRouter(route_class=_AssistantRoute)
 logger = logging.getLogger(__name__)
 
 
+async def match_assistant_action(request: Request, ctx: TenantContextDep) -> None:
+    """Add a stale-tab precondition to assistant cards. Native route checks still apply."""
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return
+    if request.headers.get("X-GPUStack-Source") == "assistant":
+        current = assistant_workspace.browser_workspace(request, ctx)
+        if not current.can_propose:
+            raise ForbiddenException(
+                message="This workspace cannot confirm assistant actions."
+            )
+
+
+def _workspace(request, ctx, response, *, bind=True):
+    response.headers["Cache-Control"] = "private, no-store"
+    return assistant_workspace.browser_workspace(request, ctx, bind=bind)
+
+
+@router.get("/workspace", response_model=Workspace)
+async def get_assistant_workspace(
+    request: Request, ctx: TenantContextDep, response: Response
+) -> Workspace:
+    return _workspace(request, ctx, response, bind=False)
+
+
+@router.delete("/conversations/{conversation_id}", status_code=204)
+async def clear_assistant_conversation(
+    request: Request, ctx: TenantContextDep, conversation_id: UUID
+) -> Response:
+    """Discard tool-domain hints. The server keeps no conversation transcript here."""
+    assistant_workspace.browser_workspace(request, ctx)
+    key = assistant_runtime._caller_key(Assistant(request, ctx))
+    assistant_router.DEFAULT_DOMAIN_CACHE.discard(key, str(conversation_id))
+    return Response(status_code=204, headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/memory", response_model=MemoryView)
+async def get_assistant_memory(
+    request: Request, ctx: TenantContextDep, response: Response
+) -> MemoryView:
+    return await assistant_workspace.read_memory(_workspace(request, ctx, response))
+
+
+@router.put("/memory", response_model=MemoryView)
+async def save_assistant_memory(
+    request: Request, ctx: TenantContextDep, response: Response, change: SaveMemory
+) -> MemoryView:
+    current = _workspace(request, ctx, response)
+    return await assistant_workspace.change_memory(current, change.revision, change)
+
+
+@router.delete("/memory", response_model=MemoryView)
+async def forget_assistant_memory(
+    request: Request, ctx: TenantContextDep, response: Response, revision: UUID
+) -> MemoryView:
+    return await assistant_workspace.change_memory(
+        _workspace(request, ctx, response), revision, None
+    )
+
+
+@router.post(
+    "/inspect", response_model=AssistantChatResponse, response_model_exclude_unset=True
+)
+async def run_assistant_inspection(
+    request: Request, ctx: TenantContextDep, response: Response, check: RunInspection
+) -> AssistantChatResponse:
+    """Read-only skills require no inference model, transcript, attachments or provider."""
+    current = _workspace(request, ctx, response)
+    assistant_workspace.check_skill(current, check.kind)
+    pref = (
+        None
+        if check.temporary
+        else await assistant_workspace.active_preferences(
+            current, check.memory_revision
+        )
+    )
+    return await assistant_inspection.run_check(
+        Assistant(request, ctx), check.kind, check.locale, pref
+    )
+
+
+def _match_browser(request: Request, ctx: TenantContextDep) -> None:
+    if (
+        getattr(request.state, "session_authenticated", False)
+        or assistant_workspace.HEADER in request.headers
+    ):
+        assistant_workspace.browser_workspace(request, ctx)
+
+
 @router.get(
     "/models", response_model=AssistantModels, response_model_exclude_unset=True
 )
 async def list_assistant_models(
     request: Request, ctx: TenantContextDep
 ) -> AssistantModels:
+    _match_browser(request, ctx)
     return await Assistant(request, ctx).list_models(
         allow_direct_provider=_allows_direct_provider(request)
     )
@@ -100,6 +203,7 @@ async def list_assistant_mentions(
     ctx: TenantContextDep,
     q: Annotated[Optional[str], Query(max_length=80)] = None,
 ) -> AssistantMentions:
+    _match_browser(request, ctx)
     return await Assistant(request, ctx).list_mentions(q)
 
 
@@ -135,6 +239,7 @@ async def _check_provider_egress(provider: ModelProvider) -> None:
 async def test_assistant_model(
     request: Request, ctx: TenantContextDep, selection: AssistantModel
 ) -> Response:
+    _match_browser(request, ctx)
     assistant = Assistant(request, ctx)
     target = await _resolve_selection(request, assistant, selection)
     await assistant.test_model(target, selection.model)
@@ -167,6 +272,19 @@ async def chat_with_assistant(
 
 
 async def _chat_target(request, assistant, chat):
+    await assistant_workspace.prepare_turn(request, assistant.ctx, chat)
+    # Apply the skill gate before opening an SSE stream. A service credential
+    # must not gain access to an interactive skill through ordinary chat.
+    if kind := assistant_inspection.requested_check(chat):
+        if (
+            getattr(getattr(request, "state", None), "api_key", None) is not None
+            or request.headers.get("authorization")
+            or request.headers.get("x-api-key")
+        ):
+            raise ForbiddenException(message="A signed-in browser session is required.")
+        assistant_workspace.check_skill(
+            assistant_workspace.workspace_for(assistant.ctx), kind
+        )
     target = await _resolve_selection(request, assistant, chat.selection)
     return target, chat.selection.model
 

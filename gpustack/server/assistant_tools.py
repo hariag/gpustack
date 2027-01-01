@@ -59,6 +59,10 @@ from gpustack.schemas.models import (
 )
 from gpustack.schemas.pd_modes import PDRouter, PDRouterProtocolEnum
 from gpustack.schemas.principals import OrgRole, PrincipalType
+from gpustack.server.assistant_workspace import (
+    HEADER as WORKSPACE_HEADER,
+    answer_instruction,
+)
 from gpustack.server import (
     assistant_config,
     assistant_diagnosis,
@@ -516,6 +520,30 @@ OWNER_ONLY_TOOLS = frozenset(
 ADMIN_ONLY_TOOLS = frozenset(
     {"inspect_system_health", "query_system_logs", "inspect_gpustack_source"}
 )
+# Interactive chat, including the compact-model path, is narrower than the
+# separate read-only MCP integration. New tools need an explicit role tier.
+PERSONAL_CHAT_TOOLS = frozenset(
+    {
+        "search_docs",
+        "read_doc",
+        "search_catalog",
+        "lookup_runtime_config",
+        "get_deployment_guide",
+        "ask_user_questions",
+        "enable_capabilities",
+    }
+)
+OPERATOR_CHAT_TOOLS = OWNER_ONLY_TOOLS | frozenset(
+    {
+        "inspect_cluster_context",
+        "get_resource_metrics",
+        "get_resources",
+        "get_catalog_specs",
+        "resolve_pd_modes",
+        "get_inference_backends",
+        "get_cluster_topology",
+    }
+)
 UI_ONLY_TOOLS = frozenset(
     {
         "ask_user_questions",
@@ -764,13 +792,19 @@ _DUPLICATE_TOOL = {
 
 
 def _can_use_provider(ctx: TenantContext) -> bool:
-    return ctx.user.kind == PrincipalType.USER and (
-        ctx.is_platform_admin or ctx.org_role == OrgRole.OWNER
+    return (
+        ctx.user.kind == PrincipalType.USER
+        and not ctx.current_is_personal_scope
+        and (ctx.is_platform_admin or ctx.org_role == OrgRole.OWNER)
     )
 
 
 def _is_platform_admin(ctx: TenantContext) -> bool:
-    return ctx.user.kind == PrincipalType.USER and ctx.is_platform_admin
+    return (
+        ctx.user.kind == PrincipalType.USER
+        and ctx.is_platform_admin
+        and ctx.current_principal_id is None
+    )
 
 
 def _tool_permission_error(ctx: TenantContext, name: str) -> Optional[str]:
@@ -778,6 +812,17 @@ def _tool_permission_error(ctx: TenantContext, name: str) -> Optional[str]:
         return "This tool requires organization owner permissions."
     if name in ADMIN_ONLY_TOOLS and not _is_platform_admin(ctx):
         return "This tool requires platform administrator permissions."
+    return None
+
+
+def _chat_permission_error(ctx: TenantContext, name: str) -> Optional[str]:
+    if name in ADMIN_ONLY_TOOLS:
+        return _tool_permission_error(ctx, name)
+    if name in OPERATOR_CHAT_TOOLS:
+        if not _can_use_provider(ctx):
+            return "This tool requires organization owner permissions."
+    elif name not in PERSONAL_CHAT_TOOLS:
+        return "This tool is unavailable in the assistant."
     return None
 
 
@@ -940,8 +985,11 @@ def _use_local_qwen_template(model: str, config: Optional[BaseProviderConfig]) -
 class AssistantTools:
     """Request-local state and authorized platform operations for the assistant."""
 
+    interactive = False
+
     def __init__(self, request: Request, ctx: TenantContext):
         self.app = request.app
+        self.workspace_scope = request.headers.get(WORKSPACE_HEADER)
         self.headers = {
             name: request.headers[name]
             for name in ("cookie", "authorization", "x-api-key", "x-organization-id")
@@ -1006,7 +1054,7 @@ class AssistantTools:
             is_org_member=self.ctx.org_role == OrgRole.MEMBER,
             is_local_qwen=_use_local_qwen_template(model, config),
             locale=locale,
-        )
+        ) + answer_instruction(chat)
 
     async def _build_chat_context(self, api, chat):
         context = await self._page_context(api, chat.context) if chat.context else {}
@@ -1032,6 +1080,11 @@ class AssistantTools:
         filters = {"search": q} if q else {}
         async with self._platform_api() as api:
             read = partial(self._mention_rows, api)
+            if not _can_use_provider(self.ctx):
+                rows = await read("/model-sets", perPage=-1)
+                return AssistantMentions(
+                    deployments=[], workers=[], catalog=_catalog_mentions(rows, q, None)
+                )
             requests = [
                 read("/models", perPage=50, **filters),
                 read("/workers", perPage=50, **filters),
@@ -1112,8 +1165,10 @@ class AssistantTools:
                 item = (
                     self._stateless_preview(_catalog_summary(row), row) if row else None
                 )
-            else:
+            elif _can_use_provider(self.ctx):
                 item = await self._hydrate_resource_mention(api, mention)
+            else:
+                continue
             if item:
                 hydrated.append({"kind": mention.kind, **item})
         return hydrated
@@ -1146,6 +1201,12 @@ class AssistantTools:
     async def _page_context(
         self, api: httpx.AsyncClient, context: AssistantContext
     ) -> dict:
+        if not _can_use_provider(self.ctx):
+            # Do not hydrate resource ids, deployment receipts or log excerpts
+            # supplied by the browser when the caller cannot inspect them.
+            return context.model_dump(
+                exclude_none=True, include={"title", "path", "tab"}
+            )
         if context.resource == "playground":
             return await self._playground_page_context(api, context)
         supplied = context.model_dump(exclude_none=True, exclude={"excerpt"})
@@ -1278,7 +1339,12 @@ class AssistantTools:
             return {"error": "Unknown tool."}
         if chat is None and name in UI_ONLY_TOOLS:
             return {"error": "This tool is only available in the Web UI assistant."}
-        if error := _tool_permission_error(self.ctx, name):
+        check = (
+            _chat_permission_error
+            if self.interactive or chat is not None
+            else _tool_permission_error
+        )
+        if error := check(self.ctx, name):
             return {"error": error}
 
         # Only argument validation can trigger the chat runtime's structured retry.

@@ -6,7 +6,7 @@ Tool argument schemas live in server.assistant_tools.
 from typing import Any, Annotated, List, Literal, Optional, Union
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 from gpustack.schemas.model_evaluations import PlacementPreview
 from gpustack.schemas.models import ModelCreate, PDCommitContext
@@ -155,7 +155,26 @@ class AssistantMessage(BaseModel):
 
 
 InspectionKind = Literal[
-    "overview", "alerts", "gpu", "instances", "cpu", "storage", "network"
+    "access",
+    "available_models",
+    "usage",
+    "media",
+    "billing",
+    "overview",
+    "alerts",
+    "gpu",
+    "instances",
+    "cpu",
+    "storage",
+    "network",
+    "clusters",
+    "deployments",
+    "routes",
+    "files",
+    "cache",
+    "benchmarks",
+    "team_usage",
+    "health",
 ]
 
 
@@ -163,7 +182,21 @@ class AssistantInspection(BaseModel):
     kind: InspectionKind
     checked_at: str
     destinations: List[
-        Literal["workers", "gpus", "deployments", "cpus", "storage", "networks"]
+        Literal[
+            "workers",
+            "gpus",
+            "deployments",
+            "cpus",
+            "storage",
+            "networks",
+            "clusters",
+            "routes",
+            "files",
+            "cache",
+            "benchmarks",
+            "usage",
+            "billing",
+        ]
     ]
 
 
@@ -180,6 +213,12 @@ class AssistantChatRequest(BaseModel):
     locale: Optional[str] = Field(default=None, max_length=32)
     mode: Optional[Literal["auto", "deploy", "troubleshoot", "optimize"]] = None
     restrict_tools: bool = Field(default=False, strict=True)
+    # A scope is a freshness check only. Identity and grants come from TenantContext.
+    workspace_scope: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    temporary: bool = Field(default=False, strict=True)
+    memory_revision: Optional[UUID] = None
+    _answer_style: Literal["default", "brief", "steps"] = PrivateAttr(default="default")
+    _answer_language: Literal["auto", "zh", "en"] = PrivateAttr(default="auto")
     inspection: Optional[InspectionKind] = None
     max_tool_rounds: int = Field(default=DEFAULT_TOOL_ROUNDS, ge=1, le=MAX_TOOL_ROUNDS)
 

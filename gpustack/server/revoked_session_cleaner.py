@@ -23,6 +23,14 @@ class RevokedSessionCleaner:
                 await self.cleanup_once()
             except Exception as e:
                 logger.error(f"Failed to cleanup expired revoked sessions: {e}")
+            try:
+                from gpustack.server.assistant_workspace import purge_expired_memory
+
+                await purge_expired_memory()
+            except Exception as exc:
+                logger.warning(
+                    "Assistant preference cleanup failed (%s)", type(exc).__name__
+                )
 
     async def cleanup_once(self) -> int:
         return await RevokedSessionService().cleanup_expired()

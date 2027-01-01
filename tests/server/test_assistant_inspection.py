@@ -1,11 +1,14 @@
 """Read-only operational checks use authenticated API data, never model guesses."""
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import FastAPI, HTTPException, Request
 
 from gpustack.api.exceptions import BadRequestException
+from gpustack.api.tenant import TenantContext
+from gpustack.schemas.principals import PrincipalType, OrgRole
 from gpustack.schemas.assistant import AssistantChatRequest
 from gpustack.server.assistant import Assistant
 from gpustack.server.assistant_inspection import direct_check, requested_check
@@ -175,7 +178,15 @@ async def _answer(data, text, **kwargs):
             ],
         }
     )
-    owner = Assistant(request, None)
+    owner = Assistant(
+        request,
+        TenantContext(
+            user=SimpleNamespace(id=4, kind=PrincipalType.USER),
+            current_principal_id=3,
+            org_role=OrgRole.OWNER,
+            is_platform_admin=False,
+        ),
+    )
     chat = _chat(text, **kwargs)
     emit = AsyncMock()
     reply = await owner.chat(chat.selection, chat.selection.model, chat, emit)

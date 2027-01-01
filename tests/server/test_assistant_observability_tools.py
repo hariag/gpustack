@@ -48,8 +48,8 @@ def _tools(
         TenantContext(
             user=Principal(id=11, name="assistant-tester", kind=kind),
             is_platform_admin=admin,
-            current_principal_id=2,
-            org_role=org_role,
+            current_principal_id=None if admin else 2,
+            org_role=None if admin else org_role,
         ),
     )
 
