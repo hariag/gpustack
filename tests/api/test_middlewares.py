@@ -97,6 +97,60 @@ def test_model_usage_errors_do_not_log_response_values(caplog, stream):
     assert "private-response-value" not in exported
 
 
+@pytest.mark.parametrize(
+    "usage, expected",
+    [
+        ({"input_tokens": 117, "output_tokens": 3}, (117, 3)),
+        ({"input_tokens": 0, "output_tokens": 4}, (0, 4)),
+        ({"input_tokens": 12}, (12, 0)),
+        ({"prompt_tokens": 11, "completion_tokens": 3}, (11, 3)),
+        ({"input_tokens": -1, "output_tokens": 3}, (0, 0)),
+        ({"input_tokens": 2**63 - 1, "output_tokens": 1}, (0, 0)),
+        ({"input_tokens": True}, (0, 0)),
+        (None, (0, 0)),
+    ],
+)
+def test_decision_inference_audit(monkeypatch, usage, expected):
+    from gpustack.schemas.model_usage import OperationEnum
+    from gpustack.server.metrics_collector import operation_from_path
+
+    path = "/v1/systemone"
+    collect = AsyncMock()
+    monkeypatch.setattr(middlewares, "accumulate_gateway_metrics", collect)
+    app = FastAPI()
+    app.add_middleware(middlewares.RequestTimeMiddleware)
+    app.add_middleware(middlewares.ModelUsageMiddleware)
+    app.add_middleware(middlewares.InferenceAccessMiddleware, paths={path})
+    payload = {"answers": {"q": {"choice": "document_ocr"}}, "usage": usage}
+
+    @app.post(path)
+    async def infer(request: Request):
+        request.state.user = _USER
+        request.state.model = SimpleNamespace(id=42, name="choice-model")
+        request.state.model_route_id = 57
+        return JSONResponse(payload)
+
+    response = TestClient(app).post(path)
+    assert response.status_code == 200
+    assert response.json() == payload
+    collect.assert_awaited_once()
+    (metric,) = collect.await_args.args[0]
+    assert metric.request_id == response.headers["X-GPUStack-Request-Id"]
+    assert metric.request_path == path
+    assert (
+        metric.operation
+        == operation_from_path(path, "POST")
+        == OperationEnum.COMPLETION
+    )
+    assert (metric.user_id, metric.model_id, metric.model_route_id) == (
+        _USER.id,
+        42,
+        57,
+    )
+    assert (metric.input_token, metric.output_token) == expected
+    assert metric.total_token == sum(expected)
+
+
 @pytest.mark.parametrize("stream", [False, True])
 def test_native_inference_usage_links_to_the_request_id(monkeypatch, stream):
     collect = AsyncMock()

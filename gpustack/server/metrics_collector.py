@@ -646,6 +646,7 @@ _OPERATION_BY_PATH_SUFFIX = (
     ("/audio/diarization", OperationEnum.AUDIO_TRANSCRIPTION),
     ("/text/punctuation", OperationEnum.AUDIO_TRANSCRIPTION),
     ("/ocr/file_parse", OperationEnum.CHAT_COMPLETION),
+    ("/systemone", OperationEnum.COMPLETION),
     ("/images/generations", OperationEnum.IMAGE_GENERATION),
     ("/images/edits", OperationEnum.IMAGE_GENERATION),
     ("/audio/speech", OperationEnum.AUDIO_SPEECH),

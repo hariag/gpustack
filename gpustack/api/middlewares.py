@@ -14,7 +14,7 @@ from fastapi.responses import (
     PlainTextResponse,
 )
 from jwt import InvalidTokenError
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, field_validator
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import ClientDisconnect, cookie_parser
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -321,6 +321,33 @@ _COMPANION_SSO_COOKIE_NAMES = (
 _USAGE_RESPONSE_BUFFERED_KEY = "_usage_response_buffered"
 
 
+class _DecisionResponse(BaseModel):
+    """Normalize Jev usage while leaving the answer and the original path intact."""
+
+    usage: Optional[CompletionUsage] = None
+
+    @field_validator("usage", mode="before")
+    @classmethod
+    def normalize_tokens(cls, value):
+        from gpustack.schemas.model_usage import USAGE_QUANTITY_MAX
+
+        if not isinstance(value, dict):
+            return None
+        # Engines can return either Jev or OpenAI token names. Count exactly
+        # one pair. Invalid counts must not drop the request from the audit.
+        inputs = value.get("input_tokens", value.get("prompt_tokens", 0))
+        outputs = value.get("output_tokens", value.get("completion_tokens", 0))
+        if any(type(n) is not int or n < 0 for n in (inputs, outputs)):
+            return None
+        if inputs + outputs > USAGE_QUANTITY_MAX:
+            return None
+        return CompletionUsage(
+            prompt_tokens=inputs,
+            completion_tokens=outputs,
+            total_tokens=inputs + outputs,
+        )
+
+
 class _MediaResponse(BaseModel):
     """Auxiliary speech results can omit text. OCR aggregates several calls."""
 
@@ -334,6 +361,9 @@ _MODEL_USAGE_PATHS = {
         for endpoint in ("audio/vad", "audio/diarization", "text/punctuation")
     },
     "/v1/ocr/file_parse": (_MediaResponse, OperationEnum.CHAT_COMPLETION),
+    # Decision requests are text completions in the token ledger. The audit
+    # retains their distinct /systemone endpoint and model.
+    "/v1/systemone": (_DecisionResponse, OperationEnum.COMPLETION),
     "/v1-openai/ocr/file_parse": (_MediaResponse, OperationEnum.CHAT_COMPLETION),
     "/v1-openai/chat/completions": (ChatCompletion, OperationEnum.CHAT_COMPLETION),
     "/v1/chat/completions": (ChatCompletion, OperationEnum.CHAT_COMPLETION),
@@ -793,11 +823,12 @@ async def record_model_usage(
             carries none.
     """
     total_tokens = getattr(usage, 'total_tokens', 0) or 0
-    prompt_tokens = getattr(usage, 'prompt_tokens', total_tokens) or total_tokens
-    completion_tokens = (
-        getattr(usage, 'completion_tokens', total_tokens - prompt_tokens)
-        or total_tokens - prompt_tokens
-    )
+    prompt_tokens = getattr(usage, 'prompt_tokens', None)
+    if prompt_tokens is None:
+        prompt_tokens = total_tokens
+    completion_tokens = getattr(usage, 'completion_tokens', None)
+    if completion_tokens is None:
+        completion_tokens = total_tokens - prompt_tokens
     prompt_token_details = (
         getattr(usage, "prompt_tokens_details", None) if usage else None
     )
