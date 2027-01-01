@@ -388,8 +388,12 @@ def test_ingest_bounds_and_unavailable_bridge(api, monkeypatch):
     api.cfg.managed_log_export = True
     monkeypatch.setattr(logs, "_MAX_BYTES", 2)
     assert api.post(_batch()).status_code == 413
-    monkeypatch.setattr(
-        api.client.app.state, "worker_log_limiter", asyncio.Semaphore(0)
-    )
-    assert api.post(_batch()).status_code == 429
+    # worker_app owns the monkeypatch for this dynamic Starlette State attribute.
+    state = api.client.app.state
+    limiter = state.worker_log_limiter
+    try:
+        state.worker_log_limiter = asyncio.Semaphore(0)
+        assert api.post(_batch()).status_code == 429
+    finally:
+        state.worker_log_limiter = limiter
     api.forward.assert_awaited_once()

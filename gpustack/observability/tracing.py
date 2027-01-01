@@ -18,12 +18,19 @@ from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from gpustack.gateway.utils import openai_model_prefixes, anthropic_model_exact
+from gpustack.routes.inference_media import MEDIA_ENDPOINTS
 
 _TRACE_CONTEXT = TraceContextTextMapPropagator()
 PUBLIC_INFERENCE_PATHS = frozenset(
     path
     for route in [*openai_model_prefixes, *anthropic_model_exact]
     for path in route.flattened_prefixes()
+) | frozenset(
+    # The server translates these requests before dispatch. Trace the public
+    # paths without adding them to the gateway's direct model proxy.
+    f"/{version}/{endpoint}"
+    for version in ("v1", "v1-openai")
+    for endpoint in MEDIA_ENDPOINTS
 )
 _INFERENCE_TRACER: ContextVar[Optional[trace.Tracer]] = ContextVar(
     "inference_tracer", default=None

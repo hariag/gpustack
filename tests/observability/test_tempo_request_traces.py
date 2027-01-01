@@ -1120,7 +1120,18 @@ def test_public_inference_paths_cover_all_inference_router_post_routes():
         for route in [*openai_model_prefixes, *anthropic_model_exact]
         for path in route.flattened_prefixes()
     }
-    assert PUBLIC_INFERENCE_PATHS == declared_paths
+    media_paths = {
+        f"/{version}/{endpoint}"
+        for version in ("v1", "v1-openai")
+        for endpoint in (
+            "ocr/file_parse",
+            "audio/diarization",
+            "audio/vad",
+            "text/punctuation",
+        )
+    }
+    assert media_paths <= router_post_paths
+    assert PUBLIC_INFERENCE_PATHS == declared_paths | media_paths
     assert router_post_paths <= PUBLIC_INFERENCE_PATHS
     assert "/v1-openai/chat/completions" in PUBLIC_INFERENCE_PATHS
 
@@ -1130,6 +1141,10 @@ def test_public_inference_paths_cover_all_inference_router_post_routes():
     "path",
     [
         "/v1-openai/chat/completions",
+        "/v1/ocr/file_parse",
+        "/v1-openai/audio/diarization",
+        "/v1/audio/vad",
+        "/v1-openai/text/punctuation",
         "/v2/rerank",
         "/v1/complete",
         "/v1/messages/count_tokens",
