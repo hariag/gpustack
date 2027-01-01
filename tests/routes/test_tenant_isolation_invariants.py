@@ -118,6 +118,9 @@ AUDITED_SPECIALIZED_TENANT_TABLES: FrozenSet[str] = frozenset(
         "billing_line_items",
         "billing_invoices",
         "billing_budgets",
+        # Subscriptions use scoped list and lifecycle actions, not generic
+        # CRUD. See test_plan_isolation_across_organizations_and_roles.
+        "billing_plans",
     }
 )
 

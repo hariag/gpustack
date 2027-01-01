@@ -54,7 +54,6 @@ from gpustack.server.billing_pricing import (
 )
 from gpustack.server.deps import get_session, get_tenant_context
 
-
 MON = "2027-01-04T17:30:00+08:00"
 START = datetime(2026, 12, 1)
 NOW = datetime(2027, 1, 5)
@@ -534,6 +533,44 @@ async def test_scope_guards_lifecycle_and_activation(client_ctx, ledger):
     )
     assert response.status_code == 200 and D(response.json()["total_amount"]) == 1
     assert [r.amount for r in await lines(ledger)] == [39]
+
+
+@pytest.mark.asyncio
+async def test_plan_isolation_across_organizations_and_roles(client_ctx, ledger):
+    client, ctx = client_ctx
+    first = (await client.post("plans", json=subscription())).json()
+    ctx.current_principal_id = 11
+    second = dict(subscription(), owner_principal_id=11, name="Second")
+    assert (await client.post("plans", json=subscription())).status_code == 403
+    assert (await client.post("plans", json=second)).status_code == 201
+    path = f"plans/{first['id']}"
+    assert (await client.delete(path)).status_code == 403
+    assert (
+        await client.put(path + "/end", json={"last_month": current_month()})
+    ).status_code == 403
+    assert (await client.post(path + "/activate")).status_code == 403
+    assert [p["name"] for p in (await client.get("plans")).json()] == ["Second"]
+    ctx.current_principal_id = None
+    assert {p["owner_principal_id"] for p in (await client.get("plans")).json()} == {
+        10,
+        11,
+    }
+    assert (await client.post(path + "/activate")).status_code == 200
+    ctx.current_principal_id = 11
+    ctx.is_platform_admin = False
+    # Owner 11 cannot read the enabled plan of org 10 or its own unpublished draft.
+    assert (await client.get("plans")).json() == []
+    assert (await client.delete(path)).status_code == 403
+    ctx.current_principal_id = 10
+    visible = (await client.get("plans")).json()
+    assert [p["id"] for p in visible] == [first["id"]]
+    assert (await client.post(path + "/activate")).status_code == 403
+    ctx.current_is_personal_scope = True
+    assert (await client.get("plans")).status_code == 403
+    ctx.current_is_personal_scope = False
+    ctx.org_role = OrgRole.MEMBER
+    assert (await client.get("plans")).status_code == 403
+    assert [(r.owner_principal_id, r.amount) for r in await lines(ledger)] == [(10, 39)]
 
 
 @pytest.mark.asyncio
