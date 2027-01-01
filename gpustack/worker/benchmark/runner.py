@@ -49,7 +49,10 @@ from gpustack_runtime.deployer import (
     Container,
     ContainerEnv,
     ContainerExecution,
+    ContainerMountModeEnum,
+    ContainerMountVolume,
     ContainerProfileEnum,
+    DockerDeployer,
     WorkloadPlan,
     create_workload,
     ContainerRestartPolicyEnum,
@@ -139,6 +142,60 @@ def _local_model_snapshot(
         # Stable across members that all hold the same weights.
         return sorted(local, key=lambda m: m.name)[0]
     return endpoint_snapshot
+
+
+def _mirrored_result_mount(config: Config, directory: str) -> Optional[ContainerMount]:
+    """Share only the default report directory when the data bind is not mirrored.
+
+    A hardened Docker Worker can omit its data root from inherited mounts.
+    The runner still needs to return its result files after the container exits.
+    Use the Worker's actual bind source, never assume that the container path is
+    a host path. Dedicated report mounts and other runtimes keep their defaults.
+    """
+    ignored = runtime_envs.GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES
+    if not config.data_dir or not ignored:
+        return None
+    root = os.path.normpath(config.data_dir)
+    if (
+        root not in ignored
+        or root == os.sep
+        or not os.path.isabs(root)
+        or directory != os.path.join(root, "benchmarks")
+    ):
+        return None
+
+    deployer = DockerDeployer()
+    if not deployer.is_supported():
+        return None
+    if directory in ignored:
+        raise ValueError("The benchmark report directory is explicitly excluded")
+    worker = deployer._find_self_container()
+    if worker is None:
+        raise ValueError("Cannot identify the Docker Worker's report storage")
+    mounts = {item["Destination"]: item for item in worker.attrs.get("Mounts") or []}
+    if directory in mounts:
+        # An explicit nested volume is already inherited and takes precedence.
+        return None
+    data = mounts.get(root)
+    if not data:
+        return None
+    source = data.get("Source") or ""
+    if (
+        data.get("Type") != "bind"
+        or not data.get("RW")
+        or not os.path.isabs(source)
+        or os.path.normpath(source) == os.sep
+        or not os.path.isdir(directory)
+        or os.path.islink(directory)
+    ):
+        raise ValueError(
+            "Provide a dedicated writable mount for benchmark reports on this Worker"
+        )
+    return ContainerMount(
+        path=directory,
+        volume=ContainerMountVolume(host_path=os.path.join(source, "benchmarks")),
+        mode=ContainerMountModeEnum.RWX,
+    )
 
 
 def _transient_phase_arg(value: float) -> str:
@@ -855,28 +912,13 @@ class BenchmarkRunner:
         return gateway_url.rstrip("/")
 
     def _get_configured_mounts(self) -> List[ContainerMount]:
-        """
-        Get the volume mounts for the model instance.
-        If runtime mirrored deployment is enabled, no mounts will be set up.
-
-        Returns:
-            A list of ContainerMount objects for the model instance.
-        """
-        mounts: List[ContainerMount] = []
-        if (
-            self._model_path
-            and self._benchmark_dir
-            and not runtime_envs.GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT
-        ):
-            model_dir = os.path.dirname(self._model_path)
-            mounts.extend(
-                [
-                    ContainerMount(
-                        path=model_dir,
-                    ),
-                    ContainerMount(
-                        path=self._benchmark_dir,
-                    ),
-                ]
-            )
-        return mounts
+        """Mount model files and a result path that outlives the runner."""
+        if not self._model_path or not self._benchmark_dir:
+            return []
+        if runtime_envs.GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT:
+            reports = _mirrored_result_mount(self._config, self._benchmark_dir)
+            return [reports] if reports else []
+        return [
+            ContainerMount(path=os.path.dirname(self._model_path)),
+            ContainerMount(path=self._benchmark_dir),
+        ]
