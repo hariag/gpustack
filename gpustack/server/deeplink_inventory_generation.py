@@ -29,6 +29,18 @@ generation_table = sa.table(
 )
 
 
+async def require_inventory_schema(session) -> None:
+    """Ordinary Worker flushes need this migration even without a native DCU."""
+    try:
+        # Project every required column without loading any inventory records.
+        await session.execute(sa.select(generation_table).limit(0))
+    except sa.exc.SQLAlchemyError as exc:
+        raise RuntimeError(
+            "Cannot read worker_native_inventory_generations. Check migration "
+            "9299d1f807ab, the active database schema and read permissions."
+        ) from exc
+
+
 @dataclass(frozen=True)
 class GenerationReceipt:
     generation: str

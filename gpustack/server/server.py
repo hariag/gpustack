@@ -95,6 +95,7 @@ from gpustack.gpu_instances.controllers import (
 from gpustack.schemas.catalog_source import normalize_catalog_yaml
 from gpustack.server.catalog import read_builtin_catalog_text
 from gpustack.server.db import async_session
+from gpustack.server.deeplink_inventory_generation import require_inventory_schema
 from gpustack.server.gateway_auth_reconciler import GatewayAuthReconciler
 from gpustack.server.video_model_categories import VideoCategoryReconciler
 from gpustack.server.lora_model_routes import (
@@ -1173,6 +1174,10 @@ class Server:
             os.makedirs(data_dir)
 
     async def _init_data(self, session: AsyncSession):
+        # A current Alembic marker alone does not prove that the private
+        # inventory table is readable. Fail before starting any flushers.
+        await require_inventory_schema(session)
+
         # Resolve PLATFORM_PRINCIPAL_ID first: the identity-consolidation
         # migration renumbers the platform principal above
         # MAX(users.id), so every downstream init step that defaults to
