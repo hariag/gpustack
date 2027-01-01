@@ -17,23 +17,17 @@ from gpustack.schemas.billing import (
     CostCenterAssignment,
     CostCenterAssignmentScopeEnum,
     InvoiceStatusEnum,
-    MeterTypeEnum,
     PricingRate,
     PricingScopeEnum,
 )
-from gpustack.schemas.metered_usage import (
-    METER_INSTANCE_UPTIME,
-    METER_STORAGE_CAPACITY,
-    MeteredUsage,
-)
-from gpustack.schemas.model_usage import ModelUsage
+from gpustack.server.billing_pricing import local, utc, current_month
+from gpustack.server.billing_settlement import RatingBatch
 from gpustack.server.cache import delete_cache_by_key, register_key_invalidation_hook
 
 logger = logging.getLogger(__name__)
 
 PRICING_CACHE_KEY = "pricing"
 _QUANT = Decimal("0.00000001")
-_SECONDS_PER_HOUR = Decimal("3600")
 _RATING_INTERVAL_SECONDS = 300.0
 
 
@@ -82,26 +76,18 @@ def resolve_effective_rate(
       3. platform exact target_key
       4. platform wildcard "*"
     """
-    ts = at_time.replace(tzinfo=None) if at_time.tzinfo else at_time
+    ts = utc(at_time)
     candidates: List[Tuple[int, datetime, PricingRate]] = []
     for rate in rates:
         if not rate.enabled or rate.deleted_at is not None:
             continue
         if rate.meter_type != meter_type:
             continue
-        eff_from = (
-            rate.effective_from.replace(tzinfo=None)
-            if rate.effective_from.tzinfo
-            else rate.effective_from
-        )
+        eff_from = utc(rate.effective_from)
         if eff_from > ts:
             continue
         if rate.effective_to is not None:
-            eff_to = (
-                rate.effective_to.replace(tzinfo=None)
-                if rate.effective_to.tzinfo
-                else rate.effective_to
-            )
+            eff_to = utc(rate.effective_to)
             if eff_to <= ts:
                 continue
         if rate.target_key not in (target_key, "*"):
@@ -120,7 +106,7 @@ def resolve_effective_rate(
         candidates.append((rank, eff_from, rate))
     if not candidates:
         return None
-    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    candidates.sort(key=lambda item: (item[0], item[1], item[2].id or 0), reverse=True)
     return candidates[0][2]
 
 
@@ -167,200 +153,16 @@ def resolve_cost_center_id(
     return None
 
 
-def _compute_amount(
-    raw_quantity: Decimal, unit_scale: Decimal, unit_price: Decimal
-) -> Decimal:
-    return _quantize((raw_quantity / unit_scale) * unit_price)
-
-
-async def _upsert_line_item(
-    session: AsyncSession,
-    *,
-    source_table: str,
-    source_key: str,
-    meter_type: str,
-    billing_date: date,
-    owner_principal_id: Optional[int],
-    user_id: Optional[int],
-    target_key: str,
-    resource_name: Optional[str],
-    raw_quantity: Decimal,
-    rate: PricingRate,
-    frozen: bool,
-    api_key_id: Optional[int] = None,
-    cost_center_id: Optional[int] = None,
-) -> Optional[BillingLineItem]:
-    existing = (
-        await session.exec(
-            select(BillingLineItem).where(
-                BillingLineItem.source_table == source_table,
-                BillingLineItem.source_key == source_key,
-                BillingLineItem.meter_type == meter_type,
-                BillingLineItem.deleted_at.is_(None),
-            )
-        )
-    ).first()
-    amount = _compute_amount(raw_quantity, rate.unit_scale, rate.unit_price)
-    if existing is not None:
-        if existing.frozen or existing.invoice_id is not None:
-            return None
-        existing.raw_quantity = _quantize(raw_quantity)
-        existing.unit_scale = _quantize(rate.unit_scale)
-        existing.unit_price = _quantize(rate.unit_price)
-        existing.amount = amount
-        existing.rate_id = rate.id
-        existing.api_key_id = api_key_id
-        existing.cost_center_id = cost_center_id
-        existing.frozen = frozen
-        session.add(existing)
-        return existing
-
-    item = BillingLineItem(
-        source_table=source_table,
-        source_key=source_key,
-        meter_type=meter_type,
-        billing_date=billing_date,
-        owner_principal_id=owner_principal_id,
-        user_id=user_id,
-        api_key_id=api_key_id,
-        cost_center_id=cost_center_id,
-        target_key=target_key,
-        resource_name=resource_name,
-        raw_quantity=_quantize(raw_quantity),
-        unit_scale=_quantize(rate.unit_scale),
-        unit_price=_quantize(rate.unit_price),
-        amount=amount,
-        currency=rate.currency,
-        rate_id=rate.id,
-        frozen=frozen,
-    )
-    session.add(item)
-    return item
-
-
 async def rate_metered_usage_rows(
     session: AsyncSession,
     rates: Optional[List[PricingRate]] = None,
     *,
     since: Optional[datetime] = None,
 ) -> int:
-    """Rate only sealed ``metered_usage`` buckets using pure Decimal math."""
-    active_rates = (
-        rates
-        if rates is not None
-        else (
-            await session.exec(
-                select(PricingRate).where(
-                    PricingRate.deleted_at.is_(None),
-                    PricingRate.enabled.is_(True),
-                )
-            )
-        ).all()
-    )
-    if not active_rates:
-        return 0
-    stmt = select(MeteredUsage).where(
-        MeteredUsage.sealed_at.is_not(None),
-        MeteredUsage.deleted_at.is_(None),
-    )
-    if since is not None:
-        stmt = stmt.where(MeteredUsage.sealed_at >= since)
-    rows = (await session.exec(stmt)).all()
-    assignments: List[CostCenterAssignment] = []
-    if rows:
-        assignments = (
-            await session.exec(
-                select(CostCenterAssignment).where(
-                    CostCenterAssignment.deleted_at.is_(None)
-                )
-            )
-        ).all()
-    rated = 0
-    for row in rows:
-        if row.meter_key == METER_INSTANCE_UPTIME:
-            meter_type = MeterTypeEnum.GPU_INSTANCE_SKU.value
-            raw_qty = Decimal(str(row.quantity)) * Decimal(str(row.sku_count))
-        elif row.meter_key == METER_STORAGE_CAPACITY:
-            meter_type = MeterTypeEnum.STORAGE_SKU.value
-            raw_qty = Decimal(str(row.quantity))
-        else:
-            continue
-        target_key = row.sku or row.definition_snapshot or "*"
-        org_id = row.consumer_principal_id or row.owner_principal_id
-        rate = resolve_effective_rate(
-            active_rates,
-            meter_type=meter_type,
-            target_key=target_key,
-            at_time=row.bucket_start,
-            org_id=org_id,
-        )
-        if rate is None:
-            continue
-        source_key = (
-            f"{row.meter_key}:{row.resource_id}:"
-            f"{row.bucket_start.isoformat()}:{target_key}:{row.sku_count}"
-        )
-        cc_id = resolve_cost_center_id(
-            assignments,
-            org_id=org_id,
-            user_id=row.creator_id,
-            api_key_id=None,
-            target_key=target_key,
-        )
-        res = await _upsert_line_item(
-            session,
-            source_table="metered_usage",
-            source_key=source_key,
-            meter_type=meter_type,
-            billing_date=row.bucket_start.date(),
-            owner_principal_id=org_id,
-            user_id=row.creator_id,
-            target_key=target_key,
-            resource_name=row.instance_type_name or row.resource_name,
-            raw_quantity=raw_qty,
-            rate=rate,
-            frozen=True,
-            cost_center_id=cc_id,
-        )
-        if res is not None:
-            rated += 1
-    if rated:
-        await session.flush()
-    return rated
-
-
-def _model_usage_meter_quantities(row: ModelUsage) -> List[Tuple[str, Decimal]]:
-    items: List[Tuple[str, Decimal]] = []
-    cached = int(row.prompt_cached_token_count or 0)
-    uncached_prompt = max(0, int(row.prompt_token_count or 0) - cached)
-    completion = int(row.completion_token_count or 0)
-    if uncached_prompt > 0:
-        items.append((MeterTypeEnum.TOKEN_PROMPT.value, Decimal(uncached_prompt)))
-    if cached > 0:
-        items.append((MeterTypeEnum.TOKEN_CACHED_PROMPT.value, Decimal(cached)))
-    if completion > 0:
-        items.append((MeterTypeEnum.TOKEN_COMPLETION.value, Decimal(completion)))
-    if row.media_count and row.operation and row.operation.value == "image_generation":
-        items.append((MeterTypeEnum.MEDIA_IMAGE.value, Decimal(int(row.media_count))))
-    if row.output_duration_ms and row.output_duration_ms > 0:
-        items.append(
-            (
-                MeterTypeEnum.MEDIA_VIDEO_SECOND.value,
-                Decimal(row.output_duration_ms) / Decimal("1000"),
-            )
-        )
-    if row.input_duration_ms and row.input_duration_ms > 0:
-        items.append(
-            (
-                MeterTypeEnum.MEDIA_AUDIO_SECOND.value,
-                Decimal(row.input_duration_ms) / Decimal("1000"),
-            )
-        )
-    if row.input_characters and row.input_characters > 0:
-        items.append(
-            (MeterTypeEnum.MEDIA_TTS_CHAR.value, Decimal(int(row.input_characters)))
-        )
-    return items
+    """Charge one machine or its cards for each sealed instance bucket."""
+    batch = await RatingBatch.load(session, rates)
+    await batch.resources(since)
+    return await batch.finish()
 
 
 async def rate_model_usage_rows(
@@ -370,79 +172,26 @@ async def rate_model_usage_rows(
     *,
     since_date: Optional[date] = None,
 ) -> int:
-    """Rate ``model_usages`` rows separating cached vs uncached prompt tokens."""
-    active_rates = (
-        rates
-        if rates is not None
-        else (
-            await session.exec(
-                select(PricingRate).where(
-                    PricingRate.deleted_at.is_(None),
-                    PricingRate.enabled.is_(True),
-                )
-            )
-        ).all()
-    )
-    if not active_rates:
+    batch = await RatingBatch.load(session, rates)
+    await batch.models(since_date, today)
+    return await batch.finish()
+
+
+async def settle_usage(
+    session: AsyncSession, now: datetime, lookback_days: int = 7
+) -> int:
+    """Post allowance-backed charges and flat fees atomically, including month rollover."""
+    batch = await RatingBatch.load(session)
+    if batch.empty:
         return 0
-    ref_today = today or _utc_now().date()
-    stmt = select(ModelUsage)
-    if since_date is not None:
-        stmt = stmt.where(ModelUsage.date >= since_date)
-    rows = (await session.exec(stmt)).all()
-    assignments: List[CostCenterAssignment] = []
-    if rows:
-        assignments = (
-            await session.exec(
-                select(CostCenterAssignment).where(
-                    CostCenterAssignment.deleted_at.is_(None)
-                )
-            )
-        ).all()
-    rated = 0
-    for row in rows:
-        at_time = datetime(row.date.year, row.date.month, row.date.day)
-        org_id = row.consumer_principal_id or row.owner_principal_id
-        api_key_id = getattr(row, "api_key_id", None)
-        cc_id = resolve_cost_center_id(
-            assignments,
-            org_id=org_id,
-            user_id=row.user_id,
-            api_key_id=api_key_id,
-            target_key=row.model_name,
-        )
-        for meter_type, raw_qty in _model_usage_meter_quantities(row):
-            rate = resolve_effective_rate(
-                active_rates,
-                meter_type=meter_type,
-                target_key=row.model_name,
-                at_time=at_time,
-                org_id=org_id,
-            )
-            if rate is None:
-                continue
-            source_key = f"model_usage:{row.id}"
-            res = await _upsert_line_item(
-                session,
-                source_table="model_usages",
-                source_key=source_key,
-                meter_type=meter_type,
-                billing_date=row.date,
-                owner_principal_id=org_id,
-                user_id=row.user_id,
-                target_key=row.model_name,
-                resource_name=row.model_name,
-                raw_quantity=raw_qty,
-                rate=rate,
-                frozen=row.date < ref_today,
-                api_key_id=api_key_id,
-                cost_center_id=cc_id,
-            )
-            if res is not None:
-                rated += 1
-    if rated:
-        await session.flush()
-    return rated
+    at = local(now)
+    previous = at.replace(day=1) - timedelta(days=1)
+    for month in (previous, at):
+        await batch.monthly_fees(month.strftime("%Y-%m"))
+    since = utc(now) - timedelta(days=lookback_days)
+    await batch.resources(since)
+    await batch.models(since.date(), at.date())
+    return await batch.finish()
 
 
 async def generate_monthly_invoice(
@@ -456,11 +205,14 @@ async def generate_monthly_invoice(
     start, end = _billing_period_bounds(billing_period)
     existing = (
         await session.exec(
-            select(BillingInvoice).where(
+            select(BillingInvoice)
+            .where(
                 BillingInvoice.owner_principal_id == owner_principal_id,
                 BillingInvoice.billing_period == billing_period,
+                BillingInvoice.currency == currency,
                 BillingInvoice.deleted_at.is_(None),
             )
+            .with_for_update()
         )
     ).first()
     if existing is not None and existing.status == InvoiceStatusEnum.ISSUED.value:
@@ -470,6 +222,7 @@ async def generate_monthly_invoice(
         await session.exec(
             select(BillingLineItem).where(
                 BillingLineItem.owner_principal_id == owner_principal_id,
+                BillingLineItem.currency == currency,
                 BillingLineItem.billing_date >= start,
                 BillingLineItem.billing_date < end,
                 BillingLineItem.deleted_at.is_(None),
@@ -514,7 +267,7 @@ async def generate_monthly_invoice(
 
 async def evaluate_budgets(session: AsyncSession, period: Optional[str] = None) -> int:
     """Compare monthly spend against configured budgets and trigger alerts."""
-    target_period = period or _utc_now().strftime("%Y-%m")
+    target_period = period or current_month()
     start, end = _billing_period_bounds(target_period)
     budgets = (
         await session.exec(
@@ -528,6 +281,7 @@ async def evaluate_budgets(session: AsyncSession, period: Optional[str] = None) 
     for budget in budgets:
         stmt = select(func.coalesce(func.sum(BillingLineItem.amount), 0)).where(
             BillingLineItem.owner_principal_id == budget.owner_principal_id,
+            BillingLineItem.currency == budget.currency,
             BillingLineItem.billing_date >= start,
             BillingLineItem.billing_date < end,
             BillingLineItem.deleted_at.is_(None),
@@ -586,8 +340,8 @@ async def evaluate_budgets(session: AsyncSession, period: Optional[str] = None) 
 async def auto_generate_previous_month_invoices(
     session: AsyncSession, now: Optional[datetime] = None
 ) -> int:
-    """Generate draft invoices for the previous UTC month if not yet created."""
-    ts = now or _utc_now()
+    """Generate a distinct draft for each tenant, local month and currency."""
+    ts = local(now or _utc_now())
     prev_year = ts.year - 1 if ts.month == 1 else ts.year
     prev_month = 12 if ts.month == 1 else ts.month - 1
     period = f"{prev_year:04d}-{prev_month:02d}"
@@ -608,7 +362,7 @@ async def auto_generate_previous_month_invoices(
         return 0
     existing_rows = (
         await session.exec(
-            select(BillingInvoice.owner_principal_id).where(
+            select(BillingInvoice.owner_principal_id, BillingInvoice.currency).where(
                 BillingInvoice.billing_period == period,
                 BillingInvoice.deleted_at.is_(None),
             )
@@ -616,11 +370,9 @@ async def auto_generate_previous_month_invoices(
     ).all()
     existing_orgs = set(existing_rows)
     created = 0
-    seen: set[int] = set()
     for org_id, currency in org_rows:
-        if org_id is None or org_id in existing_orgs or org_id in seen:
+        if org_id is None or (org_id, currency) in existing_orgs:
             continue
-        seen.add(org_id)
         await generate_monthly_invoice(
             session,
             owner_principal_id=org_id,
@@ -650,16 +402,13 @@ class BillingRatingWorker:
         while True:
             try:
                 now = _utc_now()
-                since_dt = now - timedelta(days=self._lookback_days)
-                since_d = since_dt.date()
                 async with async_session() as session:
-                    rated_m = await rate_metered_usage_rows(session, since=since_dt)
-                    rated_t = await rate_model_usage_rows(session, since_date=since_d)
+                    rated = await settle_usage(session, now, self._lookback_days)
                     invoiced = await auto_generate_previous_month_invoices(
                         session, now=now
                     )
                     alerts = await evaluate_budgets(session)
-                    if rated_m or rated_t or invoiced or alerts:
+                    if rated or invoiced or alerts:
                         await session.commit()
             except asyncio.CancelledError:
                 raise

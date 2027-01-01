@@ -915,7 +915,8 @@ async def record_model_usage(
     if operation == OperationEnum.IMAGE_GENERATION:
         metric.media_count, metric.media_pixels = compute_image_usage(
             getattr(request.state, "image_request_params", None),
-            generated_image_count,
+            # A requested quantity is not proof of delivered output.
+            generated_image_count or 0,
         )
     elif operation == OperationEnum.VIDEO_GENERATION:
         (
@@ -944,8 +945,8 @@ async def _record_streamed_image_usage(request: Request, status_code: int) -> No
 
     A stream that failed (non-2xx or an ``error`` event) or ended without
     ``[DONE]`` is metered only for the images it finished, and not at all
-    when it finished none. The requested ``n`` is used only for a clean,
-    terminated stream without per-image chunks.
+    when it finished none. Clean streams without final images still count
+    as a request, but do not generate a per-image charge.
 
     Args:
         request: The inference request; ``request.state`` carries what the
@@ -991,7 +992,7 @@ def _track_streamed_images(request: Request, data: str) -> None:
             getattr(request.state, "streamed_images_delivered", 0) + delivered
         )
         return
-    # No set until an image finishes, so a clean stream can fall back to ``n``.
+    # Progress frames are never proof of successful image delivery.
     finished_indexes = finished_image_indexes(payload)
     if not finished_indexes:
         return

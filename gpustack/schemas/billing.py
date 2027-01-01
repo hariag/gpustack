@@ -21,12 +21,15 @@ from sqlmodel import Field, SQLModel
 
 from gpustack.mixins import BaseModelMixin
 from gpustack.schemas.common import JSON, PaginatedList, UTCDateTime
+from gpustack.schemas.tariff import Amount, Currency, PeakWindow, Scale, Target
 
 CURRENCY_PRECISION = 20
 CURRENCY_SCALE = 8
 
 
 class MeterTypeEnum(str, Enum):
+    MACHINE_UPTIME = "machine_uptime"
+    MODEL_REQUEST = "model_request"
     TOKEN_PROMPT = "token_prompt"
     TOKEN_COMPLETION = "token_completion"
     TOKEN_CACHED_PROMPT = "token_cached_prompt"
@@ -36,6 +39,17 @@ class MeterTypeEnum(str, Enum):
     MEDIA_TTS_CHAR = "media_tts_char"
     GPU_INSTANCE_SKU = "gpu_instance_sku"
     STORAGE_SKU = "storage_sku"
+
+
+def meter_scale(meter: MeterTypeEnum) -> Decimal:
+    """Default unit for new prices. Persisted prices keep their original scale."""
+    if meter in (MeterTypeEnum.MACHINE_UPTIME, MeterTypeEnum.GPU_INSTANCE_SKU):
+        return Decimal(3600)
+    if meter.value.startswith("token_"):
+        return Decimal(1000000)
+    if meter == MeterTypeEnum.STORAGE_SKU:
+        return Decimal(1024 * 3600)
+    return Decimal(1)
 
 
 class InvoiceStatusEnum(str, Enum):
@@ -147,6 +161,7 @@ class PricingRate(SQLModel, BaseModelMixin, table=True):
     effective_to: Optional[datetime] = Field(
         default=None, sa_column=Column(UTCDateTime(), nullable=True)
     )
+    peak: Optional[dict] = Field(default=None, sa_column=Column(JSON(), nullable=True))
     enabled: bool = Field(
         default=True,
         sa_column=Column(Boolean, nullable=False, server_default=sa_true()),
@@ -156,6 +171,31 @@ class PricingRate(SQLModel, BaseModelMixin, table=True):
     )
 
     model_config = ConfigDict(protected_namespaces=())
+
+
+class BillingPlan(SQLModel, BaseModelMixin, table=True):
+    """An organization's monthly fee and included units, snapshotted at enrolment."""
+
+    __tablename__: ClassVar[str] = "billing_plans"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_principal_id: int = Field(
+        sa_column=Column(Integer, nullable=False, index=True)
+    )
+    name: str = Field(sa_column=Column(String(128), nullable=False))
+    currency: str = Field(sa_column=Column(String(8), nullable=False))
+    monthly_fee: Decimal = Field(sa_column=Column(Numeric(20, 8), nullable=False))
+    first_month: str = Field(sa_column=Column(String(7), nullable=False))
+    last_month: Optional[str] = Field(
+        default=None, sa_column=Column(String(7), nullable=True)
+    )
+    items: List[dict] = Field(sa_column=Column(JSON(), nullable=False))
+    enabled: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False, server_default=sa_false()),
+    )
+    created_by: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True)
+    )
 
 
 class BillingLineItem(SQLModel, BaseModelMixin, table=True):
@@ -212,6 +252,23 @@ class BillingLineItem(SQLModel, BaseModelMixin, table=True):
     rate_id: Optional[int] = Field(
         default=None, sa_column=Column(Integer, nullable=True)
     )
+    measured_at: Optional[datetime] = Field(
+        default=None, sa_column=Column(UTCDateTime(), nullable=True)
+    )
+    plan_id: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    plan_item: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True)
+    )
+    time_band: str = Field(
+        default="standard",
+        sa_column=Column(String(16), nullable=False, server_default="standard"),
+    )
+    included_quantity: Decimal = Field(
+        default=Decimal(0),
+        sa_column=Column(Numeric(20, 8), nullable=False, server_default="0"),
+    )
     invoice_id: Optional[int] = Field(
         default=None, sa_column=Column(Integer, nullable=True, index=True)
     )
@@ -231,7 +288,8 @@ class BillingInvoice(SQLModel, BaseModelMixin, table=True):
         UniqueConstraint(
             "owner_principal_id",
             "billing_period",
-            name="uq_billing_invoices_org_period",
+            "currency",
+            name="uq_billing_invoices_org_period_currency",
         ),
     )
 
@@ -334,29 +392,45 @@ class PricingRateCreate(BaseModel):
     scope_type: PricingScopeEnum = PricingScopeEnum.PLATFORM
     scope_id: int = PydanticField(default=0, ge=0)
     meter_type: MeterTypeEnum
-    target_key: str = PydanticField(default="*", min_length=1, max_length=191)
-    unit_scale: Decimal = PydanticField(default=Decimal("1"), gt=0)
-    unit_price: Decimal = PydanticField(ge=0)
-    currency: str = PydanticField(default="USD", min_length=3, max_length=8)
+    target_key: Target = "*"
+    unit_scale: Scale = Decimal("1")
+    unit_price: Amount
+    peak: Optional[PeakWindow] = None
+    currency: Currency = "USD"
     effective_from: datetime
     effective_to: Optional[datetime] = None
     enabled: bool = True
 
     @model_validator(mode="after")
     def _validate_effective_window(self):
+        if "unit_scale" not in self.model_fields_set:
+            self.unit_scale = meter_scale(self.meter_type)
+        if self.scope_type == PricingScopeEnum.ORGANIZATION and not self.scope_id:
+            raise ValueError("An organization is required for an organization price")
+        if self.scope_type == PricingScopeEnum.PLATFORM and self.scope_id:
+            raise ValueError("A platform price cannot specify an organization")
+        self.target_key = self.target_key.strip()
+        if not self.target_key:
+            raise ValueError("Specify a model or instance SKU, or *")
+        if self.effective_to and bool(self.effective_to.tzinfo) != bool(
+            self.effective_from.tzinfo
+        ):
+            raise ValueError("Dates must have the same timezone convention")
         if self.effective_to is not None and self.effective_to <= self.effective_from:
             raise ValueError("effective_to must be after effective_from")
         return self
 
 
 class PricingRateUpdate(BaseModel):
-    unit_scale: Optional[Decimal] = PydanticField(default=None, gt=0)
-    unit_price: Optional[Decimal] = PydanticField(default=None, ge=0)
+    unit_scale: Optional[Scale] = None
+    unit_price: Optional[Amount] = None
+    peak: Optional[PeakWindow] = None
     effective_to: Optional[datetime] = None
     enabled: Optional[bool] = None
 
 
 class PricingRatePublic(BaseModel):
+    peak: Optional[PeakWindow] = None
     id: int
     owner_principal_id: Optional[int] = None
     scope_type: str
@@ -438,6 +512,10 @@ class BillingLineItemPublic(BaseModel):
     amount: Decimal
     currency: str
     rate_id: Optional[int] = None
+    plan_id: Optional[int] = None
+    time_band: str = "standard"
+    measured_at: Optional[datetime] = None
+    included_quantity: Decimal = Decimal(0)
     invoice_id: Optional[int] = None
     frozen: bool
 

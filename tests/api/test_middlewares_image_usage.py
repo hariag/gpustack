@@ -115,7 +115,7 @@ async def test_non_streaming_response_meters_the_images_returned(captured_metric
 
 
 @pytest.mark.asyncio
-async def test_without_a_response_count_the_requested_n_is_metered(
+async def test_without_a_response_count_no_images_are_charged(
     captured_metrics,
 ):
     request = _request(ImageRequestParams(n=3, size="1024x1024"))
@@ -125,8 +125,8 @@ async def test_without_a_response_count_the_requested_n_is_metered(
     )
 
     (metric,) = captured_metrics
-    assert metric.media_count == 3
-    assert metric.media_pixels == 3 * 1024 * 1024
+    assert metric.media_count == 0
+    assert metric.media_pixels == 0
 
 
 @pytest.mark.asyncio
@@ -341,7 +341,8 @@ async def test_usage_event_without_done_is_metered(captured_metrics):
 
     (metric,) = captured_metrics
     assert metric.request_count == 1
-    assert metric.media_count == 2
+    # Completing a request does not turn progress frames into delivered images.
+    assert metric.media_count == 0
     assert metric.completed is True
 
 
@@ -357,7 +358,7 @@ async def test_streaming_response_keeps_upstream_status(captured_metrics):
 
 
 @pytest.mark.asyncio
-async def test_clean_image_stream_without_image_chunks_meters_requested_n(
+async def test_clean_image_stream_without_image_chunks_meters_zero_images(
     captured_metrics,
 ):
     usage_event = {"created": 1, "usage": {"total_tokens": 0}}
@@ -368,12 +369,12 @@ async def test_clean_image_stream_without_image_chunks_meters_requested_n(
     )
 
     (metric,) = captured_metrics
-    assert metric.media_count == 2
-    assert metric.media_pixels == 2 * 512 * 512
+    assert metric.media_count == 0
+    assert metric.media_pixels == 0
 
 
 @pytest.mark.asyncio
-async def test_clean_progress_only_image_stream_meters_requested_n(captured_metrics):
+async def test_clean_progress_only_image_stream_meters_zero_images(captured_metrics):
     upstream = _SSEStream([_image_event(0), _image_event(1), "[DONE]"])
 
     await _run_image_middleware(
@@ -381,8 +382,8 @@ async def test_clean_progress_only_image_stream_meters_requested_n(captured_metr
     )
 
     (metric,) = captured_metrics
-    assert metric.media_count == 2
-    assert metric.media_pixels == 2 * 512 * 512
+    assert metric.media_count == 0
+    assert metric.media_pixels == 0
     assert metric.completed is True
 
 
@@ -523,7 +524,8 @@ async def test_null_error_does_not_fail_a_clean_stream(captured_metrics):
     await _meter(ImageRequestParams(n=2, size="512x512"), [progress, "[DONE]"])
 
     (metric,) = captured_metrics
-    assert metric.media_count == 2
+    # Completing a request does not turn progress frames into delivered images.
+    assert metric.media_count == 0
     assert metric.completed is True
 
 

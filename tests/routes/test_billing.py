@@ -14,6 +14,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from gpustack.routes import billing as billing_routes
 from gpustack.schemas.alerts import AlertEvent, AlertRule
 from gpustack.schemas.billing import (
+    BillingPlan,
     BillingBudget,
     BillingInvoice,
     BillingLineItem,
@@ -25,6 +26,7 @@ from gpustack.schemas.billing import (
 )
 from gpustack.schemas.metered_usage import METER_INSTANCE_UPTIME, MeteredUsage
 from gpustack.schemas.model_usage import ModelUsage, OperationEnum
+from gpustack.schemas.model_usage_details import ModelUsageDetails
 from gpustack.schemas.principals import OrgRole
 from gpustack.server.billing_engine import (
     evaluate_budgets,
@@ -47,6 +49,8 @@ async def _make_session_factory():
         BillingBudget.__table__,
         MeteredUsage.__table__,
         ModelUsage.__table__,
+        ModelUsageDetails.__table__,
+        BillingPlan.__table__,
         AlertRule.__table__,
         AlertEvent.__table__,
     ]
@@ -283,7 +287,9 @@ async def test_billing_rating_invoice_budget_and_export():
             assert a1.status_code == 201
             aid = a1.json()["id"]
             assert (
-                await client.delete(f"/v2/billing/cost-centers/{cc_id}/assignments/{aid}")
+                await client.delete(
+                    f"/v2/billing/cost-centers/{cc_id}/assignments/{aid}"
+                )
             ).status_code == 204
             assert (
                 await client.delete(f"/v2/billing/cost-centers/{cc_id}")

@@ -48,6 +48,14 @@ from gpustack.schemas.billing import (
 )
 from gpustack.schemas.common import DatabaseId, Pagination
 from gpustack.schemas.principals import OrgRole
+from gpustack.schemas.tariff import Currency, Month
+from gpustack.schemas.billing_contracts import family, market
+from gpustack.routes.billing_contracts import (
+    router as contracts_router,
+    require_scope,
+    lock_org,
+)
+from gpustack.server.billing_pricing import BILLING_TZ, current_month, utc, select_price
 from gpustack.server.billing_engine import (
     _billing_period_bounds,
     broadcast_pricing_invalidation,
@@ -58,6 +66,7 @@ from gpustack.server.deps import PlatformAdminDep, SessionDep, TenantContextDep
 from gpustack.utils.tabular_export import _encode_csv_rows
 
 router = APIRouter()
+router.include_router(contracts_router)
 
 _PAGE_QUERY = Query(default=1, ge=1)
 _PER_PAGE_QUERY = Query(default=50, ge=1, le=200)
@@ -73,23 +82,27 @@ class BillingExportRequest(BaseModel):
 
 
 class GenerateInvoiceRequest(BaseModel):
-    owner_principal_id: int
-    billing_period: str = PydanticField(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
-    currency: str = "USD"
+    owner_principal_id: int = PydanticField(gt=0)
+    billing_period: Month
+    currency: Currency = "USD"
 
 
 def _billing_scope(ctx) -> tuple[Optional[int], Optional[int]]:
     """Return ``(org_scope, user_scope)`` for billing reads."""
     if ctx.is_platform_admin:
-        return None, None
+        return ctx.current_principal_id, None
     if ctx.org_role == OrgRole.OWNER and ctx.current_principal_id is not None:
         return ctx.current_principal_id, None
-    return ctx.current_principal_id, getattr(ctx.user, "id", None)
+    if not getattr(ctx.user, "id", None):
+        raise ForbiddenException(message="A billing principal is required")
+    return ctx.current_principal_id or ctx.user.id, ctx.user.id
 
 
 def _require_org_manager(ctx) -> Optional[int]:
+    if getattr(ctx, "current_is_personal_scope", False):
+        raise ForbiddenException(message="Choose an organization to manage billing")
     if ctx.is_platform_admin:
-        return None
+        return ctx.current_principal_id
     if ctx.org_role == OrgRole.OWNER and ctx.current_principal_id is not None:
         return ctx.current_principal_id
     raise ForbiddenException(
@@ -110,6 +123,7 @@ def _rate_public(r: PricingRate) -> PricingRatePublic:
         currency=r.currency,
         effective_from=r.effective_from,
         effective_to=r.effective_to,
+        peak=r.peak,
         enabled=r.enabled,
     )
 
@@ -133,6 +147,10 @@ def _line_public(item: BillingLineItem) -> BillingLineItemPublic:
         amount=Decimal(str(item.amount)),
         currency=item.currency,
         rate_id=item.rate_id,
+        measured_at=item.measured_at,
+        included_quantity=item.included_quantity,
+        time_band=item.time_band,
+        plan_id=item.plan_id,
         invoice_id=item.invoice_id,
         frozen=item.frozen,
     )
@@ -218,11 +236,15 @@ async def list_pricing_rates(
     meter_type: Optional[str] = None,
 ) -> List[PricingRatePublic]:
     stmt = select(PricingRate).where(PricingRate.deleted_at.is_(None))
-    if not ctx.is_platform_admin and ctx.current_principal_id is not None:
+    if ctx.current_principal_id is not None:
         stmt = stmt.where(
             (PricingRate.scope_type == PricingScopeEnum.PLATFORM.value)
             | (PricingRate.scope_id == ctx.current_principal_id)
         )
+    elif not ctx.is_platform_admin:
+        stmt = stmt.where(PricingRate.scope_type == PricingScopeEnum.PLATFORM.value)
+    if not ctx.is_platform_admin:
+        stmt = stmt.where(PricingRate.enabled.is_(True))
     if meter_type:
         stmt = stmt.where(PricingRate.meter_type == meter_type)
     rows = (await session.exec(stmt.order_by(PricingRate.id.desc()))).all()
@@ -252,7 +274,48 @@ async def get_effective_rate(
         at_time=at_time or datetime.now(timezone.utc),
         org_id=ctx.current_principal_id,
     )
-    return _rate_public(selected) if selected is not None else None
+    if selected is None:
+        return None
+    result = _rate_public(selected)
+    _, result.unit_price = select_price(
+        selected.unit_price, selected.peak, at_time or datetime.now(timezone.utc)
+    )
+    return result
+
+
+async def _validate_rate_mode(session, rate: PricingRate) -> None:
+    if rate.effective_to is not None and utc(rate.effective_to) <= utc(
+        rate.effective_from
+    ):
+        raise InvalidException(
+            message="The end of the price window must follow the start"
+        )
+    if not rate.enabled:
+        return
+    stmt = select(PricingRate).where(
+        PricingRate.deleted_at.is_(None),
+        PricingRate.enabled.is_(True),
+        PricingRate.scope_type == rate.scope_type,
+        PricingRate.scope_id == rate.scope_id,
+        PricingRate.target_key == rate.target_key,
+        PricingRate.effective_to.is_(None)
+        | (PricingRate.effective_to > rate.effective_from),
+    )
+    if rate.effective_to:
+        stmt = stmt.where(PricingRate.effective_from < rate.effective_to)
+    if rate.id is not None:
+        stmt = stmt.where(PricingRate.id != rate.id)
+    for other in (await session.exec(stmt.with_for_update())).all():
+        if market(other.meter_type) != market(rate.meter_type):
+            continue
+        if family(other.meter_type) != family(rate.meter_type):
+            raise ConflictException(
+                message="This target has a conflicting charging mode"
+            )
+        if other.meter_type == rate.meter_type and utc(other.effective_from) == utc(
+            rate.effective_from
+        ):
+            raise ConflictException(message="A price already starts at that time")
 
 
 @router.post("/rates", response_model=PricingRatePublic, status_code=201)
@@ -270,6 +333,9 @@ async def create_pricing_rate(
     )
     with ManagementAudit(ctx, "billing_rate.create", request) as audit:
         audit.bind_tenant(owner_org)
+        require_scope(ctx, owner_org)
+        if owner_org is not None:
+            await lock_org(session, owner_org)
         rate = PricingRate(
             owner_principal_id=owner_org,
             scope_type=payload.scope_type.value,
@@ -283,15 +349,13 @@ async def create_pricing_rate(
             unit_scale=payload.unit_scale,
             unit_price=payload.unit_price,
             currency=payload.currency,
-            effective_from=payload.effective_from.replace(tzinfo=None),
-            effective_to=(
-                payload.effective_to.replace(tzinfo=None)
-                if payload.effective_to
-                else None
-            ),
+            effective_from=utc(payload.effective_from),
+            effective_to=utc(payload.effective_to) if payload.effective_to else None,
+            peak=payload.peak.model_dump(mode="json") if payload.peak else None,
             enabled=payload.enabled,
-            created_by=getattr(admin, "id", None),
+            created_by=ctx.user.id,
         )
+        await _validate_rate_mode(session, rate)
         session.add(rate)
         await session.commit()
         await session.refresh(rate)
@@ -313,14 +377,21 @@ async def update_pricing_rate(
         rate = await session.get(PricingRate, rate_id)
         if rate is None or rate.deleted_at is not None:
             raise NotFoundException(message=f"Pricing rate {rate_id} not found")
+        require_scope(ctx, rate.owner_principal_id)
+        audit.bind_tenant(rate.owner_principal_id)
         if payload.unit_scale is not None:
             rate.unit_scale = payload.unit_scale
         if payload.unit_price is not None:
             rate.unit_price = payload.unit_price
-        if payload.effective_to is not None:
-            rate.effective_to = payload.effective_to.replace(tzinfo=None)
+        if "effective_to" in payload.model_fields_set:
+            rate.effective_to = (
+                utc(payload.effective_to) if payload.effective_to else None
+            )
+        if "peak" in payload.model_fields_set:
+            rate.peak = payload.peak.model_dump(mode="json") if payload.peak else None
         if payload.enabled is not None:
             rate.enabled = payload.enabled
+        await _validate_rate_mode(session, rate)
         session.add(rate)
         await session.commit()
         await session.refresh(rate)
@@ -341,6 +412,8 @@ async def delete_pricing_rate(
         rate = await session.get(PricingRate, rate_id)
         if rate is None or rate.deleted_at is not None:
             raise NotFoundException(message=f"Pricing rate {rate_id} not found")
+        require_scope(ctx, rate.owner_principal_id)
+        audit.bind_tenant(rate.owner_principal_id)
         rate.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
         session.add(rate)
         await session.commit()
@@ -645,7 +718,7 @@ async def _build_report_rows(
     owner_principal_id: Optional[int],
 ) -> BillingReportPublic:
     org_scope, user_scope = _billing_scope(ctx)
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(BILLING_TZ).date()
     eff_start = start_date or date(today.year, today.month, 1)
     eff_end = end_date or today
     stmt = _apply_line_filters(
@@ -741,10 +814,11 @@ async def export_billing_report(
 
 
 async def _budget_public(session, budget: BillingBudget) -> BillingBudgetPublic:
-    period = datetime.now(timezone.utc).strftime("%Y-%m")
+    period = current_month()
     start, end = _billing_period_bounds(period)
     stmt = select(func.coalesce(func.sum(BillingLineItem.amount), 0)).where(
         BillingLineItem.owner_principal_id == budget.owner_principal_id,
+        BillingLineItem.currency == budget.currency,
         BillingLineItem.billing_date >= start,
         BillingLineItem.billing_date < end,
         BillingLineItem.deleted_at.is_(None),
@@ -883,7 +957,7 @@ async def get_billing_summary(
     currency: Optional[str] = None,
 ) -> BillingSummaryPublic:
     org_scope, user_scope = _billing_scope(ctx)
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(BILLING_TZ).date()
     eff_start = start_date or date(today.year, today.month, 1)
     eff_end = end_date or today
     stmt = _apply_line_filters(
@@ -1015,6 +1089,10 @@ async def export_billing_breakdown(
         "Target",
         "Resource",
         "Raw Quantity",
+        "Included Quantity",
+        "Billable Quantity",
+        "Time Band",
+        "Plan ID",
         "Unit Scale",
         "Unit Price",
         "Amount",
@@ -1031,6 +1109,10 @@ async def export_billing_breakdown(
             it.target_key,
             it.resource_name,
             it.raw_quantity,
+            it.included_quantity,
+            it.raw_quantity - it.included_quantity,
+            it.time_band,
+            it.plan_id,
             it.unit_scale,
             it.unit_price,
             it.amount,
@@ -1092,6 +1174,7 @@ async def generate_invoice_endpoint(
     request: Request,
 ) -> BillingInvoicePublic:
     with ManagementAudit(ctx, "billing_invoice.generate", request) as audit:
+        require_scope(ctx, payload.owner_principal_id)
         audit.bind_tenant(payload.owner_principal_id)
         inv = await generate_monthly_invoice(
             session,
@@ -1117,6 +1200,7 @@ async def recalculate_invoice(
         inv = await session.get(BillingInvoice, invoice_id)
         if inv is None or inv.deleted_at is not None:
             raise NotFoundException(message=f"Invoice {invoice_id} not found")
+        require_scope(ctx, inv.owner_principal_id)
         if inv.status == InvoiceStatusEnum.ISSUED.value:
             raise ConflictException(message="Issued invoices cannot be recalculated")
         audit.bind_tenant(inv.owner_principal_id)
@@ -1141,11 +1225,20 @@ async def issue_invoice(
     request: Request,
 ) -> BillingInvoicePublic:
     with ManagementAudit(ctx, "billing_invoice.issue", request) as audit:
-        inv = await session.get(BillingInvoice, invoice_id)
+        inv = await session.get(BillingInvoice, invoice_id, with_for_update=True)
         if inv is None or inv.deleted_at is not None:
             raise NotFoundException(message=f"Invoice {invoice_id} not found")
+        require_scope(ctx, inv.owner_principal_id)
         if inv.status == InvoiceStatusEnum.ISSUED.value:
             raise ConflictException(message="Invoice is already issued")
+        if inv.billing_period >= current_month():
+            raise ConflictException(message="Only a closed billing month can be issued")
+        inv = await generate_monthly_invoice(
+            session,
+            owner_principal_id=inv.owner_principal_id,
+            billing_period=inv.billing_period,
+            currency=inv.currency,
+        )
         audit.bind_tenant(inv.owner_principal_id)
         inv.status = InvoiceStatusEnum.ISSUED.value
         inv.issued_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -1194,6 +1287,10 @@ async def export_invoice(
         "Target",
         "Resource",
         "Raw Quantity",
+        "Included Quantity",
+        "Billable Quantity",
+        "Time Band",
+        "Plan ID",
         "Unit Scale",
         "Unit Price",
         "Amount",
@@ -1207,6 +1304,10 @@ async def export_invoice(
             it.target_key,
             it.resource_name,
             it.raw_quantity,
+            it.included_quantity,
+            it.raw_quantity - it.included_quantity,
+            it.time_band,
+            it.plan_id,
             it.unit_scale,
             it.unit_price,
             it.amount,

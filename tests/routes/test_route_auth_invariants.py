@@ -169,6 +169,9 @@ HANDLER_AUTHORIZED_OR_USER_WRITE_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("DELETE", "/v2/ip-access-rules/{rule_id}"),
         ("POST", "/v2/ip-access-rules/test"),
         # Handler-enforced governance and billing endpoints.
+        # Pure, signed-in user quote. It accepts synthetic facts, with no
+        # account input, database session, ledger writes or live usage lookup.
+        ("POST", "/v2/billing/preview"),
         ("POST", "/v2/quotas"),
         ("PUT", "/v2/quotas/{policy_id}"),
         ("DELETE", "/v2/quotas/{policy_id}"),

@@ -20,6 +20,7 @@ from gpustack.routes import ip_access_rules as ip_routes
 from gpustack.routes import system_ha as system_ha_routes
 from gpustack.schemas.alerts import AlertEvent, AlertRule
 from gpustack.schemas.billing import (
+    BillingPlan,
     BillingInvoice,
     BillingLineItem,
     CostCenter,
@@ -30,6 +31,7 @@ from gpustack.schemas.billing import (
 from gpustack.schemas.ip_access_rules import IPAccessRule
 from gpustack.schemas.metered_usage import METER_INSTANCE_UPTIME, MeteredUsage
 from gpustack.schemas.model_usage import ModelUsage, OperationEnum
+from gpustack.schemas.model_usage_details import ModelUsageDetails
 from gpustack.schemas.models import Model, ModelInstance, ModelInstanceStateEnum
 from gpustack.schemas.principals import OrgRole
 from gpustack.schemas.quotas import (
@@ -336,6 +338,8 @@ async def test_billing_incremental_auto_invoice_and_cost_center_409():
         BillingInvoice.__table__,
         MeteredUsage.__table__,
         ModelUsage.__table__,
+        ModelUsageDetails.__table__,
+        BillingPlan.__table__,
     ]
     try:
         async with engine.begin() as conn:

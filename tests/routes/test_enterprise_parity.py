@@ -19,6 +19,7 @@ from gpustack.routes import billing as billing_routes
 from gpustack.routes import rate_limits as rate_limit_routes
 from gpustack.routes import system_ha as system_ha_routes
 from gpustack.schemas.billing import (
+    BillingPlan,
     BillingInvoice,
     BillingLineItem,
     CostCenter,
@@ -29,6 +30,7 @@ from gpustack.schemas.billing import (
 from gpustack.schemas.branding import BrandingConfig
 from gpustack.schemas.ha import HALease, ServerReplica
 from gpustack.schemas.model_usage import ModelUsage, OperationEnum
+from gpustack.schemas.model_usage_details import ModelUsageDetails
 from gpustack.schemas.principals import OrgRole, PrincipalType
 from gpustack.schemas.rate_limits import RateLimitPolicy
 from gpustack.server.billing_engine import (
@@ -291,6 +293,8 @@ async def test_g5_g6_cost_center_assignment_api_key_billing_and_report():
         BillingLineItem.__table__,
         BillingInvoice.__table__,
         ModelUsage.__table__,
+        ModelUsageDetails.__table__,
+        BillingPlan.__table__,
     ]
     try:
         async with engine.begin() as conn:
