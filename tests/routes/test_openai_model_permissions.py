@@ -62,7 +62,7 @@ async def test_model_list_respects_key_permissions(
         side_effect=[
             MagicMock(all=MagicMock(return_value=routes)),
             MagicMock(all=MagicMock(return_value=owners)),
-            MagicMock(all=MagicMock(return_value=[43])),
+            MagicMock(all=MagicMock(return_value=[(43, "Display name")])),
         ]
     )
 

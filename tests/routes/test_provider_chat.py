@@ -215,18 +215,25 @@ async def backend(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_provider_target_resolved_by_route_and_not_exposed_in_metadata(backend):
+async def test_provider_metadata_shows_display_name_only(backend):
     service = ModelRouteService(backend.session)
     (target,) = await service.resolve_route_targets(ALIAS)
     assert (
         target.provider_id == 21 and target.target_id == 79 and target.model_id is None
     )
     assert target.overridden_model_name == UPSTREAM
-    assert await provider_chat.external_route_ids(backend.session, [backend.route]) == {
-        ROUTE
+    labels = await provider_chat.external_route_labels(backend.session, [backend.route])
+    assert labels == {ROUTE: ("Unit provider",)}
+    row = openai._route_to_oai_model(backend.route, {}, True, False, labels[ROUTE])
+    assert row.meta == {
+        "external_provider": True,
+        "external_provider_names": ["Unit provider"],
     }
-    row = openai._route_to_oai_model(backend.route, {}, True, False, True)
-    assert row.meta == {"external_provider": True}
+    assert row.id == ALIAS and UPSTREAM not in repr(row)
+    assert (
+        openai._route_to_oai_model(backend.route, {}, False, False, labels[ROUTE]).meta
+        is None
+    )
     assert "credential" not in repr(row)
 
 
@@ -311,6 +318,10 @@ async def test_invalid_target_never_sends(backend, reason):
         assert await ModelRouteService(backend.session).resolve_route_targets(ALIAS)
         backend.target.overridden_model_name = "unbound"
     await backend.session.commit()
+    if reason in ("foreign", "deleted", "disabled"):
+        assert await provider_chat.external_route_labels(
+            backend.session, [backend.route]
+        ) == {ROUTE: ()}
     response = await backend.send()
     assert response.status_code in (403, 404, 503)
     assert not backend.calls and not backend.metered

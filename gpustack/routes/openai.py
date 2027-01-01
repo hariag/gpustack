@@ -51,7 +51,7 @@ from gpustack.routes.inference_media import (
 )
 from gpustack.routes.model_common import build_category_conditions
 from gpustack.routes.provider_chat import (
-    external_route_ids,
+    external_route_labels,
     prepare_provider_chat,
     provider_chunks,
 )
@@ -262,14 +262,14 @@ async def list_models(
     presets_available = bool(with_meta) and await speech_presets_available(
         session, routes
     )
-    external = await external_route_ids(session, routes) if with_meta else set()
+    external = await external_route_labels(session, routes) if with_meta else {}
     models = [
         _route_to_oai_model(
             route,
             principal_by_id,
             with_meta,
             presets_available,
-            route.id in external if external else False,
+            external.get(route.id) if external else None,
         )
         for route in routes
     ]
@@ -300,7 +300,7 @@ def _route_to_oai_model(
     principal_by_id: Dict[int, Principal],
     with_meta: Optional[bool],
     presets_available: bool,
-    external: bool = False,
+    provider_names: Optional[tuple[str, ...]] = None,
 ) -> OAIModel:
     # Wrap the route name through ``effective_route_name`` so non-platform
     # owners get a `<name>/` prefix in the published id — this matches the
@@ -311,8 +311,15 @@ def _route_to_oai_model(
         else None
     )
     meta = speech_meta(route, available=presets_available) if with_meta else None
-    if external:
+    if meta:
+        meta = dict(meta)
+        # Route authors cannot supply a provider badge via free-form metadata.
+        meta.pop("external_provider", None)
+        meta.pop("external_provider_names", None)
+    if with_meta and provider_names is not None:
         meta = {**(meta or {}), "external_provider": True}
+        if provider_names:
+            meta["external_provider_names"] = list(provider_names)
     return OAIModel(
         id=effective_route_name(
             route.name,

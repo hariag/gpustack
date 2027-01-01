@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 import httpx
+from sqlalchemy import and_
 from sqlmodel import select
 
 from gpustack.api.exceptions import NotFoundException, ServiceUnavailableException
@@ -51,21 +52,40 @@ class ProviderRequest:
     payload: dict = field(repr=False)
 
 
-async def external_route_ids(session, routes):
+async def external_route_labels(session, routes) -> dict[int, tuple[str, ...]]:
+    """Expose only the display names of valid providers behind visible routes."""
     ids = {r.id for r in routes}
     if not ids:
-        return set()
-    # Do not disclose provider identities, upstream names or credentials.
+        return {}
+    # Keep the external flag even if a target becomes stale. Never return a
+    # deleted, disabled or foreign provider's name, or any provider settings.
     statement = (
-        select(ModelRouteTarget.route_id)
+        select(ModelRouteTarget.route_id, ModelProvider.name)
+        .select_from(ModelRouteTarget)
+        .join(ModelRoute, ModelRoute.id == ModelRouteTarget.route_id)
+        .outerjoin(
+            ModelProvider,
+            and_(
+                ModelProvider.id == ModelRouteTarget.provider_id,
+                ModelProvider.owner_principal_id == ModelRoute.owner_principal_id,
+                ModelProvider.deleted_at.is_(None),
+                ModelRouteTarget.state == TargetStateEnum.ACTIVE,
+            ),
+        )
         .where(
             ModelRouteTarget.route_id.in_(ids),
             ModelRouteTarget.provider_id.is_not(None),
+            ModelRouteTarget.model_id.is_(None),
             ModelRouteTarget.deleted_at.is_(None),
         )
         .distinct()
     )
-    return set((await session.exec(statement)).all())
+    labels: dict[int, set[str]] = {}
+    for route_id, name in (await session.exec(statement)).all():
+        names = labels.setdefault(route_id, set())
+        if name and name.strip():
+            names.add(name.strip())
+    return {k: tuple(sorted(v)) for k, v in labels.items()}
 
 
 def _unavailable(message="The provider route is not available"):
