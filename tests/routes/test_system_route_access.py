@@ -204,6 +204,13 @@ WORKER_REQUESTS = [
     ("GET", "/model-instances/2"),
     ("PUT", "/model-instances/2"),
     ("DELETE", "/model-instances/2"),
+    # Staged Worker-only readback; test real dispatched management gate.
+    ("GET", "/model-instances/2/staged-bw150/v1/prepare?restart_count=0"),
+    ("GET", "/model-instances/2/staged-bw150/v1/start?restart_count=0"),
+    (
+        "GET",
+        "/model-instances/2/staged-bw150/v1/active-proof?restart_count=0&api_port=30000",
+    ),
     # serve_manager.py through DistributedPortClient.
     ("GET", "/model-instances/2/port-reservations"),
     ("POST", "/model-instances/2/port-reservations"),

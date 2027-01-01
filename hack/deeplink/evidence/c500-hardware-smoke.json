@@ -1,0 +1,85 @@
+{
+  "format": "gpustack.deep_link.hardware_smoke.v1",
+  "date": "2026-12-17",
+  "platform": {
+    "accelerator": "MetaX C500",
+    "kernel_driver": "3.4.4",
+    "vllm": "0.30.0",
+    "router_git_blob": "816dafa7141676f58d63e297059de0259229e80f",
+    "dlrouter_commit": "4f902a862efd9aa02e0d7b284c935082e3861021",
+    "model": "Qwen3-0.6B"
+  },
+  "single_baseline": {
+    "json_ok": true,
+    "sse_terminal_ok": true,
+    "json_prompt_tokens": 23,
+    "json_completion_tokens": 9,
+    "observations_only": {
+      "json_duration_ms": 226.7,
+      "sse_first_content_ms": 25.2
+    }
+  },
+  "pd_initial": {
+    "same_host": true,
+    "prefill": 2,
+    "decode": 1,
+    "nixl_handshake_ok": true,
+    "request_status": 502,
+    "completed_requests": 0,
+    "observed_failure": "Prefill UCX TCP software-RMA reply segfault; Decode NIXL_ERR_REMOTE_DISCONNECT and fail-closed"
+  },
+  "pd_reference_profile": {
+    "ucx_proto_enable": "y",
+    "shm_gib": 4,
+    "same_host": true,
+    "started_requests": 6,
+    "completed_requests": 6,
+    "prefill_http_ok": [
+      3,
+      3
+    ],
+    "decode_http_ok": 6,
+    "decode_nixl_transfer_count_delta": 6,
+    "decode_nixl_transfer_bytes_delta": 119275520,
+    "decode_nixl_failed_transfers_after": 0,
+    "decode_nixl_failed_notifications_after": 0,
+    "sse_terminal_ok": true,
+    "engine_prefix_cache_queries": [
+      1869,
+      1869
+    ],
+    "engine_prefix_cache_hits": [
+      912,
+      912
+    ]
+  },
+  "lmcache_standalone": {
+    "native_engine_prefix_cache_enabled": false,
+    "backend": "LocalCPUBackend",
+    "chunk_tokens": 256,
+    "max_cpu_gib": 2,
+    "cold_prompt_tokens": 923,
+    "cold_hit_tokens": 0,
+    "cold_stored_tokens": 768,
+    "warm_prompt_tokens": [
+      923,
+      923,
+      923
+    ],
+    "retrieved_tokens": [
+      768,
+      768,
+      768
+    ],
+    "external_prefix_hit_tokens_delta": 2304
+  },
+  "not_validated": [
+    "KV-aware routing",
+    "combined PD plus LMCache",
+    "SGLang",
+    "cross-host transfer",
+    "specific UCX transport for each successful transfer",
+    "GPUStack live deployment",
+    "throughput or latency SLO"
+  ]
+}
