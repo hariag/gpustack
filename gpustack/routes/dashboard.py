@@ -22,10 +22,13 @@ from gpustack.schemas.dashboard import (
     TimeSeriesData,
 )
 from gpustack.api.exceptions import ForbiddenException
-from gpustack.api.tenant import TenantContext, assert_cluster_visible
+from gpustack.api.tenant import (
+    TenantContext,
+    assert_cluster_visible,
+    inventory_owner_id,
+)
 from gpustack.schemas.model_usage import ModelUsage
 from gpustack.schemas.models import Model, ModelInstance
-from gpustack.schemas.principals import OrgRole
 from gpustack.schemas.system_load import SystemLoad
 from gpustack.schemas.users import User
 from gpustack.server.deps import SessionDep, TenantContextDep
@@ -150,11 +153,7 @@ def _resolve_dashboard_scope(ctx: TenantContext) -> Optional[int]:
     USER-principal, so `ctx.org_role == OrgRole.OWNER` already rules
     Personal out.
     """
-    if ctx.is_platform_admin:
-        return ctx.current_principal_id
-    if ctx.current_principal_id is not None and ctx.org_role == OrgRole.OWNER:
-        return ctx.current_principal_id
-    raise ForbiddenException(message="Insufficient permission to view the dashboard")
+    return inventory_owner_id(ctx)
 
 
 @router.get("")

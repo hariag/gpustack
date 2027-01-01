@@ -7,12 +7,64 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
+from gpustack.api.exceptions import ForbiddenException
+from gpustack.api.tenant import inventory_scope_still_active
 from gpustack.routes import resource_topology as topology_routes
 from gpustack.schemas.models import ModelInstanceStateEnum
 from gpustack.schemas.principals import OrgRole
 from gpustack.schemas.workers import WorkerStateEnum
 from gpustack.server.deps import get_session, get_tenant_context
-from gpustack.topology.resource_graph import build_resource_topology_graph
+from gpustack.topology.resource_graph import (
+    build_resource_topology_graph,
+    load_resource_topology_graph,
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("is_admin", [True, False])
+async def test_scoped_inventory_excludes_shared_host_telemetry(is_admin):
+    ctx = SimpleNamespace(
+        current_principal_id=7,
+        org_role=OrgRole.OWNER,
+        is_platform_admin=is_admin,
+        accessible_cluster_ids={91},
+    )
+    session = SimpleNamespace(
+        exec=AsyncMock(return_value=SimpleNamespace(all=lambda: []))
+    )
+    graph = await load_resource_topology_graph(session, ctx)
+    assert graph.nodes == []
+    statements = [
+        str(c.args[0].compile(compile_kwargs={"literal_binds": True}))
+        for c in session.exec.await_args_list
+    ]
+    assert "owner_principal_id = 7" in statements[0]
+    assert " IN (91)" not in statements[0]
+    assert not any("FROM workers" in s for s in statements)
+
+
+@pytest.mark.asyncio
+async def test_watch_loses_access_when_owner_is_downgraded(monkeypatch):
+    ctx = SimpleNamespace(
+        current_principal_id=7,
+        org_role=OrgRole.MEMBER,
+        is_platform_admin=False,
+        user=SimpleNamespace(id=9),
+    )
+    active = SimpleNamespace(deleted_at=None, is_active=True, id=9)
+    session = SimpleNamespace(get=AsyncMock(return_value=active))
+    with pytest.raises(ForbiddenException):
+        await load_resource_topology_graph(session, ctx)
+    ctx.org_role = OrgRole.OWNER
+    monkeypatch.setattr(
+        "gpustack.api.tenant._resolve_effective_org_role",
+        AsyncMock(side_effect=[OrgRole.OWNER, OrgRole.MEMBER, None]),
+    )
+    assert await inventory_scope_still_active(session, ctx)
+    assert not await inventory_scope_still_active(session, ctx)
+    assert not await inventory_scope_still_active(session, ctx)
+    active.is_active = False
+    assert not await inventory_scope_still_active(session, ctx)
 
 
 def _sample_entities():

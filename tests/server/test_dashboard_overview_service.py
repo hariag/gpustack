@@ -686,6 +686,28 @@ async def test_local_active_models_keep_scaled_to_zero_with_period_usage_and_hon
 
 
 @pytest.mark.asyncio
+async def test_overview_selector_matches_inventory_not_deployment_grants(monkeypatch):
+    from gpustack.api.exceptions import NotFoundException
+
+    ctx = context(org=7, admin=False)
+    ctx.accessible_cluster_ids = {91}
+    session = SimpleNamespace(
+        exec=AsyncMock(return_value=SimpleNamespace(all=lambda: []))
+    )
+    assert await service.cluster_options(session, ctx) == []
+    sql = str(
+        session.exec.await_args.args[0].compile(compile_kwargs={'literal_binds': True})
+    )
+    assert 'owner_principal_id = 7' in sql
+    assert ' IN (91)' not in sql
+    cluster = SimpleNamespace(id=91, owner_principal_id=55, deleted_at=None)
+    monkeypatch.setattr(service.Cluster, 'one_by_id', AsyncMock(return_value=cluster))
+    with pytest.raises(NotFoundException):
+        await service.validate_cluster(session, ctx, cluster_id=91)
+    await service.validate_cluster(session, context(admin=True), cluster_id=91)
+
+
+@pytest.mark.asyncio
 async def test_validate_cluster_rejects_soft_deleted_cluster(monkeypatch):
     from gpustack.api.exceptions import NotFoundException
 

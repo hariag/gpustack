@@ -113,6 +113,36 @@ class TenantContext:
             raise OrgRoleError(message="Insufficient organization role")
 
 
+def inventory_owner_id(ctx: TenantContext) -> Optional[int]:
+    """Resolve the management inventory scope. Only an unscoped administrator
+    may aggregate every owner. A cluster-use grant is not a management role.
+    """
+    if ctx.is_platform_admin and getattr(ctx, "scoped_cluster_id", None) is None:
+        return ctx.current_principal_id
+    if ctx.current_principal_id is not None and ctx.org_role == OrgRole.OWNER:
+        return ctx.current_principal_id
+    raise ForbiddenException(message="Insufficient permission to view the dashboard")
+
+
+async def inventory_scope_still_active(
+    session: AsyncSession, ctx: TenantContext
+) -> bool:
+    """Recheck live operator permissions before publishing further snapshots."""
+    user = await session.get(Principal, ctx.user.id)
+    if user is None or user.deleted_at is not None or not user.is_active:
+        return False
+    if ctx.is_platform_admin:
+        return user.is_admin
+    owner_id = ctx.current_principal_id
+    if owner_id is None:
+        return False
+    org = await session.get(Principal, owner_id)
+    if org is None or org.deleted_at is not None or not org.is_active:
+        return False
+    role = await _resolve_effective_org_role(session, user.id, owner_id)
+    return role == OrgRole.OWNER
+
+
 async def _resolve_effective_org_role(
     session: AsyncSession,
     user_principal_id: int,

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from gpustack.api.tenant import _accessible_clusters
+from gpustack.api.tenant import TenantContext, inventory_owner_id
 from gpustack.schemas.clusters import Cluster
 from gpustack.schemas.gpu_instances import GPUInstance
 from gpustack.schemas.model_routes import ModelRoute, ModelRouteTarget
@@ -626,7 +626,7 @@ def build_resource_topology_graph(
 
 async def load_resource_topology_graph(
     session: AsyncSession,
-    ctx: Any,
+    ctx: TenantContext,
     *,
     cluster_id: Optional[int] = None,
     model_id: Optional[int] = None,
@@ -636,7 +636,8 @@ async def load_resource_topology_graph(
     aggregate_level: str = "full",
 ) -> TopologyGraphResponse:
     """Load tenant-scoped entities from DB and build the resource topology graph."""
-    if ctx.is_platform_admin:
+    org_id = inventory_owner_id(ctx)
+    if org_id is None:
         clusters = (
             await session.exec(select(Cluster).where(Cluster.deleted_at.is_(None)))
         ).all()
@@ -675,20 +676,13 @@ async def load_resource_topology_graph(
             else []
         )
     else:
-        org_id = ctx.current_principal_id
-        user_pid = getattr(ctx, "user_principal_id", None) or getattr(
-            ctx.user, "principal_id", 0
-        )
-        group_pids = list(getattr(ctx, "group_principal_ids", None) or [])
-        accessible_ids, _ = await _accessible_clusters(
-            session, user_pid, org_id, group_pids
-        )
+        # Shared deployment access never confers access to a host's IP,
+        # inventory, telemetry or incident relationships.
         clusters = (
             await session.exec(
                 select(Cluster).where(
                     Cluster.deleted_at.is_(None),
-                    (Cluster.owner_principal_id == org_id)
-                    | (Cluster.id.in_(accessible_ids or {-1})),
+                    Cluster.owner_principal_id == org_id,
                 )
             )
         ).all()
@@ -698,6 +692,7 @@ async def load_resource_topology_graph(
                 await session.exec(
                     select(Worker).where(
                         Worker.deleted_at.is_(None),
+                        Worker.owner_principal_id == org_id,
                         Worker.cluster_id.in_(visible_cids),
                     )
                 )

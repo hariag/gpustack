@@ -16,7 +16,7 @@ from gpustack.api.exceptions import ForbiddenException
 from gpustack.api.tenant import (
     TenantContext,
     assert_cluster_visible,
-    cluster_visibility_conditions,
+    tenant_list_conditions,
 )
 from gpustack.policies.resource_view import compute_workers_allocated
 from gpustack.routes.dashboard import (
@@ -569,8 +569,10 @@ async def get_resource_summary(
     owner_id: Optional[int] = None,
 ) -> DashboardResourceSummary:
     """Summarize live system inventory in caller scope independent of usage filters."""
+    # The summary and the selector describe managed infrastructure, matching
+    # the worker/GPU inventory. Shared cluster grants remain deployment options.
     statement = select(Cluster).where(
-        Cluster.deleted_at.is_(None), *cluster_visibility_conditions(ctx, Cluster)
+        Cluster.deleted_at.is_(None), *tenant_list_conditions(ctx, Cluster)
     )
     clusters = list((await session.exec(statement)).all())
 
@@ -966,7 +968,7 @@ async def get_overview_active_models(
 
 async def cluster_options(session: AsyncSession, ctx: TenantContext):
     statement = select(Cluster.id, Cluster.name).where(
-        Cluster.deleted_at.is_(None), *cluster_visibility_conditions(ctx, Cluster)
+        Cluster.deleted_at.is_(None), *tenant_list_conditions(ctx, Cluster)
     )
     return [
         DashboardOption(id=id, name=name)
@@ -979,7 +981,13 @@ async def validate_cluster(
 ) -> None:
     if cluster_id is not None:
         cluster = await Cluster.one_by_id(session, cluster_id)
-        if cluster is not None and cluster.deleted_at is not None:
+        if cluster is not None and (
+            cluster.deleted_at is not None
+            or (
+                ctx.current_principal_id is not None
+                and cluster.owner_principal_id != ctx.current_principal_id
+            )
+        ):
             cluster = None
         assert_cluster_visible(ctx, cluster)
 

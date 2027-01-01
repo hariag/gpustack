@@ -7,6 +7,7 @@ from typing import AsyncIterator, Optional
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
+from gpustack.api.tenant import inventory_owner_id, inventory_scope_still_active
 from gpustack.schemas.common import DatabaseId
 from gpustack.server.db import async_session
 from gpustack.server.deps import SessionDep, TenantContextDep
@@ -63,6 +64,9 @@ async def watch_resource_topology_graph(
     pin connections from the pool or read stale identity-map snapshots.
     """
 
+    # Reject an unauthorized watch before sending the response headers.
+    inventory_owner_id(ctx)
+
     async def _event_stream() -> AsyncIterator[str]:
         sent = 0
         idle_ticks = 0
@@ -71,6 +75,8 @@ async def watch_resource_topology_graph(
             if await request.is_disconnected():
                 break
             async with async_session() as poll_session:
+                if sent and not await inventory_scope_still_active(poll_session, ctx):
+                    break
                 graph = await load_resource_topology_graph(
                     poll_session,
                     ctx,
