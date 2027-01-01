@@ -366,6 +366,8 @@ class BillingBudget(SQLModel, BaseModelMixin, table=True):
 
 
 class CostCenterCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     owner_principal_id: Optional[int] = None
     code: str = PydanticField(min_length=1, max_length=64)
     name: str = PydanticField(min_length=1, max_length=128)
@@ -374,6 +376,8 @@ class CostCenterCreate(BaseModel):
 
 
 class CostCenterUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: Optional[str] = PydanticField(default=None, min_length=1, max_length=128)
     description: Optional[str] = PydanticField(default=None, max_length=255)
     enabled: Optional[bool] = None
@@ -446,11 +450,13 @@ class PricingRatePublic(BaseModel):
 
 
 class BillingBudgetCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     owner_principal_id: Optional[int] = None
     cost_center_id: Optional[int] = None
     name: str = PydanticField(min_length=1, max_length=128)
-    monthly_limit: Decimal = PydanticField(gt=0)
-    currency: str = PydanticField(default="USD", min_length=3, max_length=8)
+    monthly_limit: Scale
+    currency: Currency = "USD"
     warn_threshold_pct: int = PydanticField(default=80, ge=1, le=100)
     critical_threshold_pct: int = PydanticField(default=95, ge=1, le=100)
     enabled: bool = True
@@ -463,8 +469,10 @@ class BillingBudgetCreate(BaseModel):
 
 
 class BillingBudgetUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: Optional[str] = PydanticField(default=None, min_length=1, max_length=128)
-    monthly_limit: Optional[Decimal] = PydanticField(default=None, gt=0)
+    monthly_limit: Optional[Scale] = None
     warn_threshold_pct: Optional[int] = PydanticField(default=None, ge=1, le=100)
     critical_threshold_pct: Optional[int] = PydanticField(default=None, ge=1, le=100)
     enabled: Optional[bool] = None
@@ -541,6 +549,8 @@ class BillingInvoicesPublic(PaginatedList[BillingInvoicePublic]):
 
 
 class CostCenterAssignmentCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     scope_type: CostCenterAssignmentScopeEnum
     target_ref: str = PydanticField(min_length=1, max_length=191)
 

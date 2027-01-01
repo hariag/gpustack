@@ -11,6 +11,7 @@ from gpustack.schemas.billing import (
     BillingInvoice,
     BillingLineItem,
     BillingPlan,
+    CostCenter,
     CostCenterAssignment,
     InvoiceStatusEnum,
     PricingRate,
@@ -145,8 +146,15 @@ class RatingBatch:
         ).all()
         assignments = (
             await session.exec(
-                select(CostCenterAssignment).where(
-                    CostCenterAssignment.deleted_at.is_(None)
+                select(CostCenterAssignment)
+                .join(CostCenter, CostCenter.id == CostCenterAssignment.cost_center_id)
+                .where(
+                    CostCenterAssignment.deleted_at.is_(None),
+                    CostCenter.deleted_at.is_(None),
+                    CostCenter.enabled.is_(True),
+                    CostCenter.owner_principal_id.is_not_distinct_from(
+                        CostCenterAssignment.owner_principal_id
+                    ),
                 )
             )
         ).all()

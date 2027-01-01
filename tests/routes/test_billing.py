@@ -310,3 +310,115 @@ async def test_billing_rating_invoice_budget_and_export():
             assert a2.json()["id"] == aid
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_cost_center_ownership_and_lifecycle():
+    from gpustack.server.billing_settlement import RatingBatch
+
+    engine, factory = await _make_session_factory()
+    try:
+        from gpustack.api import exceptions
+
+        app = FastAPI()
+        exceptions.register_handlers(app)
+        app.include_router(billing_routes.router, prefix="/v2/billing")
+
+        async def _override_session():
+            async with factory() as s:
+                yield s
+
+        admin = SimpleNamespace(id=1, is_admin=True)
+        ctx = SimpleNamespace(
+            is_platform_admin=True,
+            org_role=OrgRole.OWNER,
+            current_principal_id=10,
+            user=admin,
+        )
+        app.dependency_overrides[get_session] = _override_session
+        app.dependency_overrides[get_tenant_context] = lambda: ctx
+        app.dependency_overrides[get_admin_user] = lambda: admin
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            centers = "/v2/billing/cost-centers"
+            budgets = "/v2/billing/budgets"
+            definition = {"name": "Training", "code": "TR"}
+            center = (await client.post(centers, json=definition)).json()
+            path = f"{centers}/{center['id']}"
+            mapping = {"scope_type": "model", "target_ref": "training-01"}
+            rule = await client.post(f"{path}/assignments", json=mapping)
+            assert rule.status_code == 201
+            form = {
+                "name": "Monthly",
+                "monthly_limit": "100",
+                "currency": "CNY",
+                "cost_center_id": center["id"],
+            }
+
+            async def assigned_targets():
+                async with factory() as session:
+                    rates = [
+                        PricingRate(
+                            meter_type=MeterTypeEnum.MODEL_REQUEST.value,
+                            scope_type=PricingScopeEnum.PLATFORM.value,
+                            scope_id=0,
+                            target_key="*",
+                            unit_price=1,
+                            unit_scale=1,
+                            effective_from=datetime(2026, 1, 1),
+                        )
+                    ]
+                    batch = await RatingBatch.load(session, rates)
+                    return [v.target_ref for v in batch.assignments]
+
+            # A legacy corrupt assignment must never cross the organization boundary.
+            async with factory() as session:
+                session.add(
+                    CostCenterAssignment(
+                        owner_principal_id=20,
+                        cost_center_id=center["id"],
+                        scope_type="model",
+                        target_ref="wrong-org",
+                    )
+                )
+                await session.commit()
+            assert await assigned_targets() == ["training-01"]
+            ctx.current_principal_id = 20
+            assert (await client.post(budgets, json=form)).status_code == 422
+            ctx.current_principal_id = 10
+            assert (await client.put(path, json={"enabled": False})).status_code == 200
+            assert await assigned_targets() == []
+            assert (await client.post(budgets, json=form)).status_code == 422
+            assert (await client.put(path, json={"enabled": True})).status_code == 200
+            assert await assigned_targets() == ["training-01"]
+
+            for values in (
+                {"monthly_limit": "0.000000001"},
+                {"currency": "?"},
+                {"name": " "},
+            ):
+                assert (
+                    await client.post(budgets, json={**form, **values})
+                ).status_code == 422
+            budget = await client.post(budgets, json=form)
+            assert budget.status_code == 201
+            budget_path = f"{budgets}/{budget.json()['id']}"
+            assert (
+                await client.put(budget_path, json={"critical_threshold_pct": 75})
+            ).status_code == 422
+            assert (await client.delete(path)).status_code == 409
+            assert (await client.delete(budget_path)).status_code == 204
+            assert (await client.delete(path)).status_code == 204
+            assert (await client.post(budgets, json=form)).status_code == 422
+            assert await assigned_targets() == []
+            assert (await client.post(centers, json=definition)).status_code == 201
+            assert (await client.get(f"{path}/assignments")).json() == []
+            assert await assigned_targets() == []
+            assert (
+                await client.post(f"{path}/assignments", json=mapping)
+            ).status_code == 201
+            assert await assigned_targets() == ["training-01"]
+    finally:
+        await engine.dispose()

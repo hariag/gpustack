@@ -8,7 +8,7 @@ from typing import Dict, List, Literal, Optional
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field as PydanticField
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlmodel import select
 
 from gpustack.api.exceptions import (
@@ -510,11 +510,12 @@ async def update_cost_center(
 ) -> CostCenterPublic:
     tenant_scope = _require_org_manager(ctx)
     with ManagementAudit(ctx, "cost_center.update", request) as audit:
-        cc = await session.get(CostCenter, cost_center_id)
+        cc = await session.get(CostCenter, cost_center_id, with_for_update=True)
         if cc is None or cc.deleted_at is not None:
             raise NotFoundException(message=f"Cost center {cost_center_id} not found")
         if tenant_scope is not None and cc.owner_principal_id != tenant_scope:
             raise ForbiddenException(message="Not permitted to update cost center")
+        audit.bind_tenant(cc.owner_principal_id)
         if payload.name is not None:
             cc.name = payload.name
         if payload.description is not None:
@@ -544,12 +545,34 @@ async def delete_cost_center(
 ) -> None:
     tenant_scope = _require_org_manager(ctx)
     with ManagementAudit(ctx, "cost_center.delete", request) as audit:
-        cc = await session.get(CostCenter, cost_center_id)
+        cc = await session.get(CostCenter, cost_center_id, with_for_update=True)
         if cc is None or cc.deleted_at is not None:
             raise NotFoundException(message=f"Cost center {cost_center_id} not found")
         if tenant_scope is not None and cc.owner_principal_id != tenant_scope:
             raise ForbiddenException(message="Not permitted to delete cost center")
+        audit.bind_tenant(cc.owner_principal_id)
+        linked = await session.exec(
+            select(BillingBudget.id)
+            .where(
+                BillingBudget.cost_center_id == cc.id,
+                BillingBudget.deleted_at.is_(None),
+            )
+            .limit(1)
+        )
+        if linked.first() is not None:
+            raise ConflictException(
+                message="Remove linked budgets before deleting this cost center"
+            )
         cc.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        # Reusing a center code must never silently reactivate old mappings.
+        await session.exec(
+            update(CostCenterAssignment)
+            .where(
+                CostCenterAssignment.cost_center_id == cc.id,
+                CostCenterAssignment.deleted_at.is_(None),
+            )
+            .values(deleted_at=cc.deleted_at)
+        )
         session.add(cc)
         await session.commit()
         audit.record("deleted", resource=cc)
@@ -603,7 +626,7 @@ async def create_cost_center_assignment(
     request: Request,
 ) -> CostCenterAssignmentPublic:
     tenant_scope = _require_org_manager(ctx)
-    cc = await session.get(CostCenter, cost_center_id)
+    cc = await session.get(CostCenter, cost_center_id, with_for_update=True)
     if cc is None or cc.deleted_at is not None:
         raise NotFoundException(message=f"Cost center {cost_center_id} not found")
     if tenant_scope is not None and cc.owner_principal_id != tenant_scope:
@@ -869,6 +892,19 @@ async def create_budget(
         raise NotFoundException(message="owner_principal_id is required")
     with ManagementAudit(ctx, "billing_budget.create", request) as audit:
         audit.bind_tenant(owner_org)
+        if payload.cost_center_id is not None:
+            cc = await session.get(
+                CostCenter, payload.cost_center_id, with_for_update=True
+            )
+            if (
+                cc is None
+                or cc.owner_principal_id != owner_org
+                or cc.deleted_at is not None
+                or not cc.enabled
+            ):
+                raise InvalidException(
+                    message="Choose an active cost center in the budget organization"
+                )
         budget = BillingBudget(
             owner_principal_id=owner_org,
             cost_center_id=payload.cost_center_id,
@@ -901,6 +937,7 @@ async def update_budget(
             raise NotFoundException(message=f"Budget {budget_id} not found")
         if tenant_scope is not None and budget.owner_principal_id != tenant_scope:
             raise ForbiddenException(message="Not permitted to update budget")
+        audit.bind_tenant(budget.owner_principal_id)
         if payload.name is not None:
             budget.name = payload.name
         if payload.monthly_limit is not None:
@@ -936,6 +973,7 @@ async def delete_budget(
             raise NotFoundException(message=f"Budget {budget_id} not found")
         if tenant_scope is not None and budget.owner_principal_id != tenant_scope:
             raise ForbiddenException(message="Not permitted to delete budget")
+        audit.bind_tenant(budget.owner_principal_id)
         budget.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
         session.add(budget)
         await session.commit()
