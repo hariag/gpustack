@@ -156,27 +156,38 @@ async def create_rate_limit(
                     RateLimitPolicy.scope_type == payload.scope_type.value,
                     RateLimitPolicy.scope_id == payload.scope_id,
                     RateLimitPolicy.model_route_id == route_id,
-                    RateLimitPolicy.deleted_at.is_(None),
                 )
             )
         ).first()
-        if dup is not None:
+        if dup is not None and dup.deleted_at is None:
             raise ConflictException(
                 message="Rate limit policy already exists for this scope"
             )
-        policy = RateLimitPolicy(
-            owner_principal_id=owner_org,
-            scope_type=payload.scope_type.value,
-            scope_id=payload.scope_id,
-            model_route_id=route_id,
-            rpm=payload.rpm,
-            tpm=payload.tpm,
-            max_concurrent_requests=payload.max_concurrent_requests,
-            window_seconds=payload.window_seconds,
-            enabled=payload.enabled,
-            description=payload.description,
-            created_by=getattr(ctx.user, "id", None),
-        )
+        if dup is not None:
+            policy = dup
+            policy.deleted_at = None
+            policy.owner_principal_id = owner_org
+            policy.rpm = payload.rpm
+            policy.tpm = payload.tpm
+            policy.max_concurrent_requests = payload.max_concurrent_requests
+            policy.window_seconds = payload.window_seconds
+            policy.enabled = payload.enabled
+            policy.description = payload.description
+            policy.created_by = getattr(ctx.user, "id", None)
+        else:
+            policy = RateLimitPolicy(
+                owner_principal_id=owner_org,
+                scope_type=payload.scope_type.value,
+                scope_id=payload.scope_id,
+                model_route_id=route_id,
+                rpm=payload.rpm,
+                tpm=payload.tpm,
+                max_concurrent_requests=payload.max_concurrent_requests,
+                window_seconds=payload.window_seconds,
+                enabled=payload.enabled,
+                description=payload.description,
+                created_by=getattr(ctx.user, "id", None),
+            )
         session.add(policy)
         await session.commit()
         await session.refresh(policy)

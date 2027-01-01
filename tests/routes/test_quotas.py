@@ -226,6 +226,21 @@ async def test_quota_hierarchy_bounds_and_crud_routes():
 
             del_resp = await client.delete(f"/v2/quotas/{pid}")
             assert del_resp.status_code == 204
+
+            # Re-creating the same scope/resource after soft-delete resurrects it cleanly.
+            re_resp = await client.post(
+                "/v2/quotas",
+                json={
+                    "scope_type": "organization",
+                    "scope_id": 2,
+                    "resource_type": "tokens",
+                    "period": "daily",
+                    "limit_value": 9000,
+                },
+            )
+            assert re_resp.status_code == 201
+            assert re_resp.json()["id"] == pid
+            assert re_resp.json()["limit_value"] == 9000
     finally:
         invalidate_quota_cache()
         await engine.dispose()

@@ -392,21 +392,27 @@ async def create_cost_center(
                 select(CostCenter).where(
                     CostCenter.owner_principal_id == owner_org,
                     CostCenter.code == payload.code,
-                    CostCenter.deleted_at.is_(None),
                 )
             )
         ).first()
-        if dup is not None:
+        if dup is not None and dup.deleted_at is None:
             raise ConflictException(
                 message=f"Cost center with code '{payload.code}' already exists"
             )
-        cc = CostCenter(
-            owner_principal_id=owner_org,
-            code=payload.code,
-            name=payload.name,
-            description=payload.description,
-            enabled=payload.enabled,
-        )
+        if dup is not None:
+            cc = dup
+            cc.deleted_at = None
+            cc.name = payload.name
+            cc.description = payload.description
+            cc.enabled = payload.enabled
+        else:
+            cc = CostCenter(
+                owner_principal_id=owner_org,
+                code=payload.code,
+                name=payload.name,
+                description=payload.description,
+                enabled=payload.enabled,
+            )
         session.add(cc)
         await session.commit()
         await session.refresh(cc)
@@ -537,20 +543,24 @@ async def create_cost_center_assignment(
                     CostCenterAssignment.owner_principal_id == cc.owner_principal_id,
                     CostCenterAssignment.scope_type == payload.scope_type.value,
                     CostCenterAssignment.target_ref == payload.target_ref,
-                    CostCenterAssignment.deleted_at.is_(None),
                 )
             )
         ).first()
-        if dup is not None:
+        if dup is not None and dup.deleted_at is None:
             raise ConflictException(
                 message="Cost center assignment already exists for this scope"
             )
-        row = CostCenterAssignment(
-            owner_principal_id=cc.owner_principal_id,
-            cost_center_id=cc.id,
-            scope_type=payload.scope_type.value,
-            target_ref=payload.target_ref,
-        )
+        if dup is not None:
+            row = dup
+            row.deleted_at = None
+            row.cost_center_id = cc.id
+        else:
+            row = CostCenterAssignment(
+                owner_principal_id=cc.owner_principal_id,
+                cost_center_id=cc.id,
+                scope_type=payload.scope_type.value,
+                target_ref=payload.target_ref,
+            )
         session.add(row)
         await session.commit()
         await session.refresh(row)

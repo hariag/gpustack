@@ -268,5 +268,39 @@ async def test_billing_rating_invoice_budget_and_export():
             assert issued.json()["status"] == "issued"
             recalc = await client.post(f"/v2/billing/invoices/{inv_id}/recalculate")
             assert recalc.status_code == 409
+
+            # Cost center and assignment soft-delete resurrection on re-create.
+            cc1 = await client.post(
+                "/v2/billing/cost-centers",
+                json={"owner_principal_id": 10, "code": "ENG", "name": "Eng v1"},
+            )
+            assert cc1.status_code == 201
+            cc_id = cc1.json()["id"]
+            a1 = await client.post(
+                f"/v2/billing/cost-centers/{cc_id}/assignments",
+                json={"scope_type": "model", "target_ref": "qwen"},
+            )
+            assert a1.status_code == 201
+            aid = a1.json()["id"]
+            assert (
+                await client.delete(f"/v2/billing/cost-centers/{cc_id}/assignments/{aid}")
+            ).status_code == 204
+            assert (
+                await client.delete(f"/v2/billing/cost-centers/{cc_id}")
+            ).status_code == 204
+
+            cc2 = await client.post(
+                "/v2/billing/cost-centers",
+                json={"owner_principal_id": 10, "code": "ENG", "name": "Eng v2"},
+            )
+            assert cc2.status_code == 201
+            assert cc2.json()["id"] == cc_id
+            assert cc2.json()["name"] == "Eng v2"
+            a2 = await client.post(
+                f"/v2/billing/cost-centers/{cc_id}/assignments",
+                json={"scope_type": "model", "target_ref": "qwen"},
+            )
+            assert a2.status_code == 201
+            assert a2.json()["id"] == aid
     finally:
         await engine.dispose()

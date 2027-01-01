@@ -135,6 +135,15 @@ async def test_rate_limit_crud_routes():
 
             dl = await client.delete(f"/v2/rate-limits/{pid}")
             assert dl.status_code == 204
+
+            # Re-creating the same scope after soft-delete resurrects it cleanly.
+            re_resp = await client.post(
+                "/v2/rate-limits",
+                json={"scope_type": "organization", "scope_id": 1, "rpm": 240},
+            )
+            assert re_resp.status_code == 201
+            assert re_resp.json()["id"] == pid
+            assert re_resp.json()["rpm"] == 240
     finally:
         invalidate_rate_limit_cache()
         await engine.dispose()

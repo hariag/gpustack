@@ -257,11 +257,10 @@ async def create_quota(
                     QuotaPolicy.resource_type == payload.resource_type.value,
                     QuotaPolicy.period == payload.period.value,
                     QuotaPolicy.model_route_id == route_id,
-                    QuotaPolicy.deleted_at.is_(None),
                 )
             )
         ).first()
-        if dup is not None:
+        if dup is not None and dup.deleted_at is None:
             raise ConflictException(
                 message="Quota policy already exists for this scope and resource"
             )
@@ -274,22 +273,36 @@ async def create_quota(
             period=payload.period.value,
             model_route_id=route_id,
             limit_value=payload.limit_value,
+            exclude_policy_id=dup.id if dup is not None else None,
         )
-        policy = QuotaPolicy(
-            owner_principal_id=owner_org,
-            scope_type=payload.scope_type.value,
-            scope_id=payload.scope_id,
-            resource_type=payload.resource_type.value,
-            period=payload.period.value,
-            model_route_id=route_id,
-            limit_value=payload.limit_value,
-            action=payload.action.value,
-            warn_threshold_pct=payload.warn_threshold_pct,
-            critical_threshold_pct=payload.critical_threshold_pct,
-            enabled=payload.enabled,
-            description=payload.description,
-            created_by=getattr(ctx.user, "id", None),
-        )
+        if dup is not None:
+            policy = dup
+            policy.deleted_at = None
+            policy.owner_principal_id = owner_org
+            policy.limit_value = payload.limit_value
+            policy.action = payload.action.value
+            policy.warn_threshold_pct = payload.warn_threshold_pct
+            policy.critical_threshold_pct = payload.critical_threshold_pct
+            policy.enabled = payload.enabled
+            policy.description = payload.description
+            policy.created_by = getattr(ctx.user, "id", None)
+            await reset_policy_counter(session, policy)
+        else:
+            policy = QuotaPolicy(
+                owner_principal_id=owner_org,
+                scope_type=payload.scope_type.value,
+                scope_id=payload.scope_id,
+                resource_type=payload.resource_type.value,
+                period=payload.period.value,
+                model_route_id=route_id,
+                limit_value=payload.limit_value,
+                action=payload.action.value,
+                warn_threshold_pct=payload.warn_threshold_pct,
+                critical_threshold_pct=payload.critical_threshold_pct,
+                enabled=payload.enabled,
+                description=payload.description,
+                created_by=getattr(ctx.user, "id", None),
+            )
         session.add(policy)
         await session.commit()
         await session.refresh(policy)
