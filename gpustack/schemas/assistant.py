@@ -154,6 +154,19 @@ class AssistantMessage(BaseModel):
         return self
 
 
+InspectionKind = Literal[
+    "overview", "alerts", "gpu", "instances", "cpu", "storage", "network"
+]
+
+
+class AssistantInspection(BaseModel):
+    kind: InspectionKind
+    checked_at: str
+    destinations: List[
+        Literal["workers", "gpus", "deployments", "cpus", "storage", "networks"]
+    ]
+
+
 class AssistantChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -167,6 +180,7 @@ class AssistantChatRequest(BaseModel):
     locale: Optional[str] = Field(default=None, max_length=32)
     mode: Optional[Literal["auto", "deploy", "troubleshoot", "optimize"]] = None
     restrict_tools: bool = Field(default=False, strict=True)
+    inspection: Optional[InspectionKind] = None
     max_tool_rounds: int = Field(default=DEFAULT_TOOL_ROUNDS, ge=1, le=MAX_TOOL_ROUNDS)
 
     context_messages: int = Field(
@@ -295,6 +309,7 @@ class AssistantQuestion(BaseModel):
 
 class AssistantChatResponse(BaseModel):
     message: str
+    inspection: Optional[AssistantInspection] = None
     actions: List[
         Union[AssistantAction, AssistantModelAction, AssistantBenchmarkAction]
     ]

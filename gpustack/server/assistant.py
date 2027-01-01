@@ -40,7 +40,12 @@ from gpustack.schemas.models import (
     is_llm_model,
 )
 from gpustack.schemas.principals import Principal, platform_principal_id
-from gpustack.server import assistant_compact, assistant_model, assistant_runtime
+from gpustack.server import (
+    assistant_compact,
+    assistant_inspection,
+    assistant_model,
+    assistant_runtime,
+)
 from gpustack.server.assistant_stream import Emit
 from gpustack.server.assistant_tools import AssistantTools, _can_use_provider
 from gpustack.server.db import async_session
@@ -237,6 +242,11 @@ class Assistant(AssistantTools):
         chat: AssistantChatRequest,
         emit: Optional[Emit] = None,
     ) -> AssistantChatResponse:
+        # The route has already authorized the selected model. For direct checks,
+        # return exact API values without exposing telemetry to a model provider.
+        check = assistant_inspection.requested_check(chat)
+        if check:
+            return await assistant_inspection.inspect_platform(self, chat, check, emit)
         error = (
             "The model could not process the request with images. "
             "Check the selected model's image support and input limits."
