@@ -15,15 +15,11 @@ LiteLLM, yerel olarak dağıtılan LLM'leri, gömme modellerini, yeniden sırala
 - bge-m3
 - bge-reranker-v2-m3
 
-![tokenflash-modelleri](../assets/integrations/integration-tokenflash-models.png)
-
 2. Modelin İşlemlerinde, bu modele nasıl entegre edileceğini görmek için `API Access Info`'ı açın.
-
-![tokenflash-api-erişim-bilgisi](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## TokenFlash'te bir API Anahtarı oluşturun { #create-an-api-key-in-tokenflash }
 
-1. TokenFlash'te `Access Control` > `API Keys` sayfasına gidin, ardından `New API Key`'ye tıklayın.
+1. TokenFlash'te `Access Control` > `API Keys` sayfasına gidin, ardından `Add API Key`'ye tıklayın.
 
 2. Adı girin ve ardından `Save`'a tıklayın.
 
@@ -41,7 +37,6 @@ http://your-litellm-url:4000/ui
 
 2. modeller+uç noktalar menüsünü aç -> model ekle
 
-![litellm-add-model1](../assets/integrations/litellm-2.png)
 ![litellm-add-model2](../assets/integrations/litellm-3.png)
 
 3. litellm'de test ->oyun alanı

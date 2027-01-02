@@ -18,7 +18,7 @@ translation_status: translated
 
 ## 自定义模型目录 { #customize-model-catalog }
 
-可以在 TokenFlash Server 配置中使用 `--model-catalog-file` 参数提供 YAML 文件，以自定义模型目录。它接受本地文件路径或 URL。结构定义可参考[内置模型目录文件](https://github.com/tokenflash/tokenflash/blob/main/tokenflash/assets/model-catalog.yaml)。
+可以在 TokenFlash Server 配置中使用 `--model-catalog-file` 参数提供 YAML 文件，以自定义模型目录。它接受本地文件路径或 URL。结构定义可参考`tokenflash/assets/model-catalog.yaml`。
 
 要在不重启 TokenFlash Server 的情况下自定义目录，请改为配置目录来源：自定义文档会替换随包提供的目录，抽屉中也会提供该目录，供你作为编辑起点。参见 [OTA 内容更新](ota-content-updates.md)。
 
@@ -108,7 +108,7 @@ model_sets:
 
 ### 部署配方 { #deployment-recipes }
 
-部署配方是部署表单为一个模型提供的配置，与模型目录自带的规格并列：每个配方写明了它所针对的后端、版本、参数和硬件，来自 vLLM Recipes 和 SGLang Cookbook。配方随模型目录一起提供：内置目录和官方目录各自带有发布在旁边的配方文档（[`model-recipes.yaml`](https://github.com/tokenflash/tokenflash/blob/main/tokenflash/assets/model-recipes.yaml)），官方配方独立于官方目录更新。
+部署配方是部署表单为一个模型提供的配置，与模型目录自带的规格并列：每个配方写明了它所针对的后端、版本、参数和硬件，来自 vLLM Recipes 和 SGLang Cookbook。配方随模型目录一起提供：内置目录和官方目录各自带有发布在旁边的配方文档（`tokenflash/assets/model-recipes.yaml`），官方配方独立于官方目录更新。
 
 图像、视频和文本转语音模型的配方来自同一站点上的 vLLM-Omni 配方。配方渲染的每个任务（例如文生视频）在其声明的每种硬件上各成一个配置，任务名称是配置标题的最后一段。同一条命令能服务的多个任务合为一个配置。没有声明硬件的配方，按不限硬件提供，集群中最大的 Worker 有上游写明的显存即可适配。这些配置需要带有 vLLM-Omni 的 vLLM 版本。需要专为该模型构建的镜像的配置不会导入；`--num-gpus` 写明的 GPU 数多于并行参数相乘结果的配置也不会导入，因为 TokenFlash 按并行参数相乘的结果调度 GPU。
 

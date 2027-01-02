@@ -75,8 +75,6 @@ To configure TokenFlash with Auth0 as the OIDC provider:
 
 4. In Allowed Logout URLs, add `<your-server-url>/` (or your desired post-logout URL).
 
-![auth0-callback](../assets/sso/auth0-callback.png)
-
 Then, run TokenFlash with relevant OIDC configuration. The following example uses Docker with CUDA:
 
 ```bash
@@ -156,8 +154,6 @@ To configure TokenFlash with Auth0 as the SAML provider:
 ![create-saml-app](../assets/sso/create-saml-app.png)
 
 2. Get the `Domain` from the application settings and add `<your-server-url>/auth/saml/callback` in the Allowed Callback URLs. Adapt the URL to match your server's URL.
-
-![auth0-saml-callback](../assets/sso/auth0-saml-callback.png)
 
 3. In **Advanced Settings → Certificates**, copy the IdP `X.509 Certificate`.
 

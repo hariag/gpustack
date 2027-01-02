@@ -16,8 +16,6 @@ TokenFlash поддерживает добавление кластера Kubern
 
 При создании кластера Kubernetes вы можете настроить следующие параметры:
 
-![kubernetes-cluster-options](../assets/tutorials/adding-gpucluster-using-kubernetes/k8s-options.png)
-
 Нажмите `Save`, чтобы создать кластер.
 
 После создания кластера `Kubernetes` выберите один или несколько типов оборудования в разделе `Select Hardware Type`. Для кластера без GPU выберите `CPU Node`.
@@ -34,12 +32,8 @@ TokenFlash поддерживает добавление кластера Kubern
 
 ![команда запуска](../assets/tutorials/adding-gpucluster-using-kubernetes/run-command.png)
 
-![применить-манифесты](../assets/tutorials/adding-gpucluster-using-kubernetes/apply-manifests.png)
-
 ## Ожидание предоставления рабочих { #waiting-for-workers-to-be-provisioned }
 
 После применения манифестов в кластере Kubernetes мы можем дождаться заполнения рабочих узлов на странице `Workers`.
-
-![обеспечивающие работники](../assets/tutorials/adding-gpucluster-using-kubernetes/provisioned-workers.png)
 
 Как только рабочий достигнет статуса `Ready`, на нем можно будет развернуть модели.

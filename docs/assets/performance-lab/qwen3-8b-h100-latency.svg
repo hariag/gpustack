@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="486" viewBox="0 0 960 486" role="img" aria-labelledby="chart-title">
+<title id="chart-title">Optimizing Qwen3-8B Latency on NVIDIA H100 GPUs — Mean latency (s / request)</title>
+<rect width="960" height="486" rx="18" fill="#f6f9ff"/>
+<g font-family="Arial, sans-serif" fill="#102b50">
+<text x="32" y="40" font-size="22" font-weight="bold">Optimizing Qwen3-8B Latency on NVIDIA H100 GPUs</text>
+<text x="32" y="72" font-size="16">Mean latency (s / request)</text>
+<circle cx="665" cy="66" r="6" fill="#8299bb"/>
+<text x="677" y="72" font-size="16">Baseline</text>
+<circle cx="791" cy="66" r="6" fill="#305be8"/>
+<text x="803" y="72" font-size="16">Optimized</text>
+<text x="32" y="109" font-size="16" font-weight="bold">ShareGPT BS=1</text>
+<rect x="32" y="121" width="712.49" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="134" font-size="16" text-anchor="end">1.66</text>
+<rect x="32" y="145" width="266.11" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="158" font-size="16" text-anchor="end">0.62</text>
+<text x="32" y="198" font-size="16" font-weight="bold">ShareGPT BS=2</text>
+<rect x="32" y="210" width="721.08" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="223" font-size="16" text-anchor="end">1.68</text>
+<rect x="32" y="234" width="304.74" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="247" font-size="16" text-anchor="end">0.71</text>
+<text x="32" y="287" font-size="16" font-weight="bold">ShareGPT BS=4</text>
+<rect x="32" y="299" width="721.08" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="312" font-size="16" text-anchor="end">1.68</text>
+<rect x="32" y="323" width="330.49" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="336" font-size="16" text-anchor="end">0.77</text>
+<text x="32" y="376" font-size="16" font-weight="bold">ShareGPT BS=8</text>
+<rect x="32" y="388" width="764.00" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="401" font-size="16" text-anchor="end">1.78</text>
+<rect x="32" y="412" width="472.13" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="425" font-size="16" text-anchor="end">1.10</text>
+</g>
+</svg>

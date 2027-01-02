@@ -15,15 +15,11 @@ LiteLLM может интегрироваться с TokenFlash для объе�
 - bge-m3
 - bge-reranker-v2-m3
 
-![tokenflash-models](../assets/integrations/integration-tokenflash-models.png)
-
 2. В разделе «Операции» модели откройте `API Access Info`, чтобы узнать, как интегрироваться с этой моделью.
-
-![tokenflash-api-access-info](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## Создайте ключ API в TokenFlash. { #create-an-api-key-in-tokenflash }
 
-1. Перейдите на страницу `Access Control` > `API Keys` в TokenFlash, затем нажмите `New API Key`.
+1. Перейдите на страницу `Access Control` > `API Keys` в TokenFlash, затем нажмите `Add API Key`.
 
 2. Введите имя, затем нажмите `Save`.
 
@@ -41,7 +37,6 @@ http://your-litellm-url:4000/ui
 
 2. откройте меню модели+конечные точки -> добавить модель
 
-![litellm-add-model1](../assets/integrations/litellm-2.png)
 ![litellm-add-model2](../assets/integrations/litellm-3.png)
 
 3. тест в лителлме -> Песочница

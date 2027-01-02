@@ -6,11 +6,11 @@ translation_status: translated
 
 下图展示了 TokenFlash 的整体架构。
 
-![TokenFlash v2 架构](assets/tokenflash-v2-architecture.png)
+![TokenFlash v2 架构](assets/platform-overview.svg)
 
 下图详细展示了内部组件及其交互关系。
 
-![TokenFlash v2 组件](assets/tokenflash-v2-components.png)
+![TokenFlash v2 组件](assets/service-components.svg)
 
 ### Server { #server }
 
@@ -40,7 +40,7 @@ TokenFlash Server 连接 SQL 数据库以存储数据。TokenFlash 默认使用�
 
 ### 推理服务 { #inference-server }
 
-推理服务是执行推理任务的后端。TokenFlash 内置支持 [vLLM](https://github.com/vllm-project/vllm)、[SGLang](https://github.com/sgl-project/sglang)、[昇腾 MindIE](https://www.hiascend.com/en/software/mindie) 和 [VoxBox](https://github.com/tokenflash/vox-box)，也支持添加自定义推理后端。
+推理服务是执行推理任务的后端。TokenFlash 内置支持 [vLLM](https://github.com/vllm-project/vllm)、[SGLang](https://github.com/sgl-project/sglang)、[昇腾 MindIE](https://www.hiascend.com/en/software/mindie) 和 VoxBox，也支持添加自定义推理后端。
 
 ### Ray { #ray }
 

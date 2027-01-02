@@ -69,7 +69,11 @@ TokenFlash は、デプロイ済みの基盤 LLM に複数の LoRA アダプタ�
 
 デプロイ後、TokenFlash は各 LoRA アダプターに `<base-model-name>:<adapter-name>` 形式のモデルルートを作成します。この例では基盤の `qwen3-8b` と、`qwen3-8b:devops`、`qwen3-8b:medical` の 3 ルートになります。`Model Routes` ページでは基盤モデルのルートと並び、識別しやすい `LoRA` バッジが付きます。各 LoRA ルートは基盤モデルと同じ組織に属します。`default` 以外の組織では、その組織の他のモデルルートと同様に組織の接頭辞を付けて呼び出します（例：`team-a/qwen3-8b:devops`）。
 
-![基盤ルートと 2 つの LoRA アダプタールートの一覧](../assets/tutorials/serving-with-lora-adapters/3-model-routes-list.png)
+| モデルルート | ターゲット | 重み |
+| --- | --- | ---: |
+| `qwen3-8b` | `qwen3-8b` | 100 |
+| `qwen3-8b:medical` | `qwen3-8b` + LoRA `medical` | 100 |
+| `qwen3-8b:devops` | `qwen3-8b` + LoRA `devops` | 100 |
 
 `Playground` のモデル選択には、基盤モデルと各アダプターが表示されます。切り替えると対応するアダプターへ要求を送ります。OpenAI 互換 API でも `model` に基盤モデル名かアダプターのルート名を指定します。すべてが同じ GPU インスタンスを共有するため、モデルの交換よりはるかに低コストで切り替えられます。
 

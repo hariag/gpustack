@@ -15,15 +15,11 @@ Dify может интегрироваться с TokenFlash для исполь
 - bge-m3
 - bge-reranker-v2-m3
 
-![tokenflash-models](../assets/integrations/integration-tokenflash-models.png)
-
 2. В разделе «Операции» модели откройте `API Access Info`, чтобы узнать, как интегрироваться с этой моделью.
-
-![tokenflash-api-access-info](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## Создайте ключ API. { #create-an-api-key }
 
-1. Перейдите на страницу `Access Control` > `API Keys`, затем нажмите `New API Key`.
+1. Перейдите на страницу `Access Control` > `API Keys`, затем нажмите `Add API Key`.
 
 2. Введите имя, затем нажмите `Save`.
 
@@ -32,8 +28,6 @@ Dify может интегрироваться с TokenFlash для исполь
 ## Интеграция TokenFlash в Dify { #integrating-tokenflash-into-dify }
 
 1. Откройте пользовательский интерфейс Dify, перейдите в верхний правый угол и нажмите `PLUGINS`, выберите `Install from Marketplace`, найдите плагин TokenFlash и выберите его установку.
-
-![dify-install-tokenflash-plugin](../assets/integrations/integration-dify-install-tokenflash-plugin.png)
 
 2. После установки перейдите к `Settings > Model Provider > TokenFlash`, затем выберите `Add Model` и заполните:
 
@@ -47,26 +41,14 @@ Dify может интегрироваться с TokenFlash для исполь
 
 Нажмите `Save`, чтобы добавить модель:
 
-![dify-add-model](../assets/integrations/integration-dify-add-model.png)
-
 При необходимости добавьте другие модели, затем выберите добавленные модели в поле `System Model Settings` и сохраните:
-
-![dify-system-model-settings](../assets/integrations/integration-dify-system-model-settings.png)
 
 Теперь вы можете использовать модели `Studio` и `Knowledge`, вот простой случай:
 
 1. Перейдите к `Knowledge`, чтобы создать знания, и загрузите свои документы:
 
-![обозначить-создать-знание](../assets/integrations/integration-dify-create-knowledge.png)
-
 2. Настройте разбиение на фрагменты и параметры поиска. Используйте модель эмбеддингов для создания векторных представлений документов, а модель переранжирования — для ранжирования результатов поиска.
-
-![dify-set-embedding-and-rerank-model](../assets/integrations/integration-dify-set-embedding-and-rerank-model.png)
 
 3. После успешного импорта документов создайте приложение в `Studio`, добавьте ранее созданные знания, выберите модель чата и взаимодействуйте с ним:
 
-![dify-чат-с-моделью](../assets/integrations/integration-dify-chat-with-model.png)
-
 4. Переключите модель на `qwen2.5-vl-3b-instruct`, удалите ранее добавленную базу знаний, включите `Vision` и загрузите изображение в чат для активации мультимодального ввода:
-
-![dify-chat-with-vlm](../assets/integrations/integration-dify-chat-with-vlm.png)

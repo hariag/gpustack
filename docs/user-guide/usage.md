@@ -6,8 +6,8 @@ attribute consumption to users, and reason about cost.
 
 ## Accessing the Usage Page
 
-1. Navigate to the `Usage` page from the left navigation (the bar-chart icon).
-2. Select a tab — `Summary`, `Tokens`, `GPU Instances`, `Storage`, or `Resource Events`.
+1. `Usage & Billing` → `Usage`
+2. `Summary` · `Tokens` · `Media` · `GPU Instances` · `Storage` · `Resource Events`
 3. Set the `date range` (and any other filters) to scope the report.
 
 The tabs are:
@@ -90,6 +90,12 @@ The bottom section groups the detail table three ways:
 - **Models** — per model: Input Tokens / Input Cached Tokens / Output Tokens / Total Tokens, API Requests, Last Active.
 - **Users** — per user (admins only).
 - **API Keys** — per API key.
+
+## Media
+
+Filter by model, user or API key to compare generated images, generated videos, synthesized characters and transcribed seconds. API request count is reported separately from output quantity.
+
+![Media](../assets/usage/usage-media.png)
 
 ## GPU Instances
 

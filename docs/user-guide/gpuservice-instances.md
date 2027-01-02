@@ -20,7 +20,7 @@ TokenFlash manages multiple Kubernetes clusters and provides a unified interface
     bash cleanup-v0.5-orphans.sh             # delete the orphans
     ```
 
-    If an earlier upgrade attempt already wedged (Kueue CRDs stuck `Terminating`, the worker never becoming Ready), see the operator's [migration troubleshooting](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/troubleshooting/). For the full procedure, follow the operator's [migration guide](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/from-v0.5/).
+    If an earlier upgrade attempt already wedged (Kueue CRDs stuck `Terminating`, the worker never becoming Ready), see the operator's migration troubleshooting. For the full procedure, follow the operator's migration guide.
 
 ## Prerequisites
 
@@ -28,11 +28,7 @@ To use GPU Service Instances, you need at least one Kubernetes cluster.
 
 The first time you open the `GPU Service` > `GPU Instances` page without any cluster added, you are prompted to add one.
 
-![Screenshot: Empty GPU Instances page prompting to add a Kubernetes cluster](../assets/gpuservice/instances/cluster-no-item.png)
-
 Click `Add a Kubernetes Cluster` to go to the `Resources` > `Clusters` page.
-
-![Screenshot: Create Cluster form](../assets/gpuservice/instances/cluster-add.png)
 
 The Create Cluster wizard walks through `Select Provider` (choose `Kubernetes`) → `Configure` → `Complete`. On the `Configure` step, fill in the cluster `Name` and optional `Description`, select the `GPU Service` `Cluster Type`, then click `Save`.
 
@@ -85,19 +81,15 @@ If the TokenFlash server is deployed outside the Kubernetes cluster, set `proxy_
 
 You can verify connectivity between the TokenFlash server and worker on the `Resources` > `Workers` page by checking the worker's `Status` column.
 
-![Screenshot: Checking worker connectivity status](../assets/gpuservice/instances/cluster-worker-connectivity-state-check.png)
-
 ## Automatic Discovery of Instance Types
 
-After you add a `GPU Service`-enabled Kubernetes cluster, the [TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) automatically discovers the GPU devices in the cluster, gathers their information, and generates the corresponding instance types for GPU Service.
+After you add a `GPU Service`-enabled Kubernetes cluster, the TokenFlash Operator automatically discovers the GPU devices in the cluster, gathers their information, and generates the corresponding instance types for GPU Service.
 
 To manage instance types, see [GPU Service Instance Types](gpuservice-instance-types.md). The rest of this page covers deploying and managing instances.
 
 ## Adding an Instance
 
 On the `GPU Service` > `GPU Instances` page, click `Add GPU Instance` to open the creation form.
-
-![Screenshot: Add GPU Instance form](../assets/gpuservice/instances/add.png)
 
 ### Instance Type Selection
 
@@ -116,7 +108,7 @@ Each instance type card shows the following information:
 
 #### Unit Resources of an Instance Type
 
-The unit resources are the host CPU and RAM granted per unit of a type — for an accelerator type, per whole device. Types derived from nodes are sized from per-product presets maintained by the operator (see the [unit resources reference](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)); a logical slice or physical partition is then sized from the preset by its VRAM share. You can also [author your own types](gpuservice-instance-types.md#adding-an-instance-type) with custom unit resources.
+The unit resources are the host CPU and RAM granted per unit of a type — for an accelerator type, per whole device. Types derived from nodes are sized from per-product presets maintained by the operator (see the unit resources reference); a logical slice or physical partition is then sized from the preset by its VRAM share. You can also [author your own types](gpuservice-instance-types.md#adding-an-instance-type) with custom unit resources.
 
 #### Selecting a Whole, Sliced, or Partitioned Device
 
@@ -125,11 +117,7 @@ For an accelerator type, the `Configuration` panel offers up to three allocation
 - **Full GPU** — exclusive use of the whole device.
 - **By Ratio** — a logical slice: pick a `VRAM Percentage` and a `Compute Percentage`. The device stays whole and serves other slices at the same time, each budget enforced at runtime.
 
-![Screenshot: selecting a logical slice by VRAM and compute ratio](../assets/gpuservice/instances/type-select-sliced.png)
-
 - **By Profile** — a physical partition of a MIG-enabled device: pick a `Partition Profile` (for example `1g.10gb` on an H100). The operator materializes the MIG instance for you. This tab appears only when a node in the cluster has MIG enabled; enabling MIG is a per-node administrator operation, see [GPU Service Instance Types](gpuservice-instance-types.md#physical-partitioning-mig).
-
-![Screenshot: selecting a physical partition by MIG profile](../assets/gpuservice/instances/type-select-partitioned.png)
 
 #### CPU-Only Instance Type
 
@@ -159,8 +147,6 @@ After completing the form, click `Save` to create the instance.
 
 After creation, you return to the `GPU Service` > `GPU Instances` page, where all instances are listed with columns such as `Name` (display name if set), `Connect`, `Status`, `Instance Type`, `GPU`, `VRAM`, `CPU`, `RAM`, `Storage`, `Cluster`, `Creator`, `Created`, and `Operations`.
 
-![Screenshot: GPU Instances list](../assets/gpuservice/instances/list.png)
-
 You can filter instances by display name or name — either value the `Name` column may show. Sorting the `Name` column orders by the label it displays.
 
 ### Accessing an Instance
@@ -169,15 +155,13 @@ The `Connect` column shows the instance's access addresses — a copy-paste SSH 
 
 For example, paste the SSH command into your terminal to connect to the instance directly.
 
-![Screenshot: Copying the SSH command from the Connect column](../assets/gpuservice/instances/list-item-ssh-access.png)
-
 ### Metrics
 
 The `GPU`, `VRAM`, `CPU`, `RAM`, and `Storage` columns show live utilization gauges for each running instance, refreshed every few seconds while the page is visible. Each gauge reports the instance's **own** usage against its **own** quota, whatever the allocation mode: an exclusive instance reads the whole device, a slice reads its share, and a physical partition reads the partition's own capacity.
 
 A figure that cannot be measured is shown as empty rather than zero — for example, a MIG partition reports no GPU core utilization (the driver cannot measure it), so its `GPU` gauge stays `--` while its `VRAM` gauge still works.
 
-The figures come from the operator's instance metrics subresource and node exporter; see the [Instance Metrics reference](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-metrics/) for every field, its source, and its limits.
+The figures come from the operator's instance metrics subresource and node exporter; see the Instance Metrics reference for every field, its source, and its limits.
 
 !!! note "About the gauges above"
 
@@ -186,8 +170,6 @@ The figures come from the operator's instance metrics subresource and node expor
 ## Editing an Instance
 
 Click `Edit` on an instance to open its configuration.
-
-![Screenshot: Edit instance form](../assets/gpuservice/instances/edit.png)
 
 Most fields are not editable yet — only the display name and the SSH access configuration can be changed. You can add or remove SSH public keys, or disable SSH access.
 
@@ -208,8 +190,6 @@ Click `View Logs` to see the instance's logs. This is handy for watching the out
 ### View Events
 
 Click `View Events` to see the instance's events. This helps you track status changes — for example, an instance stuck in `Pending`, `Running`, or `Failed`.
-
-![Screenshot: Viewing instance events](../assets/gpuservice/instances/view-events.png)
 
 ### Stop/Start/Delete
 

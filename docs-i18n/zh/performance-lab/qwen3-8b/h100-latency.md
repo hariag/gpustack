@@ -6,7 +6,7 @@ translation_status: translated
 
 ## 结论 { #conclusion }
 
-![Qwen3-8B H100 延迟优化](../../assets/performance-lab/qwen3-8b-h100-latency.png)
+![Qwen3-8B H100 延迟优化](../../assets/performance-lab/qwen3-8b-h100-latency.svg)
 
 Qwen3-8B 在 H100 GPUs 上的延迟优化推荐配置：
 
@@ -36,7 +36,7 @@ Qwen3-8B 在 H100 GPUs 上的延迟优化推荐配置：
     4. 量化可能影响准确率，但对于大多数模型，FP8 量化的准确率下降可控制在 1% 以内。详情参见[评估结果](https://github.com/Tencent/AngelSlim/blob/main/README_en.md#-benchmark)。因此，强烈建议在低延迟推理服务场景中使用 FP8 量化。
     5. 推测解码能够显著降低低并发请求的延迟，但加速效果取决于基准测试数据集的数据分布和草稿模型的选择。例如，本测试所选的草稿模型使用英文数据训练，在其他语言上的表现可能不够理想。
 
-如有遗漏或需要根据最新变化更新的内容，请[告诉我们](https://github.com/tokenflash/tokenflash/issues/new/choose)。
+如有遗漏或需要根据最新变化更新的内容，请[告诉我们](https://www.fanttec.com/)。
 
 ## 优化目标 { #optimization-objective }
 

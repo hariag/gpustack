@@ -11,15 +11,11 @@ Cherry Studio integrates with TokenFlash to leverage locally hosted LLMs, embedd
     - bge-m3
     - bge-reranker-v2-m3
 
-   ![TokenFlash models](../assets/integrations/integration-tokenflash-models2.png)
-
 2. In the model’s Operations, open `API Access Info` to see how to integrate with this model:
-
-   ![API Access Info](../assets/integrations/integration-tokenflash-api-access-info2.png)
 
 ## Create an API Key
 
-1. Navigate to the `Access Control` > `API Keys` page, then click on `New API Key`.
+1. Navigate to the `Access Control` > `API Keys` page, then click on `Add API Key`.
 
 2. Fill in the name, then click `Save`.
 
@@ -27,41 +23,27 @@ Cherry Studio integrates with TokenFlash to leverage locally hosted LLMs, embedd
 
 ## Integrating TokenFlash into Cherry Studio
 
-1. Open Cherry Studio, go to `Settings` → `Model Provider`, find TokenFlash, enable it, and configure it as shown:
+1. Open `Settings` → `Model Provider` in Cherry Studio. Add an OpenAI-compatible provider, name it `TokenFlash` and enable it.
 
     - `API Key`: Input the API key you copied from previous steps.
 
     - `API Host`: `Access URL` in the `API Access Info` panel.
 
-   ![Cherry Studio TokenFlash setup](../assets/integrations/integration-cherrystudio-01.png)
-
 2. In the TokenFlash provider configuration, click "Manage" and enable the models you need:
 
-   ![Manage models](../assets/integrations/integration-cherrystudio-02.png)
-
-   ![Enable models](../assets/integrations/integration-cherrystudio-03.png)
-
 3. (Optional) Test the API:
-
-   ![Test API](../assets/integrations/integration-cherrystudio-04.png)
 
 After configuration, return to the Cherry Studio home page and start using your models.
 
 ## Using LLMs
 
-![Use LLMs](../assets/integrations/integration-cherrystudio-05.png)
+Create a conversation, choose a chat route for the TokenFlash provider and send a short message. If the model list is empty, check that the deployment is running and the API key can use that route.
 
 ## Using Multimodal Models
 
 1. Select a multimodal model:
 
-   ![Select multimodal model](../assets/integrations/integration-cherrystudio-13.png)
-
 2. Ask multimodal questions:
-
-   ![Multimodal Q&A](../assets/integrations/integration-cherrystudio-14.png)
-
-   ![Multimodal Q&A](../assets/integrations/integration-cherrystudio-15.png)
 
 ## Use Embeddings and Reranking to Improve Knowledge Base Q&A
 
@@ -71,16 +53,8 @@ After configuration, return to the Cherry Studio home page and start using your 
 
 2. Add a knowledge base:
 
-   ![Add KB](../assets/integrations/integration-cherrystudio-08.png)
-
 3. Add content to the knowledge base (using “Notes” as an example):
 
    ![Add KB content](../assets/integrations/integration-cherrystudio-09.png)
 
-   ![KB content details](../assets/integrations/integration-cherrystudio-10.png)
-
 4. Return to the home page and use knowledge base Q&A:
-
-   ![KB Q&A](../assets/integrations/integration-cherrystudio-11.png)
-
-   ![KB Q&A example](../assets/integrations/integration-cherrystudio-12.png)

@@ -303,7 +303,7 @@ JSON'u doğrudan yapılandırmayı önlemek için TokenFlash aşağıdaki gibi b
 
 ## VoxBox { #voxbox }
 
-[VoxBox](https://github.com/tokenflash/vox-box), Metinden Konuşmaya ve Konuşmadan Metne modellerini dağıtmak için tasarlanmış bir çıkarım motorudur. Ayrıca OpenAI ses API'si ile tamamen uyumlu bir API sağlar.
+VoxBox, Metinden Konuşmaya ve Konuşmadan Metne modellerini dağıtmak için tasarlanmış bir çıkarım motorudur. Ayrıca OpenAI ses API'si ile tamamen uyumlu bir API sağlar.
 
 ### Desteklenen Modeller { #supported-models_3 }
 

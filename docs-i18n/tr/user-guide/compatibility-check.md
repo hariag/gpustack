@@ -26,7 +26,7 @@ Planlama kuralları (çalışan seçiciler, GPU seçiciler ve planlama politikal
 
 Kaynak kontrolü, modeli dağıtmak için yeterli sistem kaynaklarının mevcut olmasını sağlar. TokenFlash gerekli kaynakları tahmin eder ve bunları ortamdaki mevcut kaynaklarla karşılaştırır. Tahminler aşağıdaki yöntemler kullanılarak gerçekleştirilir:
 
-1. **GGUF modelleri için**: TokenFlash, modelin kaynak gereksinimlerini tahmin etmek için [GGUF ayrıştırıcısını](https://github.com/tokenflash/gguf-parser-go) kullanır.
+1. **GGUF modelleri için**: TokenFlash, modelin kaynak gereksinimlerini tahmin etmek için GGUF ayrıştırıcısını kullanır.
 2. **Diğer modeller için**: TokenFlash, aşağıdaki formülü kullanarak VRAM kullanımını tahmin eder:
 
 $$

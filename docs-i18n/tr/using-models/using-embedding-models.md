@@ -23,18 +23,14 @@ Modeli Katalogdan dağıtmak için şu adımları izleyin:
 2. Model listesi sayfasında, `Embedding` ile filtrelemek için açılır menüyü kullanın.
 3. Model açıklamasını, maksimum bağlam uzunluğunu ve desteklenen boyutları inceleyin.
 
-![Modeli Dağıt](../assets/using-models/using-embedding-models/deploy-model.png)
-
 Dağıtımdan sonra model dağıtımının durumunu `Deployments` sayfasından izleyebilirsiniz.
-
-![Model Listesi](../assets/using-models/using-embedding-models/model-list.png)
 
 ## Adım 2: API Anahtarı Oluşturun { #step-2-generate-an-api-key }
 
 Metin gömmeleri oluşturmak için TokenFlash API'sini kullanacağız; bunun için bir API anahtarı gereklidir:
 
 1. `Access Control` > `API Keys` sayfasına gidin.
-2. `New API Key` düğmesine tıklayın.
+2. `Add API Key` düğmesine tıklayın.
 3. API anahtarı için bir ad girin ve `Save` düğmesine tıklayın.
 4. Oluşturulan API anahtarını kopyalayın. API anahtarını yalnızca bir kez görüntüleyebilirsiniz, bu nedenle güvenli bir şekilde kaydettiğinizden emin olun.
 

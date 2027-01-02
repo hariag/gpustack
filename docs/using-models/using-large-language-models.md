@@ -26,15 +26,11 @@ Follow these steps to deploy the model from Catalog:
 2. In the model list page, use dropdown to filter with `LLM`.
 3. Review the model description, maximum context length and supported sizes.
 
-![Model List](../assets/using-models/using-large-language-models/model-list.png) 
-
 #### Deployment Using vLLM
 
 1. Select the `Qwen3 0.6B` from the catalog.
 2. Change the model name and configuration as needed.
 3. Click the `Save` button to deploy the model.
-
-![Deploy Model](../assets/using-models/using-large-language-models/deploy-model.png)
 
 After deployment, you can monitor the model deployment's status on the `Deployments` page and wait for it to start running.
 
@@ -47,7 +43,5 @@ After deployment, you can monitor the model deployment's status on the `Deployme
 5. Click the `Submit` button to generate the text.
 
 The generated chain of thought and result will be displayed in the UI.
-
-![Generated](../assets/using-models/using-large-language-models/playground-chat.png)
 
 By following these steps, you can leverage LLMs for AI-powered text generation and natural language tasks in TokenFlash. Experiment with different prompts and settings to explore the full capabilities of LLMs!

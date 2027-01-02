@@ -145,7 +145,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
   http://<server>/v2/clusters/<id>
 ```
 
-The values are merged over the ones derived from the cluster, per key and depth-first; a list replaces rather than extends, as it does in Helm itself. Keys are documented by the charts: the TokenFlash chart's `values.yaml`, and for anything under `tokenflash-operator`, the [TokenFlash Operator chart](https://github.com/tokenflash/tokenflash-operator).
+The values are merged over the ones derived from the cluster, per key and depth-first; a list replaces rather than extends, as it does in Helm itself. Keys are documented by the charts: the TokenFlash chart's `values.yaml`, and for anything under `tokenflash-operator`, the TokenFlash Operator chart.
 
 Some paths are refused rather than merged: the ones the server derives from this cluster's registration, which decide that the release matches the cluster it was issued for — where its workers report, which image they run, which registry that image comes from, which Secret carries the token. The API names the path it refused, and the `helmValues` field description carries the current list; this page does not repeat it, so the two cannot drift.
 

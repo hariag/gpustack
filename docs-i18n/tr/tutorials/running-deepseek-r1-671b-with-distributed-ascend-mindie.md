@@ -97,8 +97,6 @@ Tüm çalışanlar eklendikten sonra TokenFlash kullanıcı arayüzüne geri dö
 
 Tüm çalışanların Hazır durumda olduğunu ve GPU'larının listelendiğini doğrulamak için `Workers` sayfasına gidin.
 
-![başlangıç-kaynakları](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/initial-resources.png)
-
 ## Adım 4: DeepSeek R1 Modelini Dağıtın { #step-4-deploy-the-deepseek-r1-model }
 
 1. `Deployments` sayfasına gidin.
@@ -115,18 +113,11 @@ Tüm çalışanların Hazır durumda olduğunu ve GPU'larının listelendiğini 
    - `--npu-memory-fraction=0.95`, Veri Paralelliğini kullandığımız için, tüm NPU'larda verimli bellek kullanımını sağlamak için bellek oranı 0,95'e ayarlanmalıdır.
 8. Uyumluluk kontrolünü geçtikten sonra dağıtmak için `Save` seçeneğine tıklayın.
 
-![dağıtım-modeli-1](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/deploy-model-1.png)
-![dağıtım-modeli-2](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/deploy-model-2.png)
-
 ## Adım 5: Dağıtımı İzleyin { #step-5-monitor-deployment }
 
 Dağıtım durumunu `Deployments` sayfasından izleyebilirsiniz. GPU ve çalışan kullanımını görüntülemek için `distributed across workers`'in üzerine gelin. Model yükleme ilerlemesini gösteren gerçek zamanlı günlükleri görmek için `View Logs`'ye tıklayın. Modelin yüklenmesi birkaç dakika sürebilir.
 
-![model-bilgisi](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/model-info.png)
-
 Model çalıştıktan sonra GPU kullanımını kontrol etmek için `Workers` sayfasına gidin. Ascend MindIE yukarıdaki ayarlarla NPU belleğinin %95'ini kullanır.
-
-![kaynaklar yüklü](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/resources-loaded.png)
 
 ## Adım 6: Çıkarımı Oyun Alanı Aracılığıyla Çalıştırın { #step-6-run-inference-via-playground }
 
@@ -136,11 +127,7 @@ Model dağıtıldıktan ve çalıştırıldıktan sonra TokenFlash Playground'u 
 2. Yalnızca bir model dağıtılırsa varsayılan olarak seçilecektir. Aksi takdirde, `DeepSeek-R1` seçeneğini seçmek için açılır menüyü kullanın.
 3. İstemleri girin ve modelle etkileşime geçin.
 
-![oyun alanı-sohbet](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-chat.png)
-
 Eşzamanlı çıkarım senaryolarını test etmek için `Compare` sekmesini de kullanabilirsiniz.
-
-![oyun alanı karşılaştırması](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-compare.png)
 
 Artık DeepSeek R1 671B'yi Distributed Ascend MindIE kullanarak TokenFlash kümesinde başarıyla dağıttınız ve çalıştırdınız. Modelin performansını ve yeteneklerini kendi uygulamalarınızda keşfedin.
 

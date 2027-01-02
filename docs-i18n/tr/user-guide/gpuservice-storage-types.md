@@ -14,15 +14,11 @@ Temel olarak her depolama türü, hedef kümede bir Kubernetes `StorageClass` ol
 
 Tüm depolama türlerine ve ayrıntılarına göz atmak için `GPU Service` > `Storage Types` sayfasına gidin.
 
-![Ekran görüntüsü: Depolama Türleri listesi](../assets/gpuservice/storage-types/list.png)
-
 Depolama türlerini görünen ad veya ada göre filtreleyebilirsiniz; `Name` sütununun gösterebileceği değerlerden herhangi biri. `Name` sütun sıralarını görüntülediği etikete göre sıralama.
 
 ## Depolama Türü Ekleme { #adding-a-storage-type }
 
 `Storage Types` sayfasında, oluşturma formunu açmak için `Add Storage Type`'e tıklayın.
-
-![Ekran görüntüsü: Depolama Türü formunu ekleyin](../assets/gpuservice/storage-types/add.png)
 
 Bir `Name`, isteğe bağlı olarak `Display Name` doldurun ve ardından bir `Type` seçin. Kalan alanlar seçtiğiniz türe bağlıdır.
 

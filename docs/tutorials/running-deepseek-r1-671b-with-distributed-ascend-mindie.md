@@ -93,8 +93,6 @@ After all workers are added, return to the TokenFlash UI.
 
 Navigate to the `Workers` page to verify that all workers are in the Ready state and their GPUs are listed.
 
-![initial-resources](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/initial-resources.png)
-
 ## Step 4: Deploy the DeepSeek R1 Model
 
 1. Go to the `Deployments` page.
@@ -111,18 +109,11 @@ Navigate to the `Workers` page to verify that all workers are in the Ready state
    - `--npu-memory-fraction=0.95`, since we are using Data Parallelism, the memory fraction should be set to 0.95 to ensure efficient memory usage across all NPUs.
 8. After passing the compatibility check, click `Save` to deploy.
 
-![deploy-model-1](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/deploy-model-1.png)
-![deploy-model-2](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/deploy-model-2.png)
-
 ## Step 5: Monitor Deployment
 
 You can monitor the deployment status on the `Deployments` page. Hover over `distributed across workers` to view GPU and worker usage. Click `View Logs` to see real-time logs showing model loading progress. It may take a few minutes to load the model.
 
-![model-info](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/model-info.png)
-
 After the model is running, navigate to the `Workers` page to check GPU utilization. Ascend MindIE uses 95% of NPU memory with above settings.
-
-![resources-loaded](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/resources-loaded.png)
 
 ## Step 6: Run Inference via Playground
 
@@ -132,11 +123,7 @@ Once the model is deployed and running, you can test it using the TokenFlash Pla
 2. If only one model is deployed, it will be selected by default. Otherwise, use the dropdown menu to choose `DeepSeek-R1`.
 3. Enter prompts and interact with the model.
 
-![playground-chat](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-chat.png)
-
 You can also use the `Compare` tab to test concurrent inference scenarios.
-
-![playground-compare](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-compare.png)
 
 You have now successfully deployed and run DeepSeek R1 671B using Distributed Ascend MindIE on a TokenFlash cluster. Explore the model's performance and capabilities in your own applications.
 

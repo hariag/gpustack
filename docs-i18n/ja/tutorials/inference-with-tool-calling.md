@@ -36,8 +36,6 @@ llama-box で GGUF モデルをデプロイする場合、対応するモデル�
 3. 検索バーで `Qwen/Qwen2.5-7B-Instruct-GGUF` を探します。
 4. `Save` をクリックしてデプロイします。
 
-![GGUF モデルのデプロイ](../assets/tutorials/inference-with-tool-calling/deploy-model-gguf.png)
-
 ### vLLM によるカスタムデプロイの例 { #example-of-custom-deployment-using-vllm }
 
 vLLM でデプロイする場合は、追加パラメーターでツール呼び出しを有効にします。
@@ -52,8 +50,6 @@ vLLM でデプロイする場合は、追加パラメーターでツール呼び
 
 5. `Save` をクリックしてモデルをデプロイします。
 
-![モデルのデプロイ](../assets/tutorials/inference-with-tool-calling/deploy-model.png)
-
 デプロイ後は、`Deployments` ページでモデルの状態を確認できます。
 
 ## 手順 2：API キーの生成 { #step-2-generate-an-api-key }
@@ -61,7 +57,7 @@ vLLM でデプロイする場合は、追加パラメーターでツール呼び
 TokenFlash API でモデルを利用するために、API キーを生成します。
 
 1. `Access Control` > `API Keys` ページに移動します。
-2. `New API Key` をクリックします。
+2. `Add API Key` をクリックします。
 3. API キーの名前を入力し、`Save` をクリックします。
 4. 生成した API キーを、後で使用するためにコピーします。
 

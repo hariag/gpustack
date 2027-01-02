@@ -4,6 +4,8 @@ translation_status: translated
 
 # Видео в Playground { #video-playground }
 
+![TokenFlash](../../assets/playground/video.png)
+
 Видеоплощадка Playground позволяет тестировать API генерации видео TokenFlash, настраивать параметры, воспроизводить результаты и просматривать примеры кода для интеграции с API.
 
 ## Генерация видео { #generate-video }

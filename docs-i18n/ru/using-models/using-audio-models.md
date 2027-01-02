@@ -25,11 +25,7 @@ TokenFlash поддерживает работу как моделей прео�
 2. Выберите `Speech-to-Text` в фильтре категории, затем выберите модель `Whisper-Large-V3-Turbo`.
 3. Оставьте все по умолчанию и нажмите кнопку `Save`, чтобы развернуть модель.
 
-![Развернуть модель](../assets/using-models/using-audio-models/deploy-stt-model.png)
-
 После развертывания вы можете отслеживать состояние развертывания модели на странице `Deployments`. После успешного развертывания щелкните значок многоточия на развертывании и выберите `Open in Playground`, чтобы начать использовать модель в Песочнице.
-
-![Список моделей](../assets/using-models/using-audio-models/stt-model-list.png)
 
 ### Шаг 2. Взаимодействие с моделью преобразования речи в текст { #step-2-interact-with-speech-to-text-model }
 
@@ -37,8 +33,6 @@ TokenFlash поддерживает работу как моделей прео�
 
 1. Нажмите кнопку `Upload`, чтобы загрузить аудиофайл, или нажмите кнопку `Microphone`, чтобы записать звук.
 2. Нажмите кнопку `Generate Text Content`, чтобы сгенерировать транскрипцию.
-
-![Сгенерировано](../assets/using-models/using-audio-models/inference-stt-model.png)
 
 ### Шаг 3. Потоковая передача вывода через API { #step-3-streaming-output-via-api }
 
@@ -71,11 +65,7 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 2. Выберите `Text-to-Speech` в фильтре категории, затем выберите модель `Qwen3-TTS-12Hz-1.7B-CustomVoice`.
 3. Оставьте все по умолчанию и нажмите кнопку `Save`, чтобы развернуть модель.
 
-![Развернуть модель](../assets/using-models/using-audio-models/deploy-tts-model.png)
-
 После развертывания вы можете отслеживать состояние развертывания модели на странице `Deployments`. После успешного развертывания щелкните значок многоточия на развертывании и выберите `Open in Playground`, чтобы начать использовать модель в Песочнице.
-
-![Список моделей](../assets/using-models/using-audio-models/tts-model-list.png)
 
 ### Шаг 2. Взаимодействие с моделью преобразования текста в речь { #step-2-interact-with-text-to-speech-model }
 
@@ -85,8 +75,6 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 2. (Необязательно) Укажите `Instructions`, чтобы модель генерировала желаемый стиль речи.
 3. Введите текст, который хотите преобразовать в речь.
 4. Нажмите кнопку `Submit`, чтобы создать звук.
-
-![Сгенерировано](../assets/using-models/using-audio-models/inference-tts-model.png)
 
 ### Шаг 3. Потоковая передача вывода через API { #step-3-streaming-output-via-api_1 }
 
@@ -132,5 +120,3 @@ TokenFlash также поддерживает клонирование голо
 2. Отметьте опцию `Use Speaker Embedding Only (no ICL)`.
 3. Введите текст, который нужно синтезировать, например: `Good one. Okay, fine, I'm just gonna leave this sock monkey here. Goodbye.`
 4. Нажмите кнопку `Submit`, чтобы сгенерировать речь с клонированным голосом.
-
-![Клонирование голоса](../assets/using-models/using-audio-models/voice-clone.png)

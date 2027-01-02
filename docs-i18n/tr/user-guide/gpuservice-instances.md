@@ -24,7 +24,7 @@ TokenFlash birden fazla Kubernetes kümesini yönetir ve bunlardan herhangi biri
     bash cleanup-v0.5-orphans.sh             # delete the orphans
     ```
 
-    Daha önceki bir yükseltme girişimi zaten sıkıştıysa (Kueue CRD'leri `Terminating` takılı kaldı, çalışan asla Hazır olmuyor), operatörün [geçiş sorun giderme](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/troubleshooting/) bölümüne bakın. Prosedürün tamamı için operatörün [geçiş kılavuzunu](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/from-v0.5/) izleyin.
+    Daha önceki bir yükseltme girişimi zaten sıkıştıysa (Kueue CRD'leri `Terminating` takılı kaldı, çalışan asla Hazır olmuyor), operatörün geçiş sorun giderme bölümüne bakın. Prosedürün tamamı için operatörün geçiş kılavuzunu izleyin.
 
 ## Önkoşullar { #prerequisites }
 
@@ -32,11 +32,7 @@ GPU Hizmet Örneklerini kullanmak için en az bir Kubernetes kümesine ihtiyacı
 
 `GPU Service` > `GPU Instances` sayfasını herhangi bir küme eklenmeden ilk açtığınızda, bir küme eklemeniz istenir.
 
-![Ekran görüntüsü: Kubernetes kümesi eklenmesini isteyen boş GPU Örnekleri sayfası](../assets/gpuservice/instances/cluster-no-item.png)
-
 `Resources` > `Clusters` sayfasına gitmek için `Add a Kubernetes Cluster`'e tıklayın.
-
-![Ekran görüntüsü: Küme formu oluştur](../assets/gpuservice/instances/cluster-add.png)
 
 Küme Oluştur sihirbazı `Select Provider` (`Kubernetes`'i seçin) → `Configure` → `Complete` adımlarını adım adım açıklar. `Configure` adımında, `Name` ve isteğe bağlı `Description` kümesini doldurun, `GPU Service` `Cluster Type`'i seçin ve ardından `Save`'e tıklayın.
 
@@ -89,19 +85,15 @@ TokenFlash sunucusu Kubernetes kümesinin dışında konuşlandırılmışsa, To
 
 TokenFlash sunucusu ile çalışan arasındaki bağlantıyı `Resources` > `Workers` sayfasında çalışanın `Status` sütununu kontrol ederek doğrulayabilirsiniz.
 
-![Ekran görüntüsü: Çalışan bağlantı durumu kontrol ediliyor](../assets/gpuservice/instances/cluster-worker-connectivity-state-check.png)
-
 ## Örnek Türlerinin Otomatik Keşfi { #automatic-discovery-of-instance-types }
 
-`GPU Service` özellikli bir Kubernetes kümesi ekledikten sonra, [TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) otomatik olarak kümedeki GPU cihazlarını keşfeder, bilgilerini toplar ve GPU Hizmeti için karşılık gelen örnek türlerini oluşturur.
+`GPU Service` özellikli bir Kubernetes kümesi ekledikten sonra, TokenFlash Operator otomatik olarak kümedeki GPU cihazlarını keşfeder, bilgilerini toplar ve GPU Hizmeti için karşılık gelen örnek türlerini oluşturur.
 
 Bulut sunucusu türlerini yönetmek için bkz. [GPU Hizmet Bulut Sunucusu Türleri](gpuservice-instance-types.md). Bu sayfanın geri kalanında örneklerin dağıtılması ve yönetilmesi ele alınmaktadır.
 
 ## Örnek Ekleme { #adding-an-instance }
 
 `GPU Service` > `GPU Instances` sayfasında, oluşturma formunu açmak için `Add GPU Instance`'ye tıklayın.
-
-![Ekran görüntüsü: GPU Örneği Ekleme formu](../assets/gpuservice/instances/add.png)
 
 ### Örnek Türü Seçimi { #instance-type-selection }
 
@@ -120,7 +112,7 @@ Her bulut sunucusu tipi kartı aşağıdaki bilgileri gösterir:
 
 #### Örnek Türüne ait Birim Kaynakları { #unit-resources-of-an-instance-type }
 
-Birim kaynakları, bir hızlandırıcı tipi için, tüm cihaz başına, bir türün birimi başına verilen ana bilgisayar CPU'su ve RAM'dir. Düğümlerden türetilen türlerin boyutu, operatör tarafından sağlanan ürün başına ön ayarlardan belirlenir (bkz. [birim kaynakları referansı](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)); mantıksal dilim veya fiziksel bölüm daha sonra VRAM paylaşımına göre ön ayardan boyutlandırılır. Ayrıca özel birim kaynaklarıyla [kendi türlerinizi](gpuservice-instance-types.md#adding-an-instance-type)yazabilirsiniz.
+Birim kaynakları, bir hızlandırıcı tipi için, tüm cihaz başına, bir türün birimi başına verilen ana bilgisayar CPU'su ve RAM'dir. Düğümlerden türetilen türlerin boyutu, operatör tarafından sağlanan ürün başına ön ayarlardan belirlenir (bkz. birim kaynakları referansı); mantıksal dilim veya fiziksel bölüm daha sonra VRAM paylaşımına göre ön ayardan boyutlandırılır. Ayrıca özel birim kaynaklarıyla [kendi türlerinizi](gpuservice-instance-types.md#adding-an-instance-type)yazabilirsiniz.
 
 #### Bütün, Dilimlenmiş veya Bölümlenmiş Bir Cihazı Seçme { #selecting-a-whole-sliced-or-partitioned-device }
 
@@ -129,11 +121,7 @@ Hızlandırıcı türü için `Configuration` paneli üç adede kadar tahsis mod
 - **Tam GPU** — tüm cihazın özel kullanımı.
 - **Oranla** — mantıksal bir dilim: bir `VRAM Percentage` ve bir `Compute Percentage` seçin. Cihaz bir bütün olarak kalır ve aynı anda diğer dilimlere hizmet eder; her bütçe çalışma zamanında uygulanır.
 
-![Ekran görüntüsü: VRAM ve hesaplama oranına göre mantıksal bir dilim seçme](../assets/gpuservice/instances/type-select-sliced.png)
-
 - **Profile Göre** — MIG özellikli bir cihazın fiziksel bölümü: bir `Partition Profile` seçin (örneğin, H100'de `1g.10gb`). Operatör sizin için MIG örneğini gerçekleştirir. Bu sekme yalnızca kümedeki bir düğümde MIG etkinleştirildiğinde görünür; MIG'nin etkinleştirilmesi, düğüm başına bir yönetici işlemidir, bkz. [GPU Hizmet Örneği Türleri](gpuservice-instance-types.md#physical-partitioning-mig).
-
-![Ekran görüntüsü: MIG profiline göre fiziksel bir bölüm seçme](../assets/gpuservice/instances/type-select-partitioned.png)
 
 #### Yalnızca CPU Örnek Türü { #cpu-only-instance-type }
 
@@ -163,8 +151,6 @@ Formu doldurduktan sonra örneği oluşturmak için `Save`'e tıklayın.
 
 Oluşturma işleminden sonra, tüm örneklerin `Name` (ayarlanmışsa görünen ad), `Connect`, `Status`, `Instance Type`, `GPU`, `VRAM`, `CPU`, gibi sütunlarla listelendiği `GPU Service` > `GPU Instances` sayfasına dönersiniz. `RAM`, `Storage`, `Cluster`, `Creator`, `Created` ve `Operations`.
 
-![Ekran görüntüsü: GPU Örnekleri listesi](../assets/gpuservice/instances/list.png)
-
 Örnekleri görünen ada veya ada göre filtreleyebilirsiniz; `Name` sütununun gösterebileceği değerlerden herhangi biri. `Name` sütun sıralarını görüntülediği etikete göre sıralama.
 
 ### Bir Örneğe Erişim { #accessing-an-instance }
@@ -173,15 +159,13 @@ Oluşturma işleminden sonra, tüm örneklerin `Name` (ayarlanmışsa görünen 
 
 Örneğin doğrudan örneğe bağlanmak için SSH komutunu terminalinize yapıştırın.
 
-![Ekran görüntüsü: SSH komutunu Bağlan sütunundan kopyalama](../assets/gpuservice/instances/list-item-ssh-access.png)
-
 ### Metrikler { #metrics }
 
 `GPU`, `VRAM`, `CPU`, `RAM` ve `Storage` sütunları, sayfa görünür durumdayken birkaç saniyede bir yenilenen, çalışan her örnek için canlı kullanım göstergelerini gösterir. Her gösterge, tahsis modu ne olursa olsun, örneğin **kendi** kullanımını **kendi** kotasına göre raporlar: özel bir örnek tüm cihazı okur, bir dilim kendi paylaşımını okur ve fiziksel bir bölüm, bölümün kendi kapasitesini okur.
 
 Ölçülemeyen bir rakam sıfır yerine boş olarak gösterilir - örneğin, bir MIG bölümü GPU çekirdek kullanımı olmadığını bildirir (sürücü bunu ölçemez), dolayısıyla `GPU` göstergesi `--` kalırken `VRAM` göstergesi hala çalışır.
 
-Rakamlar, operatörün örnek metrikleri alt kaynağından ve düğüm aktarıcısından gelir; her alan, kaynağı ve sınırları için [Örnek Metrikleri referansına](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-metrics/) bakın.
+Rakamlar, operatörün örnek metrikleri alt kaynağından ve düğüm aktarıcısından gelir; her alan, kaynağı ve sınırları için Örnek Metrikleri referansına bakın.
 
 !!! note "Yukarıdaki göstergeler hakkında"
 
@@ -190,8 +174,6 @@ Rakamlar, operatörün örnek metrikleri alt kaynağından ve düğüm aktarıc�
 ## Bir Örneği Düzenleme { #editing-an-instance }
 
 Bir örneğin yapılandırmasını açmak için `Edit` öğesine tıklayın.
-
-![Ekran görüntüsü: Örnek formunu düzenleyin](../assets/gpuservice/instances/edit.png)
 
 Alanların çoğu henüz düzenlenemez; yalnızca görünen ad ve SSH erişim yapılandırması değiştirilebilir. SSH genel anahtarlarını ekleyebilir veya kaldırabilir ya da SSH erişimini devre dışı bırakabilirsiniz.
 
@@ -212,8 +194,6 @@ GPU Hizmeti örnekler üzerinde çeşitli işlemler sağlar: günlükleri görü
 ### Etkinlikleri Görüntüle { #view-events }
 
 Örneğin olaylarını görmek için `View Events`'a tıklayın. Bu, durum değişikliklerini izlemenize yardımcı olur; örneğin, `Pending`, `Running` veya `Failed`'de kalmış bir örnek.
-
-![Ekran görüntüsü: Örnek olaylarını görüntüleme](../assets/gpuservice/instances/view-events.png)
 
 ### Durdur/Başlat/Sil { #stopstartdelete }
 

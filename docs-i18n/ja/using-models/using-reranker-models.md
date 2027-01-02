@@ -23,18 +23,14 @@ translation_status: translated
 2. モデル一覧のドロップダウンで `Reranker` を選択して絞り込みます。
 3. モデルの説明、最大コンテキスト長、対応サイズを確認します。
 
-![モデルのデプロイ](../assets/using-models/using-reranker-models/deploy-model.png)
-
 デプロイ後は、`Deployments` ページでモデルのデプロイ状態を確認できます。
-
-![モデル一覧](../assets/using-models/using-reranker-models/model-list.png)
 
 ## 手順 2：API キーの生成 { #step-2-generate-an-api-key }
 
 TokenFlash API でモデルを利用します。まず API キーを生成します。
 
 1. `Access Control` > `API Keys` ページに移動します。
-2. `New API Key` ボタンをクリックします。
+2. `Add API Key` ボタンをクリックします。
 3. API キーの名前を入力し、`Save` ボタンをクリックします。
 4. 生成された API キーをコピーします。表示されるのは 1 回だけなので、安全に保存してください。
 

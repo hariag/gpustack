@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="664" viewBox="0 0 960 664" role="img" aria-labelledby="chart-title">
+<title id="chart-title">DeepSeek-V3.2 · 8 × NVIDIA H200 — Throughput (tokens / second)</title>
+<rect width="960" height="664" rx="18" fill="#f6f9ff"/>
+<g font-family="Arial, sans-serif" fill="#102b50">
+<text x="32" y="40" font-size="22" font-weight="bold">DeepSeek-V3.2 · 8 × NVIDIA H200</text>
+<text x="32" y="72" font-size="16">Throughput (tokens / second)</text>
+<circle cx="665" cy="66" r="6" fill="#8299bb"/>
+<text x="677" y="72" font-size="16">Baseline</text>
+<circle cx="791" cy="66" r="6" fill="#305be8"/>
+<text x="803" y="72" font-size="16">Optimized</text>
+<text x="32" y="109" font-size="16" font-weight="bold">ShareGPT</text>
+<rect x="32" y="121" width="157.53" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="134" font-size="16" text-anchor="end">5,713.95</text>
+<rect x="32" y="145" width="247.25" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="158" font-size="16" text-anchor="end">8,968.32</text>
+<text x="32" y="198" font-size="16" font-weight="bold">Short Prompt</text>
+<rect x="32" y="210" width="277.66" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="223" font-size="16" text-anchor="end">10,071.49</text>
+<rect x="32" y="234" width="502.51" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="247" font-size="16" text-anchor="end">18,227.38</text>
+<text x="32" y="287" font-size="16" font-weight="bold">Medium Prompt</text>
+<rect x="32" y="299" width="301.20" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="312" font-size="16" text-anchor="end">10,925.59</text>
+<rect x="32" y="323" width="764.00" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="336" font-size="16" text-anchor="end">27,712.54</text>
+<text x="32" y="376" font-size="16" font-weight="bold">Long Prompt</text>
+<rect x="32" y="388" width="274.98" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="401" font-size="16" text-anchor="end">9,974.26</text>
+<rect x="32" y="412" width="566.42" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="425" font-size="16" text-anchor="end">20,545.67</text>
+<text x="32" y="465" font-size="16" font-weight="bold">Very Long Prompt</text>
+<rect x="32" y="477" width="267.67" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="490" font-size="16" text-anchor="end">9,709.27</text>
+<rect x="32" y="501" width="552.62" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="514" font-size="16" text-anchor="end">20,045.18</text>
+<text x="32" y="554" font-size="16" font-weight="bold">Generation-Heavy Prompt</text>
+<rect x="32" y="566" width="85.81" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="579" font-size="16" text-anchor="end">3,112.52</text>
+<rect x="32" y="590" width="102.11" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="603" font-size="16" text-anchor="end">3,703.98</text>
+</g>
+</svg>

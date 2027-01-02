@@ -15,15 +15,11 @@ LiteLLM 可接入 TokenFlash，将本地部署的 LLM、向量嵌入、重排序
 - bge-m3
 - bge-reranker-v2-m3
 
-![TokenFlash 模型列表](../assets/integrations/integration-tokenflash-models.png)
-
 2. 在模型的操作菜单中打开 `API Access Info`，查看接入信息。
-
-![TokenFlash API 访问信息](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## 在 TokenFlash 中创建 API 密钥 { #create-an-api-key-in-tokenflash }
 
-1. 在 TokenFlash 中打开 `Access Control` > `API Keys` 页面，点击 `New API Key`。
+1. 在 TokenFlash 中打开 `Access Control` > `API Keys` 页面，点击 `Add API Key`。
 2. 填写名称，点击 `Save`。
 3. 复制 API 密钥并保存，供后续使用。
 
@@ -39,7 +35,6 @@ http://your-litellm-url:4000/ui
 
 2. 打开 models+endpoints 菜单，选择 add model 添加模型。
 
-![在 LiteLLM 中添加模型](../assets/integrations/litellm-2.png)
 ![LiteLLM 模型配置](../assets/integrations/litellm-3.png)
 
 3. 在 LiteLLM 的 Playground 中测试。

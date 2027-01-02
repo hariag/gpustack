@@ -15,15 +15,11 @@ NewAPI, yerel olarak dağıtılan LLM'leri, gömme modellerini, yeniden sıralam
 - bge-m3
 - bge-reranker-v2-m3
 
-![tokenflash-modelleri](../assets/integrations/integration-tokenflash-models.png)
-
 2. Modelin İşlemlerinde, bu modele nasıl entegre edileceğini görmek için `API Access Info`'ı açın.
-
-![tokenflash-api-erişim-bilgisi](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## TokenFlash'te bir API Anahtarı oluşturun { #create-an-api-key-in-tokenflash }
 
-1. TokenFlash'te `Access Control` > `API Keys` sayfasına gidin, ardından `New API Key`'ye tıklayın.
+1. TokenFlash'te `Access Control` > `API Keys` sayfasına gidin, ardından `Add API Key`'ye tıklayın.
 
 2. Adı girin ve ardından `Save`'a tıklayın.
 
@@ -46,8 +42,6 @@ NewAPI, yerel olarak dağıtılan LLM'leri, gömme modellerini, yeniden sıralam
 - **Models (模型)**: TokenFlash'te dağıtılan model adlarını tam olarak girin veya seçin (ör. `qwen3-8b`, `bge-m3`, `bge-reranker-v2-m3`). Model adlarının TokenFlash'in dağıtım adlarıyla eşleştiğinden emin olun.
 
 ![newapi-ekleme-kanalı](../assets/integrations/newapi1.png)
-![newapi-ekleme-kanalı](../assets/integrations/newapi2.png)
-![newapi-ekleme-kanalı](../assets/integrations/newapi3.png)
 ![newapi-ekleme-kanalı](../assets/integrations/newapi4.png)
 
 3. Model fiyatlandırmasını yapılandırın.

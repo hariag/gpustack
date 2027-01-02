@@ -22,11 +22,7 @@ Claude Code — это инструмент агентного кодирова�
 
 2. Найдите `Qwen3-Coder-Next` и разверните модель, используя конфигурацию по умолчанию.
 
-   ![Каталог моделей](../assets/integrations/claude-code/catalog.png)
-
 3. После развертывания модель готова для вывода с использованием API, совместимого с Anthropic.
-
-   ![Модель готова](../assets/integrations/claude-code/model-ready.png)
 
 ## Создайте ключ API. { #create-an-api-key }
 
@@ -35,8 +31,6 @@ Claude Code — это инструмент агентного кодирова�
 2. Введите имя, затем нажмите **Сохранить**.
 
 3. Скопируйте ключ API и сохраните его для дальнейшего использования.
-
-   ![Ключ API](../assets/integrations/claude-code/api-key.png)
 
 ## Установка Claude Code { #install-claude-code }
 
@@ -57,8 +51,6 @@ Claude Code — это инструмент агентного кодирова�
    - **Ключ API**: ключ API, который вы создали ранее.
 
 2. Настройте все модели на использование `qwen3-coder-next`.
-
-   ![Настройка переключателя CC](../assets/integrations/claude-code/cc-switch.png)
 
 ## Проверьте интеграцию { #test-the-integration }
 

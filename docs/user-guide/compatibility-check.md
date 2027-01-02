@@ -22,7 +22,7 @@ Scheduling rules (including worker selectors, GPU selectors, and scheduling poli
 
 The resource check ensures that sufficient system resources are available to deploy the model. TokenFlash estimates the required resources and compares them with available resources in the environment. Estimations are performed using the following methods:
 
-1. **For GGUF models**: TokenFlash uses the [GGUF parser](https://github.com/tokenflash/gguf-parser-go) to estimate the model's resource requirements.
+1. **For GGUF models**: TokenFlash uses the GGUF parser to estimate the model's resource requirements.
 2. **For other models**: TokenFlash estimates VRAM usage using the following formula:
 
 $$

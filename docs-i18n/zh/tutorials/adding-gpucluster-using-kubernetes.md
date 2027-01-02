@@ -16,8 +16,6 @@ TokenFlash 支持将 Kubernetes 集群添加为 GPU 集群。
 
 创建 Kubernetes 集群时，可配置以下选项：
 
-![Kubernetes 集群配置选项](../assets/tutorials/adding-gpucluster-using-kubernetes/k8s-options.png)
-
 点击 `Save` 创建集群。
 
 创建 `Kubernetes` 集群后，在 `Select Hardware Type` 中选择一种或多种硬件类型。纯 CPU 集群请选择 `CPU Node`。
@@ -34,12 +32,8 @@ TokenFlash 支持将 Kubernetes 集群添加为 GPU 集群。
 
 ![运行集群注册命令](../assets/tutorials/adding-gpucluster-using-kubernetes/run-command.png)
 
-![应用 Kubernetes 清单](../assets/tutorials/adding-gpucluster-using-kubernetes/apply-manifests.png)
-
 ## 等待 Worker 创建完成 { #waiting-for-workers-to-be-provisioned }
 
 将清单应用到 Kubernetes 集群后，等待 Worker 出现在 `Workers` 页面中。
-
-![已配置的 Worker](../assets/tutorials/adding-gpucluster-using-kubernetes/provisioned-workers.png)
 
 Worker 进入 `Ready` 状态后，即可在其上部署模型。

@@ -35,8 +35,6 @@ Execution Command: `--model-id BAAI/bge-large-en-v1.5 --huggingface-hub-cache /v
 
     `{{port}}` is a placeholder that represents the port automatically assigned by TokenFlash.
 
-![TEI CPU Inference](../assets/tutorials/inference-on-cpus/tei-cpu-inference.png)
-
 And in Advanced Settings, check `Allow CPU Offloading`:
 
 ![Allow CPU Offloading](../assets/tutorials/inference-on-cpus/allow-cpu-offloading.png)

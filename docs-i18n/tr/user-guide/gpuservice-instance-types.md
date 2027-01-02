@@ -6,13 +6,11 @@ translation_status: translated
 
 GPU Hizmet Örnek Türleri, [GPU Hizmet Örneklerinin](gpuservice-instances.md) oluşturulduğu hesaplama şekillerini (yalnızca CPU veya hızlandırıcı destekli) tanımlar.
 
-[TokenFlash Operatörü](https://github.com/tokenflash/tokenflash-operator) birden fazla üreticinin hızlandırıcılarını destekler — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA ve T-Head. Her üretici için bir hızlandırıcı **münhasıran** (tüm cihaz), **paylaşılan** veya **mantıksal olarak dilimlenmiş** (bağımsız VRAM ve hesaplama bütçeleriyle yazılım bölünmesi) tahsis edilebilir. NVIDIA, T-Head ve Hygon ayrıca cihazın donanıma göre bölündüğü **fiziksel bölümlemeyi** (MIG) destekler. Üreticiye özel ayrıntılar için operatörün [hızlandırıcı destek matrisine](https://github.com/tokenflash/tokenflash-operator#accelerator-support) bakın.
+TokenFlash Operatörü birden fazla üreticinin hızlandırıcılarını destekler — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA ve T-Head. Her üretici için bir hızlandırıcı **münhasıran** (tüm cihaz), **paylaşılan** veya **mantıksal olarak dilimlenmiş** (bağımsız VRAM ve hesaplama bütçeleriyle yazılım bölünmesi) tahsis edilebilir. NVIDIA, T-Head ve Hygon ayrıca cihazın donanıma göre bölündüğü **fiziksel bölümlemeyi** (MIG) destekler. Üreticiye özel ayrıntılar için operatörün hızlandırıcı destek matrisine bakın.
 
 ## Örnek Türlerine Göz Atma { #browsing-instance-types }
 
 `GPU Service` > `Instance Types`'i açın. Sayfa, görebileceğiniz her GPU Hizmeti kümesinin örnek türlerini, sahip olan kümenin her satırda adlandırıldığı şekilde listeler:
-
-![Ekran görüntüsü: kümelerdeki bulut sunucusu türlerini listeleyen Bulut Sunucusu Türleri sayfası](../assets/gpuservice/instance-types/list.png)
 
 - **Ad / Flavour**: Tür adı (veya görünen adı) ve ait olduğu tat — `NVIDIA-H100-80GB-HBM3` veya `CPU-only` gibi bir cihaz modeli.
 - **Birim CPU / Birim RAM / Depolama**: Bu türdeki birim başına verilen ana bilgisayar kaynakları. Hızlandırıcı bir lezzet için, bir ünite bütün bir cihazdır; mantıksal dilimler ve fiziksel bölümler, oluşturma sırasında bunlardan boyutlandırılır.
@@ -43,13 +41,11 @@ Yeni eklenen kümenin bu okumasında, H100 türü özel olarak bir tam cihaz (`E
 
 Bir GPU Hizmet kümesinde `Derive Instance Types from Nodes` **Etkin** (varsayılan) olduğunda, operatör her düğümün aygıtlarını keşfeder ve eşleşen örnek türlerini otomatik olarak yazar (her hızlandırıcı modeli için bir tane artı yalnızca CPU türü). Yukarıdaki liste böyle türetilmiş bir kümedir.
 
-Türetilmiş bir türün birim CPU/RAM'i, [Örnek Türü Birim Kaynakları referansında](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/) belgelenen, operatör tarafından tutulan ürün başına ön ayarlardan gelir. Depolama her zaman 100 GiB'dir ve türetilmiş yalnızca CPU türü her zaman 1 CPU / 2 GiB RAM'dir.
+Türetilmiş bir türün birim CPU/RAM'i, Örnek Türü Birim Kaynakları referansında belgelenen, operatör tarafından tutulan ürün başına ön ayarlardan gelir. Depolama her zaman 100 GiB'dir ve türetilmiş yalnızca CPU türü her zaman 1 CPU / 2 GiB RAM'dir.
 
 Türetilmiş türler operatöre aittir:
 
 - **Kullanıcı arayüzünden silinemezler** — `Delete` işlemi onlar için devre dışıdır:
-
-![Ekran görüntüsü: Türetilmiş bir örnek türü için Sil işlemi devre dışı bırakıldı](../assets/gpuservice/instance-types/derived-delete-disabled.png)
 
 - `kubectl` ile birini silmek de kalıcı olmaz: operatör onu bir sonraki mutabakatında yeniden yazar. (Türetilmiş bir türü bu şekilde yeniden oluşturmak, aslında bir operatör yükseltmesinden sonra onu yeniden boyutlandırmanın desteklenen yoludur, çünkü birim kaynaklar oluşturma sırasında bir kez damgalanır.)
 
@@ -58,8 +54,6 @@ Türetilmiş bir türü kalıcı olarak kaldırmak için, önce kümede `Derive 
 ## Örnek Türü Ekleme { #adding-an-instance-type }
 
 Türetilenler uymadığında özel bir örnek türü ekleyin (örneğin, yalnızca CPU'ya özel daha büyük bir şekil). `Add Instance Type`'a tıklayın ve formu doldurun:
-
-![Ekran görüntüsü: Örnek Türü Ekle formu](../assets/gpuservice/instance-types/add-form.png)
 
 - **Cluster**: Türün oluşturulduğu küme.
 - **Name**: Tür adı. Temel kaynak adının bir parçası haline geldiğinden Küçük harf ve Kubernetes açısından güvenlidir. Küme içinde benzersiz olmalıdır: Türetilmiş bir tür de dahil olmak üzere mevcut bir türün adının yeniden kullanılması, üzerine yazmak yerine reddedilir.
@@ -70,8 +64,6 @@ Türetilenler uymadığında özel bir örnek türü ekleyin (örneğin, yalnız
 
 `Save`'a tıklayın. Yeni tür listede ve *GPU Örneği Ekle* formunda görünür:
 
-![Ekran görüntüsü: listedeki özel CPU-Large örnek türü](../assets/gpuservice/instance-types/added.png)
-
 !!! note
 
     Özel bir örnek türü hiçbir zaman operatör tarafından değiştirilmez; türetme yalnızca türler oluşturur ve henüz oluşturmadığı bir türe asla dokunmaz.
@@ -80,25 +72,15 @@ Türetilenler uymadığında özel bir örnek türü ekleyin (örneğin, yalnız
 
 Bir türü silmeden yeni örneklerin oluşturulmasını engellemek için türü devre dışı bırakın. Türün satırındaki devre dışı bırakma eylemine tıklayın ve onaylayın:
 
-![Ekran görüntüsü: örnek türünün devre dışı bırakılmasının onaylanması](../assets/gpuservice/instance-types/deactivate-confirm.png)
-
 Tür `Inactive` olur ve artık *GPU Örneği Ekle* formunda seçilemez:
 
-![Ekran görüntüsü: Etkin olmayan bir örnek türü](../assets/gpuservice/instance-types/inactive.png)
-
 Aynı eyleme tekrar tıklayın ve tekrar etkinleştirmek için onaylayın:
-
-![Ekran görüntüsü: örnek türünün etkinleştirilmesinin onaylanması](../assets/gpuservice/instance-types/activate-confirm.png)
 
 ## Örnek Türünü Silme { #deleting-an-instance-type }
 
 Türün satırındaki eylemler menüsünü açın ve `Delete`'a tıklayın:
 
-![Ekran görüntüsü: Örnek türünün eylemler menüsündeki Sil eylemi](../assets/gpuservice/instance-types/delete-menu.png)
-
 Silme işlemini onaylayın:
-
-![Ekran görüntüsü: örnek türünün silinmesinin onaylanması](../assets/gpuservice/instance-types/delete-confirm.png)
 
 Özel bir tür kalıcı olarak kaldırılır. Türetme etkinken türetilmiş türler silinemez — bkz. [Türetilmiş Örnek Türleri](#derived-instance-types).
 
@@ -117,6 +99,6 @@ kubectl -n tokenflash-system rollout restart ds/tokenflash-operator-device-manag
 
 MIG örneklerinin düğüm yeniden başlatılmasından sonra asla hayatta kalamayacağı da dahil olmak üzere her satıcının tüm prosedürü, ön koşulları ve sınırlamaları için operatörün MIG operasyonları runbook'larına bakın:
 
-- [NVIDIA MIG işlemleri](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/nvidia-mig/)
-- [T-Kafalı MIG operasyonları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/thead-mig/)
-- [Hygon MIG işlemleri](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/hygon-mig/) — Hygon'da mod düğüm çapındadır ve bölümlenmiş bir düğüm yalnızca bölümlere hizmet eder.
+- NVIDIA MIG işlemleri
+- T-Kafalı MIG operasyonları
+- Hygon MIG işlemleri — Hygon'da mod düğüm çapındadır ve bölümlenmiş bir düğüm yalnızca bölümlere hizmet eder.

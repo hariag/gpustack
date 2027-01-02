@@ -4,8 +4,8 @@
 
 ## Usage ページへのアクセス { #accessing-the-usage-page }
 
-1. 左側のナビゲーションから、棒グラフアイコンの `Usage` ページに移動します。
-2. `Summary`、`Tokens`、`GPU Instances`、`Storage`、`Resource Events` のいずれかのタブを選択します。
+1. `Usage & Billing` → `Usage`
+2. `Summary` · `Tokens` · `Media` · `GPU Instances` · `Storage` · `Resource Events`
 3. `date range` と必要なフィルターを設定して、レポートの範囲を指定します。
 
 各タブの内容：
@@ -78,6 +78,12 @@ LLM 推論のトークン消費量です。上部の KPI は、**入力 / 出力
 - **モデル** — モデルごとの、入力トークン、キャッシュ済み入力トークン、出力トークン、合計トークン、API リクエスト、最終利用。
 - **ユーザー** — ユーザーごと（管理者のみ）。
 - **API キー** — API キーごと。
+
+## メディア { #media }
+
+モデル、ユーザー、API キーで絞り込み、画像と動画の生成数、音声合成の文字数、文字起こしの秒数を確認します。リクエスト数と出力量は別集計です。
+
+![メディア](../assets/usage/usage-media.png)
 
 ## GPU インスタンス { #gpu-instances }
 

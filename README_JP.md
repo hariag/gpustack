@@ -1,29 +1,15 @@
-<br>
-
 <p align="center">
-    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
-</p>
-<br>
-
-<p align="center">
-    <a href="https://docs.tokenflash.ai" target="_blank">
-        <img alt="Documentation" src="https://img.shields.io/badge/ドキュメント-TokenFlash-blue?logo=readthedocs&logoColor=white"></a>
-    <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
-        <img alt="License" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue"></a>
-    <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-        <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white"></a>
-    <a href="https://twitter.com/intent/follow?screen_name=tokenflash_ai" target="_blank">
-        <img alt="Follow on X(Twitter)" src="https://img.shields.io/twitter/follow/tokenflash_ai?logo=X"></a>
-</p>
-<br>
-
-<p align="center">
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README.md">English</a> |
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README_CN.md">简体中文</a> |
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README_JP.md">日本語</a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+    <img alt="TokenFlash" src="docs/assets/wordmark.svg" width="300">
+  </picture>
 </p>
 
-<br>
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="README_CN.md">简体中文</a> ·
+  <a href="README_JP.md">日本語</a>
+</p>
 
 ## 概要
 
@@ -43,25 +29,23 @@ TokenFlashは、開発チーム、IT組織、およびサービスプロバイ�
 
 以下の図は、単一のTokenFlashサーバーがオンプレミスとクラウド環境の両方にまたがる複数のGPUクラスタをどのように管理できるかを示しています。TokenFlashスケジューラは、リソース使用率を最大化するためにGPUを割り当て、最適なパフォーマンスを得るために適切な推論エンジンを選択します。管理者は、統合されたGrafanaおよびPrometheusダッシュボードを通じて、システムの健全性とメトリクスに関する完全な可視性も得ます。
 
-![tokenflash-v2-architecture](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-architecture](docs/assets/platform-overview.svg)
 
 ## クラスタの全体像を一目で把握
 
-[TokenFlash Enterprise](https://tokenflash.ai/enterprise/)のGPUクラスタトポロジービューは、クラスタ全体のライブな鳥瞰図を提供します。すべてのワーカー、GPU、モデルデプロイメントを一箇所で確認でき、使用率、割り当て状況、健全性ステータスをリアルタイムに表示します。
-
-![tokenflash-cluster-topology](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/cluster-topology.png)
+[TokenFlash Enterprise](https://www.fanttec.com/)のGPUクラスタトポロジービューは、クラスタ全体のライブな鳥瞰図を提供します。すべてのワーカー、GPU、モデルデプロイメントを一箇所で確認でき、使用率、割り当て状況、健全性ステータスをリアルタイムに表示します。
 
 ## 最適化された推論パフォーマンス
 
 TokenFlashの自動化されたエンジン選択とパラメータ最適化により、すぐに使える強力な推論パフォーマンスを提供します。以下の図は、デフォルトのvLLM設定と比較したスループットの向上を示しています：
 
-![h200-throughput-comparison](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/h200-throughput-comparison.png)
+![DeepSeek-V3.2 · 8 × NVIDIA H200](docs/assets/performance-lab/deepseek-v3.2-h200.svg)
 
-詳細なベンチマーク方法と結果については、[推論パフォーマンスラボ](https://docs.tokenflash.ai/latest/performance-lab/overview/)をご覧ください。
+詳細なベンチマーク方法と結果については、[推論パフォーマンスラボ](docs/performance-lab/overview.md)をご覧ください。
 
 TokenFlash の組み込みベンチマークで、デプロイメントが処理できる負荷を把握できます。**Auto Tune** が負荷を適応的に調整し、ピークスループット、またはサービスレベル目標（SLO）を満たす最大同時実行数を自動的に探索します。詳細なスループットとレイテンシのグラフがキャパシティプランニングを支援します。
 
-![tokenflash-benchmark](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/benchmark.png)
+![tokenflash-benchmark](docs/assets/benchmark.png)
 
 ## サポートされているアクセラレータ
 
@@ -79,13 +63,13 @@ TokenFlash は AI 推論用の幅広いアクセラレータをサポートし�
 - **Intel GPU**
 - **Denglin GPU**
 
-詳細な要件とセットアップ手順については、[インストール要件](https://docs.tokenflash.ai/latest/installation/requirements/)ドキュメントを参照してください。
+詳細な要件とセットアップ手順については、[インストール要件](docs/installation/requirements.md)ドキュメントを参照してください。
 
 ## クイックスタート
 
 ### 前提条件
 
-1.  少なくとも1つの NVIDIA GPU を搭載したノード。他の GPU タイプについては、TokenFlash UI で worker を追加する際のガイドラインを参照するか、詳細については[インストールドキュメント](https://docs.tokenflash.ai/latest/installation/requirements/)を参照してください。
+1.  少なくとも1つの NVIDIA GPU を搭載したノード。他の GPU タイプについては、TokenFlash UI で worker を追加する際のガイドラインを参照するか、詳細については[インストールドキュメント](docs/installation/requirements.md)を参照してください。
 2.  worker ノードに NVIDIA ドライバー、[Docker](https://docs.docker.com/engine/install/)、[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html) がインストールされていることを確認してください。
 3.  （オプション）TokenFlash server をホストするための CPU ノード。TokenFlash server は GPU を必要とせず、CPU のみのマシンで実行できます。[Docker](https://docs.docker.com/engine/install/) がインストールされている必要があります。Docker Desktop（Windows および macOS 用）もサポートされています。専用の CPU ノードがない場合は、GPU worker ノードと同じマシンに TokenFlash server をインストールできます。
 4.  TokenFlash worker ノードは Linux のみをサポートしています。Windows を使用する場合は、WSL2 の使用を検討し、Docker Desktop の使用は避けてください。macOS は TokenFlash worker ノードとしてサポートされていません。
@@ -94,19 +78,7 @@ TokenFlash は AI 推論用の幅広いアクセラレータをサポートし�
 
 以下のコマンドを実行して、Docker を使用して TokenFlash server をインストールし起動します：
 
-```bash
-sudo docker run -d --name tokenflash \
-    --restart unless-stopped \
-    --stop-timeout 60 \
-    -p 80:80 \
-    --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
-```
-
-<details>
-<summary>代替案：Quay コンテナレジストリミラーの使用</summary>
-
-`Docker Hub` からイメージをプルできない場合やダウンロードが非常に遅い場合は、`quay.io` を指定することで当社のミラーを使用できます：
+ソースからデプロイする場合は、ビルドまたは確認済みのサーバーとワーカーのイメージを使用します。各ホストでタグを含むイメージ名を `TOKENFLASH_IMAGE` に設定してください。
 
 ```bash
 sudo docker run -d --name tokenflash \
@@ -114,10 +86,8 @@ sudo docker run -d --name tokenflash \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    quay.io/tokenflash/tokenflash \
-    --system-default-container-registry quay.io
+    "$TOKENFLASH_IMAGE"
 ```
-</details>
 
 TokenFlash の起動ログを確認します：
 
@@ -148,7 +118,7 @@ sudo docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
           --volume /var/run/docker.sock:/var/run/docker.sock \
           --volume tokenflash-data:/var/lib/tokenflash \
           --runtime nvidia \
-          tokenflash/tokenflash \
+          "$TOKENFLASH_IMAGE" \
           --server-url http://your_tokenflash_server_url \
           --token your_worker_token \
           --advertise-address 192.168.1.2
@@ -162,21 +132,19 @@ sudo docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 
 2. 利用可能なモデルのリストから`Qwen3.5-0.8B`モデルを選択します。
 
-![カタログからqwen3をデプロイ](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/quick-start-qwen3.png)
+![カタログからqwen3をデプロイ](docs/assets/quick-start/quick-start-qwen3.png)
 
 3. デプロイ互換性チェックが通過した後、`Save`ボタンをクリックしてモデルをデプロイします。
 
 4. TokenFlashはモデルファイルのダウンロードとモデルのデプロイを開始します。デプロイステータスが`Running`と表示されたら、モデルは正常にデプロイされています。
 
-![モデルが実行中](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/model-running.png)
-
 5. ナビゲーションメニューで`Playground - Chat`をクリックし、右上の`Model`ドロップダウンからモデル`qwen3.5-0.8b`が選択されていることを確認します。これでUIプレイグラウンドでモデルとチャットできるようになります。
 
-![クイックチャット](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/quick-chat.png)
+![クイックチャット](docs/assets/quick-start/quick-chat.png)
 
 ### API経由でモデルを使用
 
-1. `Access Control` > `API Keys`ページに移動し、`New API Key`ボタンをクリックします。
+1. `Access Control` > `API Keys`ページに移動し、`Add API Key`ボタンをクリックします。
 
 2. `Name`を入力し、`Save`ボタンをクリックします。
 
@@ -209,29 +177,19 @@ curl http://your_tokenflash_server_url/v1/chat/completions \
 
 ## ドキュメント
 
-完全なドキュメントについては、[公式ドキュメントサイト](https://docs.tokenflash.ai)を参照してください。
+完全なドキュメントについては、[公式ドキュメントサイト](docs/overview.md)を参照してください。
 
 ## ビルド
 
-1. [Docker](https://docs.docker.com/engine/install/) をインストールします。
-
-2. `make package` を実行します。
-
-## コミュニティに参加
-
-問題がある場合、または提案がある場合は、お気軽に私たちの[コミュニティ](https://discord.gg/VXYJzuaqwD)に参加してサポートを受けてください。
+[ソースからのビルドとアップグレード](pack/UPGRADE.md)
 
 ## 貢献
 
-TokenFlashへの貢献に興味がある場合は、[貢献ガイド](https://github.com/tokenflash/tokenflash/blob/main/docs/contributing.md)をお読みください。
+TokenFlashへの貢献に興味がある場合は、[貢献ガイド](docs/contributing.md)をお読みください。
 
-モデルの対応ハードウェアを追加するには、[デプロイレシピの貢献ガイド](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md)をご覧ください。
+モデルの対応ハードウェアを追加するには、[デプロイレシピの貢献ガイド](recipes/CONTRIBUTING.md)をご覧ください。
 
 TokenFlash に貢献してくださったすべての皆様に感謝します！
-
-<a href="https://github.com/tokenflash/tokenflash/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=tokenflash/tokenflash" alt="TokenFlash の貢献者" />
-</a>
 
 ## ライセンス
 
@@ -239,7 +197,7 @@ See the contributors and attribution in [LICENSE](LICENSE).
 
 Apache License, Version 2.0（「ライセンス」）に基づいてライセンスされます。
 ライセンスに準拠しない限り、このファイルを使用することはできません。
-ライセンスのコピーは[LICENSE](https://github.com/tokenflash/tokenflash/blob/main/LICENSE)ファイルで入手できます。
+ライセンスのコピーは[LICENSE](LICENSE)ファイルで入手できます。
 
 適用される法律で要求されない限り、または書面で合意されない限り、本ライセンスに基づいて配布されるソフトウェアは、明示黙示を問わず、いかなる保証も条件もなしに「現状のまま」配布されます。
 ライセンスの権利と制限を規定する特定の言語については、ライセンスを参照してください。

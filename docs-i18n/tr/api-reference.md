@@ -6,8 +6,6 @@ translation_status: translated
 
 TokenFlash yerleşik bir Swagger kullanıcı arayüzü sağlar. API'leri görüntülemek ve bunlarla etkileşimde bulunmak için tarayıcınızda `<tokenflash-server-url>/docs` seçeneğine giderek buna erişebilirsiniz.
 
-![Swagger kullanıcı arayüzü](assets/swagger-ui.png)
-
 ## Dağıtım arka uçları { #deployment-backends }
 
 **API istemcileri için geriye dönük uyumluluğu bozan değişiklik.** `POST /v2/models` isteğinde `backend` alanını açıkça belirtin. Örneğin `"backend": "vLLM"` kullanabilirsiniz. Alan eksikse, `null` ise, boşsa veya yalnızca boşluk karakterleri içeriyorsa sunucu HTTP 422 döndürür. Model değerlendirmesi ve katalog önerileri için arka uç hâlâ isteğe bağlıdır.

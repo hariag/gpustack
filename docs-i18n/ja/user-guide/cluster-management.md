@@ -126,7 +126,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
   http://<server>/v2/clusters/<id>
 ```
 
-値は、クラスターから導出された値に対して、キーごとに深さ優先でマージされます。リストは Helm 自体と同様に、追加ではなく置き換えとなります。キーの説明は各チャートにあります。TokenFlash チャートの `values.yaml`、および `tokenflash-operator` 配下の設定については [TokenFlash Operator チャート](https://github.com/tokenflash/tokenflash-operator)を参照してください。
+値は、クラスターから導出された値に対して、キーごとに深さ優先でマージされます。リストは Helm 自体と同様に、追加ではなく置き換えとなります。キーの説明は各チャートにあります。TokenFlash チャートの `values.yaml`、および `tokenflash-operator` 配下の設定については TokenFlash Operator チャートを参照してください。
 
 一部のパスはマージされず、拒否されます。これらは、このクラスターの登録情報からサーバーが導出する設定で、リリースが発行先のクラスターと一致することを保証します。具体的には、ワーカーの報告先、実行するイメージ、そのイメージの取得元レジストリー、トークンを保持する Secret などです。API は拒否したパスを返し、`helmValues` フィールドの説明には現在の一覧が記載されています。このページで重複して記載しないことで、情報の不一致を防いでいます。
 

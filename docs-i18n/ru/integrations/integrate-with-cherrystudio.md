@@ -15,15 +15,11 @@ Cherry Studio интегрируется с TokenFlash для использов
     - bge-m3
     - bge-reranker-v2-m3
 
-   ![Модели TokenFlash](../assets/integrations/integration-tokenflash-models2.png)
-
 2. В разделе «Операции» модели откройте `API Access Info`, чтобы увидеть, как интегрироваться с этой моделью:
-
-   ![Информация о доступе к API](../assets/integrations/integration-tokenflash-api-access-info2.png)
 
 ## Создайте ключ API. { #create-an-api-key }
 
-1. Перейдите на страницу `Access Control` > `API Keys`, затем нажмите `New API Key`.
+1. Перейдите на страницу `Access Control` > `API Keys`, затем нажмите `Add API Key`.
 
 2. Введите имя, затем нажмите `Save`.
 
@@ -31,41 +27,27 @@ Cherry Studio интегрируется с TokenFlash для использов
 
 ## Интеграция TokenFlash в Cherry Studio { #integrating-tokenflash-into-cherry-studio }
 
-1. Откройте Cherry Studio, перейдите в `Settings` → `Model Provider`, найдите TokenFlash, включите его и настройте, как показано:
+1. В Cherry Studio откройте `Settings` → `Model Provider`. Добавьте совместимого с OpenAI провайдера, назовите его `TokenFlash` и включите.
 
     - `API Key`: введите ключ API, который вы скопировали на предыдущих шагах.
 
     - `API Host`: `Access URL` на панели `API Access Info`.
 
-   ![Настройка стека Cherry Studio GPU](../assets/integrations/integration-cherrystudio-01.png)
-
 2. В конфигурации провайдера TokenFlash нажмите «Управление» и включите нужные вам модели:
 
-   ![Управление моделями](../assets/integrations/integration-cherrystudio-02.png)
-
-   ![Включить модели](../assets/integrations/integration-cherrystudio-03.png)
-
 3. (Необязательно) Проверьте API:
-
-   ![Тестовый API](../assets/integrations/integration-cherrystudio-04.png)
 
 После настройки вернитесь на домашнюю страницу Cherry Studio и начните использовать свои модели.
 
 ## Использование LLM { #using-llms }
 
-![Используйте LLM](../assets/integrations/integration-cherrystudio-05.png)
+Создайте чат, выберите модель провайдера TokenFlash и отправьте короткое сообщение. Если список пуст, проверьте состояние развертывания и доступ ключа API к маршруту.
 
 ## Использование мультимодальных моделей { #using-multimodal-models }
 
 1. Выберите мультимодальную модель:
 
-   ![Выбрать мультимодальную модель](../assets/integrations/integration-cherrystudio-13.png)
-
 2. Задайте мультимодальные вопросы:
-
-   ![Мультимодальные вопросы и ответы](../assets/integrations/integration-cherrystudio-14.png)
-
-   ![Мультимодальные вопросы и ответы](../assets/integrations/integration-cherrystudio-15.png)
 
 ## Использование эмбеддингов и переранжирования для улучшения базы знаний. Вопросы и ответы. { #use-embeddings-and-reranking-to-improve-knowledge-base-qa }
 
@@ -75,16 +57,8 @@ Cherry Studio интегрируется с TokenFlash для использов
 
 2. Добавить базу знаний:
 
-   ![Добавить КБ](../assets/integrations/integration-cherrystudio-08.png)
-
 3. Добавьте контент в базу знаний (на примере «Заметок»):
 
    ![Добавить содержимое базы знаний](../assets/integrations/integration-cherrystudio-09.png)
 
-   ![КБ подробностей о содержимом](../assets/integrations/integration-cherrystudio-10.png)
-
 4. Вернитесь на домашнюю страницу и воспользуйтесь базой знаний «Вопросы и ответы»:
-
-   ![КБ Вопросы и ответы](../assets/integrations/integration-cherrystudio-11.png)
-
-   ![КБ Пример вопросов и ответов](../assets/integrations/integration-cherrystudio-12.png)

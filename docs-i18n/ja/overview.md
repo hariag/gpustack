@@ -3,25 +3,6 @@ translation_status: translated
 template: overview.html
 ---
 
-<br>
-
-<p align="center">
-    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
-</p>
-
-<br>
-
-<p align="center">
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
-    <img alt="ライセンス" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue">
-  </a>
-  <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-    <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white">
-  </a>
-</p>
-
-<!-- github-buttons -->
-
 # 概要 { #overview }
 
 TokenFlash は、AI モデルサービングと GPU インスタンスのプロビジョニングのためのオープンソース GPU クラスターマネージャーです。vLLM、SGLang、TensorRT-LLM、独自の推論エンジンを構成・オーケストレーションし、SSH でアクセスできる GPU インスタンスをオンデマンドで起動できます。
@@ -72,19 +53,17 @@ TokenFlash は、開発チーム、IT 組織、サービスプロバイダーが
 
 下図は、1 台の TokenFlash サーバーでオンプレミスとクラウドにまたがる複数の GPU クラスターを管理する構成を示しています。TokenFlash スケジューラーは GPU を割り当ててリソース使用率を最大化し、適切な推論エンジンを選択して性能を最適化します。管理者は、統合された Grafana と Prometheus のダッシュボードからシステムの健全性とメトリクスを把握できます。
 
-![TokenFlash v2 アーキテクチャ](assets/tokenflash-v2-architecture.png)
+![TokenFlash v2 アーキテクチャ](assets/platform-overview.svg)
 
 ## クラスター全体をひと目で把握 { #cluster-visibility-at-a-glance }
 
-[TokenFlash Enterprise](https://tokenflash.ai/enterprise/) の GPU クラスタートポロジービューでは、すべてのワーカー、GPU、モデルデプロイメントを 1 か所で俯瞰できます。使用率、割り当て、健全性の状態がリアルタイムに表示されます。
-
-![TokenFlash クラスタートポロジー](assets/cluster-topology.png)
+[TokenFlash Enterprise](https://www.fanttec.com/) の GPU クラスタートポロジービューでは、すべてのワーカー、GPU、モデルデプロイメントを 1 か所で俯瞰できます。使用率、割り当て、健全性の状態がリアルタイムに表示されます。
 
 ## 最適化された推論性能 { #optimized-inference-performance }
 
 TokenFlash はエンジンの自動選択とパラメーターの最適化により、導入直後から優れた推論性能を提供します。下図は、vLLM のデフォルト設定に対するスループットの向上を示しています。
 
-![H200 スループット比較](assets/h200-throughput-comparison.png)
+![H200 スループット比較](assets/performance-lab/deepseek-v3.2-h200.svg)
 
 ベンチマーク手法と結果の詳細は、[推論性能ラボ](performance-lab/overview.md)をご覧ください。
 

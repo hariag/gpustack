@@ -72,7 +72,7 @@ tokenflash reset-admin-password --server-url http://localhost:9090
 
 [インストールガイド](./installation/requirements.md)に従って TokenFlash ワーカーを正常にデプロイした後、\
 ワーカーがデバイスを検出できない場合は、  
-該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [TokenFlash](https://github.com/tokenflash/tokenflash/issues) に報告してください。
+該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [TokenFlash](https://www.fanttec.com/) に報告してください。
 
 ```bash
 time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
@@ -81,7 +81,7 @@ time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 token
 ## モデルデプロイの診断への協力 { #assist-in-model-deployment-diagnosis }
 
 モデルのデプロイ後に問題が発生した場合は、
-該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [TokenFlash](https://github.com/tokenflash/tokenflash/issues) に報告してください。
+該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [TokenFlash](https://www.fanttec.com/) に報告してください。
 
 ```bash
 tokenflash-runtime inspect <model instance name>

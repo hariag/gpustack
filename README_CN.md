@@ -1,31 +1,15 @@
-<br>
-
 <p align="center">
-    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
-</p>
-<br>
-
-<p align="center">
-    <a href="https://docs.tokenflash.ai" target="_blank">
-        <img alt="Documentation" src="https://img.shields.io/badge/文档-TokenFlash-blue?logo=readthedocs&logoColor=white"></a>
-    <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
-        <img alt="License" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue"></a>
-    <a href="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/wechat-group-qrcode.jpg" target="_blank">
-        <img alt="WeChat" src="https://img.shields.io/badge/微信群-TokenFlash-blue?logo=wechat&logoColor=white"></a>
-    <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-        <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white"></a>
-    <a href="https://twitter.com/intent/follow?screen_name=tokenflash_ai" target="_blank">
-        <img alt="Follow on X(Twitter)" src="https://img.shields.io/twitter/follow/tokenflash_ai?logo=X"></a>
-</p>
-<br>
-
-<p align="center">
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README.md">English</a> |
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README_CN.md">简体中文</a> |
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README_JP.md">日本語</a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+    <img alt="TokenFlash" src="docs/assets/wordmark.svg" width="300">
+  </picture>
 </p>
 
-<br>
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="README_CN.md">简体中文</a> ·
+  <a href="README_JP.md">日本語</a>
+</p>
 
 ## 概述
 
@@ -45,25 +29,23 @@ TokenFlash 使开发团队、IT 组织和服务提供商能够大规模地提供
 
 下图展示了单个 TokenFlash 服务器如何管理跨本地和云环境的多个 GPU 集群。TokenFlash 调度器分配 GPU 以最大化资源利用率，并选择合适的推理引擎以实现最佳性能。管理员还可以通过集成的 Grafana 和 Prometheus 仪表板全面了解系统运行状况和指标。
 
-![tokenflash-v2-architecture](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-architecture](docs/assets/platform-overview.svg)
 
 ## 集群全景视图
 
-[TokenFlash 企业版](https://tokenflash.ai/enterprise/)的 GPU 集群拓扑视图提供整个集群的实时全景：所有 Worker、GPU 和模型部署尽收眼底，并实时展示利用率、分配情况和健康状态。
-
-![tokenflash-cluster-topology](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/cluster-topology.png)
+[TokenFlash 企业版](https://www.fanttec.com/)的 GPU 集群拓扑视图提供整个集群的实时全景：所有 Worker、GPU 和模型部署尽收眼底，并实时展示利用率、分配情况和健康状态。
 
 ## 优化的推理性能
 
 TokenFlash 的自动化引擎选择和参数优化可开箱即用地提供强大的推理性能。下图展示了相较于默认 vLLM 配置的吞吐量提升：
 
-![h200-throughput-comparison](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/h200-throughput-comparison.png)
+![DeepSeek-V3.2 · 8 × NVIDIA H200](docs/assets/performance-lab/deepseek-v3.2-h200.svg)
 
-有关详细的基准测试方法和结果，请访问我们的 [推理性能实验室](https://docs.tokenflash.ai/latest/performance-lab/overview/)。
+有关详细的基准测试方法和结果，请访问我们的 [推理性能实验室](docs/performance-lab/overview.md)。
 
 通过 TokenFlash 的内置性能评估，探索模型部署的承载能力。**Auto Tune** 自适应调整负载，自动探测吞吐量上限或满足服务等级目标（SLO）的最大并发数，并通过详细的吞吐量与延迟图表为容量规划提供依据。
 
-![tokenflash-benchmark](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/benchmark.png)
+![tokenflash-benchmark](docs/assets/benchmark.png)
 
 ## 支持的加速器
 
@@ -81,13 +63,13 @@ TokenFlash 支持多种 AI 推理加速器：
 - **Intel GPU**
 - **Denglin GPU**
 
-有关详细的要求和设置说明，请参阅[安装要求](https://docs.tokenflash.ai/latest/installation/requirements/)文档。
+有关详细的要求和设置说明，请参阅[安装要求](docs/installation/requirements.md)文档。
 
 ## 快速入门
 
 ### 前提条件
 
-1.  一个至少配备一块 NVIDIA GPU 的节点。对于其他类型的 GPU，请在 TokenFlash UI 中添加 worker 时查看指南，或参阅[安装文档](https://docs.tokenflash.ai/latest/installation/requirements/)获取更多详细信息。
+1.  一个至少配备一块 NVIDIA GPU 的节点。对于其他类型的 GPU，请在 TokenFlash UI 中添加 worker 时查看指南，或参阅[安装文档](docs/installation/requirements.md)获取更多详细信息。
 2.  确保 worker 节点上已安装 NVIDIA 驱动程序、[Docker](https://docs.docker.com/engine/install/) 和 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)。
 3.  （可选）一个用于托管 TokenFlash server 的 CPU 节点。TokenFlash server 不需要 GPU，可以在仅有 CPU 的机器上运行。必须安装 [Docker](https://docs.docker.com/engine/install/)。同时支持 Docker Desktop（适用于 Windows 和 macOS）。如果没有专用的 CPU 节点，可以将 TokenFlash server 安装在 GPU worker 节点所在的同一台机器上。
 4.  TokenFlash worker 节点仅支持 Linux。如果你使用 Windows，可考虑使用 WSL2 并避免使用 Docker Desktop。macOS 不支持作为 TokenFlash worker 节点。
@@ -96,19 +78,7 @@ TokenFlash 支持多种 AI 推理加速器：
 
 运行以下命令，使用 Docker 安装并启动 TokenFlash server：
 
-```bash
-sudo docker run -d --name tokenflash \
-    --restart unless-stopped \
-    --stop-timeout 60 \
-    -p 80:80 \
-    --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
-```
-
-<details>
-<summary>备选方案：使用 Quay 容器仓库镜像</summary>
-
-如果你无法从 `Docker Hub` 拉取镜像或下载速度很慢，可以通过指向 `quay.io` 来使用我们的镜像：
+从源码部署时，请使用已构建或已在镜像仓库核验的服务端和工作节点镜像。在每台主机上将 `TOKENFLASH_IMAGE` 设为含版本号的完整镜像地址，再执行示例。
 
 ```bash
 sudo docker run -d --name tokenflash \
@@ -116,10 +86,8 @@ sudo docker run -d --name tokenflash \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    quay.io/tokenflash/tokenflash \
-    --system-default-container-registry quay.io
+    "$TOKENFLASH_IMAGE"
 ```
-</details>
 
 检查 TokenFlash 启动日志：
 
@@ -150,7 +118,7 @@ sudo docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
           --volume /var/run/docker.sock:/var/run/docker.sock \
           --volume tokenflash-data:/var/lib/tokenflash \
           --runtime nvidia \
-          tokenflash/tokenflash \
+          "$TOKENFLASH_IMAGE" \
           --server-url http://你的_tokenflash_server_url \
           --token 你的_worker_token \
           --advertise-address 192.168.1.2
@@ -163,21 +131,19 @@ sudo docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 1.  在 TokenFlash 用户界面中导航到 `Catalog` 页面。
 2.  从可用模型列表中选择 `Qwen3.5-0.8B` 模型。
 
-![从目录部署 qwen3](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/quick-start-qwen3.png)
+![从目录部署 qwen3](docs/assets/quick-start/quick-start-qwen3.png)
 
 3.  部署兼容性检查通过后，点击 `Save` 按钮部署模型。
 
 4.  TokenFlash 将开始下载模型文件并部署模型。当部署状态显示为 `Running` 时，表示模型已成功部署。
 
-![模型运行中](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/model-running.png)
-
 5.  点击导航菜单中的 `Playground - Chat`，检查右上角 `Model` 下拉菜单中是否选中了 `qwen3.5-0.8b` 模型。现在您可以在 UI  playground 中与模型聊天了。
 
-![快速聊天](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/quick-chat.png)
+![快速聊天](docs/assets/quick-start/quick-chat.png)
 
 ### 通过 API 使用模型
 
-1.  导航到 `Access Control` > `API Keys` 页面，然后点击 `New API Key` 按钮。
+1.  导航到 `Access Control` > `API Keys` 页面，然后点击 `Add API Key` 按钮。
 2.  填写 `Name` 并点击 `Save` 按钮。
 3.  复制生成的 API 密钥并将其保存在安全的地方。请注意，该密钥仅在创建时可见一次。
 4.  您现在可以使用该 API 密钥访问 TokenFlash 提供的 OpenAI 兼容 API 端点。例如，使用 curl 如下所示：
@@ -207,32 +173,19 @@ curl http://your_tokenflash_server_url/v1/chat/completions \
 
 ## 文档
 
-请参阅 [官方文档站点](https://docs.tokenflash.ai) 获取完整文档。
+请参阅 [官方文档站点](docs/overview.md) 获取完整文档。
 
 ## 构建
 
-1.  安装 [Docker](https://docs.docker.com/engine/install/)。
-2.  运行 `make package`。
-
-## 加入社区
-
-扫码加入社区群：
-
-<p align="left">
-    <img alt="Wechat-group" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/wechat-group-qrcode.jpg" width="300px"/>
-</p>
+[源码构建与升级](pack/UPGRADE.md)
 
 ## 贡献
 
-如果您有兴趣为 TokenFlash 做贡献，请阅读 [贡献指南](https://github.com/tokenflash/tokenflash/blob/main/docs/contributing.md)。
+如果您有兴趣为 TokenFlash 做贡献，请阅读 [贡献指南](docs/contributing.md)。
 
-想为模型增加硬件支持？请参阅[部署配方贡献指南](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md)。
+想为模型增加硬件支持？请参阅[部署配方贡献指南](recipes/CONTRIBUTING.md)。
 
 感谢所有为 TokenFlash 做出贡献的开发者！
-
-<a href="https://github.com/tokenflash/tokenflash/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=tokenflash/tokenflash" alt="TokenFlash 贡献者" />
-</a>
 
 ## 许可证
 
@@ -240,7 +193,7 @@ curl http://your_tokenflash_server_url/v1/chat/completions \
 
 根据 Apache License, Version 2.0（"许可证"）授权；
 除非符合许可证，否则您不得使用此文件。
-您可以在 [LICENSE](https://github.com/tokenflash/tokenflash/blob/main/LICENSE) 文件中获取许可证副本。
+您可以在 [LICENSE](LICENSE) 文件中获取许可证副本。
 
 除非适用法律要求或书面同意，根据许可证分发的软件按"原样"分发，无任何明示或暗示的担保或条件。
 请参阅许可证中规定的特定语言管理权限及许可证下的限制。

@@ -59,7 +59,6 @@ version_configs:
 推論バックエンドのサービスが起動すると、model_instance の状態が RUNNING になります。
 ![カスタムバックエンドの画面](../assets/tutorials/using-custom-backend/custom-backend-running.png)
 Playground で会話できます。
-![カスタムバックエンドの画面](../assets/tutorials/using-custom-backend/use-custom-backend-in-playground.png)
 
 ### 互換エンジンを指定したカスタムバックエンド { #custom-backends-with-a-compatible-engine }
 

@@ -18,7 +18,7 @@ Model kartına tıklayarak Model Kataloğundan bir modeli dağıtabilirsiniz. Bi
 
 ## Model Kataloğunu Özelleştir { #customize-model-catalog }
 
-`--model-catalog-file` işaretini kullanarak TokenFlash sunucu yapılandırması aracılığıyla bir YAML dosyası sağlayarak Model Kataloğunu özelleştirebilirsiniz. Yerel bir dosya yolunu veya bir URL'yi kabul eder. Şema için yerleşik model kataloğu dosyasına [buradan](https://github.com/tokenflash/tokenflash/blob/main/tokenflash/assets/model-catalog.yaml) başvurabilirsiniz.
+`--model-catalog-file` işaretini kullanarak TokenFlash sunucu yapılandırması aracılığıyla bir YAML dosyası sağlayarak Model Kataloğunu özelleştirebilirsiniz. Yerel bir dosya yolunu veya bir URL'yi kabul eder. Şema için yerleşik model kataloğu dosyasına `tokenflash/assets/model-catalog.yaml` başvurabilirsiniz.
 
 Sunucuyu yeniden başlatmadan kataloğu özelleştirmek için bunun yerine bir katalog kaynağı yapılandırın; belgeniz paketlenmiş kataloğun yerini alır ve çekmece, başlamanız için size o kataloğu verir. Bkz. [OTA İçerik Güncellemeleri](ota-content-updates.md).
 
@@ -108,7 +108,7 @@ model_sets:
 
 ### Dağıtım Tarifleri { #deployment-recipes }
 
-Dağıtım tarifleri, dağıtım formunun bir model için kataloğun kendi belirtimlerinin yanında sunduğu yapılandırmalardır: her biri hangi arka uç, sürüm, parametreler ve donanım için yazıldığını belirtir ve vLLM Recipes ile SGLang Cookbook'tan içe aktarılır. Tarifler katalogla birlikte gelir: yerleşik ve resmi kataloglar, yanlarında yayımlanan tarif belgesini ([`model-recipes.yaml`](https://github.com/tokenflash/tokenflash/blob/main/tokenflash/assets/model-recipes.yaml)) getirir ve resmi tarifler resmi katalogdan ayrı olarak güncellenir.
+Dağıtım tarifleri, dağıtım formunun bir model için kataloğun kendi belirtimlerinin yanında sunduğu yapılandırmalardır: her biri hangi arka uç, sürüm, parametreler ve donanım için yazıldığını belirtir ve vLLM Recipes ile SGLang Cookbook'tan içe aktarılır. Tarifler katalogla birlikte gelir: yerleşik ve resmi kataloglar, yanlarında yayımlanan tarif belgesini (`tokenflash/assets/model-recipes.yaml`) getirir ve resmi tarifler resmi katalogdan ayrı olarak güncellenir.
 
 Görüntü, video ve metinden konuşmaya modellerinin tarifleri aynı sitedeki vLLM-Omni tariflerinden gelir. Bir tarifin oluşturduğu her görev, örneğin metinden videoya, tarifin belirttiği her donanımda ayrı bir yapılandırma olur ve görevin adı yapılandırmanın başlığının sonunda yer alır. Tek bir komutun aynı şekilde sunduğu görevler tek bir yapılandırmadır. Donanım belirtmeyen bir tarif herhangi bir donanım için sunulur ve en büyük çalışanında kaynağın belirttiği GPU belleği bulunan bir kümeye uyar. Bu yapılandırmalar vLLM-Omni içeren bir vLLM sürümü gerektirir. Yalnızca o model için oluşturulmuş bir imaj gerektiren yapılandırma içe aktarılmaz; `--num-gpus` içinde paralellik bayraklarının çarpımından fazla GPU belirten yapılandırma da içe aktarılmaz, çünkü TokenFlash paralellik bayraklarının çarpımı kadar GPU zamanlar.
 

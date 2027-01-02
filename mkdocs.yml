@@ -1,7 +1,7 @@
 # Project information
 site_name: TokenFlash
-site_url: https://docs.tokenflash.ai
-site_author: TokenFlash.ai
+site_url: ''
+site_author: Fanttec
 site_description: >-
   TokenFlash is an open-source GPU cluster manager designed for efficient AI model deployment.
   It lets you run models efficiently on your own GPU hardware by choosing the best inference engines,
@@ -13,16 +13,16 @@ hooks:
   - hack/mkdocs_multilingual.py
 
 # Repository
-repo_name: tokenflash/tokenflash
-repo_url: https://github.com/tokenflash/tokenflash
+repo_url: null
+edit_uri: null
 
 # Copyright
 copyright: TokenFlash · Fanttec
 
 theme:
   name: material
-  logo: assets/logo-white.png
-  favicon: assets/logo.png
+  logo: assets/mark-dark.svg
+  favicon: assets/mark.svg
   custom_dir: docs/overrides
   palette:
     - media: "(prefers-color-scheme)"
@@ -110,14 +110,8 @@ extra:
   version:
     provider: mike
   social:
-    - icon: fontawesome/brands/github
-      link: https://github.com/tokenflash
-    - icon: fontawesome/brands/docker
-      link: https://hub.docker.com/u/tokenflash
-    - icon: fontawesome/brands/python
-      link: https://pypi.org/project/tokenflash/
-    - icon: fontawesome/brands/discord
-      link: https://discord.gg/VXYJzuaqwD
+    - icon: material/web
+      link: https://www.fanttec.com/
 extra_javascript:
   - image-selector/assets/extra.js
   - assets/katex/katex.min.js

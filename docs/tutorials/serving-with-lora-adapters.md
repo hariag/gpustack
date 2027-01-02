@@ -65,7 +65,11 @@ Both adapters declare `Qwen/Qwen3-8B` as their base model. This is a hard requir
 
 After deployment, TokenFlash automatically creates a Model Route for each LoRA adapter, named `<base-model-name>:<adapter-name>`. In this tutorial that yields three routes — the base `qwen3-8b`, plus `qwen3-8b:devops` and `qwen3-8b:medical`. Each LoRA route appears alongside the base model's own Model Route on the `Model Routes` page and is tagged with a `LoRA` badge for easy identification. Each LoRA route belongs to the base model's organization; outside the `default` organization it is addressed with the organization prefix, like the organization's other Model Routes (for example, `team-a/qwen3-8b:devops`).
 
-![Screenshot: Model Routes page listing the base route and both LoRA adapter routes](../assets/tutorials/serving-with-lora-adapters/3-model-routes-list.png)
+| Model route | Target | Weight |
+| --- | --- | ---: |
+| `qwen3-8b` | `qwen3-8b` | 100 |
+| `qwen3-8b:medical` | `qwen3-8b` + LoRA `medical` | 100 |
+| `qwen3-8b:devops` | `qwen3-8b` + LoRA `devops` | 100 |
 
 When you pick a model in `Playground`, the dropdown lists the base model and every LoRA adapter; switching the option routes the request to the corresponding adapter. The same applies through the OpenAI-compatible API — set the `model` field to the base model name or any adapter route name. Under the hood, all adapters share the same GPU instance, so switching between them is far cheaper than swapping models.
 

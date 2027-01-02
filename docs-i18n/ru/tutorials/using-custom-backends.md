@@ -59,7 +59,6 @@ version_configs:
 После запуска механизма вывода статус model_instance меняется на RUNNING.
 ![image.png](../assets/tutorials/using-custom-backend/custom-backend-running.png)
 Вы можете участвовать в разговорах в Песочнице.
-![image.png](../assets/tutorials/using-custom-backend/use-custom-backend-in-playground.png)
 
 ### Пользовательские бэкенды с совместимым движком { #custom-backends-with-a-compatible-engine }
 

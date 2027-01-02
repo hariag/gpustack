@@ -6,8 +6,6 @@ translation_status: translated
 
 TokenFlash は Swagger UI を内蔵しています。ブラウザーで `<tokenflash-server-url>/docs` を開くと、API の仕様を確認し、実際に呼び出すことができます。
 
-![Swagger UI](assets/swagger-ui.png)
-
 ## デプロイのバックエンド { #deployment-backends }
 
 **API クライアントに影響する破壊的変更です。** `POST /v2/models` では `"backend": "vLLM"` のように `backend` を明示してください。フィールドの省略、`null`、空文字列、空白のみの値は HTTP 422 を返します。モデルの評価とカタログの推奨では引き続き省略できます。

@@ -79,8 +79,6 @@ TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # e.g., for Auth0
 
 4. 在 Allowed Logout URLs 中添加 `<your-server-url>/`（或期望的注销后 URL）。
 
-![Auth0 回调](../assets/sso/auth0-callback.png)
-
 然后使用相应 OIDC 配置运行 TokenFlash。以下示例使用带 CUDA 的 Docker：
 
 ```bash
@@ -160,8 +158,6 @@ TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # optional, adds a
 ![创建 SAML 应用](../assets/sso/create-saml-app.png)
 
 2. 从应用设置中获取 `Domain`，并在 Allowed Callback URLs 中添加 `<your-server-url>/auth/saml/callback`。请按 TokenFlash Server 的实际 URL 调整。
-
-![Auth0 SAML 回调](../assets/sso/auth0-saml-callback.png)
 
 3. 在 **Advanced Settings → Certificates** 中，复制 IdP 的 `X.509 Certificate`。
 

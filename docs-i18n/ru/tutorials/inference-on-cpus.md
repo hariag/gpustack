@@ -39,8 +39,6 @@ TokenFlash поддерживает выполнение инференса на
 
     `{{port}}` — это заполнитель, который представляет порт, автоматически назначенный TokenFlash.
 
-![TEI Вывод ЦП](../assets/tutorials/inference-on-cpus/tei-cpu-inference.png)
-
 И в дополнительных настройках отметьте `Allow CPU Offloading`:
 
 ![Разрешить разгрузку процессора](../assets/tutorials/inference-on-cpus/allow-cpu-offloading.png)

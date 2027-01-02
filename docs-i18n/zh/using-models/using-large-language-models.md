@@ -30,15 +30,11 @@ Catalog 中的大语言模型标记为 `LLM` 分类。只要 GPU 资源充足，
 2. 在模型列表中通过下拉菜单选择 `LLM` 筛选模型。
 3. 查看模型说明、最大上下文长度和支持的规格。
 
-![模型列表](../assets/using-models/using-large-language-models/model-list.png)
-
 #### 使用 vLLM 部署 { #deployment-using-vllm }
 
 1. 在 Catalog 中选择 `Qwen3 0.6B`。
 2. 根据需要修改模型名称和配置。
 3. 点击 `Save` 部署模型。
-
-![部署模型](../assets/using-models/using-large-language-models/deploy-model.png)
 
 部署后，可在 `Deployments` 页面查看部署状态，并等待模型进入运行状态。
 
@@ -51,7 +47,5 @@ Catalog 中的大语言模型标记为 `LLM` 分类。只要 GPU 资源充足，
 5. 点击 `Submit` 生成文本。
 
 生成的思维链和结果会显示在界面中。
-
-![生成结果](../assets/using-models/using-large-language-models/playground-chat.png)
 
 完成以上步骤后，即可在 TokenFlash 中使用 LLM 执行文本生成和自然语言任务。尝试不同的提示词和设置，以探索模型能力。

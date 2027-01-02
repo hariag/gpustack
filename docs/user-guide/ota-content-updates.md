@@ -1,8 +1,8 @@
 # OTA Content Updates
 
-TokenFlash fetches its model catalog, deployment recipes, Community Backend Marketplace and built-in backend versions from an official OTA server, so new models and backend versions reach a running TokenFlash service without an upgrade or a restart.
+TokenFlash includes a local catalog, deployment recipes and inference backend definitions. The service can also read updated content from a configured OTA server.
 
-Updates are on by default, and the content comes from a single host, `https://ota.tokenflash.ai/latest`. If your TokenFlash service runs in a restricted network, allowing that one host is enough. You can also switch to a file you maintain yourself that is reachable from that network. A third option is to host your own copy of the OTA server and point TokenFlash at it at startup with `--ota-server-url`. All three kinds of content still update automatically, they just read from your copy. See [start](../cli-reference/start.md).
+Remote OTA is disabled by default. Set the server option `--ota-server-url` or `TOKENFLASH_OTA_SERVER_URL` to the trusted base URL that hosts your release files. In disconnected installations, use the embedded sources or a local catalog file. The following OTA controls apply only if a source is configured.
 
 Sources are configured on the page that serves the content. The catalog is on the `Model Service > Catalog` page, and both kinds of backend content are on the `Model Service > Inference Backends` page. Both use the `Manage Sources` button, which only platform admins can see.
 
@@ -64,7 +64,7 @@ The two kinds of backend content update independently, and each has its own sour
 4. Choose `URL` and fill in `Source URL`. Both kinds support a URL only, not pasted content.
 5. Click the `Save` button in that panel. Each panel saves on its own.
 
-![Screenshot: the Backend Source drawer with both panels expanded](../assets/ota-content-updates/3-backend-source.png)
+![Screenshot: the Backend Source drawer with the selected source](../assets/ota-content-updates/3-backend-source.png)
 
 !!! warning
 

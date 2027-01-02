@@ -38,18 +38,10 @@ Worker 和 GPU 的监控与 Dashboard 跳转按资源可见性授权。组织成
 
 如果希望使用外部 Prometheus/Grafana 环境，建议使用提供的 Docker Compose 文件：
 
-运行以下命令克隆最新稳定版本：
+将 `TOKENFLASH_REPOSITORY` 设为仓库地址，将 `TOKENFLASH_REF` 设为与本版匹配、已核验的标签或分支名。
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

@@ -4,7 +4,7 @@ Thanks for taking the time to contribute to TokenFlash!
 
 Please review and follow the [Code of Conduct](./code-of-conduct.md).
 
-To add or update a model launch configuration, follow the [deployment recipe contribution guide](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md).
+To add or update a model launch configuration, follow the `recipes/CONTRIBUTING.md`.
 
 ## Filing Issues
 

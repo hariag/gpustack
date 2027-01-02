@@ -10,8 +10,6 @@ Bir küme oluştururken TokenFlash, çalışanlar oluşturmak ve onları TokenFl
 
 DigitalOcean hesabına kaydolmanız ve API sayfasında Kişisel Erişim Tokenı oluşturmanız gerekmektedir.
 
-![dijital-okyanus-pat](../assets/tutorials/adding-gpucluster-using-digitalocean/digital-ocean-pat.png)
-
 > Not: Belirteç kapsamı Tam Erişim olarak ayarlanmalıdır. Özel Kapsamları kullanarak izinleri seçerseniz Droplet örnekleri silerken sorunlarla karşılaşabilirsiniz.
 
 TokenFlash Sunucusunu başlatırken `--server-external-url` parametresini belirtmeniz gerekmektedir. Bu parametre, Droplet oluşturulduktan ve çalışan başlatıldıktan sonra çalışanın `--server-url`'ini yapılandırmak için kullanılır. Sunucunuz bir proxy arkasında çalışıyorsa lütfen proxy adresini, genel ağda çalışan Droplet örneklerinin başlatma sonrasında bu adresi kullanarak TokenFlash Sunucu API'sine erişebilmesini sağlayacak şekilde ayarlayın.
@@ -23,8 +21,6 @@ Lütfen [DigitalOcean Kümesi Oluşturma](../user-guide/cluster-management.md#cr
 ### Bulut Kimlik Bilgisi Oluşturun { #create-cloud-credential }
 
 `Cloud Credentials` sayfasında bir DigitalOcean bulut kimlik bilgisi oluşturun.
-
-![bulut oluştur](../assets/tutorials/adding-gpucluster-using-digitalocean/create-cloud-credential.png)
 
 ### Bulut Kimlik Bilgileriyle Küme Oluşturun { #create-cluster-with-cloud-credential }
 
@@ -62,8 +58,6 @@ Her şey ayarlandıysa `Save`'a tıklayın.
 
 Kümeyi kaydettikten sonra DigitalOcean çalışanlarının temel hazırlık ilerlemesini görüntülemek için `Workers` sayfasına gidin.
 
-![erzak-işçisi](../assets/tutorials/adding-gpucluster-using-digitalocean/provisioning-workers.png)
-
 Sağlama süreci birkaç adım içerir:
 
 1. Bir SSH anahtarı oluşturun.
@@ -74,8 +68,6 @@ Sağlama süreci birkaç adım içerir:
 6. Worker `Initialized` durumuna girer ve Worker Container'ın başlayıp sunucuya bağlanmasını bekler.
 
 Worker `Ready` durumuna ulaştığında modelleri onun üzerine dağıtabilirsiniz.
-
-![işçinin sağladığı](../assets/tutorials/adding-gpucluster-using-digitalocean/worker-provisioned.png)
 
 ## DigitalOcean Çalışanlarının Ölçeklerini Güvenle Azaltın { #safely-scale-down-digitalocean-workers }
 

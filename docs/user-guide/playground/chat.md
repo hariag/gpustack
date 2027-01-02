@@ -56,8 +56,6 @@ Once you've done experimenting with the prompts and parameters, you can click th
 
 You can compare multiple models in the playground. The following is an example screenshot:
 
-![Compare Playground Screenshot](../../assets/playground/compare-playground.png)
-
 ### Comparison Mode
 
 You can choose the number of models to compare by clicking the comparison view buttons, including 2, 3, 4 and 6-model comparison.

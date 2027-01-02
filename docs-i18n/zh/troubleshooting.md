@@ -65,7 +65,7 @@ tokenflash reset-admin-password --server-url http://localhost:9090
 
 按照[安装指南](./installation/requirements.md)成功部署 TokenFlash Worker 后，\
 如果 Worker 未能检测到设备，\
-请进入相应 Worker 容器执行以下命令，并将结果反馈给 [TokenFlash](https://github.com/tokenflash/tokenflash/issues)。
+请进入相应 Worker 容器执行以下命令，并将结果反馈给 [TokenFlash](https://www.fanttec.com/)。
 ```bash
 time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
 ```
@@ -73,7 +73,7 @@ time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 token
 ## 协助诊断模型部署 { #assist-in-model-deployment-diagnosis }
 
 如果部署模型后遇到问题，
-请进入相应 Worker 容器执行以下命令，并将结果反馈给 [TokenFlash](https://github.com/tokenflash/tokenflash/issues)。
+请进入相应 Worker 容器执行以下命令，并将结果反馈给 [TokenFlash](https://www.fanttec.com/)。
 ```bash
 tokenflash-runtime inspect <model instance name>
 ```

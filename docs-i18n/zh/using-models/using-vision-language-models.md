@@ -96,5 +96,3 @@ docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 3. 点击文本输入框上方的 `Upload Image` 并上传图片。
 4. 输入提示词，例如“Describe the image.”。
 5. 点击 `Submit` 生成结果。
-
-![在 Playground 中使用视觉语言模型](../assets/using-models/using-vision-language-models/playground-vl.png)

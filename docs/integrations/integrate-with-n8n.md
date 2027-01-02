@@ -12,9 +12,6 @@ Please refer to the **[Model Deployment](../user-guide/model-deployment-manageme
 2. Navigate to the **Routes** page
 3. From the menu on the right side of the target model, select **API Access Info**
 
-![](../assets/integrations/n8n-01.png)
-![](../assets/integrations/n8n-02.png)
-
 Record the following information (if an API Key has not been created yet, follow the on-page instructions to create one):
 
 * **Access URL**
@@ -31,18 +28,13 @@ Since TokenFlash provides an OpenAI-compatible API, you can directly use the Ope
 
 1. Add a **Credential** in n8n
 
-   ![](../assets/integrations/n8n-03.png)
    ![](../assets/integrations/n8n-04.png)
-   ![](../assets/integrations/n8n-05.png)
 
    It will look like the following after successful addition:
-
-   ![](../assets/integrations/n8n-05-02.png)
 
 2. Use the TokenFlash Credential
 
    ![](../assets/integrations/n8n-06.png)
-   ![](../assets/integrations/n8n-07.png)
 
 ## Build Advanced AI Workflows
 

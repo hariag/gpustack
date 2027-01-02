@@ -44,12 +44,12 @@ kubectl version
 
 ## Install TokenFlash with Helm
 
-The chart is published as an OCI artifact on Docker Hub at `oci://registry-1.docker.io/tokenflash/tokenflash-chart`. The chart version tracks the TokenFlash release (e.g. chart `2.2.0` ships TokenFlash `v2.2.0`).
-
-Install the latest stable release. When `--version` is omitted, Helm resolves the newest stable chart version automatically and skips dev/pre-release builds:
+Use the chart bundled with this release. From the repository root, change to `charts/`. Set `TOKENFLASH_REGISTRY` to the registry host and `TOKENFLASH_IMAGE_TAG` to the verified image tag. The examples use the `tokenflash` namespace on that registry.
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -59,18 +59,14 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 
     This holds for the default `worker.enabled=false`. If you enable chart-managed workers on the server release (`worker.enabled=true`), the server release also renders objects with fixed names — the `worker-config` ConfigMap, the `worker` Service and the `registration-token` Secret — and registering the same namespace is then refused by the bootstrap pre-flight check (after the registration manifest has already replaced the `registration-token` Secret the server pod reads). With workers enabled on the server release, register the cluster into a different namespace instead.
 
-To pin a specific version, append `--version <chart-version>` (the chart version matches the TokenFlash release, e.g. `2.2.0`):
-
-```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
-  --namespace tokenflash-system --create-namespace \
-  --version <chart-version>
-```
+To install a different version, check out the matching code, mirror its dependencies and use the matching image tag.
 
 By default, the `higress-core` sub-chart is enabled and deployed alongside TokenFlash. If you already have Higress installed in your cluster, disable the bundled Higress and point TokenFlash at your existing instance:
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
   --set gateway.ingressClassname=<your-higress-ingressclass>
@@ -80,13 +76,14 @@ To customize parameters, use `--set key=value` or `-f your-values.yaml` during i
 
 ### Installing from a Cloned Repository
 
-Alternatively, clone the repository and install from the local chart directory (useful for air-gapped environments or when modifying the chart):
+Set `TOKENFLASH_REPOSITORY` to your repository URL and `TOKENFLASH_REF` to a verified release tag or branch for this version.
 
 ```bash
-git clone https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/charts
-helm dependency update ./tokenflash-chart
 helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -145,7 +142,9 @@ Open the address in a browser and log in with username `admin` and the password 
 Worker DaemonSets are disabled by default (`worker.enabled=false`). When enabled, the chart renders a CPU worker DaemonSet (`<release>-worker`), and one DaemonSet per GPU vendor listed in `worker.gpuVendors` (named `<release>-worker-<vendor>`).
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
@@ -164,7 +163,9 @@ Whenever at least one GPU vendor is listed (i.e. `worker.gpuVendors` is non-empt
 The CPU worker DaemonSet covers the nodes no GPU vendor claims, through the `nodeSelector` `feature.tokenflash.ai/acceleratable: "false"`. Set `worker.cpuEnabled=false` to leave those nodes alone — typically when the control plane shares the cluster with the GPU nodes and must not gain workers:
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
@@ -180,7 +181,9 @@ Alternatively, add GPU clusters and worker nodes through the UI on the **Cluster
 By default TokenFlash uses the embedded PostgreSQL database. To use an external PostgreSQL or MySQL database, set `server.externalDatabaseURL`:
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
 ```
@@ -206,7 +209,9 @@ server:
 ```
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
@@ -312,7 +317,9 @@ For a server older than this one, `gateway.watchIsolation.enabled=true` on the s
 To pull the TokenFlash server/worker, higress-plugins, and bundled higress-core gateway/controller/pilot images from a mirrored private registry, override `global.hub`:
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set global.hub=myregistry.example.com
 ```
@@ -325,7 +332,9 @@ If you enable Promtail or the Higress built-in Plugin Server, configure their
 To supply pull credentials for the TokenFlash workloads, the chart can create a `docker-registry` Secret named `tokenflash-image-pull-secret`:
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set imagePullSecret.credentials.registry=registry.example.com \
   --set imagePullSecret.credentials.username=myuser \
@@ -342,7 +351,7 @@ global:
 
 ## Chart Parameters
 
-The most commonly used parameters are listed below. For the complete and authoritative list, see the chart's [`values.yaml`](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/values.yaml) and [README](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/README.md).
+The most commonly used parameters are listed below. For the complete and authoritative list, see the chart's `charts/tokenflash-chart/values.yaml` and `charts/tokenflash-chart/README.md`.
 
 | Parameter                              | Default                  | Description                                                                |
 | -------------------------------------- | ------------------------ | -------------------------------------------------------------------------- |

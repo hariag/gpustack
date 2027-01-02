@@ -95,8 +95,6 @@ sudo docker run -d --name tokenflash \
 
 `Workers` ページで、すべてのワーカーが Ready で、GPU が一覧に表示されていることを確認します。
 
-![初期リソース](../assets/tutorials/running-deepseek-r1-671b-with-distributed-vllm/initial-resources.png)
-
 ## 手順 4：DeepSeek R1 モデルのデプロイ { #step-4-deploy-the-deepseek-r1-model }
 
 1. `Deployments` ページに移動します。
@@ -107,17 +105,11 @@ sudo docker run -d --name tokenflash \
 6. `Backend` が `vLLM` であることを確認します。
 7. 互換性チェックが成功したら、`Save` をクリックしてデプロイします。
 
-![モデルのデプロイ](../assets/tutorials/running-deepseek-r1-671b-with-distributed-vllm/deploy-model.png)
-
 ## 手順 5：デプロイの監視 { #step-5-monitor-deployment }
 
 `Deployments` ページで状態を監視できます。`distributed across workers` にポインターを合わせると、GPU とワーカーの使用状況を確認できます。`View Logs` をクリックすると、モデル読込の進行状況がリアルタイムに表示されます。読込には数分かかる場合があります。
 
-![モデル情報](../assets/tutorials/running-deepseek-r1-671b-with-distributed-vllm/model-info.png)
-
 モデル起動後、`Workers` ページで GPU 使用率を確認します。vLLM はデフォルトで GPU メモリーの 90% を使用し、モデル設定で調整できます。
-
-![読込後のリソース](../assets/tutorials/running-deepseek-r1-671b-with-distributed-vllm/resources-loaded.png)
 
 ## 手順 6：プレイグラウンドでの推論 { #step-6-run-inference-via-playground }
 
@@ -127,11 +119,7 @@ sudo docker run -d --name tokenflash \
 2. モデルが 1 つだけならデフォルトで選択されます。複数ある場合はドロップダウンから `DeepSeek-R1` を選択します。
 3. プロンプトを入力してモデルと対話します。
 
-![プレイグラウンドのチャット](../assets/tutorials/running-deepseek-r1-671b-with-distributed-vllm/playground-chat.png)
-
 `Compare` タブでは同時推論のシナリオもテストできます。
-
-![プレイグラウンドの比較](../assets/tutorials/running-deepseek-r1-671b-with-distributed-vllm/playground-compare.png)
 
 以上で、TokenFlash クラスター上の分散 vLLM による DeepSeek R1 671B のデプロイと実行が完了しました。実際のアプリケーションでモデルの性能や機能を試してください。
 

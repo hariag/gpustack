@@ -13,28 +13,16 @@
 
 运行以下命令，使用 [Docker](https://docs.docker.com/engine/install/) 安装并启动 TokenFlash Server：
 
+从源码部署时，请使用已构建或已在镜像仓库核验的服务端和工作节点镜像。在每台主机上将 `TOKENFLASH_IMAGE` 设为含版本号的完整镜像地址，再执行示例。
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
-
-??? Note "替代方案：使用 Quay 容器镜像仓库"
-
-    如果无法从 Docker Hub 拉取镜像，或者下载速度很慢，可以将镜像仓库改为 `quay.io`，使用我们提供的 Quay 容器镜像仓库：
-
-    ```bash
-    sudo docker run -d --name tokenflash \
-        --restart unless-stopped \
-        --stop-timeout 60 \
-        -p 80:80 \
-        --volume tokenflash-data:/var/lib/tokenflash \
-        quay.io/tokenflash/tokenflash \
-        --system-default-container-registry quay.io
-    ```
 
 查看 TokenFlash 启动日志：
 
@@ -70,7 +58,7 @@ sudo docker run -d --name tokenflash-worker \
       --volume /var/run/docker.sock:/var/run/docker.sock \
       --volume tokenflash-data:/var/lib/tokenflash \
       --runtime nvidia \
-      tokenflash/tokenflash \
+      "$TOKENFLASH_IMAGE" \
       --server-url http://your_tokenflash_server_url \
       --token your_cluster_registration_token \
       --advertise-address 192.168.1.2
@@ -96,15 +84,13 @@ sudo docker run -d --name tokenflash-worker \
 
     TokenFlash 使用容器运行模型。首次部署模型时，下载模型文件和容器镜像可能需要一些时间。可以在界面中单击 `View Logs`，查看部署进度。
 
-![模型正在运行](assets/quick-start/model-running.png)
-
 5. 在导航菜单中单击 `Playground - Chat`，确认右上角的 `Model` 下拉框已选中模型 `qwen3.5-0.8b`。现在可以在界面的 Playground 中与模型对话。
 
 ![快速对话](assets/quick-start/quick-chat.png)
 
 ## 通过 API 使用模型 { #use-the-model-via-api }
 
-1. 进入 `Access Control` > `API Keys` 页面，然后单击 `New API Key` 按钮。
+1. 进入 `Access Control` > `API Keys` 页面，然后单击 `Add API Key` 按钮。
 
 2. 填写 `Name`，然后单击 `Save` 按钮。
 

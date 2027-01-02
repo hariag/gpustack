@@ -16,13 +16,15 @@
 
 Run the following command to install and start the TokenFlash server using Docker:
 
+For a source installation, use the versioned server and worker image you built or verified in your registry. Set `TOKENFLASH_IMAGE` to its full image reference on each host before running these examples.
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
 
 !!! note
@@ -68,7 +70,7 @@ The following sections describe examples of custom configuration options when st
 +    --volume /path/to/cert_files:/path/to/cert_files:ro \
 +    -e TOKENFLASH_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
 +    -e TOKENFLASH_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -81,7 +83,7 @@ the server automatically:
  sudo docker run -d --name tokenflash \
      ...
 +    -e TOKENFLASH_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -116,7 +118,7 @@ By default, TokenFlash uses an embedded PostgreSQL database. To use an external 
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    -e TOKENFLASH_DATABASE_URL="postgresql://username:password@host:port/dbname" \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -128,7 +130,7 @@ If you use a cloud provider to provision workers, set the external server URL fo
 sudo docker run -d --name tokenflash \
     ...
 +   -e TOKENFLASH_SERVER_EXTERNAL_URL="https://your_external_server_url" \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
     ...
 ```
 
@@ -141,7 +143,7 @@ If TokenFlash needs to communicate with services that use certificates issued by
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -158,20 +160,12 @@ If TokenFlash needs to communicate with services that use certificates issued by
 
 ### Deployment
 
-The Docker Compose files and configuration files are maintained in the [TokenFlash repository](https://github.com/tokenflash/tokenflash/tree/main/docker-compose).
+The Docker Compose files and configuration files are maintained in the TokenFlash repository (`docker-compose/`).
 
-Run the following commands to clone the latest stable release:
+Set `TOKENFLASH_REPOSITORY` to your repository URL and `TOKENFLASH_REF` to a verified release tag or branch for this version.
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

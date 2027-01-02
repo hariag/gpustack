@@ -17,28 +17,16 @@ translation_status: translated
 
 次のコマンドを実行し、[Docker](https://docs.docker.com/engine/install/) で TokenFlash サーバーをインストールして起動します。
 
+ソースからデプロイする場合は、ビルドまたは確認済みのサーバーとワーカーのイメージを使用します。各ホストでタグを含むイメージ名を `TOKENFLASH_IMAGE` に設定してください。
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
-
-??? Note "代替方法：Quay Container Registry ミラーを使用する"
-
-    Docker Hub からイメージを取得できない、またはダウンロードが非常に遅い場合は、レジストリを `quay.io` に指定して Quay Container Registry ミラーを使用できます。
-
-    ```bash
-    sudo docker run -d --name tokenflash \
-        --restart unless-stopped \
-        --stop-timeout 60 \
-        -p 80:80 \
-        --volume tokenflash-data:/var/lib/tokenflash \
-        quay.io/tokenflash/tokenflash \
-        --system-default-container-registry quay.io
-    ```
 
 TokenFlash の起動ログを確認します。
 
@@ -74,7 +62,7 @@ sudo docker run -d --name tokenflash-worker \
       --volume /var/run/docker.sock:/var/run/docker.sock \
       --volume tokenflash-data:/var/lib/tokenflash \
       --runtime nvidia \
-      tokenflash/tokenflash \
+      "$TOKENFLASH_IMAGE" \
       --server-url http://your_tokenflash_server_url \
       --token your_cluster_registration_token \
       --advertise-address 192.168.1.2
@@ -100,15 +88,13 @@ sudo docker run -d --name tokenflash-worker \
 
     TokenFlash はコンテナーでモデルを実行します。初回のデプロイでは、モデルファイルとコンテナーイメージのダウンロードに時間がかかることがあります。UI の `View Logs` をクリックして進行状況を確認できます。
 
-![実行中のモデル](assets/quick-start/model-running.png)
-
 5. ナビゲーションメニューの `Playground - Chat` をクリックし、右上の `Model` ドロップダウンで `qwen3.5-0.8b` が選択されていることを確認します。UI のプレイグラウンドでモデルとチャットできます。
 
 ![クイックチャット](assets/quick-start/quick-chat.png)
 
 ## API 経由でのモデル利用 { #use-the-model-via-api }
 
-1. `Access Control` > `API Keys` ページに移動し、`New API Key` ボタンをクリックします。
+1. `Access Control` > `API Keys` ページに移動し、`Add API Key` ボタンをクリックします。
 
 2. `Name` を入力し、`Save` ボタンをクリックします。
 

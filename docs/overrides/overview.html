@@ -1,6 +1,9 @@
 {% extends "main.html" %}
 
 {% block content %}
-  {% set github_buttons %}{% include "partials/github-buttons.html" %}{% endset %}
-  {{ super() | replace("<!-- github-buttons -->", github_buttons) }}
+  <p class="tf-docs-intro">
+    <img alt="TokenFlash" class="tf-wordmark-light" src="{{ 'assets/wordmark.svg' | url }}" width="280">
+    <img alt="TokenFlash" class="tf-wordmark-dark" src="{{ 'assets/wordmark-dark.svg' | url }}" width="280">
+  </p>
+  {{ super() }}
 {% endblock %}

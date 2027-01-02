@@ -16,10 +16,6 @@ Model dağıtımını tamamlamak için lütfen TokenFlash belgelerindeki [**Mode
 2. **Routes** sayfasına gidin
 3. Hedef modelin sağ tarafındaki menüden **API Erişim Bilgisi** seçeneğini seçin.
 
-![](../assets/integrations/openclaw-01.png)
-
-![](../assets/integrations/openclaw-02.png)
-
 Aşağıdaki bilgileri kaydedin (henüz bir API Anahtarı oluşturulmadıysa, oluşturmak için sayfadaki talimatları izleyin):
 
 * **Erişim URL'si**
@@ -47,8 +43,6 @@ Kurulumu tamamlamak için resmi OpenClaw belgelerini takip edin: [https://docs.o
     * **API Temel URL'si**: Erişim URL'si
     * **API Anahtarı**: API Anahtarı
     * **Model Kimliği**: Model Adı
-
-   ![](../assets/integrations/openclaw-04.png)
 
 Bu adımları tamamladıktan sonra OpenClaw, çıkarım için ilgili modeli çağırmak üzere TokenFlash'ı kullanacaktır.
 

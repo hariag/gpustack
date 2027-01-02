@@ -15,15 +15,11 @@ Cherry Studio, yerel olarak barındırılan LLM'lerden, gömme modellerinden ve 
     - bge-m3
     - bge-reranker-v2-m3
 
-   ![TokenFlash modelleri](../assets/integrations/integration-tokenflash-models2.png)
-
 2. Modelin Operasyonlarında, bu modelle nasıl entegre edileceğini görmek için `API Access Info`'ı açın:
-
-   ![API Erişim Bilgisi](../assets/integrations/integration-tokenflash-api-access-info2.png)
 
 ## API Anahtarı Oluşturun { #create-an-api-key }
 
-1. `Access Control` > `API Keys` sayfasına gidin ve ardından `New API Key`'ye tıklayın.
+1. `Access Control` > `API Keys` sayfasına gidin ve ardından `Add API Key`'ye tıklayın.
 
 2. Adı girin ve ardından `Save`'a tıklayın.
 
@@ -31,41 +27,27 @@ Cherry Studio, yerel olarak barındırılan LLM'lerden, gömme modellerinden ve 
 
 ## TokenFlash'i Cherry Studio'ya entegre etme { #integrating-tokenflash-into-cherry-studio }
 
-1. Cherry Studio'yu açın, `Settings` → `Model Provider`'e gidin, TokenFlash'i bulun, etkinleştirin ve gösterildiği gibi yapılandırın:
+1. Cherry Studio’da `Settings` → `Model Provider` bölümünü açın. OpenAI uyumlu bir sağlayıcı ekleyin, adını `TokenFlash` olarak ayarlayıp etkinleştirin.
 
     - `API Key`: Önceki adımlardan kopyaladığınız API anahtarını girin.
 
     - `API Host`: `API Access Info` panelinde `Access URL`.
 
-   ![Cherry Studio TokenFlash kurulumu](../assets/integrations/integration-cherrystudio-01.png)
-
 2. TokenFlash sağlayıcı yapılandırmasında "Yönet"e tıklayın ve ihtiyacınız olan modelleri etkinleştirin:
 
-   ![Modelleri yönet](../assets/integrations/integration-cherrystudio-02.png)
-
-   ![Modelleri etkinleştir](../assets/integrations/integration-cherrystudio-03.png)
-
 3. (İsteğe bağlı) API'yi test edin:
-
-   ![API'yi test edin](../assets/integrations/integration-cherrystudio-04.png)
 
 Yapılandırma sonrasında Cherry Studio ana sayfasına dönün ve modellerinizi kullanmaya başlayın.
 
 ## LLM'leri Kullanmak { #using-llms }
 
-![LLM'leri Kullan](../assets/integrations/integration-cherrystudio-05.png)
+Yeni bir sohbette TokenFlash sağlayıcısının sohbet modelini seçip kısa bir mesaj gönderin. Liste boşsa dağıtımın çalıştığını ve API anahtarının ilgili rotaya erişebildiğini kontrol edin.
 
 ## Multimodal Modellerin Kullanımı { #using-multimodal-models }
 
 1. Çok modlu bir model seçin:
 
-   ![Çok modlu modeli seçin](../assets/integrations/integration-cherrystudio-13.png)
-
 2. Çok modlu sorular sorun:
-
-   ![Çok modlu Soru-Cevap](../assets/integrations/integration-cherrystudio-14.png)
-
-   ![Çok modlu Soru-Cevap](../assets/integrations/integration-cherrystudio-15.png)
 
 ## Bilgi Bankası Soru-Cevaplarını Geliştirmek için Yerleştirmeleri ve Yeniden Sıralamayı Kullanın { #use-embeddings-and-reranking-to-improve-knowledge-base-qa }
 
@@ -75,16 +57,8 @@ Yapılandırma sonrasında Cherry Studio ana sayfasına dönün ve modellerinizi
 
 2. Bilgi tabanı ekleyin:
 
-   ![KB](../assets/integrations/integration-cherrystudio-08.png) Ekle
-
 3. Bilgi tabanına içerik ekleyin (örnek olarak “Notlar”ı kullanarak):
 
    ![KB içeriği ekle](../assets/integrations/integration-cherrystudio-09.png)
 
-   ![KB içerik ayrıntıları](../assets/integrations/integration-cherrystudio-10.png)
-
 4. Ana sayfaya dönün ve bilgi tabanını kullanın Soru-Cevap:
-
-   ![KB Soru-Cevap](../assets/integrations/integration-cherrystudio-11.png)
-
-   ![KB Soru-Cevap örneği](../assets/integrations/integration-cherrystudio-12.png)

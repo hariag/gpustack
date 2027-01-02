@@ -12,15 +12,11 @@ Bir şablon, ortak yapılandırmayı (görüntü, komut, bağlantı noktaları, 
 
 Mevcut tüm şablonlara ve bunların ayrıntılarına göz atmak için `GPU Service` > `Instance Templates` sayfasına gidin.
 
-![Ekran görüntüsü: Örnek Şablonları listesi](../assets/gpuservice/instance-templates/list.png)
-
 Şablonları görünen ada veya ada (bir kartın gösterebileceği değere) veya satıcıya göre filtreleyebilirsiniz.
 
 ## Şablon Ekleme { #adding-a-template }
 
 `Instance Templates` sayfasında, oluşturma formunu açmak için `Add Instance Template`'e tıklayın.
-
-![Ekran görüntüsü: Örnek Şablonu Ekle formu](../assets/gpuservice/instance-templates/add.png)
 
 !!! note
 
@@ -52,8 +48,6 @@ Yer tutucular ve bağlantı noktası erişim parametreleri API (`spec.command` v
 ## Şablon Düzenleme { #editing-a-template }
 
 Yapılandırmasını açmak için şablon kartındaki `Edit`'ye tıklayın, değişikliklerinizi yapın ve `Save`'e tıklayın.
-
-![Ekran görüntüsü: Örnek Şablonunu Düzenleme formunu](../assets/gpuservice/instance-templates/edit.png)
 
 ## Şablonu Silme { #deleting-a-template }
 

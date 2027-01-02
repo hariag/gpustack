@@ -30,15 +30,11 @@ Modeli Katalogdan dağıtmak için şu adımları izleyin:
 2. Model listesi sayfasında, `LLM` ile filtrelemek için açılır menüyü kullanın.
 3. Model açıklamasını, maksimum bağlam uzunluğunu ve desteklenen boyutları inceleyin.
 
-![Model Listesi](../assets/using-models/using-large-language-models/model-list.png)
-
 #### vLLM Kullanarak Dağıtım { #deployment-using-vllm }
 
 1. Katalogdan `Qwen3 0.6B`'ı seçin.
 2. Model adını ve konfigürasyonunu gerektiği gibi değiştirin.
 3. Modeli dağıtmak için `Save` düğmesine tıklayın.
-
-![Modeli Dağıt](../assets/using-models/using-large-language-models/deploy-model.png)
 
 Dağıtımdan sonra model dağıtımının durumunu `Deployments` sayfasından izleyebilir ve çalışmaya başlamasını bekleyebilirsiniz.
 
@@ -51,7 +47,5 @@ Dağıtımdan sonra model dağıtımının durumunu `Deployments` sayfasından i
 5. Metni oluşturmak için `Submit` düğmesine tıklayın.
 
 Oluşturulan düşünce zinciri ve sonuç kullanıcı arayüzünde görüntülenecektir.
-
-![Oluşturuldu](../assets/using-models/using-large-language-models/playground-chat.png)
 
 Bu adımları izleyerek, TokenFlash'te yapay zeka destekli metin oluşturma ve doğal dil görevleri için LLM'lerden yararlanabilirsiniz. LLM'nin tüm yeteneklerini keşfetmek için farklı istemler ve ayarlarla denemeler yapın!

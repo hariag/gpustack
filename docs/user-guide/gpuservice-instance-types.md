@@ -2,13 +2,11 @@
 
 GPU Service Instance Types describe the compute shapes — CPU-only or accelerator-backed — that [GPU Service Instances](gpuservice-instances.md) are created from.
 
-The [TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) supports accelerators from multiple manufacturers — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA, and T-Head. For each manufacturer, an accelerator can be allocated **exclusively** (a whole device), **shared**, or **logically sliced** (software splitting with independent VRAM and compute budgets). NVIDIA, T-Head, and Hygon additionally support **physical partitioning** (MIG), where the device is split by hardware. See the operator's [accelerator support matrix](https://github.com/tokenflash/tokenflash-operator#accelerator-support) for the per-manufacturer details.
+The TokenFlash Operator supports accelerators from multiple manufacturers — AMD, Ascend, Cambricon, Hygon, Iluvatar, MetaX, Moore Threads, NVIDIA, and T-Head. For each manufacturer, an accelerator can be allocated **exclusively** (a whole device), **shared**, or **logically sliced** (software splitting with independent VRAM and compute budgets). NVIDIA, T-Head, and Hygon additionally support **physical partitioning** (MIG), where the device is split by hardware. See the operator's accelerator support matrix for the per-manufacturer details.
 
 ## Browsing Instance Types
 
 Open `GPU Service` > `Instance Types`. The page lists the instance types of every GPU Service cluster you can see, with the owning cluster named on each row:
-
-![Screenshot: the Instance Types page listing instance types across clusters](../assets/gpuservice/instance-types/list.png)
 
 - **Name / Flavor**: The type name (or its display name) and the flavor it belongs to — a device model such as `NVIDIA-H100-80GB-HBM3`, or `CPU-only`.
 - **Unit CPU / Unit RAM / Storage**: The host resources granted per unit of this type. For an accelerator flavor, one unit is one whole device; logical slices and physical partitions are sized from these at creation time.
@@ -39,13 +37,11 @@ In this reading of a freshly added cluster, the H100 type offers one whole devic
 
 When `Derive Instance Types from Nodes` is **Enabled** (the default) on a GPU Service cluster, the operator discovers every node's devices and authors the matching instance types automatically — one per accelerator model, plus a CPU-only type. The list above is such a derived set.
 
-The unit CPU/RAM of a derived type comes from per-product presets maintained by the operator, documented in the [Instance Type Unit Resources reference](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/). Storage is always 100 GiB, and a derived CPU-only type is always 1 CPU / 2 GiB RAM.
+The unit CPU/RAM of a derived type comes from per-product presets maintained by the operator, documented in the Instance Type Unit Resources reference. Storage is always 100 GiB, and a derived CPU-only type is always 1 CPU / 2 GiB RAM.
 
 Derived types are owned by the operator:
 
 - **They cannot be deleted from the UI** — the `Delete` action is disabled for them:
-
-![Screenshot: the Delete action is disabled for a derived instance type](../assets/gpuservice/instance-types/derived-delete-disabled.png)
 
 - Deleting one with `kubectl` does not stick either: the operator re-authors it on its next reconcile. (Re-creating a derived type this way is in fact the supported way to re-size it after an operator upgrade, because unit resources are stamped once at creation.)
 
@@ -54,8 +50,6 @@ To remove a derived type permanently, set `Derive Instance Types from Nodes` to 
 ## Adding an Instance Type
 
 Add a custom instance type when the derived ones do not fit — for example, a larger CPU-only shape. Click `Add Instance Type` and fill in the form:
-
-![Screenshot: the Add Instance Type form](../assets/gpuservice/instance-types/add-form.png)
 
 - **Cluster**: The cluster the type is created in.
 - **Name**: The type name. Lowercase and Kubernetes-safe, since it becomes part of the underlying resource name. It must be unique within the cluster: reusing the name of an existing type — including a derived one — is rejected rather than overwriting it.
@@ -66,8 +60,6 @@ Add a custom instance type when the derived ones do not fit — for example, a l
 
 Click `Save`. The new type appears in the list and in the *Add GPU Instance* form:
 
-![Screenshot: the custom CPU-Large instance type in the list](../assets/gpuservice/instance-types/added.png)
-
 !!! note
 
     A custom instance type is never modified by the operator — the derivation only ever creates types, and never touches one it did not just create.
@@ -76,25 +68,15 @@ Click `Save`. The new type appears in the list and in the *Add GPU Instance* for
 
 Deactivate a type to stop new instances from being created from it, without deleting it. Click the deactivate action on the type's row and confirm:
 
-![Screenshot: confirming deactivation of an instance type](../assets/gpuservice/instance-types/deactivate-confirm.png)
-
 The type turns `Inactive` and can no longer be selected in the *Add GPU Instance* form:
 
-![Screenshot: an Inactive instance type](../assets/gpuservice/instance-types/inactive.png)
-
 Click the same action again and confirm to activate it back:
-
-![Screenshot: confirming activation of an instance type](../assets/gpuservice/instance-types/activate-confirm.png)
 
 ## Deleting an Instance Type
 
 Open the actions menu on the type's row and click `Delete`:
 
-![Screenshot: the Delete action in the instance type's actions menu](../assets/gpuservice/instance-types/delete-menu.png)
-
 Confirm the deletion:
-
-![Screenshot: confirming deletion of an instance type](../assets/gpuservice/instance-types/delete-confirm.png)
 
 A custom type is removed permanently. Derived types cannot be deleted while derivation is enabled — see [Derived Instance Types](#derived-instance-types).
 
@@ -113,6 +95,6 @@ kubectl -n tokenflash-system rollout restart ds/tokenflash-operator-device-manag
 
 See the operator's MIG operations runbooks for each vendor's full procedure, prerequisites, and limitations — including that MIG instances never survive a node reboot:
 
-- [NVIDIA MIG operations](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/nvidia-mig/)
-- [T-Head MIG operations](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/thead-mig/)
-- [Hygon MIG operations](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/hygon-mig/) — on Hygon the mode is node-wide, and a partitioned node serves only partitions.
+- NVIDIA MIG operations
+- T-Head MIG operations
+- Hygon MIG operations — on Hygon the mode is node-wide, and a partitioned node serves only partitions.

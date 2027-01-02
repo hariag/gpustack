@@ -14,15 +14,11 @@ GPU 服务存储类型用于为 GPU 服务实例定义共享文件系统存储�
 
 进入 `GPU Service` > `Storage Types` 页面，浏览所有存储类型及其详情。
 
-![截图：存储类型列表](../assets/gpuservice/storage-types/list.png)
-
 可以按显示名称或名称筛选存储类型，即 `Name` 列可能显示的任意一个值。对 `Name` 列排序时，按实际显示的标签排序。
 
 ## 添加存储类型 { #adding-a-storage-type }
 
 在 `Storage Types` 页面，单击 `Add Storage Type` 打开创建表单。
-
-![截图：添加存储类型表单](../assets/gpuservice/storage-types/add.png)
 
 填写 `Name` 和可选的 `Display Name`，然后选择 `Type`。其余字段取决于所选类型。
 

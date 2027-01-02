@@ -13,28 +13,16 @@ This guide walks you through running TokenFlash on self-hosted GPU servers. To u
 
 Run the following command to install and start the TokenFlash server using [Docker](https://docs.docker.com/engine/install/):
 
+For a source installation, use the versioned server and worker image you built or verified in your registry. Set `TOKENFLASH_IMAGE` to its full image reference on each host before running these examples.
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
-
-??? Note "Alternative: Use Quay Container Registry Mirror"
-
-    If you cannot pull images from Docker Hub or the download is very slow, you can use our Quay Container Registry mirror by pointing your registry to `quay.io`:
-
-    ```bash
-    sudo docker run -d --name tokenflash \
-        --restart unless-stopped \
-        --stop-timeout 60 \
-        -p 80:80 \
-        --volume tokenflash-data:/var/lib/tokenflash \
-        quay.io/tokenflash/tokenflash \
-        --system-default-container-registry quay.io
-    ```
 
 Check the TokenFlash startup logs:
 
@@ -70,7 +58,7 @@ sudo docker run -d --name tokenflash-worker \
       --volume /var/run/docker.sock:/var/run/docker.sock \
       --volume tokenflash-data:/var/lib/tokenflash \
       --runtime nvidia \
-      tokenflash/tokenflash \
+      "$TOKENFLASH_IMAGE" \
       --server-url http://your_tokenflash_server_url \
       --token your_cluster_registration_token \
       --advertise-address 192.168.1.2
@@ -96,15 +84,13 @@ sudo docker run -d --name tokenflash-worker \
 
     TokenFlash uses containers to run models. The first-time model deployment may take some time to download the model files and container images. You can click `View Logs` in the UI to monitor the deployment progress.
 
-![model is running](assets/quick-start/model-running.png)
-
 5. Click `Playground - Chat` in the navigation menu, check that the model `qwen3.5-0.8b` is selected from the top-right `Model` dropdown. Now you can chat with the model in the UI playground.
 
 ![quick chat](assets/quick-start/quick-chat.png)
 
 ## Use the model via API
 
-1. Navigate to the `Access Control` > `API Keys` page, then click the `New API Key` button.
+1. Navigate to the `Access Control` > `API Keys` page, then click the `Add API Key` button.
 
 2. Fill in the `Name` and click the `Save` button.
 

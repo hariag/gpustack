@@ -227,7 +227,7 @@ TokenFlash 用 Worker 上报的 CPU 总量减去其他 PD Router 的预留量，
 
 NIXL 缓存组合使用 vLLM 0.26 起提供的真实块契约。PD 方案声明支持的缓存提供商和连接器设置，不定义或检查缓存服务版本或客户端包要求。缓存提供商负责自身服务与客户端的兼容性。Runner 依赖仍为 0.5.4。两种 NVIDIA 模式都以 vLLM 0.27.1 或更高版本为内置 runner 基线：这些 CUDA runner 提供从引擎镜像运行的 `vllm-router` 0.1.15。昇腾模式基于相同原因采用 CANN 0.23 基线。这些最低版本描述 TokenFlash 内置镜像，而非每个连接器首次出现在上游的版本。
 
-NVIDIA Mooncake 配合共享 Store 时，还有额外的 0.29 基线。TokenFlash 0.29 runner 包含被拒绝加载的修复：Store 子连接器必须跳过已分配给 PD 子连接器的加载。MultiConnector 向未选中的 Store 传递零个外部 token，修复会在发出待处理加载前检查 `can_load`。这也适用于 decode 侧缓存命中。原版 vLLM 0.29 需要回移此修复，上游 0.30 已包含它。参见 [runner 修复](https://github.com/tokenflash/runner/commit/f0264ed)。
+NVIDIA Mooncake 配合共享 Store 时，还有额外的 0.29 基线。TokenFlash 0.29 runner 包含被拒绝加载的修复：Store 子连接器必须跳过已分配给 PD 子连接器的加载。MultiConnector 向未选中的 Store 传递零个外部 token，修复会在发出待处理加载前检查 `can_load`。这也适用于 decode 侧缓存命中。原版 vLLM 0.29 需要回移此修复，上游 0.30 已包含它。参见 runner 修复。
 
 请为每个需要缓存的角色单独接入服务。下拉菜单会按模式、提供商和角色筛选服务，API 也会强制执行这些兼容规则。PD 引擎版本范围属于建议：选择超出范围的内置引擎版本时，会针对模式或已启用缓存显示警告，但仍允许部署和注入缓存。自定义版本和显式指定的镜像不会显示此类警告。
 启动失败通过实例状态和日志报告。

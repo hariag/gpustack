@@ -16,15 +16,11 @@ TokenFlash 可管理多个 Kubernetes 集群，并提供统一界面，在这些
 
 进入 `GPU Service` > `Storage` 页面，浏览所有存储及其详情。
 
-![截图：存储列表](../assets/gpuservice/storage/list.png)
-
 可以按显示名称或名称筛选存储，即 `Name` 列可能显示的任意一个值。对 `Name` 列排序时，按实际显示的标签排序。
 
 ## 添加存储 { #adding-storage }
 
 在 `Storage` 页面，单击 `Add Storage` 打开创建表单。
-
-![截图：添加存储表单](../assets/gpuservice/storage/add.png)
 
 填写 `Name`，选择 `Storage Type`（在 [GPU 服务存储类型](gpuservice-storage-types.md)页面定义），并设置 `Capacity (GB)`，然后单击 `Save`。
 

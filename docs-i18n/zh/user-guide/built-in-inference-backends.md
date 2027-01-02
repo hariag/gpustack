@@ -321,7 +321,7 @@ MindIE 提供可配置的[参数](https://www.hiascend.com/document/detail/zh/mi
 
 ## VoxBox { #voxbox }
 
-[VoxBox](https://github.com/tokenflash/vox-box) 是为部署文本转语音和语音转文本模型设计的推理引擎，还提供与 OpenAI 音频 API 完全兼容的 API。
+VoxBox 是为部署文本转语音和语音转文本模型设计的推理引擎，还提供与 OpenAI 音频 API 完全兼容的 API。
 
 ### 支持的模型 { #supported-models_3 }
 

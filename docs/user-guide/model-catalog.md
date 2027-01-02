@@ -14,7 +14,7 @@ You can deploy a model from the Model Catalog by clicking the model card. A mode
 
 ## Customize Model Catalog
 
-You can customize the Model Catalog by providing a YAML file via TokenFlash server configuration using the `--model-catalog-file` flag. It accepts either a local file path or a URL. You can refer to the built-in model catalog file [here](https://github.com/tokenflash/tokenflash/blob/main/tokenflash/assets/model-catalog.yaml) for the schema.
+You can customize the Model Catalog by providing a YAML file via TokenFlash server configuration using the `--model-catalog-file` flag. It accepts either a local file path or a URL. You can refer to the built-in model catalog file `tokenflash/assets/model-catalog.yaml` for the schema.
 
 To customize the catalog without restarting the server, configure a catalog source instead — your document replaces the packaged catalog, and the drawer hands you that catalog to start from. See [OTA Content Updates](ota-content-updates.md).
 
@@ -104,7 +104,7 @@ model_sets:
 
 ### Deployment Recipes
 
-Deployment recipes are the configurations the deployment form offers for a model, beside the catalog's own specs: the backend, version, parameters and hardware each was written for, imported from vLLM Recipes and the SGLang Cookbook. They come with the catalog: the packaged and official catalogs each bring the recipe document published beside them ([`model-recipes.yaml`](https://github.com/tokenflash/tokenflash/blob/main/tokenflash/assets/model-recipes.yaml)), and the official recipes update apart from the official catalog.
+Deployment recipes are the configurations the deployment form offers for a model, beside the catalog's own specs: the backend, version, parameters and hardware each was written for, imported from vLLM Recipes and the SGLang Cookbook. They come with the catalog: the packaged and official catalogs each bring the recipe document published beside them (`tokenflash/assets/model-recipes.yaml`), and the official recipes update apart from the official catalog.
 
 Image, video and text-to-speech models come from the vLLM-Omni recipes on the same site. Each task a recipe renders, such as text to video, is a configuration of its own on each hardware the recipe declares, and the task's name ends the configuration's title. Tasks that one command serves alike are a single configuration. A recipe that declares no hardware is offered for any hardware and fits a cluster whose largest worker has the GPU memory upstream states. These configurations need a vLLM version that ships vLLM-Omni. A configuration is left out when it needs an image built for that model alone, or when it names more GPUs in `--num-gpus` than its parallelism flags multiply to: TokenFlash schedules the GPUs the parallelism flags multiply to.
 

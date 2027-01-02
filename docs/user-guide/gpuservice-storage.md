@@ -12,15 +12,11 @@ Under the hood, each storage item is realized as a Kubernetes `PersistentVolumeC
 
 Navigate to the `GPU Service` > `Storage` page to browse all storage and its details.
 
-![Screenshot: Storage list](../assets/gpuservice/storage/list.png)
-
 You can filter storage by display name or name — either value the `Name` column may show. Sorting the `Name` column orders by the label it displays.
 
 ## Adding Storage
 
 On the `Storage` page, click `Add Storage` to open the creation form.
-
-![Screenshot: Add Storage form](../assets/gpuservice/storage/add.png)
 
 Fill in a `Name`, select a `Storage Type` (defined on the [GPU Service Storage Types](gpuservice-storage-types.md) page), and set the `Capacity (GB)`. Then click `Save`.
 

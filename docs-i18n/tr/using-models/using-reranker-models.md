@@ -23,18 +23,14 @@ Modeli Katalogdan dağıtmak için şu adımları izleyin:
 2. Model listesi sayfasında, `Reranker` ile filtrelemek için açılır menüyü kullanın.
 3. Model açıklamasını, maksimum bağlam uzunluğunu ve desteklenen boyutları inceleyin.
 
-![Modeli Dağıt](../assets/using-models/using-reranker-models/deploy-model.png)
-
 Dağıtımdan sonra model dağıtımının durumunu `Deployments` sayfasından izleyebilirsiniz.
-
-![Model Listesi](../assets/using-models/using-reranker-models/model-list.png)
 
 ## Adım 2: API Anahtarı Oluşturun { #step-2-generate-an-api-key }
 
 Modelle etkileşim kurmak için TokenFlash API'sini kullanacağız. Bunu yapmak için bir API anahtarı oluşturmanız gerekir:
 
 1. `Access Control` > `API Keys` sayfasına gidin.
-2. `New API Key` düğmesine tıklayın.
+2. `Add API Key` düğmesine tıklayın.
 3. API anahtarı için bir ad girin ve `Save` düğmesine tıklayın.
 4. Oluşturulan API anahtarını kopyalayın. API anahtarını yalnızca bir kez görüntüleyebilirsiniz, bu nedenle güvenli bir şekilde kaydettiğinizden emin olun.
 

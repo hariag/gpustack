@@ -130,7 +130,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
   http://<server>/v2/clusters/<id>
 ```
 
-这些 values 会按键逐层、深度优先地合并覆盖从集群推导的配置；列表采用替换而非扩展，与 Helm 本身一致。各键的说明参见 chart 文档：TokenFlash chart 的 `values.yaml`；对于 `tokenflash-operator` 下的配置，参见 [TokenFlash Operator chart](https://github.com/tokenflash/tokenflash-operator)。
+这些 values 会按键逐层、深度优先地合并覆盖从集群推导的配置；列表采用替换而非扩展，与 Helm 本身一致。各键的说明参见 chart 文档：TokenFlash chart 的 `values.yaml`；对于 `tokenflash-operator` 下的配置，参见 TokenFlash Operator chart。
 
 某些路径不会合并，而是会被拒绝：这些路径由 TokenFlash Server 根据此集群的注册信息推导，用于确保 release 与注册所针对的集群一致，包括 Worker 上报位置、运行镜像、镜像仓库及携带令牌的 Secret。API 会指出被拒绝的路径，`helmValues` 字段说明中包含当前列表；本页不重复列举，避免二者不一致。
 

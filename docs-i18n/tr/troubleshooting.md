@@ -72,7 +72,7 @@ tokenflash reset-admin-password --server-url http://localhost:9090
 
 TokenFlash Worker'ı [kurulum kılavuzunda](./installation/requirements.md) açıklandığı gibi başarıyla dağıttıktan sonra,
 Çalışan herhangi bir cihazı tespit edemezse,
-lütfen ilgili Worker kapsayıcısını girin, aşağıdaki komutu çalıştırın ve sonuçları [TokenFlash](https://github.com/tokenflash/tokenflash/issues)'e bildirin.
+lütfen ilgili Worker kapsayıcısını girin, aşağıdaki komutu çalıştırın ve sonuçları [TokenFlash](https://www.fanttec.com/)'e bildirin.
 
 ```bash
 time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
@@ -80,7 +80,7 @@ time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 token
 
 ## Model Dağıtım Teşhisine Yardımcı Olun { #assist-in-model-deployment-diagnosis }
 
-Bir modeli dağıttıktan sonra sorunlarla karşılaşırsanız lütfen ilgili Worker kapsayıcısına girin, aşağıdaki komutu çalıştırın ve sonuçları [TokenFlash](https://github.com/tokenflash/tokenflash/issues)'e bildirin.
+Bir modeli dağıttıktan sonra sorunlarla karşılaşırsanız lütfen ilgili Worker kapsayıcısına girin, aşağıdaki komutu çalıştırın ve sonuçları [TokenFlash](https://www.fanttec.com/)'e bildirin.
 
 ```bash
 tokenflash-runtime inspect <model instance name>

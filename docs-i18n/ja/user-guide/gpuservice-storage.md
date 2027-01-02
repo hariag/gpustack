@@ -12,15 +12,11 @@ TokenFlash は複数の Kubernetes クラスターを管理し、クラスター
 
 `GPU Service` > `Storage` ページに移動すると、すべてのストレージとその詳細を閲覧できます。
 
-![ストレージ一覧のスクリーンショット](../assets/gpuservice/storage/list.png)
-
 ストレージは表示名または名前で絞り込めます。`Name` 列には、いずれかの値が表示されます。`Name` 列の並べ替えは、表示されているラベルに基づきます。
 
 ## ストレージの追加 { #adding-storage }
 
 `Storage` ページで `Add Storage` をクリックして、作成フォームを開きます。
-
-![ストレージ追加フォームのスクリーンショット](../assets/gpuservice/storage/add.png)
 
 `Name` を入力し、[GPU サービスのストレージタイプ](gpuservice-storage-types.md)ページで定義した `Storage Type` を選択して、`Capacity (GB)` を設定します。続いて `Save` をクリックします。
 

@@ -2,8 +2,6 @@
 
 TokenFlash provides a built-in Swagger UI. You can access it by navigating to `<tokenflash-server-url>/docs` in your browser to view and interact with the APIs.
 
-![Swagger UI](assets/swagger-ui.png)
-
 ## Deployment backends
 
 **Breaking change for API clients.** `POST /v2/models` requires an explicit `backend`, such as `"backend": "vLLM"`. A missing field, `null`, an empty string, or whitespace alone returns HTTP 422. Model evaluation and catalog recommendations still accept requests without a backend.

@@ -92,5 +92,3 @@ Open your browser and navigate to `http://your_host_ip` to access the TokenFlash
 3. Click on the `Upload Image` button above the input text area and upload an image.
 4. Enter a prompt in the input text area. For example, "Describe the image."
 5. Click the `Submit` button to generate the output.
-
-![playground-vl](../assets/using-models/using-vision-language-models/playground-vl.png)

@@ -6,11 +6,11 @@ translation_status: translated
 
 Aşağıdaki şema TokenFlash mimarisinin üst düzey görünümünü sağlar.
 
-![tokenflash-v2-mimarisi](assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-mimarisi](assets/platform-overview.svg)
 
 Aşağıdaki diyagram dahili bileşenleri ve bunların etkileşimlerini detaylandırmaktadır.
 
-![tokenflash-v2-bileşenleri](assets/tokenflash-v2-components.png)
+![tokenflash-v2-bileşenleri](assets/service-components.svg)
 
 ### Sunucu { #server }
 
@@ -40,7 +40,7 @@ TokenFlash sunucusu veri deposu olarak bir SQL veritabanına bağlanır. TokenFl
 
 ### Çıkarım Sunucusu { #inference-server }
 
-Çıkarım sunucuları, çıkarım görevlerini gerçekleştiren arka uçlardır. TokenFlash, yerleşik çıkarım sunucusu olarak [vLLM](https://github.com/vllm-project/vllm), [SGLang](https://github.com/sgl-project/sglang), [Ascend MindIE](https://www.hiascend.com/en/software/mindie) ve [VoxBox](https://github.com/tokenflash/vox-box)'yi destekler. Ayrıca özel çıkarım arka uçları da ekleyebilirsiniz.
+Çıkarım sunucuları, çıkarım görevlerini gerçekleştiren arka uçlardır. TokenFlash, yerleşik çıkarım sunucusu olarak [vLLM](https://github.com/vllm-project/vllm), [SGLang](https://github.com/sgl-project/sglang), [Ascend MindIE](https://www.hiascend.com/en/software/mindie) ve VoxBox'yi destekler. Ayrıca özel çıkarım arka uçları da ekleyebilirsiniz.
 
 ### Ray { #ray }
 

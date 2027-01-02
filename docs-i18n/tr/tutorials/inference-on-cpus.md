@@ -39,8 +39,6 @@ Yürütme Komutu: `--model-id BAAI/bge-large-en-v1.5 --huggingface-hub-cache /va
 
     `{{port}}` TokenFlash tarafından otomatik olarak atanan bağlantı noktasını temsil eden bir yer tutucudur.
 
-![TEI CPU Çıkarımı](../assets/tutorials/inference-on-cpus/tei-cpu-inference.png)
-
 Ve Gelişmiş Ayarlar'da `Allow CPU Offloading`'ı kontrol edin:
 
 ![CPU Boşaltmasına İzin Ver](../assets/tutorials/inference-on-cpus/allow-cpu-offloading.png)

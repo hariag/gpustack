@@ -16,13 +16,15 @@
 
 运行以下命令，使用 Docker 安装并启动 TokenFlash Server：
 
+从源码部署时，请使用已构建或已在镜像仓库核验的服务端和工作节点镜像。在每台主机上将 `TOKENFLASH_IMAGE` 设为含版本号的完整镜像地址，再执行示例。
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
 
 !!! note
@@ -68,7 +70,7 @@ sudo docker exec -it tokenflash \
 +    --volume /path/to/cert_files:/path/to/cert_files:ro \
 +    -e TOKENFLASH_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
 +    -e TOKENFLASH_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -78,7 +80,7 @@ sudo docker exec -it tokenflash \
  sudo docker run -d --name tokenflash \
      ...
 +    -e TOKENFLASH_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -99,7 +101,7 @@ Worker 首先尝试将验证过的 CA 安装到系统信任库。如果无法更
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    -e TOKENFLASH_DATABASE_URL="postgresql://username:password@host:port/dbname" \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -111,7 +113,7 @@ Worker 首先尝试将验证过的 CA 安装到系统信任库。如果无法更
 sudo docker run -d --name tokenflash \
     ...
 +   -e TOKENFLASH_SERVER_EXTERNAL_URL="https://your_external_server_url" \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
     ...
 ```
 
@@ -124,7 +126,7 @@ sudo docker run -d --name tokenflash \
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -141,20 +143,12 @@ sudo docker run -d --name tokenflash \
 
 ### 部署 { #deployment }
 
-Docker Compose 文件和配置文件维护在 [TokenFlash 仓库](https://github.com/tokenflash/tokenflash/tree/main/docker-compose)中。
+Docker Compose 文件和配置文件维护在 TokenFlash 仓库 (`docker-compose/`)中。
 
-运行以下命令，克隆最新稳定版本：
+将 `TOKENFLASH_REPOSITORY` 设为仓库地址，将 `TOKENFLASH_REF` 设为与本版匹配、已核验的标签或分支名。
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

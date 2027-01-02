@@ -4,9 +4,9 @@ translation_status: translated
 
 # OTA 内容更新 { #ota-content-updates }
 
-TokenFlash 从官方 OTA 服务器获取模型目录、部署配方、社区后端市场内容和内置后端版本。无需升级或重启 TokenFlash 服务，即可使用新模型和后端版本。
+TokenFlash 随安装包提供模型目录、部署配方和推理后端定义。配置 OTA 服务后，可单独更新这些内容。
 
-更新默认开启，内容来自单个主机 `https://ota.tokenflash.ai/latest`。如果 TokenFlash 服务运行在受限网络中，只需允许访问该主机。也可以切换到由你自行维护、在该网络中可访问的文件。第三种方式是部署自己的 OTA 服务器副本，并在启动 TokenFlash 时使用 `--ota-server-url` 指向它。这三类内容仍会自动更新，只是改为从你的副本读取。参见 [start](../cli-reference/start.md)。
+默认不访问远程 OTA 服务。如需在线更新，请将服务端参数 `--ota-server-url` 或环境变量 `TOKENFLASH_OTA_SERVER_URL` 设为可信发布目录的地址。离线环境可使用内置来源或本地目录文件。下文中的 OTA 更新设置只对已配置的来源生效。
 
 来源在提供相应内容的页面上配置。模型目录位于 `Model Service > Catalog` 页面，两类后端内容位于 `Model Service > Inference Backends` 页面。它们都使用仅平台管理员可见的 `Manage Sources` 按钮。
 

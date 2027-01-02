@@ -20,19 +20,13 @@ TokenFlash サーバーの起動時に `--server-external-url` を指定しま�
 
 `Cloud Credentials` ページで `SHUIHUA FUTURE` のクラウド認証情報を作成します。入力するのは `API Key` だけです。
 
-![クラウド認証情報の作成](../assets/tutorials/adding-gpucluster-using-shuihua/create-cloud-credential.png)
-
 ### クラウド認証情報によるクラスターの作成 { #create-cluster-with-cloud-credential }
 
 クラスター作成ページで、`Cloud Provider` に `SHUIHUA FUTURE` を選択します。
 
-![クラウドプロバイダーの選択](../assets/tutorials/adding-gpucluster-using-shuihua/select-cloud-provider.png)
-
 名前、作成済みのクラウド認証情報、`TokenFlash Server URL` を設定します。Shuihua にはリージョンがないため、選択は不要です。
 
 ここでは `Default Container Registry` が必須です。Shuihua インスタンスは Docker Hub に接続できないため、別のレジストリからワーカーイメージを取得する必要があります。候補は `quay.io` と `swr.cn-south-1.myhuaweicloud.com` ですが、独自の Harbor やミラーなども入力できます。Docker Hub のホストに解決される値は拒否されます。
-
-![基本設定](../assets/tutorials/adding-gpucluster-using-shuihua/basic-configuration.png)
 
 > 注意：サーバーの `--image-name-override` はこのフィールドより優先します。上書きがある場合、そのイメージ名をそのまま使用し、レジストリ設定は無効になるため、上書き先自体に到達可能なレジストリを指定してください。
 
@@ -60,8 +54,6 @@ Shuihua にはブロックストレージ API がないため、ボリューム�
 
 クラスター保存後、`Workers` ページで Shuihua ワーカーの進行状況を確認します。
 
-![ワーカーのプロビジョニング](../assets/tutorials/adding-gpucluster-using-shuihua/provisioning-workers.png)
-
 プロビジョニングは、次の段階で行われます。
 
 1. SSH キーを生成します。Shuihua に SSH キー API はないため、プロバイダーには登録せず、インスタンスの cloud-init に書き込みます。
@@ -72,15 +64,11 @@ Shuihua にはブロックストレージ API がないため、ボリューム�
 
 ワーカーが `Ready` になれば、モデルをデプロイできます。
 
-![プロビジョニング済みワーカー](../assets/tutorials/adding-gpucluster-using-shuihua/worker-provisioned.png)
-
 ## SSH でのワーカーへの接続 { #connecting-to-a-worker-over-ssh }
 
 Shuihua は全インスタンスを共有パブリック IP の背後に公開し、22 と 80 のみを個別のポートにマッピングします。ワーカーの表示 IP はインスタンス自身のプライベートアドレスであり、識別には使えますが接続できません。
 
 ワーカーの操作メニューの `View SSH Access` を使ってください。実際に到達可能な `Host`、`Port`、`Connection Command` が表示され、`Private Key` を `worker-<id>-private_key.pem` としてダウンロードできます。
-
-![ワーカーの SSH 情報](../assets/tutorials/adding-gpucluster-using-shuihua/worker-ssh-info.png)
 
 ワーカー自身のポートはマッピングされないため、ゲートウェイから直接着信接続できません。推論はサーバーの WebSocket トンネル経由で提供するため、Shuihua クラスターはデフォルトで `tunnel` プロキシモードを使います。インスタンスへ直接ルーティングするネットワークでない限り、変更しないでください。
 

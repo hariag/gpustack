@@ -15,15 +15,11 @@ NewAPI может интегрироваться с TokenFlash, объединя
 - bge-m3
 - bge-reranker-v2-m3
 
-![tokenflash-models](../assets/integrations/integration-tokenflash-models.png)
-
 2. В разделе «Операции» модели откройте `API Access Info`, чтобы узнать, как интегрироваться с этой моделью.
-
-![tokenflash-api-access-info](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## Создайте ключ API в TokenFlash. { #create-an-api-key-in-tokenflash }
 
-1. Перейдите на страницу `Access Control` > `API Keys` в TokenFlash, затем нажмите `New API Key`.
+1. Перейдите на страницу `Access Control` > `API Keys` в TokenFlash, затем нажмите `Add API Key`.
 
 2. Введите имя, затем нажмите `Save`.
 
@@ -46,8 +42,6 @@ NewAPI может интегрироваться с TokenFlash, объединя
 - **Модели (模型)**: введите или выберите точные имена моделей, развернутых в TokenFlash (например, `qwen3-8b`, `bge-m3`, `bge-reranker-v2-m3`). Убедитесь, что имена моделей соответствуют именам развертывания TokenFlash.
 
 ![newapi-add-channel](../assets/integrations/newapi1.png)
-![newapi-add-channel](../assets/integrations/newapi2.png)
-![newapi-add-channel](../assets/integrations/newapi3.png)
 ![newapi-add-channel](../assets/integrations/newapi4.png)
 
 3. Настройка цен на модели.

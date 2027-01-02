@@ -60,8 +60,6 @@ Yanıt üretmek için `Submit` düğmesine tıklayın veya Enter tuşuna basın.
 
 Deneme alanında birden fazla modeli karşılaştırabilirsiniz. Örnek ekran görüntüsü aşağıdadır:
 
-![Model karşılaştırma ekran görüntüsü](../../assets/playground/compare-playground.png)
-
 ### Karşılaştırma Modu { #comparison-mode }
 
 Karşılaştırma görünümü düğmelerinden 2, 3, 4 veya 6 model karşılaştırmasını seçebilirsiniz.

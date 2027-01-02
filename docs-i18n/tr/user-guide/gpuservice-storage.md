@@ -16,15 +16,11 @@ Kaputun altında, her depolama öğesi hedef kümede bir Kubernetes `PersistentV
 
 Tüm depolama alanına ve ayrıntılarına göz atmak için `GPU Service` > `Storage` sayfasına gidin.
 
-![Ekran görüntüsü: Depolama listesi](../assets/gpuservice/storage/list.png)
-
 Depolamayı görünen ada veya ada göre filtreleyebilirsiniz; `Name` sütununun gösterebileceği değerlerden herhangi biri. `Name` sütun sıralarını görüntülediği etikete göre sıralama.
 
 ## Depolama Ekleme { #adding-storage }
 
 `Storage` sayfasında, oluşturma formunu açmak için `Add Storage`'e tıklayın.
-
-![Ekran görüntüsü: Depolama formu ekle](../assets/gpuservice/storage/add.png)
 
 Bir `Name` girin, bir `Storage Type` seçin ([GPU Hizmet Depolama Türleri](gpuservice-storage-types.md) sayfasında tanımlanır) ve `Capacity (GB)`'i ayarlayın. Ardından `Save`'e tıklayın.
 

@@ -322,7 +322,7 @@ JSON を直接編集せずに設定できるように、TokenFlash は次のコ�
 
 ## VoxBox { #voxbox }
 
-[VoxBox](https://github.com/tokenflash/vox-box) は、テキスト読み上げモデルと音声認識モデルのデプロイ向けに設計された推論エンジンです。OpenAI 音声 API と完全互換の API も提供します。
+VoxBox は、テキスト読み上げモデルと音声認識モデルのデプロイ向けに設計された推論エンジンです。OpenAI 音声 API と完全互換の API も提供します。
 
 ### サポート対象モデル { #supported-models_3 }
 

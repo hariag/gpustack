@@ -15,15 +15,11 @@ LiteLLM を TokenFlash と連携させると、ローカルにデプロイした
 - bge-m3
 - bge-reranker-v2-m3
 
-![TokenFlash のモデル](../assets/integrations/integration-tokenflash-models.png)
-
 2. モデルの操作メニューで `API Access Info` を開き、連携方法を確認します。
-
-![TokenFlash の API アクセス情報](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## TokenFlash での API キーの作成 { #create-an-api-key-in-tokenflash }
 
-1. TokenFlash の `Access Control` > `API Keys` ページで `New API Key` をクリックします。
+1. TokenFlash の `Access Control` > `API Keys` ページで `Add API Key` をクリックします。
 
 2. 名前を入力し、`Save` をクリックします。
 
@@ -41,7 +37,6 @@ http://your-litellm-url:4000/ui
 
 2. models+endpoints メニューを開き、モデルを追加します。
 
-![LiteLLM のモデル追加](../assets/integrations/litellm-2.png)
 ![LiteLLM のモデル設定](../assets/integrations/litellm-3.png)
 
 3. LiteLLM のプレイグラウンドでテストします。

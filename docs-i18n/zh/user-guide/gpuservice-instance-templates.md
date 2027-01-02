@@ -12,15 +12,11 @@ GPU 服务 实例模板用于为 GPU 服务 实例定义可复用模板。
 
 进入 `GPU Service` > `Instance Templates` 页面，浏览所有可用模板及其详情。
 
-![截图：实例模板列表](../assets/gpuservice/instance-templates/list.png)
-
 可以按显示名称或名称（卡片可能显示的任意一个值）筛选模板，也可以按厂商筛选。
 
 ## 添加模板 { #adding-a-template }
 
 在 `Instance Templates` 页面，单击 `Add Instance Template` 打开创建表单。
-
-![截图：添加实例模板表单](../assets/gpuservice/instance-templates/add.png)
 
 !!! note
 
@@ -52,8 +48,6 @@ GPU 服务 实例模板用于为 GPU 服务 实例定义可复用模板。
 ## 编辑模板 { #editing-a-template }
 
 单击模板卡片上的 `Edit` 打开配置，完成修改后单击 `Save`。
-
-![截图：编辑实例模板表单](../assets/gpuservice/instance-templates/edit.png)
 
 ## 删除模板 { #deleting-a-template }
 

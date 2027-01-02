@@ -44,12 +44,12 @@ kubectl version
 
 ## 使用 Helm 安装 TokenFlash { #install-tokenflash-with-helm }
 
-Chart 作为 OCI 产物发布在 Docker Hub 的 `oci://registry-1.docker.io/tokenflash/tokenflash-chart`。Chart 版本与 TokenFlash 发布版本对应，例如 Chart `2.2.0` 包含 TokenFlash `v2.2.0`。
-
-安装最新稳定版本。省略 `--version` 时，Helm 会自动选择最新稳定 Chart 版本，跳过开发版和预发布版：
+使用本版本随附的 Chart。从仓库根目录进入 `charts/`。将 `TOKENFLASH_REGISTRY` 设为镜像仓库主机，将 `TOKENFLASH_IMAGE_TAG` 设为已核验的镜像标签。下文示例使用该仓库下的 `tokenflash` 命名空间。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -59,18 +59,14 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 
     以上前提是默认的 `worker.enabled=false`。如果在 server release 上启用 Chart 管理的 worker（`worker.enabled=true`），server release 也会渲染一组固定名称的对象——`worker-config` ConfigMap、`worker` Service 和 `registration-token` Secret——此时注册同一命名空间会被 bootstrap 预检拒绝（且注册 manifest 在预检之前就已替换 server Pod 读取的 `registration-token` Secret）。在这种情况下，请将集群注册到其他命名空间。
 
-如需固定版本，请附加 `--version <chart-version>`，Chart 版本与 TokenFlash 发布版本一致，例如 `2.2.0`：
-
-```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
-  --namespace tokenflash-system --create-namespace \
-  --version <chart-version>
-```
+如需切换版本，请检出相应源码，同步配套依赖，并调整镜像标签。
 
 默认启用 `higress-core` 子 Chart，并与 TokenFlash 一同部署。如果集群中已安装 Higress，请禁用内置 Higress，并将 TokenFlash 指向现有实例：
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
   --set gateway.ingressClassname=<your-higress-ingressclass>
@@ -80,13 +76,14 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 
 ### 从克隆的仓库安装 { #installing-from-a-cloned-repository }
 
-也可以克隆仓库，从本地 Chart 目录安装，适用于离线环境或需要修改 Chart 的场景：
+将 `TOKENFLASH_REPOSITORY` 设为仓库地址，将 `TOKENFLASH_REF` 设为与本版匹配、已核验的标签或分支名。
 
 ```bash
-git clone https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/charts
-helm dependency update ./tokenflash-chart
 helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -145,7 +142,9 @@ kubectl get ingress -n tokenflash-system tokenflash-server \
 Worker DaemonSet 默认禁用（`worker.enabled=false`）。启用后，Chart 会生成一个 CPU Worker DaemonSet（`<release>-worker`），并为 `worker.gpuVendors` 列出的每个 GPU 厂商生成一个 DaemonSet，名称为 `<release>-worker-<vendor>`。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
@@ -164,7 +163,9 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 CPU Worker DaemonSet 通过 `nodeSelector` 条件 `feature.tokenflash.ai/acceleratable: "false"`，覆盖未匹配任何 GPU 厂商的节点。设置 `worker.cpuEnabled=false` 可让这些节点不运行 Worker，通常适用于控制平面与 GPU 节点位于同一集群、且不应运行 Worker 的场景：
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
@@ -180,7 +181,9 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 TokenFlash 默认使用内嵌 PostgreSQL 数据库。如需使用外部 PostgreSQL 或 MySQL 数据库，请设置 `server.externalDatabaseURL`：
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
 ```
@@ -206,7 +209,9 @@ server:
 ```
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
@@ -315,7 +320,9 @@ worker:
 如需从镜像同步的私有仓库拉取 TokenFlash Server/Worker、higress-plugins 和内置 higress-core gateway/controller/pilot 镜像，请覆盖 `global.hub`：
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set global.hub=myregistry.example.com
 ```
@@ -327,7 +334,9 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 为 TokenFlash 工作负载提供拉取凭据时，Chart 可以创建名为 `tokenflash-image-pull-secret` 的 `docker-registry` Secret：
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set imagePullSecret.credentials.registry=registry.example.com \
   --set imagePullSecret.credentials.username=myuser \
@@ -344,7 +353,7 @@ global:
 
 ## Chart 参数 { #chart-parameters }
 
-下表列出了最常用的参数。完整权威列表见 Chart 的 [`values.yaml`](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/values.yaml) 和 [README](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/README.md)。
+下表列出了最常用的参数。完整权威列表见 Chart 的 `charts/tokenflash-chart/values.yaml` 和 `charts/tokenflash-chart/README.md`。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |

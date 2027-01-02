@@ -14,8 +14,6 @@ You can input or randomly generate a prompt, then click the `Submit` button to g
 
 Upload an image and highlight the areas you want to modify by painting over them. Then, enter a prompt and `Submit`. If no areas are painted, the entire image will be modified.
 
-![here a image](../../assets/playground/image-edit.png)
-
 ### Save Mask
 
 Click `Save Mask` to save the painted areas as a separate image.

@@ -130,7 +130,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
   http://<server>/v2/clusters/<id>
 ```
 
-Değerler, kümeden türetilen değerlerin üzerine anahtar bazında ve derinlemesine birleştirilir. Helm'deki gibi listeler genişletilmek yerine tümüyle değiştirilir. Anahtarlar chart'larda belgelenmiştir: TokenFlash chart'ının `values.yaml` dosyasında ve `tokenflash-operator` altındakiler için [TokenFlash Operator chart'ında](https://github.com/tokenflash/tokenflash-operator).
+Değerler, kümeden türetilen değerlerin üzerine anahtar bazında ve derinlemesine birleştirilir. Helm'deki gibi listeler genişletilmek yerine tümüyle değiştirilir. Anahtarlar chart'larda belgelenmiştir: TokenFlash chart'ının `values.yaml` dosyasında ve `tokenflash-operator` altındakiler için TokenFlash Operator chart'ında.
 
 Bazı yollar birleştirilmek yerine reddedilir: sunucunun bu kümenin kaydından türettiği, sürümün verildiği kümeyle eşleştiğine karar veren yollar — çalışanlarının rapor ettiği yer, hangi görüntüyü çalıştırdıkları, bu görüntünün hangi kayıt defterinden geldiği, hangi Sır'ın belirteci taşıdığı. API reddettiği yolu adlandırır ve `helmValues` alan açıklaması geçerli listeyi taşır; bu sayfa bunu tekrarlamıyor, bu yüzden ikisi sürüklenemez.
 

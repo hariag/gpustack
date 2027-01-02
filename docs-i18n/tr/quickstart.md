@@ -17,28 +17,16 @@ Bu kılavuz, TokenFlash'i kendi kendine barındırılan GPU sunucularında çal�
 
 [Docker](https://docs.docker.com/engine/install/) kullanarak TokenFlash sunucusunu kurmak ve başlatmak için aşağıdaki komutu çalıştırın:
 
+Kaynak koddan kurulum için derlenmiş veya doğrulanmış sunucu ve işçi imajını kullanın. Her makinede `TOKENFLASH_IMAGE` değişkenini etiketi de içeren tam imaj adresine ayarlayın.
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
-
-??? Note "Alternatif: Quay Container Registry Mirror'ı kullanın"
-
-    Docker Hub'dan görüntü alamıyorsanız veya indirme işlemi çok yavaşsa kayıt defterinizi `quay.io`'e yönlendirerek Quay Container Registry aynamızı kullanabilirsiniz:
-
-    ```bash
-    sudo docker run -d --name tokenflash \
-        --restart unless-stopped \
-        --stop-timeout 60 \
-        -p 80:80 \
-        --volume tokenflash-data:/var/lib/tokenflash \
-        quay.io/tokenflash/tokenflash \
-        --system-default-container-registry quay.io
-    ```
 
 TokenFlash başlangıç günlüklerini kontrol edin:
 
@@ -74,7 +62,7 @@ sudo docker run -d --name tokenflash-worker \
       --volume /var/run/docker.sock:/var/run/docker.sock \
       --volume tokenflash-data:/var/lib/tokenflash \
       --runtime nvidia \
-      tokenflash/tokenflash \
+      "$TOKENFLASH_IMAGE" \
       --server-url http://your_tokenflash_server_url \
       --token your_cluster_registration_token \
       --advertise-address 192.168.1.2
@@ -100,15 +88,13 @@ sudo docker run -d --name tokenflash-worker \
 
     TokenFlash, modelleri çalıştırmak için konteynerleri kullanır. İlk kez model dağıtımında, model dosyalarının ve kapsayıcı görüntülerinin indirilmesi biraz zaman alabilir. Dağıtım ilerlemesini izlemek için kullanıcı arayüzünde `View Logs` seçeneğine tıklayabilirsiniz.
 
-![model çalışıyor](assets/quick-start/model-running.png)
-
 5. Gezinme menüsünde `Playground - Chat` seçeneğine tıklayın, sağ üstteki `Model` açılır menüsünden `qwen3.5-0.8b` modelinin seçildiğini kontrol edin. Artık kullanıcı arayüzü oyun alanında modelle sohbet edebilirsiniz.
 
 ![hızlı sohbet](assets/quick-start/quick-chat.png)
 
 ## Modeli API aracılığıyla kullanın { #use-the-model-via-api }
 
-1. `Access Control` > `API Keys` sayfasına gidin, ardından `New API Key` düğmesine tıklayın.
+1. `Access Control` > `API Keys` sayfasına gidin, ardından `Add API Key` düğmesine tıklayın.
 
 2. `Name` alanını doldurun ve `Save` düğmesine tıklayın.
 

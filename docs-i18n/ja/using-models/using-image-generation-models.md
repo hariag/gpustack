@@ -23,11 +23,7 @@ TokenFlash は**画像生成モデル**のデプロイと実行に対応して�
 3. `Z-Image-Turbo` のモデルカードをクリックし、デプロイページを開きます。
 4. デフォルト設定のまま `Save` ボタンをクリックしてデプロイします。
 
-![モデルのデプロイ](../assets/using-models/using-image-generation-models/deploy-model.png)
-
 デプロイ後は、`Deployments` ページで状態を確認できます。成功したら、デプロイメントの三点アイコンから `Open in Playground` を選択し、プレイグラウンドでモデルを使い始めます。
-
-![モデル一覧](../assets/using-models/using-image-generation-models/model-list.png)
 
 ## 手順 2：モデルによる画像生成 { #step-2-use-the-model-for-image-generation }
 
@@ -38,8 +34,6 @@ TokenFlash は**画像生成モデル**のデプロイと実行に対応して�
 3. `Submit` ボタンをクリックして画像を作成します。
 
 生成された画像が UI に表示されます。結果はランダム性、シード値、プロンプトの内容によって変わります。
-
-![生成結果](../assets/using-models/using-image-generation-models/image-playground.png)
 
 ## まとめ { #conclusion }
 

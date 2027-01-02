@@ -3,25 +3,6 @@ template: overview.html
 translation_status: translated
 ---
 
-<br>
-
-<p align="center">
-    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
-</p>
-
-<br>
-
-<p align="center">
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
-    <img alt="许可证" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue">
-  </a>
-  <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-    <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white">
-  </a>
-</p>
-
-<!-- github-buttons -->
-
 # 概览 { #overview }
 
 TokenFlash 是一款开源 GPU 集群管理器，用于 AI 模型推理服务和 GPU 实例供应。它配置和编排 vLLM、SGLang、TensorRT-LLM 或您自己的推理引擎，并支持按需启动可通过 SSH 访问的 GPU 实例。
@@ -72,19 +53,17 @@ TokenFlash 帮助开发团队、IT 组织和服务提供商大规模提供模型
 
 下图展示了单个 TokenFlash Server 如何管理跨本地和云环境的多个 GPU 集群。TokenFlash 调度器分配 GPU 以最大化资源利用率，并选择合适的推理引擎以获得最佳性能。管理员还可以通过集成的 Grafana 和 Prometheus 仪表盘，全面了解系统健康状况和各项指标。
 
-![TokenFlash v2 架构](assets/tokenflash-v2-architecture.png)
+![TokenFlash v2 架构](assets/platform-overview.svg)
 
 ## 集群状态一目了然 { #cluster-visibility-at-a-glance }
 
-[TokenFlash Enterprise](https://tokenflash.ai/enterprise/) 的 GPU 集群拓扑视图提供整个集群体系的实时全景：在同一处查看每个 Worker、GPU 和模型部署，以及实时利用率、资源分配和健康状态。
-
-![TokenFlash 集群拓扑](assets/cluster-topology.png)
+[TokenFlash Enterprise](https://www.fanttec.com/) 的 GPU 集群拓扑视图提供整个集群体系的实时全景：在同一处查看每个 Worker、GPU 和模型部署，以及实时利用率、资源分配和健康状态。
 
 ## 优化推理性能 { #optimized-inference-performance }
 
 TokenFlash 通过自动选择引擎和优化参数，提供开箱即用的高性能推理。下图展示了相对于 vLLM 默认配置的吞吐量提升：
 
-![H200 吞吐量对比](assets/h200-throughput-comparison.png)
+![H200 吞吐量对比](assets/performance-lab/deepseek-v3.2-h200.svg)
 
 有关详细的基准测试方法和结果，请参阅[推理性能实验室](performance-lab/overview.md)。
 

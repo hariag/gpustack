@@ -12,33 +12,17 @@ MaxKB を TokenFlash と連携させると、ローカルにデプロイした *
 
 * `qwen3.5-35b-a3b`
 
-  ![](../assets/integrations/maxkb/01.png)
-  ![](../assets/integrations/maxkb/02.png)
-
 * `qwen3-embedding-4b`
-
-  ![](../assets/integrations/maxkb/03.png)
-  ![](../assets/integrations/maxkb/04.png)
 
 * `qwen3-reranker-4b`
 
-  ![](../assets/integrations/maxkb/05.png)
-  ![](../assets/integrations/maxkb/06.png)
-
 2. デプロイ後は **Playground** でモデルをテストできます。
-
-![](../assets/integrations/maxkb/07.png)
-![](../assets/integrations/maxkb/09.png)
-![](../assets/integrations/maxkb/08.png)
 
 ## モデルのアクセス情報の取得 { #obtain-model-access-information }
 
 1. TokenFlash のサイドバーから **Routes** ページを開きます。
 
 2. ルートの横の **More actions menu** をクリックし、**API Access Info** を選択します。
-
-![](../assets/integrations/maxkb/10.png)
-![](../assets/integrations/maxkb/11.png)
 
 次の情報を記録します。
 
@@ -99,7 +83,6 @@ admin / MaxKB@123..
 
 ![](../assets/integrations/maxkb/52.png)
 ![](../assets/integrations/maxkb/53.png)
-![](../assets/integrations/maxkb/54.png)
 
 モデル設定時の注意点：
 
@@ -120,8 +103,6 @@ admin / MaxKB@123..
 * `qwen3-reranker-4b`
 
   **qwen3-reranker-4b** では **Generic Proxy** を有効にします。
-
-  ![](../assets/integrations/maxkb/55.png)
 
   MaxKB が次のエンドポイントを使用するため、この設定が必要です。
 
@@ -145,11 +126,7 @@ admin / MaxKB@123..
 
 3. ドキュメントの URL またはほかのデータソースを入力します。MaxKB が内容を自動でクロールし、解析します。
 
-![](../assets/integrations/maxkb/60.png)
-
 クロールが完了した状態：
-
-![](../assets/integrations/maxkb/61.png)
 
 ## AI エージェントの作成 { #create-an-ai-agent }
 
@@ -158,7 +135,6 @@ admin / MaxKB@123..
 2. **Create** をクリックして新しいエージェントを作成します。
 
 ![](../assets/integrations/maxkb/62.png)
-![](../assets/integrations/maxkb/63.png)
 
 3. 次の項目を設定します。
 
@@ -168,13 +144,8 @@ admin / MaxKB@123..
 
 4. **Publish** をクリックしてエージェントを有効にします。
 
-![](../assets/integrations/maxkb/64.png)
-
 ## ナレッジベースとのチャット { #chat-with-the-knowledge-base }
 
 チャット画面を開き、アシスタントと対話します。
-
-![](../assets/integrations/maxkb/65.png)
-![](../assets/integrations/maxkb/66.png)
 
 接続したナレッジベースと TokenFlash にデプロイしたモデルに基づき、アシスタントが質問に回答できるようになります。

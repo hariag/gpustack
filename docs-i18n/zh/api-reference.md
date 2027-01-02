@@ -6,8 +6,6 @@ translation_status: translated
 
 TokenFlash 内置 Swagger UI。使用浏览器访问 `<tokenflash-server-url>/docs`，即可查看 API 并与其交互。
 
-![Swagger UI 界面](assets/swagger-ui.png)
-
 ## 部署后端 { #deployment-backends }
 
 **API 兼容性变更。** 调用 `POST /v2/models` 时必须显式指定 `backend`，例如 `"backend": "vLLM"`。缺少该字段或传入 `null`、空字符串、纯空白字符时，接口返回 HTTP 422。模型评估和模型目录推荐仍允许省略后端。

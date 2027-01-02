@@ -75,8 +75,6 @@ Auth0 を OIDC プロバイダーとして TokenFlash に構成する手順：
 
 4. Allowed Logout URLs に `<your-server-url>/`、または必要なログアウト後 URL を追加します。
 
-![Auth0 のコールバック設定](../assets/sso/auth0-callback.png)
-
 次に、OIDC の構成を指定して TokenFlash を実行します。以下は CUDA 対応の Docker を使用する例です。
 
 ```bash
@@ -156,8 +154,6 @@ Auth0 を SAML プロバイダーとして TokenFlash に構成する手順：
 ![SAML アプリケーションの作成](../assets/sso/create-saml-app.png)
 
 2. アプリケーション設定から `Domain` を取得し、Allowed Callback URLs に `<your-server-url>/auth/saml/callback` を追加します。Server の URL に合わせて変更してください。
-
-![Auth0 SAML のコールバック](../assets/sso/auth0-saml-callback.png)
 
 3. **Advanced Settings → Certificates** で、IdP の `X.509 Certificate` をコピーします。
 

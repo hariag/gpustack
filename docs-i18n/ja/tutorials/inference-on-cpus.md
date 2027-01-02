@@ -39,8 +39,6 @@ TokenFlash は CPU 推論に対応しており、GPU リソースが少ない場
 
     `{{port}}` は、TokenFlash が自動割り当てするポートのプレースホルダーです。
 
-![TEI の CPU 推論](../assets/tutorials/inference-on-cpus/tei-cpu-inference.png)
-
 Advanced Settings で `Allow CPU Offloading` にチェックを入れます。
 
 ![CPU オフロードの許可](../assets/tutorials/inference-on-cpus/allow-cpu-offloading.png)

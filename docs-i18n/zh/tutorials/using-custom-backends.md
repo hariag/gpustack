@@ -67,8 +67,6 @@ version_configs:
 
 可以在 Playground 中与模型对话。
 
-![在 Playground 中与使用自定义推理后端的模型对话](../assets/tutorials/using-custom-backend/use-custom-backend-in-playground.png)
-
 ### 声明兼容引擎的自定义后端 { #custom-backends-with-a-compatible-engine }
 
 将以下 YAML 分别导入为独立的自定义后端。把示例镜像替换为所有参与 Worker 都能拉取的兼容镜像。`version_configs` 中的键用于标识镜像配置；`default_version` 选择其中一个键，不表示上游引擎版本。部署时，按配置中的名称选择后端。如需跨 Worker 部署，请打开 **允许跨 Worker 分布式推理**，然后使用自动调度或手动选择不同 Worker 上的 GPU。TokenFlash 会为选定引擎添加服务和拓扑参数。

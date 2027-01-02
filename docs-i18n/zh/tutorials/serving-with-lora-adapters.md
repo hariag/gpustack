@@ -69,7 +69,11 @@ TokenFlash 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并�
 
 部署后，TokenFlash 为每个 LoRA 适配器自动创建名称为 `<base-model-name>:<adapter-name>` 的 Model Route。本例会产生三条路由：基础模型 `qwen3-8b`，以及 `qwen3-8b:devops` 和 `qwen3-8b:medical`。LoRA 路由与基础模型自身的路由一起出现在 `Model Routes` 页面，并带有 `LoRA` 标记，便于识别。每条 LoRA 路由与基础模型属于同一组织；在 `default` 以外的组织中，与该组织的其他 Model Route 一样，需要带组织前缀调用（例如 `team-a/qwen3-8b:devops`）。
 
-![截图：Model Routes 页面列出基础路由及两个 LoRA 适配器路由](../assets/tutorials/serving-with-lora-adapters/3-model-routes-list.png)
+| 模型路由 | 目标 | 权重 |
+| --- | --- | ---: |
+| `qwen3-8b` | `qwen3-8b` | 100 |
+| `qwen3-8b:medical` | `qwen3-8b` + LoRA `medical` | 100 |
+| `qwen3-8b:devops` | `qwen3-8b` + LoRA `devops` | 100 |
 
 `Playground` 的模型下拉菜单会列出基础模型及所有 LoRA 适配器，切换选项即可将请求路由到对应适配器。OpenAI 兼容 API 同理：将 `model` 设为基础模型名称或适配器路由名称。所有适配器共享同一个 GPU 实例，因此切换适配器的开销远低于切换模型。
 

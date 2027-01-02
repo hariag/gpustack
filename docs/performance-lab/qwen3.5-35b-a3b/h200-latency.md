@@ -2,7 +2,7 @@
 
 ## Conclusion
 
-![Latency Optimization Result](../../assets/performance-lab/qwen3.5-35b-a3b-h200-latency.png)
+![Latency Optimization Result](../../assets/performance-lab/qwen3.5-35b-a3b-h200-latency.svg)
 
 Recommended configuration for optimizing latency of Qwen/Qwen3.5-35B-A3B-FP8 on NVIDIA H200:
 
@@ -30,7 +30,7 @@ Comparison of benchmark results before and after optimization:
     4. Although using quantization may impact accuracy. FP8 quantization can achieve less than 1% accuracy drop for most models. See the [evaluation results](https://github.com/Tencent/AngelSlim/blob/main/README_en.md#-benchmark) for more details. Therefore, it is highly recommended to use FP8 quantization for low-latency serving scenarios.
     5. Speculative decoding can significantly reduce latency for low-concurrency requests. However, the acceleration effect may vary depending on the data distribution of different benchmark datasets and the choice of draft models. For example, the chosen draft model here is trained on English data, which may lead to suboptimal performance on other languages.
 
-If there are any missing points or updates reflecting new changes, please [let us know](https://github.com/tokenflash/tokenflash/issues/new/choose).
+If there are any missing points or updates reflecting new changes, please [let us know](https://www.fanttec.com/).
 
 ## Experimental Setup
 
@@ -51,7 +51,7 @@ NVIDIA H200
 
 This project uses TokenFlash's one-click benchmark capability for serving workloads. The benchmark tests in this document were executed with that workflow.
 
-TokenFlash's benchmark implementation is built on top of [guidellm](https://github.com/vllm-project/guidellm) via the wrapper project [benchmark-runner](https://github.com/tokenflash/benchmark-runner).
+TokenFlash's benchmark implementation is built on top of [guidellm](https://github.com/vllm-project/guidellm) via the wrapper project benchmark-runner.
 
 TokenFlash handles model deployment, benchmark job submission, and result collection for the benchmark configurations listed below.
 

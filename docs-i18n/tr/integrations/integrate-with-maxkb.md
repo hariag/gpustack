@@ -12,33 +12,17 @@ MaxKB, bilgiye dayalı yapay zeka asistanları oluşturmak için yerel olarak da
 
 * `qwen3.5-35b-a3b`
 
-  ![](../assets/integrations/maxkb/01.png)
-  ![](../assets/integrations/maxkb/02.png)
-
 * `qwen3-embedding-4b`
-
-  ![](../assets/integrations/maxkb/03.png)
-  ![](../assets/integrations/maxkb/04.png)
 
 * `qwen3-reranker-4b`
 
-  ![](../assets/integrations/maxkb/05.png)
-  ![](../assets/integrations/maxkb/06.png)
-
 2. Dağıtımdan sonra modeli **Playground**'de test edebilirsiniz.
-
-![](../assets/integrations/maxkb/07.png)
-![](../assets/integrations/maxkb/09.png)
-![](../assets/integrations/maxkb/08.png)
 
 ## Model Erişim Bilgilerini Alın { #obtain-model-access-information }
 
 1. TokenFlash kenar çubuğunda **Routes** sayfasını açın.
 
 2. Rotanın yanındaki **Diğer eylemler menüsüne** tıklayın ve **API Erişim Bilgisi**'yi seçin.
-
-![](../assets/integrations/maxkb/10.png)
-![](../assets/integrations/maxkb/11.png)
 
 Aşağıdaki bilgileri kaydedin:
 
@@ -99,7 +83,6 @@ admin / MaxKB@123..
 
 ![](../assets/integrations/maxkb/52.png)
 ![](../assets/integrations/maxkb/53.png)
-![](../assets/integrations/maxkb/54.png)
 
 Modeli yapılandırırken:
 
@@ -120,8 +103,6 @@ Modeli yapılandırırken:
 * `qwen3-reranker-4b`
 
   **qwen3-reranker-4b** için **Generic Proxy**'i etkinleştirin.
-
-  ![](../assets/integrations/maxkb/55.png)
 
   MaxKB aşağıdaki uç noktayı kullandığından bu gereklidir:
 
@@ -145,11 +126,7 @@ Yapılandırma sonrasında modeller model listesinde görünmelidir.
 
 3. Bir dokümantasyon URL'si veya başka bir veri kaynağı girin. MaxKB, içeriği otomatik olarak tarayacak ve ayrıştıracaktır.
 
-![](../assets/integrations/maxkb/60.png)
-
 Tarama tamamlandıktan sonra:
-
-![](../assets/integrations/maxkb/61.png)
 
 ## Bir AI Aracısı Oluşturun { #create-an-ai-agent }
 
@@ -158,7 +135,6 @@ Tarama tamamlandıktan sonra:
 2. Yeni bir temsilci oluşturmak için **Oluştur**'e tıklayın.
 
 ![](../assets/integrations/maxkb/62.png)
-![](../assets/integrations/maxkb/63.png)
 
 3. Aracıyı şununla yapılandırın:
 
@@ -168,13 +144,8 @@ Tarama tamamlandıktan sonra:
 
 4. Aracıyı etkinleştirmek için **Yayınla**'e tıklayın.
 
-![](../assets/integrations/maxkb/64.png)
-
 ## Bilgi Bankasıyla Sohbet Edin { #chat-with-the-knowledge-base }
 
 Asistanla etkileşime geçmek için sohbet arayüzünü açın.
-
-![](../assets/integrations/maxkb/65.png)
-![](../assets/integrations/maxkb/66.png)
 
 Asistan artık bağlı bilgi tabanına ve TokenFlash'te dağıtılan modellere dayalı olarak soruları yanıtlayabilir.

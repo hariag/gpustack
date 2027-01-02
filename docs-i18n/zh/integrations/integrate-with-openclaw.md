@@ -16,10 +16,6 @@ translation_status: translated
 2. 打开 **Routes** 页面。
 3. 在目标模型右侧菜单中选择 **API Access Info**。
 
-![](../assets/integrations/openclaw-01.png)
-
-![](../assets/integrations/openclaw-02.png)
-
 记录以下信息；如果尚未创建 API 密钥，请按照页面提示创建：
 
 * **Access URL**
@@ -48,8 +44,6 @@ translation_status: translated
     * **API Base URL**：Access URL
     * **API Key**：API Key
     * **Model ID**：Model Name
-
-   ![](../assets/integrations/openclaw-04.png)
 
 完成以上步骤后，OpenClaw 会通过 TokenFlash 调用对应模型进行推理。
 

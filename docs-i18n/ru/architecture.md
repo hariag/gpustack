@@ -6,11 +6,11 @@ translation_status: translated
 
 На диаграмме ниже представлено общее представление архитектуры TokenFlash.
 
-![tokenflash-v2-архитектура](assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-архитектура](assets/platform-overview.svg)
 
 На схеме ниже подробно описаны внутренние компоненты и их взаимодействие.
 
-![tokenflash-v2-компоненты](assets/tokenflash-v2-components.png)
+![tokenflash-v2-компоненты](assets/service-components.svg)
 
 ### Сервер { #server }
 
@@ -40,7 +40,7 @@ AI Gateway обрабатывает входящие запросы API от к�
 
 ### Сервер вывода { #inference-server }
 
-Серверы вывода — это серверы, выполняющие задачи вывода. TokenFlash поддерживает [vLLM](https://github.com/vllm-project/vllm), [SGLang](https://github.com/sgl-project/sglang), [Ascend MindIE](https://www.hiascend.com/en/software/mindie) и [VoxBox](https://github.com/tokenflash/vox-box) в качестве встроенного сервера вывода. Вы также можете добавить собственные механизмы вывода.
+Серверы вывода — это серверы, выполняющие задачи вывода. TokenFlash поддерживает [vLLM](https://github.com/vllm-project/vllm), [SGLang](https://github.com/sgl-project/sglang), [Ascend MindIE](https://www.hiascend.com/en/software/mindie) и VoxBox в качестве встроенного сервера вывода. Вы также можете добавить собственные механизмы вывода.
 
 ### Ray { #ray }
 

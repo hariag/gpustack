@@ -17,28 +17,16 @@ translation_status: translated
 
 Выполните следующую команду, чтобы установить и запустить сервер TokenFlash с помощью [Docker](https://docs.docker.com/engine/install/):
 
+Для установки из исходников используйте собранный или проверенный образ сервера и рабочих узлов. На каждой машине задайте в `TOKENFLASH_IMAGE` полный адрес образа с тегом версии.
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
-
-??? Note "Альтернатива: использовать зеркало реестра контейнеров Quay."
-
-    Если вы не можете получить образы из Docker Hub или загрузка происходит очень медленно, вы можете использовать наше зеркало реестра контейнеров Quay, указав свой реестр на `quay.io`:
-
-    ```bash
-    sudo docker run -d --name tokenflash \
-        --restart unless-stopped \
-        --stop-timeout 60 \
-        -p 80:80 \
-        --volume tokenflash-data:/var/lib/tokenflash \
-        quay.io/tokenflash/tokenflash \
-        --system-default-container-registry quay.io
-    ```
 
 Проверьте журналы запуска TokenFlash:
 
@@ -74,7 +62,7 @@ sudo docker run -d --name tokenflash-worker \
       --volume /var/run/docker.sock:/var/run/docker.sock \
       --volume tokenflash-data:/var/lib/tokenflash \
       --runtime nvidia \
-      tokenflash/tokenflash \
+      "$TOKENFLASH_IMAGE" \
       --server-url http://your_tokenflash_server_url \
       --token your_cluster_registration_token \
       --advertise-address 192.168.1.2
@@ -100,15 +88,13 @@ sudo docker run -d --name tokenflash-worker \
 
     TokenFlash использует контейнеры для запуска моделей. При первом развертывании модели может потребоваться некоторое время для загрузки файлов модели и образов контейнеров. Вы можете нажать `View Logs` в пользовательском интерфейсе, чтобы отслеживать ход развертывания.
 
-![модель работает](assets/quick-start/model-running.png)
-
 5. Нажмите `Playground - Chat` в меню навигации и убедитесь, что модель `qwen3.5-0.8b` выбрана в правом верхнем углу раскрывающегося списка `Model`. Теперь вы можете общаться с моделью в Песочнице пользовательского интерфейса.
 
 ![быстрый чат](assets/quick-start/quick-chat.png)
 
 ## Используйте модель через API. { #use-the-model-via-api }
 
-1. Перейдите на страницу `Access Control` > `API Keys`, затем нажмите кнопку `New API Key`.
+1. Перейдите на страницу `Access Control` > `API Keys`, затем нажмите кнопку `Add API Key`.
 
 2. Заполните `Name` и нажмите кнопку `Save`.
 

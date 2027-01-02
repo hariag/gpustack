@@ -4,9 +4,9 @@ translation_status: translated
 
 # OTA İçerik Güncellemeleri { #ota-content-updates }
 
-TokenFlash model kataloğunu, dağıtım tariflerini, Topluluk Arka Uç Pazaryeri içeriğini ve yerleşik arka uç sürümlerini resmi OTA sunucusundan alır. Yeni modeller ve arka uç sürümleri TokenFlash hizmetini yükseltmeden veya yeniden başlatmadan kullanılabilir.
+TokenFlash yerleşik model kataloğu, dağıtım tarifleri ve çıkarım arka ucu tanımlarıyla gelir. Güncellemeler için bir OTA sunucusu yapılandırabilirsiniz.
 
-Güncellemeler varsayılan olarak açıktır ve içerik tek bir ana bilgisayardan gelir, `https://ota.tokenflash.ai/latest`. TokenFlash hizmetiniz kısıtlı bir ağda çalışıyorsa, bu tek ana bilgisayara izin vermek yeterlidir. Ayrıca, kendi bakımını yaptığınız ve o ağdan erişilebilen bir dosyaya da geçebilirsiniz. Üçüncü seçenek, OTA sunucusunun kendi kopyasını barındırmak ve TokenFlash'i başlangıçta `--ota-server-url` ile ona yönlendirmektir. Her üç içerik türü de otomatik olarak güncellenmektedir; yalnızca kopyanızdan okunurlar. Bakınız [start](../cli-reference/start.md).
+Uzaktan OTA varsayılan olarak kapalıdır. Sunucuda `--ota-server-url` veya `TOKENFLASH_OTA_SERVER_URL` ile güvenilir yayın dizininin temel URL adresini belirtin. Çevrimdışı kurulumlarda yerleşik kaynakları veya yerel katalog dosyasını kullanın. Aşağıdaki OTA ayarları yalnızca yapılandırılmış kaynaklara uygulanır.
 
 Kaynaklar içeriğin sunulduğu sayfada yapılandırılır. Katalog `Model Service > Catalog` sayfasındadır ve her iki tür arka uç içeriği de `Model Service > Inference Backends` sayfasındadır. Her ikisi de yalnızca platform yöneticilerinin görebileceği `Manage Sources` düğmesini kullanır.
 

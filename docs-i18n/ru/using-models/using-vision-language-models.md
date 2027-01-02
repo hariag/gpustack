@@ -96,5 +96,3 @@ docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 3. Нажмите кнопку `Upload Image` над областью ввода текста и загрузите изображение.
 4. Введите подсказку в область ввода текста. Например, «Опишите изображение».
 5. Нажмите кнопку `Submit`, чтобы сгенерировать выходные данные.
-
-![Песочница-vl](../assets/using-models/using-vision-language-models/playground-vl.png)

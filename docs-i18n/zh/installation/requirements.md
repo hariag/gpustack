@@ -58,7 +58,7 @@ TokenFlash 支持多种通用加速器作为推理后端，包括：
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) 管理。如果已安装 NVIDIA GPU Operator，请禁用其 device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager 和 CDI 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) 管理。如果已安装 NVIDIA GPU Operator，请禁用其 device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager 和 CDI 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见厂商前提条件。
 
 运行以下命令验证：
 
@@ -75,7 +75,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 - [x] [vLLM](https://github.com/vllm-project/vllm)
 - [x] [SGLang](https://github.com/sgl-project/sglang)
-- [x] [VoxBox](https://github.com/tokenflash/vox-box)
+- [x] VoxBox
 - [x] 自定义
 
 ### AMD GPU { #amd-gpu }
@@ -87,7 +87,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动，或由 [AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) 管理。如果已安装 AMD GPU Operator，请禁用其 device plugin、node labeller、内置 Node Feature Discovery 和 Kernel Module Management 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#amd)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动，或由 [AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) 管理。如果已安装 AMD GPU Operator，请禁用其 device plugin、node labeller、内置 Node Feature Discovery 和 Kernel Module Management 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见厂商前提条件。
 
 运行以下命令验证：
 
@@ -146,7 +146,7 @@ sudo docker info 2>/dev/null | grep -q "ascend" \
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 DCU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [海光 DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) 管理。如果已安装海光 DCU Operator，请禁用其 device plugin 和 node labeller 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#hygon)。
+    如果 DCU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [海光 DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) 管理。如果已安装海光 DCU Operator，请禁用其 device plugin 和 node labeller 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见厂商前提条件。
 
 运行以下命令验证：
 
@@ -191,7 +191,7 @@ sudo ppu-smi
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和 SDK，或由 [沐曦 GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) 管理。沐曦 GPU Operator 的 device plugin 无法禁用，因此如果已安装该 Operator，请在保留节点驱动和 SDK 的前提下将其卸载，再将节点添加到 TokenFlash。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#metax)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和 SDK，或由 [沐曦 GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) 管理。沐曦 GPU Operator 的 device plugin 无法禁用，因此如果已安装该 Operator，请在保留节点驱动和 SDK 的前提下将其卸载，再将节点添加到 TokenFlash。详情见厂商前提条件。
 
 运行以下命令验证：
 
@@ -214,7 +214,7 @@ sudo mx-smi
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) 管理。MT GPU Operator 在默认 `full` 模式下无法禁用 device plugin，因此如果已安装该 Operator，请切换到不包含 device plugin 的 `core` 模式，或在保留节点驱动和工具包的前提下卸载该 Operator，再将节点添加到 TokenFlash。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) 管理。MT GPU Operator 在默认 `full` 模式下无法禁用 device plugin，因此如果已安装该 Operator，请切换到不包含 device plugin 的 `core` 模式，或在保留节点驱动和工具包的前提下卸载该 Operator，再将节点添加到 TokenFlash。详情见厂商前提条件。
 
 运行以下命令验证：
 
@@ -242,7 +242,7 @@ sudo docker info 2>/dev/null | grep -q "mthreads" \
 
 !!! note "Kubernetes GPU 节点"
 
-    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) 管理。如果已安装 ix-GPU-Operator，请禁用其 device plugin 和 feature discovery 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见[厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)。
+    如果 GPU 由 Kubernetes 节点提供，请按上述要求在每个节点安装驱动和工具包，或由 [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) 管理。如果已安装 ix-GPU-Operator，请禁用其 device plugin 和 feature discovery 组件，因为它们会与 TokenFlash 的设备管理冲突。详情见厂商前提条件。
 
 运行以下命令验证：
 
@@ -328,7 +328,7 @@ ls /dev/dri/card* /dev/dri/renderD*
 - 登临宿主机驱动套件，包括 DL-SMI（`dlsmi`）和 DLML（`libdlml.so`）。
 - 登临容器运行时（DLRT），在 Docker 或 containerd 中注册为 OCI 运行时 `dlrt`。
 - **Docker**：使用 `--runtime dlrt` 启动 Worker。TokenFlash Worker 镜像声明了 `DENGLIN_DEVICES=all`，使 DLRT 能注入 DLML 和全部设备用于检测。模型容器仅获得其授权的设备。
-- **Kubernetes**：在每个登临节点的 containerd 中注册 `dlrt` 处理器。TokenFlash Operator 发布 `dlrt` RuntimeClass，当 `worker.gpuVendors` 包含 `denglin` 时，Worker DaemonSet 会使用该 RuntimeClass。安装和冲突检查请参阅[登临厂商前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#denglin)。
+- **Kubernetes**：在每个登临节点的 containerd 中注册 `dlrt` 处理器。TokenFlash Operator 发布 `dlrt` RuntimeClass，当 `worker.gpuVendors` 包含 `denglin` 时，Worker DaemonSet 会使用该 RuntimeClass。安装和冲突检查请参阅登临厂商前提条件。
 
 宿主机驱动和 DLRT 是厂商提供的前置组件，TokenFlash 不会将它们打包到镜像中。
 
@@ -394,7 +394,7 @@ TokenFlash 使用以下端口进行通信：
 使用分布式 vLLM 时，TokenFlash 会解析上述 Ray 服务端口范围，并按以下顺序分配：
 
 1. GCS Server 端口，范围内第一个端口
-2. Client Server 端口，保留以兼容旧版，已不再使用，见 https://github.com/tokenflash/tokenflash/issues/4171
+2. Client Server 端口，保留以兼容旧版，已不再使用，见 #4171
 3. Dashboard 端口
 4. Dashboard gRPC 端口，从 Ray 2.45.0 起不再使用，保留以兼容旧版
 5. Dashboard agent gRPC 端口

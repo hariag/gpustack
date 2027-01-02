@@ -11,15 +11,11 @@ NewAPI can integrate with TokenFlash to aggregate locally deployed LLMs, embeddi
 - bge-m3
 - bge-reranker-v2-m3
 
-![tokenflash-models](../assets/integrations/integration-tokenflash-models.png)
-
 2. In the model’s Operations, open `API Access Info` to see how to integrate with this model.
-
-![tokenflash-api-access-info](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## Create an API Key in TokenFlash
 
-1. Navigate to the `Access Control` > `API Keys` page in TokenFlash, then click on `New API Key`.
+1. Navigate to the `Access Control` > `API Keys` page in TokenFlash, then click on `Add API Key`.
 
 2. Fill in the name, then click `Save`.
 
@@ -42,8 +38,6 @@ NewAPI can integrate with TokenFlash to aggregate locally deployed LLMs, embeddi
 - **Models (模型)**: Enter or select the exact model names deployed in TokenFlash (e.g., `qwen3-8b`, `bge-m3`, `bge-reranker-v2-m3`). Ensure the model names match TokenFlash's deployment names.
 
 ![newapi-add-channel](../assets/integrations/newapi1.png)
-![newapi-add-channel](../assets/integrations/newapi2.png)
-![newapi-add-channel](../assets/integrations/newapi3.png)
 ![newapi-add-channel](../assets/integrations/newapi4.png)
 
 3. Configure model pricing.

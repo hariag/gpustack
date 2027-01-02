@@ -79,8 +79,6 @@ TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # e.g., for Auth0
 
 4. В разделе «Разрешенные URL-адреса выхода из системы» добавьте `<your-server-url>/` (или желаемый URL-адрес после выхода из системы).
 
-![auth0-обратный вызов](../assets/sso/auth0-callback.png)
-
 Затем запустите TokenFlash с соответствующей конфигурацией OIDC. В следующем примере используется Docker с CUDA:
 
 ```bash
@@ -160,8 +158,6 @@ TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # optional, adds a
 ![create-saml-app](../assets/sso/create-saml-app.png)
 
 2. Получите `Domain` в настройках приложения и добавьте `<your-server-url>/auth/saml/callback` в разрешенные URL-адреса обратного вызова. Адаптируйте URL-адрес в соответствии с URL-адресом вашего сервера.
-
-![auth0-saml-callback](../assets/sso/auth0-saml-callback.png)
 
 3. В **Дополнительные настройки → Сертификаты** скопируйте IdP `X.509 Certificate`.
 

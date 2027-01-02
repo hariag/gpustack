@@ -3,25 +3,6 @@ translation_status: translated
 template: overview.html
 ---
 
-<br>
-
-<p align="center">
-    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
-</p>
-
-<br>
-
-<p align="center">
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
-    <img alt="License" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue">
-  </a>
-  <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-    <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white">
-  </a>
-</p>
-
-<!-- github-buttons -->
-
 # Genel Bakış { #overview }
 
 TokenFlash, AI modellerini sunmak ve GPU örnekleri sağlamak için açık kaynaklı bir GPU küme yöneticisidir. vLLM, SGLang, TensorRT-LLM veya kendi çıkarım motorlarınızı yapılandırıp düzenler ve talep üzerine SSH ile erişilebilen GPU örnekleri başlatmanıza olanak tanır.
@@ -72,19 +53,17 @@ TokenFlash, geliştirme ekiplerinin, BT organizasyonlarının ve hizmet sağlay�
 
 Aşağıdaki şekil, tek bir TokenFlash sunucusunun hem şirket içi hem de bulut ortamlarında birden fazla GPU kümesini nasıl yönetebileceğini göstermektedir. TokenFlash zamanlayıcı, kaynak kullanımını en üst düzeye çıkarmak için GPU'ları tahsis eder ve optimum performans için uygun çıkarım motorlarını seçer. Yöneticiler ayrıca entegre Grafana ve Prometheus kontrol panelleri aracılığıyla sistem sağlığına ve ölçümlere ilişkin tam görünürlük elde eder.
 
-![tokenflash-v2-mimarisi](assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-mimarisi](assets/platform-overview.svg)
 
 ## Bir Bakışta Küme Görünürlüğü { #cluster-visibility-at-a-glance }
 
-[TokenFlash Enterprise](https://tokenflash.ai/enterprise/)'deki GPU Küme Topolojisi görünümü, gerçek zamanlı kullanım, tahsis ve sağlık durumuyla birlikte tüm filonuzun (her çalışan, GPU ve model dağıtımı) tek bir yerde canlı, kuşbakışı görünümünü sağlar.
-
-![tokenflash-küme-topolojisi](assets/cluster-topology.png)
+[TokenFlash Enterprise](https://www.fanttec.com/)'deki GPU Küme Topolojisi görünümü, gerçek zamanlı kullanım, tahsis ve sağlık durumuyla birlikte tüm filonuzun (her çalışan, GPU ve model dağıtımı) tek bir yerde canlı, kuşbakışı görünümünü sağlar.
 
 ## Optimize Edilmiş Çıkarım Performansı { #optimized-inference-performance }
 
 TokenFlash'in otomatik motor seçimi ve parametre optimizasyonu, kutudan çıktığı haliyle güçlü çıkarım performansı sunar. Aşağıdaki şekil, varsayılan vLLM yapılandırmalarına göre aktarım hızı iyileştirmelerini göstermektedir:
 
-![h200-iş hacmi karşılaştırması](assets/h200-throughput-comparison.png)
+![h200-iş hacmi karşılaştırması](assets/performance-lab/deepseek-v3.2-h200.svg)
 
 Ayrıntılı kıyaslama yöntemleri ve sonuçları için [Çıkarım Performans Laboratuvarımızı](performance-lab/overview.md) ziyaret edin.
 

@@ -22,11 +22,7 @@ Claude Code は Anthropic のエージェント型コーディングツールで
 
 2. `Qwen3-Coder-Next` を検索し、デフォルト設定でデプロイします。
 
-   ![モデルカタログ](../assets/integrations/claude-code/catalog.png)
-
 3. デプロイ後は、Anthropic 互換 API で推論できます。
-
-   ![準備完了のモデル](../assets/integrations/claude-code/model-ready.png)
 
 ## API キーの作成 { #create-an-api-key }
 
@@ -35,8 +31,6 @@ Claude Code は Anthropic のエージェント型コーディングツールで
 2. 名前を入力し、**Save** をクリックします。
 
 3. API キーをコピーし、後で使えるよう保存します。
-
-   ![API キー](../assets/integrations/claude-code/api-key.png)
 
 ## Claude Code のインストール { #install-claude-code }
 
@@ -57,8 +51,6 @@ Claude Code は Anthropic のエージェント型コーディングツールで
    - **API Key**：先ほど作成した API キー。
 
 2. すべてのモデルで `qwen3-coder-next` を使用するよう設定します。
-
-   ![CC-Switch の設定](../assets/integrations/claude-code/cc-switch.png)
 
 ## 連携のテスト { #test-the-integration }
 

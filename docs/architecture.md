@@ -2,11 +2,11 @@
 
 The diagram below provides a high-level view of the TokenFlash architecture.
 
-![tokenflash-v2-architecture](assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-architecture](assets/platform-overview.svg)
 
 The diagram below details the internal components and their interactions.
 
-![tokenflash-v2-components](assets/tokenflash-v2-components.png)
+![tokenflash-v2-components](assets/service-components.svg)
 
 ### Server
 
@@ -36,7 +36,7 @@ The TokenFlash server connects to a SQL database as the datastore. TokenFlash us
 
 ### Inference Server
 
-Inference servers are the backends that perform the inference tasks. TokenFlash supports [vLLM](https://github.com/vllm-project/vllm), [SGLang](https://github.com/sgl-project/sglang), [Ascend MindIE](https://www.hiascend.com/en/software/mindie) and [VoxBox](https://github.com/tokenflash/vox-box) as the built-in inference server. You can also add custom inference backends.
+Inference servers are the backends that perform the inference tasks. TokenFlash supports [vLLM](https://github.com/vllm-project/vllm), [SGLang](https://github.com/sgl-project/sglang), [Ascend MindIE](https://www.hiascend.com/en/software/mindie) and VoxBox as the built-in inference server. You can also add custom inference backends.
 
 ### Ray
 

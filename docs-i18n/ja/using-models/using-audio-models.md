@@ -25,11 +25,7 @@ TokenFlash は、音声認識（Speech-to-Text）と音声合成（Text-to-Speec
 2. カテゴリーフィルターで `Speech-to-Text` を選択し、`Whisper-Large-V3-Turbo` モデルを選びます。
 3. デフォルト設定のまま `Save` ボタンをクリックし、モデルをデプロイします。
 
-![モデルのデプロイ](../assets/using-models/using-audio-models/deploy-stt-model.png)
-
 デプロイ後は、`Deployments` ページで状態を確認できます。成功したら、デプロイメントの三点アイコンから `Open in Playground` を選択し、プレイグラウンドでモデルを使い始めます。
-
-![モデル一覧](../assets/using-models/using-audio-models/stt-model-list.png)
 
 ### 手順 2：音声認識モデルの利用 { #step-2-interact-with-speech-to-text-model }
 
@@ -37,8 +33,6 @@ TokenFlash は、音声認識（Speech-to-Text）と音声合成（Text-to-Speec
 
 1. `Upload` ボタンで音声ファイルをアップロードするか、`Microphone` ボタンで録音します。
 2. `Generate Text Content` ボタンをクリックして文字起こしを生成します。
-
-![生成結果](../assets/using-models/using-audio-models/inference-stt-model.png)
 
 ### 手順 3：API 経由のストリーミング出力 { #step-3-streaming-output-via-api }
 
@@ -71,11 +65,7 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 2. カテゴリーフィルターで `Text-to-Speech` を選択し、`Qwen3-TTS-12Hz-1.7B-CustomVoice` モデルを選びます。
 3. デフォルト設定のまま `Save` ボタンをクリックし、モデルをデプロイします。
 
-![モデルのデプロイ](../assets/using-models/using-audio-models/deploy-tts-model.png)
-
 デプロイ後は、`Deployments` ページで状態を確認できます。成功したら、デプロイメントの三点アイコンから `Open in Playground` を選択し、プレイグラウンドでモデルを使い始めます。
-
-![モデル一覧](../assets/using-models/using-audio-models/tts-model-list.png)
 
 ### 手順 2：音声合成モデルの利用 { #step-2-interact-with-text-to-speech-model }
 
@@ -85,8 +75,6 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 2. （任意）`Instructions` を入力し、生成する音声のスタイルを指定します。
 3. 音声に変換するテキストを入力します。
 4. `Submit` ボタンをクリックして音声を生成します。
-
-![生成結果](../assets/using-models/using-audio-models/inference-tts-model.png)
 
 ### 手順 3：API 経由のストリーミング出力 { #step-3-streaming-output-via-api_1 }
 
@@ -132,5 +120,3 @@ TokenFlash は、音声合成モデルによる音声クローニングにも対
 2. `Use Speaker Embedding Only (no ICL)` を選択します。
 3. 合成するテキストを入力します。例：`Good one. Okay, fine, I'm just gonna leave this sock monkey here. Goodbye.`
 4. `Submit` ボタンをクリックし、複製した声で音声を生成します。
-
-![音声クローニング](../assets/using-models/using-audio-models/voice-clone.png)

@@ -97,8 +97,6 @@ sudo docker run -d --name tokenflash \
 
 Перейдите на страницу `Workers` и убедитесь, что все рабочие процессы находятся в состоянии готовности и их графические процессоры указаны в списке.
 
-![начальные ресурсы](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/initial-resources.png)
-
 ## Шаг 4. Развертывание модели DeepSeek R1. { #step-4-deploy-the-deepseek-r1-model }
 
 1. Перейдите на страницу `Deployments`.
@@ -115,18 +113,11 @@ sudo docker run -d --name tokenflash \
    - `--npu-memory-fraction=0.95`, поскольку мы используем параллелизм данных, долю памяти следует установить равной 0,95, чтобы обеспечить эффективное использование памяти во всех NPU.
 8. После прохождения проверки совместимости нажмите `Save` для развертывания.
 
-![deploy-model-1](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/deploy-model-1.png)
-![deploy-model-2](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/deploy-model-2.png)
-
 ## Шаг 5. Мониторинг развертывания { #step-5-monitor-deployment }
 
 Вы можете отслеживать статус развертывания на странице `Deployments`. Наведите указатель мыши на `distributed across workers`, чтобы просмотреть использование графического процессора и рабочих процессов. Нажмите `View Logs`, чтобы просмотреть журналы в реальном времени, показывающие ход загрузки модели. Загрузка модели может занять несколько минут.
 
-![информация о модели](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/model-info.png)
-
 После запуска модели перейдите на страницу `Workers`, чтобы проверить загрузку графического процессора. Ascend MindIE использует 95% памяти NPU с указанными выше настройками.
-
-![загружено ресурсами](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/resources-loaded.png)
 
 ## Шаг 6: Запустите вывод через Песочницу { #step-6-run-inference-via-playground }
 
@@ -136,11 +127,7 @@ sudo docker run -d --name tokenflash \
 2. Если развернута только одна модель, она будет выбрана по умолчанию. В противном случае используйте раскрывающееся меню, чтобы выбрать `DeepSeek-R1`.
 3. Вводите подсказки и взаимодействуйте с моделью.
 
-![Песочница-чат](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-chat.png)
-
 Вы также можете использовать вкладку `Compare` для тестирования сценариев параллельного вывода.
-
-![Песочница-сравнить](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-compare.png)
 
 Теперь вы успешно развернули и запустили DeepSeek R1 671B с помощью Distributed Ascend MindIE в кластере TokenFlash. Исследуйте производительность и возможности модели в своих собственных приложениях.
 

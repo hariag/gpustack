@@ -21,19 +21,13 @@ Claude Code 是 Anthropic 提供的智能体编程工具。TokenFlash 上的模�
 1. 在 TokenFlash 界面中打开 **Model Catalog** 页面。
 2. 搜索 `Qwen3-Coder-Next`，使用默认配置部署。
 
-   ![模型目录](../assets/integrations/claude-code/catalog.png)
-
 3. 部署完成后，即可通过 Anthropic 兼容 API 进行推理。
-
-   ![模型已就绪](../assets/integrations/claude-code/model-ready.png)
 
 ## 创建 API 密钥 { #create-an-api-key }
 
 1. 打开 **Access Control** > **API Keys** 页面，点击 **Add API Key**。
 2. 输入名称，点击 **Save**。
 3. 复制 API 密钥并保存，供后续使用。
-
-   ![API 密钥](../assets/integrations/claude-code/api-key.png)
 
 ## 安装 Claude Code { #install-claude-code }
 
@@ -54,8 +48,6 @@ Claude Code 是 Anthropic 提供的智能体编程工具。TokenFlash 上的模�
    - **API Key**：前面创建的 API 密钥
 
 2. 将所有模型配置为使用 `qwen3-coder-next`。
-
-   ![CC-Switch 配置](../assets/integrations/claude-code/cc-switch.png)
 
 ## 测试集成 { #test-the-integration }
 

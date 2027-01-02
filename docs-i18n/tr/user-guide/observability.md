@@ -38,18 +38,10 @@ Yerleşik Grafana, anonim Görüntüleyici erişimi için yapılandırılmışt�
 
 Harici bir Prometheus/Grafana yığını istiyorsanız sağlanan Docker Compose dosyalarını kullanmanızı öneririz:
 
-En son kararlı sürümü kopyalamak için aşağıdaki komutları çalıştırın:
+`TOKENFLASH_REPOSITORY` için depo URL’sini, `TOKENFLASH_REF` için bu sürümle uyumlu ve doğrulanmış etiketi veya dalı belirtin.
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

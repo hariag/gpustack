@@ -451,7 +451,7 @@ assigned to the PD child. MultiConnector passes zero external tokens to an
 unselected Store, and the fix checks `can_load` before issuing a pending load.
 This also applies to decode-side cache hits. Stock vLLM 0.29 requires that
 backport; upstream 0.30 includes it. See the
-[runner fix](https://github.com/tokenflash/runner/commit/f0264ed).
+runner fix.
 
 Attach a service separately on each role that needs it. The dropdown filters
 services by mode, provider and role. The API enforces these compatibility rules.

@@ -8,7 +8,7 @@ TokenFlash への貢献に時間を割いていただき、ありがとうござ
 
 [行動規範](./code-of-conduct.md)を確認し、遵守してください。
 
-モデルの起動設定を追加または更新するには、[デプロイレシピの貢献ガイド](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md)をご覧ください。
+モデルの起動設定を追加または更新するには、`recipes/CONTRIBUTING.md`をご覧ください。
 
 ## Issue の報告 { #filing-issues }
 

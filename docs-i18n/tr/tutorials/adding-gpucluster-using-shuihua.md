@@ -20,19 +20,13 @@ TokenFlash Sunucusunu başlatırken `--server-external-url` parametresini belirt
 
 `Cloud Credentials` sayfasında bir `SHUIHUA FUTURE` bulut kimlik bilgisi oluşturun. `API Key` doldurulması gereken tek alandır.
 
-![cloud-kimlik bilgisi oluştur](../assets/tutorials/adding-gpucluster-using-shuihua/create-cloud-credential.png)
-
 ### Bulut Kimlik Bilgileriyle Küme Oluşturun { #create-cluster-with-cloud-credential }
 
 Küme oluşturma sayfasında `Cloud Provider` olarak `SHUIHUA FUTURE`'ı seçin:
 
-![bulut-sağlayıcıyı seçin](../assets/tutorials/adding-gpucluster-using-shuihua/select-cloud-provider.png)
-
 Bir ad girin, az önce oluşturduğunuz bulut kimlik bilgisini seçin ve `TokenFlash Server URL`'ı yapılandırın. Shuihua'nın bölgesi olmadığı için seçilecek bölge de yok.
 
 `Default Container Registry` burada gereklidir. Shuihua bulut sunucuları Docker Hub'a erişemediğinden TokenFlash çalışan imajının başka bir yerden gelmesi gerekir; alan `quay.io` ve `swr.cn-south-1.myhuaweicloud.com`'yi önerir ve kendi Harbor kurulumunuz veya aynanız gibi yazabileceğiniz diğer tüm kayıtları kabul eder. Docker Hub ana bilgisayarına çözümlenen bir değer reddedilir.
-
-![temel-yapılandırma](../assets/tutorials/adding-gpucluster-using-shuihua/basic-configuration.png)
 
 > Not: Sunucunun `--image-name-override`'si bu alana göre önceliklidir. Sunucu bir geçersiz kılma ile çalışıyorsa, bu imaj adı kelimesi kelimesine kullanılır ve kayıt defteri ayarının hiçbir etkisi olmaz; bu nedenle geçersiz kılmanın kendisinin ulaşılabilir bir kayıt defterini adlandırması gerekir.
 
@@ -60,8 +54,6 @@ Her şey ayarlandıysa `Save`'a tıklayın.
 
 Kümeyi kaydettikten sonra Shuihua çalışanlarının temel hazırlık ilerlemesini imajlemek için `Workers` sayfasına gidin.
 
-![tedarik-işçiler](../assets/tutorials/adding-gpucluster-using-shuihua/provisioning-workers.png)
-
 Sağlama süreci birkaç adım içerir:
 
 1. Bir SSH anahtarı oluşturun. Shuihua'nın SSH anahtarı API'si yoktur, dolayısıyla anahtar sağlayıcıya kayıtlı değildir; bunun yerine örneğin cloud-init'ine yazılır.
@@ -72,15 +64,11 @@ Sağlama süreci birkaç adım içerir:
 
 Worker `Ready` durumuna ulaştığında modelleri onun üzerine dağıtabilirsiniz.
 
-![işçinin sağladığı](../assets/tutorials/adding-gpucluster-using-shuihua/worker-provisioned.png)
-
 ## Bir Çalışana SSH Üzerinden Bağlanma { #connecting-to-a-worker-over-ssh }
 
 Shuihua, her örneği tek bir paylaşılan genel IP'nin arkasında yayınlayarak yalnızca 22 ve 80 numaralı bağlantı noktalarını örneğe özel bir bağlantı noktasıyla eşleştirir. Çalışan için gösterilen IP, örneğin kendisini tanımlayan ancak bağlanılamayan kendi özel adresidir.
 
 Bunun yerine çalışanın işlemleri menüsünde `View SSH Access` kullanın. Örneğe gerçekten ulaşan `Host`, `Port` ve `Connection Command`'yi gösterir ve `Private Key`'i (`worker-<id>-private_key.pem` olarak kaydedilmiş) indirmenize izin verir.
-
-![işçi-ssh-bilgisi](../assets/tutorials/adding-gpucluster-using-shuihua/worker-ssh-info.png)
 
 İşçinin kendi portu hiçbir zaman haritalandırılmadığından ağ geçidi gelen bu işçilere ulaşamaz. Sunucunun WebSocket tüneli aracılığıyla çıkarım sunarlar; bu nedenle Shuihua kümesi varsayılan olarak `tunnel` proxy modunu kullanır. Ağınız örneklere doğrudan yönlendirme yapmadığı sürece olduğu gibi bırakın.
 

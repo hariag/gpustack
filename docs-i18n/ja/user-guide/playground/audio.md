@@ -49,8 +49,6 @@ Playground UI の右上にあるモデルのドロップダウンをクリック
           **例：**
           Chrome で `chrome://flags/` を開き、TokenFlash の URL を「Insecure origins treated as secure」に追加して、このオプションを有効にします。
 
-![音声の権限](../../assets/playground/audio-permission.png)
-
 ![音声からテキストへの変換](../../assets/playground/speech-to-text.png)
 
 ### モデルの選択 { #select-model_1 }

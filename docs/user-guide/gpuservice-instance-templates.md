@@ -8,15 +8,11 @@ A template captures common configuration once — image, command, ports, environ
 
 Navigate to the `GPU Service` > `Instance Templates` page to browse all available templates and their details.
 
-![Screenshot: Instance Templates list](../assets/gpuservice/instance-templates/list.png)
-
 You can filter templates by display name or name — either value a card may show — or by vendor.
 
 ## Adding a Template
 
 On the `Instance Templates` page, click `Add Instance Template` to open the creation form.
-
-![Screenshot: Add Instance Template form](../assets/gpuservice/instance-templates/add.png)
 
 !!! note
 
@@ -48,8 +44,6 @@ Placeholders and port access parameters can be set through the API (`spec.comman
 ## Editing a Template
 
 Click `Edit` on a template card to open its configuration, make your changes, and click `Save`.
-
-![Screenshot: Edit Instance Template form](../assets/gpuservice/instance-templates/edit.png)
 
 ## Deleting a Template
 

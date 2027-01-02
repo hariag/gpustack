@@ -12,15 +12,11 @@ GPU 服务 SSH 公钥用于管理访问 GPU 服务实例所需的 SSH 公钥，�
 
 进入 `GPU Service` > `SSH Public Keys` 页面，浏览所有已注册密钥。
 
-![截图：SSH 公钥列表](../assets/gpuservice/ssh-public-keys/list.png)
-
 可以按显示名称或名称筛选 SSH 公钥，即 `Name` 列可能显示的任意一个值。对 `Name` 列排序时，按实际显示的标签排序。
 
 ## 添加 SSH 公钥 { #adding-an-ssh-public-key }
 
 在 `SSH Public Keys` 页面，单击 `Add SSH Public Key` 打开创建表单。
-
-![截图：添加 SSH 公钥表单](../assets/gpuservice/ssh-public-keys/add.png)
 
 填写 `Name`，然后将公钥粘贴到 `SSH Public Key` 字段。每个公钥必须以 `ssh-` 开头；每行输入一个公钥可一次注册多个。单击 `Save` 完成操作。
 
@@ -31,8 +27,6 @@ GPU 服务 SSH 公钥用于管理访问 GPU 服务实例所需的 SSH 公钥，�
 ## 编辑 SSH 公钥 { #editing-an-ssh-public-key }
 
 单击密钥上的 `Edit` 打开配置，更新设置后单击 `Save`。
-
-![截图：编辑 SSH 公钥表单](../assets/gpuservice/ssh-public-keys/edit.png)
 
 ## 删除 SSH 公钥 { #deleting-an-ssh-public-key }
 

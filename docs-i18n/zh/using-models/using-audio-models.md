@@ -25,11 +25,7 @@ TokenFlash 支持语音转文本和文本转语音模型。语音转文本模型
 2. 在分类筛选中选择 `Speech-to-Text`，然后选择 `Whisper-Large-V3-Turbo` 模型。
 3. 保持默认设置，点击 `Save` 部署模型。
 
-![部署模型](../assets/using-models/using-audio-models/deploy-stt-model.png)
-
 部署后，可在 `Deployments` 页面查看模型部署状态。部署成功后，点击部署项的省略号图标，选择 `Open in Playground`，即可在 Playground 中使用模型。
-
-![模型列表](../assets/using-models/using-audio-models/stt-model-list.png)
 
 ### 步骤 2：使用语音转文本模型 { #step-2-interact-with-speech-to-text-model }
 
@@ -37,8 +33,6 @@ TokenFlash 支持语音转文本和文本转语音模型。语音转文本模型
 
 1. 点击 `Upload` 上传音频文件，或点击 `Microphone` 录音。
 2. 点击 `Generate Text Content` 生成转写文本。
-
-![生成结果](../assets/using-models/using-audio-models/inference-stt-model.png)
 
 ### 步骤 3：通过 API 获取流式输出 { #step-3-streaming-output-via-api }
 
@@ -71,11 +65,7 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 2. 在分类筛选中选择 `Text-to-Speech`，然后选择 `Qwen3-TTS-12Hz-1.7B-CustomVoice` 模型。
 3. 保持默认设置，点击 `Save` 部署模型。
 
-![部署模型](../assets/using-models/using-audio-models/deploy-tts-model.png)
-
 部署后，可在 `Deployments` 页面查看模型部署状态。部署成功后，点击部署项的省略号图标，选择 `Open in Playground`，即可在 Playground 中使用模型。
-
-![模型列表](../assets/using-models/using-audio-models/tts-model-list.png)
 
 ### 步骤 2：使用文本转语音模型 { #step-2-interact-with-text-to-speech-model }
 
@@ -85,8 +75,6 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 2. 可选：填写 `Instructions`，指导模型生成所需风格的语音。
 3. 输入待转换为语音的文本。
 4. 点击 `Submit` 生成音频。
-
-![生成结果](../assets/using-models/using-audio-models/inference-tts-model.png)
 
 ### 步骤 3：通过 API 获取流式输出 { #step-3-streaming-output-via-api_1 }
 
@@ -132,5 +120,3 @@ TokenFlash 也支持通过文本转语音模型克隆音色，操作如下：
 2. 勾选 `Use Speaker Embedding Only (no ICL)`。
 3. 输入要合成的文本，例如：`Good one. Okay, fine, I'm just gonna leave this sock monkey here. Goodbye.`。
 4. 点击 `Submit`，使用克隆的音色生成语音。
-
-![音色克隆](../assets/using-models/using-audio-models/voice-clone.png)

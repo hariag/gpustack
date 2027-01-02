@@ -8,7 +8,7 @@ translation_status: translated
 
 Пожалуйста, ознакомьтесь и соблюдайте [Кодекс поведения](./code-of-conduct.md).
 
-Чтобы добавить или обновить параметры запуска модели, см. [руководство по добавлению рецептов развёртывания](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md).
+Чтобы добавить или обновить параметры запуска модели, см. `recipes/CONTRIBUTING.md`.
 
 ## Сообщение о проблемах { #filing-issues }
 

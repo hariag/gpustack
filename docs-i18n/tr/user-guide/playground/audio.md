@@ -53,8 +53,6 @@ Yazıya dönüştürmek için sesi iki şekilde sağlayabilirsiniz:
           **Örnek:**
           Chrome'da `chrome://flags/` adresini açın, TokenFlash URL'sini "Insecure origins treated as secure" ayarına ekleyin ve bu seçeneği etkinleştirin.
 
-![Konuşmadan metne](../../assets/playground/audio-permission.png)
-
 ![Konuşmadan metne](../../assets/playground/speech-to-text.png)
 
 ### Model Seçimi { #select-model_1 }

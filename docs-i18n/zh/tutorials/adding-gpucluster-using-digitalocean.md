@@ -10,8 +10,6 @@ translation_status: translated
 
 注册 DigitalOcean 账号，并在 API 页面创建 Personal Access Token。
 
-![DigitalOcean 个人访问令牌](../assets/tutorials/adding-gpucluster-using-digitalocean/digital-ocean-pat.png)
-
 > 注意：令牌权限范围必须设为 Full Access。如果通过 Custom Scopes 自选权限，删除 Droplet 时可能遇到问题。
 
 启动 TokenFlash Server 时需要指定 `--server-external-url`。Droplet 创建并启动 Worker 后，该参数用于配置 Worker 的 `--server-url`。如果 TokenFlash Server 位于代理后方，请填写代理地址，确保公网中的 Droplet 启动后能够通过该地址访问 TokenFlash Server API。
@@ -23,8 +21,6 @@ translation_status: translated
 ### 创建云凭证 { #create-cloud-credential }
 
 在 `Cloud Credentials` 页面创建 DigitalOcean 云凭证。
-
-![创建 DigitalOcean 云凭据](../assets/tutorials/adding-gpucluster-using-digitalocean/create-cloud-credential.png)
 
 ### 使用云凭证创建集群 { #create-cluster-with-cloud-credential }
 
@@ -62,8 +58,6 @@ Worker Pool 支持通过标签和卷配置 Worker。创建并挂载到 Droplet �
 
 保存集群后，进入 `Workers` 页面查看 DigitalOcean Worker 的创建进度。
 
-![配置 Worker](../assets/tutorials/adding-gpucluster-using-digitalocean/provisioning-workers.png)
-
 创建流程包括：
 
 1. 创建 SSH 密钥。
@@ -74,8 +68,6 @@ Worker Pool 支持通过标签和卷配置 Worker。创建并挂载到 Droplet �
 6. Worker 进入 `Initialized` 状态，等待 Worker 容器启动并连接 TokenFlash Server。
 
 Worker 进入 `Ready` 状态后，即可在其上部署模型。
-
-![Worker 配置完成](../assets/tutorials/adding-gpucluster-using-digitalocean/worker-provisioned.png)
 
 ## 安全缩容 DigitalOcean Worker { #safely-scale-down-digitalocean-workers }
 

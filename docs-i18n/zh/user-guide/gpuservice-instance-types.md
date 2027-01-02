@@ -6,13 +6,11 @@ translation_status: translated
 
 GPU 服务实例类型描述用于创建 [GPU 服务实例](gpuservice-instances.md)的计算规格，可以是纯 CPU，也可以配备加速器。
 
-[TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) 支持多个厂商的加速器，包括 AMD、昇腾、寒武纪、海光、天数智芯、沐曦、摩尔线程、NVIDIA 和平头哥。各厂商的加速器均可按**独占**（整块设备）、**共享**或**逻辑切分**（通过软件拆分，具有独立的 VRAM 和计算资源配额）方式分配。NVIDIA、平头哥和海光还支持**物理分区**（MIG），由硬件对设备进行分割。各厂商的详细支持情况参见 Operator 的[加速器支持矩阵](https://github.com/tokenflash/tokenflash-operator#accelerator-support)。
+TokenFlash Operator 支持多个厂商的加速器，包括 AMD、昇腾、寒武纪、海光、天数智芯、沐曦、摩尔线程、NVIDIA 和平头哥。各厂商的加速器均可按**独占**（整块设备）、**共享**或**逻辑切分**（通过软件拆分，具有独立的 VRAM 和计算资源配额）方式分配。NVIDIA、平头哥和海光还支持**物理分区**（MIG），由硬件对设备进行分割。各厂商的详细支持情况参见 Operator 的加速器支持矩阵。
 
 ## 浏览实例类型 { #browsing-instance-types }
 
 打开 `GPU Service` > `Instance Types`。页面列出你有权查看的所有 GPU 服务集群的实例类型，每一行都会标明所属集群：
-
-![截图：实例类型页面列出多个集群的实例类型](../assets/gpuservice/instance-types/list.png)
 
 - **Name / Flavor**：类型名称（或其显示名称）及所属设备规格，例如 `NVIDIA-H100-80GB-HBM3` 或 `CPU-only`。
 - **Unit CPU / Unit RAM / Storage**：该类型每单位分配的主机资源。对于加速器规格，一单位指一块完整设备；创建逻辑切片和物理分区时，会以此为基础计算资源。
@@ -43,13 +41,11 @@ tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fc
 
 当 GPU 服务集群上的 `Derive Instance Types from Nodes` 为 **Enabled**（默认值）时，Operator 会发现各节点的设备并自动创建匹配的实例类型：每种加速器型号对应一个类型，另加一个纯 CPU 类型。上面的列表就是这样的派生集合。
 
-派生类型的每单位 CPU/RAM 来自 Operator 维护的各产品预设，详见[实例类型单位资源参考](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)。存储容量始终为 100 GiB，派生纯 CPU 类型始终为 1 CPU / 2 GiB RAM。
+派生类型的每单位 CPU/RAM 来自 Operator 维护的各产品预设，详见实例类型单位资源参考。存储容量始终为 100 GiB，派生纯 CPU 类型始终为 1 CPU / 2 GiB RAM。
 
 派生类型由 Operator 管理：
 
 - **不能通过 UI 删除**，其 `Delete` 操作会被禁用：
-
-![截图：派生实例类型的删除操作已禁用](../assets/gpuservice/instance-types/derived-delete-disabled.png)
 
 - 使用 `kubectl` 删除同样无法持久生效：Operator 会在下一次协调同步时重新创建它。（实际上，按这种方式重新创建派生类型，是 Operator 升级后调整其资源大小的受支持方式，因为单位资源只在创建时写入。）
 
@@ -58,8 +54,6 @@ tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fc
 ## 添加实例类型 { #adding-an-instance-type }
 
 派生类型不满足需求时，可以添加自定义实例类型，例如资源更大的纯 CPU 规格。单击 `Add Instance Type` 并填写表单：
-
-![截图：添加实例类型表单](../assets/gpuservice/instance-types/add-form.png)
 
 - **Cluster**：创建该类型的集群。
 - **Name**：类型名称。由于会成为底层资源名称的一部分，必须为小写且符合 Kubernetes 命名规则。它在集群内必须唯一；重复使用已有类型（包括派生类型）的名称会被拒绝，不会覆盖已有类型。
@@ -70,8 +64,6 @@ tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fc
 
 单击 `Save`。新类型会显示在列表和 *Add GPU Instance* 表单中：
 
-![截图：列表中的自定义 CPU-Large 实例类型](../assets/gpuservice/instance-types/added.png)
-
 !!! note
 
     Operator 不会修改自定义实例类型。派生流程只创建类型，从不修改它并非刚刚创建的类型。
@@ -80,25 +72,15 @@ tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fc
 
 停用类型可以阻止从该类型创建新实例，而无需删除类型。在类型所在行单击停用操作并确认：
 
-![截图：确认停用实例类型](../assets/gpuservice/instance-types/deactivate-confirm.png)
-
 该类型会变为 `Inactive`，无法再在 *Add GPU Instance* 表单中选择：
 
-![截图：处于停用状态的实例类型](../assets/gpuservice/instance-types/inactive.png)
-
 再次单击同一操作并确认，可重新启用：
-
-![截图：确认启用实例类型](../assets/gpuservice/instance-types/activate-confirm.png)
 
 ## 删除实例类型 { #deleting-an-instance-type }
 
 打开类型所在行的操作菜单，单击 `Delete`：
 
-![截图：实例类型操作菜单中的删除操作](../assets/gpuservice/instance-types/delete-menu.png)
-
 确认删除：
-
-![截图：确认删除实例类型](../assets/gpuservice/instance-types/delete-confirm.png)
 
 自定义类型会被永久移除。启用派生功能时无法删除派生类型，参见[派生实例类型](#derived-instance-types)。
 
@@ -117,6 +99,6 @@ kubectl -n tokenflash-system rollout restart ds/tokenflash-operator-device-manag
 
 各厂商的完整流程、前提条件和限制参见 Operator 的 MIG 运维手册，其中包括 MIG 实例无法跨节点重启保留的限制：
 
-- [NVIDIA MIG 操作](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/nvidia-mig/)
-- [平头哥 MIG 操作](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/thead-mig/)
-- [海光 MIG 操作](https://docs.tokenflash.ai/tokenflash-operator/main/docs/modules/devices/hygon-mig/)——海光的模式作用于整个节点，启用分区的节点只提供分区。
+- NVIDIA MIG 操作
+- 平头哥 MIG 操作
+- 海光 MIG 操作——海光的模式作用于整个节点，启用分区的节点只提供分区。

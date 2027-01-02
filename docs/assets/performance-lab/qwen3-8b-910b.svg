@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="575" viewBox="0 0 960 575" role="img" aria-labelledby="chart-title">
+<title id="chart-title">Optimizing Qwen3-8B Throughput on ASCEND 910B NPUs — Throughput (tokens / second)</title>
+<rect width="960" height="575" rx="18" fill="#f6f9ff"/>
+<g font-family="Arial, sans-serif" fill="#102b50">
+<text x="32" y="40" font-size="22" font-weight="bold">Optimizing Qwen3-8B Throughput on ASCEND 910B NPUs</text>
+<text x="32" y="72" font-size="16">Throughput (tokens / second)</text>
+<circle cx="665" cy="66" r="6" fill="#8299bb"/>
+<text x="677" y="72" font-size="16">Baseline</text>
+<circle cx="791" cy="66" r="6" fill="#305be8"/>
+<text x="803" y="72" font-size="16">Optimized</text>
+<text x="32" y="109" font-size="16" font-weight="bold">ShareGPT</text>
+<rect x="32" y="121" width="144.59" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="134" font-size="16" text-anchor="end">3,143.94</text>
+<rect x="32" y="145" width="287.74" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="158" font-size="16" text-anchor="end">6,256.39</text>
+<text x="32" y="198" font-size="16" font-weight="bold">Short Prompt</text>
+<rect x="32" y="210" width="268.35" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="223" font-size="16" text-anchor="end">5,834.79</text>
+<rect x="32" y="234" width="764.00" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="247" font-size="16" text-anchor="end">16,611.86</text>
+<text x="32" y="287" font-size="16" font-weight="bold">Medium Prompt</text>
+<rect x="32" y="299" width="441.01" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="312" font-size="16" text-anchor="end">9,589.00</text>
+<rect x="32" y="323" width="666.18" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="336" font-size="16" text-anchor="end">14,484.86</text>
+<text x="32" y="376" font-size="16" font-weight="bold">Long Prompt</text>
+<rect x="32" y="388" width="353.09" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="401" font-size="16" text-anchor="end">7,677.41</text>
+<rect x="32" y="412" width="513.22" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="425" font-size="16" text-anchor="end">11,159.01</text>
+<text x="32" y="465" font-size="16" font-weight="bold">Very Long Prompt</text>
+<rect x="32" y="477" width="132.94" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="490" font-size="16" text-anchor="end">2,890.64</text>
+<rect x="32" y="501" width="360.34" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="514" font-size="16" text-anchor="end">7,835.01</text>
+</g>
+</svg>

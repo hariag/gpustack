@@ -20,13 +20,15 @@ translation_status: translated
 
 Запустите следующую команду, чтобы установить и запустить сервер TokenFlash с помощью Docker:
 
+Для установки из исходников используйте собранный или проверенный образ сервера и рабочих узлов. На каждой машине задайте в `TOKENFLASH_IMAGE` полный адрес образа с тегом версии.
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
 
 !!! note
@@ -72,7 +74,7 @@ sudo docker exec -it tokenflash \
 +    --volume /path/to/cert_files:/path/to/cert_files:ro \
 +    -e TOKENFLASH_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
 +    -e TOKENFLASH_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -82,7 +84,7 @@ sudo docker exec -it tokenflash \
  sudo docker run -d --name tokenflash \
      ...
 +    -e TOKENFLASH_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -103,7 +105,7 @@ sudo docker exec -it tokenflash \
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    -e TOKENFLASH_DATABASE_URL="postgresql://username:password@host:port/dbname" \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -115,7 +117,7 @@ sudo docker exec -it tokenflash \
 sudo docker run -d --name tokenflash \
     ...
 +   -e TOKENFLASH_SERVER_EXTERNAL_URL="https://your_external_server_url" \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
     ...
 ```
 
@@ -128,7 +130,7 @@ sudo docker run -d --name tokenflash \
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -145,20 +147,12 @@ sudo docker run -d --name tokenflash \
 
 ### Развертывание { #deployment }
 
-Файлы Docker Compose и файлы конфигурации хранятся в репозитории [TokenFlash](https://github.com/tokenflash/tokenflash/tree/main/docker-compose).
+Файлы Docker Compose и файлы конфигурации хранятся в репозитории TokenFlash (`docker-compose/`).
 
-Выполните следующие команды, чтобы клонировать последнюю стабильную версию:
+Укажите адрес репозитория в `TOKENFLASH_REPOSITORY`, а проверенную метку или ветку этой версии в `TOKENFLASH_REF`.
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

@@ -45,13 +45,13 @@ translation_status: translated
 
 必要なリソースの判定方法は、モデルの種類によって異なります。
 
-- **GGUF モデル：** [GGUF パーサー](https://github.com/tokenflash/gguf-parser-go)で必要なリソースを推定します。
+- **GGUF モデル：** GGUF パーサーで必要なリソースを推定します。
 - **ほかのモデル：** vLLM、SGLang、MindIE、VoxBox など、対応するバックエンドが必要なリソースを推定します。
 
 バックエンドの機能が異なるため、利用できるフォールバック方法も異なります。
 
 - **vLLM、SGLang、MindIE：** 主に GPU を使う配置を使用します。ここでは CPU のみの実行や部分オフロードへのフォールバックは行いません。
-- **GGUF、カスタムバックエンド、VoxBox：** [GGUF パーサー](https://github.com/tokenflash/gguf-parser-go)でモデルのリソース要件を推定します。GPU オフロード、部分オフロード、CPU 実行に対応します。
+- **GGUF、カスタムバックエンド、VoxBox：** GGUF パーサーでモデルのリソース要件を推定します。GPU オフロード、部分オフロード、CPU 実行に対応します。
 - **カスタムバックエンド、VoxBox：** GPU オフロードまたは CPU 実行に対応します。
 
 候補は順番に評価され、いずれかの戦略が実行可能な候補を返した時点で処理を終了します。一般に、次の順序で試みます。

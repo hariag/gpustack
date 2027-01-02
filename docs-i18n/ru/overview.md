@@ -3,25 +3,6 @@ translation_status: translated
 template: overview.html
 ---
 
-<br>
-
-<p align="center">
-    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
-</p>
-
-<br>
-
-<p align="center">
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
-    <img alt="License" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue">
-  </a>
-  <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-    <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white">
-  </a>
-</p>
-
-<!-- github-buttons -->
-
 # Обзор { #overview }
 
 TokenFlash — это менеджер GPU-кластеров с открытым исходным кодом для обслуживания моделей ИИ и предоставления GPU-инстансов. Он настраивает и координирует механизмы вывода — vLLM, SGLang, TensorRT-LLM или ваши собственные — и позволяет запускать GPU-инстансы с доступом по SSH по требованию.
@@ -72,19 +53,17 @@ TokenFlash позволяет группам разработчиков, ИТ-о
 
 На рисунке ниже показано, как один сервер TokenFlash может управлять несколькими кластерами графических процессоров как в локальной, так и в облачной среде. Планировщик TokenFlash выделяет графические процессоры для максимального использования ресурсов и выбирает подходящие механизмы вывода для оптимальной производительности. Администраторы также получают полную информацию о состоянии и показателях системы через интегрированные информационные панели Grafana и Prometheus.
 
-![tokenflash-v2-архитектура](assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-архитектура](assets/platform-overview.svg)
 
 ## Обзор кластера с первого взгляда { #cluster-visibility-at-a-glance }
 
-Представление топологии кластера графических процессоров в [TokenFlash Enterprise](https://tokenflash.ai/enterprise/) обеспечивает в реальном времени общий вид всего вашего парка — каждый работник, графический процессор и модель развертываются в одном месте, с данными об использовании, распределении и состоянии работоспособности в реальном времени.
-
-![tokenflash-кластер-топология](assets/cluster-topology.png)
+Представление топологии кластера графических процессоров в [TokenFlash Enterprise](https://www.fanttec.com/) обеспечивает в реальном времени общий вид всего вашего парка — каждый работник, графический процессор и модель развертываются в одном месте, с данными об использовании, распределении и состоянии работоспособности в реальном времени.
 
 ## Оптимизированная производительность вывода { #optimized-inference-performance }
 
 Автоматический выбор механизма и оптимизация параметров TokenFlash обеспечивают высокую производительность вывода без дополнительной настройки. На следующем рисунке показано улучшение пропускной способности по сравнению с конфигурациями vLLM по умолчанию:
 
-![h200-сравнение-пропускной способности](assets/h200-throughput-comparison.png)
+![h200-сравнение-пропускной способности](assets/performance-lab/deepseek-v3.2-h200.svg)
 
 Подробные методы и результаты сравнительного анализа можно найти в нашей [Лаборатории производительности вывода](performance-lab/overview.md).
 

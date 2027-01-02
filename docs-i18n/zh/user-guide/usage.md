@@ -8,8 +8,8 @@ translation_status: translated
 
 ## 访问用量页面 { #accessing-the-usage-page }
 
-1. 从左侧导航进入 `Usage` 页面（柱状图图标）。
-2. 选择选项卡：`Summary`、`Tokens`、`GPU Instances`、`Storage` 或 `Resource Events`。
+1. `计量计费` → `用量`
+2. `Summary` · `Tokens` · `Media` · `GPU Instances` · `Storage` · `Resource Events`
 3. 设置 `date range` 及其他筛选条件，确定报表范围。
 
 各选项卡如下：
@@ -82,6 +82,12 @@ Summary 选项卡依次展示 **Tokens**、**Compute** 和 **Storage** 三个部
 - **Models**——每个模型的 Input Tokens / Input Cached Tokens / Output Tokens / Total Tokens、API Requests、Last Active。
 - **Users**——按用户（仅管理员可用）。
 - **API Keys**——按 API 密钥。
+
+## 媒体 { #media }
+
+按模型、用户或 API 密钥筛选，查看生成图片张数、视频数量、语音合成字符数和转写时长。请求数与实际产出量分开统计。
+
+![媒体](../assets/usage/usage-media.png)
 
 ## GPU 实例 { #gpu-instances }
 

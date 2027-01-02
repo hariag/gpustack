@@ -18,8 +18,6 @@ translation_status: translated
 
 上传图像，并通过涂抹标出要修改的区域。然后输入提示词并单击 `Submit`。如果没有涂抹任何区域，将修改整张图像。
 
-![图像编辑示例](../../assets/playground/image-edit.png)
-
 ### 保存遮罩 { #save-mask }
 
 单击 `Save Mask`，将涂抹区域保存为独立图像。

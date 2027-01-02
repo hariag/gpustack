@@ -16,9 +16,6 @@ translation_status: translated
 2. 打开 **Routes** 页面。
 3. 在目标模型右侧菜单中选择 **API Access Info**。
 
-![](../assets/integrations/n8n-01.png)
-![](../assets/integrations/n8n-02.png)
-
 记录以下信息；如果尚未创建 API 密钥，请按照页面提示创建：
 
 * **Access URL**
@@ -35,18 +32,13 @@ TokenFlash 提供 OpenAI 兼容 API，可以直接使用 n8n 的 OpenAI 节点�
 
 1. 在 n8n 中添加 **Credential**。
 
-   ![](../assets/integrations/n8n-03.png)
    ![](../assets/integrations/n8n-04.png)
-   ![](../assets/integrations/n8n-05.png)
 
    添加成功后的效果如下：
-
-   ![](../assets/integrations/n8n-05-02.png)
 
 2. 使用 TokenFlash Credential。
 
    ![](../assets/integrations/n8n-06.png)
-   ![](../assets/integrations/n8n-07.png)
 
 ## 构建高级 AI 工作流 { #build-advanced-ai-workflows }
 

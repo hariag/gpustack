@@ -48,12 +48,12 @@ kubectl version
 
 ## Helm による TokenFlash のインストール { #install-tokenflash-with-helm }
 
-チャートは Docker Hub 上の `oci://registry-1.docker.io/tokenflash/tokenflash-chart` に OCI アーティファクトとして公開されています。チャートのバージョンは TokenFlash のリリースに対応します（例：チャート `2.2.0` は TokenFlash `v2.2.0` を含みます）。
-
-最新の安定版をインストールします。`--version` を省略すると、Helm は開発版やプレリリースを除く最新の安定版チャートを自動的に選択します。
+配布物に含まれるチャートを使用します。リポジトリの `charts/` に移動し、`TOKENFLASH_REGISTRY` にレジストリホスト、`TOKENFLASH_IMAGE_TAG` に検証済みのタグを指定します。例では `tokenflash` 名前空間を使います。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -63,18 +63,14 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 
     これはデフォルトの `worker.enabled=false` を前提とします。サーバーリリースでチャート管理のワーカーを有効にした場合（`worker.enabled=true`）、サーバーリリースも固定名のオブジェクト（`worker-config` ConfigMap、`worker` Service、`registration-token` Secret）をレンダリングし、同じ名前空間への登録は bootstrap の事前チェックで拒否されます（その前に登録 manifest が、サーバー Pod が読み取る `registration-token` Secret を置き換えてしまいます）。この場合は、クラスターを別の名前空間に登録してください。
 
-バージョンを固定するには、`--version <chart-version>` を追加します（チャートのバージョンは TokenFlash のリリースに対応し、例として `2.2.0` があります）。
-
-```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
-  --namespace tokenflash-system --create-namespace \
-  --version <chart-version>
-```
+別のバージョンを使うには、対応するソース、依存イメージ、タグを揃えてください。
 
 デフォルトでは `higress-core` サブチャートが有効で、TokenFlash とともにデプロイされます。既存の Higress を使用する場合は、同梱の Higress を無効にし、既存インスタンスを TokenFlash に指定します。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
   --set gateway.ingressClassname=<your-higress-ingressclass>
@@ -84,13 +80,14 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 
 ### クローンしたリポジトリからのインストール { #installing-from-a-cloned-repository }
 
-リポジトリをクローンしてローカルのチャートディレクトリからインストールすることもできます（エアギャップ環境やチャートを変更する場合に便利です）。
+`TOKENFLASH_REPOSITORY` にリポジトリ URL を、`TOKENFLASH_REF` にこの版に対応する検証済みのタグまたはブランチを設定します。
 
 ```bash
-git clone https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/charts
-helm dependency update ./tokenflash-chart
 helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -149,7 +146,9 @@ kubectl get ingress -n tokenflash-system tokenflash-server \
 ワーカー DaemonSet はデフォルトで無効です（`worker.enabled=false`）。有効にすると、CPU ワーカーの DaemonSet（`<release>-worker`）と、`worker.gpuVendors` に指定した各 GPU ベンダーの DaemonSet（`<release>-worker-<vendor>`）が生成されます。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
@@ -168,7 +167,9 @@ GPU ベンダーを 1 つ以上指定すると（`worker.gpuVendors` が空で�
 CPU ワーカーの DaemonSet は、`nodeSelector` の `feature.tokenflash.ai/acceleratable: "false"` により、どの GPU ベンダーにも選択されないノードを対象にします。これらのノードにワーカーを配置しない場合は `worker.cpuEnabled=false` にします。たとえば、GPU ノードと同じクラスターのコントロールプレーンにワーカーを追加したくない場合です。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
@@ -184,7 +185,9 @@ helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-
 TokenFlash はデフォルトで組み込み PostgreSQL を使用します。外部 PostgreSQL または MySQL を使用するには、`server.externalDatabaseURL` を設定します。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
 ```
@@ -210,7 +213,9 @@ server:
 ```
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
@@ -319,7 +324,9 @@ worker:
 TokenFlash サーバー・ワーカー、higress-plugins、同梱の higress-core の gateway/controller/pilot のイメージをミラーリングされたプライベートレジストリから取得するには、`global.hub` を上書きします。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set global.hub=myregistry.example.com
 ```
@@ -331,7 +338,9 @@ Promtail または Higress 内蔵の Plugin Server を有効にする場合は�
 TokenFlash のワークロードの取得用認証情報を指定すると、チャートは `tokenflash-image-pull-secret` という `docker-registry` Secret を作成できます。
 
 ```bash
-helm install tokenflash-server oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+helm install tokenflash-server ./tokenflash-chart \
+  --set-string global.hub="$TOKENFLASH_REGISTRY" \
+  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
   --namespace tokenflash-system --create-namespace \
   --set imagePullSecret.credentials.registry=registry.example.com \
   --set imagePullSecret.credentials.username=myuser \
@@ -348,7 +357,7 @@ global:
 
 ## チャートパラメーター { #chart-parameters }
 
-よく使うパラメーターを以下に示します。完全かつ正式な一覧は、チャートの [`values.yaml`](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/values.yaml) と [README](https://github.com/tokenflash/tokenflash/blob/main/charts/tokenflash-chart/README.md) をご覧ください。
+よく使うパラメーターを以下に示します。完全かつ正式な一覧は、チャートの `charts/tokenflash-chart/values.yaml` と `charts/tokenflash-chart/README.md` をご覧ください。
 
 | パラメーター | デフォルト | 説明 |
 | -------------------------------------- | ------------------------ | -------------------------------------------------------------------------- |

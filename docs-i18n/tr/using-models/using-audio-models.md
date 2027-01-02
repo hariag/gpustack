@@ -25,11 +25,7 @@ Modeli Model Kataloğu'ndan dağıtmak için şu adımları izleyin:
 2. Kategori filtresinde `Speech-to-Text`'i seçin, ardından `Whisper-Large-V3-Turbo` modelini seçin.
 3. Her şeyi varsayılan olarak bırakın ve modeli dağıtmak için `Save` düğmesine tıklayın.
 
-![Modeli Dağıt](../assets/using-models/using-audio-models/deploy-stt-model.png)
-
 Dağıtımdan sonra model dağıtımının durumunu `Deployments` sayfasından izleyebilirsiniz. Dağıtım başarılı olduktan sonra dağıtımın üç nokta simgesine tıklayın ve modeli Oyun Alanında kullanmaya başlamak için `Open in Playground` öğesini seçin.
-
-![Model Listesi](../assets/using-models/using-audio-models/stt-model-list.png)
 
 ### Adım 2: Konuşmayı Metne Çevirme Modeli ile Etkileşim Kurun { #step-2-interact-with-speech-to-text-model }
 
@@ -37,8 +33,6 @@ Dağıtımdan sonra model dağıtımının durumunu `Deployments` sayfasından i
 
 1. Bir ses dosyası yüklemek için `Upload` düğmesine tıklayın veya ses kaydetmek için `Microphone` düğmesine tıklayın.
 2. Transkripsiyonu oluşturmak için `Generate Text Content` düğmesine tıklayın.
-
-![Oluşturuldu](../assets/using-models/using-audio-models/inference-stt-model.png)
 
 ### Adım 3: API aracılığıyla Çıkış Akışı { #step-3-streaming-output-via-api }
 
@@ -71,11 +65,7 @@ Modeli Model Kataloğu'ndan dağıtmak için şu adımları izleyin:
 2. Kategori filtresinde `Text-to-Speech`'i seçin, ardından `Qwen3-TTS-12Hz-1.7B-CustomVoice` modelini seçin.
 3. Her şeyi varsayılan olarak bırakın ve modeli dağıtmak için `Save` düğmesine tıklayın.
 
-![Modeli Dağıt](../assets/using-models/using-audio-models/deploy-tts-model.png)
-
 Dağıtımdan sonra model dağıtımının durumunu `Deployments` sayfasından izleyebilirsiniz. Dağıtım başarılı olduktan sonra dağıtımın üç nokta simgesine tıklayın ve modeli Oyun Alanında kullanmaya başlamak için `Open in Playground` öğesini seçin.
-
-![Model Listesi](../assets/using-models/using-audio-models/tts-model-list.png)
 
 ### Adım 2: Metinden Konuşmaya Modeliyle Etkileşim Kurun { #step-2-interact-with-text-to-speech-model }
 
@@ -85,8 +75,6 @@ Dağıtımdan sonra model dağıtımının durumunu `Deployments` sayfasından i
 2. (İsteğe bağlı) İstenilen konuşma tarzını oluşturmak üzere modeli yönlendirmek için `Instructions` sağlayın.
 3. Konuşmaya dönüştürmek istediğiniz metni girin.
 4. Sesi oluşturmak için `Submit` düğmesine tıklayın.
-
-![Oluşturuldu](../assets/using-models/using-audio-models/inference-tts-model.png)
 
 ### Adım 3: API aracılığıyla Çıkış Akışı { #step-3-streaming-output-via-api_1 }
 
@@ -132,5 +120,3 @@ Dağıtım başarılı olduktan sonra dağıtımın üç nokta simgesine tıklay
 2. `Use Speaker Embedding Only (no ICL)` seçeneğini işaretleyin.
 3. Sentezlenecek metni girin, örneğin: `Good one. Okay, fine, I'm just gonna leave this sock monkey here. Goodbye.`
 4. Klonlanmış sesle konuşmayı oluşturmak için `Submit` düğmesine tıklayın.
-
-![Ses Klonlama](../assets/using-models/using-audio-models/voice-clone.png)

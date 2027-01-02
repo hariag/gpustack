@@ -8,7 +8,7 @@ TokenFlash'e katkıda bulunmaya zaman ayırdığınız için teşekkür ederiz!
 
 Lütfen [Davranış Kuralları](./code-of-conduct.md)'nı inceleyin ve uygulayın.
 
-Bir modelin başlatma ayarlarını eklemek veya güncellemek için [dağıtım tarifi katkı kılavuzuna](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md) bakın.
+Bir modelin başlatma ayarlarını eklemek veya güncellemek için `recipes/CONTRIBUTING.md` bakın.
 
 ## Sorun Bildirme { #filing-issues }
 

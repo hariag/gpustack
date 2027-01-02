@@ -16,19 +16,13 @@ When starting the TokenFlash Server, you need to specify the `--server-external-
 
 Create a `SHUIHUA FUTURE` cloud credential on the `Cloud Credentials` page. The `API Key` is the only field to fill in.
 
-![create-cloud-credential](../assets/tutorials/adding-gpucluster-using-shuihua/create-cloud-credential.png)
-
 ### Create Cluster with Cloud Credential
 
 On the cluster creation page, select `SHUIHUA FUTURE` as the `Cloud Provider`:
 
-![select-cloud-provider](../assets/tutorials/adding-gpucluster-using-shuihua/select-cloud-provider.png)
-
 Enter a name, select the cloud credential you just created, and configure the `TokenFlash Server URL`. Shuihua has no regions, so there is no region to pick.
 
 `Default Container Registry` is required here. Shuihua instances cannot reach Docker Hub, so the TokenFlash worker image has to come from somewhere else — the field suggests `quay.io` and `swr.cn-south-1.myhuaweicloud.com`, and accepts any other registry you can type, such as your own Harbor or mirror. A value resolving to a Docker Hub host is rejected.
-
-![basic-configuration](../assets/tutorials/adding-gpucluster-using-shuihua/basic-configuration.png)
 
 > Note: the server's `--image-name-override` takes precedence over this field. If the server runs with an override, that image name is used verbatim and the registry setting has no effect, so the override itself must name a reachable registry.
 
@@ -56,8 +50,6 @@ Click `Save` if all set.
 
 After saving the cluster, navigate to the `Workers` page to view the provisioning progress of Shuihua workers.
 
-![provisioning-workers](../assets/tutorials/adding-gpucluster-using-shuihua/provisioning-workers.png)
-
 The provisioning process includes several steps:
 
 1. Generate an SSH key. Shuihua has no SSH key API, so the key is not registered with the provider; it is written into the instance's cloud-init instead.
@@ -68,15 +60,11 @@ The provisioning process includes several steps:
 
 Once the worker reaches the `Ready` status, you can deploy models on it.
 
-![worker-provisioned](../assets/tutorials/adding-gpucluster-using-shuihua/worker-provisioned.png)
-
 ## Connecting to a Worker over SSH
 
 Shuihua publishes every instance behind one shared public IP, mapping only ports 22 and 80 to an instance-specific port. The IP shown for the worker is the instance's own private address, which identifies it but cannot be connected to.
 
 Use `View SSH Access` in the worker's operations menu instead. It shows the `Host`, `Port` and `Connection Command` that actually reach the instance, and lets you download the `Private Key` (saved as `worker-<id>-private_key.pem`).
-
-![worker-ssh-info](../assets/tutorials/adding-gpucluster-using-shuihua/worker-ssh-info.png)
 
 Because the worker's own port is never mapped, the gateway cannot reach these workers inbound. They serve inference through the server's WebSocket tunnel, which is why a Shuihua cluster uses the `tunnel` proxy mode by default. Leave it as it is unless your network routes to the instances directly.
 

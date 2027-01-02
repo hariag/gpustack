@@ -19,18 +19,14 @@ Follow these steps to deploy the model from Catalog:
 2. In the model list page, use dropdown to filter with `Reranker`.
 3. Review the model description, maximum context length and supported sizes.
 
-![Deploy Model](../assets/using-models/using-reranker-models/deploy-model.png)
-
 After deployment, you can monitor the model deployment's status on the `Deployments` page.
-
-![Model List](../assets/using-models/using-reranker-models/model-list.png)
 
 ## Step 2: Generate an API Key
 
 We will use the TokenFlash API to interact with the model. To do this, you need to generate an API key:
 
 1. Navigate to the `Access Control` > `API Keys` page.
-2. Click the `New API Key` button.
+2. Click the `Add API Key` button.
 3. Enter a name for the API key and click the `Save` button.
 4. Copy the generated API key. You can only view the API key once, so make sure to save it securely.
 

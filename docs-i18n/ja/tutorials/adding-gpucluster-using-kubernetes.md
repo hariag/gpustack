@@ -16,8 +16,6 @@ TokenFlash は、Kubernetes クラスターを GPU クラスターとして追�
 
 作成時には、次のオプションを設定できます。
 
-![Kubernetes クラスターのオプション](../assets/tutorials/adding-gpucluster-using-kubernetes/k8s-options.png)
-
 `Save` をクリックしてクラスターを作成します。
 
 `Kubernetes` クラスターの作成後、`Select Hardware Type` でハードウェアの種類を 1 つ以上選択します。CPU のみのクラスターでは `CPU Node` を選択します。
@@ -34,12 +32,8 @@ Kubernetes の `runtimeclass` リソースは情報のレコードにすぎず�
 
 ![実行コマンド](../assets/tutorials/adding-gpucluster-using-kubernetes/run-command.png)
 
-![マニフェストの適用](../assets/tutorials/adding-gpucluster-using-kubernetes/apply-manifests.png)
-
 ## ワーカーのプロビジョニングの待機 { #waiting-for-workers-to-be-provisioned }
 
 Kubernetes クラスターにマニフェストを適用したら、`Workers` ページにワーカーノードが表示されるまで待ちます。
-
-![プロビジョニング済みワーカー](../assets/tutorials/adding-gpucluster-using-kubernetes/provisioned-workers.png)
 
 ワーカーが `Ready` になれば、モデルをデプロイできます。

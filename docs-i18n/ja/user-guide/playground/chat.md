@@ -56,8 +56,6 @@ Playground の右上にあるモデルのドロップダウンをクリックし
 
 Playground では複数のモデルを比較できます。次のスクリーンショットは、その例です。
 
-![比較 Playground のスクリーンショット](../../assets/playground/compare-playground.png)
-
 ### 比較モード { #comparison-mode }
 
 比較ビューのボタンをクリックすると、比較するモデル数を 2、3、4、6 から選択できます。

@@ -10,15 +10,11 @@ GPU サービスのストレージタイプでは、GPU サービスインスタ
 
 `GPU Service` > `Storage Types` ページに移動すると、すべてのストレージタイプとその詳細を閲覧できます。
 
-![ストレージタイプ一覧のスクリーンショット](../assets/gpuservice/storage-types/list.png)
-
 ストレージタイプは表示名または名前で絞り込めます。`Name` 列には、いずれかの値が表示されます。`Name` 列の並べ替えは、表示されているラベルに基づきます。
 
 ## ストレージタイプの追加 { #adding-a-storage-type }
 
 `Storage Types` ページで `Add Storage Type` をクリックして、作成フォームを開きます。
-
-![ストレージタイプ追加フォームのスクリーンショット](../assets/gpuservice/storage-types/add.png)
 
 `Name` と、必要に応じて `Display Name` を入力し、`Type` を選択します。残りの項目は、選択したタイプによって異なります。
 

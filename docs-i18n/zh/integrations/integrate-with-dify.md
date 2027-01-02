@@ -15,23 +15,17 @@ Dify 可接入 TokenFlash，使用本地部署的 LLM、向量嵌入、重排序
 - bge-m3
 - bge-reranker-v2-m3
 
-![TokenFlash 模型列表](../assets/integrations/integration-tokenflash-models.png)
-
 2. 在模型的操作菜单中打开 `API Access Info`，查看接入信息。
-
-![TokenFlash API 访问信息](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## 创建 API 密钥 { #create-an-api-key }
 
-1. 打开 `Access Control` > `API Keys` 页面，点击 `New API Key`。
+1. 打开 `Access Control` > `API Keys` 页面，点击 `Add API Key`。
 2. 填写名称，点击 `Save`。
 3. 复制 API 密钥并保存，供后续使用。
 
 ## 在 Dify 中接入 TokenFlash { #integrating-tokenflash-into-dify }
 
 1. 打开 Dify 界面，点击右上角 `PLUGINS`，选择 `Install from Marketplace`，搜索并安装 TokenFlash 插件。
-
-![在 Dify 中安装 TokenFlash 插件](../assets/integrations/integration-dify-install-tokenflash-plugin.png)
 
 2. 安装后，进入 `Settings > Model Provider > TokenFlash`，选择 `Add Model`，填写：
 
@@ -42,26 +36,14 @@ Dify 可接入 TokenFlash，使用本地部署的 LLM、向量嵌入、重排序
 
 点击 `Save` 添加模型：
 
-![在 Dify 中添加模型](../assets/integrations/integration-dify-add-model.png)
-
 按需添加其他模型，然后在 `System Model Settings` 中选择已添加的模型并保存：
-
-![Dify 系统模型设置](../assets/integrations/integration-dify-system-model-settings.png)
 
 现在可以在 `Studio` 和 `Knowledge` 中使用模型。以下是一个简单示例：
 
 1. 进入 `Knowledge` 创建知识库，并上传文档：
 
-![在 Dify 中创建知识库](../assets/integrations/integration-dify-create-knowledge.png)
-
 2. 配置 Chunk Settings 和 Retrieval Settings，使用向量嵌入模型生成文档向量，使用重排序模型对检索结果排序。
-
-![在 Dify 中设置向量嵌入和重排序模型](../assets/integrations/integration-dify-set-embedding-and-rerank-model.png)
 
 3. 文档导入成功后，在 `Studio` 创建应用，添加前面创建的知识库，选择对话模型并开始交互：
 
-![在 Dify 中与模型对话](../assets/integrations/integration-dify-chat-with-model.png)
-
 4. 将模型切换为 `qwen2.5-vl-3b-instruct`，移除先前添加的知识库，启用 `Vision`，然后在聊天中上传图片，使用多模态输入：
-
-![在 Dify 中使用视觉语言模型对话](../assets/integrations/integration-dify-chat-with-vlm.png)

@@ -55,7 +55,6 @@ version_configs:
 After the inference backend service starts, you can see the model_instance status becomes RUNNING.
 ![image.png](../assets/tutorials/using-custom-backend/custom-backend-running.png)
 You can engage in conversations in the Playground.
-![image.png](../assets/tutorials/using-custom-backend/use-custom-backend-in-playground.png)
 
 ### Custom Backends With a Compatible Engine { #custom-backends-with-a-compatible-engine }
 

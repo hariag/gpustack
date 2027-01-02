@@ -6,11 +6,11 @@ translation_status: translated
 
 下図は、TokenFlash のアーキテクチャの全体像を示しています。
 
-![TokenFlash v2 アーキテクチャ](assets/tokenflash-v2-architecture.png)
+![TokenFlash v2 アーキテクチャ](assets/platform-overview.svg)
 
 次の図は、内部コンポーネントとその相互作用を詳しく示しています。
 
-![TokenFlash v2 コンポーネント](assets/tokenflash-v2-components.png)
+![TokenFlash v2 コンポーネント](assets/service-components.svg)
 
 ### サーバー { #server }
 
@@ -40,7 +40,7 @@ TokenFlash サーバーはデータストアとして SQL データベースに�
 
 ### 推論サーバー { #inference-server }
 
-推論サーバーは、推論タスクを実行するバックエンドです。TokenFlash は、[vLLM](https://github.com/vllm-project/vllm)、[SGLang](https://github.com/sgl-project/sglang)、[Ascend MindIE](https://www.hiascend.com/en/software/mindie)、[VoxBox](https://github.com/tokenflash/vox-box) を組み込みの推論サーバーとしてサポートします。カスタム推論バックエンドも追加できます。
+推論サーバーは、推論タスクを実行するバックエンドです。TokenFlash は、[vLLM](https://github.com/vllm-project/vllm)、[SGLang](https://github.com/sgl-project/sglang)、[Ascend MindIE](https://www.hiascend.com/en/software/mindie)、VoxBox を組み込みの推論サーバーとしてサポートします。カスタム推論バックエンドも追加できます。
 
 ### Ray { #ray }
 

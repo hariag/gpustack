@@ -62,7 +62,7 @@ TokenFlash'i çalıştırmadan önce gerekli tüm sürücülerin ve araç setler
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya [NVIDIA GPU Operatörü](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html)'nin bunları yönetmesine izin verin. NVIDIA GPU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini, GPU Özellik Keşfi, Düğüm Özellik Keşfi, MIG Yöneticisi ve CDI bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)'e bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya [NVIDIA GPU Operatörü](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html)'nin bunları yönetmesine izin verin. NVIDIA GPU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini, GPU Özellik Keşfi, Düğüm Özellik Keşfi, MIG Yöneticisi ve CDI bileşenlerini devre dışı bırakın. Ayrıntılar için Satıcı Önkoşulları'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -79,7 +79,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 - [x] [vLLM](https://github.com/vllm-project/vllm)
 - [x] [SGLang](https://github.com/sgl-project/sglang)
-- [x] [VoxBox](https://github.com/tokenflash/vox-box)
+- [x] VoxBox
 - [x] Özel
 
 ### AMD GPU { #amd-gpu }
@@ -91,7 +91,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü yukarıdaki gibi her düğüme yükleyin veya [AMD GPU Operatörü](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html)'nin yönetmesine izin verin. AMD GPU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini, düğüm etiketleyicisini, birlikte verilen Node Özellik Keşfi ve Çekirdek Modül Yönetimi bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#amd)'e bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü yukarıdaki gibi her düğüme yükleyin veya [AMD GPU Operatörü](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html)'nin yönetmesine izin verin. AMD GPU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini, düğüm etiketleyicisini, birlikte verilen Node Özellik Keşfi ve Çekirdek Modül Yönetimi bileşenlerini devre dışı bırakın. Ayrıntılar için Satıcı Önkoşulları'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -150,7 +150,7 @@ sudo docker info 2>/dev/null | grep -q "ascend" \
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    DCU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç kitini her düğüme yukarıdaki gibi yükleyin veya [Hygon DCU Operatörü](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003)'nin bunları yönetmesine izin verin. Hygon DCU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini ve düğüm etiketleyici bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#hygon)'e bakın.
+    DCU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç kitini her düğüme yukarıdaki gibi yükleyin veya [Hygon DCU Operatörü](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003)'nin bunları yönetmesine izin verin. Hygon DCU Operatörü zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini ve düğüm etiketleyici bileşenlerini devre dışı bırakın. Ayrıntılar için Satıcı Önkoşulları'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -195,7 +195,7 @@ sudo ppu-smi
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında her düğüme yukarıdaki gibi sürücüyü ve SDK'yı yükleyin veya bunları [MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) yönetsin. MetaX GPU Operator'ın cihaz eklentisi devre dışı bırakılamaz. Bu nedenle operatör zaten kuruluysa, düğümdeki sürücü ve SDK'yı koruyarak operatörü kaldırın; ardından düğümleri TokenFlash'e ekleyin. Ayrıntılar için [Üretici Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#metax) bölümüne bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında her düğüme yukarıdaki gibi sürücüyü ve SDK'yı yükleyin veya bunları [MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) yönetsin. MetaX GPU Operator'ın cihaz eklentisi devre dışı bırakılamaz. Bu nedenle operatör zaten kuruluysa, düğümdeki sürücü ve SDK'yı koruyarak operatörü kaldırın; ardından düğümleri TokenFlash'e ekleyin. Ayrıntılar için Üretici Önkoşulları bölümüne bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -218,7 +218,7 @@ sudo mx-smi
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya bunları [MT GPU Operatörünün](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) yönetmesine izin verin. MT GPU Operatörünün cihaz eklentisi varsayılan `full` modunda devre dışı bırakılamaz, bu nedenle operatör zaten yüklüyse, düğümleri TokenFlash'e eklemeden önce cihaz eklentisi olmadan `core` moduna geçin veya sürücüyü ve araç setini düğümde tutarak operatörü kaldırın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)'e bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya bunları [MT GPU Operatörünün](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) yönetmesine izin verin. MT GPU Operatörünün cihaz eklentisi varsayılan `full` modunda devre dışı bırakılamaz, bu nedenle operatör zaten yüklüyse, düğümleri TokenFlash'e eklemeden önce cihaz eklentisi olmadan `core` moduna geçin veya sürücüyü ve araç setini düğümde tutarak operatörü kaldırın. Ayrıntılar için Satıcı Önkoşulları'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -246,7 +246,7 @@ sudo docker info 2>/dev/null | grep -q "mthreads" \
 
 !!! note "Kubernetes GPU Düğümleri"
 
-    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator)'in bunları yönetmesine izin verin. ix-GPU-Operator zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini ve özellik bulma bileşenlerini devre dışı bırakın. Ayrıntılar için [Satıcı Önkoşulları](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)'e bakın.
+    GPU'lar Kubernetes düğümleri tarafından sağlandığında, sürücüyü ve araç setini her düğüme yukarıdaki gibi yükleyin veya [ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator)'in bunları yönetmesine izin verin. ix-GPU-Operator zaten kuruluysa, TokenFlash'in cihaz yönetimiyle çakışan cihaz eklentisini ve özellik bulma bileşenlerini devre dışı bırakın. Ayrıntılar için Satıcı Önkoşulları'e bakın.
 
 Doğrulamak için aşağıdaki komutları çalıştırın:
 
@@ -332,7 +332,7 @@ ls /dev/dri/card* /dev/dri/renderD*
 - DL-SMI (`dlsmi`) ve DLML (`libdlml.so`) içeren Denglin ana makine sürücü paketi.
 - Docker veya containerd içinde OCI çalışma zamanı `dlrt` olarak kaydedilmiş Denglin konteyner çalışma zamanı (DLRT).
 - **Docker**: Çalışanı `--runtime dlrt` ile başlatın. TokenFlash çalışan görüntüsü `DENGLIN_DEVICES=all` bildirir; böylece DLRT, algılama için DLML ve tüm aygıtları enjekte edebilir. Model kapsayıcıları yalnızca yetkilendirilmiş aygıtları alır.
-- **Kubernetes**: Her Denglin düğümünde containerd içine `dlrt` işleyicisini kaydedin. TokenFlash Operator `dlrt` RuntimeClass nesnesini yayınlar ve `worker.gpuVendors` `denglin` içerdiğinde çalışan DaemonSet bunu kullanır. Kurulum ve çakışma kontrolleri için [Denglin satıcı ön koşullarına](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#denglin) bakın.
+- **Kubernetes**: Her Denglin düğümünde containerd içine `dlrt` işleyicisini kaydedin. TokenFlash Operator `dlrt` RuntimeClass nesnesini yayınlar ve `worker.gpuVendors` `denglin` içerdiğinde çalışan DaemonSet bunu kullanır. Kurulum ve çakışma kontrolleri için Denglin satıcı ön koşullarına bakın.
 
 Ana makine sürücüsü ve DLRT, satıcı tarafından sağlanan ön koşullardır; TokenFlash bunları paketlemez.
 
@@ -398,7 +398,7 @@ TokenFlash iletişim için bu bağlantı noktalarını kullanır:
 Dağıtılmış vLLM kullanıldığında TokenFlash, Ray hizmetleri için yukarıdaki bağlantı noktası aralığını ayrıştıracak ve bunları aşağıdaki sırayla atayacaktır:
 
 1. GCS sunucu bağlantı noktası (aralığın ilk bağlantı noktası)
-2. İstemci Sunucu bağlantı noktası (uyumluluk için ayrılmıştır, artık kullanılmamaktadır, bkz. https://github.com/tokenflash/tokenflash/issues/4171)
+2. İstemci Sunucu bağlantı noktası (uyumluluk için ayrılmıştır, artık kullanılmamaktadır, bkz. #4171)
 3. Kontrol paneli bağlantı noktası
 4. Kontrol paneli gRPC bağlantı noktası (Ray 2.45.0'dan beri artık kullanılmıyor, geriye dönük uyumluluk için saklanıyor)
 5. Kontrol paneli aracısı gRPC bağlantı noktası

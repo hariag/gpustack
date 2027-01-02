@@ -18,8 +18,6 @@ Bir istem girin veya rastgele oluşturun, ardından görüntü üretmek için `S
 
 Bir görüntü yükleyin ve değiştirmek istediğiniz alanları boyayarak işaretleyin. Ardından bir istem girin ve `Submit` düğmesine tıklayın. Hiçbir alan boyanmazsa görüntünün tamamı değiştirilir.
 
-![Görüntü](../../assets/playground/image-edit.png)
-
 ### Maskeyi Kaydetme { #save-mask }
 
 Boyanan alanları ayrı bir görüntü olarak kaydetmek için `Save Mask` düğmesine tıklayın.

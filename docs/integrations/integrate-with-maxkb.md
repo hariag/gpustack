@@ -8,33 +8,17 @@ MaxKB can integrate with TokenFlash to leverage locally deployed **LLMs, embeddi
 
 * `qwen3.5-35b-a3b`
 
-  ![](../assets/integrations/maxkb/01.png)
-  ![](../assets/integrations/maxkb/02.png)
-
 * `qwen3-embedding-4b`
-
-  ![](../assets/integrations/maxkb/03.png)
-  ![](../assets/integrations/maxkb/04.png)
 
 * `qwen3-reranker-4b`
 
-  ![](../assets/integrations/maxkb/05.png)
-  ![](../assets/integrations/maxkb/06.png)
-
 2. After deployment, you can test the model in **Playground**.
-
-![](../assets/integrations/maxkb/07.png)
-![](../assets/integrations/maxkb/09.png)
-![](../assets/integrations/maxkb/08.png)
 
 ## Obtain Model Access Information
 
 1. In the TokenFlash sidebar, open the **Routes** page.
 
 2. Click the **More actions menu** next to the route and select **API Access Info**.
-
-![](../assets/integrations/maxkb/10.png)
-![](../assets/integrations/maxkb/11.png)
 
 Record the following information:
 
@@ -95,7 +79,6 @@ After logging in for the first time, follow the prompt to change the password.
 
 ![](../assets/integrations/maxkb/52.png)
 ![](../assets/integrations/maxkb/53.png)
-![](../assets/integrations/maxkb/54.png)
 
 When configuring the model:
 
@@ -116,8 +99,6 @@ When configuring the model:
 * `qwen3-reranker-4b`
 
   For **qwen3-reranker-4b**, enable **Generic Proxy**.
-
-  ![](../assets/integrations/maxkb/55.png)
 
   This is required because MaxKB uses the following endpoint:
 
@@ -141,11 +122,7 @@ After configuration, the models should appear in the model list.
 
 3. Enter a documentation URL or other data source. MaxKB will automatically crawl and parse the content.
 
-![](../assets/integrations/maxkb/60.png)
-
 After the crawl is completed:
-
-![](../assets/integrations/maxkb/61.png)
 
 ## Create an AI Agent
 
@@ -154,7 +131,6 @@ After the crawl is completed:
 2. Click **Create** to create a new agent.
 
 ![](../assets/integrations/maxkb/62.png)
-![](../assets/integrations/maxkb/63.png)
 
 3. Configure the agent with:
 
@@ -164,13 +140,8 @@ After the crawl is completed:
 
 4. Click **Publish** to activate the agent.
 
-![](../assets/integrations/maxkb/64.png)
-
 ## Chat with the Knowledge Base
 
 Open the chat interface to start interacting with the assistant.
-
-![](../assets/integrations/maxkb/65.png)
-![](../assets/integrations/maxkb/66.png)
 
 The assistant can now answer questions based on the connected knowledge base and models deployed on TokenFlash.

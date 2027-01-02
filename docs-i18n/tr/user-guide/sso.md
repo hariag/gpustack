@@ -79,8 +79,6 @@ TokenFlash'i OIDC sağlayıcısı olarak Auth0 ile yapılandırmak için:
 
 4. İzin Verilen Oturum Kapatma URL'leri'ne `<your-server-url>/` (veya istediğiniz oturum kapatma sonrası URL'sini) ekleyin.
 
-![auth0-geri arama](../assets/sso/auth0-callback.png)
-
 Daha sonra TokenFlash'i ilgili OIDC yapılandırmasıyla çalıştırın. Aşağıdaki örnekte CUDA ile Docker kullanılmaktadır:
 
 ```bash
@@ -160,8 +158,6 @@ TokenFlash'i SAML sağlayıcısı olarak Auth0 ile yapılandırmak için:
 ![create-saml-app](../assets/sso/create-saml-app.png)
 
 2. Uygulama ayarlarından `Domain` alın ve İzin Verilen Geri Arama URL'lerine `<your-server-url>/auth/saml/callback` ekleyin. URL'yi sunucunuzun URL'siyle eşleşecek şekilde uyarlayın.
-
-![auth0-saml-geri arama](../assets/sso/auth0-saml-callback.png)
 
 3. **Gelişmiş Ayarlar → Sertifikalar**'de IdP `X.509 Certificate`'yi kopyalayın.
 

@@ -12,8 +12,6 @@ Please refer to the steps in [Register Kubernetes Cluster](../user-guide/cluster
 
 When creating a Kubernetes cluster, you can configure the following options:
 
-![kubernetes-cluster-options](../assets/tutorials/adding-gpucluster-using-kubernetes/k8s-options.png)
-
 Click `Save` to create the cluster.
 
 After creating the `Kubernetes` cluster, select one or more hardware types under `Select Hardware Type`. For CPU-only clusters, select `CPU Node`.
@@ -30,12 +28,8 @@ Copy the script in `Run Command` step and run it in the k3s installed host.
 
 ![run-command](../assets/tutorials/adding-gpucluster-using-kubernetes/run-command.png)
 
-![apply-manifests](../assets/tutorials/adding-gpucluster-using-kubernetes/apply-manifests.png)
-
 ## Waiting for Workers to be Provisioned
 
 After applied the manifests into the Kubernetes cluster, we can wait for the worker nodes populated in `Workers` Page.
-
-![provisioned-workers](../assets/tutorials/adding-gpucluster-using-kubernetes/provisioned-workers.png)
 
 Once the worker reaches the `Ready` status, you can deploy models on it.

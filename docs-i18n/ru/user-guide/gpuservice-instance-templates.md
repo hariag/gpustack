@@ -12,15 +12,11 @@ translation_status: translated
 
 Перейдите на страницу `GPU Service` > `Instance Templates`, чтобы просмотреть все доступные шаблоны и их сведения.
 
-![Снимок экрана: список шаблонов экземпляров](../assets/gpuservice/instance-templates/list.png)
-
 Вы можете фильтровать шаблоны по отображаемому имени или имени (любому значению, которое может отображать карта), или по поставщику.
 
 ## Добавление шаблона { #adding-a-template }
 
 На странице `Instance Templates` нажмите `Add Instance Template`, чтобы открыть форму создания.
-
-![Снимок экрана: форма добавления шаблона экземпляра](../assets/gpuservice/instance-templates/add.png)
 
 !!! note
 
@@ -52,8 +48,6 @@ translation_status: translated
 ## Редактирование шаблона { #editing-a-template }
 
 Нажмите `Edit` на карточке шаблона, чтобы открыть его конфигурацию, внести изменения, и нажмите `Save`.
-
-![Снимок экрана: форма редактирования шаблона экземпляра](../assets/gpuservice/instance-templates/edit.png)
 
 ## Удаление шаблона { #deleting-a-template }
 

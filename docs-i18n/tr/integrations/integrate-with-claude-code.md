@@ -22,11 +22,7 @@ Claude Code, Anthropic'in ajansal bir kodlama aracıdır. TokenFlash'teki model 
 
 2. `Qwen3-Coder-Next`'i arayın ve varsayılan yapılandırmayı kullanarak modeli dağıtın.
 
-   ![Model Kataloğu](../assets/integrations/claude-code/catalog.png)
-
 3. Dağıtıldıktan sonra model, Anthropic uyumlu API kullanılarak çıkarım için hazır hale gelir.
-
-   ![Modele Hazır](../assets/integrations/claude-code/model-ready.png)
 
 ## API Anahtarı Oluşturun { #create-an-api-key }
 
@@ -35,8 +31,6 @@ Claude Code, Anthropic'in ajansal bir kodlama aracıdır. TokenFlash'teki model 
 2. Bir ad girin ve ardından **Kaydet**'e tıklayın.
 
 3. API anahtarını kopyalayın ve daha sonra kullanmak üzere kaydedin.
-
-   ![API Anahtarı](../assets/integrations/claude-code/api-key.png)
 
 ## Claude Code'u Yükleme { #install-claude-code }
 
@@ -57,8 +51,6 @@ Farklı model sağlayıcılar arasında kolaylıkla geçiş yapmak için CC-Swit
    - **API Anahtarı**: Daha önce oluşturduğunuz API anahtarı
 
 2. Tüm modelleri `qwen3-coder-next` kullanacak şekilde yapılandırın.
-
-   ![CC Anahtar Kurulumu](../assets/integrations/claude-code/cc-switch.png)
 
 ## Entegrasyonu Test Edin { #test-the-integration }
 

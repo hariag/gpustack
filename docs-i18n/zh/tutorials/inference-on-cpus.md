@@ -39,8 +39,6 @@ Execution Command：`--model-id BAAI/bge-large-en-v1.5 --huggingface-hub-cache /
 
     `{{port}}` 是占位符，代表 TokenFlash 自动分配的端口。
 
-![TEI CPU 推理](../assets/tutorials/inference-on-cpus/tei-cpu-inference.png)
-
 在 Advanced Settings 中勾选 `Allow CPU Offloading`：
 
 ![允许 CPU 卸载](../assets/tutorials/inference-on-cpus/allow-cpu-offloading.png)

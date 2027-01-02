@@ -16,8 +16,6 @@ Lütfen [Kubernetes Kümesini Kaydetme](../user-guide/cluster-management.md#regi
 
 Kubernetes kümesi oluştururken aşağıdaki seçenekleri yapılandırabilirsiniz:
 
-![kubernetes-küme-seçenekleri](../assets/tutorials/adding-gpucluster-using-kubernetes/k8s-options.png)
-
 Kümeyi oluşturmak için `Save`'e tıklayın.
 
 `Kubernetes` kümesini oluşturduktan sonra `Select Hardware Type` bölümünde bir veya daha fazla donanım türü seçin. Yalnızca CPU kullanan kümeler için `CPU Node` seçeneğini belirleyin.
@@ -34,12 +32,8 @@ Lütfen k8s'deki `runtimeclass` kaynağının yalnızca bir veri kaydı olduğun
 
 ![run-komutu](../assets/tutorials/adding-gpucluster-using-kubernetes/run-command.png)
 
-![uygulama-manifestleri](../assets/tutorials/adding-gpucluster-using-kubernetes/apply-manifests.png)
-
 ## İşçilerin Tedarik Edilmesi Bekleniyor { #waiting-for-workers-to-be-provisioned }
 
 Manifestleri Kubernetes kümesine uyguladıktan sonra, `Workers` Sayfasında çalışan düğümlerin doldurulmasını bekleyebiliriz.
-
-![tedarik edilen işçiler](../assets/tutorials/adding-gpucluster-using-kubernetes/provisioned-workers.png)
 
 Worker `Ready` durumuna ulaştığında modelleri onun üzerine dağıtabilirsiniz.

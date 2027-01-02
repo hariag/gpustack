@@ -4,6 +4,8 @@ translation_status: translated
 
 # 動画 Playground { #video-playground }
 
+![TokenFlash](../../assets/playground/video.png)
+
 動画 Playground では、TokenFlash の動画生成 API を試し、パラメーターを調整し、生成された動画を再生できます。API 連携用のコード例も確認できます。
 
 ## 動画の生成 { #generate-video }

@@ -4,6 +4,8 @@ translation_status: translated
 
 # Video Playground { #video-playground }
 
+![TokenFlash](../../assets/playground/video.png)
+
 Video Playground, TokenFlash video üretim API'lerini denemenizi, parametreleri özelleştirmenizi, üretilen videoları oynatmanızı ve API entegrasyonu için kod örneklerini incelemenizi sağlar.
 
 ## Video Üretme { #generate-video }

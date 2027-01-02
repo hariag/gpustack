@@ -36,8 +36,6 @@ Llama-box kullanarak GGUF modellerini dağıttığınızda, onu destekleyen mode
 3. `Qwen/Qwen2.5-7B-Instruct-GGUF` modelini bulmak için arama çubuğunu kullanın.
 4. Modeli dağıtmak için `Save` düğmesine tıklayın.
 
-![GGUF Modelini Dağıt](../assets/tutorials/inference-with-tool-calling/deploy-model-gguf.png)
-
 ### vLLM Kullanarak Özel Dağıtım Örneği { #example-of-custom-deployment-using-vllm }
 
 Modelleri vLLM kullanarak dağıttığınızda, ek parametrelerle araç çağırmayı etkinleştirmeniz gerekir.
@@ -52,8 +50,6 @@ Modelleri vLLM kullanarak dağıttığınızda, ek parametrelerle araç çağır
 
 5. Modeli dağıtmak için `Save` düğmesine tıklayın.
 
-![Modeli Dağıt](../assets/tutorials/inference-with-tool-calling/deploy-model.png)
-
 Dağıtımdan sonra modelin durumunu `Deployments` sayfasından izleyebilirsiniz.
 
 ## Adım 2: API Anahtarı Oluşturun { #step-2-generate-an-api-key }
@@ -61,7 +57,7 @@ Dağıtımdan sonra modelin durumunu `Deployments` sayfasından izleyebilirsiniz
 Modelle etkileşim kurmak için TokenFlash API'sini kullanacağız. Bunu yapmak için bir API anahtarı oluşturmanız gerekir:
 
 1. `Access Control` > `API Keys` sayfasına gidin.
-2. `New API Key` düğmesine tıklayın.
+2. `Add API Key` düğmesine tıklayın.
 3. API anahtarı için bir ad girin ve `Save` düğmesine tıklayın.
 4. Oluşturulan API anahtarını daha sonra kullanmak üzere kopyalayın.
 

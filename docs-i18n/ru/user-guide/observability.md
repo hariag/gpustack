@@ -38,18 +38,10 @@ API: `GET /v2/models/{id}/metrics` и `GET /v2/models/{id}/resource-metrics`. О
 
 Если вам нужен внешний стек Prometheus/Grafana, мы рекомендуем использовать предоставленные файлы Docker Compose:
 
-Выполните следующие команды, чтобы клонировать последнюю стабильную версию:
+Укажите адрес репозитория в `TOKENFLASH_REPOSITORY`, а проверенную метку или ветку этой версии в `TOKENFLASH_REF`.
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

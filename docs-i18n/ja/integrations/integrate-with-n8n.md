@@ -16,9 +16,6 @@ TokenFlash ドキュメントの**[モデルのデプロイ](../user-guide/model
 2. **Routes** ページに移動します。
 3. 対象モデルの右側のメニューで **API Access Info** を選択します。
 
-![](../assets/integrations/n8n-01.png)
-![](../assets/integrations/n8n-02.png)
-
 次の情報を記録します（API キーが未作成の場合は、画面の案内に従って作成してください）。
 
 * **Access URL**
@@ -35,18 +32,13 @@ TokenFlash は OpenAI 互換 API を提供するため、n8n の OpenAI ノー�
 
 1. n8n に **Credential** を追加します。
 
-   ![](../assets/integrations/n8n-03.png)
    ![](../assets/integrations/n8n-04.png)
-   ![](../assets/integrations/n8n-05.png)
 
    追加に成功すると、次のように表示されます。
-
-   ![](../assets/integrations/n8n-05-02.png)
 
 2. TokenFlash の Credential を使用します。
 
    ![](../assets/integrations/n8n-06.png)
-   ![](../assets/integrations/n8n-07.png)
 
 ## 高度な AI ワークフローの構築 { #build-advanced-ai-workflows }
 

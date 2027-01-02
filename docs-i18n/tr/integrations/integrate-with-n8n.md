@@ -16,9 +16,6 @@ Model dağıtımını tamamlamak için lütfen TokenFlash belgelerindeki **[Mode
 2. **Routes** sayfasına gidin
 3. Hedef modelin sağ tarafındaki menüden **API Erişim Bilgisi** seçeneğini seçin.
 
-![](../assets/integrations/n8n-01.png)
-![](../assets/integrations/n8n-02.png)
-
 Aşağıdaki bilgileri kaydedin (henüz bir API Anahtarı oluşturulmadıysa, oluşturmak için sayfadaki talimatları izleyin):
 
 * **Erişim URL'si**
@@ -34,18 +31,13 @@ TokenFlash, OpenAI uyumlu bir API sağladığından, yapılandırma için doğru
 
 1. n8n'ye **Kimlik Bilgisi** ekleyin
 
-   ![](../assets/integrations/n8n-03.png)
    ![](../assets/integrations/n8n-04.png)
-   ![](../assets/integrations/n8n-05.png)
 
    Başarılı ekleme sonrasında aşağıdaki gibi görünecektir:
-
-   ![](../assets/integrations/n8n-05-02.png)
 
 2. TokenFlash Kimlik Bilgisini Kullanın
 
    ![](../assets/integrations/n8n-06.png)
-   ![](../assets/integrations/n8n-07.png)
 
 ## Gelişmiş Yapay Zeka İş Akışları Oluşturun { #build-advanced-ai-workflows }
 

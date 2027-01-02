@@ -8,8 +8,8 @@ translation_status: translated
 
 ## Kullanım Sayfasına Erişim { #accessing-the-usage-page }
 
-1. Sol gezinme menüsünden (çubuk grafik simgesi) `Usage` sayfasına gidin.
-2. Bir sekme seçin — `Summary`, `Tokens`, `GPU Instances`, `Storage` veya `Resource Events`.
+1. `Usage & Billing` → `Usage`
+2. `Summary` · `Tokens` · `Media` · `GPU Instances` · `Storage` · `Resource Events`
 3. Raporun kapsamını belirlemek için `date range`'yi (ve diğer filtreleri) ayarlayın.
 
 Sekmeler şunlardır:
@@ -82,6 +82,12 @@ Alt kısım detay tablosunu üç şekilde gruplandırır:
 - **Models** — model başına: Giriş Belirteçleri / Önbelleğe Alınmış Giriş Belirteçleri / Çıkış Belirteçleri / Toplam Belirteçler, API İstekleri, Son Etkin.
 - **Kullanıcılar** — kullanıcı başına (yalnızca yöneticiler).
 - **API Anahtarları** — API anahtarı başına.
+
+## Medya { #media }
+
+Model, kullanıcı veya API anahtarı ile filtreleyin. Oluşturulan görselleri ve videoları, seslendirilen karakterleri ve yazıya çevrilen saniyeleri karşılaştırın. İstek sayısı ve çıktı miktarı ayrı ayrı raporlanır.
+
+![Medya](../assets/usage/usage-media.png)
 
 ## GPU Örnekleri { #gpu-instances }
 

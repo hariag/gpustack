@@ -18,11 +18,7 @@ Claude Code is an agentic coding tool from Anthropic. Since model deployments on
 
 2. Search for `Qwen3-Coder-Next` and deploy the model using the default configuration.
 
-   ![Model Catalog](../assets/integrations/claude-code/catalog.png)
-
 3. Once deployed, the model is ready for inference using the Anthropic-compatible API.
-
-   ![Model Ready](../assets/integrations/claude-code/model-ready.png)
 
 ## Create an API Key
 
@@ -31,8 +27,6 @@ Claude Code is an agentic coding tool from Anthropic. Since model deployments on
 2. Enter a name, then click **Save**.
 
 3. Copy the API key and save it for later use.
-
-   ![API Key](../assets/integrations/claude-code/api-key.png)
 
 ## Install Claude Code
 
@@ -53,8 +47,6 @@ Install [CC-Switch](https://github.com/farion1231/cc-switch) following its docum
    - **API Key**: The API key you created earlier
 
 2. Configure all models to use `qwen3-coder-next`.
-
-   ![CC Switch Setup](../assets/integrations/claude-code/cc-switch.png)
 
 ## Test the Integration
 

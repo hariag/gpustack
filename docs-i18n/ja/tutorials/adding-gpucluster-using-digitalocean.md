@@ -10,8 +10,6 @@ translation_status: translated
 
 DigitalOcean アカウントを作成し、API ページで Personal Access Token を発行する必要があります。
 
-![DigitalOcean の個人用アクセストークン](../assets/tutorials/adding-gpucluster-using-digitalocean/digital-ocean-pat.png)
-
 > 注意：トークンのスコープは Full Access にしてください。Custom Scopes で権限を選ぶと、Droplet を削除できない場合があります。
 
 TokenFlash サーバーの起動時に `--server-external-url` を指定します。これは Droplet 作成後のワーカーの `--server-url` に使われます。サーバーがプロキシの背後にある場合は、パブリックネットワーク上の Droplet が起動後に TokenFlash Server API にアクセスできるよう、プロキシのアドレスを指定してください。
@@ -23,8 +21,6 @@ TokenFlash サーバーの起動時に `--server-external-url` を指定しま�
 ### クラウド認証情報の作成 { #create-cloud-credential }
 
 `Cloud Credentials` ページで DigitalOcean のクラウド認証情報を作成します。
-
-![クラウド認証情報の作成](../assets/tutorials/adding-gpucluster-using-digitalocean/create-cloud-credential.png)
 
 ### クラウド認証情報によるクラスターの作成 { #create-cluster-with-cloud-credential }
 
@@ -62,8 +58,6 @@ AMD GPU Droplet は利用できないことが多いため、現在は NVIDIA �
 
 クラスター保存後、`Workers` ページで DigitalOcean ワーカーの進行状況を確認します。
 
-![ワーカーのプロビジョニング](../assets/tutorials/adding-gpucluster-using-digitalocean/provisioning-workers.png)
-
 プロビジョニングは、次の段階で行われます。
 
 1. SSH キーを作成します。
@@ -74,8 +68,6 @@ AMD GPU Droplet は利用できないことが多いため、現在は NVIDIA �
 6. ワーカーが `Initialized` になり、コンテナーの起動とサーバーへの接続を待ちます。
 
 ワーカーが `Ready` になれば、モデルをデプロイできます。
-
-![プロビジョニング済みワーカー](../assets/tutorials/adding-gpucluster-using-digitalocean/worker-provisioned.png)
 
 ## DigitalOcean ワーカーの安全なスケールダウン { #safely-scale-down-digitalocean-workers }
 

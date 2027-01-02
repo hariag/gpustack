@@ -24,7 +24,7 @@ TokenFlash 可管理多个 Kubernetes 集群，并提供统一界面，在其中
     bash cleanup-v0.5-orphans.sh             # delete the orphans
     ```
 
-    如果之前的升级尝试已陷入卡死状态（Kueue CRD 一直处于 `Terminating`，Worker 始终无法变为 Ready），参见 Operator 的[迁移故障排查](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/troubleshooting/)。完整流程参见 Operator 的[迁移指南](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/from-v0.5/)。
+    如果之前的升级尝试已陷入卡死状态（Kueue CRD 一直处于 `Terminating`，Worker 始终无法变为 Ready），参见 Operator 的迁移故障排查。完整流程参见 Operator 的迁移指南。
 
 ## 前提条件 { #prerequisites }
 
@@ -32,11 +32,7 @@ TokenFlash 可管理多个 Kubernetes 集群，并提供统一界面，在其中
 
 尚未添加集群时，首次打开 `GPU Service` > `GPU Instances` 页面会提示添加集群。
 
-![截图：空的 GPU 实例页面提示添加 Kubernetes 集群](../assets/gpuservice/instances/cluster-no-item.png)
-
 单击 `Add a Kubernetes Cluster` 进入 `Resources` > `Clusters` 页面。
-
-![截图：创建集群表单](../assets/gpuservice/instances/cluster-add.png)
 
 创建集群向导依次经过 `Select Provider`（选择 `Kubernetes`）→ `Configure` → `Complete`。在 `Configure` 步骤中填写集群 `Name` 和可选的 `Description`，将 `Cluster Type` 选择为 `GPU Service`，然后单击 `Save`。
 
@@ -89,19 +85,15 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 可以在 `Resources` > `Workers` 页面查看 Worker 的 `Status` 列，验证 TokenFlash Server 与 Worker 之间的连接。
 
-![截图：检查 Worker 连接状态](../assets/gpuservice/instances/cluster-worker-connectivity-state-check.png)
-
 ## 自动发现实例类型 { #automatic-discovery-of-instance-types }
 
-添加启用 `GPU Service` 的 Kubernetes 集群后，[TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) 会自动发现集群中的 GPU 设备，收集其信息，并生成相应的 GPU 服务实例类型。
+添加启用 `GPU Service` 的 Kubernetes 集群后，TokenFlash Operator 会自动发现集群中的 GPU 设备，收集其信息，并生成相应的 GPU 服务实例类型。
 
 实例类型管理参见 [GPU 服务实例类型](gpuservice-instance-types.md)。本页其余部分介绍实例的部署和管理。
 
 ## 添加实例 { #adding-an-instance }
 
 在 `GPU Service` > `GPU Instances` 页面，单击 `Add GPU Instance` 打开创建表单。
-
-![截图：添加 GPU 实例表单](../assets/gpuservice/instances/add.png)
 
 ### 选择实例类型 { #instance-type-selection }
 
@@ -120,7 +112,7 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 #### 实例类型的单位资源 { #unit-resources-of-an-instance-type }
 
-单位资源指该类型每单位分配的主机 CPU 和 RAM；对于加速器类型，一单位指一块完整设备。从节点派生的类型使用 Operator 维护的各产品预设资源大小（参见[单位资源参考](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)）；逻辑切片或物理分区再按其 VRAM 占比从预设中计算资源。也可以[定义自己的类型](gpuservice-instance-types.md#adding-an-instance-type)，使用自定义单位资源。
+单位资源指该类型每单位分配的主机 CPU 和 RAM；对于加速器类型，一单位指一块完整设备。从节点派生的类型使用 Operator 维护的各产品预设资源大小（参见单位资源参考）；逻辑切片或物理分区再按其 VRAM 占比从预设中计算资源。也可以[定义自己的类型](gpuservice-instance-types.md#adding-an-instance-type)，使用自定义单位资源。
 
 #### 选择完整设备、逻辑切片或物理分区 { #selecting-a-whole-sliced-or-partitioned-device }
 
@@ -129,11 +121,7 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 - **Full GPU**——独占使用完整设备。
 - **By Ratio**——逻辑切片：选择 `VRAM Percentage` 和 `Compute Percentage`。设备保持完整，同时提供其他切片，各配额在运行时强制执行。
 
-![截图：按 VRAM 和计算比例选择逻辑切片](../assets/gpuservice/instances/type-select-sliced.png)
-
 - **By Profile**——从已启用 MIG 的设备中分配物理分区：选择 `Partition Profile`（例如 H100 上的 `1g.10gb`）。Operator 会为你创建 MIG 实例。仅当集群中有节点启用 MIG 时，此选项卡才会出现；启用 MIG 是管理员按节点执行的操作，参见 [GPU 服务实例类型](gpuservice-instance-types.md#physical-partitioning-mig)。
-
-![截图：按 MIG 规格选择物理分区](../assets/gpuservice/instances/type-select-partitioned.png)
 
 #### 纯 CPU 实例类型 { #cpu-only-instance-type }
 
@@ -163,8 +151,6 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 创建后会返回 `GPU Service` > `GPU Instances` 页面，列出所有实例。列包括 `Name`（如设置显示名称则显示它）、`Connect`、`Status`、`Instance Type`、`GPU`、`VRAM`、`CPU`、`RAM`、`Storage`、`Cluster`、`Creator`、`Created` 和 `Operations`。
 
-![截图：GPU 实例列表](../assets/gpuservice/instances/list.png)
-
 可以按显示名称或名称筛选实例，即 `Name` 列可能显示的任意一个值。对 `Name` 列排序时，按实际显示的标签排序。
 
 ### 访问实例 { #accessing-an-instance }
@@ -173,15 +159,13 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 
 例如，将 SSH 命令粘贴到终端，即可直接连接实例。
 
-![截图：从连接列复制 SSH 命令](../assets/gpuservice/instances/list-item-ssh-access.png)
-
 ### 指标 { #metrics }
 
 `GPU`、`VRAM`、`CPU`、`RAM` 和 `Storage` 列显示每个运行中实例的实时利用率仪表，页面可见时每隔几秒刷新一次。无论采用哪种分配模式，仪表显示的都是实例**自身**用量相对于**自身**配额的比例：独占实例读取完整设备，切片读取分配给它的份额，物理分区读取该分区自身的容量。
 
 无法测量的指标显示为空，而不是零。例如，MIG 分区不报告 GPU 核心利用率（驱动无法测量），因此其 `GPU` 仪表显示 `--`，而 `VRAM` 仪表仍正常工作。
 
-这些数值来自 Operator 的实例指标子资源和 node exporter；各字段、来源及限制参见[实例指标参考](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-metrics/)。
+这些数值来自 Operator 的实例指标子资源和 node exporter；各字段、来源及限制参见实例指标参考。
 
 !!! note "关于上方的仪表"
 
@@ -190,8 +174,6 @@ computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57
 ## 编辑实例 { #editing-an-instance }
 
 单击实例上的 `Edit` 打开配置。
-
-![截图：编辑实例表单](../assets/gpuservice/instances/edit.png)
 
 目前大部分字段不可编辑，只能修改显示名称和 SSH 访问配置。你可以添加或移除 SSH 公钥，也可以禁用 SSH 访问。
 
@@ -212,8 +194,6 @@ GPU 服务提供查看日志、查看事件、停止/启动和删除等实例操
 ### 查看事件 { #view-events }
 
 单击 `View Events` 查看实例事件，帮助追踪状态变化，例如实例停留在 `Pending`、`Running` 或 `Failed` 状态。
-
-![截图：查看实例事件](../assets/gpuservice/instances/view-events.png)
 
 ### 停止/启动/删除 { #stopstartdelete }
 

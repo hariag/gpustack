@@ -25,8 +25,6 @@ RAGFlow 可接入 TokenFlash，使用本地部署的 LLM、视觉模型、向量
 
 2. 等待每个模型的副本都就绪：
 
-    ![TokenFlash 部署列表](../assets/integrations/integration-ragflow-tokenflash-deployments.png)
-
 ## 创建 API 密钥 { #create-an-api-key }
 
 1. 打开 `Access Control` > `API Keys` 页面，点击 `Add API Key`。
@@ -49,8 +47,6 @@ RAGFlow 可接入 TokenFlash，使用本地部署的 LLM、视觉模型、向量
 
 3. RAGFlow 会按类型分组列出正在运行的模型及其上下文长度。取消勾选不需要添加的模型。TokenFlash 不会报告模型是否支持图片输入，因此请将 `qwen2.5-vl-3b-instruct` 这类视觉模型设为 `Chat + Vision`：
 
-    ![在 RAGFlow 中连接 TokenFlash](../assets/integrations/integration-ragflow-connect-tokenflash.png)
-
     如果连接失败，RAGFlow 会在表单下方显示原因：
 
     - `TokenFlash rejected this API key.`：请在 `Access Control` > `API Keys` 中检查 API 密钥。
@@ -62,13 +58,9 @@ RAGFlow 可接入 TokenFlash，使用本地部署的 LLM、视觉模型、向量
 
 4. 点击列表底部的 `Add 6 models`（数字随所选模型数量变化）。添加的模型会显示在实例中：
 
-    ![在 RAGFlow 中添加模型](../assets/integrations/integration-ragflow-add-model.png)
-
     之后如果在 TokenFlash 中部署了新模型，点击实例上的 `Refresh` 即可发现并添加。
 
 5. 点击 `Set default models`，为每种类型选择模型。每项选择都会立即保存：
-
-    ![在 RAGFlow 中设置默认模型](../assets/integrations/integration-ragflow-set-default-models.png)
 
 ## 使用模型 { #using-the-models }
 
@@ -76,32 +68,18 @@ RAGFlow 可接入 TokenFlash，使用本地部署的 LLM、视觉模型、向量
 
 1. 进入 `Dataset` 创建数据集。默认嵌入模型已自动选中：
 
-    ![在 RAGFlow 中创建数据集](../assets/integrations/integration-ragflow-create-dataset.png)
-
 2. 点击 `Add file` > `Upload file`，打开 `Parse on creation`，选择文件并点击 `Save`。解析完成后，文件会显示切片数量：
-
-    ![在 RAGFlow 中上传文件](../assets/integrations/integration-ragflow-upload-file.png)
 
 3. 打开 `Retrieval testing`，将 `Rerank model` 设为 `bge-reranker-v2-m3`，输入问题并点击 `Run`：
 
-    ![在 RAGFlow 中设置重排序模型](../assets/integrations/integration-ragflow-set-rerank-model.png)
-
 4. 在 `Chat` 中创建并打开一个聊天。点击右上角的设置图标，在 `Datasets` 下选择数据集，确认 `Model` 中的对话模型，然后点击 `Save`：
-
-    ![在 RAGFlow 中配置聊天](../assets/integrations/integration-ragflow-create-assistant.png)
 
     `Retrieval testing` 中选择的重排序模型不会应用到聊天。如需为聊天的检索启用重排序，请在同一设置中展开 `Advanced settings` > `Naive`，将 `Rerank model` 设为 `bge-reranker-v2-m3` 并点击 `Save`。
 
 5. 发送消息，即可与模型交互并查询数据集：
 
-    ![在 RAGFlow 中与模型对话](../assets/integrations/integration-ragflow-chat-with-model.png)
-
 6. 如需朗读回答，请在 `Advanced settings` 下打开 `Text to speech` 并点击 `Save`。将鼠标悬停在回答上并点击扬声器图标，播放时该图标会变为暂停图标：
-
-    ![在 RAGFlow 中朗读回答](../assets/integrations/integration-ragflow-read-aloud.png)
 
 7. 如需语音输入，请点击消息框中的麦克风图标，说话后再次点击该图标结束录音。RAGFlow 会使用默认的语音转文本模型转写录音，并将其作为你的消息发送。
 
 8. 如需针对图片对话，请在聊天设置中将 `Model` 切换为 `qwen2.5-vl-3b-instruct` 并清空 `Datasets`，避免回答中混入无关文档的引用。点击 `Save`，新建对话，通过回形针图标附加图片并发送问题：
-
-    ![在 RAGFlow 中使用视觉模型对话](../assets/integrations/integration-ragflow-chat-with-vlm.png)

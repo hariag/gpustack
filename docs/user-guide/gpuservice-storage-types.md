@@ -10,15 +10,11 @@ Under the hood, each storage type is realized as a Kubernetes `StorageClass` on 
 
 Navigate to the `GPU Service` > `Storage Types` page to browse all storage types and their details.
 
-![Screenshot: Storage Types list](../assets/gpuservice/storage-types/list.png)
-
 You can filter storage types by display name or name — either value the `Name` column may show. Sorting the `Name` column orders by the label it displays.
 
 ## Adding a Storage Type
 
 On the `Storage Types` page, click `Add Storage Type` to open the creation form.
-
-![Screenshot: Add Storage Type form](../assets/gpuservice/storage-types/add.png)
 
 Fill in a `Name`, optionally a `Display Name`, then choose a `Type`. The remaining fields depend on the type you select.
 

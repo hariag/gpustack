@@ -69,7 +69,11 @@ Her iki adaptör de `Qwen/Qwen3-8B`'ı temel model olarak bildirir. Bu kesin bir
 
 Dağıtımdan sonra TokenFlash, her LoRA bağdaştırıcısı için otomatik olarak `<base-model-name>:<adapter-name>` adlı bir Model Rota oluşturur. Bu eğitimde üç rota elde ediliyor: `qwen3-8b` tabanı, artı `qwen3-8b:devops` ve `qwen3-8b:medical`. Her LoRA rotası, `Model Routes` sayfasında temel modelin kendi Model Rotasının yanında görünür ve kolay tanımlama için `LoRA` rozetiyle etiketlenir. Her LoRA rotası temel modelin kuruluşuna aittir; `default` dışındaki kuruluşlarda, o kuruluşun diğer Model Rotaları gibi kuruluş önekiyle çağrılır (örneğin `team-a/qwen3-8b:devops`).
 
-![Ekran görüntüsü: Temel rotayı ve her iki LoRA adaptör rotasını listeleyen Model Rotalar sayfası](../assets/tutorials/serving-with-lora-adapters/3-model-routes-list.png)
+| Model rotası | Hedef | Ağırlık |
+| --- | --- | ---: |
+| `qwen3-8b` | `qwen3-8b` | 100 |
+| `qwen3-8b:medical` | `qwen3-8b` + LoRA `medical` | 100 |
+| `qwen3-8b:devops` | `qwen3-8b` + LoRA `devops` | 100 |
 
 `Playground`'da bir model seçtiğinizde açılır listede temel model ve tüm LoRA adaptörleri listelenir; seçeneğin değiştirilmesi, isteği ilgili adaptöre yönlendirir. Aynı durum OpenAI uyumlu API için de geçerlidir; `model` alanını temel model adına veya herhangi bir adaptör rota adına ayarlayın. Temelde tüm adaptörler aynı GPU örneğini paylaşır, dolayısıyla bunlar arasında geçiş yapmak, modelleri değiştirmekten çok daha ucuzdur.
 

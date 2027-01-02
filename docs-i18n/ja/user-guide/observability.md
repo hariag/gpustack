@@ -34,18 +34,10 @@ TokenFlash は、既定で組み込みの Prometheus と Grafana を起動しま
 
 外部の Prometheus/Grafana スタックを使用する場合は、付属の Docker Compose ファイルを推奨します。
 
-次のコマンドで、最新の安定版リリースをクローンします。
+`TOKENFLASH_REPOSITORY` にリポジトリ URL を、`TOKENFLASH_REF` にこの版に対応する検証済みのタグまたはブランチを設定します。
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

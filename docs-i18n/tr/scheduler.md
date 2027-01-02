@@ -39,13 +39,13 @@ Bu adım aynı zamanda bir filtredir. Meta verilere veya çalışan durumuna gö
 
 Kaynak gereksinimleri model türüne bağlı olarak farklı şekilde belirlenir:
 
-- **GGUF modelleri:** kaynak gereksinimleri [GGUF ayrıştırıcısı](https://github.com/tokenflash/gguf-parser-go) ile tahmin edilir.
+- **GGUF modelleri:** kaynak gereksinimleri GGUF ayrıştırıcısı ile tahmin edilir.
 - **Diğer model türleri:** kaynak gereksinimleri, vLLM, SGLang, MindIE veya VoxBox gibi ilgili arka uç tarafından tahmin edilir.
 
 Arka uç yetenekleri farklıdır, dolayısıyla mevcut geri dönüş yolları da farklıdır:
 
 - **vLLM, SGLang, MindIE:** esas olarak GPU tabanlı yerleşimleri kullanır ve burada yalnızca CPU veya kısmi boşaltma geri dönüş yollarını kullanmayın.
-- **GGUF, özel arka uçlar, VoxBox:** Modelin kaynak gereksinimlerini tahmin etmek için [GGUF ayrıştırıcısını](https://github.com/tokenflash/gguf-parser-go) kullanır. GPU boşaltmayı, kısmi boşaltmayı veya CPU yürütmeyi destekler.
+- **GGUF, özel arka uçlar, VoxBox:** Modelin kaynak gereksinimlerini tahmin etmek için GGUF ayrıştırıcısını kullanır. GPU boşaltmayı, kısmi boşaltmayı veya CPU yürütmeyi destekler.
 - **Özel arka uçlar, VoxBox:** GPU aktarımını veya CPU yürütmeyi destekler.
 
 Adaylar daha sonra sırayla değerlendirilir ve bir strateji çalıştırılabilir adaylar getirdiğinde süreç durdurulur. Genel olarak zamanlayıcı şunları dener:

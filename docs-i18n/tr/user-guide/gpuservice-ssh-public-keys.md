@@ -12,15 +12,11 @@ Bu anahtarları `SSH Access` yapılandırması altındaki bir örneğe atarsın�
 
 Tüm kayıtlı anahtarlara göz atmak için `GPU Service` > `SSH Public Keys` sayfasına gidin.
 
-![Ekran görüntüsü: SSH Genel Anahtarları listesi](../assets/gpuservice/ssh-public-keys/list.png)
-
 SSH genel anahtarlarını görünen ada veya ada göre filtreleyebilirsiniz; `Name` sütununun gösterebileceği değerlerden herhangi biri. `Name` sütun sıralarını görüntülediği etikete göre sıralama.
 
 ## SSH Genel Anahtarı Ekleme { #adding-an-ssh-public-key }
 
 `SSH Public Keys` sayfasında, oluşturma formunu açmak için `Add SSH Public Key`'e tıklayın.
-
-![Ekran görüntüsü: SSH Genel Anahtar formunu ekleyin](../assets/gpuservice/ssh-public-keys/add.png)
 
 Bir `Name` girin, ardından anahtarınızı `SSH Public Key` alanına yapıştırın. Her anahtar `ssh-` ile başlamalıdır ve her satıra bir tane girerek birden fazla anahtarı kaydedebilirsiniz. Bitirmek için `Save`'e tıklayın.
 
@@ -31,8 +27,6 @@ Bir `Name` girin, ardından anahtarınızı `SSH Public Key` alanına yapıştı
 ## SSH Genel Anahtarını Düzenleme { #editing-an-ssh-public-key }
 
 Bir tuşun yapılandırmasını açmak için `Edit` tuşuna tıklayın, ayarları güncelleyin ve `Save` tuşuna tıklayın.
-
-![Ekran görüntüsü: SSH Genel Anahtar formunu düzenleyin](../assets/gpuservice/ssh-public-keys/edit.png)
 
 ## SSH Genel Anahtarını Silme { #deleting-an-ssh-public-key }
 

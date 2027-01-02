@@ -25,8 +25,6 @@ RAGFlow, yerel olarak dağıtılan LLM'lerden, görsel modellerden, gömme model
 
 2. Her modelin replikaları hazır olana kadar bekleyin:
 
-    ![TokenFlash dağıtım listesi](../assets/integrations/integration-ragflow-tokenflash-deployments.png)
-
 ## API Anahtarı Oluşturma { #create-an-api-key }
 
 1. `Access Control` > `API Keys` sayfasına gidin, ardından `Add API Key` düğmesine tıklayın.
@@ -49,8 +47,6 @@ RAGFlow, yerel olarak dağıtılan LLM'lerden, görsel modellerden, gömme model
 
 3. RAGFlow çalışan modelleri türe göre gruplandırarak bağlam uzunluklarıyla birlikte listeler. Eklemek istemediğiniz modellerin onay kutusunu temizleyin. TokenFlash bir modelin görüntü kabul edip etmediğini bildirmediğinden, `qwen2.5-vl-3b-instruct` gibi görsel modelleri `Chat + Vision` olarak ayarlayın:
 
-    ![RAGFlow'da TokenFlash bağlantısı](../assets/integrations/integration-ragflow-connect-tokenflash.png)
-
     Bağlantı başarısız olursa RAGFlow nedeni formun altında gösterir:
 
     - `TokenFlash rejected this API key.`: API anahtarını `Access Control` > `API Keys` altında kontrol edin.
@@ -62,13 +58,9 @@ RAGFlow, yerel olarak dağıtılan LLM'lerden, görsel modellerden, gömme model
 
 4. Listenin altındaki `Add 6 models` düğmesine tıklayın (sayı, seçiminize göre değişir). Eklenen modeller örnekte görünür:
 
-    ![RAGFlow'da model ekleme](../assets/integrations/integration-ragflow-add-model.png)
-
     Daha sonra TokenFlash'te başka modeller dağıtırsanız, bunları bulup eklemek için örnekteki `Refresh` düğmesine tıklayın.
 
 5. `Set default models` düğmesine tıklayın ve her tür için bir model seçin. Her seçim hemen kaydedilir:
-
-    ![RAGFlow'da varsayılan modeller](../assets/integrations/integration-ragflow-set-default-models.png)
 
 ## Modelleri Kullanma { #using-the-models }
 
@@ -76,32 +68,18 @@ Artık modelleri `Dataset` ve `Chat` içinde kullanabilirsiniz. Basit bir örnek
 
 1. `Dataset` bölümüne gidin ve bir veri kümesi oluşturun. Varsayılan gömme modeli zaten seçilidir:
 
-    ![RAGFlow'da veri kümesi oluşturma](../assets/integrations/integration-ragflow-create-dataset.png)
-
 2. `Add file` > `Upload file` düğmesine tıklayın, `Parse on creation` seçeneğini açın, dosyanızı seçin ve `Save` düğmesine tıklayın. Ayrıştırma bittiğinde dosya, parça sayısını gösterir:
-
-    ![RAGFlow'da dosya yükleme](../assets/integrations/integration-ragflow-upload-file.png)
 
 3. `Retrieval testing` bölümüne gidin, `Rerank model` değerini `bge-reranker-v2-m3` olarak ayarlayın, bir soru girin ve `Run` düğmesine tıklayın:
 
-    ![RAGFlow'da yeniden sıralama modeli](../assets/integrations/integration-ragflow-set-rerank-model.png)
-
 4. `Chat` içinde bir sohbet oluşturup açın. Sağ üst köşedeki ayarlar simgesine tıklayın, `Datasets` altından veri kümesini seçin, `Model` altındaki sohbet modelini kontrol edin ve `Save` düğmesine tıklayın:
-
-    ![RAGFlow'da sohbet ayarları](../assets/integrations/integration-ragflow-create-assistant.png)
 
     `Retrieval testing` bölümünde seçilen yeniden sıralama modeli sohbetlere uygulanmaz. Bir sohbetin aramasını yeniden sıralamak için aynı ayarlarda `Advanced settings` > `Naive` bölümünü genişletin, `Rerank model` değerini `bge-reranker-v2-m3` olarak ayarlayın ve `Save` düğmesine tıklayın.
 
 5. Bir mesaj gönderin. Artık modelle etkileşime geçebilir ve veri kümesini sorgulayabilirsiniz:
 
-    ![RAGFlow'da modelle sohbet](../assets/integrations/integration-ragflow-chat-with-model.png)
-
 6. Yanıtların sesli okunması için `Advanced settings` altında `Text to speech` seçeneğini açın ve `Save` düğmesine tıklayın. Bir yanıtın üzerine gelin ve hoparlör simgesine tıklayın; ses çalarken simge duraklatma simgesine dönüşür:
-
-    ![RAGFlow'da yanıtı sesli okuma](../assets/integrations/integration-ragflow-read-aloud.png)
 
 7. Sesli giriş için mesaj kutusundaki mikrofon simgesine tıklayın, konuşun ve durdurmak için simgeye yeniden tıklayın. RAGFlow kaydı varsayılan Speech to text modeliyle metne dönüştürür ve mesajınız olarak gönderir.
 
 8. Bir görüntü hakkında sohbet etmek için sohbet ayarlarında `Model` değerini `qwen2.5-vl-3b-instruct` olarak değiştirin ve yanıtlara ilgisiz belgelerden alıntılar karışmaması için `Datasets` alanını temizleyin. `Save` düğmesine tıklayın, yeni bir konuşma başlatın, ataş simgesiyle bir görüntü ekleyin ve sorunuzu gönderin:
-
-    ![RAGFlow'da görsel modelle sohbet](../assets/integrations/integration-ragflow-chat-with-vlm.png)

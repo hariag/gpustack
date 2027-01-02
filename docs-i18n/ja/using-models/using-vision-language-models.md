@@ -96,5 +96,3 @@ docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 3. 入力欄の上の `Upload Image` ボタンをクリックし、画像をアップロードします。
 4. 入力欄にプロンプトを入力します。例：「画像を説明してください。」
 5. `Submit` ボタンをクリックし、出力を生成します。
-
-![視覚言語モデルのプレイグラウンド](../assets/using-models/using-vision-language-models/playground-vl.png)

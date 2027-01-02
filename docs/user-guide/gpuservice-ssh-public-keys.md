@@ -8,15 +8,11 @@ You assign these keys to an instance under its `SSH Access` configuration; see [
 
 Navigate to the `GPU Service` > `SSH Public Keys` page to browse all registered keys.
 
-![Screenshot: SSH Public Keys list](../assets/gpuservice/ssh-public-keys/list.png)
-
 You can filter SSH public keys by display name or name — either value the `Name` column may show. Sorting the `Name` column orders by the label it displays.
 
 ## Adding an SSH Public Key
 
 On the `SSH Public Keys` page, click `Add SSH Public Key` to open the creation form.
-
-![Screenshot: Add SSH Public Key form](../assets/gpuservice/ssh-public-keys/add.png)
 
 Fill in a `Name`, then paste your key into the `SSH Public Key` field. Each key must begin with `ssh-` and you can register several keys by entering one per line. Click `Save` to finish.
 
@@ -27,8 +23,6 @@ Fill in a `Name`, then paste your key into the `SSH Public Key` field. Each key 
 ## Editing an SSH Public Key
 
 Click `Edit` on a key to open its configuration, update the settings, and click `Save`.
-
-![Screenshot: Edit SSH Public Key form](../assets/gpuservice/ssh-public-keys/edit.png)
 
 ## Deleting an SSH Public Key
 

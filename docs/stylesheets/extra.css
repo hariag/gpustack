@@ -478,3 +478,15 @@ body[data-md-color-scheme][data-md-color-primary] {
     font-size: 0.6rem;
     font-weight: 400;
 }
+
+.tf-docs-intro {
+    margin: 1.6rem auto;
+    text-align: center;
+}
+.tf-wordmark-dark,
+[data-md-color-scheme="slate"] .tf-wordmark-light {
+    display: none;
+}
+[data-md-color-scheme="slate"] .tf-wordmark-dark {
+    display: inline-block;
+}

@@ -6,7 +6,7 @@ translation_status: translated
 
 ## Sonuç { #conclusion }
 
-![Qwen3-8B H100 Gecikme optimizasyonu](../../assets/performance-lab/qwen3-8b-h100-latency.png)
+![Qwen3-8B H100 Gecikme optimizasyonu](../../assets/performance-lab/qwen3-8b-h100-latency.svg)
 
 H100 GPU üzerinde Qwen3-8B gecikmesini optimize etmek için önerilen yapılandırma:
 
@@ -36,7 +36,7 @@ Optimizasyon öncesi ve sonrası benchmark sonuçlarının karşılaştırması:
     4. Nicemleme doğruluğu etkileyebilir; ancak FP8 nicemleme çoğu modelde %1'den az doğruluk kaybı sağlayabilir. Ayrıntılar için [değerlendirme sonuçlarına](https://github.com/Tencent/AngelSlim/blob/main/README_en.md#-benchmark) bakın. Bu nedenle düşük gecikmeli sunum senaryolarında FP8 nicemleme önemle önerilir.
     5. Spekülatif kod çözme, düşük eş zamanlılıktaki isteklerin gecikmesini önemli ölçüde azaltabilir. Ancak hızlanma, benchmark veri dağılımına ve taslak model seçimine bağlıdır. Örneğin burada seçilen taslak model İngilizce verilerle eğitilmiştir; diğer dillerde en iyi performansı vermeyebilir.
 
-Eksik noktalar veya yeni değişiklikleri yansıtacak güncellemeler varsa [bize bildirin](https://github.com/tokenflash/tokenflash/issues/new/choose).
+Eksik noktalar veya yeni değişiklikleri yansıtacak güncellemeler varsa [bize bildirin](https://www.fanttec.com/).
 
 ## Optimizasyon hedefi { #optimization-objective }
 

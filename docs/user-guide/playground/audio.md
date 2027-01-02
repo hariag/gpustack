@@ -49,8 +49,6 @@ You can provide audio for transcription in two ways:
           **Example:**
           In Chrome, navigate to `chrome://flags/`, add the TokenFlash URL to "Insecure origins treated as secure", and enable this option.
 
-![speech-to-text](../../assets/playground/audio-permission.png)
-
 ![speech-to-text](../../assets/playground/speech-to-text.png)
 
 ### Select Model

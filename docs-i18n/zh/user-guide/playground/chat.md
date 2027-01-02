@@ -60,8 +60,6 @@ translation_status: translated
 
 可以在 Playground 中比较多个模型。以下是示例截图：
 
-![对比 Playground 截图](../../assets/playground/compare-playground.png)
-
 ### 对比模式 { #comparison-mode }
 
 单击对比视图按钮，选择参与对比的模型数量，支持 2、3、4 和 6 个模型。

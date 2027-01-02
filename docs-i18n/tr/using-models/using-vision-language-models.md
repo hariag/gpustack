@@ -96,5 +96,3 @@ Tarayıcınızı açın ve TokenFlash kullanıcı arayüzüne erişmek için `ht
 3. Giriş metni alanının üstündeki `Upload Image` düğmesine tıklayın ve bir resim yükleyin.
 4. Giriş metni alanına bir istem girin. Örneğin, "Resmi tanımlayın."
 5. Çıktıyı oluşturmak için `Submit` düğmesine tıklayın.
-
-![oyun alanı-vl](../assets/using-models/using-vision-language-models/playground-vl.png)

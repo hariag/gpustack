@@ -53,8 +53,6 @@ translation_status: translated
           **Пример:**
           В Chrome откройте `chrome://flags/`, добавьте URL TokenFlash в параметр «Insecure origins treated as secure» и включите его.
 
-![Преобразование речи в текст](../../assets/playground/audio-permission.png)
-
 ![Преобразование речи в текст](../../assets/playground/speech-to-text.png)
 
 ### Выбор модели { #select-model_1 }

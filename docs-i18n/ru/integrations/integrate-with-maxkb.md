@@ -12,33 +12,17 @@ MaxKB может интегрироваться с TokenFlash, использу�
 
 * `qwen3.5-35b-a3b`
 
-  ![](../assets/integrations/maxkb/01.png)
-  ![](../assets/integrations/maxkb/02.png)
-
 * `qwen3-embedding-4b`
-
-  ![](../assets/integrations/maxkb/03.png)
-  ![](../assets/integrations/maxkb/04.png)
 
 * `qwen3-reranker-4b`
 
-  ![](../assets/integrations/maxkb/05.png)
-  ![](../assets/integrations/maxkb/06.png)
-
 2. После развертывания вы можете протестировать модель в **Playground**.
-
-![](../assets/integrations/maxkb/07.png)
-![](../assets/integrations/maxkb/09.png)
-![](../assets/integrations/maxkb/08.png)
 
 ## Получение информации о доступе к модели. { #obtain-model-access-information }
 
 1. На боковой панели TokenFlash откройте страницу **Routes**.
 
 2. Нажмите меню **Дополнительные действия** рядом с маршрутом и выберите **Информация о доступе к API**.
-
-![](../assets/integrations/maxkb/10.png)
-![](../assets/integrations/maxkb/11.png)
 
 Запишите следующую информацию:
 
@@ -99,7 +83,6 @@ admin / MaxKB@123..
 
 ![](../assets/integrations/maxkb/52.png)
 ![](../assets/integrations/maxkb/53.png)
-![](../assets/integrations/maxkb/54.png)
 
 При настройке модели:
 
@@ -120,8 +103,6 @@ admin / MaxKB@123..
 * `qwen3-reranker-4b`
 
   Для **qwen3-reranker-4b** включите **Generic Proxy**.
-
-  ![](../assets/integrations/maxkb/55.png)
 
   Это необходимо, поскольку MaxKB использует следующую конечную точку:
 
@@ -145,11 +126,7 @@ admin / MaxKB@123..
 
 3. Введите URL-адрес документации или другой источник данных. MaxKB автоматически просканирует и проанализирует контент.
 
-![](../assets/integrations/maxkb/60.png)
-
 После завершения сканирования:
-
-![](../assets/integrations/maxkb/61.png)
 
 ## Создайте ИИ-агента. { #create-an-ai-agent }
 
@@ -158,7 +135,6 @@ admin / MaxKB@123..
 2. Нажмите **Создать**, чтобы создать нового агента.
 
 ![](../assets/integrations/maxkb/62.png)
-![](../assets/integrations/maxkb/63.png)
 
 3. Настройте агент с помощью:
 
@@ -168,13 +144,8 @@ admin / MaxKB@123..
 
 4. Нажмите **Опубликовать**, чтобы активировать агент.
 
-![](../assets/integrations/maxkb/64.png)
-
 ## Чат с базой знаний { #chat-with-the-knowledge-base }
 
 Откройте интерфейс чата, чтобы начать взаимодействовать с помощником.
-
-![](../assets/integrations/maxkb/65.png)
-![](../assets/integrations/maxkb/66.png)
 
 Теперь помощник может отвечать на вопросы на основе подключенной базы знаний и моделей, развернутых в TokenFlash.

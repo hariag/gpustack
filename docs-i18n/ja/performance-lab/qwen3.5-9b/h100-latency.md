@@ -6,7 +6,7 @@ translation_status: translated
 
 ## 結論 { #conclusion }
 
-![レイテンシ最適化の結果](../../assets/performance-lab/qwen3.5-9b-h100-latency.png)
+![レイテンシ最適化の結果](../../assets/performance-lab/qwen3.5-9b-h100-latency.svg)
 
 NVIDIA H100 80GB HBM3 上で Qwen/Qwen3.5-9B のレイテンシーを最適化するための推奨設定：
 
@@ -36,7 +36,7 @@ NVIDIA H100 80GB HBM3 上で Qwen/Qwen3.5-9B のレイテンシーを最適化�
     4. 量子化は精度に影響する場合がありますが、多くのモデルでは FP8 量子化による精度低下は 1% 未満です。詳細は[評価結果](https://github.com/Tencent/AngelSlim/blob/main/README_en.md#-benchmark)を参照してください。そのため、低レイテンシーでのモデル提供には FP8 量子化を強く推奨します。
     5. 投機的デコーディングは、低並列度のリクエストのレイテンシーを大きく短縮できます。ただし、ベンチマークデータセットの分布やドラフトモデルの選択によって効果が異なります。たとえば、ここで選んだドラフトモデルは英語データで学習されているため、他の言語では十分な性能が得られない場合があります。
 
-記載漏れや最新の変更を反映すべき点があれば、[お知らせください](https://github.com/tokenflash/tokenflash/issues/new/choose)。
+記載漏れや最新の変更を反映すべき点があれば、[お知らせください](https://www.fanttec.com/)。
 
 ## 実験環境 { #experimental-setup }
 
@@ -57,7 +57,7 @@ NVIDIA H100 80GB HBM3
 
 本プロジェクトでは、推論ワークロードに TokenFlash のワンクリックベンチマーク機能を使用します。本書のベンチマークテストも、この手順で実行しました。
 
-TokenFlash のベンチマークは [guidellm](https://github.com/vllm-project/guidellm) を基盤とし、ラッパープロジェクト [benchmark-runner](https://github.com/tokenflash/benchmark-runner) を介して実装されています。
+TokenFlash のベンチマークは [guidellm](https://github.com/vllm-project/guidellm) を基盤とし、ラッパープロジェクト benchmark-runner を介して実装されています。
 
 以下に示すベンチマーク構成について、TokenFlash がモデルのデプロイ、ベンチマークジョブの送信、結果の収集を処理します。
 

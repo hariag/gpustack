@@ -1,29 +1,15 @@
-<br>
-
 <p align="center">
-    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
-</p>
-<br>
-
-<p align="center">
-    <a href="https://docs.tokenflash.ai" target="_blank">
-        <img alt="Documentation" src="https://img.shields.io/badge/Docs-TokenFlash-blue?logo=readthedocs&logoColor=white"></a>
-    <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
-        <img alt="License" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue"></a>
-    <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-        <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white"></a>
-    <a href="https://twitter.com/intent/follow?screen_name=tokenflash_ai" target="_blank">
-        <img alt="Follow on X(Twitter)" src="https://img.shields.io/twitter/follow/tokenflash_ai?logo=X"></a>
-</p>
-<br>
-
-<p align="center">
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README.md">English</a> |
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README_CN.md">简体中文</a> |
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/README_JP.md">日本語</a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+    <img alt="TokenFlash" src="docs/assets/wordmark.svg" width="300">
+  </picture>
 </p>
 
-<br>
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="README_CN.md">简体中文</a> ·
+  <a href="README_JP.md">日本語</a>
+</p>
 
 ## Overview
 
@@ -43,25 +29,23 @@ TokenFlash enables development teams, IT organizations, and service providers to
 
 The figure below illustrates how a single TokenFlash server can manage multiple GPU clusters across both on-premises and cloud environments. The TokenFlash scheduler allocates GPUs to maximize resource utilization and selects the appropriate inference engines for optimal performance. Administrators also gain full visibility into system health and metrics through integrated Grafana and Prometheus dashboards.
 
-![tokenflash-v2-architecture](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-architecture](docs/assets/platform-overview.svg)
 
 ## Cluster Visibility at a Glance
 
-The GPU Cluster Topology view in [TokenFlash Enterprise](https://tokenflash.ai/enterprise/) provides a live, bird's-eye view of your entire fleet — every worker, GPU, and model deployment in one place, with real-time utilization, allocation, and health status.
-
-![tokenflash-cluster-topology](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/cluster-topology.png)
+The GPU Cluster Topology view in [TokenFlash Enterprise](https://www.fanttec.com/) provides a live, bird's-eye view of your entire fleet — every worker, GPU, and model deployment in one place, with real-time utilization, allocation, and health status.
 
 ## Optimized Inference Performance
 
 TokenFlash's automated engine selection and parameter optimization deliver strong inference performance out of the box. The following figure shows throughput improvements over default vLLM configurations:
 
-![h200-throughput-comparison](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/h200-throughput-comparison.png)
+![DeepSeek-V3.2 · 8 × NVIDIA H200](docs/assets/performance-lab/deepseek-v3.2-h200.svg)
 
-For detailed benchmarking methods and results, visit our [Inference Performance Lab](https://docs.tokenflash.ai/latest/performance-lab/overview/).
+For detailed benchmarking methods and results, visit our [Inference Performance Lab](docs/performance-lab/overview.md).
 
 Discover what your deployment can handle with TokenFlash's built-in benchmarking. **Auto Tune** adaptively adjusts load to uncover peak throughput or find the highest concurrency that meets your service-level objectives (SLOs), with detailed throughput and latency charts to guide capacity planning.
 
-![tokenflash-benchmark](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/benchmark.png)
+![tokenflash-benchmark](docs/assets/benchmark.png)
 
 ## Supported Accelerators
 
@@ -79,13 +63,13 @@ TokenFlash supports a wide range of accelerators for AI inference:
 - **Intel GPU**
 - **Denglin GPU**
 
-For detailed requirements and setup instructions, see the [Installation Requirements](https://docs.tokenflash.ai/latest/installation/requirements/) documentation.
+For detailed requirements and setup instructions, see the [Installation Requirements](docs/installation/requirements.md) documentation.
 
 ## Quick Start
 
 ### Prerequisites
 
-1. A node with at least one NVIDIA GPU. For other GPU types, please check the guidelines in the TokenFlash UI when adding a worker, or refer to the [Installation documentation](https://docs.tokenflash.ai/latest/installation/requirements/) for more details.
+1. A node with at least one NVIDIA GPU. For other GPU types, please check the guidelines in the TokenFlash UI when adding a worker, or refer to the [Installation documentation](docs/installation/requirements.md) for more details.
 2. Ensure the NVIDIA driver, [Docker](https://docs.docker.com/engine/install/) and [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html) are installed on the worker node.
 3. (Optional) A CPU node for hosting the TokenFlash server. The TokenFlash server does not require a GPU and can run on a CPU-only machine. [Docker](https://docs.docker.com/engine/install/) must be installed. Docker Desktop (for Windows and macOS) is also supported. If no dedicated CPU node is available, the TokenFlash server can be installed on the same machine as a GPU worker node.
 4. Only Linux is supported for TokenFlash worker nodes. If you use Windows, consider using WSL2 and avoid using Docker Desktop. macOS is not supported for TokenFlash worker nodes.
@@ -94,19 +78,7 @@ For detailed requirements and setup instructions, see the [Installation Requirem
 
 Run the following command to install and start the TokenFlash server using Docker:
 
-```bash
-sudo docker run -d --name tokenflash \
-    --restart unless-stopped \
-    --stop-timeout 60 \
-    -p 80:80 \
-    --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
-```
-
-<details>
-<summary>Alternative: Use Quay Container Registry Mirror</summary>
-
-If you cannot pull images from `Docker Hub` or the download is very slow, you can use our `Quay.io` mirror by pointing your registry to `quay.io`:
+For a source installation, use the versioned server and worker image you built or verified in your registry. Set `TOKENFLASH_IMAGE` to its full image reference on each host before running these examples.
 
 ```bash
 sudo docker run -d --name tokenflash \
@@ -114,10 +86,8 @@ sudo docker run -d --name tokenflash \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    quay.io/tokenflash/tokenflash \
-    --system-default-container-registry quay.io
+    "$TOKENFLASH_IMAGE"
 ```
-</details>
 
 Check the TokenFlash startup logs:
 
@@ -153,7 +123,7 @@ Open your browser and navigate to `http://your_host_ip` to access the TokenFlash
           --volume /var/run/docker.sock:/var/run/docker.sock \
           --volume tokenflash-data:/var/lib/tokenflash \
           --runtime nvidia \
-          tokenflash/tokenflash \
+          "$TOKENFLASH_IMAGE" \
           --server-url http://your_tokenflash_server_url \
           --token your_worker_token \
           --advertise-address 192.168.1.2
@@ -169,21 +139,19 @@ Open your browser and navigate to `http://your_host_ip` to access the TokenFlash
 
 2. Select the `Qwen3.5-0.8B` model from the list of available models.
 
-![deploy qwen3 from catalog](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/quick-start-qwen3.png)
+![deploy qwen3 from catalog](docs/assets/quick-start/quick-start-qwen3.png)
 
 3. After the deployment compatibility checks pass, click the `Save` button to deploy the model.
 
 4. TokenFlash will start downloading the model files and deploying the model. When the deployment status shows `Running`, the model has been deployed successfully.
 
-![model is running](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/model-running.png)
-
 5. Click `Playground - Chat` in the navigation menu, check that the model `qwen3.5-0.8b` is selected from the top-right `Model` dropdown. Now you can chat with the model in the UI playground.
 
-![quick chat](https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/quick-start/quick-chat.png)
+![quick chat](docs/assets/quick-start/quick-chat.png)
 
 ### Use the model via API
 
-1. Navigate to the `Access Control` > `API Keys` page, then click the `New API Key` button.
+1. Navigate to the `Access Control` > `API Keys` page, then click the `Add API Key` button.
 
 2. Fill in the `Name` and click the `Save` button.
 
@@ -216,29 +184,19 @@ curl http://your_tokenflash_server_url/v1/chat/completions \
 
 ## Documentation
 
-Please see the [official docs site](https://docs.tokenflash.ai) for complete documentation.
+Please see the [official docs site](docs/overview.md) for complete documentation.
 
 ## Build
 
-1. Install [Docker](https://docs.docker.com/engine/install/).
-
-2. Run `make package`.
-
-## Join Community
-
-Any issues or have suggestions, feel free to join our [Community](https://discord.gg/VXYJzuaqwD) for support.
+[Build and upgrade from source](pack/UPGRADE.md)
 
 ## Contributing
 
-Please read the [Contributing Guide](https://github.com/tokenflash/tokenflash/blob/main/docs/contributing.md) if you're interested in contributing to TokenFlash.
+Please read the [Contributing Guide](docs/contributing.md) if you're interested in contributing to TokenFlash.
 
-To add hardware support for a model, [contribute a deployment recipe](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md).
+To add hardware support for a model, [contribute a deployment recipe](recipes/CONTRIBUTING.md).
 
 Thanks to all of our contributors!
-
-<a href="https://github.com/tokenflash/tokenflash/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=tokenflash/tokenflash" alt="TokenFlash contributors" />
-</a>
 
 ## License
 
@@ -246,7 +204,7 @@ See the contributors and attribution in [LICENSE](LICENSE).
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
-You may obtain a copy of the License at [LICENSE](https://github.com/tokenflash/tokenflash/blob/main/LICENSE) file for details.
+You may obtain a copy of the License at [LICENSE](LICENSE) file for details.
 
 Unless required by applicable law or agreed to in writing, software
 distributed under the License is distributed on an "AS IS" BASIS,

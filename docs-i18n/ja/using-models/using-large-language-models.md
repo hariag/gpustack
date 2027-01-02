@@ -30,15 +30,11 @@ translation_status: translated
 2. モデル一覧のドロップダウンで `LLM` を選択して絞り込みます。
 3. モデルの説明、最大コンテキスト長、対応サイズを確認します。
 
-![モデル一覧](../assets/using-models/using-large-language-models/model-list.png)
-
 #### vLLM によるデプロイ { #deployment-using-vllm }
 
 1. カタログから `Qwen3 0.6B` を選択します。
 2. 必要に応じてモデル名と設定を変更します。
 3. `Save` ボタンをクリックしてモデルをデプロイします。
-
-![モデルのデプロイ](../assets/using-models/using-large-language-models/deploy-model.png)
 
 デプロイ後は、`Deployments` ページで状態を確認し、実行が始まるのを待ちます。
 
@@ -51,7 +47,5 @@ translation_status: translated
 5. `Submit` ボタンをクリックしてテキストを生成します。
 
 生成された思考過程と結果が UI に表示されます。
-
-![生成結果](../assets/using-models/using-large-language-models/playground-chat.png)
 
 この手順で、TokenFlash の LLM を使ったテキスト生成や自然言語タスクを実行できます。さまざまなプロンプトや設定を試し、LLM の機能を活用してください。

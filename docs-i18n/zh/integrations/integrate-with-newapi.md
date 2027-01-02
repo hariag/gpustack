@@ -15,15 +15,11 @@ NewAPI 可接入 TokenFlash，将本地部署的 LLM、向量嵌入、重排序�
 - bge-m3
 - bge-reranker-v2-m3
 
-![TokenFlash 模型列表](../assets/integrations/integration-tokenflash-models.png)
-
 2. 在模型的操作菜单中打开 `API Access Info`，查看接入信息。
-
-![TokenFlash API 访问信息](../assets/integrations/integration-tokenflash-api-access-info.png)
 
 ## 在 TokenFlash 中创建 API 密钥 { #create-an-api-key-in-tokenflash }
 
-1. 在 TokenFlash 中打开 `Access Control` > `API Keys` 页面，点击 `New API Key`。
+1. 在 TokenFlash 中打开 `Access Control` > `API Keys` 页面，点击 `Add API Key`。
 2. 填写名称，点击 `Save`。
 3. 复制 API 密钥并保存，供后续使用。
 
@@ -39,8 +35,6 @@ NewAPI 可接入 TokenFlash，将本地部署的 LLM、向量嵌入、重排序�
 - **Models（模型）**：填写或选择 TokenFlash 中部署的准确模型名称，例如 `qwen3-8b`、`bge-m3`、`bge-reranker-v2-m3`。模型名称必须与 TokenFlash 中的部署名称一致。
 
 ![在 NewAPI 中添加渠道](../assets/integrations/newapi1.png)
-![在 NewAPI 中添加渠道](../assets/integrations/newapi2.png)
-![在 NewAPI 中添加渠道](../assets/integrations/newapi3.png)
 ![在 NewAPI 中添加渠道](../assets/integrations/newapi4.png)
 
 3. 配置模型定价。

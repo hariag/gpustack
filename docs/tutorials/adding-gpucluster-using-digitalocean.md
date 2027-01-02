@@ -6,8 +6,6 @@ When creating a cluster, TokenFlash can leverage DigitalOcean to create workers 
 
 You need to sign up for a DigitalOcean account and create a Personal Access Token on the API page.
 
-![digital-ocean-pat](../assets/tutorials/adding-gpucluster-using-digitalocean/digital-ocean-pat.png)
-
 > Note: The token scope must be set to Full Access. If you select permissions using Custom Scopes, you may encounter issues deleting droplets.
 
 When starting the TokenFlash Server, you need to specify the `--server-external-url` parameter. This parameter is used to configure the worker's `--server-url` after the droplet is created and the worker is started. If your server is running behind a proxy, please set the proxy address to ensure that droplets running on the public network can access the TokenFlash Server API using this address after startup.
@@ -19,8 +17,6 @@ Please refer to the steps in [Creating DigitalOcean Cluster](../user-guide/clust
 ### Create Cloud Credential
 
 Create a DigitalOcean cloud credential on the `Cloud Credentials` page.
-
-![create cloud](../assets/tutorials/adding-gpucluster-using-digitalocean/create-cloud-credential.png)
 
 ### Create Cluster with Cloud Credential
 
@@ -58,8 +54,6 @@ Click `Save` if all set.
 
 After saving the cluster, navigate to the `Workers` page to view the provisioning progress of DigitalOcean workers.
 
-![provision-worker](../assets/tutorials/adding-gpucluster-using-digitalocean/provisioning-workers.png)
-
 The provisioning process includes several steps:
 
 1. Create an SSH key.
@@ -70,8 +64,6 @@ The provisioning process includes several steps:
 6. The worker enters the `Initialized` status and waits for the worker container to start and connect to the server.
 
 Once the worker reaches the `Ready` status, you can deploy models on it.
-
-![worker-provisioned](../assets/tutorials/adding-gpucluster-using-digitalocean/worker-provisioned.png)
 
 ## Safely Scale Down DigitalOcean Workers
 

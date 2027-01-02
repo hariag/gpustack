@@ -23,11 +23,7 @@ Modeli dağıtmak için şu adımları izleyin:
 3. Dağıtım sayfasını açmak için `Z-Image-Turbo` model kartına tıklayın.
 4. Varsayılan ayarları koruyun ve dağıtmak için `Save` düğmesine tıklayın.
 
-![Modeli Dağıt](../assets/using-models/using-image-generation-models/deploy-model.png)
-
 Dağıtımdan sonra durumu `Deployments` sayfasından takip edebilirsiniz. Dağıtım başarılı olduktan sonra dağıtımın üç nokta simgesine tıklayın ve modeli Oyun Alanında kullanmaya başlamak için `Open in Playground` öğesini seçin.
-
-![Model Listesi](../assets/using-models/using-image-generation-models/model-list.png)
 
 ## Adım 2: Modeli Görüntü Oluşturma için Kullanın { #step-2-use-the-model-for-image-generation }
 
@@ -38,8 +34,6 @@ Dağıtımdan sonra durumu `Deployments` sayfasından takip edebilirsiniz. Dağ�
 3. Görüntüyü oluşturmak için `Submit` düğmesine tıklayın.
 
 Oluşturulan görüntü kullanıcı arayüzünde gösterilir. Sonuçlar rastgeleliğe, rastgelelik tohumuna ve istemin ayrıntılarına göre değişir.
-
-![Oluşturuldu](../assets/using-models/using-image-generation-models/image-playground.png)
 
 ## Sonuç { #conclusion }
 

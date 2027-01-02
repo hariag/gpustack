@@ -20,19 +20,13 @@ translation_status: translated
 
 在 `Cloud Credentials` 页面创建 `SHUIHUA FUTURE` 云凭证，只需填写 `API Key`。
 
-![创建云凭据](../assets/tutorials/adding-gpucluster-using-shuihua/create-cloud-credential.png)
-
 ### 使用云凭证创建集群 { #create-cluster-with-cloud-credential }
 
 在创建集群页面，将 `Cloud Provider` 设为 `SHUIHUA FUTURE`：
 
-![选择云提供方](../assets/tutorials/adding-gpucluster-using-shuihua/select-cloud-provider.png)
-
 输入名称，选择刚创建的云凭证，并配置 `TokenFlash Server URL`。Shuihua 不区分区域，无需选择区域。
 
 此处必须填写 `Default Container Registry`。Shuihua 实例无法访问 Docker Hub，因此 TokenFlash Worker 镜像必须来自其他仓库。界面建议使用 `quay.io` 或 `swr.cn-south-1.myhuaweicloud.com`，也支持填写其他仓库，例如自己的 Harbor 或镜像站。解析为 Docker Hub 主机的值会被拒绝。
-
-![集群基本配置](../assets/tutorials/adding-gpucluster-using-shuihua/basic-configuration.png)
 
 > 注意：TokenFlash Server 的 `--image-name-override` 优先级高于此字段。配置覆盖值后，会直接使用该镜像名称，仓库设置不再生效，因此覆盖值本身必须指向可访问的仓库。
 
@@ -60,8 +54,6 @@ Shuihua 只提供 NVIDIA GPU，其镜像已预装驱动和 container toolkit。�
 
 保存集群后，进入 `Workers` 页面查看 Shuihua Worker 的创建进度。
 
-![配置中的 Worker](../assets/tutorials/adding-gpucluster-using-shuihua/provisioning-workers.png)
-
 创建流程包括：
 
 1. 生成 SSH 密钥。Shuihua 没有 SSH 密钥 API，因此不会向提供商注册密钥，而是将其写入实例的 cloud-init。
@@ -72,15 +64,11 @@ Shuihua 只提供 NVIDIA GPU，其镜像已预装驱动和 container toolkit。�
 
 Worker 进入 `Ready` 状态后，即可在其上部署模型。
 
-![Worker 配置完成](../assets/tutorials/adding-gpucluster-using-shuihua/worker-provisioned.png)
-
 ## 通过 SSH 连接 Worker { #connecting-to-a-worker-over-ssh }
 
 Shuihua 的所有实例共用一个公网 IP，并且只将实例的 22 和 80 端口映射到各自的外部端口。Worker 页面显示的是实例自身的私有地址，可用于标识实例，但不能直接连接。
 
 请在 Worker 操作菜单中选择 `View SSH Access`。其中会显示可实际访问实例的 `Host`、`Port` 和 `Connection Command`，并可下载 `Private Key`，保存为 `worker-<id>-private_key.pem`。
-
-![Worker SSH 连接信息](../assets/tutorials/adding-gpucluster-using-shuihua/worker-ssh-info.png)
 
 由于 Worker 自身的端口没有映射，网关无法主动连入这些 Worker。推理请求通过 TokenFlash Server 的 WebSocket 隧道传输，因此 Shuihua 集群默认使用 `tunnel` 代理模式。除非网络可以直接路由到实例，否则请保持默认设置。
 

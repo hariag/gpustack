@@ -68,7 +68,7 @@ tokenflash reset-admin-password --server-url http://localhost:9090
 
 After successfully deploying the TokenFlash Worker as described in the [installation guide](./installation/requirements.md),\
 if the Worker fails to detect any devices,  
-please enter the corresponding Worker container, run the following command, and report the results to [TokenFlash](https://github.com/tokenflash/tokenflash/issues).
+please enter the corresponding Worker container, run the following command, and report the results to [TokenFlash](https://www.fanttec.com/).
 
 ```bash
 time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
@@ -77,7 +77,7 @@ time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 token
 ## Assist in Model Deployment Diagnosis
 
 If you experience issues after deploying a model, 
-please enter the corresponding Worker container, run the following command, and report the results to [TokenFlash](https://github.com/tokenflash/tokenflash/issues).
+please enter the corresponding Worker container, run the following command, and report the results to [TokenFlash](https://www.fanttec.com/).
 
 ```bash
 tokenflash-runtime inspect <model instance name>

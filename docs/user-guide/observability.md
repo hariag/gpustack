@@ -34,18 +34,10 @@ Built-in Grafana is configured for anonymous Viewer access and has the login for
 
 If you want an external Prometheus/Grafana stack, we recommend using the provided Docker Compose files:
 
-Run the following commands to clone the latest stable release:
+Set `TOKENFLASH_REPOSITORY` to your repository URL and `TOKENFLASH_REF` to a verified release tag or branch for this version.
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

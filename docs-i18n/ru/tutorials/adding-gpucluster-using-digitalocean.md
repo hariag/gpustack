@@ -10,8 +10,6 @@ translation_status: translated
 
 Вам необходимо зарегистрировать учетную запись DigitalOcean и создать токен личного доступа на странице API.
 
-![цифровой-океан-пат](../assets/tutorials/adding-gpucluster-using-digitalocean/digital-ocean-pat.png)
-
 > Примечание. Область токена должна быть установлена ​​на «Полный доступ». Если вы выбираете разрешения с помощью пользовательских областей, вы можете столкнуться с проблемами при удалении Droplet.
 
 При запуске сервера TokenFlash необходимо указать параметр `--server-external-url`. Этот параметр используется для настройки `--server-url` работника после создания Droplet и запуска работника. Если ваш сервер работает через прокси-сервер, установите адрес прокси-сервера, чтобы гарантировать, что Droplet, работающие в общедоступной сети, смогут получить доступ к API сервера TokenFlash, используя этот адрес после запуска.
@@ -23,8 +21,6 @@ translation_status: translated
 ### Создать облачные учетные данные { #create-cloud-credential }
 
 Создайте облачные учетные данные DigitalOcean на странице `Cloud Credentials`.
-
-![создать облако](../assets/tutorials/adding-gpucluster-using-digitalocean/create-cloud-credential.png)
 
 ### Создание кластера с использованием облачных учетных данных. { #create-cluster-with-cloud-credential }
 
@@ -62,8 +58,6 @@ translation_status: translated
 
 После сохранения кластера перейдите на страницу `Workers`, чтобы просмотреть ход подготовки рабочих процессов DigitalOcean.
 
-![провизор](../assets/tutorials/adding-gpucluster-using-digitalocean/provisioning-workers.png)
-
 Процесс подготовки включает в себя несколько этапов:
 
 1. Создайте ключ SSH.
@@ -74,8 +68,6 @@ translation_status: translated
 6. Рабочий переходит в статус `Initialized` и ждет, пока рабочий контейнер запустится и подключится к серверу.
 
 Как только рабочий достигнет статуса `Ready`, на нем можно будет развернуть модели.
-
-![предоставленный работником](../assets/tutorials/adding-gpucluster-using-digitalocean/worker-provisioned.png)
 
 ## Безопасное уменьшение числа воркеров DigitalOcean { #safely-scale-down-digitalocean-workers }
 

@@ -19,11 +19,7 @@ Follow these steps to deploy the model:
 3. Click the `Z-Image-Turbo` model card to open the deployment page.
 4. Keep the default settings and click the `Save` button to deploy.
 
-![Deploy Model](../assets/using-models/using-image-generation-models/deploy-model.png)
-
 After deployment, you can monitor the status on the `Deployments` page. Once the deployment is successful, click the ellipsis icon of the deployment and select `Open in Playground` to start using the model in the Playground.
-
-![Model List](../assets/using-models/using-image-generation-models/model-list.png)
 
 ## Step 2: Use the Model for Image Generation
 
@@ -34,8 +30,6 @@ In the `Image` playground:
 3. Click the `Submit` button to create the image.
 
 The generated image will be displayed in the UI. Results vary with randomness, seeds, and prompt details.
-
-![Generated](../assets/using-models/using-image-generation-models/image-playground.png)
 
 ## Conclusion
 

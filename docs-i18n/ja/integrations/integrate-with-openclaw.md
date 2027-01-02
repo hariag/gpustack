@@ -16,10 +16,6 @@ TokenFlash ドキュメントの[**モデルのデプロイ**](../user-guide/mod
 2. **Routes** ページに移動します。
 3. 対象モデルの右側のメニューで **API Access Info** を選択します。
 
-![](../assets/integrations/openclaw-01.png)
-
-![](../assets/integrations/openclaw-02.png)
-
 次の情報を記録します（API キーが未作成の場合は、画面の案内に従って作成してください）。
 
 * **Access URL**
@@ -48,8 +44,6 @@ OpenClaw の公式ドキュメントに従ってインストールします。
     * **API Base URL**：Access URL
     * **API Key**：API キー
     * **Model ID**：モデル名
-
-   ![](../assets/integrations/openclaw-04.png)
 
 以上の手順により、OpenClaw は TokenFlash を使い、対応するモデルで推論を実行します。
 

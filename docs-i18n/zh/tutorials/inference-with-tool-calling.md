@@ -36,8 +36,6 @@ Catalog 中支持工具调用的 LLM 标记为 `tools` 能力。选择这类模�
 3. 搜索 `Qwen/Qwen2.5-7B-Instruct-GGUF`。
 4. 点击 `Save` 部署模型。
 
-![部署 GGUF 模型](../assets/tutorials/inference-with-tool-calling/deploy-model-gguf.png)
-
 ### 使用 vLLM 自定义部署的示例 { #example-of-custom-deployment-using-vllm }
 
 使用 vLLM 部署模型时，需要通过额外参数启用工具调用。
@@ -52,8 +50,6 @@ Catalog 中支持工具调用的 LLM 标记为 `tools` 能力。选择这类模�
 
 5. 点击 `Save` 部署模型。
 
-![部署模型](../assets/tutorials/inference-with-tool-calling/deploy-model.png)
-
 部署后，可在 `Deployments` 页面查看模型状态。
 
 ## 步骤 2：生成 API 密钥 { #step-2-generate-an-api-key }
@@ -61,7 +57,7 @@ Catalog 中支持工具调用的 LLM 标记为 `tools` 能力。选择这类模�
 通过 TokenFlash API 调用模型前，需要生成 API 密钥：
 
 1. 打开 `Access Control` > `API Keys` 页面。
-2. 点击 `New API Key`。
+2. 点击 `Add API Key`。
 3. 输入密钥名称，点击 `Save`。
 4. 复制生成的 API 密钥，供后续使用。
 

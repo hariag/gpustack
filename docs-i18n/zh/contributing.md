@@ -8,7 +8,7 @@ translation_status: translated
 
 请阅读并遵守[行为准则](./code-of-conduct.md)。
 
-如需新增或更新模型启动配置，请参阅[部署配方贡献指南](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md)。
+如需新增或更新模型启动配置，请参阅`recipes/CONTRIBUTING.md`。
 
 ## 提交 issue { #filing-issues }
 

@@ -20,7 +20,7 @@ TokenFlash は複数の Kubernetes クラスターを管理し、どのクラス
     bash cleanup-v0.5-orphans.sh             # delete the orphans
     ```
 
-    以前のアップグレード試行ですでに停止している場合（Kueue CRD が `Terminating` のまま、Worker が Ready にならない場合）は、Operator の[移行のトラブルシューティング](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/troubleshooting/)を参照してください。完全な手順は、Operator の[移行ガイド](https://docs.tokenflash.ai/tokenflash-operator/main/docs/operate/migration/from-v0.5/)に従ってください。
+    以前のアップグレード試行ですでに停止している場合（Kueue CRD が `Terminating` のまま、Worker が Ready にならない場合）は、Operator の移行のトラブルシューティングを参照してください。完全な手順は、Operator の移行ガイドに従ってください。
 
 ## 前提条件 { #prerequisites }
 
@@ -28,11 +28,7 @@ GPU サービスインスタンスを使用するには、Kubernetes クラス�
 
 クラスターを追加していない状態で、初めて `GPU Service` > `GPU Instances` ページを開くと、追加を求められます。
 
-![Kubernetes クラスターの追加を促す空の GPU Instances ページ](../assets/gpuservice/instances/cluster-no-item.png)
-
 `Add a Kubernetes Cluster` をクリックして、`Resources` > `Clusters` ページに移動します。
-
-![クラスター作成フォーム](../assets/gpuservice/instances/cluster-add.png)
 
 クラスター作成ウィザードは、`Select Provider`（`Kubernetes` を選択）→ `Configure` → `Complete` の順に進みます。`Configure` でクラスターの `Name` と任意の `Description` を入力し、`Cluster Type` に `GPU Service` を選択して、`Save` をクリックします。
 
@@ -85,19 +81,15 @@ TokenFlash Server を Kubernetes クラスターの外にデプロイしてい�
 
 `Resources` > `Workers` ページで、Worker の `Status` 列を確認すると、TokenFlash Server と Worker 間の接続性を確認できます。
 
-![Worker の接続状態の確認](../assets/gpuservice/instances/cluster-worker-connectivity-state-check.png)
-
 ## インスタンスタイプの自動検出 { #automatic-discovery-of-instance-types }
 
-`GPU Service` を有効にした Kubernetes クラスターを追加すると、[TokenFlash Operator](https://github.com/tokenflash/tokenflash-operator) がクラスター内の GPU デバイスを自動検出し、情報を収集して、GPU サービス用のインスタンスタイプを生成します。
+`GPU Service` を有効にした Kubernetes クラスターを追加すると、TokenFlash Operator がクラスター内の GPU デバイスを自動検出し、情報を収集して、GPU サービス用のインスタンスタイプを生成します。
 
 タイプの管理については、[GPU サービスのインスタンスタイプ](gpuservice-instance-types.md)を参照してください。以降では、インスタンスのデプロイと管理について説明します。
 
 ## インスタンスの追加 { #adding-an-instance }
 
 `GPU Service` > `GPU Instances` ページで `Add GPU Instance` をクリックして、作成フォームを開きます。
-
-![GPU インスタンス追加フォーム](../assets/gpuservice/instances/add.png)
 
 ### インスタンスタイプの選択 { #instance-type-selection }
 
@@ -116,7 +108,7 @@ TokenFlash Server を Kubernetes クラスターの外にデプロイしてい�
 
 #### インスタンスタイプの単位リソース { #unit-resources-of-an-instance-type }
 
-単位リソースは、タイプの 1 単位に付与するホスト CPU と RAM です。アクセラレータータイプではデバイス全体あたりの値です。ノードから導出するタイプは、Operator が管理する製品別のプリセットに基づきます（[単位リソースのリファレンス](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-type-unit-resources/)を参照）。論理スライスや物理パーティションのサイズは、その VRAM の割合に応じてプリセットから決まります。単位リソースをカスタマイズして、[独自のタイプを定義](gpuservice-instance-types.md#adding-an-instance-type)することもできます。
+単位リソースは、タイプの 1 単位に付与するホスト CPU と RAM です。アクセラレータータイプではデバイス全体あたりの値です。ノードから導出するタイプは、Operator が管理する製品別のプリセットに基づきます（単位リソースのリファレンスを参照）。論理スライスや物理パーティションのサイズは、その VRAM の割合に応じてプリセットから決まります。単位リソースをカスタマイズして、[独自のタイプを定義](gpuservice-instance-types.md#adding-an-instance-type)することもできます。
 
 #### デバイス全体、スライス、パーティションの選択 { #selecting-a-whole-sliced-or-partitioned-device }
 
@@ -125,11 +117,7 @@ TokenFlash Server を Kubernetes クラスターの外にデプロイしてい�
 - **Full GPU** — デバイス全体を排他的に使用します。
 - **By Ratio** — 論理スライス。`VRAM Percentage` と `Compute Percentage` を選択します。デバイスは全体のまま複数のスライスを同時に提供し、それぞれの枠が実行時に制限されます。
 
-![VRAM と演算の割合による論理スライスの選択](../assets/gpuservice/instances/type-select-sliced.png)
-
 - **By Profile** — MIG が有効なデバイスの物理パーティション。`Partition Profile`（H100 の `1g.10gb` など）を選択すると、Operator が MIG インスタンスを作成します。このタブは、クラスター内のノードで MIG が有効な場合だけ表示されます。MIG の有効化はノード単位の管理者操作です。[GPU サービスのインスタンスタイプ](gpuservice-instance-types.md#physical-partitioning-mig)を参照してください。
-
-![MIG プロファイルによる物理パーティションの選択](../assets/gpuservice/instances/type-select-partitioned.png)
 
 #### CPU 専用インスタンスタイプ { #cpu-only-instance-type }
 
@@ -159,8 +147,6 @@ TokenFlash Operator は、初期状態では CPU 専用タイプに固定の `1 
 
 作成後は `GPU Service` > `GPU Instances` ページに戻ります。すべてのインスタンスが、`Name`（設定されている場合は表示名）、`Connect`、`Status`、`Instance Type`、`GPU`、`VRAM`、`CPU`、`RAM`、`Storage`、`Cluster`、`Creator`、`Created`、`Operations` などの列とともに一覧表示されます。
 
-![GPU インスタンス一覧](../assets/gpuservice/instances/list.png)
-
 インスタンスは表示名または名前で絞り込めます。`Name` 列には、いずれかの値が表示されます。`Name` 列の並べ替えは、表示されているラベルに基づきます。
 
 ### インスタンスへのアクセス { #accessing-an-instance }
@@ -169,15 +155,13 @@ TokenFlash Operator は、初期状態では CPU 専用タイプに固定の `1 
 
 たとえば、SSH コマンドをターミナルに貼り付けると、インスタンスに直接接続できます。
 
-![Connect 列からの SSH コマンドのコピー](../assets/gpuservice/instances/list-item-ssh-access.png)
-
 ### メトリクス { #metrics }
 
 `GPU`、`VRAM`、`CPU`、`RAM`、`Storage` 列には、実行中の各インスタンスのリアルタイム利用率ゲージが表示され、ページの表示中は数秒ごとに更新されます。割り当てモードにかかわらず、各ゲージは、そのインスタンス**自身の**使用量を**自身の**クォータに対して表示します。排他インスタンスはデバイス全体、スライスはその持ち分、物理パーティションはそのパーティションの容量を基準にします。
 
 測定できない値は、ゼロではなく空として表示します。たとえば MIG パーティションでは、ドライバーが GPU コア利用率を測定できないため、`GPU` ゲージは `--` のままですが、`VRAM` ゲージは動作します。
 
-値は、Operator のインスタンスメトリクスのサブリソースとノードエクスポーターから取得します。各フィールド、その取得元と制限については、[インスタンスメトリクスのリファレンス](https://docs.tokenflash.ai/tokenflash-operator/main/docs/reference/instance-metrics/)を参照してください。
+値は、Operator のインスタンスメトリクスのサブリソースとノードエクスポーターから取得します。各フィールド、その取得元と制限については、インスタンスメトリクスのリファレンスを参照してください。
 
 !!! note "上記ゲージについて"
 
@@ -186,8 +170,6 @@ TokenFlash Operator は、初期状態では CPU 専用タイプに固定の `1 
 ## インスタンスの編集 { #editing-an-instance }
 
 インスタンスの `Edit` をクリックして構成を開きます。
-
-![インスタンス編集フォーム](../assets/gpuservice/instances/edit.png)
 
 ほとんどの項目はまだ編集できません。変更できるのは表示名と SSH アクセスの構成だけです。SSH 公開鍵の追加や削除、SSH アクセスの無効化が可能です。
 
@@ -208,8 +190,6 @@ GPU サービスは、ログ表示、イベント表示、停止と起動、削�
 ### イベントの表示 { #view-events }
 
 `View Events` をクリックすると、インスタンスのイベントを表示できます。`Pending`、`Running`、`Failed` の状態で停止しているなど、状態の変化を追跡できます。
-
-![インスタンスのイベント表示](../assets/gpuservice/instances/view-events.png)
 
 ### 停止・起動・削除 { #stopstartdelete }
 

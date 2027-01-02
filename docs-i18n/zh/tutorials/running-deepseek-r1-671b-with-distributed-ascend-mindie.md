@@ -97,8 +97,6 @@ sudo docker run -d --name tokenflash \
 
 在 `Workers` 页面确认所有 Worker 均为 Ready 状态，且 GPU 已显示。
 
-![初始资源状态](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/initial-resources.png)
-
 ## 步骤 4：部署 DeepSeek R1 模型 { #step-4-deploy-the-deepseek-r1-model }
 
 1. 打开 `Deployments` 页面。
@@ -115,18 +113,11 @@ sudo docker run -d --name tokenflash \
    - `--npu-memory-fraction=0.95`：由于使用数据并行，需要设为 0.95，以高效使用所有 NPU 的内存。
 8. 兼容性检查通过后，点击 `Save` 部署。
 
-![DeepSeek-R1 模型部署配置的第一部分](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/deploy-model-1.png)
-![DeepSeek-R1 模型部署配置的第二部分](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/deploy-model-2.png)
-
 ## 步骤 5：监控部署 { #step-5-monitor-deployment }
 
 在 `Deployments` 页面查看部署状态。将鼠标悬停在 `distributed across workers` 上，查看 GPU 和 Worker 使用情况。点击 `View Logs` 查看模型加载进度的实时日志。加载可能需要几分钟。
 
-![模型详情](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/model-info.png)
-
 模型运行后，在 `Workers` 页面查看 GPU 使用率。采用上述设置时，昇腾 MindIE 使用 95% 的 NPU 内存。
-
-![模型加载后的资源状态](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/resources-loaded.png)
 
 ## 步骤 6：通过 Playground 执行推理 { #step-6-run-inference-via-playground }
 
@@ -136,11 +127,7 @@ sudo docker run -d --name tokenflash \
 2. 如果只部署了一个模型，会默认选中；否则通过下拉菜单选择 `DeepSeek-R1`。
 3. 输入提示词，与模型交互。
 
-![在 Playground 中与模型对话](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-chat.png)
-
 也可以在 `Compare` 标签页中测试并发推理场景。
-
-![在 Playground 中对比模型](../assets/tutorials/running-deepseek-r1-671b-with-distributed-ascend-mindie/playground-compare.png)
 
 至此，已在 TokenFlash 集群上通过分布式昇腾 MindIE 部署并运行 DeepSeek R1 671B。可进一步在自己的应用中测试模型的性能和能力。
 

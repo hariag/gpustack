@@ -26,7 +26,7 @@ TokenFlash 会在模型部署前执行兼容性检查，提供模型与当前 To
 
 资源检查确保系统有足够的资源来部署模型。TokenFlash 会估算所需资源，并与环境中的可用资源进行比较。估算采用以下方法：
 
-1. **对于 GGUF 模型**：TokenFlash 使用 [GGUF parser](https://github.com/tokenflash/gguf-parser-go) 估算模型的资源需求。
+1. **对于 GGUF 模型**：TokenFlash 使用 GGUF parser 估算模型的资源需求。
 2. **对于其他模型**：TokenFlash 使用以下公式估算 VRAM 用量：
 
 $$

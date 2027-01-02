@@ -21,11 +21,7 @@ Follow these steps to deploy the model from the Model Catalog:
 2. Select `Speech-to-Text` in the category filter, then select the `Whisper-Large-V3-Turbo` model.
 3. Leave everything as default and click the `Save` button to deploy the model.
 
-![Deploy Model](../assets/using-models/using-audio-models/deploy-stt-model.png)
-
 After deployment, you can monitor the model deployment's status on the `Deployments` page. Once the deployment is successful, click the ellipsis icon of the deployment and select `Open in Playground` to start using the model in the Playground.
-
-![Model List](../assets/using-models/using-audio-models/stt-model-list.png)
 
 ### Step 2: Interact with Speech-to-Text Model
 
@@ -33,8 +29,6 @@ In the `Speech to Text` playground,
 
 1. Click the `Upload` button to upload an audio file, or click the `Microphone` button to record audio.
 2. Click the `Generate Text Content` button to generate the transcription.
-
-![Generated](../assets/using-models/using-audio-models/inference-stt-model.png)
 
 ### Step 3: Streaming Output via API
 
@@ -67,11 +61,7 @@ Follow these steps to deploy the model from the Model Catalog:
 2. Select `Text-to-Speech` in the category filter, then select the `Qwen3-TTS-12Hz-1.7B-CustomVoice` model.
 3. Leave everything as default and click the `Save` button to deploy the model.
 
-![Deploy Model](../assets/using-models/using-audio-models/deploy-tts-model.png)
-
 After deployment, you can monitor the model deployment's status on the `Deployments` page. Once the deployment is successful, click the ellipsis icon of the deployment and select `Open in Playground` to start using the model in the Playground.
-
-![Model List](../assets/using-models/using-audio-models/tts-model-list.png)
 
 ### Step 2: Interact with Text-to-Speech Model
 
@@ -81,8 +71,6 @@ In the `Text to Speech` playground,
 2. (Optional) Provide `Instructions` to guide the model to generate the desired style of speech.
 3. Enter the text you want to convert to speech.
 4. Click the `Submit` button to generate the audio.
-
-![Generated](../assets/using-models/using-audio-models/inference-tts-model.png)
 
 ### Step 3: Streaming Output via API
 
@@ -128,5 +116,3 @@ Once the deployment is successful, click the ellipsis icon of the deployment and
 2. Check the `Use Speaker Embedding Only (no ICL)` option.
 3. Enter the text to be synthesized, for example: `Good one. Okay, fine, I'm just gonna leave this sock monkey here. Goodbye.`
 4. Click the `Submit` button to generate the speech with the cloned voice.
-
-![Voice Cloning](../assets/using-models/using-audio-models/voice-clone.png)

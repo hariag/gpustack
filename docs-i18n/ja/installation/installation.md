@@ -20,13 +20,15 @@ translation_status: translated
 
 次のコマンドを実行して、Docker で TokenFlash サーバーをインストール・起動します。
 
+ソースからデプロイする場合は、ビルドまたは確認済みのサーバーとワーカーのイメージを使用します。各ホストでタグを含むイメージ名を `TOKENFLASH_IMAGE` に設定してください。
+
 ```bash
 sudo docker run -d --name tokenflash \
     --restart unless-stopped \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
 ```
 
 !!! note
@@ -72,7 +74,7 @@ sudo docker exec -it tokenflash \
 +    --volume /path/to/cert_files:/path/to/cert_files:ro \
 +    -e TOKENFLASH_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
 +    -e TOKENFLASH_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -85,7 +87,7 @@ PEM 形式の CA バンドルも追加すると、ワーカーとベンチマー
  sudo docker run -d --name tokenflash \
      ...
 +    -e TOKENFLASH_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -120,7 +122,7 @@ TokenFlash はデフォルトで組み込み PostgreSQL データベースを使
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    -e TOKENFLASH_DATABASE_URL="postgresql://username:password@host:port/dbname" \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -132,7 +134,7 @@ TokenFlash はデフォルトで組み込み PostgreSQL データベースを使
 sudo docker run -d --name tokenflash \
     ...
 +   -e TOKENFLASH_SERVER_EXTERNAL_URL="https://your_external_server_url" \
-    tokenflash/tokenflash
+    "$TOKENFLASH_IMAGE"
     ...
 ```
 
@@ -145,7 +147,7 @@ TokenFlash がプライベート CA や企業内 CA の発行した証明書を�
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
-     tokenflash/tokenflash
+     "$TOKENFLASH_IMAGE"
      ...
 ```
 
@@ -162,20 +164,12 @@ TokenFlash がプライベート CA や企業内 CA の発行した証明書を�
 
 ### デプロイ { #deployment }
 
-Docker Compose ファイルと設定ファイルは、[TokenFlash リポジトリ](https://github.com/tokenflash/tokenflash/tree/main/docker-compose)で管理されています。
+Docker Compose ファイルと設定ファイルは、TokenFlash リポジトリ (`docker-compose/`)で管理されています。
 
-次のコマンドを実行して、最新の安定版リリースをクローンします。
+`TOKENFLASH_REPOSITORY` にリポジトリ URL を、`TOKENFLASH_REF` にこの版に対応する検証済みのタグまたはブランチを設定します。
 
 ```bash
-LATEST_TAG=$(
-    curl -s "https://api.github.com/repos/tokenflash/tokenflash/releases" \
-    | grep '"tag_name"' \
-    | sed -E 's/.*"tag_name": "([^"]+)".*/\1/' \
-    | grep -Ev 'rc|beta|alpha|preview' \
-    | head -1
-)
-echo "Latest stable release: $LATEST_TAG"
-git clone -b "$LATEST_TAG" https://github.com/tokenflash/tokenflash.git
+git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/docker-compose
 ```
 

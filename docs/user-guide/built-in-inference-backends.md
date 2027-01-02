@@ -318,7 +318,7 @@ To avoid directly configuring JSON, TokenFlash provides a set of command line pa
 
 ## VoxBox
 
-[VoxBox](https://github.com/tokenflash/vox-box) is an inference engine designed for deploying Text-to-Speech and Speech-to-Text models. It also provides an API that is fully compatible with the OpenAI audio API.
+VoxBox is an inference engine designed for deploying Text-to-Speech and Speech-to-Text models. It also provides an API that is fully compatible with the OpenAI audio API.
 
 ### Supported Models
 

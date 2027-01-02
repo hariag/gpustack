@@ -16,9 +16,6 @@ translation_status: translated
 2. Перейдите на страницу **Маршруты**.
 3. В меню справа от целевой модели выберите **Информация о доступе к API**.
 
-![](../assets/integrations/n8n-01.png)
-![](../assets/integrations/n8n-02.png)
-
 Запишите следующую информацию (если ключ API еще не создан, следуйте инструкциям на странице, чтобы его создать):
 
 * **URL-адрес доступа**
@@ -34,18 +31,13 @@ translation_status: translated
 
 1. Добавьте **Credential** в n8n.
 
-   ![](../assets/integrations/n8n-03.png)
    ![](../assets/integrations/n8n-04.png)
-   ![](../assets/integrations/n8n-05.png)
 
    После успешного добавления это будет выглядеть следующим образом:
-
-   ![](../assets/integrations/n8n-05-02.png)
 
 2. Используйте учетные данные TokenFlash.
 
    ![](../assets/integrations/n8n-06.png)
-   ![](../assets/integrations/n8n-07.png)
 
 ## Создание расширенных рабочих процессов ИИ { #build-advanced-ai-workflows }
 

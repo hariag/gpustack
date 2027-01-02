@@ -23,11 +23,7 @@ TokenFlash 支持部署和运行**图像生成模型**。本指南介绍如何�
 3. 点击 `Z-Image-Turbo` 模型卡片，进入部署页面。
 4. 保持默认设置，点击 `Save` 部署。
 
-![部署模型](../assets/using-models/using-image-generation-models/deploy-model.png)
-
 部署后，可在 `Deployments` 页面查看状态。部署成功后，点击部署项的省略号图标，选择 `Open in Playground`，即可在 Playground 中使用模型。
-
-![模型列表](../assets/using-models/using-image-generation-models/model-list.png)
 
 ## 步骤 2：使用模型生成图像 { #step-2-use-the-model-for-image-generation }
 
@@ -38,8 +34,6 @@ TokenFlash 支持部署和运行**图像生成模型**。本指南介绍如何�
 3. 点击 `Submit` 生成图片。
 
 生成的图片会显示在界面中。结果会随随机性、种子和提示词细节而变化。
-
-![生成结果](../assets/using-models/using-image-generation-models/image-playground.png)
 
 ## 总结 { #conclusion }
 

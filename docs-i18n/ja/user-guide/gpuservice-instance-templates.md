@@ -8,15 +8,11 @@ GPU サービスのインスタンステンプレートでは、GPU サービス
 
 `GPU Service` > `Instance Templates` ページに移動すると、利用可能なすべてのテンプレートとその詳細を閲覧できます。
 
-![インスタンステンプレート一覧のスクリーンショット](../assets/gpuservice/instance-templates/list.png)
-
 テンプレートは、カードに表示される表示名または名前、あるいはベンダーで絞り込めます。
 
 ## テンプレートの追加 { #adding-a-template }
 
 `Instance Templates` ページで `Add Instance Template` をクリックして、作成フォームを開きます。
-
-![インスタンステンプレート追加フォームのスクリーンショット](../assets/gpuservice/instance-templates/add.png)
 
 !!! note
 
@@ -48,8 +44,6 @@ GPU サービスのインスタンステンプレートでは、GPU サービス
 ## テンプレートの編集 { #editing-a-template }
 
 テンプレートカードの `Edit` をクリックして構成を開き、変更してから `Save` をクリックします。
-
-![インスタンステンプレート編集フォームのスクリーンショット](../assets/gpuservice/instance-templates/edit.png)
 
 ## テンプレートの削除 { #deleting-a-template }
 

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="486" viewBox="0 0 960 486" role="img" aria-labelledby="chart-title">
+<title id="chart-title">Optimizing Qwen3.5-35B-A3B Throughput — Throughput (tokens / second)</title>
+<rect width="960" height="486" rx="18" fill="#f6f9ff"/>
+<g font-family="Arial, sans-serif" fill="#102b50">
+<text x="32" y="40" font-size="22" font-weight="bold">Optimizing Qwen3.5-35B-A3B Throughput</text>
+<text x="32" y="72" font-size="16">Throughput (tokens / second)</text>
+<circle cx="665" cy="66" r="6" fill="#8299bb"/>
+<text x="677" y="72" font-size="16">Baseline</text>
+<circle cx="791" cy="66" r="6" fill="#305be8"/>
+<text x="803" y="72" font-size="16">Optimized</text>
+<text x="32" y="109" font-size="16" font-weight="bold">ShareGPT Profile</text>
+<rect x="32" y="121" width="130.42" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="134" font-size="16" text-anchor="end">9,632.01</text>
+<rect x="32" y="145" width="143.13" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="158" font-size="16" text-anchor="end">10,570.88</text>
+<text x="32" y="198" font-size="16" font-weight="bold">Throughput Profile</text>
+<rect x="32" y="210" width="513.65" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="223" font-size="16" text-anchor="end">37,934.72</text>
+<rect x="32" y="234" width="683.31" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="247" font-size="16" text-anchor="end">50,464.84</text>
+<text x="32" y="287" font-size="16" font-weight="bold">Long Context Profile</text>
+<rect x="32" y="299" width="609.22" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="312" font-size="16" text-anchor="end">44,993.20</text>
+<rect x="32" y="323" width="764.00" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="336" font-size="16" text-anchor="end">56,424.42</text>
+<text x="32" y="376" font-size="16" font-weight="bold">Generation Heavy Profile</text>
+<rect x="32" y="388" width="141.57" height="14" rx="4" fill="#8299bb"/>
+<text x="925" y="401" font-size="16" text-anchor="end">10,455.38</text>
+<rect x="32" y="412" width="165.99" height="14" rx="4" fill="#305be8"/>
+<text x="925" y="425" font-size="16" text-anchor="end">12,258.79</text>
+</g>
+</svg>

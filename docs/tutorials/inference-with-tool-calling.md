@@ -32,8 +32,6 @@ When you deploy GGUF models using llama-box, tool calling is enabled by default 
 3. Use the search bar to find the `Qwen/Qwen2.5-7B-Instruct-GGUF` model.
 4. Click the `Save` button to deploy the model.
 
-![Deploy GGUF Model](../assets/tutorials/inference-with-tool-calling/deploy-model-gguf.png)
-
 ### Example of Custom Deployment Using vLLM
 
 When you deploy models using vLLM, you need to enable tool calling with additional parameters.
@@ -48,8 +46,6 @@ When you deploy models using vLLM, you need to enable tool calling with addition
 
 5. Click the `Save` button to deploy the model.
 
-![Deploy Model](../assets/tutorials/inference-with-tool-calling/deploy-model.png)
-
 After deployment, you can monitor the model's status on the `Deployments` page.
 
 ## Step 2: Generate an API Key
@@ -57,7 +53,7 @@ After deployment, you can monitor the model's status on the `Deployments` page.
 We will use the TokenFlash API to interact with the model. To do this, you need to generate an API key:
 
 1. Navigate to the `Access Control` > `API Keys` page.
-2. Click the `New API Key` button.
+2. Click the `Add API Key` button.
 3. Enter a name for the API key and click the `Save` button.
 4. Copy the generated API key for later use.
 

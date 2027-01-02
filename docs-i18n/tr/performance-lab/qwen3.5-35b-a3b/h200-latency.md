@@ -6,7 +6,7 @@ translation_status: translated
 
 ## Sonuç { #conclusion }
 
-![Gecikme optimizasyonu sonucu](../../assets/performance-lab/qwen3.5-35b-a3b-h200-latency.png)
+![Gecikme optimizasyonu sonucu](../../assets/performance-lab/qwen3.5-35b-a3b-h200-latency.svg)
 
 NVIDIA H200 üzerinde Qwen/Qwen3.5-35B-A3B-FP8 gecikmesini optimize etmek için önerilen yapılandırma:
 
@@ -34,7 +34,7 @@ Optimizasyon öncesi ve sonrası benchmark sonuçlarının karşılaştırması:
     4. Nicemleme doğruluğu etkileyebilir; ancak FP8 nicemleme çoğu modelde %1'den az doğruluk kaybı sağlayabilir. Ayrıntılar için [değerlendirme sonuçlarına](https://github.com/Tencent/AngelSlim/blob/main/README_en.md#-benchmark) bakın. Bu nedenle düşük gecikmeli sunum senaryolarında FP8 nicemleme önemle önerilir.
     5. Spekülatif kod çözme, düşük eş zamanlılıktaki isteklerin gecikmesini önemli ölçüde azaltabilir. Ancak hızlanma, benchmark veri dağılımına ve taslak model seçimine bağlıdır. Örneğin burada seçilen taslak model İngilizce verilerle eğitilmiştir; diğer dillerde en iyi performansı vermeyebilir.
 
-Eksik noktalar veya yeni değişiklikleri yansıtacak güncellemeler varsa [bize bildirin](https://github.com/tokenflash/tokenflash/issues/new/choose).
+Eksik noktalar veya yeni değişiklikleri yansıtacak güncellemeler varsa [bize bildirin](https://www.fanttec.com/).
 
 ## Deney kurulumu { #experimental-setup }
 
@@ -55,7 +55,7 @@ NVIDIA H200
 
 Bu projede model sunum iş yükleri için TokenFlash'in tek tıklamalı benchmark özelliği kullanılır. Bu belgedeki benchmark testleri bu akışla yürütülmüştür.
 
-TokenFlash'in benchmark uygulaması [guidellm](https://github.com/vllm-project/guidellm) üzerine, sarmalayıcı [benchmark-runner](https://github.com/tokenflash/benchmark-runner) projesi aracılığıyla kurulmuştur.
+TokenFlash'in benchmark uygulaması [guidellm](https://github.com/vllm-project/guidellm) üzerine, sarmalayıcı benchmark-runner projesi aracılığıyla kurulmuştur.
 
 Aşağıda listelenen benchmark yapılandırmalarında model dağıtımı, benchmark işinin gönderilmesi ve sonuçların toplanması TokenFlash tarafından yapılır.
 

@@ -59,7 +59,6 @@ version_configs:
 Çıkarım arka ucu hizmeti başladıktan sonra model_instance durumu RUNNING olur.
 ![image.png](../assets/tutorials/using-custom-backend/custom-backend-running.png)
 Oyun Alanında sohbetlere katılabilirsiniz.
-![image.png](../assets/tutorials/using-custom-backend/use-custom-backend-in-playground.png)
 
 ### Uyumlu Motor Kullanan Özel Arka Uçlar { #custom-backends-with-a-compatible-engine }
 

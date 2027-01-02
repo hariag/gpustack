@@ -62,7 +62,7 @@ TokenFlash を実行する前に、必要なドライバーとツールキット
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) で管理します。NVIDIA GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager、CDI コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#nvidia)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) で管理します。NVIDIA GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager、CDI コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -79,7 +79,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 - [x] [vLLM](https://github.com/vllm-project/vllm)
 - [x] [SGLang](https://github.com/sgl-project/sglang)
-- [x] [VoxBox](https://github.com/tokenflash/vox-box)
+- [x] VoxBox
 - [x] カスタム
 
 ### AMD GPU { #amd-gpu }
@@ -91,7 +91,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーをインストールするか、[AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) で管理します。AMD GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin、node labeller、同梱の Node Feature Discovery、Kernel Module Management コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#amd)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーをインストールするか、[AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) で管理します。AMD GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin、node labeller、同梱の Node Feature Discovery、Kernel Module Management コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -150,7 +150,7 @@ sudo docker info 2>/dev/null | grep -q "ascend" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの DCU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[Hygon DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) で管理します。Hygon DCU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin と node labeller コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#hygon)をご覧ください。
+    Kubernetes ノードの DCU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[Hygon DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) で管理します。Hygon DCU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin と node labeller コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -195,7 +195,7 @@ sudo ppu-smi
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーと SDK をインストールするか、[MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) で管理します。MetaX GPU Operator の device plugin は無効化できません。Operator がすでにある場合は、ノード上のドライバーと SDK を残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#metax)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーと SDK をインストールするか、[MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) で管理します。MetaX GPU Operator の device plugin は無効化できません。Operator がすでにある場合は、ノード上のドライバーと SDK を残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -218,7 +218,7 @@ sudo mx-smi
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) で管理します。MT GPU Operator の device plugin はデフォルトの `full` モードでは無効化できません。すでにインストールされている場合は、device plugin のない `core` モードに切り替えるか、ノード上のドライバーとツールキットを残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#moore-threads)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) で管理します。MT GPU Operator の device plugin はデフォルトの `full` モードでは無効化できません。すでにインストールされている場合は、device plugin のない `core` モードに切り替えるか、ノード上のドライバーとツールキットを残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -246,7 +246,7 @@ sudo docker info 2>/dev/null | grep -q "mthreads" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) で管理します。ix-GPU-Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin と feature discovery コンポーネントを無効にします。詳細は[ベンダー別の前提条件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#iluvatar)をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) で管理します。ix-GPU-Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin と feature discovery コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -332,7 +332,7 @@ ls /dev/dri/card* /dev/dri/renderD*
 - DL-SMI（`dlsmi`）と DLML（`libdlml.so`）を含む Denglin ホストドライバースイート。
 - Denglin コンテナランタイム（DLRT）。Docker または containerd に OCI ランタイム `dlrt` として登録します。
 - **Docker**：`--runtime dlrt` を指定してワーカーを起動します。TokenFlash ワーカーイメージは `DENGLIN_DEVICES=all` を宣言しており、DLRT が検出用に DLML とすべてのデバイスを注入できます。モデルコンテナには認可されたデバイスのみが割り当てられます。
-- **Kubernetes**：各 Denglin ノードの containerd に `dlrt` ハンドラーを登録します。TokenFlash Operator は `dlrt` RuntimeClass を公開し、`worker.gpuVendors` に `denglin` が含まれる場合、ワーカー DaemonSet がそれを使用します。セットアップと競合の確認については、[Denglin ベンダー要件](https://docs.tokenflash.ai/tokenflash-operator/main/docs/getting-started/vendor-prerequisites/#denglin)を参照してください。
+- **Kubernetes**：各 Denglin ノードの containerd に `dlrt` ハンドラーを登録します。TokenFlash Operator は `dlrt` RuntimeClass を公開し、`worker.gpuVendors` に `denglin` が含まれる場合、ワーカー DaemonSet がそれを使用します。セットアップと競合の確認については、Denglin ベンダー要件を参照してください。
 
 ホストドライバーと DLRT はベンダー提供の前提コンポーネントであり、TokenFlash には同梱されていません。
 
@@ -399,7 +399,7 @@ TokenFlash は通信に次のポートを使用します。
 次の順序で割り当てます。
 
 1. GCS サーバーポート（範囲の最初のポート）
-2. Client Server ポート（互換性のために予約、現在は未使用。https://github.com/tokenflash/tokenflash/issues/4171 を参照）
+2. Client Server ポート（互換性のために予約、現在は未使用。#4171 を参照）
 3. Dashboard ポート
 4. Dashboard gRPC ポート（Ray 2.45.0 以降は未使用、後方互換性のために維持）
 5. Dashboard agent gRPC ポート

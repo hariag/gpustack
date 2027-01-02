@@ -2,25 +2,6 @@
 template: overview.html
 ---
 
-<br>
-
-<p align="center">
-    <img alt="TokenFlash" src="https://raw.githubusercontent.com/tokenflash/tokenflash/main/docs/assets/tokenflash-logo.png" width="300px"/>
-</p>
-
-<br>
-
-<p align="center">
-  <a href="https://github.com/tokenflash/tokenflash/blob/main/LICENSE" target="_blank">
-    <img alt="License" src="https://img.shields.io/github/license/tokenflash/tokenflash?logo=github&logoColor=white&label=License&color=blue">
-  </a>
-  <a href="https://discord.gg/VXYJzuaqwD" target="_blank">
-    <img alt="Discord" src="https://img.shields.io/badge/Discord-TokenFlash-blue?logo=discord&logoColor=white">
-  </a>
-</p>
-
-<!-- github-buttons -->
-
 # Overview
 
 TokenFlash is an open-source GPU cluster manager for AI model serving and GPU instance provisioning. It configures and orchestrates inference engines — vLLM, SGLang, TensorRT-LLM, or your own — and lets you launch SSH-accessible GPU instances on demand.
@@ -71,19 +52,17 @@ TokenFlash enables development teams, IT organizations, and service providers to
 
 The figure below illustrates how a single TokenFlash server can manage multiple GPU clusters across both on-premises and cloud environments. The TokenFlash scheduler allocates GPUs to maximize resource utilization and selects the appropriate inference engines for optimal performance. Administrators also gain full visibility into system health and metrics through integrated Grafana and Prometheus dashboards.
 
-![tokenflash-v2-architecture](assets/tokenflash-v2-architecture.png)
+![tokenflash-v2-architecture](assets/platform-overview.svg)
 
 ## Cluster Visibility at a Glance
 
-The GPU Cluster Topology view in [TokenFlash Enterprise](https://tokenflash.ai/enterprise/) provides a live, bird's-eye view of your entire fleet — every worker, GPU, and model deployment in one place, with real-time utilization, allocation, and health status.
-
-![tokenflash-cluster-topology](assets/cluster-topology.png)
+The GPU Cluster Topology view in [TokenFlash Enterprise](https://www.fanttec.com/) provides a live, bird's-eye view of your entire fleet — every worker, GPU, and model deployment in one place, with real-time utilization, allocation, and health status.
 
 ## Optimized Inference Performance
 
 TokenFlash's automated engine selection and parameter optimization deliver strong inference performance out of the box. The following figure shows throughput improvements over default vLLM configurations:
 
-![h200-throughput-comparison](assets/h200-throughput-comparison.png)
+![DeepSeek-V3.2 · 8 × NVIDIA H200](assets/performance-lab/deepseek-v3.2-h200.svg)
 
 For detailed benchmarking methods and results, visit our [Inference Performance Lab](performance-lab/overview.md).
 
