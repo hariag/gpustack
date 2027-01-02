@@ -39,6 +39,7 @@ from gpustack.server.cluster_load import (
     session_dialect_name,
 )
 from gpustack.server.db import async_session
+from gpustack.server.deeplink_inventory_generation import active_generation_ids
 from gpustack.server.services import WorkerService, get_worker_commit_gen
 from gpustack.utils.network import is_heartbeat_offline
 
@@ -506,7 +507,11 @@ async def _load_locked_status_workers(
     """Fetch and lock Worker rows in primary-key order for status updates."""
     load_options = (
         [defer(Worker.status)]
-        if all("status" in reports[wid] for wid in worker_ids)
+        if all(
+            "status" in reports[wid]
+            and not getattr(reports[wid]["status"], "native_bw150_inventory", None)
+            for wid in worker_ids
+        )
         else None
     )
     return await Worker.all_by_ids(
@@ -535,7 +540,10 @@ async def _write_worker_status_orm(
         else await _load_locked_status_workers(session, reports, worker_ids)
     )
     control_plane_ids: Set[int] = set()
+    # Read only after acquiring the Worker locks, also on single-item retries.
     workers = [worker for worker in workers if worker.deleted_at is None]
+    fenced = await active_generation_ids(session, [w.id for w in workers])
+    workers = [w for w in workers if w.id not in fenced]
     for worker in workers:
         report = reports[worker.id]
         tracked_fields = (report.keys() - _TELEMETRY_ONLY_STATUS_FIELDS) | {
@@ -547,6 +555,12 @@ async def _write_worker_status_orm(
             # A report carries the time it was received; a heartbeat
             # flushed after that is newer and is kept.
             if key == "heartbeat_time" and _is_older(value, worker.heartbeat_time):
+                continue
+            if (
+                key == "status"
+                and getattr(value, "native_bw150_inventory", None) is not None
+                and _stale_native_inventory_status(value, worker.status)
+            ):
                 continue
             setattr(worker, key, value)
         worker.updated_at = flush_updated_at
@@ -685,6 +699,8 @@ async def _write_worker_status(reports: Dict[int, dict]) -> None:  # noqa: C901
             )
             conn = await session.connection()
             locked_rows = (await conn.execute(lock_stmt)).fetchall()
+            # Warm-cache bulk writes must observe the same generation fence.
+            fenced = await active_generation_ids(session, [r.id for r in locked_rows])
             fast_updates: List[
                 Tuple[int, Worker, WorkerStatus, Optional[datetime.datetime], int]
             ] = []
@@ -692,7 +708,12 @@ async def _write_worker_status(reports: Dict[int, dict]) -> None:  # noqa: C901
             slow_ids: List[int] = []
             try:
                 for row in locked_rows:
-                    if row.deleted_at is not None:
+                    if row.deleted_at is not None or row.id in fenced:
+                        continue
+                    if getattr(
+                        reports[row.id].get("status"), "native_bw150_inventory", None
+                    ):
+                        slow_ids.append(row.id)
                         continue
                     prev_cached = warm_cache.get(row.id)
                     eligible, eff_hb = _row_matches_telemetry_fast_path(
@@ -806,6 +827,20 @@ async def _retry_heartbeats(reports: Dict[int, dict]) -> None:
             retried = heartbeat_retry_buffer.get(worker_id)
             if time is not None and (retried is None or retried < time):
                 heartbeat_retry_buffer[worker_id] = time
+
+
+def _stale_native_inventory_status(
+    incoming: WorkerStatus | None, current: WorkerStatus | None
+) -> bool:
+    # Guard only status packets involving native BW150 evidence. A stale
+    # packet must not revive inventory removed by a newer status report.
+    if incoming is None or current is None:
+        return False
+    if not (incoming.native_bw150_inventory or current.native_bw150_inventory):
+        return False
+    new_time = incoming.native_inventory_received_at
+    old_time = current.native_inventory_received_at
+    return new_time is not None and old_time is not None and new_time < old_time
 
 
 async def flush_worker_status():

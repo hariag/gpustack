@@ -1,6 +1,11 @@
 import logging
 from typing import List, Optional, Set, Tuple
 
+from gpustack.schemas.deeplink import DeepLinkBW150LocalStagedLab
+from gpustack.server.pd.deeplink_staged_activation import (
+    eligible_staged_worker,
+    staged_isolated_enabled,
+)
 from gpustack.schemas.models import Model
 from gpustack.schemas.workers import Worker
 from gpustack.server.pd.mode_catalog import get_pd_mode
@@ -80,6 +85,25 @@ class PDModeRuntimeFilter:
         self._wanted = required_vendors(model)
 
     async def filter(self, workers: List[Worker]) -> Tuple[List[Worker], List[str]]:
+        profile = getattr(
+            getattr(self._model, "disaggregation", None),
+            "deeplink_staged_profile",
+            None,
+        )
+        if isinstance(profile, DeepLinkBW150LocalStagedLab):
+            if not staged_isolated_enabled():
+                return [], [
+                    "No Workers: staged BW150 Worker activation is not enabled."
+                ]
+            candidates = [
+                worker for worker in workers if eligible_staged_worker(worker, profile)
+            ]
+            return candidates, (
+                []
+                if candidates
+                else ["No Workers: no reviewed isolated staged BW150 Worker."]
+            )
+
         if self._wanted is None:
             return workers, []
 

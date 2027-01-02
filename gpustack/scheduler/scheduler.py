@@ -149,6 +149,10 @@ from gpustack.server.pd.mode_catalog import pd_mode_for_model
 from gpustack.schemas.clusters import Cluster, GatherStrategyEnum
 from gpustack.schemas.pd_mode_resolution import PD_EXECUTION_SCHEMA_VERSION
 from gpustack.schemas.workers import Worker, WorkerStateEnum
+from gpustack.server.pd.deeplink_reservation_seal import (
+    guard_native_bw150_placement,
+    native_bw150_requires_atomic_group,
+)
 from gpustack.schemas.models import (
     ROUTER_DEFAULT_MEMORY,
     RoleNameEnum,
@@ -787,7 +791,9 @@ class Scheduler:
             and i.group_id is not None
         ]
         if not is_group_forming(model, group_instances):
-            return False
+            # The staged native pair may never fall through to a one-member
+            # allocation. A future recovery path must retire the private seal first.
+            return native_bw150_requires_atomic_group(model)
 
         all_workers = workers
         if families_by_owner is None:
@@ -912,23 +918,7 @@ class Scheduler:
                 return True
             placed.append(row)
 
-        # One commit for the whole group, and the log comes after it: saying a
-        # member was scheduled before the transaction lands would leave a
-        # record of a placement a rollback then took away.
-        await ModelInstanceService(session).batch_update(placed)
-        for row in placed:
-            _log_validation_warnings(model, row)
-            # INFO, unlike the single-instance path's debug: a group forms
-            # once per generation and its member-to-card mapping is the thing
-            # anyone diagnosing a disaggregated deployment asks for first.
-            # The per-instance path logs at debug because it runs constantly.
-            logger.info(
-                "Scheduled group member %s (role %s) to worker %s gpu %s",
-                row.name,
-                row.role,
-                row.worker_name,
-                row.gpu_indexes,
-            )
+        await _commit_scheduled_group(session, model, placed)
         return True
 
     async def _schedule_one(self, instance: ModelInstance):  # noqa: C901
@@ -1278,6 +1268,31 @@ def _open_workers(
 def _join_messages(messages: Sequence[str]) -> str:
     """All messages in one text, each of them starting on its own line."""
     return "\n".join(message.rstrip("\n") for message in messages)
+
+
+async def _commit_scheduled_group(
+    session: AsyncSession, model: Model, placed: List[ModelInstance]
+) -> None:
+    """Publish a group only if the native placement guard accepts every member."""
+    # One commit for the whole group, and the log comes after it: saying a
+    # member was scheduled before the transaction lands would leave a
+    # record of a placement a rollback then took away.
+    if not await guard_native_bw150_placement(session, model, placed):
+        return
+    await ModelInstanceService(session).batch_update(placed)
+    for row in placed:
+        _log_validation_warnings(model, row)
+        # INFO, unlike the single-instance path's debug: a group forms
+        # once per generation and its member-to-card mapping is the thing
+        # anyone diagnosing a disaggregated deployment asks for first.
+        # The per-instance path logs at debug because it runs constantly.
+        logger.info(
+            "Scheduled group member %s (role %s) to worker %s gpu %s",
+            row.name,
+            row.role,
+            row.worker_name,
+            row.gpu_indexes,
+        )
 
 
 def _group_refusal(

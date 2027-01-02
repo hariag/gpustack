@@ -27,7 +27,9 @@ def test_media_forward_carries_image_counts_and_keeps_video_ledger(already_creat
     assert deleted_keys.down_revision == provenance.revision
     forward = script.get_revision("e73a9f6c0b21")
     assert forward.down_revision == deleted_keys.revision
-    assert script.get_heads() == [forward.revision]
+    integration = script.get_revision("d31a7cbd1901")
+    assert integration.down_revision == (forward.revision, "43bb54fc0a12")
+    assert script.get_heads() == [integration.revision]
     engine = sa.create_engine("sqlite://")
     tables = ("model_usages", "model_usage_details", "model_usage_details_archive")
     with engine.begin() as conn:

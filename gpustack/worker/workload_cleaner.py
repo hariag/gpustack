@@ -17,6 +17,7 @@ from gpustack.schemas.models import ModelInstance
 from gpustack.utils.uuid import get_legacy_uuid
 from gpustack.utils.runtime import is_benchmark_workload, is_cache_service_workload
 from gpustack.utils.model_instance_workers import get_model_instance_workloads
+from gpustack.worker.deeplink_bw150_identity import STAGED_BACKEND
 
 logger = logging.getLogger(__name__)
 
@@ -273,6 +274,10 @@ class WorkloadCleaner:
             live_benchmark_names = None
 
         for w in workloads:
+            if (w.labels or {}).get("gpustack.ai/native-backend") == STAGED_BACKEND:
+                # Only the exact staged runtime owner can prove sidecar/engine
+                # drain. Generic age-based deletion would bypass that fence.
+                continue
             create_at = parse_iso8601_to_utc(w.created_at)
             should_clean_orphan = False
             if is_benchmark_workload(w):

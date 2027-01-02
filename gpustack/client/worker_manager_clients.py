@@ -1,5 +1,13 @@
 from typing import Any, Dict, Optional
 
+from threading import Lock
+
+from gpustack.schemas.deeplink_inventory import (
+    CAPABILITY_HEADER,
+    SEQUENCE_HEADER,
+    REGISTER_HEADER,
+    PROTOCOL,
+)
 from gpustack.api.exceptions import raise_if_response_error
 from gpustack.schemas.workers import (
     WorkerStatusPublic,
@@ -12,9 +20,21 @@ REGISTRATION_IDEMPOTENCY_HEADER = "X-Idempotency-Key"
 
 
 class WorkerStatusClient:
-    def __init__(self, client: HTTPClient):
+    def __init__(self, client: HTTPClient, native_capability=None):
         self._client = client
         self._url = "/worker-status"
+        self._native_capability = native_capability
+        self._native_sequence = 0
+        self._native_lock = Lock()
+
+    def _headers(self):
+        headers = {"Content-Type": "application/json"}
+        if self._native_capability is not None:
+            with self._native_lock:
+                self._native_sequence += 1
+                headers[SEQUENCE_HEADER] = str(self._native_sequence)
+            headers[CAPABILITY_HEADER] = self._native_capability
+        return headers
 
     def create(
         self,
@@ -24,7 +44,7 @@ class WorkerStatusClient:
     ) -> Optional[Dict[str, Any]]:
         kwargs: Dict[str, Any] = {
             "content": model_create.model_dump_json(),
-            "headers": {"Content-Type": "application/json"},
+            "headers": self._headers(),
         }
         if include_identity:
             kwargs["params"] = {"include_identity": "true"}
@@ -43,7 +63,7 @@ class WorkerStatusClient:
     ) -> Optional[Dict[str, Any]]:
         kwargs: Dict[str, Any] = {
             "content": model_create.model_dump_json(),
-            "headers": {"Content-Type": "application/json"},
+            "headers": self._headers(),
         }
         if include_identity:
             kwargs["params"] = {"include_identity": "true"}
@@ -61,31 +81,50 @@ class WorkerRegistrationClient:
         self._url = "/workers"
 
     @staticmethod
-    def _headers(idempotency_key: Optional[str]) -> Dict[str, str]:
-        headers = {"Content-Type": "application/json"}
+    def _headers(
+        idempotency_key: Optional[str], native_inventory: bool
+    ) -> Dict[str, str]:
+        headers = WorkerRegistrationClient._registration_headers(native_inventory)
         if idempotency_key:
             headers[REGISTRATION_IDEMPOTENCY_HEADER] = idempotency_key
         return headers
 
-    def create(self, model_create: WorkerCreate, idempotency_key: Optional[str] = None):
+    def create(
+        self,
+        model_create: WorkerCreate,
+        idempotency_key: Optional[str] = None,
+        *,
+        native_inventory: bool = False,
+    ):
         response = self._client.get_httpx_client().post(
             self._url,
             content=model_create.model_dump_json(),
-            headers=self._headers(idempotency_key),
+            headers=self._headers(idempotency_key, native_inventory),
         )
         raise_if_response_error(response)
         return WorkerRegistrationPublic.model_validate(response.json())
 
     async def create_async(
-        self, model_create: WorkerCreate, idempotency_key: Optional[str] = None
+        self,
+        model_create: WorkerCreate,
+        idempotency_key: Optional[str] = None,
+        *,
+        native_inventory: bool = False,
     ):
         response = await self._client.get_async_httpx_client().post(
             self._url,
             content=model_create.model_dump_json(),
-            headers=self._headers(idempotency_key),
+            headers=self._headers(idempotency_key, native_inventory),
         )
         raise_if_response_error(response)
         return WorkerRegistrationPublic.model_validate(response.json())
+
+    @staticmethod
+    def _registration_headers(native_inventory: bool):
+        headers = {"Content-Type": "application/json"}
+        if native_inventory:
+            headers[REGISTER_HEADER] = PROTOCOL
+        return headers
 
     async def aclose(self) -> None:
         """Close the underlying HTTP client, releasing pooled connections.
