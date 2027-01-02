@@ -11,6 +11,7 @@ from tokenflash_runtime.detector import manufacturer_to_backend, ManufacturerEnu
 
 from tokenflash.config.config import Config, set_global_config
 from tokenflash.policies.resource_view import ResourceView
+from tokenflash.third_party import executable
 from tokenflash.worker.tools_manager import BUILTIN_GGUF_PARSER_VERSION
 from tokenflash.logging import setup_logging
 from tokenflash.policies.scorers.placement_scorer import PlacementScorer
@@ -116,12 +117,14 @@ def assert_reference(case, workers, candidates, messages):
 
 
 # The checked-in metadata follows the bundled parser v4 remote cache format.
-# Set GGUF_PARSER_PATH environment variable to the path of gguf-parser executable
+# The shipped parser is the default. GGUF_PARSER_PATH can override it for testing.
+def _parser_path() -> str:
+    return os.getenv("GGUF_PARSER_PATH") or str(executable("gguf-parser"))
 
 
 def check_parser(version: str = BUILTIN_GGUF_PARSER_VERSION) -> bool:
-    parser_path = os.getenv("GGUF_PARSER_PATH")
-    if not parser_path:
+    parser_path = _parser_path()
+    if not Path(parser_path).is_file():
         return False
 
     result = subprocess.run(
@@ -852,7 +855,7 @@ async def test_schedule_with_deepseek_r1_bf16_with_manual_selected_cant_offload_
 async def mock_gguf_parser_command(
     model: Model, offload: GPUOffloadEnum = GPUOffloadEnum.Full, **kwargs
 ):
-    gguf_parser_path = os.getenv("GGUF_PARSER_PATH")
+    gguf_parser_path = _parser_path()
     executable_command = await _gguf_parser_command(model, offload, **kwargs)
     executable_command[0] = gguf_parser_path
     executable_command.extend(["--cache-expiration", "438000h0m0s"])
