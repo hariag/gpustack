@@ -40,11 +40,11 @@ function pack() {
             --bootstrap
     fi
 
-    LABELS=("org.opencontainers.image.source=https://github.com/tokenflash/tokenflash" "org.opencontainers.image.version=main" "org.opencontainers.image.revision=$(git rev-parse HEAD 2>/dev/null || echo "unknown")" "org.opencontainers.image.created=$(date +"%Y-%m-%dT%H:%M:%S.%s")");
+    LABELS=("org.opencontainers.image.url=https://www.fanttec.com/" "org.opencontainers.image.version=${PACKAGE_TAG}" "org.opencontainers.image.revision=$(git rev-parse HEAD 2>/dev/null || echo "unknown")" "org.opencontainers.image.created=$(date +"%Y-%m-%dT%H:%M:%S.%s")");
     TAG="${PACKAGE_NAMESPACE}/${PACKAGE_REPOSITORY}:${PACKAGE_TAG}"
     EXTRA_ARGS=()
 	if [[ "${PACKAGE_WITH_CACHE}" == "true" ]]; then
-		EXTRA_ARGS+=("--cache-from=type=registry,ref=tokenflash/build-cache:tokenflash-main")
+		EXTRA_ARGS+=("--cache-from=type=registry,ref=${PACKAGE_NAMESPACE}/build-cache:tokenflash-main")
 	fi
 	if [[ "${PACKAGE_PUSH}" == "true" ]]; then
 		EXTRA_ARGS+=("--push")
@@ -66,6 +66,8 @@ function pack() {
         --shm-size 16G \
         --progress plain \
         --build-arg "TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS=$(printf "%s;" "${LABELS[@]}")" \
+        --build-arg "TOKENFLASH_IMAGE_NAMESPACE=${TOKENFLASH_IMAGE_NAMESPACE:-tokenflash}" \
+        --build-arg TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL \
         --build-arg "UI_DOWNLOAD=${PACKAGE_UI_DOWNLOAD}" \
         --build-arg "GIT_COMMIT=${GIT_COMMIT}" \
         "${EXTRA_ARGS[@]}" \

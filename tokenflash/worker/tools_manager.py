@@ -1,4 +1,8 @@
 import json
+from contextlib import contextmanager
+from copy import copy
+import tarfile
+import tempfile
 import logging
 import os
 from pathlib import Path
@@ -17,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 BUILTIN_GGUF_PARSER_VERSION = "v0.32.0"
+BUILTIN_FASTFETCH_VERSION = "2.25.0.1"
 
 
 class ToolsManager:
@@ -36,19 +41,18 @@ class ToolsManager:
         system: Optional[str] = None,
         arch: Optional[str] = None,
     ):
-        with pkg_resources.path(
-            "tokenflash.third_party", "bin"
-        ) as third_party_bin_path:
-            self.third_party_bin_path: Path = third_party_bin_path
-            self.versions_file = third_party_bin_path.joinpath("versions.json")
-
-            self._current_tools_version = {}
-            if os.path.exists(self.versions_file):
-                try:
-                    with open(self.versions_file, 'r', encoding='utf-8') as file:
-                        self._current_tools_version = json.load(file)
-                except Exception as e:
-                    logger.warning(f"Failed to load versions.json: {e}")
+        self.third_party_bin_path = Path(
+            pkg_resources.files("tokenflash.third_party").joinpath("bin")
+        )
+        self.versions_file = self.third_party_bin_path / "versions.json"
+        self._current_tools_version = {}
+        if self.versions_file.is_file():
+            try:
+                self._current_tools_version = json.loads(
+                    self.versions_file.read_text(encoding="utf-8")
+                )
+            except (OSError, ValueError) as exc:
+                logger.warning("Failed to load versions.json: %s", exc)
 
         self._os = system if system else platform.system()
         self._arch = arch if arch else platform.arch()
@@ -80,12 +84,65 @@ class ToolsManager:
         self.download_gguf_parser()
         self.download_fastfetch()
 
-    def remove_cached_tools(self):
-        """
-        Remove all cached tools.
-        """
-        if os.path.exists(self.third_party_bin_path):
-            shutil.rmtree(self.third_party_bin_path)
+    def _validate_tools(self):
+        """Only publish or export a complete, version-matched pair of tools."""
+        try:
+            versions = json.loads(self.versions_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError("Missing or invalid tool versions.json.") from exc
+        for name, version in (
+            ("gguf-parser", BUILTIN_GGUF_PARSER_VERSION),
+            ("fastfetch", BUILTIN_FASTFETCH_VERSION),
+        ):
+            exe = name + (".exe" if self._os == "windows" else "")
+            target = self.third_party_bin_path / name / exe
+            if (
+                not isinstance(versions, dict)
+                or versions.get(exe) != version
+                or not target.is_file()
+                or not target.stat().st_size
+            ):
+                raise ValueError(f"Dependency tools require {exe} {version}.")
+        return versions
+
+    @contextmanager
+    def _stage_tools(self):
+        """Publish only after all artifacts are present. Keep a working cache on error."""
+        root = self.third_party_bin_path
+        root.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root.parent) as directory:
+            staged = copy(self)
+            staged.third_party_bin_path = Path(directory) / "bin"
+            staged.third_party_bin_path.mkdir()
+            staged.versions_file = staged.third_party_bin_path / "versions.json"
+            staged._current_tools_version = {}
+            yield staged
+            versions = staged._validate_tools()
+            previous = Path(directory) / "previous"
+            if root.exists():
+                root.replace(previous)
+            try:
+                staged.third_party_bin_path.replace(root)
+            except OSError:
+                if previous.exists():
+                    previous.replace(root)
+                raise
+            self._current_tools_version = versions
+
+    def refresh_tools(self):
+        """The CLI may run on a disconnected host with a preloaded cache."""
+        if not self._download_base_url:
+            if (self._os, self._arch) != (platform.system(), platform.arch()):
+                raise ValueError("Cross-platform downloads require a tool mirror.")
+            try:
+                self._current_tools_version = self._validate_tools()
+            except ValueError as exc:
+                raise ValueError(
+                    f"{exc} Use --load-archive or TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL."
+                ) from exc
+            return
+        with self._stage_tools() as staged:
+            staged.prepare_tools()
 
     def save_archive(self, archive_path: str):
         """
@@ -109,11 +166,28 @@ class ToolsManager:
         if not os.path.isfile(archive_path):
             raise FileNotFoundError(f"Archive file not found: {archive_path}")
 
-        if not os.path.exists(self.third_party_bin_path):
-            os.makedirs(self.third_party_bin_path)
-
-        logger.info(f"Loading dependency tools from {archive_path}")
-        shutil.unpack_archive(archive_path, self.third_party_bin_path)
+        logger.info("Loading dependency tools from %s", archive_path)
+        with self._stage_tools() as staged:
+            # Exported tools are plain files under the two tool directories.
+            # Extract only those files, including on Python 3.11.
+            suffix = ".exe" if self._os == "windows" else ""
+            required = {
+                "versions.json",
+                f"gguf-parser/gguf-parser{suffix}",
+                f"fastfetch/fastfetch{suffix}",
+            }
+            with tarfile.open(archive_path, "r:*") as archive:
+                for member in archive:
+                    name = Path(member.name).as_posix()
+                    if name not in required or not member.isfile():
+                        continue
+                    target = staged.third_party_bin_path / name
+                    target.parent.mkdir(exist_ok=True)
+                    with archive.extractfile(member) as src, target.open("xb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    if name != "versions.json":
+                        target.chmod(0o755)
+                    required.remove(name)
 
     def download_gguf_parser(self):
         version = BUILTIN_GGUF_PARSER_VERSION
@@ -164,7 +238,7 @@ class ToolsManager:
         return platform_name
 
     def download_fastfetch(self):
-        version = "2.25.0.1"
+        version = BUILTIN_FASTFETCH_VERSION
         fastfetch_dir = self.third_party_bin_path.joinpath("fastfetch")
         fastfetch_tmp_dir = fastfetch_dir.joinpath("tmp")
 

@@ -163,10 +163,11 @@ class Fastfetch(SystemInfoDetector):
         if platform.system().lower() == "windows":
             command += ".exe"
 
-        with pkg_resources.path(
-            "tokenflash.third_party.bin.fastfetch", command
-        ) as executable_path:
-            return str(executable_path)
+        return str(
+            pkg_resources.files("tokenflash.third_party").joinpath(
+                "bin", "fastfetch", command
+            )
+        )
 
     def _command_version(self):
         executable_path = self._command_executable_path()

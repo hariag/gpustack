@@ -18,6 +18,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from tokenflash.schemas.catalog_source import payload_digest
 from tokenflash.server.sources.core import sha256_of
 
 PRODUCT = "tokenflash"
@@ -141,6 +142,15 @@ def rewrite_fields(ns: Namespace, table: sa.Table, row, fields: set) -> dict:
         if before == after:
             continue
         changes[field] = after
+        if table.name == "catalog_model_entries" and field == "payload":
+            # Catalog and recipe caches use this mark to detect changes. The
+            # upgrade must leave it consistent even before the server restarts.
+            previous = row["payload_hash"]
+            if previous is not None and previous != payload_digest(before):
+                raise UpgradeError(
+                    "Catalog entry integrity check failed. No changes saved."
+                )
+            changes["payload_hash"] = payload_digest(after)
         if field in ("content", "recipe_content"):
             digest = field + "_hash"
             if digest not in table.c:
@@ -166,6 +176,8 @@ async def rewrite_table(conn, ns, table, fields):
     selected = set(fields) | {
         k + "_hash" for k in ("content", "recipe_content") if k in fields
     }
+    if table.name == "catalog_model_entries" and "payload" in fields:
+        selected.add("payload_hash")
     if not selected.issubset(table.c.keys()):
         raise UpgradeError(f"Required source fields missing on {table.name}.")
     stmt = sa.select(*pk, *(table.c[k] for k in sorted(selected))).where(filter_clause)
@@ -182,6 +194,18 @@ async def rewrite_table(conn, ns, table, fields):
         )
         if updated.rowcount != 1:
             raise UpgradeError("A row changed during the namespace upgrade.")
+        if "payload_hash" in changes:
+            saved = (
+                await conn.execute(
+                    sa.select(table.c.payload, table.c.payload_hash).where(
+                        *(col == row[col.name] for col in pk)
+                    )
+                )
+            ).one()
+            if saved.payload_hash != payload_digest(saved.payload):
+                raise UpgradeError(
+                    "Catalog entry verification failed. No changes saved."
+                )
         if table.name == "models":
             models.add(row["id"])
     return models

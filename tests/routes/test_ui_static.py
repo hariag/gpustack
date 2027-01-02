@@ -1,6 +1,7 @@
 import errno
 import gzip
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
@@ -651,11 +652,26 @@ def test_missing_documentation_is_not_mounted(no_help_app):
         ("/help/ja/troubleshooting/?q=worker", "ja/troubleshooting/?q=worker"),
     ],
 )
-def test_missing_documentation_redirects_to_online_docs(no_help_app, path, suffix):
+def test_custom_docs_keep_path_and_search(no_help_app, path, suffix, monkeypatch):
+    monkeypatch.setattr(
+        "tokenflash.server.settings.branding.get_cached_branding_sync",
+        lambda: SimpleNamespace(docs_url="https://docs.example.org/manual/"),
+    )
     response = TestClient(no_help_app).get(path, follow_redirects=False)
 
     assert response.status_code == 307
-    assert response.headers["location"] == "https://www.fanttec.com/" + suffix
+    assert response.headers["location"] == "https://docs.example.org/manual/" + suffix
+    assert response.headers["cache-control"] == CACHE_REVALIDATE
+
+
+@pytest.mark.parametrize("path", ["/help", "/help/", "/help/zh/usage/?q=private"])
+def test_homepage_fallback_never_forwards_local_queries(no_help_app, path, monkeypatch):
+    monkeypatch.setattr(
+        "tokenflash.server.settings.branding.get_cached_branding_sync", lambda: None
+    )
+    response = TestClient(no_help_app).get(path, follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "https://www.fanttec.com/"
     assert response.headers["cache-control"] == CACHE_REVALIDATE
 
 

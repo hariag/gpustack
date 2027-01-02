@@ -16,6 +16,7 @@
 
 # Argument usage:
 # - PYTHON_VERSION: Version of Python to use.
+# - TOKENFLASH_IMAGE_NAMESPACE: trusted registry and namespace for operator and mirrored images.
 # - TOKENFLASH_BASE_IMAGE: Base image for the tokenflash stage.
 # - TOKENFLASH_RUNTIME_ROCM_VERSION: Version of ROCm detection library for tokenflash-runtime, update this if project dependencies has changed.
 # - TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS: Semicolon-separated list of labels to filter mirrored images when deploying mirrored deployment.
@@ -25,6 +26,7 @@
 ARG PYTHON_VERSION=3.11
 ARG TOKENFLASH_BASE_IMAGE=base
 ARG TOKENFLASH_OPERATOR_VERSION=v0.13.4
+ARG TOKENFLASH_IMAGE_NAMESPACE=tokenflash
 ARG TOKENFLASH_RUNTIME_ROCM_VERSION=7.0.2
 ARG INCLUDE_INTEL_LIBS=true
 ARG TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS
@@ -41,13 +43,13 @@ ARG TEMPO_VERSION=2.10.10
 #   docker build --tag=tokenflash/tokenflash:base --file=pack/Dockerfile --target=base --progress=plain .
 #
 
-FROM tokenflash/tokenflash-operator:${TOKENFLASH_OPERATOR_VERSION} AS tokenflash-operator
-FROM tokenflash/mirrored-higress-api-server:${HIGRESS_APISERVER_VERSION} AS apiserver
-FROM tokenflash/mirrored-higress-higress:${HIGRESS_VERSION} AS controller
-FROM tokenflash/mirrored-higress-pilot:${HIGRESS_VERSION} AS pilot
-FROM tokenflash/mirrored-higress-gateway:${HIGRESS_VERSION} AS gateway
-FROM tokenflash/mirrored-alloy:${ALLOY_VERSION} AS alloy
-FROM tokenflash/mirrored-tempo:${TEMPO_VERSION} AS tempo
+FROM ${TOKENFLASH_IMAGE_NAMESPACE}/tokenflash-operator:${TOKENFLASH_OPERATOR_VERSION} AS tokenflash-operator
+FROM ${TOKENFLASH_IMAGE_NAMESPACE}/mirrored-higress-api-server:${HIGRESS_APISERVER_VERSION} AS apiserver
+FROM ${TOKENFLASH_IMAGE_NAMESPACE}/mirrored-higress-higress:${HIGRESS_VERSION} AS controller
+FROM ${TOKENFLASH_IMAGE_NAMESPACE}/mirrored-higress-pilot:${HIGRESS_VERSION} AS pilot
+FROM ${TOKENFLASH_IMAGE_NAMESPACE}/mirrored-higress-gateway:${HIGRESS_VERSION} AS gateway
+FROM ${TOKENFLASH_IMAGE_NAMESPACE}/mirrored-alloy:${ALLOY_VERSION} AS alloy
+FROM ${TOKENFLASH_IMAGE_NAMESPACE}/mirrored-tempo:${TEMPO_VERSION} AS tempo
 
 FROM ubuntu:24.04@sha256:d1e2e92c075e5ca139d51a140fff46f84315c0fdce203eab2807c7e495eff4f9 AS base
 SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
@@ -634,7 +636,7 @@ RUN --mount=type=cache,target=/root/.cache \
 
     # Download tools
     if [ -s /workspace/tokenflash/tools.tar.gz ]; then
-        tokenflash download-tools --load-archive /workspace/tokenflash/tools.tar.gz
+        TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL= tokenflash download-tools --load-archive /workspace/tokenflash/tools.tar.gz
     else
         TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL="$TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL" tokenflash download-tools
     fi
@@ -765,7 +767,7 @@ ENV CAMBRICON_VISIBLE_DEVICES="all" \
 ## works with (default) Denglin container runtime (dlrt) and privileged mode.
 ## DLRT injects libdlml.so and the device nodes only when a device-selection
 ## variable is present, so the image declares all devices for detection.
-## See https://github.com/tokenflash/tokenflash/issues/7066.
+## See upstream issue #7066.
 ## Runs:
 ## - With container runtime installed:
 ##   + If installed Denglin container runtime (dlrt) as default runtime, try with:

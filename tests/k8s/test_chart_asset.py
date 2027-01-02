@@ -39,9 +39,9 @@ def test_install_script_writes_where_the_asset_is_expected():
         f"hack/install.sh does not write the chart to tokenflash/ui/{target}; "
         "the packaged chart would not be served"
     )
-    # Ordering matters as much as the path: download_ui removes the whole ui
+    # Ordering matters as much as the path: stage_ui replaces the whole ui
     # directory, so packaging has to come after it.
-    assert script.index("download_ui\n") < script.index("package_chart\n")
+    assert script.index("stage_ui\n") < script.index("package_chart\n")
 
 
 def test_the_windows_build_packages_the_chart_too():

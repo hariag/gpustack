@@ -8,6 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from tokenflash.cmd import namespace as ns
+from tokenflash.schemas.catalog_source import payload_digest
 from tokenflash.server.sources.core import sha256_of
 from tokenflash.server import update_check
 from tokenflash.server.sources import probe
@@ -75,6 +76,7 @@ async def test_source_integrity_and_idempotency():
         metadata,
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("payload", sa.JSON),
+        sa.Column("payload_hash", sa.String),
     )
     row = {
         "content": "name: OldStack",
@@ -88,7 +90,12 @@ async def test_source_integrity_and_idempotency():
         async with engine.begin() as conn:
             await conn.run_sync(metadata.create_all)
             await conn.execute(sources.insert().values(**row))
-            await conn.execute(entries.insert().values(payload={"oldstack": [2]}))
+            original = {"oldstack": [2]}
+            await conn.execute(
+                entries.insert().values(
+                    payload=original, payload_hash=payload_digest(original)
+                )
+            )
         async with engine.connect() as conn:
             for commit in (False, True):
                 tx = await conn.begin()
@@ -106,6 +113,9 @@ async def test_source_integrity_and_idempotency():
                 assert (await conn.scalar(sa.select(entries.c.payload))) == {
                     "tokenflash": [2]
                 }
+                assert await conn.scalar(
+                    sa.select(entries.c.payload_hash)
+                ) == payload_digest({"tokenflash": [2]})
                 assert await ns.inventory(conn, SOURCE, tables) == {}
                 if commit:
                     await tx.commit()
@@ -113,6 +123,19 @@ async def test_source_integrity_and_idempotency():
                     await tx.rollback()
             assert await ns.inventory(conn, SOURCE, tables) == {}
             assert await ns.rewrite(conn, SOURCE, tables, {}) == 0
+            with pytest.raises(ns.UpgradeError, match="integrity"):
+                ns.rewrite_fields(
+                    SOURCE,
+                    entries,
+                    {"payload": original, "payload_hash": "mismatch"},
+                    {"payload"},
+                )
+            assert ns.rewrite_fields(
+                SOURCE,
+                entries,
+                {"payload": original, "payload_hash": None},
+                {"payload"},
+            )["payload_hash"] == payload_digest({"tokenflash": [2]})
             with pytest.raises(ns.UpgradeError, match="integrity"):
                 ns.rewrite_fields(
                     SOURCE, sources, {**row, "content_hash": "mismatch"}, {"content"}

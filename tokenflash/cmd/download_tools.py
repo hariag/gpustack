@@ -67,8 +67,7 @@ def run(args):
             tools_manager.load_archive(args.load_archive)
             return
 
-        tools_manager.remove_cached_tools()
-        tools_manager.prepare_tools()
+        tools_manager.refresh_tools()
 
         if args.save_archive:
             tools_manager.save_archive(args.save_archive)

@@ -11,14 +11,6 @@ from hack.check_migrations import check_downgrade_status
 ROOT = Path(__file__).resolve().parents[2]
 VERSIONS_DIR = ROOT / "tokenflash" / "migrations" / "versions"
 
-# Frozen allowlist of immutable released revisions whose downgrade() is an undocumented no-op.
-# New migrations must implement downgrade() or explain irreversibility in a comment/docstring.
-LEGACY_NOOP_DOWNGRADES = frozenset(
-    {
-        "2025_11_17_1555-e30134bd18dc_migrate_model_instance_port_to_ports.py",
-    }
-)
-
 
 def _load_scripts() -> ScriptDirectory:
     return ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
@@ -59,12 +51,7 @@ def test_every_migration_defines_downgrade_or_documents_irreversibility():
             noop_files.add(path.name)
 
     assert not missing_downgrade, f"Migrations missing downgrade(): {missing_downgrade}"
-    unexpected = sorted(noop_files - LEGACY_NOOP_DOWNGRADES)
-    assert not unexpected, (
-        "New migrations with a no-op downgrade() must include a comment or "
-        f"docstring explaining why reversal is not possible: {unexpected}"
+    assert not noop_files, (
+        "Migrations with a no-op downgrade() must include a comment or "
+        f"docstring describing why the reversal is unsafe: {sorted(noop_files)}"
     )
-    stale_allowlist = sorted(LEGACY_NOOP_DOWNGRADES - noop_files)
-    assert (
-        not stale_allowlist
-    ), f"Remove stale entries from LEGACY_NOOP_DOWNGRADES: {stale_allowlist}"

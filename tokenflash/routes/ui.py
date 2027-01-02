@@ -339,14 +339,13 @@ def register(app: FastAPI):
                     with suppress(Exception):
                         async with async_session() as session:
                             cached = await get_public_branding(session, cfg)
-            base_url = (
-                cached.docs_url.rstrip("/") + "/"
-                if cached and cached.docs_url
-                else "https://www.fanttec.com/"
-            )
-            url = base_url + quote(path, safe="/")
-            if request.url.query:
-                url += "?" + request.url.query
+            # Only a configured documentation host knows the online route
+            # structure. Do not send search text or local paths to the homepage.
+            url = "https://www.fanttec.com/"
+            if cached and cached.docs_url:
+                url = cached.docs_url.rstrip("/") + "/" + quote(path, safe="/")
+                if request.url.query:
+                    url += "?" + request.url.query
             return RedirectResponse(url, headers={"Cache-Control": CACHE_REVALIDATE})
 
     @app.get("/", include_in_schema=False)

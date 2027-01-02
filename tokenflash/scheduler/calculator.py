@@ -665,8 +665,13 @@ class GGUFParserCommandMutableParameters:
 async def _gguf_parser_command(
     model: Model, offload: GPUOffloadEnum = GPUOffloadEnum.Full, **kwargs
 ):
-    bin_path = pkg_resources.files("tokenflash.third_party.bin.gguf-parser").joinpath(
-        "gguf-parser" + (".exe" if platform.system() == "windows" else "")
+    # The offline tools directory is installed after the wheel. It is not
+    # a Python package and need not exist while assembling a parser command.
+    binary = (
+        "gguf-parser.exe" if platform.system().lower() == "windows" else "gguf-parser"
+    )
+    bin_path = pkg_resources.files("tokenflash.third_party").joinpath(
+        "bin", "gguf-parser", binary
     )
 
     # Preset the command with immutable arguments.

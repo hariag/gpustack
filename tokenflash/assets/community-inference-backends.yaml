@@ -573,12 +573,12 @@
 - backend_name: Strata
   description: "[Strata](https://github.com/Niko1221/Strata) serves OpenAI-compatible\
     \ text chat\nfrom a local model pack on a single NVIDIA RTX GPU (Linux x86-64,\
-    \ driver 580+).\nSee the [deployment guide](https://github.com/tokenflash/community-inference-backends/blob/main/strata/README.md)\n\
+    \ driver 580+).\nReview the Strata documentation\n\
     for model files, port isolation and API key settings before deploying.\n\n**Known\
     \ limitations (TokenFlash v2.3.1)**\n\n- **Scheduling:** Automatic estimates skip\
     \ `.strata` weights and can overcommit the GPU.\n  Set `TOKENFLASH_MODEL_VRAM_CLAIM`\
     \ and `TOKENFLASH_MODEL_RAM_CLAIM` in bytes per replica.\n- **Chat Playground:**\
-    \ SSE keep-alive comments can cause missing text\n  ([#7119](https://github.com/tokenflash/tokenflash/issues/7119)).\n\
+    \ SSE keep-alive comments can cause missing text\n  (issue #7119).\n\
     \  Use an SSE-aware API client or set `stream: false` in the API request.\n"
   health_check_path: /health
   default_run_command: env "MODEL_PATH={{model_path}}" "PORT={{port}}" /opt/strata/entrypoint.sh
