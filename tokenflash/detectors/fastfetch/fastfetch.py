@@ -1,6 +1,5 @@
 import json
 import logging
-import platform
 import subprocess
 from tokenflash.detectors.base import SystemInfoDetector
 from tokenflash.schemas.workers import (
@@ -13,6 +12,7 @@ from tokenflash.schemas.workers import (
     SystemInfo,
     UptimeInfo,
 )
+from tokenflash.third_party import executable
 from tokenflash.utils.compat_importlib import pkg_resources
 
 logger = logging.getLogger(__name__)
@@ -159,15 +159,7 @@ class Fastfetch(SystemInfoDetector):
 
     @staticmethod
     def _command_executable_path():
-        command = "fastfetch"
-        if platform.system().lower() == "windows":
-            command += ".exe"
-
-        return str(
-            pkg_resources.files("tokenflash.third_party").joinpath(
-                "bin", "fastfetch", command
-            )
-        )
+        return str(executable("fastfetch"))
 
     def _command_version(self):
         executable_path = self._command_executable_path()

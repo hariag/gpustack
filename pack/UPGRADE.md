@@ -7,7 +7,7 @@
 1. 前端使用同一发布批次的源码。安装锁文件指定的依赖，执行 `pnpm run check:locales`、`pnpm exec tsc --noEmit`、`pnpm test`、`pnpm build`。保存 `dist/`。
 2. 后端使用 Python 3.11、uv、Helm 3 和 GNU Make。下面的命令在干净的后端工作树执行。将 `TOKENFLASH_UI_DIST` 设为上一步生成的绝对路径。项目会把前端与本地 Chart 一同装入 wheel。
 3. 需要内置帮助时，单独运行 `bash hack/build-docs.sh --offline`。容器构建有专用帮助文档阶段。自行安装 wheel 时，把离线帮助放到已安装的 `tokenflash/help/`。
-4. 离线主机准备与操作系统及架构匹配的 `tools.tar.gz`，其中应有 `versions.json`、`fastfetch/fastfetch` 和 `gguf-parser/gguf-parser`。Windows 可执行文件有 `.exe` 后缀。先与可信来源核对制品摘要。工具版本由 `tokenflash/worker/tools_manager.py` 定义。也可指定可信的 `TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL` 镜像源。
+4. 标准安装包自带各平台的依赖工具与常用模型元数据。部署前核对 wheel 摘要及下文的环境要求。
 
 ```bash
 set -eu
@@ -20,17 +20,32 @@ python hack/render_benchmark_charts.py --check
 sha256sum dist/*.whl
 ```
 
-在新的虚拟环境安装已核验的 wheel 与锁定的运行依赖。安装后，离开源码目录验证三个命令行入口及离线工具。离线工具命令会写入当前已安装包的 `third_party/bin`，请使用独立虚拟环境。
+在新的虚拟环境安装已核验的 wheel 与锁定的运行依赖。安装后离开源码目录，在禁止外网的环境中验证三个命令行入口和本地工具。
 
 ```bash
 tokenflash version
 tokenflash-runner --help
 tokenflash-runtime --help
-tokenflash download-tools --load-archive "$TOOLS_ARCHIVE"
+tokenflash download-tools
 tokenflash download-tools --save-archive "$EXPORT_DIR/tools.tar.gz"
 ```
 
-构建容器前将前端产物复制到构建上下文的 `ui-dist/`，将已核验的工具包放在上下文根目录。可以在构建镜像时设置 `TOKENFLASH_IMAGE_NAMESPACE`，该值是包含 Operator 和镜像依赖的完整仓库路径。不能把访问密钥写入构建参数。自行提供与 `pack/Dockerfile` 中版本一致的 Operator、Higress、Alloy 和 Tempo 依赖镜像。使用 `PACKAGE_NAMESPACE` 和 `PACKAGE_TAG` 指定输出仓库及标签，执行 `make package`。安装前对生成的镜像执行启动测试，校验实际平台架构及摘要。
+### 工作节点工具
+
+- `tokenflash/third_party/bundled/` 按系统与架构分目录，包含 [GGUF Parser v0.32.0](https://github.com/hariag/gguf-parser-go/releases/tag/v0.32.0-tokenflash.1) 和 [Fastfetch 2.25.0.1](https://github.com/hariag/fastfetch/releases/tag/2.25.0.1-tokenflash.1)。Linux x86-64 的 Fastfetch 自报版本为 2.25.0.11。Linux 需 glibc，Windows ARM64 需支持运行 x64 版 Fastfetch。macOS 使用通用 Fastfetch 和原生架构的解析器。
+- `tools.json` 记录构建来源、平台、上传制品摘要和解包后各可执行文件的 SHA-256。工作节点准备工具时校验清单。默认路径支持只读安装，首次启动无需联网。
+- 本地管理员可以运行 `tokenflash download-tools --load-archive "$TOOLS_ARCHIVE"` 导入已审核的工具包。此操作会在当前独立环境内写入 `third_party/bin/`，不会覆盖内置版本。版本及平台匹配的本地覆盖优先。兼容旧格式的压缩包没有摘要和平台信息，导入前应单独核对来源与平台。内置版可以通过 `--save-archive` 导出。
+- 如需从制品库更新，显式设置 `TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL` 后运行 `tokenflash download-tools`。镜像路径遵循上述两个仓库的 Releases 布局。不要把引导凭据、模型令牌或私有配置打包进工具目录。
+
+### 模型元数据与网关插件
+
+内置的九份公开 ModelScope 配置位于 `tokenflash/assets/model-defaults/`。清单中保存原始 URL、原始文件和规范化 JSON 的 SHA-256。匹配条件为相同的模型来源、区分大小写的仓库名和文件名。已缓存的用户配置优先。设置自定义 ModelScope 站点或 `TOKENFLASH_MODEL_DEFAULTS=off` 会使用原有解析流程。模型权重和远程推理服务仍需独立准备。更新配置时先校验来源，解析嵌套字段，检查旧命名和外部地址，再同步清单摘要，运行 `pytest tests/utils/test_model_defaults.py`。
+
+网关插件与 [Higress 扩展仓库](https://github.com/hariag/tokenflash-higress-plugin/tree/tokenflash) 配套。已编译的 15 个插件随包分发，默认通过本地 HTTP 路由提供。更新时比较各插件版本、清单及二进制 SHA-256。Operator 对应 [独立仓库](https://github.com/hariag/tokenflash-operator/tree/tokenflash)，集群的自定义资源与控制器也要同步升级。
+
+### 容器与集群
+
+构建容器前将前端产物复制到构建上下文的 `ui-dist/`。如需覆盖内置工具，将已审核的 `tools.tar.gz` 放在构建上下文根目录。可以在构建镜像时设置 `TOKENFLASH_IMAGE_NAMESPACE`，该值是包含 Operator 和镜像依赖的完整仓库路径。不能把访问密钥写入构建参数。自行提供与 `pack/Dockerfile` 中版本一致的 Operator、Higress、Alloy 和 Tempo 依赖镜像。使用 `PACKAGE_NAMESPACE` 和 `PACKAGE_TAG` 指定输出仓库及标签，执行 `make package`。安装前对生成的镜像执行启动测试，校验实际平台架构及摘要。
 
 运行环境的镜像源配置独立于构建参数。核对 `--system-default-container-registry`、`--image-repo`、Chart 的 `global.hub`、`image.repository`、`image.tag`、各加速器的推理镜像和本地缓存。现有模型的部署快照可能引用旧地址。发布对应目标镜像后逐一拉取验证，避免只改地址导致下次扩容失败。Runner 目录、远程更新和文档服务按需接入内部发布源。
 

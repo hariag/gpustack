@@ -1,0 +1,18 @@
+{
+  "arch": "arm64",
+  "sha256": {
+    "fastfetch.exe": "66da76cd5775be23886e4fa34a56df377effd802c9671cb5bfaad17b5f6d6cf0",
+    "gguf-parser.exe": "cfeed2d18b52e09297094539eb8a323904ddd426303159df7ab3f5a404620b1c"
+  },
+  "sources": {
+    "fastfetch.exe": {
+      "sha256": "4892db9d7ea9fa37a84772bb1249f5b7843822848647268972d1f9bae3cce478",
+      "url": "https://github.com/hariag/fastfetch/releases/download/2.25.0.1-tokenflash.1/fastfetch-windows-amd64.zip"
+    },
+    "gguf-parser.exe": {
+      "sha256": "cfeed2d18b52e09297094539eb8a323904ddd426303159df7ab3f5a404620b1c",
+      "url": "https://github.com/hariag/gguf-parser-go/releases/download/v0.32.0-tokenflash.1/gguf-parser-windows-arm64.exe"
+    }
+  },
+  "system": "windows"
+}

@@ -34,7 +34,7 @@ from tokenflash.schemas.models import (
     require_backend_family,
 )
 from tokenflash.schemas.workers import Worker
-from tokenflash.utils.compat_importlib import pkg_resources
+from tokenflash.third_party import executable
 from tokenflash.utils.command import flatten_to_argv, rewrite_value_bool_flags
 from tokenflash.utils.convert import parse_duration, safe_int
 from tokenflash.utils.envs import should_skip_model_evaluation
@@ -53,7 +53,6 @@ from tokenflash.utils.model_config import safe_pretrained_config_from_dict
 from tokenflash.utils.path_security import PathSecurityError, resolve_safe_path
 from tokenflash.utils.public_hf_metadata import metadata_source_key
 from tokenflash.utils.source_revision import public_endpoint
-from tokenflash.utils import platform
 from tokenflash.utils.diffusion import normalize_diffusers_model_index
 
 logger = logging.getLogger(__name__)
@@ -665,14 +664,7 @@ class GGUFParserCommandMutableParameters:
 async def _gguf_parser_command(
     model: Model, offload: GPUOffloadEnum = GPUOffloadEnum.Full, **kwargs
 ):
-    # The offline tools directory is installed after the wheel. It is not
-    # a Python package and need not exist while assembling a parser command.
-    binary = (
-        "gguf-parser.exe" if platform.system().lower() == "windows" else "gguf-parser"
-    )
-    bin_path = pkg_resources.files("tokenflash.third_party").joinpath(
-        "bin", "gguf-parser", binary
-    )
+    bin_path = executable("gguf-parser")
 
     # Preset the command with immutable arguments.
     command = [

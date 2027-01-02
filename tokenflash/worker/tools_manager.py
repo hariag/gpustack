@@ -13,15 +13,18 @@ from typing import Optional, Dict
 import zipfile
 import requests
 
-from tokenflash.utils.compat_importlib import pkg_resources
+from tokenflash.third_party import (
+    BUILTIN_FASTFETCH_VERSION,
+    BUILTIN_GGUF_PARSER_VERSION,
+    resolve_tools,
+    tool_paths,
+    tools_root,
+    validate_tools,
+)
 from tokenflash.utils import platform
 from tokenflash.worker.backend_dependency_manager import BackendDependencyManager
 
 logger = logging.getLogger(__name__)
-
-
-BUILTIN_GGUF_PARSER_VERSION = "v0.32.0"
-BUILTIN_FASTFETCH_VERSION = "2.25.0.1"
 
 
 class ToolsManager:
@@ -41,9 +44,11 @@ class ToolsManager:
         system: Optional[str] = None,
         arch: Optional[str] = None,
     ):
-        self.third_party_bin_path = Path(
-            pkg_resources.files("tokenflash.third_party").joinpath("bin")
-        )
+        self._os = system or platform.system()
+        self._arch = arch or platform.arch()
+        self._cache = tools_root() / "bin"
+        self.third_party_bin_path = resolve_tools(self._os, self._arch)
+        self._bundled = self.third_party_bin_path != self._cache
         self.versions_file = self.third_party_bin_path / "versions.json"
         self._current_tools_version = {}
         if self.versions_file.is_file():
@@ -54,8 +59,6 @@ class ToolsManager:
             except (OSError, ValueError) as exc:
                 logger.warning("Failed to load versions.json: %s", exc)
 
-        self._os = system if system else platform.system()
-        self._arch = arch if arch else platform.arch()
         self._download_base_url = tools_download_base_url
         self._data_dir = data_dir
         self._bin_dir = bin_dir
@@ -81,37 +84,26 @@ class ToolsManager:
         """
         logger.debug("Preparing dependency tools")
         logger.debug(f"OS: {self._os}, Arch: {self._arch}")
+        if self._bundled:
+            self._current_tools_version = self._validate_tools()
+            return
         self.download_gguf_parser()
         self.download_fastfetch()
+        self._current_tools_version = self._validate_tools()
 
     def _validate_tools(self):
-        """Only publish or export a complete, version-matched pair of tools."""
-        try:
-            versions = json.loads(self.versions_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise ValueError("Missing or invalid tool versions.json.") from exc
-        for name, version in (
-            ("gguf-parser", BUILTIN_GGUF_PARSER_VERSION),
-            ("fastfetch", BUILTIN_FASTFETCH_VERSION),
-        ):
-            exe = name + (".exe" if self._os == "windows" else "")
-            target = self.third_party_bin_path / name / exe
-            if (
-                not isinstance(versions, dict)
-                or versions.get(exe) != version
-                or not target.is_file()
-                or not target.stat().st_size
-            ):
-                raise ValueError(f"Dependency tools require {exe} {version}.")
-        return versions
+        return validate_tools(
+            self.third_party_bin_path, self._os, self._arch, bundled=self._bundled
+        )
 
     @contextmanager
     def _stage_tools(self):
         """Publish only after all artifacts are present. Keep a working cache on error."""
-        root = self.third_party_bin_path
+        root = self._cache
         root.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=root.parent) as directory:
             staged = copy(self)
+            staged._bundled = False
             staged.third_party_bin_path = Path(directory) / "bin"
             staged.third_party_bin_path.mkdir()
             staged.versions_file = staged.third_party_bin_path / "versions.json"
@@ -127,12 +119,18 @@ class ToolsManager:
                 if previous.exists():
                     previous.replace(root)
                 raise
+            self._bundled = False
+            self.third_party_bin_path = root
+            self.versions_file = root / "versions.json"
             self._current_tools_version = versions
 
     def refresh_tools(self):
         """The CLI may run on a disconnected host with a preloaded cache."""
         if not self._download_base_url:
-            if (self._os, self._arch) != (platform.system(), platform.arch()):
+            if not self._bundled and (self._os, self._arch) != (
+                platform.system(),
+                platform.arch(),
+            ):
                 raise ValueError("Cross-platform downloads require a tool mirror.")
             try:
                 self._current_tools_version = self._validate_tools()
@@ -148,16 +146,26 @@ class ToolsManager:
         """
         Save all downloaded tools as a tar archive.
         """
-        # Ensure the directory exists
-        target_dir = os.path.dirname(archive_path)
-        if target_dir and not os.path.exists(target_dir):
-            os.makedirs(target_dir)
+        self._validate_tools()
+        archive_path = Path(archive_path)
+        if archive_path.resolve().is_relative_to(self.third_party_bin_path.resolve()):
+            raise ValueError("Export tools outside the installed tools directory.")
+        archive_path.parent.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(archive_path, "w:gz") as archive:
+            for name in self._archive_members():
+                path = self.third_party_bin_path / name
+                if path.is_file():
+                    archive.add(path, arcname=name, recursive=False)
 
-        # Remove extension from archive_path for make_archive. e.g., .tar.gz
-        base_name = os.path.splitext(os.path.splitext(archive_path)[0])[0]
-
-        logger.info(f"Saving dependency tools to {archive_path}")
-        shutil.make_archive(base_name, "gztar", self.third_party_bin_path)
+    def _archive_members(self):
+        # Only known tool files are eligible. Never export the surrounding cache.
+        return [
+            "versions.json",
+            "tools.json",
+            "LICENSE-fastfetch",
+            "LICENSE-gguf-parser",
+            *(item.as_posix() for item in tool_paths(self._os).values()),
+        ]
 
     def load_archive(self, archive_path: str):
         """
@@ -170,12 +178,7 @@ class ToolsManager:
         with self._stage_tools() as staged:
             # Exported tools are plain files under the two tool directories.
             # Extract only those files, including on Python 3.11.
-            suffix = ".exe" if self._os == "windows" else ""
-            required = {
-                "versions.json",
-                f"gguf-parser/gguf-parser{suffix}",
-                f"fastfetch/fastfetch{suffix}",
-            }
+            required = set(self._archive_members())
             with tarfile.open(archive_path, "r:*") as archive:
                 for member in archive:
                     name = Path(member.name).as_posix()
@@ -185,7 +188,7 @@ class ToolsManager:
                     target.parent.mkdir(exist_ok=True)
                     with archive.extractfile(member) as src, target.open("xb") as dst:
                         shutil.copyfileobj(src, dst)
-                    if name != "versions.json":
+                    if "/" in name:
                         target.chmod(0o755)
                     required.remove(name)
 
@@ -208,7 +211,7 @@ class ToolsManager:
             return
 
         platform_name = self._get_gguf_parser_platform_name()
-        url_path = f"tokenflash/gguf-parser-go/releases/download/{version}/gguf-parser-{platform_name}{suffix}"
+        url_path = f"hariag/gguf-parser-go/releases/download/{version}-tokenflash.1/gguf-parser-{platform_name}{suffix}"
 
         logger.info(f"Downloading gguf-parser-{platform_name} '{version}'")
         self._download_file(url_path, target_file)
@@ -262,7 +265,7 @@ class ToolsManager:
             shutil.rmtree(fastfetch_tmp_dir)
         os.makedirs(fastfetch_tmp_dir, exist_ok=True)
 
-        url_path = f"tokenflash/fastfetch/releases/download/{version}/fastfetch-{platform_name}.zip"
+        url_path = f"hariag/fastfetch/releases/download/{version}-tokenflash.1/fastfetch-{platform_name}.zip"
 
         self._download_file(url_path, tmp_file)
         self._extract_file(tmp_file, fastfetch_tmp_dir)

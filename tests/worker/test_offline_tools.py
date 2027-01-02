@@ -6,6 +6,7 @@ import shutil
 
 import pytest
 
+from tokenflash import third_party
 from tokenflash.cmd.download_tools import run
 from tokenflash.worker import tools_manager as manager
 from tokenflash.worker.tools_manager import (
@@ -23,7 +24,7 @@ def tool_root(tmp_path, monkeypatch):
         assert package == "tokenflash.third_party"
         return root
 
-    monkeypatch.setattr(manager.pkg_resources, "files", files)
+    monkeypatch.setattr(third_party.pkg_resources, "files", files)
     monkeypatch.setattr(manager.platform, "system", lambda: "linux")
     monkeypatch.setattr(manager.platform, "arch", lambda: "amd64")
     return root / "bin"
@@ -153,3 +154,97 @@ def test_unconfigured_tools_guidance(tool_root):
     with pytest.raises(ValueError, match="TOKENFLASH_TOOLS_DOWNLOAD_BASE_URL"):
         ToolsManager().refresh_tools()
     assert not tool_root.exists()
+
+
+def packaged(root, system="linux", arch="amd64"):
+    import hashlib
+
+    directory = root.parent / "bundled" / f"{system}-{arch}"
+    versions = bundle(directory)
+    sha = {
+        name: hashlib.sha256((directory / name / name).read_bytes()).hexdigest()
+        for name in versions
+    }
+    (directory / "tools.json").write_text(
+        json.dumps({"system": system, "arch": arch, "sha256": sha})
+    )
+    return directory
+
+
+def test_bundled_pair_works_without_install_or_network(
+    tool_root, monkeypatch, tmp_path
+):
+    default = packaged(tool_root)
+    monkeypatch.setattr(
+        manager.requests, "get", lambda *a, **kw: pytest.fail("unexpected network")
+    )
+    instance = ToolsManager()
+    assert instance.third_party_bin_path == default
+    instance.prepare_tools()
+    assert not tool_root.exists()
+    assert third_party.executable("gguf-parser") == default / "gguf-parser/gguf-parser"
+    from tokenflash.detectors.fastfetch.fastfetch import Fastfetch
+
+    assert Path(Fastfetch._command_executable_path()) == default / "fastfetch/fastfetch"
+    archive = tmp_path / "tools.tar.gz"
+    instance.save_archive(str(archive))
+    assert archive.is_file()
+    with pytest.raises(ValueError, match="does not match"):
+        ToolsManager(arch="arm64").load_archive(str(archive))
+    assert not tool_root.exists()
+    instance.load_archive(str(archive))
+    assert instance.third_party_bin_path == tool_root
+    assert third_party.resolve_tools() == tool_root
+    assert (default / "tools.json").is_file()
+    (tool_root / "fastfetch/fastfetch").write_text("invalid")
+    assert third_party.resolve_tools() == default
+
+
+def test_damaged_bundle_is_not_repaired_in_place(tool_root, monkeypatch):
+    default = packaged(tool_root)
+    target = default / "gguf-parser/gguf-parser"
+    target.write_text("unexpected contents")
+    instance = ToolsManager()
+    monkeypatch.setattr(
+        manager.requests, "get", lambda *a, **kw: pytest.fail("unexpected network")
+    )
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        instance.prepare_tools()
+    assert target.read_text() == "unexpected contents"
+    assert not tool_root.exists()
+
+
+def test_preloaded_overrides_preserve_readonly_copy(tool_root, tmp_path):
+    default = packaged(tool_root)
+    previous_data = (default / "fastfetch/fastfetch").read_bytes()
+    source = tmp_path / "override"
+    bundle(source)
+    (source / "fastfetch/fastfetch").write_bytes(b"operator override")
+    archive = shutil.make_archive(str(tmp_path / "alternate"), "gztar", source)
+    manager = ToolsManager()
+    manager.load_archive(archive)
+    manager.prepare_tools()
+    assert third_party.executable("fastfetch").read_bytes() == b"operator override"
+    assert (default / "fastfetch/fastfetch").read_bytes() == previous_data
+
+
+def test_exports_only_include_expected_artifacts(tool_root, tmp_path):
+    import tarfile
+
+    bundle(tool_root)
+    (tool_root / "unrelated").write_text("private")
+    dest = tmp_path / "out.tar.gz"
+    ToolsManager().save_archive(str(dest))
+    with tarfile.open(dest) as archive:
+        assert set(archive.getnames()) == {
+            "versions.json",
+            "gguf-parser/gguf-parser",
+            "fastfetch/fastfetch",
+        }
+
+
+def test_reject_overwriting_installed_tools(tool_root):
+    bundle(tool_root)
+    with pytest.raises(ValueError, match="outside"):
+        ToolsManager().save_archive(str(tool_root / "versions.json"))
+    ToolsManager().refresh_tools()

@@ -31,6 +31,7 @@ async def test_start_websocket_server_waits_until_listening(monkeypatch):
     server, task, port = await start_websocket_server(handler, "127.0.0.1", 0)
     try:
         assert server.started is True
+        assert server.servers[0].sockets[0].proto == socket.IPPROTO_TCP
         # Connection succeeds immediately with no extra sleep.
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
         writer.close()

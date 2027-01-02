@@ -1,0 +1,65 @@
+{
+  "BAAI/BGE-M3": {
+    "config.json": {
+      "origin": "https://www.modelscope.cn/models/BAAI/BGE-M3/resolve/master/config.json",
+      "source_sha256": "26159e7ad065073448460117eb24b7a4572f6f4e78eadff65dc0a11c052449fa",
+      "sha256": "26159e7ad065073448460117eb24b7a4572f6f4e78eadff65dc0a11c052449fa"
+    }
+  },
+  "BAAI/bge-reranker-v2-m3": {
+    "config.json": {
+      "origin": "https://www.modelscope.cn/models/BAAI/bge-reranker-v2-m3/resolve/master/config.json",
+      "source_sha256": "13dcd6c31d9fec9d1d8e158702072f62d7fa7d312a64b9fe057bec9a08cfe41a",
+      "sha256": "9094efa541583070639093b3082e776b2edb19a5b5bf5cbab9c7ce2db429e73d"
+    }
+  },
+  "FunAudioLLM/Fun-CosyVoice3-0.5B-2512": {
+    "configuration.json": {
+      "origin": "https://www.modelscope.cn/models/FunAudioLLM/Fun-CosyVoice3-0.5B-2512/resolve/master/configuration.json",
+      "source_sha256": "c502b6328c67638b401df8dd05de89e9e8d1cff9cd0ada10dfbdbe13556c20de",
+      "sha256": "98555f920d822916e72068eb8bffffa2dcee4e461e410ce6b59da95895e90ca4"
+    }
+  },
+  "OmniJev/OneJev1.6-0.8B": {
+    "config.json": {
+      "origin": "https://www.modelscope.cn/models/OmniJev/OneJev1.6-0.8B/resolve/master/config.json",
+      "source_sha256": "09e987471d022500c939c71e06f86bf1239586e491546a8296d855689c022e2a",
+      "sha256": "09e987471d022500c939c71e06f86bf1239586e491546a8296d855689c022e2a"
+    }
+  },
+  "OpenBMB/MiniCPM5-1B": {
+    "config.json": {
+      "origin": "https://www.modelscope.cn/models/OpenBMB/MiniCPM5-1B/resolve/master/config.json",
+      "source_sha256": "6a6509b646cb3169616c5ffc3196e7ccaf9d4d6bc17b266581d241a31c217714",
+      "sha256": "75cff81ee94db677c220ec2334b5c832ac72f049f07da43e8adbb7c8928294e3"
+    }
+  },
+  "Qwen/Qwen3-0.6B": {
+    "config.json": {
+      "origin": "https://www.modelscope.cn/models/Qwen/Qwen3-0.6B/resolve/master/config.json",
+      "source_sha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+      "sha256": "cfbd7059ee9d6c98b5c742823bd9d375f5b516f7948a09b95e741cfcc81b645b"
+    }
+  },
+  "Tongyi-MAI/Z-Image-Turbo": {
+    "model_index.json": {
+      "origin": "https://www.modelscope.cn/models/Tongyi-MAI/Z-Image-Turbo/resolve/master/model_index.json",
+      "source_sha256": "18a90e1bc117a29a8b7961bb200c86ff0b9704609e87c7171511dc724fcdc9d3",
+      "sha256": "aeca1faade48c97dea71175d378e57d9f172b1cb797277a2573a436f3d989966"
+    }
+  },
+  "Wan-AI/Wan2.2-TI2V-5B-Diffusers": {
+    "model_index.json": {
+      "origin": "https://www.modelscope.cn/models/Wan-AI/Wan2.2-TI2V-5B-Diffusers/resolve/master/model_index.json",
+      "source_sha256": "6a72faeb564b0e894aea8fc4ef27241106eb739e8584e869b61589a65473add7",
+      "sha256": "6a72faeb564b0e894aea8fc4ef27241106eb739e8584e869b61589a65473add7"
+    }
+  },
+  "iic/SenseVoiceSmall": {
+    "configuration.json": {
+      "origin": "https://www.modelscope.cn/models/iic/SenseVoiceSmall/resolve/master/configuration.json",
+      "source_sha256": "02810a7f8e9e8aee10370a265f7e799728ce25b4c00cdbf4602b303ee395a38e",
+      "sha256": "e49c9215c83e69e8fd51d297edd4c7f676197bf0ff6d0c57edae9d21268d787e"
+    }
+  }
+}

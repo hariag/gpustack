@@ -1,0 +1,18 @@
+{
+  "arch": "amd64",
+  "sha256": {
+    "fastfetch": "3c0be780e63df73c46dd2d185e9370e9f21d0491ff1d6ebd7aa293d606865fbf",
+    "gguf-parser": "ecc3c91c31603f0794562e029bdd94b9ed85a5b4bc5a3f8ca0cd3d237c98f4b1"
+  },
+  "sources": {
+    "fastfetch": {
+      "sha256": "b72bfb17351580985ad61601c01ef0081fd1105b854f2f66d0d8b96589ff3596",
+      "url": "https://github.com/hariag/fastfetch/releases/download/2.25.0.1-tokenflash.1/fastfetch-linux-amd64.zip"
+    },
+    "gguf-parser": {
+      "sha256": "ecc3c91c31603f0794562e029bdd94b9ed85a5b4bc5a3f8ca0cd3d237c98f4b1",
+      "url": "https://github.com/hariag/gguf-parser-go/releases/download/v0.32.0-tokenflash.1/gguf-parser-linux-amd64"
+    }
+  },
+  "system": "linux"
+}

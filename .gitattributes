@@ -1,3 +1,5 @@
 install.ps1.sha256sum text eol=lf
 * text=auto eol=lf
 *.tar.gz filter=lfs diff=lfs merge=lfs -text
+/tokenflash/third_party/bundled/*/gguf-parser/* binary
+/tokenflash/third_party/bundled/*/fastfetch/* binary

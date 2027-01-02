@@ -1,0 +1,18 @@
+{
+  "arch": "arm64",
+  "sha256": {
+    "fastfetch": "9435707468362f9603f10630b486cd223c8b36afd7109acb9d731d0ab84778c0",
+    "gguf-parser": "2463e69792b5e687d74422363b563a0d91a21b66a8bc2aeca6b09ed8fb5f7f17"
+  },
+  "sources": {
+    "fastfetch": {
+      "sha256": "b978b36c4081044dbe2842ec152dfce6fd8244a236612f93ba81269b9486f321",
+      "url": "https://github.com/hariag/fastfetch/releases/download/2.25.0.1-tokenflash.1/fastfetch-macos-universal.zip"
+    },
+    "gguf-parser": {
+      "sha256": "2463e69792b5e687d74422363b563a0d91a21b66a8bc2aeca6b09ed8fb5f7f17",
+      "url": "https://github.com/hariag/gguf-parser-go/releases/download/v0.32.0-tokenflash.1/gguf-parser-darwin-arm64"
+    }
+  },
+  "system": "darwin"
+}

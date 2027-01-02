@@ -39,6 +39,7 @@ from tokenflash.schemas.models import (
 from tokenflash.schemas.models import MMPROJ_GGUF_PATTERN
 from tokenflash.utils.cache import is_cached, load_cache, save_cache
 from tokenflash.utils import model_config
+from tokenflash.utils.model_defaults import read_model_default
 from tokenflash.utils.diffusion import normalize_diffusers_model_index
 from tokenflash.utils.public_hf_metadata import public_snapshot
 
@@ -408,7 +409,7 @@ def read_repo_file_content(  # noqa: C901
     Read a JSON config file from the model's source.
 
     - Hugging Face: uses HfFileSystem to open `{repo_id}/{file_path}`.
-    - ModelScope: downloads a snapshot matching `file_path` and cleaned automatically after reading locally.
+    - ModelScope: use known cached or bundled metadata first, then a temporary snapshot.
     - Local Path: reads from the local directory only (no worker broadcast).
 
     Returns None if the file cannot be found or read. With raise_on_error,
@@ -448,6 +449,11 @@ def read_repo_file_content(  # noqa: C901
 
         elif model.source == SourceEnum.MODEL_SCOPE:
             _cfg = get_global_config()
+            data = read_model_default(
+                model.model_scope_model_id, file_path, getattr(_cfg, "cache_dir", None)
+            )
+            if data is not None:
+                return data
             base_tmp = os.path.join(
                 (_cfg.cache_dir if _cfg and _cfg.cache_dir else "/tmp"),
                 "modelscope",
@@ -1014,6 +1020,11 @@ def get_pretrained_config(model: Model, **kwargs):
         ms_config_json = os.path.join(repo_cache_dir, "config.json")
         # Require config.json (not merely an existing dir) so empty directories still fetch.
         if not os.path.isfile(ms_config_json):
+            default = read_model_default(
+                model.model_scope_model_id, "config.json", global_config.cache_dir
+            )
+            if default is not None:
+                return model_config.safe_pretrained_config_from_dict(default)
             logger.info(
                 f"Downloading ModelScope files required for config to {repo_cache_dir} "
                 f"(model_id={model.model_scope_model_id})"

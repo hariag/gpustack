@@ -37,7 +37,9 @@ async def start_websocket_server(
     app.include_router(router)
 
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
-    sock = socket.socket(family, socket.SOCK_STREAM)
+    # Match asyncio.create_server(host=...): the TCP protocol lets the event
+    # loop enable TCP_NODELAY on accepted sockets for small WebSocket frames.
+    sock = socket.socket(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         sock.bind((host, port))

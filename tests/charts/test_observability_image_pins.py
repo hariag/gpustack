@@ -18,8 +18,20 @@ def test_observability_image_pins_stay_in_sync():
     assert alloy_dockerfile.group(1) == images.alloy_version
     assert tempo_dockerfile.group(1) == images.tempo_version
 
-    assert "FROM tokenflash/mirrored-alloy:${ALLOY_VERSION} AS alloy" in dockerfile
-    assert "FROM tokenflash/mirrored-tempo:${TEMPO_VERSION} AS tempo" in dockerfile
+    namespace = re.search(
+        r"^ARG TOKENFLASH_IMAGE_NAMESPACE=(\S+)$", dockerfile, re.MULTILINE
+    )
+    assert namespace and namespace.group(1) == "tokenflash"
+    for image, version in (
+        ("alloy", images.alloy_version),
+        ("tempo", images.tempo_version),
+    ):
+        stage = re.search(rf"^FROM (\S+) AS {image}$", dockerfile, re.MULTILINE)
+        assert stage
+        for registry in (namespace.group(1), "mirror.example.invalid/team"):
+            resolved = stage.group(1).replace("${TOKENFLASH_IMAGE_NAMESPACE}", registry)
+            resolved = resolved.replace("${" + image.upper() + "_VERSION}", version)
+            assert resolved == f"{registry}/mirrored-{image}:{version}"
 
     alloy_template = (
         REPO_ROOT / "charts" / "tokenflash-chart" / "templates" / "alloy.yaml"

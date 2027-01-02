@@ -1,5 +1,3 @@
 Plugin Name: transformer
 Size: 6494330 bytes
-Last Modified: 2026-12-31T06:39:37.552989
-Created: 2026-12-31T06:39:37.552989
-MD5: 1a34357757271b9ae8c6e22da512c27a
+SHA256: 0dc7eafa957a1f5c61c1d359fc092ff7dc9ae8ac498b89be4c32ea945875885d

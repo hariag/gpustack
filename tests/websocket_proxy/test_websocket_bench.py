@@ -5,6 +5,7 @@ Tests WebSocket proxy over HTTP tunnel with various scenarios.
 """
 
 import asyncio
+import gc
 import pytest
 import time
 import uuid
@@ -725,11 +726,17 @@ class TestProxyThroughput:
         # Start test HTTP server
         async def handle_request(reader, writer):
             try:
-                await reader.read(8192)
+                # TCP may deliver the headers and POST body separately. Fully consume
+                # one request before closing this single-response HTTP server.
+                await reader.readuntil(b"\r\n\r\n")
+                payload = await reader.readexactly(request_size)
+                if payload != b"A" * request_size:
+                    raise ValueError("Request body content mismatch")
 
                 response_body = b'X' * response_size
                 response = (
                     f"HTTP/1.1 200 OK\r\n"
+                    "Connection: close\r\n"
                     f"Content-Length: {response_size}\r\n"
                     f"\r\n"
                 ).encode() + response_body
@@ -763,10 +770,13 @@ class TestProxyThroughput:
         async with aiohttp.ClientSession(
             proxy=f"http://{proxy_host}:{proxy_port}", connector=connector
         ) as session:
-            start = time.time()
+            # Drain import-time garbage before timing the loop. Collection stays
+            # enabled while all requests and response checks run.
+            gc.collect()
+            start = time.perf_counter()
 
             async def make_request():
-                req_start = time.time()
+                req_start = time.perf_counter()
                 async with session.post(
                     url, data=data, timeout=aiohttp.ClientTimeout(total=10)
                 ) as resp:
@@ -774,7 +784,7 @@ class TestProxyThroughput:
                     assert (
                         received == b'X' * response_size
                     ), "Response body content mismatch"
-                return time.time() - req_start
+                return time.perf_counter() - req_start
 
             # Run requests in batches
             for batch_start in range(0, num_requests, concurrency):
@@ -786,7 +796,7 @@ class TestProxyThroughput:
                 if done % 25 == 0:
                     print(f"[Test] Progress: {done}/{num_requests}")
 
-        elapsed = time.time() - start
+        elapsed = time.perf_counter() - start
 
         # Cleanup
         client_task.cancel()

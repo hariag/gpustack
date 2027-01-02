@@ -117,9 +117,7 @@ async def test_parse_gguf_local_path_strips_remote_network_flags(monkeypatch, tm
 
     list_repo_mock = MagicMock(side_effect=AssertionError("list_repo must not run"))
     monkeypatch.setattr(calculator, "list_repo", list_repo_mock)
-    monkeypatch.setattr(
-        calculator.pkg_resources, "files", lambda _: Path("/opt/gguf-parser")
-    )
+    monkeypatch.setattr(calculator, 'executable', lambda name: Path('/opt') / name)
     monkeypatch.setattr(
         calculator,
         "get_global_config",

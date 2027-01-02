@@ -196,9 +196,7 @@ def test_last_kv_offload_switch_wins(backend_parameters, expected):
     ],
 )
 async def test_gguf_parser_command_offload_arguments(monkeypatch, offload, expected):
-    monkeypatch.setattr(
-        calculator.pkg_resources, 'files', lambda _: Path('/opt/gguf-parser')
-    )
+    monkeypatch.setattr(calculator, 'executable', lambda name: Path('/opt') / name)
     monkeypatch.setattr(
         calculator,
         '_gguf_parser_command_args_from_source',
@@ -229,9 +227,7 @@ async def test_gguf_parser_command_offload_arguments(monkeypatch, offload, expec
 async def test_gguf_parser_command_tensor_split_arguments(
     monkeypatch, tensor_split, expected
 ):
-    monkeypatch.setattr(
-        calculator.pkg_resources, 'files', lambda _: Path('/opt/gguf-parser')
-    )
+    monkeypatch.setattr(calculator, 'executable', lambda name: Path('/opt') / name)
     monkeypatch.setattr(
         calculator,
         '_gguf_parser_command_args_from_source',
@@ -285,9 +281,7 @@ async def test_gguf_parser_command_strips_remote_network_flags_for_local_path(
     monkeypatch,
 ):
     """LOCAL_PATH models omit remote HTTP/TLS/proxy flags when building gguf-parser args."""
-    monkeypatch.setattr(
-        calculator.pkg_resources, 'files', lambda _: Path('/opt/gguf-parser')
-    )
+    monkeypatch.setattr(calculator, 'executable', lambda name: Path('/opt') / name)
     model = SimpleNamespace(
         source=SourceEnum.LOCAL_PATH,
         local_path='/models/example.gguf',
@@ -322,9 +316,7 @@ async def test_gguf_parser_command_retains_remote_network_flags_for_remote_sourc
     monkeypatch,
 ):
     """Remote sources preserve explicit HTTP/TLS/proxy flags for gguf-parser."""
-    monkeypatch.setattr(
-        calculator.pkg_resources, 'files', lambda _: Path('/opt/gguf-parser')
-    )
+    monkeypatch.setattr(calculator, 'executable', lambda name: Path('/opt') / name)
     monkeypatch.setattr(
         calculator,
         '_gguf_parser_command_args_from_source',
