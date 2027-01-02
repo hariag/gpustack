@@ -22,9 +22,9 @@ TokenFlash 支持三类推理后端：
 
 **步骤：**
 
-1. 打开 Inference Backend 页面，点击“Add Backend”。
-2. 选择“Community”。
-3. 浏览“Community Backend Marketplace”，启用所需后端。
+1. 打开**模型服务 → 推理后端**。
+2. 点击**社区市场**。
+3. 在社区后端市场找到所需的后端并启用。
 
 ## 创建自定义后端 { #creating-custom-backends }
 
@@ -32,7 +32,7 @@ TokenFlash 支持三类推理后端：
 
 1. 准备所需推理后端的 Docker 镜像。
 2. 理解镜像的 ENTRYPOINT 或 CMD，以确定启动命令。
-3. 在 Inference Backend 页面添加配置。
+3. 在推理后端页面添加配置。
 4. 部署模型并选择新添加的后端。
 
 ### 示例：TensorRT-LLM { #example-tensorrt-llm }
@@ -42,8 +42,8 @@ TokenFlash 支持三类推理后端：
 > 以下示例用于演示功能，并非经过性能优化的配置。如需优化性能，请参考各后端官方文档进行调优。
 
 1. 从 TensorRT-LLM 文档链接的[发布页面](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tensorrt-llm/containers/release)查找所需镜像。
-2. TensorRT-LLM 镜像必须通过 `trtllm-serve` 启动推理服务，否则会启动交互式 shell。`run_command` 支持 `{{model_path}}` 和 `{{port}}` 等占位符，也可使用 `{{model_name}}`、`{{worker_ip}}`、`{{gpu_count}}`、`{{gpu_ids}}`。部署调度到 Worker 时，这些占位符会替换为实际值。`{{gpu_count}}` 和 `{{gpu_ids}}` 表示调度目标 Worker 上分配的 GPU。
-3. 在 Inference Backend 页面添加配置，支持导入 YAML。例如：
+2. TensorRT-LLM 镜像必须通过 `trtllm-serve` 启动推理服务，否则会启动交互式 shell。`run_command` 支持 `{{model_path}}` 和 `{{port}}` 等占位符，也可使用 `{{model_name}}`、`{{worker_ip}}`、`{{gpu_count}}`、`{{gpu_ids}}`。部署调度到工作节点时，这些占位符会替换为实际值。`{{gpu_count}}` 和 `{{gpu_ids}}` 表示调度目标工作节点上分配的 GPU。
+3. 在推理后端页面添加配置，支持导入 YAML。例如：
 
 ```yaml
 backend_name: TensorRT-LLM-custom
@@ -55,7 +55,7 @@ version_configs:
     custom_framework: cuda
 ```
 
-4. 在 Deployments 页面选择刚添加的后端并部署模型。
+4. 在模型部署页面选择刚添加的后端并部署模型。
 
 ![选择自定义推理后端部署模型](../assets/tutorials/using-custom-backend/deploy-by-custom-backend.png)
 
@@ -65,11 +65,11 @@ version_configs:
 
 ![自定义推理后端的模型实例正在运行](../assets/tutorials/using-custom-backend/custom-backend-running.png)
 
-可以在 Playground 中与模型对话。
+可以在体验中心的文本对话中与模型对话。
 
 ### 声明兼容引擎的自定义后端 { #custom-backends-with-a-compatible-engine }
 
-将以下 YAML 分别导入为独立的自定义后端。把示例镜像替换为所有参与 Worker 都能拉取的兼容镜像。`version_configs` 中的键用于标识镜像配置；`default_version` 选择其中一个键，不表示上游引擎版本。部署时，按配置中的名称选择后端。如需跨 Worker 部署，请打开 **允许跨 Worker 分布式推理**，然后使用自动调度或手动选择不同 Worker 上的 GPU。TokenFlash 会为选定引擎添加服务和拓扑参数。
+将以下 YAML 分别导入为独立的自定义后端。把示例镜像替换为所有参与工作节点都能拉取的兼容镜像。`version_configs` 中的键用于标识镜像配置；`default_version` 选择其中一个键，不表示上游引擎版本。部署时，按配置中的名称选择后端。如需跨工作节点部署，请打开 **允许跨工作节点分布式推理**，然后使用自动调度或手动选择不同工作节点上的 GPU。TokenFlash 会为选定引擎添加服务和拓扑参数。
 
 参见[兼容引擎要求](../user-guide/inference-backend-management.md#compatible-engine)。
 
@@ -87,7 +87,7 @@ version_configs:
     run_command: '"{{model_path}}"'
 ```
 
-跨 Worker 部署 vLLM 时，如果镜像支持多节点 multiprocessing，可在 **Backend Parameters** 中设置 `--distributed-executor-backend=mp`。如果使用 `--distributed-executor-backend=ray`，镜像必须包含兼容版本的 Ray。
+跨工作节点部署 vLLM 时，如果镜像支持多节点 multiprocessing，可在 **后端参数** 中设置 `--distributed-executor-backend=mp`。如果使用 `--distributed-executor-backend=ray`，镜像必须包含兼容版本的 Ray。
 
 #### 示例：独立 SGLang 后端 { #example-independent-sglang-backend }
 
@@ -131,7 +131,7 @@ version_configs:
 - 版本 `v1` 将 `LOG_LEVEL` 覆盖为 `debug`。
 - 命令通过 `{{VAR_NAME}}` 语法引用这两个变量。
 
-从 TokenFlash v2.4.0 起，环境变量的值也可以包含部署占位符。例如，在部署环境中将 `TP_SIZE` 设为 `{{gpu_count}}`，并在 `run_command` 中使用 `--tp-size {{TP_SIZE}}`。如果某个 Worker 分配到两张 GPU，命令收到的参数就是 `--tp-size 2`。环境变量的值不能引用其他环境变量。部署变量与环境变量同名时，优先使用部署变量。
+从 TokenFlash v2.4.0 起，环境变量的值也可以包含部署占位符。例如，在部署环境中将 `TP_SIZE` 设为 `{{gpu_count}}`，并在 `run_command` 中使用 `--tp-size {{TP_SIZE}}`。如果某个工作节点分配到两张 GPU，命令收到的参数就是 `--tp-size 2`。环境变量的值不能引用其他环境变量。部署变量与环境变量同名时，优先使用部署变量。
 
 ### 自定义 Entrypoint { #custom-entrypoint }
 

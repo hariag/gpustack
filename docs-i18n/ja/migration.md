@@ -6,9 +6,13 @@ translation_status: translated
 
 !!! note
 
-    v2.0.0 以降、TokenFlash ワーカーが正式にサポートする OS は Linux のみです。Windows または macOS を使用している場合は、データディレクトリを Linux システムに移して移行を実行してください。
+    このページは v0.7 以前が対象です。`rc1` で PostgreSQL を使用中の場合は、配布ソースの `pack/UPGRADE.md` に従ってください。バックアップを隔離したデータベースに復元し、接続先を `TOKENFLASH_DATABASE_URL` に設定します。`SOURCE_NAMESPACE` に旧製品のプレフィックスを小文字で指定し、次の読み取り専用コマンドを実行します。JSON レポートが出力され、終了コードが 1 の場合は該当箇所が残っています。エラーが出た場合は先に原因を調べてください。
 
-    Windows と macOS では、Docker Desktop を使用して TokenFlash サーバー（組み込みワーカーなし）を引き続き実行できます。
+```bash
+python -m tokenflash.cmd.namespace --source "$SOURCE_NAMESPACE" --check
+```
+
+Kubernetes では、ボリューム名 `tokenflash-data-dir` とコンテナーパス `/var/lib/tokenflash`、各ノードの実際のマウント先を確認します。旧既定ディレクトリからデータをコピーし、全ノードで検証してから移行コマンドに `--k8s-data-ready` を付けてください。このオプションにはデータをコピーする機能はありません。独自に設定したホストパスは維持します。
 
 ## 移行前の準備 { #before-migration }
 
@@ -28,135 +32,54 @@ translation_status: translated
 
 ### データのバックアップ { #backup-your-data }
 
-!!! warning
-
-      **最初にバックアップ：** サーバーの移行を始める前に、データベースのバックアップを強く推奨します。
-
-      v0.7 以前のデフォルトの構成では、TokenFlash サーバーを停止し、コンテナー内の次のデータディレクトリをバックアップします。
-
-      ```
-      /var/lib/tokenflash
-      ```
-
-移行を開始する前に、[インストール要件](./installation/requirements.md)を確認してください。
-
-v0.7.1 より前に **Docker を使用せずに** TokenFlash を導入した場合（pip install やインストールスクリプトなど）は、移行前に Docker Engine の[インストールガイド](https://docs.docker.com/engine/install/)に従って Docker をインストールしてください。
-
-v0.7.1 より前の TokenFlash で GPU による推論を使用していた場合、Docker のインストール後に、対応するアクセラレーターランタイムの Container Toolkit または Container Runtime が必要か確認してください。**インストール要件**の手順で確認・インストールできます。
+書き込みを停止し、データベース、データボリューム、設定、モデルファイルをバックアップします。復元を事前に検証し、切り戻しに備えて旧データベース、イメージ、ボリュームを一式で保管します。[インストール要件](./installation/requirements.md)を確認し、各ホストで必要な Docker とアクセラレーターランタイムが利用できることを確認します。
 
 ## 移行手順 { #migration-steps }
 
 ### 既存のデータディレクトリの確認 { #identify-your-legacy-data-directory }
 
-以前の TokenFlash インストールで使用していたデータディレクトリを探します。デフォルトのパスは次のとおりです。
-
-```
-/var/lib/tokenflash
-```
-
-ほかのインストール方法では、[こちら](faq.md/#where-are-tokenflashs-data-stored)を参照してデータディレクトリを確認してください。以下の手順では、このパスを `${your-data-dir}` と表記します。
-
-v2.0.0 のアーキテクチャ変更により、`postgres` や `s6-supervisor` などの新しいコンポーネントが、root 以外のユーザーで `${your-data-dir}` 内のファイルを読み書きする場合があります。必要なすべてのユーザーが `${your-data-dir}` にアクセスできるようにしてください。次のスクリプトで権限を調整できますが、実行前にセキュリティ上のリスクとスクリプトの動作を十分に理解してください。
-
-```bash
-dir="${your-data-dir}"
-chmod a+rx "${dir}/log" || true
-chmod a+rx $dir
-while [ "$dir" != "/" ]; do
-  chmod a+x "$dir"
-  dir=$(dirname "$dir")
-done
-```
+以前のマウントと起動設定を確認します。[データの保存場所](faq.md#where-are-tokenflashs-data-stored)も参照してください。`MIGRATION_COPY` にホスト上の書き込み可能な検証用コピーの絶対パスを設定します。必要なサービスアカウントにだけコピーへのアクセス権を付与し、親ディレクトリの権限は広げないでください。
 
 ### Docker によるサーバーの移行 { #migrate-server-using-docker }
 
-v2.0.0 以降は、サーバーやワーカーのイメージに GPU コンピューティングプラットフォームやバージョン（`-cpu`、`-cuda12.8`、`-rocm` など）を指定する必要がありません。共通イメージ `tokenflash/tokenflash:latest` を使用します。
+`TOKENFLASH_IMAGE` に、検証済みのローカルイメージの完全な参照を固定タグまたはダイジェスト付きで設定します。サーバーとワーカーは同じリリースにそろえます。
 
 #### 組み込みデータベースの移行（SQLite → PostgreSQL） { #embedded-database-migration-sqlite-postgresql }
 
-v0.7 以前では、TokenFlash は管理データの保存に組み込み SQLite データベースをデフォルトで使用していました。v2.0.0 以降は SQLite のサポートを終了し、性能と拡張性を高めるため、デフォルトで組み込み PostgreSQL を使用します。
-
-`TOKENFLASH_DATA_MIGRATION=true` を指定して TokenFlash を起動すると、組み込みデータベースの移行が有効になります。`${your-data-dir}` を、元の SQLite データベースと関連ファイルを含む既存のデータディレクトリに置き換えてください。
+この手順は書き込みを停止した SQLite のスナップショット専用です。`database.db` と対応する WAL ファイルを一緒に保管します。次のコマンドは隔離環境でサーバーを起動し、新しい PostgreSQL データベースを初期化します。検証用コピーに既存の PostgreSQL データディレクトリや移行完了マーカーがないことを確認してください。
 
 ```bash
-sudo docker run -d --name tokenflash \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --env TOKENFLASH_DATA_MIGRATION=true \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --runtime nvidia \
-  tokenflash/tokenflash:latest
+(
+  set -eu
+  test -s "$MIGRATION_COPY/database.db"
+  for path in postgresql/data postgres/data run/state_migration_done run/migration_done; do
+    test ! -e "$MIGRATION_COPY/$path" || exit 1
+  done
+  docker run -d --name tokenflash-migration-preview --network none --pull=never \
+    --mount "type=bind,src=$MIGRATION_COPY,dst=/var/lib/tokenflash" \
+    --env TOKENFLASH_DATA_MIGRATION=true \
+    "$TOKENFLASH_IMAGE" --disable-worker --gateway-mode disabled \
+    --disable-builtin-observability
+)
 ```
 
-Docker から `docker: Error response from daemon: unknown or invalid runtime name: nvidia` が返る場合は、まず[アクセラレーターランタイム要件](./installation/requirements.md#accelerator-runtime-requirements)を確認し、[ほかの GPU アーキテクチャ](#other-gpu-architectures)に従って `--runtime nvidia` を使用環境のランタイムに変更してください。
-
-データベース移行時も、`--data-dir` または `TOKENFLASH_DATA_DIR` によるデータディレクトリの変更に対応しています。コマンドを次のように調整します。
-
-```diff
-...
--  --volume ${your-data-dir}:/var/lib/tokenflash
-+  --volume ${your-data-dir}:${your-data-dir}
-...
-+   tokenflash/tokenflash:latest \
-+   --data-dir ${your-data-dir}
-```
+コンテナーログとコピー内の `run/state_migration_done` を確認し、アカウント、デプロイ、使用量を元のデータと照合します。次回の起動からは `TOKENFLASH_DATA_MIGRATION` を外します。失敗した場合は原因を調べ、改めて作成したコピーで再試行します。再試行のために既存のデータベースやマーカーを削除しないでください。
 
 #### 外部データベースの移行 { #external-database-migration }
 
-TokenFlash は管理データの保存に外部データベースを使用できます。以前に外部データベースを使用していた場合は、次のコマンドでサーバーを起動します。
-
-```bash
-sudo docker run -d --name tokenflash-server \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --runtime nvidia \
-  tokenflash/tokenflash \
-  --database-url ${your-database-url}
-```
+バックアップを別のデータベースに復元し、接続先を `TOKENFLASH_DATABASE_URL` で渡します。`TOKENFLASH_DATA_MIGRATION` は設定しません。隔離したサーバーの接続先は検証用データベースに限定します。スキーマのリビジョンと各テーブルの行数を確認してから切り替えを計画してください。
 
 ### Docker によるワーカーの移行 { #migrate-workers-using-docker }
 
-ワーカーノードでは、`${your-data-dir}` を既存のワーカーデータディレクトリのパスに置き換え、次のコマンドを使用します。
-
-```bash
-sudo docker run -d --name tokenflash-worker \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --runtime nvidia \
-  tokenflash/tokenflash \
-  --server-url ${server-url} \
-  --token ${token}
-```
-
-Docker コマンドには `--volume /var/run/docker.sock:/var/run/docker.sock` と `--runtime nvidia` の両方を必ず追加してください。以前のバージョンではこれらは不要でした。別のアクセラレーターランタイムでは、[ほかの GPU アーキテクチャ](#other-gpu-architectures)を参照し、`--runtime nvidia` の代わりに適切なオプションを使用します。
-
-これにより、既存のデータを使用して TokenFlash ワーカーが起動し、指定したサーバーに接続します。
+まず Linux の検証用ワーカーを 1 台移行します。更新後のコンソールで対象クラスターの登録コマンドを生成し、サーバー URL、登録用認証情報、マウント先、ランタイムを確認します。ワーカーデータには別のコピーを使用します。ワーカーがオンラインになり、テストモデルを読み込めることを確認してから残りのワーカーを移行します。
 
 ### ほかの GPU アーキテクチャ { #other-gpu-architectures }
 
-NVIDIA 以外のアーキテクチャ（AMD、Ascend など）でも移行手順は同じです。[アクセラレーターランタイム要件](./installation/requirements.md#accelerator-runtime-requirements)で、ご使用の GPU アーキテクチャが対応していることを確認してください。
-
-たとえば、AMD GPU を搭載したホストでサーバーとワーカーを実行する場合は、docker run コマンドを次のように変更します。
-
-```diff
-  sudo docker run -d --name tokenflash \
-  ...
-- --runtime nvidia \
-+ --runtime amd \
-  ...
-```
+ホストごとに[アクセラレーターランタイムの要件](./installation/requirements.md#accelerator-runtime-requirements)を確認し、搭載したアクセラレーターとドライバーに合うデバイスマッピングとコンテナーランタイムを使用してください。
 
 ### モデルインスタンスの再作成 { #recreating-model-instances }
 
-アップグレード後、既存のモデルインスタンスが `Starting` のままになることがあります。この場合は、モデルインスタンスを再作成すると正常に動作します。
+インスタンスが `Starting` のまま進まない場合、ワーカーのログ、モデルパス、イメージの取得可否、空きメモリを確認します。原因を解消したら、対象のインスタンスを 1 つ再作成し、テストリクエストで動作を確認してから残りの作業に進みます。
 
 ### llama-box からの移行 { #migration-from-llama-box }
 

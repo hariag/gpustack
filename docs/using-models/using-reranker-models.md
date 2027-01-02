@@ -15,19 +15,19 @@ Before you begin, ensure that you have the following:
 
 Follow these steps to deploy the model from Catalog:
 
-1. Navigate to the `Catalog` page in the TokenFlash UI.
-2. In the model list page, use dropdown to filter with `Reranker`.
+1. Navigate to the **Catalog** page in the TokenFlash UI.
+2. In the model list page, use dropdown to filter with **Rerank**.
 3. Review the model description, maximum context length and supported sizes.
 
-After deployment, you can monitor the model deployment's status on the `Deployments` page.
+After deployment, you can monitor the model deployment's status on the **Deployments** page.
 
 ## Step 2: Generate an API Key
 
 We will use the TokenFlash API to interact with the model. To do this, you need to generate an API key:
 
-1. Navigate to the `Access Control` > `API Keys` page.
-2. Click the `Add API Key` button.
-3. Enter a name for the API key and click the `Save` button.
+1. Navigate to the **Access Control** > **API Keys** page.
+2. Click the **Add API Key** button.
+3. Enter a name for the API key and click the **Save** button.
 4. Copy the generated API key. You can only view the API key once, so make sure to save it securely.
 
 ## Step 3: Reranking

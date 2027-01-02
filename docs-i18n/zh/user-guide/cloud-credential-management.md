@@ -12,29 +12,29 @@ TokenFlash 支持云凭据管理，用于安全连接外部云提供商。云凭
 
 ## 创建云凭据 { #create-cloud-credential }
 
-1. 进入 `Cloud Credentials` 页面。
+1. 进入 **云凭证** 页面。
 2. 单击 `Add Cloud Credential` 下拉菜单并选择提供商。
 3. 填写以下信息：
 
-   - `Name`：唯一的凭据名称。
+   - **名称**：唯一的凭据名称。
    - 提供商的密钥，这是两者唯一需要的凭据字段：
-     - `DigitalOcean`——`Access Token`，即在 DigitalOcean 的 `Applications & API` 页面生成的 API 令牌。令牌作用域必须为 `Full Access`。
-     - `SHUIHUA FUTURE`——`API Key`，在[水华控制台](https://hub.do.top/cn/signin)创建，以 `amp_live_` 为前缀。
-   - `Description`：云凭据的附加信息。
+     - `DigitalOcean`——`Access Token`，即在 DigitalOcean 的 `Applications & API` 页面生成的 API 令牌。请使用专用令牌，按需授予 API 权限。删除工作节点还需要删除关联资源的权限。启用自动创建前，请核对 [DigitalOcean API 文档](https://docs.digitalocean.com/products/droplets/reference/api/droplets/)。
+     - `SHUIHUA FUTURE`——**API 密钥**，在[水华控制台](https://hub.do.top/cn/signin)创建，以 `amp_live_` 为前缀。
+   - **描述**：云凭据的附加信息。
 
-4. 单击 `Save` 按钮。
+4. 单击 **保存** 按钮。
 
 ## 更新云凭据 { #update-cloud-credential }
 
-1. 进入 `Cloud Credentials` 页面。
+1. 进入 **云凭证** 页面。
 2. 找到要编辑的凭据。
-3. 单击 `Edit` 按钮。
-4. 根据需要更新 `Name`、`Access Token` 和 `Description`。
-5. 单击 `Save` 按钮。
+3. 单击 **编辑** 按钮。
+4. 根据需要更新 **名称**、`Access Token` 和 **描述**。
+5. 单击 **保存** 按钮。
 
 ## 删除云凭据 { #delete-cloud-credential }
 
-1. 进入 `Cloud Credentials` 页面。
+1. 进入 **云凭证** 页面。
 2. 找到要删除的凭据。
-3. 单击操作列中的省略号按钮，然后选择 `Delete`。
+3. 单击操作列中的省略号按钮，然后选择 **删除**。
 4. 确认删除。

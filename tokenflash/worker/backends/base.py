@@ -241,7 +241,7 @@ def _normalize_param_format(
 # Reference: requirements for `usage.prompt_tokens_details.cached_tokens` to
 # appear in OpenAI-compatible responses, per backend.
 #
-# Tracked in https://github.com/tokenflash/tokenflash/issues/5189.
+# Tracked in upstream issue #5189.
 #
 # vLLM
 # ----

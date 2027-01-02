@@ -3,10 +3,9 @@
 {% block content %}
   {% set titles = {
     "en": "404 - Not found",
+    "ko": "404 - 페이지를 찾을 수 없습니다",
     "zh": "404 - 页面未找到",
-    "ja": "404 - ページが見つかりません",
-    "ru": "404 — Страница не найдена",
-    "tr": "404 — Sayfa bulunamadı"
+    "ja": "404 - ページが見つかりません"
   } %}
   <h1>{{ titles.get(config.theme.language, titles.en) }}</h1>
 {% endblock %}

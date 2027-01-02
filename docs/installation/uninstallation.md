@@ -1,18 +1,14 @@
 # Uninstallation
 
-TokenFlash is typically installed using containerization,
-so uninstallation mainly involves removing the container and any associated data volumes.
-
-For example, if TokenFlash is running in a Docker container named `tokenflash`, run:
+Before removing a Docker installation, verify which container and volume are in use. Stop the selected container gracefully. The commands below retain the volume.
 
 ```bash
-docker rm -f tokenflash
-
+docker inspect tokenflash --format "{{json .Mounts}}"
+docker stop -t 60 tokenflash && docker rm tokenflash
 ```
 
-To optionally remove associated data volumes, use:
+Inspect the volume before any separate data deletion. Keep it for reinstallation or rollback. Replace `tokenflash-data` with the verified volume name, especially when using Compose.
 
 ```bash
-docker volume rm <data_volume_name>
-
+docker volume inspect tokenflash-data
 ```

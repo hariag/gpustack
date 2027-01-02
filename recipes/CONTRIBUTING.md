@@ -9,7 +9,7 @@ with [uv](https://docs.astral.sh/uv/) and Make installed.
 
 1. In **Model Catalog → Recipes**, select the configurations you want to share
    and click **Export YAML**. **Contribute Recipe** opens a guide and a link to
-   the [recipe issue form](https://github.com/tokenflash/tokenflash/issues/new?template=6_recipe.yml).
+   the project contact page. On a repository with issues enabled, use the recipe form in the Issues tab.
 2. Review the entire export before posting. Remove credentials, internal
    addresses, local paths and private model names. Check environment variables,
    launch arguments, feature settings and any role-specific configuration.
@@ -81,13 +81,13 @@ The bot creates the `recipe-approved` label the first time it holds a submission
 
 ### Rerun a review by issue number
 
-In [Review a community recipe](https://github.com/tokenflash/tokenflash/actions/workflows/recipe-submission.yml),
+In **Actions → Review a community recipe** in your repository,
 choose **Run workflow**, select `main` and enter the issue number. Check
 **Dry run** to preview the result in the run summary. From the CLI, replace
 `1234` with the issue number and run
 
 ```sh
-gh workflow run recipe-submission.yml -R tokenflash/tokenflash --ref main \
+gh workflow run recipe-submission.yml --ref main \
   -f issue_number=1234 -f dry_run=true
 ```
 
@@ -130,8 +130,9 @@ profile. Check the latest **Credit in TokenFlash** answer on the issue before
 publishing, since later edits do not update the draft automatically.
 
 - **Yes** — copy the staged `contributor` (e.g. `contributor: octocat`).
-  Verify the login against the issue author. The username links to the issue.
-  A reviewed public HTTP(S) `contribution_url` can override that destination.
+  Verify the login against the issue author. To link to the issue, include
+  the reviewed public HTTP(S) `contribution_url`. An issue number alone
+  cannot identify its repository.
 - **No** or missing — keep only `issue`. Do not add `contributor` or
   `contribution_url`. TokenFlash displays **Community** without a name or link.
 

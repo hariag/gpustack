@@ -40,15 +40,15 @@ Open your browser and navigate to `http://your_host_ip` to access the TokenFlash
 
 ## Set Up a GPU Cluster
 
-1. On the TokenFlash UI, navigate to the `Clusters` page.
+1. On the TokenFlash UI, navigate to the **Clusters** page.
 
-2. Click the `Add Cluster` button.
+2. Click the **Add Cluster** button.
 
 3. Select `Docker` as the cluster provider.
 
-4. Fill in the `Name` and `Description` fields for the new cluster, then click the `Save` button.
+4. Fill in the **Name** and **Description** fields for the new cluster, then click the **Save** button.
 
-5. Follow the `Add Worker` steps. The Docker command in `Run command` includes the cluster registration token used to register the worker. The example below uses `your_cluster_registration_token` as a placeholder.
+5. Follow the **Add Worker** steps. The Docker command in **Run command** includes the cluster registration token used to register the worker. The example below uses `your_cluster_registration_token` as a placeholder.
 
 ```bash
 sudo docker run -d --name tokenflash-worker \
@@ -66,15 +66,15 @@ sudo docker run -d --name tokenflash-worker \
 
 6. Execute the command on the worker node to connect it to the TokenFlash server.
 
-7. After the worker node connects successfully, it will appear on the `Workers` page in the TokenFlash UI.
+7. After the worker node connects successfully, it will appear on the **Workers** page in the TokenFlash UI.
 
 ## Deploy a Model
 
-1. Navigate to the `Catalog` page in the TokenFlash UI.
+1. Navigate to the **Catalog** page in the TokenFlash UI.
 
 2. Select the `Qwen3.5-0.8B` model from the list of available models.
 
-3. After the deployment compatibility checks pass, click the `Save` button to deploy the model.
+3. After the deployment compatibility checks pass, click the **Save** button to deploy the model.
 
 ![deploy qwen3 from catalog](assets/quick-start/quick-start-qwen3.png)
 
@@ -82,25 +82,25 @@ sudo docker run -d --name tokenflash-worker \
 
 !!! note
 
-    TokenFlash uses containers to run models. The first-time model deployment may take some time to download the model files and container images. You can click `View Logs` in the UI to monitor the deployment progress.
+    TokenFlash uses containers to run models. The first-time model deployment may take some time to download the model files and container images. You can click **View Logs** in the UI to monitor the deployment progress.
 
-5. Click `Playground - Chat` in the navigation menu, check that the model `qwen3.5-0.8b` is selected from the top-right `Model` dropdown. Now you can chat with the model in the UI playground.
+5. Click `Playground - Chat` in the navigation menu, check that the model `qwen3.5-0.8b` is selected from the top-right **Model** dropdown. Now you can chat with the model in the UI playground.
 
 ![quick chat](assets/quick-start/quick-chat.png)
 
 ## Use the model via API
 
-1. Navigate to the `Access Control` > `API Keys` page, then click the `Add API Key` button.
+1. Navigate to the **Access Control** > **API Keys** page, then click the **Add API Key** button.
 
-2. Fill in the `Name` and click the `Save` button.
+2. Fill in the **Name** and click the **Save** button.
 
 3. Copy the generated API key and save it somewhere safe. Please note that you can only see it once on creation.
 
 4. You can now use the API key to access the OpenAI-compatible API endpoints provided by TokenFlash. For example, use curl as the following:
 
+Replace `your_api_key` and `your_tokenflash_server_url` with your API key and server URL.
+
 ```bash
-# Replace `your_api_key` and `your_tokenflash_server_url`
-# with your actual API key and TokenFlash server URL.
 export TOKENFLASH_API_KEY=your_api_key
 curl http://your_tokenflash_server_url/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -123,4 +123,4 @@ curl http://your_tokenflash_server_url/v1/chat/completions \
 
 ## Cleanup
 
-After you complete using the deployed model, you can go to the `Deployments` page in the TokenFlash UI and delete the model to free up resources.
+After you complete using the deployed model, you can go to the **Deployments** page in the TokenFlash UI and delete the model to free up resources.

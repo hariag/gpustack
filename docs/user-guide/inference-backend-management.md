@@ -14,7 +14,7 @@ TokenFlash supports three types of inference backends:
 - **Community**: Backends shared by the Community Backend Marketplace. You can enable them as needed.
 - **Custom**: Backends you create with your own configurations. These can be freely added, edited, and deleted.
 
-The Built-in and Community lists are updated over the air, without upgrading TokenFlash. You can also point either list at a document of your own. See [OTA Content Updates](ota-content-updates.md).
+TokenFlash uses the packaged backend definitions by default. With an OTA server configured, you can update the Built-in and Community lists without upgrading TokenFlash. You can also point either list at a document of your own. See [OTA Content Updates](ota-content-updates.md).
 
 ## Parameter Description
 
@@ -27,8 +27,8 @@ The Built-in and Community lists are updated over the air, without upgrading Tok
 | Default Entrypoint            | Container entrypoint override. If set, it replaces the image entrypoint for this backend. Arguments are split using POSIX-style.                                                                                                                                                                                                                                                                                                                                                                 | No       |
 | Default Environment Variables | Environment variables to set for all versions of this backend. Can be referenced in commands using `{{VAR_NAME}}` syntax. Version-specific environment variables take precedence.                                                                                                                                                                                                                                                                                                                | No       |
 | Default Backend Parameters    | Pre-populate the Advanced Backend Parameters section during deployment; you can adjust them before launching                                                                                                                                                                                                                                                                                                                                                                                     | No       |
-| Flag Format                   | Controls how each `--key value` pair is rendered when assembling the backend's launch command: `Space Separated (--key value)` or `Equal Sign (--key=value)`. Leave empty to disable normalization (parameters are kept exactly as entered). Multi-value options always stay space-separated. See [Flag Format](#flag-format).                                                                                                                                                                       | No       |
-| Common Backend Parameters     | A list of commonly used parameters for this backend, shown as suggestions in the `Backend Parameters` input during deployment for quick entry. Unlike `Default Backend Parameters`, these are only offered for quick selection and are not pre-filled when the deployment form is opened. Does not affect runtime behavior.                                                                                                                                                                                                                                                     | No       |
+| Flag Format                   | Controls how each `--key value` pair is rendered when assembling the backend's launch command: **Space Separated (--key value)** or `Equal Sign (--key=value)`. Leave empty to disable normalization (parameters are kept exactly as entered). Multi-value options always stay space-separated. See [Flag Format](#flag-format).                                                                                                                                                                       | No       |
+| Common Backend Parameters     | A list of commonly used parameters for this backend, shown as suggestions in the **Backend Parameters** input during deployment for quick entry. Unlike **Default Backend Parameters**, these are only offered for quick selection and are not pre-filled when the deployment form is opened. Does not affect runtime behavior.                                                                                                                                                                                                                                                     | No       |
 | Description                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | No       |
 | Version Configs               | Configure available versions of this backend                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Yes      |
 | Default Version               | Preselected during deployment. If you don't choose a version, its image is used                                                                                                                                                                                                                                                                                                                                                                                                                  | No       |
@@ -49,8 +49,8 @@ See the [vLLM example](../tutorials/using-custom-backends.md#example-independent
 
 You can define environment variables at two levels:
 
-- **Backend level** (`Default Environment Variables`): Applied to all versions of the backend
-- **Version level** (`Environment Variables`): Specific to a version, overrides backend-level variables
+- **Backend level** (**Default Environment Variables**): Applied to all versions of the backend
+- **Version level** (**Environment Variables**): Specific to a version, overrides backend-level variables
 
 Use `{{VAR_NAME}}` to reference an environment variable in a command. For example, set `TP` to `{{gpu_count}}` and use `--tp={{TP}}` in the command. On a Worker assigned two GPUs, this produces `--tp=2`. Starting with v2.4.0, TokenFlash expands deployment placeholders in the referenced value once. Environment variables cannot reference one another, and deployment variables take precedence over environment variables with the same name.
 
@@ -84,25 +84,25 @@ Version Configs parameter description:
 | Version                          | Version name shown in the Backend Version dropdown during deployment                                                                                                           | Yes      |
 | Image Name                       | Container image name for the backend (e.g., `ghcr.io/org/image:tag`)                                                                                                           | Yes      |
 | Framework<br/>(custom_framework) | Backend framework (internal identifier: `custom_framework`). Deployment and scheduling are filtered by supported frameworks                                                    | Yes      |
-| Environment Variables            | Environment variables specific to this version. Overrides backend-level `Default Environment Variables`. Can be referenced in `Execution Command` using `{{VAR_NAME}}` syntax. | No       |
+| Environment Variables            | Environment variables specific to this version. Overrides backend-level **Default Environment Variables**. Can be referenced in **Execution Command** using `{{VAR_NAME}}` syntax. | No       |
 | Entrypoint                       | Version-specific container entrypoint override. If omitted, `Default Entrypoint` is used. Arguments are split using POSIX-style.                                               | No       |
-| Execution Command                | Version-specific startup command. If omitted, the Default Execution Command is used. Parsing and splitting rules are identical to `Default Execution Command`.                 | No       |
+| Execution Command                | Version-specific startup command. If omitted, the Default Execution Command is used. Parsing and splitting rules are identical to **Default Execution Command**.                 | No       |
 
 ## Flag Format
 
-`Flag Format` controls how TokenFlash renders each `--key value` pair when assembling the backend's launch command. It is configured at the backend level, applies to all model deployments that use this backend, and takes effect when the worker assembles the container launch command.
+**Flag Format** controls how TokenFlash renders each `--key value` pair when assembling the backend's launch command. It is configured at the backend level, applies to all model deployments that use this backend, and takes effect when the worker assembles the container launch command.
 
 Available values:
 
-- `Space Separated (--key value)`: separated by a space, rendered as `--key value`.
+- **Space Separated (--key value)**: separated by a space, rendered as `--key value`.
 - `Equal Sign (--key=value)`: joined by `=`, rendered as `--key=value`.
-- Empty (default): no normalization; parameters are kept exactly as entered in `Backend Parameters`.
+- Empty (default): no normalization; parameters are kept exactly as entered in **Backend Parameters**.
 
 Use this field to enforce a consistent parameter style when an inference engine's command-line parser accepts only one of the two forms, without rewriting each parameter manually.
 
 **Example:**
 
-With the backend's `Flag Format` set to `Equal Sign (--key=value)`, a deployment using this backend with the following `Backend Parameters`:
+With the backend's **Flag Format** set to `Equal Sign (--key=value)`, a deployment using this backend with the following **Backend Parameters**:
 
 ```bash
 --tensor-parallel-size 2 --max-model-len 8192 --lora-modules a=/path1 b=/path2
@@ -167,9 +167,9 @@ You can edit **Compatible Engine** on an independent backend that is already in 
 
 !!! note
 
-    vLLM has changed the entrypoint of its Docker image since v0.11.1. Therefore, when adding a custom version for vLLM v0.11.1 or later, you must specify the `Override Image Entrypoint` and `Execution Command` field; otherwise, the model will fail to start. If you use newer versions of `tokenflash/runner` images, you don't need to set the `Execution Command` field.
+    vLLM has changed the entrypoint of its Docker image since v0.11.1. Therefore, when adding a custom version for vLLM v0.11.1 or later, you must specify the **Override Image Entrypoint** and **Execution Command** field; otherwise, the model will fail to start. If you use newer versions of `tokenflash/runner` images, you don't need to set the **Execution Command** field.
 
-    For backends that supply the executable through `Override Image Entrypoint` (such as vLLM and SGLang), the `Execution Command` must contain arguments only. Do not put the executable (e.g. `vllm serve` or `python -m vllm ...`) in the `Execution Command`, otherwise it would be appended after the entrypoint and produce a duplicated prefix like `vllm serve python -m vllm ...`.
+    For backends that supply the executable through **Override Image Entrypoint** (such as vLLM and SGLang), the **Execution Command** must contain arguments only. Do not put the executable (e.g. `vllm serve` or `python -m vllm ...`) in the **Execution Command**, otherwise it would be appended after the entrypoint and produce a duplicated prefix like `vllm serve python -m vllm ...`.
 
 ### Example: Add a Custom Version to the Built-in SGLang Inference Backend
 

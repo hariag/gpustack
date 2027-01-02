@@ -1,10 +1,8 @@
-# User Management
+# Access control and users { #user-management }
 
-TokenFlash has two user roles: `Admin` and `User`.
+Platform administrators manage clusters, models, users and system settings. To manage accounts, go to **Access Control → Users**. Regular users can manage their own API keys and call the models they are allowed to use.
 
-Admins can manage clusters, resources, models, users, and system settings.
-
-Users can manage their own API keys and access the model APIs.
+Platform roles and organization roles are separate. In the selected organization, an owner manages membership under **Access Control → Organization Members**. Ownership grants no platform-wide administrator privileges. In an authorized scope, **Access Control → Audit logs** shows sign-ins, permission changes and access events. Model requests are audited in the gateway.
 
 ## Default Admin
 
@@ -28,22 +26,22 @@ Both the UI and the API require passwords to be at least 6 characters long. The 
 
 ## Create User
 
-1. Navigate to the `Users` page.
-2. Click the `Add User` button.
-3. Fill in `Name`, `Full Name`, `Password`, and select `Role` for the user.
-4. Click the `Save` button.
+1. Navigate to the **Users** page.
+2. Click the **Add User** button.
+3. Enter a **Name** and select a **Role**. **Full Name** is optional. Set a **Password** for a local account. An external account signs in through its identity provider.
+4. Click the **Save** button.
 
 ## Update User
 
-1. Navigate to the `Users` page.
+1. Navigate to the **Users** page.
 2. Find the user you want to edit.
-3. Click the `Edit` button in the `Operations` column.
+3. Click the **Edit** button in the **Operations** column.
 4. Update the attributes as needed.
-5. Click the `Save` button.
+5. Click the **Save** button.
 
 ## Request Priority
 
-A platform admin grants a user a **request priority class** and a **policy** for how the user's own API keys may choose within it, on the `Users` page or through the API (`request_priority_class_id` and `request_priority_policy`). A class is a named place in the queue — `urgent (40)`, `elevated (20)`, `baseline (0)`, `deferred (-20)`, or one an administrator adds under **Settings > Priority Classes** — where a larger value means more urgent and 0 is the baseline. It orders the user's requests among those waiting at the same model. A new user is given the default class, `baseline` until an administrator makes another one the default under **Settings > Priority Classes**.
+A platform admin grants a user a **request priority class** and a **policy** for how the user's own API keys may choose within it, on the **Users** page or through the API (`request_priority_class_id` and `request_priority_policy`). A class is a named place in the queue — `urgent (40)`, `elevated (20)`, `baseline (0)`, `deferred (-20)`, or one an administrator adds under **Settings > Priority Classes** — where a larger value means more urgent and 0 is the baseline. It orders the user's requests among those waiting at the same model. A new user is given the default class, `baseline` until an administrator makes another one the default under **Settings > Priority Classes**.
 
 The policy decides what an API key of that user may run as:
 
@@ -57,23 +55,23 @@ See [API Key Management](api-key-management.md#request-priority) for how the pri
 
 ## Deactivate User
 
-1. Navigate to the `Users` page.
+1. Navigate to the **Users** page.
 2. Find the user you want to deactivate.
-3. Click the `Deactivate Account` button in the `Operations` column.
+3. Click the **Deactivate Account** button in the **Operations** column.
 
 ## Activate User
 
-1. Navigate to the `Users` page.
+1. Navigate to the **Users** page.
 2. Find the user you want to activate.
-3. Click the `Activate Account` button in the `Operations` column.
+3. Click the **Activate Account** button in the **Operations** column.
 
 ## Delete User
 
-1. Navigate to the `Users` page.
+1. Navigate to the **Users** page.
 2. Find the user you want to delete.
-3. Click the ellipsis button in the `Operations` column, then select `Delete`.
+3. Click the ellipsis button in the **Operations** column, then select **Delete**.
 4. Confirm the deletion.
 
 !!! note
 
-    The admin user cannot be deactivated or deleted from the UI.
+    You cannot deactivate or delete the account you are using from the user list. Keep at least one administrator active. Before deleting an account, review the resources it owns.

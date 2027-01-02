@@ -1,4 +1,4 @@
-# Video Playground
+# Video generation { #video-playground }
 
 ![TokenFlash](../../assets/playground/video.png)
 
@@ -38,14 +38,14 @@ Use a compatible SGLang Diffusion or vLLM-Omni deployment. Video understanding m
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `Duration (seconds)` | Model default or `4` | If the model provides duration metadata, enter a whole number within its range, such as 4–15 for MiniMax H3. Otherwise, choose `4`, `8`, or `12`. The generated video may be slightly longer or shorter due to frame alignment. |
-| `Resolution` | `832x480` or model preset | Output size in `widthxheight` format. Choosing a preset sends its exact dimensions. |
-| `Seed` | Random | Turn off **Random Seed** to enter a fixed seed. |
-| `Reference Image` | (empty) | Optional reference image in advanced settings. Upload a PNG/JPEG image or enter an HTTP(S) image URL. |
+| **Duration (seconds)** | Model default or `4` | If the model provides duration metadata, enter a whole number within its range, such as 4–15 for MiniMax H3. Otherwise, choose `4`, `8`, or `12`. The generated video may be slightly longer or shorter due to frame alignment. |
+| **Resolution** | `832x480` or model preset | Output size in **width × height** format. Choosing a preset sends its exact dimensions. |
+| **Seed** | Random | Turn off **Random Seed** to enter a fixed seed. |
+| **Reference image** | (empty) | Optional reference image in advanced settings. Upload a PNG/JPEG image or enter an HTTP(S) image URL. |
 
 Use the clear button to remove a reference image or URL. Reference-image support depends on the selected model; choosing the `video` category does not make a text-to-video model accept image input.
 
-Choose the aspect ratio using tiles, then choose a resolution level with buttons. Presets include 480p, 720p, 1080p and 4k where available, with exact width and height shown when hovering an option. Model metadata can add dimensions or limit sizes; these are UI presets, not a guarantee that an engine accepts every size. There is no 21:9 preset. Choose `Custom` under Aspect ratio to adjust width and height with sliders or numeric inputs. The initial size uses model metadata when available; otherwise it starts at `832x480` (16:9), subject to model size limits.
+Choose the aspect ratio using tiles, then choose a resolution level with buttons. Presets include 480p, 720p, 1080p and 4k where available, with exact width and height shown when hovering an option. Model metadata can add dimensions or limit sizes; these are UI presets, not a guarantee that an engine accepts every size. There is no 21:9 preset. Choose **Custom** under Aspect ratio to adjust width and height with sliders or numeric inputs. The initial size uses model metadata when available; otherwise it starts at `832x480` (16:9), subject to model size limits.
 
 ## Model Capabilities
 
@@ -53,7 +53,7 @@ For MiniMax H3, model metadata provides the tasks supported by the loaded partit
 
 When creating an asynchronous MiniMax H3 task from the Playground, the UI translates its controls (`task`, `size`, `seconds`, and reference media) into the selected inference target's native parameters before sending `POST /v1/videos`. SGLang uses `task`, `conditions`, and `target`. vLLM-Omni uses `extra_params` and engine-specific reference fields (`image_reference`, `video_reference`, `audio_reference`, `frame_indices`).
 
-The Playground's `Duration (seconds)` input accepts whole seconds. Native duration parameters in Advanced Parameters can express fractions when the engine supports them.
+The Playground's **Duration (seconds)** input accepts whole seconds. Native duration parameters in Advanced Parameters can express fractions when the engine supports them.
 
 Available task types follow the deployed model's capability metadata. A single available task is selected automatically and its selector is hidden. With multiple tasks, choose a task in advanced settings.
 
@@ -65,6 +65,6 @@ Changing the task or model clears reference inputs. Image uploads accept PNG/JPE
 
 ## View Code
 
-After experimenting with prompts and parameters, click `View Code` to see how to call the API with the same inputs. Code examples are provided in `curl`, `Python`, and `Node.js`.
+After experimenting with prompts and parameters, click **View Code** to see how to call the API with the same inputs. Code examples are provided in `curl`, `Python`, and `Node.js`.
 
 The examples create an asynchronous video job, poll its status, and download the completed video. See [Video generation](../../integrations/inference-apis.md#video-generation) for the API endpoints.

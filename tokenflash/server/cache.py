@@ -445,7 +445,7 @@ def class_key(suffix: str):
 
     # FIXME: The kwargs should be taken into account for more fine-grained cache keys,
     # but for now we just use the class name and suffix for simplicity.
-    # Using kwargs as key causes https://github.com/tokenflash/tokenflash/issues/4813.
+    # Using kwargs as key causes upstream issue #4813.
     def builder(f, *args, **kwargs):
         cls = args[0]  # First arg is cls for classmethod
         return f"{cls.__name__}.{suffix}"

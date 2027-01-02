@@ -4,7 +4,7 @@ No database and no network: ``enforce_data_dir_mounts`` operates on the request
 model alone.
 
 Regression cover for the upgrade deadlock in
-https://github.com/tokenflash/tokenflash/issues/6145 — a Kubernetes cluster created
+upstream issue #6145 — a Kubernetes cluster created
 before the mount became configurable (v2.2.0) has no ``volumeMounts`` at all,
 and the check used to reject *any* update of it, including one that never
 mentioned ``k8s_options``. The historical rows are repaired by the backfill

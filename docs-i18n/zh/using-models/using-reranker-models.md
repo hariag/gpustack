@@ -19,19 +19,19 @@ translation_status: translated
 
 按以下步骤从 Catalog 部署模型：
 
-1. 在 TokenFlash 界面中打开 `Catalog` 页面。
-2. 在模型列表中通过下拉菜单选择 `Reranker` 筛选模型。
+1. 在 TokenFlash 界面中打开 **模型目录** 页面。
+2. 在模型列表中通过下拉菜单选择 **文本重排** 筛选模型。
 3. 查看模型说明、最大上下文长度和支持的规格。
 
-部署后，可在 `Deployments` 页面查看模型部署状态。
+部署后，可在 **模型部署** 页面查看模型部署状态。
 
 ## 步骤 2：生成 API 密钥 { #step-2-generate-an-api-key }
 
 通过 TokenFlash API 调用模型前，需要生成 API 密钥：
 
-1. 打开 `Access Control` > `API Keys` 页面。
-2. 点击 `Add API Key`。
-3. 输入密钥名称并点击 `Save`。
+1. 打开 **访问控制** > **API 密钥** 页面。
+2. 点击 **添加 API 密钥**。
+3. 输入密钥名称并点击 **保存**。
 4. 复制生成的 API 密钥。密钥只能查看一次，请妥善保存。
 
 ## 步骤 3：重排序 { #step-3-reranking }
@@ -56,7 +56,7 @@ curl $SERVER_URL/v1/rerank \
     }' | jq
 ```
 
-将 `<your-server-url>` 替换为 TokenFlash Server 的 URL，将 `<your-api-key>` 替换为上一步生成的 API 密钥。
+将 `<your-server-url>` 替换为 TokenFlash 服务端的 URL，将 `<your-api-key>` 替换为上一步生成的 API 密钥。
 
 响应示例：
 

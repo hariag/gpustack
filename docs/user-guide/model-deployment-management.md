@@ -1,4 +1,4 @@
-# Model Deployment Management
+# Deployments { #model-deployment-management }
 
 You can manage model deployments in TokenFlash by navigating to the `Models - Deployments` page. A model deployment in TokenFlash contains one or multiple replicas of model instances. On deployment, TokenFlash automatically computes resource requirements for the model instances from model metadata and schedules them to available workers accordingly.
 
@@ -8,35 +8,35 @@ Currently, models from [Hugging Face](https://huggingface.co), [ModelScope](http
 
 ### Deploying a Hugging Face Model
 
-1. Click the `Deploy Model` button, then select `Hugging Face` in the dropdown.
+1. Click the **Deploy Model** button, then select `Hugging Face` in the dropdown.
 
 2. Search the model by name from `Hugging Face` using the search bar in the top left. For example, `Qwen/Qwen3-0.6B`.
 
-3. Adjust the `Name`, `Cluster`, `Backend`, `Backend Version`, and `Replicas` as needed.
+3. Adjust the **Name**, **Cluster**, `Backend`, **Backend Version**, and **Replicas** as needed.
 
-4. Expand the `Performance` section for performance configurations if needed. Please refer to the [Performance-Related Configuration](#performance-related-configuration) section for more details.
+4. Expand the **Performance** section for performance configurations if needed. Please refer to the [Performance-Related Configuration](#performance-related-configuration) section for more details.
 
-5. Expand the `Scheduling` section for scheduling configurations if needed. Please refer to the [Scheduling Configuration](#scheduling-configuration) section for more details.
+5. Expand the **Scheduling** section for scheduling configurations if needed. Please refer to the [Scheduling Configuration](#scheduling-configuration) section for more details.
 
-6. Expand the `Advanced` section for advanced configurations if needed. Please refer to the [Advanced Configuration](#advanced-configuration) section for more details.
+6. Expand the **Advanced** section for advanced configurations if needed. Please refer to the [Advanced Configuration](#advanced-configuration) section for more details.
 
-7. Click the `Save` button.
+7. Click the **Save** button.
 
 ### Deploying a ModelScope Model
 
-1. Click the `Deploy Model` button, then select `ModelScope` in the dropdown.
+1. Click the **Deploy Model** button, then select `ModelScope` in the dropdown.
 
 2. Search the model by name from `ModelScope` using the search bar in the top left. For example, `Qwen/Qwen3-0.6B`.
 
-3. Adjust the `Name`, `Cluster`, `Backend`, `Backend Version`, and `Replicas` as needed.
+3. Adjust the **Name**, **Cluster**, `Backend`, **Backend Version**, and **Replicas** as needed.
 
-4. Expand the `Performance` section for performance configurations if needed. Please refer to the [Performance-Related Configuration](#performance-related-configuration) section for more details.
+4. Expand the **Performance** section for performance configurations if needed. Please refer to the [Performance-Related Configuration](#performance-related-configuration) section for more details.
 
-5. Expand the `Scheduling` section for scheduling configurations if needed. Please refer to the [Scheduling Configuration](#scheduling-configuration) section for more details.
+5. Expand the **Scheduling** section for scheduling configurations if needed. Please refer to the [Scheduling Configuration](#scheduling-configuration) section for more details.
 
-6. Expand the `Advanced` section for advanced configurations if needed. Please refer to the [Advanced Configuration](#advanced-configuration) section for more details.
+6. Expand the **Advanced** section for advanced configurations if needed. Please refer to the [Advanced Configuration](#advanced-configuration) section for more details.
 
-7. Click the `Save` button.
+7. Click the **Save** button.
 
 ### Deploying a Local Path Model
 
@@ -49,21 +49,21 @@ You can deploy a model from a local path. The model path can be a directory (e.g
 
 To deploy a local path model:
 
-1. Click the `Deploy Model` button, then select `Local Path` in the dropdown.
+1. Click the **Deploy Model** button, then select **Local Path** in the dropdown.
 
-2. Fill in the `Name` of the deployment.
+2. Fill in the **Name** of the deployment.
 
-3. Fill in the `Model Path`.
+3. Fill in the **Model Path**.
 
-4. Adjust the `Cluster`, `Backend`, `Backend Version`, and `Replicas` as needed.
+4. Adjust the **Cluster**, `Backend`, **Backend Version**, and **Replicas** as needed.
 
-5. Expand the `Performance` section for performance configurations if needed. Please refer to the [Performance-Related Configuration](#performance-related-configuration) section for more details.
+5. Expand the **Performance** section for performance configurations if needed. Please refer to the [Performance-Related Configuration](#performance-related-configuration) section for more details.
 
-6. Expand the `Scheduling` section for scheduling configurations if needed. Please refer to the [Scheduling Configuration](#scheduling-configuration) section for more details.
+6. Expand the **Scheduling** section for scheduling configurations if needed. Please refer to the [Scheduling Configuration](#scheduling-configuration) section for more details.
 
-7. Expand the `Advanced` section for advanced configurations if needed. Please refer to the [Advanced Configuration](#advanced-configuration) section for more details.
+7. Expand the **Advanced** section for advanced configurations if needed. Please refer to the [Advanced Configuration](#advanced-configuration) section for more details.
 
-8. Click the `Save` button.
+8. Click the **Save** button.
 
 ### Backend
 
@@ -82,9 +82,9 @@ For a built-in vLLM or SGLang backend, `run_command` supplies initial startup ar
 ## Edit Model Deployment
 
 1. Find the model deployment you want to edit on the deployment list page.
-2. Click the `Edit` button in the `Operations` column.
-3. Update the attributes as needed. For example, change the `Replicas` to scale up or down.
-4. Click the `Save` button.
+2. Click the **Edit** button in the **Operations** column.
+3. Update the attributes as needed. For example, change the **Replicas** to scale up or down.
+4. Click the **Save** button.
 
 !!! note
 
@@ -95,22 +95,22 @@ For a built-in vLLM or SGLang backend, `run_command` supplies initial startup ar
 Stopping a model deployment sets its replica target to zero, deletes its instances, and releases resources. For deployments with scheduled scaling enabled, it also sets `scaling_schedule.paused` to suspend schedule execution. The enabled setting, baseline, and rules are preserved. Edits and rollbacks that keep the schedule enabled preserve its pause state; ordinary deployments use replica scaling without any pause state.
 
 1. Find the model deployment you want to stop on the deployment list page.
-2. Click the ellipsis button in the `Operations` column, then select `Stop`.
+2. Click the ellipsis button in the **Operations** column, then select **Stop**.
 3. Confirm the operation.
 
 ## Start Model Deployment
 
-With scheduled scaling enabled, starting clears `scaling_schedule.paused` and TokenFlash evaluates the schedule at the current time, without replaying missed windows. The replica target can remain zero outside active windows when the baseline is zero; the deployment is waiting for its schedule rather than paused. The action is labeled `Resume Schedule` for these deployments.
+With scheduled scaling enabled, starting clears `scaling_schedule.paused` and TokenFlash evaluates the schedule at the current time, without replaying missed windows. The replica target can remain zero outside active windows when the baseline is zero; the deployment is waiting for its schedule rather than paused. The action is labeled **Resume Schedule** for these deployments.
 
 Without an enabled schedule, starting sets the replica target to one. Disabling scheduled scaling is a separate configuration choice. Editing the replica count directly in the list switches to manual scaling after confirmation.
 
 1. Find the model deployment you want to start on the deployment list page.
-2. Click the ellipsis button in the `Operations` column, then select `Start`.
+2. Click the ellipsis button in the **Operations** column, then select **Start**.
 
 ## Delete Model Deployment
 
 1. Find the model deployment you want to delete on the deployment list page.
-2. Click the ellipsis button in the `Operations` column, then select `Delete`.
+2. Click the ellipsis button in the **Operations** column, then select **Delete**.
 3. Confirm the deletion.
 
 ## Export and Import Deployments
@@ -120,8 +120,8 @@ Export deployments to a YAML file that holds their full configuration, and impor
 ### Export Deployments
 
 1. Find the model deployment you want to export on the deployment list page.
-2. Click the ellipsis button in the `Operations` column, then select `Export YAML`.
-3. To export several deployments at once, select them first, then choose `Export YAML` from the batch actions dropdown above the list.
+2. Click the ellipsis button in the **Operations** column, then select **Export YAML**.
+3. To export several deployments at once, select them first, then choose **Export YAML** from the batch actions dropdown above the list.
 
 The browser downloads a YAML file named `<deployment-name>.yaml` for a single deployment, or `tokenflash-deployments-<timestamp>.yaml` for several.
 
@@ -164,37 +164,37 @@ Every field in the file is something you set on the deploy form. Below is what e
 
 | Field | On the deploy form |
 | --- | --- |
-| `name` | `Name` |
-| `cluster_name` | `Cluster`, written as the cluster's name rather than its ID |
+| `name` | **Name** |
+| `cluster_name` | **Cluster**, written as the cluster's name rather than its ID |
 | `source` | `Source` |
-| `huggingface_repo_id`, `huggingface_filename` | `Repo ID` and `File Name`, for a Hugging Face model |
-| `model_scope_model_id`, `model_scope_file_path` | `Repo ID` and `File Name`, for a ModelScope model |
-| `local_path` | `Model Path`, for a local path model |
-| `replicas` | `Replicas` |
-| `categories` | [`Model Category`](#model-category) |
-| `placement_strategy` | `Scheduling` → [`Auto`](#auto), the placement strategy |
+| `huggingface_repo_id`, `huggingface_filename` | **Repo ID** and **File Name**, for a Hugging Face model |
+| `model_scope_model_id`, `model_scope_file_path` | **Repo ID** and **File Name**, for a ModelScope model |
+| `local_path` | **Model Path**, for a local path model |
+| `replicas` | **Replicas** |
+| `categories` | [**Model Category**](#model-category) |
+| `placement_strategy` | **Scheduling** → [`Auto`](#auto), the placement strategy |
 | `placement` | Replica spread preference and topology key |
 | `inference_health_check` | Enable inference probes and set their path, interval, timeout and failure threshold |
 | `failover_policy` | Control migration of managed workloads and the failover grace period |
-| `cpu_offloading` | [`Allow CPU Offloading`](#allow-cpu-offloading) |
-| `distributed_inference_across_workers` | [`Allow Distributed Inference Across Workers`](#allow-distributed-inference-across-workers) |
-| `worker_selector` | `Scheduling` → [`Manual`](#manual) → `Selector` |
-| `gpu_selector` | `Scheduling` → `Specify GPU` |
-| `gpu_type_selector` | `Scheduling` → `Specify GPU Type` |
+| `cpu_offloading` | [**Allow CPU Offloading**](#allow-cpu-offloading) |
+| `distributed_inference_across_workers` | [**Allow Distributed Inference Across Workers**](#allow-distributed-inference-across-workers) |
+| `worker_selector` | **Scheduling** → [**Manual**](#manual) → **Selector** |
+| `gpu_selector` | **Scheduling** → **Specify GPU** |
+| `gpu_type_selector` | **Scheduling** → **Specify GPU Type** |
 | `backend` | [`Backend`](#backend) |
-| `backend_version` | [`Backend Version`](#backend-version) |
-| `backend_parameters` | [`Backend Parameters`](#backend-parameters) |
+| `backend_version` | [**Backend Version**](#backend-version) |
+| `backend_parameters` | [**Backend Parameters**](#backend-parameters) |
 | `image_name` | A container image for a built-in or custom backend; mutually exclusive with `backend_version` for built-in backends |
 | `run_command` | Initial arguments for built-in vLLM or SGLang, or the full command for a custom backend |
 | `native_anthropic_api` | `Native Anthropic API` |
-| `env` | [`Environment Variables`](#environment-variables) |
-| `restart_on_error` | [`Auto-Restart On Error`](#auto-restart-on-error) |
-| `extended_kv_cache` | [`Extended KV Cache`](#extended-kv-cache) |
-| `speculative_config` | `Performance` → speculative decoding |
-| `scaling_schedule` | `Scheduled Scaling` |
+| `env` | [**Environment Variables**](#environment-variables) |
+| `restart_on_error` | [**Auto-Restart On Error**](#auto-restart-on-error) |
+| `extended_kv_cache` | [**Extended KV Cache**](#extended-kv-cache) |
+| `speculative_config` | **Performance** → speculative decoding |
+| `scaling_schedule` | **Scheduled Scaling** |
 | `generic_proxy` | [`Enable Generic Proxy`](#enable-generic-proxy) |
-| `lora_list` | [`LoRA Adapters`](#lora-adapters) |
-| `enable_model_route` | `Enable Model Route`, which the form offers only while creating a deployment |
+| `lora_list` | [**LoRA Adapters**](#lora-adapters) |
+| `enable_model_route` | **Enable Model Route**, which the form offers only while creating a deployment |
 
 The last group of fields — `gpu_selector`, `gpu_type_selector`, `extended_kv_cache`, `speculative_config`, `scaling_schedule` and `lora_list` — hold a block rather than a single value, and the shape of that block is not written out here. Configure the setting on a deployment, export it, and copy the block from the file: that is both quicker than transcribing it and the only way to be sure of it.
 
@@ -214,14 +214,14 @@ Where a deployment ran is never exported. A deployment scheduled automatically h
 
 ### Import Deployments
 
-1. Click the `Deploy Model` button, then select `YAML File` in the dropdown.
+1. Click the **Deploy Model** button, then select **YAML File** in the dropdown.
 2. Choose a `.yaml` file. The file is the starting point — nothing is read from a cluster first — and the deployments it names are looked up to fill the read-only side of the diff. Choosing a second file replaces the first outright, edits and all.
-3. Decide where the deployments go. `Follow the file`, which is how the drawer starts, lands each entry in the cluster its own `cluster_name` names — that is what restores a backup spanning several clusters in one import. An entry that names no cluster falls back to the one its deployment is already in. Pick a specific cluster instead and every entry goes there, whatever the file says.
-4. Review the diff. The left-hand side is the deployment as TokenFlash holds it, the right-hand side is what would be imported. The list beside them starts with the whole document and then indexes each deployment in it, marked `Create`, `Update` or `Unchanged`, with a count of the fields an `Update` would change; pick an entry to edit that deployment on its own, or the first row to edit all of them at once.
+3. Decide where the deployments go. **Follow the file**, which is how the drawer starts, lands each entry in the cluster its own `cluster_name` names — that is what restores a backup spanning several clusters in one import. An entry that names no cluster falls back to the one its deployment is already in. Pick a specific cluster instead and every entry goes there, whatever the file says.
+4. Review the diff. The left-hand side is the deployment as TokenFlash holds it, the right-hand side is what would be imported. The list beside them starts with the whole document and then indexes each deployment in it, marked **Create**, **Update** or `Unchanged`, with a count of the fields an **Update** would change; pick an entry to edit that deployment on its own, or the first row to edit all of them at once.
 5. Fix anything the list flags in red. The reason is shown above the diff, and the document is checked again as you edit it — shortly after you stop typing, or straight away when you leave the editor.
-6. Click `Import`. If the plan replaces any existing deployment, confirm it once — the dialog names every deployment that would be replaced. Everything is written at once; if any one entry fails, nothing from the file is written.
+6. Click **Import**. If the plan replaces any existing deployment, confirm it once — the dialog names every deployment that would be replaced. Everything is written at once; if any one entry fails, nothing from the file is written.
 
-`Import` stays disabled while the document would write nothing. Re-importing an untouched export is exactly that: every entry reads as `Unchanged`, and only what you change from it is an import.
+**Import** stays disabled while the document would write nothing. Re-importing an untouched export is exactly that: every entry reads as `Unchanged`, and only what you change from it is an import.
 
 The file itself is never uploaded: only the text in the editor travels with the import request.
 
@@ -234,7 +234,7 @@ The following rules apply when importing:
 - **Replicas come from the file.** Edit `replicas` in the editor when the target environment is a different size from the one the file came from. With hand-picked GPUs, check that `gpu_selector` still holds enough of them for the new count, exactly as you would when editing the deployment. With scheduled scaling enabled the schedule owns the replica count: `scaling_schedule.baseline_replicas` is required, `replicas` may be left out, and an entry that sets both must give them the same count. An entry naming two different counts is rejected, with an error naming both.
 - A field TokenFlash does not recognize is rejected rather than silently dropped. This usually means the file came from a newer TokenFlash release; remove the field named in the error and retry.
 - **A cluster this TokenFlash does not have is named, not guessed at.** Importing a file from another installation, where the clusters are called something else, flags each entry whose `cluster_name` is unknown. Either rename it to a cluster that exists here, or pick a specific cluster to put everything in. An entry that names no cluster at all, for a deployment that does not exist yet, is flagged the same way — there is nowhere to put it.
-- **The file says which organization it lands in.** A platform admin viewing `All` has no organization selected, so `Follow the file` reads one off the clusters the file names. A file naming clusters from two organizations, or none this TokenFlash has, is refused rather than defaulting anywhere — pick a specific cluster for the import, or switch to the organization first.
+- **The file says which organization it lands in.** A platform admin viewing `All` has no organization selected, so **Follow the file** reads one off the clusters the file names. A file naming clusters from two organizations, or none this TokenFlash has, is refused rather than defaulting anywhere — pick a specific cluster for the import, or switch to the organization first.
 - When an entry lands in a different cluster from the one it was exported from, `gpu_ids` under `gpu_selector` and `worker_selector` still refer to the GPUs and workers of the original cluster. Change them to values from the new cluster, or remove them to let the scheduler place the deployment; otherwise the import fails because the GPUs cannot be found.
 
 ## Deployment Revision History
@@ -242,9 +242,9 @@ The following rules apply when importing:
 TokenFlash records a configuration revision when you create a model deployment or change its deployment settings, including updates imported from YAML. Saving the same configuration, pausing or resuming scheduled scaling, restarting instances, and automatic changes such as scheduled scaling do not create revisions. Existing deployments receive an initial snapshot when their history is first opened or their configuration is first updated; earlier configurations cannot be recovered.
 
 1. Find the deployment in the model deployment list.
-2. Open its `Operations` menu and select `Revision history`.
+2. Open its **Operations** menu and select **Revision history**.
 3. Select a revision to compare it with its immediate predecessor in a read-only YAML diff. For example, selecting `v2` shows `v1` on the left and `v2` on the right. The latest revision remains available for inspection. An initial revision, or one whose predecessor has been deleted or pruned, shows its full configuration instead.
-4. Click the `Roll back to this revision` action on an older revision’s row. The same drawer switches to a preview titled `Roll back <name> to vN`, comparing the current deployment configuration with that revision. The revision list is hidden while reviewing the rollback. Click `Back to history` to return to your previous selection and page. To apply the configuration, click `Roll back` directly in the preview; no additional confirmation dialog is shown. The latest revision has no rollback action. Rollback is disabled when the configurations match. The server validates the configuration using the same rules as a normal edit. A successful rollback that changes configuration creates a new revision.
+4. Click the **Roll back to this revision** action on an older revision’s row. The same drawer switches to a preview titled `Roll back <name> to vN`, comparing the current deployment configuration with that revision. The revision list is hidden while reviewing the rollback. Click **Back to history** to return to your previous selection and page. To apply the configuration, click **Roll back** directly in the preview; no additional confirmation dialog is shown. The latest revision has no rollback action. Rollback is disabled when the configurations match. The server validates the configuration using the same rules as a normal edit. A successful rollback that changes configuration creates a new revision.
 
 Rollback restores deployment settings, including backend configuration, environment variables, placement, replicas, scheduled scaling, and LoRA adapters. It preserves the deployment's name, description, organization, cluster, access policy, and revision retention setting. Independent model route settings are not restored; derived LoRA routes follow the restored adapters.
 
@@ -252,7 +252,7 @@ If a saved snapshot lacks a field, rollback preserves that field's current value
 
 Revision views use the same configuration formatting as YAML import and export: unset model fields are omitted and fields follow schema order. Explicit values such as `false`, `0`, and empty overrides remain visible. Clearing a setting appears as removing its line from the diff. This formatting only affects the displayed configuration; rollback uses the complete saved snapshot.
 
-The preview has a `Restart on rollback` checkbox, selected by default, on the left of the footer alongside the action buttons. After saving the restored configuration, the UI requests a deployment restart to recreate its instances. Clear the checkbox to save without restarting; a yellow notice appears when the configuration changes require recreating instances. Once the rollback and any requested restart succeed, the drawer closes and the deployment list refreshes. If the configuration is saved but restarting fails, the drawer stays open, reports both outcomes, and provides `Retry restart`, which does not repeat the rollback. A successful retry also closes the drawer and refreshes the list. Calling the rollback API directly only restores configuration.
+The preview has a **Restart on rollback** checkbox, selected by default, on the left of the footer alongside the action buttons. After saving the restored configuration, the UI requests a deployment restart to recreate its instances. Clear the checkbox to save without restarting; a yellow notice appears when the configuration changes require recreating instances. Once the rollback and any requested restart succeed, the drawer closes and the deployment list refreshes. If the configuration is saved but restarting fails, the drawer stays open, reports both outcomes, and provides **Retry restart**, which does not repeat the rollback. A successful retry also closes the drawer and refreshes the list. Calling the rollback API directly only restores configuration.
 
 The latest revision identifies the newest saved configuration, not a guarantee that all running instances use it. Restarting is asynchronous and does not provide a zero-downtime transition. Configuration validity is checked when you submit the rollback, so a preview can still fail to apply if referenced resources or supported settings have changed.
 
@@ -274,7 +274,7 @@ History has the same organization and access restrictions as editing the deploym
 1. Find the model deployment you want to check on the deployment list page.
 2. Click the `>` symbol to view the instance list of the deployment.
 3. Find the model instance you want to delete.
-4. Click the ellipsis button for the model instance in the `Operations` column, then select `Delete`.
+4. Click the ellipsis button for the model instance in the **Operations** column, then select **Delete**.
 5. Confirm the deletion.
 
 !!! note
@@ -286,7 +286,7 @@ History has the same organization and access restrictions as editing the deploym
 1. Find the model deployment you want to check on the deployment list page.
 2. Click the `>` symbol to view the instance list of the deployment.
 3. Find the model instance you want to check.
-4. Click the `View Logs` button for the model instance in the `Operations` column.
+4. Click the **View Logs** button for the model instance in the **Operations** column.
 
 ## Performance-Related Configuration
 
@@ -299,7 +299,7 @@ You can enable extended KV cache to offload the KV cache to CPU memory or remote
 Available options:
 
 - **RAM-to-VRAM Ratio**: The ratio of system RAM to GPU VRAM used for KV cache. For example, 2.0 means the cache in RAM can be twice as large as the GPU VRAM.
-- **Maximum RAM Size**: The maximum size of the KV cache stored in system memory (GiB). If set, this value overrides `RAM-to-VRAM Ratio`.
+- **Maximum RAM Size**: The maximum size of the KV cache stored in system memory (GiB). If set, this value overrides **RAM-to-VRAM Ratio**.
 - **Size of Cache Chunks**: Number of tokens per KV cache chunk. Not applicable to vLLM's native CPU offload (vLLM v0.33.0 or later on CUDA/ROCm, and vLLM Ascend on CANN), which offloads whole KV blocks at the engine's block size.
 
 This feature works for certain backends and frameworks only.
@@ -333,9 +333,9 @@ Binpack: Prioritize the overall utilization of cluster resources, reducing resou
 
 When configured, the scheduler will deploy the model instance to the worker containing specified labels.
 
-1. Navigate to the `Workers` page and edit the desired worker. Assign custom labels to the worker by adding them in the labels section.
+1. Navigate to the **Workers** page and edit the desired worker. Assign custom labels to the worker by adding them in the labels section.
 
-2. Go to the `Deployments` page and click on the `Deploy Model` button. Expand the `Scheduling` section and input the previously assigned worker labels in the `Worker Selector` configuration. During deployment, the Model Instance will be allocated to the corresponding worker based on these labels.
+2. Go to the **Deployments** page and click on the **Deploy Model** button. Expand the **Scheduling** section and input the previously assigned worker labels in the **Worker Selector** configuration. During deployment, the Model Instance will be allocated to the corresponding worker based on these labels.
 
 #### Manual
 
@@ -387,14 +387,14 @@ LoRA (Low-Rank Adaptation) is a parameter-efficient fine-tuning method that adap
 
 !!! note
 
-    LoRA is supported only on the `vLLM`, `SGLang`, and `Ascend MindIE` backends. The `LoRA Adapters` configuration is ignored on other backends.
+    LoRA is supported only on the `vLLM`, `SGLang`, and `Ascend MindIE` backends. The **LoRA Adapters** configuration is ignored on other backends.
 
-Expand the `Advanced` section on the deployment form, locate `LoRA Adapters`, and add adapters one by one:
+Expand the **Advanced** section on the deployment form, locate **LoRA Adapters**, and add adapters one by one:
 
 - Pick an adapter from the dropdown. The list supports search. If your adapter is not shown, first confirm on `Hugging Face` or `ModelScope` that the model actually provides one, then paste its repository ID into the search box to select it.
-- `LoRA name`: Enter the bare adapter name, for example `alpaca`.
+- **LoRA name**: Enter the bare adapter name, for example `alpaca`.
 
-After deployment, TokenFlash automatically creates a Model Route for each LoRA adapter, named `<base-model-name>:<adapter-name>`. To switch adapters, set the `model` field of the OpenAI-compatible API to the corresponding route name. All adapters share the same GPU instance. TokenFlash injects backend startup arguments such as `--enable-lora` automatically, so you usually do not need to repeat them under `Backend Parameters`.
+After deployment, TokenFlash automatically creates a Model Route for each LoRA adapter, named `<base-model-name>:<adapter-name>`. To switch adapters, set the `model` field of the OpenAI-compatible API to the corresponding route name. All adapters share the same GPU instance. TokenFlash injects backend startup arguments such as `--enable-lora` automatically, so you usually do not need to repeat them under **Backend Parameters**.
 
 !!! note
 

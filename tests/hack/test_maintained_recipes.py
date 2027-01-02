@@ -347,7 +347,7 @@ def profile(tmp_path, monkeypatch):
     "credit,expected_url",
     [
         ({}, None),
-        ({"issue": 1234}, "https://github.com/tokenflash/tokenflash/issues/1234"),
+        ({"issue": 1234}, None),
         (
             {"issue": 1234, "contribution_url": "https://example.org/run#metrics"},
             "https://example.org/run#metrics",
@@ -586,6 +586,7 @@ def test_single_worker_pd_counts_replicas_and_excludes_services(profile):
         worker_count=1,
         issue=1234,
         contributor="octocat",
+        contribution_url="https://example.org/issues/1234",
         backend_parameters=["--tensor-parallel-size=2"],
         env={"ENGINE": "on"},
     )

@@ -8,13 +8,7 @@ translation_status: translated
 
 サンプルの URL を TokenFlash サーバーの URL に置き換え、Claude Code、Codex、OpenClaw または Antigravity に次のプロンプトを貼り付けます。
 
-```text
-Read https://tokenflash.example.com/llms.txt and follow its links on this server.
-Help me connect to the read-only /mcp endpoint over Streamable HTTP using TOKENFLASH_API_KEY from my environment.
-Never ask me to paste a key into chat or print it. Verify access with tools/list.
-Ask whether to read the skill online or install all four Markdown files locally, preserving references/.
-Confirm the destination before writing files. Show the impact and get my explicit approval before every mutating REST request.
-```
+> `https://tokenflash.example.com/llms.txt` を読み、同じサーバー上のリンクをたどってください。環境変数 `TOKENFLASH_API_KEY` を使い、Streamable HTTP で読み取り専用の `/mcp` に接続し、`tools/list` で権限を確認してください。チャットへのキーの貼り付けを求めたり、キーを出力したりしないでください。スキルをオンラインで読むか、`references/` の構成を保って 4 つの Markdown ファイルをすべてローカルにインストールするか、先に私に確認してください。書き込み前に保存先を確認し、変更を伴う REST リクエストは毎回、影響を説明して私の明示的な承認を得てください。
 
 ## 同梱スキル { #bundled-skills }
 
@@ -64,10 +58,11 @@ name="tokenflash-model-management"
 
 エージェントを起動する前に、シェルで認証情報をエクスポートします。
 
+`/v1` の検証には必要に応じて別の推論用キーを使用します。
+
 ```bash
 export TOKENFLASH_URL="https://tokenflash.example.com"
 export TOKENFLASH_API_KEY="tokenflash_your_management_api_key"
-# Optional: separate inference-scoped key for /v1 verification requests
 export TOKENFLASH_INFERENCE_KEY="tokenflash_your_inference_api_key"
 ```
 

@@ -202,10 +202,22 @@ class PrecompressedStaticFiles(StaticFiles):
         return response
 
 
+def _retired_help_page(path: str) -> str | None:
+    # Bookmarks from older builds should lead to the supported offline workflow.
+    parts = path.replace("\\", "/").strip("/").split("/")
+    language = parts.pop(0) if parts[0] in {"zh", "ja", "ko"} else ""
+    if parts in (["image-selector"], ["image-selector", "index.html"]):
+        prefix = f"{language}/" if language else ""
+        return f"/help/{prefix}installation/air-gapped/#container-images"
+    return None
+
+
 class HelpStaticFiles(PrecompressedStaticFiles):
     """Keep an unknown documentation URL's error page in its selected language."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
+        if scope["method"] in ("GET", "HEAD") and (target := _retired_help_page(path)):
+            return RedirectResponse(target, headers={"Cache-Control": CACHE_REVALIDATE})
         try:
             response = await super().get_response(path, scope)
         except HTTPException as error:
@@ -214,7 +226,7 @@ class HelpStaticFiles(PrecompressedStaticFiles):
             response = None
         if response is None or response.status_code == 404:
             language = path.split("/", 1)[0]
-            if language in ("zh", "ja", "ru", "tr"):
+            if language in ("zh", "ja", "ko"):
                 full_path, stat_result = await anyio.to_thread.run_sync(
                     self.lookup_path, f"{language}/404.html"
                 )
@@ -323,6 +335,8 @@ def register(app: FastAPI):
         @app.get("/help", include_in_schema=False)
         @app.get("/help/{path:path}", include_in_schema=False)
         async def online_help(request: Request, path: str = ""):
+            if target := _retired_help_page(path):
+                path = target.removeprefix("/help/").split("#", 1)[0]
             # Resolve at the server so existing worker messages also keep
             # working when the installation has no bundled documentation.
             from contextlib import suppress

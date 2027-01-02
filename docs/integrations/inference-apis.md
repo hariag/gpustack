@@ -109,13 +109,15 @@ Upgrade the Server and Workers together before using the new category. Auto depl
 The category does not declare support for reference images or videos; those inputs
 still depend on the selected model.
 
-Asynchronous video endpoints (`/v1/videos`, `/v1/videos/{video_id}`, `/v1/videos/{video_id}/content`) and the synchronous endpoint (`/v1/videos/sync`) are routed through the Higress model ingress. This requires Higress gateway mode to be enabled. Both TokenFlash-managed instances and external providers that implement the OpenAI video protocol can be served through model routes.
+In Higress mode the asynchronous operations (`/v1/videos`, `/v1/videos/{video_id}`, `/v1/videos/{video_id}/content`) and synchronous generation (`/v1/videos/sync`) use the model ingress. Routes can point to managed instances or compatible external video providers.
+
+When connecting directly to the TokenFlash server, use a managed deployment with one engine per instance for asynchronous jobs. The server returns an opaque ID starting with `video_`. Keep the same account, API key if used and organization for subsequent operations. The server verifies model access again and contacts the original instance. A missing job or changed permissions can return HTTP 404. Keep the original service URL and complete ID throughout the job.
 
 Use the full video ID returned by TokenFlash to check status, download content, or delete a task. When a creation response passes through Higress, the gateway wraps the engine's native task ID as a self-routing ID: `tokenflash_<route_id>-<instance_id>_<origin_video_id>` for managed instances or `tokenflash_<route_id>-provider-<provider_id>_<origin_video_id>` for external providers. Follow-up requests resolve the route, authenticate and authorize through gateway `ext-auth`, and pin to the creating instance or provider. When the instance is gone or the upstream engine has lost the task, a request can return HTTP 404.
 
 For MiniMax H3 deployments, API callers send the target engine's native request parameters directly: SGLang Diffusion uses `task`, `conditions`, and `target`, while vLLM-Omni uses `extra_params` and engine-specific reference fields (`image_reference`, `video_reference`, `audio_reference`, `frame_indices`). The Video Playground translates its form controls into the selected target's native parameters before sending `POST /v1/videos`.
 
-The Video Playground applies client-side upload limits of 1 MiB for images and 2 MiB for videos. API requests follow the selected inference engine's constraints. HTTP(S) references are fetched and validated by the inference engine, and the engine's network access and policies determine whether it can fetch private addresses.
+The Playground accepts PNG or JPEG images up to 1 MiB, MP4 or MOV videos up to 2 MiB, and MP3 or WAV audio up to 1 MiB. API requests follow the selected inference engine's constraints. HTTP(S) references are fetched and validated by the inference engine, and the engine's network access and policies determine whether it can fetch private addresses.
 
 ## Anthropic-Compatible APIs
 

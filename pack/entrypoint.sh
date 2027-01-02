@@ -36,9 +36,8 @@ if [ "$CURRENT_NOFILE" != "unlimited" ] && [ "$CURRENT_NOFILE" -lt "$REQUIRED_NO
 fi
 
 # remove generated gateway config to force regeneration
-rm -rf "${TOKENFLASH_GATEWAY_CONFIG}"
+rm -f -- "${TOKENFLASH_GATEWAY_CONFIG}"
 
 export S6_STAGE2_HOOK="/etc/s6-overlay/scripts/tokenflash-prerun.sh"
 
-# shellcheck disable=SC2068
-exec /init tokenflash start $@
+exec /init tokenflash start "$@"

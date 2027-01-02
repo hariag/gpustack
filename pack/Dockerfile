@@ -396,8 +396,7 @@ RUN --mount=type=cache,id=tokenflash-docs-python,target=/root/.cache \
     uv sync --frozen --only-group docs --no-install-project
 
     # UV_NO_SYNC stops the `uv run` inside the script from doing it anyway. The
-    # cache mount above is where the privacy plugin keeps the external assets it
-    # downloads, so a rebuild does not depend on those hosts being up.
+    # documentation assets ship with the sources and need no CDN access.
     UV_NO_SYNC=1 bash hack/build-docs.sh --offline
 EOF
 

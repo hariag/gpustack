@@ -6,7 +6,7 @@ CRD client's ``ApiException`` and the project's HTTP exceptions. It is shared by
 mis-mapping here reaches every write those routes proxy into a cluster.
 
 The 502/503/504 branch is the fix for
-https://github.com/tokenflash/tokenflash/issues/6071: a write against a cluster with
+upstream issue #6071: a write against a cluster with
 no ready worker gets a 503 from the cluster proxy, and folding it into the 500
 fallback produced a response that contradicted itself —
 ``{"code": 500, "message": "Service Unavailable", "reason": "InternalServerError"}``.

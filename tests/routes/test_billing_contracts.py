@@ -19,6 +19,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from tokenflash.api import exceptions
 from tokenflash.routes import billing as routes
+from tokenflash.schemas.billing_fx import BillingExchangeRate
 from tokenflash.schemas.billing import (
     BillingLineItem,
     BillingInvoice,
@@ -225,6 +226,7 @@ async def ledger():
     types = [
         PricingRate,
         BillingPlan,
+        BillingExchangeRate,
         BillingLineItem,
         BillingInvoice,
         CostCenter,
@@ -668,3 +670,253 @@ def test_invoice_migration_reentrant_and_no_lossy_downgrade():
         )
         assert not sa.inspect(conn).has_table("billing_plans")
     engine.dispose()
+
+
+def test_fractional_prices_and_unknown_currency_are_never_zero_filled():
+    from tokenflash.server.billing_fx import convert, INITIAL_RATES, total_value
+
+    values = convert(D("0.00000001"), "KRW", INITIAL_RATES)
+    assert D(values["CNY"]) > 0
+    assert D(values["USD"]) > 0
+    assert values["KRW"] == "0.00000001"
+    assert convert(D("10.20"), "CAD", INITIAL_RATES) == {"CAD": "10.2"}
+    a = BillingLineItem(currency="USD", amount=D("1"))
+    b = BillingLineItem(currency="CNY", amount=D("2"))
+    assert total_value([a]).amounts == {"USD": "1"}
+    assert total_value([a, b]).amounts == {}
+    assert total_value([a, b]).without_fx == 2
+
+
+def sheet(version=1, usd="7"):
+    return dict(
+        expected_version=version,
+        rates={"USD": usd, "JPY": "0.05", "KRW": "0.005", "EUR": "8"},
+        note="January accounting rate",
+    )
+
+
+@pytest.mark.asyncio
+async def test_append_only_fx_is_global_admin_only_and_rejects_stale_writes(client_ctx):
+    client, ctx = client_ctx
+    path = "exchange-rates"
+    assert (await client.post(path, json=sheet())).status_code == 403
+    ctx.is_platform_admin = False
+    for role in [OrgRole.OWNER, OrgRole.MEMBER]:
+        ctx.org_role = role
+        current = (await client.get(path + "/current")).json()
+        assert current["id"] == 1
+        assert "note" not in current and "published_by" not in current
+        assert (await client.post(path, json=sheet())).status_code == 403
+        assert (await client.get(path)).status_code == 403
+    ctx.is_platform_admin = True
+    ctx.current_principal_id = None
+    for v in ["0", "-1", "0.00000000000001", True, "1e22", "NaN", "inf", None]:
+        assert (await client.post(path, json=sheet(usd=v))).status_code == 422
+    for data in [
+        dict(sheet(), note="  "),
+        dict(sheet(), effective_at="2025-01-01"),
+        dict(sheet(), rates={"USD": "7"}),
+        dict(sheet(), rates={**sheet()["rates"], "CNY": "2"}),
+    ]:
+        assert (await client.post(path, json=data)).status_code == 422
+    posted = await client.post(path, json=sheet())
+    assert posted.status_code == 201, posted.text
+    assert posted.json()["rates"]["CNY"] == "1"
+    assert posted.json()["published_by"] == 23
+    assert (await client.post(path, json=sheet(usd="8"))).status_code == 409
+    assert (await client.post(path, json=sheet(2, "7.00000"))).status_code in {400, 422}
+    assert (await client.delete(path + "/2")).status_code in {404, 405}
+    assert [r["id"] for r in (await client.get(path)).json()] == [2, 1]
+
+
+@pytest.mark.asyncio
+async def test_historical_conversions_survive_changes_bills_exports_and_retries(
+    client_ctx, ledger, monkeypatch
+):
+    import csv
+    import io
+    import zipfile
+
+    client, ctx = client_ctx
+    ctx.current_principal_id = None
+    bounds = {"start_date": "2027-01-01", "end_date": "2027-01-31"}
+    assert (await client.post("exchange-rates", json=sheet())).status_code == 201
+    ledger.add_all([price(REQUEST, "56", "chat"), call("chat")])
+    assert await settle_usage(ledger, NOW) == 1
+    first = (await lines(ledger))[0]
+    snapshot = first.fx_snapshot
+    assert snapshot["amounts"] == {
+        "USD": "8",
+        "JPY": "1120",
+        "CNY": "56",
+        "KRW": "11200",
+        "EUR": "7",
+    }
+    assert first.fx_version == 2
+    invoice = await generate_monthly_invoice(
+        ledger, owner_principal_id=10, billing_period="2027-01", currency="CNY"
+    )
+    assert invoice.fx_snapshot["amounts"]["USD"] == "8"
+    assert (await client.post("exchange-rates", json=sheet(2, "8"))).status_code == 201
+    # The measurement is older but this charge is posted after v3 becomes effective.
+    ledger.add(call("chat", at="2027-01-03T15:00:00+08:00"))
+    assert await settle_usage(ledger, NOW) == 1
+    assert await settle_usage(ledger, NOW) == 0
+    await ledger.commit()
+    await ledger.refresh(first)
+    assert first.fx_snapshot == snapshot and first.fx_version == 2
+    assert invoice.total_amount == 112
+    assert invoice.fx_snapshot["amounts"]["USD"] == "15"
+    assert invoice.fx_snapshot["versions"] == [2, 3]
+    summary = (await client.get("summary", params=bounds)).json()
+    assert summary["fx_snapshot"] == invoice.fx_snapshot
+    assert summary["fx_by_meter"][REQUEST]["amounts"]["USD"] == "15"
+    assert summary["fx_by_currency"]["CNY"]["amounts"]["USD"] == "15"
+    details = (await client.get("breakdown", params=bounds)).json()["items"]
+    assert all(i["settled_at"] for i in details)
+    assert sorted(i["fx_snapshot"]["amounts"]["USD"] for i in details) == ["7", "8"]
+    report = (await client.get("report", params=bounds)).json()["items"]
+    assert report[0]["fx_snapshot"]["amounts"]["USD"] == "15"
+    doc = "invoices/" + str(invoice.id)
+    # Move the test clock past January before issuing the January bill.
+    monkeypatch.setattr("tokenflash.routes.billing.current_month", lambda: "2027-02")
+    assert (await client.post(doc + "/issue")).status_code == 200
+    before = await client.get(doc + "/export")
+    assert (await client.post("exchange-rates", json=sheet(3, "10"))).status_code == 201
+    assert (await client.post(doc + "/recalculate")).status_code == 409
+    assert (await client.get(doc + "/export")).content == before.content
+
+    def amounts(response):
+        assert response.status_code == 200, response.text
+        return [
+            line["Amount USD"]
+            for line in csv.DictReader(
+                io.StringIO(response.content.decode("utf-8-sig"))
+            )
+        ]
+
+    assert amounts(before) == ["8", "7"]
+    assert amounts(await client.post("breakdown/export", json=bounds)) == ["8", "7"]
+    assert amounts(
+        await client.post("report/export", json={**bounds, "dimension": "model"})
+    ) == ["15"]
+    workbook = await client.get(doc + "/export?format=xlsx")
+    with zipfile.ZipFile(io.BytesIO(workbook.content)) as z:
+        assert b"Amount JPY" in z.read("xl/sharedStrings.xml")
+    assert (await client.get("invoices")).json()["items"][0][
+        "fx_snapshot"
+    ] == invoice.fx_snapshot
+    assert (await client.get("summary", params=bounds)).json() == summary
+
+
+@pytest.mark.asyncio
+async def test_published_version_fences_old_plan_allowances(client_ctx, ledger):
+    client, ctx = client_ctx
+    ctx.current_principal_id = None
+    ledger.add_all([plan(), call(user=1), call(user=2, at="2027-01-04T19:00:00+08:00")])
+    assert await settle_usage(ledger, NOW) == 3
+    previous = [
+        (r.id, r.amount, r.included_quantity, r.fx_snapshot)
+        for r in await lines(ledger)
+    ]
+    assert (await client.post("exchange-rates", json=sheet())).status_code == 201
+    ledger.add(call(user=3, at="2027-01-04T12:00:00+08:00"))
+    assert await settle_usage(ledger, NOW) == 1
+    await ledger.commit()
+    ledger.expire_all()
+    rows = await lines(ledger)
+    assert [
+        (r.id, r.amount, r.included_quantity, r.fx_snapshot) for r in rows[:-1]
+    ] == previous
+    assert rows[-1].amount == D("0.5")
+    assert rows[-1].fx_version == 2
+    assert sum(i.included_quantity for i in rows) == 2
+
+
+@pytest.mark.asyncio
+async def test_compute_preview_tracks_placement_currency_and_scope(client_ctx, ledger):
+    client, ctx = client_ctx
+    ctx.accessible_cluster_ids = set()
+    conn = await ledger.connection()
+    for sql in [
+        "CREATE TABLE clusters (id INTEGER,owner_principal_id INTEGER,deleted_at TEXT)",
+        "CREATE TABLE gpu_instance_types (name TEXT,snapshot TEXT,cluster_id INTEGER,deleted_at TEXT)",
+        "INSERT INTO clusters VALUES (1,10,NULL),(2,11,NULL),(3,10,NULL)",
+        "INSERT INTO gpu_instance_types VALUES ('h20','sku1',1,NULL),('h20','sku2',2,NULL),('h20','sku3',3,NULL)",
+    ]:
+        await conn.exec_driver_sql(sql)
+    rates = [
+        price(MACHINE, '46.125', unit_scale=3600),
+        price(CARD, '2.59', 'sku1', unit_scale=3600, currency='USD'),
+        price(CARD, '2.59', 'sku3', unit_scale=3600, currency='USD'),
+        price(
+            MACHINE,
+            '211',
+            'sku1',
+            unit_scale=86400,
+            scope_type="organization",
+            scope_id=11,
+            owner_principal_id=11,
+        ),
+    ]
+    for rate in rates:
+        rate.effective_from = datetime(2020, 1, 1)
+    ledger.add_all(rates)
+    await ledger.commit()
+
+    async def check(*items, **options):
+        res = await client.post(
+            "rates/compute-preview", json={"items": list(items), **options}
+        )
+        if res.status_code == 200:
+            assert 'no-store' in res.headers['cache-control']
+        return res
+
+    gpu = dict(name="h20", clusters=[1], accelerated=True)
+    cpu = dict(gpu, accelerated=False)
+    both = dict(gpu, clusters=[1, 2])
+    same = dict(gpu, clusters=[1, 3])
+    other = dict(gpu, clusters=[2])
+    one, two, three, four, five = (await check(gpu, cpu, both, same, other)).json()
+    assert one == four
+    assert (
+        one['meter_type'] == CARD
+        and D(one['unit_price']) == D('2.59')
+        and one['currency'] == 'USD'
+    )
+    assert not one['is_overage'] and D(one['unit_scale']) == 3600
+    assert two['meter_type'] == MACHINE and D(two['unit_price']) == D('46.125')
+    assert three is None and five is None
+    assert (await check(gpu, owner_principal_id=11)).status_code == 403
+    ctx.current_principal_id = None
+    assert (await check(gpu)).json() == [None]
+    as_org = (await check(gpu, owner_principal_id=11)).json()[0]
+    assert as_org['meter_type'] == MACHINE and D(as_org['unit_price']) == D(211)
+    assert D(as_org['unit_scale']) == 86400
+    ctx.current_principal_id = 10
+    ctx.is_platform_admin = False
+    ctx.accessible_cluster_ids = {2}
+    mixed, shared = (await check(both, other)).json()
+    assert mixed is None and shared == two
+    assert (await check(other, owner_principal_id=11)).status_code == 403
+    assert (await check(dict(gpu, clusters=[]))).status_code in (400, 422)
+    contract = plan(first=current_month())
+    item = ContractItem(
+        **term(CARD, '1.05', target_key="sku1", unit_scale=3600, included_units=10)
+    )
+    contract.items = [item.model_dump(mode='json')]
+    ledger.add(contract)
+    await ledger.commit()
+    covered = (await check(gpu)).json()[0]
+    assert covered['is_overage'] and D(covered['unit_price']) == D('1.05')
+    ctx.org_role = OrgRole.MEMBER
+    assert (await check(gpu, cpu)).json() == [None, two]
+    ctx.accessible_cluster_ids = set()
+    assert (await check(other)).json() == [None]
+    assert (await check(gpu, owner_principal_id=11)).status_code == 403
+    ctx.user.kind = PrincipalType.SYSTEM
+    assert (await check(gpu)).status_code == 403
+    ctx.is_platform_admin = True
+    ctx.current_principal_id = None
+    assert (await check(gpu, owner_principal_id=10)).status_code == 403
+    assert await lines(ledger) == []

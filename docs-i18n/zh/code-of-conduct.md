@@ -41,8 +41,8 @@ translation_status: translated
 
 ## 执行 { #enforcement }
 
-如遇到辱骂、骚扰或其他不可接受的行为，可向负责执行本准则的社区负责人举报：
-<contact@tokenflash.ai>。
+如遇辱骂、骚扰或其他不可接受的行为，请私下向社区负责人举报。若不清楚负责人是谁，可通过[范特科技官网](https://www.fanttec.com/)公布的联系方式询问。请勿在公开的议题中披露个人信息。
+
 所有投诉均会得到及时、公正的审查和调查。
 
 所有社区负责人都有义务尊重事件举报人的隐私和安全。
@@ -77,5 +77,4 @@ translation_status: translated
 
 ## 来源 { #attribution }
 
-本行为准则改编自 [Contributor Covenant](http://contributor-covenant.org) 2.1 版本，原文见：
-https://www.contributor-covenant.org/version/2/1/code_of_conduct.html。
+本行为准则改编自 [Contributor Covenant 2.1 版](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html)。

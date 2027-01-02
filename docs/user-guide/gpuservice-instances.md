@@ -8,37 +8,34 @@ Under the hood, each GPU Service Instance is backed by a Kubernetes Pod, so mixi
 
 TokenFlash manages multiple Kubernetes clusters and provides a unified interface for launching GPU Service Instances on any of them.
 
-!!! note "Upgrading from TokenFlash 2.2?"
+!!! note "Upgrading a Kubernetes cluster"
 
-    TokenFlash 2.3 ships the latest TokenFlash Operator, which converges the in-place upgrade itself: the worker Deployment is replaced rather than overlapped (`Recreate`), the worker gets a 900s startup budget, and the worker adopts the legacy per-application Helm releases left behind by v0.5.x.
-
-    After the upgraded worker is healthy, remove the orphaned v0.5.x scheduling objects with the operator's cleanup script:
+    Before an upgrade, back up the cluster configuration and confirm which workloads use the queues. When the worker is healthy, inspect the scheduling objects from an authorized management environment. These commands only list resources.
 
     ```bash
-    curl -fsSLO https://raw.githubusercontent.com/tokenflash/tokenflash-operator/main/docs/operate/migration/cleanup-v0.5-orphans.sh
-    bash cleanup-v0.5-orphans.sh --dry-run   # preview, changes nothing
-    bash cleanup-v0.5-orphans.sh             # delete the orphans
+    kubectl get localqueues.kueue.x-k8s.io --all-namespaces
+    kubectl get clusterqueues.kueue.x-k8s.io,resourceflavors.kueue.x-k8s.io
     ```
 
-    If an earlier upgrade attempt already wedged (Kueue CRDs stuck `Terminating`, the worker never becoming Ready), see the operator's migration troubleshooting. For the full procedure, follow the operator's migration guide.
+    Check the owner and active workloads before retiring any queue. If a Kueue CRD is stuck in `Terminating` or the worker is not ready, stop and review the upgrade records. A similar name alone does not indicate an orphaned resource.
 
 ## Prerequisites
 
 To use GPU Service Instances, you need at least one Kubernetes cluster.
 
-The first time you open the `GPU Service` > `GPU Instances` page without any cluster added, you are prompted to add one.
+The first time you open the **GPU Service** > **GPU Instances** page without any cluster added, you are prompted to add one.
 
-Click `Add a Kubernetes Cluster` to go to the `Resources` > `Clusters` page.
+Click **Add a Kubernetes Cluster** to go to the **Resources** > **Clusters** page.
 
-The Create Cluster wizard walks through `Select Provider` (choose `Kubernetes`) → `Configure` → `Complete`. On the `Configure` step, fill in the cluster `Name` and optional `Description`, select the `GPU Service` `Cluster Type`, then click `Save`.
+The Create Cluster wizard walks through **Select Provider** (choose `Kubernetes`) → **Configure** → **Complete**. On the **Configure** step, fill in the cluster **Name** and optional **Description**, select the **GPU Service** **Cluster Type**, then click **Save**.
 
 !!! warning
 
-    A Kubernetes cluster can serve a single purpose only — either `Model Service` or `GPU Service`.
+    A Kubernetes cluster can serve a single purpose only — either **Model Service** or **GPU Service**.
 
 ### Advanced Options
 
-When adding a cluster for `GPU Service`, expand the `Advanced` options to configure more settings.
+When adding a cluster for **GPU Service**, expand the **Advanced** options to configure more settings.
 
 #### Derive Instance Types from Nodes
 
@@ -67,7 +64,7 @@ computeinstance-e00g7g0y04ga384xj7   Ready    <none>   2h    v1.33.7   10.2.0.0 
 computeinstance-e00prd70dh2mne0ajb   Ready    <none>   2h    v1.33.7   10.0.0.57     <none>        Ubuntu 24.04.4 LTS   6.11.0-1016-nvidia     containerd://1.7.34
 ```
 
-In this case, set an address in `GPU Service Static Access Address` (for example, a LoadBalancer VIP) so the GPU Service Instances can be reached.
+In this case, set an address in **GPU Service Static Access Address** (for example, a LoadBalancer VIP) so the GPU Service Instances can be reached.
 
 ![Screenshot: Configuring the GPU Service static access address](../assets/gpuservice/instances/cluster-access-address-configure.png)
 
@@ -75,25 +72,25 @@ In this case, set an address in `GPU Service Static Access Address` (for example
 
 Most of the time, GPU Service needs to (reverse-)reach the Kubernetes cluster to manage instances — creating, deleting, and monitoring them.
 
-If the TokenFlash server is deployed outside the Kubernetes cluster, set `proxy_mode=tunnel` in the `Worker Configuration` to enable the TokenFlash Worker **Tunnel** mode. This keeps a long-lived connection from the worker to the TokenFlash server and provides a tunnel for GPU Service to reach the cluster.
+If the TokenFlash server is deployed outside the Kubernetes cluster, set `proxy_mode=tunnel` in the **Worker Configuration** to enable the TokenFlash Worker **Tunnel** mode. This keeps a long-lived connection from the worker to the TokenFlash server and provides a tunnel for GPU Service to reach the cluster.
 
 ![Screenshot: Setting proxy_mode to tunnel in the Worker Configuration](../assets/gpuservice/instances/cluster-worker-proxy-mode-configure.png)
 
-You can verify connectivity between the TokenFlash server and worker on the `Resources` > `Workers` page by checking the worker's `Status` column.
+You can verify connectivity between the TokenFlash server and worker on the **Resources** > **Workers** page by checking the worker's `Status` column.
 
 ## Automatic Discovery of Instance Types
 
-After you add a `GPU Service`-enabled Kubernetes cluster, the TokenFlash Operator automatically discovers the GPU devices in the cluster, gathers their information, and generates the corresponding instance types for GPU Service.
+After you add a **GPU Service**-enabled Kubernetes cluster, the TokenFlash Operator automatically discovers the GPU devices in the cluster, gathers their information, and generates the corresponding instance types for GPU Service.
 
 To manage instance types, see [GPU Service Instance Types](gpuservice-instance-types.md). The rest of this page covers deploying and managing instances.
 
 ## Adding an Instance
 
-On the `GPU Service` > `GPU Instances` page, click `Add GPU Instance` to open the creation form.
+On the **GPU Service** > **GPU Instances** page, click **Add GPU Instance** to open the creation form.
 
 ### Instance Type Selection
 
-The leftmost `Instance Types` column lists all instance types discovered from the Kubernetes clusters.
+The leftmost **Instance Types** column lists all instance types discovered from the Kubernetes clusters.
 
 Each instance type card shows the following information:
 
@@ -112,12 +109,12 @@ The unit resources are the host CPU and RAM granted per unit of a type — for a
 
 #### Selecting a Whole, Sliced, or Partitioned Device
 
-For an accelerator type, the `Configuration` panel offers up to three allocation modes:
+For an accelerator type, the **Configuration** panel offers up to three allocation modes:
 
 - **Full GPU** — exclusive use of the whole device.
 - **By Ratio** — a logical slice: pick a `VRAM Percentage` and a `Compute Percentage`. The device stays whole and serves other slices at the same time, each budget enforced at runtime.
 
-- **By Profile** — a physical partition of a MIG-enabled device: pick a `Partition Profile` (for example `1g.10gb` on an H100). The operator materializes the MIG instance for you. This tab appears only when a node in the cluster has MIG enabled; enabling MIG is a per-node administrator operation, see [GPU Service Instance Types](gpuservice-instance-types.md#physical-partitioning-mig).
+- **By Profile** — a physical partition of a MIG-enabled device: pick a **Partition Profile** (for example `1g.10gb` on an H100). The operator materializes the MIG instance for you. This tab appears only when a node in the cluster has MIG enabled; enabling MIG is a per-node administrator operation, see [GPU Service Instance Types](gpuservice-instance-types.md#physical-partitioning-mig).
 
 #### CPU-Only Instance Type
 
@@ -127,13 +124,13 @@ Initially, the TokenFlash Operator provides a fixed profile for the CPU-only ins
 
 ### Instance Template Selection
 
-The middle `Instance Templates` column lists the available templates, and the list updates as you select different instance types.
+The middle **Instance Templates** column lists the available templates, and the list updates as you select different instance types.
 
-Templates are managed on the `GPU Service` > `Instance Templates` page; see [GPU Service Instance Templates](gpuservice-instance-templates.md).
+Templates are managed on the **GPU Service** > **Instance Templates** page; see [GPU Service Instance Templates](gpuservice-instance-templates.md).
 
 ### Instance Configuration
 
-The rightmost `Configuration` form lets you set the details of the new instance. It is divided into five sections: `Basic`, `Instance Type`, `Instance Template`, `Storage`, and `SSH Access`.
+The rightmost **Configuration** form lets you set the details of the new instance. It is divided into five sections: **Basic**, **Instance Type**, **Instance Template**, **Storage**, and **SSH Access**.
 
 - **Basic**: The instance name and display name.
 - **Instance Type**: The instance type and the allocation mode — whole device, logical slice, or physical partition.
@@ -141,23 +138,23 @@ The rightmost `Configuration` form lets you set the details of the new instance.
 - **Storage**: Either `Ephemeral` storage or [`Persistent` storage](gpuservice-storage.md).
 - **SSH Access**: The [SSH public keys](gpuservice-ssh-public-keys.md) to assign to the instance, or the option to disable SSH access.
 
-After completing the form, click `Save` to create the instance.
+After completing the form, click **Save** to create the instance.
 
 ## Browse Instances
 
-After creation, you return to the `GPU Service` > `GPU Instances` page, where all instances are listed with columns such as `Name` (display name if set), `Connect`, `Status`, `Instance Type`, `GPU`, `VRAM`, `CPU`, `RAM`, `Storage`, `Cluster`, `Creator`, `Created`, and `Operations`.
+After creation, you return to the **GPU Service** > **GPU Instances** page, where all instances are listed with columns such as **Name** (display name if set), **Connect**, `Status`, **Instance Type**, `GPU`, `VRAM`, `CPU`, `RAM`, **Storage**, **Cluster**, **Creator**, **Created**, and **Operations**.
 
-You can filter instances by display name or name — either value the `Name` column may show. Sorting the `Name` column orders by the label it displays.
+You can filter instances by display name or name — either value the **Name** column may show. Sorting the **Name** column orders by the label it displays.
 
 ### Accessing an Instance
 
-The `Connect` column shows the instance's access addresses — a copy-paste SSH command and/or clickable links to web pages — depending on the instance's port configuration.
+The **Connect** column shows the instance's access addresses — a copy-paste SSH command and/or clickable links to web pages — depending on the instance's port configuration.
 
 For example, paste the SSH command into your terminal to connect to the instance directly.
 
 ### Metrics
 
-The `GPU`, `VRAM`, `CPU`, `RAM`, and `Storage` columns show live utilization gauges for each running instance, refreshed every few seconds while the page is visible. Each gauge reports the instance's **own** usage against its **own** quota, whatever the allocation mode: an exclusive instance reads the whole device, a slice reads its share, and a physical partition reads the partition's own capacity.
+The `GPU`, `VRAM`, `CPU`, `RAM`, and **Storage** columns show live utilization gauges for each running instance, refreshed every few seconds while the page is visible. Each gauge reports the instance's **own** usage against its **own** quota, whatever the allocation mode: an exclusive instance reads the whole device, a slice reads its share, and a physical partition reads the partition's own capacity.
 
 A figure that cannot be measured is shown as empty rather than zero — for example, a MIG partition reports no GPU core utilization (the driver cannot measure it), so its `GPU` gauge stays `--` while its `VRAM` gauge still works.
 
@@ -169,7 +166,7 @@ The figures come from the operator's instance metrics subresource and node expor
 
 ## Editing an Instance
 
-Click `Edit` on an instance to open its configuration.
+Click **Edit** on an instance to open its configuration.
 
 Most fields are not editable yet — only the display name and the SSH access configuration can be changed. You can add or remove SSH public keys, or disable SSH access.
 
@@ -183,20 +180,20 @@ GPU Service provides several operations on instances: view logs, view events, st
 
 ### View Logs
 
-Click `View Logs` to see the instance's logs. This is handy for watching the output of applications such as Jupyter Notebook or TensorBoard.
+Click **View Logs** to see the instance's logs. This is handy for watching the output of applications such as Jupyter Notebook or TensorBoard.
 
 ![Screenshot: Viewing instance logs](../assets/gpuservice/instances/view-logs.png)
 
 ### View Events
 
-Click `View Events` to see the instance's events. This helps you track status changes — for example, an instance stuck in `Pending`, `Running`, or `Failed`.
+Click **View Events** to see the instance's events. This helps you track status changes — for example, an instance stuck in `Pending`, `Running`, or `Failed`.
 
 ### Stop/Start/Delete
 
-Click `Stop` to stop an instance and `Start` to start it again — useful for temporarily freeing resources and resuming work later.
+Click **Stop** to stop an instance and **Start** to start it again — useful for temporarily freeing resources and resuming work later.
 
 !!! warning
 
     Stopping an instance releases its compute resources, and starting it re-creates the instance. The instance is then assigned a new IP address, and any data in ephemeral storage is lost.
 
-Click `Delete` to delete an instance and release all of its resources.
+Click **Delete** to delete an instance and release all of its resources.

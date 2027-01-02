@@ -12,13 +12,13 @@ translation_status: translated
 
 ## Dynamo 与 vLLM 或 SGLang { #dynamo-with-vllm-or-sglang }
 
-在模型库中，选择 **Qwen3-0.6B → Dynamo P/D** 可使用 vLLM 的 **NIXL** 或 **NIXL + LMCache**；选择 **Qwen3-0.6B-Dynamo-SGLang** 可使用 SGLang 的 **NIXL**。Hugging Face 和 ModelScope 均有预设。部署前确认签名预览。客户端只访问不占 GPU 的 **Dynamo Frontend**，每个 Prefill 或 Decode 副本占一张完整 NVIDIA GPU。etcd 仅负责发现，不传输请求或 KV。无需 Dynamo 时可选择普通 SGLang 后端。
+在**模型服务 → 模型目录**中，选择 **Qwen3-0.6B → Dynamo P/D** 可使用 vLLM 的 **NIXL** 或 **NIXL + LMCache**；选择 **Qwen3-0.6B-Dynamo-SGLang** 可使用 SGLang 的 **NIXL**。Hugging Face 和 ModelScope 均有预设。部署前确认签名预览。客户端只访问不占 GPU 的 **Dynamo Frontend**，每个 Prefill 或 Decode 副本占一张完整 NVIDIA GPU。etcd 仅负责发现，不传输请求或 KV。无需 Dynamo 时可选择普通 SGLang 后端。
 
-### Docker Worker 配置 { #docker-worker-setup }
+### Docker 工作节点配置 { #docker-worker-setup }
 
-使用 Docker 集群，并按 [Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility) 检查驱动。vLLM 镜像使用 CUDA 13.0，需要 580 系列或更新驱动。使 Worker 能拉取 `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` 与同前缀的 `vllm-runtime:1.7.1` 或 `sglang-runtime:1.7.1`。
+使用 Docker 集群，并按 [Dynamo 1.7.1](https://docs.nvidia.com/dynamo/v1.7.1/reference/compatibility) 检查驱动。vLLM 镜像使用 CUDA 13.0，需要 580 系列或更新驱动。使工作节点能拉取 `nvcr.io/nvidia/ai-dynamo/dynamo-frontend:1.7.1` 与同前缀的 `vllm-runtime:1.7.1` 或 `sglang-runtime:1.7.1`。
 
-在各 Worker 进程环境中设置 `TOKENFLASH_DYNAMO_ETCD_ENDPOINTS`（例如 `http://etcd.internal:2379`）和一致的 `TOKENFLASH_DYNAMO_NAMESPACE_PREFIX`（例如 `dev-lab`，字母开头，最多 24 个小写字母、数字或连字符），不要写到模型环境中。自行部署专用私有 etcd，将 etcd、Dynamo RPC、ZMQ 和 NIXL 端口限制在可信网络中；命名空间不能替代安全隔离。Dynamo HTTP 系统端口最高 32767。常规端口范围超出限制时默认另用 32000–32767，可由 Worker 环境变量 `TOKENFLASH_DYNAMO_SERVICE_PORT_RANGE` 调整。本地模型在各推理 Worker 使用同一快照；另确认 SGLang Prefill bootstrap 端口可从 Decode 到达。预览不能证明连通性、镜像或驱动兼容。
+在各工作节点进程环境中设置 `TOKENFLASH_DYNAMO_ETCD_ENDPOINTS`（例如 `http://etcd.internal:2379`）和一致的 `TOKENFLASH_DYNAMO_NAMESPACE_PREFIX`（例如 `dev-lab`，字母开头，最多 24 个小写字母、数字或连字符），不要写到模型环境中。自行部署专用私有 etcd，将 etcd、Dynamo RPC、ZMQ 和 NIXL 端口限制在可信网络中；命名空间不能替代安全隔离。Dynamo HTTP 系统端口最高 32767。常规端口范围超出限制时默认另用 32000–32767，可由工作节点环境变量 `TOKENFLASH_DYNAMO_SERVICE_PORT_RANGE` 调整。本地模型在各推理工作节点使用同一快照；另确认 SGLang Prefill bootstrap 端口可从 Decode 到达。预览不能证明连通性、镜像或驱动兼容。
 
 ### 可选：vLLM Prefill 使用 LMCache { #optional-lmcache-on-vllm-prefill }
 
@@ -28,13 +28,13 @@ vLLM 可用 LMCacheConnectorV1 在 Prefill CPU 内存中复用提示词 KV，Dec
 docker build --platform linux/amd64 -f hack/dynamo-lmcache-runtime.Dockerfile -t dynamo-lmcache:1.7.1 .
 ```
 
-通过可信镜像库把派生镜像分发给 Worker，以不可变摘要配置 Prefill 角色。此方案每个 Prefill 预留 1 GiB 主机内存，不配置独立 LMCache 前端、共享缓存服务器或持久存储。测试先预热长前缀，再在不重启 Prefill 的情况下清空 GPU 前缀缓存。核对 LMCache 实际读回的 token 与 Decode NIXL 传输，不将 GPU 前缀命中计作 CPU 读回。
+通过可信镜像库把派生镜像分发给工作节点，以不可变摘要配置 Prefill 角色。此方案每个 Prefill 预留 1 GiB 主机内存，不配置独立 LMCache 前端、共享缓存服务器或持久存储。测试先预热长前缀，再在不重启 Prefill 的情况下清空 GPU 前缀缓存。核对 LMCache 实际读回的 token 与 Decode NIXL 传输，不将 GPU 前缀命中计作 CPU 读回。
 
 ### 监控 { #monitoring }
 
-TokenFlash 按部署和角色收集 Frontend 及引擎指标。多 Prefill 测试让两台 Worker 分别预热不同的前缀，再不指定目标发送热请求，用关联日志确认所选 Worker。只按 Prefill 同一请求窗口计算 KV 命中，区分 Router 预估、引擎实报和 LMCache 读回，不能把 Decode 传输记为跨请求命中；缺指标或无查询不计为零。源码部署时配置 Prometheus 并启用 Server 和 Worker 导出器，使用 `--metrics-listen-address` 限制监听范围。
+TokenFlash 按部署和角色收集 Frontend 及引擎指标。多 Prefill 测试让两台工作节点分别预热不同的前缀，再不指定目标发送热请求，用关联日志确认所选工作节点。只按 Prefill 同一请求窗口计算 KV 命中，区分 Router 预估、引擎实报和 LMCache 读回，不能把 Decode 传输记为跨请求命中；缺指标或无查询不计为零。源码部署时配置 Prometheus 并启用服务端和工作节点导出器，使用 `--metrics-listen-address` 限制监听范围。
 
-追踪使用 Server 的 OTLP 端点和 Tempo 查询 URL。对派生 LMCache，Worker 管理员仅能在 TOKENFLASH_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE 中指定经过验证的完整镜像 manifest 摘要，并在 Prefill 角色使用相同引用。tag、本地镜像 ID、模型环境或其他摘要均不受信。用真实请求核对同一个 trace 同时包含 TokenFlash 入口及实际 Prefill、Decode span。
+追踪使用服务端的 OTLP 端点和 Tempo 查询 URL。对派生 LMCache，工作节点管理员仅能在 TOKENFLASH_DYNAMO_TRUSTED_LMCACHE_TRACE_IMAGE 中指定经过验证的完整镜像 manifest 摘要，并在 Prefill 角色使用相同引用。tag、本地镜像 ID、模型环境或其他摘要均不受信。用真实请求核对同一个 trace 同时包含 TokenFlash 入口及实际 Prefill、Decode span。
 
 ### 支持范围 { #current-support-boundary }
 
@@ -42,7 +42,7 @@ TokenFlash 按部署和角色收集 Frontend 及引擎指标。多 Prefill 测�
 
 ### 初次部署和冒烟测试 { #first-deployment-and-smoke-test }
 
-以 Qwen3-0.6B 的 1 Prefill / 1 Decode 开始，确认预览并等待三类角色运行。通过试验场或认证入口，在 `/v1/chat/completions` 验证普通和流式推理；流式发送 `stream_options: {"include_usage": true}`，要求非空生成、用量及最终 `[DONE]`。冷请求实测 Decode NIXL 计数；HTTP 成功或出现在 `/v1/models` 都不能证明传输。停止后核对工作负载退出；独立部署的 etcd 不会被删除。
+以 Qwen3-0.6B 的 1 Prefill / 1 Decode 开始，确认预览并等待三类角色运行。通过体验中心或认证入口，在 `/v1/chat/completions` 验证普通和流式推理；流式发送 `stream_options: {"include_usage": true}`，要求非空生成、用量及最终 `[DONE]`。冷请求实测 Decode NIXL 计数；HTTP 成功或出现在 `/v1/models` 都不能证明传输。停止后核对工作负载退出；独立部署的 etcd 不会被删除。
 
 ## 何时有效，何时无效 { #when-it-helps-and-when-it-does-not }
 
@@ -56,8 +56,8 @@ TokenFlash 按部署和角色收集 Frontend 及引擎指标。多 Prefill 测�
 
 ## 部署分离模型 { #deploying-a-disaggregated-model }
 
-1. 按常规方式部署模型，然后展开 `Disaggregation` 部分并启用。
-2. 选择 **PD 模式**。一个模式就是一套完整方案，包括引擎、KV 连接器和 router，因此连接器、握手变量和端口都由这一选择确定，不会单独出现在表单中。可用模式取决于后端；针对其他引擎的模式会显示为禁用，并说明原因。
+1. 按常规方式部署模型，然后展开 **PD 分离配置** 部分并启用。
+2. 选择**传输方案**。一个模式就是一套完整方案，包括引擎、KV 连接器和 router，因此连接器、握手变量和端口都由这一选择确定，不会单独出现在表单中。可用模式取决于后端；针对其他引擎的模式会显示为禁用，并说明原因。
 3. 设置每个角色的**副本数**。它决定比例：2 个 prefill 和 1 个 decode 构成 2P1D 组。
 4. 在两侧需求不同时，覆盖各角色设置。保持继承的字段使用部署级值，因此只需填写不同之处。
 5. 保存。
@@ -115,7 +115,7 @@ Prefill 和 Decode 使用的后端和版本需要满足所选 PD 方案的要求
 
 角色或后端定义的命令拥有全部 flags；TokenFlash 在 P/D 就绪后填入运行时数据，不追加方案 flags。两者都没有命令时，才使用 PD 方案的默认命令和成员更新策略。数据模板也支持 `custom` PD 模式。
 
-- `{{worker_ip}}` 是当前 Router 的 Worker IP; `{{port}}` 是分配的服务端口; `{{ports.prometheus}}` 是方案分配的命名端口.
+- `{{worker_ip}}` 是当前 Router 的工作节点 IP; `{{port}}` 是分配的服务端口; `{{ports.prometheus}}` 是方案分配的命名端口.
 - `prefill` / `decode` 包含当前组内全部就绪端点，按地址稳定排序。每项提供 `ip`, `port`, `url`, `ports`. 命名端口属于各端点，例如 `{{p.ports.bootstrap}}`.
 - `prefill_urls` / `decode_urls` 是 URL 列表，支持 `join`.
 
@@ -165,23 +165,23 @@ my-router --regex '\d+\s+' --config 'C:\models\router.json' --port {{port}}
 2. 两个角色各自都有运行中的成员后，才创建 **router**。它最后创建，是因为其命令行包含对端地址，而对端启动前这些地址尚不存在。
 3. Router 启动后注册组端点。只注册 router；prefill 和 decode 成员虽在各自端口提供 OpenAI 形式的 API，但都无法独立完成整个请求。
 
-因此，组在开始服务之前会短暂报告 `Partially ready`，这是正常流程，而非故障。
+因此，组在开始服务之前会短暂报告 **部分就绪**，这是正常流程，而非故障。
 
 ### Router CPU 调度 { #router-cpu-placement }
 
-TokenFlash 用 Worker 上报的 CPU 总量减去其他 PD Router 的预留量，再检查是否满足当前 Router 的请求（默认 2 核）。预留在放置时生效，不需要等容器创建。没有上报 CPU 容量的 Worker 不参与选址；旧版本未记录 CPU 预留的实例在重新放置后才开始计入。
+TokenFlash 用工作节点上报的 CPU 总量减去其他 PD Router 的预留量，再检查是否满足当前 Router 的请求（默认 2 核）。预留在放置时生效，不需要等容器创建。没有上报 CPU 容量的工作节点不参与选址；旧版本未记录 CPU 预留的实例在重新放置后才开始计入。
 
-这是 TokenFlash 内部的计账，不代表 Kubernetes 节点的剩余配额。如果 kubelet 拒绝 Pod 并报告 `OutOfcpu`，TokenFlash 会保留原因。启用**出错时重启**且 Worker 支持停止确认时，TokenFlash 等待旧 Pod 清理后，优先尝试在本轮恢复中未拒绝过该 Router 的合格 Worker。所有合格 Worker 都试过后，退避后可开始新一轮。滚动升级期间，不支持停止确认的 Worker 仍在本机重试。
+这是 TokenFlash 内部的计账，不代表 Kubernetes 节点的剩余配额。如果 kubelet 拒绝 Pod 并报告 `OutOfcpu`，TokenFlash 会保留原因。启用**出错时重启**且工作节点支持停止确认时，TokenFlash 等待旧 Pod 清理后，优先尝试在本轮恢复中未拒绝过该 Router 的合格工作节点。所有合格工作节点都试过后，退避后可开始新一轮。滚动升级期间，不支持停止确认的工作节点仍在本机重试。
 
 ## 理解组状态 { #reading-a-groups-state }
 
 | 显示内容 | 含义 |
 | --- | --- |
 | `Pending` | 尚无运行中的成员。 |
-| `Partially ready` | 已有成员启动，但组仍无法服务：某个角色没有就绪成员，或 router 的端点尚未注册。 |
+| **部分就绪** | 已有成员启动，但组仍无法服务：某个角色没有就绪成员，或 router 的端点尚未注册。 |
 | `Running` | 每个角色至少有一个就绪成员，且端点已注册。 |
 | `Ratio 2:1 (currently 1:1)` | 组正在服务，但尚未达到请求的比例。显示在状态旁边，不替代状态。 |
-| 时钟图标 / `Config changed` | 运行中的成员早于当前显示的配置；重启之前，角色无法扩容。参见[应用配置更改](#applying-a-configuration-change)。 |
+| 时钟图标 / 配置变更待应用 | 运行中的成员早于当前显示的配置；需先停止部署并重新启动，之后才能为角色扩容。参见[应用配置更改](#applying-a-configuration-change)。 |
 
 未达到请求比例属于降级，而不是独立状态：请求 3P1D、实际运行 2P1D 的组仍可服务，只是吞吐量达不到规划值。
 
@@ -191,7 +191,9 @@ TokenFlash 用 Worker 上报的 CPU 总量减去其他 PD Router 的预留量，
 
 这是有意为之。逐个重启成员会在一段时间内将使用新配置的 prefill 与使用旧配置的 decode 配对，而引擎会接受这种配对。例如，上下文长度不匹配时，握手能完成，KV 能成功传输，短提示词也能正确回答；只有提示词超过 decode 侧窗口时才会失败，而此时 prefill 计算成本已经付出。错误答案比重启更糟，因此重新启动任何成员之前，会先停止整个组。
 
-在部署上使用 `Restart` 应用更改。它会停止整个组，并让其按当前配置重新组成。不提供仅重启部分角色的操作，因为这正会产生上述新旧混配。
+在部署行点击“停止”，等待全部实例移除，再点击“启动”。系统会用已保存的配置重建整个组，确保 Prefill 和 Decode 使用同一版配置。
+
+**配置待应用期间，自动恢复暂停。** 即使开启“错误时重启”，系统也不会自动重启故障实例或补建缺失的实例。正常实例会继续运行。如果任一必要角色没有就绪实例，部署将无法提供服务。
 
 如果没有待应用的配置更改，伸缩会修改各角色的实例数，而无需重启整个组。Router 行为取决于所选配方在 `pd-modes.yaml` 中的 `router.membership_update`：
 
@@ -232,7 +234,7 @@ NVIDIA Mooncake 配合共享 Store 时，还有额外的 0.29 基线。TokenFlas
 请为每个需要缓存的角色单独接入服务。下拉菜单会按模式、提供商和角色筛选服务，API 也会强制执行这些兼容规则。PD 引擎版本范围属于建议：选择超出范围的内置引擎版本时，会针对模式或已启用缓存显示警告，但仍允许部署和注入缓存。自定义版本和显式指定的镜像不会显示此类警告。
 启动失败通过实例状态和日志报告。
 
-Auto 当前根据后端、加速器运行时和平台选择 runner，不会按 PD 模式或缓存组合的版本范围筛选。SGLang 通过参数和配置文件接入 LMCache 或 MeshFusion，而不使用 vLLM MultiConnector。
+Auto 当前根据后端、加速器运行时和平台选择 runner，不会按 PD 模式或缓存组合的版本范围筛选。SGLang 通过参数和配置文件接入 LMCache，而不使用 vLLM MultiConnector。
 
 NVIDIA Mooncake 要求推理镜像中包含其 transfer-engine 运行时和 RDMA 支持。TokenFlash runner 镜像还暴露 Mooncake 传输/过期指标，传输计数器在 prefill 上读取。TokenFlash 分配唯一的 prefill bootstrap 端口，并传递给 router。使用 vllm-router 0.1.15 时，成员变化会重启 router 以刷新 bootstrap 元数据，可能短暂中断流量。
 
@@ -240,11 +242,11 @@ NVIDIA Mooncake 要求推理镜像中包含其 transfer-engine 运行时和 RDMA
 
 启用 KV Event Routing 时，独立的 `sgl-router` 会使用模型分词器进行前缀匹配。在 Docker 和 Kubernetes 上，Router 均以只读方式挂载分词器目录。
 
-- 对于 Hugging Face 和 ModelScope 模型，Router Worker 会将分词器文件下载到模型缓存下的 `_tokenizers` 目录中。这些文件使用与模型权重分开的 ModelFile 记录。
-- 对于 `local_path` 模型，请在每个符合条件的 Router Worker 的指定路径上提供模型目录，并包含 `tokenizer.json` 和 `tokenizer_config.json`。Router 以 UID 和 GID 1000 运行，需要遍历目录和读取文件的权限。在常规属主下，目录权限 `0755` 与文件权限 `0644` 可正常工作。在 Kubernetes 上，当目录位于 Worker 卷内时，TokenFlash 使用只读 subpath；对于其他节点本地目录，则使用只读 host path。
+- 对于 Hugging Face 和 ModelScope 模型，Router 工作节点会将分词器文件下载到模型缓存下的 `_tokenizers` 目录中。这些文件使用与模型权重分开的 ModelFile 记录。
+- 对于 `local_path` 模型，请在每个符合条件的 Router 工作节点的指定路径上提供模型目录，并包含 `tokenizer.json` 和 `tokenizer_config.json`。Router 以 UID 和 GID 1000 运行，需要遍历目录和读取文件的权限。在常规属主下，目录权限 `0755` 与文件权限 `0644` 可正常工作。在 Kubernetes 上，当目录位于工作节点卷内时，TokenFlash 使用只读 subpath；对于其他节点本地目录，则使用只读 host path。
 - 配方中的 `--no-tokenizer` 启动方式会跳过模型下载和分词器挂载。
 
-请同时更新 Server 和 Router Worker，以便远程模型使用仅下载分词器的路径。
+请同时更新服务端和 Router 工作节点，以便远程模型使用仅下载分词器的路径。
 
 ## 网络要求 { #networking-requirements }
 
@@ -254,11 +256,11 @@ NVIDIA Mooncake 要求推理镜像中包含其 transfer-engine 运行时和 RDMA
 
 ### KV 传输接口 { #the-kv-transfer-interface }
 
-在内置的 vLLM NIXL 和 SGLang NIXL 部署中，UCX 可能选择容器网桥，例如 `docker0`、`br-*` 或 `flannel.1`。如果 UCX 公布了对端无法访问的地址，握手就会失败。TokenFlash 按以下优先级为每个 Worker 选择 KV 传输接口。
+在内置的 vLLM NIXL 和 SGLang NIXL 部署中，UCX 可能选择容器网桥，例如 `docker0`、`br-*` 或 `flannel.1`。如果 UCX 公布了对端无法访问的地址，握手就会失败。TokenFlash 按以下优先级为每个工作节点选择 KV 传输接口。
 
 1. **编辑节点**中的 **KV 传输网卡**。
-2. Worker 启动配置（`--kv-transfer-ifname`、`TOKENFLASH_KV_TRANSFER_IFNAME` 或 Worker 本地 YAML 中的 `kv_transfer_ifname`）。
-3. 集群 **Worker Configuration** YAML 中的 `kv_transfer_ifname`。
+2. 工作节点启动配置（`--kv-transfer-ifname`、`TOKENFLASH_KV_TRANSFER_IFNAME` 或工作节点本地 YAML 中的 `kv_transfer_ifname`）。
+3. 集群 **工作节点 Configuration** YAML 中的 `kv_transfer_ifname`。
 4. 自动检测。存在多个候选接口时，实例错误信息会列出这些接口，请据此指定传输设备。
 
 仅包含空白字符的值视为未设置。实例启动时，TokenFlash 去除每个逗号分隔条目首尾的空白字符，再通过 `UCX_NET_DEVICES` 按指定顺序将设备名和端口传给 UCX。示例包括 Linux 接口 `ens5f0`、本机 RDMA HCA 端口 `mlx5_2:1`，以及以逗号分隔的设备列表 `ens5f0,ens6f0`。
@@ -267,11 +269,11 @@ NVIDIA Mooncake 要求推理镜像中包含其 transfer-engine 运行时和 RDMA
 
 ### Ascend Mooncake 网络配置 { #ascend-mooncake-networking }
 
-在 `vllm-ascend-mooncake` 中，宿主机侧的握手使用 Worker 的注册 IP（`worker_ip`）和承载该地址的宿主机接口（`Worker.ifname`）。KV 数据通过 NPU 侧的 RoCE 端口传输。TokenFlash 将本机的 `/etc/hccn.conf` 挂载到 Prefill 和 Decode 容器中。
+在 `vllm-ascend-mooncake` 中，宿主机侧的握手使用工作节点的注册 IP（`worker_ip`）和承载该地址的宿主机接口（`Worker.ifname`）。KV 数据通过 NPU 侧的 RoCE 端口传输。TokenFlash 将本机的 `/etc/hccn.conf` 挂载到 Prefill 和 Decode 容器中。
 
 ### 端口 { #ports }
 
-每个角色需要自己的 HTTP 端口，以及连接器要求的端口。TokenFlash 从 Worker 的服务端口范围中按连续端口段分配，确保同一主机上的两个成员不会冲突。
+每个角色需要自己的 HTTP 端口，以及连接器要求的端口。TokenFlash 从工作节点的服务端口范围中按连续端口段分配，确保同一主机上的两个成员不会冲突。
 
 默认范围包含 **64 个端口**，对大多数部署足够，但并非所有部署都适用：使用每 rank 一个端口的连接器时，张量并行大小为 8 的成员会占用九个端口。如果每台主机运行多个此类成员，请扩大 `--service-port-range`。
 
@@ -289,7 +291,7 @@ NVIDIA Mooncake 要求推理镜像中包含其 transfer-engine 运行时和 RDMA
 
     如果成员反复重启且始终无法达到 `Running`，请检查引擎日志中是否有 `Address already in use`。
 
-    端口去重也仅覆盖一个 Worker 进程。同一主机上的第二个 TokenFlash Worker，或手动启动的容器，都不在其管理范围内。
+    端口去重也仅覆盖一个工作节点进程。同一主机上的第二个 TokenFlash 工作节点，或手动启动的容器，都不在其管理范围内。
 
 ## 约束 { #constraints }
 
@@ -297,7 +299,7 @@ NVIDIA Mooncake 要求推理镜像中包含其 transfer-engine 运行时和 RDMA
 
 在部署顶层 `env` 中将 `TOKENFLASH_SKIP_MODEL_EVALUATION` 设置为非空值（例如 `1`），模型元数据评估出错时仍可继续预检。模型目录的规格可以提供该变量的默认值。预检照常校验输入、报告必须跨主机部署的角色，并在条件允许时估算资源需求。
 
-对于 PD，此设置会跳过早期卡型检查。仅在未设置[引擎校验策略](../environment-variables.md#engine-compatibility-checks)时，才会同时跳过 P/D 配对检查。设置策略后，只有两个角色都允许以警告方式继续，TokenFlash 才会将兼容性判断交给引擎。TokenFlash 照常校验部署结构，在实际调度时检查 Worker 是否符合要求并分配资源和端口。
+对于 PD，此设置会跳过早期卡型检查。仅在未设置[引擎校验策略](../environment-variables.md#engine-compatibility-checks)时，才会同时跳过 P/D 配对检查。设置策略后，只有两个角色都允许以警告方式继续，TokenFlash 才会将兼容性判断交给引擎。TokenFlash 照常校验部署结构，在实际调度时检查工作节点是否符合要求并分配资源和端口。
 
 默认情况下，TokenFlash 会在保存部署时检查以下设置。
 
@@ -318,7 +320,7 @@ NVIDIA Mooncake 要求推理镜像中包含其 transfer-engine 运行时和 RDMA
 - Router 以单副本运行。
 - **`custom` router 完全按所写配置部署。** 内置模式会将上游 router 的熔断器设置为默认阈值，即十次失败请求；自定义 router 保留自身附带的默认值。
 - 使用内置 runner 镜像的 router 会将 `nofile` 软上限提高到 65536，但不超过可用的硬上限。如果 router 角色显式指定了 `image_name`，或从部署级配置继承了该字段，则保留直接启动方式，以支持不包含 shell 的镜像。这类镜像的 `nofile` 限制需要通过容器运行时配置。
-- **vLLM 模式下，返回错误的 prefill 成员不会从轮转中移除。** 上游 router 只将传输错误视为 prefill 失败，因此 prefill 返回 HTTP 500 时只会记录日志，请求仍继续发往 decode 并返回 200。实测使用模拟 prefill，让十二次请求全部失败，均未触发熔断。SGLang 模式则会把此类错误计入熔断器。无论哪种模式，组面板中的 **PD Effectiveness** 指标才是发现某成员已停止贡献的依据；router 自身的请求计数器无法反映。
+- **vLLM 模式下，返回错误的 prefill 成员不会从轮转中移除。** 上游 router 只将传输错误视为 prefill 失败，因此 prefill 返回 HTTP 500 时只会记录日志，请求仍继续发往 decode 并返回 200。实测使用模拟 prefill，让十二次请求全部失败，均未触发熔断。SGLang 模式则会把此类错误计入熔断器。请进入模型部署详情的**监控**标签页，对照同一时段内各角色的指标。如果有“KV 传输完成耗时”，可将它与 Decode 端传输计数和引擎日志交叉核对。仅凭路由器的请求数无法判断 Prefill 是否实际参与了请求处理。
 - **组空闲期间死亡的成员，要到下一次请求时才会被发现。** 检测沿请求路径执行，没有流量就没有检测机会；router 后台扫描每分钟运行一次。空闲期后的首批请求会重试，然后绕过死亡成员路由。
 - 组内所有成员必须使用相同 GPU 类型；混用卡型的组无法原子准入。
 - 角色仅限 prefill、decode 和 router。
@@ -328,7 +330,7 @@ NVIDIA Mooncake 要求推理镜像中包含其 transfer-engine 运行时和 RDMA
 
 使用 `cache_aware` 策略时，vLLM Router 在为 `/v1/chat/completions` 请求选择路由前，可能会向 Prefill 和 Decode 两端的引擎发送提示词渲染请求。如果 vLLM 引擎未启用 `--enable-scale-out`，其访问日志可能显示 Router 发起的 `POST /v1/chat/completions/render` 返回 HTTP 403。可在该引擎的启动日志中查找 `Scale-out endpoints are disabled`，确认 scale-out 端点已禁用。
 
-Router 将此类 403 归为 `preparation_rejected`，不会回退到 `/tokenize`。缺少用于前缀匹配评分的提示词 token 时，Router 可能会为受影响的阶段选择负载最低的 Worker。原始聊天请求仍可能成功。
+Router 将此类 403 归为 `preparation_rejected`，不会回退到 `/tokenize`。缺少用于前缀匹配评分的提示词 token 时，Router 可能会为受影响的阶段选择负载最低的工作节点。原始聊天请求仍可能成功。
 
 当两个阶段都使用 `cache_aware` 时，Router 的 Prometheus 计数器 `vllm_router_kv_routing_inputs_total{transport="pd_decode",result="preparation_rejected"}` 只统计 Decode 阶段被拒绝的准备请求。该计数器无法区分 HTTP 状态码，也不统计 Prefill 阶段被拒绝的准备请求或失败的聊天请求。
 

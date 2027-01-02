@@ -2,7 +2,7 @@
 translation_status: translated
 ---
 
-# 智能助手 { #assistant }
+# 小闪 · TokenFlash 助手 { #assistant }
 
 点击控制台右下角的**小闪**，打开 TokenFlash 助手。想查实时数据，直接点**技能中心**。需要分析原因或拟定变更时，选择模型开始对话。每项变更都要在确认卡片上单独审阅。
 
@@ -122,7 +122,7 @@ translation_status: translated
 | `POST` | `/v2/assistant/inspect` | 运行一项获授权的只读技能，不调用推理模型，不带消息和附件。 |
 | `DELETE` | `/v2/assistant/conversations/{conversation_id}` | 清除当前登录下指定会话的工具路由提示。 |
 | `GET` | `/v2/assistant/models` | 列出调用者可用的已部署 LLM 与符合条件的模型提供商 LLM。 |
-| `GET` | `/v2/assistant/mentions` | 搜索可提及的部署、Worker 与目录条目（支持可选查询参数 `q`）。 |
+| `GET` | `/v2/assistant/mentions` | 搜索可提及的部署、工作节点与目录条目（支持可选查询参数 `q`）。 |
 | `POST` | `/v2/assistant/test` | 验证连通性和工具调用格式，不执行工具。成功时返回 `204 No Content`。 |
 | `POST` | `/v2/assistant/chat` | 发送非流式对话轮次，返回回复消息、信息来源、澄清问题以及已准备的操作卡片。 |
 | `POST` | `/v2/assistant/chat/stream` | 通过 Server-Sent Events（`text/event-stream`）发送流式对话轮次，增量推送 `text`、工具进度、`done` 与 `error` 事件。 |
@@ -131,6 +131,6 @@ translation_status: translated
 
 - `selection`：目标模型（`{"source": "deployment", "model_id": <id>, "model": "<route-name>"}` 或 `{"source": "provider", "provider_id": <id>, "model": "<model-name>"}`）。
 - `mode`：可选路由模式（`auto`、`deploy`、`troubleshoot` 或 `optimize`）。
-- `locale`：可选回复语言提示（例如 `en-US`、`zh-CN`、`ja-JP`、`ru-RU`、`tr-TR`）。
+- `locale`：可选回复语言提示（例如 `en-US`、`zh-CN`、`ja-JP`、`ko-KR`）。
 - `context_messages`：对话窗口保留的最近消息条数（默认 `10`，范围 `1`–`100`）。
 - `max_tool_rounds`：单轮对话最大工具调用轮数（默认 `30`，范围 `1`–`50`）。

@@ -20,13 +20,13 @@ translation_status: translated
 
 ### 从 Catalog 部署 { #deploy-from-catalog }
 
-Catalog 中的大语言模型标记为 `LLM` 分类。只要 GPU 资源充足，且后端与环境兼容，默认配置通常即可运行。例如，vLLM 后端需要 amd64 Linux Worker。
+Catalog 中的大语言模型标记为 `LLM` 分类。只要 GPU 资源充足，且后端与环境兼容，默认配置通常即可运行。例如，vLLM 后端需要 amd64 Linux 工作节点。
 
 下面以部署 `Qwen3 0.6B` 为例。
 
 按以下步骤从 Catalog 部署模型：
 
-1. 在 TokenFlash 界面中打开 `Catalog` 页面。
+1. 在 TokenFlash 界面中打开 **模型目录** 页面。
 2. 在模型列表中通过下拉菜单选择 `LLM` 筛选模型。
 3. 查看模型说明、最大上下文长度和支持的规格。
 
@@ -34,17 +34,17 @@ Catalog 中的大语言模型标记为 `LLM` 分类。只要 GPU 资源充足，
 
 1. 在 Catalog 中选择 `Qwen3 0.6B`。
 2. 根据需要修改模型名称和配置。
-3. 点击 `Save` 部署模型。
+3. 点击 **保存** 部署模型。
 
-部署后，可在 `Deployments` 页面查看部署状态，并等待模型进入运行状态。
+部署后，可在 **模型部署** 页面查看部署状态，并等待模型进入运行状态。
 
 ## 步骤 2：使用 LLM 生成文本 { #step-2-use-the-llms-for-text-generation }
 
-1. 在 TokenFlash 界面中打开 `Playground` > `Chat` 页面。
-2. 确认右上角 `Model` 下拉菜单中选中了已部署的模型。
+1. 在 TokenFlash 界面中打开 **体验中心** > **文本对话** 页面。
+2. 确认右上角 **模型** 下拉菜单中选中了已部署的模型。
 3. 输入用于文本生成的提示词。
-4. 按需调整右侧 `Parameters`。
-5. 点击 `Submit` 生成文本。
+4. 按需调整右侧 **参数**。
+5. 点击 **提交** 生成文本。
 
 生成的思维链和结果会显示在界面中。
 

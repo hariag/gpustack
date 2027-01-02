@@ -24,7 +24,7 @@ For installations prior to v0.7, please refer to the [migration guide](../migrat
 
     If you use an external database, follow your database provider's backup procedure instead.
 
-Upgrade the **server** first, then upgrade the **workers**. The server is upgraded by pulling a new image (either a specific version tag or the `latest` tag), removing the old container, and starting a new one with the updated image using the **same arguments and volumes** as before.
+Set `TOKENFLASH_IMAGE` to the full image reference you built or verified, including the exact tag or digest. Check for an existing local copy before pulling it. Use the same version on the server and workers.
 
 !!! note
 
@@ -38,17 +38,10 @@ Upgrade the **server** first, then upgrade the **workers**. The server is upgrad
 
 With the embedded gateway and built-in Tempo, the Server needs TCP port `30082` on loopback for Worker trace uploads. If another process is listening there, the Server refuses to start to protect Worker credentials. In that case, set `TOKENFLASH_TRACE_INGEST_PORT` to a free port or set `TOKENFLASH_DISABLE_TRACING=true` to disable managed tracing. Do not publish the receiver port.
 
+Stop the target container only after verifying the backup, mounts and options. Recreate the server with the saved configuration, data volume and `--stop-timeout 60`. The example checks the image. It leaves the running server in place.
+
 ```bash
-docker pull tokenflash/tokenflash:latest  # or: docker pull tokenflash/tokenflash:vx.y.z
-
-docker stop -t 60 tokenflash
-docker rm tokenflash
-
-docker run -d --name tokenflash \
-  --stop-timeout 60 \
-  ... \
-  tokenflash/tokenflash:latest
-  ...
+docker image inspect "${TOKENFLASH_IMAGE:?}" --format "{{.Id}}" || docker pull "${TOKENFLASH_IMAGE:?}"
 ```
 
 Existing containers created without `--stop-timeout 60` do not inherit the 60-second stop timeout automatically; pass `docker stop -t 60` when stopping them and include `--stop-timeout 60` when recreating the container.
@@ -65,18 +58,12 @@ For custom `run_command` templates, declare DP Attention options in the model or
 
 If you deployed with Docker Compose from a cloned repository, check out the new release tag and recreate the containers with the updated image:
 
+Use a copy of the Compose project at the verified revision. Preserve the original Compose project name, data volume name and other deployment settings. Confirm the image and mount before recreating the service.
+
 ```bash
-cd tokenflash
-
-# Fetch the tags and check out the target stable release
-git fetch --tags
-git checkout <new-tag>   # e.g. vx.y.z
-
 cd docker-compose
-
-# Pull the new image and recreate the containers
-sudo docker compose -f docker-compose.server.yaml pull
-sudo docker compose -f docker-compose.server.yaml up -d
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml config --images
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml up -d
 ```
 
 !!! note

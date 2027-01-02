@@ -6,7 +6,7 @@ The TokenFlash Operator supports accelerators from multiple manufacturers — AM
 
 ## Browsing Instance Types
 
-Open `GPU Service` > `Instance Types`. The page lists the instance types of every GPU Service cluster you can see, with the owning cluster named on each row:
+Open **GPU Service** > **Instance Types**. The page lists the instance types of every GPU Service cluster you can see, with the owning cluster named on each row:
 
 - **Name / Flavor**: The type name (or its display name) and the flavor it belongs to — a device model such as `NVIDIA-H100-80GB-HBM3`, or `CPU-only`.
 - **Unit CPU / Unit RAM / Storage**: The host resources granted per unit of this type. For an accelerator flavor, one unit is one whole device; logical slices and physical partitions are sized from these at creation time.
@@ -14,7 +14,7 @@ Open `GPU Service` > `Instance Types`. The page lists the instance types of ever
 - **Cluster**: The cluster the type belongs to.
 - **Status**: `Active` types can be selected in the *Add GPU Instance* form; `Inactive` ones cannot.
 
-Use the `Filter by cluster` selector in the toolbar to narrow the list to a single cluster, and the search box to match types by display name or name — either value the `Name` column may show. Filtering, sorting, and pagination are all applied server-side, and sorting the `Name` column orders by the label it displays. Row actions — deactivate, activate, delete — always act on the cluster named in the row's Cluster column.
+Use the **Filter by cluster** selector in the toolbar to narrow the list to a single cluster, and the search box to match types by display name or name — either value the **Name** column may show. Filtering, sorting, and pagination are all applied server-side, and sorting the **Name** column orders by the label it displays. Row actions — deactivate, activate, delete — always act on the cluster named in the row's Cluster column.
 
 The list is a control-plane record rather than a live read from each cluster: while a cluster is unreachable, its rows read as last observed. The live capacity view below remains the authority for current remaining capacity.
 
@@ -35,21 +35,21 @@ In this reading of a freshly added cluster, the H100 type offers one whole devic
 
 ## Derived Instance Types
 
-When `Derive Instance Types from Nodes` is **Enabled** (the default) on a GPU Service cluster, the operator discovers every node's devices and authors the matching instance types automatically — one per accelerator model, plus a CPU-only type. The list above is such a derived set.
+When **Derive Instance Types from Nodes** is **Enabled** (the default) on a GPU Service cluster, the operator discovers every node's devices and authors the matching instance types automatically — one per accelerator model, plus a CPU-only type. The list above is such a derived set.
 
 The unit CPU/RAM of a derived type comes from per-product presets maintained by the operator, documented in the Instance Type Unit Resources reference. Storage is always 100 GiB, and a derived CPU-only type is always 1 CPU / 2 GiB RAM.
 
 Derived types are owned by the operator:
 
-- **They cannot be deleted from the UI** — the `Delete` action is disabled for them:
+- **They cannot be deleted from the UI** — the **Delete** action is disabled for them:
 
 - Deleting one with `kubectl` does not stick either: the operator re-authors it on its next reconcile. (Re-creating a derived type this way is in fact the supported way to re-size it after an operator upgrade, because unit resources are stamped once at creation.)
 
-To remove a derived type permanently, set `Derive Instance Types from Nodes` to **Disabled** on the cluster first (see [Advanced Options](gpuservice-instances.md#advanced-options) of the cluster); the operator then stops authoring types, and the existing derived ones can be deleted.
+To remove a derived type permanently, set **Derive Instance Types from Nodes** to **Disabled** on the cluster first (see [Advanced Options](gpuservice-instances.md#advanced-options) of the cluster); the operator then stops authoring types, and the existing derived ones can be deleted.
 
 ## Adding an Instance Type
 
-Add a custom instance type when the derived ones do not fit — for example, a larger CPU-only shape. Click `Add Instance Type` and fill in the form:
+Add a custom instance type when the derived ones do not fit — for example, a larger CPU-only shape. Click **Add Instance Type** and fill in the form:
 
 - **Cluster**: The cluster the type is created in.
 - **Name**: The type name. Lowercase and Kubernetes-safe, since it becomes part of the underlying resource name. It must be unique within the cluster: reusing the name of an existing type — including a derived one — is rejected rather than overwriting it.
@@ -58,7 +58,7 @@ Add a custom instance type when the derived ones do not fit — for example, a l
 - **OS / Arch**: The platform the type targets.
 - **Unit CPU / Unit RAM / Storage**: The host resources granted per unit.
 
-Click `Save`. The new type appears in the list and in the *Add GPU Instance* form:
+Click **Save**. The new type appears in the list and in the *Add GPU Instance* form:
 
 !!! note
 
@@ -74,7 +74,7 @@ Click the same action again and confirm to activate it back:
 
 ## Deleting an Instance Type
 
-Open the actions menu on the type's row and click `Delete`:
+Open the actions menu on the type's row and click **Delete**:
 
 Confirm the deletion:
 

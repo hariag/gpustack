@@ -1,4 +1,4 @@
-# Audio Playground
+# Audio { #audio-playground }
 
 The Audio Playground is a dedicated space for testing and experimenting with TokenFlash’s Text-to-Speech (TTS) and Speech-to-Text (STT) APIs. It allows users to interactively convert text to audio and audio to text, customize parameters, and review code examples for seamless API integration.
 
@@ -6,9 +6,13 @@ The Audio Playground is a dedicated space for testing and experimenting with Tok
 
 Switch to the "Text to Speech" tab to test TTS models.
 
+### Use a preset or a reference voice
+
+With CosyVoice3, select an available preset or choose a custom voice. A preset needs no reference file. For a custom voice, upload a recording you have permission to use. Enter the matching transcript or generate it with an available transcription model and check the result. Both the recording and its transcript are required. Enter the new words to synthesize in the main text box.
+
 ### Text Input
 
-Enter the text you want to convert, then click the `Submit` button to generate the corresponding speech.
+Enter the text you want to convert, then click the **Submit** button to generate the corresponding speech.
 
 ![text-to-speech](../../assets/playground/text-to-speech.png)
 
@@ -26,11 +30,24 @@ Customize the voice and format of the audio output.
 
 ### View Code
 
-After experimenting with input text and parameters, click the `View Code` button to see how to call the API with the same input. Code examples are provided in `curl`, `Python`, and `Node.js`.
+After experimenting with input text and parameters, click the **View Code** button to see how to call the API with the same input. Code examples are provided in `curl`, `Python`, and `Node.js`.
 
 ## Speech to Text
 
 Switch to the "Speech to Text" tab to test STT models.
+
+### Speech operations
+
+Select an operation before supplying input. Transcription is the default. The three additional operations require a compatible enhanced FunASR model. If a capability warning appears, change the model or return to transcription.
+
+| Operation | Input and result | API |
+| --- | --- | --- |
+| Transcription | Transcribe an audio file or a recording to text. | `POST /v1/audio/transcriptions` |
+| FSMN-VAD | Find the start and end times of speech segments. | `POST /v1/audio/vad` |
+| CT-PUNC | Send plain text to restore punctuation. No audio file is needed. | `POST /v1/text/punctuation` |
+| CAM++ | Group time segments by speaker label. A label does not identify a person. | `POST /v1/audio/diarization` |
+
+Use multipart form fields `model` and `file` for audio uploads. Punctuation uses JSON fields `model` and `text`. The model value is the route name.
 
 ### Provide Audio File
 
@@ -44,10 +61,9 @@ You can provide audio for transcription in two ways:
     If the online recording is not available, it could be due to one of the following reasons:
 
     1. For HTTPS or `http://localhost` access, microphone permissions must be enabled in your browser.
-    2. For access via `http://{host IP}`, the URL must be added to your browser's trusted list.
+    2. For `http://{host IP}`, open the service over HTTPS so the browser can request microphone access.
 
-          **Example:**
-          In Chrome, navigate to `chrome://flags/`, add the TokenFlash URL to "Insecure origins treated as secure", and enable this option.
+    If recording is unavailable, upload an audio file instead.
 
 ![speech-to-text](../../assets/playground/speech-to-text.png)
 
@@ -65,4 +81,4 @@ Select the appropriate language for your audio file to optimize transcription ac
 
 ### View Code
 
-After experimenting with audio files and parameters, click the `View Code` button to see how to call the API with the same input. Code examples are provided in `curl`, `Python`, and `Node.js`.
+After experimenting with audio files and parameters, click the **View Code** button to see how to call the API with the same input. Code examples are provided in `curl`, `Python`, and `Node.js`.

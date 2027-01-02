@@ -32,7 +32,7 @@ Kubernetes ベースの TokenFlash は、`helm upgrade` でアップグレード
 
 ## Helm アップグレード時のトレースストレージ { #trace-storage-on-helm-upgrades }
 
-組み込み Tempo を使用する場合は、各サーバー Pod 内で Worker のトレース受信用に TCP ポート `30082` を確保してください。ポートが競合するとサーバーは起動できません。内部ポートを変更するには、アップグレード前に values ファイルで `server.environmentConfig.TOKENFLASH_TRACE_INGEST_PORT` を設定します。トレースを無効にするには `tracing.enabled=false` を設定します。
+組み込み Tempo を使用する場合は、各サーバー Pod 内でワーカーのトレース受信用に TCP ポート `30082` を確保してください。ポートが競合するとサーバーは起動できません。内部ポートを変更するには、アップグレード前に values ファイルで `server.environmentConfig.TOKENFLASH_TRACE_INGEST_PORT` を設定します。トレースを無効にするには `tracing.enabled=false` を設定します。
 
 組み込み Tempo は独立したワークロードで実行されます。サーバー Pod 内で Tempo が稼働していたリリースをアップグレードすると、新しい Tempo ワークロードは独自のボリュームを使用します。Helm は、サーバーのデータボリュームにある既存の `<data_dir>/tempo` ファイルをそのまま残します。過去のトレースを保持する必要がある場合は、そのファイルを別途バックアップしてください。
 
@@ -42,7 +42,7 @@ Kubernetes ベースの TokenFlash は、`helm upgrade` でアップグレード
 
 組み込み Tempo に `tracing.tempo.queryTLSSecretName` を設定している場合は、アップグレード前にその Secret を更新してください。`tls.crt` と `tls.key` に、それぞれ `client.crt` と `client.key` と同じ値を設定します。組み込み Higress は、Tempo への認証にこれらのキーを使用します。
 
-既知の再現可能なリリースにアップグレードするため、必ず `--version <chart-version>` で対象バージョンを固定します（チャートのバージョンは TokenFlash のリリースに対応し、例として `2.2.0` があります）。また、インストール時と同じ `-f values.yaml` や `--set` フラグを指定するか、`--reuse-values` で以前の設定値を再利用します。リリース名はインストール時に従ったドキュメントによって異なります（旧ドキュメントでは `tokenflash`、現在のドキュメントでは `tokenflash-server`）。そのため、下記のコマンドは名前空間内の StatefulSet の `meta.helm.sh/release-name` アノテーションから自動的に導出し（TokenFlash クラスター経由で登録されたワーカー専用リリースは StatefulSet を所有しないためパターンで除外されます）、一致するリリースがちょうど 1 つである場合にのみアップグレードを実行します。
+検証済みのソースに含まれる `charts/tokenflash-chart` を使用します。チャートとアプリのバージョンは個別に管理されます。`TOKENFLASH_REGISTRY` にレジストリのホスト、`TOKENFLASH_IMAGE_TAG` に固定タグ、`TOKENFLASH_VALUES` に確認済みの設定ファイルのパスを指定します。リポジトリのルートで次の例を実行します。この例では `tokenflash` または `tokenflash-server` という名前のサーバーのリリースが 1 件だけ見つかる場合に処理を進めます。
 
 ```bash
 RELEASE_NAME=$(kubectl get statefulset -n tokenflash-system \
@@ -50,22 +50,23 @@ RELEASE_NAME=$(kubectl get statefulset -n tokenflash-system \
   | grep -E '^tokenflash(-server)?$' | sort -u)
 [ "$(printf '%s\n' "$RELEASE_NAME" | grep -c .)" -eq 1 ] \
   || { echo "expected one TokenFlash server release in tokenflash-system, got: '$RELEASE_NAME'" >&2; false; } \
-  && helm upgrade "$RELEASE_NAME" oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  && helm upgrade "$RELEASE_NAME" ./charts/tokenflash-chart \
     --namespace tokenflash-system \
-    --version <chart-version> \
-    -f values.yaml
+    --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+    --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
+    -f "${TOKENFLASH_VALUES:?}"
 ```
 
 !!! warning
 
-    `--version` を省略すると、Helm は最新の安定版チャートを自動選択します。アップグレード先を制御できなくなるため、アップグレードでは避けてください。必ず `--version` で特定のリリースを指定します。
+    複数のリリースが該当する場合は、先に名前空間と Helm のアノテーションを確認します。PVC とデータパスが移行したデータを参照しているか確認してください。Helm のアップグレードではボリュームのコピーや既存の登録用認証情報の変換は行われません。
 
 ## サーバーとワーカーの更新順序 { #server-and-worker-ordering }
 
 TokenFlash サーバーは `StatefulSet`、チャート管理下のワーカーは `DaemonSet` としてデプロイされ、リリースのアップグレード時に両方が新しいイメージへ更新されます。両者は**同じリリース**に属するため、1 回の `helm upgrade` で「サーバーを先に、次にワーカー」という順序を強制することはできません。厳密な順序が必要な環境では、ワーカー Pod の更新を許可する前に、サーバー Pod が Ready になるまで待ってください。
 
 ```bash
-kubectl rollout status statefulset/${RELEASE_NAME}-server -n tokenflash-system
+kubectl rollout status "statefulset/${RELEASE_NAME:?}-server" -n tokenflash-system
 ```
 
 チャート外で TokenFlash クラスター経由で登録したワーカー（UI から追加した Docker や Kubernetes クラスターなど）は、この Helm リリースの管理対象ではありません。[クラスターのデプロイメントのアップグレード](cluster.md)の手順に従って更新してください。

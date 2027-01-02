@@ -36,24 +36,24 @@ TokenFlash は、デプロイ済みの基盤 LLM に複数の LoRA アダプタ�
 
 !!! tip
 
-    この例を完了した後は、ソースを `ModelScope` や `Local Path`、バックエンドを `SGLang` や `Ascend MindIE` に置き換え、独自の基盤モデルとアダプターを使えます。バックエンドごとの差異は、[バックエンドの互換性と制限](#backend-compatibility-limits)をご覧ください。
+    この例を完了した後は、ソースを `ModelScope` や **ローカルパス**、バックエンドを `SGLang` や `Ascend MindIE` に置き換え、独自の基盤モデルとアダプターを使えます。バックエンドごとの差異は、[バックエンドの互換性と制限](#backend-compatibility-limits)をご覧ください。
 
 ## 手順 1：LoRA アダプター付き基盤モデルのデプロイ { #step-1-deploy-the-base-model-with-lora-adapters }
 
-1. `Deployments` ページで `Deploy Model` をクリックし、ソースに `Hugging Face` を選択します。
+1. **モデルのデプロイ** ページで **モデルをデプロイ** をクリックし、ソースに `Hugging Face` を選択します。
 2. 検索欄に `Qwen/Qwen3-8B` と入力し、結果から選択します。
 3. バックエンドを `vLLM` にします。
-4. `Advanced` を展開し、`LoRA Adapters` に**最初の**アダプターを追加します。
+4. **詳細設定** を展開し、**LoRA アダプター** に**最初の**アダプターを追加します。
 
       - アダプターのドロップダウンで `AMaslovskyi/qwen-devops-foundation-lora` を入力・選択します。
-      - `LoRA name` に `devops` を入力します。
+      - **LoRA 名** に `devops` を入力します。
 
 5. **2 つ目**のアダプターを追加します。
 
       - アダプターのドロップダウンで `XinyuanWang/qwen3-8b-medical-lora` を入力・選択します。
-      - `LoRA name` に `medical` を入力します。
+      - **LoRA 名** に `medical` を入力します。
 
-6. `Save` をクリックしてデプロイを完了します。
+6. **保存** をクリックしてデプロイを完了します。
 
 ![両アダプターを追加したデプロイフォームの LoRA Adapters](../assets/tutorials/serving-with-lora-adapters/1-deployment-lora-form.png)
 
@@ -63,11 +63,11 @@ TokenFlash は、デプロイ済みの基盤 LLM に複数の LoRA アダプタ�
 
 !!! tip
 
-    各アダプターの `LoRA name` は一意にします。追加する場合は同じ手順を繰り返します。目的のアダプターが一覧にない場合は、Hugging Face または ModelScope で実際に LoRA アダプターが含まれることを確認し、完全なリポジトリ ID を検索欄に貼り付けて選択します。
+    各アダプターの **LoRA 名** は一意にします。追加する場合は同じ手順を繰り返します。目的のアダプターが一覧にない場合は、Hugging Face または ModelScope で実際に LoRA アダプターが含まれることを確認し、完全なリポジトリ ID を検索欄に貼り付けて選択します。
 
 ## 手順 2：LoRA アダプターの呼び出し { #step-2-invoke-a-lora-adapter }
 
-デプロイ後、TokenFlash は各 LoRA アダプターに `<base-model-name>:<adapter-name>` 形式のモデルルートを作成します。この例では基盤の `qwen3-8b` と、`qwen3-8b:devops`、`qwen3-8b:medical` の 3 ルートになります。`Model Routes` ページでは基盤モデルのルートと並び、識別しやすい `LoRA` バッジが付きます。各 LoRA ルートは基盤モデルと同じ組織に属します。`default` 以外の組織では、その組織の他のモデルルートと同様に組織の接頭辞を付けて呼び出します（例：`team-a/qwen3-8b:devops`）。
+デプロイ後、TokenFlash は各 LoRA アダプターに `<base-model-name>:<adapter-name>` 形式のモデルルートを作成します。この例では基盤の `qwen3-8b` と、`qwen3-8b:devops`、`qwen3-8b:medical` の 3 ルートになります。**モデルルート** ページでは基盤モデルのルートと並び、識別しやすい `LoRA` バッジが付きます。各 LoRA ルートは基盤モデルと同じ組織に属します。`default` 以外の組織では、その組織の他のモデルルートと同様に組織の接頭辞を付けて呼び出します（例：`team-a/qwen3-8b:devops`）。
 
 | モデルルート | ターゲット | 重み |
 | --- | --- | ---: |
@@ -75,7 +75,7 @@ TokenFlash は、デプロイ済みの基盤 LLM に複数の LoRA アダプタ�
 | `qwen3-8b:medical` | `qwen3-8b` + LoRA `medical` | 100 |
 | `qwen3-8b:devops` | `qwen3-8b` + LoRA `devops` | 100 |
 
-`Playground` のモデル選択には、基盤モデルと各アダプターが表示されます。切り替えると対応するアダプターへ要求を送ります。OpenAI 互換 API でも `model` に基盤モデル名かアダプターのルート名を指定します。すべてが同じ GPU インスタンスを共有するため、モデルの交換よりはるかに低コストで切り替えられます。
+**体験センター** のモデル選択には、基盤モデルと各アダプターが表示されます。切り替えると対応するアダプターへ要求を送ります。OpenAI 互換 API でも `model` に基盤モデル名かアダプターのルート名を指定します。すべてが同じ GPU インスタンスを共有するため、モデルの交換よりはるかに低コストで切り替えられます。
 
 ![基盤モデルと 2 つのアダプターの選択肢](../assets/tutorials/serving-with-lora-adapters/2-playground-model-list.png)
 
@@ -103,11 +103,11 @@ curl http://<your-tokenflash-server>/v1/chat/completions \
   }'
 ```
 
-`<your-tokenflash-server>` をサーバーアドレス、`<your-api-key>` を `API Keys` ページで作ったキーに置き換えます。`"model": "qwen3-8b"` を指定すると、アダプターなしの基盤モデルを使います。
+`<your-tokenflash-server>` をサーバーアドレス、`<your-api-key>` を **API キー** ページで作ったキーに置き換えます。`"model": "qwen3-8b"` を指定すると、アダプターなしの基盤モデルを使います。
 
 !!! note "以前のバージョンからアップグレードする場合"
 
-    アップグレード後、`default` 以外の組織のデプロイにある既存の LoRA ルートは、それぞれそのデプロイの組織に移動し、`<organization-name>/<base-model-name>:<adapter-name>` の形式で呼び出します（例：`team-a/qwen3-8b:devops`）。接頭辞のない `<base-model-name>:<adapter-name>` では、そのルートに到達しなくなります。ルートにそのデプロイ以外のターゲットがある場合や、デプロイの組織に同じ名前のモデルルートがすでにある場合、アップグレードはそのルートを移動せず、接頭辞のない名前で引き続き呼び出せます。後者の場合は警告 `LoRA model route <id> ('<route-name>') keeps its current owner` をログに記録します。クライアントを変更する前に、アップグレード時のログでこの警告を確認し、ルートがデプロイの組織の `Model Routes` ページに表示されていることを確認してください。移動したルートについてのみ、組織の接頭辞付きの名前を送信するようクライアントの設定を更新し、`Allowed models` に制限され、その一覧に接頭辞のない名前を含む API キーを確認してください。アップグレードは API キーを変更しないため、その名前を組織の接頭辞付きの名前に置き換えてください。置き換えないと、それらのキーはアダプターにアクセスできなくなります。
+    アップグレード後、`default` 以外の組織のデプロイにある既存の LoRA ルートは、それぞれそのデプロイの組織に移動し、`<organization-name>/<base-model-name>:<adapter-name>` の形式で呼び出します（例：`team-a/qwen3-8b:devops`）。接頭辞のない `<base-model-name>:<adapter-name>` では、そのルートに到達しなくなります。ルートにそのデプロイ以外のターゲットがある場合や、デプロイの組織に同じ名前のモデルルートがすでにある場合、アップグレードはそのルートを移動せず、接頭辞のない名前で引き続き呼び出せます。後者の場合は警告 `LoRA model route <id> ('<route-name>') keeps its current owner` をログに記録します。クライアントを変更する前に、アップグレード時のログでこの警告を確認し、ルートがデプロイの組織の **モデルルート** ページに表示されていることを確認してください。移動したルートについてのみ、組織の接頭辞付きの名前を送信するようクライアントの設定を更新し、**指定したモデル** に制限され、その一覧に接頭辞のない名前を含む API キーを確認してください。アップグレードは API キーを変更しないため、その名前を組織の接頭辞付きの名前に置き換えてください。置き換えないと、それらのキーはアダプターにアクセスできなくなります。
 
 ## 手順 3：LoRA アダプターの管理 { #step-3-manage-lora-adapters }
 
@@ -128,7 +128,7 @@ LoRA のサポートにはバックエンドごとの違いがあります。
 | `SGLang` | `--enable-lora`、`--lora-paths name=path`、`--max-loras-per-batch` | 1 バッチで同時に有効化できる数は `--max-loras-per-batch` で制限されます。 |
 | `Ascend MindIE` | 設定ファイル内の `maxLoras` / `maxLoraRank` / `LoraModules` | `maxLoraRank` のデフォルトは 64 で、より高ランクのアダプターは起動できません。`maxLoras=0` はマウント数に自動設定されます。 |
 
-TokenFlash が自動注入するため、通常は `Backend Parameters` への再指定は不要です。`maxLoraRank` を増やすなどデフォルトを上書きする場合のみ、`Advanced` → `Backend Parameters` に追加します。
+TokenFlash が自動注入するため、通常は **バックエンドパラメーター** への再指定は不要です。`maxLoraRank` を増やすなどデフォルトを上書きする場合のみ、**詳細設定** → **バックエンドパラメーター** に追加します。
 
 すべての詳細と制限は、各バックエンドの公式ドキュメントをご覧ください。
 

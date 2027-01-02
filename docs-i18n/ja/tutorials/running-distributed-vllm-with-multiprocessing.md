@@ -10,7 +10,7 @@ translation_status: translated
 
 !!! note
 
-    - MP バックエンドは、`Backend Parameters` に `--distributed-executor-backend=mp` を明示指定した場合、または vLLM ≥ `0.18.0` のカスタムイメージ（`-custom` 接尾辞のバックエンドバージョン）で有効です。`0.18.0` 以降の vLLM はデフォルトで Ray に依存しないため、TokenFlash は起動失敗を避けて自動で `mp` に切り替えます。
+    - MP バックエンドは、**バックエンドパラメーター** に `--distributed-executor-backend=mp` を明示指定した場合、または vLLM ≥ `0.18.0` のカスタムイメージ（`-custom` 接尾辞のバックエンドバージョン）で有効です。`0.18.0` 以降の vLLM はデフォルトで Ray に依存しないため、TokenFlash は起動失敗を避けて自動で `mp` に切り替えます。
     - Ray と MP の違い、headless のフォロワー、`dp_only` / `mp_only` / `nested` トポロジーについては、[組み込み推論バックエンド](../user-guide/built-in-inference-backends.md)の `Distributed Inference Across Workers` をご覧ください。
     - この機能は現在実験的です。
 
@@ -32,17 +32,17 @@ translation_status: translated
 
 [インストール](../installation/installation.md)に従って各ノードで参加コマンドを実行し、同じ TokenFlash クラスターに追加します。
 
-参加後、TokenFlash UI の `Workers` ページで両ノードが Ready で、GPU が表示されていることを確認します。
+参加後、TokenFlash UI の **ワーカーノード** ページで両ノードが Ready で、GPU が表示されていることを確認します。
 
 ![2 ノードが Ready のワーカーページ](../assets/tutorials/running-distributed-vllm-with-multiprocessing/1-workers-ready.png)
 
 ## 手順 2：MP バックエンドでのモデルのデプロイ { #step-2-deploy-the-model-with-the-mp-backend }
 
-1. `Deployments` ページに移動します。
-2. `Deploy Model` をクリックし、ソース（`Local Path` など）と、全ノードで共通のモデルパスを入力します。
+1. **モデルのデプロイ** ページに移動します。
+2. **モデルをデプロイ** をクリックし、ソース（**ローカルパス** など）と、全ノードで共通のモデルパスを入力します。
 3. `Backend` が `vLLM` であることを確認します。
-4. 詳細設定で `Allow Distributed Inference Across Workers` を有効にします。
-5. `Backend Parameters` に次のパラメーターを追加します。
+4. 詳細設定で **ノード間の分散推論を許可** を有効にします。
+5. **バックエンドパラメーター** に次のパラメーターを追加します。
 
     ```bash
     --distributed-executor-backend=mp
@@ -51,7 +51,7 @@ translation_status: translated
     --enable-expert-parallel
     ```
 
-6. 互換性チェックが成功したら、`Save` をクリックしてデプロイします。
+6. 互換性チェックが成功したら、**保存** をクリックしてデプロイします。
 
 
 !!! tip "分散インスタンス全体を単一のデプロイメントとして配置する"
@@ -64,18 +64,18 @@ translation_status: translated
 
 !!! note "自動スケジューリングの条件を満たせない場合"
 
-    `gpu_memory_utilization` のメモリー要件などを満たせず自動割り当てできない場合、`Scheduling Mode` を `Manual` または `Specify GPU` に切り替え、`GPU Selector` で各ワーカーの 8 GPU（合計 16）を選択します。自動配置の全条件は、[組み込み推論バックエンド](../user-guide/built-in-inference-backends.md)をご覧ください。
+    `gpu_memory_utilization` のメモリー要件などを満たせず自動割り当てできない場合、**スケジューリング方式** を **手動** または **GPU を指定** に切り替え、**GPU セレクター** で各ワーカーの 8 GPU（合計 16）を選択します。自動配置の全条件は、[組み込み推論バックエンド](../user-guide/built-in-inference-backends.md)をご覧ください。
 
 
 !!! note "複数の独立したデプロイメントによる手動 DP"
 
-    TokenFlash 2.3.1 より後に追加された `TOKENFLASH_MANUAL_DP` を使用すると、新しい vLLM MP バージョンでも複数のデプロイメントで DP グループを手動構成できます。各デプロイメントの `Environment Variables` に次を設定します。
+    TokenFlash 2.3.1 より後に追加された `TOKENFLASH_MANUAL_DP` を使用すると、新しい vLLM MP バージョンでも複数のデプロイメントで DP グループを手動構成できます。各デプロイメントの **環境変数** に次を設定します。
 
     ```bash
     TOKENFLASH_MANUAL_DP=1
     ```
 
-    例えば、各ノードに 8 基の GPU がある 2 ノード構成では、デプロイメントを 2 つ作成します。それぞれのノードの 8 基の GPU を手動選択し、次の `Backend Parameters` を設定します。
+    例えば、各ノードに 8 基の GPU がある 2 ノード構成では、デプロイメントを 2 つ作成します。それぞれのノードの 8 基の GPU を手動選択し、次の **バックエンドパラメーター** を設定します。
 
     ```bash
     --distributed-executor-backend=mp
@@ -92,7 +92,7 @@ translation_status: translated
 
 ## 手順 3：デプロイの監視 { #step-3-monitor-deployment }
 
-`Deployments` ページで状態を監視します。`Distributed Across Workers` にポインターを合わせると、各ワーカーの GPU 使用状況が表示されます。`View Logs` でリアルタイムログを確認します。
+**モデルのデプロイ** ページで状態を監視します。**複数ノードでの分散推論** にポインターを合わせると、各ワーカーの GPU 使用状況が表示されます。**ログを表示** でリアルタイムログを確認します。
 
 - **リーダー**はモデルを読み込み、OpenAI 互換エンドポイントを公開します。
 - **フォロワー**のログの `--headless` は、分散計算にのみ参加し API ポートを使わないことを示します。これは正常です。
@@ -101,15 +101,15 @@ translation_status: translated
 
 ![ワーカー間の分散状態を示すデプロイ詳細](../assets/tutorials/running-distributed-vllm-with-multiprocessing/3-distributed-across-workers.png)
 
-## 手順 4：プレイグラウンドでの確認 { #step-4-verify-via-the-playground }
+## 手順 4：体験センターでの確認 { #step-4-verify-via-the-playground }
 
-実行中になったら、TokenFlash Playground で直接確認します。すべての外部要求はリーダーに入り、そこからフォロワーへ振り分けられるため、単一ワーカーのデプロイメントと同じ方法で利用できます。
+実行中になったら、TokenFlash 体験センターで直接確認します。すべての外部要求はリーダーに入り、そこからフォロワーへ振り分けられるため、単一ワーカーのデプロイメントと同じ方法で利用できます。
 
-1. `Playground` > `Chat` に移動します。
+1. **体験センター** > **テキストチャット** に移動します。
 2. モデルが 1 つだけならデフォルトで選択されます。複数ある場合は、右上のドロップダウンから対象を選択します。
 3. プロンプトを入力してモデルと対話します。
 
-![プレイグラウンドで分散モデルとチャット](../assets/tutorials/running-distributed-vllm-with-multiprocessing/4-playground-chat.png)
+![体験センターで分散モデルとチャット](../assets/tutorials/running-distributed-vllm-with-multiprocessing/4-playground-chat.png)
 
 以上で、TokenFlash クラスター上で vLLM の MP バックエンドを使用した複数ノードの分散推論のデプロイと実行が完了しました。
 

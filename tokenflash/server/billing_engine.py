@@ -20,6 +20,7 @@ from tokenflash.schemas.billing import (
     PricingRate,
     PricingScopeEnum,
 )
+from tokenflash.server.billing_fx import total_value
 from tokenflash.server.billing_pricing import local, utc, current_month
 from tokenflash.server.billing_settlement import RatingBatch
 from tokenflash.server.cache import delete_cache_by_key, register_key_invalidation_hook
@@ -197,7 +198,7 @@ async def generate_monthly_invoice(
     *,
     owner_principal_id: int,
     billing_period: str,
-    currency: str = "USD",
+    currency: str = "CNY",
 ) -> BillingInvoice:
     """Create or recalculate a draft monthly invoice for one organization."""
     start, end = _billing_period_bounds(billing_period)
@@ -255,6 +256,7 @@ async def generate_monthly_invoice(
         session.add(invoice)
         await session.flush()
 
+    invoice.fx_snapshot = total_value(items).model_dump()
     for item in items:
         if item.invoice_id is None:
             item.invoice_id = invoice.id

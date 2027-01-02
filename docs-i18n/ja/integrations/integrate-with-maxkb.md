@@ -8,7 +8,7 @@ MaxKB を TokenFlash と連携させると、ローカルにデプロイした *
 
 ## モデルのデプロイ { #deploying-models }
 
-1. TokenFlash UI の `Deployments` ページで `Deploy Model` をクリックし、必要なモデルをデプロイします。モデルの例：
+1. TokenFlash UI の **モデルのデプロイ** ページで **モデルをデプロイ** をクリックし、必要なモデルをデプロイします。モデルの例：
 
 * `qwen3.5-35b-a3b`
 
@@ -16,7 +16,7 @@ MaxKB を TokenFlash と連携させると、ローカルにデプロイした *
 
 * `qwen3-reranker-4b`
 
-2. デプロイ後は **Playground** でモデルをテストできます。
+2. デプロイ後は **体験センター** でモデルをテストできます。
 
 ## モデルのアクセス情報の取得 { #obtain-model-access-information }
 
@@ -92,7 +92,7 @@ admin / MaxKB@123..
 
 !!! note
 
-    **Base Model を入力して Enter を押した後**に、`API URL` と `API Key` フィールドが表示されます。
+    **Base Model を入力して Enter を押した後**に、`API URL` と **API キー** フィールドが表示されます。
 
 3. 同じ方法で埋め込みモデルとリランキングモデルを追加します。
 

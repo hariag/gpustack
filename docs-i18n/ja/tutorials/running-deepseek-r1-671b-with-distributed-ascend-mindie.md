@@ -67,7 +67,7 @@ http://your_tokenflash_server_ip_or_hostname
 
 ## 手順 3：TokenFlash ワーカーのインストール { #step-3-install-tokenflash-workers }
 
-TokenFlash UI の `Workers` ページで `Add Worker` をクリックし、追加用のコマンドを取得します。
+TokenFlash UI の **ワーカーノード** ページで **ノードを追加** をクリックし、追加用のコマンドを取得します。
 
 **各ワーカーノード**で追加コマンドを実行し、TokenFlash ワーカーを起動します。
 
@@ -95,39 +95,39 @@ sudo docker run -d --name tokenflash \
 
 すべてのワーカーを追加したら、TokenFlash UI に戻ります。
 
-`Workers` ページで、すべてのワーカーが Ready で、GPU が一覧に表示されていることを確認します。
+**ワーカーノード** ページで、すべてのワーカーが Ready で、GPU が一覧に表示されていることを確認します。
 
 ## 手順 4：DeepSeek R1 モデルのデプロイ { #step-4-deploy-the-deepseek-r1-model }
 
-1. `Deployments` ページに移動します。
-2. `Deploy Model` をクリックします。
-3. ソースに `Local Path` を選択します。
-4. `Name` に名前（例：`DeepSeek-R1`）を入力します。
-5. `Model Path` に、各ワーカーノードで DeepSeek R1 のファイルを格納するディレクトリを指定します。
+1. **モデルのデプロイ** ページに移動します。
+2. **モデルをデプロイ** をクリックします。
+3. ソースに **ローカルパス** を選択します。
+4. **名前** に名前（例：`DeepSeek-R1`）を入力します。
+5. **モデルパス** に、各ワーカーノードで DeepSeek R1 のファイルを格納するディレクトリを指定します。
 6. `Backend` が `Ascend MindIE` であることを確認します。
-7. `Advanced` を展開し、`Backend Parameters` に次を追加します。
+7. **詳細設定** を展開し、**バックエンドパラメーター** に次を追加します。
    - `--data-parallel-size=4`
    - `--tensor-parallel-size=8`
    - `--moe-tensor-parallel-size=1`
    - `--moe-expert-parallel-size=32`
    - `--npu-memory-fraction=0.95`。データ並列を使用するため、全 NPU のメモリーを効率的に使うよう、割合を 0.95 にします。
-8. 互換性チェックが成功したら、`Save` をクリックしてデプロイします。
+8. 互換性チェックが成功したら、**保存** をクリックしてデプロイします。
 
 ## 手順 5：デプロイの監視 { #step-5-monitor-deployment }
 
-`Deployments` ページで状態を監視できます。`distributed across workers` にポインターを合わせると、GPU とワーカーの使用状況を確認できます。`View Logs` をクリックすると、モデル読込の進行状況がリアルタイムに表示されます。読込には数分かかる場合があります。
+**モデルのデプロイ** ページで状態を監視できます。`distributed across workers` にポインターを合わせると、GPU とワーカーの使用状況を確認できます。**ログを表示** をクリックすると、モデル読込の進行状況がリアルタイムに表示されます。読込には数分かかる場合があります。
 
-モデル起動後、`Workers` ページで GPU 使用率を確認します。上記の設定では、Ascend MindIE は NPU メモリーの 95% を使用します。
+モデル起動後、**ワーカーノード** ページで GPU 使用率を確認します。上記の設定では、Ascend MindIE は NPU メモリーの 95% を使用します。
 
-## 手順 6：プレイグラウンドでの推論 { #step-6-run-inference-via-playground }
+## 手順 6：体験センターでの推論 { #step-6-run-inference-via-playground }
 
-モデルがデプロイされ実行中になったら、TokenFlash Playground でテストできます。
+モデルがデプロイされ実行中になったら、TokenFlash 体験センターでテストできます。
 
-1. `Playground` -> `Chat` に移動します。
+1. **体験センター** -> **テキストチャット** に移動します。
 2. モデルが 1 つだけならデフォルトで選択されます。複数ある場合はドロップダウンから `DeepSeek-R1` を選択します。
 3. プロンプトを入力してモデルと対話します。
 
-`Compare` タブでは同時推論のシナリオもテストできます。
+**複数モデルの比較** タブでは同時推論のシナリオもテストできます。
 
 以上で、TokenFlash クラスター上の分散 Ascend MindIE による DeepSeek R1 671B のデプロイと実行が完了しました。実際のアプリケーションでモデルの性能や機能を試してください。
 

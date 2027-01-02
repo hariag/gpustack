@@ -16,24 +16,18 @@ OVERRIDES = Path(__file__).resolve().parents[2] / "docs/overrides"
     "language,prefix,banner,error",
     [
         ("en", "", "You're not viewing the latest version.", "404 - Not found"),
+        (
+            "ko",
+            "ko/",
+            "최신 버전의 문서가 아닙니다.",
+            "404 - 페이지를 찾을 수 없습니다",
+        ),
         ("zh", "zh/", "您正在查看的不是最新版本。", "404 - 页面未找到"),
         (
             "ja",
             "ja/",
             "最新バージョンのドキュメントではありません。",
             "404 - ページが見つかりません",
-        ),
-        (
-            "ru",
-            "ru/",
-            "Вы просматриваете не последнюю версию документации.",
-            "404 — Страница не найдена",
-        ),
-        (
-            "tr",
-            "tr/",
-            "Belgelerin en son sürümünü görüntülemiyorsunuz.",
-            "404 — Sayfa bulunamadı",
         ),
     ],
 )

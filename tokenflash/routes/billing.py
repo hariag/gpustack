@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy import func, update
 from sqlmodel import select
 
+from collections import defaultdict
+
 from tokenflash.api.exceptions import (
     ConflictException,
     ForbiddenException,
@@ -55,6 +57,9 @@ from tokenflash.routes.billing_contracts import (
     require_scope,
     lock_org,
 )
+from tokenflash.routes.billing_compute import router as compute_router
+from tokenflash.routes.billing_fx import router as fx_router
+from tokenflash.server.billing_fx import FX_COLUMNS, export_values, total_value
 from tokenflash.server.billing_pricing import (
     BILLING_TZ,
     current_month,
@@ -72,6 +77,8 @@ from tokenflash.utils.tabular_export import _encode_csv_rows
 
 router = APIRouter()
 router.include_router(contracts_router)
+router.include_router(fx_router)
+router.include_router(compute_router)
 
 _PAGE_QUERY = Query(default=1, ge=1)
 _PER_PAGE_QUERY = Query(default=50, ge=1, le=200)
@@ -89,7 +96,7 @@ class BillingExportRequest(BaseModel):
 class GenerateInvoiceRequest(BaseModel):
     owner_principal_id: int = PydanticField(gt=0)
     billing_period: Month
-    currency: Currency = "USD"
+    currency: Currency = "CNY"
 
 
 def _billing_scope(ctx) -> tuple[Optional[int], Optional[int]]:
@@ -158,6 +165,8 @@ def _line_public(item: BillingLineItem) -> BillingLineItemPublic:
         plan_id=item.plan_id,
         invoice_id=item.invoice_id,
         frozen=item.frozen,
+        fx_snapshot=item.fx_snapshot,
+        settled_at=item.created_at,
     )
 
 
@@ -171,6 +180,7 @@ def _invoice_public(inv: BillingInvoice) -> BillingInvoicePublic:
         total_amount=Decimal(str(inv.total_amount)),
         line_item_count=inv.line_item_count,
         breakdown=inv.breakdown,
+        fx_snapshot=inv.fx_snapshot,
         issued_at=inv.issued_at,
     )
 
@@ -750,7 +760,19 @@ async def _build_report_rows(
     eff_start = start_date or date(today.year, today.month, 1)
     eff_end = end_date or today
     stmt = _apply_line_filters(
-        select(BillingLineItem).where(BillingLineItem.deleted_at.is_(None)),
+        select(
+            BillingLineItem.amount,
+            BillingLineItem.currency,
+            BillingLineItem.fx_version,
+            BillingLineItem.fx_snapshot,
+            BillingLineItem.billing_date,
+            BillingLineItem.owner_principal_id,
+            BillingLineItem.user_id,
+            BillingLineItem.api_key_id,
+            BillingLineItem.cost_center_id,
+            BillingLineItem.meter_type,
+            BillingLineItem.target_key,
+        ).where(BillingLineItem.deleted_at.is_(None)),
         org_scope=org_scope,
         user_scope=user_scope,
         start_date=eff_start,
@@ -761,18 +783,17 @@ async def _build_report_rows(
     if currency:
         stmt = stmt.where(BillingLineItem.currency == currency)
     items = (await session.exec(stmt)).all()
-    grouped: Dict[tuple[str, str], List[Decimal]] = {}
-    counts: Dict[tuple[str, str], int] = {}
+    grouped = defaultdict(list)
     for it in items:
         key = (_dimension_key_of(it, dimension), it.currency or "USD")
-        grouped.setdefault(key, []).append(Decimal(str(it.amount)))
-        counts[key] = counts.get(key, 0) + 1
+        grouped[key].append(it)
     rows = [
         BillingReportRow(
             dimension_key=dim_key,
             currency=cur,
-            amount=sum(vals, Decimal("0")),
-            line_item_count=counts[(dim_key, cur)],
+            amount=sum((Decimal(str(v.amount)) for v in vals), Decimal("0")),
+            line_item_count=len(vals),
+            fx_snapshot=total_value(vals),
         )
         for (dim_key, cur), vals in sorted(grouped.items())
     ]
@@ -820,7 +841,7 @@ async def export_billing_report(
         currency=payload.currency,
         owner_principal_id=payload.owner_principal_id,
     )
-    headers = ["Dimension", "Key", "Currency", "Amount", "Line Item Count"]
+    headers = ["Dimension", "Key", "Currency", "Amount", "Line Item Count", *FX_COLUMNS]
     rows = [
         [
             report.dimension,
@@ -828,6 +849,7 @@ async def export_billing_report(
             r.currency,
             r.amount,
             r.line_item_count,
+            *export_values(r.fx_snapshot.model_dump() if r.fx_snapshot else None),
         ]
         for r in report.items
     ]
@@ -844,7 +866,12 @@ async def export_billing_report(
 async def _budget_public(session, budget: BillingBudget) -> BillingBudgetPublic:
     period = current_month()
     start, end = _billing_period_bounds(period)
-    stmt = select(func.coalesce(func.sum(BillingLineItem.amount), 0)).where(
+    stmt = select(
+        BillingLineItem.amount,
+        BillingLineItem.currency,
+        BillingLineItem.fx_version,
+        BillingLineItem.fx_snapshot,
+    ).where(
         BillingLineItem.owner_principal_id == budget.owner_principal_id,
         BillingLineItem.currency == budget.currency,
         BillingLineItem.billing_date >= start,
@@ -853,7 +880,8 @@ async def _budget_public(session, budget: BillingBudget) -> BillingBudgetPublic:
     )
     if budget.cost_center_id is not None:
         stmt = stmt.where(BillingLineItem.cost_center_id == budget.cost_center_id)
-    spend = Decimal(str((await session.exec(stmt)).one() or 0))
+    lines = (await session.exec(stmt)).all()
+    spend = sum((Decimal(str(line.amount)) for line in lines), Decimal("0"))
     limit = Decimal(str(budget.monthly_limit))
     pct = round(float((spend / limit) * 100), 2) if limit > 0 else 0.0
     return BillingBudgetPublic(
@@ -866,6 +894,7 @@ async def _budget_public(session, budget: BillingBudget) -> BillingBudgetPublic:
         warn_threshold_pct=budget.warn_threshold_pct,
         critical_threshold_pct=budget.critical_threshold_pct,
         current_spend=spend,
+        fx_snapshot=total_value(lines),
         utilization_pct=pct,
         enabled=budget.enabled,
     )
@@ -1004,7 +1033,13 @@ async def get_billing_summary(
     eff_start = start_date or date(today.year, today.month, 1)
     eff_end = end_date or today
     stmt = _apply_line_filters(
-        select(BillingLineItem).where(BillingLineItem.deleted_at.is_(None)),
+        select(
+            BillingLineItem.amount,
+            BillingLineItem.currency,
+            BillingLineItem.fx_version,
+            BillingLineItem.fx_snapshot,
+            BillingLineItem.meter_type,
+        ).where(BillingLineItem.deleted_at.is_(None)),
         org_scope=org_scope,
         user_scope=user_scope,
         start_date=eff_start,
@@ -1016,12 +1051,15 @@ async def get_billing_summary(
         stmt = stmt.where(BillingLineItem.currency == currency)
     items = (await session.exec(stmt)).all()
     by_currency: Dict[str, Decimal] = {}
+    meters, currencies = defaultdict(list), defaultdict(list)
     for item in items:
+        meters[item.meter_type].append(item)
+        currencies[item.currency].append(item)
         amt = Decimal(str(item.amount))
         item_cur = item.currency or "USD"
         by_currency[item_cur] = by_currency.get(item_cur, Decimal("0")) + amt
     primary_currency = currency or (
-        next(iter(sorted(by_currency))) if by_currency else "USD"
+        next(iter(sorted(by_currency))) if by_currency else "CNY"
     )
     by_meter: Dict[str, Decimal] = {}
     for item in items:
@@ -1037,6 +1075,9 @@ async def get_billing_summary(
         total_amount=total,
         by_meter_type={k: str(v) for k, v in sorted(by_meter.items())},
         by_currency={k: str(v) for k, v in sorted(by_currency.items())},
+        fx_snapshot=total_value(items),
+        fx_by_meter={k: total_value(rows) for k, rows in sorted(meters.items())},
+        fx_by_currency={k: total_value(rows) for k, rows in sorted(currencies.items())},
         line_item_count=len(items),
     )
 
@@ -1141,6 +1182,8 @@ async def export_billing_breakdown(
         "Amount",
         "Currency",
         "Frozen",
+        "Settled at (UTC)",
+        *FX_COLUMNS,
     ]
     rows = [
         [
@@ -1161,6 +1204,8 @@ async def export_billing_breakdown(
             it.amount,
             it.currency,
             it.frozen,
+            it.created_at.isoformat() if it.created_at else "",
+            *export_values(it.fx_snapshot),
         ]
         for it in items
     ]
@@ -1338,6 +1383,8 @@ async def export_invoice(
         "Unit Price",
         "Amount",
         "Currency",
+        "Settled at (UTC)",
+        *FX_COLUMNS,
     ]
     rows = [
         [
@@ -1355,6 +1402,8 @@ async def export_invoice(
             it.unit_price,
             it.amount,
             it.currency,
+            it.created_at.isoformat() if it.created_at else "",
+            *export_values(it.fx_snapshot),
         ]
         for it in items
     ]

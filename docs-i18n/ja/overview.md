@@ -9,13 +9,13 @@ TokenFlash は、AI モデルサービングと GPU インスタンスのプロ�
 
 <div class="grid cards" markdown>
 
--   :material-server-network:{ .lg .middle .icon-blue } __複数 GPU クラスターの管理__
+-   :material-server-network:{ .lg .middle .icon-blue } __複数の GPU クラスターの管理__
 
     ---
 
     オンプレミスサーバー、Kubernetes、クラウドプロバイダーにわたる GPU クラスターを管理します。モデルデプロイメントと GPU インスタンス向けの GPU 分割をサポートし、VRAM と計算リソースの配分を設定できます。
 
--   :material-engine-outline:{ .lg .middle .icon-green } __プラグイン可能な推論エンジン__
+-   :material-engine-outline:{ .lg .middle .icon-green } __拡張可能な推論エンジン__
 
     ---
 
@@ -39,7 +39,7 @@ TokenFlash は、AI モデルサービングと GPU インスタンスのプロ�
 
     開発、ファインチューニング、対話的なワークロード向けに、SSH でアクセスできる GPU インスタンスをオンデマンドで起動します。
 
--   :material-shield-check-outline:{ .lg .middle .icon-purple } __エンタープライズ水準の運用__
+-   :material-shield-check-outline:{ .lg .middle .icon-purple } __企業向けの運用機能__
 
     ---
 

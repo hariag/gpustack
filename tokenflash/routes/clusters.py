@@ -28,6 +28,9 @@ from tokenflash.api.responses import StreamingResponseWithStatusCode
 from tokenflash.schemas import Principal
 from tokenflash.schemas.common import PaginatedList, Pagination
 from tokenflash.schemas.config import (
+    DEFAULT_WORKER_METRICS_PORT,
+    DEFAULT_WORKER_PORT,
+    validate_worker_ports,
     ModelInstanceProxyModeEnum,
     PredefinedConfigNoDefaults,
     parse_base_model_to_env_vars,
@@ -757,6 +760,48 @@ async def check_cluster_credential(
         raise InvalidException(message=str(e)) from e
 
 
+def check_worker_ports(
+    provider: ClusterProvider,
+    input: Union[ClusterCreate, ClusterUpdate],
+    existing: Optional[Cluster] = None,
+):
+    # A partial PUT may update either editor. Check both effective sources
+    # without blocking unrelated edits to a cluster saved by an older release.
+    if not isinstance(input, ClusterCreate) and not (
+        {"worker_config", "k8s_options"} & input.model_fields_set
+    ):
+        return
+    config = _post_update_worker_config(input, existing)
+    port = DEFAULT_WORKER_PORT
+    metrics_port = DEFAULT_WORKER_METRICS_PORT
+    if config:
+        if config.worker_port is not None:
+            port = config.worker_port
+        if config.worker_metrics_port is not None:
+            metrics_port = config.worker_metrics_port
+    kubernetes = provider == ClusterProvider.Kubernetes
+    try:
+        validate_worker_ports(
+            port,
+            metrics_port,
+            publish_metrics=kubernetes
+            or not (config and config.disable_worker_metrics),
+        )
+        if not kubernetes:
+            return
+        options = input.k8s_options
+        if existing is not None and "k8s_options" not in input.model_fields_set:
+            options = existing.k8s_options
+        overrides = options.helm_values if options else None
+        worker = (overrides or {}).get("worker", {})
+        if isinstance(worker, dict) and {"port", "metricsPort"} & worker.keys():
+            validate_worker_ports(
+                worker.get("port", port), worker.get("metricsPort", metrics_port)
+            )
+    except ValueError as exc:
+        raise InvalidException(message=str(exc)) from exc
+
+
 def create_update_check(
     provider: ClusterProvider,
     input: Union[ClusterCreate, ClusterUpdate],
@@ -783,6 +828,7 @@ def create_update_check(
     if provider == ClusterProvider.Shuihua:
         apply_shuihua_defaults(input, existing)
         check_shuihua_requirements(input, existing)
+    check_worker_ports(provider, input, existing)
     # The Kubernetes data-dir volume mount is checked by
     # ``enforce_data_dir_mounts``, after it has normalized the value — see the
     # note there on why it can't be validated off the request body.

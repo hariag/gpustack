@@ -1,0 +1,38 @@
+[
+  {
+    "name": "mermaid",
+    "version": "11.17.2",
+    "source": "https://registry.npmjs.org/mermaid/-/mermaid-11.17.2.tgz",
+    "integrity": "sha512-V6K3C8EBdEsPFZXSKMJe6ppQOENxuHARr9GvHX4hh47lAbhMRD9qf4oEK7LoaRQxULMa80/qt5gHO73aCleBBg==",
+    "sha256": "581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8",
+    "license_sha256": "ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80",
+    "entry": "dist/mermaid.min.js",
+    "file": "mermaid.min.js",
+    "notice": "mermaid.LICENSE.txt",
+    "license": "MIT"
+  },
+  {
+    "name": "tablesort",
+    "version": "5.3.0",
+    "source": "https://registry.npmjs.org/tablesort/-/tablesort-5.3.0.tgz",
+    "integrity": "sha512-WkfcZBHsp47gVH9CBHG0ZXopriG01IA87arGrchvIe868d4RiXVvoYPS1zMq9IdW05kBs5iGsqxTABqLyWonbg==",
+    "sha256": "45cdd19887a0d271a36620b517996ccbc92f45f6833696c19f3739dbfbd24538",
+    "license_sha256": "6ba5a8c71b9ab70f3f6247d8ec968b4a1e3767a52ff1dea41ff4bf6bcf02a9a8",
+    "entry": "dist/tablesort.min.js",
+    "file": "tablesort.min.js",
+    "notice": "tablesort.LICENSE.txt",
+    "license": "MIT"
+  },
+  {
+    "name": "resize-observer-polyfill",
+    "version": "1.5.1",
+    "source": "https://registry.npmjs.org/resize-observer-polyfill/-/resize-observer-polyfill-1.5.1.tgz",
+    "integrity": "sha512-LwZrotdHOo12nQuZlHEmtuXdqGoOD0OhaxopaNFxWzInpEgaLWoVuAMbTzixuosCx2nEG58ngzW3vxdWoxIgdg==",
+    "sha256": "2290b5c60e0cdc62851fb687800237273ac53797595b1b133860c4f1386de378",
+    "license_sha256": "49fad6f35ac45600d018ee56051c63e52103820d97d5ad512fe7018ec395b3df",
+    "entry": "dist/ResizeObserver.js",
+    "file": "ResizeObserver.js",
+    "notice": "resize-observer-polyfill.LICENSE.txt",
+    "license": "MIT"
+  }
+]

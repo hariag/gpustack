@@ -1,85 +1,25 @@
----
-translation_status: translated
----
-
 # RAGFlow との連携 { #integrate-with-ragflow }
 
-RAGFlow を TokenFlash と連携させると、ローカルにデプロイした LLM、ビジョンモデル、埋め込み、リランキング、音声認識、音声合成を利用できます。RAGFlow は TokenFlash で実行中のモデルを自動で検出するため、一度接続すれば、追加するモデルを選ぶだけです。
-
-!!! note
-
-    このガイドには、TokenFlash 設定カードが追加された RAGFlow v1.0.0-rc3 より後のバージョンが必要です。
+OpenAI 互換 API を使って RAGFlow を TokenFlash のチャット用モデルルートに接続します。文書を検索する場合は、埋め込み用のルートも別途登録します。
 
 ## モデルのデプロイ { #deploying-models }
 
-1. TokenFlash UI の `Deployments` ページで `Deploy Model` をクリックし、必要なモデルをデプロイします。RAGFlow が検出できるのは実行中でルートを持つモデルのみのため、`Enable Model Route` は選択したままにしてください。モデルの例：
+1. 「モデルサービス → モデルのデプロイ」でチャットモデルをデプロイし、モデルルートを有効にします。ここではチャットに `qwen3-8b`、埋め込みに `bge-m3` を使います。各レプリカの準備が整うまで待ちます。既存のルートも利用できます。
 
-    | モデル | RAGFlow での種類 |
-    | --- | --- |
-    | `qwen3-4b` | Chat |
-    | `qwen2.5-vl-3b-instruct` | Chat + Vision |
-    | `bge-m3` | Embedding |
-    | `bge-reranker-v2-m3` | Rerank |
-    | `faster-whisper-small` | Speech to text |
-    | `cosyvoice2-0.5b` | Text to speech |
-
-2. 各モデルのレプリカの準備が完了するまで待ちます：
+2. 「インテリジェントゲートウェイ → モデルルート」で対象ルートの「API 接続情報」を開き、接続先 URL と呼び出しに使うモデル ID をコピーします。ルート名はデプロイ名と異なる場合があります。「体験センター」で動作を確認します。
 
 ## API キーの作成 { #create-an-api-key }
 
-1. `Access Control` > `API Keys` ページで `Add API Key` をクリックします。
-
-2. 名前を入力し、`Access Permissions` で `Model Access` を選択したまま `All models` にします。`Expiration` の既定値は `1 month` のため、RAGFlow でこのキーを使い続ける場合はより長い期間を選択してください。その後 `Save` をクリックします。
-
-    ![TokenFlash の API キー](../assets/integrations/integration-ragflow-tokenflash-api-key.png)
-
-3. API キーをコピーして保存します。以降、`API Keys` ページにはマスクされた値のみが表示されます。
+「アクセス制御 → API キー」でモデルへのアクセス権を持つ専用のキーを作成します。利用するルートだけを選択し、有効期限を設定します。保存時にキーをコピーし、アプリの認証情報として安全に保管してください。
 
 ## RAGFlow への TokenFlash の統合 { #integrating-tokenflash-into-ragflow }
 
-1. RAGFlow UI を開き、右上のアバターをクリックして `Model providers` を開き、`Available models` から `TokenFlash` を選択します。
+1. RAGFlow のモデルプロバイダー一覧から [OpenAI-API-Compatible](https://ragflow.io/docs/v1.0.0-rc2/faq) を選び、チャットモデルを登録します。使用中のバージョンが埋め込みモデルに対応していれば、別途登録してください。
 
-2. 次の項目を入力し、`Connect` をクリックします：
+2. モデル ID にルート名を、API キーに専用キーを入力します。API ベース URL の例は `https://inference.example.com/v1` です。`/v1` は 1 回だけ含め、`/chat/completions` や `/embeddings` は付けません。ホスト名とポートはアプリから接続できる値に置き換えます。コンテナー内の `localhost` はそのコンテナー自身を指します。
 
-    - Instance name：RAGFlow でこの TokenFlash サーバーを識別する任意の名前（例：`tokenflash`）。
-    - TokenFlash server URL：`http://your-tokenflash-url`（`/v1` パスは付けません）。カスタムポートを使用する場合はポートも含めます。`localhost` は RAGFlow コンテナを指すため使用しないでください。TokenFlash と RAGFlow が同じホストで動作している場合は `http://host.docker.internal:<port>` を使用できます。
-    - API key：先ほどコピーした API キー。
-
-3. RAGFlow は実行中のモデルを種類ごとにグループ化し、コンテキスト長とともに一覧表示します。追加しないモデルのチェックを外します。TokenFlash はモデルが画像を受け付けるかどうかを報告しないため、`qwen2.5-vl-3b-instruct` などのビジョンモデルは `Chat + Vision` に設定してください：
-
-    接続に失敗すると、RAGFlow はフォームの下に理由を表示します：
-
-    - `TokenFlash rejected this API key.`：`Access Control` > `API Keys` で API キーを確認してください。
-    - `Cannot reach this server from RAGFlow.`：RAGFlow コンテナ内から URL とポートを確認してください。たとえば、RAGFlow の `docker` ディレクトリで次のコマンドを実行すると、`"ok"` が返るはずです：
-
-        ```bash
-        docker compose exec ragflow-cpu curl http://your-tokenflash-url/healthz
-        ```
-
-4. 一覧の下部にある `Add 6 models` をクリックします（数字は選択したモデル数に応じて変わります）。追加したモデルがインスタンスに表示されます：
-
-    後から TokenFlash にモデルを追加でデプロイした場合は、インスタンスの `Refresh` をクリックすると検出して追加できます。
-
-5. `Set default models` をクリックし、種類ごとにモデルを選択します。選択はすぐに保存されます：
+3. 保存後、機密情報を含まない短い質問で動作を確認します。保存時の検証リクエストに料金が発生する場合があります。401 または 403 の場合はキーの有効期限、組織、ルートの権限を確認します。404 の場合はモデル ID と URL の先頭部分を確認してください。
 
 ## モデルの利用 { #using-the-models }
 
-これで `Dataset` と `Chat` でモデルを利用できます。簡単な例を示します：
-
-1. `Dataset` でデータセットを作成します。既定の埋め込みモデルはすでに選択されています：
-
-2. `Add file` > `Upload file` をクリックし、`Parse on creation` をオンにして、ファイルを選択し `Save` をクリックします。解析が完了すると、ファイルにチャンク数が表示されます：
-
-3. `Retrieval testing` を開き、`Rerank model` を `bge-reranker-v2-m3` に設定し、質問を入力して `Run` をクリックします：
-
-4. `Chat` でチャットを作成して開きます。右上の設定アイコンをクリックし、`Datasets` でデータセットを選択し、`Model` のチャットモデルを確認して `Save` をクリックします：
-
-    `Retrieval testing` で選択したリランクモデルはチャットには適用されません。チャットの検索結果をリランクするには、同じ設定で `Advanced settings` > `Naive` を展開し、`Rerank model` を `bge-reranker-v2-m3` に設定して `Save` をクリックします。
-
-5. メッセージを送信すると、モデルと対話してデータセットを照会できます：
-
-6. 回答を読み上げるには、`Advanced settings` で `Text to speech` をオンにして `Save` をクリックします。回答にカーソルを合わせてスピーカーアイコンをクリックします。再生中は一時停止アイコンに変わります：
-
-7. 音声入力を使うには、メッセージ欄のマイクアイコンをクリックして話し、もう一度アイコンをクリックして停止します。RAGFlow は既定の音声認識モデルで録音を文字起こしし、メッセージとして送信します。
-
-8. 画像について対話するには、チャット設定で `Model` を `qwen2.5-vl-3b-instruct` に切り替え、回答に無関係なドキュメントの引用が混ざらないよう `Datasets` をクリアします。`Save` をクリックし、新しい会話を開始して、クリップアイコンで画像を添付し、質問を送信します：
+「Dataset」で埋め込みモデルを選び、テスト文書を取り込みます。解析後、検索結果に該当箇所が含まれることを確認します。「Chat」でモデルを選んでデータセットを関連付け、質問して引用箇所を確認します。

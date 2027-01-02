@@ -4,7 +4,7 @@ translation_status: translated
 
 # 与 Claude Code 集成 { #integrate-with-claude-code }
 
-Claude Code 是 Anthropic 提供的智能体编程工具。TokenFlash 上的模型部署兼容 Anthropic API，因此可以将 Claude Code 连接到 TokenFlash，用于代码生成。本指南通过让 Claude Code 创建一个 Flappy Bird 游戏，介绍接入步骤并验证集成结果。
+Claude Code 是 Anthropic 的编程助手。将它接入 TokenFlash 的 Anthropic 兼容模型路由后，可以用一个离线词元用量计算器验证集成效果。
 
 ## 前提条件 { #prerequisites }
 
@@ -18,15 +18,15 @@ Claude Code 是 Anthropic 提供的智能体编程工具。TokenFlash 上的模�
 
 ## 部署模型 { #deploy-the-model }
 
-1. 在 TokenFlash 界面中打开 **Model Catalog** 页面。
+1. 在 TokenFlash 界面中打开 **模型服务 → 模型目录** 页面。
 2. 搜索 `Qwen3-Coder-Next`，使用默认配置部署。
 
 3. 部署完成后，即可通过 Anthropic 兼容 API 进行推理。
 
 ## 创建 API 密钥 { #create-an-api-key }
 
-1. 打开 **Access Control** > **API Keys** 页面，点击 **Add API Key**。
-2. 输入名称，点击 **Save**。
+1. 打开 **访问控制 → API 密钥** 页面，点击 **添加 API 密钥**。
+2. 输入名称，点击 **保存**。
 3. 复制 API 密钥并保存，供后续使用。
 
 ## 安装 Claude Code { #install-claude-code }
@@ -44,7 +44,7 @@ Claude Code 是 Anthropic 提供的智能体编程工具。TokenFlash 上的模�
 1. 打开 CC-Switch，添加自定义提供商，填写：
 
    - **Provider Name**：`TokenFlash`
-   - **API Endpoint**：TokenFlash Server 的 URL
+   - **API Endpoint**：TokenFlash 服务端的 URL
    - **API Key**：前面创建的 API 密钥
 
 2. 将所有模型配置为使用 `qwen3-coder-next`。
@@ -54,23 +54,22 @@ Claude Code 是 Anthropic 提供的智能体编程工具。TokenFlash 上的模�
 1. 创建新目录并启动 Claude Code：
 
    ```bash
-   mkdir flappybird && cd flappybird
+   mkdir token-usage-demo && cd token-usage-demo
    claude
    ```
 
 2. 使用 `/status` 命令验证配置。
-3. 尝试一个示例任务，例如让 Claude Code 创建 Flappy Bird 游戏：
 
-   ```
-   Write a Flappy Bird game.
-   ```
+3. 请 Claude Code 创建单个 HTML 文件作为离线词元用量计算器。填写输入量、缓存命中量和输出量，计算未缓存输入、总用量和缓存命中率。缓存命中包含在输入中。只接受非负整数，命中量超过输入量时给出错误提示。输入量为零时命中率显示 0%。
 
-   ![Claude Code 生成结果](../assets/integrations/claude-code/claude.png)
+4. 用浏览器打开生成的 HTML 文件，按下表逐项核对。全部使用模拟数据。
 
-4. Claude Code 完成后，在浏览器中打开生成的 HTML 文件，测试运行结果。
-
-   ![Flappy Bird 游戏](../assets/integrations/claude-code/flappybird.gif)
+| 输入 | 缓存命中 | 输出 | 未缓存输入 | 总用量 | 命中率 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 400 | 200 | 600 | 1,200 | 40% |
+| 0 | 0 | 20 | 0 | 20 | 0% |
+| 50 | 80 | 10 | 拒绝输入 | — | — |
 
 ## 总结 { #conclusion }
 
-本指南介绍了将 Claude Code 接入 TokenFlash，并使用它生成 Flappy Bird 游戏的完整流程。可以继续尝试更复杂的编程任务，并通过 TokenFlash 提供模型推理服务。
+第一行中，1,000 个输入词元有 400 个命中缓存，未缓存输入为 600。输入加 200 个输出，总用量为 1,200，命中率为 400 ÷ 1,000。若结果不同，请检查生成的代码是否重复计入了缓存命中量。

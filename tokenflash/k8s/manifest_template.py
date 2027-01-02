@@ -5,6 +5,7 @@ from pydantic import BaseModel, computed_field
 
 from tokenflash import __operator_version__
 from tokenflash.gpu_instances.cluster_apis_util import get_namespace_name
+from tokenflash.schemas.config import DEFAULT_WORKER_METRICS_PORT, DEFAULT_WORKER_PORT
 from tokenflash.schemas.clusters import (
     ClusterRegistrationTokenPublic,
     K8sOptions,
@@ -98,8 +99,8 @@ class TemplateConfig(ClusterRegistrationTokenPublic):
     # container env (so the worker binds these ports), the DaemonSet
     # containerPorts, and the Service ports + prometheus scrape annotation.
     # Fall back to the built-in defaults when the cluster doesn't override them.
-    worker_port: int = 10150
-    worker_metrics_port: int = 10151
+    worker_port: int = DEFAULT_WORKER_PORT
+    worker_metrics_port: int = DEFAULT_WORKER_METRICS_PORT
     # Pre-computed Secret render data, one per K8sOptions.image_credentials
     # entry. Both image_pull_secrets.jinja (Secret resource) and the
     # daemonset.jinja imagePullSecrets reference iterate this list, so the

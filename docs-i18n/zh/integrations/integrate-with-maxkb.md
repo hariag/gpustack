@@ -8,7 +8,7 @@ MaxKB 可接入 TokenFlash，使用本地部署的 **LLM、向量嵌入模型和
 
 ## 部署模型 { #deploying-models }
 
-1. 在 TokenFlash 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型，例如：
+1. 在 TokenFlash 界面中打开 **模型部署** 页面，点击 **部署模型** 部署所需模型，例如：
 
 * `qwen3.5-35b-a3b`
 
@@ -16,7 +16,7 @@ MaxKB 可接入 TokenFlash，使用本地部署的 **LLM、向量嵌入模型和
 
 * `qwen3-reranker-4b`
 
-2. 部署后，可在 **Playground** 中测试模型。
+2. 部署后，可在 **体验中心** 中测试模型。
 
 ## 获取模型访问信息 { #obtain-model-access-information }
 
@@ -91,7 +91,7 @@ admin / MaxKB@123..
 
 !!! note
 
-    **输入 Base Model 并按 Enter 后**，才会显示 `API URL` 和 `API Key` 字段。
+    **输入 Base Model 并按 Enter 后**，才会显示 `API URL` 和 **API 密钥** 字段。
 
 3. 使用同样的方法添加向量嵌入模型和重排序模型：
 

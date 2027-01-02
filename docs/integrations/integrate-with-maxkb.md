@@ -4,7 +4,7 @@ MaxKB can integrate with TokenFlash to leverage locally deployed **LLMs, embeddi
 
 ## Deploying Models
 
-1. In TokenFlash UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Here are some example models:
+1. In TokenFlash UI, navigate to the **Deployments** page and click on **Deploy Model** to deploy the models you need. Here are some example models:
 
 * `qwen3.5-35b-a3b`
 
@@ -88,7 +88,7 @@ When configuring the model:
 
 !!! note
 
-    `API URL` and `API Key` fields will appear **after entering the Base Model and pressing Enter**.
+    `API URL` and **API Key** fields will appear **after entering the Base Model and pressing Enter**.
 
 3. Add the embedding and reranking models using the same method:
 

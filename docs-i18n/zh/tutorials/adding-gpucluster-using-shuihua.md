@@ -4,7 +4,7 @@ translation_status: translated
 
 # 使用 Shuihua 添加 GPU 集群 { #adding-a-gpu-cluster-using-shuihua }
 
-创建集群时，TokenFlash 可以通过 SHUIHUA FUTURE 创建 Worker，并将其加入 TokenFlash 集群。
+创建集群时，TokenFlash 可以通过 SHUIHUA FUTURE 创建工作节点，并将其加入 TokenFlash 集群。
 
 ## 准备工作 { #preparation }
 
@@ -12,47 +12,47 @@ translation_status: translated
 
 ![水华 API 密钥](../assets/tutorials/adding-gpucluster-using-shuihua/shuihua-api-key.png)
 
-启动 TokenFlash Server 时需要指定 `--server-external-url`。Shuihua 实例通过该地址注册并维持隧道连接，因此必须能够访问该地址。如果 TokenFlash Server 位于代理后方，请在此填写代理地址。
+启动 TokenFlash 服务端时需要指定 `--server-external-url`。Shuihua 实例通过该地址注册并维持隧道连接，因此必须能够访问该地址。如果 TokenFlash 服务端位于代理后方，请在此填写代理地址。
 
 ## 创建 Shuihua 集群 { #create-shuihua-cluster }
 
 ### 创建云凭证 { #create-cloud-credential }
 
-在 `Cloud Credentials` 页面创建 `SHUIHUA FUTURE` 云凭证，只需填写 `API Key`。
+在 **云凭证** 页面创建 `SHUIHUA FUTURE` 云凭证，只需填写 **API 密钥**。
 
 ### 使用云凭证创建集群 { #create-cluster-with-cloud-credential }
 
-在创建集群页面，将 `Cloud Provider` 设为 `SHUIHUA FUTURE`：
+在创建集群页面，将 **云环境** 设为 `SHUIHUA FUTURE`：
 
-输入名称，选择刚创建的云凭证，并配置 `TokenFlash Server URL`。Shuihua 不区分区域，无需选择区域。
+输入名称，选择刚创建的云凭证，并配置 **TokenFlash 服务端地址**。Shuihua 不区分区域，无需选择区域。
 
-此处必须填写 `Default Container Registry`。Shuihua 实例无法访问 Docker Hub，因此 TokenFlash Worker 镜像必须来自其他仓库。界面建议使用 `quay.io` 或 `swr.cn-south-1.myhuaweicloud.com`，也支持填写其他仓库，例如自己的 Harbor 或镜像站。解析为 Docker Hub 主机的值会被拒绝。
+此处必须填写 **默认容器镜像仓库**。Shuihua 实例无法访问 Docker Hub，因此 TokenFlash 工作节点镜像必须来自其他仓库。界面建议使用 `quay.io` 或 `swr.cn-south-1.myhuaweicloud.com`，也支持填写其他仓库，例如自己的 Harbor 或镜像站。解析为 Docker Hub 主机的值会被拒绝。
 
-> 注意：TokenFlash Server 的 `--image-name-override` 优先级高于此字段。配置覆盖值后，会直接使用该镜像名称，仓库设置不再生效，因此覆盖值本身必须指向可访问的仓库。
+> 注意：TokenFlash 服务端的 `--image-name-override` 优先级高于此字段。配置覆盖值后，会直接使用该镜像名称，仓库设置不再生效，因此覆盖值本身必须指向可访问的仓库。
 
-点击 `Next`，为集群创建 Worker Pool。
+点击 **下一步**，为集群创建节点池。
 
-### 创建 Worker Pool { #create-worker-pool }
+### 创建节点池 { #create-worker-pool }
 
-按需填写 `Name`、`Replicas` 和 `Batch Size`。
+按需填写 **名称**、**副本数** 和 **批大小**。
 
-![Worker Pool 配置](../assets/tutorials/adding-gpucluster-using-shuihua/worker-pool-configuration.png)
+![节点池 配置](../assets/tutorials/adding-gpucluster-using-shuihua/worker-pool-configuration.png)
 
-然后选择 `Instance Type`，即 Shuihua 的规格模板。每个选项会显示 GPU 型号、每小时价格和剩余库存。售罄的模板仍显示在列表中，但无法选择，以便说明不可用原因。
+然后选择 **实例类型**，即 Shuihua 的规格模板。每个选项会显示 GPU 型号、每小时价格和剩余库存。售罄的模板仍显示在列表中，但无法选择，以便说明不可用原因。
 
 ![选择实例类型](../assets/tutorials/adding-gpucluster-using-shuihua/select-instance-type.png)
 
-接着选择 `OS Image`。
+接着选择 **操作系统镜像**。
 
-Shuihua 只提供 NVIDIA GPU，其镜像已预装驱动和 container toolkit。因此 cloud-init 只需将 Docker 指向 NVIDIA runtime 并启动 Worker，无需安装软件或重启实例，启动速度比需要构建驱动的 Worker 更快。
+Shuihua 只提供 NVIDIA GPU，其镜像已预装驱动和 container toolkit。因此 cloud-init 只需将 Docker 指向 NVIDIA runtime 并启动工作节点，无需安装软件或重启实例，启动速度比需要构建驱动的工作节点更快。
 
 该提供商不提供卷，因为 Shuihua 没有块存储 API；支持配置标签。
 
-配置完成后点击 `Save`。
+配置完成后点击 **保存**。
 
-## 等待 Worker 创建完成 { #waiting-for-workers-to-be-provisioned }
+## 等待工作节点创建完成 { #waiting-for-workers-to-be-provisioned }
 
-保存集群后，进入 `Workers` 页面查看 Shuihua Worker 的创建进度。
+保存集群后，进入 **工作节点** 页面查看 Shuihua 工作节点的创建进度。
 
 创建流程包括：
 
@@ -60,29 +60,29 @@ Shuihua 只提供 NVIDIA GPU，其镜像已预装驱动和 container toolkit。�
 2. 创建实例。创建是异步的，Shuihua 接受请求后依次报告 `creating`、`processing` 和 `active`。
 3. 等待实例启动。
 4. 等待分配地址。
-5. Worker 进入 `Initialized` 状态，等待 Worker 容器启动并连接 TokenFlash Server。
+5. 工作节点进入 `Initialized` 状态，等待工作节点容器启动并连接 TokenFlash 服务端。
 
-Worker 进入 `Ready` 状态后，即可在其上部署模型。
+工作节点进入 `Ready` 状态后，即可在其上部署模型。
 
-## 通过 SSH 连接 Worker { #connecting-to-a-worker-over-ssh }
+## 通过 SSH 连接工作节点 { #connecting-to-a-worker-over-ssh }
 
-Shuihua 的所有实例共用一个公网 IP，并且只将实例的 22 和 80 端口映射到各自的外部端口。Worker 页面显示的是实例自身的私有地址，可用于标识实例，但不能直接连接。
+Shuihua 的所有实例共用一个公网 IP，并且只将实例的 22 和 80 端口映射到各自的外部端口。工作节点页面显示的是实例自身的私有地址，可用于标识实例，但不能直接连接。
 
-请在 Worker 操作菜单中选择 `View SSH Access`。其中会显示可实际访问实例的 `Host`、`Port` 和 `Connection Command`，并可下载 `Private Key`，保存为 `worker-<id>-private_key.pem`。
+请在工作节点操作菜单中选择 **查看 SSH 访问信息**。其中会显示可实际访问实例的 `Host`、`Port` 和 **连接命令**，并可下载 **私钥**，保存为 `worker-<id>-private_key.pem`。
 
-由于 Worker 自身的端口没有映射，网关无法主动连入这些 Worker。推理请求通过 TokenFlash Server 的 WebSocket 隧道传输，因此 Shuihua 集群默认使用 `tunnel` 代理模式。除非网络可以直接路由到实例，否则请保持默认设置。
+由于工作节点自身的端口没有映射，网关无法主动连入这些工作节点。推理请求通过 TokenFlash 服务端的 WebSocket 隧道传输，因此 Shuihua 集群默认使用 `tunnel` 代理模式。除非网络可以直接路由到实例，否则请保持默认设置。
 
-## 安全缩容 Shuihua Worker { #safely-scale-down-shuihua-workers }
+## 安全缩容 Shuihua 工作节点 { #safely-scale-down-shuihua-workers }
 
-不再需要 Shuihua Worker 时，按以下步骤安全销毁实例：
+不再需要 Shuihua 工作节点时，按以下步骤安全销毁实例：
 
-- 根据计划删除的 Worker 数量调整 Worker Pool 的副本数。此步骤不会自动删除 Worker。
-- 确认待删除 Worker 上没有已部署的模型实例。
-- 按需删除 Worker，对应实例也会随之终止。
+- 把节点池的副本数设为**要保留的节点数**。例如从 5 台减到 3 台，填 3。此步骤不会自动删除节点。
+- 确认待删除工作节点上没有已部署的模型实例。
+- 按需删除工作节点，对应实例也会随之终止。
 
 ## 故障排查 { #troubleshooting }
 
-**Worker 一直停留在 `Initialized`，未进入 `Ready`。** 实例已启动，但 Worker 容器没有启动，最常见原因是镜像拉取失败。通过 SSH 连接后检查：
+**工作节点一直停留在 `Initialized`，未进入 `Ready`。** 实例已启动，但工作节点容器没有启动，最常见原因是镜像拉取失败。通过 SSH 连接后检查：
 
 ```bash
 sudo cloud-init status --long
@@ -90,7 +90,7 @@ sudo grep -iE "pull|denied|manifest" /var/log/cloud-init-output.log
 docker ps -a
 ```
 
-**Worker 已是 `Ready`，但未报告 GPU。** Docker 未使用 NVIDIA runtime：
+**工作节点已是 `Ready`，但未报告 GPU。** Docker 未使用 NVIDIA runtime：
 
 ```bash
 nvidia-smi
@@ -98,4 +98,4 @@ which nvidia-ctk
 docker info | grep -i runtime
 ```
 
-**Worker 创建失败，无法原地重试。** 删除该 Worker，让 Worker Pool 创建替代项。每次创建请求都携带一个由 Worker 数据行派生的防重放密钥，因此创建新实例需要一个新的 Worker。
+**工作节点创建失败，无法原地重试。** 删除该工作节点，让节点池 创建替代项。每次创建请求都携带一个由工作节点数据行派生的防重放密钥，因此创建新实例需要一个新的工作节点。

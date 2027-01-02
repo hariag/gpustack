@@ -28,7 +28,7 @@ v0.7 より前のインストールについては、[移行ガイド](../migrat
 
     外部データベースを使用する場合は、そのデータベースプロバイダーのバックアップ手順に従ってください。
 
-最初に**サーバー**、次に**ワーカー**をアップグレードします。サーバーは、新しいイメージ（特定のバージョンタグまたは `latest` タグ）を取得し、古いコンテナーを削除して、以前と**同じ引数とボリューム**で新しいイメージのコンテナーを起動することでアップグレードします。
+`TOKENFLASH_IMAGE` に、ビルドまたは検証したイメージの完全な参照先を指定してください。固定タグかダイジェストを含めます。まずローカルを確認し、イメージがなければ取得します。サーバーとワーカーには同じバージョンを使用します。
 
 !!! note
 
@@ -40,19 +40,12 @@ v0.7 より前のインストールについては、[移行ガイド](../migrat
 
 ## サーバーのアップグレード { #upgrade-the-server }
 
-組み込みゲートウェイと組み込み Tempo を併用する場合、サーバーはループバックアドレスの TCP ポート `30082` で Worker からトレースを受信します。別のプロセスが使用中の場合は、Worker の認証情報を保護するためサーバーの起動を中止します。アップグレード前に `TOKENFLASH_TRACE_INGEST_PORT` に空きポートを指定するか、`TOKENFLASH_DISABLE_TRACING=true` で TokenFlash が管理するトレースを無効にしてください。受信ポートは外部に公開しないでください。
+組み込みゲートウェイと組み込み Tempo を併用する場合、サーバーはループバックアドレスの TCP ポート `30082` でワーカーからトレースを受信します。別のプロセスが使用中の場合は、ワーカーの認証情報を保護するためサーバーの起動を中止します。アップグレード前に `TOKENFLASH_TRACE_INGEST_PORT` に空きポートを指定するか、`TOKENFLASH_DISABLE_TRACING=true` で TokenFlash が管理するトレースを無効にしてください。受信ポートは外部に公開しないでください。
+
+バックアップ、マウント先、起動オプションを確認してから対象コンテナーを停止します。保存した設定、データボリューム、`--stop-timeout 60` を使ってサーバーを再作成します。下のコマンドはイメージの確認のみを行い、稼働中のサーバーを停止しません。
 
 ```bash
-docker pull tokenflash/tokenflash:latest  # or: docker pull tokenflash/tokenflash:vx.y.z
-
-docker stop -t 60 tokenflash
-docker rm tokenflash
-
-docker run -d --name tokenflash \
-  --stop-timeout 60 \
-  ... \
-  tokenflash/tokenflash:latest
-  ...
+docker image inspect "${TOKENFLASH_IMAGE:?}" --format "{{.Id}}" || docker pull "${TOKENFLASH_IMAGE:?}"
 ```
 
 `--stop-timeout 60` を付けずに作成した既存のコンテナーは、60 秒の停止タイムアウトを自動的に引き継ぎません。既存コンテナーの停止時には `docker stop -t 60` を指定し、コンテナーを再作成する際に `--stop-timeout 60` を追加してください。
@@ -69,18 +62,12 @@ DP Attention を使用する SGLang のデプロイメントでは、以前の�
 
 クローンしたリポジトリから Docker Compose でデプロイした場合は、新しいリリースタグをチェックアウトし、更新したイメージでコンテナーを再作成します。
 
+検証済みのリビジョンの Compose プロジェクトを使用します。元のプロジェクト名、ボリューム名、その他のデプロイ設定を維持します。サービスを再作成する前にイメージとマウント先を確認します。
+
 ```bash
-cd tokenflash
-
-# Fetch the tags and check out the target stable release
-git fetch --tags
-git checkout <new-tag>   # e.g. vx.y.z
-
 cd docker-compose
-
-# Pull the new image and recreate the containers
-sudo docker compose -f docker-compose.server.yaml pull
-sudo docker compose -f docker-compose.server.yaml up -d
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml config --images
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml up -d
 ```
 
 !!! note

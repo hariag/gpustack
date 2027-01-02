@@ -37,12 +37,5 @@ extra:
   # in place it fetches a versions.json this build does not produce.
   version: null
 
-plugins:
-  # Downloads every external asset at build time and rewrites the references to
-  # the local copies. It finds more than a hand-written inventory does: besides
-  # tablesort, the pages here reach out for Mermaid and the shields.io badges.
-  # KaTeX and its fonts are shared local assets under docs/assets/katex/.
-  #
-  # The cost is that this build needs network access. Its cache
-  # (.cache/plugin/privacy) makes every rebuild after the first one offline.
-  privacy: {}
+# All scripts, fonts and licenses are checked in. The offline build verifies
+# each reference without fetching replacements from a CDN.

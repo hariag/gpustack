@@ -3124,7 +3124,7 @@ func optionalInt(v any) *int {
 // cache_read_input_tokens and cache_creation_input_tokens, so without this
 // normalization a heavily cached Claude request reports input_cached_token
 // larger than input_token, and input_token means different things per
-// protocol. See https://github.com/tokenflash/tokenflash/issues/6405.
+// protocol. See upstream issue #6405.
 func resolveInputToken(usage tokenusage.TokenUsage) int64 {
 	return usage.InputToken + usage.AnthropicCacheReadInputToken + usage.AnthropicCacheCreationInputToken
 }

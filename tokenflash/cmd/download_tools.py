@@ -2,7 +2,7 @@ import argparse
 import logging
 import sys
 
-from tokenflash.cmd.start import get_tokenflash_env
+from tokenflash.utils.envs import get_tokenflash_env
 from tokenflash.logging import setup_logging
 from tokenflash.worker.tools_manager import ToolsManager
 
@@ -12,25 +12,26 @@ logger = logging.getLogger(__name__)
 def setup_download_tools_cmd(subparsers: argparse._SubParsersAction):
     parser: argparse.ArgumentParser = subparsers.add_parser(
         "download-tools",
-        description="Download dependency tools.",
+        help="Verify, export or update the packaged worker tools.",
+        description="Verify bundled tools offline or refresh from an explicit mirror.",
     )
 
     parser.add_argument(
         "--tools-download-base-url",
         type=str,
-        help="Base URL to download dependency tools.",
+        help="Optional mirror URL. The default uses the bundled tools.",
         default=get_tokenflash_env("TOOLS_DOWNLOAD_BASE_URL"),
     )
     parser.add_argument(
         "--save-archive",
         type=str,
-        help="Path to save downloaded tools as a tar archive.",
+        help="Export the selected tools to a compressed tar archive.",
         default=get_tokenflash_env("SAVE_ARCHIVE"),
     )
     parser.add_argument(
         "--load-archive",
         type=str,
-        help="Path to load downloaded tools from a tar archive, instead of downloading.",
+        help="Install a previously exported tool archive.",
         default=get_tokenflash_env("LOAD_ARCHIVE"),
     )
     parser.add_argument(
@@ -77,7 +78,7 @@ def run(args):
         logger.fatal(e)
         sys.exit(1)
     except Exception as e:
-        logger.fatal(f"Failed to download tools: {e}")
+        logger.fatal(f"Failed to prepare worker tools: {e}")
         sys.exit(1)
 
 

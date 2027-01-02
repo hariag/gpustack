@@ -9,7 +9,6 @@ from tokenflash.cmd.version import setup_version_cmd
 def _setup_runtime_commands(subparsers: argparse._SubParsersAction) -> None:
     from tokenflash.cmd import setup_start_cmd, setup_reload_config_cmd
     from tokenflash.cmd.db_migration import setup_migrate_cmd
-    from tokenflash.cmd.download_tools import setup_download_tools_cmd
     from tokenflash.cmd.images import setup_images_cmd
     from tokenflash.cmd.reset_admin_password import setup_reset_admin_password_cmd
     from tokenflash.cmd.prerun import setup_prerun_cmd
@@ -18,7 +17,6 @@ def _setup_runtime_commands(subparsers: argparse._SubParsersAction) -> None:
 
     setup_start_cmd(subparsers)
     setup_reload_config_cmd(subparsers)
-    setup_download_tools_cmd(subparsers)
     setup_migrate_cmd(subparsers)
     setup_images_cmd(subparsers)
     setup_prerun_cmd(subparsers)
@@ -36,14 +34,16 @@ def main():
             prog, max_help_position=55, indent_increment=2, width=200
         ),
     )
-    subparsers = parser.add_subparsers(
-        help="sub-command help",
-        metavar='{start,reload-config,list-images,save-images,copy-images,load-images,reset-admin-password,info,version}',
-    )
+    subparsers = parser.add_subparsers(help="sub-command help")
 
-    # Local diagnostics need plugin discovery but no server or worker imports.
-    if len(sys.argv) < 2 or sys.argv[1] not in {"info", "version"}:
+    # Keep offline worker preparation independent of the inference stack.
+    command = sys.argv[1] if len(sys.argv) > 1 else None
+    if command not in {"info", "version", "download-tools"}:
         _setup_runtime_commands(subparsers)
+    if command not in {"info", "version"}:
+        from tokenflash.cmd.download_tools import setup_download_tools_cmd
+
+        setup_download_tools_cmd(subparsers)
     setup_info_cmd(subparsers)
     setup_version_cmd(subparsers)
 

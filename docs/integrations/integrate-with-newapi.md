@@ -4,30 +4,30 @@ NewAPI can integrate with TokenFlash to aggregate locally deployed LLMs, embeddi
 
 ## Deploying Models in TokenFlash
 
-1. In TokenFlash UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Here are some example models:
+1. In TokenFlash UI, navigate to the **Deployments** page and click on **Deploy Model** to deploy the models you need. Here are some example models:
 
 - qwen3-8b
 - qwen2.5-vl-3b-instruct
 - bge-m3
 - bge-reranker-v2-m3
 
-2. In the model’s Operations, open `API Access Info` to see how to integrate with this model.
+2. In the model’s Operations, open **API Access Info** to see how to integrate with this model.
 
 ## Create an API Key in TokenFlash
 
-1. Navigate to the `Access Control` > `API Keys` page in TokenFlash, then click on `Add API Key`.
+1. Navigate to the **Access Control** > **API Keys** page in TokenFlash, then click on **Add API Key**.
 
-2. Fill in the name, then click `Save`.
+2. Fill in the name, then click **Save**.
 
 3. Copy the API key and save it for later use.
 
 ## Integrating TokenFlash into NewAPI
 
-1. Access the NewAPI Management Console, navigate to `Channels`  on the left sidebar, and click `Add Channel` 
+1. Access the NewAPI Management Console, navigate to **Channels** on the left sidebar, and click `Add Channel`
 
 2. Configure the channel parameters as follows:
 
-- **Type**: Select `OpenAI` or `Custom` (TokenFlash provides standard OpenAI-compatible and anthropic endpoints).
+- **Type**: Select `OpenAI` or **Custom** (TokenFlash provides standard OpenAI-compatible and anthropic endpoints).
 
 - **Name**: Input a Channels name,often same with model-id e.g., `qwen3-8b`.
 
@@ -46,7 +46,7 @@ NewAPI can integrate with TokenFlash to aggregate locally deployed LLMs, embeddi
 ![newapi-add-channel](../assets/integrations/newapi6.png)
 ![newapi-add-channel](../assets/integrations/newapi7.png)
 
-4. You can click `Test` on the channel list to verify the connection between NewAPI and TokenFlash.
+4. You can click **Test** on the channel list to verify the connection between NewAPI and TokenFlash.
 
 ![newapi-add-channel](../assets/integrations/newapi8.png)
 

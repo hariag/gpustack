@@ -12,12 +12,9 @@ docker logs -f tokenflash
 
 You can enable the `DEBUG` mode by setting the `--debug` flag when running TokenFlash:
 
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    tokenflash/tokenflash \
-+    --debug
-    ...
+```bash
+export TOKENFLASH_DEBUG=true
+# tokenflash start --debug
 ```
 
 You can also enable TokenFlash's debug mode at runtime by running the following command inside the **server container**:
@@ -34,16 +31,18 @@ The log level endpoints require authentication.
 
 You can configure log level of the TokenFlash server at runtime by running the following command inside the **server container**. Authenticate with an admin API key:
 
+Use the admin key supplied in `TOKENFLASH_API_KEY`. If the log level is managed in Settings, change it there. A temporary override returns HTTP 409 in that case.
+
 ```bash
-curl -X PUT http://localhost/debug/log_level \
-    -H "Authorization: Bearer <YOUR_API_KEY>" \
+curl -fsS -X PUT http://localhost/debug/log_level \
+    -H "Authorization: Bearer ${TOKENFLASH_API_KEY:?}" \
     -d "debug"
 ```
 
 The same applies to TokenFlash workers. Authenticate with the local worker token (defaults to `/var/lib/tokenflash/worker_token`):
 
 ```bash
-curl -X PUT http://localhost:10150/debug/log_level \
+curl -fsS -X PUT http://localhost:10150/debug/log_level \
     -H "Authorization: Bearer $(cat /var/lib/tokenflash/worker_token)" \
     -d "debug"
 ```
@@ -66,22 +65,23 @@ tokenflash reset-admin-password --server-url http://localhost:9090
 
 ## Assist in Accelerators Detection Diagnosis
 
-After successfully deploying the TokenFlash Worker as described in the [installation guide](./installation/requirements.md),\
-if the Worker fails to detect any devices,  
-please enter the corresponding Worker container, run the following command, and report the results to [TokenFlash](https://www.fanttec.com/).
+If a worker detects no devices after [installation](./installation/requirements.md), run the command in that worker’s container.
 
 ```bash
-time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
+TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
 ```
+
+Before contacting [范特科技](https://www.fanttec.com/), remove secrets and private data from all diagnostic output.
 
 ## Assist in Model Deployment Diagnosis
 
-If you experience issues after deploying a model, 
-please enter the corresponding Worker container, run the following command, and report the results to [TokenFlash](https://www.fanttec.com/).
+In the worker container, set `MODEL_INSTANCE_NAME` to the name of the affected model instance, then inspect its status.
 
 ```bash
-tokenflash-runtime inspect <model instance name>
+tokenflash-runtime inspect "$MODEL_INSTANCE_NAME"
 ```
+
+Before contacting [范特科技](https://www.fanttec.com/), remove secrets and private data from all diagnostic output.
 
 ## Tunnel Worker Stays Unreachable After Re-registering on the Same Address
 
@@ -133,53 +133,14 @@ restart the server to clear the stale claim, or re-register the worker with a di
 
 ## Kubernetes Cluster Settings Cannot Be Saved
 
-Editing any field of a `Kubernetes` cluster fails with:
+An older `Kubernetes` cluster may have no reserved volume recorded. The following error occurs when a client sends empty volume settings.
 
 ```text
 The first k8s_options.volumeMounts entry is reserved for the tokenflash data dir (/var/lib/tokenflash) and is required. Send back the entry the cluster already carries, or omit k8s_options entirely to leave the stored options unchanged.
 ```
 
-The first `volumeMounts` entry of a Kubernetes cluster is the reserved tokenflash data dir, and every
-submitted `k8s_options` has to carry it — see
-[Volume Mounts](user-guide/cluster-management.md#kubernetes-cluster-options). This cluster has no
-such entry stored, so there is nothing to send back: `GET /v2/clusters/<id>` either leaves
-`k8s_options` out of the response or returns it without `volumeMounts`. The settings form attaches a
-`k8s_options` object on every save, so every edit is refused; only a `PUT` that leaves `k8s_options`
-out entirely is accepted.
+1. Open the cluster for editing. Under **Advanced → Volume Mounts**, expand `tokenflash-data-dir`. Keep the container path `/var/lib/tokenflash`.
+2. Verify the actual data directory on every worker before entering the host path. Keep any custom path. If paths differ, resolve the difference before saving. Saving the form never moves data.
+3. Save, reopen the cluster and compare its namespace, other volumes and device settings. Follow the registration instructions before replacing any worker.
 
-It affects installs whose Default Cluster was created by the server itself as a Kubernetes cluster
-(the Helm chart sets `TOKENFLASH_DEFAULT_CLUSTER_KUBERNETES=true`) before the release that seeds the
-entry at bootstrap. The backfill that repairs older clusters runs before the Default Cluster is
-created, so it never saw the row, and once stamped it never runs again — the empty options survive
-upgrades. Serving is unaffected: worker manifests still render with the data dir, and chart-managed
-workers take their volumes from the chart. Only saving settings is blocked.
-
-Repair the stored row through the API. Read the cluster first: `PUT` replaces `k8s_options`
-wholesale, so any other key it carries (`namespace`, `gpuInstanceOptions`, …) has to be merged into
-the payload, and `name` must match the cluster's current name.
-
-```bash
-# Read the cluster.
-curl -s http://<server>/v2/clusters/<id> \
-  -H "Authorization: Bearer <YOUR_API_KEY>"
-
-# Send it back with the reserved entry in the first slot.
-curl -X PUT http://<server>/v2/clusters/<id> \
-  -H "Authorization: Bearer <YOUR_API_KEY>" -H "Content-Type: application/json" \
-  -d '{
-    "name": "<current cluster name>",
-    "k8s_options": {
-      "volumeMounts": [{
-        "name": "tokenflash-data-dir",
-        "mountPath": "/var/lib/tokenflash",
-        "readOnly": false,
-        "volumeSource": {"hostPath": {"path": "/var/lib/tokenflash", "type": "DirectoryOrCreate"}}
-      }]
-    }
-  }'
-```
-
-The validation rejects an *empty* `volumeMounts`; it does not require the entry to already exist in
-storage, so this writes it. Afterwards `GET` returns the entry, the settings form's round trip
-passes validation, and saving works again — no restart needed. Clusters created by a release that
-seeds the entry are never in this state.
+API clients must include the reserved volume as the first `volumeMounts` entry when sending `k8s_options`. Read the cluster before updating. Preserve the other settings because `PUT` replaces the entire object. To leave the settings unchanged, omit that field. See [Volume mounts](user-guide/cluster-management.md#kubernetes-cluster-options).

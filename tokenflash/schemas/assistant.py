@@ -218,7 +218,9 @@ class AssistantChatRequest(BaseModel):
     temporary: bool = Field(default=False, strict=True)
     memory_revision: Optional[UUID] = None
     _answer_style: Literal["default", "brief", "steps"] = PrivateAttr(default="default")
-    _answer_language: Literal["auto", "zh", "en"] = PrivateAttr(default="auto")
+    _answer_language: Literal["auto", "zh", "ja", "ko", "en"] = PrivateAttr(
+        default="auto"
+    )
     inspection: Optional[InspectionKind] = None
     max_tool_rounds: int = Field(default=DEFAULT_TOOL_ROUNDS, ge=1, le=MAX_TOOL_ROUNDS)
 

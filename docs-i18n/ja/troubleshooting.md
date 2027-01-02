@@ -16,12 +16,9 @@ docker logs -f tokenflash
 
 TokenFlash の実行時に `--debug` フラグを指定すると、`DEBUG` モードを有効にできます。
 
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    tokenflash/tokenflash \
-+    --debug
-    ...
+```bash
+export TOKENFLASH_DEBUG=true
+# tokenflash start --debug
 ```
 
 **サーバーコンテナー**内で次のコマンドを実行すると、実行中の TokenFlash でもデバッグモードを有効にできます。
@@ -38,16 +35,18 @@ tokenflash reload-config --set debug=true
 
 **サーバーコンテナー**内で次のコマンドを実行すると、TokenFlash サーバーのログレベルを実行時に変更できます。管理者 API キーで認証してください。
 
+管理者キーは `TOKENFLASH_API_KEY` で渡します。システム設定でログレベルを指定している場合は、設定画面で変更してください。この場合、一時的な変更を要求すると HTTP 409 が返ります。
+
 ```bash
-curl -X PUT http://localhost/debug/log_level \
-    -H "Authorization: Bearer <YOUR_API_KEY>" \
+curl -fsS -X PUT http://localhost/debug/log_level \
+    -H "Authorization: Bearer ${TOKENFLASH_API_KEY:?}" \
     -d "debug"
 ```
 
 TokenFlash ワーカーでも同様です。ローカルのワーカートークン（デフォルトは `/var/lib/tokenflash/worker_token`）で認証してください。
 
 ```bash
-curl -X PUT http://localhost:10150/debug/log_level \
+curl -fsS -X PUT http://localhost:10150/debug/log_level \
     -H "Authorization: Bearer $(cat /var/lib/tokenflash/worker_token)" \
     -d "debug"
 ```
@@ -70,47 +69,46 @@ tokenflash reset-admin-password --server-url http://localhost:9090
 
 ## アクセラレーター検出の診断への協力 { #assist-in-accelerators-detection-diagnosis }
 
-[インストールガイド](./installation/requirements.md)に従って TokenFlash ワーカーを正常にデプロイした後、\
-ワーカーがデバイスを検出できない場合は、  
-該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [TokenFlash](https://www.fanttec.com/) に報告してください。
+[インストール](./installation/requirements.md)後にワーカーがデバイスを検出できない場合、該当するワーカーのコンテナーで次のコマンドを実行します。
 
 ```bash
-time TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
+TOKENFLASH_RUNTIME_LOG_LEVEL=debug TOKENFLASH_RUNTIME_LOG_EXCEPTION=1 tokenflash-runtime detect --format json
 ```
+
+[范特科技](https://www.fanttec.com/)に問い合わせる前に、診断結果から認証情報と機密データを削除してください。
 
 ## モデルデプロイの診断への協力 { #assist-in-model-deployment-diagnosis }
 
-モデルのデプロイ後に問題が発生した場合は、
-該当するワーカーコンテナーに入り、次のコマンドを実行して結果を [TokenFlash](https://www.fanttec.com/) に報告してください。
+ワーカーのコンテナーで、問題が発生したモデルインスタンスの名前を `MODEL_INSTANCE_NAME` に設定し、状態を調べます。
 
 ```bash
-tokenflash-runtime inspect <model instance name>
+tokenflash-runtime inspect "$MODEL_INSTANCE_NAME"
 ```
 
-## トンネル Worker が同じアドレスで再登録後に到達不能のままになる { #tunnel-worker-stays-unreachable-after-re-registering-on-the-same-address }
+[范特科技](https://www.fanttec.com/)に問い合わせる前に、診断結果から認証情報と機密データを削除してください。
 
-[トンネルプロキシモード](user-guide/cluster-management.md#tunnel-mode-worker-behind-a-firewall-or-nat)の Worker が、同じマシンで同じ `--worker-ip` を使って削除・再登録された後、次のメッセージとともに `Not Ready` と表示されます：
+## 同じアドレスで再登録したワーカーにトンネル経由で接続できない { #tunnel-worker-stays-unreachable-after-re-registering-on-the-same-address }
+
+[トンネルプロキシモード](user-guide/cluster-management.md#tunnel-mode-worker-behind-a-firewall-or-nat)のワーカーを削除し、同じマシンで同じ `--worker-ip` を指定して再登録したところ、状態が `Not Ready` になり、次のメッセージが表示されます。
 
 ```text
 Server cannot access the worker's health check endpoint at http://<advertise_address>:<port>/healthz.
 Please verify the port requirements in the documentation
 ```
 
-ハートビートは正常で、Worker は server が再起動するまでこの状態のままになります。
-
-server のログには、数秒ごとに `tokenflash.websocket_proxy.message_server` ロガー上で原因が出力されます：
+ハートビートは正常でも、トンネルの接続は拒否され続けます。サーバーでは、`tokenflash.websocket_proxy.message_server` が数秒ごとに次のログを出力します。
 
 ```text
 [Server] Rejecting client <worker-uuid> claiming CIDRs owned by another client: <ip>/32 (owner <other-worker-uuid>)
 ```
 
-各アドレスを同時に提供できるトンネルは 1 つです。前の Worker がまだ `<ip>` のクレームを保持しています。原因はどちらかです。レコードが削除されたときにプロセスが動き続けていたか、トンネルが半開状態（NAT の背後で切断されたのに server が気づかなかった）で切断が一度も報告されなかったかです。`owner` id はそのクレームを保持する Worker の `worker_uuid` です。server が複数あるクラスターでは、その Worker が接続している server で次の手順を実行してください。
+1 つのアドレスに同時に接続できるトンネルは 1 本だけです。以前のワーカーがまだ `<ip>` を使用している可能性があります。登録を削除した後もプロセスが動作している場合や、NAT の内側で発生した切断をサーバーが検知できず、トンネルが半開状態のまま残っている場合に発生します。`owner` の値は、そのアドレスを使用しているワーカーの `worker_uuid` です。サーバーが複数ある場合は、そのワーカーの接続先で以下の操作を行ってください。
 
-1. `worker_uuid` で所有者を特定します。まだ一覧にあれば UI で削除します。Worker を削除するとすべての server でトンネルが解放され、プロセスがまだ動いていればそのトンネルも閉じられます。
-2. 所有者が一覧になければ、そのトンネルは半開状態です。トンネルの生存チェックを持つ server は、トンネルが読み取りタイムアウトを超えて無音になると回収します。そうでない場合は server を再起動してください。
-3. 拒否されていた Worker は自力で再接続し `Ready` になります。Worker の再起動は不要です。
+1. `worker_uuid` で該当するワーカーを特定します。一覧に残っている場合は、古い登録であることを確認してからコンソールで削除します。すべてのサーバーでそのワーカーのトンネルが解放され、実行中のプロセスが使用していたトンネルも閉じます。
+2. 一覧にない場合は、半開状態のトンネルが残っています。接続監視機能があるサーバーは、読み取りタイムアウトの間に通信がなければトンネルを自動的に解放します。監視機能がない場合は、影響範囲を確認してからサーバーを再起動します。
+3. 再登録したワーカーは自動的に再接続し、`Ready` に戻ります。ワーカーの再起動は不要です。
 
-他の理由による拒否は別の文言で記録され、意味も異なります：
+以下のメッセージは別の原因で接続が拒否されたことを示します。
 
 ```text
 [Server] Rejecting client <worker-uuid> with invalid claims: [...]
@@ -118,43 +116,20 @@ server のログには、数秒ごとに `tokenflash.websocket_proxy.message_ser
 [Server] Rejecting client <worker-uuid>: its worker is no longer registered
 ```
 
-前の 2 つは、Worker が提供を許可されていないアドレスやソケットパスを通知しているもので、誤った `--worker-ip` や改変されたクライアントを示します。3 つ目はレコードが削除された Worker です。そのプロセスは再登録されるまで再接続を繰り返し、拒否され続けます。
+最初の 2 件は、ワーカーが許可されていないアドレスやソケットパスを通知した場合に記録されます。`--worker-ip` の設定とクライアントの変更内容を確認してください。3 件目は、登録を削除したワーカーのプロセスが再接続を試みている場合です。再登録するまで接続は拒否されます。
 
-これらのメッセージより前のリリースでは、上記すべてが `Rejecting client <worker-uuid> with out-of-policy claims: [...]` として記録され、所有者は示されません。その場合は server を再起動して古いクレームを消去するか、別の `--worker-ip` で Worker を再登録してください。
+古いリリースでは、いずれの場合も `Rejecting client <worker-uuid> with out-of-policy claims: [...]` と記録され、アドレスを使用中のワーカーは表示されません。サーバーを再起動して以前の割り当てを解除するか、別の `--worker-ip` を指定してワーカーを再登録してください。
 
 ## Kubernetes クラスターの設定を保存できない { #kubernetes-cluster-settings-cannot-be-saved }
 
-`Kubernetes` クラスターのいずれかの項目を編集すると、次のエラーで失敗します：
+以前のバージョンで作成した `Kubernetes` クラスターでは、予約済みボリュームが記録されていない場合があります。空のボリューム設定を送信すると、次のエラーが表示されます。
 
 ```text
 The first k8s_options.volumeMounts entry is reserved for the tokenflash data dir (/var/lib/tokenflash) and is required. Send back the entry the cluster already carries, or omit k8s_options entirely to leave the stored options unchanged.
 ```
 
-Kubernetes クラスターの最初の `volumeMounts` エントリーは予約された tokenflash データディレクトリであり、送信されるすべての `k8s_options` がこれを含める必要があります — [Volume Mounts](user-guide/cluster-management.md#kubernetes-cluster-options) を参照してください。このクラスターにはそのエントリーが保存されていないため、送り返すものがありません。`GET /v2/clusters/<id>` は応答から `k8s_options` を省くか、`volumeMounts` を含まない `k8s_options` を返します。設定フォームは保存のたびに `k8s_options` オブジェクトを付加するため、どの編集も拒否されます。受け入れられるのは `k8s_options` をまったく含まない `PUT` だけです。
+1. クラスターの編集画面で **詳細設定 → ボリュームマウント** を開き、`tokenflash-data-dir` を展開します。コンテナーパスは `/var/lib/tokenflash` のままにします。
+2. 各ワーカーで実際に使用しているデータディレクトリを確認し、ホストパスを入力します。独自のパスはそのまま使用します。ノードごとに異なる場合は、保存する前に差異を解消してください。保存してもデータは移動しません。
+3. 保存後に編集画面を開き直し、名前空間、ほかのマウント、デバイス設定を照合します。ワーカーの更新が必要な場合は、再登録に関する案内を確認します。
 
-この問題は、既定クラスターがサーバー自身によって Kubernetes クラスターとして作成され（Helm チャートは `TOKENFLASH_DEFAULT_CLUSTER_KUBERNETES=true` を設定します）、そのエントリーを起動時に作成するリリースより前のインストールで発生します。古いクラスターを修復するバックフィルは既定クラスターの作成前に実行されるため、この行を見ることはなく、一度スタンプされると再実行されません。空のオプションはアップグレード後も残ります。サービングには影響しません。ワーカーのマニフェストは引き続きデータディレクトリ付きで生成され、チャートが管理するワーカーはボリュームをチャートから取得します。ブロックされるのは設定の保存だけです。
-
-保存済みの行を API で修復します。まずクラスターを読み取ってください。`PUT` は `k8s_options` を丸ごと置き換えるため、保持している他のキー（`namespace`、`gpuInstanceOptions` など）はペイロードにマージする必要があり、`name` はクラスターの現在の名前と一致する必要があります。
-
-```bash
-# Read the cluster.
-curl -s http://<server>/v2/clusters/<id> \
-  -H "Authorization: Bearer <YOUR_API_KEY>"
-
-# Send it back with the reserved entry in the first slot.
-curl -X PUT http://<server>/v2/clusters/<id> \
-  -H "Authorization: Bearer <YOUR_API_KEY>" -H "Content-Type: application/json" \
-  -d '{
-    "name": "<current cluster name>",
-    "k8s_options": {
-      "volumeMounts": [{
-        "name": "tokenflash-data-dir",
-        "mountPath": "/var/lib/tokenflash",
-        "readOnly": false,
-        "volumeSource": {"hostPath": {"path": "/var/lib/tokenflash", "type": "DirectoryOrCreate"}}
-      }]
-    }
-  }'
-```
-
-検証が拒否するのは*空の* `volumeMounts` です。エントリーがストレージに既に存在することを要求するわけではないため、このリクエストで書き込まれます。その後 `GET` はエントリーを返し、設定フォームの往復は検証を通過し、保存が再びできるようになります。再起動は不要です。このエントリーを作成するリリースで作成されたクラスターが、この状態になることはありません。
+API で `k8s_options` を送信する場合は、`volumeMounts` の先頭に予約済みボリュームを指定します。`PUT` は設定オブジェクト全体を置き換えるため、先にクラスターの設定を取得してほかの項目を保持してください。変更しない場合はこのフィールドを省略します。[ボリュームマウント](user-guide/cluster-management.md#kubernetes-cluster-options)も参照してください。

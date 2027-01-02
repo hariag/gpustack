@@ -1,77 +1,61 @@
-# クラスター管理 { #cluster-management }
+# クラスターとワーカーノード { #cluster-management }
 
-TokenFlash は、クラスター単位のワーカー管理と複数のクラスタータイプをサポートしています。`DigitalOcean` などの `Cloud Provider` でクラスターを作成するほか、セルフホストのクラスターを作成して `Docker` の実行コマンドでワーカーを追加できます。また、セルフホストの `Kubernetes` クラスターにあるすべてのノードを TokenFlash ワーカーとして登録することもできます。
+TokenFlash は、クラスター単位のワーカー管理と複数のクラスタータイプをサポートしています。`DigitalOcean` などの **クラウド環境** でクラスターを作成するほか、セルフホストのクラスターを作成して `Docker` の実行コマンドでワーカーを追加できます。また、セルフホストの `Kubernetes` クラスターにあるすべてのノードを TokenFlash ワーカーとして登録することもできます。
 
 ## クラスターの作成 { #create-cluster }
 
-1. `Clusters` ページに移動します。
-2. `Add Cluster` ボタンをクリックします。
-3. クラスタープロバイダーを選択します。`Self-Host` プロバイダーでは `Docker` と `Kubernetes`、`Cloud Provider` では `DigitalOcean` と `SHUIHUA FUTURE` を選択できます。
-4. プロバイダーに応じて、`Base Configuration` と `Add Worker` の各ステップで異なるオプションを設定します。
-5. 基本設定の `Advanced` クラスター設定では、`Worker Configuration YAML` を使ってワーカーのオプションを事前設定できます。
+1. **リソース管理** の **クラスター** を開き、**クラスターを追加** をクリックします。
+2. セルフホスト環境（`Docker` または `Kubernetes`）か、クラウド環境（`DigitalOcean` または `SHUIHUA FUTURE`）を選びます。
+3. 組織内で重複しないクラスター名を入力します。**詳細設定** で **TokenFlash サーバー URL** を確認し、必要に応じてノード設定を変更します。
+4. 以下の該当する環境の手順に進みます。コンソールで保存しただけでは、ノードにサービスはインストールされません。
 
 ### Docker クラスターの作成 { #create-docker-cluster }
 
-1. `Basic Configuration` ステップでは、`Name` は必須、`Description` は任意です。
-2. `Save` をクリックします。
-3. `Add Worker` ステップでは、`docker run` コマンドでワーカーを追加する前に、いくつかのオプション設定と検証が必要です。
-4. `Select the GPU vendor` で GPU ベンダーを選択します。検証済みのベンダーは `Nvidia`、`AMD`、`Ascend` です。実験的な対応ベンダーは `Hygon`、`Moore Threads`、`Iluvatar`、`Cambricon`、`Metax` です。選択後に `Next` をクリックします。
-5. `Check Environment` で環境を確認します。ワーカーを追加する準備が整っているかを検証するシェルコマンドが表示されます。スクリプトをコピーして対象環境で実行し、OK が返されたら `Next` をクリックします。
-6. `Specify arguments` で追加するワーカーの引数を指定します。次の引数を設定し、`Next` をクリックします。
-   - `Specify the worker IP` でワーカー IP を指定するか、`Auto-detect the Worker IP` で自動検出させます。ワーカー IP にサーバーからアクセスできることを確認してください。
-   - ワーカーコンテナーの `Additional Volume Mount` を指定します。マウント先のパスは、既存のモデルファイルの再利用に使用できます。
+1. `Docker` を選択し、**名前** を入力して **保存** をクリックします。説明の入力は任意です。
+2. **ノードを追加** で対象ホストの GPU ベンダーを選び、**次へ** をクリックします。試験的にサポートしているハードウェアには、カードにその旨が表示されます。
+3. **環境を確認** に表示されるコマンドを対象ホストで実行します。確認に失敗した項目があれば、解決してから次に進みます。
+4. **引数を指定** で、サーバーからアクセスできる **ノード IP** を指定するか、**自動検出** を使います。既存のモデルファイルを再利用する場合は **追加ボリュームのマウント** を設定します。
+5. **コマンドを実行** のスクリプトをコピーし、対象ホストで実行します。`docker run` コマンドを自分で作成する場合は、`--token` または `TOKENFLASH_TOKEN` で登録トークンを指定します。トークンは第三者に開示しないでください。
 
-7. `Run command` で生成されたコマンドをコピーし、ワーカーノードで実行します。コマンドを自分で用意する場合は、`--token` でクラスター登録トークンを渡すか、ワーカーコンテナー内で `TOKENFLASH_TOKEN` を設定します。
-
-クラスター作成後にワーカーを追加することもできます。
-
-1. `Clusters` ページに移動します。
-2. ワーカーを追加するクラスターを探します。
-3. 操作列の省略記号ボタンをクリックし、`Add Worker` を選択します。
-4. ワーカーを追加するためのオプションを選択します。上記の `Select the GPU vendor` から `Run command` までと同じ手順に従います。
+後でホストを追加するには、**クラスター** で対象クラスターの操作メニューから **ノードを追加** を選択し、手順 2 ～ 5 を繰り返します。
 
 ### Kubernetes クラスターの登録 { #register-kubernetes-cluster }
 
-1. `Basic Configuration` ステップでは、`Name` は必須、`Description` は任意です。
-2. `Save` をクリックします。
-3. `Select the GPU vendor` で GPU ベンダーを選択します。検証済みのベンダーは `Nvidia`、`AMD`、`Ascend` です。実験的な対応ベンダーは `Hygon`、`Moore Threads`、`Iluvatar`、`Cambricon`、`Metax` です。`Kubernetes` クラスターでは複数の GPU ベンダーを選択できます。CPU 専用クラスターでは何も選択しません。選択したベンダーごとに 1 つのワーカー DaemonSet が生成され、各 DaemonSet の `nodeSelector` はマニフェスト生成時にそのベンダーの PCI 存在ラベルから導出されます。選択後に `Next` をクリックします。
-4. `Check environment` で環境を確認します。ワーカーを追加する準備が整っているかを検証するシェルコマンドが表示されます。スクリプトをコピーして対象環境で実行し、OK が返されたら `Next` をクリックします。
-5. `Run command` でワーカーのマニフェストを適用します。bash スクリプトをコピーし、`kubectl` がインストールされ、`kubeconfig` が設定された環境で実行します。
-
-クラスター作成後に Kubernetes を登録することもできます。
-
-1. `Clusters` ページに移動します。
-2. Kubernetes クラスターを登録する対象のクラスターを探します。
-3. 操作列の省略記号ボタンをクリックし、`Register Cluster` を選択します。
-4. クラスターを登録するためのオプションを選択します。上記の `Select the GPU vendor` から `Run command` までと同じ手順に従います。
+1. `Kubernetes` を選択します。**設定** で **名前** を入力し、用途に応じて **モデルサービス** または **GPU サービス** を選びます。
+2. **詳細設定** を開き、サーバー URL、名前空間、**ボリュームマウント** の先頭の項目を確認します。予約ボリューム名は `tokenflash-data-dir` です。コンテナ内のパスとホストパスの既定値はどちらも `/var/lib/tokenflash` です。既存のクラスターを編集する場合は、各ホストで実際のデータディレクトリを確認してください。予約ボリュームが欠けていた場合は、元のホストパスを絶対パスで入力します。
+3. **保存** をクリックし、**クラスターを登録** を選択します。**今はスキップ** を選んで、後でクラスター一覧の操作メニューから登録することもできます。
+4. **ハードウェアタイプを選択** で対象の GPU ベンダーをすべて選択します。GPU のないノードにもワーカーをデプロイする場合は **CPU ノード** を選択します。CPU のみのクラスターでは、既定の GPU ベンダーの選択を解除してください。少なくとも 1 項目を選択します。選択した GPU ベンダーごとに DaemonSet が作成され、`nodeSelector` で対象のノードが指定されます。
+5. **環境を確認** のコマンドを対象環境で実行します。すべての確認に合格したら **コマンドを実行** を開きます。`kubeconfig` の接続先を確かめてから、生成されたコマンドを `kubectl` で実行します。最後にコンソールで、対象のワーカーが準備完了になったことを確認します。
 
 #### Kubernetes クラスターのオプション { #kubernetes-cluster-options }
 
-`Kubernetes` クラスターの作成時または編集時には、`Basic Configuration` ステップで、`Name` と `Description` に加えて次のオプションを設定できます。
+`Kubernetes` クラスターの作成時または編集時には、**設定** ステップで、**名前** と **説明** に加えて次のオプションを設定できます。
 
-- `Cluster Type`（必須）— クラスターの用途を選択します。
-    - `Model Service` — モデル API やトークンベースのサービスの公開など、LLM 推論と API サービングに使用します。
-    - `GPU Service` — 対話型の開発、学習ジョブ、カスタム環境など、オンデマンドの GPU 計算に使用します。
+- **クラスターの種類**（必須）— クラスターの用途を選択します。
+    - **モデルサービス** — モデル API やトークンベースのサービスの公開など、LLM 推論と API サービングに使用します。
+    - **GPU サービス** — 対話型の開発、学習ジョブ、カスタム環境など、オンデマンドの GPU 計算に使用します。
 
-`Advanced` 設定では、次の Kubernetes デプロイオプションを設定できます。
+**詳細設定** 設定では、次の Kubernetes デプロイオプションを設定できます。
 
-- `Namespace` — クラスターのマニフェストの生成先となる Kubernetes 名前空間です。空の場合は `tokenflash-system` を使用します。
-- `Volume Mounts` — すべてのワーカーポッドにマウントするボリュームです。最初のエントリーは tokenflash のデータディレクトリ用に予約されており、サーバーが所有します。それ以外のエントリーはユーザー側で設定でき、それぞれに `Volume Name`、`Container Path`、`Read Only` フラグを指定して `Source Type` を選択します。
-    - `Host Path` — ノード上のパスです。`Path Type`（例: `Directory`、`Directory (create if not exists)`、`File`、`Socket`、`Character Device`、`Block Device`）を指定します。
-    - `Persistent Volume Claim (PVC)` — 既存の `PVC Name` です。読み取り専用に設定することもできます。
-    - `ConfigMap` — `ConfigMap Name` です。存在を任意とする設定もできます。
+- **名前空間** — クラスターのマニフェストの生成先となる Kubernetes 名前空間です。空の場合は `tokenflash-system` を使用します。
+- **ボリュームマウント** — すべてのワーカーポッドにマウントするボリュームです。先頭の項目は TokenFlash のデータディレクトリ専用で、サーバーが管理します。それ以外のエントリーはユーザー側で設定でき、それぞれに **ボリューム名**、**コンテナ内のパス**、**読み取り専用** フラグを指定して **ストレージの提供元** を選択します。
+    - **ホストパス** — ノード上のパスです。**パスの種類**（例: `Directory`、**ディレクトリ（存在しない場合は作成）**、`File`、`Socket`、`Character Device`、`Block Device`）を指定します。
+    - **永続ボリューム要求（PVC）** — 既存の **PVC 名** です。読み取り専用に設定することもできます。
+    - `ConfigMap` — **ConfigMap 名** です。存在を任意とする設定もできます。
 
-    予約されたエントリーは常に先頭にあり、名前は常に `tokenflash-data-dir`、マウント先は常に `/var/lib/tokenflash` で読み書き可能、ソースは常に `Host Path` です。UI はこれらの項目をロックし、編集できるのはノード上のパスだけです。サーバーは保存のたびにこれらを書き換えます。削除、並べ替え、別のソース種別の指定はできません。API で送信する `k8s_options` はこのスロットにこのエントリーを含める必要があり、含まないリクエストは補完されず拒否されます。`k8s_options` は保存済みの設定を丸ごと置き換えるため、このエントリーのないペイロードは通常 `Namespace` や `GPU Service` の設定も同時に失っているからです。更新で `k8s_options` を省略することが、「保存済みの設定を変更しない」という意思表示になります。保存済みの設定にこのエントリーがないクラスターは、[Kubernetes クラスターの設定を保存できない](../troubleshooting.md#kubernetes-cluster-settings-cannot-be-saved) の手順で修復します。
-- `Image Credentials` — プライベートレジストリーから TokenFlash イメージを取得する際に使うイメージプルシークレットです。エントリーごとに `Registry`、`Username`、`Password` を指定します。
-- `Node Selector` — このクラスターの TokenFlash ワークロードを、ラベルが一致するノードに限定します。チャートの `global.nodeSelector` として渡され、各コンポーネントがフォールバック先として参照するため、ワーカー DaemonSet とオペレーターに適用されます。また、この設定に対応するオペレーターリリースでは、オペレーターがデプロイするコンポーネント（Kueue、Node Feature Discovery のコントロールプレーン、CSI コントローラー）にも適用されます。意図的に対象外となるワークロードが 2 種類あります。1 つは、対象ノード全体をカバーする必要がある Node Feature Discovery のラベラーと CSI ノードプラグインです。これらを限定すると、ほかのすべてのノードにラベルが付かなくなり、ワーカー自身が選択条件に使うラベルも失われます。もう 1 つはチャートのインストールフックです。リリースが存在する前に実行されるため、リリース自身が付けるラベルを待つことはできません。ワーカー DaemonSet は、これらのラベルに加えて GPU ベンダーラベルも保持します。ノードは両方に一致する必要があります。
-- `Default Container Registry` — このクラスターの TokenFlash イメージを解決する際に使うデフォルトのレジストリーです。未設定の場合はサーバーのデフォルトにフォールバックします（プレースホルダーは `docker.io`）。
-- `Operator Image` — TokenFlash Operator のコンテナーイメージを上書きします。空の場合はサーバーのデフォルトを使用します。
-- `GPU Service Static Access Address` — `Cluster Type` が `GPU Service` の場合のみ表示されます。このクラスターの GPU インスタンスにアクセスするためにオペレーターが使用する静的アドレス（例: LoadBalancer の VIP）です。省略できます。
-- `Worker Configuration YAML` — 以下の[ワーカー設定 YAML](#worker-configuration-yaml) を参照してください。
+    先頭の項目は `tokenflash-data-dir` です。`/var/lib/tokenflash` に読み書き可能な状態でマウントされ、ソースは **ホストパス** に固定されています。UI はこれらの項目をロックし、編集できるのはノード上のパスだけです。サーバーは保存のたびにこれらを書き換えます。削除、並べ替え、別のソース種別の指定はできません。API で `k8s_options` を送信する場合も、先頭にこの項目がないとリクエストは拒否されます。`k8s_options` は既存の設定全体を置き換えるため、先頭の項目が欠落したリクエストを受け付けると、**名前空間** や **GPU サービス** の設定まで失われるおそれがあります。設定を変更しない場合は、更新リクエストで `k8s_options` を省略してください。保存済みの設定にこのエントリーがないクラスターは、[Kubernetes クラスターの設定を保存できない](../troubleshooting.md#kubernetes-cluster-settings-cannot-be-saved) の手順で修復します。
+- **レジストリの認証情報** — プライベートレジストリーから TokenFlash イメージを取得する際に使うイメージプルシークレットです。エントリーごとに **レジストリのアドレス**、**ユーザー名**、**パスワード** を指定します。
+- **ノードセレクター** — このクラスターの TokenFlash ワークロードを、ラベルが一致するノードに限定します。チャートの `global.nodeSelector` として渡され、各コンポーネントがフォールバック先として参照するため、ワーカー DaemonSet とオペレーターに適用されます。また、この設定に対応するオペレーターリリースでは、オペレーターがデプロイするコンポーネント（Kueue、Node Feature Discovery のコントロールプレーン、CSI コントローラー）にも適用されます。意図的に対象外となるワークロードが 2 種類あります。1 つは、対象ノード全体をカバーする必要がある Node Feature Discovery のラベラーと CSI ノードプラグインです。これらを限定すると、ほかのすべてのノードにラベルが付かなくなり、ワーカー自身が選択条件に使うラベルも失われます。もう 1 つはチャートのインストールフックです。リリースが存在する前に実行されるため、リリース自身が付けるラベルを待つことはできません。ワーカー DaemonSet は、これらのラベルに加えて GPU ベンダーラベルも保持します。ノードは両方に一致する必要があります。
+- **デフォルトのコンテナレジストリ** — このクラスターの TokenFlash イメージを解決する際に使うデフォルトのレジストリーです。未設定の場合はサーバーのデフォルトにフォールバックします（プレースホルダーは `docker.io`）。
+- **Operator イメージ** — TokenFlash Operator のコンテナーイメージを上書きします。空の場合はサーバーのデフォルトを使用します。
+- **GPU サービスの固定アクセスアドレス** — **クラスターの種類** が **GPU サービス** の場合のみ表示されます。このクラスターの GPU インスタンスにアクセスするためにオペレーターが使用する静的アドレス（例: LoadBalancer の VIP）です。省略できます。
+- **ノード設定 YAML** — 以下の[ワーカー設定 YAML](#worker-configuration-yaml) を参照してください。
+
+    **ホストパスを変更する前に**、各ワーカーで現在のデータの保存先を確認してください。新規クラスターではホスト側も既定で `/var/lib/tokenflash` を使用します。既存のデータが別のパスにある場合は、そのパスを引き続き使用できます。設定を保存してもファイルはコピーされません。パスを変更する場合は、データを移行し、マウント先を確認してからワークロードを再開してください。
 
 #### 名前空間と Pod Security Admission { #namespaces-and-pod-security-admission }
 
-TokenFlash は、自身が管理する名前空間として `tokenflash-system`（または `Namespace` の設定値）と、クラスターを使用する組織ごとの `tokenflash-<org>` を作成し、それぞれに [Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/) の `privileged` レベルのラベルを付けます。
+TokenFlash は、自身が管理する名前空間として `tokenflash-system`（または **名前空間** の設定値）と、クラスターを使用する組織ごとの `tokenflash-<org>` を作成し、それぞれに [Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/) の `privileged` レベルのラベルを付けます。
 
 ```yaml
 pod-security.kubernetes.io/enforce: privileged
@@ -88,7 +72,7 @@ pod-security.kubernetes.io/warn: privileged
 | ホスト IPC | KV キャッシュバッファーを CUDA-IPC で共有するため |
 | デバイスのマウント | アクセラレーターそのものを利用するため |
 
-プリフィル/デコードのデプロイには 4 つすべてが同時に必要なため、このラベルがないと最も早く、深刻に失敗する構成です。
+プリフィルとデコードを分離したデプロイでは 4 つの機能をすべて使用するため、このラベルがない場合に特に大きな影響を受けます。
 
 **3 つのキーをすべて設定する理由。** `warn` と `audit` をクラスターのデフォルトのままにすると、Pod を作成するたびに警告が返され、監査アノテーションが記録されます。例外を適用することが想定された名前空間ではノイズとなり、ほかの場所で重要な警告が埋もれてしまいます。
 
@@ -103,27 +87,29 @@ kubectl label --dry-run=server --overwrite ns <namespace> \
 
 API サーバーは、名前空間内の既存の Pod を指定したレベルで評価し、拒否される各 Pod と、違反する制御項目を警告します。
 
-#### チャートの値 { #chart-values }
+#### Helm チャートの値 { #chart-values }
 
-`Kubernetes` クラスターを登録すると、TokenFlash Helm チャートがインストールされ、上記のオプションはそのチャートの値に変換されます。これらのオプションで扱えない設定には、同じチャートに直接渡せる `helmValues` を使用します。キーはチャート固有のものをそのまま使用するため、チャートやサブチャートが提供する設定は、この画面に専用のオプションが追加されるのを待たずに設定できます。
+`Kubernetes` クラスターの **詳細設定** を開き、**Helm チャートの値（YAML）** に入力します。最上位には TokenFlash チャートのキーを使い、Operator の設定は `tokenflash-operator` の下に記述します。次の例では S3 CSI ドライバーのインストールを省略します。適切なドライバーがクラスターに導入済みの場合にのみ使用してください。
 
-UI にはまだ入力欄がないため、API を通じて設定します。`PUT` はクラスター全体を置き換えるので、まずクラスターを読み取り、`k8sOptions` の下に `helmValues` を追加して返送してください。
+```yaml
+tokenflash-operator:
+  csi-driver-s3:
+    enabled: false
+```
+
+API のフィールドは `k8s_options.helmValues` です。`PUT` に `k8s_options` を含めると、そのオブジェクト全体が置き換わります。`volumeMounts` の先頭の項目を含め、既存の設定はすべて保持してください。次の例では、現在の設定を取得し、名前と変更後のオブジェクトだけを送信します。まず環境変数 `TOKENFLASH_SERVER_URL`、`TOKENFLASH_API_KEY`、`CLUSTER_ID` を設定し、対象クラスターへの書き込み権限を確認します。対象と変更内容を確認してから保存し、マニフェストを再適用してください。
 
 ```bash
-# Read the cluster.
-curl -sS -H "Authorization: Bearer <api-key>" \
-  http://<server>/v2/clusters/<id> > cluster.json
-
-# Add the values. This one keeps the chart from installing the S3 CSI driver,
-# for a cluster that already provides its own storage.
-jq '.k8sOptions.helmValues = {
-      "tokenflash-operator": {"csi-driver-s3": {"enabled": false}}
-    }' cluster.json > updated.json
-
-# Send it back.
-curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
-  -H "Content-Type: application/json" --data @updated.json \
-  http://<server>/v2/clusters/<id>
+set -euo pipefail
+url="$TOKENFLASH_SERVER_URL/v2/clusters/$CLUSTER_ID"
+auth="Authorization: Bearer $TOKENFLASH_API_KEY"
+payload=$(curl -fsS -H "$auth" "$url" | jq -ce '
+  select(.k8s_options.volumeMounts[0].name == "tokenflash-data-dir")
+  | {name, k8s_options}
+  | .k8s_options.helmValues["tokenflash-operator"]["csi-driver-s3"].enabled = false
+')
+curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" \
+  --data-binary @- "$url" <<< "$payload" | jq '{id, name}'
 ```
 
 値は、クラスターから導出された値に対して、キーごとに深さ優先でマージされます。リストは Helm 自体と同様に、追加ではなく置き換えとなります。キーの説明は各チャートにあります。TokenFlash チャートの `values.yaml`、および `tokenflash-operator` 配下の設定については TokenFlash Operator チャートを参照してください。
@@ -132,7 +118,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
 
 !!! note
 
-    クラスターを保存するだけでは、Kubernetes 側は変更されません。`Register Cluster` を再実行して、生成されたマニフェストを適用してください。クラスター内の Job が、マニフェストの要求とリリースのインストール元設定を比較し、異なる場合にのみアップグレードします。
+    クラスターを保存するだけでは、Kubernetes 側は変更されません。**クラスターを登録** を再実行して、生成されたマニフェストを適用してください。クラスター内の Job が、マニフェストの要求とリリースのインストール元設定を比較し、異なる場合にのみアップグレードします。
 
 !!! note
 
@@ -145,7 +131,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
     kubectl delete daemonset/tokenflash-worker-<vendor> -n tokenflash-system
     ```
 
-    バージョンだけをアップグレードする場合は、`Register Cluster` のパラメーター（GPU ベンダー、オプション）を、最後に適用したマニフェストと同じにしてください。それ以外の変更は、バージョンアップグレードではなく構成変更です。
+    バージョンだけをアップグレードする場合は、**クラスターを登録** のパラメーター（GPU ベンダー、オプション）を、最後に適用したマニフェストと同じにしてください。それ以外の変更は、バージョンアップグレードではなく構成変更です。
 
 !!! warning
 
@@ -187,7 +173,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
     done
     ```
 
-    ここでは `--wait` を渡さないでください。`--wait` を指定すると、アンインストールは Node Feature Discovery の **post-delete prune フック**まで進み、フックの `node-feature-discovery-prune` ServiceAccount と ClusterRole を作成した後、削除待ちで停止します。この待機は `--timeout` を超えて継続します（`helm --debug` で確認すると、タイムアウト後も数分間 `waiting for resources to be deleted count=1` に留まり、作成された ServiceAccount が残っています）。抜け出すために Helm を終了すると prune RBAC が管理者のいない状態で残るため、ステップ 4 でこれらを手動削除する必要があります。`--wait` を指定しなければアンインストールは速やかに戻り、フックのリソースもほかと一緒にクリーンアップされ、オブジェクトは同様に削除されます。ステップ 4 では、Helm が管理していなかった残存物を削除します。
+    ここでは `--wait` を渡さないでください。`--wait` を指定すると、アンインストールは Node Feature Discovery の **post-delete prune フック**まで進み、フックの `node-feature-discovery-prune` ServiceAccount と ClusterRole を作成した後、削除待ちで停止します。この待機は `--timeout` を超えて継続します（`helm --debug` で確認すると、タイムアウト後も数分間 `waiting for resources to be deleted count=1` に留まり、作成された ServiceAccount が残っています）。抜け出すために Helm を終了すると prune RBAC が所有者のない状態で残るため、ステップ 4 でこれらを手動削除する必要があります。`--wait` を指定しなければアンインストールは速やかに戻り、フックのリソースもほかと一緒にクリーンアップされ、オブジェクトは同様に削除されます。ステップ 4 では、Helm が管理していなかった残存物を削除します。
 
 4. `helm uninstall` で削除されないものを削除します。Helm は CRD を削除しません。また、オペレーターは、どのリリースにも管理されない 3 種類のクラスター単位のオブジェクトを登録します。
 
@@ -203,7 +189,7 @@ curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
       instancetypes.worker.tokenflash.ai --ignore-not-found
     ```
 
-    Node Feature Discovery の prune RBAC も、`helm uninstall` の後に残ることがあります。`ClusterRole/node-feature-discovery-prune` とそのバインディングは post-delete prune フックのリソースで（上記の `--wait` に関する注意を参照）、フック実行中に Helm を終了すると管理者のいない状態で残ります。その後の登録では引き継がれず、インストールが拒否されるため、ほかと一緒に削除してください。
+    Node Feature Discovery の prune RBAC も、`helm uninstall` の後に残ることがあります。`ClusterRole/node-feature-discovery-prune` とそのバインディングは post-delete prune フックのリソースで（上記の `--wait` に関する注意を参照）、フック実行中に Helm を終了すると所有者のない状態で残ります。その後の登録では引き継がれず、インストールが拒否されるため、ほかと一緒に削除してください。
 
     ```bash
     kubectl delete clusterrole node-feature-discovery-prune --ignore-not-found
@@ -238,53 +224,53 @@ kubectl patch <kind>/<name> -n tokenflash-default \
 
 ### DigitalOcean クラスターの作成 { #creating-digitalocean-cluster }
 
-1. `Basic Configuration` ステップでは、`Name` は必須、`Description` は任意です。DigitalOcean API との通信に使用するクラウド認証情報を作成または選択します。GPU Droplet をサポートするリージョンを選択します。新しく作成する DigitalOcean Droplet からアクセス可能な `TokenFlash Server URL` も設定する必要があります。
-2. `Next` をクリックします。
-3. 1 つ以上の `Worker Pools` を追加します。プールごとに `Name`、`Instance Type`、`OS Image`、`Replicas`、`Batch Size`、`Labels`、`Volumes` を指定できます。
-4. ワーカープールの設定後に `Save` をクリックします。
+1. **設定** ステップでは、**名前** は必須、**説明** は任意です。DigitalOcean API との通信に使用するクラウド認証情報を作成または選択します。GPU Droplet をサポートするリージョンを選択します。新しく作成する DigitalOcean Droplet からアクセス可能な **TokenFlash サーバー URL** も設定する必要があります。
+2. **次へ** をクリックします。
+3. 1 つ以上の **ノードプール** を追加します。プールごとに **名前**、**インスタンスタイプ**、**OS イメージ**、**レプリカ数**、**バッチサイズ**、**ラベル**、**ボリューム** を指定できます。
+4. ワーカープールの設定後に **保存** をクリックします。
 
 クラスター作成後にワーカープールを追加することもできます。
 
-1. `Clusters` ページに移動します。
+1. **クラスター** ページに移動します。
 2. ワーカープールを追加する `DigitalOcean` クラスターを探します。
-3. 操作列の省略記号ボタンをクリックし、`Add Worker Pool` を選択します。
+3. 操作列の省略記号ボタンをクリックし、**ノードプールを追加** を選択します。
 4. 上記のステップ 3 のオプションを設定して、新しいワーカープールを追加します。
 
 ### SHUIHUA FUTURE クラスターの作成 { #creating-shuihua-future-cluster }
 
-1. `Basic Configuration` ステップでは、`Name` は必須、`Description` は任意です。Shuihua API との通信に使用するクラウド認証情報を作成または選択します。Shuihua にはリージョンがないため、選択は不要です。新しく作成するインスタンスからアクセス可能な `TokenFlash Server URL` も設定する必要があります。
-2. このプロバイダーでは `Default Container Registry` が必須です。Shuihua インスタンスは Docker Hub にアクセスできないため、Docker Hub に解決されるレジストリーは拒否されます。入力欄には `quay.io` と `swr.cn-south-1.myhuaweicloud.com` が候補として表示されます。独自の Harbor やミラーなど、アクセス可能なほかのレジストリーも指定できます。
-3. `Next` をクリックします。
-4. 1 つ以上の `Worker Pools` を追加します。プールごとに `Name`、`Instance Type`、`OS Image`、`Replicas`、`Batch Size`、`Labels` を指定できます。`Instance Type` は Shuihua の仕様テンプレートで、GPU モデル、時間単価、残り在庫とともに表示されます。売り切れのテンプレートは選択できません。Shuihua にはブロックストレージ API がないため、ボリュームは提供されません。
-5. ワーカープールの設定後に `Save` をクリックします。
+1. **設定** ステップでは、**名前** は必須、**説明** は任意です。Shuihua API との通信に使用するクラウド認証情報を作成または選択します。Shuihua にはリージョンがないため、選択は不要です。新しく作成するインスタンスからアクセス可能な **TokenFlash サーバー URL** も設定する必要があります。
+2. このプロバイダーでは **デフォルトのコンテナレジストリ** が必須です。Shuihua インスタンスは Docker Hub にアクセスできないため、Docker Hub に解決されるレジストリーは拒否されます。入力欄には `quay.io` と `swr.cn-south-1.myhuaweicloud.com` が候補として表示されます。独自の Harbor やミラーなど、アクセス可能なほかのレジストリーも指定できます。
+3. **次へ** をクリックします。
+4. 1 つ以上の **ノードプール** を追加します。プールごとに **名前**、**インスタンスタイプ**、**OS イメージ**、**レプリカ数**、**バッチサイズ**、**ラベル** を指定できます。**インスタンスタイプ** は Shuihua の仕様テンプレートで、GPU モデル、時間単価、残り在庫とともに表示されます。売り切れのテンプレートは選択できません。Shuihua にはブロックストレージ API がないため、ボリュームは提供されません。
+5. ワーカープールの設定後に **保存** をクリックします。
 
 クラスター作成後も、DigitalOcean クラスターと同じ方法でワーカープールを追加できます。
 
-Shuihua インスタンスは NAT 配下にあり、ポート 22 と 80 だけがマッピングされています。そのため、クラスターはデフォルトで `tunnel` プロキシモードを使用し、ワーカーはサーバーの WebSocket トンネルを通じて推論を提供します。表示される IP はインスタンスのプライベートアドレスです。実際にアクセスできる接続先は、ワーカーの `View SSH Access` で確認してください。手順全体は [Shuihua を使用した GPU クラスターの追加](../tutorials/adding-gpucluster-using-shuihua.md)を参照してください。
+Shuihua インスタンスは NAT 配下にあり、ポート 22 と 80 だけがマッピングされています。そのため、クラスターはデフォルトで `tunnel` プロキシモードを使用し、ワーカーはサーバーの WebSocket トンネルを通じて推論を提供します。表示される IP はインスタンスのプライベートアドレスです。実際にアクセスできる接続先は、ワーカーの **SSH 接続情報を表示** で確認してください。手順全体は [Shuihua を使用した GPU クラスターの追加](../tutorials/adding-gpucluster-using-shuihua.md)を参照してください。
 
 ### ワーカープールの操作 { #operating-worker-pools }
 
-クラウドプロバイダーのクラスターでは、`Clusters` ページでワーカープールを管理できます。
+クラウドプロバイダーのクラスターでは、**クラスター** ページでワーカープールを管理できます。
 
-1. `Clusters` ページに移動します。
+1. **クラスター** ページに移動します。
 2. 管理するクラウドプロバイダーのクラスターを探し、展開してワーカープールを表示します。
 3. ワーカーのレプリカ数を変更するには、ワーカー列で直接編集します。
-4. ワーカープールを編集するには、`Edit` ボタンをクリックし、必要に応じて `Name`、`Replica`、`Batch Size`、`Labels` を更新します。
-5. ワーカープールを削除するには、そのワーカープールの操作列にある省略記号ボタンをクリックし、`Delete` を選択します。
+4. ワーカープールを編集するには、**編集** ボタンをクリックし、必要に応じて **名前**、`Replica`、**バッチサイズ**、**ラベル** を更新します。
+5. ワーカープールを削除するには、そのワーカープールの操作列にある省略記号ボタンをクリックし、**削除** を選択します。
 
 ## クラスターの更新 { #update-cluster }
 
-1. `Clusters` ページに移動します。
+1. **クラスター** ページに移動します。
 2. 編集するクラスターを探します。
-3. `Edit` ボタンをクリックします。
-4. 必要に応じて `Name`、`Description`、`Worker Configuration YAML` を更新します。
-5. `Save` ボタンをクリックします。
+3. **編集** ボタンをクリックします。
+4. 必要に応じて **名前**、**説明**、**ノード設定 YAML** を更新します。
+5. **保存** ボタンをクリックします。
 
 ## クラスターの削除 { #delete-cluster }
 
-1. `Clusters` ページに移動します。
+1. **クラスター** ページに移動します。
 2. 削除するクラスターを探します。
-3. 操作列の省略記号ボタンをクリックし、`Delete` を選択します。
+3. 操作列の省略記号ボタンをクリックし、**削除** を選択します。
 4. 削除を確認します。
 5. モデルまたはワーカーが残っているクラスターは削除できません。
 
@@ -293,45 +279,29 @@ Shuihua インスタンスは NAT 配下にあり、ポート 22 と 80 だけ�
 クラスターの作成時または更新時には、次の YAML の例を使ってワーカー設定を事前定義できます。
 
 ```yaml
-# ========= log level & tools ===========
 debug: false
-tools_download_base_url: https://mirror.your_company.com
-# ========= directories ===========
-pipx_path: "/usr/local/bin/pipx"
 cache_dir: "/var/lib/tokenflash/cache"
 log_dir: "/var/lib/tokenflash/log"
-bin_dir: "/var/lib/tokenflash/bin"
-# ========= container & image ===========
-container_namespace: "tokenflash"
-image_name_override: "tokenflash/tokenflash:main"
-image_repo: "tokenflash/tokenflash"
-# ========= service & networking ===========
-worker_ifname: en0
-# kv_transfer_ifname: "ens5f0"
 worker_port: 10150
 worker_metrics_port: 10151
 disable_worker_metrics: false
 service_port_range: "40000-40063"
 ray_port_range: "41000-41999"
-proxy_mode: worker
-# ========= system reserved resources ===========
 system_reserved:
   ram: 0
   vram: 0
-# ========= huggingface ===========
-huggingface_token: xxxxxx
-enable_hf_transfer: false
-# ========= TLS ===========
 insecure_tls: false
 ```
 
-`kv_transfer_ifname` は、組み込みの vLLM NIXL と SGLang NIXL のデプロイが KV 転送に使用するクラスターの既定のデバイスを設定します。インターフェース名がノードごとに異なる場合は、**Workerを編集**で各ノードのローカルデバイスを指定してください。[KV 転送のインターフェース](pd-disaggregation.md#the-kv-transfer-interface)を参照してください。
+ワーカーのサービスには `worker_port`（既定値 10150）、メトリクスには `worker_metrics_port`（既定値 10151）を使います。1 ～ 65535 の範囲で異なる整数を指定してください。Kubernetes では Helm の `worker.port` と `worker.metricsPort` も確認します。メトリクス収集を無効にしても Service には両方のポートが定義されます。
 
-上記の YAML は、`Worker Configuration YAML` で現在サポートしているすべてのオプションを示しています。各オプションの意味は、TokenFlash の[設定ファイルのドキュメント](../cli-reference/start.md#config-file)を参照してください。`proxy_mode` オプションは、サーバーからワーカーへの接続方法を制御します。[ワーカー接続モード](#worker-connection-modes)を参照してください。
+`kv_transfer_ifname` は、組み込みの vLLM NIXL と SGLang NIXL のデプロイが KV 転送に使用するクラスターの既定のデバイスを設定します。インターフェース名がノードごとに異なる場合は、**ワーカーノードを編集**で各ノードのローカルデバイスを指定してください。[KV 転送のインターフェース](pd-disaggregation.md#the-kv-transfer-interface)を参照してください。
 
-`container_namespace` は、TokenFlash のデフォルトのワーカー、ランナー、ランタイムイメージが使用する `tokenflash` 名前空間を置き換えます。例えば、クラスターの `Default Container Registry` を `registry.example.com` に、`container_namespace: tokenflash-ai` を設定すると、デフォルトのワーカーイメージは `registry.example.com/tokenflash-ai/tokenflash:<version>` に解決され、ランナーとランタイムイメージはそれぞれ `registry.example.com/tokenflash-ai/runner` と `registry.example.com/tokenflash-ai/runtime` 以下に解決されます。明示的な `image_name_override` はこの設定より優先されます。明示的なクラスターの `image_repo` はワーカーイメージだけを上書きし、ランナーとランタイムイメージは引き続き `container_namespace` を使用します。
+上記の YAML は、**ノード設定 YAML** の主な項目を示しています。各オプションの意味は、TokenFlash の[設定ファイルのドキュメント](../cli-reference/start.md#config-file)を参照してください。`proxy_mode` オプションは、サーバーからワーカーへの接続方法を制御します。[ワーカー接続モード](#worker-connection-modes)を参照してください。
 
-`Docker` と `Kubernetes` のどちらのクラスターでも、デフォルトのコンテナーレジストリーはこの YAML では設定しません。代わりに、`Advanced` 設定にあるクラスター単位の `Default Container Registry` オプションで設定してください。`Kubernetes` クラスターの `Namespace` オプションは、コンテナーイメージの名前空間ではなく Kubernetes リソースの名前空間を制御します（[Kubernetes クラスターのオプション](#kubernetes-cluster-options)を参照）。
+`container_namespace` は、TokenFlash のデフォルトのワーカー、ランナー、ランタイムイメージが使用する `tokenflash` 名前空間を置き換えます。例えば、クラスターの **デフォルトのコンテナレジストリ** を `registry.example.com` に、`container_namespace: tokenflash-ai` を設定すると、デフォルトのワーカーイメージは `registry.example.com/tokenflash-ai/tokenflash:<version>` に解決され、ランナーとランタイムイメージはそれぞれ `registry.example.com/tokenflash-ai/runner` と `registry.example.com/tokenflash-ai/runtime` 以下に解決されます。明示的な `image_name_override` はこの設定より優先されます。明示的なクラスターの `image_repo` はワーカーイメージだけを上書きし、ランナーとランタイムイメージは引き続き `container_namespace` を使用します。
+
+`Docker` と `Kubernetes` のどちらのクラスターでも、デフォルトのコンテナーレジストリーはこの YAML では設定しません。代わりに、**詳細設定** 設定にあるクラスター単位の **デフォルトのコンテナレジストリ** オプションで設定してください。`Kubernetes` クラスターの **名前空間** オプションは、コンテナーイメージの名前空間ではなく Kubernetes リソースの名前空間を制御します（[Kubernetes クラスターのオプション](#kubernetes-cluster-options)を参照）。
 
 ## ワーカー接続モード { #worker-connection-modes }
 
@@ -345,7 +315,7 @@ insecure_tls: false
 
 !!! note
 
-    どのプロキシモードでも、Kubernetes デプロイではワーカーの `--server-url`（登録、ハートビート、watch、tunnel WebSocket）が Higress ゲートウェイを**経由せず**サーバーに直接届くようにしてください。ゲートウェイの ingress アドレスを指していると、ゲートウェイの再起動や OOMKill ですべてのワーカーが同時に切断されます。その影響は [ワーカーをサーバーに直接接続する](../installation/helm.md#connecting-workers-directly-to-the-server) を参照してください。サーバーのクラスター内 Service アドレスを優先してください。Docker や埋め込み構成は事情が異なります。そこではサーバーの `port`（デフォルト 80）が埋め込み Higress のリスナーそのもので、API は `api_port`（デフォルト 30080）で待ち受けます。そのためリクエスト Host を使う既定の Add Worker コマンドでは、ワーカーはゲートウェイ経由で接続します。`--server-url` に API ポートを指定するのは、ワーカーからそのポートに到達できる場合のみにしてください。
+    どのプロキシモードでも、Kubernetes デプロイではワーカーの `--server-url`（登録、ハートビート、watch、tunnel WebSocket）が Higress ゲートウェイを**経由せず**サーバーに直接届くようにしてください。ゲートウェイの ingress アドレスを指していると、ゲートウェイの再起動や OOMKill ですべてのワーカーが同時に切断されます。その影響は [ワーカーをサーバーに直接接続する](../installation/helm.md#connecting-workers-directly-to-the-server) を参照してください。サーバーのクラスター内 Service アドレスを優先してください。Docker や埋め込み構成は事情が異なります。そこではサーバーの `port`（デフォルト 80）が埋め込み Higress のリスナーそのもので、API は `api_port`（デフォルト 30080）で待ち受けます。そのためリクエスト Host を使う「ワーカーノードを追加」で表示される既定のコマンドでは、ワーカーはゲートウェイ経由で接続します。`--server-url` に API ポートを指定するのは、ワーカーからそのポートに到達できる場合のみにしてください。
 
 ### トンネルモード（ファイアウォールまたは NAT 配下のワーカー） { #tunnel-mode-worker-behind-a-firewall-or-nat }
 

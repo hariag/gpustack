@@ -180,7 +180,7 @@ TensorRT-LLM
     ==================================================
     ```
 
-リクエストあたりの平均レイテンシー：SGLang(1.61 s) < vLLM (1.68 s) > TensorRT-LLM (1.74 s)
+リクエストあたりの平均レイテンシー：SGLang (1.61 s) < vLLM (1.68 s) < TensorRT-LLM (1.74 s)
 
 ### 2. CUDA graph の最大バッチサイズ：SGLang { #2-maximum-batch-size-for-cuda-graph-in-sglang }
 

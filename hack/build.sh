@@ -7,6 +7,29 @@ set -o pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 source "${ROOT_DIR}/hack/lib/init.sh"
 
+function check_help() {
+  local help_dir="${ROOT_DIR}/tokenflash/help"
+  [[ -d "${help_dir}" ]] || return 0
+
+  # Reject stale multilingual output before packaging a prebuilt help site.
+  local language index
+  for language in . zh ja ko; do
+    if [[ ! -s "${help_dir}/${language}/index.html" || ! -s "${help_dir}/${language}/search/search_index.json" ]]; then
+      echo "Incomplete offline help. Rebuild with bash hack/build-docs.sh --offline" >&2
+      return 1
+    fi
+  done
+  for index in "${help_dir}"/*/search/search_index.json; do
+    case "${index}" in
+      "${help_dir}"/zh/* | "${help_dir}"/ja/* | "${help_dir}"/ko/*) ;;
+      *)
+        echo "Unexpected help language. Rebuild with bash hack/build-docs.sh --offline" >&2
+        return 1
+        ;;
+    esac
+  done
+}
+
 function build() {
   uv build
 }
@@ -48,6 +71,7 @@ function restore_version_file() {
 
 tokenflash::log::info "+++ BUILD +++"
 prepare_dependencies
+check_help
 set_version
 build
 restore_version_file

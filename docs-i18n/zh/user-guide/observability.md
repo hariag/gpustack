@@ -4,7 +4,7 @@ translation_status: translated
 
 # 可观测性 { #observability }
 
-本文介绍如何使用 Prometheus 和 Grafana 监控 TokenFlash Server、Worker 及 LLM 服务的运行时指标。
+本文介绍如何使用 Prometheus 和 Grafana 监控 TokenFlash 服务端、工作节点及 LLM 服务的运行时指标。
 
 ## 概述 { #overview }
 
@@ -12,16 +12,16 @@ TokenFlash 为模型服务和 GPU 资源管理提供全面的指标集。通过�
 
 ## 模型原生监控 { #native-model-monitoring }
 
-在 **模型服务 → 部署** 中点击部署名称，可查看概览、监控、实例、GPU 资源和配置。监控分块可独立展开，并共用所选时间、实例和 PD 角色筛选。
+在 **模型服务 → 模型部署** 中点击部署名称，可查看性能摘要、监控、实例、GPU 资源和配置。仅平台管理员可见“请求追踪”标签页。各监控分组可独立展开，共用时间范围、实例和 PD 角色筛选条件。
 
 - 运行时图表使用推理引擎指标，不以网关数据填补缺失的引擎样本。PD 时延标明实际观测角色，表示本地子请求，不自动等同完整客户端请求。
 - 支持的时延统计为 Avg、P50、P95、P99。统计栏覆盖所选完整区间，趋势点使用页面注明的较短速率窗口。缺失观测保留空缺，不补零；未支持、不适用、失败与陈旧状态分别说明。
-- GPU 和主机趋势使用带归属快照的稳定身份。升级 Worker 后开始采集新的稳定历史序列；旧 Worker 仍可提供设备的最新上报值。不根据 GPU 序号推测无法验证的旧历史。物理指标包含共享同一设备或主机的其他负载。
+- GPU 和主机趋势使用带归属快照的稳定身份。升级工作节点后开始采集新的稳定历史序列；旧工作节点仍可提供设备的最新上报值。不根据 GPU 序号推测无法验证的旧历史。物理指标包含共享同一设备或主机的其他负载。
 - 引擎历史覆盖当前实例及已观测的来源代次；硬件历史覆盖当前关联设备在记录归属下的观测，两者都不代表完整历史放置审计。
 
 模型监控、模型 Dashboard 跳转和基准测试监控要求组织 Owner 或平台管理员权限。TokenFlash 同时检查请求的部署或基准测试及关联资源是否可见。
 
-Worker 和 GPU 的监控与 Dashboard 跳转按资源可见性授权。组织成员可以使用这些接口查看自己有权访问的资源。Grafana 和 Prometheus 的代理接口各自校验访问权限。
+工作节点和 GPU 的监控与 Dashboard 跳转按资源可见性授权。组织成员可以使用这些接口查看自己有权访问的资源。Grafana 和 Prometheus 的代理接口各自校验访问权限。
 
 语义接口为 `GET /v2/models/{id}/metrics` 和 `GET /v2/models/{id}/resource-metrics`，只接受受控筛选，不接受客户端 PromQL。图表、表格和 CSV 导出共用同一份已授权结果。
 
@@ -56,7 +56,7 @@ sudo docker compose -f docker-compose.external-observability.yaml up -d
 如果已有外部 Prometheus/Grafana 环境，也可以改为手动配置：
 
 1. **配置 Prometheus 抓取 TokenFlash 指标**\
-   为 TokenFlash 指标端点（默认 `:10161`）和 Worker 发现端点添加目标。例如：
+   为 TokenFlash 指标端点（默认 `:10161`）和工作节点发现端点添加目标。例如：
 
    ```yaml
    scrape_configs:
@@ -71,7 +71,7 @@ sudo docker compose -f docker-compose.external-observability.yaml up -d
          - targets: ["<tokenflash_server_host>:10161"]
    ```
 
-   `tunnel` 代理模式的 Worker 只能通过服务端正向代理（默认端口 `30079`）访问，该代理会对中继的每个请求进行认证。要抓取这些 Worker 的指标，请添加一个把 TokenFlash API 密钥（在 UI 中创建并原样复制——生成的密钥形如 `tokenflash_<access_key>_<secret_key>`）作为代理跳凭证的抓取作业：
+   `tunnel` 代理模式的工作节点只能通过服务端正向代理（默认端口 `30079`）访问，该代理会对中继的每个请求进行认证。要抓取这些工作节点的指标，请添加一个把 TokenFlash API 密钥（在 UI 中创建并原样复制——生成的密钥形如 `tokenflash_<access_key>_<secret_key>`）作为代理跳凭证的抓取作业：
 
    ```yaml
      - job_name: tokenflash-proxy-worker-discovery
@@ -92,7 +92,7 @@ sudo docker compose -f docker-compose.external-observability.yaml up -d
 
 - **TokenFlash 指标端点**：\
   在 `http://<tokenflash_server_host>:10161/metrics` 访问指标。
-- **TokenFlash Worker 指标目标**：\
+- **TokenFlash 工作节点指标目标**：\
   在 `http://<tokenflash_server_host>:10161/metrics/targets` 访问指标。
 - **Prometheus UI**：\
   默认通过 `http://<host>:19090` 访问 Prometheus，或使用 `--builtin-prometheus-port` / `TOKENFLASH_BUILTIN_PROMETHEUS_PORT` 配置的端口。
@@ -101,13 +101,13 @@ sudo docker compose -f docker-compose.external-observability.yaml up -d
 
 ## 推理日志和追踪 { #inference-logs-and-traces }
 
-通过响应头 `X-TokenFlash-Request-Id` 可以查询推理日志、Trace 和用量记录。内置网关始终会添加此响应头。Docker Server 默认将 Trace 上报到内置 Tempo。Helm Server release 默认部署独立的 Tempo 工作负载。日志上报独立配置，需要指定日志端点。
+通过响应头 `X-TokenFlash-Request-Id` 可以查询推理日志、Trace 和用量记录。内置网关始终会添加此响应头。Docker 服务端默认将 Trace 上报到内置 Tempo。Helm 服务端 release 默认部署独立的 Tempo 工作负载。日志上报独立配置，需要指定日志端点。
 
-在原生模式（禁用网关）下，TokenFlash 始终会为每个推理请求生成平台 UUID，通过响应头 `X-TokenFlash-Request-Id` 返回，并记录到用量明细中。启用 trace 或日志导出后，还会覆盖转发给下游的请求中的客户端 `X-Request-Id`，使 Worker 和引擎日志、trace 以及用量记录共享同一个 ID。客户端应将返回的平台 ID 与自己的业务请求 ID 建立对应关系。两种导出均关闭时，TokenFlash 保留向下游转发的客户端 `X-Request-Id`，但仍会返回 `X-TokenFlash-Request-Id` 响应头。
+在原生模式（禁用网关）下，TokenFlash 始终会为每个推理请求生成平台 UUID，通过响应头 `X-TokenFlash-Request-Id` 返回，并记录到用量明细中。启用 trace 或日志导出后，还会覆盖转发给下游的请求中的客户端 `X-Request-Id`，使工作节点和引擎日志、trace 以及用量记录共享同一个 ID。客户端应将返回的平台 ID 与自己的业务请求 ID 建立对应关系。两种导出均关闭时，TokenFlash 保留向下游转发的客户端 `X-Request-Id`，但仍会返回 `X-TokenFlash-Request-Id` 响应头。
 
 | 追踪目标或配置 | Docker | Helm |
 | --- | --- | --- |
-| 内置 Tempo | Server 默认启用 | Server release 默认启用 |
+| 内置 Tempo | 服务端默认启用 | 服务端 release 默认启用 |
 | 外部 OTLP/gRPC 接收端 | 设置 `TOKENFLASH_TRACE_OTLP_ENDPOINT` | 设置 `tracing.endpoint` |
 | 内置 Tempo 的块保留时间（默认 `168h`） | 设置 `TOKENFLASH_BUILTIN_TEMPO_RETENTION` | 设置 `tracing.tempo.retention` |
 | 禁用追踪 | 设置 `TOKENFLASH_DISABLE_TRACING=true` | 设置 `tracing.enabled=false` |
@@ -116,7 +116,7 @@ Tempo 会在定期清理时移除过期的块。保留时间控制块的保留�
 
 估算保留块的空间时，用每秒写入的 Trace 数乘以每条 Trace 对应的平均磁盘块字节数，再乘以保留秒数。以演算为例，假设每秒 10 个请求、100% 采样、每个采样请求产生一条 Trace，且每条 Trace 对应的磁盘块平均占 1,000 字节。每天约产生 864 MB 的块，七天约 6.05 GB。若假设再预留 50%，总量约为 9.1 GB。请在有代表性的负载下测量每条 Trace 对应的块字节数，以及 WAL、压缩合并和待删除块的峰值占用，据此确定所需容量和余量。
 
-部署详情的 `Request Tracing` 标签页默认查近 24 小时，首批最多显示 20 条匹配的平台请求。组织所有者和平台管理员可以查看其有权访问的模型的链路。可指定时间范围，按实例、HTTP 状态或最小请求耗时筛选。要定位某次请求，请粘贴完整的 `X-TokenFlash-Request-Id`。使用外部 Tempo 时，通过 `TOKENFLASH_TRACE_QUERY_URL` 或 `tracing.queryURL` 配置查询端点。
+部署详情的 **请求追踪** 标签页默认查近 24 小时，首批最多显示 20 条匹配的平台请求。组织所有者和平台管理员可以查看其有权访问的模型的链路。可指定时间范围，按实例、HTTP 状态或最小请求耗时筛选。要定位某次请求，请粘贴完整的 `X-TokenFlash-Request-Id`。使用外部 Tempo 时，通过 `TOKENFLASH_TRACE_QUERY_URL` 或 `tracing.queryURL` 配置查询端点。
 
 点击**加载更多**可按相同条件追加查询。每次点击只搜索一次。结果为样本，请求密集时可能无法展示全部记录。发生 fallback 时，两个模型下可能各有一条记录。收到 HTTP 200 后断开的流式请求可以同时匹配 **2xx** 和**已断开**。打开请求详情可查看最终结果、重试过程和已采集的 Router、Prefill 及 Decode 阶段。直接访问实例的调用不会出现在列表中。
 
@@ -124,41 +124,41 @@ Tempo 会在定期清理时移除过期的块。保留时间控制块的保留�
 
 使用外部 Tempo 时，每套 TokenFlash 必须使用独立的 Tempo 实例或租户。若多套 TokenFlash 共用一个 Tempo 集群，请将每套 TokenFlash 的写入端点和查询端点都路由到各自的专属租户。模型 ID 仅在本套 TokenFlash 内唯一，共享租户可能导致用户看到另一套 TokenFlash 中相同模型 ID 的请求。
 
-启用日志上报后，Server 和 Worker 将日志以单一 JSON 流写入容器控制台。Alloy 同时读取该日志流和受支持格式的引擎日志。要检查丢弃的记录，请查看 Alloy 的 `otelcol_processor_filter_logs_filtered_total` 指标中的 `engine_format` 或 `higress_format` 组件。引擎过滤器会丢弃缺少可识别日志前缀的独立纯文本行。
+启用日志上报后，服务端和工作节点将日志以单一 JSON 流写入容器控制台。Alloy 同时读取该日志流和受支持格式的引擎日志。要检查丢弃的记录，请查看 Alloy 的 `otelcol_processor_filter_logs_filtered_total` 指标中的 `engine_format` 或 `higress_format` 组件。引擎过滤器会丢弃缺少可识别日志前缀的独立纯文本行。
 
 对于标准 vLLM 和 SGLang 启动方式，TokenFlash 会自动配置已启用的日志上报（`vLLM >= 0.10.1`、`SGLang >= 0.5.9`）以及受管 Runner 镜像的 Trace 上报（`vLLM >= 0.17.0`、`SGLang >= 0.5.12`）。托管 PD Router 配方应用各自支持的可观测性默认设置。旧版本或自定义镜像保持原有启动行为，并继续支持显式遥测配置，且显式设置始终优先。
 
-要关闭单个部署的引擎和托管 PD Router 的自动追踪，请在该部署的**高级配置 → 环境变量**中设置 `TOKENFLASH_DISABLE_ENGINE_TRACING=1`，然后重启实例。网关和 Worker 的追踪继续遵循全局设置。移除变量后，下次启动将恢复自动追踪。
+要关闭单个部署的引擎和托管 PD Router 的自动追踪，请在该部署的**高级配置 → 环境变量**中设置 `TOKENFLASH_DISABLE_ENGINE_TRACING=1`，然后重启实例。网关和工作节点的追踪继续遵循全局设置。移除变量后，下次启动将恢复自动追踪。
 
-托管引擎使用实例专属凭据访问 Worker 本地追踪代理。使用内置 Tempo 时，内置网关和 Helm Ingress 会把 `POST /v2/traces/otlp` 转交给独立进程 `trace-ingest`。它查询数据库，校验 Worker 凭证和实例归属，然后将通过校验的追踪数据转发给 Tempo。Higress 自身的追踪数据仍直接发往 Tempo。Tempo 写入要求双向 TLS，客户端凭据仅供平台组件使用。对外推理入口生成新的 trace ID，不继承调用方提供的追踪上下文。
+托管引擎使用实例专属凭据访问工作节点本地追踪代理。使用内置 Tempo 时，内置网关和 Helm Ingress 会把 `POST /v2/traces/otlp` 转交给独立进程 `trace-ingest`。它查询数据库，校验工作节点凭证和实例归属，然后将通过校验的追踪数据转发给 Tempo。Higress 自身的追踪数据仍直接发往 Tempo。Tempo 写入要求双向 TLS，客户端凭据仅供平台组件使用。对外推理入口生成新的 trace ID，不继承调用方提供的追踪上下文。
 
-接收进程最多同时处理 16 批上报，最多使用 4 个数据库连接。并发已满或上报超过 4 秒时，接收进程和主 API 都会返回 HTTP 503。接收进程还将多个请求共用的 Worker 凭证查询限制在 2 秒内。可在内部接收端口（默认 `30082`）单独请求 `GET /healthz`，检查进程是否可用。该检查不代表数据已写入 Tempo，Server API 有独立的健康检查。
+接收进程最多同时处理 16 批上报，最多使用 4 个数据库连接。并发已满或上报超过 4 秒时，接收进程和主 API 都会返回 HTTP 503。接收进程还将多个请求共用的工作节点凭证查询限制在 2 秒内。可在内部接收端口（默认 `30082`）单独请求 `GET /healthz`，检查进程是否可用。该检查不代表数据已写入 Tempo，服务端 API 有独立的健康检查。
 
-如果 Worker 在注册时获得新的 API key，请重启通过该 Worker 本地代理上报 trace 的模型实例，使它们获得新的追踪凭据。普通 Worker 重启沿用同一个 API key 时，现有追踪凭据仍然有效。
+如果工作节点在注册时获得新的 API key，请重启通过该工作节点本地代理上报 trace 的模型实例，使它们获得新的追踪凭据。普通工作节点重启沿用同一个 API key 时，现有追踪凭据仍然有效。
 
-外部接收端的认证和网络隔离由运维方负责。必须阻止工作负载容器绕过认证入口直接写入共享接收端；可访问但无认证的接收端不提供租户隔离。平台凭据和 Worker 数据目录不可向工作负载容器开放；拥有宿主机级权限的容器需要独立的可信 Worker。在部署时配置追踪直连外部接收端或禁用追踪，都会停止内置 Tempo。
+外部接收端的认证和网络隔离由运维方负责。必须阻止工作负载容器绕过认证入口直接写入共享接收端；可访问但无认证的接收端不提供租户隔离。平台凭据和工作节点数据目录不可向工作负载容器开放；拥有宿主机级权限的容器需要独立的可信工作节点。在部署时配置追踪直连外部接收端或禁用追踪，都会停止内置 Tempo。
 
-平台管理员可在**设置 > 可观测性**中分别启用追踪导出和日志导出，两项均为**实验性功能**。首次使用前，Docker 部署需设置 `TOKENFLASH_MANAGED_TRACE_EXPORT=true` 或 `TOKENFLASH_MANAGED_LOG_EXPORT=true`，再重建 Server 容器。Helm 部署需在 Server 所在的 release 中启用 `tracing.managedExport` 或 `logging.managedExport` 并执行升级。托管追踪保留内置 Tempo，另向外部接收端发送一份追踪数据。同一信号不能同时配置直连目标。日志采集需要相应的日志源读取权限。
+平台管理员可在**设置 > 可观测性**中分别启用追踪导出和日志导出，两项均为**实验性功能**。首次使用前，Docker 部署需设置 `TOKENFLASH_MANAGED_TRACE_EXPORT=true` 或 `TOKENFLASH_MANAGED_LOG_EXPORT=true`，再重建服务端容器。Helm 部署需在服务端所在的 release 中启用 `tracing.managedExport` 或 `logging.managedExport` 并执行升级。托管追踪保留内置 Tempo，另向外部接收端发送一份追踪数据。同一信号不能同时配置直连目标。日志采集需要相应的日志源读取权限。
 
-如需采集独立 Docker Worker 的日志，还需在该 Worker 上设置 `TOKENFLASH_MANAGED_LOG_EXPORT=true`。Worker 连接 Server 时必须使用证书可验证的 HTTPS 地址。外部采集器凭据只在 Server 上配置。仅含 Worker 的 Helm release 继续使用自己的日志目标。
+如需采集独立 Docker 工作节点的日志，还需在该工作节点上设置 `TOKENFLASH_MANAGED_LOG_EXPORT=true`。工作节点连接服务端时必须使用证书可验证的 HTTPS 地址。外部采集器凭据只在服务端上配置。仅含工作节点的 Helm release 继续使用自己的日志目标。
 
-分别填写 OTLP/gRPC 追踪地址（`host:port`）和完整的 OTLP/HTTP 日志 URL。保存 `Authorization` 需要[系统设置加密密钥（自动生成或由 `TOKENFLASH_SYSTEM_SETTINGS_KEY` 指定）](../environment-variables.md#authentication-security)，追踪需启用 TLS，日志需使用 HTTPS。可选测试会从 Server 发送一条样本，不会保存配置。测试成功表示接收端已接受该样本。Server 会在保存后的几秒内加载新配置。导出涵盖所有组织。过载或接收端故障可能导致部分数据丢失，请在接收端核对实际投递情况。
+分别填写 OTLP/gRPC 追踪地址（`host:port`）和完整的 OTLP/HTTP 日志 URL。保存 `Authorization` 需要[系统设置加密密钥（自动生成或由 `TOKENFLASH_SYSTEM_SETTINGS_KEY` 指定）](../environment-variables.md#authentication-security)，追踪需启用 TLS，日志需使用 HTTPS。可选测试会从服务端发送一条样本，不会保存配置。测试成功表示接收端已接受该样本。服务端会在保存后的几秒内加载新配置。导出涵盖所有组织。过载或接收端故障可能导致部分数据丢失，请在接收端核对实际投递情况。
 
 ### 配置 Docker { #configure-docker }
 
-1. 若要启用日志上报，请在 Server 和每个上报日志的独立 Worker 上设置 `TOKENFLASH_LOG_OTLP_ENDPOINT=http://<collector-host>:4318/v1/logs`。挂载 `/var/run/docker.sock:/var/run/docker.sock`，并使用支持 `docker logs` 的日志驱动。
-2. 若要将 Trace 上报到外部接收端，请在 Server 和每个独立 Worker 上设置 `TOKENFLASH_TRACE_OTLP_ENDPOINT=<collector-host>:4317`。如需让远程 Worker 使用内置 Tempo，请参见[为现有 Docker Worker 启用追踪](../upgrade/cluster.md#enable-tracing-on-existing-docker-workers)。
+1. 若要启用日志上报，请在服务端和每个上报日志的独立工作节点上设置 `TOKENFLASH_LOG_OTLP_ENDPOINT=http://<collector-host>:4318/v1/logs`。挂载 `/var/run/docker.sock:/var/run/docker.sock`，并使用支持 `docker logs` 的日志驱动。
+2. 若要将 Trace 上报到外部接收端，请在服务端和每个独立工作节点上设置 `TOKENFLASH_TRACE_OTLP_ENDPOINT=<collector-host>:4317`。如需让远程工作节点使用内置 Tempo，请参见[为现有 Docker 工作节点启用追踪](../upgrade/cluster.md#enable-tracing-on-existing-docker-workers)。
 3. 将 `<collector-host>` 替换为这些容器可访问的名称或地址。用 `docker run -e` 传入环境变量，或在 Compose 文件的 `environment` 中设置，再重新创建容器。
 
-Docker 在同一个 TokenFlash 容器中启动 Tempo 和 Alloy。Tempo 将 WAL 和块存放在 `<data_dir>/tempo` 下，查询和 OTLP 写入默认均仅监听回环地址（`127.0.0.1`）。独立的 Docker Worker 会自动通过 Server 已认证的追踪写入 API 转发本机 Worker 和引擎的 Span，无需对外暴露 `4317` 端口。Trace 文件的生命周期随 Server 数据卷。若要调整块保留时间，请在 Server 上设置 `TOKENFLASH_BUILTIN_TEMPO_RETENTION`，然后重新创建容器。
+Docker 在同一个 TokenFlash 容器中启动 Tempo 和 Alloy。Tempo 将 WAL 和块存放在 `<data_dir>/tempo` 下，查询和 OTLP 写入默认均仅监听回环地址（`127.0.0.1`）。独立的 Docker 工作节点会自动通过服务端已认证的追踪写入 API 转发本机工作节点和引擎的 Span，无需对外暴露 `4317` 端口。Trace 文件的生命周期随服务端数据卷。若要调整块保留时间，请在服务端上设置 `TOKENFLASH_BUILTIN_TEMPO_RETENTION`，然后重新创建容器。
 
-如果同一套 TokenFlash 部署中的多个 Docker Server 副本通过负载均衡对外提供服务，请在各副本上配置 `TOKENFLASH_TRACE_OTLP_ENDPOINT` 和 `TOKENFLASH_TRACE_QUERY_URL`，让所有副本共用同一个外部 Tempo 实例或租户。若各副本使用独立的内置 Tempo，不同副本返回的列表可能不一致，列表中的部分 Trace 也可能无法打开详情。
+如果同一套 TokenFlash 部署中的多个 Docker 服务端副本通过负载均衡对外提供服务，请在各副本上配置 `TOKENFLASH_TRACE_OTLP_ENDPOINT` 和 `TOKENFLASH_TRACE_QUERY_URL`，让所有副本共用同一个外部 Tempo 实例或租户。若各副本使用独立的内置 Tempo，不同副本返回的列表可能不一致，列表中的部分 Trace 也可能无法打开详情。
 
-修改 `TOKENFLASH_BUILTIN_TEMPO_OTLP_LISTEN_ADDRESS` 不会关闭双向 TLS。Worker 使用 Server API，不接收 Tempo 客户端证书。若 Tempo 配置准备失败，容器启动会报错退出。
+修改 `TOKENFLASH_BUILTIN_TEMPO_OTLP_LISTEN_ADDRESS` 不会关闭双向 TLS。工作节点使用服务端 API，不接收 Tempo 客户端证书。若 Tempo 配置准备失败，容器启动会报错退出。
 
 ### 配置 Helm { #configure-helm }
 
-1. 在各 TokenFlash release 的 Helm values 中配置端点。设置 `logging.endpoint` 以启用日志上报，设置 `tracing.endpoint` 以使用外部追踪接收端。仅部署 Worker 的 release 可以通过设置 `tracing.endpoint` 使用 Server 的接收端。
+1. 在各 TokenFlash release 的 Helm values 中配置端点。设置 `logging.endpoint` 以启用日志上报，设置 `tracing.endpoint` 以使用外部追踪接收端。仅部署工作节点的 release 可以通过设置 `tracing.endpoint` 使用服务端的接收端。
 
    ```yaml
    logging:
@@ -173,11 +173,11 @@ Docker 在同一个 TokenFlash 容器中启动 Tempo 和 Alloy。Tempo 将 WAL �
 
 Tempo 和 Alloy 镜像使用 `global.hub`，默认值为 `docker.io`。将镜像同步到私有仓库时，请保留 `tokenflash/mirrored-tempo` 和 `tokenflash/mirrored-alloy` 仓库路径。
 
-Chart 将 Tempo 与 Server Pod 独立部署，默认在 `/var/tempo` 挂载 `emptyDir`。替换 Tempo Pod 时，此卷中的历史 Trace 会丢失。若要在 Pod 替换后保留 Trace，请将 `tracing.tempo.existingClaim` 设为 release 所在命名空间中已有的 PVC。存储卷必须允许 UID 或组 `10001` 写入。若要调整块保留时间，请设置 `tracing.tempo.retention` 并升级 release。 保留时间为空或无效时使用 `168h`。
+Chart 将 Tempo 与服务端 Pod 独立部署，默认在 `/var/tempo` 挂载 `emptyDir`。替换 Tempo Pod 时，此卷中的历史 Trace 会丢失。若要在 Pod 替换后保留 Trace，请将 `tracing.tempo.existingClaim` 设为 release 所在命名空间中已有的 PVC。存储卷必须允许 UID 或组 `10001` 写入。若要调整块保留时间，请设置 `tracing.tempo.retention` 并升级 release。 保留时间为空或无效时使用 `168h`。
 
-同一 release 中的 Worker 默认通过 Server 内部服务的专用端口上报。远程 Worker 使用 Ingress 地址时，向该地址的 `POST /v2/traces/otlp` 上报。Ingress 将这条路径转发给同一个接收进程。接收进程先校验 Worker 凭证和认证策略，再分配上传名额。接收端口（默认 `30082`）只需在内部网络开放。直连 API 端口的请求仍由主进程处理。Server 和内置 Higress 使用双向 TLS 写入 Tempo，推理容器不持有 Tempo 客户端凭据。
+同一 release 中的工作节点默认通过服务端内部服务的专用端口上报。远程工作节点使用 Ingress 地址时，向该地址的 `POST /v2/traces/otlp` 上报。Ingress 将这条路径转发给同一个接收进程。接收进程先校验工作节点凭证和认证策略，再分配上传名额。接收端口（默认 `30082`）只需在内部网络开放。直连 API 端口的请求仍由主进程处理。服务端和内置 Higress 使用双向 TLS 写入 Tempo，推理容器不持有 Tempo 客户端凭据。
 
-对于 GitOps 部署，在 Server release 所在命名空间创建 Secret，并将名称设为 `tracing.tempo.queryTLSSecretName`。Secret 应包含 `ca.crt`、`server.crt`、`server.key`、`client.crt` 和 `client.key`。服务端证书必须覆盖 `<release>-tempo.<namespace>.svc.<cluster-domain>`。更新服务端和客户端证书时使用同一个 CA。创建新 Secret 并更新 Helm values 中的名称，使 Tempo 和 Server Pod 使用新证书完成更新。 还需包含 `tls.crt` 和 `tls.key`，内容分别与 `client.crt` 和 `client.key` 相同，供 Higress 通过 SDS 获取。升级后重启现有模型实例，以配置实例专属追踪凭据。
+对于 GitOps 部署，在服务端 release 所在命名空间创建 Secret，并将名称设为 `tracing.tempo.queryTLSSecretName`。Secret 应包含 `ca.crt`、`server.crt`、`server.key`、`client.crt` 和 `client.key`。服务端证书必须覆盖 `<release>-tempo.<namespace>.svc.<cluster-domain>`。更新服务端和客户端证书时使用同一个 CA。创建新 Secret 并更新 Helm values 中的名称，使 Tempo 和服务端 Pod 使用新证书完成更新。 还需包含 `tls.crt` 和 `tls.key`，内容分别与 `client.crt` 和 `client.key` 相同，供 Higress 通过 SDS 获取。升级后重启现有模型实例，以配置实例专属追踪凭据。
 
 更改 Trace 上报端点后，请重启或重新部署正在运行的模型实例。
 
@@ -244,7 +244,7 @@ logging:
 
 平台管理员可以通过 TokenFlash REST API、内置[智能助手](assistant.md)或 [MCP 服务器](../integrations/mcp-server.md)直接检查控制面健康状态并查询导出的 Loki 日志：
 
-- **控制面健康状态**（`GET /v2/system/health`、`inspect_system_health` 工具）：返回数据库探测延迟、Event Bus 订阅者队列饱和度、异常 Worker 与模型实例，以及日志导出、日志查询、链路追踪和追踪查询的配置状态。无需配置日志查询后端即可使用。
+- **控制面健康状态**（`GET /v2/system/health`、`inspect_system_health` 工具）：返回数据库探测延迟、Event Bus 订阅者队列饱和度、异常工作节点与模型实例，以及日志导出、日志查询、链路追踪和追踪查询的配置状态。无需配置日志查询后端即可使用。
 - **导出系统日志**（`GET /v2/system/logs`、`query_system_logs` 工具）：通过有界的结构化过滤条件查询 Loki 中已导出的日志（`service`：`all`、`tokenflash.server`、`tokenflash.worker`、`higress` 或 `tokenflash.engine`；最低日志级别 `severity`（`ERROR`、`WARNING` 或 `INFO`）；`request_id`；`trace_id`；`worker_id`；`model_id`；`model_instance_id`；`keyword`；时间窗口最长 24 小时，默认 `15m`；`limit` 最多 100 条）。返回诊断文本中识别到的凭据会被自动脱敏。
 
 要通过 `/v2/system/logs` 或 `query_system_logs` 搜索已有日志，请在**设置 > 可观测性 > Loki 查询**中单独配置 Loki 基础 URL。可选的 `Authorization` 请求头要求使用 HTTPS，查询凭据与日志导出凭据相互独立。更换 URL 时，须重新填写或清除查询凭据。测试不会保存配置，没有匹配结果也算查询成功。设置页允许使用私有网段的目标地址，但会拦截回环地址和元数据服务地址。
@@ -271,7 +271,7 @@ logging:
 
 ## 自定义指标映射 { #customizing-metrics-mapping }
 
-TokenFlash 支持通过配置 API 动态自定义指标映射，无需重启服务即可更新运行时引擎指标到 TokenFlash 指标的映射方式。配置集中在 TokenFlash Server 上管理，可通过 HTTP API 访问或修改。
+TokenFlash 支持通过配置 API 动态自定义指标映射，无需重启服务即可更新运行时引擎指标到 TokenFlash 指标的映射方式。配置集中在 TokenFlash 服务端上管理，可通过 HTTP API 访问或修改。
 
 ### API 端点 { #api-endpoints }
 
@@ -283,7 +283,7 @@ TokenFlash 支持通过配置 API 动态自定义指标映射，无需重启服�
 - **更新指标配置**
 
   - POST `http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/config`
-  - 接受 JSON 请求体，更新指标映射配置。更改会立即对所有 Worker 生效。
+  - 接受 JSON 请求体，更新指标映射配置。更改会立即对所有工作节点生效。
 
 - **获取默认指标配置**
   - GET `http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default-config`
@@ -317,7 +317,7 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 
 ## TokenFlash 暴露的指标 { #metrics-exposed-by-tokenflash }
 
-以下指标由 TokenFlash 暴露，可由 Prometheus 抓取。每个指标都包含用于识别集群、Worker、模型和实例的层级标签。
+以下指标由 TokenFlash 暴露，可由 Prometheus 抓取。每个指标都包含用于识别集群、工作节点、模型和实例的层级标签。
 
 ### LLM 服务运行时指标 { #llm-serving-runtime-metrics }
 
@@ -343,22 +343,22 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 
 这些指标按照 metrics_config.yaml 中的定义，从不同运行时引擎（vLLM、SGLang、MindIE）映射而来。
 
-### Worker 指标 { #worker-metrics }
+### 工作节点指标 { #worker-metrics }
 
 | 指标名称 | 类型 | 描述 |
 | --- | --- | --- |
-| tokenflash:worker_status | Gauge | Worker 状态（包含 state 标签）。 |
-| tokenflash:worker_node_os | Info | Worker 节点的操作系统信息。 |
-| tokenflash:worker_node_kernel | Info | Worker 节点的内核信息。 |
-| tokenflash:worker_node_uptime_seconds | Gauge | Worker 节点运行时长，单位为秒。 |
-| tokenflash:worker_node_cpu_cores | Gauge | Worker 节点的 CPU 总核数。 |
-| tokenflash:worker_node_cpu_utilization_rate | Gauge | Worker 节点的 CPU 利用率。 |
-| tokenflash:worker_node_memory_total_bytes | Gauge | Worker 节点内存总量，单位为字节。 |
-| tokenflash:worker_node_memory_used_bytes | Gauge | Worker 节点已用内存，单位为字节。 |
-| tokenflash:worker_node_memory_utilization_rate | Gauge | Worker 节点内存利用率。 |
-| tokenflash:worker_node_gpu | Info | Worker 节点的 GPU 信息。 |
-| tokenflash:worker_node_gpu_cores | Gauge | Worker 节点的 GPU 总核心数。 |
-| tokenflash:worker_node_gpu_utilization_rate | Gauge | Worker 节点的 GPU 利用率。 |
+| tokenflash:worker_status | Gauge | 工作节点状态（包含 state 标签）。 |
+| tokenflash:worker_node_os | Info | 工作节点的操作系统信息。 |
+| tokenflash:worker_node_kernel | Info | 工作节点的内核信息。 |
+| tokenflash:worker_node_uptime_seconds | Gauge | 工作节点运行时长，单位为秒。 |
+| tokenflash:worker_node_cpu_cores | Gauge | 工作节点的 CPU 总核数。 |
+| tokenflash:worker_node_cpu_utilization_rate | Gauge | 工作节点的 CPU 利用率。 |
+| tokenflash:worker_node_memory_total_bytes | Gauge | 工作节点内存总量，单位为字节。 |
+| tokenflash:worker_node_memory_used_bytes | Gauge | 工作节点已用内存，单位为字节。 |
+| tokenflash:worker_node_memory_utilization_rate | Gauge | 工作节点内存利用率。 |
+| tokenflash:worker_node_gpu | Info | 工作节点的 GPU 信息。 |
+| tokenflash:worker_node_gpu_cores | Gauge | 工作节点的 GPU 总核心数。 |
+| tokenflash:worker_node_gpu_utilization_rate | Gauge | 工作节点的 GPU 利用率。 |
 | tokenflash:worker_node_gpu_temperature_celsius | Gauge | GPU 温度，单位为摄氏度。 |
 | tokenflash:worker_node_gpu_power_limit_watts | Gauge | GPU 功耗管理上限，单位为瓦。 |
 | tokenflash:worker_node_gpu_power_used_watts | Gauge | GPU 功耗，单位为瓦。 |
@@ -370,7 +370,7 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 | tokenflash:worker_node_filesystem_used_bytes | Gauge | 文件系统已用大小，单位为字节。 |
 | tokenflash:worker_node_filesystem_utilization_rate | Gauge | 文件系统利用率。 |
 
-### TokenFlash Server 指标 { #server-metrics }
+### TokenFlash 服务端指标 { #server-metrics }
 
 | 指标名称 | 类型 | 描述 |
 | --- | --- | --- |
@@ -401,11 +401,11 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 | tokenflash:bus_subscriber_latest_keys | Gauge | 等待合并后 UPDATED 事件投递的 ID 最大数量（`latest_by_key` 的大小）。 |
 | tokenflash:bus_events_total | Counter | 对共享 `topic`+`source` 的订阅者求和的累计事件数。附加标签：`kind`、`event_type`。 |
 
-> **说明**：所有指标均带有相关标识符标签（集群、Worker、模型、实例、用户），便于细粒度监控和筛选。
+> **说明**：所有指标均带有相关标识符标签（集群、工作节点、模型、实例、用户），便于细粒度监控和筛选。
 
 ## 高速网络（InfiniBand / RoCE）链路健康 { #high-speed-network-infiniband-roce-link-health }
 
-Linux TokenFlash Worker 通过端口 `10151` 上的内置 Worker `MetricExporter` 采集每网卡、每端口的 InfiniBand 与 RoCE 链路健康遥测指标。内置 Prometheus 监控栈与外部 Prometheus 采集器（包括处于 `tunnel` 代理模式的 Worker）均可自动采集这些指标，无需部署外部 `node_exporter`。
+Linux TokenFlash 工作节点通过端口 `10151` 上的内置工作节点 `MetricExporter` 采集每网卡、每端口的 InfiniBand 与 RoCE 链路健康遥测指标。内置 Prometheus 监控栈与外部 Prometheus 采集器（包括处于 `tunnel` 代理模式的工作节点）均可自动采集这些指标，无需部署外部 `node_exporter`。
 
 ### RDMA 链路健康指标 { #rdma-link-health-metrics }
 
@@ -416,7 +416,7 @@ Linux TokenFlash Worker 通过端口 `10151` 上的内置 Worker `MetricExporter
 | `tokenflash:worker_rdma_port_info` | Gauge (`1.0`) | 每个物理 RDMA 端口的元数据序列。包含不可变标签（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）与可变元数据标签（`netdev`、`pci_bdf`、`rate_gbps`、`worker_name`）。 |
 | `tokenflash:worker_rdma_port_state` | Gauge | 每个物理 RDMA 端口的运行状态码：`0=UNKNOWN`、`1=DOWN`、`2=INIT`、`3=ARMED`、`4=ACTIVE`、`5=ACTIVE_DEFER`。严格以不可变标签（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）作为键值。 |
 
-累计 RDMA 计数器与 `tokenflash:worker_rdma_port_state` 仅携带六个不可变端口身份标签（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）。可变字段（`netdev`、`pci_bdf`、`rate_gbps`、`worker_name`）仅存在于 `tokenflash:worker_rdma_port_info`。将可变属性与计数器序列分离，可确保网卡重命名、链路速率重协商或 Worker 重命名不会导致累计 `_total` 时间序列断裂。
+累计 RDMA 计数器与 `tokenflash:worker_rdma_port_state` 仅携带六个不可变端口身份标签（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）。可变字段（`netdev`、`pci_bdf`、`rate_gbps`、`worker_name`）仅存在于 `tokenflash:worker_rdma_port_info`。将可变属性与计数器序列分离，可确保网卡重命名、链路速率重协商或工作节点重命名不会导致累计 `_total` 时间序列断裂。
 
 #### 累计链路健康与吞吐计数器 { #cumulative-link-health-and-throughput-counters }
 
@@ -447,9 +447,9 @@ Linux TokenFlash Worker 通过端口 `10151` 上的内置 Worker `MetricExporter
 
 ### 采集要求、容器注意事项与范围边界 { #collection-requirements-container-notes-and-scope-boundaries }
 
-- **Worker 自动暴露**：Worker `MetricExporter`（`:10151`）直接向内置 Prometheus 和外部 Prometheus（包括通过 `tunnel` 正向代理抓取的 Worker）暴露所有 RDMA 端口指标。无需部署 `node_exporter` 或配置宿主机到 Worker 的重标记规则。
+- **工作节点自动暴露**：工作节点 `MetricExporter`（`:10151`）直接向内置 Prometheus 和外部 Prometheus（包括通过 `tunnel` 正向代理抓取的工作节点）暴露所有 RDMA 端口指标。无需部署 `node_exporter` 或配置宿主机到工作节点的重标记规则。
 - **仅限物理 PCIe 网卡**：TokenFlash 检查 `/sys/class/infiniband` 并保留处于任意运行状态（`DOWN`、`INIT`、`ARMED`、`ACTIVE`、`ACTIVE_DEFER`、`UNKNOWN`）的宿主机物理 PCIe InfiniBand 与 RoCE 端口，使故障或抖动端口始终可见。SR-IOV 虚拟功能（`device/physfn`）与软件虚拟 RDMA 设备（缺少 PCI `device` 符号链接的 `rxe`、`siw`）会被排除。
-- **容器化 Worker**：使用宿主机网络模式（Docker 中的 `--network=host` 或 Kubernetes 中的 `hostNetwork: true`）运行的 Linux Worker 会在当前网络命名空间中校验匹配的 `ifindex` 身份后，进程内直接读取 sysfs 计数器并查询 Linux `>= 5.13` Generic Netlink `ethtool`（`ETHTOOL_MSG_FEC_GET`、`ETHTOOL_MSG_STATS_GET`），既不需要 `ethtool` 命令行二进制文件，也不需要 `CAP_NET_ADMIN` 权限。当 Worker 运行在隔离网络命名空间或无法访问 Generic Netlink 统计信息的较旧内核上时，TokenFlash 会省略不支持的计数器，并在 UI 中显示 `Unavailable` 而非 `0`。
+- **容器化工作节点**：使用宿主机网络模式（Docker 中的 `--network=host` 或 Kubernetes 中的 `hostNetwork: true`）运行的 Linux 工作节点会在当前网络命名空间中校验匹配的 `ifindex` 身份后，进程内直接读取 sysfs 计数器并查询 Linux `>= 5.13` Generic Netlink `ethtool`（`ETHTOOL_MSG_FEC_GET`、`ETHTOOL_MSG_STATS_GET`），既不需要 `ethtool` 命令行二进制文件，也不需要 `CAP_NET_ADMIN` 权限。当工作节点运行在隔离网络命名空间或无法访问 Generic Netlink 统计信息的较旧内核上时，TokenFlash 会省略不支持的计数器，并在 UI 中显示 `Unavailable` 而非 `0`。
 
 !!! note "范围边界"
 
@@ -459,7 +459,7 @@ Linux TokenFlash Worker 通过端口 `10151` 上的内置 Worker `MetricExporter
 
 将以下可直接复制使用的 `groups:` 规则文件添加到您的 Prometheus 配置中，以在出现重复 RDMA 断链或新增不可纠正 FEC 块时触发告警。
 
-两个表达式均通过 `group_left(worker_name, netdev)` 按全部六个不可变端口身份标签（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）关联 `tokenflash:worker_rdma_port_info`。按完整 6 标签端口键关联可确保每个物理端口严格 1 对 1 匹配，避免多端口或多网卡 Worker 上出现 Prometheus 多对多关联错误。
+两个表达式均通过 `group_left(worker_name, netdev)` 按全部六个不可变端口身份标签（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）关联 `tokenflash:worker_rdma_port_info`。按完整 6 标签端口键关联可确保每个物理端口严格 1 对 1 匹配，避免多端口或多网卡工作节点上出现 Prometheus 多对多关联错误。
 
 ```yaml
 groups:

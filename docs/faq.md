@@ -34,80 +34,33 @@ TokenFlash supports heterogeneous clusters spanning NVIDIA, AMD, Ascend NPUs, Hy
 
 ### How can I change the registered worker name?
 
-You can set it to a custom name using the `--worker-name` flag when running TokenFlash:
+Set `--worker-name` in the worker startup arguments, or `worker_name` in its [configuration file](cli-reference/start.md#config-file). Pick a unique name. Preserve the worker’s existing data volume and registration settings, then check the name shown after it reconnects.
 
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    tokenflash/tokenflash \
-+    --worker-name New-Name
+```yaml
+worker_name: inference-worker-01
 ```
 
 ### How can I change the registered worker IP?
 
-You can set it to a custom IP using the `--worker-ip` flag when running TokenFlash:
+Automatic address detection is the default. To select a particular address, set `--worker-ip` or the following field in the worker configuration. Replace the example with an address assigned to this host. Verify connectivity after the change.
 
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    tokenflash/tokenflash \
-+    --worker-ip xx.xx.xx.xx
+```yaml
+worker_ip: 192.0.2.15
 ```
 
 ### Where are TokenFlash's data stored?
 
-When running the TokenFlash container, the Docker volume is mounted using `--volume/-v` parameter. The default data path is under the Docker data directory, specifically in the volumes subdirectory, and the default path is:
+With the default container layout, data is stored at `/var/lib/tokenflash`. The source on the host depends on the mount. For Docker, inspect the actual container mounts. Replace `tokenflash-server` with the running container name.
 
 ```bash
-/var/lib/docker/volumes/tokenflash-data/_data
+docker inspect --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}' tokenflash-server
 ```
 
-You can check it by the following method:
-
-```bash
-docker volume ls
-docker volume inspect tokenflash-data
-```
-
-If you need to change it to a custom path, modify the mount configuration when running container. For example, to mount the host directory `/data/tokenflash`:
-
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    --volume /var/run/docker.sock:/var/run/docker.sock \
--    --volume tokenflash-data:/var/lib/tokenflash \
-+    --volume /data/tokenflash:/var/lib/tokenflash \
-    ...
-    tokenflash/tokenflash
-```
+When you [register a Kubernetes cluster](user-guide/cluster-management.md), the reserved volume `tokenflash-data-dir` mounts the host directory at `/var/lib/tokenflash` inside the container. The default host path is also `/var/lib/tokenflash`. Before changing the host path or migrating existing nodes, back up, copy and verify the existing data on each node. Pointing to an empty directory does not move data.
 
 ### Where are model files stored?
 
-When running the TokenFlash container, the Docker volume is mounted using `--volume/-v` parameter. The default cache path is under the Docker data directory, specifically in the volumes subdirectory, and the default path is:
-
-```bash
-/var/lib/docker/volumes/tokenflash-data/_data/cache
-```
-
-You can check it by the following method:
-
-```bash
-docker volume ls
-docker volume inspect tokenflash-data
-```
-
-If you need to change it to a custom path, modify the mount configuration when running container.
-
-For example, to mount the host directory `/data/model-cache`:
-
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    --volume tokenflash-data:/var/lib/tokenflash \
-+    --volume /data/model-cache:/var/lib/tokenflash/cache \
-    ...
-    tokenflash/tokenflash
-```
+Downloaded models use the cache on the worker. With the default data directory this is `/var/lib/tokenflash/cache` inside the container. Check the worker mounts and `--cache-dir` setting. A model deployed from a local path uses the selected files directly. Back up and verify any existing cache before changing a mount.
 
 ### Can I run multiple TokenFlash workers on the same host?
 
@@ -129,15 +82,10 @@ To run the server and a standalone worker on the same machine, start the server 
 
 ### How can I deploy the model from Hugging Face?
 
-To deploy models from Hugging Face, the server node and the worker nodes where the model instances are scheduled must have access to Hugging Face, or you can use a mirror.
+The server and each target worker need access to the model source. For a trusted mirror set `HF_ENDPOINT` on both. Use a local model path if the files are already available on an isolated network.
 
-For example, configure the `hf-mirror.com` mirror:
-
-```diff
-sudo docker run -d --name tokenflash \
-+    -e HF_ENDPOINT=https://hf-mirror.com \
-    ...
-    tokenflash/tokenflash
+```bash
+export HF_ENDPOINT=https://models.example.org
 ```
 
 ---
@@ -160,41 +108,21 @@ When deploying GGUF models from Local Path, the path **must point to the absolut
 
 ### What should I do if the model is stuck in `Pending` state?
 
-`Pending` means that no workers currently meet the model's requirements. Hover over the `Pending` status to view the reason.
+1. Inspect the reason shown next to `Pending`. Verify the worker is Ready, matches the selectors and has the requested number of compatible GPUs. Check reservations from other deployments, including instances still downloading.
+2. Compare free memory with the requested share on **each selected GPU**. For example, the TokenFlash vLLM selector starts at 90% for `--gpu-memory-utilization` unless overridden. Sufficient free memory alone does not guarantee placement.
+3. For a first estimate of a typical LLM with no offloading or adapters, multiply the weight size in GiB by 1.2 and add 2 GiB. Use the deployment preview and engine logs for the actual configuration.
 
-First, check the `Workers` section to ensure that the worker status is Ready.
-
-Then, each backend has its own handling logic. For example, for vLLM:
-
-vLLM requires that all GPUs have more than 90% of their memory available by default (controlled by the `--gpu-memory-utilization` parameter). Ensure that there is enough allocatable GPU memory exceeding 90%. Note that even if other models are in an `Error` or `Downloading` state, the GPU memory has already been allocated.
-
-If all GPUs have more than 90% available memory but still show `Pending`, it indicates insufficient memory. For `safetensors` models, the required GPU memory (GB) can be estimated as:
-
-```
-GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
-```
-
-If the allocatable GPU memory is less than 90%, but you are sure the model can run with a lower allocation, you can adjust the `--gpu-memory-utilization` parameter. For example, add `--gpu-memory-utilization=0.5` in `Edit Model` → `Advanced` → `Backend Parameters` to allocate 50% of the GPU memory.
-
-**Note**: If the model encounters an error after running and the logs show `CUDA: out of memory`, it means the allocated GPU memory is insufficient. You will need to further adjust `--gpu-memory-utilization`, add more resources, or deploy a smaller model.
-
-The context size for the model also affects the required GPU memory. You can adjust the `--max-model-len` parameter (or `--context-length` for SGLang) to set a smaller context. During deployment evaluation in the UI, TokenFlash recommends a resource-aware default up to `131072` (falling back to `8192` on tight GPUs) and pre-populates it in backend parameters. If this parameter is omitted when deploying via CLI/API, the backend uses the model's native maximum context length.
-
-You can adjust it to a smaller context as needed, for example, `--max-model-len=2048`. However, keep in mind that the max tokens for each inference request cannot exceed the value of `--max-model-len`. Therefore, setting a very small context may cause inference truncation.
-
-The `--enforce-eager` parameter also helps reduce GPU memory usage. However, this parameter in vLLM forces the model to execute in eager execution mode, meaning that operations are executed immediately as they are called, rather than being deferred for optimization in graph-based execution (like in lazy execution). This can make the execution slower but easier to debug. However, it can also reduce performance due to the lack of optimizations provided by graph execution.
-
-**SGLang** and **MindIE** follow a similar process, differing only in their parameters. For more information, see the [Built-in Inference Backends](user-guide/built-in-inference-backends.md) section.
+In **Advanced > Backend Parameters**, adjust `--gpu-memory-utilization` only when the model fits in the smaller reservation. A `CUDA: out of memory` error can require more memory, a smaller model or a shorter context. Use `--max-model-len` for vLLM or `--context-length` for SGLang. Both input and output count toward the context limit. For vLLM, `--enforce-eager` can reduce graph memory at a performance cost. See [Built-in inference backends](user-guide/built-in-inference-backends.md).
 
 ---
 
 ### What should I do if the model is stuck in `Scheduled` state?
 
-Try restarting the TokenFlash container where the model is scheduled. If the issue persists, check the worker logs [here](troubleshooting.md#view-tokenflash-logs) to analyze the cause.
+Check the assigned worker, image availability and model mounts in the [worker logs](troubleshooting.md#view-tokenflash-logs). Inspect the impact on other running deployments before considering a worker restart.
 
 ### What should I do if the model is stuck in `Error` state?
 
-Hover over the `Error` status to view the reason. If there is a `View More` button, click it to check the error messages in the model logs and analyze the cause of the error.
+Hover over the `Error` status to view the reason. If there is a **View More** button, click it to check the error messages in the model logs and analyze the cause of the error.
 
 ### Why does the model fail to start when using a custom backend version based on the official vLLM image with `PYPI_PACKAGES_INSTALL`?
 
@@ -208,7 +136,7 @@ You may see an error similar to:
 
 This happens because the container starts with a custom command instead of the image’s default entrypoint.
 
-In `Inference Backends` → `vLLM` → `Edit` → `Versions Config`, edit the corresponding version and set Override Image Entrypoint to:
+In `Inference Backends` → `vLLM` → **Edit** → **Versions Config**, edit the corresponding version and set Override Image Entrypoint to:
 
 ```bash
 vllm serve
@@ -216,7 +144,7 @@ vllm serve
 
 ### Why doesn’t deleting a model free up disk space?
 
-This is to avoid re-downloading the model when redeploying. You need to clean it up in `Model Files` manually.
+This is to avoid re-downloading the model when redeploying. You need to clean it up in **Model Files** manually.
 
 ---
 
@@ -232,19 +160,10 @@ This is a limitation of vLLM. You can adjust the `--limit-mm-per-prompt` paramet
 
 ### How do I use TokenFlash behind a proxy?
 
-We recommend passing standard proxy environment variables when running TokenFlash.
-
-The following case demonstrates how to configure TokenFlash to forward all requests to the target proxy, except for requests to addresses specified in the NO_PROXY environment variable.
+Set the proxy environment on the server and workers that need it. Replace the example hostnames and add internal services, cluster domains and local endpoints to `NO_PROXY` as appropriate. If the proxy requires authentication, inject the proxy URL through your secret manager.
 
 ```bash
-docker run -d --name tokenflash \
-    -e HTTPS_PROXY="http://proxy-server:port" \
-    -e HTTP_PROXY="http://proxy-server:port" \
-    -e NO_PROXY="127.0.0.1,10.0.0.0/8,192.168.0.0/16,172.16.0.0/16,localhost,cluster.local" \
-    ...
+export HTTPS_PROXY=http://proxy.example.org:3128
+export HTTP_PROXY=http://proxy.example.org:3128
+export NO_PROXY=localhost,127.0.0.1,::1,.svc,.cluster.local
 ```
-
-!!! note
-
-    - Replace the IP address/proxy address accordingly.
-    - If your proxy requires authentication, use the format `http://username:password@proxy-server:port`. Be aware that special characters in passwords may need URL encoding.

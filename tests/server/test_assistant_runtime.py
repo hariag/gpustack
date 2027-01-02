@@ -399,8 +399,8 @@ async def test_member_doc_tools_enforce_independent_turn_budgets(monkeypatch, tm
         search = next(
             tool for tool in info.function_tools if tool.name == "search_docs"
         )
-        assert "Offline EN/ZH docs" in search.description
-        assert "concise English technical terms" in search.description
+        assert "Offline EN/ZH/JA/KO docs" in search.description
+        assert "concise technical terms" in search.description
         assert "Performance Lab baselines" in info.instructions
         requests += 1
         if requests <= 3:

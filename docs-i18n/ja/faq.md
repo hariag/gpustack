@@ -38,94 +38,47 @@ TokenFlash は NVIDIA、AMD、Ascend NPU、Hygon DCU、T-Head PPU、MetaX、Moor
 
 ### 登録済みワーカーの名前を変更するには？ { #how-can-i-change-the-registered-worker-name }
 
-TokenFlash の実行時に `--worker-name` フラグでカスタム名を指定できます。
+ワーカーの起動引数 `--worker-name` または[設定ファイル](cli-reference/start.md#config-file)の `worker_name` に一意の名前を指定します。既存のデータボリュームと登録設定は保持し、再接続後に表示名を確認してください。
 
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    tokenflash/tokenflash \
-+    --worker-name New-Name
+```yaml
+worker_name: inference-worker-01
 ```
 
 ### 登録済みワーカーの IP を変更するには？ { #how-can-i-change-the-registered-worker-ip }
 
-TokenFlash の実行時に `--worker-ip` フラグでカスタム IP を指定できます。
+デフォルトでは IP アドレスを自動検出します。指定する場合は `--worker-ip` または次の設定項目を使用します。例のアドレスをホストに割り当てられた IP アドレスに置き換え、変更後に接続を確認してください。
 
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    tokenflash/tokenflash \
-+    --worker-ip xx.xx.xx.xx
+```yaml
+worker_ip: 192.0.2.15
 ```
 
 ### TokenFlash のデータはどこに保存されますか？ { #where-are-tokenflashs-data-stored }
 
-TokenFlash コンテナーの実行時は、`--volume/-v` パラメーターで Docker ボリュームをマウントします。デフォルトのデータは Docker データディレクトリの volumes サブディレクトリにあり、デフォルトパスは次のとおりです。
+コンテナー内のデフォルトのデータディレクトリは `/var/lib/tokenflash` です。ホスト側の保存場所はマウント設定によって異なります。Docker では次のコマンドでマウント先を確認できます。`tokenflash-server` を実際のコンテナー名に置き換えてください。
 
 ```bash
-/var/lib/docker/volumes/tokenflash-data/_data
+docker inspect --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}' tokenflash-server
 ```
 
-次の方法で確認できます。
-
-```bash
-docker volume ls
-docker volume inspect tokenflash-data
-```
-
-カスタムパスに変更するには、コンテナー実行時のマウント設定を変更します。たとえば、ホストの `/data/tokenflash` をマウントするには次を使用します。
-
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    --volume /var/run/docker.sock:/var/run/docker.sock \
--    --volume tokenflash-data:/var/lib/tokenflash \
-+    --volume /data/tokenflash:/var/lib/tokenflash \
-    ...
-    tokenflash/tokenflash
-```
+[Kubernetes クラスターを登録](user-guide/cluster-management.md)すると、予約済みボリューム `tokenflash-data-dir` がコンテナー内の `/var/lib/tokenflash` にマウントされます。ホスト側のデフォルトも `/var/lib/tokenflash` です。ホスト側のパスを変更したり、既存ノードを移行したりする前に、ノードごとにデータをバックアップし、コピーして内容を検証してください。空のディレクトリを指定してもデータは移行されません。
 
 ### モデルファイルはどこに保存されますか？ { #where-are-model-files-stored }
 
-TokenFlash コンテナーの実行時は、`--volume/-v` パラメーターで Docker ボリュームをマウントします。デフォルトのキャッシュは Docker データディレクトリの volumes サブディレクトリにあり、デフォルトパスは次のとおりです。
+ダウンロードしたモデルはワーカーのキャッシュに保存されます。デフォルトのデータディレクトリを使用する場合、コンテナー内のパスは `/var/lib/tokenflash/cache` です。ワーカーのマウントと `--cache-dir` を確認してください。ローカルパスからデプロイしたモデルは指定したファイルを直接使用します。マウントの変更前に既存のキャッシュをバックアップし、内容を検証してください。
 
-```bash
-/var/lib/docker/volumes/tokenflash-data/_data/cache
-```
+### 同じホスト上で複数の TokenFlash ワーカーを実行できますか？ { #can-i-run-multiple-tokenflash-workers-on-the-same-host }
 
-次の方法で確認できます。
+いいえ。TokenFlash は 1 ホストにつき 1 つのワーカーのみをサポートします（Docker daemon または Kubernetes ノードごとに 1 つ）。同じホスト上で複数のワーカーを実行すること（`--enable-worker` を指定して起動したサーバーと同じホストでスタンドアロンワーカーを実行することを含む）はサポートされておらず、競合を引き起こします。
 
-```bash
-docker volume ls
-docker volume inspect tokenflash-data
-```
+- **孤立ワークロードのクリーンアップ**: 各ワーカーはホスト上で自身に割り当てられていないランタイムワークロードをクリーンアップするため、別のワーカーの実行中モデルコンテナーを削除する可能性があります。
+- **リソースの二重計上**: 各ワーカーがホストの GPU、CPU、メモリ、ディスクを報告するため、スケジューラーが共有ハードウェアを過剰割り当てします。
+- **ポートの競合**: ポート予約は単一のワーカープロセス内でのみ追跡されるため、ホストネットワークを共有するワーカー間でサービスポート、Ray ポート、エンジンポートが競合する可能性があります。
 
-カスタムパスに変更するには、コンテナー実行時のマウント設定を変更します。
-
-たとえば、ホストの `/data/model-cache` をマウントするには次を使用します。
-
-```diff
-sudo docker run -d --name tokenflash \
-    ...
-    --volume tokenflash-data:/var/lib/tokenflash \
-+    --volume /data/model-cache:/var/lib/tokenflash/cache \
-    ...
-    tokenflash/tokenflash
-```
-
-### 同じホスト上で複数の TokenFlash Worker を実行できますか？ { #can-i-run-multiple-tokenflash-workers-on-the-same-host }
-
-いいえ。TokenFlash は 1 ホストにつき 1 つの Worker のみをサポートします（Docker daemon または Kubernetes ノードごとに 1 つ）。同じホスト上で複数の Worker を実行すること（`--enable-worker` を指定して起動した Server と同じホストでスタンドアロン Worker を実行することを含む）はサポートされておらず、競合を引き起こします。
-
-- **孤立ワークロードのクリーンアップ**: 各 Worker はホスト上で自身に割り当てられていないランタイムワークロードをクリーンアップするため、別の Worker の実行中モデルコンテナーを削除する可能性があります。
-- **リソースの二重計上**: 各 Worker がホストの GPU、CPU、メモリ、ディスクを報告するため、スケジューラーが共有ハードウェアを過剰割り当てします。
-- **ポートの競合**: ポート予約は単一の Worker プロセス内でのみ追跡されるため、ホストネットワークを共有する Worker 間でサービスポート、Ray ポート、エンジンポートが競合する可能性があります。
-
-同じマシン上で Server とスタンドアロン Worker を実行するには、`--enable-worker` なしで Server を起動し、スタンドアロン Worker を 1 つだけ実行してください。ホスト上の特定の GPU を指定するには、1 つの Worker を実行し、モデルデプロイ時に手動で GPU を選択してください。
+同じマシン上でサーバーとスタンドアロンワーカーを実行するには、`--enable-worker` なしでサーバーを起動し、スタンドアロンワーカーを 1 つだけ実行してください。ホスト上の特定の GPU を指定するには、1 つのワーカーを実行し、モデルデプロイ時に手動で GPU を選択してください。
 
 !!! note
 
-    テスト目的のみ：各 Worker で十分に大きな `TOKENFLASH_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD`（例：`99999`）を設定すると自動の孤立クリーンアップを遅延させることができ、併せて個別のデータディレクトリ、ポート、`TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME` を設定する必要があります。猶予期間を超えたワークロードは引き続き削除され、この構成は本番環境ではサポートされていません。
+    テスト目的のみ：各ワーカーで十分に大きな `TOKENFLASH_WORKER_ORPHAN_WORKLOAD_CLEANUP_GRACE_PERIOD`（例：`99999`）を設定すると自動の孤立クリーンアップを遅延させることができ、併せて個別のデータディレクトリ、ポート、`TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME` を設定する必要があります。猶予期間を超えたワークロードは引き続き削除され、この構成は本番環境ではサポートされていません。
 
 ---
 
@@ -133,15 +86,10 @@ sudo docker run -d --name tokenflash \
 
 ### Hugging Face からモデルをデプロイするには？ { #how-can-i-deploy-the-model-from-hugging-face }
 
-Hugging Face からモデルをデプロイするには、サーバーノードとモデルインスタンスが配置されるワーカーノードから Hugging Face にアクセスできる必要があります。ミラーを使用することもできます。
+サーバーとデプロイ先の各ワーカーからモデルの取得元に接続できる必要があります。信頼できるミラーを使用する場合は両方に `HF_ENDPOINT` を設定します。隔離されたネットワークにファイルがある場合は、ローカルパスからデプロイできます。
 
-たとえば、`hf-mirror.com` ミラーは次のように設定します。
-
-```diff
-sudo docker run -d --name tokenflash \
-+    -e HF_ENDPOINT=https://hf-mirror.com \
-    ...
-    tokenflash/tokenflash
+```bash
+export HF_ENDPOINT=https://models.example.org
 ```
 
 ---
@@ -164,41 +112,21 @@ GGUF モデルをローカルパスからデプロイする場合、パスは **
 
 ### モデルが `Pending` のままになる場合は？ { #what-should-i-do-if-the-model-is-stuck-in-pending-state }
 
-`Pending` は、現在モデルの要件を満たすワーカーがないことを示します。`Pending` 状態にポインターを合わせると理由を確認できます。
+1. `Pending` に表示される理由を確認します。ワーカーが Ready で、選択条件を満たし、必要な数の互換 GPU を備えていることを確認します。ダウンロード中のインスタンスも含め、他のデプロイによるリソースの予約を確認してください。
+2. **選択した GPU ごとに**空きメモリと予約する割合を比較します。たとえば、TokenFlash の vLLM 用スケジューラーは、特に指定しない限り `--gpu-memory-utilization` を 90% として計算します。空きメモリが十分でも他の条件で配置できない場合があります。
+3. オフロードやアダプターを使用しない一般的な大規模言語モデルでは、重みのサイズ（GiB）を 1.2 倍して 2 GiB を加えた値が目安です。実際の構成はデプロイのプレビューとエンジンログで確認してください。
 
-まず `Workers` セクションで、ワーカーの状態が Ready であることを確認します。
-
-その後の処理はバックエンドによって異なります。たとえば vLLM の場合は次のとおりです。
-
-vLLM はデフォルトで、各 GPU のメモリーの 90% 超が使用可能である必要があります（`--gpu-memory-utilization` パラメーターで制御）。割り当て可能な GPU メモリーが 90% を超えていることを確認してください。ほかのモデルが `Error` や `Downloading` の状態でも、その GPU メモリーはすでに割り当て済みであることに注意してください。
-
-すべての GPU で 90% 超のメモリーが使用可能なのに `Pending` が続く場合、メモリーが不足しています。`safetensors` モデルの必要な GPU メモリー（GB）は、次のように推定できます。
-
-```
-GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
-```
-
-割り当て可能な GPU メモリーが 90% 未満でも、より少ない割り当てで実行できることがわかっている場合は、`--gpu-memory-utilization` を調整できます。たとえば `Edit Model` → `Advanced` → `Backend Parameters` に `--gpu-memory-utilization=0.5` を追加すると、GPU メモリーの 50% を割り当てます。
-
-**注意：** 実行後にエラーになり、ログに `CUDA: out of memory` がある場合は、割り当てた GPU メモリーが不足しています。`--gpu-memory-utilization` をさらに調整する、リソースを追加する、より小さいモデルをデプロイするなどの対応が必要です。
-
-モデルのコンテキストサイズも、必要な GPU メモリーに影響します。`--max-model-len`（SGLang では `--context-length`）を調整してコンテキストを小さくできます。UI でのデプロイ評価時に、TokenFlash は利用可能な GPU メモリーに応じて最大 `131072` までのデフォルト値を推奨（メモリーが限られる環境では `8192` にフォールバック）し、バックエンドパラメーターに事前入力します。CLI/API からこのパラメーターを省略してデプロイした場合、バックエンドはモデルのネイティブ最大コンテキスト長を使用します。
-
-必要に応じて、`--max-model-len=2048` のように小さくできます。ただし、各推論リクエストの最大トークン数は `--max-model-len` を超えられません。小さすぎるコンテキストは、推論の打ち切りを招くことがあります。
-
-`--enforce-eager` も GPU メモリーの使用量削減に役立ちます。ただし vLLM のこのパラメーターは eager 実行を強制し、グラフ実行のように最適化のために遅延させず、呼び出された演算をすぐに実行します。デバッグは容易になりますが、グラフ実行の最適化がなくなり、実行速度や性能が低下する可能性があります。
-
-**SGLang** と **MindIE** も同様の流れですが、パラメーターが異なります。詳細は、[組み込み推論バックエンド](user-guide/built-in-inference-backends.md)をご覧ください。
+予約量を減らしてもモデルが動作することを確認してから、**詳細設定 > バックエンドパラメーター**で `--gpu-memory-utilization` を調整します。`CUDA: out of memory` が記録された場合は、空きメモリを増やす、より小さいモデルを選ぶ、コンテキスト長を短くするなどの対策を検討してください。コンテキスト長は vLLM では `--max-model-len`、SGLang では `--context-length` で指定し、入力と出力の両方が上限に含まれます。vLLM の `--enforce-eager` は計算グラフのメモリ使用量を抑えられる一方、性能が低下する場合があります。[組み込み推論バックエンド](user-guide/built-in-inference-backends.md)もご覧ください。
 
 ---
 
 ### モデルが `Scheduled` のままになる場合は？ { #what-should-i-do-if-the-model-is-stuck-in-scheduled-state }
 
-モデルが配置された TokenFlash コンテナーを再起動してみてください。問題が続く場合は、[ワーカーログ](troubleshooting.md#view-tokenflash-logs)で原因を調べてください。
+[ワーカーログ](troubleshooting.md#view-tokenflash-logs)で配置先のワーカー、イメージの取得状況、モデルのマウントを確認します。ワーカーの再起動を検討する前に、他のデプロイへの影響を確認してください。
 
 ### モデルが `Error` のままになる場合は？ { #what-should-i-do-if-the-model-is-stuck-in-error-state }
 
-`Error` 状態にポインターを合わせて理由を確認します。`View More` ボタンがある場合はクリックし、モデルログ内のエラーメッセージから原因を調べます。
+`Error` 状態にポインターを合わせて理由を確認します。**さらに表示** ボタンがある場合はクリックし、モデルログ内のエラーメッセージから原因を調べます。
 
 ### 公式 vLLM イメージを基にしたカスタムバックエンドで `PYPI_PACKAGES_INSTALL` を使うと、なぜモデルが起動しないのですか？ { #why-does-the-model-fail-to-start-when-using-a-custom-backend-version-based-on-the-official-vllm-image-with-pypi_packages_install }
 
@@ -212,7 +140,7 @@ GPU Memory (GB) = Model weight size (GB) * 1.2 + 2
 
 これは、イメージのデフォルトのエントリーポイントではなく、カスタムコマンドでコンテナーを起動することが原因です。
 
-`Inference Backends` → `vLLM` → `Edit` → `Versions Config` で対象のバージョンを編集し、Override Image Entrypoint を次のように設定します。
+`Inference Backends` → `vLLM` → **編集** → **バージョン設定** で対象のバージョンを編集し、Override Image Entrypoint を次のように設定します。
 
 ```bash
 vllm serve
@@ -220,7 +148,7 @@ vllm serve
 
 ### モデルを削除してもディスク容量が空かないのはなぜですか？ { #why-doesnt-deleting-a-model-free-up-disk-space }
 
-再デプロイ時のモデル再ダウンロードを避けるためです。`Model Files` で手動で削除する必要があります。
+再デプロイ時のモデル再ダウンロードを避けるためです。**モデルファイル** で手動で削除する必要があります。
 
 ---
 
@@ -236,19 +164,10 @@ vllm serve
 
 ### プロキシ経由で TokenFlash を使用するには？ { #how-do-i-use-tokenflash-behind-a-proxy }
 
-TokenFlash の実行時に標準のプロキシ環境変数を渡すことを推奨します。
-
-次の例では、NO_PROXY 環境変数に指定したアドレス以外のすべてのリクエストを、指定したプロキシに転送するよう TokenFlash を設定します。
+必要なサーバーとワーカーでプロキシの環境変数を設定してください。例のホスト名を置き換え、環境に応じて内部サービス、クラスターのドメイン、ローカルのエンドポイントを `NO_PROXY` に追加します。プロキシ認証が必要な場合は、シークレット管理ツールから接続先を設定してください。
 
 ```bash
-docker run -d --name tokenflash \
-    -e HTTPS_PROXY="http://proxy-server:port" \
-    -e HTTP_PROXY="http://proxy-server:port" \
-    -e NO_PROXY="127.0.0.1,10.0.0.0/8,192.168.0.0/16,172.16.0.0/16,localhost,cluster.local" \
-    ...
+export HTTPS_PROXY=http://proxy.example.org:3128
+export HTTP_PROXY=http://proxy.example.org:3128
+export NO_PROXY=localhost,127.0.0.1,::1,.svc,.cluster.local
 ```
-
-!!! note
-
-    - IP アドレスとプロキシアドレスを環境に合わせて置き換えてください。
-    - 認証が必要なプロキシには、`http://username:password@proxy-server:port` 形式を使用します。パスワードの特殊文字には URL エンコードが必要な場合があります。

@@ -119,7 +119,7 @@ jobs:
           if git tag --list 'v*.*.*' | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             exit 0
           fi
-          upstream=https://github.com/tokenflash/tokenflash.git
+          upstream=origin
           tag=$(git -c http.https://github.com/.extraheader= ls-remote --tags --refs "$upstream" |
             awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ {sub(/^refs\/tags\//, "", $2); print $2}' |
             sort -V | tail -n 1)

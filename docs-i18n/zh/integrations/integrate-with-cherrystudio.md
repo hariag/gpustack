@@ -8,27 +8,27 @@ Cherry Studio 可接入 TokenFlash，使用本地部署的 LLM、向量嵌入和
 
 ## 部署模型 { #deploying-models }
 
-1. 在 TokenFlash 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型，例如：
+1. 在 TokenFlash 界面中打开 **模型部署** 页面，点击 **部署模型** 部署所需模型，例如：
 
     - qwen3-instruct-2507
     - qwen2.5-vl-7b
     - bge-m3
     - bge-reranker-v2-m3
 
-2. 在模型的操作菜单中打开 `API Access Info`，查看接入信息：
+2. 在模型的操作菜单中打开 **API 接入信息**，查看接入信息：
 
 ## 创建 API 密钥 { #create-an-api-key }
 
-1. 打开 `Access Control` > `API Keys` 页面，点击 `Add API Key`。
-2. 填写名称，点击 `Save`。
+1. 打开 **访问控制** > **API 密钥** 页面，点击 **添加 API 密钥**。
+2. 填写名称，点击 **保存**。
 3. 复制 API 密钥并保存，供后续使用。
 
 ## 在 Cherry Studio 中接入 TokenFlash { #integrating-tokenflash-into-cherry-studio }
 
-1. 在 Cherry Studio 中打开 `Settings` → `Model Provider`。添加兼容 OpenAI 的服务商，将名称设为 `TokenFlash` 并启用。
+1. 在 Cherry Studio 中打开 **设置** → `Model Provider`。添加兼容 OpenAI 的服务商，将名称设为 `TokenFlash` 并启用。
 
-    - `API Key`：填写前面复制的 API 密钥。
-    - `API Host`：填写 `API Access Info` 面板中的 `Access URL`。
+    - **API 密钥**：填写前面复制的 API 密钥。
+    - `API Host`：填写 **API 接入信息** 面板中的 **接入地址**。
 
 2. 在 TokenFlash 提供商配置中点击“Manage”，启用所需模型：
 

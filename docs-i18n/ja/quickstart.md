@@ -44,15 +44,15 @@ sudo docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 
 ## GPU クラスターのセットアップ { #set-up-a-gpu-cluster }
 
-1. TokenFlash UI の `Clusters` ページに移動します。
+1. TokenFlash UI の **クラスター** ページに移動します。
 
-2. `Add Cluster` ボタンをクリックします。
+2. **クラスターを追加** ボタンをクリックします。
 
 3. クラスタープロバイダーとして `Docker` を選択します。
 
-4. 新しいクラスターの `Name` と `Description` を入力し、`Save` ボタンをクリックします。
+4. 新しいクラスターの **名前** と **説明** を入力し、**保存** ボタンをクリックします。
 
-5. `Add Worker` の手順に従います。`Run command` に表示される Docker コマンドには、ワーカーの登録に使うクラスタートークンが含まれています。以下の例では `your_cluster_registration_token` がトークンのプレースホルダーです。
+5. **ノードを追加** の手順に従います。**起動コマンド** に表示される Docker コマンドには、ワーカーの登録に使うクラスタートークンが含まれています。以下の例では `your_cluster_registration_token` がトークンのプレースホルダーです。
 
 ```bash
 sudo docker run -d --name tokenflash-worker \
@@ -70,15 +70,15 @@ sudo docker run -d --name tokenflash-worker \
 
 6. ワーカーノードでコマンドを実行して TokenFlash サーバーに接続します。
 
-7. 接続が成功すると、TokenFlash UI の `Workers` ページにワーカーノードが表示されます。
+7. 接続が成功すると、TokenFlash UI の **ワーカーノード** ページにワーカーノードが表示されます。
 
 ## モデルのデプロイ { #deploy-a-model }
 
-1. TokenFlash UI の `Catalog` ページに移動します。
+1. TokenFlash UI の **モデルカタログ** ページに移動します。
 
 2. 使用可能なモデルの一覧から `Qwen3.5-0.8B` を選択します。
 
-3. デプロイの互換性チェックが成功したら、`Save` ボタンをクリックしてモデルをデプロイします。
+3. デプロイの互換性チェックが成功したら、**保存** ボタンをクリックしてモデルをデプロイします。
 
 ![カタログから Qwen3 をデプロイ](assets/quick-start/quick-start-qwen3.png)
 
@@ -86,25 +86,25 @@ sudo docker run -d --name tokenflash-worker \
 
 !!! note
 
-    TokenFlash はコンテナーでモデルを実行します。初回のデプロイでは、モデルファイルとコンテナーイメージのダウンロードに時間がかかることがあります。UI の `View Logs` をクリックして進行状況を確認できます。
+    TokenFlash はコンテナーでモデルを実行します。初回のデプロイでは、モデルファイルとコンテナーイメージのダウンロードに時間がかかることがあります。UI の **ログを表示** をクリックして進行状況を確認できます。
 
-5. ナビゲーションメニューの `Playground - Chat` をクリックし、右上の `Model` ドロップダウンで `qwen3.5-0.8b` が選択されていることを確認します。UI のプレイグラウンドでモデルとチャットできます。
+5. ナビゲーションメニューの `Playground - Chat` をクリックし、右上の **モデル** ドロップダウンで `qwen3.5-0.8b` が選択されていることを確認します。UI の体験センターでモデルとチャットできます。
 
 ![クイックチャット](assets/quick-start/quick-chat.png)
 
 ## API 経由でのモデル利用 { #use-the-model-via-api }
 
-1. `Access Control` > `API Keys` ページに移動し、`Add API Key` ボタンをクリックします。
+1. **アクセス制御** > **API キー** ページに移動し、**API キーを追加** ボタンをクリックします。
 
-2. `Name` を入力し、`Save` ボタンをクリックします。
+2. **名前** を入力し、**保存** ボタンをクリックします。
 
 3. 生成された API キーをコピーし、安全な場所に保存します。キーが表示されるのは作成時の 1 回だけです。
 
 4. API キーを使用して TokenFlash が提供する OpenAI 互換 API エンドポイントにアクセスできます。たとえば、次のように curl を使用します。
 
+`your_api_key` と `your_tokenflash_server_url` を、お使いの API キーとサーバーの URL に置き換えてください。
+
 ```bash
-# Replace `your_api_key` and `your_tokenflash_server_url`
-# with your actual API key and TokenFlash server URL.
 export TOKENFLASH_API_KEY=your_api_key
 curl http://your_tokenflash_server_url/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -127,4 +127,4 @@ curl http://your_tokenflash_server_url/v1/chat/completions \
 
 ## クリーンアップ { #cleanup }
 
-デプロイしたモデルの利用が終わったら、TokenFlash UI の `Deployments` ページでモデルを削除してリソースを解放できます。
+デプロイしたモデルの利用が終わったら、TokenFlash UI の **モデルのデプロイ** ページでモデルを削除してリソースを解放できます。

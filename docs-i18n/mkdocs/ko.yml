@@ -1,0 +1,114 @@
+# Korean navigation and theme captions for the bundled guide.
+site_name: TokenFlash
+site_description: TokenFlash는 AI 모델 배포와 추론, GPU 인스턴스 프로비저닝을 지원하는 오픈 소스 GPU 클러스터 관리 플랫폼입니다.
+theme_translations:
+  Switch to light mode: 라이트 모드로 전환
+  Switch to dark mode: 다크 모드로 전환
+  Switch to system preference: 시스템 설정 사용
+nav_translations:
+  Home: 홈
+  Overview: 개요
+  Quickstart: 빠른 시작
+  Installation: 설치
+  Requirements: 시스템 요구 사항
+  Installation via Docker: Docker로 설치
+  Installation via Helm: Helm으로 설치
+  Air-Gapped Installation: 폐쇄망에 설치
+  Uninstallation: 제거
+  Upgrade: 업그레이드
+  Upgrade via Docker: Docker로 업그레이드
+  Upgrade via Helm: Helm으로 업그레이드
+  Upgrade a Cluster Deployment: 클러스터 환경 업그레이드
+  Migration: 마이그레이션
+  User Guide: 사용자 가이드
+  Playground: 체험 센터
+  Chat: 텍스트 대화
+  Image: 이미지 생성
+  Text recognition: 텍스트 인식
+  Video: 동영상 생성
+  Audio: 음성 합성
+  Embedding: 텍스트 임베딩
+  Rerank: 텍스트 재순위화
+  Decision: 의사 결정 모델
+  Model Catalog: 모델 카탈로그
+  Model Deployment Management: 모델 배포 관리
+  PD Disaggregation: 프리필과 디코딩 분리
+  Model Route Management: 모델 라우팅 관리
+  Model Provider Management: 모델 제공업체 관리
+  Inference Backend Management: 추론 백엔드 관리
+  Built-in Inference Backends: 기본 제공 추론 백엔드
+  Cache Service Management: 캐시 서비스 관리
+  OTA Content Updates: OTA 콘텐츠 업데이트
+  Compatibility Check: 호환성 검사
+  Model File management: 모델 파일 관리
+  Cluster Management: 클러스터 관리
+  GPU Service: GPU 서비스
+  GPU Instances: GPU 인스턴스
+  Instance Types: 인스턴스 유형
+  Instance Templates: 인스턴스 템플릿
+  Storage: 스토리지
+  Storage Types: 스토리지 유형
+  SSH Public Keys: SSH 공개 키
+  Cloud Credential Management: 클라우드 자격 증명 관리
+  API Key Management: API 키 관리
+  User Management: 사용자 관리
+  Usage: 사용량
+  Single Sign-On (SSO) Authentication: 통합 인증(SSO)
+  Observability: 관측 가능성
+  Benchmarking: 벤치마크
+  Assistant: 어시스턴트
+  Using Models: 모델 사용
+  Using Large Language Models: 대규모 언어 모델 사용
+  Using Vision Language Models: 시각 언어 모델 사용
+  Using Embedding Models: 임베딩 모델 사용
+  Using Reranker Models: 재순위화 모델 사용
+  Using Decision Models: 의사 결정 모델 사용
+  Using Image Generation Models: 이미지 생성 모델 사용
+  Using Audio Models: 오디오 모델 사용
+  Tutorials: 튜토리얼
+  Integrations: 외부 도구 연동
+  Inference APIs: 추론 API
+  MCP Server: MCP 서버
+  Agent Skills: 에이전트 스킬
+  Integrate with Claude Code: Claude Code 연동
+  Integrate with Dify: Dify 연동
+  Integrate with RAGFlow: RAGFlow 연동
+  Integrate with Cherry Studio: Cherry Studio 연동
+  Integrate with OpenClaw: OpenClaw 연동
+  Integrate with n8n: n8n 연동
+  Integrate with MaxKB: MaxKB 연동
+  Integrate with NewAPI: NewAPI 연동
+  Integrate with LiteLLM: LiteLLM 연동
+  Running DeepSeek R1 671B with Distributed vLLM: 분산 vLLM으로 DeepSeek R1 671B 실행
+  Running Distributed vLLM with the MultiProcessing Backend: 멀티프로세싱 백엔드로 분산 vLLM 실행
+  Running DeepSeek R1 671B with Distributed Ascend Mindie: 분산 Ascend MindIE로 DeepSeek R1 671B 실행
+  Inference On CPUs: CPU 추론
+  Inference with Tool Calling: 도구 호출을 활용한 추론
+  Using Custom Inference Backend: 사용자 지정 추론 백엔드 사용
+  Adding a GPU Cluster Using DigitalOcean: DigitalOcean으로 GPU 클러스터 추가
+  Adding a GPU Cluster Using Shuihua: Shuihua로 GPU 클러스터 추가
+  Adding a GPU Cluster Using Kubernetes: Kubernetes로 GPU 클러스터 추가
+  Managing Model Routes: 모델 라우팅 관리
+  Routing with LB Policies: 부하 분산 정책에 따른 라우팅
+  Serving Models with LoRA Adapters: LoRA 어댑터로 모델 제공
+  Architecture: 아키텍처
+  Scheduler: 스케줄러
+  Troubleshooting: 문제 해결
+  FAQ: 자주 묻는 질문
+  API Reference: API 참조
+  CLI Reference: CLI 참조
+  Start: 시작
+  Environment Info: 환경 정보
+  Download Tools: 도구 다운로드
+  Reload Config: 설정 다시 불러오기
+  List Images: 이미지 목록 조회
+  Save Images: 이미지 저장
+  Load Images: 이미지 불러오기
+  Copy Images: 이미지 복사
+  Environment Variables: 환경 변수
+  Inference Performance Lab: 추론 성능 연구실
+  Optimizing Throughput: 처리량 최적화
+  Optimizing Latency: 지연 시간 최적화
+  References: 참고 자료
+  The Impact of Quantization on vLLM Inference Performance: 양자화가 vLLM 추론 성능에 미치는 영향
+  Evaluating LMCache Prefill Acceleration in vLLM: vLLM에서 LMCache를 이용한 프리필 가속 평가

@@ -248,3 +248,65 @@ def test_reject_overwriting_installed_tools(tool_root):
     with pytest.raises(ValueError, match="outside"):
         ToolsManager().save_archive(str(tool_root / "versions.json"))
     ToolsManager().refresh_tools()
+
+
+@pytest.mark.parametrize("system", ("linux", "windows", "darwin"))
+@pytest.mark.parametrize("arch", ("amd64", "arm64"))
+def test_real_release_urls_match_bundled_manifest(system, arch):
+    instance = ToolsManager(system=system, arch=arch)
+    artifact = json.loads((instance._release_dir / "tools.json").read_text())
+    source = artifact["sources"]
+    name = instance._get_gguf_parser_platform_name()
+    suffix = ".exe" if system == "windows" else ""
+    assert source["gguf-parser" + suffix]["url"].endswith(
+        f"/gguf-parser-{name}{suffix}"
+    )
+    platform_name = instance._get_fastfetch_platform_name()
+    assert source["fastfetch" + suffix]["url"].endswith(
+        f"/fastfetch-{platform_name}.zip"
+    )
+    third_party.validate_tools(instance._release_dir, system, arch, bundled=True)
+
+
+@pytest.mark.parametrize("mismatch", ("gguf-parser", "fastfetch", "executable", None))
+def test_mirror_matches_release_before_publishing(
+    tool_root, tmp_path, monkeypatch, mismatch
+):
+    import hashlib
+    import io
+    import zipfile
+
+    before = bundle(tool_root)
+    local = packaged(tool_root)
+    (tool_root / "marker").write_text("working")
+    (local / "LICENSE-gguf-parser").write_text("MIT")
+    data = b"example executable"
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        member = "fastfetch-linux-amd64/usr/bin/fastfetch"
+        archive.writestr(member, b"different" if mismatch == "executable" else data)
+    payloads = {"fastfetch": output.getvalue(), "gguf-parser": data}
+    manifest = json.loads((local / "tools.json").read_bytes())
+    manifest["sources"] = {
+        key: {"sha256": hashlib.sha256(payload).hexdigest()}
+        for key, payload in payloads.items()
+    }
+    (local / "tools.json").write_text(json.dumps(manifest))
+
+    def download(_instance, url, destination):
+        key = "fastfetch" if url.endswith(".zip") else "gguf-parser"
+        Path(destination).write_bytes(b"damaged" if key == mismatch else payloads[key])
+
+    monkeypatch.setattr(ToolsManager, "_download_file", download)
+    instance = ToolsManager(tools_download_base_url="https://mirror.example.invalid")
+    if mismatch:
+        with pytest.raises(ValueError, match="checksum mismatch"):
+            instance.refresh_tools()
+        assert (tool_root / "marker").read_text() == "working"
+    else:
+        instance.refresh_tools()
+        assert not (tool_root / "marker").exists()
+        assert (tool_root / "LICENSE-gguf-parser").read_text() == "MIT"
+        assert json.loads((tool_root / "tools.json").read_bytes()) == manifest
+        instance.save_archive(str(tmp_path / "export.tgz"))
+    assert json.loads((tool_root / "versions.json").read_text()) == before

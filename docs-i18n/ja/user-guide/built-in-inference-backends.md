@@ -21,7 +21,7 @@ TokenFlash は次の推論バックエンドをサポートしています。
 
 !!! Note
 
-    サポート対象のすべての推論バックエンドについて、ビルド済みの Docker イメージを [DockerHub](https://hub.docker.com/r/tokenflash/runner) で公開しています。モデルのデプロイ時に、システムが対応するイメージを自動的に取得して実行します。
+    デプロイ前に、選択した推論バックエンドのイメージにワーカーからアクセスできることを確認してください。クラスターから利用できるレジストリーを指定するか、イメージを事前に取り込んでください。オフライン環境については「[コンテナーイメージの準備](../installation/air-gapped.md#container-images)」を参照してください。
 
 ## vLLM { #vllm }
 
@@ -40,8 +40,8 @@ vLLM は、次のような最新のオープンソースモデルの多くをサ
 必要に応じてパラメーターを調整できます。次の vLLM パラメーターが役立ちます。
 
 - `--gpu-memory-utilization`（デフォルト: 0.9）: モデルインスタンスが使用する GPU メモリの割合です。
-- `--max-model-len`: モデルのコンテキスト長です。UI でのデプロイ評価時に、TokenFlash はモデルアーキテクチャと利用可能な GPU メモリーに基づいて最大 `131072` までのデフォルト値を自動的に推奨（標準ティア `131072`、`65536`、`32768`、`16384`、`8192` または `131072` 以下のネイティブ上限から選択）し、バックエンドパラメーターに事前入力します。必要に応じて確認・変更できます。CLI/API から `--max-model-len` を指定せずにデプロイした場合、vLLM はモデルのネイティブ最大コンテキスト長を使用します。
-- `--tensor-parallel-size`: テンソル並列レプリカの数です。デフォルトでは、TokenFlash が利用可能な GPU リソースとモデルに必要なメモリの推定値に基づいて設定します。必要に応じて変更できます。
+- `--max-model-len`: モデルのコンテキスト長です。UI でデプロイを評価すると、TokenFlash は利用可能なリソースに応じて最大 `131072` トークンまでの推奨値を入力します。モデル固有の上限が `<= 131072` の条件を満たし、メモリに余裕があれば、その上限を採用します。それ以外の場合は、モデルのアーキテクチャと GPU の空きメモリに応じて `131072`、`65536`、`32768`、`16384`、`8192` の順に候補を検討します。必要に応じて確認・変更できます。CLI/API から `--max-model-len` を指定せずにデプロイした場合、vLLM はモデルのネイティブ最大コンテキスト長を使用します。
+- `--tensor-parallel-size`: テンソル並列の分割数です。デフォルトでは、TokenFlash が利用可能な GPU リソースとモデルに必要なメモリの推定値に基づいて設定します。必要に応じて変更できます。
 
 詳細は [vLLM CLI リファレンス](https://docs.vllm.ai/en/stable/cli/serve/)を参照してください。
 
@@ -66,18 +66,18 @@ TokenFlash は vLLM-Omni と連携し、オムニモーダルモデルのデプ�
 
 1 台のワーカーにモデルをホストするための VRAM や計算能力が不足している場合、vLLM は 1 つのモデルインスタンスを複数のワーカーに分割し、協調して推論を実行できます。TokenFlash はこれらのノード間プロセスを 1 つのモデルインスタンスとして管理し、外部には引き続き 1 つの OpenAI 互換エンドポイントを公開します。
 
-モデルのデプロイ時に `Allow Distributed Inference Across Workers` を選択すると有効になります。
+モデルのデプロイ時に **ノード間の分散推論を許可** を選択すると有効になります。
 
 TokenFlash は vLLM の分散推論に 2 つの実行方式を提供し、vLLM の `--distributed-executor-backend` パラメーターで選択します。通常は、コンテナーイメージと vLLM のバージョンに基づいて TokenFlash が自動選択するため、手動で設定する必要はありません。
 
 ##### Ray バックエンド { #ray-backend }
 
-- **使用する場合**: TokenFlash の公式 runner イメージでのデフォルトの方式です。runner イメージには、vLLM のバージョンにかかわらず Ray が同梱されています。また、バックエンドパラメーターで `--distributed-executor-backend` を明示的に `ray`、または `mp` 以外の値（例: `external_launcher`）に設定した場合も使用します。
+- **適用条件**: TokenFlash の公式 runner イメージでのデフォルトの方式です。runner イメージには、vLLM のバージョンにかかわらず Ray が同梱されています。また、バックエンドパラメーターで `--distributed-executor-backend` を明示的に `ray`、または `mp` 以外の値（例: `external_launcher`）に設定した場合も使用します。
 - **仕組み**: TokenFlash は参加する各ノードで [Ray](https://ray.io) のサイドカープロセスを起動してクラスターを構成します。リーダーノードがメインの vLLM プロセスを実行して API サーバーを公開し、Ray がノード間のタスクスケジューリングを調整します。
 
 ##### MultiProcessing バックエンド { #multiprocessing-backend }
 
-- **使用する場合**: バックエンドパラメーターで `--distributed-executor-backend=mp` を明示的に設定した場合、または vLLM ≥ `0.18.0` でカスタムイメージ（バックエンドのバージョンに `-custom` 接尾辞が付くもの）を実行する場合です。vLLM は `0.18.0` でデフォルトの依存関係から Ray を削除したため、カスタムイメージには Ray が含まれないことがあります。TokenFlash は起動の失敗を避けるために `mp` にフォールバックします。
+- **適用条件**: バックエンドパラメーターで `--distributed-executor-backend=mp` を明示的に設定した場合、または vLLM ≥ `0.18.0` でカスタムイメージ（バックエンドのバージョンに `-custom` 接尾辞が付くもの）を実行する場合です。vLLM は `0.18.0` でデフォルトの依存関係から Ray を削除したため、カスタムイメージには Ray が含まれないことがあります。TokenFlash は起動の失敗を避けるために `mp` にフォールバックします。
 - **仕組み**: Ray のサイドカーを使わず、vLLM のマルチプロセスベースのマルチノード実行を直接利用します。TokenFlash はクラスター構成に基づいて `--nnodes`、`--node-rank`、`--master-addr`、`--master-port` などのトポロジー引数を注入します。
 - **ヘッドレスのフォロワー**: フォロワーとしてスケジュールされたインスタンスには、自動的に `--headless` が付与されます。**そのため、分散計算にのみ参加し、OpenAI API サーバーは起動しません**。HTTP エンドポイントを公開するのはリーダーだけです。外部からのすべてのリクエストはリーダーを経由し、フォロワーに振り分けられます。フォロワーインスタンスのログに `--headless` が表示されるのは想定どおりの動作であり、フォロワーが API ポートを使用しない理由でもあります。
 - **トポロジーの構成**: TokenFlash は並列処理の設定（TP / PP / DP）に基づいて、`dp_only`、`mp_only`、`nested` のいずれかのパラメーター構成を自動選択します。
@@ -111,11 +111,11 @@ vLLM がサポートするパラメーターの全一覧は[こちら](https://d
 必要に応じて、TokenFlash はコンテキスト長の大きいモデルの一部のパラメーターも自動設定します。主な SGLang パラメーターは次のとおりです。
 
 - `--mem-fraction-static`（デフォルト: `0.9`）: GPU ごとに割り当て可能な VRAM の割合です。スケジューラーはこの値をリソースの照合と候補選択に使用します。モデルの `backend_parameters` で上書きできます。
-- `--context-length`: モデルのコンテキスト長です。UI でのデプロイ評価時に、TokenFlash はモデルアーキテクチャと利用可能な GPU メモリーに基づいて最大 `131072` までのデフォルト値を自動的に推奨（標準ティア `131072`、`65536`、`32768`、`16384`、`8192` または `131072` 以下のネイティブ上限から選択）し、バックエンドパラメーターに事前入力します。必要に応じて確認・変更できます。CLI/API から `--context-length` を指定せずにデプロイした場合、SGLang はモデルのネイティブ最大コンテキスト長を使用します。
+- `--context-length`: モデルのコンテキスト長です。UI でデプロイを評価すると、TokenFlash は利用可能なリソースに応じて最大 `131072` トークンまでの推奨値を入力します。モデル固有の上限が `<= 131072` の条件を満たし、メモリに余裕があれば、その上限を採用します。それ以外の場合は、モデルのアーキテクチャと GPU の空きメモリに応じて `131072`、`65536`、`32768`、`16384`、`8192` の順に候補を検討します。必要に応じて確認・変更できます。CLI/API から `--context-length` を指定せずにデプロイした場合、SGLang はモデルのネイティブ最大コンテキスト長を使用します。
 - `--tp-size`: テンソル並列サイズです。明示的に指定されていない場合、TokenFlash は選択した GPU に基づいて推定し、設定します。
 - `--pp-size`: パイプライン並列サイズです。マルチノードのデプロイでは、TokenFlash がモデルとクラスター設定に応じて `--tp-size` と `--pp-size` の組み合わせを決定します。
 - マルチノード引数: `--nnodes`、`--node-rank`、`--dist-init-addr`。分散推論を有効にすると、TokenFlash はマルチノード通信を初期化するためにこれらの引数を注入します。
-- GPU メモリの均衡: テンソル並列では、いずれかの GPU の空き VRAM が他の GPU の 90% を下回ると、Worker をまたぐ場合も含めて SGLang は起動を拒否します。自動スケジューリングがそのような Worker を組み合わせるのは、このチェックを無効にした場合だけです。無効にするには、モデルの環境変数 `SGLANG_ENABLE_TP_MEMORY_INBALANCE_CHECK=false` を設定します。
+- GPU メモリの均衡: テンソル並列では、いずれかの GPU の空き VRAM が他の GPU の 90% を下回ると、ワーカーをまたぐ場合も含めて SGLang は起動を拒否します。自動スケジューリングがそのようなワーカーを組み合わせるのは、このチェックを無効にした場合だけです。無効にするには、モデルの環境変数 `SGLANG_ENABLE_TP_MEMORY_INBALANCE_CHECK=false` を設定します。
 
 詳細は [SGLang のドキュメント](https://docs.sglang.ai/index.html)を参照してください。
 
@@ -166,7 +166,7 @@ TokenFlash はバージョンの `entrypoint`、起動コマンド、バック�
 
 `sglang-router` `0.3.2` を含む SGLang `0.5.23` は旧版の `cache_aware` を既定とし、`random`、`power_of_two`、`round_robin`、`manual` にも対応します。互換性のないポリシーを明示的に指定すると、TokenFlash は設定を拒否します。
 
-まずサーバーと参加するすべてのワーカーをアップグレードしてください。既存のレプリカはワークロードとポートを維持します。マネージドルーティングを有効にするには、**Restart Model** でレプリカを再作成してください。マネージドルーター付きのマルチランクレプリカを作成または再作成すると、レプリカごとにプライマリワーカーで 1 つのワークロードと 2 GiB の RAM が追加で必要になります。
+まずサーバーと参加するすべてのワーカーをアップグレードしてください。既存のレプリカはワークロードとポートを維持します。マネージドルーティングを有効にするには、**モデルを再起動** でレプリカを再作成してください。マネージドルーター付きのマルチランクレプリカを作成または再作成すると、レプリカごとにプライマリワーカーで 1 つのワークロードと 2 GiB の RAM が追加で必要になります。
 
 #### ワーカー間の分散推論（実験的機能） { #distributed-inference-across-workers-experimental_1 }
 
@@ -273,7 +273,7 @@ JSON を直接編集せずに設定できるように、TokenFlash は次のコ�
 | `--max-prefill-batch-size` | 50 | [1, `--max-batch-size`] | スケジュール設定 | プリフィル段階でバッチ化するリクエストの最大数です。`--max-batch-size` 未満である必要があります。 |
 | `--max-prefill-tokens  ` |  | [1, `--max-seq-len`] | スケジュール設定 | 各プリフィルで、現在のバッチに含まれる全入力トークンの合計は `--max-prefill-tokens` を超えられません。デフォルトは `--max-seq-len` と同じです。 |
 | `--prefill-time-ms-per-req` | 150 | [0, 1000] | スケジュール設定 | リクエストごとの推定プリフィル時間（ms）です。プリフィル段階とデコード段階のどちらを実行するかの判断に使用します。 |
-| `--prefill-policy-type` | 0 |  | スケジュール設定 | プリフィル段階の戦略です。<br> `0`: FCFS（先着順）。<br> `1`: STATE（FCFS と同じ）。<br> `2`: PRIORITY（優先度キュー）。<br> `3`: MLFQ（多段フィードバックキュー）。 |
+| `--prefill-policy-type` | 0 |  | スケジュール設定 | プリフィル段階の戦略です。<br> `0`: FCFS（先入れ先出し）。<br> `1`: STATE（FCFS と同じ）。<br> `2`: PRIORITY（優先度キュー）。<br> `3`: MLFQ（多段フィードバックキュー）。 |
 | `--max-batch-size` | 200 | [1, 5000] | スケジュール設定 | デコード段階でバッチ化するリクエストの最大数です。 |
 | `--max-iter-times` |  | [1, `--max-seq-len`] | スケジュール設定 | デコード段階の最大反復回数です。デフォルトは `--max-seq-len` と同じです。 |
 | `--decode-time-ms-per-req` | 50 | [0, 1000] | スケジュール設定 | リクエストごとの推定デコード時間（ms）です。バッチ選択に `--prefill-time-ms-per-req` と併せて使用します。 |
@@ -289,16 +289,16 @@ JSON を直接編集せずに設定できるように、TokenFlash は次のコ�
 | `--rope-scaling` |  |  | コンテキストサイズの拡張 | JSON 形式の RoPE スケーリング設定です。例: `{"type":"yarn","factor":4.0,"original_max_position_embeddings":32768}`。モデル構造内の `config.json` にマージされます。 |
 | `--rope-theta` |  |  | コンテキストサイズの拡張 | RoPE theta の設定です。モデル構造内の `config.json` にマージされます。 |
 | `--enable-split` |  |  | Split Fuse | チャンク化プリフィルに似た Split Fuse を有効にします。明示的に無効にするには `--no-enable-split` を使用します。 |
-| `--policy-type` | 0 |  | Split Fuse | Split Fuse の戦略です。<br> `0`: FCFS、先着順。<br> `4`: SJF、最短ジョブ優先。<br> `5`: LJF、最長ジョブ優先。<br> `6`: Skip-Join MLFQ、Skip-Join 多段フィードバックキュー。<br> `7`: SJF-MLFQ、最短ジョブ優先と多段フィードバックキュー。 |
+| `--policy-type` | 0 |  | Split Fuse | Split Fuse の戦略です。<br> `0`: FCFS、先入れ先出し。<br> `4`: SJF、最短ジョブ優先。<br> `5`: LJF、最長ジョブ優先。<br> `6`: Skip-Join MLFQ、Skip-Join 多段フィードバックキュー。<br> `7`: SJF-MLFQ、最短ジョブ優先と多段フィードバックキュー。 |
 | `--split-chunk-tokens` | 512 | [1, 8192] | Split Fuse | Split Fuse でバッチ化するトークン数です。16 の倍数です。 |
 | `--split-start-batch-size` | 16 | [0, `--max-batch-size`] | Split Fuse | Split Fuse による分割を開始するバッチサイズです。 |
 | `--enable-memory-decoding` |  |  | 投機的デコード / メモリデコード | メモリデコードによる投機処理を有効にします。明示的に無効にするには `--no-enable-memory-decoding` を使用します。 |
 | `--memory-decoding-length` | 16 | [1, 16] | 投機的デコード / メモリデコード | メモリデコードによる投機処理の長さです。 |
 | `--memory-decoding-dynamic-algo` |  |  | 投機的デコード / メモリデコード | メモリデコードによる投機処理の動的アルゴリズムを有効にします。 |
-| `--enable-lookahead` |  |  | 投機的デコード / 先読み | 先読み投機処理を有効にします。明示的に無効にするには `--no-enable-lookahead` を使用します。 |
-| `--lookahead-level` | 4 | [3, 16] | 投機的デコード / 先読み | 先読み投機処理のレベルです。 |
-| `--lookahead-window` | 5 | [1, 16] | 投機的デコード / 先読み | 先読み投機処理のウィンドウサイズです。 |
-| `--lookahead-guess-set-size` | 5 | [1, 16] | 投機的デコード / 先読み | 先読み投機処理の推測セットサイズです。 |
+| `--enable-lookahead` |  |  | 投機的デコード / 先読み | 先読み（Lookahead）による投機処理を有効にします。明示的に無効にするには `--no-enable-lookahead` を使用します。 |
+| `--lookahead-level` | 4 | [3, 16] | 投機的デコード / 先読み | 先読み（Lookahead）による投機処理のレベルです。 |
+| `--lookahead-window` | 5 | [1, 16] | 投機的デコード / 先読み | 先読み（Lookahead）による投機処理のウィンドウサイズです。 |
+| `--lookahead-guess-set-size` | 5 | [1, 16] | 投機的デコード / 先読み | 先読み（Lookahead）による投機処理で使用する候補集合のサイズです。 |
 | `--enable-multi-token-prediction` |  |  | マルチトークン予測 | マルチトークン予測を有効にします。明示的に無効にするには `--no-enable-multi-token-prediction` を使用します。 |
 | `--multi-token-prediction-tokens` | 1 | (0, \*) | マルチトークン予測 | マルチトークン予測のトークン数です。`--enable-multi-token-prediction` を有効にした場合のみ有効です。 |
 | `--enable-prefix-caching` |  |  | プレフィックスキャッシュ | プレフィックスキャッシュを有効にします。明示的に無効にするには `--no-enable-prefix-caching` を使用します。 |
@@ -322,30 +322,30 @@ JSON を直接編集せずに設定できるように、TokenFlash は次のコ�
 
 ## VoxBox { #voxbox }
 
-VoxBox は、テキスト読み上げモデルと音声認識モデルのデプロイ向けに設計された推論エンジンです。OpenAI 音声 API と完全互換の API も提供します。
+VoxBox は、音声合成モデルと音声認識モデルのデプロイ向けに設計された推論エンジンです。OpenAI 音声 API と完全互換の API も提供します。
 
 ### サポート対象モデル { #supported-models_3 }
 
 | モデル                          | 種類           | リンク                                                                                                                                                                | サポート対象プラットフォーム |
 | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Faster-whisper-large-v3         | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v3)                 | AMD64,ARM64         |
-| Faster-whisper-large-v2         | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v2)                 | AMD64,ARM64         |
-| Faster-whisper-large-v1         | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v1)                 | AMD64,ARM64         |
-| Faster-whisper-medium           | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium)                     | AMD64,ARM64         |
-| Faster-whisper-medium.en        | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium.en)               | AMD64,ARM64         |
-| Faster-whisper-small            | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small)                       | AMD64,ARM64         |
-| Faster-whisper-small.en         | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small.en)                 | AMD64,ARM64         |
-| Faster-distil-whisper-large-v3  | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v3)   | AMD64,ARM64         |
-| Faster-distil-whisper-large-v2  | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v2)   | AMD64,ARM64         |
-| Faster-distil-whisper-medium.en | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-medium.en) | AMD64,ARM64         |
-| Faster-whisper-tiny             | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny)                         | AMD64,ARM64         |
-| Faster-whisper-tiny.en          | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny.en)                   | AMD64,ARM64         |
-| CosyVoice-300M-Instruct         | テキスト読み上げ | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M-Instruct)                | AMD64               |
-| CosyVoice-300M-SFT              | テキスト読み上げ | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT)                               | AMD64               |
-| CosyVoice-300M                  | テキスト読み上げ | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M)                                  | AMD64               |
-| CosyVoice-300M-25Hz             | テキスト読み上げ | [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-25Hz)                                                                                                  | AMD64               |
-| CosyVoice2-0.5B                 | テキスト読み上げ | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B)                                     | AMD64               |
-| Dia-1.6B                        | テキスト読み上げ | [Hugging Face](https://huggingface.co/nari-labs/Dia-1.6B), [ModelScope](https://modelscope.cn/models/nari-labs/Dia-1.6B)                                            | AMD64               |
+| Faster-whisper-large-v3         | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3)                 | AMD64,ARM64         |
+| Faster-whisper-large-v2         | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2)                 | AMD64,ARM64         |
+| Faster-whisper-large-v1         | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1)                 | AMD64,ARM64         |
+| Faster-whisper-medium           | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium)                     | AMD64,ARM64         |
+| Faster-whisper-medium.en        | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en)               | AMD64,ARM64         |
+| Faster-whisper-small            | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small)                       | AMD64,ARM64         |
+| Faster-whisper-small.en         | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en)                 | AMD64,ARM64         |
+| Faster-distil-whisper-large-v3  | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3)   | AMD64,ARM64         |
+| Faster-distil-whisper-large-v2  | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2)   | AMD64,ARM64         |
+| Faster-distil-whisper-medium.en | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en) | AMD64,ARM64         |
+| Faster-whisper-tiny             | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny)                         | AMD64,ARM64         |
+| Faster-whisper-tiny.en          | 音声認識 | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en)                   | AMD64,ARM64         |
+| CosyVoice-300M-Instruct         | 音声合成 | [Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice-300M-Instruct)                | AMD64               |
+| CosyVoice-300M-SFT              | 音声合成 | [Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT)                               | AMD64               |
+| CosyVoice-300M                  | 音声合成 | [Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice-300M)                                  | AMD64               |
+| CosyVoice-300M-25Hz             | 音声合成 | [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-25Hz)                                                                                                  | AMD64               |
+| CosyVoice2-0.5B                 | 音声合成 | [Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B)                                     | AMD64               |
+| Dia-1.6B                        | 音声合成 | [Hugging Face](https://huggingface.co/nari-labs/Dia-1.6B), [ModelScope](https://modelscope.cn/models/nari-labs/Dia-1.6B)                                            | AMD64               |
 
 
 ### サポート対象機能 { #supported-features_3 }
@@ -356,4 +356,4 @@ VoxBox は NVIDIA GPU へのモデルのデプロイをサポートしていま�
 
 !!! note "ストリーミングは未対応"
 
-    VoxBox は、テキスト読み上げ（`/v1/audio/speech`）および音声認識（`/v1/audio/transcriptions`）のストリーミングをサポートしていません。ストリーミング音声 API を使用するには、vLLM 互換の音声モデルを `vLLM` バックエンドにデプロイしてください。
+    VoxBox は、音声合成（`/v1/audio/speech`）および音声認識（`/v1/audio/transcriptions`）のストリーミングをサポートしていません。ストリーミング音声 API を使用するには、vLLM 互換の音声モデルを `vLLM` バックエンドにデプロイしてください。

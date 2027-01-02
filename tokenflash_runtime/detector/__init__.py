@@ -187,7 +187,7 @@ def detect_devices(
         Empty list if no devices are found.
 
     Raises:
-        If detection fails for the target detector specified by the `TOKENFLASH_RUNTIME_DETECT` environment variable.
+        Exception: If detection fails for the target detector specified by the `TOKENFLASH_RUNTIME_DETECT` environment variable.
 
     """
     if manufacturer:

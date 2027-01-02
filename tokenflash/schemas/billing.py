@@ -21,6 +21,7 @@ from sqlmodel import Field, SQLModel
 
 from tokenflash.mixins import BaseModelMixin
 from tokenflash.schemas.common import JSON, PaginatedList, UTCDateTime
+from tokenflash.schemas.billing_fx import BillingValuation
 from tokenflash.schemas.tariff import Amount, Currency, PeakWindow, Scale, Target
 
 CURRENCY_PRECISION = 20
@@ -154,8 +155,8 @@ class PricingRate(SQLModel, BaseModelMixin, table=True):
         sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
     )
     currency: str = Field(
-        default="USD",
-        sa_column=Column(String(8), nullable=False, server_default="USD"),
+        default="CNY",
+        sa_column=Column(String(8), nullable=False, server_default="CNY"),
     )
     effective_from: datetime = Field(sa_column=Column(UTCDateTime(), nullable=False))
     effective_to: Optional[datetime] = Field(
@@ -246,8 +247,8 @@ class BillingLineItem(SQLModel, BaseModelMixin, table=True):
         sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
     )
     currency: str = Field(
-        default="USD",
-        sa_column=Column(String(8), nullable=False, server_default="USD"),
+        default="CNY",
+        sa_column=Column(String(8), nullable=False, server_default="CNY"),
     )
     rate_id: Optional[int] = Field(
         default=None, sa_column=Column(Integer, nullable=True)
@@ -271,6 +272,12 @@ class BillingLineItem(SQLModel, BaseModelMixin, table=True):
     )
     invoice_id: Optional[int] = Field(
         default=None, sa_column=Column(Integer, nullable=True, index=True)
+    )
+    fx_version: Optional[int] = Field(
+        default=None, sa_column=Column(Integer, nullable=True)
+    )
+    fx_snapshot: Optional[dict] = Field(
+        default=None, sa_column=Column(JSON(), nullable=True)
     )
     frozen: bool = Field(
         default=False,
@@ -305,8 +312,8 @@ class BillingInvoice(SQLModel, BaseModelMixin, table=True):
         ),
     )
     currency: str = Field(
-        default="USD",
-        sa_column=Column(String(8), nullable=False, server_default="USD"),
+        default="CNY",
+        sa_column=Column(String(8), nullable=False, server_default="CNY"),
     )
     total_amount: Decimal = Field(
         default=Decimal("0"),
@@ -314,6 +321,9 @@ class BillingInvoice(SQLModel, BaseModelMixin, table=True):
     )
     line_item_count: int = Field(
         default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+    fx_snapshot: Optional[dict] = Field(
+        default=None, sa_column=Column(JSON(), nullable=True)
     )
     breakdown: Dict[str, Any] = Field(
         default_factory=dict, sa_column=Column(JSON(), nullable=False)
@@ -342,8 +352,8 @@ class BillingBudget(SQLModel, BaseModelMixin, table=True):
         sa_column=Column(Numeric(CURRENCY_PRECISION, CURRENCY_SCALE), nullable=False)
     )
     currency: str = Field(
-        default="USD",
-        sa_column=Column(String(8), nullable=False, server_default="USD"),
+        default="CNY",
+        sa_column=Column(String(8), nullable=False, server_default="CNY"),
     )
     warn_threshold_pct: int = Field(
         default=80, sa_column=Column(Integer, nullable=False, server_default="80")
@@ -400,7 +410,7 @@ class PricingRateCreate(BaseModel):
     unit_scale: Scale = Decimal("1")
     unit_price: Amount
     peak: Optional[PeakWindow] = None
-    currency: Currency = "USD"
+    currency: Currency = "CNY"
     effective_from: datetime
     effective_to: Optional[datetime] = None
     enabled: bool = True
@@ -456,7 +466,7 @@ class BillingBudgetCreate(BaseModel):
     cost_center_id: Optional[int] = None
     name: str = PydanticField(min_length=1, max_length=128)
     monthly_limit: Scale
-    currency: Currency = "USD"
+    currency: Currency = "CNY"
     warn_threshold_pct: int = PydanticField(default=80, ge=1, le=100)
     critical_threshold_pct: int = PydanticField(default=95, ge=1, le=100)
     enabled: bool = True
@@ -489,6 +499,7 @@ class BillingBudgetUpdate(BaseModel):
 
 
 class BillingBudgetPublic(BaseModel):
+    fx_snapshot: Optional[BillingValuation] = None
     id: int
     owner_principal_id: int
     cost_center_id: Optional[int] = None
@@ -503,6 +514,8 @@ class BillingBudgetPublic(BaseModel):
 
 
 class BillingLineItemPublic(BaseModel):
+    fx_snapshot: Optional[BillingValuation] = None
+    settled_at: Optional[datetime] = None
     id: int
     source_table: str
     source_key: str
@@ -533,6 +546,7 @@ class BillingLineItemsPublic(PaginatedList[BillingLineItemPublic]):
 
 
 class BillingInvoicePublic(BaseModel):
+    fx_snapshot: Optional[BillingValuation] = None
     id: int
     owner_principal_id: int
     billing_period: str
@@ -564,6 +578,7 @@ class CostCenterAssignmentPublic(BaseModel):
 
 
 class BillingReportRow(BaseModel):
+    fx_snapshot: Optional[BillingValuation] = None
     dimension_key: str
     currency: str
     amount: Decimal
@@ -578,6 +593,9 @@ class BillingReportPublic(BaseModel):
 
 
 class BillingSummaryPublic(BaseModel):
+    fx_snapshot: Optional[BillingValuation] = None
+    fx_by_meter: dict[str, BillingValuation] = PydanticField(default_factory=dict)
+    fx_by_currency: dict[str, BillingValuation] = PydanticField(default_factory=dict)
     start_date: date
     end_date: date
     currency: str

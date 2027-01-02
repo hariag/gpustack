@@ -21,14 +21,15 @@ nav_translations:
   Upgrade a Cluster Deployment: クラスターデプロイのアップグレード
   Migration: 移行
   User Guide: ユーザーガイド
-  Playground: プレイグラウンド
-  Chat: チャット
-  Image: 画像
-  Video: 動画
-  Audio: 音声
-  Embedding: 埋め込み
-  Rerank: リランキング
-  Decision: 意思決定
+  Playground: 体験センター
+  Chat: テキストチャット
+  Image: 画像生成
+  Text recognition: テキスト認識
+  Video: 動画生成
+  Audio: 音声合成
+  Embedding: テキスト埋め込み
+  Rerank: テキストの再ランキング
+  Decision: 意思決定モデル
   Model Catalog: モデルカタログ
   Model Deployment Management: モデルデプロイ管理
   PD Disaggregation: プリフィルとデコードの分離
@@ -111,4 +112,3 @@ nav_translations:
   References: 参考資料
   The Impact of Quantization on vLLM Inference Performance: vLLM 推論パフォーマンスに対する量子化の影響
   Evaluating LMCache Prefill Acceleration in vLLM: vLLM における LMCache のプリフィル高速化の評価
-  Container Image Selector: コンテナーイメージセレクター

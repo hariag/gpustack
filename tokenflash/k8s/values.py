@@ -20,6 +20,7 @@ from tokenflash_runtime.detector import ManufacturerEnum
 
 from tokenflash.k8s.manifest_template import TemplateConfig
 from tokenflash.schemas.clusters import SERVER_OWNED_VALUE_PATHS, mount_host_path
+from tokenflash.schemas.config import validate_worker_ports
 
 # The Secret the bootstrap manifest creates with kubectl. Naming it in the values
 # is what keeps Helm from rendering one of its own: the token belongs to the
@@ -317,6 +318,9 @@ def build_chart_values(config: TemplateConfig) -> Dict[str, Any]:
         values, k8s_options.helm_values if k8s_options else None
     )
     _refuse_a_workerless_release(merged)
+    validate_worker_ports(
+        merged["worker"].get("port"), merged["worker"].get("metricsPort")
+    )
     return merged
 
 

@@ -2702,8 +2702,6 @@ class MaintainedProfile(BaseModel):
         url = None
         if self.contribution_url:
             url = str(self.contribution_url)
-        elif self.issue and self.contributor:
-            url = f"https://github.com/tokenflash/tokenflash/issues/{self.issue}"
         return RecipeOrigin(
             source=SOURCE_TOKENFLASH,
             community=bool(self.issue or self.contributor),

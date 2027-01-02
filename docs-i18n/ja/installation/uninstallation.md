@@ -4,19 +4,15 @@ translation_status: translated
 
 # アンインストール { #uninstallation }
 
-TokenFlash は通常コンテナーとしてインストールするため、
-アンインストールでは主にコンテナーと関連するデータボリュームを削除します。
-
-たとえば、`tokenflash` という名前の Docker コンテナーで TokenFlash を実行している場合は、次を実行します。
+Docker 環境でアンインストールする前に対象のコンテナーとボリュームを確認し、コンテナーを正常に停止します。次のコマンドはデータボリュームを保持します。
 
 ```bash
-docker rm -f tokenflash
-
+docker inspect tokenflash --format "{{json .Mounts}}"
+docker stop -t 60 tokenflash && docker rm tokenflash
 ```
 
-必要に応じて、次のコマンドで関連するデータボリュームも削除できます。
+データを別途削除する場合は、ボリュームの用途を確認してください。再インストールやロールバックを予定している場合は残します。特に Compose を使用している場合は、`tokenflash-data` を実際のボリューム名に置き換えてください。
 
 ```bash
-docker volume rm <data_volume_name>
-
+docker volume inspect tokenflash-data
 ```

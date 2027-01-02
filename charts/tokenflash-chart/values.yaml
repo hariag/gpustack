@@ -570,7 +570,7 @@ worker:
 # whenever `worker.enabled` is true (the sub-chart's `condition` in Chart.yaml).
 #
 # The keys below are the sub-chart's own, passed through verbatim — see
-# https://github.com/tokenflash/tokenflash-operator/blob/main/deploy/tokenflash-operator/chart/values.yaml
+# https://github.com/hariag/tokenflash-operator/blob/tokenflash/deploy/tokenflash-operator/chart/values.yaml
 # for the full list. Nothing is mirrored into a TokenFlash-shaped schema on
 # purpose: a re-invented surface would have to be kept in lockstep with theirs
 # through every upgrade, and nothing would check that it was.

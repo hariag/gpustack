@@ -6,7 +6,8 @@ EXIT_SIGNAL="$2"
 SCRIPT_ROOT=/etc/s6-overlay/scripts
 source "$SCRIPT_ROOT/base.sh"
 # The config should be ready before starting
-source "$TOKENFLASH_POSTGRES_CONFIG"
+source "$TOKENFLASH_POSTGRES_CONFIG" || exit 1
+: "${POSTGRES_DATA_DIR:?Missing PostgreSQL data directory in generated configuration}"
 source "$SCRIPT_ROOT/default-variables.sh"
 
 PGDATA="${POSTGRES_DATA_DIR}"

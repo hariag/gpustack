@@ -17,10 +17,10 @@ TokenFlash currently supports two kinds of deployments serving the decision API:
 
 ### vLLM: Repurpose a Text Generation Model
 
-vLLM `0.32.0` and later serve the System One decision contract on their regular serving port. Deploy any text generation model with the `vLLM` backend as usual, then change the model's category to `Decision` — the category is what tells TokenFlash the deployment is a decision service.
+vLLM `0.32.0` and later serve the System One decision contract on their regular serving port. Deploy any text generation model with the `vLLM` backend as usual, then change the model's category to **Decision** — the category is what tells TokenFlash the deployment is a decision service.
 
 1. Deploy a text generation model with the `vLLM` backend (version `0.32.0` or later). See [Model Deployment Management](../user-guide/model-deployment-management.md).
-2. Edit the model, and set `Category` to `Decision` in the model's settings.
+2. Edit the model, and set `Category` to **Decision** in the model's settings.
 
 ![Model Category](../assets/using-models/using-decision-models/model-category.png)
 
@@ -30,7 +30,7 @@ Laya decision GGUF files carry a decision metadata key on an otherwise generic b
 
 ![Model List](../assets/using-models/using-decision-models/model-list.png)
 
-Either way, the `Category` column on the `Models` page shows `Decision` once the deployment is up. The category can also be corrected manually; category values are validated, so a mistyped category is rejected rather than silently stored.
+Either way, the `Category` column on the **Deployments** page shows **Decision** once the deployment is up. The category can also be corrected manually; category values are validated, so a mistyped category is rejected rather than silently stored.
 
 ## Step 2: Ask a Decision
 
@@ -38,16 +38,16 @@ You can ask a decision either in the UI or through the API.
 
 ### Via the UI
 
-1. Go to `Playground` > `Decision`, or click `Open in Playground` on the model's row in the `Models` page.
+1. Go to **Playground** > **Decision**, or click **Open in Playground** on the model's row in the **Deployments** page.
 2. Select the decision model from the model selector — only models in the `decision` category are listed, and the model is the only parameter a decision takes.
-3. Fill in the `State` editor with the situation to decide against — it is seeded with a chat-messages sample and accepts plain text or structured JSON — and the `Questions` editor with the questions to ask, seeded with a `choice` question and extendable with the `+ choice`, `+ score`, and `+ noul` buttons.
-4. Click `Run` (or press `Ctrl`/`Cmd` + `Enter`) and read the typed answers.
+3. Fill in the `State` editor with the situation to decide against — it is seeded with a chat-messages sample and accepts plain text or structured JSON — and the **Questions** editor with the questions to ask, seeded with a `choice` question and extendable with the `+ choice`, `+ score`, and `+ noul` buttons.
+4. Click **Run** (or press `Ctrl`/`Cmd` + `Enter`) and read the typed answers.
 
 See [Decision Playground](../user-guide/playground/decision.md) for details on the editors and the answer cards.
 
 ### Via the API
 
-Send a state and questions to the model via `POST /v1/systemone` (authenticate with an API key created on the `API Keys` page). The `model` field is required and carries the deployed model's name (or a model route name), like the OpenAI-compatible endpoints.
+Send a state and questions to the model via `POST /v1/systemone` (authenticate with an API key created on the **API Keys** page). The `model` field is required and carries the deployed model's name (or a model route name), like the OpenAI-compatible endpoints.
 
 Here is an example script using `curl`:
 
@@ -77,7 +77,7 @@ curl $SERVER_URL/v1/systemone \
     }' | jq
 ```
 
-Replace `<your-server-url>` with the URL of your TokenFlash server and `<your-api-key>` with an API key created on the `API Keys` page.
+Replace `<your-server-url>` with the URL of your TokenFlash server and `<your-api-key>` with an API key created on the **API Keys** page.
 
 Example response:
 

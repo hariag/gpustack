@@ -33,10 +33,10 @@ use a changed URL. Progress reporting keeps the worker's management address.
 
 ## Create Benchmark
 
-1. Go to the `Benchmarks` page.
-2. Click the `Add Benchmark`.
+1. Go to the **Benchmarks** page.
+2. Click the **Add Benchmark**.
 3. Select an instance and fill in the configurations.
-4. Click the `Save` button.
+4. Click the **Save** button.
 
 ### ShareGPT workload lengths
 
@@ -49,7 +49,7 @@ no prompts, the run fails before sending benchmark requests.
 
 ## View Benchmark Results
 
-1. Go to the `Benchmarks` page.
+1. Go to the **Benchmarks** page.
 2. Find the benchmark you want to view.
 3. Click the benchmark name to view the results and configurations snapshot.
 
@@ -89,24 +89,24 @@ draw fresh seeds when `dataset_seed_random` is `true`.
 
 ## Export Benchmark Results
 
-1. Go to the `Benchmarks` page.
+1. Go to the **Benchmarks** page.
 2. Find the benchmark you want to export.
 3. Select one or more benchmark runs to export.
-4. Click the `Export` button to download the results.
+4. Click the **Export** button to download the results.
 
 ## Edit Benchmark
 
-1. Go to the `Benchmarks` page.
+1. Go to the **Benchmarks** page.
 2. Find the benchmark you want to edit.
-3. Click the `Edit` button in the `Operations` column.
+3. Click the **Edit** button in the **Operations** column.
 4. Modify the name, description as needed.
-5. Click the `Save` button.
+5. Click the **Save** button.
 
 ## Delete Benchmark
 
-1. Go to the `Benchmarks` page.
+1. Go to the **Benchmarks** page.
 2. Find the benchmark you want to delete.
-3. Click the `Delete` button in the `Operations` column.
+3. Click the **Delete** button in the **Operations** column.
 4. Confirm the deletion.
 
 ## Benchmarks on an HTTPS Server with a Private CA

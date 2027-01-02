@@ -192,10 +192,10 @@ limitations under the License.
 Third-party attribution for this modified distribution
 
 Copyright (c) 2024-2026 The GPUStack authors
-GPUStack runner (Apache-2.0)
+Documentation: Copyright © 2026 GPUStack.ai
+Runner and runtime modules (Apache-2.0)
 Copyright (c) 2026 The GPUStack Authors
-GPUStack runtime (Apache-2.0)
-Copyright (c) 2026 The GPUStack Authors
-GPUStack Higress Plugins 0.7.5, GPUStack Contributors (Apache-2.0)
-The runner, runtime, and gateway modules have been adapted for TokenFlash.
-GPUStack Operator 0.13.4 Helm chart (Apache-2.0), adapted for TokenFlash.
+Higress Plugins 0.7.5 (Apache-2.0), GPUStack Contributors
+Operator 0.13.4 Helm chart (Apache-2.0)
+Copyright 2026 GPUStack, Inc.
+These components have been adapted for TokenFlash.

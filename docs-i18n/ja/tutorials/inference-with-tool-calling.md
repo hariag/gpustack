@@ -31,34 +31,34 @@ translation_status: translated
 
 llama-box で GGUF モデルをデプロイする場合、対応するモデルではデフォルトでツール呼び出しが有効です。
 
-1. TokenFlash UI の `Deployments` ページで `Deploy Model` をクリックし、ソースとして `Hugging Face` を選択します。
+1. TokenFlash UI の **モデルのデプロイ** ページで **モデルをデプロイ** をクリックし、ソースとして `Hugging Face` を選択します。
 2. `GGUF` にチェックを入れ、GGUF 形式に絞り込みます。
 3. 検索バーで `Qwen/Qwen2.5-7B-Instruct-GGUF` を探します。
-4. `Save` をクリックしてデプロイします。
+4. **保存** をクリックしてデプロイします。
 
 ### vLLM によるカスタムデプロイの例 { #example-of-custom-deployment-using-vllm }
 
 vLLM でデプロイする場合は、追加パラメーターでツール呼び出しを有効にします。
 
-1. TokenFlash UI の `Deployments` ページで `Deploy Model` をクリックし、ソースとして `Hugging Face` を選択します。
+1. TokenFlash UI の **モデルのデプロイ** ページで **モデルをデプロイ** をクリックし、ソースとして `Hugging Face` を選択します。
 2. 検索バーで `Qwen/Qwen2.5-7B-Instruct` を探します。
-3. 設定の `Advanced` を展開し、`Backend Parameters` までスクロールします。
-4. `Add Parameter` をクリックし、次のパラメーターを追加します。
+3. 設定の **詳細設定** を展開し、**バックエンドパラメーター** までスクロールします。
+4. **パラメーターを追加** をクリックし、次のパラメーターを追加します。
 
 - `--enable-auto-tool-choice`
 - `--tool-call-parser=hermes`
 
-5. `Save` をクリックしてモデルをデプロイします。
+5. **保存** をクリックしてモデルをデプロイします。
 
-デプロイ後は、`Deployments` ページでモデルの状態を確認できます。
+デプロイ後は、**モデルのデプロイ** ページでモデルの状態を確認できます。
 
 ## 手順 2：API キーの生成 { #step-2-generate-an-api-key }
 
 TokenFlash API でモデルを利用するために、API キーを生成します。
 
-1. `Access Control` > `API Keys` ページに移動します。
-2. `Add API Key` をクリックします。
-3. API キーの名前を入力し、`Save` をクリックします。
+1. **アクセス制御** > **API キー** ページに移動します。
+2. **API キーを追加** をクリックします。
+3. API キーの名前を入力し、**保存** をクリックします。
 4. 生成した API キーを、後で使用するためにコピーします。
 
 ## 手順 3：推論の実行 { #step-3-do-inference }

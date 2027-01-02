@@ -23,7 +23,7 @@ TokenFlash は CPU 推論に対応しており、GPU リソースが少ない場
 
 リポジトリ ID：`BAAI/bge-large-en-v1.5`
 
-バックエンド：`Custom`
+バックエンド：**カスタム**
 
 イメージ名：`ghcr.io/huggingface/text-embeddings-inference:cpu-1.8`
 
@@ -39,7 +39,7 @@ TokenFlash は CPU 推論に対応しており、GPU リソースが少ない場
 
     `{{port}}` は、TokenFlash が自動割り当てするポートのプレースホルダーです。
 
-Advanced Settings で `Allow CPU Offloading` にチェックを入れます。
+Advanced Settings で **CPU オフロードを許可** にチェックを入れます。
 
 ![CPU オフロードの許可](../assets/tutorials/inference-on-cpus/allow-cpu-offloading.png)
 

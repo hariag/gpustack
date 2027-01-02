@@ -4,13 +4,7 @@
 
 Replace the example URL with your TokenFlash server URL and paste this prompt into Claude Code, Codex, OpenClaw or Antigravity.
 
-```text
-Read https://tokenflash.example.com/llms.txt and follow its links on this server.
-Help me connect to the read-only /mcp endpoint over Streamable HTTP using TOKENFLASH_API_KEY from my environment.
-Never ask me to paste a key into chat or print it. Verify access with tools/list.
-Ask whether to read the skill online or install all four Markdown files locally, preserving references/.
-Confirm the destination before writing files. Show the impact and get my explicit approval before every mutating REST request.
-```
+> Read `https://tokenflash.example.com/llms.txt` and follow its links on this server. Use `TOKENFLASH_API_KEY` from my environment to connect to the read-only `/mcp` endpoint over Streamable HTTP and verify access with `tools/list`. Never ask me to paste a key into chat or print it. Ask whether to read the skill online or install all four Markdown files locally, preserving `references/`. Confirm the destination before writing. Before every mutating REST request, explain the impact and get my explicit approval.
 
 ## Bundled Skills
 
@@ -60,10 +54,11 @@ name="tokenflash-model-management"
 
 Export credentials in your shell before launching your agent:
 
+For verification with `/v1`, use a separate inference key if needed.
+
 ```bash
 export TOKENFLASH_URL="https://tokenflash.example.com"
 export TOKENFLASH_API_KEY="tokenflash_your_management_api_key"
-# Optional: separate inference-scoped key for /v1 verification requests
 export TOKENFLASH_INFERENCE_KEY="tokenflash_your_inference_api_key"
 ```
 

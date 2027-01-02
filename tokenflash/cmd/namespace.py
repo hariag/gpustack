@@ -6,6 +6,7 @@ from the environment. Reports contain table names and counts, never row values.
 
 import argparse
 import asyncio
+from copy import deepcopy
 from dataclasses import dataclass
 import json
 import os
@@ -19,6 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from tokenflash.schemas.catalog_source import payload_digest
+from tokenflash.schemas.clusters import (
+    DATA_DIR_MOUNT_NAME,
+    DATA_DIR_MOUNT_PATH,
+    DEFAULT_DATA_DIR_HOST_PATH,
+)
 from tokenflash.server.sources.core import sha256_of
 
 PRODUCT = "tokenflash"
@@ -26,6 +32,7 @@ PRODUCT = "tokenflash"
 # monetary ledgers and user-managed credentials. Any match outside the list
 # stops the upgrade before commit. Add a reviewed rule for a new schema.
 OWNED = {
+    "clusters": {"k8s_options"},
     "cache_provider_entries": {"payload"},
     "cache_provider_sources": {"content"},
     "catalog_model_entries": {"payload"},
@@ -52,6 +59,7 @@ class UpgradeError(Exception):
 @dataclass(frozen=True)
 class Namespace:
     source: str
+    k8s_data_ready: bool = False
 
     def __post_init__(self):
         if (
@@ -134,11 +142,78 @@ def validate_columns(hits: dict) -> None:
             )
 
 
+def _field_key(record: dict, *keys: str) -> str:
+    if not isinstance(record, dict):
+        raise UpgradeError("Invalid Kubernetes volume configuration.")
+    matches = [k for k in keys if k in record]
+    if len(matches) != 1:
+        raise UpgradeError("Missing or ambiguous Kubernetes volume field.")
+    return matches[0]
+
+
+def _migrate_host_path(ns: Namespace, mount: dict) -> None:
+    source = mount[_field_key(mount, "volumeSource", "volume_source")]
+    host = source[_field_key(source, "hostPath", "host_path")]
+    if (
+        not isinstance(host, dict)
+        or not isinstance(host.get("path"), str)
+        or not host["path"].startswith("/")
+    ):
+        raise UpgradeError("Missing Kubernetes data directory on host.")
+    # A caller-specified path is never inferred from a string replacement.
+    if host["path"] != f"/var/lib/{ns.source}":
+        return
+    if not ns.k8s_data_ready:
+        raise UpgradeError(
+            "Verify the data copy on every Kubernetes worker before using "
+            "--k8s-data-ready. No changes saved."
+        )
+    host["path"] = DEFAULT_DATA_DIR_HOST_PATH
+
+
+def _cluster_options(ns: Namespace, value: dict) -> dict:
+    """Only slot zero is server owned. Never rewrite arbitrary host paths,
+    image credentials, Kubernetes namespaces, selectors or other mounts.
+    """
+    result = deepcopy(value)
+    volumes = result[_field_key(result, "volumeMounts", "volume_mounts")]
+    if not isinstance(volumes, list) or not volumes:
+        raise UpgradeError("Kubernetes data mount must be in the reserved slot.")
+    mount = volumes[0]
+    key = _field_key(mount, "mountPath", "mount_path")
+    if (
+        mount.get("name") != ns.source + "-data-dir"
+        or mount[key] != f"/var/lib/{ns.source}"
+        or mount.get("readOnly")
+        or mount.get("read_only")
+    ):
+        raise UpgradeError("Unexpected Kubernetes data mount. Review the cluster.")
+    _migrate_host_path(ns, mount)
+    mount["name"] = DATA_DIR_MOUNT_NAME
+    mount[key] = DATA_DIR_MOUNT_PATH
+    for other in volumes[1:]:
+        if (
+            not isinstance(other, dict)
+            or other.get("name") == DATA_DIR_MOUNT_NAME
+            or other.get("mountPath") == DATA_DIR_MOUNT_PATH
+            or other.get("mount_path") == DATA_DIR_MOUNT_PATH
+        ):
+            raise UpgradeError("Reserved Kubernetes volume collision.")
+    if ns.replace(result) != result:
+        raise UpgradeError("Unclassified Kubernetes setting. No changes saved.")
+    return result
+
+
 def rewrite_fields(ns: Namespace, table: sa.Table, row, fields: set) -> dict:
     changes = {}
     for field in fields:
         before = row[field]
-        after = ns.replace(before)
+        if table.name == "clusters" and field == "k8s_options":
+            if ns.replace(before) == before:
+                continue
+            after = _cluster_options(ns, before)
+        else:
+            after = ns.replace(before)
         if before == after:
             continue
         changes[field] = after
@@ -360,13 +435,20 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--check", action="store_true", help="Read-only inventory")
     modes.add_argument("--apply", action="store_true", help="Commit after verification")
+    parser.add_argument(
+        "--k8s-data-ready",
+        action="store_true",
+        help="Confirm the default data directory has been copied and verified on all affected Kubernetes workers",
+    )
     args = parser.parse_args()
     mode = "apply" if args.apply else "check" if args.check else "rehearsal"
     try:
         url = os.environ.get("TOKENFLASH_DATABASE_URL")
         if not url:
             raise UpgradeError("Set TOKENFLASH_DATABASE_URL on the offline host.")
-        result = asyncio.run(run(url, Namespace(args.source), mode))
+        result = asyncio.run(
+            run(url, Namespace(args.source, k8s_data_ready=args.k8s_data_ready), mode)
+        )
     except UpgradeError as exc:
         print(exc, file=sys.stderr)
         return 1

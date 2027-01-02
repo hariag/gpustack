@@ -6,16 +6,16 @@ This tutorial walks through TokenFlash's route-level load-balancing policies in 
 
 - A running TokenFlash installation. The AI gateway that applies these policies is deployed by default with TokenFlash, so a standard installation needs no extra setup.
 - Two deployed models serving as route targets, e.g. `qwen3-0.6b` and `qwen3-32b` (the examples below use these).
-- For the decision-service part: a decision service — either a Jev decision service registered on the `Model` - `Provider` page as a `TypeSafe Decision Service (Jev)` provider (see [Model Provider Management](../user-guide/model-provider-management.md)), or a locally deployed decision model (see [Using Decision Models](../using-models/using-decision-models.md)).
+- For the decision-service example, register a Jev service under **Gateway → Providers** as a **TypeSafe Decision Service (Jev)** provider (see [Model Provider Management](../user-guide/model-provider-management.md)), or a locally deployed decision model (see [Using Decision Models](../using-models/using-decision-models.md)).
 
 ## Step 1: Create the Route
 
-1. Go to `Routes` page.
-2. Click `Add Route`, name it e.g. `qwen3`.
-3. Select `qwen3-0.6b` and `qwen3-32b` as `Route Targets`, leaving all weights unset.
-4. Click `Save`.
+1. Go to **Routes** page.
+2. Click **Add Route**, name it e.g. `qwen3`.
+3. Select `qwen3-0.6b` and `qwen3-32b` as **Route Targets**, leaving all weights unset.
+4. Click **Save**.
 
-With no weights and no policy, the route's `Route By` is round-robin — plain round-robin between the two models.
+With no weights and no policy, the route's **Route By** is round-robin — plain round-robin between the two models.
 
 ## Step 2: Understand How Session Affinity and Least Inflight Request Interact
 
@@ -33,7 +33,7 @@ With both plugins at their default weight (1), the table below shows what happen
 | ----------- | --- | --- | --- | --- | --- | ----------- |
 | 2 | hold | tie ⚠️ | **FLIP** | **FLIP** | **FLIP** | yes |
 | 3 | hold | hold | tie ⚠️ | **FLIP** | **FLIP** | yes |
-| 4 | hold | hold | hold | hold | hold | only at x ≈ 5.3 |
+| 4 | hold | hold | hold | hold | hold | x ≥ 6 |
 | ≥5 | hold | hold | hold | hold | hold | **no** |
 
 - **FLIP**: the session migrates to the next candidate.
@@ -45,9 +45,9 @@ To make load matter on larger routes, rebalance the weights — see [How Weights
 ## Step 3: Enable Session Affinity and Least Inflight Request
 
 1. Edit the route from Step 1.
-2. Enable `Session Affinity` — accept the default session-key chain (`session-id` header, `x-client-request-id` header, then the `prompt_cache_key` body field) or specify your own.
-3. Enable `Least Inflight Request` with its default weight.
-4. Save and verify the route's `Route By` is `Policy`.
+2. Enable **Session Affinity** — accept the default session-key chain (`session-id` header, `x-client-request-id` header, then the `prompt_cache_key` body field) or specify your own.
+3. Enable **Least Inflight Request** with its default weight.
+4. Save and verify the route's **Route By** is **Policy**.
 
 Sessions are now sticky: requests carrying the same session key stay on the same target — prompt caches stay warm — while a heavily loaded owner eventually sheds sessions to the idle target, per the table above.
 
@@ -57,14 +57,14 @@ Note which key sources actually apply on each path: header keys (e.g. `session-i
 
 Now make the route model-aware: instead of always pinning a session to whichever model it started on, ask the decision engine which model each request deserves.
 
-1. Edit the route and enable `Decision Service Routing`:
-    - `Decision Service` — pick the registered provider, then one of its engines (e.g. `jev-latest`), or pick a locally deployed decision model instead.
-    - `Instructions` — "Pick the smallest model that can handle the request well. Simple, short or factual requests go to the fast model; complex reasoning, math or code requests go to the large model."
-    - `Model Criteria` — one entry per target (or click `Generate from targets` and refine):
+1. Edit the route and enable **Decision Service Routing**:
+    - **Decision Service** — pick the registered provider, then one of its engines (e.g. `jev-latest`), or pick a locally deployed decision model instead.
+    - **Instructions** — "Pick the smallest model that can handle the request well. Simple, short or factual requests go to the fast model; complex reasoning, math or code requests go to the large model."
+    - **Model Criteria** — one entry per target (or click **Generate from targets** and refine):
         - `qwen3-0.6b` — "Very fast, low-cost 0.6B model. Handles greetings, simple factual questions, formatting and short chit-chat. Fails on multi-step reasoning, math and code."
         - `qwen3-32b` — "High-capability 32B reasoning model. Handles complex reasoning, math, code generation and long-context analysis. Slower and more expensive per request."
 
-2. Save, then send two authenticated requests against the route name `qwen3` (replace `$TOKENFLASH_API_KEY` with an API key created on the `API Keys` page):
+2. Save, then send two authenticated requests against the route name `qwen3` (replace `$TOKENFLASH_API_KEY` with an API key created on the **API Keys** page):
 
 ```bash
 curl http://my-tokenflash/v1/chat/completions \
@@ -82,7 +82,7 @@ curl http://my-tokenflash/v1/chat/completions \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Prove that there are infinitely many primes, then implement the proof sketch in Python."}]}'
 ```
 
-The first request is routed to `qwen3-0.6b`, the second to `qwen3-32b`.
+The intended destinations are `qwen3-0.6b` for the first request and `qwen3-32b` for the second. Verify the selected targets in the request audit. Results depend on the decision model and the other active policies.
 
 ## How Weights Work
 
@@ -90,7 +90,7 @@ Weights appear in two different places, with different meanings:
 
 ### Target Weight (traffic share)
 
-In `Target Weight` mode, a target's weight is that target's **total** share of the traffic — regardless of how many instances it runs. TokenFlash scales the per-instance weights so the split always matches the configured target weights:
+In **Target Weight** mode, a target's weight is that target's **total** share of the traffic — regardless of how many instances it runs. TokenFlash scales the per-instance weights so the split always matches the configured target weights:
 
 - Target A (weight 100, 1 instance) and Target B (weight 100, 2 instances) split traffic 50/50 between the two targets — not 1/3 per instance.
 - Scaling a target up from 1 to 2 instances does not change its share; each instance then receives half of it.
@@ -99,7 +99,7 @@ Example with `qwen3-0.6b` and `qwen3-32b`: weight 100 on `qwen3-0.6b` and weight
 
 ### Policy Weight (influence in the sum)
 
-Each policy plugin's `Weight` dials how much it counts in the weighted sum of `Policy` mode. It is a positive number and fractions are meaningful. Unset `Weight` keeps each plugin's built-in default (1 for Session Affinity and Least Inflight Request, 10 for Decision Service Routing).
+Each policy plugin's **Weight** dials how much it counts in the weighted sum of **Policy** mode. It is a positive number and fractions are meaningful. Unset **Weight** keeps each plugin's built-in default (1 for Session Affinity and Least Inflight Request, 10 for Decision Service Routing).
 
 The calculation rules for the session-affinity × least-inflight-request balance, with the owner at `x` inflight requests and every other target idle:
 
@@ -119,17 +119,19 @@ So scaling the weights shifts the flip threshold: the table below gives the mini
 | 7 | never | never | 4 |
 | 8 | never | never | 9 |
 
+The table assumes one live instance per target, no load penalties and no other scoring plugins. The threshold is the first integer count at which the new target wins outright. A tie can also move a session.
+
 Reading the table:
 
 - At the default 1:1 ratio, routes with 5 or more targets can never flip — least inflight request's gap is capped below affinity's.
-- Halving Session Affinity's `Weight` (a 2:1 ratio) makes load matter from `x` = 2–4 on routes of up to 8 targets; equivalently, doubling Least Inflight Request's `Weight` has the same effect, since only the ratio matters.
+- With a 2:1 ratio, the first switch occurs at `x` = 1 for 2–4 targets, 2 for 5, 3 for 6, 4 for 7 and 9 for 8. To set this ratio, halve the Session Affinity **Weight** or double the Least Inflight Request **Weight**.
 - Exact ties (e.g. 1:1 at N=2/x=1) are broken randomly by the finisher.
 
 ## How the Policies Divide the Work
 
 All enabled policies contribute to the same weighted sum, each doing one job:
 
-- **Decision Service Routing** decides *which model* fits the request (its default `Weight` of 10 reflects that it is usually the dominant voice);
+- **Decision Service Routing** decides *which model* fits the request (its default **Weight** of 10 reflects that it is usually the dominant voice);
 - **Session Affinity** keeps a session on its current model, preserving prompt-cache locality;
 - **Least Inflight Request** spreads requests across the instances of whichever model wins.
 

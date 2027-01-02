@@ -3,15 +3,14 @@ import logging
 import os
 import re
 import shutil
-from glob import glob
 import sys
-from typing import Optional
-from urllib.parse import parse_qs, urlparse, urlunparse
+from contextlib import AsyncExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from sqlalchemy import MetaData, Table
-from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlmodel import select, text, func
+from sqlalchemy import MetaData, Table, func, select, text
 from sqlalchemy.ext.asyncio import (
+    AsyncConnection,
     AsyncEngine,
     create_async_engine,
 )
@@ -37,8 +36,6 @@ TARGET_TABLES = [
     "modelinstancemodelfilelink",
     "model_usages",
 ]
-
-migration_temp_file_prefix = "tokenflash_migration_temp_"
 
 
 def setup_migrate_cmd(subparsers: argparse._SubParsersAction):
@@ -69,34 +66,28 @@ def run(args: argparse.Namespace):
 
 
 async def _run(args):
+    # Use a fresh directory on the data volume. Never clean up by globbing
+    # across files that belong to previous imports or to the operator.
+    stage = "copying the SQLite snapshot"
     try:
-        logger.info("Starting database migration...")
-        sqlite_db_url, postgres_db_url, old_engine, new_engine = await prepare_env(args)
-        await upgrade_schema(sqlite_db_url, postgres_db_url, old_engine)
-        await migrate_all_data(old_engine, new_engine)
-        await old_engine.dispose()
-        await new_engine.dispose()
-        clean_env(args)
+        source = Path(args.migration_data_dir).absolute()
+        with TemporaryDirectory(dir=source, prefix="tokenflash-import-") as tmp:
+            sqlite_url = f"sqlite:///{_copy_sqlite_file(source, Path(tmp))}"
+            async with AsyncExitStack() as stack:
+                stage = "initializing database connections"
+                old_engine = await init_db_engine(sqlite_url)
+                stack.push_async_callback(old_engine.dispose)
+                new_engine = await init_db_engine(args.database_url)
+                stack.push_async_callback(new_engine.dispose)
+                stage = "upgrading the import schemas"
+                await upgrade_schema(sqlite_url, args.database_url, old_engine)
+                stage = "copying records to an empty target"
+                await migrate_all_data(old_engine, new_engine)
         logger.info("Migration completed successfully.")
-
     except Exception as e:
-        logger.fatal(f"Failed to migrate: {e}")
+        # Database exceptions may include the full DSN or row contents.
+        logger.error("Migration failed while %s (%s).", stage, type(e).__name__)
         sys.exit(1)
-
-
-async def prepare_env(args):
-    logger.info("=" * 30 + " Preparing " + "=" * 30)
-
-    data_dir = args.migration_data_dir
-    database_url = args.database_url
-    migration_temp_sqlite_path = _copy_sqlite_file(data_dir)
-
-    sqlite_db_url = f"sqlite:///{migration_temp_sqlite_path}"
-    postgres_db_url = database_url
-
-    old_engine = await init_db_engine(sqlite_db_url)
-    new_engine = await init_db_engine(postgres_db_url)
-    return sqlite_db_url, postgres_db_url, old_engine, new_engine
 
 
 async def upgrade_schema(sqlite_db_url, postgres_db_url, old_engine):
@@ -110,44 +101,21 @@ async def upgrade_schema(sqlite_db_url, postgres_db_url, old_engine):
     _run_schema_upgrade(postgres_db_url, revision)
 
 
-def clean_env(args):
-    logger.info("=" * 30 + " Cleaning Up " + "=" * 30)
-
-    data_dir = args.migration_data_dir
-    for f in glob(os.path.join(data_dir, f"{migration_temp_file_prefix}*")):
-        try:
-            os.remove(f)
-            logger.info(f"Cleaning up temporary files {f}")
-        except Exception as e:
-            logger.error(f"Failed to remove file {f}: {e}")
-
-
-def _copy_sqlite_file(data_dir: str):
-    sqlite_path = ""
-    required_files = ["database.db"]
-    optional_files = ["database.db-wal"]
-    for f in required_files + optional_files:
-        file_path = os.path.join(data_dir, f)
-        if os.path.exists(file_path) is False:
-            if f in required_files:
-                raise FileNotFoundError(f"Required sqlite file {file_path} not found.")
-            else:
-                continue
-
-        copied_file_path = os.path.join(data_dir, f"{migration_temp_file_prefix}{f}")
-        try:
-            shutil.copyfile(file_path, copied_file_path)
-            logger.info(f"Copied sqlite file to {copied_file_path}")
-            if f == "database.db":
-                sqlite_path = copied_file_path
-        except Exception as e:
-            raise RuntimeError(f"Failed to copy sqlite file: {e}") from e
-
-    return sqlite_path
+def _copy_sqlite_file(source: Path, target: Path) -> Path:
+    """Copy a stopped database and any pending WAL, leaving the source intact."""
+    snapshot = target / "database.db"
+    shutil.copyfile(source / "database.db", snapshot)
+    with snapshot.open("rb") as stream:
+        if stream.read(16) != b"SQLite format 3\x00":
+            raise ValueError("Expected a nonempty SQLite database snapshot.")
+    wal = source / "database.db-wal"
+    if wal.exists():
+        shutil.copyfile(wal, target / wal.name)
+    return snapshot
 
 
 def _run_schema_upgrade(db_url: str, revision: str = "head"):
-    logger.info(f"Running schema upgrade for {db_url}.")
+    logger.info("Upgrading database schema to %s.", revision)
 
     from alembic import command
     from alembic.config import Config as AlembicConfig
@@ -169,7 +137,7 @@ def _run_schema_upgrade(db_url: str, revision: str = "head"):
         command.upgrade(alembic_cfg, revision)
     except Exception as e:
         raise RuntimeError(f"Database upgrade failed: {e}") from e
-    logger.info(f"Database schema upgrade for {db_url} completed.")
+    logger.info("Database schema upgrade completed.")
 
 
 async def _drop_view(engine: AsyncEngine):
@@ -179,93 +147,55 @@ async def _drop_view(engine: AsyncEngine):
 
 
 async def migrate_all_data(old_engine: AsyncEngine, new_engine: AsyncEngine):
-    logger.info("=" * 30 + " Migrate Data " + "=" * 30)
-
-    old_meta = MetaData()
-    new_meta = MetaData()
-
-    async with old_engine.begin() as conn:
-        await conn.run_sync(old_meta.reflect, only=TARGET_TABLES)
-    async with new_engine.begin() as conn:
-        await conn.run_sync(new_meta.reflect, only=TARGET_TABLES)
-
-    for table_name in TARGET_TABLES:
-        await _migrate_table(table_name, old_meta, new_meta, old_engine, new_engine)
-
-    await _sync_table_sequence(new_meta, new_engine)
+    """Commit all imported records together, including the sequence check."""
+    old_meta, new_meta = MetaData(), MetaData()
+    async with old_engine.connect() as source, new_engine.begin() as target:
+        await source.run_sync(old_meta.reflect, only=TARGET_TABLES)
+        await target.run_sync(new_meta.reflect, only=TARGET_TABLES)
+        for name in TARGET_TABLES:
+            table = new_meta.tables[name]
+            if (await target.execute(select(1).select_from(table).limit(1))).first():
+                raise ValueError(f"Refusing to merge into nonempty table {name}.")
+        for name in TARGET_TABLES:
+            await _migrate_table(
+                old_meta.tables[name], new_meta.tables[name], source, target
+            )
+        await _sync_table_sequence(new_meta, target)
 
 
 async def _migrate_table(
-    table_name: str,
-    old_meta: MetaData,
-    new_meta: MetaData,
-    old_engine: AsyncEngine,
-    new_engine: AsyncEngine,
+    old_table: Table, new_table: Table, source: AsyncConnection, target: AsyncConnection
 ):
-    old_table: Optional[Table] = old_meta.tables.get(table_name)
-    new_table: Optional[Table] = new_meta.tables.get(table_name)
-
-    if old_table is None:
-        logger.info(f"Old database lack of {table_name}, skip.")
-        return
-    if new_table is None:
-        logger.info(f"New database lack of {table_name}, skip.")
-        return
-
-    common_cols = [c for c in old_table.columns.keys() if c in new_table.columns.keys()]
+    common_cols = [c for c in old_table.columns.keys() if c in new_table.columns]
     if not common_cols:
-        logger.info(f"Table {table_name} has no common columns, skipping.")
-        return
-
-    async with (
-        AsyncSession(old_engine) as old_sess,
-        AsyncSession(new_engine) as new_sess,
-    ):
-        stmt = select(*[old_table.c[col] for col in common_cols])
-        result = await old_sess.execute(stmt)
-        rows = result.fetchall()
-
-        if not rows:
-            logger.info(f"Old table {table_name} has no data, skipping.")
-            return
-
-        # Convert to dictionary
-        data = [dict(zip(common_cols, row)) for row in rows]
-
-        # Insert into new database
-        await new_sess.execute(new_table.insert(), data)
-        await new_sess.commit()
-
-        logger.info(f"Table {table_name} has migrated {len(data)} records.")
+        raise ValueError(f"No compatible columns for {old_table.name}.")
+    stmt = select(*[old_table.c[col] for col in common_cols])
+    count = 0
+    async with source.stream(stmt) as rows:
+        async for batch in rows.mappings().partitions(500):
+            await target.execute(new_table.insert(), [dict(row) for row in batch])
+            count += len(batch)
+    if await target.scalar(select(func.count()).select_from(new_table)) != count:
+        raise RuntimeError(f"Row count mismatch for {old_table.name}.")
+    logger.info("Staged %d rows for %s.", count, old_table.name)
 
 
-async def _sync_table_sequence(new_meta: MetaData, new_engine: AsyncEngine):
+async def _sync_table_sequence(new_meta: MetaData, target: AsyncConnection):
     synced = 0
-    async with AsyncSession(new_engine) as session:
-        for table_name, table in new_meta.tables.items():
-            if table_name not in TARGET_TABLES:
-                continue
-
-            id_col = table.columns.get("id")
-            if id_col is None:
-                continue
-
-            stmt = select(func.max(id_col))
-            result = await session.execute(stmt)
-            max_id = result.scalar()
-
-            if max_id is None:
-                continue
-
-            seq_name = f"{table_name}_id_seq"
-
-            setval_stmt = text('SELECT setval(:seq_name, :max_id)')
-            await session.execute(setval_stmt, {"seq_name": seq_name, "max_id": max_id})
-            synced += 1
-
-        await session.commit()
-
-    logger.info(f"Synced {synced} sequences.")
+    for table_name in TARGET_TABLES:
+        table = new_meta.tables[table_name]
+        id_col = table.columns.get("id")
+        if id_col is None:
+            continue
+        max_id = await target.scalar(select(func.max(id_col)))
+        if max_id is None:
+            continue
+        await target.execute(
+            text("SELECT setval(:seq_name, :max_id)"),
+            {"seq_name": f"{table_name}_id_seq", "max_id": max_id},
+        )
+        synced += 1
+    logger.info("Synced %d sequences.", synced)
 
 
 async def init_db_engine(db_url: str):
@@ -275,29 +205,19 @@ async def init_db_engine(db_url: str):
         # use async driver
         db_url = re.sub(r'^sqlite://', 'sqlite+aiosqlite://', db_url)
     elif db_url.startswith("postgresql://"):
-        db_url = re.sub(r'^postgresql://', 'postgresql+asyncpg://', db_url)
-        parsed = urlparse(db_url)
-        # rewrite the parameters to use asyncpg with custom database schema
-        query_params = parse_qs(parsed.query)
-        qoptions = query_params.pop('options', None)
-        schema_name = None
-        if qoptions is not None and len(qoptions) > 0:
-            option = qoptions[0]
-            if option.startswith('-csearch_path='):
-                schema_name = option[len('-csearch_path=') :]
-        if schema_name:
-            connect_args['server_settings'] = {'search_path': schema_name}
-        new_parsed = parsed._replace(query={})
-        db_url = urlunparse(new_parsed)
+        from tokenflash.server.init_db import build_postgres_connect_args
+
+        db_url, connect_args = build_postgres_connect_args(db_url, opengauss=False)
 
     elif db_url.startswith("mysql://"):
         db_url = re.sub(r'^mysql://', 'mysql+asyncmy://', db_url)
     else:
-        raise Exception(f"Unsupported database URL: {db_url}")
+        raise ValueError("Unsupported database scheme.")
 
     engine = create_async_engine(
         db_url,
-        echo=envs.DB_ECHO,
+        echo=False,
+        hide_parameters=True,
         pool_size=envs.DB_POOL_SIZE,
         max_overflow=envs.DB_MAX_OVERFLOW,
         pool_timeout=envs.DB_POOL_TIMEOUT,

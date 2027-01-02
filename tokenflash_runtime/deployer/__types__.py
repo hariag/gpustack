@@ -2172,7 +2172,7 @@ class Deployer(ABC):
         sorts the visible devices by a performance heuristic, which reshuffles
         the ordinals on a heterogeneous host,
         while PCI_BUS_ID sorts by PCI bus id, as NVML and the detector enumerate,
-        see https://github.com/tokenflash/tokenflash/issues/6041.
+        see upstream issue #6041.
         Similarly, Level Zero requires ZE_ENABLE_PCI_ID_DEVICE_ORDER=1 so that
         its device ordinals follow PCI BDF order, matching the Intel detector
         and ZE_AFFINITY_MASK indices.

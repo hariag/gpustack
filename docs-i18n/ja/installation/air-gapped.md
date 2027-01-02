@@ -24,7 +24,7 @@ TokenFlash は、インターネットに接続できないエアギャップ（
 
 ### コンテナーイメージ { #container-images }
 
-TokenFlash の[イメージセレクター](../image-selector/index.html)を使用すると、ダウンロードするイメージを簡単に選択できます。このドキュメントに同梱されたデータを使い、すべてブラウザー内で実行するため、インターネット接続なしでも動作します。バージョン一覧には、同梱時点までのリリースのみが含まれます。高度な同期や自動同期には、次のイメージ管理コマンドも使用できます。
+配布元のレジストリにアクセスできるマシンで TokenFlash CLI を使い、デプロイに必要なイメージを一覧表示してダウンロードします。作成したアーカイブをオフライン環境に転送し、インポートしてください。
 
 - `tokenflash copy-images`：レジストリ間でイメージを同期します。
 - `tokenflash save-images`：イメージをダウンロードしてローカルに保存します。
@@ -35,48 +35,46 @@ TokenFlash の[イメージセレクター](../image-selector/index.html)を使�
 
 - **イメージのコピー**
 
-TokenFlash は、各種コンポーネントと推論バックエンドのコンテナーイメージを [Docker Hub](https://hub.docker.com/u/tokenflash) と [Quay.io](https://quay.io/user/tokenflash/) で提供しています。
+検証済みのサーバー、ワーカー、推論バックエンドのイメージを用意してください。[Docker Hub](https://hub.docker.com/) や [Quay.io](https://quay.io/) を使用する場合は、コピーする前に配布元、イメージ名、バージョンタグを確認します。
 
 インターネットに接続できるマシンから必要なコンテナーイメージを内部レジストリに転送するには、TokenFlash の `copy-images` コマンドを使用します。
 
+ネットワークに接続したホストで、`TOKENFLASH_IMAGE` に検証済みのアプリイメージを、`TOKENFLASH_REGISTRY` に内部レジストリを指定します。認証が必要な場合は `TOKENFLASH_REGISTRY_ENV` に、`DESTINATION_USERNAME` と `DESTINATION_PASSWORD` を記載してアクセス権を制限した環境変数ファイルのパスを指定します。認証が不要な場合は環境変数ファイルの指定を省略できます。`save-images` の出力に加え、アプリのイメージ自体もオフライン環境に転送してください。
+
 ```bash
-sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+sudo docker run --rm -it --entrypoint "" --env-file "${TOKENFLASH_REGISTRY_ENV:?}" "${TOKENFLASH_IMAGE:?}" \
     tokenflash copy-images \
-    --destination <your_internal_registry> \
-    --destination-username <your_username> \
-    --destination-password <your_password>
+    --destination "${TOKENFLASH_REGISTRY:?}"
 ```
 
-`Docker Hub` からイメージを取得できない、またはダウンロードが非常に遅い場合は、ソースレジストリを `quay.io` に指定して `Quay.io` ミラーを使用できます。
+`Docker Hub` への接続が遅い場合は、配布元が `Quay.io` に同じバージョンを公開していることを確認し、ソースレジストリに `quay.io` を指定します。
 
 ```bash hl_lines="3"
-sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+sudo docker run --rm -it --entrypoint "" --env-file "${TOKENFLASH_REGISTRY_ENV:?}" "${TOKENFLASH_IMAGE:?}" \
     tokenflash copy-images \
     --source quay.io \
-    --destination <your_internal_registry> \
-    --destination-username <your_username> \
-    --destination-password <your_password>
+    --destination "${TOKENFLASH_REGISTRY:?}"
 ```
 
 !!! note
 
-    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、tokenflash/tokenflash:vx.y.z のような完全なイメージタグを指定します。
+    イメージパッケージの一覧表示、保存、読み込みには同じバージョンを使用します。読み込み前に、オフラインホストの `TOKENFLASH_IMAGE` にインポート済みのアプリイメージを指定してください。
 
 `copy-images` の詳細は、[CLI リファレンス](../cli-reference/copy-images.md)をご覧ください。
 
 - **イメージ一覧の表示**
 
-内部レジストリに直接アクセスできない場合は、まず `tokenflash/tokenflash` イメージを取得し、`list-images` コマンドでダウンロードが必要なイメージを確認できます。
+内部レジストリに直接アクセスできない場合は、まず `TOKENFLASH_IMAGE` イメージを取得し、`list-images` コマンドでダウンロードが必要なイメージを確認できます。
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
-    tokenflash/tokenflash \
+    "${TOKENFLASH_IMAGE:?}" \
     tokenflash list-images
 ```
 
 !!! note
 
-    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、tokenflash/tokenflash:vx.y.z のような完全なイメージタグを指定します。
+    イメージパッケージの一覧表示、保存、読み込みには同じバージョンを使用します。読み込み前に、オフラインホストの `TOKENFLASH_IMAGE` にインポート済みのアプリイメージを指定してください。
 
 表示される一覧には、対応するすべてのアクセラレーター、推論バックエンド、バージョン、アーキテクチャが含まれます。一部のみ必要な場合は、[CLI リファレンス](../cli-reference/list-images.md)でフィルタリングのオプションを確認してください。
 
@@ -94,7 +92,7 @@ sudo docker run --rm -it --entrypoint "" \
 sudo docker run --rm -it --entrypoint "" \
  -v ./tokenflash-air-gapped:/tokenflash-air-gapped \
  --workdir /tokenflash-air-gapped \
- tokenflash/tokenflash \
+ "${TOKENFLASH_IMAGE:?}" \
  tokenflash save-images \
  --platform linux/amd64 \
  --backend cuda \
@@ -109,7 +107,7 @@ sudo docker run --rm -it --entrypoint "" \
 
 !!! note
 
-    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、tokenflash/tokenflash:vx.y.z のような完全なイメージタグを指定します。
+    イメージパッケージの一覧表示、保存、読み込みには同じバージョンを使用します。読み込み前に、オフラインホストの `TOKENFLASH_IMAGE` にインポート済みのアプリイメージを指定してください。
 
 フィルターを調整して、必要なイメージだけをダウンロードできます。すべてのオプションは、[CLI リファレンス](../cli-reference/save-images.md)をご覧ください。
 
@@ -124,7 +122,7 @@ sudo docker run --rm -it --entrypoint "" \
     --volume /var/run/docker.sock:/var/run/docker.sock \
     --volume ./tokenflash-air-gapped:/tokenflash-air-gapped \
     --workdir /tokenflash-air-gapped \
-    tokenflash/tokenflash \
+    "${TOKENFLASH_IMAGE:?}" \
     tokenflash load-images \
     --platform linux/amd64 \
     --max-workers 3 \
@@ -136,13 +134,13 @@ sudo docker run --rm -it --entrypoint "" \
 
 !!! note
 
-    デフォルトでは最新バージョンを使用します。特定のバージョンを対象にするには、tokenflash/tokenflash:vx.y.z のような完全なイメージタグを指定します。
+    イメージパッケージの一覧表示、保存、読み込みには同じバージョンを使用します。読み込み前に、オフラインホストの `TOKENFLASH_IMAGE` にインポート済みのアプリイメージを指定してください。
 
 `load-images` の詳細は、[CLI リファレンス](../cli-reference/load-images.md)をご覧ください。
 
 ### Helm 向けのオプションの Higress イメージ { #optional-higress-images-for-helm }
 
-Promtail と Higress 内蔵の Plugin Server はデフォルトで無効です。同梱の Higress チャートでどちらかを有効にする場合は、そのイメージを個別にミラーリングしてください。TokenFlash の `copy-images` と `save-images` コマンドにはこれらのイメージが含まれず、`global.hub` を設定するだけでは公開の Higress レジストリから取得されます。
+Promtail と Higress 内蔵の Plugin サーバーはデフォルトで無効です。同梱の Higress チャートでどちらかを有効にする場合は、そのイメージを個別にミラーリングしてください。TokenFlash の `copy-images` と `save-images` コマンドにはこれらのイメージが含まれず、`global.hub` を設定するだけでは公開の Higress レジストリから取得されます。
 
 - `higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/promtail:2.9.4` を
   `myregistry.example.com/higress/promtail:2.9.4` へミラーリングします。
@@ -168,7 +166,7 @@ higress-core:
     tag: "2.2.8"
 ```
 
-Promtail の `repository` にはリポジトリの完全パスを指定し、タグは別に指定します。Plugin Server では、デフォルトのイメージ名を使用する場合、チャートは `pluginServer.hub` の後に `/higress/plugin-server` を付加します。レジストリに認証が必要な場合は、Promtail には `higress-core.gateway.imagePullSecrets`、Plugin Server には `higress-core.pluginServer.imagePullSecrets` に取得用 Secret を追加します。
+Promtail の `repository` にはリポジトリの完全パスを指定し、タグは別に指定します。Plugin サーバーでは、デフォルトのイメージ名を使用する場合、チャートは `pluginServer.hub` の後に `/higress/plugin-server` を付加します。レジストリに認証が必要な場合は、Promtail には `higress-core.gateway.imagePullSecrets`、Plugin サーバーには `higress-core.pluginServer.imagePullSecrets` に取得用 Secret を追加します。
 
 ## インストール { #installation }
 
@@ -180,9 +178,8 @@ Promtail の `repository` にはリポジトリの完全パスを指定し、タ
      --stop-timeout 60 \
      -p 80:80 \
      --volume tokenflash-data:/var/lib/tokenflash \
--    tokenflash/tokenflash
-+    <your_internal_registry>/tokenflash/tokenflash \
-+    --system-default-container-registry <your_internal_registry>
+     "${TOKENFLASH_IMAGE:?}" \
++    --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 
 ```
 
@@ -191,13 +188,14 @@ Promtail の `repository` にはリポジトリの完全パスを指定し、タ
 内部コンテナーレジストリで認証が必要な場合は、  
 TokenFlash ワーカーの起動時に次の環境変数を設定し、ランナーイメージを取得できるようにします。
 
+レジストリで認証が必要な場合は、読み取り権限を制限した環境変数ファイルを `TOKENFLASH_WORKER_ENV` で指定します。ファイルに `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME` と `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD` を設定し、ワーカーのコンテナーに渡します。
+
 ```diff
  sudo docker run -d --name tokenflash \
      ...
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
-     <your_internal_registry>/tokenflash/tokenflash \
-     --system-default-container-registry <your_internal_registry>
++    --env-file "${TOKENFLASH_WORKER_ENV:?}" \
+     "${TOKENFLASH_IMAGE:?}" \
+     --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 
 ```
 
@@ -209,12 +207,12 @@ TokenFlash ワーカーの起動時に次の環境変数を設定し、ランナ
 ```diff
  sudo docker run -d --name tokenflash \
      ...
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
-     <your_internal_registry>/tokenflash/tokenflash \
-     --system-default-container-registry <your_internal_registry>
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE="${TOKENFLASH_NAMESPACE:?}" \
+     "${TOKENFLASH_IMAGE:?}" \
+     --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 ```
 
-TokenFlash クラスターで管理するワーカーでは、代わりにクラスターの [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml) で `container_namespace` を設定できます。この設定はデフォルトのワーカー、ランナー、ランタイムイメージに適用されるため、ワーカーイメージに個別のリポジトリー上書きが必要な場合を除き、`image_repo` を別途設定する必要はありません。
+TokenFlash クラスターで管理するワーカーでは、代わりにクラスターの [ワーカー Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml) で `container_namespace` を設定できます。この設定はデフォルトのワーカー、ランナー、ランタイムイメージに適用されるため、ワーカーイメージに個別のリポジトリー上書きが必要な場合を除き、`image_repo` を別途設定する必要はありません。
 
 `container_namespace` を設定すると、ワーカーが解決する他のデフォルト `tokenflash/*` イメージにも適用されます。これには `benchmark-runner` とキャッシュサービスイメージが含まれます。使用するワークロードに必要なすべてのイメージをミラーしてください。
 

@@ -6,7 +6,7 @@ TokenFlash exposes a built-in, stateless, **read-only** [Model Context Protocol 
 
 - **Endpoint**: `<tokenflash-server-url>/mcp`
 - **Transport**: Streamable HTTP (`stateless=True`, JSON responses)
-- **Safety guarantee**: Every MCP tool is annotated with `readOnlyHint: true`, `destructiveHint: false`, and `openWorldHint: false`. MCP tools never create, modify, restart, scale, or delete resources. To perform approved writes from an external agent, pair `/mcp` with TokenFlash's REST API and the bundled [Agent Skills](agent-skills.md).
+- **Read-only access** — Tools at `/mcp` carry `readOnlyHint: true` and `destructiveHint: false`. They cannot change resources. The 10 entries marked **External lookup** declare `openWorldHint: true`. Deployment checks can read model metadata from Hugging Face or ModelScope. Diagnostics can query configured observability services such as Prometheus, Loki or Tempo. Other tools declare `openWorldHint: false`. These hints describe behavior and do not grant permissions. Approved changes require a separate authorized request to the REST API. See [Agent Skills](agent-skills.md).
 - **Dynamic permission filtering**: `tools/list` only exposes tools authorized for the caller's role and active organization.
 
 ## Authentication and Tenant Scope
@@ -153,23 +153,23 @@ All planning tools run in stateless read-only mode over `/mcp`: they evaluate pl
 
 | Tool | Required Role | Description |
 | --- | --- | --- |
-| `plan_deployment` | Org Owner / Platform Admin | Plan and evaluate a standalone or PD deployment, returning candidate specs and static placement previews. |
-| `evaluate_deployment` | Org Owner / Platform Admin | Run static compatibility and resource evaluation for a deployment spec on a target cluster. |
-| `propose_model_change` | Org Owner / Platform Admin | Preview a model update (`config`), scale (`replicas`), restart, delete, or revision rollback (`revision`) with parameter diffs and placement previews without applying the change. |
-| `get_benchmarks` | Org Owner / Platform Admin | List benchmarks, inspect a run, or compare a run against a baseline. |
+| `plan_deployment` | Org Owner / Platform Admin | **External lookup** · Plan and evaluate a standalone or PD deployment, returning candidate specs and static placement previews. |
+| `evaluate_deployment` | Org Owner / Platform Admin | **External lookup** · Run static compatibility and resource evaluation for a deployment spec on a target cluster. |
+| `propose_model_change` | Org Owner / Platform Admin | **External lookup** · Preview a model update (`config`), scale (`replicas`), restart, delete, or revision rollback (`revision`) with parameter diffs and placement previews without applying the change. |
+| `get_benchmarks` | Org Owner / Platform Admin | **External lookup** · List benchmarks, inspect a run, or compare a run against a baseline. |
 | `plan_benchmark` | Org Owner / Platform Admin | Validate a benchmark plan for a ready LLM or return preference questions when workload parameters are omitted. |
 
 ### Diagnostics, Metrics, and Request Tracing
 
 | Tool | Required Role | Description |
 | --- | --- | --- |
-| `inspect_model_diagnostics` | Org Owner / Platform Admin | Aggregate model state, instance summaries, placement, bounded logs, detected failure patterns, and available metrics. |
+| `inspect_model_diagnostics` | Org Owner / Platform Admin | **External lookup** · Aggregate model state, instance summaries, placement, bounded logs, detected failure patterns, and available metrics. |
 | `inspect_model_instance` | Org Owner / Platform Admin | Inspect a single model instance, its placement, parent model, and recent logs. |
 | `get_model_instance_logs` | Org Owner / Platform Admin | Read a bounded log excerpt for a model instance, optionally filtered by keyword or restart attempt. |
-| `get_resource_metrics` | Any authenticated | Summarize historical hardware metrics for a worker or GPU device. |
-| `get_model_metrics` | Org Owner / Platform Admin | Summarize historical inference runtime metrics (TTFT, TPOT, latency percentiles, queue depth, KV cache, preemptions, prefix cache) for a model. |
-| `lookup_request_traces` | Org Owner / Platform Admin | Find up to 10 platform request samples by exact request ID, time range (default `24h`), entry `instance_id`, `http_status` or `min_duration_ms`. Inspect details for the final outcome. |
-| `inspect_request_trace` | Org Owner / Platform Admin | Inspect a single request trace by `trace_id`, `request_id`, or Request Tracing URL to break down gateway, proxy, PD router, queue, prefill, and decode latency. |
+| `get_resource_metrics` | Any authenticated | **External lookup** · Summarize historical hardware metrics for a worker or GPU device. |
+| `get_model_metrics` | Org Owner / Platform Admin | **External lookup** · Summarize historical inference runtime metrics (TTFT, TPOT, latency percentiles, queue depth, KV cache, preemptions, prefix cache) for a model. |
+| `lookup_request_traces` | Org Owner / Platform Admin | **External lookup** · Find up to 10 platform request samples by exact request ID, time range (default `24h`), entry `instance_id`, `http_status` or `min_duration_ms`. Inspect details for the final outcome. |
+| `inspect_request_trace` | Org Owner / Platform Admin | **External lookup** · Inspect a single request trace by `trace_id`, `request_id`, or Request Tracing URL to break down gateway, proxy, PD router, queue, prefill, and decode latency. |
 
 For all three instance log tools, `log_round` accepts `auto` (default), `current`, or `previous`.
 
@@ -178,7 +178,7 @@ For all three instance log tools, `log_round` accepts `auto` (default), `current
 | Tool | Required Role | Description |
 | --- | --- | --- |
 | `inspect_system_health` | Platform Admin | Inspect control-plane health: database probe latency, Event Bus queue saturation, unhealthy workers and model instances, and logging/tracing capabilities. |
-| `query_system_logs` | Platform Admin | Query exported platform logs (`tokenflash.server`, `tokenflash.worker`, `higress`, `tokenflash.engine`) with structured filters when `TOKENFLASH_LOG_QUERY_URL` is configured. See [Observability](../user-guide/observability.md#system-health-and-exported-log-queries). |
+| `query_system_logs` | Platform Admin | **External lookup** · Query exported platform logs (`tokenflash.server`, `tokenflash.worker`, `higress`, `tokenflash.engine`) with structured filters when `TOKENFLASH_LOG_QUERY_URL` is configured. See [Observability](../user-guide/observability.md#system-health-and-exported-log-queries). |
 | `inspect_tokenflash_source` | Platform Admin | Inspect bounded snippets from allowlisted TokenFlash package source by location, error text, or keyword to localize tracebacks. No arbitrary host-file access is permitted. |
 
 ## Related Documentation

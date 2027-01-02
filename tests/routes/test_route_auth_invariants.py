@@ -146,6 +146,9 @@ HANDLER_AUTHORIZED_OR_USER_WRITE_ROUTES: FrozenSet[HttpRouteKey] = frozenset(
         ("PUT", "/v2/api-keys/{id}"),
         ("DELETE", "/v2/api-keys/{id}"),
         # Read-only POST query / export endpoints (tenant-scoped inside handlers).
+        # Read-only bulk estimates for the instance picker. The handler requires
+        # a user, scopes cluster access and redacts non-owner contract pricing.
+        ("POST", "/v2/billing/rates/compute-preview"),
         ("POST", "/v2/usage/breakdown"),
         ("POST", "/v2/usage/breakdown/export"),
         ("POST", "/v2/usage/breakdown/export/estimate"),

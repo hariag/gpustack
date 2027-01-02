@@ -19,7 +19,7 @@ TokenFlash 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并�
 开始前，请确认：
 
 - TokenFlash 已安装并运行。
-- 有一个配备 GPU 的 Linux Worker。此处使用的基础模型是 `Qwen3-8B`，GPU 显存需足以运行 8B 模型，例如 24 GB 或更多。两个适配器共享该实例，仅增加少量内存开销。
+- 有一个配备 GPU 的 Linux 工作节点。此处使用的基础模型是 `Qwen3-8B`，GPU 显存需足以运行 8B 模型，例如 24 GB 或更多。两个适配器共享该实例，仅增加少量内存开销。
 - 可以访问 Hugging Face，以下载模型和适配器文件。
 
 本教程在一个基础模型上挂载**两个** LoRA 适配器，演示调用方如何按请求切换微调版本。配置如下：
@@ -36,24 +36,24 @@ TokenFlash 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并�
 
 !!! tip
 
-    使用上述配置完成教程后，可以将来源替换为 `ModelScope` 或 `Local Path`，将后端替换为 `SGLang` 或昇腾 MindIE（`Ascend MindIE`），并使用自己的基础模型和适配器。各后端差异见[后端兼容性与限制](#backend-compatibility-limits)。
+    使用上述配置完成教程后，可以将来源替换为 `ModelScope` 或 **本地路径**，将后端替换为 `SGLang` 或昇腾 MindIE（`Ascend MindIE`），并使用自己的基础模型和适配器。各后端差异见[后端兼容性与限制](#backend-compatibility-limits)。
 
 ## 步骤 1：部署带 LoRA 适配器的基础模型 { #step-1-deploy-the-base-model-with-lora-adapters }
 
-1. 在 `Deployments` 页面点击 `Deploy Model`，选择 `Hugging Face` 作为来源。
+1. 在 **模型部署** 页面点击 **部署模型**，选择 `Hugging Face` 作为来源。
 2. 搜索 `Qwen/Qwen3-8B`，从结果中选中该模型。
 3. 将后端设为 `vLLM`。
-4. 展开 `Advanced`，找到 `LoRA Adapters`，添加**第一个**适配器：
+4. 展开 **高级**，找到 **LoRA 适配器**，添加**第一个**适配器：
 
       - 在适配器下拉菜单中输入并选择 `AMaslovskyi/qwen-devops-foundation-lora`。
-      - 在 `LoRA name` 中输入 `devops`。
+      - 在 **LoRA 名称** 中输入 `devops`。
 
 5. 点击添加**第二个**适配器：
 
       - 在适配器下拉菜单中输入并选择 `XinyuanWang/qwen3-8b-medical-lora`。
-      - 在 `LoRA name` 中输入 `medical`。
+      - 在 **LoRA 名称** 中输入 `medical`。
 
-6. 点击 `Save` 完成部署。
+6. 点击 **保存** 完成部署。
 
 ![截图：部署表单的 LoRA Adapters 部分已添加两个适配器](../assets/tutorials/serving-with-lora-adapters/1-deployment-lora-form.png)
 
@@ -63,11 +63,11 @@ TokenFlash 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并�
 
 !!! tip
 
-    每个适配器必须有不同的 `LoRA name`。添加更多适配器时，重复上述添加步骤即可。目标适配器未出现在下拉菜单中时，先在 Hugging Face 或 ModelScope 确认该模型确实提供 LoRA 适配器，再粘贴完整仓库 ID 进行搜索和选择。
+    每个适配器必须有不同的 **LoRA 名称**。添加更多适配器时，重复上述添加步骤即可。目标适配器未出现在下拉菜单中时，先在 Hugging Face 或 ModelScope 确认该模型确实提供 LoRA 适配器，再粘贴完整仓库 ID 进行搜索和选择。
 
 ## 步骤 2：调用 LoRA 适配器 { #step-2-invoke-a-lora-adapter }
 
-部署后，TokenFlash 为每个 LoRA 适配器自动创建名称为 `<base-model-name>:<adapter-name>` 的 Model Route。本例会产生三条路由：基础模型 `qwen3-8b`，以及 `qwen3-8b:devops` 和 `qwen3-8b:medical`。LoRA 路由与基础模型自身的路由一起出现在 `Model Routes` 页面，并带有 `LoRA` 标记，便于识别。每条 LoRA 路由与基础模型属于同一组织；在 `default` 以外的组织中，与该组织的其他 Model Route 一样，需要带组织前缀调用（例如 `team-a/qwen3-8b:devops`）。
+部署后，TokenFlash 为每个 LoRA 适配器自动创建名称为 `<base-model-name>:<adapter-name>` 的 Model Route。本例会产生三条路由：基础模型 `qwen3-8b`，以及 `qwen3-8b:devops` 和 `qwen3-8b:medical`。LoRA 路由与基础模型自身的路由一起出现在 **模型路由** 页面，并带有 `LoRA` 标记，便于识别。每条 LoRA 路由与基础模型属于同一组织；在 `default` 以外的组织中，与该组织的其他 Model Route 一样，需要带组织前缀调用（例如 `team-a/qwen3-8b:devops`）。
 
 | 模型路由 | 目标 | 权重 |
 | --- | --- | ---: |
@@ -75,9 +75,9 @@ TokenFlash 支持在已部署的基础 LLM 上挂载多个 LoRA 适配器，并�
 | `qwen3-8b:medical` | `qwen3-8b` + LoRA `medical` | 100 |
 | `qwen3-8b:devops` | `qwen3-8b` + LoRA `devops` | 100 |
 
-`Playground` 的模型下拉菜单会列出基础模型及所有 LoRA 适配器，切换选项即可将请求路由到对应适配器。OpenAI 兼容 API 同理：将 `model` 设为基础模型名称或适配器路由名称。所有适配器共享同一个 GPU 实例，因此切换适配器的开销远低于切换模型。
+**体验中心** 的模型下拉菜单会列出基础模型及所有 LoRA 适配器，切换选项即可将请求路由到对应适配器。OpenAI 兼容 API 同理：将 `model` 设为基础模型名称或适配器路由名称。所有适配器共享同一个 GPU 实例，因此切换适配器的开销远低于切换模型。
 
-![截图：Playground 模型下拉列表显示基础模型及两个 LoRA 适配器](../assets/tutorials/serving-with-lora-adapters/2-playground-model-list.png)
+![截图：体验中心模型下拉列表显示基础模型及两个 LoRA 适配器](../assets/tutorials/serving-with-lora-adapters/2-playground-model-list.png)
 
 例如，只修改 `model` 字段，就能把同一个提示词发送到不同的微调版本。先向 DevOps 适配器发送 Kubernetes 问题：
 
@@ -103,11 +103,11 @@ curl http://<your-tokenflash-server>/v1/chat/completions \
   }'
 ```
 
-将 `<your-tokenflash-server>` 替换为 TokenFlash Server 地址，将 `<your-api-key>` 替换为 `API Keys` 页面创建的密钥。改为发送 `"model": "qwen3-8b"` 时，会调用不使用任何适配器的基础模型。
+将 `<your-tokenflash-server>` 替换为 TokenFlash 服务端地址，将 `<your-api-key>` 替换为 **API 密钥** 页面创建的密钥。改为发送 `"model": "qwen3-8b"` 时，会调用不使用任何适配器的基础模型。
 
 !!! note "从早期版本升级"
 
-    升级后，`default` 以外组织中部署的每条已有 LoRA 路由将移入该部署所在的组织，并以 `<organization-name>/<base-model-name>:<adapter-name>` 的形式调用（例如 `team-a/qwen3-8b:devops`）；不带前缀的 `<base-model-name>:<adapter-name>` 不再指向该路由。如果路由还有该部署以外的目标，或部署所在的组织已有同名的模型路由，升级会将该路由保留在原处，仍可通过不带前缀的名称调用；对于后一种情况，升级会记录警告 `LoRA model route <id> ('<route-name>') keeps its current owner`。修改任何客户端之前，请先在升级日志中检查该警告，并确认该路由已列在部署所在组织的 `Model Routes` 页面中。仅对已移动的路由，更新客户端配置以发送带组织前缀的名称，并检查限制为 `Allowed models` 且列表中包含不带前缀名称的 API 密钥：升级不会修改 API 密钥，请将该名称替换为带组织前缀的名称，否则这些密钥将无法再访问该适配器。
+    升级后，`default` 以外组织中部署的每条已有 LoRA 路由将移入该部署所在的组织，并以 `<organization-name>/<base-model-name>:<adapter-name>` 的形式调用（例如 `team-a/qwen3-8b:devops`）；不带前缀的 `<base-model-name>:<adapter-name>` 不再指向该路由。如果路由还有该部署以外的目标，或部署所在的组织已有同名的模型路由，升级会将该路由保留在原处，仍可通过不带前缀的名称调用；对于后一种情况，升级会记录警告 `LoRA model route <id> ('<route-name>') keeps its current owner`。修改任何客户端之前，请先在升级日志中检查该警告，并确认该路由已列在部署所在组织的 **模型路由** 页面中。仅对已移动的路由，更新客户端配置以发送带组织前缀的名称，并检查限制为 **指定模型** 且列表中包含不带前缀名称的 API 密钥：升级不会修改 API 密钥，请将该名称替换为带组织前缀的名称，否则这些密钥将无法再访问该适配器。
 
 ## 步骤 3：管理 LoRA 适配器 { #step-3-manage-lora-adapters }
 
@@ -127,7 +127,7 @@ curl http://<your-tokenflash-server>/v1/chat/completions \
 | `SGLang` | `--enable-lora`、`--lora-paths name=path`、`--max-loras-per-batch` | 同一批次中同时激活的 LoRA 数量受 `--max-loras-per-batch` 限制。 |
 | 昇腾 MindIE（`Ascend MindIE`） | 配置文件中的 `maxLoras` / `maxLoraRank` / `LoraModules` | `maxLoraRank` 默认为 64，rank 更高的适配器会启动失败。`maxLoras=0` 时，自动等于已挂载适配器数量。 |
 
-TokenFlash 会自动注入这些参数，通常无需在 `Backend Parameters` 中重复填写。只有需要覆盖默认值，例如提高 `maxLoraRank` 时，才需在 `Advanced` → `Backend Parameters` 中添加参数。
+TokenFlash 会自动注入这些参数，通常无需在 **后端参数** 中重复填写。只有需要覆盖默认值，例如提高 `maxLoraRank` 时，才需在 **高级** → **后端参数** 中添加参数。
 
 完整说明和限制见各后端官方文档：
 

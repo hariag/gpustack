@@ -146,6 +146,7 @@ build-backend = "hatchling.build"
 only-include = ["tokenflash", "tokenflash_runner", "tokenflash_runtime", "tokenflash_higress_plugins"]
 artifacts = [
     "tokenflash/ui",
+    "tokenflash/help",
     "tokenflash/third_party/bundled",
     "tokenflash_higress_plugins/plugins"
 ]

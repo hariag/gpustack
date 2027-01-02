@@ -1,4 +1,4 @@
-# Decision Playground
+# Decision { #decision-playground }
 
 The Decision Playground allows you to test decision models that answer typed questions against a given state. Compose the state and the questions, run them against a deployed decision model, and review the typed answers, with code examples for API integration.
 
@@ -8,7 +8,7 @@ The `State` editor holds the situation the decision is made against — plain te
 
 ## Questions
 
-The `Questions` editor holds the questions asked about the state, as a JSON object mapping a question id to a question definition. Use the `+ choice`, `+ score`, and `+ noul` buttons to insert runnable templates:
+The **Questions** editor holds the questions asked about the state, as a JSON object mapping a question id to a question definition. Use the `+ choice`, `+ score`, and `+ noul` buttons to insert runnable templates:
 
 - `choice` — pick one option from `criteria` (option name → description).
 - `score` — score the state against an ordered list of levels in `criteria`.
@@ -18,7 +18,7 @@ The editor validates JSON and offers schema hints, but the question set stays op
 
 ## Run
 
-Select a decision model, then click the `Run` button or press `Ctrl`/`Cmd` + `Enter` to send the state and questions to `/v1/systemone`. Click `Stop` to cancel a running request.
+Select a decision model, then click the **Run** button or press `Ctrl`/`Cmd` + `Enter` to send the state and questions to `/v1/systemone`. Click **Stop** to cancel a running request.
 
 ![decision](../../assets/playground/decision.png)
 
@@ -32,4 +32,4 @@ Select an available decision model in TokenFlash by clicking the model dropdown 
 
 ## View Code
 
-After composing the state and questions, click the `View Code` button to see how to call the API with the same input. Code examples are provided in `curl`, `Python`, and `Node.js`.
+After composing the state and questions, click the **View Code** button to see how to call the API with the same input. Code examples are provided in `curl`, `Python`, and `Node.js`.

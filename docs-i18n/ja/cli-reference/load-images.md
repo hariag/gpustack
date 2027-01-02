@@ -19,7 +19,7 @@ tokenflash load-images [OPTIONS] [input]
 | `--repository` `REPOSITORY` | （空） | リポジトリ名でイメージを絞り込みます |
 | `--platform` `{linux/amd64,linux/arm64}` | （空） | プラットフォームでイメージを絞り込みます |
 | `--deprecated` |  | 非推奨のイメージも一覧に含めます |
-| `--max-workers` `MAX_WORKERS` | `1` | イメージの並列コピーに使用する Worker スレッドの最大数 |
+| `--max-workers` `MAX_WORKERS` | `1` | イメージの並列コピーに使用するワーカースレッドの最大数 |
 | `--max-retries` `MAX_RETRIES` | `1` | イメージコピーの最大再試行回数 |
 | `--destination`, `--dest` `DESTINATION` | `docker.io` (env: `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`) | 転送先レジストリを上書きします |
 | `--destination-namespace`, `--dest-namespace` `DESTINATION_NAMESPACE` | (env: `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE`) | 転送先レジストリ内の名前空間を上書きします |

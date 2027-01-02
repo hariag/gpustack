@@ -6,13 +6,13 @@ A template captures common configuration once — image, command, ports, environ
 
 ## Browse Templates
 
-Navigate to the `GPU Service` > `Instance Templates` page to browse all available templates and their details.
+Navigate to the **GPU Service** > **Instance Templates** page to browse all available templates and their details.
 
 You can filter templates by display name or name — either value a card may show — or by vendor.
 
 ## Adding a Template
 
-On the `Instance Templates` page, click `Add Instance Template` to open the creation form.
+On the **Instance Templates** page, click **Add Instance Template** to open the creation form.
 
 !!! note
 
@@ -31,23 +31,23 @@ A template lets you specify the following properties:
 - **Ports**: The network ports exposed by the container.
 - **Environment Variables**: The environment variables set in the container.
 
-After filling in the required fields, click `Save` to create the template.
+After filling in the required fields, click **Save** to create the template.
 
 ## Generated Value Placeholders
 
 When creating an instance, TokenFlash resolves `{{generated_*}}` placeholders found in the startup command and in port access parameters, generating one value per instance and persisting it in the instance spec — so the value stays the same across instance stop/start. Currently supported:
 
-- `{{generated_token}}`: a random 32-character hex token. For example, the built-in JupyterLab templates use `--ServerApp.token={{generated_token}}` as the startup command and carry the same placeholder in the JUPYTER port's access parameters, so the web access link shown in the `Connect` column includes the token as a `?token=` query parameter for automatic login.
+- `{{generated_token}}`: a random 32-character hex token. For example, the built-in JupyterLab templates use `--ServerApp.token={{generated_token}}` as the startup command and carry the same placeholder in the JUPYTER port's access parameters, so the web access link shown in the **Connect** column includes the token as a `?token=` query parameter for automatic login.
 
 Placeholders and port access parameters can be set through the API (`spec.command` and `spec.ports[].accessParams`); the template form does not expose them yet.
 
 ## Editing a Template
 
-Click `Edit` on a template card to open its configuration, make your changes, and click `Save`.
+Click **Edit** on a template card to open its configuration, make your changes, and click **Save**.
 
 ## Deleting a Template
 
-Click `Delete` on a template card and confirm. The template is then removed from the list.
+Click **Delete** on a template card and confirm. The template is then removed from the list.
 
 ## Deploying from Templates
 

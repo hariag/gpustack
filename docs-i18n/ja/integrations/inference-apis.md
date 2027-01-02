@@ -10,7 +10,7 @@ TokenFlash は `/v1` エンドポイントで [OpenAI 互換 API](https://platfo
 
 OpenAI 互換 API をサポートするアプリケーションやフレームワークで、接続先を TokenFlash の OpenAI 互換エンドポイントに指定するだけで、デプロイしたモデルを統合・利用できます。
 
-TokenFlash Server が音声の文字起こしや画像編集などの multipart 推論リクエストをプロキシする際、共通パーサーはテキストのみのフォームも multipart のまま扱い、同じ名前のフィールドを保持します。
+TokenFlash サーバーが音声の文字起こしや画像編集などの multipart 推論リクエストをプロキシする際、共通パーサーはテキストのみのフォームも multipart のまま扱い、同じ名前のフィールドを保持します。
 
 ### 対応エンドポイント { #supported-endpoints }
 
@@ -23,9 +23,9 @@ TokenFlash Server が音声の文字起こしや画像編集などの multipart 
 - [x] [レスポンスの作成](https://platform.openai.com/docs/api-reference/responses/create)
 - [x] [埋め込みの作成](https://platform.openai.com/docs/api-reference/embeddings/create)
 - [x] [画像の作成](https://platform.openai.com/docs/api-reference/images/create)
-- [x] [画像編集の作成](https://platform.openai.com/docs/api-reference/images/createEdit)
-- [x] [音声の作成](https://platform.openai.com/docs/api-reference/audio/createSpeech)
-- [x] [文字起こしの作成](https://platform.openai.com/docs/api-reference/audio/createTranscription)
+- [x] [画像の編集](https://platform.openai.com/docs/api-reference/images/createEdit)
+- [x] [音声合成](https://platform.openai.com/docs/api-reference/audio/createSpeech)
+- [x] [音声の文字起こし](https://platform.openai.com/docs/api-reference/audio/createTranscription)
 
 ### 使用方法 { #usage }
 
@@ -54,7 +54,7 @@ curl http://your_tokenflash_server_url/v1/chat/completions \
 
 ### マルチモーダル埋め込み { #multimodal-embeddings }
 
-テキストのみのリクエストでは、`POST /v1/embeddings` は標準の `input` フィールドを使用します。いずれかのエントリーに画像が含まれる場合、クライアントおよび埋め込み Playground は、各エントリーを `text` や `image_url` コンテンツパートを含む単一ターンの会話とした 2 次元 `messages` バッチを送信します。
+テキストのみのリクエストでは、`POST /v1/embeddings` は標準の `input` フィールドを使用します。いずれかのエントリーに画像が含まれる場合、クライアントおよび体験センターのテキスト埋め込みは、各エントリーを `text` や `image_url` コンテンツパートを含む単一ターンの会話とした 2 次元 `messages` バッチを送信します。
 
 ```bash
 export TOKENFLASH_API_KEY=your_api_key
@@ -105,17 +105,19 @@ SGLang Diffusion や vLLM-Omni など、OpenAI 動画プロトコルを実装し
 
 動画生成のデプロイは `video` モデルカテゴリーを使用します。`GET /v1/models?categories=video` で利用可能な動画ルートを取得できます。動画理解モデルは引き続き `llm` カテゴリーに属し、Chat Completions API を使用します。
 
-新しいカテゴリーを使用する前に Server と Worker を一緒に更新してください。Auto デプロイはデプロイ名に依存せず、`model_index.json` から既知の Diffusers 動画パイプラインを識別します。既存の `image` を含む明示的なカテゴリー選択は保持されます。バックグラウンド処理は `video` デプロイの機能メタデータを更新し、取得失敗時はバックオフして再試行します。既存のデプロイや未知のパイプラインには、必要に応じて `Video` を明示的に選択してください。
+新しいカテゴリーを使用する前にサーバーとワーカーを一緒に更新してください。Auto デプロイはデプロイ名に依存せず、`model_index.json` から既知の Diffusers 動画パイプラインを識別します。既存の `image` を含む明示的なカテゴリー選択は保持されます。バックグラウンド処理は `video` デプロイの機能メタデータを更新し、取得失敗時はバックオフして再試行します。既存のデプロイや未知のパイプラインには、必要に応じて `Video` を明示的に選択してください。
 
 カテゴリー自体は参照画像や参照動画への対応を示しません。入力への対応は選択したモデルに依存します。
 
-非同期動画エンドポイント（`/v1/videos`、`/v1/videos/{video_id}`、`/v1/videos/{video_id}/content`）と同期エンドポイント（`/v1/videos/sync`）は、いずれも Higress のモデル Ingress 経由でルーティングされます。利用するには Higress ゲートウェイモードを有効にする必要があります。TokenFlash 管理インスタンスと OpenAI 動画プロトコルに対応する外部プロバイダーの双方をモデルルート経由で提供できます。
+Higress モードでは、非同期 API（`/v1/videos`、`/v1/videos/{video_id}`、`/v1/videos/{video_id}/content`）と同期 API（`/v1/videos/sync`）をモデル Ingress 経由で利用します。モデルルートの宛先には、管理対象のインスタンスや互換性のある外部動画プロバイダーを指定できます。
+
+TokenFlash サーバーに直接接続して非同期タスクを実行する場合は、インスタンスごとにエンジンが 1 つだけ稼働する管理対象のデプロイを使用します。サーバーから `video_` で始まるタスク ID が返されます。後続の操作でも同じ接続先、完全な ID、同じアカウントと組織を使用してください。API キーを使用した場合は同じキーが必要です。サーバーはモデルへのアクセス権を再確認し、作成元のインスタンスに要求を転送します。タスクが見つからない場合や権限が変更された場合、HTTP 404 が返されることがあります。
 
 状態確認、コンテンツのダウンロード、タスクの削除には、TokenFlash が返した完全な動画 ID を使用します。作成レスポンスが Higress を通過する際、ゲートウェイはエンジンのネイティブタスク ID を自己ルーティング ID としてラップします（管理インスタンスは `tokenflash_<route_id>-<instance_id>_<origin_video_id>`、外部プロバイダーは `tokenflash_<route_id>-provider-<provider_id>_<origin_video_id>`）。後続リクエストはルートを解決し、ゲートウェイの `ext-auth` で認証・認可したうえで作成元のインスタンスまたはプロバイダーへ固定転送します。インスタンスが削除された場合や上流エンジンがタスクを失った場合は、HTTP 404 が返ることがあります。
 
-MiniMax H3 のデプロイでは、API 呼び出し元は対象エンジンのネイティブパラメーターを直接送信します。SGLang Diffusion は `task`、`conditions`、`target` を使用し、vLLM-Omni は `extra_params` とエンジン固有の参照フィールド（`image_reference`、`video_reference`、`audio_reference`、`frame_indices`）を使用します。Video Playground は `POST /v1/videos` を送信する前に、画面の入力内容を選択したエンジンのネイティブパラメーターへ変換します。
+MiniMax H3 のデプロイでは、API 呼び出し元は対象エンジンのネイティブパラメーターを直接送信します。SGLang Diffusion は `task`、`conditions`、`target` を使用し、vLLM-Omni は `extra_params` とエンジン固有の参照フィールド（`image_reference`、`video_reference`、`audio_reference`、`frame_indices`）を使用します。体験センターの動画生成画面は `POST /v1/videos` を送信する前に、画面の入力内容を選択したエンジンのネイティブパラメーターへ変換します。
 
-Video Playground のクライアント側アップロード上限は、画像 1 MiB、動画 2 MiB です。API リクエストは選択した推論エンジンの制約に従います。HTTP(S) 参照は推論エンジンが取得して検証し、プライベートアドレスにアクセスできるかどうかはエンジンのネットワークアクセスとポリシーによって決まります。
+体験センターの動画生成画面では、PNG、JPEG の画像は 1 MiB、MP4、MOV の動画は 2 MiB、MP3、WAV の音声は 1 MiB までアップロードできます。API リクエストは選択した推論エンジンの制約に従います。HTTP(S) 参照は推論エンジンが取得して検証し、プライベートアドレスにアクセスできるかどうかはエンジンのネットワークアクセスとポリシーによって決まります。
 
 ## Anthropic 互換 API { #anthropic-compatible-apis }
 
@@ -241,11 +243,11 @@ curl http://your_tokenflash_server_url/v1/rerank \
 | **vLLM** | マルチモーダル `documents` 配列には vLLM `>= 0.16.0` が必要です。`0.13.0` などの旧バージョンは単一の `documents` オブジェクトまたは文字列配列のみを受け付けます。 |
 | **SGLang** | TokenFlash ゲートウェイが各 `content` 配列を自動的に展開し、省略時は `return_documents: false` を設定します。 |
 
-## System One 判定 API { #system-one-decision-api }
+## System One 意思決定 API { #system-one-decision-api }
 
-判定モデル（`decision` カテゴリのデプロイ）は、テキストを生成する代わりに System One（Jev）判定契約に応答します。state と一連の questions を渡すと、補完ではなく型付きの回答を返します。TokenFlash はこの契約を `/v1/systemone` パスで提供します。
+意思決定モデル（`decision` カテゴリー）は System One（Jev）の API 仕様に従います。状態と質問の一覧を渡すと、質問ごとに指定された型の回答が返ります。TokenFlash では `/v1/systemone` から利用できます。
 
-`model` フィールドは必須で、`/v1/chat/completions` とまったく同じくモデルルート名を指定します。TokenFlash はモデルを解決し、リクエスト本文の残りとレスポンス全体を判定エンジンへそのまま透過します。
+`model` フィールドは必須で、`/v1/chat/completions` とまったく同じくモデルルート名を指定します。TokenFlash はモデルを解決し、リクエスト本文の残りとレスポンス全体を変更せずに中継します。
 
 ### 使用方法 { #usage_3 }
 
@@ -307,7 +309,7 @@ curl http://your_tokenflash_server_url/v1/systemone \
 | `score` | 順序付きレベルで state を評価 | レベル説明の順序付きリスト | `score`——レベルのインデックス |
 | `noul` | 二値（はい/いいえ）の質問 | `true` / `false` 両側の任意の説明 | `noul`——真偽値 |
 
-質問への回答は同じ ID で `answers` に返り、判定結果とともに `confidence` と `probabilities` が付きます。契約上の質問セットはオープンで、エンジンはさらに多くのフィールドを受け付けます。TokenFlash が検証するのは `model` のみで、残りはそのまま転送します。判定モデルのデプロイについては、[判定モデルの利用](../using-models/using-decision-models.md)を参照してください。
+質問への回答は同じ ID で `answers` に返り、判定結果とともに `confidence` と `probabilities` が付きます。契約上の質問セットはオープンで、エンジンはさらに多くのフィールドを受け付けます。TokenFlash が検証するのは `model` のみで、残りはそのまま転送します。意思決定モデルのデプロイについては、[意思決定モデルの利用](../using-models/using-decision-models.md)を参照してください。
 
 ## その他の API { #other-apis }
 

@@ -1,5 +1,7 @@
 # Upgrade a Cluster Deployment
 
+Set `TOKENFLASH_IMAGE` to the full image reference you built or verified, including the exact tag or digest. Check for an existing local copy before pulling it. Use the same version on the server and workers.
+
 TokenFlash organizes worker nodes into [clusters](../user-guide/cluster-management.md). This page covers upgrading the worker deployment of a cluster after the TokenFlash server has been upgraded.
 
 !!! note
@@ -12,25 +14,17 @@ The upgrade procedure mirrors how the cluster was originally deployed (see [Clus
 
 ## Docker Cluster
 
-Workers in a Docker cluster run as containers started by the `docker run` command from the cluster's `Add Worker` step. Upgrade each worker by pulling the new image, removing the old container, and recreating it with the **same arguments and volumes** as before:
+Workers in a Docker cluster run as containers started by the `docker run` command from the cluster's **Add Worker** step. Upgrade each worker by pulling the new image, removing the old container, and recreating it with the **same arguments and volumes** as before:
+
+After draining each worker, recreate it with the command generated for its cluster. Preserve the worker name and data volume. Check the registered server URL. Never reuse an expired cluster token. This command checks the target image without stopping the worker.
 
 ```bash
-docker pull tokenflash/tokenflash:vx.y.z   # match the server version
-
-docker stop tokenflash-worker
-docker rm tokenflash-worker
-
-docker run -d --name tokenflash-worker \
-  ... \
-  tokenflash/tokenflash:vx.y.z \
-  --server-url http://your_tokenflash_server_url \
-  --token your_cluster_registration_token \
-  --advertise-address your_worker_ip
+docker image inspect "${TOKENFLASH_IMAGE:?}" --format "{{.Id}}" || docker pull "${TOKENFLASH_IMAGE:?}"
 ```
 
 !!! tip
 
-    You can obtain an up-to-date `docker run` command for the target version from the TokenFlash UI: on the `Clusters` page, open the cluster's `Add Worker` step and copy the generated `Run command`.
+    You can obtain an up-to-date `docker run` command for the target version from the TokenFlash UI: on the **Clusters** page, open the cluster's **Add Worker** step and copy the generated **Run command**.
 
 ### Enable Tracing on Existing Docker Workers
 
@@ -44,9 +38,9 @@ Restart existing model instances after upgrading so they receive instance-scoped
 
 Workers in a Kubernetes cluster are deployed as DaemonSets, managed by the TokenFlash Operator, from the manifests applied during cluster registration. To upgrade, re-apply the manifests generated for the new version:
 
-1. Go to the `Clusters` page and find the Kubernetes cluster you want to upgrade.
-2. Click the ellipsis button in the operations column, then select `Register Cluster`.
-3. Follow the steps to the `Run command` step and copy the generated command.
+1. Go to the **Clusters** page and find the Kubernetes cluster you want to upgrade.
+2. Click the ellipsis button in the operations column, then select **Register Cluster**.
+3. Follow the steps to the **Run command** step and copy the generated command.
 4. Run the command in an environment where `kubectl` is installed and `kubeconfig` is configured for the target cluster. This re-applies the updated manifests, and the Operator rolls the worker DaemonSets to the new version.
 
 Once the worker pods reach `Ready`, the cluster is running the new version.
@@ -59,11 +53,12 @@ For cloud-provisioned clusters (e.g. DigitalOcean), each worker node is bootstra
 
 ```bash
 # SSH into the worker node, then:
-NEW_IMAGE=tokenflash/tokenflash:vx.y.z   # match the server version
+NEW_IMAGE="${TOKENFLASH_IMAGE:?}"
 
-docker pull "$NEW_IMAGE"
-
-docker rm -f tokenflash-worker
+set -e
+docker image inspect "$NEW_IMAGE" >/dev/null || docker pull "$NEW_IMAGE"
+docker stop -t 60 tokenflash-worker
+docker rm tokenflash-worker
 
 docker run -d --name tokenflash-worker \
   -e "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME=tokenflash-worker" \

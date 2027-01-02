@@ -4,30 +4,30 @@ Cherry Studio integrates with TokenFlash to leverage locally hosted LLMs, embedd
 
 ## Deploying Models
 
-1. In TokenFlash UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Here are some example models:
+1. In TokenFlash UI, navigate to the **Deployments** page and click on **Deploy Model** to deploy the models you need. Here are some example models:
 
     - qwen3-instruct-2507
     - qwen2.5-vl-7b
     - bge-m3
     - bge-reranker-v2-m3
 
-2. In the model’s Operations, open `API Access Info` to see how to integrate with this model:
+2. In the model’s Operations, open **API Access Info** to see how to integrate with this model:
 
 ## Create an API Key
 
-1. Navigate to the `Access Control` > `API Keys` page, then click on `Add API Key`.
+1. Navigate to the **Access Control** > **API Keys** page, then click on **Add API Key**.
 
-2. Fill in the name, then click `Save`.
+2. Fill in the name, then click **Save**.
 
 3. Copy the API key and save it for later use.
 
 ## Integrating TokenFlash into Cherry Studio
 
-1. Open `Settings` → `Model Provider` in Cherry Studio. Add an OpenAI-compatible provider, name it `TokenFlash` and enable it.
+1. Open **Settings** → `Model Provider` in Cherry Studio. Add an OpenAI-compatible provider, name it `TokenFlash` and enable it.
 
-    - `API Key`: Input the API key you copied from previous steps.
+    - **API Key**: Input the API key you copied from previous steps.
 
-    - `API Host`: `Access URL` in the `API Access Info` panel.
+    - `API Host`: **Access URL** in the **API Access Info** panel.
 
 2. In the TokenFlash provider configuration, click "Manage" and enable the models you need:
 

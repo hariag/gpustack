@@ -180,7 +180,7 @@ TensorRT-LLM
     ==================================================
     ```
 
-每个请求的平均延迟：SGLang(1.61 s) < vLLM (1.68 s) > TensorRT-LLM (1.74 s)
+每个请求的平均延迟：SGLang (1.61 s) < vLLM (1.68 s) < TensorRT-LLM (1.74 s)
 
 ### 2. SGLang 中的 CUDA graph 最大批大小 { #2-maximum-batch-size-for-cuda-graph-in-sglang }
 

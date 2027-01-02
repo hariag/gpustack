@@ -2,8 +2,12 @@
 
 import base64
 import json
+import re
+import shutil
+import subprocess
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -615,3 +619,62 @@ def test_storage_and_registration_keep_real_credentials(monkeypatch, cluster, di
         base64.b64decode(config.image_pull_secrets[0].dockerconfigjson_b64)
     )
     assert secret["auths"]["registry-1.example"]["password"] == "private-password-1"
+
+
+@pytest.mark.parametrize("locale", ["en", "zh", "ja", "ko"])
+def test_documented_chart_edit(client, cluster, locale):
+    """The localized jq example must edit the API representation, keeping other fields."""
+    root = Path(__file__).resolve().parents[2]
+    folder = root / "docs" if locale == "en" else root / "docs-i18n" / locale
+    text = (folder / "user-guide/cluster-management.md").read_text(encoding="utf-8")
+    program = re.search(r"jq -ce '([^']+)'\)", text)
+    assert program and ".k8s_options.helmValues" in program[1]
+    assert ".k8sOptions." not in text
+    assert "tokenflash-data-dir" in program[1]
+    assert "worker_port: 10150" in text
+    assert "worker_metrics_port: 10151" in text
+    jq = shutil.which("jq")
+    if not jq:
+        pytest.skip("jq is required to run the documented CLI example")
+
+    def edit(body):
+        return subprocess.run(
+            [jq, "-ce", program[1]],
+            input=json.dumps(body),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    path = f"/v2/clusters/{cluster.id}"
+    original = client.get(path).json()
+    edited = edit(original)
+    assert edited.returncode == 0, edited.stderr
+    payload = json.loads(edited.stdout)
+    assert set(payload) == {"name", "k8s_options"}
+    original_options = original["k8s_options"]
+    original_options["helmValues"]["tokenflash-operator"] = {
+        "csi-driver-s3": {"enabled": False}
+    }
+    assert payload["k8s_options"] == original_options
+    assert client.put(path, json=payload).status_code == 200
+    assert (
+        cluster.k8s_options.helm_values["tokenflash-operator"]["csi-driver-s3"][
+            "enabled"
+        ]
+        is False
+    )
+    assert cluster.k8s_options.volume_mounts[0].name == "tokenflash-data-dir"
+    current = client.get(path).json()
+    assert current["worker_config"] == original["worker_config"]
+    assert (
+        current["k8s_options"]["imageCredentials"]
+        == original_options["imageCredentials"]
+    )
+    for invalid in (
+        {},
+        {"volumeMounts": []},
+        {"volumeMounts": [{"name": "user-data"}]},
+    ):
+        result = edit({"name": "bad-mount", "k8s_options": invalid})
+        assert result.returncode and not result.stdout

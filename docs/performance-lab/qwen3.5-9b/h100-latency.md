@@ -201,7 +201,13 @@ guidellm benchmark \
     ==================================================
     ```
 
-- Summary: `vLLM` Mean Latency = 2.62s, `SGLang` Mean Latency = 8.13s. `vLLM` is faster by 5.51s (3.10x faster). TTFT = 41.12 ms vs 98.72 ms, reduced by 57.60 ms (2.40x faster); TPOT = 1.34 ms vs 28.88 ms, reduced by 27.54 ms (21.62x faster).
+**Latency comparison** calculated from the values shown. Negative changes indicate less time.
+
+| Mean | `vLLM` | `SGLang` (baseline) | Change in `vLLM` | Change (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Latency (s) | 2.62 | 8.13 | -5.51 | -67.77% |
+| TTFT (ms) | 41.12 | 98.72 | -57.60 | -58.35% |
+| TPOT (ms) | 1.34 | 28.88 | -27.54 | -95.36% |
 
 ### Prefix Cache
 
@@ -343,7 +349,13 @@ guidellm benchmark \
     ==================================================
     ```
 
-- Summary: `16k` Mean Latency = 2.64s, `32k` Mean Latency = 2.64s. `16k` is faster by 0.00s (1.00x faster). TTFT = 42.05 ms vs 41.88 ms, increased by 0.17 ms (1.00x slower); TPOT = 1.26 ms vs 1.38 ms, reduced by 0.12 ms (1.10x faster).
+**Latency comparison** calculated from the values shown. Negative changes indicate less time.
+
+| Mean | `16k` | `32k` (baseline) | Change in `16k` | Change (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Latency (s) | 2.64 | 2.64 | 0.00 | 0.00% |
+| TTFT (ms) | 42.05 | 41.88 | +0.17 | +0.41% |
+| TPOT (ms) | 1.26 | 1.38 | -0.12 | -8.70% |
 
 ### Max Num Seqs
 
@@ -439,7 +451,13 @@ guidellm benchmark \
     ==================================================
     ```
 
-- Summary: `Seqs 256` Mean Latency = 2.64s, `Seqs 128` Mean Latency = 2.66s. `Seqs 256` is faster by 0.02s (1.01x faster). TTFT = 42.97 ms vs 44.11 ms, reduced by 1.13 ms (1.03x faster); TPOT = 1.32 ms vs 1.33 ms, reduced by 0.01 ms (1.01x faster).
+**Latency comparison** calculated from the values shown. Negative changes indicate less time.
+
+| Mean | `Seqs 256` | `Seqs 128` (baseline) | Change in `Seqs 256` | Change (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Latency (s) | 2.64 | 2.66 | -0.02 | -0.75% |
+| TTFT (ms) | 42.97 | 44.11 | -1.14 | -2.58% |
+| TPOT (ms) | 1.32 | 1.33 | -0.01 | -0.75% |
 
 ### Speculative Decoding
 

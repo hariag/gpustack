@@ -1,4 +1,4 @@
-# Assistant
+# TokenFlash Assistant { #assistant }
 
 Open **TokenFlash Assistant** (小闪) at the lower right of the console. Use **Skills** to run a read-only check with live platform data. For an investigation or proposed change, select a model and start a conversation. Review each change on its confirmation card.
 
@@ -125,6 +125,6 @@ Key request controls on `/v2/assistant/chat` and `/v2/assistant/chat/stream`:
 
 - `selection`: Target model (`{"source": "deployment", "model_id": <id>, "model": "<route-name>"}` or `{"source": "provider", "provider_id": <id>, "model": "<model-name>"}`).
 - `mode`: Optional routing mode (`auto`, `deploy`, `troubleshoot`, or `optimize`).
-- `locale`: Optional reply language hint (for example `en-US`, `zh-CN`, `ja-JP`, `ru-RU`, `tr-TR`).
+- `locale`: Optional reply language hint (for example `en-US`, `zh-CN`, `ja-JP`, `ko-KR`).
 - `context_messages`: Number of recent messages kept in the conversation window (default `10`, range `1`–`100`).
 - `max_tool_rounds`: Maximum tool-calling iterations per turn (default `30`, range `1`–`50`).

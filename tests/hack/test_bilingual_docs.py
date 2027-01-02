@@ -38,10 +38,7 @@ def source_tree(tmp_path):
         "hack/existing_hook.py": "# Shared documentation hook.\n",
         "hack/offline_hook.py": "# Offline documentation hook.\n",
     }
-    for code, title, guide in [
-        ("ru", "Обзор", "Русское руководство."),
-        ("tr", "Genel bakış", "Türkçe kılavuz."),
-    ]:
+    for code, title, guide in [("ko", "개요", "한국어 가이드입니다.")]:
         files[f"docs-i18n/{code}/overview.md"] = f"# {title}\n"
         files[f"docs-i18n/{code}/user-guide/guide.md"] = f"# {title}\n\n{guide}\n"
         files[f"docs-i18n/{code}/user-guide/pending.md"] = (
@@ -83,6 +80,15 @@ def source_tree(tmp_path):
             },
             "theme_translations": {"Switch to dark mode": "切换到深色模式"},
         },
+        "docs-i18n/mkdocs/ko.yml": {
+            "site_description": "한국어 문서",
+            "nav_translations": {
+                "Overview": "개요",
+                "User Guide": "사용자 가이드",
+                "Guide": "가이드",
+            },
+            "theme_translations": {"Switch to dark mode": "다크 모드로 전환"},
+        },
         "docs-i18n/mkdocs/ja.yml": {
             "site_description": "日本語ドキュメント",
             "nav_translations": {
@@ -102,10 +108,6 @@ def source_tree(tmp_path):
             "extra": {"offline": True, "version": None},
         },
     }
-    for code, title in [("ru", "Обзор"), ("tr", "Genel bakış")]:
-        configs[f"docs-i18n/mkdocs/{code}.yml"] = {
-            "nav_translations": {"Overview": title, "Guide": title}
-        }
     for filename, config in configs.items():
         config_path = root / filename
         config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -157,8 +159,7 @@ def test_language_overlay_preserves_shared_assets_and_english_sources(
         "en": "English guide.",
         "zh": "中文指南。",
         "ja": "日本語のガイド。",
-        "ru": "Русское руководство.",
-        "tr": "Türkçe kılavuz.",
+        "ko": "한국어 가이드입니다.",
     }[language]
     assert expected in (stage / "docs/user-guide/guide.md").read_text()
     assert (stage / "docs/assets/chart.svg").read_bytes() == (
@@ -188,6 +189,13 @@ def test_language_overlay_preserves_shared_assets_and_english_sources(
         ]
         assert config["theme"]["palette"][0]["toggle"]["name"] == "切换到深色模式"
         assert config["site_url"] == "https://docs.example.test/latest/zh/"
+    elif language == "ko":
+        assert config["nav"] == [
+            {"개요": "overview.md"},
+            {"사용자 가이드": [{"가이드": "user-guide/guide.md"}]},
+        ]
+        assert config["theme"]["palette"][0]["toggle"]["name"] == "다크 모드로 전환"
+        assert config["site_url"] == "https://docs.example.test/latest/ko/"
     elif language == "ja":
         assert config["nav"] == [
             {"概要": "overview.md"},
@@ -200,7 +208,7 @@ def test_language_overlay_preserves_shared_assets_and_english_sources(
 
 
 @pytest.mark.parametrize("page_name", ["missing", "pending"])
-@pytest.mark.parametrize("language", ["zh", "ja"])
+@pytest.mark.parametrize("language", ["zh", "ja", "ko"])
 def test_missing_or_pending_translation_shows_english_with_local_fallback_link(
     source_tree, tmp_path, page_name, language
 ):
@@ -226,7 +234,7 @@ def test_missing_or_pending_translation_shows_english_with_local_fallback_link(
     )
 
 
-@pytest.mark.parametrize("language", ["zh", "ja"])
+@pytest.mark.parametrize("language", ["zh", "ja", "ko"])
 def test_completed_translation_has_no_fallback_notice(source_tree, tmp_path, language):
     stage = tmp_path / "chinese"
     config = read_config(builder.prepare_language(source_tree, stage, language))
@@ -255,10 +263,6 @@ def test_completed_translation_has_no_fallback_notice(source_tree, tmp_path, lan
         ("ja", False, {}, True, "docs"),
         ("ja", True, {"translation_status": "pending"}, True, "docs"),
         ("ja", True, {}, False, None),
-        ("ru", True, {}, True, "docs-i18n/ru"),
-        ("ru", False, {}, True, "docs"),
-        ("tr", True, {}, True, "docs-i18n/tr"),
-        ("tr", True, {"translation_status": "pending"}, True, "docs"),
     ],
 )
 def test_source_action_follows_the_displayed_translation(
@@ -456,8 +460,7 @@ def test_offline_configuration_and_error_links_stay_under_help(
         "en": "/help/",
         "zh": "/help/zh/",
         "ja": "/help/ja/",
-        "ru": "/help/ru/",
-        "tr": "/help/tr/",
+        "ko": "/help/ko/",
     }
     for missing_page in ("/help/missing/nested/page/", "/help/zh/missing/page/"):
         for link in links:
@@ -483,8 +486,7 @@ def test_public_error_language_links_ignore_unknown_request_depth(language, pref
         "en": prefix,
         "zh": prefix + "zh/",
         "ja": prefix + "ja/",
-        "ru": prefix + "ru/",
-        "tr": prefix + "tr/",
+        "ko": prefix + "ko/",
     }
     for missing_url in (
         "https://docs.example.test" + prefix + "missing/nested/page/",
@@ -606,7 +608,16 @@ def test_publish_replaces_old_site_after_all_languages_pass(
 
 
 @pytest.mark.parametrize(
-    "failure", ["en-build", "zh-build", "zh-check", "ja-build", "ja-check"]
+    "failure",
+    [
+        "en-build",
+        "zh-build",
+        "zh-check",
+        "ja-build",
+        "ja-check",
+        "ko-build",
+        "ko-check",
+    ],
 )
 def test_build_or_validation_failure_preserves_previous_bilingual_site(
     source_tree, tmp_path, monkeypatch, failure

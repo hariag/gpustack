@@ -20,7 +20,7 @@ TokenFlash 支持在无法访问互联网的隔离（离线）环境中安装。
 
 ### 容器镜像 { #container-images }
 
-TokenFlash 提供[镜像选择器](../image-selector/index.html)，方便用户选择要下载的镜像。它完全在浏览器中运行，使用随文档提供的数据，因此无需联网即可使用；其版本列表仅涵盖随文档发布时已有的版本。如需更高级或自动化的同步方式，TokenFlash 还提供以下镜像管理命令：
+在可访问源镜像仓库的机器上，通过 TokenFlash 命令行列出并下载部署所需的镜像，再将镜像包移入离线环境导入。
 
 - `tokenflash copy-images`：将镜像从一个镜像仓库同步到另一个仓库
 - `tokenflash save-images`：下载镜像并保存到本地
@@ -31,48 +31,46 @@ TokenFlash 提供[镜像选择器](../image-selector/index.html)，方便用户�
 
 - **复制镜像**
 
-TokenFlash 为不同组件和推理后端提供多种容器镜像，可从 [Docker Hub](https://hub.docker.com/u/tokenflash) 和 [Quay.io](https://quay.io/user/tokenflash/) 获取。
+请使用已验证的服务端、工作节点和推理后端镜像。使用 [Docker Hub](https://hub.docker.com/) 或 [Quay.io](https://quay.io/) 时，复制前先核对发布方、镜像名和版本标签。
 
 在可访问互联网的机器上，使用 TokenFlash 的 `copy-images` 命令将所需容器镜像转移到内部镜像仓库：
 
+在联网主机上，将 `TOKENFLASH_IMAGE` 设为已验证的应用镜像，`TOKENFLASH_REGISTRY` 设为内部镜像仓库。若仓库需要认证，`TOKENFLASH_REGISTRY_ENV` 指向受保护的环境变量文件，文件内设置 `DESTINATION_USERNAME` 和 `DESTINATION_PASSWORD`。无需认证时可去掉环境文件参数。除 `save-images` 导出的包外，还需将应用镜像本身一并转移到离线主机。
+
 ```bash
-sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+sudo docker run --rm -it --entrypoint "" --env-file "${TOKENFLASH_REGISTRY_ENV:?}" "${TOKENFLASH_IMAGE:?}" \
     tokenflash copy-images \
-    --destination <your_internal_registry> \
-    --destination-username <your_username> \
-    --destination-password <your_password>
+    --destination "${TOKENFLASH_REGISTRY:?}"
 ```
 
-如果无法从 `Docker Hub` 拉取镜像，或下载速度很慢，可以将源仓库指向 `quay.io`，使用我们的 `Quay.io` 镜像站：
+如果访问 `Docker Hub` 较慢，且发布方已将相同版本同步到 `Quay.io`，可以把源仓库设为 `quay.io`。
 
 ```bash hl_lines="3"
-sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+sudo docker run --rm -it --entrypoint "" --env-file "${TOKENFLASH_REGISTRY_ENV:?}" "${TOKENFLASH_IMAGE:?}" \
     tokenflash copy-images \
     --source quay.io \
-    --destination <your_internal_registry> \
-    --destination-username <your_username> \
-    --destination-password <your_password>
+    --destination "${TOKENFLASH_REGISTRY:?}"
 ```
 
 !!! note
 
-    默认使用最新版本。如需指定版本，请使用完整镜像标签，例如 `tokenflash/tokenflash:vx.y.z`。
+    列出、导出和导入镜像包时使用同一版本。导入前先在离线主机上将 `TOKENFLASH_IMAGE` 设为本机已导入的应用镜像。
 
 `copy-images` 的详细信息见 [CLI 参考](../cli-reference/copy-images.md)。
 
 - **列出镜像**
 
-如果无法直接访问内部镜像仓库，可以先拉取 `tokenflash/tokenflash` 镜像，再使用 `list-images` 命令查看需要下载的镜像：
+如果无法直接访问内部镜像仓库，可以先拉取 `TOKENFLASH_IMAGE` 镜像，再使用 `list-images` 命令查看需要下载的镜像：
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
-    tokenflash/tokenflash \
+    "${TOKENFLASH_IMAGE:?}" \
     tokenflash list-images
 ```
 
 !!! note
 
-    默认使用最新版本。如需指定版本，请使用完整镜像标签，例如 `tokenflash/tokenflash:vx.y.z`。
+    列出、导出和导入镜像包时使用同一版本。导入前先在离线主机上将 `TOKENFLASH_IMAGE` 设为本机已导入的应用镜像。
 
 显示的镜像列表包含所有受支持的加速器、推理后端、版本和架构。如果只需要其中一部分，请参阅 [CLI 参考](../cli-reference/list-images.md)中的筛选选项。
 
@@ -90,7 +88,7 @@ TokenFlash 提供 `save-images` 和 `load-images` 命令来完成此流程。
 sudo docker run --rm -it --entrypoint "" \
  -v ./tokenflash-air-gapped:/tokenflash-air-gapped \
  --workdir /tokenflash-air-gapped \
- tokenflash/tokenflash \
+ "${TOKENFLASH_IMAGE:?}" \
  tokenflash save-images \
  --platform linux/amd64 \
  --backend cuda \
@@ -105,7 +103,7 @@ sudo docker run --rm -it --entrypoint "" \
 
 !!! note
 
-    默认使用最新版本。如需指定版本，请使用完整镜像标签，例如 `tokenflash/tokenflash:vx.y.z`。
+    列出、导出和导入镜像包时使用同一版本。导入前先在离线主机上将 `TOKENFLASH_IMAGE` 设为本机已导入的应用镜像。
 
 可以调整筛选条件，只下载需要的镜像。完整可用选项见 [CLI 参考](../cli-reference/save-images.md)。
 
@@ -120,7 +118,7 @@ sudo docker run --rm -it --entrypoint "" \
     --volume /var/run/docker.sock:/var/run/docker.sock \
     --volume ./tokenflash-air-gapped:/tokenflash-air-gapped \
     --workdir /tokenflash-air-gapped \
-    tokenflash/tokenflash \
+    "${TOKENFLASH_IMAGE:?}" \
     tokenflash load-images \
     --platform linux/amd64 \
     --max-workers 3 \
@@ -132,13 +130,13 @@ sudo docker run --rm -it --entrypoint "" \
 
 !!! note
 
-    默认使用最新版本。如需指定版本，请使用完整镜像标签，例如 `tokenflash/tokenflash:vx.y.z`。
+    列出、导出和导入镜像包时使用同一版本。导入前先在离线主机上将 `TOKENFLASH_IMAGE` 设为本机已导入的应用镜像。
 
 `load-images` 的详细信息见 [CLI 参考](../cli-reference/load-images.md)。
 
 ### Helm 可选的 Higress 镜像 { #optional-higress-images-for-helm }
 
-Promtail 和 Higress 内置的 Plugin Server 默认处于禁用状态。如果在内置的 Higress chart 中启用了其中任一组件，请单独同步其镜像。TokenFlash 的 `copy-images` 和 `save-images` 命令不包含这些镜像，仅设置 `global.hub` 也不会改变它们，仍会从 Higress 公共仓库拉取。
+Promtail 和 Higress 内置的 Plugin 服务端默认处于禁用状态。如果在内置的 Higress chart 中启用了其中任一组件，请单独同步其镜像。TokenFlash 的 `copy-images` 和 `save-images` 命令不包含这些镜像，仅设置 `global.hub` 也不会改变它们，仍会从 Higress 公共仓库拉取。
 
 - 将 `higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/promtail:2.9.4`
   同步到 `myregistry.example.com/higress/promtail:2.9.4`。
@@ -164,7 +162,7 @@ higress-core:
     tag: "2.2.8"
 ```
 
-将 Promtail 的 `repository` 设置为完整的仓库路径，并单独指定 tag。对于 Plugin Server，使用默认镜像名时，chart 会在 `pluginServer.hub` 后追加 `/higress/plugin-server`。如果仓库需要认证，请为 Promtail 将拉取 Secret 添加到 `higress-core.gateway.imagePullSecrets`，为 Plugin Server 添加到 `higress-core.pluginServer.imagePullSecrets`。
+将 Promtail 的 `repository` 设置为完整的仓库路径，并单独指定 tag。对于 Plugin 服务端，使用默认镜像名时，chart 会在 `pluginServer.hub` 后追加 `/higress/plugin-server`。如果仓库需要认证，请为 Promtail 将拉取 Secret 添加到 `higress-core.gateway.imagePullSecrets`，为 Plugin 服务端添加到 `higress-core.pluginServer.imagePullSecrets`。
 
 ## 安装 { #installation }
 
@@ -176,48 +174,48 @@ higress-core:
      --stop-timeout 60 \
      -p 80:80 \
      --volume tokenflash-data:/var/lib/tokenflash \
--    tokenflash/tokenflash
-+    <your_internal_registry>/tokenflash/tokenflash \
-+    --system-default-container-registry <your_internal_registry>
+     "${TOKENFLASH_IMAGE:?}" \
++    --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 
 ```
 
 ### 从需要认证的镜像仓库拉取推理后端镜像 { #pulling-inference-backend-images-from-a-secure-registry }
 
-如果内部容器镜像仓库需要身份认证，请在启动 TokenFlash Worker 时设置以下环境变量，使其能够拉取运行镜像。
+如果内部容器镜像仓库需要身份认证，请在启动 TokenFlash 工作节点时设置以下环境变量，使其能够拉取运行镜像。
+
+若拉取镜像需要认证，将 `TOKENFLASH_WORKER_ENV` 指向权限受限的环境变量文件，在其中配置 `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME` 和 `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD`。启动工作节点容器时传入该文件。
 
 ```diff
  sudo docker run -d --name tokenflash \
      ...
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
-     <your_internal_registry>/tokenflash/tokenflash \
-     --system-default-container-registry <your_internal_registry>
++    --env-file "${TOKENFLASH_WORKER_ENV:?}" \
+     "${TOKENFLASH_IMAGE:?}" \
+     --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 
 ```
 
 ### 从非默认命名空间拉取推理后端镜像 { #pulling-inference-backend-images-from-non-default-namespace }
 
-如果内部容器镜像仓库使用的命名空间不是默认的 `tokenflash`，请在启动 TokenFlash Worker 时设置以下环境变量，使其能够拉取运行镜像。
+如果内部容器镜像仓库使用的命名空间不是默认的 `tokenflash`，请在启动 TokenFlash 工作节点时设置以下环境变量，使其能够拉取运行镜像。
 
 ```diff
  sudo docker run -d --name tokenflash \
      ...
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
-     <your_internal_registry>/tokenflash/tokenflash \
-     --system-default-container-registry <your_internal_registry>
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE="${TOKENFLASH_NAMESPACE:?}" \
+     "${TOKENFLASH_IMAGE:?}" \
+     --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 ```
 
-对于通过 TokenFlash 集群管理的 Worker，也可以在集群的 [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml) 中设置 `container_namespace`。该配置会同时作用于默认的 Worker、Runner 和 Runtime 镜像；除非 Worker 镜像需要单独的仓库覆盖，否则无需再配置 `image_repo`。
+对于通过 TokenFlash 集群管理的工作节点，也可以在集群的 [工作节点 Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml) 中设置 `container_namespace`。该配置会同时作用于默认的工作节点、Runner 和 Runtime 镜像；除非工作节点镜像需要单独的仓库覆盖，否则无需再配置 `image_repo`。
 
-设置 `container_namespace` 后，它也会作用于 Worker 解析的其他默认 `tokenflash/*` 镜像，包括 `benchmark-runner` 和 Cache Service 镜像。请 mirror 实际工作负载所需的全部镜像。
+设置 `container_namespace` 后，它也会作用于工作节点解析的其他默认 `tokenflash/*` 镜像，包括 `benchmark-runner` 和 Cache Service 镜像。请 mirror 实际工作负载所需的全部镜像。
 
 ## 文档 { #documentation }
 
-TokenFlash Server 内置本套文档，并通过 `/help/` 提供访问，因此离线环境无需访问在线文档站点：
+TokenFlash 服务端内置本套文档，并通过 `/help/` 提供访问，因此离线环境无需访问在线文档站点：
 
 ```
 http://<your_tokenflash_server>/help/
 ```
 
-这些文档与在线站点的内容相同，版本对应构建 Server 镜像时使用的版本，搜索功能也可离线使用。
+这些文档与在线站点的内容相同，版本对应构建服务端镜像时使用的版本，搜索功能也可离线使用。

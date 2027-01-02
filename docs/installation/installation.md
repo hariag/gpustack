@@ -24,7 +24,7 @@ sudo docker run -d --name tokenflash \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    "$TOKENFLASH_IMAGE"
+    "${TOKENFLASH_IMAGE:?}"
 ```
 
 !!! note
@@ -70,7 +70,7 @@ The following sections describe examples of custom configuration options when st
 +    --volume /path/to/cert_files:/path/to/cert_files:ro \
 +    -e TOKENFLASH_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
 +    -e TOKENFLASH_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -83,7 +83,7 @@ the server automatically:
  sudo docker run -d --name tokenflash \
      ...
 +    -e TOKENFLASH_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -118,7 +118,7 @@ By default, TokenFlash uses an embedded PostgreSQL database. To use an external 
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    -e TOKENFLASH_DATABASE_URL="postgresql://username:password@host:port/dbname" \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -130,7 +130,7 @@ If you use a cloud provider to provision workers, set the external server URL fo
 sudo docker run -d --name tokenflash \
     ...
 +   -e TOKENFLASH_SERVER_EXTERNAL_URL="https://your_external_server_url" \
-    "$TOKENFLASH_IMAGE"
+    "${TOKENFLASH_IMAGE:?}"
     ...
 ```
 
@@ -143,7 +143,7 @@ If TokenFlash needs to communicate with services that use certificates issued by
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -172,7 +172,8 @@ cd tokenflash/docker-compose
 Start the TokenFlash server:
 
 ```bash
-sudo docker compose -f docker-compose.server.yaml up -d
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml config --images
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml up -d
 ```
 
 Once the server is up, open `http://your_host_ip` in a browser to access the TokenFlash UI.

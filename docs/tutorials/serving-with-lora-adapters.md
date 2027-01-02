@@ -32,24 +32,24 @@ Both adapters declare `Qwen/Qwen3-8B` as their base model. This is a hard requir
 
 !!! tip
 
-    Once you have completed the tutorial with these values, you can swap in `ModelScope` or `Local Path` as the source, `SGLang` or `Ascend MindIE` as the backend, and your own base model and adapters. See [Backend Compatibility & Limits](#backend-compatibility-limits) for the per-backend differences.
+    Once you have completed the tutorial with these values, you can swap in `ModelScope` or **Local Path** as the source, `SGLang` or `Ascend MindIE` as the backend, and your own base model and adapters. See [Backend Compatibility & Limits](#backend-compatibility-limits) for the per-backend differences.
 
 ## Step 1: Deploy the Base Model with LoRA Adapters
 
-1. Navigate to the `Deployments` page and click `Deploy Model`, then choose `Hugging Face` as the source.
+1. Navigate to the **Deployments** page and click **Deploy Model**, then choose `Hugging Face` as the source.
 2. In the search box, type `Qwen/Qwen3-8B` and select it from the results.
 3. Set the backend to `vLLM`.
-4. Expand the `Advanced` section and locate `LoRA Adapters`. Add the **first** adapter:
+4. Expand the **Advanced** section and locate **LoRA Adapters**. Add the **first** adapter:
 
       - In the adapter dropdown, type `AMaslovskyi/qwen-devops-foundation-lora` and select it.
-      - In the `LoRA name` field, enter `devops`.
+      - In the **LoRA name** field, enter `devops`.
 
 5. Click to add the **second** adapter:
 
       - In the adapter dropdown, type `XinyuanWang/qwen3-8b-medical-lora` and select it.
-      - In the `LoRA name` field, enter `medical`.
+      - In the **LoRA name** field, enter `medical`.
 
-6. Click `Save` to finish the deployment.
+6. Click **Save** to finish the deployment.
 
 ![Screenshot: LoRA Adapters section on the Deployment form with both adapters added](../assets/tutorials/serving-with-lora-adapters/1-deployment-lora-form.png)
 
@@ -59,11 +59,11 @@ Both adapters declare `Qwen/Qwen3-8B` as their base model. This is a hard requir
 
 !!! tip
 
-    Each adapter needs a distinct `LoRA name` — to mount more, just repeat the add step. If an adapter you want does not appear in the dropdown, first confirm on Hugging Face or ModelScope that the model actually ships a LoRA adapter, then paste its full repository ID into the search box to select it.
+    Each adapter needs a distinct **LoRA name** — to mount more, just repeat the add step. If an adapter you want does not appear in the dropdown, first confirm on Hugging Face or ModelScope that the model actually ships a LoRA adapter, then paste its full repository ID into the search box to select it.
 
 ## Step 2: Invoke a LoRA Adapter
 
-After deployment, TokenFlash automatically creates a Model Route for each LoRA adapter, named `<base-model-name>:<adapter-name>`. In this tutorial that yields three routes — the base `qwen3-8b`, plus `qwen3-8b:devops` and `qwen3-8b:medical`. Each LoRA route appears alongside the base model's own Model Route on the `Model Routes` page and is tagged with a `LoRA` badge for easy identification. Each LoRA route belongs to the base model's organization; outside the `default` organization it is addressed with the organization prefix, like the organization's other Model Routes (for example, `team-a/qwen3-8b:devops`).
+After deployment, TokenFlash automatically creates a Model Route for each LoRA adapter, named `<base-model-name>:<adapter-name>`. In this tutorial that yields three routes — the base `qwen3-8b`, plus `qwen3-8b:devops` and `qwen3-8b:medical`. Each LoRA route appears alongside the base model's own Model Route on the **Routes** page and is tagged with a `LoRA` badge for easy identification. Each LoRA route belongs to the base model's organization; outside the `default` organization it is addressed with the organization prefix, like the organization's other Model Routes (for example, `team-a/qwen3-8b:devops`).
 
 | Model route | Target | Weight |
 | --- | --- | ---: |
@@ -71,7 +71,7 @@ After deployment, TokenFlash automatically creates a Model Route for each LoRA a
 | `qwen3-8b:medical` | `qwen3-8b` + LoRA `medical` | 100 |
 | `qwen3-8b:devops` | `qwen3-8b` + LoRA `devops` | 100 |
 
-When you pick a model in `Playground`, the dropdown lists the base model and every LoRA adapter; switching the option routes the request to the corresponding adapter. The same applies through the OpenAI-compatible API — set the `model` field to the base model name or any adapter route name. Under the hood, all adapters share the same GPU instance, so switching between them is far cheaper than swapping models.
+When you pick a model in **Playground**, the dropdown lists the base model and every LoRA adapter; switching the option routes the request to the corresponding adapter. The same applies through the OpenAI-compatible API — set the `model` field to the base model name or any adapter route name. Under the hood, all adapters share the same GPU instance, so switching between them is far cheaper than swapping models.
 
 ![Screenshot: Playground model dropdown listing the base model and both LoRA adapters](../assets/tutorials/serving-with-lora-adapters/2-playground-model-list.png)
 
@@ -99,11 +99,11 @@ curl http://<your-tokenflash-server>/v1/chat/completions \
   }'
 ```
 
-Replace `<your-tokenflash-server>` with your server address and `<your-api-key>` with an API key created on the `API Keys` page. Sending `"model": "qwen3-8b"` instead targets the base model with no adapter applied.
+Replace `<your-tokenflash-server>` with your server address and `<your-api-key>` with an API key created on the **API Keys** page. Sending `"model": "qwen3-8b"` instead targets the base model with no adapter applied.
 
 !!! note "Upgrading from an earlier version"
 
-    After the upgrade, each existing LoRA route of a deployment outside the `default` organization moves into the deployment's organization and is addressed as `<organization-name>/<base-model-name>:<adapter-name>` (for example, `team-a/qwen3-8b:devops`); the bare `<base-model-name>:<adapter-name>` no longer reaches it. The upgrade leaves a route where it is, still addressed by its bare name, when the route has a target other than its deployment or the deployment's organization already has a model route of that name; in the latter case it logs the warning `LoRA model route <id> ('<route-name>') keeps its current owner`. Before you change any client, check the upgrade log for that warning and confirm that the route is listed on the `Model Routes` page of the deployment's organization. Only for routes that moved, update client configuration to send the organization-prefixed name, and review API keys limited to `Allowed models` whose list contains the bare name: the upgrade does not change API keys, so replace that name with the organization-prefixed name; otherwise those keys lose access to the adapter.
+    After the upgrade, each existing LoRA route of a deployment outside the `default` organization moves into the deployment's organization and is addressed as `<organization-name>/<base-model-name>:<adapter-name>` (for example, `team-a/qwen3-8b:devops`); the bare `<base-model-name>:<adapter-name>` no longer reaches it. The upgrade leaves a route where it is, still addressed by its bare name, when the route has a target other than its deployment or the deployment's organization already has a model route of that name; in the latter case it logs the warning `LoRA model route <id> ('<route-name>') keeps its current owner`. Before you change any client, check the upgrade log for that warning and confirm that the route is listed on the **Routes** page of the deployment's organization. Only for routes that moved, update client configuration to send the organization-prefixed name, and review API keys limited to **Allowed models** whose list contains the bare name: the upgrade does not change API keys, so replace that name with the organization-prefixed name; otherwise those keys lose access to the adapter.
 
 ## Step 3: Manage LoRA Adapters
 
@@ -124,7 +124,7 @@ LoRA support varies across inference backends:
 | `SGLang` | `--enable-lora`, `--lora-paths name=path`, `--max-loras-per-batch` | The number of LoRAs activated simultaneously in one batch is limited by `--max-loras-per-batch`. |
 | `Ascend MindIE` | `maxLoras` / `maxLoraRank` / `LoraModules` in the config file | `maxLoraRank` defaults to 64; adapters with a higher rank fail to start. `maxLoras=0` automatically equals the mounted adapter count. |
 
-TokenFlash injects these parameters automatically; you usually do not need to repeat them under `Backend Parameters`. Only override defaults (for example, raising `maxLoraRank`) by adding the flag under `Advanced` → `Backend Parameters`.
+TokenFlash injects these parameters automatically; you usually do not need to repeat them under **Backend Parameters**. Only override defaults (for example, raising `maxLoraRank`) by adding the flag under **Advanced** → **Backend Parameters**.
 
 For full details and limits, see each backend's official documentation:
 

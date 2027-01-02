@@ -6,7 +6,7 @@ translation_status: translated
 
 本教程介绍如何在 TokenFlash 集群中通过**分布式昇腾 MindIE**配置和运行原版 **DeepSeek R1 671B**。
 
-由于模型规模很大，通常需要跨多个 Worker 进行分布式推理。
+由于模型规模很大，通常需要跨多个工作节点进行分布式推理。
 
 TokenFlash 简化了昇腾 MindIE 分布式推理的配置和编排，只需少量手动配置即可运行 DeepSeek R1 这类大型模型。
 
@@ -18,7 +18,7 @@ TokenFlash 简化了昇腾 MindIE 分布式推理的配置和编排，只需少�
 
 <div class="center-table" markdown>
 
-| **Server(NPU)** | **节点数量** |
+| **服务端(NPU)** | **节点数量** |
 | ------------------------- | ------------------- |
 | Atlas 800T A2 (910B3 x 8) | 4 |
 
@@ -32,9 +32,9 @@ TokenFlash 简化了昇腾 MindIE 分布式推理的配置和编排，只需少�
     - 本教程使用 4 个节点，每个节点配备 8 张 910B3 NPU，通过 200G Huawei Cache Conherence Network（HCCN）互连。
     - Atlas NPU 不支持 DeepSeek R1 原版使用的 FP8 精度，因此使用 [Unsloth 提供的 BF16 版本](https://huggingface.co/unsloth/DeepSeek-R1-BF16)。
 
-## 步骤 1：安装 TokenFlash Server { #step-1-install-tokenflash-server }
+## 步骤 1：安装 TokenFlash 服务端 { #step-1-install-tokenflash-server }
 
-按照[安装文档](../installation/installation.md)，可使用以下命令启动 TokenFlash Server：
+按照[安装文档](../installation/installation.md)，可使用以下命令启动 TokenFlash 服务端：
 
 ```bash
 sudo docker run -d --name tokenflash \
@@ -49,7 +49,7 @@ sudo docker run -d --name tokenflash \
 
     - 将 `/path/to/your/model` 替换为系统中实际存储 DeepSeek R1 模型文件的路径。
 
-TokenFlash Server 启动后，运行以下命令获取初始管理员密码：
+TokenFlash 服务端启动后，运行以下命令获取初始管理员密码：
 
 ```bash
 sudo docker exec tokenflash \
@@ -65,11 +65,11 @@ sudo docker exec tokenflash \
 http://your_tokenflash_server_ip_or_hostname
 ```
 
-## 步骤 3：安装 TokenFlash Worker { #step-3-install-tokenflash-workers }
+## 步骤 3：安装 TokenFlash 工作节点 { #step-3-install-tokenflash-workers }
 
-在 TokenFlash 界面中打开 `Workers` 页面，点击 `Add Worker` 获取添加命令。
+在 TokenFlash 界面中打开 **工作节点** 页面，点击 **添加节点** 获取添加命令。
 
-然后在**每个 Worker 节点**上运行添加命令，启动 TokenFlash Worker：
+然后在**每个工作节点**上运行添加命令，启动 TokenFlash 工作节点：
 
 ```bash
 sudo docker run -d --name tokenflash \
@@ -93,41 +93,41 @@ sudo docker run -d --name tokenflash \
     - 将 `/path/to/your/model` 替换为系统中实际存储 DeepSeek R1 模型文件的路径。
     - 确认系统已正确安装和配置 `hccn_tool`，以发现 HCCN 网络通信信息。
 
-添加所有 Worker 后，返回 TokenFlash 界面。
+添加所有工作节点后，返回 TokenFlash 界面。
 
-在 `Workers` 页面确认所有 Worker 均为 Ready 状态，且 GPU 已显示。
+在 **工作节点** 页面确认所有工作节点均为 Ready 状态，且 GPU 已显示。
 
 ## 步骤 4：部署 DeepSeek R1 模型 { #step-4-deploy-the-deepseek-r1-model }
 
-1. 打开 `Deployments` 页面。
-2. 点击 `Deploy Model`。
-3. 将模型来源设为 `Local Path`。
-4. 在 `Name` 中输入名称，例如 `DeepSeek-R1`。
-5. 将 `Model Path` 设为各 Worker 节点上包含 DeepSeek R1 模型文件的目录。
+1. 打开 **模型部署** 页面。
+2. 点击 **部署模型**。
+3. 将模型来源设为 **本地路径**。
+4. 在 **名称** 中输入名称，例如 `DeepSeek-R1`。
+5. 将 **模型路径** 设为各工作节点上包含 DeepSeek R1 模型文件的目录。
 6. 确认 `Backend` 为昇腾 MindIE（`Ascend MindIE`）。
-7. 展开 `Advanced`，向 `Backend Parameters` 添加：
+7. 展开 **高级**，向 **后端参数** 添加：
    - `--data-parallel-size=4`
    - `--tensor-parallel-size=8`
    - `--moe-tensor-parallel-size=1`
    - `--moe-expert-parallel-size=32`
    - `--npu-memory-fraction=0.95`：由于使用数据并行，需要设为 0.95，以高效使用所有 NPU 的内存。
-8. 兼容性检查通过后，点击 `Save` 部署。
+8. 兼容性检查通过后，点击 **保存** 部署。
 
 ## 步骤 5：监控部署 { #step-5-monitor-deployment }
 
-在 `Deployments` 页面查看部署状态。将鼠标悬停在 `distributed across workers` 上，查看 GPU 和 Worker 使用情况。点击 `View Logs` 查看模型加载进度的实时日志。加载可能需要几分钟。
+在 **模型部署** 页面查看部署状态。将鼠标悬停在 `distributed across workers` 上，查看 GPU 和工作节点使用情况。点击 **查看日志** 查看模型加载进度的实时日志。加载可能需要几分钟。
 
-模型运行后，在 `Workers` 页面查看 GPU 使用率。采用上述设置时，昇腾 MindIE 使用 95% 的 NPU 内存。
+模型运行后，在 **工作节点** 页面查看 GPU 使用率。采用上述设置时，昇腾 MindIE 使用 95% 的 NPU 内存。
 
-## 步骤 6：通过 Playground 执行推理 { #step-6-run-inference-via-playground }
+## 步骤 6：通过体验中心执行推理 { #step-6-run-inference-via-playground }
 
-模型部署并运行后，即可在 TokenFlash Playground 中测试。
+模型部署并运行后，即可在 TokenFlash 体验中心中测试。
 
-1. 打开 `Playground` -> `Chat`。
+1. 打开 **体验中心** -> **文本对话**。
 2. 如果只部署了一个模型，会默认选中；否则通过下拉菜单选择 `DeepSeek-R1`。
 3. 输入提示词，与模型交互。
 
-也可以在 `Compare` 标签页中测试并发推理场景。
+也可以在 **多模型对比** 标签页中测试并发推理场景。
 
 至此，已在 TokenFlash 集群上通过分布式昇腾 MindIE 部署并运行 DeepSeek R1 671B。可进一步在自己的应用中测试模型的性能和能力。
 

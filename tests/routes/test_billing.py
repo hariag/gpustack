@@ -13,6 +13,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from tokenflash.routes import billing as billing_routes
 from tokenflash.schemas.alerts import AlertEvent, AlertRule
+from tokenflash.schemas.billing_fx import BillingExchangeRate
 from tokenflash.schemas.billing import (
     BillingPlan,
     BillingBudget,
@@ -44,6 +45,7 @@ async def _make_session_factory():
         CostCenter.__table__,
         CostCenterAssignment.__table__,
         PricingRate.__table__,
+        BillingExchangeRate.__table__,
         BillingLineItem.__table__,
         BillingInvoice.__table__,
         BillingBudget.__table__,

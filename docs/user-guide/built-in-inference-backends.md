@@ -17,7 +17,7 @@ This pre-selection only populates the default value in the deployment form. The 
 
 !!! Note
 
-    For all supported inference backends, we have pre-built Docker images available at [DockerHub](https://hub.docker.com/r/tokenflash/runner). When users deploy models, the system will automatically pull and run the corresponding images.
+    Before deploying, make sure the workers can access the selected backend image. Use a registry available to your cluster or stage the image locally. For offline sites, see [Prepare container images](../installation/air-gapped.md#container-images).
 
 ## vLLM
 
@@ -62,7 +62,7 @@ TokenFlash integrates with vLLM-Omni to deliver a seamless experience for deploy
 
 When a single worker lacks enough VRAM or compute to host a model, vLLM can split one model instance across multiple workers and run inference cooperatively. TokenFlash orchestrates these cross-node processes as a single model instance and still exposes only one OpenAI-compatible endpoint externally.
 
-Check `Allow Distributed Inference Across Workers` when deploying a model to enable it.
+Check **Allow Distributed Inference Across Workers** when deploying a model to enable it.
 
 TokenFlash provides two execution paths for vLLM distributed inference, selected by vLLM's `--distributed-executor-backend` parameter. You generally do not need to set it manually — TokenFlash picks one automatically based on the container image and vLLM version.
 
@@ -324,23 +324,23 @@ VoxBox is an inference engine designed for deploying Text-to-Speech and Speech-t
 
 | Model                           | Type           | Link                                                                                                                                                                | Supported Platforms |
 | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Faster-whisper-large-v3         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v3)                 | AMD64,ARM64         |
-| Faster-whisper-large-v2         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v2)                 | AMD64,ARM64         |
-| Faster-whisper-large-v1         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-large-v1)                 | AMD64,ARM64         |
-| Faster-whisper-medium           | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium)                     | AMD64,ARM64         |
-| Faster-whisper-medium.en        | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-medium.en)               | AMD64,ARM64         |
-| Faster-whisper-small            | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small)                       | AMD64,ARM64         |
-| Faster-whisper-small.en         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-small.en)                 | AMD64,ARM64         |
-| Faster-distil-whisper-large-v3  | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v3)   | AMD64,ARM64         |
-| Faster-distil-whisper-large-v2  | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-large-v2)   | AMD64,ARM64         |
-| Faster-distil-whisper-medium.en | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-distil-whisper-medium.en) | AMD64,ARM64         |
-| Faster-whisper-tiny             | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny)                         | AMD64,ARM64         |
-| Faster-whisper-tiny.en          | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en), [ModelScope](https://modelscope.cn/models/tokenflash/faster-whisper-tiny.en)                   | AMD64,ARM64         |
-| CosyVoice-300M-Instruct         | Text-to-Speech | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-Instruct), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M-Instruct)                | AMD64               |
-| CosyVoice-300M-SFT              | Text-to-Speech | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT)                               | AMD64               |
-| CosyVoice-300M                  | Text-to-Speech | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice-300M), [ModelScope](https://modelscope.cn/models/tokenflash/CosyVoice-300M)                                  | AMD64               |
+| Faster-whisper-large-v3         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v3)                 | AMD64,ARM64         |
+| Faster-whisper-large-v2         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v2)                 | AMD64,ARM64         |
+| Faster-whisper-large-v1         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-large-v1)                 | AMD64,ARM64         |
+| Faster-whisper-medium           | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium)                     | AMD64,ARM64         |
+| Faster-whisper-medium.en        | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-medium.en)               | AMD64,ARM64         |
+| Faster-whisper-small            | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small)                       | AMD64,ARM64         |
+| Faster-whisper-small.en         | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-small.en)                 | AMD64,ARM64         |
+| Faster-distil-whisper-large-v3  | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v3)   | AMD64,ARM64         |
+| Faster-distil-whisper-large-v2  | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-large-v2)   | AMD64,ARM64         |
+| Faster-distil-whisper-medium.en | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-distil-whisper-medium.en) | AMD64,ARM64         |
+| Faster-whisper-tiny             | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny)                         | AMD64,ARM64         |
+| Faster-whisper-tiny.en          | Speech-to-Text | [Hugging Face](https://huggingface.co/Systran/faster-whisper-tiny.en)                   | AMD64,ARM64         |
+| CosyVoice-300M-Instruct         | Text-to-Speech | [Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice-300M-Instruct)                | AMD64               |
+| CosyVoice-300M-SFT              | Text-to-Speech | [Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice-300M-SFT), [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-SFT)                               | AMD64               |
+| CosyVoice-300M                  | Text-to-Speech | [Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice-300M)                                  | AMD64               |
 | CosyVoice-300M-25Hz             | Text-to-Speech | [ModelScope](https://modelscope.cn/models/iic/CosyVoice-300M-25Hz)                                                                                                  | AMD64               |
-| CosyVoice2-0.5B                 | Text-to-Speech | [Hugging Face](https://huggingface.co/tokenflash/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B)                                     | AMD64               |
+| CosyVoice2-0.5B                 | Text-to-Speech | [Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B), [ModelScope](https://modelscope.cn/models/iic/CosyVoice2-0.5B)                                     | AMD64               |
 | Dia-1.6B                        | Text-to-Speech | [Hugging Face](https://huggingface.co/nari-labs/Dia-1.6B), [ModelScope](https://modelscope.cn/models/nari-labs/Dia-1.6B)                                            | AMD64               |
 
 ### Supported Features

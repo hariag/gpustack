@@ -26,11 +26,11 @@ TokenFlash は、設定用のさまざまな環境変数をサポートします
 
 プラットフォーム管理者として **設定 → 一般設定とトラブルシューティング** を開きます。デプロイ時に明示した値が優先され、該当する項目は画面上で読み取り専用になります。指定を解除した後、停止中の設定を再適用するには、内容を確認して保存し直してください。
 
-- **Server の外部 URL**（`TOKENFLASH_SERVER_EXTERNAL_URL`）。ログインのコールバックとクラスターへのアクセスに使う HTTPS ベース URL を入力します。URL を保存または削除した後は、**すべてのサーバー**を再起動してください。
-- **システムのデフォルトレジストリ**（`TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`）。`registry.example.com:5000/team` のようにスキームなしで入力します。Worker は登録時にデフォルトのレジストリを取得します。変更を今後のデプロイに反映するには、既存の Worker を再起動してください。クラスターで指定したレジストリが優先されます。
-- **Server のログレベル**（デプロイ時は `TOKENFLASH_DEBUG` でデバッグモードを制御）。各サーバーは 5 秒ごとに TokenFlash アプリケーションのログレベルの変更を確認します。`DEBUG` と `TRACE` ではデバッグモードがオンになり、オフにすると `INFO` に戻ります。ワーカーのログには影響しません。
+- **サーバーの外部 URL**（`TOKENFLASH_SERVER_EXTERNAL_URL`）。ログインのコールバックとクラスターへのアクセスに使う HTTPS ベース URL を入力します。URL を保存または削除した後は、**すべてのサーバー**を再起動してください。
+- **システムのデフォルトレジストリ**（`TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`）。`registry.example.com:5000/team` のようにスキームなしで入力します。ワーカーは登録時にデフォルトのレジストリを取得します。変更を今後のデプロイに反映するには、既存のワーカーを再起動してください。クラスターで指定したレジストリが優先されます。
+- **サーバーのログレベル**（デプロイ時は `TOKENFLASH_DEBUG` でデバッグモードを制御）。各サーバーは 5 秒ごとに TokenFlash アプリケーションのログレベルの変更を確認します。`DEBUG` と `TRACE` ではデバッグモードがオンになり、オフにすると `INFO` に戻ります。ワーカーのログには影響しません。
 
-**更新を確認** を選ぶと、TokenFlash のバージョンを手動で確認できます。同じ画面でモデルカタログ、内蔵バックエンド、コミュニティバックエンド、内蔵 Router、KV キャッシュプロバイダーの更新元も管理できます。
+**更新を確認** でバージョン情報を取得するには、`TOKENFLASH_UPDATE_CHECK_URL` に確認先の URL を設定してください。未設定の場合は、手動で確認してもバージョン情報を取得できません。OTA コンテンツのミラー（`TOKENFLASH_OTA_SERVER_URL`）とは別の設定です。同じ画面で、モデルカタログ、バックエンド、ルーター、KV キャッシュプロバイダーの更新元も管理できます。
 
 ## TokenFlash コアの環境変数 { #tokenflash-core-environment-variables }
 
@@ -61,7 +61,7 @@ TokenFlash は、設定用のさまざまな環境変数をサポートします
 
 | 変数 | 説明 | 既定値 | 適用対象 |
 | --- | --- | --- | --- |
-| `TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC` | 起動時に Python のメモリ割り当て追跡を有効にします。`--debug` とは独立しています。追跡には CPU とメモリの追加負荷がかかります。変更後は TokenFlash の再起動が必要です。 | `false` | Server と Worker |
+| `TOKENFLASH_DEBUG_ENABLE_TRACEMALLOC` | 起動時に Python のメモリ割り当て追跡を有効にします。`--debug` とは独立しています。追跡には CPU とメモリの追加負荷がかかります。変更後は TokenFlash の再起動が必要です。 | `false` | サーバーとワーカー |
 
 ### サーバーのガベージコレクション { #server-garbage-collection }
 
@@ -88,7 +88,7 @@ TokenFlash は、設定用のさまざまな環境変数をサポートします
 | `TOKENFLASH_DB_POOL_SIZE`    | データベース接続プールのサイズ。 | `30`    | サーバー |
 | `TOKENFLASH_DB_MAX_OVERFLOW` | データベース接続プールの最大オーバーフロー数。 | `20`    | サーバー |
 | `TOKENFLASH_DB_POOL_TIMEOUT` | データベース接続プールのタイムアウト（秒）。 | `30`    | サーバー |
-| `TOKENFLASH_DB_POOL_RECYCLE` | データベース接続の再利用時間（秒）。 | `1800`  | サーバー |
+| `TOKENFLASH_DB_POOL_RECYCLE` | データベース接続を更新するまでの時間（秒）です。 | `1800`  | サーバー |
 | `TOKENFLASH_DB_IDLE_IN_TRANSACTION_SESSION_TIMEOUT_SECONDS` | PostgreSQL の `idle_in_transaction_session_timeout`（秒）。トランザクションを開いたままアイドル状態のセッションを終了し、リークしたセッションによるプール枯渇を防ぎます。実行中のクエリには影響しません。`0` で無効化。PostgreSQL 以外では無視されます。 | `28800` | サーバー |
 | `TOKENFLASH_DATA_MIGRATION` | `true` にすると、起動時にデータディレクトリ内の旧組み込み SQLite データベースを移行します。[移行](migration.md)を参照してください。 | `false` | サーバー |
 
@@ -97,11 +97,11 @@ TokenFlash は、設定用のさまざまな環境変数をサポートします
 | 変数 | 説明 | デフォルト | 適用先 |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | --------------- |
 | `TOKENFLASH_PROXY_TIMEOUT_SECONDS`               | プロキシする推論リクエストの絶対的な時間上限（秒）。 | `1800`  | サーバーとワーカー |
-| `TOKENFLASH_LOG_STREAM_TIMEOUT_SECONDS` | Worker へのリアルタイムログリクエストの合計時間上限（秒）。モデルインスタンス、ベンチマーク、KV Cache に適用されます。`0` を指定すると合計時間の上限が無効になりますが、出力のないアイドルストリームは引き続き `TOKENFLASH_PROXY_TIMEOUT_SECONDS`（デフォルトは `1800`）でタイムアウトします。 | `TOKENFLASH_PROXY_TIMEOUT_SECONDS` (デフォルトは `1800`) | サーバー |
+| `TOKENFLASH_LOG_STREAM_TIMEOUT_SECONDS` | ワーカーへのリアルタイムログリクエストの合計時間上限（秒）。モデルインスタンス、ベンチマーク、KV Cache に適用されます。`0` を指定すると合計時間の上限が無効になりますが、出力のないアイドルストリームは引き続き `TOKENFLASH_PROXY_TIMEOUT_SECONDS`（デフォルトは `1800`）でタイムアウトします。 | `TOKENFLASH_PROXY_TIMEOUT_SECONDS` (デフォルトは `1800`) | サーバー |
 | `TOKENFLASH_PROXY_TTFT_TIMEOUT_SECONDS`          | ストリーミング応答の最初のチャンクを待つ時間の上限（秒）。キュー待ちとプリフィルを含むため、余裕のある値にします。 | `300`   | サーバーとワーカー |
 | `TOKENFLASH_PROXY_STREAM_IDLE_TIMEOUT_SECONDS`   | ストリーミング応答開始後のチャンク間の最大間隔（秒）。本文が最後にまとめて届く非ストリーミング応答には適用しません。長いツール呼び出しの引数を生成している間は何も送信しないバックエンドがあるため、小さすぎない値にしてください。`0` にするとこのチェックを無効化し、`TOKENFLASH_PROXY_TIMEOUT_SECONDS` のみが適用されます。 | `300`    | サーバーとワーカー |
 | `TOKENFLASH_PROXY_UPSTREAM_IDLE_TIMEOUT_SECONDS` | Higress のアップストリーム接続プールのアイドルタイムアウト（秒）。アイドル接続を回収する設定で、リクエストの継続時間を制限するものではありません。 | `3`     | サーバー |
-| `TOKENFLASH_TUNNEL_COALESCE_MS` | ワーカーがトンネルセッションの応答を転送してから次のチャンクを読み取るまでの待機時間（ミリ秒）。連続して届くチャンクを 1 つのトンネルメッセージにまとめます。ストリーミング応答にはバッチごとに最大でこの時間の遅延が加わりますが、無通信の後の最初のチャンクは遅延しません。トンネルプロキシモードのワーカーにのみ適用されます。`0` で無効になります。 | `5` | ワーカー |
+| `TOKENFLASH_TUNNEL_COALESCE_MS` | トンネルモードのワーカーが連続する応答チャンクをまとめて送信するための待ち時間（ミリ秒）です。バッチごとに追加される遅延はこの値以内です。通信が途切れた後の最初のチャンクはすぐに送信します。`0` にするとまとめて送信する機能を無効にします。 | `5` | ワーカー |
 | `TOKENFLASH_TCP_CONNECTOR_LIMIT`                 | HTTP クライアントの TCP コネクター上限。 | `1000`  | サーバーとワーカー |
 | `TOKENFLASH_SKIP_RESERVE_EPHEMERAL_PORTS` | 起動時に TokenFlash の設定済みポート範囲を `/proc/sys/net/ipv4/ip_local_reserved_ports` に書き込む処理をスキップします。ホスト側で予約を管理している場合や、予約によりエフェメラルポートが不足する場合に使用します。 | `false` | ワーカー |
 
@@ -166,14 +166,14 @@ TLS バージョンの設定は `TOKENFLASH_GATEWAY_MIRROR_INGRESS_NAME` で
 
 | 変数 | 説明 | デフォルト | 対象 |
 | --- | --- | --- | --- |
-| `TOKENFLASH_MANAGED_TRACE_EXPORT` | 組み込み Tempo を維持し、設定画面で管理するトレース経路を有効にします。 | `false` | Server |
-| `TOKENFLASH_MANAGED_LOG_EXPORT` | 設定画面で管理するログ経路用に構造化ログを有効にします。 | `false` | Server & Worker |
+| `TOKENFLASH_MANAGED_TRACE_EXPORT` | 組み込み Tempo を維持し、設定画面で管理するトレース経路を有効にします。 | `false` | サーバー |
+| `TOKENFLASH_MANAGED_LOG_EXPORT` | 設定画面で管理するログ経路用に構造化ログを有効にします。 | `false` | サーバー & ワーカー |
 | `TOKENFLASH_DISABLE_TRACING` | TokenFlash が管理するトレースのエクスポートと組み込み Tempo を無効にします。 | `false` | サーバー & ワーカー |
 | `TOKENFLASH_TRACE_OTLP_ENDPOINT` | トレースのエクスポート先となる外部の OTLP/gRPC `host:port`。設定すると、デフォルトの組み込み Tempo レシーバーに代わって使用されます。 | — | サーバー & ワーカー |
 | `TOKENFLASH_TRACE_ADVERTISE_ENDPOINT` | 新しく生成するワーカー登録コマンドに含める外部 OTLP/gRPC レシーバーの `host:port`。組み込み Tempo を使用する場合など、サーバーのトレース取り込み API が有効なときは、TokenFlash はこの設定を無視します。 | — | サーバー |
 | `TOKENFLASH_TRACE_QUERY_URL` | デプロイの詳細画面でトレースを検索するための Tempo の HTTP(S) ベース URL。 | — | サーバー |
-| `TOKENFLASH_TRACE_INGEST_PORT` | 認証済み Worker のトレースを受け取る trace-ingest の内部 HTTP ポート。外部への公開は不要です。 | `30082` | サーバー |
-| `TOKENFLASH_WORKER_TRACE_INGEST_PORT` | Worker のトレース送信先の Server ポート。同じリリースで組み込み Tempo と既定の Server URL を使う場合、Helm が設定します。 この設定は HTTP にのみ適用されます。HTTPS では設定されたゲートウェイ URL を使います。 | — | Worker |
+| `TOKENFLASH_TRACE_INGEST_PORT` | 認証済みワーカーのトレースを受け取る trace-ingest の内部 HTTP ポート。外部への公開は不要です。 | `30082` | サーバー |
+| `TOKENFLASH_WORKER_TRACE_INGEST_PORT` | ワーカーのトレース送信先のサーバーポート。同じリリースで組み込み Tempo と既定のサーバー URL を使う場合、Helm が設定します。 この設定は HTTP にのみ適用されます。HTTPS では設定されたゲートウェイ URL を使います。 | — | ワーカー |
 | `TOKENFLASH_LOG_OTLP_ENDPOINT` | OTLP/HTTP の完全なログ取り込み URL。例は `http://<collector-host>:4318/v1/logs` です。設定すると構造化ログのエクスポートが有効になります。 | — | サーバー & ワーカー |
 | `TOKENFLASH_LOG_QUERY_URL` | `GET /v2/system/logs` およびアシスタント/MCP の `query_system_logs` ツールでエクスポート済みプラットフォームログを検索するための Loki の HTTP(S) ベース URL。[システムヘルスとエクスポートログの検索](user-guide/observability.md#system-health-and-exported-log-queries)を参照してください。 | — | サーバー |
 | `TOKENFLASH_LOG_QUERY_AUTHORIZATION` | HTTPS の Loki ログ検索に使用する `Authorization` ヘッダー値。`TOKENFLASH_LOG_QUERY_URL` に `https://` を使用している必要があります。 | — | サーバー |
@@ -236,7 +236,8 @@ TLS バージョンの設定は `TOKENFLASH_GATEWAY_MIRROR_INGRESS_NAME` で
 | 変数 | 説明 | デフォルト | 適用先 |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------- |
 | `TOKENFLASH_MODEL_CATALOG_SOURCE` | 同梱カタログと公式 OTA カタログのモデル取得元を指定します。`modelscope` または `huggingface` を指定すると接続確認を省略します。`auto` では、サーバーから ModelScope に接続でき、Hugging Face に接続できない場合のみ ModelScope を使用します。`--model-catalog-file` の指定は同梱カタログより優先されます。 | `auto` | サーバー |
-| `TOKENFLASH_BOOTSTRAP_WITH_EMBEDDED_SOURCES` | すべての種類のコンテンツ（モデルカタログ、コミュニティバックエンド、組み込みバックエンドバージョン、キャッシュプロバイダー）を、公開ドキュメントではなく組み込みコンテンツで開始し、OTA サーバーから取得しないようにします。開始時点だけを決める設定で、後から有効にしたソースは維持されます。OTA サーバーに接続できない場合や、インストールしたバージョンにコンテンツを固定する場合に便利です。 | `false`（開発ビルドは `true`。空の値は未設定として扱う） | サーバー |
+| `TOKENFLASH_BOOTSTRAP_WITH_EMBEDDED_SOURCES` | `true` にすると、公式ソースの新規作成時に同梱のコンテンツを使用します。既存のソースや管理者によるその後の設定には影響しません。 | `false`（開発ビルドでは `true`） | サーバー |
+| `TOKENFLASH_OTA_SERVER_URL` | インデックスとコンテンツを配信する OTA ミラーのベース URL です。未設定の場合、公式ソースのリモート更新は無効です。カスタムソースは個別に設定した URL を使用します。 | （空） | サーバー |
 
 ### スケジューラー設定 { #scheduler-configuration }
 
@@ -284,8 +285,8 @@ TLS バージョンの設定は `TOKENFLASH_GATEWAY_MIRROR_INGRESS_NAME` で
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------- |
 | `TOKENFLASH_GPU_INSTANCE_TRANSITIONING_REQUEUE_INTERVAL`      | まだ状態遷移中（未確定）の GPU インスタンスを、コントローラーがメモリー内の再キューで再確認する間隔（秒）。PV / PVT の終了コントローラーも、終了処理中のインスタンスの再確認に使用します。Ready 行のずれは下流の watch が検出します。最小 `1` 秒に制限されます。 | `15`    | サーバー |
 | `TOKENFLASH_GPU_INSTANCE_READY_SWEEP_INTERVAL`                | 確定済みの Ready GPU インスタンスを再確認する、任意の低頻度スイープの間隔（秒）。再接続の空白期間に下流 watch が見逃すワーカー側のずれへの補完です。デフォルトの `0` は無効です。そのような検出漏れが観測された場合のみ低頻度で設定します。 | `0`     | サーバー |
-| `TOKENFLASH_GPU_INSTANCE_PV_FINALIZING_UNREACHABLE_TOLERANCE` | 永続ボリューム (PV / PVT) のファイナライザーが、すべての Worker が停止している Kubernetes クラスタを待機する秒数です。この期間を超えると、そのクラスタを諦めて該当の行を解放します。Worker がまったくないクラスタは直ちにスキップされます（そのボリュームを保持したことはありません）。到達できないままのクラスタは待機された後解放され、そのボリュームはクラスタ内に残る場合があります。`0` は直ちに諦めることを意味します。`TOKENFLASH_GPU_INSTANCE_UNREADABLE_CR_TOLERANCE` の `0` とは逆の意味（上限なし）です。 | `1800` | サーバー |
-| `TOKENFLASH_GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE` | GPU インスタンスの削除が、到達できないクラスタ（すべての Worker が停止している、ネットワークが切断されている、またはクラスタが削除済み）を捨てる前に待機する秒数です。待機中はクラスタ名を含むメッセージが記録され、その後で行は解放されます。インスタンスのカスタムリソースがそのクラスタに残る可能性があります。`0` は直ちに諦めることを意味します（`TOKENFLASH_GPU_INSTANCE_PV_FINALIZING_UNREACHABLE_TOLERANCE` と同じ意味。`TOKENFLASH_GPU_INSTANCE_UNREADABLE_CR_TOLERANCE` の `0` とは逆の意味（上限なし）です）。 | `1800` | サーバー |
+| `TOKENFLASH_GPU_INSTANCE_PV_FINALIZING_UNREACHABLE_TOLERANCE` | 永続ボリューム（PV / PVT）の削除時に、全ワーカーが停止した Kubernetes クラスターの復旧を待つ時間（秒）です。ワーカーが存在しないクラスターは直ちにスキップします。時間内に復旧しなければ管理レコードを削除しますが、ボリュームがクラスターに残る場合があります。`0` を指定すると待機しません。一方、`TOKENFLASH_GPU_INSTANCE_UNREADABLE_CR_TOLERANCE` では `0` が待ち時間の上限なしを意味します。 | `1800` | サーバー |
+| `TOKENFLASH_GPU_INSTANCE_FINALIZING_UNREACHABLE_TOLERANCE` | GPU インスタンスの削除時に、接続できないクラスターの復旧を待つ時間（秒）です。待機中はクラスター名を含むメッセージを表示します。時間内に復旧しなければ管理レコードを削除しますが、カスタムリソースがクラスターに残る場合があります。`0` を指定すると、`TOKENFLASH_GPU_INSTANCE_PV_FINALIZING_UNREACHABLE_TOLERANCE` と同様に待機しません。一方、`TOKENFLASH_GPU_INSTANCE_UNREADABLE_CR_TOLERANCE` では `0` が待ち時間の上限なしを意味します。 | `1800` | サーバー |
 
 ### ワーカーとモデルの設定 { #worker-and-model-configuration }
 
@@ -321,7 +322,7 @@ TLS バージョンの設定は `TOKENFLASH_GATEWAY_MIRROR_INGRESS_NAME` で
 
 !!! note
 
-    これらの環境変数は TokenFlash の起動時には**設定しません**。モデルのデプロイ時に **Advanced Options > Environment Variables** で設定し、モデルの提供動作をカスタマイズします。
+    これらの環境変数は TokenFlash の起動時には**設定しません**。モデルのデプロイ時に **詳細設定 > 環境変数** で設定し、モデルの提供動作をカスタマイズします。
 
 | <div style="width:180px">変数</div>                   | 説明 | デフォルト | 適用先 |
 |-----------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|----------------|
@@ -339,15 +340,15 @@ TLS バージョンの設定は `TOKENFLASH_GATEWAY_MIRROR_INGRESS_NAME` で
 | `TOKENFLASH_MODEL_RUNTIME_UID`                              | コンテナー内で動くプロセスのユーザー権限を制御。 | （空） | モデル |
 | `TOKENFLASH_MODEL_RUNTIME_GID`                              | コンテナー内で動くプロセスのグループ権限を制御。 | （空） | モデル |
 | `TOKENFLASH_MODEL_RUNTIME_SHM_SIZE_GIB`                     | コンテナーの共有メモリー（`/dev/shm`）サイズ（GiB）。デフォルトはワーカーの割り当て可能 RAM の 50% です（コンテナーにメモリー制限がある場合はその 50% を上限とし、ワーカーのメモリー情報を取得できない場合は `10.0` GiB にフォールバックします）。host IPC が有効な場合（`TOKENFLASH_HOST_IPC=true` またはキャッシュサービスに接続されている場合）は無視されます。 | `50% RAM` | モデル |
-| `TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED`           | このモデルの推論ヘルスチェックを有効化。有効時は、TokenFlash が最小限の推論要求を定期的に送り、正常な応答を確認します。 | `false` | モデル |
+| `TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_ENABLED` | 実行中のインスタンスを定期的に確認します。対応している場合は最小限の推論リクエストを送信します。それ以外の場合は、利用可能なレディネスチェック用のエンドポイントを使用します。 | `false` | モデル |
 | `TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_INTERVAL`          | 推論ヘルスチェック間隔（秒、最小 `60`）。この期間内に成功した推論トラフィックがあれば、能動的なチェックを省略します。 | `300`   | モデル |
-| `TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT`           | 各定期推論ヘルスチェック要求のタイムアウト（秒）。デフォルトは SGLang PD エンジンロールで 25、それ以外で 15 です。明示した値を優先します。 | `15/25` | モデル |
+| `TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_TIMEOUT` | チェックごとのタイムアウト（秒）です。SGLang の PD エンジンロールと、ロールの指定がなく代わりにヘルスチェック用のエンドポイントを使用する SGLang インスタンスでは、デフォルトは 25 秒です。それ以外は 15 秒です。明示的に指定した値が優先されます。 | `15/25` | モデル |
 | `TOKENFLASH_MODEL_INFERENCE_HEALTH_CHECK_FAILURE_THRESHOLD` | インスタンスを異常と判定するまでの推論ヘルスチェックの連続失敗回数。 | `3`     | モデル |
 | `TOKENFLASH_ENABLE_CUDA_MINOR_VERSION_COMPATIBILITY`        | CUDA のマイナーバージョンが低いデバイスで、より高いマイナーバージョンのイメージを実行できるようにします。ワーカー全体またはモデルごとに設定でき、モデル側が優先されます。 | `false` | ワーカーとモデル |
 
 #### 使用例 { #usage-example }
 
-モデルのデプロイ時に **Advanced Options > Environment Variables** に移動し、次を追加します。
+モデルのデプロイ時に **詳細設定 > 環境変数** に移動し、次を追加します。
 
 ```bash
 # Install additional packages before model serving starts
@@ -428,19 +429,22 @@ Docker のミラーデプロイでは worker のデバイス要求を継承す�
 | 変数 | 説明 | デフォルト |
 | -------------------------------- | -------------------------- | ------- |
 | `TOKENFLASH_RUNTIME_LOG_LEVEL`     | ログレベル。 | `INFO`  |
+| `TOKENFLASH_RUNTIME_LOG_TO_FILE` | ランタイムのログの出力先ファイルです。省略すると標準エラー出力に書き込みます。 | （空） |
 | `TOKENFLASH_RUNTIME_LOG_WARNING`   | 警告のログ記録を有効化。 | `0`     |
-| `TOKENFLASH_RUNTIME_LOG_EXCEPTION` | 例外のログ記録を有効化。 | `0`     |
+| `TOKENFLASH_RUNTIME_LOG_EXCEPTION` | 例外のログ記録を有効化。 | `1` |
 
 ### 検出器の変数 { #detector-variables }
 
 | 変数 | 説明 | デフォルト |
 | -------------------------------------------------- |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------| --------------------------------------- |
 | `TOKENFLASH_RUNTIME_DETECT`                          | 使用する検出器。選択肢：Auto、AMD、ASCEND、CAMBRICON、DENGLIN、HYGON、ILUVATAR、INTEL、METAX、MTHREADS、NVIDIA。 | `Auto`                                  |
-| `TOKENFLASH_RUNTIME_DETECT_NO_PCI_CHECK`             | 検出時の PCI チェックを省略します。WSL 環境で便利です。 | （空） |
+| `TOKENFLASH_RUNTIME_DETECT_NO_PCI_CHECK` | 検出時の PCI チェックを省略します。WSL 環境で便利です。 | WSL では `1`、それ以外では `0` |
 | `TOKENFLASH_RUNTIME_DETECT_PCI_CLASS_PREFIXES`       | 検出時にチェックする PCI クラスの接頭辞。`TOKENFLASH_RUNTIME_DETECT_NO_PCI_CHECK` が false の場合、デバイスの PCI クラスが指定したいずれかの接頭辞で始まるかを確認します。 | 02,03,0b,12                             |
+| `TOKENFLASH_RUNTIME_DETECT_NO_HEALTH_CHECK` | 対応するデバイスの検出時にデバイスのヘルスチェックを省略します。推論のヘルスチェックとは別の設定です。 | `1` |
+| `TOKENFLASH_RUNTIME_DETECT_INFO_CACHE_TTL` | デバイスの識別情報をキャッシュする時間（秒）です。 | `15` |
 | `TOKENFLASH_RUNTIME_DETECT_BACKEND_MAP_RESOURCE_KEY` | 検出バックエンドからリソースキーへのマッピング。例：`{"cuda": "nvidia.com/devices", "rocm": "amd.com/devices"}`。tokenflash-runner のバックエンド名を対応リソースキーに対応付けます。 | 各ベンダーが定義するデフォルト値 |
 | `TOKENFLASH_RUNTIME_DETECT_DENGLIN_METRICS`          | DLML を通じて Denglin GPU のオプションの温度および消費電力指標を照会します。 | `0`                                     |
-| `TOKENFLASH_RUNTIME_DETECT_PHYSICAL_INDEX_PRIORITY`  | デバイス検出時に物理インデックスを優先。 | `1`                                     |
+| `TOKENFLASH_RUNTIME_DETECT_PHYSICAL_INDEX_PRIORITY` | デバイス検出時に物理インデックスを優先。 | `0` |
 
 #### ROCm 検出器固有の変数 { #rocm-detector-specific-variables }
 
@@ -464,18 +468,26 @@ Docker のミラーデプロイでは worker のデバイス要求を継承す�
 | `TOKENFLASH_RUNTIME_DEPLOY_PRINT_CONVERSION`                         | デプロイ時の変換結果の出力を有効化。TokenFlash Runtime の統一 Workload 定義 API は、個別のコンテナーランタイム API 呼び出し（Docker SDK、Kubernetes API、Podman SDK など）へ変換されます。有効にすると最終的な呼び出しを INFO ログに出力し、デバッグに使用できます。 | `0`                                             |
 | `TOKENFLASH_RUNTIME_DEPLOY_ASYNC`                                    | 非同期デプロイを有効化。 | `1`                                             |
 | `TOKENFLASH_RUNTIME_DEPLOY_ASYNC_THREADS`                            | スレッドプールのスレッド数。 | （空） |
+| `TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT` | デプロイ元のランタイム、環境変数、マウント、デバイス要求、ケーパビリティをワークロードに継承します。有効にする前に継承の対象を確認してください。 | `0` |
 | `TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME`                            | デプロイヤーの名前。 | （空） |
 | `TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_ENVIRONMENTS`  | ミラーデプロイ時に無視する環境変数名。 | （空） |
 | `TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES`       | ミラーデプロイ時に無視するボリュームマウント先。 | （空） |
+| `TOKENFLASH_RUNTIME_DEPLOY_HOST_ROOT` | デプロイ用コンテナー内でホストのルートファイルシステムを読み取り専用でマウントする場所です。 | `/host` |
+| `TOKENFLASH_RUNTIME_DEPLOY_CORRECT_RUNNER_IMAGE` | ホストで検出したアクセラレーターに合わせてランナーのイメージ参照を調整します。 | `1` |
+| `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY` | ランタイムがイメージを取得するデフォルトのレジストリです。省略すると、プラットフォームのレジストリ設定があれば使用します。 | （空） |
 | `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME`      | デフォルトのコンテナーレジストリのユーザー名。TokenFlash ランナーイメージが認証の必要なレジストリにある場合、すべての TokenFlash ワーカー（またはオールインワンの TokenFlash サーバー）の起動時に設定します。実際には、コンテナーランタイム自体に認証ユーザー名を設定することを推奨します。 | （空） |
 | `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD`      | デフォルトのコンテナーレジストリのパスワード。TokenFlash ランナーイメージが認証の必要なレジストリにある場合、すべての TokenFlash ワーカー（またはオールインワンの TokenFlash サーバー）の起動時に設定します。実際には、コンテナーランタイム自体に認証パスワードを設定することを推奨します。 | （空） |
-| `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE`              | デフォルトのランナーイメージの名前空間。`tokenflash` 以外（例：`tokenflash-ai`）にイメージがある場合、この変数を `tokenflash-ai` に設定します。`awesome.com/amazing-group/amazing-subgroup/tokenflash-ai` のような多階層の場合は、`--system-default-container-registry`（ワーカー設定の `system_default_container_registry` キー、または `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY` 環境変数でも可）に親名前空間を含めて指定します。例：`--system-default-container-registry=awesome.com/amazing-group/amazing-subgroup`。 | `tokenflash` |
+| `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE` | デフォルトのランナーイメージの名前空間。`tokenflash` 以外（例：`tokenflash-ai`）にイメージがある場合、この変数を `tokenflash-ai` に設定します。`awesome.com/amazing-group/amazing-subgroup/tokenflash-ai` のような多階層の場合は、`--system-default-container-registry`（ワーカー設定の `system_default_container_registry` キー、または `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY` 環境変数でも可）に親名前空間を含めて指定します。例：`--system-default-container-registry=awesome.com/amazing-group/amazing-subgroup`。 | （空） |
 | `TOKENFLASH_RUNTIME_DEPLOY_IMAGE_PULL_POLICY`                        | デプロイヤーのイメージ取得ポリシー（Always、IfNotPresent、Never など）。 | `IfNotPresent`                                  |
+| `TOKENFLASH_RUNTIME_DEPLOY_LABEL_PREFIX` | デプロイ時に作成するラベルの接頭辞です。 | `runtime.tokenflash.ai` |
 | `TOKENFLASH_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY`                      | デプロイ時に Container Device Interface（CDI）仕様を読み込むディレクトリ、または CDI 仕様を生成する先のディレクトリのパス。 | `/var/run/cdi`                                  |
+| `TOKENFLASH_RUNTIME_DEPLOY_AUTOMAP_RESOURCE_KEY` | このリソースキーを指定すると、デバイスを検出してからバックエンドに公開するデバイスを割り当てます。 | `tokenflash.ai/devices` |
 | `TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_CDI`                     | コンテナーランタイムに注入するデバイスを伝える、CDI の手動マッピング。例：`nvidia.com/devices=nvidia.com/gpu;amd.com/devices=amd.com/gpu`。キーはリソースキー、値は CDI キーです。 | 各ベンダーが定義するデフォルト値 |
+| `TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_RUNTIME_CLASS` | Kubernetes のアクセラレーターのリソース名を RuntimeClass 名に対応付けます。省略すると組み込みの対応表を使用します。 | 組み込みの対応表 |
+| `TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_DOCKER_RUNTIME` | アクセラレーターのリソースキーを Docker の OCI ランタイム名に対応付けます。 | `denglinai.com/devices=dlrt` |
 | `TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_RUNTIME_VISIBLE_DEVICES` | コンテナーランタイムに注入するデバイスを伝える、ランタイム可視デバイス環境変数の手動マッピング。例：`nvidia.com/devices=NVIDIA_VISIBLE_DEVICES;amd.com/devices=AMD_VISIBLE_DEVICES`。キーはリソースキー、値は環境変数名です。 | 各ベンダーが定義するデフォルト値 |
 | `TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_BACKEND_VISIBLE_DEVICES` | コンテナー内で使うデバイスをデバイスランタイム（ROCm、CUDA、OneAPI など）に伝える、バックエンド可視デバイス環境変数の手動マッピング。例：`nvidia.com/devices=CUDA_VISIBLE_DEVICES;amd.com/devices=ROCR_VISIBLE_DEVICES`。キーはリソースキー、値は環境変数名の一覧です。 | 各ベンダーが定義するデフォルト値 |
-| `TOKENFLASH_RUNTIME_DEPLOY_RUNTIME_VISIBLE_DEVICES_VALUE_UUID`       | 指定したランタイム可視デバイス環境変数に UUID を使用。 | （空） |
+| `TOKENFLASH_RUNTIME_DEPLOY_RUNTIME_VISIBLE_DEVICES_VALUE_UUID` | 指定したランタイム可視デバイス環境変数に UUID を使用。 | `NVIDIA_VISIBLE_DEVICES,INTEL_VISIBLE_DEVICES` |
 | `TOKENFLASH_RUNTIME_DEPLOY_BACKEND_VISIBLE_DEVICES_VALUE_ALIGNMENT`  | 指定したバックエンド可視デバイス環境変数の値の整列を有効化。 | `ASCEND_RT_VISIBLE_DEVICES,NPU_VISIBLE_DEVICES` |
 | `TOKENFLASH_RUNTIME_DEPLOY_CPU_AFFINITY`                             | デプロイしたワークロードの CPU アフィニティを有効化。 | `0`                                             |
 | `TOKENFLASH_RUNTIME_DEPLOY_NUMA_AFFINITY`                            | デプロイしたワークロードの NUMA アフィニティを有効化。`TOKENFLASH_RUNTIME_DEPLOY_CPU_AFFINITY` も暗黙に有効になります。 | `0`                                             |
@@ -485,10 +497,13 @@ Docker のミラーデプロイでは worker のデバイス要求を継承す�
 | 変数 | 説明 | デフォルト |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | `TOKENFLASH_RUNTIME_DOCKER_HOST`                      | Docker 接続先ホスト。デフォルトの Docker ホストを上書きします。 | `http+unix:///var/run/docker.sock` |
+| `TOKENFLASH_RUNTIME_DOCKER_MIRRORED_NAME_FILTER_LABELS` | ミラーデプロイのコピー元を検索するときに、ラベルでコンテナーを絞り込みます。 | （空） |
+| `TOKENFLASH_RUNTIME_DOCKER_IMAGE_NO_PULL_VISUALIZATION` | イメージの取得状況を非表示にします。 | `0` |
 | `TOKENFLASH_RUNTIME_DOCKER_PAUSE_IMAGE`               | Docker の pause コンテナーに使用するイメージ。 | `tokenflash/runtime:pause`           |
 | `TOKENFLASH_RUNTIME_DOCKER_UNHEALTHY_RESTART_IMAGE`   | Docker の異常時再起動コンテナーに使用するイメージ。 | `tokenflash/runtime:health`          |
+| `TOKENFLASH_RUNTIME_DOCKER_MUTE_ORIGINAL_HEALTHCHECK` | コンテナーイメージで定義された元のヘルスチェックを無効にします。 | `1` |
 | `TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY` | Docker デプロイヤーのリソース注入ポリシー（Env、CDI など）。<br/>`Env`：`TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_RUNTIME_VISIBLE_DEVICES` に基づき、標準の環境変数で注入します。<br/>`CDI`：`TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_CDI` に基づき、CDI で注入します。 | `Env`                              |
-| `TOKENFLASH_RUNTIME_DOCKER_CDI_SPECS_GENERATE`        | CDI リソース注入ポリシーでデプロイする際、CDI 仕様を生成します。`TOKENFLASH_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY` が存在する必要があります。`TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY` が `CDI` の場合のみ有効です。内部知識に基づいてデプロイヤー用の仕様を生成するため、NVIDIA Container Toolkit などほかのツールの生成ファイルと競合する場合は、無効にして出力ファイルを手動削除してください。 | `1`                                |
+| `TOKENFLASH_RUNTIME_DOCKER_CDI_SPECS_GENERATE` | CDI リソース注入ポリシーでデプロイする際、CDI 仕様を生成します。`TOKENFLASH_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY` が存在する必要があります。`TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY` が `CDI` の場合のみ有効です。内部知識に基づいてデプロイヤー用の仕様を生成するため、NVIDIA Container Toolkit などほかのツールの生成ファイルと競合する場合は、無効にして出力ファイルを手動削除してください。 | `Env` では `0`、`CDI` では `1` |
 
 #### Kubernetes デプロイヤー固有の変数 { #kubernetes-deployer-specific-variables }
 
@@ -501,9 +516,7 @@ Docker のミラーデプロイでは worker のデバイス要求を継承す�
 | `TOKENFLASH_RUNTIME_KUBERNETES_QUORUM_READ`                    | Kubernetes サービスに quorum read を使用するか。 | `0`             |
 | `TOKENFLASH_RUNTIME_KUBERNETES_DELETE_PROPAGATION_POLICY`      | Kubernetes リソースの削除伝播ポリシー。選択肢：Foreground、Background、Orphan。 | `Foreground`    |
 | `TOKENFLASH_RUNTIME_KUBERNETES_RESOURCE_INJECTION_POLICY`      | Kubernetes デプロイヤーのリソース注入ポリシー。選択肢：Auto、Env、KDP。<br/>`Auto`：環境に応じて自動選択。<br/>`Env`：`TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_RUNTIME_VISIBLE_DEVICES` に基づき標準の環境変数で注入。基盤の Container Toolkit に依存します。<br/>`KDP`：Kubernetes Device Plugin で注入。 | `Auto`          |
-| `TOKENFLASH_RUNTIME_KUBERNETES_KDP_PER_DEVICE_MAX_ALLOCATIONS` | Kubernetes Device Plugin の 1 デバイスあたりの最大割り当て数。 | `10`            |
-| `TOKENFLASH_RUNTIME_KUBERNETES_KDP_DEVICE_ALLOCATION_POLICY`   | Kubernetes Device Plugin のデバイス割り当てポリシー。選択肢：Auto、CDI、Env、Opaque。<br/>`Auto`：環境に応じて自動選択。<br/>`Env`：`TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_RUNTIME_VISIBLE_DEVICES` に基づきランタイム可視環境変数で割り当て。Container Toolkit の対応が必要です。<br/>`CDI`：`TOKENFLASH_RUNTIME_DEPLOY_RESOURCE_KEY_MAP_CDI` に基づいて生成した CDI 仕様で割り当て。デバッグや診断が容易ですが、`TOKENFLASH_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY` が必要です。<br/>`Opaque`：内部ロジックで割り当て。デプロイは容易ですが、診断は難しくなります。 | `Auto`          |
-| `TOKENFLASH_RUNTIME_KUBERNETES_KDP_CDI_SPECS_GENERATE`         | デプロイ時に CDI 仕様を生成。`TOKENFLASH_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY` が必要です。`TOKENFLASH_RUNTIME_KUBERNETES_KDP_DEVICE_ALLOCATION_POLICY` が `CDI` の場合のみ有効です。内部知識に基づいて生成するため、NVIDIA Container Toolkit などほかのツールの生成ファイルと競合する場合は、無効にして出力ファイルを手動削除してください。 | `1`             |
+| `TOKENFLASH_RUNTIME_KUBERNETES_KDP_NO_KUEUE_ADMISSION` | Kubernetes デバイスプラグインを使用する InstanceType ワークロードの Kueue による受け入れ制御を設定します。デフォルトでは Operator が管理するキューを使用します。 | `0` |
 
 #### Podman デプロイヤー固有の変数 { #podman-deployer-specific-variables }
 
@@ -514,6 +527,9 @@ Docker のミラーデプロイでは worker のデバイス要求を継承す�
 | 変数 | 説明 | デフォルト |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | `TOKENFLASH_RUNTIME_PODMAN_HOST`                    | Podman 接続先ホスト。デフォルトの Podman ホストを上書きします。 | `http+unix:///run/podman/podman.sock` |
+| `TOKENFLASH_RUNTIME_PODMAN_MIRRORED_NAME_FILTER_LABELS` | ミラーデプロイのコピー元を検索するときに、ラベルでコンテナーを絞り込みます。 | （空） |
+| `TOKENFLASH_RUNTIME_PODMAN_IMAGE_NO_PULL_VISUALIZATION` | イメージの取得状況を非表示にします。 | `0` |
 | `TOKENFLASH_RUNTIME_PODMAN_PAUSE_IMAGE`             | Podman の pause コンテナーに使用するイメージ。デフォルトは `TOKENFLASH_RUNTIME_DOCKER_PAUSE_IMAGE` と同じです。 | `tokenflash/runtime:pause`              |
 | `TOKENFLASH_RUNTIME_PODMAN_UNHEALTHY_RESTART_IMAGE` | Podman の異常時再起動コンテナーに使用するイメージ。デフォルトは `TOKENFLASH_RUNTIME_DOCKER_UNHEALTHY_RESTART_IMAGE` と同じです。 | `tokenflash/runtime:health`             |
+| `TOKENFLASH_RUNTIME_PODMAN_MUTE_ORIGINAL_HEALTHCHECK` | コンテナーイメージで定義された元のヘルスチェックを無効にします。 | `1` |
 | `TOKENFLASH_RUNTIME_PODMAN_CDI_SPECS_GENERATE`      | デプロイ時に CDI 仕様を生成。`TOKENFLASH_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY` が必要です。内部知識に基づいて生成するため、NVIDIA Container Toolkit などほかのツールの生成ファイルと競合する場合は、無効にして出力ファイルを手動削除してください。デフォルトは `TOKENFLASH_RUNTIME_DOCKER_CDI_SPECS_GENERATE` と同じです。 | `1`                                   |

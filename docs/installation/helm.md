@@ -21,7 +21,8 @@ In addition:
 
 ## Limitations
 
-- The TokenFlash server is deployed as a `StatefulSet` and currently does **not** support more than one replica.
+- The server runs in a `StatefulSet` with one replica by default. For `server.replicas` greater than one, configure `server.externalDatabaseURL` first. Each replica needs the same external database. The default anti-affinity policy places each replica on a different node.
+- For the server, the default `tokenflash-data-dir` volume is backed by a PVC. Worker pods use the host path `/var/lib/tokenflash` by default and always mount the data volume at `/var/lib/tokenflash`. For upgrades, verify that the target storage contains the original data before switching workloads. A newly created empty directory does not transfer existing files.
 - By default, the bundled embedded `PostgreSQL` database is used. It is recommended to specify an external database via `server.externalDatabaseURL` for production.
 - Higress plugins are served by a dedicated Deployment installed alongside TokenFlash, running on the tokenflash server image by default so its plugin modules stay version-locked to the server. The Higress gateway downloads plugins from this service on restart; if the service is unavailable, gateway startup is blocked until the plugins become accessible. Every gateway replica downloads each plugin module from this service at start, all at once, so the service's resources (`higressPlugins.resources`) must carry that burst: a download the service cannot finish within the gateway agent's timeout leaves that gateway pod unready until it is restarted.
 - The bundled `higress-core` sub-chart deploys Higress as the cluster's ingress controller. If another ingress controller is already running, set `higress-core.enabled=false` and point `gateway.ingressClassname` at an existing Higress instance.
@@ -46,10 +47,12 @@ kubectl version
 
 Use the chart bundled with this release. From the repository root, change to `charts/`. Set `TOKENFLASH_REGISTRY` to the registry host and `TOKENFLASH_IMAGE_TAG` to the verified image tag. The examples use the `tokenflash` namespace on that registry.
 
+For an existing Higress installation, set `HIGRESS_INGRESS_CLASS` to its actual IngressClass name. Use one installation example at a time. For an existing release, review the effective values before upgrading. Set `TOKENFLASH_DB_URL_FILE` to a protected single-line file without a trailing newline, or `TOKENFLASH_PULL_VALUES` to a protected file containing the registry credentials as needed.
+
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -65,11 +68,11 @@ By default, the `higress-core` sub-chart is enabled and deployed alongside Token
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
-  --set gateway.ingressClassname=<your-higress-ingressclass>
+  --set-string gateway.ingressClassname="${HIGRESS_INGRESS_CLASS:?}"
 ```
 
 To customize parameters, use `--set key=value` or `-f your-values.yaml` during installation. See [Chart Parameters](#chart-parameters) below.
@@ -82,8 +85,8 @@ Set `TOKENFLASH_REPOSITORY` to your repository URL and `TOKENFLASH_REF` to a ver
 git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/charts
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -143,8 +146,8 @@ Worker DaemonSets are disabled by default (`worker.enabled=false`). When enabled
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
@@ -154,7 +157,7 @@ Supported `worker.gpuVendors` values: `nvidia`, `mthreads`, `amd`, `ascend`, `hy
 
 !!! note
 
-    Each GPU DaemonSet receives an automatic PCI-presence `nodeSelector` label (e.g. `feature.node.kubernetes.io/pci-10de.present: "true"` for NVIDIA), advertised by Node Feature Discovery. **NFD must be installed** in the cluster, otherwise no nodes carry the required labels and all worker pods stay `Pending`.
+    For NVIDIA, for example, the `nodeSelector` requires `feature.node.kubernetes.io/pci-10de.present: "true"` by default. Check the labels published by NFD. If no node matches, the DaemonSet can have zero desired pods. Looking only for `Pending` pods can miss this condition.
 
     The `intel` vendor is the exception: Intel's PCI vendor ID (`8086`) is shared with NICs and integrated GPUs, so the chart installs an NFD `NodeFeatureRule` that publishes `feature.node.kubernetes.io/pci-03_8086.present` for Intel display-class (`03xx`) devices, and selects on it together with `feature.tokenflash.ai/acceleratable=true`. This requires the NFD `NodeFeatureRule` CRD. To use your own labels instead (this also skips the bundled rule), set `worker.intel.nodeSelector`, e.g. `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`. Nodes that only carry an integrated GPU are marked `acceleratable=false` by the operator and run the CPU worker instead; however, a workstation node with an Intel integrated GPU alongside another vendor's discrete GPU (for example NVIDIA) is `acceleratable=true` via the other vendor, so it matches both vendor DaemonSets when multiple vendors are enabled (e.g. `worker.gpuVendors={nvidia,intel}`) and races under the hostname anti-affinity — set `worker.intel.nodeSelector` to pin Intel workers to discrete Intel GPU nodes. Model Pods get their Intel cards through `worker.intel.injectionPolicy` (empty by default, letting the runtime use `Auto`: KDP when the operator manages Intel cards, falling back to `Env` otherwise); see the [Intel GPU requirements](requirements.md#intel-gpu).
 
@@ -164,8 +167,8 @@ The CPU worker DaemonSet covers the nodes no GPU vendor claims, through the `nod
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
@@ -182,15 +185,15 @@ By default TokenFlash uses the embedded PostgreSQL database. To use an external 
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
-  --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
+  --set-file server.externalDatabaseURL="${TOKENFLASH_DB_URL_FILE:?}"
 ```
 
 ### Enabling HTTPS with a Custom Certificate
 
-Provide the certificate and key contents (PEM) via `server.ingress.tls`. When both are set, the ingress schema becomes HTTPS:
+Set `server.ingress.hostname` and supply both PEM files under `server.ingress.tls`. Helm rejects an incomplete pair or a missing hostname. Keep the private key in a protected values file outside the repository.
 
 ```yaml
 # values.yaml
@@ -210,8 +213,8 @@ server:
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
@@ -227,7 +230,7 @@ The Higress gateway (Envoy) carries all client inference traffic. Its memory foo
 Tuning rules:
 
 - **Watch memory before it hits the limit.** The bundled Prometheus scrapes the gateway's Envoy stats, so alert on `envoy_server_memory_allocated` and `envoy_server_memory_heap_size` (see `gateway.namespace` when Higress runs in another namespace). `container_memory_working_set_bytes` is a kubelet/cAdvisor metric and is only available from a cluster-level Prometheus. If memory trends toward the limit during normal operation, raise `higress-core.gateway.resources.limits.memory` — do not wait for the first OOMKill.
-- **Keep at least 2 replicas for availability.** The gateway Deployment defaults to `2` replicas (`higress-core.gateway.replicas`), so a rolling restart or a single pod failure does not take down all traffic. Replicas do not lower memory per pod for configuration and connection load — every replica holds the full route set — but they do split request traffic, so fewer large requests are in flight on each pod. Note that `higress-core.gateway.service.externalTrafficPolicy` is `Local`: with a LoadBalancer/NodePort service, the external LB must health-check `healthCheckNodePort`, or nodes without a gateway pod drop traffic.
+- **Gateway availability.** The default is `2` replicas (`higress-core.gateway.replicas`). Each holds the full routing configuration. More replicas distribute concurrent requests. When `higress-core.gateway.service.externalTrafficPolicy` is `Local`, send requests only to nodes with a ready local gateway endpoint. A LoadBalancer service provides `healthCheckNodePort` for this purpose. For NodePort, configure a separate check on the external load balancer.
 - **The memory limit is the lever against OOM.** The sub-chart ships a CPU-utilization HPA. It smooths request load; it does **not** protect against OOM, because gateway memory grows with connection count and request size rather than CPU. Always size memory limits with headroom even when autoscaling is on.
 - **The HPA overrides `replicas`.** With `higress-core.gateway.autoscaling.enabled=true` the Deployment no longer takes `replicas`, and the sub-chart's `autoscaling.minReplicas` defaults to `1`, so enabling the HPA alone lets the gateway scale down to one pod. Set `autoscaling.minReplicas` to at least `2` whenever the HPA is on.
 
@@ -282,7 +285,7 @@ To decouple the control path from the gateway, point workers at an address that 
 
 - **Register Cluster clusters:** set the cluster's **Server URL** to a direct address — the in-cluster Service when the workers run in the server's cluster, otherwise a dedicated NodePort/LoadBalancer on the server Service — then fetch and re-apply the registration manifest. Do this on the cluster, not with `helm upgrade --set worker.serverURL=…`: the bootstrap Job re-installs the worker release from the server-rendered values the next time the manifest is applied, and the gateway URL comes back. Do not add a second worker-only release next to the manifest-managed one either; that gives duplicate worker DaemonSets (whose pods stay Pending under the `hostNetwork` port anti-affinity) and a second operator.
 - **Workers outside Kubernetes:** start them with `--server-url` pointing at the direct address.
-- **Workers installed by Helm without a registration manifest:** a worker-only release in the server's cluster. It lives in the same namespace as the server release, so it must not render the Secrets that release already owns: set `imagePullSecret.create: false` and point `registrationTokenSecretName` at the server's `registration-token` Secret (`worker.enabled` defaults to `false` while `server` and `higress-core` default to enabled, so all three must be stated as well):
+- **Worker-only Helm release.** For a manual install in the same namespace, set `imagePullSecret.create: false` if the image pull secret already exists. Set `registrationTokenSecretName` to a Secret provisioned for the target cluster, such as `registration-token`. It must contain `TOKENFLASH_TOKEN`. A server-only install does not create this Secret. Keep the server and gateway disabled in the worker release. Skip this step for clusters managed by the registration manifest.
 
 ```yaml
 # values.yaml for a worker-only release in the server's cluster
@@ -318,10 +321,9 @@ To pull the TokenFlash server/worker, higress-plugins, and bundled higress-core 
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
-  --namespace tokenflash-system --create-namespace \
-  --set global.hub=myregistry.example.com
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
+  --namespace tokenflash-system --create-namespace
 ```
 
 `global.hub` is also passed to the server as `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`, ensuring inference engine images (e.g. vLLM, llama.cpp) are pulled from the same registry.
@@ -333,12 +335,10 @@ To supply pull credentials for the TokenFlash workloads, the chart can create a 
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
-  --set imagePullSecret.credentials.registry=registry.example.com \
-  --set imagePullSecret.credentials.username=myuser \
-  --set imagePullSecret.credentials.password=mypassword
+  -f "${TOKENFLASH_PULL_VALUES:?}"
 ```
 
 To reference your own pre-existing Secrets instead, replace `global.imagePullSecrets`:
@@ -396,92 +396,25 @@ The most commonly used parameters are listed below. For the complete and authori
 
 ## Uninstallation
 
-The release deploys more than the server: the `tokenflash-operator` sub-chart brings the Kueue and Node Feature Discovery controllers, and the operator creates custom resources that carry finalizers. `helm uninstall` removes the controllers with everything else, so the custom resources have to be gone **first** — deleted while the controllers are still running — or the objects stay in `Terminating` forever and the `tokenflash-system` namespace never leaves it. In order:
+Before removing a release, confirm the context, namespace, release name, owners and backups. The following commands only list resources. Skip checks for resource types that are not installed.
 
-1. Drain the workloads while **every** controller is still running. The operator cleans up the finalizers on its `Instance` objects, and Kueue refuses to release a `ClusterQueue` while admitted `Workload`s still occupy it — so these have to go before anything is switched off. `Instance`s are namespaced and live in the tenants' namespaces, so enumerate all of them with `-A`. Delete the models from the server (or their instances directly); each instance's pod terminates with it, and the Workload goes with the Instance. Do not delete the namespace's pods wholesale — that takes the operator, Kueue and NFD controllers down with it, and they are what finish the cleanup:
+```bash
+kubectl config current-context
+helm list -A
+kubectl get pvc -n tokenflash-system
+kubectl get instances.worker.tokenflash.ai -A
+kubectl get workloads.kueue.x-k8s.io -A
+```
 
-    ```bash
-    kubectl delete instances.worker.tokenflash.ai --all -A
-    kubectl get instances.worker.tokenflash.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
-    ```
+1. While the controllers are available, stop new submissions and drain only the target workloads. Check tenant namespaces for `Instance` and `Workload` resources that still belong to this installation.
 
-    If Kueue is shared with other applications, do not use `--all` here or in step 3 — delete only TokenFlash's objects. Everything the operator creates in Kueue is named with a `tokenflash` prefix (`clusterqueue/tokenflash--…`, `admissioncheck/tokenflash-node-devices`). The cluster-scoped kinds select by name alone; the namespaced ones need the namespace carried along, because `-o name` omits it:
+2. If removing the operator, stop the dedicated worker and device controllers after draining workloads, keeping Kueue running. For resources owned solely by this release, clear dependencies in this order: `LocalQueue`, `ClusterQueue`, `AdmissionCheck`, `ResourceFlavor`. Wait for finalizers to finish. If deletion stalls, restore the responsible controller and inspect the events.
 
-    ```bash
-    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/tokenflash' \
-      | xargs -I {} kubectl delete {}                # clusterqueues, resourceflavors, admissionchecks
-    kubectl get localqueues.kueue.x-k8s.io -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | awk '$2 ~ /^tokenflash/' | while read ns name; do \
-        kubectl -n "$ns" delete localqueues.kueue.x-k8s.io "$name"; done
-    ```
+3. Inspect each release separately. The worker release `tokenflash` and server release `tokenflash-server` can be in different namespaces. Use `helm uninstall` only for a verified target after reviewing the preview. Replace the sample names with the actual names.
 
-2. Stop the operator's own controllers, but leave the release installed so the Kueue controllers keep running — they are what finalize the deletions in the next step. As long as `tokenflash-operator-worker` and the `tokenflash-operator-device-manager-*` DaemonSets run, they recreate the `LocalQueue`s, `ClusterQueue`s and the `tokenflash-node-devices` AdmissionCheck as soon as you delete them, so the counts never reach zero:
+```bash
+helm uninstall tokenflash -n tokenflash-system --dry-run
+helm uninstall tokenflash-server -n tokenflash-system --dry-run
+```
 
-    ```bash
-    kubectl -n tokenflash-system scale deploy -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=operator --replicas=0
-    kubectl -n tokenflash-system get ds -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
-      kubectl -n tokenflash-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"tokenflash.ai/uninstall-pause":"true"}}}}}'
-    ```
-
-3. Delete the Kueue resources in dependency order — `LocalQueue`s, then `ClusterQueue`s, then `AdmissionCheck`s, then `ResourceFlavor`s. Kueue holds the `kueue.x-k8s.io/resource-in-use` finalizer on an object whose users are still present: the `tokenflash-node-devices` AdmissionCheck stays in deletion until every ClusterQueue is gone, and each ClusterQueue until its LocalQueues and admitted Workloads are. Wait for each kind to be empty before moving to the next. On a shared cluster, apply the `tokenflash`-prefix scoping from step 1 to every command instead of `--all`:
-
-    ```bash
-    kubectl delete localqueues.kueue.x-k8s.io --all -A
-    kubectl delete clusterqueues.kueue.x-k8s.io --all
-    kubectl delete admissionchecks.kueue.x-k8s.io --all
-    kubectl delete resourceflavors.kueue.x-k8s.io --all
-    ```
-
-4. Uninstall **every** TokenFlash release in the namespace. With the layout this page recommends — the server installed as `tokenflash-server` with the default `worker.enabled=false`, and the same cluster registered through **Register Cluster**, which installs a worker-only release named `tokenflash` into `tokenflash-system` — the operator, Kueue and Node Feature Discovery all belong to the worker release, not the server release, so uninstalling the server release alone leaves the worker release and its controllers running. Check `helm list -n tokenflash-system` and uninstall each TokenFlash release it shows. If you registered the cluster into a different namespace (for example with `worker.enabled=true` on the server release, see the note above), repeat this uninstall in that namespace as well — its worker-only release carries its own operator, Kueue and Node Feature Discovery. Do not pass `--wait`: the Node Feature Discovery post-delete prune hook blocks the deletion wait for longer than its `--timeout`, and killing Helm to escape it leaves the prune RBAC behind ownerless (step 5 removes those by hand — and run step 5 even without `--wait`):
-
-    ```bash
-    helm list -n tokenflash-system -q | grep -E '^tokenflash(-server)?$' \
-      | xargs -r -n 1 helm uninstall -n tokenflash-system
-    ```
-
-5. Remove what `helm uninstall` does not. Helm never deletes CRDs, and the operator registers admission webhooks and APIServices that no release owns — both fail closed against the now-gone operator Service, and the webhooks reject the finalizer strip below until they are deleted:
-
-    ```bash
-    kubectl delete mutatingwebhookconfiguration tokenflash-worker-mutation --ignore-not-found
-    kubectl delete validatingwebhookconfiguration tokenflash-worker-validation --ignore-not-found
-    kubectl delete apiservice v1.tokenflash.ai v1.worker.tokenflash.ai --ignore-not-found
-    kubectl get instances.worker.tokenflash.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.tokenflash.ai "$name" \
-        --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null; done
-    kubectl get instancetypes.worker.tokenflash.ai -o name | xargs -I {} \
-      kubectl patch {} --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null
-    kubectl delete crd devices.worker.tokenflash.ai instances.worker.tokenflash.ai \
-      instancetypes.worker.tokenflash.ai --ignore-not-found
-    kubectl delete clusterrole node-feature-discovery-prune --ignore-not-found
-    kubectl delete clusterrolebinding node-feature-discovery-prune --ignore-not-found
-    ```
-
-    The `worker.tokenflash.ai` group is always TokenFlash's own — no other component uses it — so its CRDs are safe to delete unconditionally.
-
-6. Delete the CRDs the release leaves behind — **only the ones this release installed**. Deleting a CRD deletes every object of that kind in the whole cluster, so if the cluster already ran Kueue, Node Feature Discovery or Higress before TokenFlash (see `higress-core.enabled` above) and anything else still uses them, leave their CRDs in place and skip this step for those groups. Discover what this release owns rather than guessing:
-
-    ```bash
-    kubectl get crd -o json | jq -r '.items[]
-      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^tokenflash(-server)?$"))
-      | .metadata.name'
-    ```
-
-    On a stock install that lists Kueue's CRDs, and NFD's and Higress's if the chart installed them:
-
-    ```bash
-    kubectl get crd -o name | grep 'kueue\.x-k8s\.io' | xargs -I {} kubectl delete {} --ignore-not-found
-    kubectl delete crd nodefeatures.nfd.k8s-sigs.io nodefeaturerules.nfd.k8s-sigs.io \
-      nodefeaturegroups.nfd.k8s-sigs.io --ignore-not-found
-    kubectl delete crd envoyfilters.networking.istio.io http2rpcs.networking.higress.io \
-      mcpbridges.networking.higress.io wasmplugins.extensions.higress.io --ignore-not-found
-    ```
-
-    The cluster provider's own CRDs are never TokenFlash's to delete — `*.k3s.cattle.io` and `helm.cattle.io` on a k3s cluster, for instance, belong to the cluster.
-
-7. *(Optional)* Delete the namespace, which takes the Higress objects, the bootstrap ConfigMap, ServiceAccount and the registration token Secret with it. Know what goes with it: the namespace holds the server's PVC (`tokenflash-data-dir-<release-name>-server-0`, e.g. `tokenflash-data-dir-tokenflash-server-server-0` for the default `tokenflash-server` release), which carries the server's persisted data — the embedded PostgreSQL database with its users, models and clusters. On a `Delete` reclaim policy (the `local-path` default) the underlying volume is deleted as well. Keep the namespace if you want the data for a reinstall; otherwise delete the namespace (and the PVC first, if the reclaim policy does not already remove it):
-
-    ```bash
-    kubectl get pvc -n tokenflash-system -o name | grep -E '^persistentvolumeclaim/tokenflash-data-dir-.*-server-0$' \
-      | xargs -r -n 1 kubectl delete -n tokenflash-system
-    kubectl delete namespace tokenflash-system
-    ```
+Preserve shared Kueue, NFD and Higress resources. Check for webhooks and API services still in use. Deleting a CRD removes all its objects across the cluster. Keep the namespace and server PVC (for example `tokenflash-data-dir-tokenflash-server-server-0`) for a reinstall. With a `Delete` reclaim policy, deleting the PVC may also delete the underlying data.

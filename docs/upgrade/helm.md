@@ -38,7 +38,7 @@ By default, the new Tempo Pod uses an `emptyDir` and starts with empty trace sto
 
 If you set `tracing.tempo.queryTLSSecretName` for built-in Tempo, update that Secret before upgrading. Set `tls.crt` and `tls.key` to the same values as `client.crt` and `client.key`, respectively. The bundled Higress uses these aliases to authenticate to Tempo.
 
-Always pin the target version with `--version <chart-version>` so the upgrade lands on a known, reproducible release (the chart version matches the TokenFlash release, e.g. `2.2.0`), and reuse the values you supplied at install time by passing the same `-f values.yaml` (and/or `--set`) flags you used originally, or `--reuse-values` to keep the previously applied values. The release name depends on the documentation you followed at install time — older instructions used `tokenflash`, current ones use `tokenflash-server` — so the snippet below derives it from the `meta.helm.sh/release-name` annotations on the namespace's StatefulSets (worker-only releases registered through TokenFlash clusters own no StatefulSet and are excluded by the pattern) and only runs the upgrade when exactly one matching release is found:
+Use the chart from the verified source revision under `charts/tokenflash-chart`. The chart version and application version are distinct. Set `TOKENFLASH_REGISTRY`, `TOKENFLASH_IMAGE_TAG` and `TOKENFLASH_VALUES` to the mirrored registry host, the pinned tag and the path to the reviewed values file. Run the example from the repository root. It accepts a single server release named `tokenflash` or `tokenflash-server`.
 
 ```bash
 RELEASE_NAME=$(kubectl get statefulset -n tokenflash-system \
@@ -46,22 +46,23 @@ RELEASE_NAME=$(kubectl get statefulset -n tokenflash-system \
   | grep -E '^tokenflash(-server)?$' | sort -u)
 [ "$(printf '%s\n' "$RELEASE_NAME" | grep -c .)" -eq 1 ] \
   || { echo "expected one TokenFlash server release in tokenflash-system, got: '$RELEASE_NAME'" >&2; false; } \
-  && helm upgrade "$RELEASE_NAME" oci://registry-1.docker.io/tokenflash/tokenflash-chart \
+  && helm upgrade "$RELEASE_NAME" ./charts/tokenflash-chart \
     --namespace tokenflash-system \
-    --version <chart-version> \
-    -f values.yaml
+    --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+    --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
+    -f "${TOKENFLASH_VALUES:?}"
 ```
 
 !!! warning
 
-    If you omit `--version`, Helm resolves the newest stable chart version automatically. Avoid this for upgrades: you cannot control which version you land on. Always specify `--version` to target a specific release.
+    If more than one release matches, check its namespace and Helm annotations before proceeding. Make sure the PVC and data paths point to migrated data. A Helm upgrade does not copy volumes or translate existing registration credentials.
 
 ## Server and Worker Ordering
 
 The TokenFlash server is deployed as a `StatefulSet` and chart-managed workers as `DaemonSet`s, so both are rolled to the new image as part of the release upgrade. Because the server and workers belong to the **same release**, the "server first, then workers" ordering cannot be enforced by a single `helm upgrade`. If strict ordering matters in your environment, wait for the server pod to become ready before allowing the worker pods to roll:
 
 ```bash
-kubectl rollout status statefulset/${RELEASE_NAME}-server -n tokenflash-system
+kubectl rollout status "statefulset/${RELEASE_NAME:?}-server" -n tokenflash-system
 ```
 
 Workers that were registered outside the chart through TokenFlash clusters (for example, Docker or Kubernetes clusters added through the UI) are not managed by this Helm release and must be upgraded following the [Upgrade a Cluster Deployment](cluster.md) steps.

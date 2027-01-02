@@ -21,6 +21,12 @@
       (printf "%s.%s" $svc $namespace)
       $svc
       (printf "*.%s.%s.svc.cluster.local" $svc $namespace) }}
+{{- /* Use a short subject when the cluster FQDN exceeds the X.509 CN limit.
+      Keep every service DNS name in the SAN list for hostname verification. */}}
+{{- $commonName := first $dnsNames }}
+{{- if gt (len $commonName) 64 }}
+{{- $commonName = $svc | trunc 63 | trimSuffix "-" }}
+{{- end }}
 {{- if $certmanager }}
 {{- if not $root.Values.global.certmanager.issuer.name }}
 ---
@@ -66,7 +72,7 @@ spec:
     name: {{ $svc }}-selfsigned-issuer
     kind: Issuer
     {{- end }}
-  commonName: {{ printf "%s.%s.svc.cluster.local" $svc $namespace | quote }}
+  commonName: {{ $commonName | quote }}
   dnsNames:
     {{- range $dnsNames }}
     - {{ . | quote }}
@@ -93,7 +99,7 @@ spec:
 {{- $tlsCrt = index $srvSecret.data "tls.crt" }}
 {{- $tlsKey = index $srvSecret.data "tls.key" }}
 {{- else }}
-{{- $leaf := genSelfSignedCert (printf "%s.%s.svc.cluster.local" $svc $namespace) (list) $dnsNames 3650 }}
+{{- $leaf := genSelfSignedCert $commonName (list) $dnsNames 3650 }}
 {{- $tlsCrt = $leaf.Cert | b64enc }}
 {{- $tlsKey = $leaf.Key | b64enc }}
 {{- end }}

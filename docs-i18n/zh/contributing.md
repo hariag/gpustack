@@ -19,7 +19,7 @@ translation_status: translated
 - 软件：TokenFlash 版本、安装方式、操作系统信息等。
 - 硬件：节点信息、GPU 信息等。
 - 复现步骤：尽可能详细地说明如何出现所报告的问题。
-- 日志：提供相关日志，例如 Server 日志、Worker 日志等。
+- 提供相关的服务端或工作节点日志前，请先移除密码、令牌和个人信息。
 
 ## 贡献代码 { #contributing-code }
 
@@ -31,13 +31,10 @@ translation_status: translated
 
 如果需要更新文档，欢迎提交带有 `documentation` 标签的 issue，或直接提交 PR。
 
-英文文档 `docs/` 是内容标准。简体中文、日语、俄语和土耳其语译文分别放在 `docs-i18n/zh/`、`docs-i18n/ja/`、`docs-i18n/ru/` 和 `docs-i18n/tr/` 下的相同相对路径中；图片等公共资源继承自 `docs/`。翻译标题时保留英文标题 ID（例如 `## 安装 { #installation }`），以保持深链和语言切换一致。
+以 `docs/` 下的英文文档为准。简体中文、日文和韩文译文按相同的相对路径分别存放在 `docs-i18n/zh/`、`docs-i18n/ja/` 和 `docs-i18n/ko/` 中。图片等资源共用 `docs/` 下的文件。保留英文标题 ID（如 `#installation`），以便切换语言后仍能定位到对应章节。
 
-导航与主题标签在相应的 `docs-i18n/mkdocs/zh.yml`、`docs-i18n/mkdocs/ja.yml`、`docs-i18n/mkdocs/ru.yml` 和 `docs-i18n/mkdocs/tr.yml` 中翻译。翻译时保留命令、配置键、代码示例、链接和模型名称。没有译文，或元数据标记为 `translation_status: pending` 的页面，会显示英文原文并附上相应语言的提示。
+导航和主题标签分别在 `docs-i18n/mkdocs/zh.yml`、`docs-i18n/mkdocs/ja.yml` 和 `docs-i18n/mkdocs/ko.yml` 中翻译。保持命令、配置键、代码示例、链接和模型名称不变。缺少译文或标记为 `translation_status: pending` 的页面会显示英文原文和提示。
 
-运行 `make build-docs` 构建全部五种语言。使用 `mkdocs serve` 或 `make serve-docs` 实时预览全部五种语言；修改 `docs-i18n/` 下的译文或语言配置会自动重建预览。预览中的英文路径为 `/`，其他语言为 `/zh/`、`/ja/`、`/ru/` 和 `/tr/`。
-`bash hack/build-docs.sh --offline` 将内置文档构建到 `tokenflash/help/`，TokenFlash 通过 `/help/` 和对应的 `/help/<language>/` 路径提供访问。每种语言拥有独立的本地搜索索引，日语搜索使用主题自带的分词器，可离线使用。
+运行 `make build-docs` 构建全部四种语言。使用 `mkdocs serve` 或 `make serve-docs` 实时预览 `docs-i18n/` 下的更改。英文、中文、日文和韩文分别对应 `/`、`/zh/`、`/ja/` 和 `/ko/`。运行 `bash hack/build-docs.sh --offline` 将离线文档生成到 `tokenflash/help/`，由 TokenFlash 在 `/help/` 和 `/help/<language>/` 下提供访问。每种语言都有独立的本地搜索索引。
 
-普通 `mkdocs build` 和 `mike deploy` 也会通过已配置的文档钩子构建全部语言。
-多语言文件保留在同一个版本目录内，例如 `/latest/ja/` 或 `/2.3/ja/`。
-请使用现有发布流程发布完整的站点产物；仅完成构建不会自动发布文档。
+`mkdocs build` 和 `mike deploy` 也会处理所有语言。各语种译文放在对应的版本目录中，例如 `/latest/ja/` 和 `/2.3/ko/`。本地构建只生成文件，发布完整站点请使用项目的发布流程。

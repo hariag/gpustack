@@ -3,6 +3,7 @@ import sys
 import argparse
 import logging
 from pathlib import Path
+from shlex import quote
 from shutil import move
 from typing import List, Dict
 
@@ -274,8 +275,7 @@ def migrate_hardcode_postgres_data_and_password(
     # in post 2.0.0 versions, we support custom data dir via cfg.data_dir.
     # here we migrate the data from hardcoded paths to the new paths if needed.
     pair = {
-        Path("/var/lib/tokenflash/postgres/data"): Path(cfg.postgres_base_dir())
-        / "data",
+        Path("/var/lib/tokenflash/postgres/data"): get_postgres_data_dir(cfg),
         Path("/var/lib/tokenflash/postgres_root_pass"): Path(cfg.data_dir)
         / "postgres_root_pass",
         Path("/var/lib/tokenflash/run/migration_done"): get_migration_done_file(cfg),
@@ -295,16 +295,25 @@ def migrate_hardcode_postgres_data_and_password(
         move(hardcode_path, target_path)
 
 
+def get_postgres_data_dir(cfg: Config) -> Path:
+    """Keep the importer guard and the embedded service on the same data path."""
+    return Path(cfg.postgres_base_dir()) / "data"
+
+
 def prepare_postgres_config(cfg: Config):
     # prepare postgres dirs
     # same reason as gateway_shared_config_dir
     config_path = prepare_env("TOKENFLASH_POSTGRES_CONFIG", "postgresql")
     with open(config_path, "w") as f:
-        f.write(f"DATA_DIR={cfg.data_dir}\n")
-        f.write(f"LOG_DIR={cfg.log_dir}\n")
-        f.write(f"EMBEDDED_DATABASE_PORT={cfg.database_port}\n")
-        f.write(f"STATE_MIGRATION_DONE_FILE={get_migration_done_file(cfg)}\n")
-        f.write(f"POSTGRES_DATA_DIR={os.path.join(cfg.postgres_base_dir(), 'data')}\n")
+        # All readers source this file in Bash. Preserve custom mount names.
+        for key, value in (
+            ("DATA_DIR", cfg.data_dir),
+            ("LOG_DIR", cfg.log_dir),
+            ("EMBEDDED_DATABASE_PORT", cfg.database_port),
+            ("STATE_MIGRATION_DONE_FILE", get_migration_done_file(cfg)),
+            ("POSTGRES_DATA_DIR", get_postgres_data_dir(cfg)),
+        ):
+            f.write(f"{key}={quote(str(value))}\n")
 
 
 def get_migration_done_file(cfg: Config) -> Path:
@@ -504,22 +513,27 @@ def determine_dependency_services(cfg: Config) -> List[str]:
         # migration
         old_db_file = Path(cfg.data_dir) / "database.db"
         should_migrate = (
-            MIGRATION_DATA_DIR is not None or DATA_MIGRATION
-        ) and old_db_file.exists()
+            bool(MIGRATION_DATA_DIR) or DATA_MIGRATION
+        ) and old_db_file.is_file()
         if should_migrate and MIGRATION_DATA_DIR is not None:
             logger.warning(
                 f"The environment variable TOKENFLASH_MIGRATION_DATA_DIR is deprecated. The migration target dir will be set to {cfg.data_dir} instead."
             )
-        # This is the hardcooded migration done file path
-        migration_done = get_migration_done_file(cfg).exists()
-        postgres_data_exists = (Path(cfg.data_dir) / "postgres" / "data").exists()
         if (
             cfg.database_url is None
             and should_migrate
-            and not migration_done
-            and not postgres_data_exists
+            and not get_migration_done_file(cfg).exists()
         ):
-            dependencies.extend(migration_services.dep_services)
+            # The v2.0.0 tree can still exist before an offline data move.
+            # Never replay a SQLite import on top of either PostgreSQL tree.
+            legacy_dir = Path(cfg.data_dir) / "postgres" / "data"
+            if get_postgres_data_dir(cfg).exists() or legacy_dir.exists():
+                logger.warning(
+                    "Skipping SQLite import because a PostgreSQL data directory already exists. "
+                    "Verify the existing database before retrying a migration."
+                )
+            else:
+                dependencies.extend(migration_services.dep_services)
 
     # gateway services
     if cfg.gateway_mode == GatewayModeEnum.embedded:

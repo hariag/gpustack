@@ -2,9 +2,9 @@
 translation_status: translated
 ---
 
-# 决策 Playground { #decision-playground }
+# 决策模型 { #decision-playground }
 
-决策 Playground 用于测试根据给定情境回答类型化问题的决策模型。编辑 state 与 questions，对已部署的决策模型发起请求，查看类型化的答案，并获取用于 API 集成的代码示例。
+决策模型用于测试根据给定情境回答类型化问题的决策模型。编辑 state 与 questions，对已部署的决策模型发起请求，查看类型化的答案，并获取用于 API 集成的代码示例。
 
 ## State { #state }
 
@@ -12,7 +12,7 @@ translation_status: translated
 
 ## Questions { #questions }
 
-`Questions` 编辑器存放针对 state 提出的问题，是一个将问题 id 映射到问题定义的 JSON 对象。使用 `+ choice`、`+ score`、`+ noul` 按钮插入可直接运行的模板：
+**问题** 编辑器存放针对 state 提出的问题，是一个将问题 id 映射到问题定义的 JSON 对象。使用 `+ choice`、`+ score`、`+ noul` 按钮插入可直接运行的模板：
 
 - `choice`——从 `criteria`（选项名 → 描述）中选择一个选项。
 - `score`——按 `criteria` 中的有序级别列表对 state 评分。
@@ -22,9 +22,9 @@ translation_status: translated
 
 ## Run { #run }
 
-选择决策模型后，点击 `Run` 按钮或按 `Ctrl`/`Cmd` + `Enter`，将 state 和 questions 发送到 `/v1/systemone`。点击 `Stop` 取消正在运行的请求。
+选择决策模型后，点击 **运行** 按钮或按 `Ctrl`/`Cmd` + `Enter`，将 state 和 questions 发送到 `/v1/systemone`。点击 **停止** 取消正在运行的请求。
 
-![决策 Playground](../../assets/playground/decision.png)
+![决策模型](../../assets/playground/decision.png)
 
 ## Answers { #answers }
 
@@ -32,8 +32,8 @@ translation_status: translated
 
 ## 选择模型 { #select-model }
 
-点击 Playground UI 右上角的模型下拉框，选择 TokenFlash 中可用的决策模型。列表中只显示 `decision` 类别的模型——如果模型缺失，请确认它正在运行且类别正确；必要时在模型设置中调整类别。
+点击体验中心 UI 右上角的模型下拉框，选择 TokenFlash 中可用的决策模型。列表中只显示 `decision` 类别的模型——如果模型缺失，请确认它正在运行且类别正确；必要时在模型设置中调整类别。
 
 ## 查看代码 { #view-code }
 
-编辑好 state 和 questions 后，点击 `View Code` 按钮查看用相同输入调用 API 的方式。代码示例提供 `curl`、`Python` 和 `Node.js` 三种。
+编辑好 state 和 questions 后，点击 **查看代码** 按钮查看用相同输入调用 API 的方式。代码示例提供 `curl`、`Python` 和 `Node.js` 三种。

@@ -8,13 +8,7 @@ translation_status: translated
 
 把示例地址换成你的 TokenFlash 服务器地址，然后将以下提示词粘贴到 Claude Code、Codex、OpenClaw 或 Antigravity。
 
-```text
-读取 https://tokenflash.example.com/llms.txt 并访问其中指向本站的链接。
-使用环境变量 TOKENFLASH_API_KEY，通过 Streamable HTTP 连接只读 /mcp，用 tools/list 验证访问权限。
-不要让我在聊天中粘贴密钥，也不要输出密钥。
-先问我要在线阅读 Skill，还是将全部四个 Markdown 文件安装到本地并保留 references/ 目录。
-写入文件前先确认路径。每次发送变更资源的 REST 请求前，说明影响并征得我的明确同意。
-```
+> 请读取 `https://tokenflash.example.com/llms.txt` 并访问其中指向本站的链接。使用环境变量 `TOKENFLASH_API_KEY`，通过 Streamable HTTP 连接只读端点 `/mcp`，用 `tools/list` 验证权限。不要让我在聊天中粘贴密钥，也不要输出密钥。先问我要在线阅读技能，还是将全部四个 Markdown 文件安装到本地并保留 `references/` 目录。写入文件前先确认路径。每次发送变更资源的 REST 请求前，说明影响并征得我的明确同意。
 
 ## 内置 Skill { #bundled-skills }
 
@@ -64,10 +58,11 @@ name="tokenflash-model-management"
 
 启动 Agent 前在 Shell 中导出凭据：
 
+如需验证 `/v1`，可使用单独的推理密钥。
+
 ```bash
 export TOKENFLASH_URL="https://tokenflash.example.com"
 export TOKENFLASH_API_KEY="tokenflash_your_management_api_key"
-# 可选：使用单独的推理权限密钥验证 /v1 请求
 export TOKENFLASH_INFERENCE_KEY="tokenflash_your_inference_api_key"
 ```
 

@@ -20,12 +20,12 @@ phases genuinely conflict, and not otherwise.
 
 ## Dynamo with vLLM or SGLang
 
-| Inference backend | P/D recipe | Model Library example |
+| Inference backend | P/D recipe | Catalog example |
 | --- | --- | --- |
 | **Dynamo** (vLLM) | **NIXL**, or **NIXL + LMCache** | **Qwen3-0.6B** → **Dynamo P/D** |
 | **Dynamo SGLang** | **NIXL** | **Qwen3-0.6B-Dynamo-SGLang** |
 
-Selecting either backend enables P/D. The Model Library presets are available
+Selecting either backend enables P/D. The model catalog presets are available
 for both Hugging Face and ModelScope and use the standard signed deployment
 preview. Both recipes have one CPU-only **Dynamo Frontend** and separate Prefill
 and Decode replicas, each on one whole NVIDIA GPU. The Frontend is the only
@@ -131,7 +131,7 @@ A native TokenFlash ingress (gateway disabled) aggregates latency only from
 successful completed responses, and TTFT only after a streaming output event.
 Higress installations keep using their gateway metrics.
 
-For **Request Traces**, configure the server's OTLP endpoint and Tempo query URL.
+For **Request Tracing**, configure the server's OTLP endpoint and Tempo query URL.
 With authenticated Worker trace ingest and compatible stock images, the Dynamo
 Frontend propagates context and the Python engines can export engine spans.
 The native Dynamo Rust exporter does not supply TokenFlash resource identity.
@@ -188,9 +188,9 @@ usually be faster without it.
 
 ## Deploying a disaggregated model
 
-1. Deploy a model as usual, then expand the `Disaggregation` section and turn it
+1. Deploy a model as usual, then expand the **PD Disaggregation** section and turn it
    on.
-2. Choose a **PD mode**. A mode is one complete recipe — engine, KV connector
+2. Choose a **Transport** mode. A mode is one complete recipe — engine, KV connector
    and router — so the connector, its handshake variables and its ports are all
    decided by this one choice and none of them appear in the form. The available
    modes depend on the backend; a mode built for another engine is shown
@@ -313,7 +313,7 @@ see while a group comes up:
    registered — the prefill and decode members serve an OpenAI-shaped API on
    their own ports, but neither can answer a whole request alone.
 
-A group therefore reports `Partially ready` for a while before it serves, and
+A group therefore reports **Partially ready** for a while before it serves, and
 that is the normal path rather than a fault.
 
 ### Router CPU placement
@@ -337,10 +337,10 @@ rolling upgrade, a Worker without stop confirmation still retries locally.
 | What you see | What it means |
 | --- | --- |
 | `Pending` | No member is running yet. |
-| `Partially ready` | Members are up and the group still cannot serve — a role with no ready member, or the router's endpoint not yet registered. |
+| **Partially ready** | Members are up and the group still cannot serve — a role with no ready member, or the router's endpoint not yet registered. |
 | `Running` | Every role has at least one ready member and the endpoint is registered. |
 | `Ratio 2:1 (currently 1:1)` | The group serves, but not at the ratio you asked for. Shown beside the state, not instead of it. |
-| Clock icon / `Config changed` | The running members predate the configuration shown. Stop the deployment and then start it to apply the configuration before scaling a role up. See [Applying a configuration change](#applying-a-configuration-change). |
+| Clock icon / Pending configuration change | The running members predate the configuration shown. Stop the deployment and then start it to apply the configuration before scaling a role up. See [Applying a configuration change](#applying-a-configuration-change). |
 
 Being short of the requested ratio is a degradation, not a state: a 3P1D group
 running 2P1D still serves, just not at the throughput you sized for.
@@ -463,7 +463,7 @@ Startup failures are reported through the instance's status and logs.
 
 Auto currently selects a runner by backend, accelerator runtime and platform;
 it does not filter versions by the PD mode or cache composition ranges. SGLang
-attaches LMCache or MeshFusion through flags and a config file rather than a
+attaches LMCache through flags and a config file rather than a
 vLLM MultiConnector.
 
 NVIDIA Mooncake requires its transfer-engine runtime and RDMA support in the
@@ -651,9 +651,7 @@ and HMA restrictions.
   prefill failure, so an HTTP 500 from prefill is logged and the request
   proceeds to decode and returns 200 — measured with a stub prefill failing
   every one of twelve requests, none of which opened the circuit. The SGLang
-  modes do feed the breaker. Either way, the **PD Effectiveness** figure in
-  the group's panel is what detects a member that has stopped contributing;
-  the router's own request counters will not show it.
+  modes do feed the breaker. In the deployment’s **Monitoring** tab, compare role metrics over the same interval. Check **KV transfer completion duration** when available, then confirm transfers with Decode counters and engine logs. Router request counts alone cannot establish that Prefill contributed to a request.
 - **A member that dies while the group is idle is noticed on the next request,
   not before it.** Detection rides the request path, so with no traffic there
   is nothing to detect on; the router's background sweep runs once a minute.

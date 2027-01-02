@@ -14,20 +14,20 @@ Before you begin, ensure that you have the following:
 
 Follow these steps to deploy the model:
 
-1. Navigate to the `Model Catalog` page in the TokenFlash UI.
-2. Select `Image` in the category filter.
+1. Navigate to the **Model Catalog** page in the TokenFlash UI.
+2. Select **Image** in the category filter.
 3. Click the `Z-Image-Turbo` model card to open the deployment page.
-4. Keep the default settings and click the `Save` button to deploy.
+4. Keep the default settings and click the **Save** button to deploy.
 
-After deployment, you can monitor the status on the `Deployments` page. Once the deployment is successful, click the ellipsis icon of the deployment and select `Open in Playground` to start using the model in the Playground.
+After deployment, you can monitor the status on the **Deployments** page. Once the deployment is successful, click the ellipsis icon of the deployment and select **Open in Playground** to start using the model in the Playground.
 
 ## Step 2: Use the Model for Image Generation
 
-In the `Image` playground:
+In the **Image** playground:
 
-1. Select the `Size` dropdown and choose the desired image resolution.
-2. Enter a prompt describing the image you want to generate. You can click the `Random Prompt` button to get a random prompt for inspiration.
-3. Click the `Submit` button to create the image.
+1. Select the **Size** dropdown and choose the desired image resolution.
+2. Enter a prompt describing the image you want to generate. You can click the **Random Prompt** button to get a random prompt for inspiration.
+3. Click the **Submit** button to create the image.
 
 The generated image will be displayed in the UI. Results vary with randomness, seeds, and prompt details.
 

@@ -6,9 +6,13 @@ translation_status: translated
 
 !!! note
 
-    从 v2.0.0 起，TokenFlash Worker 官方仅支持 Linux。如果使用 Windows 或 macOS，请将数据目录迁移到 Linux 系统后执行迁移。
+    本页适用于 v0.7 及更早版本。若已在 `rc1` 上使用 PostgreSQL，请按发行源码中的 `pack/UPGRADE.md` 升级。将备份恢复到隔离数据库，注入该副本的 `TOKENFLASH_DATABASE_URL`，将 `SOURCE_NAMESPACE` 设为原产品的小写前缀，执行以下只读清点命令。退出码为 1 且输出 JSON 报告时，表示仍有匹配项。如果命令报错，请先排查。
 
-    在 Windows 和 macOS 上，仍可通过 Docker Desktop 运行 TokenFlash Server（不包含内置 Worker）。
+```bash
+python -m tokenflash.cmd.namespace --source "$SOURCE_NAMESPACE" --check
+```
+
+Kubernetes 集群需核对卷 `tokenflash-data-dir`、容器路径 `/var/lib/tokenflash` 和各节点的实际主机挂载。从原默认目录复制数据并逐台核验后，才可在迁移命令中添加 `--k8s-data-ready`。该参数不会复制数据。请保留自定义主机路径。
 
 ## 迁移前准备 { #before-migration }
 
@@ -28,127 +32,54 @@ translation_status: translated
 
 ### 备份数据 { #backup-your-data }
 
-!!! warning
-
-      **先备份：** 强烈建议在开始 Server 迁移前备份数据库。
-
-      对于 v0.7 及更早版本的默认安装，请停止 TokenFlash Server，并备份容器内以下位置的数据目录：
-      ```
-      /var/lib/tokenflash
-      ```
-
-开始迁移前，请先阅读[安装要求](./installation/requirements.md)。
-
-如果在 v0.7.1 之前**未使用 Docker** 运行 TokenFlash（例如通过 pip install 或安装脚本安装），请先按照 Docker Engine [安装指南](https://docs.docker.com/engine/install/)安装 Docker，再进行迁移。
-
-如果在 v0.7.1 之前使用 GPU 加速推理，请在安装 Docker 后，检查是否需要安装对应加速器运行时的 Container Toolkit 或 Container Runtime。可按照**安装要求**中的步骤检查并安装。
+停止写入，备份数据库、数据卷、配置和模型文件。升级前先演练恢复，保留配套的原数据库、镜像和卷以便回退。请核对[安装要求](./installation/requirements.md)，并在相应主机上确认 Docker 和加速器运行时可用。
 
 ## 迁移步骤 { #migration-steps }
 
 ### 确认旧数据目录 { #identify-your-legacy-data-directory }
 
-找到原有 TokenFlash 安装使用的数据目录。默认路径为：
-```
-/var/lib/tokenflash
-```
+检查原容器挂载与启动参数，参见[数据位置](faq.md#where-are-tokenflashs-data-stored)。将 `MIGRATION_COPY` 设为主机上可写的演练副本绝对路径。只授予必要的服务账号访问副本的权限，请勿扩大父目录的访问权限。
 
-其他安装方式请参阅[相关说明](faq.md/#where-are-tokenflashs-data-stored)以定位数据目录。以下步骤将该路径表示为 `${your-data-dir}`。
+### 使用 Docker 迁移服务端 { #migrate-server-using-docker }
 
-由于 v2.0.0 的架构变化，`postgres`、`s6-supervisor` 等新组件可能以非 root 用户读写 `${your-data-dir}` 中的文件。请确保所有所需用户都能访问 `${your-data-dir}`。可使用以下脚本调整权限，但运行前应了解其安全风险，并准确理解脚本执行的操作。
-```bash
-dir="${your-data-dir}"
-chmod a+rx "${dir}/log" || true
-chmod a+rx $dir
-while [ "$dir" != "/" ]; do
-  chmod a+x "$dir"
-  dir=$(dirname "$dir")
-done
-```
-
-### 使用 Docker 迁移 Server { #migrate-server-using-docker }
-
-从 v2.0.0 起，无需再为 Server 或 Worker 镜像指定 GPU 计算平台或版本（例如 `-cpu`、`-cuda12.8` 或 `-rocm`），请使用统一镜像：`tokenflash/tokenflash:latest`。
+将 `TOKENFLASH_IMAGE` 设为已核验的本地镜像完整地址，包含固定标签或摘要。服务端和工作节点使用同一版本。
 
 #### 内置数据库迁移（SQLite → PostgreSQL） { #embedded-database-migration-sqlite-postgresql }
 
-在 v0.7 及更早版本中，TokenFlash 默认使用内置 SQLite 数据库存储管理数据。从 v2.0.0 起，TokenFlash 不再支持 SQLite，默认改用内置 PostgreSQL，以提高性能和可扩展性。
+以下步骤仅适用于已停止写入的 SQLite 快照。请保留 `database.db` 及其对应的 WAL 文件。命令在隔离环境中启动服务端并初始化新的 PostgreSQL 目标库。副本中不能已有 PostgreSQL 数据目录或迁移完成标记。
 
-启动 TokenFlash 时设置 `TOKENFLASH_DATA_MIGRATION=true`，以启用内置数据库迁移。将 `${your-data-dir}` 替换为包含原始 SQLite 数据库及相关文件的旧数据目录：
 ```bash
-sudo docker run -d --name tokenflash \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --env TOKENFLASH_DATA_MIGRATION=true \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --runtime nvidia \
-  tokenflash/tokenflash:latest
+(
+  set -eu
+  test -s "$MIGRATION_COPY/database.db"
+  for path in postgresql/data postgres/data run/state_migration_done run/migration_done; do
+    test ! -e "$MIGRATION_COPY/$path" || exit 1
+  done
+  docker run -d --name tokenflash-migration-preview --network none --pull=never \
+    --mount "type=bind,src=$MIGRATION_COPY,dst=/var/lib/tokenflash" \
+    --env TOKENFLASH_DATA_MIGRATION=true \
+    "$TOKENFLASH_IMAGE" --disable-worker --gateway-mode disabled \
+    --disable-builtin-observability
+)
 ```
 
-如果 Docker 报错 `docker: Error response from daemon: unknown or invalid runtime name: nvidia`，请先检查[加速器运行时要求](./installation/requirements.md#accelerator-runtime-requirements)，再参照[其他 GPU 架构](#other-gpu-architectures)，将 `--runtime nvidia` 参数替换为对应运行时。
-
-数据库迁移时也支持通过 `--data-dir` 或 `TOKENFLASH_DATA_DIR` 自定义数据目录。命令调整如下：
-```diff
-...
--  --volume ${your-data-dir}:/var/lib/tokenflash
-+  --volume ${your-data-dir}:${your-data-dir}
-...
-+   tokenflash/tokenflash:latest \
-+   --data-dir ${your-data-dir}
-```
+检查容器日志，确认副本中存在 `run/state_migration_done`，对照原库核验账号、部署和用量。后续启动时移除 `TOKENFLASH_DATA_MIGRATION`。失败时先查明原因，再使用新副本重试。不要删除已有数据库或标记来强制重试。
 
 #### 外部数据库迁移 { #external-database-migration }
 
-TokenFlash 支持使用外部数据库存储管理数据。如果此前使用外部数据库部署 TokenFlash，请通过以下命令启动 Server：
-```bash
-sudo docker run -d --name tokenflash-server \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --runtime nvidia \
-  tokenflash/tokenflash \
-  --database-url ${your-database-url}
-```
+将备份恢复到独立数据库，通过 `TOKENFLASH_DATABASE_URL` 注入副本的连接地址，不设置 `TOKENFLASH_DATA_MIGRATION`。隔离服务端只允许连接测试库。核对结构版本和各表记录数后再安排切换。
 
-### 使用 Docker 迁移 Worker { #migrate-workers-using-docker }
+### 使用 Docker 迁移工作节点 { #migrate-workers-using-docker }
 
-对于 Worker 节点，请将 `${your-data-dir}` 替换为旧 Worker 数据目录路径，并使用以下命令：
-```bash
-sudo docker run -d --name tokenflash-worker \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --runtime nvidia \
-  tokenflash/tokenflash \
-  --server-url ${server-url} \
-  --token ${token}
-```
-
-请确保 Docker 命令包含 `--volume /var/run/docker.sock:/var/run/docker.sock` 和 `--runtime nvidia`，旧版本无需这两个参数。对于不同加速器运行时，请参阅[其他 GPU 架构](#other-gpu-architectures)，使用对应选项替换 `--runtime nvidia`。
-
-这会使用已有数据启动 TokenFlash Worker，并连接到指定 Server。
+先迁移一台 Linux 测试工作节点。在升级后的控制台为目标集群生成注册命令，核对服务端地址、注册凭据、挂载和运行时。使用工作节点数据的独立副本。确认节点上线并能加载测试模型后，再迁移其他节点。
 
 ### 其他 GPU 架构 { #other-gpu-architectures }
 
-对于 NVIDIA 之外的架构（例如 AMD、昇腾），迁移流程相同。请通过[加速器运行时要求](./installation/requirements.md#accelerator-runtime-requirements)确认 GPU 架构受支持。
-
-例如，在配备 AMD GPU 的宿主机上运行 Server 和 Worker 时，将 docker run 命令调整为：
-```diff
-  sudo docker run -d --name tokenflash \
-  ...
-- --runtime nvidia \
-+ --runtime amd \
-  ...
-```
+请按主机核对[加速器运行时要求](./installation/requirements.md#accelerator-runtime-requirements)，根据实际加速器和驱动选择对应的设备映射和容器运行时。
 
 ### 重建模型实例 { #recreating-model-instances }
 
-升级完成后，已有模型实例可能一直处于 `Starting` 状态。此时重建模型实例即可恢复正常运行。
+若实例长时间停留在 `Starting`，请先检查工作节点日志、模型路径、镜像可用性和剩余内存。问题解决后先重建一个受影响的实例，发送测试请求验证，再处理其余实例。
 
 ### 从 llama-box 迁移 { #migration-from-llama-box }
 
@@ -160,7 +91,7 @@ sudo docker run -d --name tokenflash-worker \
 
 !!! Note
 
-    自定义推理后端目前不支持跨多个 Worker 的分布式推理。
+    自定义推理后端目前不支持跨多个工作节点的分布式推理。
 
 ### 从自定义后端版本迁移 { #migration-from-custom-backend-versions }
 

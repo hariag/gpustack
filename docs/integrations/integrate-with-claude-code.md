@@ -1,6 +1,6 @@
 # Integrate with Claude Code
 
-Claude Code is an agentic coding tool from Anthropic. Since model deployments on TokenFlash are compatible with the Anthropic API, you can easily connect Claude Code to your TokenFlash deployment and use it for code generation tasks. In this guide, we will walk through the steps to integrate Claude Code with TokenFlash and test the integration by asking Claude to create a Flappy Bird game.
+Claude Code is a coding agent from Anthropic. Connect it to a compatible TokenFlash model route, then verify the integration by building a small, offline token usage calculator.
 
 ## Prerequisites
 
@@ -14,7 +14,7 @@ Claude Code is an agentic coding tool from Anthropic. Since model deployments on
 
 ## Deploy the Model
 
-1. In the TokenFlash UI, navigate to the **Model Catalog** page.
+1. In the TokenFlash UI, navigate to the **Model Service → Catalog** page.
 
 2. Search for `Qwen3-Coder-Next` and deploy the model using the default configuration.
 
@@ -53,24 +53,22 @@ Install [CC-Switch](https://github.com/farion1231/cc-switch) following its docum
 1. Create a new directory and start Claude Code:
 
    ```bash
-   mkdir flappybird && cd flappybird
+   mkdir token-usage-demo && cd token-usage-demo
    claude
    ```
 
 2. Verify that the configuration is correct by using the `/status` command.
 
-3. Try a sample task, for example, ask Claude Code to create a Flappy Bird game:
+3. Ask Claude Code to write a self-contained HTML file that calculates uncached input, total tokens and the cache hit rate. Supply input, cached input and output counts. The cached count is a subset of the input. Validate non-negative integer counts and reject a cached count greater than the input. Use 0% when the input is zero.
 
-   ```
-   Write a Flappy Bird game.
-   ```
+4. Open the HTML file in a browser and check these examples. Use synthetic data only.
 
-   ![Claude Code Result](../assets/integrations/claude-code/claude.png)
-
-4. Once Claude Code completes, open the generated HTML file in your browser to test the result.
-
-   ![Flappy Bird Game](../assets/integrations/claude-code/flappybird.gif)
+| Input | Cached input | Output | Uncached input | Total | Hit rate |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 400 | 200 | 600 | 1,200 | 40% |
+| 0 | 0 | 20 | 0 | 20 | 0% |
+| 50 | 80 | 10 | Reject | — | — |
 
 ## Conclusion
 
-In this guide, we successfully integrated Claude Code with TokenFlash and used it to generate a Flappy Bird game. You can now explore more complex coding tasks with Claude Code and leverage the power of TokenFlash for efficient model serving.
+For the first row, subtract 400 from 1,000 to get 600 uncached input tokens. Add 200 output tokens to the full input to get 1,200 tokens. The cache hit rate is 400 divided by 1,000. If the result differs, check how the generated code handles cached tokens.

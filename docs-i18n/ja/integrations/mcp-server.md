@@ -10,7 +10,7 @@ TokenFlash は、Streamable HTTP 上の `/mcp` で、組み込みのステート
 
 - **エンドポイント**：`<tokenflash-server-url>/mcp`
 - **トランスポート**：Streamable HTTP（`stateless=True`、JSON レスポンス）
-- **安全性の保証**：すべての MCP ツールには `readOnlyHint: true`、`destructiveHint: false`、`openWorldHint: false` が付与されています。MCP ツールがリソースを作成、変更、再起動、スケーリング、削除することはありません。外部エージェントから承認済みの書き込み操作を実行するには、`/mcp` を TokenFlash の REST API および同梱の[エージェントスキル](agent-skills.md)と組み合わせて使用してください。
+- **読み取り専用のアクセス** — `/mcp` のすべてのツールに `readOnlyHint: true` と `destructiveHint: false` が設定されており、リソースは変更できません。表中の「外部参照」が付いた 10 個のツールは `openWorldHint: true` を返します。デプロイの評価では Hugging Face や ModelScope のモデルメタデータを、診断では設定済みの Prometheus、Loki、Tempo などを参照する場合があります。ほかのツールは `openWorldHint: false` を返します。これらの属性は動作を示すもので、権限を付与するものではありません。承認済みの変更を適用するには、別途権限を持つアカウントで REST API を呼び出します。[エージェントスキル](agent-skills.md)を参照してください。
 - **動的な権限フィルタリング**：`tools/list` は、呼び出し元のロールとアクティブな組織に対して認可されたツールのみを公開します。
 
 ## 認証とテナントスコープ { #authentication-and-tenant-scope }
@@ -52,7 +52,7 @@ claude mcp add --transport http tokenflash https://tokenflash.example.com/mcp \
   --header "Authorization: Bearer tokenflash_your_management_api_key"
 ```
 
-固定の組織を持たないプラットフォーム管理者キーを使用し、セッションを特定の組織にスコープしたい場合は、`--header "X-Organization-Id: <org-id>"` を追加してください。
+固定の組織を持たないプラットフォーム管理者キーを使用し、セッションを特定の組織に限定する場合は、`--header "X-Organization-Id: <org-id>"` を追加してください。
 
 ### Codex { #codex }
 
@@ -73,11 +73,11 @@ url = "https://tokenflash.example.com/mcp"
 bearer_token_env_var = "TOKENFLASH_API_KEY"
 ```
 
-固定の組織を持たないプラットフォーム管理者キーを特定の組織にスコープするには、`[mcp_servers.tokenflash]` の下に `http_headers = { "X-Organization-Id" = "<org-id>" }` を追加してください。
+固定の組織を持たないプラットフォーム管理者キーを特定の組織に限定するには、`[mcp_servers.tokenflash]` の下に `http_headers = { "X-Organization-Id" = "<org-id>" }` を追加してください。
 
 ### Antigravity { #antigravity }
 
-`~/.gemini/config/mcp_config.json`（ワークスペース単位の場合は `.agents/mcp_config.json`、または UI の **MCP Servers** > **Manage MCP Servers** > **View raw config** や CLI の `/mcp` から設定ファイルを開いて）に TokenFlash を追加します。
+`~/.gemini/config/mcp_config.json`（ワークスペース単位の場合は `.agents/mcp_config.json`、または UI の **MCP サーバー** > **Manage MCP サーバー** > **View raw config** や CLI の `/mcp` から設定ファイルを開いて）に TokenFlash を追加します。
 
 ```json
 {
@@ -92,7 +92,7 @@ bearer_token_env_var = "TOKENFLASH_API_KEY"
 }
 ```
 
-固定の組織を持たないプラットフォーム管理者キーを使用し、セッションを特定の組織にスコープしたい場合は、`headers` に `"X-Organization-Id": "<org-id>"` を追加してください。
+固定の組織を持たないプラットフォーム管理者キーを使用し、セッションを特定の組織に限定する場合は、`headers` に `"X-Organization-Id": "<org-id>"` を追加してください。
 
 ### 汎用 Streamable HTTP MCP クライアント（Cursor、VS Code など） { #generic-streamable-http-mcp-clients-cursor-vs-code-etc }
 
@@ -146,7 +146,7 @@ curl -sS https://tokenflash.example.com/mcp \
 | `search_catalog` | 認証済みユーザー全般 | モデル名、タスク/機能キーワード、またはカテゴリーでモデルカタログを検索・閲覧します。 |
 | `get_catalog_specs` | 認証済みユーザー全般 | ID を指定してモデルカタログエントリーのデプロイ可能スペックを読み取ります。 |
 | `get_inference_backends` | 認証済みユーザー全般 | 利用可能な推論バックエンドとバージョンを一覧表示します。 |
-| `resolve_pd_modes` | 認証済みユーザー全般 | クラスターとバックエンドに対してサポートされているプリフィル/デコード分離モードとルーターを解決します。 |
+| `resolve_pd_modes` | 認証済みユーザー全般 | クラスターとバックエンドに対してサポートされているプリフィル/デコード分離モードとルーターを確認します。 |
 | `get_cluster_topology` | 認証済みユーザー全般 | アクティブなクラスターのトポロジー階層とギャザードメインを読み取ります。 |
 | `get_cache_services` | 組織オーナー / プラットフォーム管理者 | 共有 KV キャッシュサービスを一覧表示します。 |
 | `get_model_files` | 組織オーナー / プラットフォーム管理者 | キャッシュ済みモデルファイルとその配置場所を一覧表示します。 |
@@ -157,23 +157,23 @@ curl -sS https://tokenflash.example.com/mcp \
 
 | ツール | 必要なロール | 説明 |
 | --- | --- | --- |
-| `plan_deployment` | 組織オーナー / プラットフォーム管理者 | スタンドアロンまたは PD デプロイメントを計画・評価し、候補スペックと静的配置プレビューを返します。 |
-| `evaluate_deployment` | 組織オーナー / プラットフォーム管理者 | 対象クラスター上でデプロイメントスペックの静的互換性およびリソース評価を実行します。 |
-| `propose_model_change` | 組織オーナー / プラットフォーム管理者 | 変更を適用せずに、モデルの更新（`config`）、スケーリング（`replicas`）、再起動、削除、またはリビジョンロールバック（`revision`）をパラメーター差分および配置プレビュー付きでプレビューします。 |
-| `get_benchmarks` | 組織オーナー / プラットフォーム管理者 | ベンチマークを一覧表示するか、実行詳細を確認するか、ベースラインと比較します。 |
+| `plan_deployment` | 組織オーナー / プラットフォーム管理者 | **外部参照** · スタンドアロンまたは PD デプロイメントを計画・評価し、候補スペックと静的配置プレビューを返します。 |
+| `evaluate_deployment` | 組織オーナー / プラットフォーム管理者 | **外部参照** · 対象クラスター上でデプロイ構成の静的互換性およびリソース評価を実行します。 |
+| `propose_model_change` | 組織オーナー / プラットフォーム管理者 | **外部参照** · モデルの更新（`config`）、スケーリング（`replicas`）、再起動、削除、またはリビジョンロールバック（`revision`）の実行前に、パラメーターの差分と配置の見込みを確認します。 |
+| `get_benchmarks` | 組織オーナー / プラットフォーム管理者 | **外部参照** · ベンチマークを一覧表示するか、実行詳細を確認するか、ベースラインと比較します。 |
 | `plan_benchmark` | 組織オーナー / プラットフォーム管理者 | 準備完了の LLM に対するベンチマーク計画を検証するか、ワークロードパラメーターが省略されている場合は条件確認用の質問を返します。 |
 
 ### 診断・メトリクス・リクエストトレース { #diagnostics-metrics-and-request-tracing }
 
 | ツール | 必要なロール | 説明 |
 | --- | --- | --- |
-| `inspect_model_diagnostics` | 組織オーナー / プラットフォーム管理者 | モデルの状態、インスタンス概要、配置、範囲制限付きログ、検出された障害パターン、および利用可能なメトリクスを集約します。 |
+| `inspect_model_diagnostics` | 組織オーナー / プラットフォーム管理者 | **外部参照** · モデルの状態、インスタンス概要、配置、ログの抜粋、検出された障害パターン、および利用可能なメトリクスを集約します。 |
 | `inspect_model_instance` | 組織オーナー / プラットフォーム管理者 | 単一のモデルインスタンス、その配置、親モデル、および直近のログを確認します。 |
-| `get_model_instance_logs` | 組織オーナー / プラットフォーム管理者 | モデルインスタンスの範囲制限付きログ抜粋を読み取ります（キーワードまたは再起動試行による絞り込みが可能）。 |
-| `get_resource_metrics` | 認証済みユーザー全般 | ワーカーまたは GPU デバイスの過去のハードウェアメトリクスを要約します。 |
-| `get_model_metrics` | 組織オーナー / プラットフォーム管理者 | モデルの過去の推論ランタイムメトリクス（TTFT、TPOT、レイテンシーパーセンタイル、キュー深度、KV キャッシュ、プリエンプション、プレフィックスキャッシュ）を要約します。 |
-| `lookup_request_traces` | 組織オーナー / プラットフォーム管理者 | リクエスト ID の完全一致、時間範囲（既定は `24h`）、入口の `instance_id`、`http_status` または `min_duration_ms` で、プラットフォームリクエストのサンプルを最大 10 件取得します。最終結果は詳細で確認します。 |
-| `inspect_request_trace` | 組織オーナー / プラットフォーム管理者 | `trace_id`、`request_id`、または Request Tracing URL から単一のリクエストトレースを検査し、ゲートウェイ、プロキシ、PD ルーター、キュー、プリフィル、デコードの各レイテンシー内訳を解析します。 |
+| `get_model_instance_logs` | 組織オーナー / プラットフォーム管理者 | モデルインスタンスのログの一部を読み取ります（キーワードまたは再起動試行による絞り込みが可能）。 |
+| `get_resource_metrics` | 認証済みユーザー全般 | **外部参照** · ワーカーまたは GPU デバイスの過去のハードウェアメトリクスを要約します。 |
+| `get_model_metrics` | 組織オーナー / プラットフォーム管理者 | **外部参照** · モデルの過去の推論ランタイムメトリクス（TTFT、TPOT、レイテンシーパーセンタイル、キュー深度、KV キャッシュ、プリエンプション、プレフィックスキャッシュ）を要約します。 |
+| `lookup_request_traces` | 組織オーナー / プラットフォーム管理者 | **外部参照** · リクエスト ID の完全一致、時間範囲（既定は `24h`）、入口の `instance_id`、`http_status` または `min_duration_ms` で、プラットフォームリクエストのサンプルを最大 10 件取得します。最終結果は詳細で確認します。 |
+| `inspect_request_trace` | 組織オーナー / プラットフォーム管理者 | **外部参照** · `trace_id`、`request_id`、または Request Tracing URL から単一のリクエストトレースを確認し、ゲートウェイ、プロキシ、PD ルーター、キュー、プリフィル、デコードの各レイテンシー内訳を解析します。 |
 
 インスタンスログを読み取る 3 つのツールでは、`log_round` に `auto`（デフォルト）、`current`、`previous` を指定できます。
 
@@ -182,8 +182,8 @@ curl -sS https://tokenflash.example.com/mcp \
 | ツール | 必要なロール | 説明 |
 | --- | --- | --- |
 | `inspect_system_health` | プラットフォーム管理者 | コントロールプレーンの健全性（データベースプローブのレイテンシー、Event Bus キューの飽和度、異常なワーカーおよびモデルインスタンス、ログ/トレース機能の設定状態）を確認します。 |
-| `query_system_logs` | プラットフォーム管理者 | `TOKENFLASH_LOG_QUERY_URL` が設定されている場合に、エクスポート済みプラットフォームログ（`tokenflash.server`、`tokenflash.worker`、`higress`、`tokenflash.engine`）を構造化フィルターで検索します。詳細は[可観測性](../user-guide/observability.md#system-health-and-exported-log-queries)を参照してください。 |
-| `inspect_tokenflash_source` | プラットフォーム管理者 | トレースバックの箇所を特定するため、場所、エラーテキスト、またはキーワードで許可リスト内の TokenFlash パッケージソースから範囲制限付きスニペットを参照します。任意のホストファイルへのアクセスは許可されません。 |
+| `query_system_logs` | プラットフォーム管理者 | **外部参照** · `TOKENFLASH_LOG_QUERY_URL` が設定されている場合に、エクスポート済みプラットフォームログ（`tokenflash.server`、`tokenflash.worker`、`higress`、`tokenflash.engine`）を構造化フィルターで検索します。詳細は[可観測性](../user-guide/observability.md#system-health-and-exported-log-queries)を参照してください。 |
+| `inspect_tokenflash_source` | プラットフォーム管理者 | トレースバックの箇所を特定するため、場所、エラーテキスト、またはキーワードで許可リスト内の TokenFlash パッケージソースからコードの一部を参照します。任意のホストファイルへのアクセスは許可されません。 |
 
 ## 関連ドキュメント { #related-documentation }
 

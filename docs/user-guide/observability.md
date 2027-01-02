@@ -8,7 +8,7 @@ TokenFlash provides a comprehensive set of metrics for model serving and GPU res
 
 ## Native Model Monitoring
 
-Open a deployment name under **Model Service → Deployments** to view Overview, Monitoring, Instances, GPU Resources, and Configuration. Monitoring groups can be expanded independently and share the selected time, instance, and PD role filters.
+Under **Model Service → Deployments**, click a deployment name to open Performance summary, Monitoring, Instances, GPU resources, and Configuration. Only platform administrators see the Request Tracing tab. Monitoring groups can be expanded independently and share the selected time, instance, and PD role filters.
 
 - Runtime charts use the inference engines' metrics. Gateway measurements do not replace missing engine samples. PD latency is labeled by the producing role and represents a local request, not automatically the complete client request.
 - Latency statistics are Avg, P50, P95, and P99 where supported. The statistic row covers the selected interval; trend points use the shorter rate window shown on the page. Missing observations remain gaps rather than zero. Unsupported, inapplicable, failed, and stale measurements are distinguished.
@@ -112,7 +112,7 @@ Tempo removes expired blocks during periodic cleanup. Retention controls block a
 
 Estimate the space for retained blocks by multiplying the ingested trace rate by the average on-disk block bytes per trace and the retention duration in seconds. For a worked example, assume 10 requests per second, 100% sampling, one trace per sampled request, and 1,000 on-disk block bytes per trace. That gives about 864 MB of blocks per day, or 6.05 GB over seven days. Adding an illustrative 50% headroom brings the estimate to about 9.1 GB. Measure block bytes per trace and peak space for WAL, compaction, and pending deletions under a representative workload to size the volume and its headroom.
 
-In deployment details, `Request Tracing` shows up to 20 matching platform requests from the last 24 hours initially. Organization owners and platform administrators can view traces for models they can access. Set a time range and filter by instance, HTTP status or minimum request duration. To locate a specific request, paste its exact `X-TokenFlash-Request-Id`. For external Tempo, configure `TOKENFLASH_TRACE_QUERY_URL` or `tracing.queryURL`.
+In deployment details, **Request Tracing** shows up to 20 matching platform requests from the last 24 hours initially. Organization owners and platform administrators can view traces for models they can access. Set a time range and filter by instance, HTTP status or minimum request duration. To locate a specific request, paste its exact `X-TokenFlash-Request-Id`. For external Tempo, configure `TOKENFLASH_TRACE_QUERY_URL` or `tracing.queryURL`.
 
 Select **Load more** to append results using the same filters. Each click makes one search. Results are samples and may omit requests, especially during bursts. A fallback can appear under both models. A stream that disconnects after HTTP 200 can match both **2xx** and **Disconnected**. Open a request to inspect its final outcome, retries and available Router, Prefill and Decode spans. Calls made directly to an instance do not appear in the list.
 
@@ -263,7 +263,7 @@ If you previously used Docker Compose to run Prometheus/Grafana alongside TokenF
   Leave your existing Prometheus/Grafana containers running. Update Prometheus scrape targets to the new TokenFlash metrics endpoint and set `TOKENFLASH_GRAFANA_URL` to your existing Grafana.
 
 - **Switch to built-in observability**:  
-  Stop the old Prometheus/Grafana containers, then use the latest `docker-compose.server.yaml` (TokenFlash only). Built-in Grafana/Prometheus will take over. Historical metrics from the old Prometheus will not be migrated unless you keep the old stack read-only.
+  Stop the old Prometheus/Grafana containers, then use the latest `docker-compose.server.yaml` (TokenFlash only). Built-in Grafana/Prometheus will take over. Historical metrics are not migrated automatically. Keep the old stack in read-only mode if you need access to those records.
 
 ## Customizing Metrics Mapping
 

@@ -10,7 +10,7 @@ TokenFlash 在 `/v1` 端点提供 [OpenAI 兼容 API](https://platform.openai.co
 
 支持 OpenAI 兼容 API 的应用或框架，只需将端点指向 TokenFlash，即可接入并使用 TokenFlash 上部署的模型。
 
-TokenFlash Server 代理音频转录、图片编辑等 multipart 推理请求时，共用解析器会保留纯文本表单的 multipart 格式和重复字段。
+TokenFlash 服务端代理音频转录、图片编辑等 multipart 推理请求时，共用解析器会保留纯文本表单的 multipart 格式和重复字段。
 
 ### 支持的端点 { #supported-endpoints }
 
@@ -54,7 +54,7 @@ curl http://your_tokenflash_server_url/v1/chat/completions \
 
 ### 多模态向量嵌入 { #multimodal-embeddings }
 
-纯文本请求下，`POST /v1/embeddings` 使用标准的 `input` 字段。当任一条目包含图片时，客户端和 Embedding Playground 会发送二维 `messages` 批量数组，每个条目为包含 `text` 和/或 `image_url` 内容块的单轮对话：
+纯文本请求下，`POST /v1/embeddings` 使用标准的 `input` 字段。当任一条目包含图片时，客户端和体验中心的文本嵌入页面会发送二维 `messages` 批量数组，每个条目为包含 `text` 和/或 `image_url` 内容块的单轮对话：
 
 ```bash
 export TOKENFLASH_API_KEY=your_api_key
@@ -105,17 +105,19 @@ curl http://your_tokenflash_server_url/v1/embeddings \
 
 视频生成部署使用 `video` 模型类别，可通过 `GET /v1/models?categories=video` 列出可用的视频路由。视频理解模型仍属于 `llm` 类别，使用 Chat Completions API。
 
-使用新类别前，应同步升级 Server 和 Worker。Auto 部署通过 `model_index.json` 识别已知 Diffusers 视频管线，不依赖部署名称。显式选择的类别（包括已有的 `image`）保持不变。后台协调只刷新 `video` 部署的能力元数据，读取失败时按退避间隔重试。已有部署或未知管线需要使用视频功能时，请显式选择 `Video`。
+使用新类别前，应同步升级服务端和工作节点。Auto 部署通过 `model_index.json` 识别已知 Diffusers 视频管线，不依赖部署名称。显式选择的类别（包括已有的 `image`）保持不变。后台协调只刷新 `video` 部署的能力元数据，读取失败时按退避间隔重试。已有部署或未知管线需要使用视频功能时，请显式选择 `Video`。
 
 类别本身不代表模型支持参考图片或视频，这些输入仍取决于所选模型。
 
-异步视频接口（`/v1/videos`、`/v1/videos/{video_id}`、`/v1/videos/{video_id}/content`）以及同步接口（`/v1/videos/sync`）均通过 Higress 模型 Ingress 路由，因此需要启用 Higress 网关模式。TokenFlash 托管实例和实现 OpenAI 视频协议的外部模型提供商均可通过模型路由提供服务。
+在 Higress 网关模式下，异步接口（`/v1/videos`、`/v1/videos/{video_id}`、`/v1/videos/{video_id}/content`）和同步接口（`/v1/videos/sync`）经过模型 Ingress。模型路由可以指向受管实例或兼容的外部视频服务商。
+
+直连 TokenFlash 服务端时，异步任务请使用每个实例只运行一个引擎的受管部署。服务端返回以 `video_` 开头的任务 ID。后续操作请保留原服务地址和完整 ID，使用同一账号、同一组织。如使用 API 密钥，须沿用创建时的密钥。服务端会重新核验模型权限，并将请求发往原实例。任务不存在或权限发生变化时，可能返回 HTTP 404。
 
 查询状态、下载内容或删除任务时，请使用 TokenFlash 返回的完整视频 ID。创建任务的响应经过 Higress 时，网关会将引擎原生任务 ID 包装为自路由 ID：托管实例格式为 `tokenflash_<route_id>-<instance_id>_<origin_video_id>`，外部提供商格式为 `tokenflash_<route_id>-provider-<provider_id>_<origin_video_id>`。后续请求会据此解析模型路由、经网关 `ext-auth` 完成鉴权，并固定转发到创建任务的实例或提供商。实例已删除或上游引擎丢失任务时，请求可能返回 HTTP 404。
 
-对于 MiniMax H3 部署，API 调用方需直接传入目标引擎的原生参数：SGLang Diffusion 使用 `task`、`conditions` 和 `target`，vLLM-Omni 使用 `extra_params` 及引擎专用参考字段（`image_reference`、`video_reference`、`audio_reference`、`frame_indices`）。Video Playground 会在发送 `POST /v1/videos` 前，将界面参数自动转换为对应目标引擎的原生参数。
+对于 MiniMax H3 部署，API 调用方需直接传入目标引擎的原生参数：SGLang Diffusion 使用 `task`、`conditions` 和 `target`，vLLM-Omni 使用 `extra_params` 及引擎专用参考字段（`image_reference`、`video_reference`、`audio_reference`、`frame_indices`）。体验中心的视频生成页面会在发送 `POST /v1/videos` 前，将界面参数自动转换为对应目标引擎的原生参数。
 
-Video Playground 在前端限制上传大小：图片 1 MiB、视频 2 MiB。API 请求遵循目标推理引擎的约束。HTTP(S) 参考素材由推理引擎获取和校验，能否访问私网地址取决于引擎的网络访问权限和策略。
+体验中心的视频生成页面支持 PNG、JPEG 图片（最大 1 MiB），MP4、MOV 视频（最大 2 MiB）和 MP3、WAV 音频（最大 1 MiB）。API 请求遵循目标推理引擎的约束。HTTP(S) 参考素材由推理引擎获取和校验，能否访问私网地址取决于引擎的网络访问权限和策略。
 
 ## Anthropic 兼容 API { #anthropic-compatible-apis }
 

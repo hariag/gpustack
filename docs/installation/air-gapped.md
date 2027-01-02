@@ -18,9 +18,9 @@ See the [Installation Requirements](./requirements.md) for details on driver com
 
 If your system supports a container toolkit, install and configure it as needed (e.g., NVIDIA Container Toolkit, AMD ROCm Container Toolkit, etc.).
 
-### Container Images
+### Container Images { #container-images }
 
-TokenFlash offers an [Image Selector](../image-selector/index.html) to help users easily pick the images they want to download. It runs entirely in the browser against data shipped with these docs, so it works without internet access; its version list only covers releases up to the one it shipped with. For more advanced or automated syncing, TokenFlash also provides image management commands:
+Use the TokenFlash CLI to list, transfer and import the container images required for an offline installation. Run the commands on a machine with access to the source registry before moving the images to your isolated environment.
 
 - `tokenflash copy-images`: Sync images from one registry to another
 - `tokenflash save-images`: Download images and save them locally
@@ -31,48 +31,46 @@ Below are the details on how to use these CLI commands.
 
 - **Copy Images**
 
-TokenFlash provides various container images for different components and inference backends, available on [Docker Hub](https://hub.docker.com/u/tokenflash) and [Quay.io](https://quay.io/user/tokenflash/).
+Use a registry where your verified server, worker and inference backend images are available. For [Docker Hub](https://hub.docker.com/) or [Quay.io](https://quay.io/), check the publisher, image name and version tag before copying.
 
 To transfer the required container images to your internal registry from a machine with internet access, use the TokenFlash `copy-images` command:
 
+On the connected host, set `TOKENFLASH_IMAGE` to the verified application image and `TOKENFLASH_REGISTRY` to the internal registry. For a registry requiring credentials, point `TOKENFLASH_REGISTRY_ENV` at a protected environment file with `DESTINATION_USERNAME` and `DESTINATION_PASSWORD`. Omit the environment file option when unnecessary. Transfer the application image itself in addition to the packages produced by `save-images`.
+
 ```bash
-sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+sudo docker run --rm -it --entrypoint "" --env-file "${TOKENFLASH_REGISTRY_ENV:?}" "${TOKENFLASH_IMAGE:?}" \
     tokenflash copy-images \
-    --destination <your_internal_registry> \
-    --destination-username <your_username> \
-    --destination-password <your_password>
+    --destination "${TOKENFLASH_REGISTRY:?}"
 ```
 
-If you cannot pull images from `Docker Hub` or the download is very slow, you can use our `Quay.io` mirror by pointing the source registry to `quay.io`:
+If access to `Docker Hub` is slow and your publisher has mirrored the same versions on `Quay.io`, set the source registry to `quay.io`.
 
 ```bash hl_lines="3"
-sudo docker run --rm -it --entrypoint "" tokenflash/tokenflash \
+sudo docker run --rm -it --entrypoint "" --env-file "${TOKENFLASH_REGISTRY_ENV:?}" "${TOKENFLASH_IMAGE:?}" \
     tokenflash copy-images \
     --source quay.io \
-    --destination <your_internal_registry> \
-    --destination-username <your_username> \
-    --destination-password <your_password>
+    --destination "${TOKENFLASH_REGISTRY:?}"
 ```
 
 !!! note
 
-    This uses the latest version by default. To target a specific version, use the full image tag, e.g., tokenflash/tokenflash:vx.y.z.
+    Keep the same image version when listing, saving and loading packages. Before loading, set `TOKENFLASH_IMAGE` on the disconnected host to the imported image reference.
 
 For more details on `copy-images`, refer to the [CLI Reference](../cli-reference/copy-images.md).
 
 - **List Images**
 
-If you cannot access your internal registry directly, you can first pull the `tokenflash/tokenflash` image and then use `list-images` command to see which images need to be downloaded:
+If you cannot access your internal registry directly, you can first pull the `TOKENFLASH_IMAGE` image and then use `list-images` command to see which images need to be downloaded:
 
 ```bash
 sudo docker run --rm -it --entrypoint "" \
-    tokenflash/tokenflash \
+    "${TOKENFLASH_IMAGE:?}" \
     tokenflash list-images
 ```
 
 !!! note
 
-    This uses the latest version by default. To target a specific version, use the full image tag, e.g., tokenflash/tokenflash:vx.y.z.
+    Keep the same image version when listing, saving and loading packages. Before loading, set `TOKENFLASH_IMAGE` on the disconnected host to the imported image reference.
 
 The displayed image list includes all supported accelerators, inference backends, versions, and architectures. If you only need a subset, see the [CLI Reference](../cli-reference/list-images.md) for filtering options.
 
@@ -90,7 +88,7 @@ Run the following command on a machine that can access the internet to download 
 sudo docker run --rm -it --entrypoint "" \
  -v ./tokenflash-air-gapped:/tokenflash-air-gapped \
  --workdir /tokenflash-air-gapped \
- tokenflash/tokenflash \
+ "${TOKENFLASH_IMAGE:?}" \
  tokenflash save-images \
  --platform linux/amd64 \
  --backend cuda \
@@ -105,7 +103,7 @@ This command downloads all required container images based on the specified plat
 
 !!! note
 
-    This uses the latest version by default. To target a specific version, use the full image tag, e.g., tokenflash/tokenflash:vx.y.z.
+    Keep the same image version when listing, saving and loading packages. Before loading, set `TOKENFLASH_IMAGE` on the disconnected host to the imported image reference.
 
 You can adjust the filters to download only the images you need. See the [CLI Reference](../cli-reference/save-images.md) for all available options.
 
@@ -120,7 +118,7 @@ sudo docker run --rm -it --entrypoint "" \
     --volume /var/run/docker.sock:/var/run/docker.sock \
     --volume ./tokenflash-air-gapped:/tokenflash-air-gapped \
     --workdir /tokenflash-air-gapped \
-    tokenflash/tokenflash \
+    "${TOKENFLASH_IMAGE:?}" \
     tokenflash load-images \
     --platform linux/amd64 \
     --max-workers 3 \
@@ -132,7 +130,7 @@ This command imports all image packages from the specified directory into the lo
 
 !!! note
 
-    This uses the latest version by default. To target a specific version, use the full image tag, e.g., tokenflash/tokenflash:vx.y.z.
+    Keep the same image version when listing, saving and loading packages. Before loading, set `TOKENFLASH_IMAGE` on the disconnected host to the imported image reference.
 
 For more details on `load-images`, see the [CLI Reference](../cli-reference/load-images.md).
 
@@ -185,9 +183,8 @@ After preparing the internal container registry with the required images, you ca
      --stop-timeout 60 \
      -p 80:80 \
      --volume tokenflash-data:/var/lib/tokenflash \
--    tokenflash/tokenflash
-+    <your_internal_registry>/tokenflash/tokenflash \
-+    --system-default-container-registry <your_internal_registry>
+     "${TOKENFLASH_IMAGE:?}" \
++    --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 
 ```
 
@@ -196,13 +193,14 @@ After preparing the internal container registry with the required images, you ca
 If your internal container registry requires authentication,  
 set the following environment variables when starting the TokenFlash worker to allow it to pull the runner image.
 
+For external registry authentication, set `TOKENFLASH_WORKER_ENV` to a protected environment file containing `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME` and `TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD`. Pass it to the worker container.
+
 ```diff
  sudo docker run -d --name tokenflash \
      ...
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_USERNAME=<your_internal_registry_username> \
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_REGISTRY_PASSWORD=<your_internal_registry_password> \
-     <your_internal_registry>/tokenflash/tokenflash \
-     --system-default-container-registry <your_internal_registry>
++    --env-file "${TOKENFLASH_WORKER_ENV:?}" \
+     "${TOKENFLASH_IMAGE:?}" \
+     --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 
 ```
 
@@ -214,9 +212,9 @@ set the following environment variable when starting the TokenFlash worker to al
 ```diff
  sudo docker run -d --name tokenflash \
      ...
-+    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE=<your_namespace> \
-     <your_internal_registry>/tokenflash/tokenflash \
-     --system-default-container-registry <your_internal_registry>
++    --env TOKENFLASH_RUNTIME_DEPLOY_DEFAULT_CONTAINER_NAMESPACE="${TOKENFLASH_NAMESPACE:?}" \
+     "${TOKENFLASH_IMAGE:?}" \
+     --system-default-container-registry "${TOKENFLASH_REGISTRY:?}"
 ```
 
 For workers managed through a TokenFlash cluster, you can instead set `container_namespace` in the cluster's [Worker Configuration YAML](../user-guide/cluster-management.md#worker-configuration-yaml). This applies the namespace to the default worker, runner, and runtime images, so a separate `image_repo` is unnecessary unless the worker image needs its own repository override.

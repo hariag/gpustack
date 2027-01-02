@@ -16,7 +16,7 @@ repos:
       - id: debug-statements
       - id: end-of-file-fixer
         # Preserve the original bytes of vendored upstream scripts and chat templates.
-        exclude: 'CNAME|^gateway-plugins/extensions/|^charts/tokenflash-chart/charts/tokenflash-operator/charts/|^docs/assets/katex/.*\.min\.js$|^tokenflash/assets/chat_templates/.*\.jinja$'
+        exclude: 'CNAME|^gateway-plugins/extensions/|^charts/tokenflash-chart/charts/tokenflash-operator/charts/|^docs/assets/katex/.*\.min\.js$|^docs/assets/vendor/.*\.(js|txt)$|^tokenflash/assets/chat_templates/.*\.jinja$'
   - repo: https://github.com/pycqa/flake8
     rev: 7.0.0
     hooks:

@@ -1,10 +1,10 @@
-# Embedding Playground
+# Embedding { #embedding-playground }
 
 The Embedding Playground lets you test a model’s ability to convert text—or text and images for multimodal models—into embeddings. It allows you to experiment with multiple inputs, visualize embeddings, and review code examples for API integration.
 
 ## Add Text
 
-Add at least two text entries and click the `Submit` button to generate embeddings.
+Add at least two text entries and click the **Submit** button to generate embeddings.
 
 ## Image Input
 
@@ -14,7 +14,7 @@ When any entry contains an image, the Playground sends the batched `messages` fo
 
 ## Batch Input Text
 
-Enable `Batch Input Mode` to automatically split multi-line text into separate entries based on line breaks. This is useful for processing multiple text snippets in a single operation.
+Enable **Batch Input Mode** to automatically split multi-line text into separate entries based on line breaks. This is useful for processing multiple text snippets in a single operation.
 
 ## Visualization
 
@@ -29,7 +29,7 @@ In the chart, the distance between points represents the similarity between corr
 
 ## Clear
 
-Click the `Clear` button to reset text entries and clear the output.
+Click the **Clear** button to reset text entries and clear the output.
 
 ## Select Model
 
@@ -37,4 +37,4 @@ You can select available models in TokenFlash by clicking the model dropdown at 
 
 ## View Code
 
-After experimenting with the text inputs, click the `View Code` button to see how you can call the API with the same input. Code examples are provided in `curl`, `Python`, and `Node.js`.
+After experimenting with the text inputs, click the **View Code** button to see how you can call the API with the same input. Code examples are provided in `curl`, `Python`, and `Node.js`.

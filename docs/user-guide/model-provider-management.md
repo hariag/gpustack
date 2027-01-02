@@ -1,6 +1,8 @@
-# Model Provider Management
+# Providers { #model-provider-management }
 
-TokenFlash leverages Higress capabilities to provide Public MaaS integration. On the `Model` - `Provider` page, you can manage the integration of public model services.
+TokenFlash connects to external model services through Higress. Manage providers under **Gateway > Providers**.
+
+**Using a provider in chat.** Add the model, then assign it to a model route in **Gateway > Routes**. In **Playground > Chat**, select the route you are authorized to use. A provider named DS with a unique DeepSeek-V4 route may appear as **DS · DeepSeek**. The client sends the full route ID. Routes with identical labels also show their full IDs. A request to a route with any external targets may leave your installation and incur provider charges.
 
 The currently supported providers are:
 
@@ -42,11 +44,11 @@ The currently supported providers are:
 
 ## Create Provider
 
-1. Go to `Providers` Page.
-2. Click the `Add Provider`.
-3. Fill the required options like `Name`, `Type`, `API Key`.
-4. Click `Add Model` to configure at least one model for this provider.
-5. Click the `Save` button.
+1. Go to **Providers** Page.
+2. Click the **Add Provider**.
+3. Fill the required options like **Name**, `Type`, **API Key**.
+4. Click **Add Model** to configure at least one model for this provider.
+5. Click the **Save** button.
 
 ## Use an Anthropic-Compatible Endpoint
 
@@ -99,11 +101,11 @@ OpenAI token usage.
 
 ## Add Route for Provider
 
-1. Go to `Providers` Page.
+1. Go to **Providers** Page.
 2. Find the Provider for which you want to create a route.
-3. Click `Add Route` in the `Operations` of this provider.
-4. Modify the route `Name` and `Route Targets` for the provider as needed.
-5. Click the `Save` button.
+3. Click **Add Route** in the **Operations** of this provider.
+4. Modify the route **Name** and **Route Targets** for the provider as needed.
+5. Click the **Save** button.
 
 ## Diagnose Upstream Authorization Errors { #diagnose-upstream-authorization-errors }
 
@@ -113,14 +115,14 @@ Check the gateway logs for `upstream_auth_error_remapped` and its `original_stat
 
 ## Edit Provider
 
-1. Go to `Providers` Page.
+1. Go to **Providers** Page.
 2. Find the Provider you want to edit.
 3. Modify the name, type, API key attributes as needed. Add/remove models from model list as needed.
-4. Click the `Save` button.
+4. Click the **Save** button.
 
 ## Delete Provider
 
-1. Go to `Providers` Page.
+1. Go to **Providers** Page.
 2. Find the Provider you want to delete.
-3. Click the `Delete` button in the `Operations` column.
+3. Click the **Delete** button in the **Operations** column.
 4. Confirm the deletion.

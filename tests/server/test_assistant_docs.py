@@ -335,3 +335,41 @@ async def test_async_docs_preserve_missing_index_and_invalid_location(tmp_path):
     assert not result["available"]
     result = await read_doc_async("../faq/", help_dir=tmp_path)
     assert result == {"available": False, "error": "Invalid documentation location."}
+
+
+@pytest.mark.parametrize("lang", [None, "ja"])
+def test_japanese_docs_search_and_read_local_link(tmp_path, lang):
+    _write_index(
+        tmp_path / "ja",
+        [
+            ("user-guide/models/", "モデルのデプロイ", "ワーカーを選択してください。"),
+        ],
+    )
+    result = search_docs("デプロイ", lang=lang, help_dir=tmp_path)
+    hit = result["results"][0]
+    assert hit["lang"] == "ja" and hit["url"] == "/help/ja/user-guide/models/"
+    assert "ワーカー" in read_doc(hit["url"], help_dir=tmp_path)["content"]
+
+
+def test_japanese_docs_can_use_english_when_local_index_is_missing(help_dir):
+    hit = search_docs("Qwen3", lang="ja", help_dir=help_dir)["results"][0]
+    assert hit["lang"] == "en"
+
+
+@pytest.mark.parametrize("lang", [None, "ko"])
+def test_korean_docs_search_can_open_authorized_local_copy(tmp_path, lang):
+    _write_index(
+        tmp_path / "ko",
+        [
+            ("user-guide/models/", "모델 배포", "워커 노드를 선택하세요."),
+        ],
+    )
+    result = search_docs("모델 배포", lang=lang, help_dir=tmp_path)
+    hit = result["results"][0]
+    assert hit["lang"] == "ko" and hit["url"] == "/help/ko/user-guide/models/"
+    assert "워커 노드" in read_doc(hit["url"], help_dir=tmp_path)["content"]
+
+
+def test_korean_docs_can_use_english_when_local_index_is_missing(help_dir):
+    hit = search_docs("Qwen3", lang="ko", help_dir=help_dir)["results"][0]
+    assert hit["lang"] == "en"

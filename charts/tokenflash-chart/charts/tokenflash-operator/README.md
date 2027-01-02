@@ -24,10 +24,10 @@ The operator turns raw node hardware into a Kueue-based scheduling chain for acc
 >   NodeFeatureRule the chain starts from.
 > - Upgrading an install from v0.7.x or earlier, where these ran as Helm releases of their own, is a
 >   **one-time ownership transfer**. See the
->   [migration guide](https://github.com/tokenflash/tokenflash-operator/blob/main/docs/operate/migration/bundled-subcharts.md).
+>   [migration guide](https://github.com/hariag/tokenflash-operator/blob/tokenflash/docs/operate/migration/bundled-subcharts.md).
 
 Running more than one replica of each control-plane component is described in the
-[high-availability guide](https://github.com/tokenflash/tokenflash-operator/blob/main/docs/operate/high-availability.md).
+[high-availability guide](https://github.com/hariag/tokenflash-operator/blob/tokenflash/docs/operate/high-availability.md).
 
 ## Prerequisites
 
@@ -38,11 +38,10 @@ Kubernetes: `>=1.23.0-0`
 
 ## Installing the Chart
 
-To install the chart with the release name `tokenflash-operator`:
+For a standalone installation, run the following command from the folder containing this chart’s `Chart.yaml`. Skip this step if the parent chart already manages the operator.
 
 ```bash
-helm repo add tokenflash https://docs.tokenflash.ai/tokenflash-operator/charts
-helm install tokenflash-operator tokenflash/tokenflash-operator \
+helm install tokenflash-operator . \
   --namespace tokenflash-system \
   --create-namespace
 ```
@@ -55,7 +54,7 @@ helm install tokenflash-operator tokenflash/tokenflash-operator \
 Upgrade with `--reset-then-reuse-values` (Helm 3.14+):
 
 ```bash
-helm upgrade tokenflash-operator tokenflash/tokenflash-operator \
+helm upgrade tokenflash-operator . \
   --namespace tokenflash-system \
   --reset-then-reuse-values
 ```
@@ -70,7 +69,7 @@ With a Helm older than 3.14, hand your values back yourself, without any reuse f
 
 ```bash
 helm get values tokenflash-operator --namespace tokenflash-system --output yaml > prev.yaml
-helm upgrade tokenflash-operator tokenflash/tokenflash-operator \
+helm upgrade tokenflash-operator . \
   --namespace tokenflash-system \
   --values prev.yaml
 ```
@@ -298,7 +297,7 @@ checkpoint a Require deployment refused to materialize was ever written.
 | worker.enabled | bool | `true` | Deploy the worker (control plane). Disable to deploy only the device-managers. |
 | worker.replicas | int | `1` | Number of operator (control plane) replicas. Leader election is always on, so extra replicas stand by; the reconcilers only ever run in one of them. |
 | worker.strategyType | string | `"Recreate"` | Deployment strategy of the worker. The worker fronts the aggregated API and finishes its whole install (`Prepare`) before it serves, so a `RollingUpdate` keeps the OLD replica answering the old API until the new one turns Ready — which a failed install makes never. The chart's `Recreate` takes the old replica down first: the API pauses during an upgrade instead of serving a stale surface. `RollingUpdate` trades that pause for mixed-version serving — old and new replicas answer TOGETHER for the whole rollout, at any replica count — so set it only where every upgrade pair you roll through is known to be API-compatible in both directions. |
-| worker.disableApplications | list | `["*"]` | Applications the worker must not install at runtime, or `*` for all of them. This chart deploys every one of them itself, so the default takes the worker out of that business entirely. Keep the wildcard: whenever this chart deploys the worker, anything left off the list makes the worker install a SECOND release of this same chart, whose render overlaps this one's. Helm refuses an object another release owns, so that install fails and the worker's startup with it. Handing a component back would mean disabling it here and in this chart's own switch for it, in step, through every upgrade — nothing checks that, which is why the supported split is all or nothing. The worker installs applications only where no chart deploys it, see [Installation Modes](https://github.com/tokenflash/tokenflash-operator/blob/main/docs/operate/installation-modes.md). The value is templated rather than appended through `extraArgs` because the flag accumulates across occurrences, so a second one could only ever disable more. Accepted names: `*`, `kueue`, `node-feature-discovery`, `csi-driver-nfs`, `csi-driver-s3`, `device-manager`, `model-manager`, `model-transfer`. |
+| worker.disableApplications | list | `["*"]` | Applications the worker must not install at runtime, or `*` for all of them. This chart deploys every one of them itself, so the default takes the worker out of that business entirely. Keep the wildcard: whenever this chart deploys the worker, anything left off the list makes the worker install a SECOND release of this same chart, whose render overlaps this one's. Helm refuses an object another release owns, so that install fails and the worker's startup with it. Handing a component back would mean disabling it here and in this chart's own switch for it, in step, through every upgrade — nothing checks that, which is why the supported split is all or nothing. The worker installs applications only where no chart deploys it, see [Installation Modes](https://github.com/hariag/tokenflash-operator/blob/tokenflash/docs/operate/installation-modes.md). The value is templated rather than appended through `extraArgs` because the flag accumulates across occurrences, so a second one could only ever disable more. Accepted names: `*`, `kueue`, `node-feature-discovery`, `csi-driver-nfs`, `csi-driver-s3`, `device-manager`, `model-manager`, `model-transfer`. |
 | worker.networkIsolationPodCIDRs | list | `[]` | The IPv4 pod CIDRs carved out of the 0.0.0.0/0 external rule on tenant network-isolation NetworkPolicies for Instance Pods (tokenflash-instance-isolation) and ModelDeploymentForger ForgeSandbox Pods (tokenflash-forger-sandbox-isolation). Both policies exist only while this list is non-empty — isolation is opt-in, and emptying the list collects operator-rendered policies again. Reserved namespaces (kube-system and the operator's own) are never isolated. Needs a CNI that enforces NetworkPolicy (Calico is the documented one); find the values with `kubectl get ippools.crd.projectcalico.org` on a Calico-IPAM cluster, or `kubectl get nodes -o jsonpath='{.items[*].spec.podCIDRs}'` where the nodes carve the pod addresses. Rendered into the worker's TOKENFLASH_NETWORK_ISOLATION_POD_CIDRS environment variable; the Setting can also be edited at runtime through the Settings API without an upgrade. |
 | worker.podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget for the worker. Leave it off on a single-replica install, where it would only block node drains. |
 | worker.podDisruptionBudget.minAvailable | int | `1` | Minimum number of worker pods that must stay available, as a count or a percentage. Keep it below `replicas`, or no node can ever be drained. |

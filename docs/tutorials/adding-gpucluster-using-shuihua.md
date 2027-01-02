@@ -14,41 +14,41 @@ When starting the TokenFlash Server, you need to specify the `--server-external-
 
 ### Create Cloud Credential
 
-Create a `SHUIHUA FUTURE` cloud credential on the `Cloud Credentials` page. The `API Key` is the only field to fill in.
+Create a `SHUIHUA FUTURE` cloud credential on the **Cloud Credentials** page. The **API Key** is the only field to fill in.
 
 ### Create Cluster with Cloud Credential
 
-On the cluster creation page, select `SHUIHUA FUTURE` as the `Cloud Provider`:
+On the cluster creation page, select `SHUIHUA FUTURE` as the **Cloud Provider**:
 
-Enter a name, select the cloud credential you just created, and configure the `TokenFlash Server URL`. Shuihua has no regions, so there is no region to pick.
+Enter a name, select the cloud credential you just created, and configure the **TokenFlash Server URL**. Shuihua has no regions, so there is no region to pick.
 
-`Default Container Registry` is required here. Shuihua instances cannot reach Docker Hub, so the TokenFlash worker image has to come from somewhere else — the field suggests `quay.io` and `swr.cn-south-1.myhuaweicloud.com`, and accepts any other registry you can type, such as your own Harbor or mirror. A value resolving to a Docker Hub host is rejected.
+**Default Container Registry** is required here. Shuihua instances cannot reach Docker Hub, so the TokenFlash worker image has to come from somewhere else — the field suggests `quay.io` and `swr.cn-south-1.myhuaweicloud.com`, and accepts any other registry you can type, such as your own Harbor or mirror. A value resolving to a Docker Hub host is rejected.
 
 > Note: the server's `--image-name-override` takes precedence over this field. If the server runs with an override, that image name is used verbatim and the registry setting has no effect, so the override itself must name a reachable registry.
 
-Click `Next` to create a worker pool for the cluster.
+Click **Next** to create a worker pool for the cluster.
 
 ### Create Worker Pool
 
-Fill in the `Name`, `Replicas`, and `Batch Size` as needed.
+Fill in the **Name**, **Replicas**, and **Batch Size** as needed.
 
 ![worker-pool-configuration](../assets/tutorials/adding-gpucluster-using-shuihua/worker-pool-configuration.png)
 
-Then select the `Instance Type`, which in Shuihua terms is a spec template. Each option shows its GPU model, hourly price and remaining stock; a template that is sold out stays in the list but cannot be selected, so you can see why it is unavailable.
+Then select the **Instance Type**, which in Shuihua terms is a spec template. Each option shows its GPU model, hourly price and remaining stock; a template that is sold out stays in the list but cannot be selected, so you can see why it is unavailable.
 
 ![select-instance-type](../assets/tutorials/adding-gpucluster-using-shuihua/select-instance-type.png)
 
-Next, select the `OS Image`.
+Next, select the **OS Image**.
 
 Shuihua only rents NVIDIA GPUs, and its images ship with the driver and the container toolkit already installed. Cloud-init therefore only points Docker at the NVIDIA runtime and starts the worker — nothing is installed and the instance is not rebooted, so these workers come up faster than ones that have to build a driver.
 
 Volumes are not offered for this provider: Shuihua has no block storage API. Labels are supported.
 
-Click `Save` if all set.
+Click **Save** if all set.
 
 ## Waiting for Workers to be Provisioned
 
-After saving the cluster, navigate to the `Workers` page to view the provisioning progress of Shuihua workers.
+After saving the cluster, navigate to the **Workers** page to view the provisioning progress of Shuihua workers.
 
 The provisioning process includes several steps:
 
@@ -64,7 +64,7 @@ Once the worker reaches the `Ready` status, you can deploy models on it.
 
 Shuihua publishes every instance behind one shared public IP, mapping only ports 22 and 80 to an instance-specific port. The IP shown for the worker is the instance's own private address, which identifies it but cannot be connected to.
 
-Use `View SSH Access` in the worker's operations menu instead. It shows the `Host`, `Port` and `Connection Command` that actually reach the instance, and lets you download the `Private Key` (saved as `worker-<id>-private_key.pem`).
+Use **View SSH Access** in the worker's operations menu instead. It shows the `Host`, `Port` and **Connection Command** that actually reach the instance, and lets you download the **Private Key** (saved as `worker-<id>-private_key.pem`).
 
 Because the worker's own port is never mapped, the gateway cannot reach these workers inbound. They serve inference through the server's WebSocket tunnel, which is why a Shuihua cluster uses the `tunnel` proxy mode by default. Leave it as it is unless your network routes to the instances directly.
 
@@ -72,7 +72,7 @@ Because the worker's own port is never mapped, the gateway cannot reach these wo
 
 When a Shuihua worker is no longer needed, follow these steps to safely destroy the instance:
 
-- Adjust the replica count of the worker pool to match the number of workers you want to delete. Note that workers are not deleted automatically in this step.
+- Set the replica count to the number of workers to **keep**. To go from five to three, set it to three. This change alone does not remove any workers.
 - Ensure that no model instances are deployed on the workers you intend to delete.
 - Delete the workers as needed. The corresponding instances will be terminated accordingly.
 

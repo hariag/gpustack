@@ -32,7 +32,7 @@ TokenFlash ワーカーは、次のコンポーネントで構成されます。
 
 AI ゲートウェイはクライアントからの API リクエストを処理します。要求されたモデルに基づいて、適切なモデルインスタンスにリクエストを振り分けます。TokenFlash は API ルーティングと負荷分散に [Higress](https://github.com/alibaba/higress) を使用します。
 
-ゲートウェイは推論データパスのみに置くことを意図しています。ワーカーの制御プレーン トラフィック（登録、ハートビート、モデル/インスタンスの watch、`tunnel` モードの WebSocket）は各ワーカーからサーバーへ向かいますが、既定ではサーバーの*外部* URL を使います。Helm では通常それがゲートウェイです。ゲートウェイを回避させるのは設定作業であり、アーキテクチャが保証するものではありません。この設定がないと、ゲートウェイ障害で全ワーカーが切断されます。[ワーカーをサーバーに直接接続する](installation/helm.md#connecting-workers-directly-to-the-server) を参照してください。ゲートウェイのリソース サイジングは [Higress ゲートウェイのリソースサイジング](installation/helm.md#sizing-the-higress-gateway) を参照してください。
+ゲートウェイは推論トラフィックを処理します。ワーカーの登録、ハートビート、モデルやインスタンスの変更監視、`tunnel` モードの WebSocket 接続といった制御通信には、デフォルトでサーバーの外部 URL を使用します。Helm でのデプロイでは、この URL は通常ゲートウェイを指します。その場合、ゲートウェイが停止すると全ワーカーの接続が切れるおそれがあります。[ワーカーをサーバーに直接接続する](installation/helm.md#connecting-workers-directly-to-the-server)の手順に沿って、制御通信の経路を設定してください。ゲートウェイに必要なリソースの見積もり方は、[Higress ゲートウェイのサイジング](installation/helm.md#sizing-the-higress-gateway)をご覧ください。
 
 ### SQL データベース { #sql-database }
 

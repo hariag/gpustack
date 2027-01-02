@@ -1,49 +1,23 @@
----
-translation_status: translated
----
-
 # 与 Dify 集成 { #integrate-with-dify }
 
-Dify 可接入 TokenFlash，使用本地部署的 LLM、向量嵌入、重排序、图像生成、语音转文本和文本转语音能力。
+通过 OpenAI 兼容 API 将 Dify 接入 TokenFlash 的对话路由。如需检索文档，请另行添加嵌入路由。
 
 ## 部署模型 { #deploying-models }
 
-1. 在 TokenFlash 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型，例如：
+1. 在**模型服务 → 模型部署**中部署对话模型并启用模型路由。例如，对话使用 `qwen3-8b`，嵌入使用 `bge-m3`。等待副本就绪。也可以直接使用已有路由。
 
-- qwen3-8b
-- qwen2.5-vl-3b-instruct
-- bge-m3
-- bge-reranker-v2-m3
-
-2. 在模型的操作菜单中打开 `API Access Info`，查看接入信息。
+2. 打开**智能网关 → 模型路由**，在目标路由的**API 接入信息**中复制访问地址和调用时使用的模型 ID。路由名可能与部署名不同。先在**体验中心**验证模型可用。
 
 ## 创建 API 密钥 { #create-an-api-key }
 
-1. 打开 `Access Control` > `API Keys` 页面，点击 `Add API Key`。
-2. 填写名称，点击 `Save`。
-3. 复制 API 密钥并保存，供后续使用。
+在**访问控制 → API 密钥**中创建专用密钥，授予模型访问权限。仅选择要使用的路由并设置有效期。保存时复制密钥，交由应用的凭据管理功能保管。
 
 ## 在 Dify 中接入 TokenFlash { #integrating-tokenflash-into-dify }
 
-1. 打开 Dify 界面，点击右上角 `PLUGINS`，选择 `Install from Marketplace`，搜索并安装 TokenFlash 插件。
+1. 在 Dify 插件市场安装 [OpenAI-API-compatible](https://marketplace.dify.ai/plugin/langgenius/openai_api_compatible)。在**设置 → 模型供应商**中打开该供应商，逐个添加模型。对话模型的类型选 **LLM**，模式选 **Chat**。
 
-2. 安装后，进入 `Settings > Model Provider > TokenFlash`，选择 `Add Model`，填写：
+2. 模型 ID 填路由名，API 密钥填专用密钥，API 基础地址示例为 `https://inference.example.com/v1`。路径中只保留一个 `/v1`，无需附加 `/chat/completions` 或 `/embeddings`。请将示例域名换成应用能访问的地址和端口。容器中的 `localhost` 指向容器自身。
 
-- Model Type：按模型选择对应类型。
-- Model Name：必须与 TokenFlash 中部署的模型名称一致。
-- Server URL：`http://your-tokenflash-url`。不要使用 `localhost`，因为它指向容器内部网络。如使用自定义端口，请包含端口号。还需确认 Dify 容器内可以访问该 URL，可使用 `curl` 测试。
-- API Key：填写前面复制的 API 密钥。
+3. 保存并用一句不含敏感信息的短问题测试。保存配置时可能触发计费请求。遇到 401 或 403，请检查有效期、组织和路由权限。遇到 404，请检查模型 ID 和地址前缀。
 
-点击 `Save` 添加模型：
-
-按需添加其他模型，然后在 `System Model Settings` 中选择已添加的模型并保存：
-
-现在可以在 `Studio` 和 `Knowledge` 中使用模型。以下是一个简单示例：
-
-1. 进入 `Knowledge` 创建知识库，并上传文档：
-
-2. 配置 Chunk Settings 和 Retrieval Settings，使用向量嵌入模型生成文档向量，使用重排序模型对检索结果排序。
-
-3. 文档导入成功后，在 `Studio` 创建应用，添加前面创建的知识库，选择对话模型并开始交互：
-
-4. 将模型切换为 `qwen2.5-vl-3b-instruct`，移除先前添加的知识库，启用 `Vision`，然后在聊天中上传图片，使用多模态输入：
+在**工作室**中选择对话模型。如需检索，在**知识库**中新建知识库，选择嵌入模型并导入测试文档。将知识库关联到应用，提问并核对原文。路由支持图像输入时才开启视觉能力。

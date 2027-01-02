@@ -26,7 +26,7 @@ tokenflash copy-images [OPTIONS]
 | `--repository` `REPOSITORY` | （空） | リポジトリ名でイメージを絞り込みます |
 | `--platform` `{linux/amd64,linux/arm64}` | （空） | プラットフォームでイメージを絞り込みます |
 | `--deprecated` |  | 非推奨のイメージも一覧に含めます |
-| `--max-workers` `MAX_WORKERS` | `1` | イメージの並列コピーに使用する Worker スレッドの最大数 |
+| `--max-workers` `MAX_WORKERS` | `1` | イメージの並列コピーに使用するワーカースレッドの最大数 |
 | `--max-retries` `MAX_RETRIES` | `1` | イメージコピーの最大再試行回数 |
 | `--source`, `--src` `SOURCE` | `docker.io` | 転送元のレジストリ |
 | `--source-namespace`, `--src-namespace` `SOURCE_NAMESPACE` | （空） | 転送元レジストリ内の名前空間 |

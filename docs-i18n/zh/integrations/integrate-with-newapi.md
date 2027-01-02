@@ -8,29 +8,29 @@ NewAPI 可接入 TokenFlash，将本地部署的 LLM、向量嵌入、重排序�
 
 ## 在 TokenFlash 中部署模型 { #deploying-models-in-tokenflash }
 
-1. 在 TokenFlash 界面中打开 `Deployments` 页面，点击 `Deploy Model` 部署所需模型，例如：
+1. 在 TokenFlash 界面中打开 **模型部署** 页面，点击 **部署模型** 部署所需模型，例如：
 
 - qwen3-8b
 - qwen2.5-vl-3b-instruct
 - bge-m3
 - bge-reranker-v2-m3
 
-2. 在模型的操作菜单中打开 `API Access Info`，查看接入信息。
+2. 在模型的操作菜单中打开 **API 接入信息**，查看接入信息。
 
 ## 在 TokenFlash 中创建 API 密钥 { #create-an-api-key-in-tokenflash }
 
-1. 在 TokenFlash 中打开 `Access Control` > `API Keys` 页面，点击 `Add API Key`。
-2. 填写名称，点击 `Save`。
+1. 在 TokenFlash 中打开 **访问控制** > **API 密钥** 页面，点击 **添加 API 密钥**。
+2. 填写名称，点击 **保存**。
 3. 复制 API 密钥并保存，供后续使用。
 
 ## 在 NewAPI 中接入 TokenFlash { #integrating-tokenflash-into-newapi }
 
-1. 打开 NewAPI 管理控制台，在左侧选择 `Channels`，点击 `Add Channel`。
+1. 打开 NewAPI 管理控制台，在左侧选择 **通知渠道**，点击 `Add Channel`。
 2. 按以下说明配置渠道参数：
 
-- **Type**：选择 `OpenAI` 或 `Custom`。TokenFlash 提供标准 OpenAI 兼容端点和 Anthropic 端点。
+- **Type**：选择 `OpenAI` 或 **自定义**。TokenFlash 提供标准 OpenAI 兼容端点和 Anthropic 端点。
 - **Name**：填写渠道名称，通常与模型 ID 相同，例如 `qwen3-8b`。
-- **Base URL (Base URL)**：`http://your-tokenflash-url`，填写 TokenFlash 的访问 URL 或域名，可用于 OpenAI 兼容或 Anthropic 端点。去掉 `v1`，因为 NewAPI 会自动添加。如果 NewAPI 运行在 Docker 容器中，不要使用 `localhost`，它指向容器内部网络。如果 TokenFlash Server 启用了 TLS，也可以使用 HTTPS。
+- **Base URL (Base URL)**：`http://your-tokenflash-url`，填写 TokenFlash 的访问 URL 或域名，可用于 OpenAI 兼容或 Anthropic 端点。去掉 `v1`，因为 NewAPI 会自动添加。如果 NewAPI 运行在 Docker 容器中，不要使用 `localhost`，它指向容器内部网络。如果 TokenFlash 服务端启用了 TLS，也可以使用 HTTPS。
 - **Key（密钥）**：填写上一步复制的 TokenFlash API 密钥。
 - **Models（模型）**：填写或选择 TokenFlash 中部署的准确模型名称，例如 `qwen3-8b`、`bge-m3`、`bge-reranker-v2-m3`。模型名称必须与 TokenFlash 中的部署名称一致。
 
@@ -43,7 +43,7 @@ NewAPI 可接入 TokenFlash，将本地部署的 LLM、向量嵌入、重排序�
 ![配置 NewAPI 模型定价](../assets/integrations/newapi6.png)
 ![配置 NewAPI 模型定价](../assets/integrations/newapi7.png)
 
-4. 在渠道列表中点击 `Test`，验证 NewAPI 与 TokenFlash 之间的连接。
+4. 在渠道列表中点击 **测试**，验证 NewAPI 与 TokenFlash 之间的连接。
 
 ![测试 NewAPI 渠道连接](../assets/integrations/newapi8.png)
 

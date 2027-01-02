@@ -4,22 +4,22 @@ TokenFlash supports authentication using API keys. Each TokenFlash user can gene
 
 ## Create API Key
 
-1. Navigate to the `Access Control` > `API Keys` page.
-2. Click the `Add API Key` button.
-3. Fill in the `Name`, `Description`, and select the `Expiration` of the API key.
+1. Navigate to the **Access Control** > **API Keys** page.
+2. Click the **Add API Key** button.
+3. Fill in the **Name**, **Description**, and select the **Expiration** of the API key.
 4. Select the `Type` of the API key:
 
    - **Auto-generated**: TokenFlash generates the API key for you.
    - **Custom**: Provide your own key value in the `Key` field. This field is required when choosing **Custom**. Choose a value with the strength of a password you would never have to remember — see the note below.
 
-5. In the `Access Permissions` section, select the permissions for the API key:
+5. In the **Access Permissions** section, select the permissions for the API key:
 
    - **Platform Management**: Grants access to platform management endpoints (users, models, workers, etc.). When an API key manages other API keys, it cannot grant a wider scope, model list, expiration, or request priority class than its own.
-   - **Model Access**: Grants access to inference APIs. When selected without **Platform Management**, choose either `All models` or `Allowed models`, and if choosing `Allowed models`, select which models this API key can access from the list. Model allowlists cannot be combined with **Platform Management** (or wildcard `*` scope).
+   - **Model Access**: Grants access to inference APIs. When selected without **Platform Management**, choose either **All models** or **Allowed models**, and if choosing **Allowed models**, select which models this API key can access from the list. Model allowlists cannot be combined with **Platform Management** (or wildcard `*` scope).
 
    If no permission is selected, the API key has no access permissions.
-6. Click the `Save` button.
-7. Copy and store the key somewhere safe, then click the `Done` button.
+6. Click the **Save** button.
+7. Copy and store the key somewhere safe, then click the **Done** button.
 
 !!! note
 
@@ -53,16 +53,16 @@ TokenFlash supports authentication using API keys. Each TokenFlash user can gene
 
 ## Edit Access Permissions
 
-1. Navigate to the `Access Control` > `API Keys` page.
+1. Navigate to the **Access Control** > **API Keys** page.
 2. Find the API key you want to edit.
-3. Click the `Edit` button in the `Operations` column.
-4. Update the `Description` if needed.
-5. In the `Access Permissions` section, adjust the selected permissions:
+3. Click the **Edit** button in the **Operations** column.
+4. Update the **Description** if needed.
+5. In the **Access Permissions** section, adjust the selected permissions:
 
    - **Platform Management**: Grants access to platform management endpoints (users, models, workers, etc.).
-   - **Model Access**: Grants access to inference APIs. When selected without **Platform Management**, choose either `All models` or `Allowed models`, and if choosing `Allowed models`, select which models this API key can access from the list.
+   - **Model Access**: Grants access to inference APIs. When selected without **Platform Management**, choose either **All models** or **Allowed models**, and if choosing **Allowed models**, select which models this API key can access from the list.
 
-6. Click the `Save` button.
+6. Click the **Save** button.
 
 !!! note
 
@@ -92,18 +92,17 @@ A deployment that is already running keeps its previous scheduling until its ins
 
 A priority decides only the order in which waiting requests are scheduled. It never grants access to a model, and it does not preempt requests that are already running beyond what the engine's own scheduler does.
 
+The first request assigns the `elevated` class to the user. The next gives one key a lower class. The last removes that override so the key inherits the user setting.
+
 ```bash
-# Give a user the class `elevated` and let their keys choose up to it.
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   http://127.0.0.1:80/v2/users/2 \
   -d '{"username": "alice", "full_name": "Alice", "is_admin": false, "is_active": true, "request_priority_class_id": 2, "request_priority_policy": "DECREASE_ONLY"}'
 
-# Give one of their API keys a class of its own, below the owner's.
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   http://127.0.0.1:80/v2/api-keys/42 \
   -d '{"request_priority_class_id": 4}'
 
-# Clear it; the key goes back to inheriting.
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   http://127.0.0.1:80/v2/api-keys/42 \
   -d '{"request_priority_class_id": null}'
@@ -111,9 +110,9 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 
 ## Delete API Key
 
-1. Navigate to the `Access Control` > `API Keys` page.
+1. Navigate to the **Access Control** > **API Keys** page.
 2. Find the API key you want to delete.
-3. Click the `Delete` button in the `Operations` column.
+3. Click the **Delete** button in the **Operations** column.
 4. Confirm the deletion.
 
 ## Revoke a Key While the Server Is Unavailable

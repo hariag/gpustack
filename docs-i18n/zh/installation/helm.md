@@ -16,12 +16,13 @@
 
 此外：
 
-- 集群必须配置默认 `StorageClass`，用于 TokenFlash Server 数据卷，k3s 中默认为 `local-path`。也可以设置 `server.dataVolume.hostPath`，使用主机路径卷代替 PVC。
-- 对于 GPU Worker，确保节点已安装相应 GPU 驱动和容器工具包，见[安装要求](./requirements.md)；同时安装 [Node Feature Discovery（NFD）](https://kubernetes-sigs.github.io/node-feature-discovery/)，为 GPU 节点添加标签。
+- 集群必须配置默认 `StorageClass`，用于 TokenFlash 服务端数据卷，k3s 中默认为 `local-path`。也可以设置 `server.dataVolume.hostPath`，使用主机路径卷代替 PVC。
+- 对于 GPU 工作节点，确保节点已安装相应 GPU 驱动和容器工具包，见[安装要求](./requirements.md)；同时安装 [Node Feature Discovery（NFD）](https://kubernetes-sigs.github.io/node-feature-discovery/)，为 GPU 节点添加标签。
 
 ## 限制 { #limitations }
 
-- TokenFlash Server 部署为 `StatefulSet`，目前**不支持**多副本。
+- 服务端默认以单副本 `StatefulSet` 运行。将 `server.replicas` 设为大于 1 的值前，先配置 `server.externalDatabaseURL`。所有副本须共用同一外部数据库，默认反亲和性规则要求各副本分布在不同节点上。
+- 服务端的 `tokenflash-data-dir` 卷默认使用 PVC。工作节点默认使用主机路径 `/var/lib/tokenflash`，容器内固定挂载到 `/var/lib/tokenflash`。升级前请确认目标存储中已有原数据。自动创建空目录不会迁移原文件。
 - 默认使用内置的内嵌 `PostgreSQL` 数据库。生产环境建议通过 `server.externalDatabaseURL` 指定外部数据库。
 - Higress 插件由与 TokenFlash 一同安装的专用 Deployment 提供，默认运行在 TokenFlash server 镜像上，使插件模块与 server 版本保持一致。Higress 网关重启时会从此服务下载插件；如果该服务不可用，网关会等待插件可访问后才能启动。每个网关副本在启动时会同时从该服务下载每一个插件模块，因此该服务的资源（`higressPlugins.resources`）必须能承载这一突发负载：若某次下载未能在网关 agent 的超时时间内完成，该网关 Pod 将一直处于未就绪状态，直到被重启。
 - 内置 `higress-core` 子 Chart 会将 Higress 部署为集群的 Ingress Controller。如果已有其他 Ingress Controller，请设置 `higress-core.enabled=false`，并将 `gateway.ingressClassname` 指向已有 Higress 实例。
@@ -46,16 +47,18 @@ kubectl version
 
 使用本版本随附的 Chart。从仓库根目录进入 `charts/`。将 `TOKENFLASH_REGISTRY` 设为镜像仓库主机，将 `TOKENFLASH_IMAGE_TAG` 设为已核验的镜像标签。下文示例使用该仓库下的 `tokenflash` 命名空间。
 
+使用已有 Higress 时，请将 `HIGRESS_INGRESS_CLASS` 设为实际的 IngressClass 名称。每次只选一种安装示例。升级已安装的发行版前，请先核对现有配置。连接外部数据库时，`TOKENFLASH_DB_URL_FILE` 指向受保护的单行连接串文件，末尾不要换行。使用私有镜像仓库时，`TOKENFLASH_PULL_VALUES` 指向受保护的凭据配置文件。
+
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace
 ```
 
 !!! note
 
-    Release 名称特意使用 `tokenflash-server` 而非 `tokenflash`：通过 **Register Cluster** 将 server 所在集群注册为 worker 时，会在同一 `tokenflash-system` 命名空间中安装一个名称固定为 `tokenflash` 的 worker-only Helm release。为 server release 使用不同的名称可以避免该冲突，因此后续在同命名空间注册集群、升级 worker 都没有 release 名冲突风险。已有安装若 release 名为 `tokenflash` 仍可继续使用；仅在使用上述名称安装时才执行 `helm upgrade tokenflash-server …`。
+    Release 名称特意使用 `tokenflash-server` 而非 `tokenflash`：通过 **注册集群** 将 server 所在集群注册为 worker 时，会在同一 `tokenflash-system` 命名空间中安装一个名称固定为 `tokenflash` 的 worker-only Helm release。为 server release 使用不同的名称可以避免该冲突，因此后续在同命名空间注册集群、升级 worker 都没有 release 名冲突风险。已有安装若 release 名为 `tokenflash` 仍可继续使用；仅在使用上述名称安装时才执行 `helm upgrade tokenflash-server …`。
 
     以上前提是默认的 `worker.enabled=false`。如果在 server release 上启用 Chart 管理的 worker（`worker.enabled=true`），server release 也会渲染一组固定名称的对象——`worker-config` ConfigMap、`worker` Service 和 `registration-token` Secret——此时注册同一命名空间会被 bootstrap 预检拒绝（且注册 manifest 在预检之前就已替换 server Pod 读取的 `registration-token` Secret）。在这种情况下，请将集群注册到其他命名空间。
 
@@ -65,11 +68,11 @@ helm install tokenflash-server ./tokenflash-chart \
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
   --set higress-core.enabled=false \
-  --set gateway.ingressClassname=<your-higress-ingressclass>
+  --set-string gateway.ingressClassname="${HIGRESS_INGRESS_CLASS:?}"
 ```
 
 如需自定义参数，请在安装时使用 `--set key=value` 或 `-f your-values.yaml`。见下文 [Chart 参数](#chart-parameters)。
@@ -82,8 +85,8 @@ helm install tokenflash-server ./tokenflash-chart \
 git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" tokenflash
 cd tokenflash/charts
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace
 ```
 
@@ -113,13 +116,13 @@ Higress 自定义配置见 [Higress 文档](https://higress.cn/en/docs/latest/op
 
 ## 访问 TokenFlash { #accessing-tokenflash }
 
-等待 TokenFlash Server Pod 就绪：
+等待 TokenFlash 服务端 Pod 就绪：
 
 ```bash
 kubectl get pods -n tokenflash-system -w
 ```
 
-获取初始管理员密码。Server Pod 名为 `<release-name>-server-0`——默认 `tokenflash-server` release 对应 `tokenflash-server-server-0`：
+获取初始管理员密码。服务端 Pod 名为 `<release-name>-server-0`——默认 `tokenflash-server` release 对应 `tokenflash-server-server-0`：
 
 ```bash
 kubectl exec -it -n tokenflash-system tokenflash-server-server-0 -- \
@@ -137,14 +140,14 @@ kubectl get ingress -n tokenflash-system tokenflash-server \
 
 ## 常用配置 { #common-configuration }
 
-### 启用 Worker DaemonSet { #enabling-worker-daemonsets }
+### 启用工作节点 DaemonSet { #enabling-worker-daemonsets }
 
-Worker DaemonSet 默认禁用（`worker.enabled=false`）。启用后，Chart 会生成一个 CPU Worker DaemonSet（`<release>-worker`），并为 `worker.gpuVendors` 列出的每个 GPU 厂商生成一个 DaemonSet，名称为 `<release>-worker-<vendor>`。
+工作节点 DaemonSet 默认禁用（`worker.enabled=false`）。启用后，Chart 会生成一个 CPU 工作节点 DaemonSet（`<release>-worker`），并为 `worker.gpuVendors` 列出的每个 GPU 厂商生成一个 DaemonSet，名称为 `<release>-worker-<vendor>`。
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set 'worker.gpuVendors={nvidia}'
@@ -154,27 +157,27 @@ helm install tokenflash-server ./tokenflash-chart \
 
 !!! note
 
-    每个 GPU DaemonSet 都会自动获得 Node Feature Discovery 上报的 PCI 设备存在性 `nodeSelector` 标签，例如 NVIDIA 对应 `feature.node.kubernetes.io/pci-10de.present: "true"`。集群中**必须安装 NFD**，否则没有节点包含所需标签，所有 Worker Pod 都会停留在 `Pending`。
+    以 NVIDIA 为例，默认 `nodeSelector` 要求 `feature.node.kubernetes.io/pci-10de.present: "true"`。请核对 NFD 发布的节点标签。没有匹配的节点时，DaemonSet 的期望 Pod 数可能是 0，仅检查 `Pending` 状态会漏掉这种情况。
 
-    `intel` 厂商是个例外：Intel 的 PCI 厂商 ID（`8086`）与网卡和集成显卡共用，因此 Chart 会安装一条 NFD `NodeFeatureRule`，为 Intel 显示类（`03xx`）设备发布 `feature.node.kubernetes.io/pci-03_8086.present` 标签，并结合 `feature.tokenflash.ai/acceleratable=true` 进行调度。这需要集群已安装 NFD `NodeFeatureRule` CRD。如需改用自定义标签（同时跳过内置规则），可设置 `worker.intel.nodeSelector`，例如 `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`。仅配备集成显卡的节点会被 Operator 标记为 `acceleratable=false` 并运行 CPU Worker；但同时带有 Intel 集成显卡和其他厂商独立显卡（例如 NVIDIA）的工作站节点会因其他厂商显卡被标为 `acceleratable=true`，在启用多厂商模式（如 `worker.gpuVendors={nvidia,intel}`）时仍会同时匹配两个厂商的 DaemonSet 并在主机名反亲和性下发生竞态，此时请设置 `worker.intel.nodeSelector` 将 Intel Worker 固定到 Intel 独立显卡节点。模型 Pod 通过 `worker.intel.injectionPolicy` 获取 Intel 显卡（默认留空，由运行时按 `Auto` 自动选择：当 Operator 管理 Intel 显卡时使用 KDP，否则回退到 `Env`）；详见 [Intel GPU 要求](requirements.md#intel-gpu)。
+    `intel` 厂商是个例外：Intel 的 PCI 厂商 ID（`8086`）与网卡和集成显卡共用，因此 Chart 会安装一条 NFD `NodeFeatureRule`，为 Intel 显示类（`03xx`）设备发布 `feature.node.kubernetes.io/pci-03_8086.present` 标签，并结合 `feature.tokenflash.ai/acceleratable=true` 进行调度。这需要集群已安装 NFD `NodeFeatureRule` CRD。如需改用自定义标签（同时跳过内置规则），可设置 `worker.intel.nodeSelector`，例如 `--set-string 'worker.intel.nodeSelector.intel\.feature\.node\.kubernetes\.io/gpu=true'`。仅配备集成显卡的节点会被 Operator 标记为 `acceleratable=false` 并运行 CPU 工作节点；但同时带有 Intel 集成显卡和其他厂商独立显卡（例如 NVIDIA）的工作站节点会因其他厂商显卡被标为 `acceleratable=true`，在启用多厂商模式（如 `worker.gpuVendors={nvidia,intel}`）时仍会同时匹配两个厂商的 DaemonSet 并在主机名反亲和性下发生竞态，此时请设置 `worker.intel.nodeSelector` 将 Intel 工作节点固定到 Intel 独立显卡节点。模型 Pod 通过 `worker.intel.injectionPolicy` 获取 Intel 显卡（默认留空，由运行时按 `Auto` 自动选择：当 Operator 管理 Intel 显卡时使用 KDP，否则回退到 `Env`）；详见 [Intel GPU 要求](requirements.md#intel-gpu)。
 
-只要列出了至少一个 GPU 厂商，即 `worker.gpuVendors` 非空，每个 Worker Pod 还会获得必需的 `podAntiAffinity`（topologyKey=hostname），防止两个 Worker 运行在同一节点上，避免 `hostNetwork: true` 导致端口冲突。
+只要列出了至少一个 GPU 厂商，即 `worker.gpuVendors` 非空，每个工作节点 Pod 还会获得必需的 `podAntiAffinity`（topologyKey=hostname），防止两个工作节点运行在同一节点上，避免 `hostNetwork: true` 导致端口冲突。
 
-CPU Worker DaemonSet 通过 `nodeSelector` 条件 `feature.tokenflash.ai/acceleratable: "false"`，覆盖未匹配任何 GPU 厂商的节点。设置 `worker.cpuEnabled=false` 可让这些节点不运行 Worker，通常适用于控制平面与 GPU 节点位于同一集群、且不应运行 Worker 的场景：
+CPU 工作节点 DaemonSet 通过 `nodeSelector` 条件 `feature.tokenflash.ai/acceleratable: "false"`，覆盖未匹配任何 GPU 厂商的节点。设置 `worker.cpuEnabled=false` 可让这些节点不运行工作节点，通常适用于控制平面与 GPU 节点位于同一集群、且不应运行工作节点的场景：
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
   --set worker.enabled=true \
   --set worker.cpuEnabled=false \
   --set 'worker.gpuVendors={nvidia}'
 ```
 
-此时，`worker.gpuVendors` 必须指定至少一个受支持的厂商；否则 Release 不会生成任何 Worker DaemonSet，安装会被拒绝。无论是否启用 CPU Worker，GPU DaemonSet 都保留 `-<vendor>` 后缀，因此关闭 CPU Worker 不会将任何 GPU DaemonSet 重命名为 `<release>-worker`。
+此时，`worker.gpuVendors` 必须指定至少一个受支持的厂商；否则 Release 不会生成任何工作节点 DaemonSet，安装会被拒绝。无论是否启用 CPU 工作节点，GPU DaemonSet 都保留 `-<vendor>` 后缀，因此关闭 CPU 工作节点不会将任何 GPU DaemonSet 重命名为 `<release>-worker`。
 
-也可以在安装后，通过界面的 **Clusters** 和 **Workers** 页面添加 GPU 集群和 Worker。
+也可以在安装后，通过界面的 **Clusters** 和 **工作节点** 页面添加 GPU 集群和工作节点。
 
 ### 使用外部数据库 { #using-an-external-database }
 
@@ -182,15 +185,15 @@ TokenFlash 默认使用内嵌 PostgreSQL 数据库。如需使用外部 PostgreS
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
-  --set server.externalDatabaseURL="postgresql://user:password@host:port/dbname"
+  --set-file server.externalDatabaseURL="${TOKENFLASH_DB_URL_FILE:?}"
 ```
 
 ### 使用自定义证书启用 HTTPS { #enabling-https-with-a-custom-certificate }
 
-通过 `server.ingress.tls` 提供 PEM 格式的证书和密钥内容。两者均设置后，Ingress 协议将变为 HTTPS：
+设置 `server.ingress.hostname`，在 `server.ingress.tls` 下同时提供 PEM 格式的证书和私钥。缺少主机名或其中任意一项时，Helm 会拒绝安装。含私钥的配置文件请放在仓库外并限制读取权限。
 
 ```yaml
 # values.yaml
@@ -210,8 +213,8 @@ server:
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
   -f values.yaml
 ```
@@ -222,12 +225,12 @@ Higress 网关（Envoy）承载所有客户端推理流量。其内存占用随�
 
 !!! warning
 
-    网关被 OOMKilled 的影响不止是推理中断：所有经网关的在途请求都会断开；如果 Worker 通过网关地址访问 Server，所有 Worker 连接也会同时断开，触发全集群重连，可能导致模型服务不可用。参见下文 [Worker 直连 Server](#connecting-workers-directly-to-the-server)。
+    网关被 OOMKilled 的影响不止是推理中断：所有经网关的在途请求都会断开；如果工作节点通过网关地址访问服务端，所有工作节点连接也会同时断开，触发全集群重连，可能导致模型服务不可用。参见下文 [工作节点直连服务端](#connecting-workers-directly-to-the-server)。
 
 调整规则：
 
 - **在内存触顶前关注它。** 内置 Prometheus 采集的是网关的 Envoy 指标，请对 `envoy_server_memory_allocated` 和 `envoy_server_memory_heap_size` 告警（Higress 部署在其他命名空间时参见 `gateway.namespace`）。`container_memory_working_set_bytes` 是 kubelet/cAdvisor 指标，只有集群级 Prometheus 才有。若正常负载下内存持续逼近 limit，请提高 `higress-core.gateway.resources.limits.memory`，不要等到第一次 OOMKill。
-- **至少保留 2 个副本以保证可用性。** 网关 Deployment 默认 `2` 副本（`higress-core.gateway.replicas`），这样滚动重启或单 Pod 故障不会中断全部流量。副本数不会降低配置与连接负载带来的单 Pod 内存——每个副本都持有完整路由；但副本会分摊请求流量，使每个 Pod 上在途的大请求更少（见下文）。注意 `higress-core.gateway.service.externalTrafficPolicy` 为 `Local`：使用 LoadBalancer/NodePort Service 时，外部 LB 必须对 `healthCheckNodePort` 做健康检查，否则没有网关 Pod 的节点会丢弃流量。
+- **网关可用性。** 默认副本数为 `2`（`higress-core.gateway.replicas`）。每个副本都保留完整路由表，增加副本有助于分担并发请求。当 `higress-core.gateway.service.externalTrafficPolicy` 为 `Local` 时，只向有就绪网关端点的节点转发请求。LoadBalancer 类型的服务可通过 `healthCheckNodePort` 检查，NodePort 类型请在外部负载均衡器上单独配置健康检查。
 - **内存 limit 才是应对 OOM 的手段。** 子 Chart 自带基于 CPU 利用率的 HPA，可以平滑请求负载，但**不能**防止 OOM——网关内存取决于连接数和请求大小，而非 CPU。即使开启自动扩缩容，也必须为内存 limits 预留足够余量。
 - **HPA 会覆盖 `replicas`。** 设置 `higress-core.gateway.autoscaling.enabled=true` 后 Deployment 不再使用 `replicas`，而子 Chart 的 `autoscaling.minReplicas` 默认为 `1`，仅开启 HPA 会让网关缩到 1 个 Pod。只要启用 HPA，就把 `autoscaling.minReplicas` 设为至少 `2`。
 
@@ -267,25 +270,25 @@ higress-core:
 
 更多 Higress 自定义配置见 [Higress Helm 文档](https://higress.cn/en/docs/latest/ops/deploy-by-helm)。
 
-### Worker 直连 Server { #connecting-workers-directly-to-the-server }
+### 工作节点直连服务端 { #connecting-workers-directly-to-the-server }
 
-Worker 与 Server 之间的注册、心跳、模型/实例 watch（以及 `tunnel` 代理模式下的常驻 WebSocket）属于控制面流量，与客户端推理流量相互独立，**不应经过 Higress 网关**——否则网关重启或被 OOMKilled 时，所有 Worker 连接会被同时切断。
+工作节点与服务端之间的注册、心跳、模型/实例 watch（以及 `tunnel` 代理模式下的常驻 WebSocket）属于控制面流量，与客户端推理流量相互独立，**不应经过 Higress 网关**——否则网关重启或被 OOMKilled 时，所有工作节点连接会被同时切断。
 
-Chart 自管的 Worker 已正确接线：`worker.enabled=true` 且未设置 `worker.serverURL` 时，Worker 通过集群内 Service（`http://<release>-server.<namespace>.svc:<server.apiPort>`）注册，完全绕过网关。需要自行指定地址时，优先使用 ClusterIP Service（`<release>-server-cluster-ip`）而不是上述 headless Service：headless 名称解析到的是 Pod IP，Server 故障切换后可能失效。
+Chart 自管的工作节点已正确接线：`worker.enabled=true` 且未设置 `worker.serverURL` 时，工作节点通过集群内 Service（`http://<release>-server.<namespace>.svc:<server.apiPort>`）注册，完全绕过网关。需要自行指定地址时，优先使用 ClusterIP Service（`<release>-server-cluster-ip`）而不是上述 headless Service：headless 名称解析到的是 Pod IP，服务端故障切换后可能失效。
 
-需要重点检查的是通过 **Register Cluster** 注册的集群（或任何以 `--server-url` 启动的 Worker）。注册 manifest 中的 `worker.serverURL` 由 Server 生成，其解析顺序是集群自身的 **Server URL**、`server_external_url`、请求 Host——因此除非集群设置了覆盖值，否则就是 Server 的*外部* URL。Helm 部署下该 URL 通常就是 ingress 地址，即 Higress 网关。在这种布局下，网关 OOM 的影响范围远超请求中断：
+需要重点检查的是通过 **注册集群** 注册的集群（或任何以 `--server-url` 启动的工作节点）。注册 manifest 中的 `worker.serverURL` 由服务端生成，其解析顺序是集群自身的 **服务端 URL**、`server_external_url`、请求 Host——因此除非集群设置了覆盖值，否则就是服务端的*外部* URL。Helm 部署下该 URL 通常就是 ingress 地址，即 Higress 网关。在这种布局下，网关 OOM 的影响范围远超请求中断：
 
-- 所有 Worker 同时失去与 Server 的连接。`tunnel` 模式下所有经隧道中转的在途推理流被切断，隧道客户端以指数退避（1s 起、上限 60s，带抖动）重连；`direct`/`worker` 模式没有隧道，但模型与实例的 watch 是长连接 HTTP 流，同样会被切断并触发集中重连和重新 list；心跳是周期性调用，只是失败后在下一个周期重试。
+- 所有工作节点同时失去与服务端的连接。`tunnel` 模式下所有经隧道中转的在途推理流被切断，隧道客户端以指数退避（1s 起、上限 60s，带抖动）重连；`direct`/`worker` 模式没有隧道，但模型与实例的 watch 是长连接 HTTP 流，同样会被切断并触发集中重连和重新 list；心跳是周期性调用，只是失败后在下一个周期重试。
 
-- 若中断超过心跳宽限期（`TOKENFLASH_WORKER_HEARTBEAT_GRACE_PERIOD`，默认 150s），Worker 会被判定离线并摘除其模型路由——即使推理进程仍在运行，模型服务也不可用。
+- 若中断超过心跳宽限期（`TOKENFLASH_WORKER_HEARTBEAT_GRACE_PERIOD`，默认 150s），工作节点会被判定离线并摘除其模型路由——即使推理进程仍在运行，模型服务也不可用。
 
-要将控制面路径与网关解耦，请让 Worker 指向可直达 Server 的地址：
+要将控制面路径与网关解耦，请让工作节点指向可直达服务端的地址：
 
-- **Register Cluster 注册的集群：** 把集群的 **Server URL** 设为直达地址——Worker 与 Server 同集群时用集群内 Service，否则用直接指向 Server Service 的专用 NodePort/LoadBalancer——然后重新获取并应用注册 manifest。应在集群上修改，而不是 `helm upgrade --set worker.serverURL=…`：下次应用 manifest 时 bootstrap Job 会按 Server 渲染的 values 重装 worker release，网关 URL 又会回来。也不要在 manifest 管理的 release 旁边再加一个 worker-only release，那会产生重复的 worker DaemonSet（其 Pod 因 `hostNetwork` 端口反亲和而处于 Pending）和第二个 operator。
+- **Register Cluster 注册的集群：** 把集群的 **服务端 URL** 设为直达地址——工作节点与服务端同集群时用集群内 Service，否则用直接指向服务端 Service 的专用 NodePort/LoadBalancer——然后重新获取并应用注册 manifest。应在集群上修改，而不是 `helm upgrade --set worker.serverURL=…`：下次应用 manifest 时 bootstrap Job 会按服务端渲染的 values 重装 worker release，网关 URL 又会回来。也不要在 manifest 管理的 release 旁边再加一个 worker-only release，那会产生重复的 worker DaemonSet（其 Pod 因 `hostNetwork` 端口反亲和而处于 Pending）和第二个 operator。
 
-- **Kubernetes 之外的 Worker：** 启动时用 `--server-url` 指向直达地址。
+- **Kubernetes 之外的工作节点：** 启动时用 `--server-url` 指向直达地址。
 
-- **由 Helm 安装、没有注册 manifest 的 Worker：** 在 Server 所在集群部署一个 worker-only release。它与 Server release 位于同一命名空间，因此不能再渲染该 release 已拥有的 Secret：设置 `imagePullSecret.create: false`，并让 `registrationTokenSecretName` 指向 Server 的 `registration-token` Secret（`worker.enabled` 默认 `false`，而 `server`/`higress-core` 默认启用，三者同样必须显式声明）：
+- **单独安装工作节点。** 手动在同一命名空间安装时，若已有镜像拉取凭据，请设置 `imagePullSecret.create: false`。将 `registrationTokenSecretName` 指向为目标集群准备的 Secret，例如 `registration-token`，其中必须包含 `TOKENFLASH_TOKEN`。仅安装服务端时不会创建此 Secret。工作节点的发行版中须禁用服务端和网关。使用注册清单管理的集群请跳过这一步。
 
 ```yaml
 # values.yaml for a worker-only release in the server's cluster
@@ -301,19 +304,19 @@ worker:
   serverURL: http://tokenflash-server-server-cluster-ip.tokenflash-system.svc:30080
 ```
 
-这样网关只承载客户端推理流量，网关重启不再影响 Worker 的注册、心跳和 watch。代理模式本身参见 [Worker 连接模式](../user-guide/cluster-management.md#worker-connection-modes)。
+这样网关只承载客户端推理流量，网关重启不再影响工作节点的注册、心跳和 watch。代理模式本身参见 [工作节点连接模式](../user-guide/cluster-management.md#worker-connection-modes)。
 
 ### 在 Higress 中隔离 Watch 请求 { #isolating-watch-requests-in-higress }
 
-指向 Server `/v2` API 的 Watch 长连接过去走网关的 `/` 路由，每个请求都会在每个推理 Wasm 过滤器里创建一个 context。context 会钉住创建它的 Wasm VM 代际，因此只要流还开着，Higress 就无法释放旧 VM。Server 现在默认把 `/v2` 前缀下的 `GET` 请求与这些过滤器隔离：它在主 Ingress 旁创建一个 `<release>-api` Ingress（`/v2`，`pathType: Prefix`），以及一个在该路由上禁用推理 Wasm 过滤器的 EnvoyFilter。鉴权和请求头清洗仍然生效；已有的流在重连前继续使用原路由。
+指向服务端 `/v2` API 的 Watch 长连接过去走网关的 `/` 路由，每个请求都会在每个推理 Wasm 过滤器里创建一个 context。context 会钉住创建它的 Wasm VM 代际，因此只要流还开着，Higress 就无法释放旧 VM。服务端现在默认把 `/v2` 前缀下的 `GET` 请求与这些过滤器隔离：它在主 Ingress 旁创建一个 `<release>-api` Ingress（`/v2`，`pathType: Prefix`），以及一个在该路由上禁用推理 Wasm 过滤器的 EnvoyFilter。鉴权和请求头清洗仍然生效；已有的流在重连前继续使用原路由。
 
-由 Server 的 `gateway_watch_isolation` 配置项（`--gateway-watch-isolation`、`TOKENFLASH_GATEWAY_WATCH_ISOLATION`）控制：
+由服务端的 `gateway_watch_isolation` 配置项（`--gateway-watch-isolation`、`TOKENFLASH_GATEWAY_WATCH_ISOLATION`）控制：
 
-- `auto`（默认）：网关为 Higress 2.2.8 及以上时启用。版本号读取网关命名空间中 `higress-config` ConfigMap、其次 `higress-gateway` Deployment 上的 `app.kubernetes.io/version` 标签；内置网关使用其打包的版本。无法确定版本时隔离关闭，Server 会在日志中说明原因。
+- `auto`（默认）：网关为 Higress 2.2.8 及以上时启用。版本号读取网关命名空间中 `higress-config` ConfigMap、其次 `higress-gateway` Deployment 上的 `app.kubernetes.io/version` 标签；内置网关使用其打包的版本。无法确定版本时隔离关闭，服务端会在日志中说明原因。
 - `on`：无论网关版本都启用。仅用于已知支持按路由 `FilterConfig.disabled` 的网关；旧版 Envoy 会拒绝整个路由配置。
 - `off`：不创建资源，并删除之前创建的资源。
 
-对于更早的 Server，Server release 上的 `gateway.watchIsolation.enabled=true` 仍是手动开关。它要求 `higress-core.global.enableIstioAPI=true`，并创建一个 `<release>-watch` Ingress，仅匹配对 `/v2/models`、`/v2/model-instances`、`/v2/model-files`、`/v2/inference-backends`、`/v2/benchmarks` 和 `/v2/cache-service-instances` 精确路径、带 `watch=true` 的新 `GET` 请求，以及一个跳过十个推理 Wasm 过滤器的 `<release>-watch-disable-ai-wasm` EnvoyFilter。启用前，如果曾手动创建这些资源，请检查其 Helm 归属。
+对于更早的服务端，服务端 release 上的 `gateway.watchIsolation.enabled=true` 仍是手动开关。它要求 `higress-core.global.enableIstioAPI=true`，并创建一个 `<release>-watch` Ingress，仅匹配对 `/v2/models`、`/v2/model-instances`、`/v2/model-files`、`/v2/inference-backends`、`/v2/benchmarks` 和 `/v2/cache-service-instances` 精确路径、带 `watch=true` 的新 `GET` 请求，以及一个跳过十个推理 Wasm 过滤器的 `<release>-watch-disable-ai-wasm` EnvoyFilter。启用前，如果曾手动创建这些资源，请检查其 Helm 归属。
 
 ### 从私有镜像仓库拉取镜像 { #pulling-images-from-a-private-registry }
 
@@ -321,26 +324,23 @@ worker:
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
-  --namespace tokenflash-system --create-namespace \
-  --set global.hub=myregistry.example.com
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
+  --namespace tokenflash-system --create-namespace
 ```
 
-`global.hub` 还会作为 `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY` 传入 TokenFlash Server，确保 vLLM、llama.cpp 等推理引擎镜像从相同仓库拉取。
+`global.hub` 还会作为 `TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY` 传入 TokenFlash 服务端，确保 vLLM、llama.cpp 等推理引擎镜像从相同仓库拉取。
 
-如果启用了 Promtail 或 Higress 内置的 Plugin Server，请[单独配置它们的私有镜像仓库](./air-gapped.md#optional-higress-images-for-helm)。
+如果启用了 Promtail 或 Higress 内置的 Plugin 服务端，请[单独配置它们的私有镜像仓库](./air-gapped.md#optional-higress-images-for-helm)。
 
 为 TokenFlash 工作负载提供拉取凭据时，Chart 可以创建名为 `tokenflash-image-pull-secret` 的 `docker-registry` Secret：
 
 ```bash
 helm install tokenflash-server ./tokenflash-chart \
-  --set-string global.hub="$TOKENFLASH_REGISTRY" \
-  --set-string image.tag="$TOKENFLASH_IMAGE_TAG" \
+  --set-string global.hub="${TOKENFLASH_REGISTRY:?}" \
+  --set-string image.tag="${TOKENFLASH_IMAGE_TAG:?}" \
   --namespace tokenflash-system --create-namespace \
-  --set imagePullSecret.credentials.registry=registry.example.com \
-  --set imagePullSecret.credentials.username=myuser \
-  --set imagePullSecret.credentials.password=mypassword
+  -f "${TOKENFLASH_PULL_VALUES:?}"
 ```
 
 如需引用自己预先创建的 Secret，请替换 `global.imagePullSecrets`：
@@ -358,7 +358,7 @@ global:
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `debug` | `false` | 启用调试模式。 |
-| `registrationToken` | `null` | Worker 注册令牌；为 `null` 时生成随机令牌并复用。 |
+| `registrationToken` | `null` | 工作节点注册令牌；为 `null` 时生成随机令牌并复用。 |
 | `clusterDomain` | `cluster.local` | Kubernetes 集群服务域名后缀。 |
 | `global.hub` | `docker.io` | 容器镜像仓库主机；使用私有仓库时覆盖此值。 |
 | `global.imagePullSecrets` | `[tokenflash-image-pull-secret]` | 关联到所有 Pod 并传播到子 Chart 的镜像拉取 Secret。 |
@@ -369,121 +369,54 @@ global:
 | `imagePullSecret.credentials.registry` | `docker.io` | Chart 创建镜像拉取 Secret 时使用的仓库主机。 |
 | `imagePullSecret.credentials.username` | `null` | 仓库用户名；与密码同时设置时创建 Secret。 |
 | `imagePullSecret.credentials.password` | `null` | 仓库密码；与用户名同时设置时创建 Secret。 |
-| `server.ingress.hostname` | `null` | Server 的 Ingress 主机名。 |
+| `server.ingress.hostname` | `null` | 服务端的 Ingress 主机名。 |
 | `server.ingress.tls.cert` | `null` | Ingress TLS 证书（PEM）；与密钥同时设置时启用 HTTPS。 |
 | `server.ingress.tls.key` | `null` | Ingress TLS 私钥（PEM）。 |
 | `server.externalDatabaseURL` | `null` | 外部数据库连接字符串（PostgreSQL 或 MySQL）。 |
-| `server.dataVolume.hostPath` | `null` | Server 数据卷的主机路径；使用 hostPath 代替 PVC。 |
-| `server.dataVolume.size` | `100Gi` | Server 数据卷大小（PVC）。 |
+| `server.dataVolume.hostPath` | `null` | 服务端数据卷的主机路径；使用 hostPath 代替 PVC。 |
+| `server.dataVolume.size` | `100Gi` | 服务端数据卷大小（PVC）。 |
 | `server.apiPort` | `30080` | API 服务端口。 |
-| `server.metricsPort` | `10161` | Server 指标端口。 |
-| `server.environmentConfig` | `{}` | TokenFlash Server 的额外环境变量。 |
-| `server.nodeSelector` | `{}` | Server Pod 的 nodeSelector；非空时替换 `global.nodeSelector`。 |
+| `server.metricsPort` | `10161` | 服务端指标端口。 |
+| `server.environmentConfig` | `{}` | TokenFlash 服务端的额外环境变量。 |
+| `server.nodeSelector` | `{}` | 服务端 Pod 的 nodeSelector；非空时替换 `global.nodeSelector`。 |
 | `gateway.ingressClassname` | `higress` | Higress IngressClass 名称；找到对应项时启用集群内网关模式。 |
-| `gateway.watchIsolation.enabled` | `false` | 为不会自行隔离 `/v2` 路由的旧版 Server 提供手动的 Watch 隔离；参见 [在 Higress 中隔离 Watch 请求](#isolating-watch-requests-in-higress)。 |
+| `gateway.watchIsolation.enabled` | `false` | 为不会自行隔离 `/v2` 路由的旧版服务端提供手动的 Watch 隔离；参见 [在 Higress 中隔离 Watch 请求](#isolating-watch-requests-in-higress)。 |
 | `higress-core.enabled` | `true` | 部署内置 Higress 网关；若已安装，则禁用。 |
 | `higress-core.gateway.replicas` | `2` | Higress 网关副本数；保持 >= 2 以保证可用性。 |
 | `higress-core.gateway.resources` | limits `4` CPU / `4096Mi` | 网关资源；limits 高于子 Chart 默认值。参见 [Higress 网关资源配置](#sizing-the-higress-gateway)。 |
 | `higress-core.gateway.autoscaling.enabled` | `false` | 网关的基于 CPU 的 HPA；不能防止 OOM，仍需合理配置内存 limits。 |
 | `higress-core.gateway.autoscaling.minReplicas` | `1`                      | 启用 HPA 时的最小副本数；HPA 会覆盖 `replicas`，请设为至少 2。 |
-| `worker.serverURL` | `""` | Worker 注册的 Server 地址；为空时使用集群内 Server Service。避免经由网关路由。 |
-| `worker.enabled` | `false` | 生成 Worker DaemonSet。 |
+| `worker.serverURL` | `""` | 工作节点注册的服务端地址；为空时使用集群内服务端 Service。避免经由网关路由。 |
+| `worker.enabled` | `false` | 生成工作节点 DaemonSet。 |
 | `worker.gpuVendors` | `[nvidia]` | GPU 厂商；每个厂商对应一个 DaemonSet，此外还有 CPU DaemonSet。 |
-| `worker.cpuEnabled` | `true` | 生成 CPU Worker DaemonSet；设为 `false` 时必须指定 GPU 厂商。 |
-| `worker.nodeSelector` | `{}` | Worker 的基础 nodeSelector；非空时替换 `global.nodeSelector`。 |
-| `worker.port` | `10150` | Worker 服务端口。 |
-| `worker.metricsPort` | `10151` | Worker 指标端口。 |
-| `worker.dataDir` | `/var/lib/tokenflash` | 在每个 Worker Pod 内挂载到 `/var/lib/tokenflash` 的主机路径。 |
-| `worker.environmentConfig` | `{}` | TokenFlash Worker 的额外环境变量。 |
+| `worker.cpuEnabled` | `true` | 生成 CPU 工作节点 DaemonSet；设为 `false` 时必须指定 GPU 厂商。 |
+| `worker.nodeSelector` | `{}` | 工作节点的基础 nodeSelector；非空时替换 `global.nodeSelector`。 |
+| `worker.port` | `10150` | 工作节点服务端口。 |
+| `worker.metricsPort` | `10151` | 工作节点指标端口。 |
+| `worker.dataDir` | `/var/lib/tokenflash` | 在每个工作节点 Pod 内挂载到 `/var/lib/tokenflash` 的主机路径。 |
+| `worker.environmentConfig` | `{}` | TokenFlash 工作节点的额外环境变量。 |
 
 ## 卸载 { #uninstallation }
 
-Release 部署的不仅是 Server：`tokenflash-operator` 子 Chart 还会部署 Kueue 和 Node Feature Discovery 控制器，Operator 创建的自定义资源带有 finalizer。`helm uninstall` 会将控制器与其他资源一并移除，因此必须**先**在控制器仍运行时删除自定义资源，否则这些对象会一直停留在 `Terminating`，`tokenflash-system` 命名空间也无法完成删除。请按以下顺序操作：
+卸载前核对当前上下文、命名空间、发行版名称、资源归属和备份。以下命令只列出资源。未安装的资源类型可以跳过。
 
-1. 在**所有**控制器仍运行时清理工作负载。Operator 会清除其 `Instance` 对象上的 finalizer；而只要已准入的 `Workload` 仍占用 `ClusterQueue`，Kueue 就不会释放该队列，因此必须在停止任何控制器之前完成这些清理。`Instance` 属于命名空间级资源，位于各租户的命名空间中，因此请使用 `-A` 列出所有对象。从 Server 删除模型，或直接删除其实例；每个实例的 Pod 会随实例终止，Workload 也会随 Instance 删除。不要一次性删除命名空间内的所有 Pod，否则 Operator、Kueue 和 NFD 控制器也会被关闭，而后续清理需要这些控制器完成：
+```bash
+kubectl config current-context
+helm list -A
+kubectl get pvc -n tokenflash-system
+kubectl get instances.worker.tokenflash.ai -A
+kubectl get workloads.kueue.x-k8s.io -A
+```
 
-    ```bash
-    kubectl delete instances.worker.tokenflash.ai --all -A
-    kubectl get instances.worker.tokenflash.ai -A; kubectl get workloads.kueue.x-k8s.io -A   # both empty before moving on
-    ```
+1. 控制器仍在运行时，停止接收新任务，逐步停止本次卸载涉及的工作负载。到各租户命名空间检查仍属于本次安装的 `Instance` 和 `Workload`。
 
-    如果 Kueue 与其他应用共用，请勿在此处或第 3 步使用 `--all`，只删除 TokenFlash 的对象。Operator 在 Kueue 中创建的所有对象名称均以 `tokenflash` 开头，例如 `clusterqueue/tokenflash--…`、`admissioncheck/tokenflash-node-devices`。集群级资源只需按名称选择；命名空间级资源还需要附带命名空间，因为 `-o name` 不包含命名空间：
+2. 如需移除 Operator，清完工作负载后再停用本次安装专用的工作节点和设备控制器，保持 Kueue 运行。仅清理本次安装独占的资源，依次处理 `LocalQueue`、`ClusterQueue`、`AdmissionCheck` 和 `ResourceFlavor`。等待每一步的终结器执行完毕。如果删除卡住，请恢复相应控制器并检查事件。
 
-    ```bash
-    kubectl get clusterqueues.kueue.x-k8s.io -o name | grep '/tokenflash' \
-      | xargs -I {} kubectl delete {}                # clusterqueues, resourceflavors, admissionchecks
-    kubectl get localqueues.kueue.x-k8s.io -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | awk '$2 ~ /^tokenflash/' | while read ns name; do \
-        kubectl -n "$ns" delete localqueues.kueue.x-k8s.io "$name"; done
-    ```
+3. 逐个核对发行版。工作节点 `tokenflash` 和服务端 `tokenflash-server` 可能位于不同命名空间。预演后再对核实过的目标执行 `helm uninstall`，示例中的名称请替换为实际值。
 
-2. 停止 Operator 自身的控制器，但保留 Release，让 Kueue 控制器继续运行，以完成下一步的删除。只要 `tokenflash-operator-worker` 和 `tokenflash-operator-device-manager-*` DaemonSet 仍在运行，它们就会在您删除 `LocalQueue`、`ClusterQueue` 和 `tokenflash-node-devices` AdmissionCheck 后立即重新创建这些资源，使资源数量始终无法归零：
+```bash
+helm uninstall tokenflash -n tokenflash-system --dry-run
+helm uninstall tokenflash-server -n tokenflash-system --dry-run
+```
 
-    ```bash
-    kubectl -n tokenflash-system scale deploy -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=operator --replicas=0
-    kubectl -n tokenflash-system get ds -l app.kubernetes.io/part-of=tokenflash-operator,app.kubernetes.io/component=device-manager -o name | xargs -I {} \
-      kubectl -n tokenflash-system patch {} -p '{"spec":{"template":{"spec":{"nodeSelector":{"tokenflash.ai/uninstall-pause":"true"}}}}}'
-    ```
-
-3. 按依赖顺序删除 Kueue 资源：先删除 `LocalQueue`，再删除 `ClusterQueue`、`AdmissionCheck`，最后删除 `ResourceFlavor`。当使用某对象的资源仍存在时，Kueue 会保留该对象上的 `kueue.x-k8s.io/resource-in-use` finalizer：只有所有 ClusterQueue 都已删除，`tokenflash-node-devices` AdmissionCheck 才能完成删除；每个 ClusterQueue 也必须等待其 LocalQueue 和已准入的 Workload 删除。确认每类资源均已清空后，再处理下一类。在共享集群中，请对每条命令应用第 1 步的 `tokenflash` 名称前缀范围限制，不要使用 `--all`：
-
-    ```bash
-    kubectl delete localqueues.kueue.x-k8s.io --all -A
-    kubectl delete clusterqueues.kueue.x-k8s.io --all
-    kubectl delete admissionchecks.kueue.x-k8s.io --all
-    kubectl delete resourceflavors.kueue.x-k8s.io --all
-    ```
-
-4. 卸载命名空间内**所有** TokenFlash Release。按照本页推荐的布局——server 以 `tokenflash-server` 安装且保持默认 `worker.enabled=false`，同一集群再通过 **Register Cluster** 注册，会在 `tokenflash-system` 中安装一个名为 `tokenflash` 的 worker-only release——operator、Kueue 和 Node Feature Discovery 都属于 worker release 而非 server release，只卸载 server release 会留下 worker release 及其控制器继续运行。请先执行 `helm list -n tokenflash-system` 确认，并逐一卸载其中的 TokenFlash Release。如果集群注册到了其他命名空间（例如 server release 上启用了 `worker.enabled=true`，参见上方说明），请在那个命名空间中同样执行卸载——其中的 worker-only release 也带有自己的 operator、Kueue 和 Node Feature Discovery。不要传入 `--wait`：Node Feature Discovery 的 post-delete prune hook 会阻塞删除等待，超过其 `--timeout`；为退出等待而终止 Helm，会留下没有归属的 prune RBAC 资源。第 5 步会手动移除这些资源，即使未使用 `--wait`，也应执行第 5 步：
-
-    ```bash
-    helm list -n tokenflash-system -q | grep -E '^tokenflash(-server)?$' \
-      | xargs -r -n 1 helm uninstall -n tokenflash-system
-    ```
-
-5. 移除 `helm uninstall` 未删除的资源。Helm 从不删除 CRD，Operator 注册的准入 Webhook 和 APIService 也不属于任何 Release。这两类资源都会因 Operator Service 已不存在而拒绝请求；在删除 Webhook 之前，它们还会拒绝下文移除 finalizer 的操作：
-
-    ```bash
-    kubectl delete mutatingwebhookconfiguration tokenflash-worker-mutation --ignore-not-found
-    kubectl delete validatingwebhookconfiguration tokenflash-worker-validation --ignore-not-found
-    kubectl delete apiservice v1.tokenflash.ai v1.worker.tokenflash.ai --ignore-not-found
-    kubectl get instances.worker.tokenflash.ai -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' \
-      | while read ns name; do [ -n "$name" ] && kubectl -n "$ns" patch instances.worker.tokenflash.ai "$name" \
-        --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null; done
-    kubectl get instancetypes.worker.tokenflash.ai -o name | xargs -I {} \
-      kubectl patch {} --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null
-    kubectl delete crd devices.worker.tokenflash.ai instances.worker.tokenflash.ai \
-      instancetypes.worker.tokenflash.ai --ignore-not-found
-    kubectl delete clusterrole node-feature-discovery-prune --ignore-not-found
-    kubectl delete clusterrolebinding node-feature-discovery-prune --ignore-not-found
-    ```
-
-    `worker.tokenflash.ai` 组始终由 TokenFlash 独占，没有其他组件使用，因此可以直接删除该组的 CRD。
-
-6. 删除 Release 遗留的 CRD，**仅限此 Release 安装的 CRD**。删除 CRD 会删除整个集群中该类型的所有对象；如果集群在安装 TokenFlash 前已运行 Kueue、Node Feature Discovery 或 Higress（参见上文 `higress-core.enabled`），且仍有其他组件使用它们，请保留其 CRD，并跳过对应组的清理。请查询此 Release 拥有的资源，不要凭猜测判断：
-
-    ```bash
-    kubectl get crd -o json | jq -r '.items[]
-      | select(((.metadata.annotations // {})["meta.helm.sh/release-name"] // "") | test("^tokenflash(-server)?$"))
-      | .metadata.name'
-    ```
-
-    在默认安装中，该命令会列出 Kueue 的 CRD；如果 Chart 还安装了 NFD 和 Higress，也会列出它们的 CRD：
-
-    ```bash
-    kubectl get crd -o name | grep 'kueue\.x-k8s\.io' | xargs -I {} kubectl delete {} --ignore-not-found
-    kubectl delete crd nodefeatures.nfd.k8s-sigs.io nodefeaturerules.nfd.k8s-sigs.io \
-      nodefeaturegroups.nfd.k8s-sigs.io --ignore-not-found
-    kubectl delete crd envoyfilters.networking.istio.io http2rpcs.networking.higress.io \
-      mcpbridges.networking.higress.io wasmplugins.extensions.higress.io --ignore-not-found
-    ```
-
-    集群提供方自身的 CRD 不属于 TokenFlash，不应删除。例如，k3s 集群中的 `*.k3s.cattle.io` 和 `helm.cattle.io` 属于集群自身。
-
-7. *（可选）* 删除命名空间，同时移除其中的 Higress 对象、引导 ConfigMap、ServiceAccount 和注册令牌 Secret。请了解同时会被删除的数据：命名空间中还包含 Server 的 PVC（命名规则为 `tokenflash-data-dir-<release-name>-server-0`，默认 `tokenflash-server` release 对应 `tokenflash-data-dir-tokenflash-server-server-0`），其中保存了 Server 的持久化数据，即包含用户、模型和集群信息的内嵌 PostgreSQL 数据库。在 `Delete` 回收策略下（`local-path` 的默认策略），底层卷也会被删除。如需保留数据以便重新安装，请保留命名空间；否则可删除命名空间，如果回收策略未自动移除 PVC，请先删除 PVC：
-
-    ```bash
-    kubectl get pvc -n tokenflash-system -o name | grep -E '^persistentvolumeclaim/tokenflash-data-dir-.*-server-0$' \
-      | xargs -r -n 1 kubectl delete -n tokenflash-system
-    kubectl delete namespace tokenflash-system
-    ```
+保留共享的 Kueue、NFD 和 Higress 资源，检查是否还有服务使用相关 Webhook 和 APIService。删除 CRD 会删除集群中该类型的所有对象。若计划重新安装，请保留命名空间和服务端 PVC，例如 `tokenflash-data-dir-tokenflash-server-server-0`。回收策略为 `Delete` 时，删除 PVC 还可能删除底层数据。

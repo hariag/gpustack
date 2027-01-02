@@ -318,6 +318,7 @@ def test_managed_alloy_uses_only_selected_signals(traces, logs, tmp_path):
         "inference",
         "--set",
         "worker.enabled=true,clusterDomain=tenant.test,server.replicas=2,"
+        "server.externalDatabaseURL=postgresql://database.example/db,"
         f"tracing.managedExport={str(traces).lower()},logging.managedExport={str(logs).lower()}",
     )
     server = _chart_resource(docs, "StatefulSet", "tokenflash-server")["spec"]
@@ -2784,3 +2785,67 @@ class TestWorkerOperatorSettingsAccess:
             and d["roleRef"]["name"] == role["metadata"]["name"]
         )
         assert binding["subjects"][0]["name"] == "tokenflash-worker"
+
+
+@pytest.mark.parametrize(
+    "values,field",
+    [
+        ("server.replicas=2", "server.externalDatabaseURL"),
+        (
+            "server.replicas=2,server.externalDatabaseURL=  ",
+            "server.externalDatabaseURL",
+        ),
+        ("server.ingress.tls.cert=example", "server.ingress.tls.key"),
+        ("server.ingress.tls.key=example", "server.ingress.tls.cert"),
+        (
+            "server.ingress.tls.cert=example,server.ingress.tls.key=example",
+            "server.ingress.hostname",
+        ),
+    ],
+)
+def test_incomplete_server_configuration_stops_before_install(values, field):
+    assert field in render_error("--set", values)
+
+
+def test_worker_only_ignores_inactive_server_fields():
+    docs = render(
+        "--set",
+        "server.enabled=false,higress-core.enabled=false,worker.enabled=true,"
+        "worker.serverURL=https://server.example,registrationTokenSecretName=prepared,"
+        "server.replicas=2,server.ingress.tls.key=unused",
+    )
+    assert any(doc["kind"] == "DaemonSet" for doc in docs)
+    assert not any(doc["kind"] == "StatefulSet" for doc in docs)
+
+
+@pytest.mark.parametrize(
+    "setting, message",
+    [
+        ("worker.port=10151", "worker.port and worker.metricsPort must be different"),
+        (
+            "worker.metricsPort=10150",
+            "worker.port and worker.metricsPort must be different",
+        ),
+        ("worker.port=0", "worker.port must be an integer"),
+        ("worker.port=1.5", "worker.port must be an integer"),
+        ("worker.metricsPort=65536", "worker.metricsPort must be an integer"),
+    ],
+)
+def test_worker_service_requires_valid_distinct_ports(setting, message):
+    assert message in render_error("--set", "worker.enabled=true", "--set", setting)
+
+
+def test_worker_service_custom_ports():
+    docs = render(
+        "--set", "worker.enabled=true,worker.port=11050,worker.metricsPort=11051"
+    )
+    worker = next(
+        doc
+        for doc in docs
+        if doc.get("kind") == "Service" and doc["metadata"]["name"] == "worker"
+    )
+    assert [(p["port"], p["targetPort"]) for p in worker["spec"]["ports"]] == [
+        (11050, 11050),
+        (11051, 11051),
+    ]
+    assert worker["metadata"]["annotations"]["prometheus.io/port"] == "11051"

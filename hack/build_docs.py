@@ -6,13 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 import gzip
 import importlib.util
 import os
-import re
 import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from html import escape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Dict, Optional
@@ -26,6 +24,7 @@ try:
         is_translated_source,
         language_links,
         language_prefix,
+        verify_help_assets,
     )
 except ImportError:
     from mkdocs_i18n import (
@@ -33,6 +32,7 @@ except ImportError:
         is_translated_source,
         language_links,
         language_prefix,
+        verify_help_assets,
     )
 
 
@@ -74,46 +74,6 @@ def overlay_tree(source: Path, destination: Path, translations: bool = False) ->
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
-
-
-def _html_attributes(tag: str, attributes: Dict[str, str]) -> str:
-    for name, value in attributes.items():
-        pattern = rf"\s{re.escape(name)}\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)"
-        replacement = f' {name}="{escape(value, quote=True)}"'
-        if re.search(pattern, tag):
-            tag = re.sub(pattern, lambda _, value=replacement: value, tag)
-        else:
-            tag = tag[:-1] + replacement + ">"
-    return tag
-
-
-def configure_image_selector(docs: Path, language: str) -> None:
-    """Set the standalone image selector's language and local language links."""
-    page = docs / "image-selector/index.html"
-    if not page.is_file():
-        return
-    text = page.read_text(encoding="utf-8")
-    text = re.sub(
-        r"<html\b[^>]*>",
-        lambda match: _html_attributes(
-            match.group(), {"lang": language, "data-docs-language": language}
-        ),
-        text,
-        count=1,
-    )
-    links = {
-        entry["lang"]: entry["link"]
-        for entry in language_links("image-selector/", language)
-    }
-    for target_language, link in links.items():
-        text = re.sub(
-            rf"<a\b[^>]*\bdata-lang=[\"']{target_language}[\"'][^>]*>",
-            lambda match, href=link, lang=target_language: _html_attributes(
-                match.group(), {"href": href, "hreflang": lang}
-            ),
-            text,
-        )
-    page.write_text(text, encoding="utf-8")
 
 
 def configure_translation(child: dict, config_text: str, translation: dict) -> None:
@@ -193,10 +153,11 @@ def prepare_language(
     )
     if language != "en":
         overlay_tree(translation_dir, docs, translations=True)
-    configure_image_selector(docs, language)
 
     config_text = (root / "mkdocs.yml").read_text(encoding="utf-8")
     shutil.copy2(root / "mkdocs.yml", stage / "mkdocs.yml")
+    if "assets/vendor/" in config_text:
+        verify_help_assets(docs / "assets/vendor")
     hooks = config_field(config_text, "hooks") or []
     if offline:
         offline_text = (root / "mkdocs.offline.yml").read_text(encoding="utf-8")
@@ -242,7 +203,9 @@ def prepare_language(
     config_path.write_text(
         yaml.safe_dump(child, sort_keys=False, allow_unicode=True), encoding="utf-8"
     )
-    if offline:
+    # The packaged site has no privacy plugin. Only use a private cache
+    # when a caller explicitly asks to stage its own cached assets.
+    if offline and copy_privacy_cache:
         _configure_privacy_cache(root, stage, copy_privacy_cache)
     return config_path
 
@@ -401,8 +364,7 @@ def build_docs(
         combined = workspace / "combined"
         combined.mkdir()
 
-        # Build the primary language first so offline builds seed the shared
-        # privacy asset cache before parallel translation builds run.
+        # Build the root pages before adding the translated subdirectories.
         primary, remaining = languages[0], languages[1:]
         primary_stage = workspace / primary
         primary_config = prepare_language(
@@ -428,7 +390,6 @@ def build_docs(
                     stamp,
                     site_url,
                     strict,
-                    copy_privacy_cache=parallel and offline,
                 )
                 prepared.append((language, config, stage / "output"))
 

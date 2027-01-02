@@ -62,9 +62,8 @@ translation_status: translated
 
 ## 施行 { #enforcement }
 
-虐待的、嫌がらせ、その他の受け入れられない行動は、
-施行を担当するコミュニティのリーダーに、次のアドレスで報告できます。
-<contact@tokenflash.ai>.
+暴言や嫌がらせなどの行為は、コミュニティの責任者に非公開でご報告ください。担当者がわからない場合は、[Fanttec の公式サイト](https://www.fanttec.com/)に掲載されている連絡先にお問い合わせください。公開の Issue には個人情報を記載しないでください。
+
 すべての申し立てを迅速かつ公正に審査・調査します。
 
 すべてのコミュニティリーダーは、事案を報告した人の
@@ -118,6 +117,4 @@ translation_status: translated
 
 ## 出典 { #attribution }
 
-この行動規範は、[Contributor Covenant](http://contributor-covenant.org) の
-バージョン 2.1 に基づいています。原文：
-https://www.contributor-covenant.org/version/2/1/code_of_conduct.html.
+この行動規範は [Contributor Covenant バージョン 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html) を基に作成しました。

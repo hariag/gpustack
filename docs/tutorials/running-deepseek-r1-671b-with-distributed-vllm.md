@@ -63,7 +63,7 @@ http://your_tokenflash_server_ip_or_hostname
 
 ## Step 3: Install TokenFlash Workers
 
-Navigate to the `Workers` page in the TokenFlash UI, click `Add Worker` button to get the command for adding workers.
+Navigate to the **Workers** page in the TokenFlash UI, click **Add Worker** button to get the command for adding workers.
 
 And then on **each worker node**, run the worker adding command to start a TokenFlash worker:
 
@@ -89,33 +89,33 @@ sudo docker run -d --name tokenflash \
 
 After all workers are added, return to the TokenFlash UI.
 
-Navigate to the `Workers` page to verify that all workers are in the Ready state and their GPUs are listed.
+Navigate to the **Workers** page to verify that all workers are in the Ready state and their GPUs are listed.
 
 ## Step 4: Deploy the DeepSeek R1 Model
 
-1. Go to the `Deployments` page.
-2. Click `Deploy Model`.
-3. Select `Local Path` as your source.
-4. Enter a name (e.g., `DeepSeek-R1`) in the `Name` field.
-5. Specify the `Model Path` as the directory that contains the DeepSeek R1 model files on each worker node.
+1. Go to the **Deployments** page.
+2. Click **Deploy Model**.
+3. Select **Local Path** as your source.
+4. Enter a name (e.g., `DeepSeek-R1`) in the **Name** field.
+5. Specify the **Model Path** as the directory that contains the DeepSeek R1 model files on each worker node.
 6. Ensure the `Backend` is set to `vLLM`.
-7. After passing the compatibility check, click `Save` to deploy.
+7. After passing the compatibility check, click **Save** to deploy.
 
 ## Step 5: Monitor Deployment
 
-You can monitor the deployment status on the `Deployments` page. Hover over `distributed across workers` to view GPU and worker usage. Click `View Logs` to see real-time logs showing model loading progress. It may take a few minutes to load the model.
+You can monitor the deployment status on the **Deployments** page. Hover over `distributed across workers` to view GPU and worker usage. Click **View Logs** to see real-time logs showing model loading progress. It may take a few minutes to load the model.
 
-After the model is running, navigate to the `Workers` page to check GPU utilization. By default, vLLM uses 90% of GPU memory. You may adjust this in the model configuration settings.
+After the model is running, navigate to the **Workers** page to check GPU utilization. By default, vLLM uses 90% of GPU memory. You may adjust this in the model configuration settings.
 
 ## Step 6: Run Inference via Playground
 
 Once the model is deployed and running, you can test it using the TokenFlash Playground.
 
-1. Navigate to the `Playground` -> `Chat`.
+1. Navigate to the **Playground** -> **Chat**.
 2. If only one model is deployed, it will be selected by default. Otherwise, use the dropdown menu to choose `DeepSeek-R1`.
 3. Enter prompts and interact with the model.
 
-You can also use the `Compare` tab to test concurrent inference scenarios.
+You can also use the **Compare** tab to test concurrent inference scenarios.
 
 You have now successfully deployed and run DeepSeek R1 671B using Distributed vLLM on a TokenFlash cluster. Explore the model’s performance and capabilities in your own applications.
 

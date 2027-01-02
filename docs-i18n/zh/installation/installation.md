@@ -2,19 +2,19 @@
 
 ## 前提条件 { #prerequisites }
 
-**TokenFlash Server：**
+**TokenFlash 服务端：**
 
 - 必须安装 [Docker](https://docs.docker.com/engine/install/)，也支持 Docker Desktop（Windows 和 macOS）。
 
-**TokenFlash Worker：**
+**TokenFlash 工作节点：**
 
 - 必须安装 [Docker](https://docs.docker.com/engine/install/)，**不支持** Docker Desktop。
-- TokenFlash Worker 仅支持 Linux。如果使用 Windows，请考虑使用 WSL2，并避免使用 Docker Desktop。TokenFlash Worker 不支持 macOS。
+- TokenFlash 工作节点仅支持 Linux。如果使用 Windows，请考虑使用 WSL2，并避免使用 Docker Desktop。TokenFlash 工作节点不支持 macOS。
 - 确保已安装适合硬件的 GPU 驱动和容器工具包。详细信息见[安装要求](./requirements.md)。
 
-## 安装 TokenFlash Server { #install-tokenflash-server }
+## 安装 TokenFlash 服务端 { #install-tokenflash-server }
 
-运行以下命令，使用 Docker 安装并启动 TokenFlash Server：
+运行以下命令，使用 Docker 安装并启动 TokenFlash 服务端：
 
 从源码部署时，请使用已构建或已在镜像仓库核验的服务端和工作节点镜像。在每台主机上将 `TOKENFLASH_IMAGE` 设为含版本号的完整镜像地址，再执行示例。
 
@@ -24,7 +24,7 @@ sudo docker run -d --name tokenflash \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    "$TOKENFLASH_IMAGE"
+    "${TOKENFLASH_IMAGE:?}"
 ```
 
 !!! note
@@ -39,7 +39,7 @@ sudo docker run -d --name tokenflash \
 sudo docker logs -f tokenflash
 ```
 
-TokenFlash Server 启动后，在浏览器中打开 `http://your_host_ip` 访问 TokenFlash UI。
+TokenFlash 服务端启动后，在浏览器中打开 `http://your_host_ip` 访问 TokenFlash UI。
 
 首次登录界面中的命令使用 Docker Compose 的容器名 `tokenflash-server`。如果使用上面的 `docker run` 示例，请将其替换为 `tokenflash`。如果自定义了名称，请使用 `docker ps` 显示的服务器容器名或 ID。
 
@@ -50,13 +50,13 @@ sudo docker exec -it tokenflash \
     cat /var/lib/tokenflash/initial_admin_password
 ```
 
-## 添加 GPU 集群和 Worker { #add-gpu-clusters-and-worker-nodes }
+## 添加 GPU 集群和工作节点 { #add-gpu-clusters-and-worker-nodes }
 
-按照界面 `Clusters` 和 `Workers` 页面的指引添加 GPU 集群和 Worker。
+按照界面 `Clusters` 和 `Workers` 页面的指引添加 GPU 集群和工作节点。
 
 ## 自定义配置 { #custom-configuration }
 
-以下内容介绍启动 TokenFlash Server 容器时的自定义配置示例。完整可用选项见 [CLI 参考](../cli-reference/start.md)。
+以下内容介绍启动 TokenFlash 服务端容器时的自定义配置示例。完整可用选项见 [CLI 参考](../cli-reference/start.md)。
 
 ### 使用自定义证书启用 HTTPS { #enable-https-with-custom-certificate }
 
@@ -70,27 +70,27 @@ sudo docker exec -it tokenflash \
 +    --volume /path/to/cert_files:/path/to/cert_files:ro \
 +    -e TOKENFLASH_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
 +    -e TOKENFLASH_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
-`TOKENFLASH_SSL_CERTFILE` 应先包含服务器证书，再包含所有中间证书。如果服务器证书由私有 CA 签发，还应添加 PEM 格式的 CA 证书包，使 Worker 和基准测试容器能够自动验证服务器：
+`TOKENFLASH_SSL_CERTFILE` 应先包含服务器证书，再包含所有中间证书。如果服务器证书由私有 CA 签发，还应添加 PEM 格式的 CA 证书包，使工作节点和基准测试容器能够自动验证服务器：
 
 ```diff
  sudo docker run -d --name tokenflash \
      ...
 +    -e TOKENFLASH_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
 对于自签名服务器证书，如果未单独配置 CA 证书包，则使用证书文件本身。由公共 CA 签发的证书无需额外配置 CA。
 
-注册命令包含引导 CA 证书包的 SHA-256 校验和。Worker 在安装未经 TLS 验证下载的证书包前，会检查此校验和。这不是证书固定：如果服务器已通过常规 TLS 验证，Worker 会使用现有信任库，不会下载或检查引导证书包。
+注册命令包含引导 CA 证书包的 SHA-256 校验和。工作节点在安装未经 TLS 验证下载的证书包前，会检查此校验和。这不是证书固定：如果服务器已通过常规 TLS 验证，工作节点会使用现有信任库，不会下载或检查引导证书包。
 
-Worker 首先尝试将验证过的 CA 安装到系统信任库。如果无法更新该信任库，或者 Worker 的 TLS 客户端使用其他证书包，Worker 会通过 `SSL_CERT_FILE` 为自身及其子进程使用临时合并的证书包。现有的运维人员提供的证书会保留；替换注入的引导 CA 时，不会保留先前注入的证书包。
+工作节点首先尝试将验证过的 CA 安装到系统信任库。如果无法更新该信任库，或者工作节点的 TLS 客户端使用其他证书包，工作节点会通过 `SSL_CERT_FILE` 为自身及其子进程使用临时合并的证书包。现有的运维人员提供的证书会保留；替换注入的引导 CA 时，不会保留先前注入的证书包。
 
-如果 Worker 始终无法验证服务器证书，最后可以在启动该 Worker 时使用 `--insecure-tls`（或 `TOKENFLASH_INSECURE_TLS=true`），跳过与服务器连接时的证书验证。流量仍会加密，但不再受到防截获保护，因此仅应在可信网络中使用。参见 [CLI 参考](../cli-reference/start.md)。
+如果工作节点始终无法验证服务器证书，最后可以在启动该工作节点时使用 `--insecure-tls`（或 `TOKENFLASH_INSECURE_TLS=true`），跳过与服务器连接时的证书验证。流量仍会加密，但不再受到防截获保护，因此仅应在可信网络中使用。参见 [CLI 参考](../cli-reference/start.md)。
 
 ### 使用外部数据库 { #using-an-external-database }
 
@@ -101,19 +101,19 @@ Worker 首先尝试将验证过的 CA 安装到系统信任库。如果无法更
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    -e TOKENFLASH_DATABASE_URL="postgresql://username:password@host:port/dbname" \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
-### 配置外部 TokenFlash Server URL { #configure-external-server-url }
+### 配置外部 TokenFlash 服务端地址 { #configure-external-server-url }
 
-如果通过云提供方创建 Worker，请设置用于 Worker 注册的外部 TokenFlash Server URL，确保 Worker 能够正确连接 TokenFlash Server。
+如果通过云提供方创建工作节点，请设置用于工作节点注册的外部 TokenFlash 服务端地址，确保工作节点能够正确连接 TokenFlash 服务端。
 
 ```diff
 sudo docker run -d --name tokenflash \
     ...
 +   -e TOKENFLASH_SERVER_EXTERNAL_URL="https://your_external_server_url" \
-    "$TOKENFLASH_IMAGE"
+    "${TOKENFLASH_IMAGE:?}"
     ...
 ```
 
@@ -126,7 +126,7 @@ sudo docker run -d --name tokenflash \
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -152,13 +152,14 @@ git clone --branch "$TOKENFLASH_REF" --single-branch "$TOKENFLASH_REPOSITORY" to
 cd tokenflash/docker-compose
 ```
 
-启动 TokenFlash Server：
+启动 TokenFlash 服务端：
 
 ```bash
-sudo docker compose -f docker-compose.server.yaml up -d
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml config --images
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml up -d
 ```
 
-TokenFlash Server 启动后，在浏览器中打开 `http://your_host_ip` 访问 TokenFlash UI。
+TokenFlash 服务端启动后，在浏览器中打开 `http://your_host_ip` 访问 TokenFlash UI。
 
 使用用户名 `admin` 和默认密码登录。通过以下命令获取初始密码：
 

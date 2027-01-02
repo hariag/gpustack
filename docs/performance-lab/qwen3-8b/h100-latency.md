@@ -176,7 +176,7 @@ TensorRT-LLM
     ==================================================
     ```
 
-Mean latency per request: SGLang(1.61 s) < vLLM (1.68 s) > TensorRT-LLM (1.74 s)
+Mean latency per request: SGLang (1.61 s) < vLLM (1.68 s) < TensorRT-LLM (1.74 s)
 
 ### 2. Maximum batch size for cuda graph in SGLang
 

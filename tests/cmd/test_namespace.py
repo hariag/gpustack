@@ -226,3 +226,115 @@ async def test_unconfigured_update_and_catalog_do_not_leave_host(monkeypatch):
         probe.ota_server_base("https://mirror.example.test/v1/")
         == "https://mirror.example.test/v1"
     )
+
+
+def _old_mount(host="/var/lib/oldstack"):
+    return {
+        "name": "oldstack-data-dir",
+        "mountPath": "/var/lib/oldstack",
+        "readOnly": False,
+        "volumeSource": {"hostPath": {"path": host, "type": "DirectoryOrCreate"}},
+    }
+
+
+def test_k8s_migration_requires_host_copy_and_preserves_caller_paths():
+    options = {
+        "volumeMounts": [_old_mount(), {"name": "weights", "mountPath": "/models"}]
+    }
+    table = SimpleNamespace(name="clusters")
+
+    def change(ns_value):
+        return ns.rewrite_fields(
+            ns_value, table, {"k8s_options": options}, {"k8s_options"}
+        )["k8s_options"]
+
+    with pytest.raises(ns.UpgradeError, match="k8s-data-ready"):
+        change(SOURCE)
+    migrated = change(ns.Namespace("oldstack", k8s_data_ready=True))
+    mount = migrated["volumeMounts"][0]
+    assert mount["name"] == "tokenflash-data-dir"
+    assert mount["mountPath"] == "/var/lib/tokenflash"
+    assert mount["volumeSource"]["hostPath"] == {
+        "path": "/var/lib/tokenflash",
+        "type": "DirectoryOrCreate",
+    }
+    assert options["volumeMounts"][0] == _old_mount()
+    assert options["volumeMounts"][1] == migrated["volumeMounts"][1]
+    options["volumeMounts"][0] = _old_mount("/data/tenant/a")
+    assert (
+        change(SOURCE)["volumeMounts"][0]["volumeSource"]["hostPath"]["path"]
+        == "/data/tenant/a"
+    )
+    assert (
+        ns.rewrite_fields(SOURCE, table, {"k8s_options": migrated}, {"k8s_options"})
+        == {}
+    )
+
+
+def test_k8s_migration_supports_serialized_field_aliases():
+    values = {
+        "volume_mounts": [
+            {
+                "name": "oldstack-data-dir",
+                "mount_path": "/var/lib/oldstack",
+                "volume_source": {
+                    "host_path": {"path": "/data/k8s", "type": "Directory"}
+                },
+            }
+        ]
+    }
+    changed = ns._cluster_options(SOURCE, values)
+    assert changed["volume_mounts"][0]["mount_path"] == "/var/lib/tokenflash"
+    assert (
+        changed["volume_mounts"][0]["volume_source"]
+        == values["volume_mounts"][0]["volume_source"]
+    )
+
+
+@pytest.mark.parametrize(
+    'options',
+    [
+        {"volumeMounts": [_old_mount("/store/oldstack/jobs")]},
+        {"volumeMounts": [_old_mount(), {"name": "tokenflash-data-dir"}]},
+        {"volumeMounts": [_old_mount(), {"mount_path": "/var/lib/tokenflash"}]},
+        {
+            "volumeMounts": [_old_mount()],
+            "imageCredentials": [{"password": "oldstack"}],
+        },
+        {"volumeMounts": [_old_mount()], "namespace": "user-oldstack"},
+        {"volumeMounts": [dict(_old_mount(), readOnly=True)]},
+        {"volumeMounts": [dict(_old_mount(), mount_path="/a")]},
+        {"volumeMounts": [dict(_old_mount(), volumeSource=None)]},
+        {"volumeMounts": [dict(_old_mount(), name="weights")]},
+        {"volumeMounts": [_old_mount()], "volume_mounts": []},
+        {"volumeMounts": []},
+    ],
+)
+def test_k8s_migration_stops_before_writing_user_controlled_fields(options):
+    with pytest.raises(ns.UpgradeError):
+        ns._cluster_options(ns.Namespace("oldstack", k8s_data_ready=True), options)
+
+
+@pytest.mark.asyncio
+async def test_k8s_db_migration_keeps_mount_order_and_replays_safely():
+    engine = create_async_engine("sqlite+aiosqlite://")
+    metadata = sa.MetaData()
+    table = sa.Table(
+        "clusters",
+        metadata,
+        sa.Column("id", sa.Integer, primary_key=True),
+        sa.Column("k8s_options", sa.JSON),
+    )
+    options = {"volumeMounts": [_old_mount("/mnt/custom")], "namespace": "tenant"}
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(metadata.create_all)
+            await conn.execute(table.insert().values(k8s_options=options))
+            for i in range(2):
+                hits = await ns.inventory(conn, SOURCE, metadata.tables)
+                assert hits == ({("clusters", "k8s_options"): 1} if i == 0 else {})
+                assert await ns.rewrite(conn, SOURCE, metadata.tables, hits) == 0
+            result = (await conn.execute(sa.select(table.c.k8s_options))).scalar_one()
+            assert result == ns._cluster_options(SOURCE, options)
+    finally:
+        await engine.dispose()

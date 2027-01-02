@@ -1,50 +1,23 @@
 # Integrate with Dify
 
-Dify can integrate with TokenFlash to leverage locally deployed LLMs, embeddings, reranking, image generation, Speech-to-Text and Text-to-Speech capabilities.
+Connect Dify to a chat route on TokenFlash through the OpenAI-compatible API. For document search, add an embedding route separately.
 
 ## Deploying Models
 
-1. In TokenFlash UI, navigate to the `Deployments` page and click on `Deploy Model` to deploy the models you need. Here are some example models:
+1. Under **Model Service → Deployments**, deploy a chat model and enable its route. For example, use `qwen3-8b` for chat and `bge-m3` for embeddings. Wait for the replicas to become ready. You can also use an existing route.
 
-- qwen3-8b
-- qwen2.5-vl-3b-instruct
-- bge-m3
-- bge-reranker-v2-m3
-
-2. In the model’s Operations, open `API Access Info` to see how to integrate with this model.
+2. Go to **Gateway → Routes**. Open **API Access Info** for the route. Copy the API URL and the exact model ID that clients must send. A route name can differ from a deployment name. Verify access in **Playground**.
 
 ## Create an API Key
 
-1. Navigate to the `Access Control` > `API Keys` page, then click on `Add API Key`.
-
-2. Fill in the name, then click `Save`.
-
-3. Copy the API key and save it for later use.
+In **Access Control → API Keys**, create a dedicated key with model access. Limit it to the routes you intend to use and choose an expiration date. Copy the key when you save it. Keep it in the application’s credential store.
 
 ## Integrating TokenFlash into Dify
 
-1. Access the Dify UI, go to the top right corner and click on `PLUGINS`, select `Install from Marketplace`, search for the TokenFlash plugin, and choose to install it.
+1. In the Dify marketplace install [OpenAI-API-compatible](https://marketplace.dify.ai/plugin/langgenius/openai_api_compatible). In **Settings → Model Provider**, open that provider and add each model separately. For chat, choose **LLM** and **Chat** mode.
 
-2. After installed, go to `Settings > Model Provider > TokenFlash`, then select `Add Model` and fill in:
+2. Set the model ID to the route name, paste the dedicated API key and enter the API base URL, for example `https://inference.example.com/v1`. Include `/v1` once. Leave out `/chat/completions` and `/embeddings`. Replace the example host with the host and port reachable from the application. Inside a container, `localhost` refers to that container.
 
-- Model Type: Select the model type based on the model.
+3. Save and test with a short, non-sensitive question. Saving a model configuration may send a billable request. For a 401 or 403, check the key’s expiration, organization and permitted routes. For a 404, check the model ID and URL prefix.
 
-- Model Name: The name must match the model name deployed on TokenFlash.
-
-- Server URL: `http://your-tokenflash-url`, do not use `localhost`, as it refers to the container’s internal network. If you’re using a custom port, make sure to include it. Also, ensure the URL is accessible from inside the Dify container (you can test this with `curl`).
-
-- API Key: Input the API key you copied from previous steps.
-
-Click `Save` to add the model:
-
-Add other models as needed, then select the added models in the `System Model Settings` and save:
-
-You can now use the models in the `Studio` and `Knowledge`, here is a simple case:
-
-1. Go to `Knowledge` to create a knowledge, and upload your documents:
-
-2. Configure the Chunk Settings and Retrieval Settings. Use the embedding model to generate document embeddings, and the rerank model to perform retrieval ranking.
-
-3. After successfully importing the documents, create an application in the `Studio`, add the previously created knowledge, select the chat model, and interact with it:
-
-4. Switch the model to `qwen2.5-vl-3b-instruct`, remove the previously added knowledge base, enable `Vision`, and upload an image in the chat to activate multimodal input:
+Select the chat model in **Studio**. For retrieval, create a knowledge base in **Knowledge**, choose the embedding model and import a test document. Connect it to the app and ask a question answered by the document. Enable vision only for a route that accepts images.

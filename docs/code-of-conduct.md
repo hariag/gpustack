@@ -58,9 +58,8 @@ representative at an online or offline event.
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-<contact@tokenflash.ai>.
+Report harassment, abuse, or other unacceptable behavior privately to the community leaders. If you do not know whom to contact, use the contact details on the [Fanttec website](https://www.fanttec.com/) to ask for the appropriate contact. Keep personal details out of public issues.
+
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
@@ -114,6 +113,4 @@ community.
 
 ## Attribution
 
-This Code of Conduct is adapted from the [Contributor Covenant](http://contributor-covenant.org),
-version 2.1, available at
-https://www.contributor-covenant.org/version/2/1/code_of_conduct.html.
+This code of conduct is adapted from [Contributor Covenant version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html).

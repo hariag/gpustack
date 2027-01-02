@@ -21,10 +21,10 @@ TokenFlash 当前支持两类提供决策 API 的部署：
 
 ### vLLM：改造文本生成模型 { #vllm-repurpose-a-text-generation-model }
 
-vLLM `0.32.0` 及以上版本在其常规服务端口上提供 System One 决策契约。像往常一样用 `vLLM` 后端部署任意文本生成模型，然后将模型类别改为 `Decision`——类别正是告诉 TokenFlash 该部署是决策服务的关键。
+vLLM `0.32.0` 及以上版本在其常规服务端口上提供 System One 决策契约。像往常一样用 `vLLM` 后端部署任意文本生成模型，然后将模型类别改为 **决策模型**——类别正是告诉 TokenFlash 该部署是决策服务的关键。
 
 1. 使用 `vLLM` 后端（`0.32.0` 或更高版本）部署一个文本生成模型。参见[模型部署管理](../user-guide/model-deployment-management.md)。
-2. 编辑模型，在模型设置中将 `Category` 设为 `Decision`。
+2. 编辑模型，在模型设置中将 `Category` 设为 **决策模型**。
 
 ![模型类别](../assets/using-models/using-decision-models/model-category.png)
 
@@ -34,7 +34,7 @@ Laya 决策 GGUF 文件在通用骨干（modern-bert、qwen、llama）之上携�
 
 ![模型列表](../assets/using-models/using-decision-models/model-list.png)
 
-无论哪种方式，部署启动后 `Models` 页面的 `Category` 列都会显示 `Decision`。类别也可以手动修正；类别值有校验，误写的类别会被拒绝而不是被静默保存。
+无论哪种方式，部署启动后 **模型部署** 页面的 `Category` 列都会显示 **决策模型**。类别也可以手动修正；类别值有校验，误写的类别会被拒绝而不是被静默保存。
 
 ## 步骤 2：发起决策 { #step-2-ask-a-decision }
 
@@ -42,16 +42,16 @@ Laya 决策 GGUF 文件在通用骨干（modern-bert、qwen、llama）之上携�
 
 ### 通过 UI { #via-the-ui }
 
-1. 进入 `Playground` > `Decision`，或在 `Models` 页面中点击模型行上的 `Open in Playground`。
+1. 进入 **体验中心** > **决策模型**，或在 **模型部署** 页面中点击模型行上的 **打开体验中心**。
 2. 在模型选择器中选择决策模型——列表中只显示 `decision` 类别的模型，且模型是决策唯一的参数。
-3. 在 `State` 编辑器中填写做出决策所依据的情境（预置了 chat-messages 示例，接受纯文本或结构化 JSON）；在 `Questions` 编辑器中填写要提出的问题（预置了一个 `choice` 问题，可通过 `+ choice`、`+ score`、`+ noul` 按钮扩展）。
-4. 点击 `Run`（或按 `Ctrl`/`Cmd` + `Enter`）并查看类型化的答案。
+3. 在 `State` 编辑器中填写做出决策所依据的情境（预置了 chat-messages 示例，接受纯文本或结构化 JSON）；在 **问题** 编辑器中填写要提出的问题（预置了一个 `choice` 问题，可通过 `+ choice`、`+ score`、`+ noul` 按钮扩展）。
+4. 点击 **运行**（或按 `Ctrl`/`Cmd` + `Enter`）并查看类型化的答案。
 
-编辑器与答案卡的详细说明参见 [Decision Playground](../user-guide/playground/decision.md)。
+编辑器与答案卡的详细说明参见 [Decision 体验中心](../user-guide/playground/decision.md)。
 
 ### 通过 API { #via-the-api }
 
-通过 `POST /v1/systemone` 向模型发送 state 和 questions（使用在 `API Keys` 页面创建的 API 密钥认证）。`model` 字段必填，取部署模型的名称（或模型路由名称），与 OpenAI 兼容端点一致。
+通过 `POST /v1/systemone` 向模型发送 state 和 questions（使用在 **API 密钥** 页面创建的 API 密钥认证）。`model` 字段必填，取部署模型的名称（或模型路由名称），与 OpenAI 兼容端点一致。
 
 以下是使用 `curl` 的示例脚本：
 
@@ -81,7 +81,7 @@ curl $SERVER_URL/v1/systemone \
     }' | jq
 ```
 
-将 `<your-server-url>` 替换为 TokenFlash Server 的 URL，将 `<your-api-key>` 替换为在 `API Keys` 页面创建的 API 密钥。
+将 `<your-server-url>` 替换为 TokenFlash 服务端的 URL，将 `<your-api-key>` 替换为在 **API 密钥** 页面创建的 API 密钥。
 
 响应示例：
 

@@ -812,3 +812,19 @@ class TestOperatorValues:
         # They travel to the cluster as a ConfigMap, so anything that cannot be
         # dumped is a manifest that fails at apply time rather than here.
         json.dumps(build_chart_values(config()))
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"port": 10151},
+        {"metricsPort": 10150},
+        {"port": 0},
+        {"metricsPort": False},
+        {"metricsPort": 70000},
+    ],
+)
+def test_worker_ports_are_checked_after_helm_overrides(override):
+    cfg = config(k8s_options=K8sOptions(helmValues={"worker": override}))
+    with pytest.raises(ValueError, match="Worker service and metrics ports"):
+        build_chart_values(cfg)

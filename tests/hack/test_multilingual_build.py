@@ -35,16 +35,14 @@ def _write_multilingual_source(root: Path) -> Path:
         titles = {
             "en": "Cluster management",
             "zh": "集群管理",
+            "ko": "클러스터 관리",
             "ja": "クラスター管理",
-            "ru": "Управление кластерами",
-            "tr": "Küme yönetimi",
         }
         bodies = {
             "en": "Deploy language models safely with TokenFlash.",
             "zh": "使用集群管理功能安全部署语言模型。",
+            "ko": "TokenFlash의 클러스터 관리 기능으로 언어 모델을 안전하게 배포하세요.",
             "ja": "TokenFlashは言語モデルを安全にデプロイします。クラスター管理を試します。",
-            "ru": "Управление кластерами: безопасное развертывание языковых моделей TokenFlash.",
-            "tr": "Küme yönetimi ile TokenFlash dil modellerini güvenle dağıtın.",
         }
         (source / "user-guide/guide.md").write_text(
             f"# {titles[language]}\n\n{bodies[language]}\n", encoding="utf-8"
@@ -307,9 +305,7 @@ def test_ordinary_mkdocs_build_publishes_every_language_and_native_search(
         language_site = output / i18n.language_prefix(language)
         assert (language_site / "user-guide/guide/index.html").is_file()
         index = json.loads((language_site / "search/search_index.json").read_text())
-        assert index["config"]["lang"] == (
-            [language] if language in ("ja", "ru", "tr") else ["en"]
-        )
+        assert index["config"]["lang"] == ([language] if language == "ja" else ["en"])
         if language == "ja":
             assert all("\u200b" not in entry["text"] for entry in index["docs"])
             assert any("言語モデル" in entry["text"] for entry in index["docs"])
@@ -818,7 +814,7 @@ def test_version_navigation_refuses_unsupported_material_bundle(tmp_path):
 
 def _search_site(node: str, site: Path, language: str, queries):
     worker_dir = site / "assets/javascripts/workers"
-    pattern = "search.ja.*.min.js" if language == "ja" else "search.*.min.js"
+    pattern = f"search.{language}.*.min.js"
     worker = next(worker_dir.glob(pattern))
     script = (ROOT / "tests/fixtures/docs_search_worker.cjs").read_text()
     result = subprocess.run(
@@ -833,13 +829,10 @@ def _search_site(node: str, site: Path, language: str, queries):
 @pytest.mark.parametrize(
     "language,queries",
     [
-        ("ru", ["управление", "кластерами", "языковых", "TokenFlash"]),
-        ("tr", ["küme", "yönetimi", "modellerini", "TokenFlash"]),
+        ("ja", ["言語モデル", "クラスター管理", "TokenFlash"]),
     ],
 )
-def test_new_language_workers_find_native_queries(
-    multilingual_source, language, queries
-):
+def test_japanese_worker_finds_native_queries(multilingual_source, language, queries):
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node.js is required to exercise the bundled browser worker")
@@ -873,13 +866,36 @@ def test_language_workers_find_technical_identifiers(
         source = multilingual_source / (
             "docs" if language == "en" else f"docs-i18n/{language}"
         )
+        (source / "index.md").write_text(
+            "# "
+            + {
+                "en": "Text chat",
+                "zh": "文本对话",
+                "ja": "テキストチャット",
+                "ko": "텍스트 대화",
+            }[language]
+            + "\n\nTokenFlash data. TokenFlash service.\n",
+            encoding="utf-8",
+        )
         with (source / "user-guide/guide.md").open("a", encoding="utf-8") as guide:
             guide.write(
                 "\nSet `TOKENFLASH_KV_TRANSFER_IFNAME` for the cache service. "
                 "Check the memory configuration.\n"
             )
+            guide.write("\nUse the reserved volume `tokenflash-data-dir`.\n")
             if language == "ja":
                 guide.write("\nこれを確認します。\n")
+        (source / "user-guide/ocr.md").write_text(
+            "# "
+            + {
+                "en": "Text recognition",
+                "zh": "文本识别",
+                "ja": "テキスト認識",
+                "ko": "텍스트 인식",
+            }[language]
+            + "\n",
+            encoding="utf-8",
+        )
     if offline:
         configuration = multilingual_source / "mkdocs.offline.yml"
         configuration.write_text(
@@ -902,12 +918,30 @@ def test_language_workers_find_technical_identifiers(
         "en": "Cluster",
         "zh": "集群",
         "ja": "言語モデル",
-        "ru": "управление",
-        "tr": "küme",
+        "ko": "클러스터",
     }
     missing = []
     for language, native_query in native_queries.items():
         site = output / i18n.language_prefix(language)
+        title = {
+            "en": "Text recognition",
+            "zh": "文本识别",
+            "ja": "テキスト認識",
+            "ko": "텍스트 인식",
+        }[language]
+        for query, prefix in (
+            (title, "user-guide/ocr/"),
+            ("tokenflash-data-dir", "user-guide/guide/"),
+        ):
+            matches = _search_site(node, site, language, [query])[query]
+            assert matches and matches[0].startswith(prefix), (language, query, matches)
+        script = re.search(
+            r"bundle\.(?:pages-|docs-)[\w.-]+\.min\.js",
+            (site / "index.html").read_text(),
+        )
+        assert script
+        content = (site / "assets/javascripts" / script[0]).read_text()
+        assert "link[rel=alternate]:not([hreflang])" in content
         queries = [
             "TOKENFLASH_KV_TRANSFER_IFNAME",
             "tokenflash_kv_transfer_ifname",
@@ -936,11 +970,58 @@ def test_parallel_build_docs_publishes_all_languages(multilingual_source):
     expected_titles = {
         "en": "Cluster management",
         "zh": "集群管理",
+        "ko": "클러스터 관리",
         "ja": "クラスター管理",
-        "ru": "Управление кластерами",
-        "tr": "Küme yönetimi",
     }
     for language, title in expected_titles.items():
         page = output / i18n.language_prefix(language) / "user-guide/guide/index.html"
         assert page.is_file()
         assert title in page.read_text(encoding="utf-8")
+
+
+def test_vendor_assets_replace_lazy_cdn_imports_without_changing_page_links(tmp_path):
+    vendor = tmp_path / "assets/vendor"
+    shutil.copytree(ROOT / "docs/assets/vendor", vendor)
+    i18n.verify_help_assets(vendor)
+    original = (
+        'const diagrams="https://unpkg.com/mermaid@11/dist/mermaid.min.js";'
+        'const resize="https://unpkg.com/resize-observer-polyfill";'
+        'document.querySelectorAll("link[rel=alternate]")'
+    )
+    rewritten = i18n.page_navigation(original, tmp_path)
+    assert "https://" not in rewritten
+    assert 'new URL("../vendor/",document.currentScript.src)' in rewritten
+    for filename in ("mermaid.min.js", "ResizeObserver.js"):
+        assert f'new URL("{filename}", __tfDocsVendorRoot).href' in rewritten
+    assert "link[rel=alternate]:not([hreflang])" in rewritten
+    assert i18n.page_navigation(rewritten, tmp_path) == rewritten
+    with pytest.raises(ValueError, match="unsupported"):
+        i18n.page_navigation(original.replace("mermaid@11", "mermaid@12"), tmp_path)
+    with pytest.raises(ValueError, match="unsupported"):
+        i18n.page_navigation(original + original, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "case", ["absent", "missing", "duplicate", "renamed", "changed", "notice"]
+)
+def test_vendor_assets_reject_incomplete_local_releases(tmp_path, case):
+    vendor = tmp_path / "assets/vendor"
+    shutil.copytree(ROOT / "docs/assets/vendor", vendor)
+    manifest = vendor / "manifest.json"
+    records = json.loads(manifest.read_bytes())
+    if case == "absent":
+        manifest.unlink()
+    elif case == "missing":
+        (vendor / "mermaid.min.js").unlink()
+    elif case == "changed":
+        (vendor / "ResizeObserver.js").write_text("changed", encoding="utf-8")
+    elif case == "notice":
+        (vendor / "tablesort.LICENSE.txt").write_text("", encoding="utf-8")
+    else:
+        if case == "duplicate":
+            records[0] = records[1]
+        else:
+            records[0]["file"] = "../elsewhere.js"
+        manifest.write_text(json.dumps(records), encoding="utf-8")
+    with pytest.raises(ValueError, match="local help"):
+        i18n.verify_help_assets(vendor)

@@ -29,6 +29,7 @@ from tokenflash.schemas.metered_usage import (
 )
 from tokenflash.schemas.model_usage import ModelUsage, OperationEnum
 from tokenflash.schemas.model_usage_details import ModelUsageDetails
+from tokenflash.server.billing_fx import current_rate, value_line
 from tokenflash.server.billing_pricing import (
     BILLING_TZ,
     ONE,
@@ -123,8 +124,9 @@ def _invoice_map(invoices):
 class RatingBatch:
     """One leader pass. Lookup prices once, then process bounded source pages."""
 
-    def __init__(self, session, rates, plans, invoices, assignments):
+    def __init__(self, session, rates, plans, invoices, assignments, fx):
         self.session = session
+        self.fx = fx
         self.plans = {plan.id: plan for plan in plans}
         self.book = TariffBook(rates, plans)
         self.invoices = _invoice_map(invoices)
@@ -139,7 +141,8 @@ class RatingBatch:
             rates = (await session.exec(_active(PricingRate))).all()
         plans = (await session.exec(_active(BillingPlan))).all()
         if not rates and not plans:
-            return cls(session, [], [], [], [])
+            return cls(session, [], [], [], [], None)
+        fx = await current_rate(session, lock=True)
         invoices = (
             await session.exec(
                 select(BillingInvoice).where(BillingInvoice.deleted_at.is_(None))
@@ -159,7 +162,7 @@ class RatingBatch:
                 )
             )
         ).all()
-        return cls(session, rates, plans, invoices, assignments)
+        return cls(session, rates, plans, invoices, assignments, fx)
 
     def _add(self, source, charge):
         from tokenflash.server.billing_engine import resolve_cost_center_id
@@ -200,6 +203,7 @@ class RatingBatch:
             included_quantity=result.included_quantity,
             frozen=True,
         )
+        value_line(item, self.fx)
         self.session.add(item)
         self.touched.add((charge.plan_id, key))
         self.rated += 1
@@ -374,7 +378,9 @@ class RatingBatch:
         drafts = set()
         for plan_id, key in self.touched:
             if plan_id:
-                await allocate_included(self.session, self.plans[plan_id], key[1])
+                await allocate_included(
+                    self.session, self.plans[plan_id], key[1], self.fx
+                )
             if self.invoices.get(key):
                 drafts.add(key)
         await self.session.flush()
@@ -388,8 +394,12 @@ class RatingBatch:
         return self.rated
 
 
-async def allocate_included(session, plan, period):
-    """Allocate once across users in consumption order, including late arrivals."""
+async def allocate_included(session, plan, period, fx):
+    """Honor deductions already posted at older rates before sorting this revision.
+
+    A late usage event can consume only the allowance still available after
+    prior rate revisions. Within the open revision keep event-time ordering.
+    """
 
     from tokenflash.server.billing_engine import _billing_period_bounds
 
@@ -414,6 +424,17 @@ async def allocate_included(session, plan, period):
     )
     quotas = [ContractItem.model_validate(v) for v in plan.items]
     consumed = {}
+    previous = (
+        stmt.with_only_columns(
+            BillingLineItem.plan_item, BillingLineItem.included_quantity
+        )
+        .where(BillingLineItem.fx_version.is_distinct_from(fx.id))
+        .order_by(None)
+    )
+    locked = await session.stream(previous.execution_options(yield_per=500))
+    async for slot, units in locked:
+        consumed[slot] = consumed.get(slot, ZERO) + units
+    stmt = stmt.where(BillingLineItem.fx_version == fx.id)
     stream = await session.stream_scalars(stmt.execution_options(yield_per=500))
     async for line in stream:
         slot = line.plan_item
@@ -437,4 +458,5 @@ async def allocate_included(session, plan, period):
         ):
             line.included_quantity = rated.included_quantity
             line.amount = rated.amount
+            value_line(line, fx)
             session.add(line)

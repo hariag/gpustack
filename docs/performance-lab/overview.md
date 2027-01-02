@@ -11,7 +11,7 @@ The following observations are based on the scope of our current experiments and
 
 ### Inference Engines
 
-The choice of inference engine is crucial. Inference optimization often involves meticulous engine-specific tuning for particular scenarios, such as specific models, specific quantization schemes, specific GPUs, etc. Consequently, whether an engine is optimized for a given scenario makes a significant difference. For instance, vLLM runs gpt-oss-20b more than ten times faster than SGLang/TensorRT-LLM on an A100 GPU([see details](gpt-oss-20b/a100.md#1-choosing-the-inference-engine)). However, we cannot simply state that Engine A is universally better than Engine B. In our experimental results, vLLM, SGLang, and TensorRT-LLM each achieved the best performance in specific scenarios.
+Choose the engine for your model, quantization method and hardware. In the [A100 test with gpt-oss-20b](gpt-oss-20b/a100.md#1-choosing-the-inference-engine), vLLM delivered 9743.28 tok/s and SGLang delivered 558.76 tok/s. TensorRT-LLM did not support that configuration. Across the full set of experiments, each of the three engines led in at least one configuration.
 
 1. **vLLM** stands out for its excellent user experience, strong compatibility, and comprehensive, timely model support. It consistently delivers high-quality inference performance, making it a well-rounded and reliable choice across a wide range of scenarios.
 2. **SGLang** also provides an excellent user experience and competitive inference performance. While its compatibility and model support breadth trail slightly behind vLLM, its model support timeliness remains among the best. It particularly excels in Speculative Decoding and in running large FP8 MoE models on Hopper GPUs.
@@ -24,7 +24,7 @@ The choice of inference engine is crucial. Inference optimization often involves
 
 ### Speculative Decoding
 
-Speculative decoding is an effective method for optimizing latency. However, its effectiveness degrades significantly as the batch size increases. Therefore, **it is not suitable for improving throughput.**
+Speculative decoding reduced latency in these tests. The gains diminished as batch sizes grew, so **we did not select it to maximize throughput in the tested configurations.**
 
 ### Parallelism Strategies
 

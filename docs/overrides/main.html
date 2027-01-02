@@ -18,10 +18,9 @@
   {% set language = config.theme.language %}
   {% set messages = {
     "en": ["You're not viewing the latest version.", "Click here to go to latest."],
+    "ko": ["최신 버전의 문서가 아닙니다.", "최신 버전 보기"],
     "zh": ["您正在查看的不是最新版本。", "点击此处前往最新版本。"],
-    "ja": ["最新バージョンのドキュメントではありません。", "最新バージョンはこちら。"],
-    "ru": ["Вы просматриваете не последнюю версию документации.", "Перейти к последней версии."],
-    "tr": ["Belgelerin en son sürümünü görüntülemiyorsunuz.", "En son sürüme gidin."]
+    "ja": ["最新バージョンのドキュメントではありません。", "最新バージョンはこちら。"]
   } %}
   {% set message = messages.get(language, messages.en) %}
   {% set version_parent = '/..' if language == 'en' else '/../..' %}

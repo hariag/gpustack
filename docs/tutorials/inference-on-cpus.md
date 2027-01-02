@@ -19,7 +19,7 @@ Source: `HuggingFace`
 
 Repo ID: `BAAI/bge-large-en-v1.5`
 
-Backend: `Custom`
+Backend: **Custom**
 
 Image Name: `ghcr.io/huggingface/text-embeddings-inference:cpu-1.8`
 
@@ -35,7 +35,7 @@ Execution Command: `--model-id BAAI/bge-large-en-v1.5 --huggingface-hub-cache /v
 
     `{{port}}` is a placeholder that represents the port automatically assigned by TokenFlash.
 
-And in Advanced Settings, check `Allow CPU Offloading`:
+And in Advanced Settings, check **Allow CPU Offloading**:
 
 ![Allow CPU Offloading](../assets/tutorials/inference-on-cpus/allow-cpu-offloading.png)
 

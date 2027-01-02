@@ -376,7 +376,7 @@ async def rollback(ctx: User, data: Rollback):
 
 
 @router.get("/mcp/recipes")
-async def nvidia_library(ctx: User, language: Literal["zh", "en"] = "zh"):
+async def nvidia_library(ctx: User, language: Literal["zh", "en", "ja", "ko"] = "zh"):
     from tokenflash.gateway.nvidia_recipes import recipes
 
     identity(ctx)

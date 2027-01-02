@@ -51,13 +51,13 @@ TokenFlash 是一款开源 GPU 集群管理器，用于 AI 模型推理服务和
 
 TokenFlash 帮助开发团队、IT 组织和服务提供商大规模提供模型即服务（Model-as-a-Service）。它支持大语言、语音、图像和视频模型的行业标准 API，内置用户身份认证和访问控制、GPU 性能与利用率实时监控，以及 Token 用量和 API 请求速率的详细计量。
 
-下图展示了单个 TokenFlash Server 如何管理跨本地和云环境的多个 GPU 集群。TokenFlash 调度器分配 GPU 以最大化资源利用率，并选择合适的推理引擎以获得最佳性能。管理员还可以通过集成的 Grafana 和 Prometheus 仪表盘，全面了解系统健康状况和各项指标。
+下图展示了单个 TokenFlash 服务端如何管理跨本地和云环境的多个 GPU 集群。TokenFlash 调度器分配 GPU 以最大化资源利用率，并选择合适的推理引擎以获得最佳性能。管理员还可以通过集成的 Grafana 和 Prometheus 仪表盘，全面了解系统健康状况和各项指标。
 
 ![TokenFlash v2 架构](assets/platform-overview.svg)
 
 ## 集群状态一目了然 { #cluster-visibility-at-a-glance }
 
-[TokenFlash Enterprise](https://www.fanttec.com/) 的 GPU 集群拓扑视图提供整个集群体系的实时全景：在同一处查看每个 Worker、GPU 和模型部署，以及实时利用率、资源分配和健康状态。
+[TokenFlash Enterprise](https://www.fanttec.com/) 的 GPU 集群拓扑视图提供整个集群体系的实时全景：在同一处查看每个工作节点、GPU 和模型部署，以及实时利用率、资源分配和健康状态。
 
 ## 优化推理性能 { #optimized-inference-performance }
 

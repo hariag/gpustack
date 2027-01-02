@@ -8,16 +8,16 @@ TokenFlash は、モデル提供と GPU リソース管理に関する幅広い�
 
 ## モデルのネイティブ監視 { #native-model-monitoring }
 
-**Model Service → Deployments** でデプロイ名を開くと、Overview、Monitoring、Instances、GPU Resources、Configuration を表示できます。監視グループは個別に展開でき、時間範囲、インスタンス、PD ロールのフィルターを共有します。
+**モデルサービス → モデルのデプロイ** でデプロイ名をクリックすると、パフォーマンスサマリー、モニタリング、インスタンス、GPU リソース、設定を確認できます。リクエストトレースのタブはプラットフォーム管理者にのみ表示されます。モニタリングではグループを個別に展開できます。期間、インスタンス、PD ロールのフィルターは全グループに共通です。
 
 - ランタイムのグラフは推論エンジンのメトリクスを使用します。欠けたエンジンサンプルをゲートウェイの値で置き換えません。PD のレイテンシーには観測元のロールを表示し、ローカルのサブリクエストとして扱います。
 - 対応するレイテンシー統計は Avg、P50、P95、P99 です。統計行は選択期間全体、曲線の各点はページに表示される短いレート期間を対象とします。欠測をゼロにせず、未対応、対象外、取得失敗、古いデータを区別します。
-- GPU とホストの履歴には所有者付きの安定した識別子を使用します。新しい履歴系列を収集するには Worker を更新してください。古い Worker の最新報告値は表示できますが、GPU インデックスから未検証の過去データを推測しません。物理値には共有ワークロードの使用量も含まれます。
+- GPU とホストの履歴には所有者付きの安定した識別子を使用します。新しい履歴系列を収集するにはワーカーを更新してください。古いワーカーの最新報告値は表示できますが、GPU インデックスから未検証の過去データを推測しません。物理値には共有ワークロードの使用量も含まれます。
 - ランタイム履歴は現在のインスタンスと観測済みの実行世代、ハードウェア履歴は現在関連付けられたデバイスと記録された所有者が対象です。完全な過去の配置監査ではありません。
 
-モデルの監視とダッシュボードへのリダイレクト、ベンチマークの監視には、組織の Owner ロールまたはプラットフォーム管理者権限が必要です。TokenFlash は、要求されたデプロイまたはベンチマークと、関連リソースの閲覧権限も確認します。
+モデルの監視とダッシュボードへのリダイレクト、ベンチマークの監視には、組織のオーナー権限またはプラットフォーム管理者権限が必要です。TokenFlash は、要求されたデプロイまたはベンチマークと、関連リソースの閲覧権限も確認します。
 
-Worker と GPU の監視およびダッシュボードへのリダイレクトには、対象リソースの閲覧権限を使用します。組織のメンバーも、閲覧できるリソースについてはこれらの API を利用できます。Grafana と Prometheus のプロキシ API はそれぞれ独自の権限を確認します。
+ワーカーと GPU の監視およびダッシュボードへのリダイレクトには、対象リソースの閲覧権限を使用します。組織のメンバーも、閲覧できるリソースについてはこれらの API を利用できます。Grafana と Prometheus のプロキシ API はそれぞれ独自の権限を確認します。
 
 意味付け済みの API は `GET /v2/models/{id}/metrics` と `GET /v2/models/{id}/resource-metrics` です。制御されたフィルターのみ受け付け、クライアントの PromQL は受け付けません。グラフ、表、CSV は同じ認可済み結果を使用します。
 
@@ -52,7 +52,7 @@ sudo docker compose -f docker-compose.external-observability.yaml up -d
 既存の外部 Prometheus/Grafana スタックがある場合は、代わりに手動で構成できます。
 
 1. **TokenFlash メトリクスを収集するように Prometheus を構成する**\
-   TokenFlash のメトリクスエンドポイント（既定 `:10161`）と Worker 検出エンドポイントをターゲットに追加します。例：
+   TokenFlash のメトリクスエンドポイント（既定 `:10161`）とワーカー検出エンドポイントをターゲットに追加します。例：
 
    ```yaml
    scrape_configs:
@@ -67,7 +67,7 @@ sudo docker compose -f docker-compose.external-observability.yaml up -d
          - targets: ["<tokenflash_server_host>:10161"]
    ```
 
-   `tunnel` プロキシモードの Worker は、サーバーのフォワードプロキシ（既定ポート `30079`）を経由してのみアクセスできます。このプロキシは中継するすべてのリクエストを認証します。これらの Worker のメトリクスをスクレイプするには、プロキシホップの資格情報として TokenFlash API キー（UI で作成し、そのままコピーします。生成されたキーは `tokenflash_<access_key>_<secret_key>` の形式です）を提示するジョブを追加します：
+   `tunnel` プロキシモードのワーカーは、サーバーのフォワードプロキシ（既定ポート `30079`）を経由してのみアクセスできます。このプロキシは中継するすべてのリクエストを認証します。これらのワーカーのメトリクスをスクレイプするには、プロキシホップの資格情報として TokenFlash API キー（UI で作成し、そのままコピーします。生成されたキーは `tokenflash_<access_key>_<secret_key>` の形式です）を提示するジョブを追加します：
 
    ```yaml
      - job_name: tokenflash-proxy-worker-discovery
@@ -88,7 +88,7 @@ sudo docker compose -f docker-compose.external-observability.yaml up -d
 
 - **TokenFlash メトリクスエンドポイント**：\
   `http://<tokenflash_server_host>:10161/metrics` でアクセスします。
-- **TokenFlash Worker メトリクスのターゲット**：\
+- **TokenFlash ワーカーメトリクスのターゲット**：\
   `http://<tokenflash_server_host>:10161/metrics/targets` でアクセスします。
 - **Prometheus UI**：  
   既定では `http://<host>:19090`、または `--builtin-prometheus-port` / `TOKENFLASH_BUILTIN_PROMETHEUS_PORT` で設定したポートにアクセスします。
@@ -99,7 +99,7 @@ sudo docker compose -f docker-compose.external-observability.yaml up -d
 
 レスポンスヘッダーの `X-TokenFlash-Request-Id` を使って、推論ログ、トレース、使用量レコードを検索できます。組み込みゲートウェイは常にこのヘッダーを追加します。Docker のサーバーは、デフォルトで組み込み Tempo にトレースをエクスポートします。Helm のサーバーリリースでは、デフォルトで専用の Tempo ワークロードがデプロイされます。ログは別途設定し、ログ用エンドポイントを指定します。
 
-ネイティブモード（ゲートウェイ無効）では、TokenFlash は常に各推論リクエストにプラットフォーム UUID を生成し、レスポンスヘッダー `X-TokenFlash-Request-Id` で返して使用量レコードに記録します。トレースまたはログのエクスポートが有効な場合は、下流へ転送するリクエストのクライアント指定 `X-Request-Id` も置き換え、Worker とエンジンのログ、トレース、使用量レコードで同じ ID を共有します。クライアント側では、返されたプラットフォーム ID と独自の業務リクエスト ID を対応付けてください。両方のエクスポートが無効の場合、TokenFlash は下流へ転送するクライアントの `X-Request-Id` を保持しつつ、`X-TokenFlash-Request-Id` レスポンスヘッダーを引き続き返します。
+ネイティブモード（ゲートウェイ無効）では、TokenFlash は常に各推論リクエストにプラットフォーム UUID を生成し、レスポンスヘッダー `X-TokenFlash-Request-Id` で返して使用量レコードに記録します。トレースまたはログのエクスポートが有効な場合は、下流へ転送するリクエストのクライアント指定 `X-Request-Id` も置き換え、ワーカーとエンジンのログ、トレース、使用量レコードで同じ ID を共有します。クライアント側では、返されたプラットフォーム ID と独自の業務リクエスト ID を対応付けてください。両方のエクスポートが無効の場合、TokenFlash は下流へ転送するクライアントの `X-Request-Id` を保持しつつ、`X-TokenFlash-Request-Id` レスポンスヘッダーを引き続き返します。
 
 | トレースの送信先・設定 | Docker | Helm |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ Tempo は定期クリーンアップで保持期間を過ぎたブロックを�
 
 保持ブロックの必要容量は、1 秒あたりに取り込むトレース件数に、トレース 1 件あたりのディスク上の平均ブロックサイズ（バイト単位）と保持秒数を掛けて見積もります。計算例として、毎秒 10 リクエスト、サンプリング率 100%、サンプリングしたリクエストあたりトレース 1 件、トレース 1 件あたりのブロックサイズを 1,000 バイトと仮定します。ブロックの容量は 1 日あたり約 864 MB、7 日間で約 6.05 GB です。仮に 50% の余裕を加えると約 9.1 GB です。実際の利用を代表するワークロードで、トレース 1 件あたりのブロックサイズと WAL、コンパクション、削除待ちのブロックのピーク使用量を計測し、必要容量と余裕を決めてください。
 
-デプロイの詳細画面の `Request Tracing` タブには、初回は既定で直近 24 時間に条件に一致したプラットフォームリクエストが最大 20 件表示されます。組織のオーナーとプラットフォーム管理者は、アクセス権のあるモデルのトレースを表示できます。時間範囲を指定し、インスタンス、HTTP ステータス、最小所要時間で絞り込めます。特定のリクエストを探すには、`X-TokenFlash-Request-Id` の値をそのまま貼り付けます。外部 Tempo の場合は、`TOKENFLASH_TRACE_QUERY_URL` または `tracing.queryURL` でクエリエンドポイントを設定します。
+デプロイの詳細画面の **リクエストトレース** タブには、初回は既定で直近 24 時間に条件に一致したプラットフォームリクエストが最大 20 件表示されます。組織のオーナーとプラットフォーム管理者は、アクセス権のあるモデルのトレースを表示できます。時間範囲を指定し、インスタンス、HTTP ステータス、最小所要時間で絞り込めます。特定のリクエストを探すには、`X-TokenFlash-Request-Id` の値をそのまま貼り付けます。外部 Tempo の場合は、`TOKENFLASH_TRACE_QUERY_URL` または `tracing.queryURL` でクエリエンドポイントを設定します。
 
 **さらに読み込む**を押すと、同じ条件で 1 回検索して結果を追加します。結果はサンプルのため、リクエストが集中した時間帯は一部が表示されないことがあります。フォールバックが発生すると、両方のモデルに記録が表示されることがあります。HTTP 200 を受信した後に切断されたストリームは、**2xx** と **切断** の両方に一致します。リクエストの詳細を開くと、最終結果、再試行、および記録された Router、Prefill、Decode の各スパンを確認できます。インスタンスへの直接呼び出しは一覧に表示されません。
 
@@ -124,15 +124,15 @@ API `GET /v2/models/{id}/request-traces` では、`q`（プラットフォーム
 
 標準の vLLM および SGLang の起動では、TokenFlash が有効なログのエクスポート（`vLLM >= 0.10.1`、`SGLang >= 0.5.9`）および管理対象ランナーイメージでのトレースのエクスポート（`vLLM >= 0.17.0`、`SGLang >= 0.5.12`）を自動設定します。管理対象の PD Router レシピは、それぞれがサポートする可観測性のデフォルト設定を適用します。旧バージョンやカスタムイメージは既存の起動動作を維持し、明示的なテレメトリー設定が常に優先されます。
 
-特定のデプロイのエンジンとマネージド PD Router の自動トレースを無効にするには、そのデプロイの詳細設定の環境変数に `TOKENFLASH_DISABLE_ENGINE_TRACING=1` を設定し、インスタンスを再起動します。ゲートウェイと Worker のトレースは引き続きグローバル設定に従います。変数を削除すると次回の起動時に自動トレースが復元されます。
+特定のデプロイのエンジンとマネージド PD Router の自動トレースを無効にするには、そのデプロイの詳細設定の環境変数に `TOKENFLASH_DISABLE_ENGINE_TRACING=1` を設定し、インスタンスを再起動します。ゲートウェイとワーカーのトレースは引き続きグローバル設定に従います。変数を削除すると次回の起動時に自動トレースが復元されます。
 
-管理対象エンジンは、インスタンス専用の認証情報で Worker のローカルトレースプロキシに接続します。組み込み Tempo を使う場合、組み込みゲートウェイと Helm Ingress は `POST /v2/traces/otlp` を専用プロセス `trace-ingest` に転送します。このプロセスはデータベースで Worker の認証情報とインスタンスの割り当てを確認し、許可されたスパンを Tempo に転送します。Higress 自身のスパンは Tempo に直接送信されます。Tempo への書き込みには相互 TLS が必要で、クライアント認証情報はプラットフォーム専用です。外部推論リクエストの入口では新しい trace ID を生成し、呼び出し元のトレースコンテキストを継承しません。
+管理対象エンジンは、インスタンス専用の認証情報でワーカーのローカルトレースプロキシに接続します。組み込み Tempo を使う場合、組み込みゲートウェイと Helm Ingress は `POST /v2/traces/otlp` を専用プロセス `trace-ingest` に転送します。このプロセスはデータベースでワーカーの認証情報とインスタンスの割り当てを確認し、許可されたスパンを Tempo に転送します。Higress 自身のスパンは Tempo に直接送信されます。Tempo への書き込みには相互 TLS が必要で、クライアント認証情報はプラットフォーム専用です。外部推論リクエストの入口では新しい trace ID を生成し、呼び出し元のトレースコンテキストを継承しません。
 
-受信プロセスは最大 16 件の送信を同時に処理し、データベース接続を最大 4 本使用します。受信プロセスとメイン API は、同時処理の上限に達した場合や送信処理が 4 秒を超えた場合に HTTP 503 を返します。受信プロセスでは、複数のリクエストが共有する Worker 認証情報の検索にも 2 秒の制限があります。Server API とは別に、内部受信ポート（既定は `30082`）の `GET /healthz` でプロセスの状態を確認できます。Tempo への配信は確認しません。
+受信プロセスは最大 16 件の送信を同時に処理し、データベース接続を最大 4 本使用します。受信プロセスとメイン API は、同時処理の上限に達した場合や送信処理が 4 秒を超えた場合に HTTP 503 を返します。受信プロセスでは、複数のリクエストが共有するワーカー認証情報の検索にも 2 秒の制限があります。サーバー API とは別に、内部受信ポート（既定は `30082`）の `GET /healthz` でプロセスの状態を確認できます。Tempo への配信は確認しません。
 
-Worker が登録時に新しい API キーを受け取った場合は、その Worker のローカルプロキシ経由でトレースを送信する稼働中のモデルインスタンスを再起動して、新しいトレース認証情報を取得してください。同じ API キーを使用する通常の Worker の再起動では、既存のトレース認証情報は引き続き有効です。
+ワーカーが登録時に新しい API キーを受け取った場合は、そのワーカーのローカルプロキシ経由でトレースを送信する稼働中のモデルインスタンスを再起動して、新しいトレース認証情報を取得してください。同じ API キーを使用する通常のワーカーの再起動では、既存のトレース認証情報は引き続き有効です。
 
-外部レシーバーの認証とネットワーク分離は運用者の責任です。ワークロードコンテナーが認証入口を迂回して共有レシーバーへ直接書き込めないようにしてください。認証なしで到達できるレシーバーはテナントを分離しません。プラットフォームの認証情報と Worker のデータディレクトリーをコンテナーに公開しないでください。ホスト権限を持つコンテナーには専用の信頼できる Worker が必要です。デプロイ時にトレースの直接送信先として外部レシーバーを指定するか、トレースを無効にすると、組み込み Tempo は停止します。
+外部レシーバーの認証とネットワーク分離は運用者の責任です。ワークロードコンテナーが認証入口を迂回して共有レシーバーへ直接書き込めないようにしてください。認証なしで到達できるレシーバーはテナントを分離しません。プラットフォームの認証情報とワーカーのデータディレクトリーをコンテナーに公開しないでください。ホスト権限を持つコンテナーには専用の信頼できるワーカーが必要です。デプロイ時にトレースの直接送信先として外部レシーバーを指定するか、トレースを無効にすると、組み込み Tempo は停止します。
 
 プラットフォーム管理者は **設定 > オブザーバビリティ** でトレースとログのエクスポートを個別に有効にできます。どちらも**実験的機能**です。初回は Docker で `TOKENFLASH_MANAGED_TRACE_EXPORT=true` または `TOKENFLASH_MANAGED_LOG_EXPORT=true` を設定し、サーバーコンテナーを再作成します。Helm では `tracing.managedExport` または `logging.managedExport` を有効にしてサーバーのリリースをアップグレードします。管理対象のトレースでは組み込み Tempo を維持し、外部レシーバーにコピーを送信します。同じ信号に直接の送信先を指定しないでください。ログ収集には対象ログの読み取り権限が必要です。
 
@@ -150,7 +150,7 @@ Docker は TokenFlash コンテナー内で Tempo と Alloy を実行します�
 
 単一の TokenFlash 環境で Docker の複数のサーバーレプリカに負荷を分散する場合は、各レプリカの `TOKENFLASH_TRACE_OTLP_ENDPOINT` と `TOKENFLASH_TRACE_QUERY_URL` に同じ外部 Tempo インスタンスまたはテナントのエンドポイントを設定してください。各レプリカが個別の組み込み Tempo を使うと、レプリカによってトレース一覧が異なったり、一覧に表示されたトレースの詳細を取得できなかったりする場合があります。
 
-`TOKENFLASH_BUILTIN_TEMPO_OTLP_LISTEN_ADDRESS` を変更しても相互 TLS は無効になりません。Worker は Server API を使用し、Tempo のクライアント証明書は受け取りません。Tempo の設定準備に失敗した場合、コンテナーの起動はエラーで停止します。
+`TOKENFLASH_BUILTIN_TEMPO_OTLP_LISTEN_ADDRESS` を変更しても相互 TLS は無効になりません。ワーカーはサーバー API を使用し、Tempo のクライアント証明書は受け取りません。Tempo の設定準備に失敗した場合、コンテナーの起動はエラーで停止します。
 
 ### Helm の設定 { #configure-helm }
 
@@ -169,11 +169,11 @@ Docker は TokenFlash コンテナー内で Tempo と Alloy を実行します�
 
 Tempo と Alloy のイメージは `global.hub` を使用します。デフォルトは `docker.io` です。プライベートレジストリーへミラーリングする場合は、`tokenflash/mirrored-tempo` と `tokenflash/mirrored-alloy` のリポジトリーパスを維持してください。
 
-チャートはサーバー Pod から独立して Tempo を実行し、デフォルトで `/var/tempo` に `emptyDir` をマウントします。Tempo Pod を置き換えると、このボリュームに保存したトレースは失われます。Pod の置き換え後もトレースを保持するには、リリースと同じ名前空間にある既存の PVC を `tracing.tempo.existingClaim` に指定します。ボリュームへの書き込みを UID またはグループ `10001` に許可してください。ブロックの保持期間を変更するには、`tracing.tempo.retention` を設定してリリースをアップグレードします。 保持期間が空または無効な場合は `168h` が使われます。
+チャートはサーバー Pod から独立して Tempo を実行し、デフォルトで `/var/tempo` に `emptyDir` をマウントします。Tempo Pod を置き換えると、このボリュームに保存したトレースは失われます。Pod の置き換え後もトレースを保持するには、リリースと同じ名前空間にある既存の PVC を `tracing.tempo.existingClaim` に指定します。ボリュームへの書き込みを UID またはグループ `10001` に許可してください。ブロックの保持期間を変更するには、`tracing.tempo.retention` を設定してリリースをアップグレードします。保持期間が空または無効な場合は `168h` が使われます。
 
-同じリリースの Worker は既定で Server の内部サービスの専用ポートに送信します。Ingress の URL を使うリモート Worker は、そのホストの `POST /v2/traces/otlp` に送信します。Ingress はこのパスを同じ受信プロセスに転送します。受信プロセスは Worker の認証情報と認証ポリシーを確認してから、送信の処理枠を確保します。受信ポート（既定は `30082`）は内部ネットワークにのみ公開してください。API ポートへの直接送信はメインプロセスが処理します。Server と組み込み Higress は相互 TLS で Tempo に書き込み、推論コンテナーには Tempo のクライアント認証情報を渡しません。
+同じリリースのワーカーは既定でサーバーの内部サービスの専用ポートに送信します。Ingress の URL を使うリモートワーカーは、そのホストの `POST /v2/traces/otlp` に送信します。Ingress はこのパスを同じ受信プロセスに転送します。受信プロセスはワーカーの認証情報と認証ポリシーを確認してから、送信の処理枠を確保します。受信ポート（既定は `30082`）は内部ネットワークにのみ公開してください。API ポートへの直接送信はメインプロセスが処理します。サーバーと組み込み Higress は相互 TLS で Tempo に書き込み、推論コンテナーには Tempo のクライアント認証情報を渡しません。
 
-GitOps デプロイでは、サーバーリリースの名前空間に Secret を作成し、その名前を `tracing.tempo.queryTLSSecretName` に設定します。Secret には `ca.crt`、`server.crt`、`server.key`、`client.crt`、`client.key` を含めます。サーバー証明書は `<release>-tempo.<namespace>.svc.<cluster-domain>` をカバーする必要があります。サーバー証明書とクライアント証明書の更新には同じ CA を使います。新しい Secret を作成して Helm values の名前を更新すると、Tempo とサーバーの Pod が新しい証明書で更新されます。 SDS 経由で Higress が取得できるよう、`client.crt` と `client.key` と同じ内容をそれぞれ `tls.crt` と `tls.key` にも設定してください。アップグレード後は既存のモデルインスタンスを再起動してトレース認証情報を設定してください。
+GitOps デプロイでは、サーバーリリースの名前空間に Secret を作成し、その名前を `tracing.tempo.queryTLSSecretName` に設定します。Secret には `ca.crt`、`server.crt`、`server.key`、`client.crt`、`client.key` を含めます。サーバー証明書は `<release>-tempo.<namespace>.svc.<cluster-domain>` をカバーする必要があります。サーバー証明書とクライアント証明書の更新には同じ CA を使います。新しい Secret を作成して Helm values の名前を更新すると、Tempo とサーバーの Pod が新しい証明書で更新されます。Higress が SDS 経由で取得できるよう、`client.crt` と `client.key` と同じ内容をそれぞれ `tls.crt` と `tls.key` にも設定してください。アップグレード後は既存のモデルインスタンスを再起動してトレース認証情報を設定してください。
 
 トレースのエクスポート先を変更した後は、稼働中のモデルインスタンスを再起動するか、再デプロイします。
 
@@ -198,7 +198,7 @@ logging:
 
 ルールを適用するには、Docker コンテナーを再作成するか Helm リリースをアップグレードします。ログ基盤で `request_id` を使い、エクスポートされたレコードを確認してください。ルールは、TokenFlash が管理する Alloy が新たにエクスポートするログに適用されます。元のレコードは `docker logs`、`kubectl logs`、またはランタイムのログファイルで参照できます。すでにエクスポートされたレコードやトレースはルールの対象外です。
 
-Docker のログエクスポートでは、不正な形式の `TOKENFLASH_LOG_REDACT_PATTERNS` があると、TokenFlash のサービスが起動する前にプリラン処理が終了するため、コンテナーは起動を完了できません。値は有効な JSON 配列で、各要素は空でない文字列である必要があります。コンテナーログには `Failed to pre-check the configuration: TOKENFLASH_LOG_REDACT_PATTERNS must be a JSON array of strings` と表示されるか、問題のある要素が `TOKENFLASH_LOG_REDACT_PATTERNS[<index>] must be a non-empty RE2 expression` と示されます。JSON または示された要素を修正してから、コンテナーを再作成してください。このプリランチェックでは空でない RE2 式のコンパイルまでは行いません。そのため、Alloy がコンパイルできない式では、TokenFlash がリクエストの処理を続けていてもログのエクスポートが停止する場合があります。
+Docker のログエクスポートでは、不正な形式の `TOKENFLASH_LOG_REDACT_PATTERNS` があると、TokenFlash のサービスが起動する前に起動前の処理が終了するため、コンテナーは起動を完了できません。値は有効な JSON 配列で、各要素は空でない文字列である必要があります。コンテナーログには `Failed to pre-check the configuration: TOKENFLASH_LOG_REDACT_PATTERNS must be a JSON array of strings` と表示されるか、問題のある要素が `TOKENFLASH_LOG_REDACT_PATTERNS[<index>] must be a non-empty RE2 expression` と示されます。JSON または示された要素を修正してから、コンテナーを再作成してください。この起動前の確認では空でない RE2 式のコンパイルまでは行いません。そのため、Alloy がコンパイルできない式では、TokenFlash がリクエストの処理を続けていてもログのエクスポートが停止する場合があります。
 
 ### リクエストの検索 { #look-up-a-request }
 
@@ -236,7 +236,7 @@ Docker のログエクスポートでは、不正な形式の `TOKENFLASH_LOG_RE
 
     SGLang Mooncake では、`request_id` で両方のエンジンログを検索し、`pd_attempt_id` でディスパッチ試行を区別します。vLLM NIXL では、`request_id` で入口のログを見つけ、その `pd_coordinator_id` で両方のエンジンログを検索します。入口のログにこのフィールドがない場合は、リクエスト時刻とインスタンスで Prefill のログを絞り込み、該当するレコードの `pd_coordinator_id` をコピーします。
 
-### システムヘルスとエクスポートログの検索 { #system-health-and-exported-log-queries }
+### システムの状態の確認とエクスポート済みログの検索 { #system-health-and-exported-log-queries }
 
 プラットフォーム管理者は、TokenFlash の REST API、組み込みの[アシスタント](assistant.md)、または [MCP サーバー](../integrations/mcp-server.md)を通じて、コントロールプレーンの健全性確認およびエクスポート済み Loki ログの検索を直接実行できます。
 
@@ -263,11 +263,11 @@ CLI フラグは環境変数よりも優先され、環境変数は YAML より�
   既存の Prometheus/Grafana コンテナを実行したままにします。Prometheus の収集ターゲットを新しい TokenFlash メトリクスエンドポイントに更新し、`TOKENFLASH_GRAFANA_URL` を既存の Grafana に設定します。
 
 - **組み込みの可観測性基盤に切り替える**：  
-  古い Prometheus/Grafana コンテナを停止し、最新の `docker-compose.server.yaml`（TokenFlash のみ）を使用します。組み込みの Grafana/Prometheus が引き継ぎます。古いスタックを読み取り専用で保持しない限り、古い Prometheus の過去のメトリクスは移行されません。
+  古い Prometheus/Grafana コンテナを停止し、最新の `docker-compose.server.yaml`（TokenFlash のみ）を使用します。組み込みの Grafana/Prometheus が引き継ぎます。従来の Prometheus に保存したメトリクスは自動的には移行されません。過去のデータを参照する場合は、従来の環境を読み取り専用で残してください。
 
 ## メトリクスマッピングのカスタマイズ { #customizing-metrics-mapping }
 
-TokenFlash は、構成 API によるメトリクスマッピングの動的なカスタマイズに対応しています。ランタイムエンジンのメトリクスを TokenFlash のメトリクスへマッピングする方法を、サービスを再起動せずに更新できます。構成は Server で一元管理され、HTTP API から取得または変更できます。
+TokenFlash は、構成 API によるメトリクスマッピングの動的なカスタマイズに対応しています。ランタイムエンジンのメトリクスを TokenFlash のメトリクスへマッピングする方法を、サービスを再起動せずに更新できます。構成はサーバーで一元管理され、HTTP API から取得または変更できます。
 
 ### API エンドポイント { #api-endpoints }
 
@@ -279,7 +279,7 @@ TokenFlash は、構成 API によるメトリクスマッピングの動的な�
 - **メトリクス構成の更新**
 
   - POST `http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/config`
-  - メトリクスマッピング構成を更新する JSON ペイロードを受け入れます。変更はすべての Worker ですぐに有効になります。
+  - メトリクスマッピング構成を更新する JSON ペイロードを受け入れます。変更はすべてのワーカーですぐに有効になります。
 
 - **既定のメトリクス構成の取得**
   - GET `http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default-config`
@@ -313,7 +313,7 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 
 ## TokenFlash が公開するメトリクス { #metrics-exposed-by-tokenflash }
 
-次のメトリクスを TokenFlash が公開し、Prometheus で収集できます。各メトリクスには、クラスター、Worker、モデル、インスタンスを識別する階層的なラベルが含まれます。
+次のメトリクスを TokenFlash が公開し、Prometheus で収集できます。各メトリクスには、クラスター、ワーカー、モデル、インスタンスを識別する階層的なラベルが含まれます。
 
 ### LLM 提供ランタイムのメトリクス { #llm-serving-runtime-metrics }
 
@@ -323,9 +323,9 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 | tokenflash:num_requests_waiting | Gauge | キューで待機中のリクエスト数。 |
 | tokenflash:num_requests_swapped | Gauge | CPU にスワップアウトされたリクエスト数。 |
 | tokenflash:prefix_cache_hit_rate | Gauge | プレフィックスキャッシュのヒット率。 |
-| tokenflash:kv_cache_usage_ratio | Gauge | KV キャッシュ使用率。1.0 は全使用を意味します。 |
-| tokenflash:prefix_cache_queries | Counter | プレフィックスキャッシュの問い合わせ数（合計トークン数）。 |
-| tokenflash:prefix_cache_hits | Counter | プレフィックスキャッシュのヒット数（合計トークン数）。 |
+| tokenflash:kv_cache_usage_ratio | Gauge | KV キャッシュ使用率。1.0 は容量をすべて使用している状態を示します。 |
+| tokenflash:prefix_cache_queries | Counter | プレフィックスキャッシュへの照会対象となったトークンの累計。 |
+| tokenflash:prefix_cache_hits | Counter | プレフィックスキャッシュにヒットしたトークンの累計。 |
 | tokenflash:prompt_tokens | Counter | 処理したプリフィルトークンの合計数。 |
 | tokenflash:generation_tokens | Counter | 生成したトークンの合計数。 |
 | tokenflash:request_prompt_tokens | Histogram | リクエストごとに処理したプリフィルトークン数。 |
@@ -339,22 +339,22 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 
 これらのメトリクスは、metrics_config.yaml の定義に従って、vLLM、SGLang、MindIE などの各ランタイムエンジンからマッピングされます。
 
-### Worker のメトリクス { #worker-metrics }
+### ワーカーのメトリクス { #worker-metrics }
 
 | メトリクス名 | 型 | 説明 |
 | --- | --- | --- |
-| tokenflash:worker_status | Gauge | Worker の状態（state ラベル付き）。 |
-| tokenflash:worker_node_os | Info | Worker ノードの OS 情報。 |
-| tokenflash:worker_node_kernel | Info | Worker ノードのカーネル情報。 |
-| tokenflash:worker_node_uptime_seconds | Gauge | Worker ノードの稼働時間（秒）。 |
-| tokenflash:worker_node_cpu_cores | Gauge | Worker ノードの CPU コア総数。 |
-| tokenflash:worker_node_cpu_utilization_rate | Gauge | Worker ノードの CPU 利用率。 |
-| tokenflash:worker_node_memory_total_bytes | Gauge | Worker ノードの総メモリ（バイト）。 |
-| tokenflash:worker_node_memory_used_bytes | Gauge | Worker ノードの使用中メモリ（バイト）。 |
-| tokenflash:worker_node_memory_utilization_rate | Gauge | Worker ノードのメモリ使用率。 |
-| tokenflash:worker_node_gpu | Info | Worker ノードの GPU 情報。 |
-| tokenflash:worker_node_gpu_cores | Gauge | Worker ノードの GPU コア総数。 |
-| tokenflash:worker_node_gpu_utilization_rate | Gauge | Worker ノードの GPU 利用率。 |
+| tokenflash:worker_status | Gauge | ワーカーの状態（state ラベル付き）。 |
+| tokenflash:worker_node_os | Info | ワーカーノードの OS 情報。 |
+| tokenflash:worker_node_kernel | Info | ワーカーノードのカーネル情報。 |
+| tokenflash:worker_node_uptime_seconds | Gauge | ワーカーノードの稼働時間（秒）。 |
+| tokenflash:worker_node_cpu_cores | Gauge | ワーカーノードの CPU コア総数。 |
+| tokenflash:worker_node_cpu_utilization_rate | Gauge | ワーカーノードの CPU 利用率。 |
+| tokenflash:worker_node_memory_total_bytes | Gauge | ワーカーノードの総メモリ（バイト）。 |
+| tokenflash:worker_node_memory_used_bytes | Gauge | ワーカーノードの使用中メモリ（バイト）。 |
+| tokenflash:worker_node_memory_utilization_rate | Gauge | ワーカーノードのメモリ使用率。 |
+| tokenflash:worker_node_gpu | Info | ワーカーノードの GPU 情報。 |
+| tokenflash:worker_node_gpu_cores | Gauge | ワーカーノードの GPU コア総数。 |
+| tokenflash:worker_node_gpu_utilization_rate | Gauge | ワーカーノードの GPU 利用率。 |
 | tokenflash:worker_node_gpu_temperature_celsius | Gauge | GPU 温度（摂氏）。 |
 | tokenflash:worker_node_gpu_power_limit_watts | Gauge | GPU の電力管理上限（ワット）。 |
 | tokenflash:worker_node_gpu_power_used_watts | Gauge | GPU の消費電力（ワット）。 |
@@ -366,7 +366,7 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 | tokenflash:worker_node_filesystem_used_bytes | Gauge | ファイルシステムの使用量（バイト）。 |
 | tokenflash:worker_node_filesystem_utilization_rate | Gauge | ファイルシステムの使用率。 |
 
-### Server のメトリクス { #server-metrics }
+### サーバーのメトリクス { #server-metrics }
 
 | メトリクス名 | 型 | 説明 |
 | --- | --- | --- |
@@ -397,24 +397,24 @@ curl http://<tokenflash_server_host>:<tokenflash_server_port>/v2/metrics/default
 | tokenflash:bus_subscriber_latest_keys | Gauge | 集約された UPDATED 配信を待つ ID の最大数（`latest_by_key` のサイズ）。 |
 | tokenflash:bus_events_total | Counter | `topic`+`source` を共有する購読者全体の累積イベント数の合計。追加ラベルは `kind`、`event_type`。 |
 
-> **注意**：すべてのメトリクスには、詳細な監視と絞り込みのために、クラスター、Worker、モデル、インスタンス、ユーザーなどの関連識別子のラベルが付いています。
+> **注意**：すべてのメトリクスには、詳細な監視と絞り込みのために、クラスター、ワーカー、モデル、インスタンス、ユーザーなどの関連識別子のラベルが付いています。
 
-## 高速ネットワーク（InfiniBand / RoCE）リンクヘルス { #high-speed-network-infiniband-roce-link-health }
+## 高速ネットワーク（InfiniBand / RoCE）リンクの状態 { #high-speed-network-infiniband-roce-link-health }
 
-Linux の TokenFlash Worker は、ポート `10151` の組み込み Worker `MetricExporter` を通じて、アダプターごと・ポートごとの InfiniBand および RoCE リンクヘルステレメトリを収集します。組み込みの Prometheus スタックと外部の Prometheus スクレイパー（`tunnel` プロキシモードの Worker を含む）の双方が、外部の `node_exporter` なしでこれらのメトリクスを自動収集します。
+Linux の TokenFlash ワーカーは、ポート `10151` の組み込みワーカー `MetricExporter` を通じて、アダプターごと・ポートごとの InfiniBand および RoCE リンクの状態テレメトリを収集します。組み込みの Prometheus スタックと外部の Prometheus スクレイパー（`tunnel` プロキシモードのワーカーを含む）の双方が、外部の `node_exporter` なしでこれらのメトリクスを自動収集します。
 
-### RDMA リンクヘルスメトリクス { #rdma-link-health-metrics }
+### RDMA リンクの状態メトリクス { #rdma-link-health-metrics }
 
-#### ポートメタデータと動作状態 { #port-metadata-and-operational-state }
+#### ポートのメタデータと動作状態 { #port-metadata-and-operational-state }
 
 | メトリクス名 | 種別 | 説明 |
 | --- | --- | --- |
 | `tokenflash:worker_rdma_port_info` | Gauge (`1.0`) | 物理 RDMA ポートごとのメタデータ系列。不変ラベル（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）と可変メタデータラベル（`netdev`、`pci_bdf`、`rate_gbps`、`worker_name`）を持ちます。 |
 | `tokenflash:worker_rdma_port_state` | Gauge | 各物理 RDMA ポートの動作状態コード：`0=UNKNOWN`、`1=DOWN`、`2=INIT`、`3=ARMED`、`4=ACTIVE`、`5=ACTIVE_DEFER`。不変ラベル（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）のみでキー付けされます。 |
 
-累積 RDMA カウンターと `tokenflash:worker_rdma_port_state` には、6 つの不変ポート識別ラベル（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）のみを付与します。可変フィールド（`netdev`、`pci_bdf`、`rate_gbps`、`worker_name`）は `tokenflash:worker_rdma_port_info` にのみ保持します。カウンター系列から可変属性を分離することで、ネットワークインターフェース名の変更、リンク速度の再ネゴシエーション、Worker 名の変更によって累積 `_total` 時系列が分断されるのを防ぎます。
+累積 RDMA カウンターと `tokenflash:worker_rdma_port_state` には、6 つの不変ポート識別ラベル（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）のみを付与します。可変フィールド（`netdev`、`pci_bdf`、`rate_gbps`、`worker_name`）は `tokenflash:worker_rdma_port_info` にのみ保持します。カウンター系列から可変属性を分離することで、ネットワークインターフェース名の変更、リンク速度の再ネゴシエーション、ワーカー名の変更によって累積 `_total` 時系列が分断されるのを防ぎます。
 
-#### 累積リンクヘルスおよびスループットカウンター { #cumulative-link-health-and-throughput-counters }
+#### 累積リンクの状態およびスループットカウンター { #cumulative-link-health-and-throughput-counters }
 
 以下のすべてのカウンターは `(worker_id, worker_uuid, owner_principal_id, adapter, port, link_layer)` のみでキー付けされます。
 
@@ -443,19 +443,19 @@ Linux の TokenFlash Worker は、ポート `10151` の組み込み Worker `Metr
 
 ### 収集要件、コンテナに関する注意事項、および適用範囲 { #collection-requirements-container-notes-and-scope-boundaries }
 
-- **Worker からの自動公開**：Worker `MetricExporter`（`:10151`）は、組み込み Prometheus と外部 Prometheus（`tunnel` フォワードプロキシ経由でスクレイプされる Worker を含む）の両方に対してすべての RDMA ポートメトリクスを直接公開します。`node_exporter` を追加展開したり、ホストから Worker へのリラベルルールを設定したりする必要はありません。
+- **ワーカーからの自動公開**：ワーカー `MetricExporter`（`:10151`）は、組み込み Prometheus と外部 Prometheus（`tunnel` フォワードプロキシ経由でスクレイプされるワーカーを含む）の両方に対してすべての RDMA ポートメトリクスを直接公開します。`node_exporter` を追加展開したり、ホストからワーカーへのリラベルルールを設定したりする必要はありません。
 - **物理 PCIe アダプターのみ対象**：TokenFlash は `/sys/class/infiniband` を検査し、障害中やフラッピング中のポートも可視化できるよう、すべての動作状態（`DOWN`、`INIT`、`ARMED`、`ACTIVE`、`ACTIVE_DEFER`、`UNKNOWN`）にある物理ホスト PCIe InfiniBand および RoCE ポートを保持します。SR-IOV 仮想機能（`device/physfn`）および仮想ソフトウェア RDMA デバイス（PCI `device` シンボリックリンクを持たない `rxe` や `siw`）は除外されます。
-- **コンテナ化された Worker**：ホストネットワーク（Docker の `--network=host` または Kubernetes の `hostNetwork: true`）で動作する Linux Worker は、アクティブなネットワーク名前空間で一致する `ifindex` を検証したうえで、sysfs カウンターを読み取り、Linux `>= 5.13` の Generic Netlink `ethtool`（`ETHTOOL_MSG_FEC_GET`、`ETHTOOL_MSG_STATS_GET`）をプロセス内で直接問い合わせます。`ethtool` CLI バイナリも `CAP_NET_ADMIN` も不要です。分離されたネットワーク名前空間や Generic Netlink 統計にアクセスできない古いカーネルで Worker が動作している場合、TokenFlash は未対応カウンターを省略し、UI では `0` ではなく `Unavailable` と表示します。
+- **コンテナ化されたワーカー**：ホストネットワーク（Docker の `--network=host` または Kubernetes の `hostNetwork: true`）で動作する Linux ワーカーは、アクティブなネットワーク名前空間で一致する `ifindex` を検証したうえで、sysfs カウンターを読み取り、Linux `>= 5.13` の Generic Netlink `ethtool`（`ETHTOOL_MSG_FEC_GET`、`ETHTOOL_MSG_STATS_GET`）をプロセス内で直接問い合わせます。`ethtool` CLI バイナリも `CAP_NET_ADMIN` も不要です。分離されたネットワーク名前空間や Generic Netlink 統計にアクセスできない古いカーネルでワーカーが動作している場合、TokenFlash は未対応カウンターを省略し、UI では `0` ではなく `Unavailable` と表示します。
 
 !!! note "適用範囲"
 
-    Ascend NPU オンボードのファームウェア RoCE ポート（Linux `/sys/class/infiniband` 外で管理されるもの）および Windows / macOS ホストは、Linux ホスト HCA リンクヘルス収集の対象外です。
+    Ascend NPU オンボードのファームウェア RoCE ポート（Linux `/sys/class/infiniband` 外で管理されるもの）および Windows / macOS ホストは、Linux ホスト HCA リンクの状態収集の対象外です。
 
 ### Prometheus アラートルール { #prometheus-alerting-rules }
 
 繰り返される RDMA リンクドロップや新たに観測された訂正不能 FEC ブロックを検知するには、以下のそのままコピーして使える `groups:` ルールファイルを Prometheus 設定に追加します。
 
-両方の式は、6 つの不変ポート識別ラベルすべて（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）で `tokenflash:worker_rdma_port_info` と結合し、`group_left(worker_name, netdev)` を使用します。6 ラベルの完全なポートキーで結合することで物理ポートごとに厳密な 1 対 1 一致が保証され、マルチポートまたはマルチアダプター構成の Worker における Prometheus の多対多結合エラーを防ぎます。
+両方の式は、6 つの不変ポート識別ラベルすべて（`worker_id`、`worker_uuid`、`owner_principal_id`、`adapter`、`port`、`link_layer`）で `tokenflash:worker_rdma_port_info` と結合し、`group_left(worker_name, netdev)` を使用します。6 ラベルの完全なポートキーで結合することで物理ポートごとに厳密な 1 対 1 一致が保証され、マルチポートまたはマルチアダプター構成のワーカーにおける Prometheus の多対多結合エラーを防ぎます。
 
 ```yaml
 groups:

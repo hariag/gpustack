@@ -172,24 +172,33 @@ def document_api():
     @app.post("/")
     async def parse(request: Request):
         name = await media.ocr_model_name(request)
-        request.state.model = SimpleNamespace(name=name, meta={})
+        meta = {
+            "document-a": {"tokenflash": {"ocr_profile": "mineru"}},
+            "document-b": {"ocr_profile": "mineru"},
+            "mineru-alias": {
+                "tokenflash": {"ocr_profile": "deepseek"},
+                "ocr_profile": "mineru",
+            },
+        }.get(name, {})
+        request.state.model = SimpleNamespace(name=name, meta=meta)
         request.state.overridden_model_name = "resolved-target"
         return await media.parse_document(request, name, dispatch)
 
     return TestClient(app), calls
 
 
-def test_mineru_layout_and_text_use_the_same_authorized_target(document_api):
+@pytest.mark.parametrize("model", ["mineru", "document-a", "document-b"])
+def test_mineru_layout_and_text_use_the_same_authorized_target(document_api, model):
     client, calls = document_api
     response = client.post(
         "/",
-        data={"model": "mineru", "return_md": "false", "return_middle_json": "true"},
+        data={"model": model, "return_md": "false", "return_middle_json": "true"},
         files=[("files", (f"page{i}.png", _image())) for i in range(2)],
     )
     assert response.status_code == 200, response.text
     data = response.json()
     assert data["object"] == "ocr.file_parse"
-    assert data["model"] == "mineru"
+    assert data["model"] == model
     assert data["text"] == "TokenFlash\n\nTokenFlash"
     assert "markdown" not in data and "md_content" not in data
     assert data["json"] == data["middle_json"] == {"pages": data["pages"]}
@@ -198,7 +207,10 @@ def test_mineru_layout_and_text_use_the_same_authorized_target(document_api):
     assert [call["model"] for call in calls] == ["resolved-target"] * 4
 
 
-@pytest.mark.parametrize("model,content", [("chat", _image()), ("mineru", b"bad")])
+@pytest.mark.parametrize(
+    "model,content",
+    [("chat", _image()), ("mineru-alias", _image()), ("mineru", b"bad")],
+)
 def test_mineru_rejects_wrong_model_or_damaged_image(document_api, model, content):
     client, calls = document_api
     response = client.post(

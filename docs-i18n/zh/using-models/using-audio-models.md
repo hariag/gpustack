@@ -19,20 +19,20 @@ TokenFlash 支持语音转文本和文本转语音模型。语音转文本模型
 
 ### 步骤 1：部署语音转文本模型 { #step-1-deploy-speech-to-text-model }
 
-按以下步骤从 Model Catalog 部署模型：
+按以下步骤从模型目录部署模型：
 
-1. 在 TokenFlash 界面中打开 `Model Catalog` 页面。
+1. 在 TokenFlash 界面中打开 **模型目录** 页面。
 2. 在分类筛选中选择 `Speech-to-Text`，然后选择 `Whisper-Large-V3-Turbo` 模型。
-3. 保持默认设置，点击 `Save` 部署模型。
+3. 保持默认设置，点击 **保存** 部署模型。
 
-部署后，可在 `Deployments` 页面查看模型部署状态。部署成功后，点击部署项的省略号图标，选择 `Open in Playground`，即可在 Playground 中使用模型。
+部署后，可在 **模型部署** 页面查看模型部署状态。部署成功后，点击部署项的省略号图标，选择 **打开体验中心**，即可在体验中心中使用模型。
 
 ### 步骤 2：使用语音转文本模型 { #step-2-interact-with-speech-to-text-model }
 
-在 `Speech to Text` Playground 中：
+在 **语音转文本** 体验中心中：
 
-1. 点击 `Upload` 上传音频文件，或点击 `Microphone` 录音。
-2. 点击 `Generate Text Content` 生成转写文本。
+1. 点击 **上传** 上传音频文件，或点击 `Microphone` 录音。
+2. 点击 **生成文本** 生成转写文本。
 
 ### 步骤 3：通过 API 获取流式输出 { #step-3-streaming-output-via-api }
 
@@ -59,22 +59,22 @@ curl ${SERVER_URL}/v1/audio/transcriptions \
 
 ### 步骤 1：部署文本转语音模型 { #step-1-deploy-text-to-speech-model }
 
-按以下步骤从 Model Catalog 部署模型：
+按以下步骤从模型目录部署模型：
 
-1. 在 TokenFlash 界面中打开 `Model Catalog` 页面。
+1. 在 TokenFlash 界面中打开 **模型目录** 页面。
 2. 在分类筛选中选择 `Text-to-Speech`，然后选择 `Qwen3-TTS-12Hz-1.7B-CustomVoice` 模型。
-3. 保持默认设置，点击 `Save` 部署模型。
+3. 保持默认设置，点击 **保存** 部署模型。
 
-部署后，可在 `Deployments` 页面查看模型部署状态。部署成功后，点击部署项的省略号图标，选择 `Open in Playground`，即可在 Playground 中使用模型。
+部署后，可在 **模型部署** 页面查看模型部署状态。部署成功后，点击部署项的省略号图标，选择 **打开体验中心**，即可在体验中心中使用模型。
 
 ### 步骤 2：使用文本转语音模型 { #step-2-interact-with-text-to-speech-model }
 
-在 `Text to Speech` Playground 中：
+在 **文本转语音** 体验中心中：
 
-1. 在 `Voice` 下拉菜单中选择所需音色。
-2. 可选：填写 `Instructions`，指导模型生成所需风格的语音。
+1. 在 **声音** 下拉菜单中选择所需音色。
+2. 可选：填写 **说明**，指导模型生成所需风格的语音。
 3. 输入待转换为语音的文本。
-4. 点击 `Submit` 生成音频。
+4. 点击 **提交** 生成音频。
 
 ### 步骤 3：通过 API 获取流式输出 { #step-3-streaming-output-via-api_1 }
 
@@ -108,15 +108,15 @@ TokenFlash 也支持通过文本转语音模型克隆音色，操作如下：
 
 ### 步骤 1：部署音色克隆模型 { #step-1-deploy-voice-cloning-model }
 
-1. 在 TokenFlash 界面中打开 `Model Catalog` 页面。
+1. 在 TokenFlash 界面中打开 **模型目录** 页面。
 2. 在分类筛选中选择 `Text-to-Speech`，然后选择 `Qwen3-TTS-12Hz-1.7B-Base` 模型。
-3. 保持默认设置，点击 `Save` 部署模型。
+3. 保持默认设置，点击 **保存** 部署模型。
 
-### 步骤 2：在 Playground 中克隆音色 { #step-2-use-voice-cloning-in-playground }
+### 步骤 2：在体验中心中克隆音色 { #step-2-use-voice-cloning-in-playground }
 
-部署成功后，点击部署项的省略号图标，选择 `Open in Playground`，然后：
+部署成功后，点击部署项的省略号图标，选择 **打开体验中心**，然后：
 
-1. 在 `Reference Audio` 中上传音频文件或输入音频 URL，提供待克隆的参考音色。例如，可输入 `https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-TTS-0115/APS-en_33.wav`。
-2. 勾选 `Use Speaker Embedding Only (no ICL)`。
+1. 在 **参考音频** 中上传音频文件或输入音频 URL，提供待克隆的参考音色。例如，可输入 `https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-TTS-0115/APS-en_33.wav`。
+2. 勾选 **仅使用说话人嵌入（不使用上下文学习）**。
 3. 输入要合成的文本，例如：`Good one. Okay, fine, I'm just gonna leave this sock monkey here. Goodbye.`。
-4. 点击 `Submit`，使用克隆的音色生成语音。
+4. 点击 **提交**，使用克隆的音色生成语音。

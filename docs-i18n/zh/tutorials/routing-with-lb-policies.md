@@ -10,16 +10,16 @@ translation_status: translated
 
 - TokenFlash 已安装并运行。应用这些策略的 AI 网关默认随 TokenFlash 部署，标准安装无需额外配置。
 - 已部署两个模型作为路由目标，例如下文使用的 `qwen3-0.6b` 和 `qwen3-32b`。
-- 对于决策服务部分：需要一个决策服务——可以是已在 `Model` - `Provider` 页面注册为 `TypeSafe Decision Service (Jev)` 提供商的 Jev 决策服务（参见[模型提供商管理](../user-guide/model-provider-management.md)），也可以是本地部署的决策模型（参见[使用决策模型](../using-models/using-decision-models.md)）。
+- 要试用决策路由，可以在**智能网关 → 服务商**中将 Jev 服务注册为 **TypeSafe 决策服务 (Jev)** 类型的服务商（参见[模型提供商管理](../user-guide/model-provider-management.md)），也可以是本地部署的决策模型（参见[使用决策模型](../using-models/using-decision-models.md)）。
 
 ## 步骤 1：创建路由 { #step-1-create-the-route }
 
-1. 打开 `Routes` 页面。
-2. 点击 `Add Route`，输入名称，例如 `qwen3`。
-3. 选择 `qwen3-0.6b` 和 `qwen3-32b` 作为 `Route Targets`，不设置任何权重。
-4. 点击 `Save`。
+1. 打开 **模型路由** 页面。
+2. 点击 **添加路由**，输入名称，例如 `qwen3`。
+3. 选择 `qwen3-0.6b` 和 `qwen3-32b` 作为 **路由目标**，不设置任何权重。
+4. 点击 **保存**。
 
-没有权重和策略时，路由的 `Route By` 为 round-robin，即在两个模型之间轮询。
+没有权重和策略时，路由的 **路由方式** 为 round-robin，即在两个模型之间轮询。
 
 ## 步骤 2：理解会话亲和性与最少在途请求策略的交互 { #step-2-understand-how-session-affinity-and-least-inflight-request-interact }
 
@@ -37,7 +37,7 @@ total(candidate) = Σ over plugins ( plugin weight × normalized score )
 | ----------- | --- | --- | --- | --- | --- | ----------- |
 | 2 | 保持 | 平局 ⚠️ | **切换** | **切换** | **切换** | 是 |
 | 3 | 保持 | 保持 | 平局 ⚠️ | **切换** | **切换** | 是 |
-| 4 | 保持 | 保持 | 保持 | 保持 | 保持 | 仅在 x ≈ 5.3 时 |
+| 4 | 保持 | 保持 | 保持 | 保持 | 保持 | x ≥ 6 |
 | ≥5 | 保持 | 保持 | 保持 | 保持 | 保持 | **否** |
 
 - **切换**：会话迁移到下一个候选目标。
@@ -49,9 +49,9 @@ total(candidate) = Σ over plugins ( plugin weight × normalized score )
 ## 步骤 3：启用会话亲和性和最少在途请求策略 { #step-3-enable-session-affinity-and-least-inflight-request }
 
 1. 编辑步骤 1 中的路由。
-2. 启用 `Session Affinity`，接受默认会话键链，或自行指定。默认依次使用 `session-id` 请求头、`x-client-request-id` 请求头，再使用请求体中的 `prompt_cache_key`。
-3. 启用 `Least Inflight Request`，使用默认权重。
-4. 保存，确认路由的 `Route By` 为 `Policy`。
+2. 启用 **会话粘性**，接受默认会话键链，或自行指定。默认依次使用 `session-id` 请求头、`x-client-request-id` 请求头，再使用请求体中的 `prompt_cache_key`。
+3. 启用 **最小在途请求**，使用默认权重。
+4. 保存，确认路由的 **路由方式** 为 **策略**。
 
 此时会话具备粘性：携带相同会话键的请求会保留在同一目标上，使提示词缓存持续命中；当前目标负载较高时，按上表规则将会话迁移给空闲目标。
 
@@ -61,14 +61,14 @@ total(candidate) = Σ over plugins ( plugin weight × normalized score )
 
 接下来让路由感知模型能力：不再始终将会话固定到最初选择的模型，而是让决策引擎判断每个请求适合哪个模型。
 
-1. 编辑路由，启用 `Decision Service Routing`：
-    - `Decision Service`：选择已注册的提供商及其某个引擎（例如 `jev-latest`），也可以改为选择本地部署的决策模型。
-    - `Instructions`：“选择能够妥善处理请求的最小模型。简单、简短或事实类请求交给快速模型；复杂推理、数学或代码请求交给大模型。”
-    - `Model Criteria`：为每个目标添加一项，也可以点击 `Generate from targets` 后再调整：
+1. 编辑路由，启用 **决策服务路由**：
+    - **决策服务**：选择已注册的提供商及其某个引擎（例如 `jev-latest`），也可以改为选择本地部署的决策模型。
+    - **决策指令**：“选择能够妥善处理请求的最小模型。简单、简短或事实类请求交给快速模型；复杂推理、数学或代码请求交给大模型。”
+    - **模型评判标准**：为每个目标添加一项，也可以点击 **从路由目标生成** 后再调整：
         - `qwen3-0.6b`：“非常快速、低成本的 0.6B 模型。适合问候、简单事实问答、格式整理和简短闲聊，不擅长多步推理、数学和代码。”
         - `qwen3-32b`：“能力较强的 32B 推理模型。适合复杂推理、数学、代码生成和长上下文分析，每次请求较慢且成本更高。”
 
-2. 保存后，以路由名 `qwen3` 发送两个经过认证的请求。将 `$TOKENFLASH_API_KEY` 替换为 `API Keys` 页面创建的密钥：
+2. 保存后，以路由名 `qwen3` 发送两个经过认证的请求。将 `$TOKENFLASH_API_KEY` 替换为 **API 密钥** 页面创建的密钥：
 
 ```bash
 curl http://my-tokenflash/v1/chat/completions \
@@ -86,7 +86,7 @@ curl http://my-tokenflash/v1/chat/completions \
   -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Prove that there are infinitely many primes, then implement the proof sketch in Python."}]}'
 ```
 
-第一个请求会转发到 `qwen3-0.6b`，第二个会转发到 `qwen3-32b`。
+本例的预期结果是第一条请求发往 `qwen3-0.6b`，第二条发往 `qwen3-32b`。实际选择还受决策模型及其他策略影响，请在请求审计中确认最终目标。
 
 ## 权重如何工作 { #how-weights-work }
 
@@ -94,16 +94,16 @@ curl http://my-tokenflash/v1/chat/completions \
 
 ### 目标权重（流量份额） { #target-weight-traffic-share }
 
-在 `Target Weight` 模式中，目标权重代表该目标的**总流量份额**，与实例数量无关。TokenFlash 会调整实例级权重，确保分流结果始终符合目标权重：
+在 **目标权重** 模式中，目标权重代表该目标的**总流量份额**，与实例数量无关。TokenFlash 会调整实例级权重，确保分流结果始终符合目标权重：
 
 - 目标 A 的权重为 100、运行 1 个实例，目标 B 的权重为 100、运行 2 个实例，两个目标各获得 50% 的流量，并非每个实例各获得 1/3。
 - 将一个目标从 1 个实例扩容到 2 个实例，不会改变目标的总份额；各实例会各获得该份额的一半。
 
-例如，`qwen3-0.6b` 权重为 100，`qwen3-32b` 权重为 300，则 25% 的请求发往小模型，75% 发往大模型，无论其副本数是多少。
+例如，`qwen3-0.6b` 权重为 100，`qwen3-32b` 权重为 300，则约 25% 的请求发往 `qwen3-0.6b`，约 75% 发往 `qwen3-32b`，无论其副本数是多少。
 
 ### 策略权重（在总分中的影响力） { #policy-weight-influence-in-the-sum }
 
-各策略插件的 `Weight` 控制其在 `Policy` 模式加权总分中的影响力。权重为正数，小数也有意义。不设置 `Weight` 时，使用插件内置默认值：Session Affinity 和 Least Inflight Request 默认为 1，Decision Service Routing 默认为 10。
+各策略插件的 **权重** 控制其在 **策略** 模式加权总分中的影响力。权重为正数，小数也有意义。不设置 **权重** 时，使用插件内置默认值：Session Affinity 和 Least Inflight Request 默认为 1，Decision Service Routing 默认为 10。
 
 当当前归属目标有 `x` 个在途请求、其他目标空闲时，会话亲和性与最少在途请求策略的平衡计算如下：
 
@@ -123,17 +123,19 @@ curl http://my-tokenflash/v1/chat/completions \
 | 7 | 从不 | 从不 | 4 |
 | 8 | 从不 | 从不 | 9 |
 
+表中假设每个目标只有一个可用实例，没有负载惩罚，也没有其他评分插件参与。阈值指其他目标得分首次严格高于当前目标时的最小整数请求数。同分时也可能切换。
+
 表格解读：
 
 - 默认 1:1 比例下，包含 5 个或更多目标的路由永远不会切换，因为最少在途请求策略的分差上限低于亲和性分差。
-- 将 Session Affinity 的 `Weight` 减半，即采用 2:1 比例，会让最多 8 个目标的路由在 `x` = 2–4 时受负载影响；将 Least Inflight Request 的 `Weight` 加倍效果相同，因为仅比例影响结果。
+- 权重比为 2:1 时，2～4 个目标的最小切换值 `x` 为 1，5 个目标为 2，6 个目标为 3，7 个目标为 4，8 个目标为 9。可以把会话粘性的 **权重** 减半，也可以把最小在途请求的 **权重** 加倍，两种方式得到的比值相同。
 - 完全相同的分差，例如 1:1 且 N=2/x=1，由最终选择器随机打破平局。
 
 ## 各策略如何分工 { #how-the-policies-divide-the-work }
 
 所有已启用策略都参与同一加权总分计算，各司其职：
 
-- **Decision Service Routing** 判断哪个模型适合请求，默认 `Weight` 为 10，通常具有主导作用。
+- **Decision Service Routing** 判断哪个模型适合请求，默认 **权重** 为 10，通常具有主导作用。
 - **Session Affinity** 将会话保留在当前模型上，维持提示词缓存的局部性。
 - **Least Inflight Request** 在胜出模型的各实例之间分散请求。
 

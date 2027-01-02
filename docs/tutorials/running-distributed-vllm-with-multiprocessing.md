@@ -6,7 +6,7 @@ In this tutorial, you will learn how to enable cross-worker distributed inferenc
 
 !!! note
 
-    - The MP backend takes effect when you explicitly set `--distributed-executor-backend=mp` in `Backend Parameters`, or when you use a custom image (a backend version with the `-custom` suffix) with vLLM ≥ `0.18.0`. Starting from `0.18.0`, vLLM no longer depends on Ray by default, so TokenFlash automatically falls back to `mp` to avoid startup failures.
+    - The MP backend takes effect when you explicitly set `--distributed-executor-backend=mp` in **Backend Parameters**, or when you use a custom image (a backend version with the `-custom` suffix) with vLLM ≥ `0.18.0`. Starting from `0.18.0`, vLLM no longer depends on Ray by default, so TokenFlash automatically falls back to `mp` to avoid startup failures.
     - For the conceptual differences between the Ray and MP paths, the headless follower, and the `dp_only` / `mp_only` / `nested` topologies, see the `Distributed Inference Across Workers` section in [Built-in Inference Backends](../user-guide/built-in-inference-backends.md).
     - This feature is currently experimental.
 
@@ -28,17 +28,17 @@ Before you begin, ensure that you have the following:
 
 Following [Installation](../installation/installation.md), run the join command on each node to add them to the same TokenFlash cluster.
 
-After they join, confirm on the `Workers` page in the TokenFlash UI that both nodes are in the Ready state and that their GPUs are listed.
+After they join, confirm on the **Workers** page in the TokenFlash UI that both nodes are in the Ready state and that their GPUs are listed.
 
 ![Screenshot: Workers page showing two nodes ready](../assets/tutorials/running-distributed-vllm-with-multiprocessing/1-workers-ready.png)
 
 ## Step 2: Deploy the Model with the MP Backend
 
-1. Navigate to the `Deployments` page.
-2. Click `Deploy Model`, select the model source (such as `Local Path`), and enter the model path that is consistent across all nodes.
+1. Navigate to the **Deployments** page.
+2. Click **Deploy Model**, select the model source (such as **Local Path**), and enter the model path that is consistent across all nodes.
 3. Confirm that `Backend` is set to `vLLM`.
-4. Under the advanced settings, check `Allow Distributed Inference Across Workers` to enable cross-worker distributed inference.
-5. Add the following parameters in `Backend Parameters`:
+4. Under the advanced settings, check **Allow Distributed Inference Across Workers** to enable cross-worker distributed inference.
+5. Add the following parameters in **Backend Parameters**:
 
     ```bash
     --distributed-executor-backend=mp
@@ -47,7 +47,7 @@ After they join, confirm on the `Workers` page in the TokenFlash UI that both no
     --enable-expert-parallel
     ```
 
-6. After passing the compatibility check, click `Save` to deploy.
+6. After passing the compatibility check, click **Save** to deploy.
 
 
 !!! tip "Deploy the entire distributed instance as a single deployment"
@@ -60,18 +60,18 @@ After they join, confirm on the `Workers` page in the TokenFlash UI that both no
 
 !!! note "When automatic scheduling cannot be satisfied"
 
-    If automatic scheduling cannot allocate resources because a condition is not met (for example, the GPU memory does not satisfy `gpu_memory_utilization`), switch `Scheduling Mode` to `Manual` or `Specify GPU`, and then use the `GPU Selector` to select 8 GPUs on each of the two workers (16 in total). See [Built-in Inference Backends](../user-guide/built-in-inference-backends.md) for the full conditions of automatic scheduling.
+    If automatic scheduling cannot allocate resources because a condition is not met (for example, the GPU memory does not satisfy `gpu_memory_utilization`), switch **Scheduling Mode** to **Manual** or **Specify GPU**, and then use the **GPU Selector** to select 8 GPUs on each of the two workers (16 in total). See [Built-in Inference Backends](../user-guide/built-in-inference-backends.md) for the full conditions of automatic scheduling.
 
 
 !!! note "Manual DP across separate deployments"
 
-    Added after TokenFlash 2.3.1, `TOKENFLASH_MANUAL_DP` preserves the manual workflow of composing a DP group from multiple deployments with newer vLLM MP versions. Set the following in each deployment's `Environment Variables`:
+    Added after TokenFlash 2.3.1, `TOKENFLASH_MANUAL_DP` preserves the manual workflow of composing a DP group from multiple deployments with newer vLLM MP versions. Set the following in each deployment's **Environment Variables**:
 
     ```bash
     TOKENFLASH_MANUAL_DP=1
     ```
 
-    For example, with two nodes of 8 GPUs each, create two deployments, manually select each node's 8 GPUs, and configure these `Backend Parameters`:
+    For example, with two nodes of 8 GPUs each, create two deployments, manually select each node's 8 GPUs, and configure these **Backend Parameters**:
 
     ```bash
     --distributed-executor-backend=mp
@@ -88,7 +88,7 @@ After they join, confirm on the `Workers` page in the TokenFlash UI that both no
 
 ## Step 3: Monitor Deployment
 
-Monitor the deployment status on the `Deployments` page. Hover over `Distributed Across Workers` to view the instance's GPU usage on each worker. Click `View Logs` to see real-time logs:
+Monitor the deployment status on the **Deployments** page. Hover over **Distributed Across Workers** to view the instance's GPU usage on each worker. Click **View Logs** to see real-time logs:
 
 - The **leader** instance loads the model and exposes the OpenAI-compatible endpoint;
 - The **follower** instance logs show `--headless`, which means it only participates in distributed computation and does not occupy an API port. This is expected.
@@ -101,7 +101,7 @@ Loading the model may take a few minutes.
 
 Once the deployment is running, verify it directly in the TokenFlash Playground. All external requests enter through the leader, which dispatches them to the followers, so the usage is identical to a single-worker deployment:
 
-1. Navigate to `Playground` > `Chat`.
+1. Navigate to **Playground** > **Chat**.
 2. If only one model is deployed, it is selected by default; otherwise, select your model from the drop-down menu in the top-right corner.
 3. Enter a prompt and interact with the model.
 

@@ -17,10 +17,14 @@ LANGUAGES = {
     "en": "English",
     "zh": "简体中文",
     "ja": "日本語",
-    "ru": "Русский",
-    "tr": "Türkçe",
+    "ko": "한국어",
 }
 FALLBACK_NOTICES = {
+    "ko": (
+        "아직 한국어 번역이 없는 페이지입니다",
+        "현재 영어 원문이 표시됩니다. 이 페이지에서 계속 읽거나 ",
+        "영어 버전으로 전환하세요",
+    ),
     "zh": (
         "此页面暂未提供中文翻译",
         "当前显示英文内容，可继续阅读或",
@@ -31,19 +35,17 @@ FALLBACK_NOTICES = {
         "英語の内容を表示しています。このまま読むか、",
         "英語版に切り替えてください",
     ),
-    "ru": (
-        "Перевод этой страницы на русский язык пока недоступен",
-        "Отображается английский текст. Вы можете продолжить чтение или ",
-        "перейти к английской версии",
-    ),
-    "tr": (
-        "Bu sayfanın Türkçe çevirisi henüz mevcut değil",
-        "İngilizce içerik gösteriliyor. Okumaya devam edebilir veya ",
-        "İngilizce sürüme geçebilirsiniz",
-    ),
 }
 
 ADMONITION_TITLES = {
+    "ko": {
+        "note": "참고",
+        "tip": "팁",
+        "warning": "경고",
+        "important": "중요",
+        "info": "정보",
+        "danger": "위험",
+    },
     "zh": {
         "note": "说明",
         "tip": "提示",
@@ -60,28 +62,11 @@ ADMONITION_TITLES = {
         "info": "情報",
         "danger": "危険",
     },
-    "ru": {
-        "note": "Примечание",
-        "tip": "Совет",
-        "warning": "Предупреждение",
-        "important": "Важно",
-        "info": "Информация",
-        "danger": "Опасность",
-    },
-    "tr": {
-        "note": "Not",
-        "tip": "İpucu",
-        "warning": "Uyarı",
-        "important": "Önemli",
-        "info": "Bilgi",
-        "danger": "Tehlike",
-    },
 }
 REDIRECT_MESSAGES = {
+    "ko": ("이동 중…", "다음 페이지로 이동합니다. ", "새 페이지"),
     "zh": ("正在跳转…", "您将跳转至", "新页面"),
     "ja": ("リダイレクトしています…", "次のページに移動します：", "移動先"),
-    "ru": ("Перенаправление…", "Вы будете перенаправлены на ", "новую страницу"),
-    "tr": ("Yönlendiriliyor…", "Şu sayfaya yönlendiriliyorsunuz: ", "yeni sayfa"),
 }
 
 
@@ -132,25 +117,70 @@ def localize_redirects(site: Path, language: str) -> None:
         page.write_text(content, encoding="utf-8")
 
 
-# Material indexes Japanese with TinySegmenter, but its query preprocessor only
-# splits Han runs. Use the same tokenizer for plain mixed-script queries; leave
-# explicit Lunr operators intact so advanced queries retain their meaning.
-JAPANESE_SEARCH_QUERIES = r"""
+# Material indexes Han text with jieba and Japanese with TinySegmenter. Keep
+# the typed query for ordering and use the index's own boundaries for lookups.
+# The worker emits one result per query. Never rewrite explicit Lunr syntax.
+LOCAL_SEARCH_QUERIES = r"""
 (() => {
   const listen = self.addEventListener;
+  const post = self.postMessage;
+  const fields = new Map(), phrases = new Map(), queries = [];
   let segmenter;
+  const normalize = value => (value || "").replace(/<[^>]*>|\u200b/g, "")
+    .trim().replace(/\s+/g, " ").toLowerCase();
+  function priority(group, query) {
+    let best = 0;
+    for (const hit of group) {
+      const entry = fields.get(hit.location);
+      if (!entry) continue;
+      const page = !hit.location.includes("#");
+      if (entry.title === query) best = Math.max(best, page ? 6 : 5);
+      else if (entry.title.startsWith(query)) best = Math.max(best, page ? 4 : 3);
+      else if (entry.title.includes(query)) best = Math.max(best, 2);
+      else if (entry.text.includes(query)) best = Math.max(best, 1);
+    }
+    return best;
+  }
+  self.postMessage = function(message, ...args) {
+    if (message && message.type === 3) {
+      const query = queries.shift();
+      const items = message.data && message.data.items;
+      if (query && Array.isArray(items)) {
+        const ranks = new Map(items.map(group => [group, priority(group, query)]));
+        items.sort((a, b) => ranks.get(b) - ranks.get(a));
+      }
+    }
+    return post.call(this, message, ...args);
+  };
   self.addEventListener = function(type, handler, options) {
     if (type !== "message") return listen.call(this, type, handler, options);
     return listen.call(this, type, event => {
       const message = event.data;
-      if (message && message.type === 2 && typeof message.data === "string" &&
-          self.lunr && self.lunr.TinySegmenter &&
-          !/[":*~^+\\]|(^|\s)-/.test(message.data)) {
-        segmenter = segmenter || new self.lunr.TinySegmenter();
-        message.data = message.data.split(/\s+/).map(term =>
-          /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(term)
-            ? segmenter.segment(term).join(" ") : term
-        ).join(" ");
+      if (message && message.type === 0) {
+        fields.clear();
+        phrases.clear();
+        for (const doc of message.data.docs) {
+          fields.set(doc.location, { title: normalize(doc.title), text: normalize(doc.text) });
+          if (doc.title && doc.title.includes("\u200b")) {
+            phrases.set(normalize(doc.title), doc.title.replace(/\u200b/g, " "));
+          }
+        }
+      }
+      if (message && message.type === 2 && typeof message.data === "string") {
+        const raw = message.data.trim();
+        const simple = !/[":*~^+\\]|(^|\s)-/.test(raw);
+        queries.push(simple ? normalize(raw) : "");
+        if (simple && self.lunr && self.lunr.TinySegmenter) {
+          segmenter = segmenter || new self.lunr.TinySegmenter();
+          message.data = raw.split(/\s+/).map(term =>
+            /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(term)
+              ? segmenter.segment(term).join(" ") : term
+          ).join(" ");
+        } else if (simple && /^[\p{sc=Han}]+$/u.test(raw)) {
+          message.data = phrases.get(raw) || raw;
+        } else if (simple && /^[a-z0-9_]+(?:-[a-z0-9_]+)+$/i.test(raw)) {
+          message.data = raw.split("-").join(" ");
+        }
       }
       return handler(event);
     }, options);
@@ -305,9 +335,17 @@ def on_post_build(config):
     localize_redirects(site, language)
     if language == "ja":
         prepare_japanese_search(site)
+    else:
+        prepare_search_worker(site, language)
     version = config["extra"].get("version") or {}
-    if not settings.get("offline") and version.get("provider") == "mike":
+    if (
+        language != "en"
+        and not settings.get("offline")
+        and version.get("provider") == "mike"
+    ):
         prepare_version_navigation(site, language)
+    else:
+        prepare_page_navigation(site)
 
 
 def replace_html_references(site: Path, replacements: Dict[str, str]) -> None:
@@ -318,6 +356,99 @@ def replace_html_references(site: Path, replacements: Dict[str, str]) -> None:
             for original, replacement in replacements.items():
                 content = content.replace(original, replacement)
             page.write_text(content, encoding="utf-8")
+
+
+HELP_ASSETS = {
+    "mermaid": "mermaid.min.js",
+    "resize-observer-polyfill": "ResizeObserver.js",
+    "tablesort": "tablesort.min.js",
+}
+
+
+def verify_help_assets(directory: Path) -> None:
+    """Fail locally if the vendored release or its notice is incomplete."""
+    manifest = directory / "manifest.json"
+    if not manifest.is_file() or manifest.is_symlink() or directory.is_symlink():
+        raise ValueError("Missing or invalid local help manifest")
+    records = json.loads(manifest.read_text(encoding="utf-8"))
+    if (
+        not isinstance(records, list)
+        or len(records) != len(HELP_ASSETS)
+        or any(
+            not isinstance(r, dict) or not isinstance(r.get("name"), str)
+            for r in records
+        )
+        or {r["name"] for r in records} != set(HELP_ASSETS)
+    ):
+        raise ValueError("Incomplete local help manifest")
+    for record in records:
+        name = record["name"]
+        for file_key, digest_key, filename in (
+            ("file", "sha256", HELP_ASSETS[name]),
+            ("notice", "license_sha256", f"{name}.LICENSE.txt"),
+        ):
+            path = directory / filename
+            if (
+                record.get(file_key) != filename
+                or not path.is_file()
+                or path.is_symlink()
+                or hashlib.sha256(path.read_bytes()).hexdigest()
+                != record.get(digest_key)
+            ):
+                raise ValueError(f"Missing or changed local help asset: {filename}")
+
+
+def page_navigation(content: str, site: Path) -> str:
+    """Keep page links native and resolve optional scripts next to the bundle."""
+    # Material expects alternate *roots* with child sitemaps. These links
+    # already point to the translated pages, including the version prefix.
+    content = re.sub(
+        r"link\[rel=alternate\](?!:not\(\[hreflang\]\))",
+        "link[rel=alternate]:not([hreflang])",
+        content,
+    )
+    vendor = site / "assets/vendor"
+    if not vendor.exists():
+        return content
+    verify_help_assets(vendor)
+    # These two lazy imports use absolute CDN URLs in the upstream bundle.
+    # Capture the executing script's base once, before asynchronous rendering.
+    replacements = {
+        "https://unpkg.com/mermaid@11/dist/mermaid.min.js": "mermaid.min.js",
+        "https://unpkg.com/resize-observer-polyfill": "ResizeObserver.js",
+    }
+    if "__tfDocsVendorRoot" in content:
+        return content
+    for url, name in replacements.items():
+        literal = json.dumps(url)
+        if content.count(literal) != 1 or not (vendor / name).is_file():
+            raise ValueError(f"Missing or unsupported local help asset: {name}")
+        content = content.replace(
+            literal, f'new URL("{name}", __tfDocsVendorRoot).href'
+        )
+    return (
+        "(() => {'use strict';"
+        'const __tfDocsVendorRoot=new URL("../vendor/",document.currentScript.src);'
+        + content
+        + "\n})();"
+    )
+
+
+def prepare_page_navigation(site: Path) -> None:
+    """Keep native, already localized links when the version helper is absent."""
+    replacements = {}
+    for bundle in (site / "assets/javascripts").glob("bundle.*.min.js"):
+        if bundle.name.startswith(("bundle.pages-", "bundle.docs-")):
+            continue
+        original = bundle.read_text(encoding="utf-8")
+        content = page_navigation(original, site)
+        if content == original:
+            continue
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
+        name = f"bundle.pages-{digest}.min.js"
+        (bundle.parent / name).write_text(content, encoding="utf-8")
+        replacements[bundle.name] = name
+    replace_html_references(site, replacements)
 
 
 def prepare_version_navigation(site: Path, language: str) -> None:
@@ -443,7 +574,9 @@ def prepare_version_navigation(site: Path, language: str) -> None:
         )
         if (versions_count, fetch_count, target_count, current_count) != (1, 1, 2, 1):
             raise ValueError("unsupported Material mike version-navigation JavaScript")
-        content = "(() => {'use strict';" + helpers + content + "})();"
+        content = (
+            "(() => {'use strict';" + helpers + page_navigation(content, site) + "})();"
+        )
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
         name = f"bundle.docs-{language}.{digest}.min.js"
         (bundle.parent / name).write_text(content, encoding="utf-8")
@@ -466,13 +599,18 @@ def prepare_japanese_search(site: Path) -> None:
             json.dumps(data, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",
         )
+    prepare_search_worker(site, "ja")
+
+
+def prepare_search_worker(site: Path, language: str) -> None:
+    """Ship localized search with a content-addressed filename."""
     replacements = {}
     for worker in (site / "assets/javascripts/workers").glob("search.*.min.js"):
-        if worker.name.startswith("search.ja."):
+        if worker.name.startswith(f"search.{language}."):
             continue
-        content = JAPANESE_SEARCH_QUERIES + worker.read_text(encoding="utf-8")
+        content = LOCAL_SEARCH_QUERIES + worker.read_text(encoding="utf-8")
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
-        name = f"search.ja.{digest}.min.js"
+        name = f"search.{language}.{digest}.min.js"
         (worker.parent / name).write_text(content, encoding="utf-8")
         replacements[worker.name] = name
     replace_html_references(site, replacements)

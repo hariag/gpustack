@@ -2479,7 +2479,7 @@ class VLLMServer(InferenceServer):
         # Parse the Ray port range from configuration,
         # assign ports in order as below:
         # 1.  GCS server port (the first port of the range)
-        # 2.  Client port (reserved for compatibility, not used anymore, see https://github.com/tokenflash/tokenflash/issues/4171)
+        # 2.  Client port (reserved for compatibility, not used anymore, see upstream issue #4171)
         # 3.  Dashboard port
         # 4.  Dashboard gRPC port (no longer used, since Ray 2.45.0 kept for backward compatibility)
         # 5.  Dashboard agent gRPC port

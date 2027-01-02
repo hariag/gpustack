@@ -228,7 +228,7 @@ jobs:
 
           Check the staged document for private details, hardware compatibility and reproducibility. Treat any reported results as community measurements.
 
-          Before marking ready, convert the staged configurations into maintained profiles following [the contribution guide](https://github.com/tokenflash/tokenflash/blob/main/recipes/CONTRIBUTING.md). Verify the latest credit preference on the issue, remove the staging file and run make build-recipes.")
+          Before marking ready, convert the staged configurations into maintained profiles following [the contribution guide](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.repository.default_branch }}/recipes/CONTRIBUTING.md). Verify the latest credit preference on the issue, remove the staging file and run make build-recipes.")
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Report the review on the issue or in the run summary

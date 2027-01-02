@@ -8,22 +8,22 @@ TokenFlash 支持使用 API 密钥进行身份验证。每位 TokenFlash 用户�
 
 ## 创建 API 密钥 { #create-api-key }
 
-1. 进入 `Access Control` > `API Keys` 页面。
-2. 单击 `Add API Key` 按钮。
-3. 填写 API 密钥的 `Name`、`Description`，并选择 `Expiration`。
+1. 进入 **访问控制** > **API 密钥** 页面。
+2. 单击 **添加 API 密钥** 按钮。
+3. 填写 API 密钥的 **名称**、**描述**，并选择 **过期时间**。
 4. 选择 API 密钥的 `Type`：
 
    - **Auto-generated**：由 TokenFlash 为你生成 API 密钥。
    - **Custom**：在 `Key` 字段中提供自己的密钥值。选择 **Custom** 时，此字段为必填项。请使用足够强的值，达到无需人工记忆的密码应有的强度，详见下方说明。
 
-5. 在 `Access Permissions` 部分选择 API 密钥的权限：
+5. 在 **访问权限** 部分选择 API 密钥的权限：
 
-   - **Platform Management**：允许访问平台管理端点（用户、模型、Worker 等）。使用 API 密钥管理其他 API 密钥时，不能授予超出其自身权限范围、模型列表、过期时间或请求优先级档位的权限。
-   - **Model Access**：允许访问推理 API。未同时选中 **Platform Management** 时，可选择 `All models` 或 `Allowed models`；若选择 `Allowed models`，请从列表中指定该 API 密钥可以访问的模型。模型白名单不能与 **Platform Management**（或通配符 `*` 范围）组合使用。
+   - **Platform Management**：允许访问平台管理端点（用户、模型、工作节点等）。使用 API 密钥管理其他 API 密钥时，不能授予超出其自身权限范围、模型列表、过期时间或请求优先级档位的权限。
+   - **Model Access**：允许访问推理 API。未同时选中 **Platform Management** 时，可选择 **所有模型** 或 **指定模型**；若选择 **指定模型**，请从列表中指定该 API 密钥可以访问的模型。模型白名单不能与 **Platform Management**（或通配符 `*` 范围）组合使用。
 
    如果未选择任何权限，该 API 密钥将没有访问权限。
-6. 单击 `Save` 按钮。
-7. 复制密钥并妥善保存，然后单击 `Done` 按钮。
+6. 单击 **保存** 按钮。
+7. 复制密钥并妥善保存，然后单击 **完成** 按钮。
 
 !!! note
 
@@ -33,24 +33,24 @@ TokenFlash 支持使用 API 密钥进行身份验证。每位 TokenFlash 用户�
 
     TokenFlash 接受任意字符串作为自定义密钥，无法区分随机值和 `123456`。自动生成的密钥来自密码学随机源，具有 128 位强度，不会意外生成更弱的密钥。
 
-    这种差异不仅关系到密钥是否容易被猜中：为了在 API 网关而非 TokenFlash Server 上验证密钥，TokenFlash 会将各个密钥的快速哈希值发布到网关配置中。任何能够读取该配置的人都能看到这些哈希值，它们也会出现在诊断包中。自定义密钥的哈希不加盐，且仅由密钥本身决定，因此在所有部署中的值都相同，一份预计算表就能用于所有部署。随机密钥不受影响，因为无论哪种方式，搜索出其原值都不可行；容易被猜中的密钥则可能以较低成本被离线恢复。
+    这种差异不仅关系到密钥是否容易被猜中：为了在 API 网关而非 TokenFlash 服务端上验证密钥，TokenFlash 会将各个密钥的快速哈希值发布到网关配置中。任何能够读取该配置的人都能看到这些哈希值，它们也会出现在诊断包中。自定义密钥的哈希不加盐，且仅由密钥本身决定，因此在所有部署中的值都相同，一份预计算表就能用于所有部署。随机密钥不受影响，因为无论哪种方式，搜索出其原值都不可行；容易被猜中的密钥则可能以较低成本被离线恢复。
 
-    请尽可能使用随机源生成自定义密钥。如果密钥由人工选定，请设置 `TOKENFLASH_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS=false`。这样，自定义密钥会像此前一样在每次请求时交给 TokenFlash Server 验证，且不会发布其哈希值。网关只会获知指定 ID 的密钥存在及其过期时间，这使得 TokenFlash Server 停机期间仍可撤销密钥。
+    请尽可能使用随机源生成自定义密钥。如果密钥由人工选定，请设置 `TOKENFLASH_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS=false`。这样，自定义密钥会像此前一样在每次请求时交给 TokenFlash 服务端验证，且不会发布其哈希值。网关只会获知指定 ID 的密钥存在及其过期时间，这使得 TokenFlash 服务端停机期间仍可撤销密钥。
 
     此设置也适用于现有密钥，而不仅是新密钥：关闭后，下一次协调同步会撤回此前在开启状态下创建的自定义密钥的哈希值。
 
 ## 编辑访问权限 { #edit-access-permissions }
 
-1. 进入 `Access Control` > `API Keys` 页面。
+1. 进入 **访问控制** > **API 密钥** 页面。
 2. 找到要编辑的 API 密钥。
-3. 单击 `Operations` 列中的 `Edit` 按钮。
-4. 根据需要更新 `Description`。
-5. 在 `Access Permissions` 部分调整所选权限：
+3. 单击 **操作** 列中的 **编辑** 按钮。
+4. 根据需要更新 **描述**。
+5. 在 **访问权限** 部分调整所选权限：
 
-   - **Platform Management**：允许访问平台管理端点（用户、模型、Worker 等）。
-   - **Model Access**：允许访问推理 API。未同时选中 **Platform Management** 时，可选择 `All models` 或 `Allowed models`；若选择 `Allowed models`，请从列表中指定该 API 密钥可以访问的模型。
+   - **Platform Management**：允许访问平台管理端点（用户、模型、工作节点等）。
+   - **Model Access**：允许访问推理 API。未同时选中 **Platform Management** 时，可选择 **所有模型** 或 **指定模型**；若选择 **指定模型**，请从列表中指定该 API 密钥可以访问的模型。
 
-6. 单击 `Save` 按钮。
+6. 单击 **保存** 按钮。
 
 !!! note
 
@@ -80,18 +80,17 @@ TokenFlash 支持使用 API 密钥进行身份验证。每位 TokenFlash 用户�
 
 优先级只决定等待中的请求被调度的顺序。它从不授予对模型的访问权限，也不会在引擎自身调度器之外抢占正在运行的请求。
 
+第一个请求为用户设置 `elevated` 档位，第二个为其中一个密钥设置更低的档位，第三个清除单独设置，让该密钥重新继承用户的档位。
+
 ```bash
-# 给用户授予 `elevated` 档位，并允许其密钥在不高于该档位的范围内自行选择。
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   http://127.0.0.1:80/v2/users/2 \
   -d '{"username": "alice", "full_name": "Alice", "is_admin": false, "is_active": true, "request_priority_class_id": 2, "request_priority_policy": "DECREASE_ONLY"}'
 
-# 为其名下的一个 API 密钥指定一个不高于用户档位的档位。
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   http://127.0.0.1:80/v2/api-keys/42 \
   -d '{"request_priority_class_id": 4}'
 
-# 清除；密钥恢复为继承。
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   http://127.0.0.1:80/v2/api-keys/42 \
   -d '{"request_priority_class_id": null}'
@@ -99,16 +98,16 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 
 ## 删除 API 密钥 { #delete-api-key }
 
-1. 进入 `Access Control` > `API Keys` 页面。
+1. 进入 **访问控制** > **API 密钥** 页面。
 2. 找到要删除的 API 密钥。
-3. 单击 `Operations` 列中的 `Delete` 按钮。
+3. 单击 **操作** 列中的 **删除** 按钮。
 4. 确认删除。
 
-## 在 TokenFlash Server 不可用时撤销密钥 { #revoke-a-key-while-the-server-is-unavailable }
+## 在 TokenFlash 服务端不可用时撤销密钥 { #revoke-a-key-while-the-server-is-unavailable }
 
-通常，删除密钥就已足够：TokenFlash Server 会通知 API 网关，密钥会在几秒内停止被接受。本节仅适用于必须**立即**使密钥失效，而 TokenFlash Server 正处于停机状态（例如正在升级）的情况。
+通常，删除密钥就已足够：TokenFlash 服务端会通知 API 网关，密钥会在几秒内停止被接受。本节仅适用于必须**立即**使密钥失效，而 TokenFlash 服务端正处于停机状态（例如正在升级）的情况。
 
-网关保留一份可接受密钥的副本，因此 TokenFlash Server 不可用时仍能提供推理服务。这份副本存储在 Kubernetes 中，而非 TokenFlash Server 中，所以无需 TokenFlash Server 也可以编辑：
+网关保留一份可接受密钥的副本，因此 TokenFlash 服务端不可用时仍能提供推理服务。这份副本存储在 Kubernetes 中，而非 TokenFlash 服务端中，所以无需 TokenFlash 服务端也可以编辑：
 
 ```bash
 kubectl -n higress-system edit wasmplugin tokenflash-llm-ext-auth
@@ -118,13 +117,13 @@ kubectl -n higress-system edit wasmplugin tokenflash-llm-ext-auth
 
 当 `TOKENFLASH_GATEWAY_AUTH_ALLOW_CUSTOM_KEYS` 设为 `false` 时，自定义密钥位于 `refs` 中，索引是 API 所显示的密钥数值 ID。
 
-如果密钥既不在 keys 中，也不在 refs 中，说明它本就会在每次请求时交给 TokenFlash Server 验证，因此没有需要移除的条目；TokenFlash Server 恢复并处理删除操作后，该密钥就会停止工作。
+如果密钥既不在 keys 中，也不在 refs 中，说明它本就会在每次请求时交给 TokenFlash 服务端验证，因此没有需要移除的条目；TokenFlash 服务端恢复并处理删除操作后，该密钥就会停止工作。
 
-保存更改后，网关会在几秒内收到更新，其传播方式与此资源的其他更改相同。正在处理的会话也会受到影响：网关在无需询问 TokenFlash Server 即可接受请求之前，都会先根据这些条目重新检查密钥，因此移除条目会立即使其在所有位置失效。
+保存更改后，网关会在几秒内收到更新，其传播方式与此资源的其他更改相同。正在处理的会话也会受到影响：网关在无需询问 TokenFlash 服务端即可接受请求之前，都会先根据这些条目重新检查密钥，因此移除条目会立即使其在所有位置失效。
 
 !!! warning
 
-    这只是临时措施，不是真正的撤销。TokenFlash Server 启动后会在几秒内根据数据库重建此列表，因此**仅在此处移除的密钥会随 TokenFlash Server 恢复而重新出现**。TokenFlash Server 可用后，还应通过正常方式删除该密钥。
+    这只是临时措施，不是真正的撤销。TokenFlash 服务端启动后会在几秒内根据数据库重建此列表，因此**仅在此处移除的密钥会随 TokenFlash 服务端恢复而重新出现**。TokenFlash 服务端可用后，还应通过正常方式删除该密钥。
 
 !!! note
 

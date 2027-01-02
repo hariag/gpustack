@@ -12,24 +12,11 @@ TokenFlashのサーバーまたはワーカーを起動します。
 tokenflash start [OPTIONS]
 ```
 
-!!! note "CLI引数の指定位置"
+!!! note "コンテナーの起動引数"
 
-    Dockerでは、`docker run`が実際に実行するコマンドは**ENTRYPOINT**と**COMMAND**で構成されます。
+    `TOKENFLASH_IMAGE` には使用するイメージの完全な参照を設定します。イメージ名の前に Docker のオプションを、後に `tokenflash start` の引数を指定します。Kubernetes では、後者をコンテナーの `args` フィールドに指定します。
 
-    `tokenflash/tokenflash`イメージには`ENTRYPOINT`が設定されており、これは次のコマンドとして
-    理解できます（または同等と見なせます）。
-
-        tokenflash start
-
-    そのため、`tokenflash start`のCLI引数はイメージ名の後、
-    `docker run`コマンドの末尾に指定してください。`docker run`自体のオプションとしては指定しません。
-
-    例：
-
-        docker run [docker options] tokenflash/tokenflash <start-args>
-
-    Kubernetesでは、コンテナー仕様の`args`フィールドを使って
-    これらの引数を指定してください。
+        docker run [docker options] "$TOKENFLASH_IMAGE" <start-args>
 
 ## 設定 { #configurations }
 
@@ -41,7 +28,7 @@ tokenflash start [OPTIONS]
 | `--config-file` 値                       | （空）                                | YAML設定ファイルのパス。 |
 | `-d` 値, `--debug` 値                 | `False`                                | デバッグモードを有効にします。短いフラグ-dはPowerShellのCommonParameters用に予約されているため、Windowsでは使用できません。 |
 | `--data-dir` 値                          | （空）                                | データを保存するディレクトリー。デフォルトはOSによって異なります。 |
-| `--cache-dir` 値                         | （空）                                | キャッシュ（モデルファイルなど）を保存するディレクトリー。デフォルトは<data-dir>/cacheです。 |
+| `--cache-dir` 値                         | （空）                                | キャッシュ（モデルファイルなど）を保存するディレクトリー。デフォルトは`<data-dir>/cache`です。 |
 | `--huggingface-token` 値                 | （空）                                | Hugging Face Hubへの認証に使用するユーザーアクセストークン。`HF_TOKEN`環境変数でも設定できます。 |
 | `--insecure-tls`                            | `False`                                | TokenFlash自身のHTTPS接続（ワーカーからサーバー、サーバーから外部認証IdP）のTLS検証を省略します。他の方法でサーバー証明書を検証できない、信頼済みネットワーク向けです。 |
 | `--bin-dir` 値                           | （空）                                | 追加バイナリー（バージョン別のバックエンド実行ファイルなど）を保存するディレクトリー。 |
@@ -49,6 +36,7 @@ tokenflash start [OPTIONS]
 | `--system-default-container-registry` 値 | `docker.io`                            | TokenFlashがシステム用および推論用イメージを取得するデフォルトのコンテナーレジストリー。<br/>TokenFlashの業務用イメージはすべて`tokenflash`名前空間に配置してください。多階層の名前空間が必要な場合も、`awesome.com/amazing-group/amazing-subgroup/tokenflash`のように最終階層を`tokenflash`にします。このフラグ（またはサーバー/ワーカーの設定キー`system_default_container_registry`、環境変数`TOKENFLASH_SYSTEM_DEFAULT_CONTAINER_REGISTRY`）には、`awesome.com/amazing-group/amazing-subgroup`のように親のパスを指定してください。<br/>デフォルトのTokenFlashワーカー、ランナー、ランタイムイメージを別の名前空間に移すには、サーバー/ワーカーの設定キー`container_namespace`を設定してください。`--image-repo`と`--benchmark-image-repo`は、リポジトリー個別の上書きに使用します。 |
 | `--container-namespace` 値               | （空）                                | TokenFlash のワーカー、ランナー、ランタイム、ベンチマーク、キャッシュサービスイメージのデフォルト名前空間。`container_namespace` 設定キーまたは `TOKENFLASH_CONTAINER_NAMESPACE` 環境変数でも設定できます。 |
 | `--image-repo` 値                        | `tokenflash/tokenflash`                    | TokenFlashコンテナーのデフォルトのイメージリポジトリーを上書きします。値にタグを含めないでください。TokenFlashがバージョンタグを自動で付加します。<br/>イメージ`tokenflash/tokenflash:<tag>`が`tokenflash`名前空間の外（例：`awesome.com/amazing-group/amazing-subgroup/tokenflash-ai/tokenflash:<tag>`）にある場合、まず`--system-default-container-registry=awesome.com/amazing-group/amazing-subgroup`で親の名前空間を含むレジストリーを指定し、次にこのフラグ（またはサーバー/ワーカーの設定キー`image_repo`、環境変数`TOKENFLASH_IMAGE_REPO`）を`tokenflash-ai/tokenflash`に設定してください。 |
+| `--image-name-override` 値 | （空） | タグまたはダイジェストを含むコンテナーイメージの完全な参照です。同じ設定階層のリポジトリ名より優先されます。 |
 | `--gateway-mode` 値                      | `auto`                                 | ゲートウェイの動作モード。選択肢はembedded、in-cluster、external、disabled、auto（デフォルト）です。 |
 | `--gateway-kubeconfig` 値                | （空）                                | ゲートウェイ用kubeconfigファイルのパス。gateway-modeがexternalの場合のみ有効です。 |
 | `--gateway-namespace` 値                 | `higress-system`                       | ゲートウェイコンポーネントをデプロイする名前空間。 |
@@ -68,15 +56,20 @@ tokenflash start [OPTIONS]
 | `--tls-port` 値                               | `443`                                            | TLSサーバーがバインドするポート。 |
 | `--api-port` 値                               | `30080`                                          | TokenFlash APIサーバーがバインドするポート。 |
 | `--proxy-port` 値                             | `30079`                                          | TokenFlashプロキシサーバーがバインドするポート。 |
-| `--database-port` 値                          | `5432`                                           | 組み込みPostgresSQLデータベースのポート。 |
+| `--database-port` 値                          | `5432`                                           | 組み込みPostgreSQLデータベースのポート。 |
 | `--metrics-port` 値                           | `10161`                                          | サーバーメトリクスを公開するポート。 |
+| `--metrics-listen-address` 値 | `0.0.0.0` | サーバーとワーカーがメトリクスを公開する IP アドレスです。アクセス元を監視用ネットワークに制限してください。 |
 | `--disable-metrics`                              | `False`                                          | サーバーメトリクスを無効にします。 |
-| `--trace-ingest-port` 値                          | `30082`                                          | 認証済みの Worker からトレースを受信する trace-ingest プロセスの内部 HTTP ポートです。 |
+| `--trace-ingest-port` 値                          | `30082`                                          | 認証済みのワーカーからトレースを受信する trace-ingest プロセスの内部 HTTP ポートです。 |
+| `--usage-ingest-port` 値 | `30081` | ゲートウェイから使用量の報告を受け取るサービスの待ち受けポートです。 |
+| `--usage-ingest-address` 値 | （空） | 使用量の報告先を `host:port` 形式で指定します。省略すると、組み込みゲートウェイはローカルの収集サービスに、それ以外の構成では API サーバーに送信します。 |
+| `--gateway-watch-isolation` 値 | `auto` | サーバーの `/v2` API への GET リクエストを推論用 Wasm フィルターの対象から外し、長時間の監視で古い Wasm インスタンスが残るのを防ぎます。`auto` では Higress 2.2.8 以降で分離が有効になります。`on` または `off` で明示的に切り替えられます。 |
+| `--disable-usage-ingest` | `False` | 専用の収集サービスを経由せず、使用量を API サーバーに直接報告します。 |
 | `--disable-worker`                               | （空）                                          | （非推奨）TokenFlashサーバーの組み込みワーカーを無効にします。新規インストールでは、デフォルトで組み込みワーカーは存在しません。必要な場合は'--enable-worker'で有効にしてください。どちらのフラグも設定されていない場合、後方互換性のため、v2.0.1より前の既存インストールでは組み込みワーカーがデフォルトで有効になります。 |
 | `--enable-worker`                                | `False`                                          | TokenFlashサーバーの組み込みワーカーを有効にします。 |
 | `--bootstrap-password` 値                     | 自動生成。                                  | デフォルトの管理者ユーザーの初期パスワード。 |
 | `--jwt-token-expire-minutes` 値 | `120` | Web UI の各セッショントークンとその Cookie の有効期間（分、1〜525600）。使用中のセッションは有効期限前に更新できます。 次の環境変数でも設定できます `TOKENFLASH_JWT_TOKEN_EXPIRE_MINUTES`. |
-| `--log-stream-timeout-seconds` 値 | `TOKENFLASH_PROXY_TIMEOUT_SECONDS` (デフォルトは `1800`) | Worker へのリアルタイムログリクエストの合計時間上限（秒）。モデルインスタンス、ベンチマーク、KV Cache に適用されます。`0` を指定すると合計時間の上限が無効になりますが、出力のないアイドルストリームは引き続き `TOKENFLASH_PROXY_TIMEOUT_SECONDS`（デフォルトは `1800`）でタイムアウトします。 次の環境変数でも設定できます `TOKENFLASH_LOG_STREAM_TIMEOUT_SECONDS`. |
+| `--log-stream-timeout-seconds` 値 | `TOKENFLASH_PROXY_TIMEOUT_SECONDS` (デフォルトは `1800`) | ワーカーへのリアルタイムログリクエストの合計時間上限（秒）。モデルインスタンス、ベンチマーク、KV Cache に適用されます。`0` を指定すると合計時間の上限が無効になりますが、出力のないアイドルストリームは引き続き `TOKENFLASH_PROXY_TIMEOUT_SECONDS`（デフォルトは `1800`）でタイムアウトします。 次の環境変数でも設定できます `TOKENFLASH_LOG_STREAM_TIMEOUT_SECONDS`. |
 | `--database-url` 値                           | 組み込みPostgreSQL。                             | データベースのURL。PostgreSQL 13.0+、MySQL 8.0.36+、およびopenGauss（postgresql://スキーム）やOceanBase（mysql://スキーム）などの互換データベースをサポートします。例：postgresql://username:password@host:port/dbnameまたはmysql://username:password@host:port/dbname |
 | `--redis-url` 値                              | None                                             | 共有された高速な状態を必要とする機能（LBプラグインの共有状態バックエンド）で使用する外部RedisのURL。形式：`redis://host[:port][/db]`。認証情報はゲートウェイCRに保存されてしまうため受け付けません。TLS（`rediss://`）はサポートしていません。 |
 | `--ssl-keyfile` 値                            | （空）                                          | SSLキーファイルのパス。 |
@@ -85,7 +78,7 @@ tokenflash start [OPTIONS]
 | `--force-auth-localhost`                         | （未設定）                                          | （非推奨、効果なし）localhostからの呼び出しも常に認証されます。後方互換性のために残されており、将来のリリースで削除されます。 |
 | `--scheduler-validation` | （未設定） | すべてのデプロイで[エンジンの互換性チェック](../environment-variables.md#engine-compatibility-checks)に `strict` または `warn` を適用します。モデルやロールの設定を使用する場合は未設定にします。 |
 | `--disable-update-check`                         | `False`                                          | 更新チェックを無効にします。 |
-| `--ota-server-url` 値                         | （空）                                          | 公式コンテンツソースを読み込むOTAサーバーのURL。インデックスとファイルは、そのURLの直下に配置します（例：https://ota.example.com/tokenflash）。デフォルトは公開OTAサーバーです。ネットワークから到達できない場合は自分で用意したコピーを指定でき、独自リポジトリーから内部環境に配信する場合にも使用できます。3種類のコンテンツすべてに適用され、`Official`の状態と自動更新は維持されます。UIの`Reset to Official Source`でもこのURLに戻ります。[OTAコンテンツの更新](../user-guide/ota-content-updates.md)を参照してください。 |
+| `--ota-server-url` 値 | （空） | 公式ソース用の OTA ミラーのベース URL です。未設定の場合、リモート更新は無効です。同梱のコンテンツはオフラインで利用できます。 |
 | `--disable-openapi-docs`                         | `False`                                          | 自動生成されるOpenAPIドキュメントのエンドポイント（/docsのSwagger UI、/redocのReDoc、/openapi.jsonの未加工の仕様）を無効にします。 |
 | `--model-catalog-file` 値                     | （空）                                          | モデルカタログファイルのパスまたはURL。 |
 | `--enable-cors`                                  | `False`                                          | サーバーでCross-Origin Resource Sharing（CORS）を有効にします。 |
@@ -124,7 +117,7 @@ tokenflash start [OPTIONS]
 | `--external-auth-default-inactive`               | `False`                                          | 新規ユーザーをデフォルトで無効にする場合はTrue。 |
 | `--external-auth-insecure-skip-tls-verify`       | `False`                                          | 外部認証IdPとのハンドシェイク（OIDC/CAS）のTLS検証を省略します。自己署名IdPに対するテスト専用です。本番環境では使用しないでください。 |
 | `--server-external-url` 値                    | （空）                                          | ワーカー登録に使用するサーバーの外部URL。クラウドプロバイダー経由でワーカーをプロビジョニングする場合に必要で、ワーカーがサーバーに正しく接続できるようにします。 |
-| `--trusted-hosts` 値                          | （空）                                          | リバースプロキシ経由で受け取る`the X-Forwarded-Host`ヘッダーの許可リスト。未設定の場合は`--server-external-url`から導出します。両方が未設定の場合、デフォルトの`*`によりすべてのホストを信頼します（信頼できるプロキシ経由でのみサーバーに到達できる場合を除き、推奨しません）。 |
+| `--trusted-hosts` 値                          | （空）                                          | リバースプロキシ経由で受け取る`X-Forwarded-Host`ヘッダーの許可リスト。未設定の場合は`--server-external-url`から導出します。両方が未設定の場合、デフォルトの`*`によりすべてのホストを信頼します（信頼できるプロキシ経由でのみサーバーに到達できる場合を除き、推奨しません）。 |
 | `--saml-sp-attribute-prefix` 値               | （空）                                          | SAML Service Providerの属性プレフィックス。--external-auth-\*で指定した属性を取得する際に使用します。 |
 | `--gateway-concurrency` 値                    | `16`                                             | 組み込みゲートウェイの同時接続数。 |
 | `--disable-builtin-observability`                | `False`                                          | 組み込みGrafanaおよびPrometheusサービスを無効にします。 |
@@ -143,7 +136,7 @@ tokenflash start [OPTIONS]
 | `--benchmark-archive-source-interval-seconds` 値  | （空）                                              | 外部 Prometheus の対象データソースの実効更新間隔（秒）。 |
 | `--benchmark-archive-flush-interval-seconds` 値   | `60`                                             | チェックポイント保存間隔（秒）。終了時には最終保存を別途予約します。 |
 | `--benchmark-archive-settle-seconds` 値           | `30`                                             | ベンチマーク終了後にメトリクスの確定を待つ秒数。 |
-| `--benchmark-archive-max-concurrency` 値          | `2`                                              | Server ごとの同時アーカイブ処理数。 |
+| `--benchmark-archive-max-concurrency` 値          | `2`                                              | サーバーごとの同時アーカイブ処理数。 |
 | `--benchmark-archive-max-run-bytes` 値            | `268435456`                                      | 圧縮データと展開済みデータそれぞれのサイズ上限（バイト）。 |
 
 ### ワーカーオプション { #worker-options }
@@ -157,7 +150,7 @@ tokenflash start [OPTIONS]
 | `--disable-worker-metrics`               | `False`                                | メトリクスを無効にします。 |
 | `--worker-metrics-port` 値            | `10151`                                | メトリクスを公開するポート。 |
 | `--worker-port` 値                    | `10150`                                | ワーカーがバインドするポート。すべてのワーカーで同じ値を使用してください。 |
-| `--worker-trace-proxy-port` 値 | （自動） | Worker の OTLP トレースプロキシがループバックで待ち受けるポート。既定では自動割り当てされたポートを保存し、再起動時に再利用します。 (`TOKENFLASH_WORKER_TRACE_PROXY_PORT`) |
+| `--worker-trace-proxy-port` 値 | （自動） | ワーカーの OTLP トレースプロキシがループバックで待ち受けるポート。既定では自動割り当てされたポートを保存し、再起動時に再利用します。 (`TOKENFLASH_WORKER_TRACE_PROXY_PORT`) |
 | `--service-port-range` 値             | `40000-40063`                          | 推論サービスのポート範囲。'N1-N2'形式の文字列で指定します。範囲の両端を含みます。 |
 | `--ray-port-range` 値                 | `41000-41999`                          | Rayサービス（vLLMの分散デプロイで使用）のポート範囲。'N1-N2'形式の文字列で指定します。範囲の両端を含みます。 |
 | `--log-dir` 値                        | （空）                                | ログを保存するディレクトリー。 |
@@ -181,127 +174,32 @@ tokenflash start [OPTIONS]
 
 ## 設定ファイル { #config-file }
 
-!!! warning "ゲートウェイの使用量報告の認証"
+!!! warning "ゲートウェイからの使用量報告"
 
-    サーバー、`tokenflash-token-usage` 1.7.0 モジュール、生成された設定を同時に更新してください。カスタム URL も同じバージョンを指定します。報告用の認証情報は `report_header_add` のみに設定し、`header_add` や外部認証ヘッダーには含めないでください。バージョンが混在すると再試行の上限に達して使用量の記録が失われる場合があります。ロールバック時は推論を停止し、内部報告先への外部アクセスを遮断してから、3 つを一緒に戻します。データベースの移行は不要です。
+    サーバー、同梱の `tokenflash-token-usage` モジュール（`1.8.0`）、生成された設定を同時に更新します。独自の URL を指定する場合も、同じビルドを使用してください。報告用の認証情報は `report_header_add` にのみ設定し、`header_add` や外部認可用のヘッダーには含めないでください。バージョンが一致しないと、再試行の上限に達した後に使用量の記録が失われるおそれがあります。ロールバックする場合は、推論の受付を一時停止し、内部メトリクスのエンドポイントへのアクセス元を信頼できるサービスに制限したうえで、3 つをまとめて復元してください。
 
-TokenFlashのサーバーまたはワーカーの起動時に、YAML形式の設定ファイルで起動オプションを指定できます。
-以下は完全な設定例です。
+**サーバーのみを起動する場合**。サーバー上で次の YAML を `server.yaml` として保存し、`tokenflash start --config-file server.yaml` を実行します。データの保存先には、書き込み可能な永続ディレクトリを指定します。この例では、認可サービスに接続できない場合、ゲートウェイは認可が必要なリクエストを拒否します。リモートのワーカーを接続する前に、TLS または信頼できる HTTPS リバースプロキシを設定してください。
 
 ```yaml
-# Common Options
-advertise_address: exposed_server_or_worker_ip
-debug: false
-data_dir: /path/to/data_dir
-cache_dir: /path/to/cache_dir
-benchmark_dir: /path/to/benchmark_dir
-benchmark_image_repo: tokenflash/benchmark-runner
-container_namespace: tokenflash
-token: your_token
-huggingface_token: your_huggingface_token
-insecure_tls: false
-
-# Server Options
-port: 80
-tls_port: 443
-api_port: 30080
-metrics_port: 10161
-disable_metrics: false
+data_dir: /var/lib/tokenflash
 enable_worker: false
-bootstrap_password: your_admin_password
-jwt_token_expire_minutes: 120
-# If omitted, the log stream timeout inherits TOKENFLASH_PROXY_TIMEOUT_SECONDS.
-# log_stream_timeout_seconds: 1800
-database_url: postgresql://username:password@host:port/dbname
-# database_url: mysql://username:password@host:port/dbname
-ssl_keyfile: /path/to/keyfile
-ssl_certfile: /path/to/certfile
-ssl_ca_certfile: /path/to/ca-bundle.pem
-disable_update_check: false
-disable_openapi_docs: false
-model_catalog_file: /path_or_url/to/model_catalog_file
-enable_cors: false
-allow_credentials: false
-allow_origins: [ "*" ]
-allow_methods: [ "GET", "POST" ]
-allow_headers: [ "Authorization", "Content-Type", "X-API-Key" ]
-oidc_issuer: https://your_oidc_issuer
-oidc_client_id: your_oidc_client_id
-oidc_client_secret: your_oidc_client_secret
-oidc_redirect_uri: http://your_tokenflash_server_url/auth/oidc/callback
-saml_idp_server_url: https://your_saml_idp_server_url
-saml_idp_entity_id: your_saml_idp_entity_id
-saml_idp_x509_cert: your_saml_idp_x509_cert_pem
-saml_sp_entity_id: your_saml_sp_entity_id
-saml_sp_acs_url: http://your_tokenflash_server_url/auth/saml/callback
-saml_sp_x509_cert: your_saml_sp_x509_cert_pem
-saml_sp_private_key: your_saml_sp_private_key_pem
-saml_security: '{"wantAssertionsSigned": true, "wantMessagesSigned": true}'
-cas_server_url: https://your_cas_server_url
-cas_username_attribute: uid
-cas_full_name_attribute: displayName
-external_auth_provider_name: Okta
-external_auth_name: email
-external_auth_full_name: name
-external_auth_avatar_url: picture
-server_external_url: http://your_tokenflash_server_url_for_external_access
-trusted_hosts: [ "your_reverse_proxy_hostname" ]
-disable_builtin_observability: false
-builtin_prometheus_port: 19090
-builtin_grafana_port: 13000
-# Per-plugin overrides for the API gateway, keyed by the plugin's manifest name
-# -- which for several of them is not the name of the WasmPlugin resource they
-# are deployed as (`transformer` is deployed as `tokenflash-header-transformer`,
-# `ai-statistics` as `tokenflash-ai-statistics`). Keying by the wrong one matches
-# nothing, silently.
-#
-# `url` / `sha256` / `image_pull_policy` say where Envoy pulls the module from,
-# replacing the address derived from the bundled plugin manifest. `config` is
-# the plugin's own settings and is validated against what that plugin accepts,
-# so a field it does not declare fails startup rather than being ignored.
+api_port: 30080
+usage_ingest_port: 30081
+gateway_watch_isolation: auto
 gateway_plugin:
   tokenflash-ext-auth:
     config:
-      local_auth:
-        # Whether the gateway authenticates API keys itself. Turned off, every
-        # credential is forwarded to the server instead, as it was before.
-        enabled: true
-      authz:
-        # How long the gateway waits for the server to authorize a request.
-        # Sized for a loaded server rather than a healthy one: a server that is
-        # down refuses the connection and is detected at once, so this governs
-        # only the case of one too busy to answer yet -- where waiting is what
-        # keeps a load spike from being read as an outage.
-        timeout: 30000
-      # Let a caller the gateway authenticated itself through while the server
-      # is unreachable -- a rolling upgrade included. Authorization is skipped
-      # for the duration; unknown keys and anonymous callers are still refused.
-      failure_mode_allow_authenticated: true
-  ai-statistics:
-    config:
-      enable_content_types: [ application/json, text/event-stream ]
-  # Fields are the plugin's own camelCase config keys; only whitelisted ones
-  # are accepted, so a field the server does not vouch for fails startup
-  # instead of being forwarded.
-  tokenflash-ai-proxy:
-    config:
-      # Reject tool-call messages that arrive without the assistant message
-      # that initiated them ("strict"), or the plugin's default ("off").
-      toolCallValidation: strict
+      failure_mode_allow_authenticated: false
+```
 
-# Worker Options
-server_url: http://your_tokenflash_server_url
-worker_name: your_worker_name
-worker_ip: 192.168.1.101
-disable_worker_metrics: false
-worker_metrics_port: 10151
+**別のホストでワーカーを起動する場合**。次の YAML を `worker.yaml` として保存します。`server_url` にはワーカーから接続できる HTTPS アドレスを、`worker_name` にはワーカーごとに異なる名前を指定します。シークレット管理ツールで対象クラスターの登録トークンを環境変数 `TOKENFLASH_TOKEN` に設定し、`tokenflash start --config-file worker.yaml` を実行します。ワーカーの設定は `server.yaml` に追加しないでください。
+
+```yaml
+data_dir: /var/lib/tokenflash
+server_url: https://tokenflash.example.com
+worker_name: inference-worker-01
 worker_port: 10150
+worker_metrics_port: 10151
 service_port_range: 40000-40063
-ray_port_range: 41000-41999
-log_dir: /path/to/log_dir
-system_reserved:
-  ram: 2
-  vram: 1
-enable_hf_transfer: false
 proxy_mode: worker
 ```

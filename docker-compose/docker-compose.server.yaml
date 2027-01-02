@@ -1,6 +1,6 @@
 services:
   tokenflash-server:
-    image: ${IMAGE_REGISTRY:-docker.io}/${IMAGE_NAMESPACE:-tokenflash}/tokenflash:${TOKENFLASH_TAG:-latest}
+    image: ${TOKENFLASH_IMAGE:-${IMAGE_REGISTRY:-docker.io}/${IMAGE_NAMESPACE:-tokenflash}/tokenflash:${TOKENFLASH_TAG:-latest}}
     container_name: tokenflash-server
     restart: unless-stopped
     stop_grace_period: 60s

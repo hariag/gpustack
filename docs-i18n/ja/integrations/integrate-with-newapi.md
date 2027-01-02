@@ -8,30 +8,30 @@ NewAPI を TokenFlash と連携させると、ローカルにデプロイした 
 
 ## TokenFlash でのモデルのデプロイ { #deploying-models-in-tokenflash }
 
-1. TokenFlash UI の `Deployments` ページで `Deploy Model` をクリックし、必要なモデルをデプロイします。モデルの例：
+1. TokenFlash UI の **モデルのデプロイ** ページで **モデルをデプロイ** をクリックし、必要なモデルをデプロイします。モデルの例：
 
 - qwen3-8b
 - qwen2.5-vl-3b-instruct
 - bge-m3
 - bge-reranker-v2-m3
 
-2. モデルの操作メニューで `API Access Info` を開き、連携方法を確認します。
+2. モデルの操作メニューで **API 接続情報** を開き、連携方法を確認します。
 
 ## TokenFlash での API キーの作成 { #create-an-api-key-in-tokenflash }
 
-1. TokenFlash の `Access Control` > `API Keys` ページで `Add API Key` をクリックします。
+1. TokenFlash の **アクセス制御** > **API キー** ページで **API キーを追加** をクリックします。
 
-2. 名前を入力し、`Save` をクリックします。
+2. 名前を入力し、**保存** をクリックします。
 
 3. API キーをコピーし、後で使えるよう保存します。
 
 ## NewAPI への TokenFlash の統合 { #integrating-tokenflash-into-newapi }
 
-1. NewAPI 管理コンソールの左サイドバーで `Channels` を開き、`Add Channel` をクリックします。
+1. NewAPI 管理コンソールの左サイドバーで **通知チャネル** を開き、`Add Channel` をクリックします。
 
 2. チャネルのパラメーターを次のように設定します。
 
-- **Type**：`OpenAI` または `Custom` を選択します（TokenFlash は標準の OpenAI 互換および Anthropic エンドポイントを提供します）。
+- **Type**：`OpenAI` または **カスタム** を選択します（TokenFlash は標準の OpenAI 互換および Anthropic エンドポイントを提供します）。
 
 - **Name**：チャネル名を入力します。通常は `qwen3-8b` のようなモデル ID と同じ名前です。
 
@@ -50,7 +50,7 @@ NewAPI を TokenFlash と連携させると、ローカルにデプロイした 
 ![NewAPI のチャネル設定](../assets/integrations/newapi6.png)
 ![NewAPI のチャネル設定](../assets/integrations/newapi7.png)
 
-4. チャネル一覧の `Test` をクリックして、NewAPI と TokenFlash の接続を確認できます。
+4. チャネル一覧の **テスト** をクリックして、NewAPI と TokenFlash の接続を確認できます。
 
 ![NewAPI のチャネル設定](../assets/integrations/newapi8.png)
 

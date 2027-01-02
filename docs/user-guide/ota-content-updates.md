@@ -4,7 +4,7 @@ TokenFlash includes a local catalog, deployment recipes and inference backend de
 
 Remote OTA is disabled by default. Set the server option `--ota-server-url` or `TOKENFLASH_OTA_SERVER_URL` to the trusted base URL that hosts your release files. In disconnected installations, use the embedded sources or a local catalog file. The following OTA controls apply only if a source is configured.
 
-Sources are configured on the page that serves the content. The catalog is on the `Model Service > Catalog` page, and both kinds of backend content are on the `Model Service > Inference Backends` page. Both use the `Manage Sources` button, which only platform admins can see.
+Only platform administrators can use **Manage Sources**. Open **Model Service > Catalog** for catalog sources or **Model Service > Backends** for backend and router sources.
 
 ## What Updates Over the Air
 
@@ -13,18 +13,19 @@ Sources are configured on the page that serves the content. The catalog is on th
 | Model catalog | New and revised catalog entries and a separate `model-recipes.yaml` document |
 | Community Backend Marketplace | New and revised community backend definitions |
 | Built-in backend versions | New versions, and their images, for built-in backends such as vLLM and SGLang |
+| Built-in router versions | Router image versions for deployments with separate prefill and decode roles |
 
 A custom **source** normally replaces the corresponding content. A model catalog can also include platform entries or use the platform’s deployment recipes.
 
 | Source | Serves | Auto-updates |
 | --- | --- | --- |
 | `URL` | A file the server fetches and stores. | Optional |
-| `Yaml File` | A file you paste in. Model catalog only. | No |
-| `Embedded` | Only what this release was packaged with. No network access. | No |
+| **YAML File** | A file you paste in. Model catalog only. | No |
+| **Embedded** | Only what this release was packaged with. No network access. | No |
 
-Leave a source empty and that kind keeps following the OTA server, tagged `Official` in the UI. For the model catalog, TokenFlash keeps checking the official source if your catalog sets `include_platform_entries: true` or omits `recipes`. The catalog and recipe documents update independently. To replace both, leave `include_platform_entries` off and supply `recipes` (an empty list disables platform recipes). To stop all OTA network requests, select **Embedded** for every content source.
+With an OTA server configured, leaving a source empty follows that server. The UI marks this source as **Official**. For the model catalog, TokenFlash keeps checking the official source if your catalog sets `include_platform_entries: true` or omits `recipes`. The catalog and recipe documents update independently. To replace both, leave `include_platform_entries` off and supply `recipes` (an empty list disables platform recipes). To stop all OTA network requests, select **Embedded** for every content source.
 
-A `Source URL` of your own has to meet these conditions:
+A **Source URL** of your own has to meet these conditions:
 
 - It must be `http(s)`, and it must not carry credentials.
 - It must point at the file itself, not at a repository page.
@@ -34,35 +35,36 @@ The file is fetched by the server, so no worker needs access to that address.
 
 ## Configure the Catalog Source
 
-1. Navigate to the `Model Service > Catalog` page.
-2. Click the `Manage Sources` button.
-3. In the `Catalog Source` drawer, choose one of the two source types:
+1. Navigate to the **Model Service > Catalog** page.
+2. Click the **Manage Sources** button.
+3. In **Catalog Source**, select how to provide a custom catalog.
 
-    - `URL`: fill in `Source URL`.
+    - `URL`: fill in **Source URL**.
 
         ![Screenshot: the Catalog Source drawer with a URL source](../assets/ota-content-updates/1-catalog-source-url.png)
 
-    - `Yaml File`: paste the content into `Content`, or click `Import` to load a file into the editor.
+    - **YAML File**: paste the content into **Content**, or click **Import** to load a file into the editor.
 
         ![Screenshot: the Catalog Source drawer with the Yaml File editor](../assets/ota-content-updates/2-catalog-source-yaml.png)
 
-4. Click `Save`.
+4. Click **Save**.
 
 !!! note
 
-    Start from the content that is already there, not from an empty file. In `Yaml File`, click `Official File` to download what the OTA server currently serves. In `URL`, the `Source URL` box is already filled in with the address it currently follows, so you can copy it from there.
+    Start with a copy of the current file. If an OTA server is configured, select **YAML File** and click **Official File** to download the published version. In `URL` mode, copy the address from **Source URL** when available. Offline installations can import a local YAML file directly.
 
 ## Configure the Backend Sources
 
-The two kinds of backend content update independently, and each has its own source. One drawer configures both, as panels:
+The three tabs have independent sources and update schedules.
 
-1. Navigate to the `Model Service > Inference Backends` page.
-2. Click the `Manage Sources` button.
-3. In the `Backend Source` drawer, expand the panel you need:
-    - `Built-in backend source`: the versions and images of the built-in backends (vLLM, SGLang, MindIE, VoxBox).
-    - `Community backend source`: the Community Backend Marketplace.
-4. Choose `URL` and fill in `Source URL`. Both kinds support a URL only, not pasted content.
-5. Click the `Save` button in that panel. Each panel saves on its own.
+1. Navigate to the **Model Service > Backends** page.
+2. Click the **Manage Sources** button.
+3. In **Backend Source**, select the relevant tab.
+    - **Built-in Backend** lists versions and images for engines including vLLM, SGLang, MindIE, and VoxBox.
+    - **Community Backend** contains the community marketplace definitions.
+    - **Built-in Router** provides the PD router version catalog (`router.py.json`). To change where images are pulled from, use the registry settings.
+4. To specify a custom source, select `URL` and enter the **Source URL**. All three tabs accept URLs only.
+5. Click **Save** on the current tab. Each tab is saved separately.
 
 ![Screenshot: the Backend Source drawer with the selected source](../assets/ota-content-updates/3-backend-source.png)
 
@@ -78,11 +80,11 @@ The two kinds of backend content update independently, and each has its own sour
 
 Each source has its own update settings:
 
-- `Auto-update`: whether to check for updates automatically at a fixed interval. It is on by default while a kind follows the OTA server. After you switch to a `URL` of your own it is off by default, so select it yourself.
-- `Update Interval (hours)`: appears once `Auto-update` is selected. It is the interval between automatic checks, 12 hours by default, and you can change it.
-- `Update Now`: check once immediately, without waiting for the interval.
+- **Auto-update**: whether to check for updates automatically at a fixed interval. It is on by default while a kind follows the OTA server. After you switch to a `URL` of your own it is off by default, so select it yourself.
+- **Update Interval (hours)**: appears once **Auto-update** is selected. It is the interval between automatic checks, 12 hours by default, and you can change it.
+- **Update Now**: check once immediately, without waiting for the interval.
 
-After you change `Source URL`, click `Save`. It stores the new address and fetches it right away. Nothing is downloaded again when the content has not changed.
+After you change **Source URL**, click **Save**. It stores the new address and fetches it right away. Nothing is downloaded again when the content has not changed.
 
 !!! note
 
@@ -90,15 +92,15 @@ After you change `Source URL`, click `Save`. It stores the new address and fetch
 
 ## Stop Updates and Serve Embedded Content
 
-Clearing `Auto-update` only stops the checks, and the content already fetched is still served. To stop serving fetched content altogether, choose `Embedded` and save. That kind then serves only what the release was packaged with, the same as a fresh offline install.
+Clearing **Auto-update** only stops the checks, and the content already fetched is still served. To stop serving fetched content altogether, choose **Embedded** and save. That kind then serves only what the release was packaged with, the same as a fresh offline install.
 
-Switch to `Embedded` when, for example, a catalog entry does not suit your cluster, or the images of some backend versions cannot be pulled in your environment.
+Switch to **Embedded** when, for example, a catalog entry does not suit your cluster, or the images of some backend versions cannot be pulled in your environment.
 
-- **No configuration is lost.** The URL and the content you entered are kept, they are only taken out of service. Choose `URL` or `Yaml File` again to restore them.
-- **No network is needed.** You can switch to `Embedded` even when the file you want to stop using is already unreachable.
+- **No configuration is lost.** The URL and the content you entered are kept, they are only taken out of service. Choose `URL` or **YAML File** again to restore them.
+- **No network is needed.** You can switch to **Embedded** even when the file you want to stop using is already unreachable.
 - It affects this one kind of content, takes effect immediately on every server, and needs no restart.
-- Click `Reset to Official Source` to go back to following the OTA server. This clears what you entered.
+- **Reset to Official Source** clears your entries and restores the default source. Remote checks require a configured OTA server.
 
 !!! warning
 
-    Switching to `Embedded` leaves fewer backend versions available, so it can be refused in the same way. Before switching, check that no deployment still uses a version that only the fetched content carries.
+    Switching to **Embedded** leaves fewer backend versions available, so it can be refused in the same way. Before switching, check that no deployment still uses a version that only the fetched content carries.

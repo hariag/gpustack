@@ -5,6 +5,25 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from tokenflash import __benchmark_runner_version__
 
 
+DEFAULT_WORKER_PORT = 10150
+DEFAULT_WORKER_METRICS_PORT = 10151
+
+
+def validate_worker_ports(
+    port: int, metrics_port: int, *, publish_metrics: bool = True
+) -> None:
+    for value in (port, metrics_port):
+        if type(value) is not int or not 1 <= value <= 65535:
+            raise ValueError(
+                "Worker service and metrics ports must be integers from 1 to 65535."
+            )
+    if publish_metrics and port == metrics_port:
+        raise ValueError(
+            "Worker service and metrics ports must be different "
+            "(defaults: 10150 and 10151)."
+        )
+
+
 class GatewayModeEnum(str, Enum):
     """
     For both server and worker gateway mode
@@ -101,8 +120,8 @@ class PredefinedConfig(SensitivePredefinedConfig):
     # Worker options
     worker_ifname: Optional[str] = None
     disable_worker_metrics: bool = False
-    worker_port: int = 10150
-    worker_metrics_port: int = 10151
+    worker_port: int = DEFAULT_WORKER_PORT
+    worker_metrics_port: int = DEFAULT_WORKER_METRICS_PORT
     service_port_range: Optional[str] = "40000-40063"
     ray_port_range: Optional[str] = "41000-41999"
     benchmark_max_duration_seconds: Optional[int] = None

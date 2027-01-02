@@ -32,6 +32,8 @@ HELP_PAGE = b"<html>air-gapped installation</html>"
 HELP_ZH_INDEX = "<html>中文文档</html>".encode()
 HELP_ZH_PAGE = "<html>离线安装</html>".encode()
 HELP_JA_INDEX = "<html>日本語ドキュメント</html>".encode()
+HELP_KO_INDEX = "<html>한국어 문서</html>".encode()
+HELP_KO_PAGE = "<html>오프라인 설치</html>".encode()
 HELP_JA_PAGE = "<html>オフラインインストール</html>".encode()
 # MkDocs emits this for the search plugin, with a .gz beside it in the offline
 # build: a plain file whose URL has no directory form.
@@ -457,6 +459,7 @@ def _write_package_tree(root: Path, with_help: bool) -> None:
     for language, index, page in (
         ("zh", HELP_ZH_INDEX, HELP_ZH_PAGE),
         ("ja", HELP_JA_INDEX, HELP_JA_PAGE),
+        ("ko", HELP_KO_INDEX, HELP_KO_PAGE),
     ):
         translated_dir = help_dir / language
         translated_dir.mkdir()
@@ -509,7 +512,7 @@ def test_help_directory_url_serves_the_nested_index(help_client):
     assert response.content == HELP_PAGE
 
 
-@pytest.mark.parametrize("language", ["zh", "ja", "ru", "tr"])
+@pytest.mark.parametrize("language", ["zh", "ja", "ko"])
 def test_unknown_translated_help_url_uses_localized_error(help_client, language):
     help_dir = Path(ui_routes.PACKAGE_DIR) / "help"
     translated = help_dir / language
@@ -524,7 +527,7 @@ def test_unknown_translated_help_url_uses_localized_error(help_client, language)
     assert response.headers["cache-control"] == CACHE_REVALIDATE
 
 
-@pytest.mark.parametrize("language", ["en", "zh", "ja", "ru", "tr"])
+@pytest.mark.parametrize("language", ["en", "zh", "ja", "ko"])
 @pytest.mark.parametrize("accept_encoding", ["gzip", "identity"])
 @pytest.mark.parametrize("method", ["GET", "HEAD"])
 def test_help_error_pages_revalidate_missing_hashed_assets(
@@ -562,6 +565,9 @@ def test_help_error_pages_revalidate_missing_hashed_assets(
         ("/help/ja", HELP_JA_INDEX),
         ("/help/ja/", HELP_JA_INDEX),
         ("/help/ja/installation/air-gapped/", HELP_JA_PAGE),
+        ("/help/ko", HELP_KO_INDEX),
+        ("/help/ko/", HELP_KO_INDEX),
+        ("/help/ko/installation/air-gapped/", HELP_KO_PAGE),
     ],
 )
 def test_translated_help_pages_are_public(help_client, path, expected):
@@ -571,7 +577,7 @@ def test_translated_help_pages_are_public(help_client, path, expected):
     assert response.content == expected
 
 
-@pytest.mark.parametrize("language", ["zh", "ja"])
+@pytest.mark.parametrize("language", ["zh", "ja", "ko"])
 def test_translated_help_search_is_precompressed(help_client, language):
     response = help_client.get(
         f"/help/{language}/search/search_index.json",
@@ -649,6 +655,8 @@ def test_missing_documentation_is_not_mounted(no_help_app):
         ("/help/zh/", "zh/"),
         ("/help/zh/troubleshooting/?q=worker", "zh/troubleshooting/?q=worker"),
         ("/help/ja/", "ja/"),
+        ("/help/ko/", "ko/"),
+        ("/help/ko/troubleshooting/?q=worker", "ko/troubleshooting/?q=worker"),
         ("/help/ja/troubleshooting/?q=worker", "ja/troubleshooting/?q=worker"),
     ],
 )
@@ -737,3 +745,22 @@ def test_console_still_served_without_documentation(no_help_app):
 )
 def test_accepts_gzip(header, expected):
     assert accepts_gzip(Headers({"accept-encoding": header})) is expected
+
+
+@pytest.mark.parametrize("language", ["", "zh/", "ja/", "ko/"])
+@pytest.mark.parametrize("ending", ["", "/", "/index.html"])
+def test_old_help_bookmarks_open_offline_instructions(help_client, language, ending):
+    old = f"/help/{language}image-selector{ending}"
+    response = help_client.get(old, follow_redirects=False)
+    assert response.status_code == 307
+    assert help_client.get(old).status_code == 200
+    assert (
+        response.headers["location"]
+        == f"/help/{language}installation/air-gapped/#container-images"
+    )
+    assert (
+        help_client.get(
+            f"/help/{language}image-selector/assets/app.js", follow_redirects=False
+        ).status_code
+        == 404
+    )

@@ -285,6 +285,8 @@ def answer_instruction(chat: AssistantChatRequest) -> str:
     language = {
         "auto": "",
         "zh": "Answer in Simplified Chinese.",
+        "ja": "Answer in Japanese.",
+        "ko": "Answer in Korean.",
         "en": "Answer in English.",
     }[chat._answer_language]
     style = {

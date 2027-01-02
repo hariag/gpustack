@@ -22,7 +22,7 @@ Here, we take the deployment of `Qwen3 0.6B` as an example.
 
 Follow these steps to deploy the model from Catalog:
 
-1. Navigate to the `Catalog` page in the TokenFlash UI.
+1. Navigate to the **Catalog** page in the TokenFlash UI.
 2. In the model list page, use dropdown to filter with `LLM`.
 3. Review the model description, maximum context length and supported sizes.
 
@@ -30,17 +30,17 @@ Follow these steps to deploy the model from Catalog:
 
 1. Select the `Qwen3 0.6B` from the catalog.
 2. Change the model name and configuration as needed.
-3. Click the `Save` button to deploy the model.
+3. Click the **Save** button to deploy the model.
 
-After deployment, you can monitor the model deployment's status on the `Deployments` page and wait for it to start running.
+After deployment, you can monitor the model deployment's status on the **Deployments** page and wait for it to start running.
 
 ## Step 2: Use the LLMs for Text Generation
 
-1. Navigate to the `Playground` > `Chat` page in the TokenFlash UI.
-2. Verify that the deployed model is selected from the top-right `Model` dropdown.
+1. Navigate to the **Playground** > **Chat** page in the TokenFlash UI.
+2. Verify that the deployed model is selected from the top-right **Model** dropdown.
 3. Provide a prompt for the text generation.
-4. Adjust the `Parameters` on the right based on your needs.
-5. Click the `Submit` button to generate the text.
+4. Adjust the **Parameters** on the right based on your needs.
+5. Click the **Submit** button to generate the text.
 
 The generated chain of thought and result will be displayed in the UI.
 

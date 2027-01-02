@@ -1395,7 +1395,7 @@ async def test_manual_schedule_to_single_worker_multi_gpu_partial_offload(config
         # Automatic single worker selection.
         # Check point:
         # - Total usage exceeds the available resources,
-        #   see https://github.com/tokenflash/tokenflash/issues/2451.
+        #   see upstream issue #2451.
         (
             new_model(
                 id=1,
@@ -1410,7 +1410,7 @@ async def test_manual_schedule_to_single_worker_multi_gpu_partial_offload(config
         # Semi-automatic single worker selection.
         # Check point:
         # - Specified offloading requirement still exceeds the available resources,
-        #   see https://github.com/tokenflash/tokenflash/issues/2451.
+        #   see upstream issue #2451.
         (
             new_model(
                 id=1,

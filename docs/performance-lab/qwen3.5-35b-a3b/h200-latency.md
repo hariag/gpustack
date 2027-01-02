@@ -199,7 +199,13 @@ guidellm benchmark \
     ==================================================
     ```
 
-- Summary: `vLLM` Mean Latency = 5.32s, `SGLang` Mean Latency = 25.15s. `vLLM` is faster by 19.83s (4.73x faster). TTFT = 68.48 ms vs 6456.42 ms, reduced by 6387.94 ms (94.29x faster); TPOT = 2.35 ms vs 89.37 ms, reduced by 87.02 ms (38.10x faster).
+**Latency comparison** calculated from the values shown. Negative changes indicate less time.
+
+| Mean | `vLLM` | `SGLang` (baseline) | Change in `vLLM` | Change (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Latency (s) | 5.32 | 25.15 | -19.83 | -78.85% |
+| TTFT (ms) | 68.48 | 6456.42 | -6387.94 | -98.94% |
+| TPOT (ms) | 2.35 | 89.37 | -87.02 | -97.37% |
 
 ### Quantization
 
@@ -340,7 +346,13 @@ guidellm benchmark \
     ==================================================
     ```
 
-- Summary: `Size 512` Mean Latency = 3.54s, `Size 256` Mean Latency = 3.66s. `Size 512` is faster by 0.12s (1.03x faster). TTFT = 51.99 ms vs 55.07 ms, reduced by 3.07 ms (1.06x faster); TPOT = 1.77 ms vs 1.54 ms, increased by 0.23 ms (1.15x slower).
+**Latency comparison** calculated from the values shown. Negative changes indicate less time.
+
+| Mean | `Size 512` | `Size 256` (baseline) | Change in `Size 512` | Change (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Latency (s) | 3.54 | 3.66 | -0.12 | -3.28% |
+| TTFT (ms) | 51.99 | 55.07 | -3.08 | -5.59% |
+| TPOT (ms) | 1.77 | 1.54 | +0.23 | +14.94% |
 
 ### Max Batch Token && Quantization
 
@@ -436,7 +448,13 @@ guidellm benchmark \
     ==================================================
     ```
 
-- Summary: `32k` Mean Latency = 3.82s, `16k` Mean Latency = 3.82s. `32k` is faster by 0.00s (1.00x faster). TTFT = 198.01 ms vs 179.88 ms, increased by 18.12 ms (1.10x slower); TPOT = 2.26 ms vs 2.28 ms, reduced by 0.02 ms (1.01x faster).
+**Latency comparison** calculated from the values shown. Negative changes indicate less time.
+
+| Mean | `32k` | `16k` (baseline) | Change in `32k` | Change (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Latency (s) | 3.82 | 3.82 | 0.00 | 0.00% |
+| TTFT (ms) | 198.01 | 179.88 | +18.13 | +10.08% |
+| TPOT (ms) | 2.26 | 2.28 | -0.02 | -0.88% |
 
 ### Performance Mode && Quantization
 

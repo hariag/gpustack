@@ -4,6 +4,8 @@ translation_status: translated
 
 # クラスターのデプロイメントのアップグレード { #upgrade-a-cluster-deployment }
 
+`TOKENFLASH_IMAGE` に、ビルドまたは検証したイメージの完全な参照先を指定してください。固定タグかダイジェストを含めます。まずローカルを確認し、イメージがなければ取得します。サーバーとワーカーには同じバージョンを使用します。
+
 TokenFlash はワーカーノードを[クラスター](../user-guide/cluster-management.md)にまとめて管理します。このページでは、TokenFlash サーバーの更新後に、クラスターのワーカーデプロイメントをアップグレードする方法を説明します。
 
 !!! note
@@ -16,25 +18,17 @@ TokenFlash はワーカーノードを[クラスター](../user-guide/cluster-ma
 
 ## Docker クラスター { #docker-cluster }
 
-Docker クラスターのワーカーは、クラスターの `Add Worker` ステップで生成される `docker run` コマンドで起動したコンテナーです。新しいイメージを取得し、古いコンテナーを削除して、以前と**同じ引数とボリューム**で再作成し、各ワーカーを更新します。
+Docker クラスターのワーカーは、クラスターの **ノードを追加** ステップで生成される `docker run` コマンドで起動したコンテナーです。新しいイメージを取得し、古いコンテナーを削除して、以前と**同じ引数とボリューム**で再作成し、各ワーカーを更新します。
+
+ワーカーごとに処理の完了を待ち、対象クラスターで新しく生成したコマンドを使って再作成します。ワーカー名とデータボリュームを維持し、登録先のサーバー URL を確認します。無効な登録トークンは再発行してください。次のコマンドはワーカーを停止せずに対象イメージを確認します。
 
 ```bash
-docker pull tokenflash/tokenflash:vx.y.z   # match the server version
-
-docker stop tokenflash-worker
-docker rm tokenflash-worker
-
-docker run -d --name tokenflash-worker \
-  ... \
-  tokenflash/tokenflash:vx.y.z \
-  --server-url http://your_tokenflash_server_url \
-  --token your_cluster_registration_token \
-  --advertise-address your_worker_ip
+docker image inspect "${TOKENFLASH_IMAGE:?}" --format "{{.Id}}" || docker pull "${TOKENFLASH_IMAGE:?}"
 ```
 
 !!! tip
 
-    対象バージョンの最新の `docker run` コマンドは TokenFlash UI から取得できます。`Clusters` ページでクラスターの `Add Worker` ステップを開き、生成された `Run command` をコピーします。
+    対象バージョンの最新の `docker run` コマンドは TokenFlash UI から取得できます。**クラスター** ページでクラスターの **ノードを追加** ステップを開き、生成された **起動コマンド** をコピーします。
 
 ### 既存の Docker ワーカーでトレースを有効にする { #enable-tracing-on-existing-docker-workers }
 
@@ -48,9 +42,9 @@ docker run -d --name tokenflash-worker \
 
 Kubernetes クラスターのワーカーは、クラスター登録時に適用したマニフェストに基づき、TokenFlash Operator が管理する DaemonSet としてデプロイされます。更新するには、新しいバージョン用に生成されたマニフェストを再適用します。
 
-1. `Clusters` ページで更新する Kubernetes クラスターを見つけます。
-2. 操作列の三点ボタンをクリックし、`Register Cluster` を選択します。
-3. `Run command` ステップまで進み、生成されたコマンドをコピーします。
+1. **クラスター** ページで更新する Kubernetes クラスターを見つけます。
+2. 操作列の三点ボタンをクリックし、**クラスターを登録** を選択します。
+3. **起動コマンド** ステップまで進み、生成されたコマンドをコピーします。
 4. `kubectl` がインストールされ、対象クラスター用の `kubeconfig` が設定された環境でコマンドを実行します。更新されたマニフェストが再適用され、Operator がワーカーの DaemonSet を新しいバージョンにローリング更新します。
 
 ワーカー Pod が `Ready` になれば、クラスターは新しいバージョンで稼働しています。
@@ -63,11 +57,12 @@ Kubernetes クラスターのワーカーは、クラスター登録時に適用
 
 ```bash
 # SSH into the worker node, then:
-NEW_IMAGE=tokenflash/tokenflash:vx.y.z   # match the server version
+NEW_IMAGE="${TOKENFLASH_IMAGE:?}"
 
-docker pull "$NEW_IMAGE"
-
-docker rm -f tokenflash-worker
+set -e
+docker image inspect "$NEW_IMAGE" >/dev/null || docker pull "$NEW_IMAGE"
+docker stop -t 60 tokenflash-worker
+docker rm tokenflash-worker
 
 docker run -d --name tokenflash-worker \
   -e "TOKENFLASH_RUNTIME_DEPLOY_MIRRORED_NAME=tokenflash-worker" \

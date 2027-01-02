@@ -21,7 +21,7 @@ TokenFlash でのデプロイや利用の手順は、各モデルで共通して
 
 - 1 基以上の GPU と合計 30 GB 以上の VRAM を備えた Linux マシン。ここでは Linux のみに対応する vLLM バックエンドを使用します。
 - モデルファイルを取得するための Hugging Face へのアクセスと、[Hugging Face API キー](https://huggingface.co/settings/tokens)。
-- 上記モデルへのアクセスが Hugging Face で許可されていること。[Llama3.2-VL](https://huggingface.co/meta-llama/Llama-3.2-11B-Vision-Instruct) と [Pixtral](https://huggingface.co/mistralai/Pixtral-12B-2409) はアクセス制限付きのため、利用申請が必要です。
+- 上記モデルへのアクセスが Hugging Face で許可されていること。[Llama3.2-Vision](https://huggingface.co/meta-llama/Llama-3.2-11B-Vision-Instruct) と [Pixtral](https://huggingface.co/mistralai/Pixtral-12B-2409) はアクセス制限付きのため、利用申請が必要です。
 
 !!! note
 
@@ -45,54 +45,54 @@ docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 
 ### Qwen3-VL のデプロイ { #deploy-qwen3-vl }
 
-1. TokenFlash UI の `Deployments` ページに移動します。
-2. `Deploy Model` ボタンをクリックし、ドロップダウンから `Hugging Face` を選択します。
+1. TokenFlash UI の **モデルのデプロイ** ページに移動します。
+2. **モデルをデプロイ** ボタンをクリックし、ドロップダウンから `Hugging Face` を選択します。
 3. 検索バーで `Qwen/Qwen3-VL-4B-Instruct` を検索します。
-4. `Save` ボタンをクリックします。十分な GPU リソースがあれば、デフォルト設定で動作します。
+4. **保存** ボタンをクリックします。十分な GPU リソースがあれば、デフォルト設定で動作します。
 
 ### Llama3.2-Vision のデプロイ { #deploy-llama32-vision }
 
-1. TokenFlash UI の `Deployments` ページに移動します。
-2. `Deploy Model` ボタンをクリックし、ドロップダウンから `Hugging Face` を選択します。
+1. TokenFlash UI の **モデルのデプロイ** ページに移動します。
+2. **モデルをデプロイ** ボタンをクリックし、ドロップダウンから `Hugging Face` を選択します。
 3. 検索バーで `meta-llama/Llama-3.2-11B-Vision-Instruct` を検索します。
-4. 設定の `Advanced` を展開し、`Backend Parameters` までスクロールします。
-5. `Add Parameter` ボタンを複数回クリックし、次のパラメーターを追加します。
+4. 設定の **詳細設定** を展開し、**バックエンドパラメーター** までスクロールします。
+5. **パラメーターを追加** ボタンを複数回クリックし、次のパラメーターを追加します。
 
 - `--enforce-eager`
 - `--max-num-seqs=16`
 - `--max-model-len=8192`
 
-6. `Save` ボタンをクリックします。
+6. **保存** ボタンをクリックします。
 
 ### Pixtral のデプロイ { #deploy-pixtral }
 
-1. TokenFlash UI の `Deployments` ページに移動します。
-2. `Deploy Model` ボタンをクリックし、ドロップダウンから `Hugging Face` を選択します。
+1. TokenFlash UI の **モデルのデプロイ** ページに移動します。
+2. **モデルをデプロイ** ボタンをクリックし、ドロップダウンから `Hugging Face` を選択します。
 3. 検索バーで `mistralai/Pixtral-12B-2409` を検索します。
-4. 設定の `Advanced` を展開し、`Backend Parameters` までスクロールします。
-5. `Add Parameter` ボタンを複数回クリックし、次のパラメーターを追加します。
+4. 設定の **詳細設定** を展開し、**バックエンドパラメーター** までスクロールします。
+5. **パラメーターを追加** ボタンを複数回クリックし、次のパラメーターを追加します。
 
 - `--tokenizer-mode=mistral`
 - `--limit-mm-per-prompt=image=4`
 
-6. `Save` ボタンをクリックします。
+6. **保存** ボタンをクリックします。
 
 ### Phi3.5-Vision のデプロイ { #deploy-phi35-vision }
 
-1. TokenFlash UI の `Deployments` ページに移動します。
-2. `Deploy Model` ボタンをクリックし、ドロップダウンから `Hugging Face` を選択します。
+1. TokenFlash UI の **モデルのデプロイ** ページに移動します。
+2. **モデルをデプロイ** ボタンをクリックし、ドロップダウンから `Hugging Face` を選択します。
 3. 検索バーで `microsoft/Phi-3.5-vision-instruct` を検索します。
-4. 設定の `Advanced` を展開し、`Backend Parameters` までスクロールします。
-5. `Add Parameter` ボタンをクリックし、次のパラメーターを追加します。
+4. 設定の **詳細設定** を展開し、**バックエンドパラメーター** までスクロールします。
+5. **パラメーターを追加** ボタンをクリックし、次のパラメーターを追加します。
 
 - `--trust-remote-code`
 
-6. `Save` ボタンをクリックします。
+6. **保存** ボタンをクリックします。
 
 ## 手順 4：視覚言語モデルの利用 { #step-4-interact-with-vision-language-models }
 
-1. TokenFlash UI の `Chat` ページに移動します。
+1. TokenFlash UI の **テキストチャット** ページに移動します。
 2. 右上のドロップダウンからデプロイしたモデルを選択します。
-3. 入力欄の上の `Upload Image` ボタンをクリックし、画像をアップロードします。
+3. 入力欄の上の **画像をアップロード** ボタンをクリックし、画像をアップロードします。
 4. 入力欄にプロンプトを入力します。例：「画像を説明してください。」
-5. `Submit` ボタンをクリックし、出力を生成します。
+5. **送信** ボタンをクリックし、出力を生成します。

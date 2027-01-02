@@ -33,7 +33,7 @@ translation_status: translated
 
 ## 步骤 2：登录 TokenFlash 界面 { #step-2-log-in-to-tokenflash-ui }
 
-TokenFlash Server 启动后，运行以下命令获取默认管理员密码：
+TokenFlash 服务端启动后，运行以下命令获取默认管理员密码：
 
 ```bash
 docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
@@ -45,54 +45,54 @@ docker exec tokenflash cat /var/lib/tokenflash/initial_admin_password
 
 ### 部署 Qwen3-VL { #deploy-qwen3-vl }
 
-1. 在 TokenFlash 界面中打开 `Deployments` 页面。
-2. 点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face`。
+1. 在 TokenFlash 界面中打开 **模型部署** 页面。
+2. 点击 **部署模型**，在下拉菜单中选择 `Hugging Face`。
 3. 在搜索栏中搜索 `Qwen/Qwen3-VL-4B-Instruct`。
-4. 点击 `Save`。只要 GPU 资源充足，默认配置通常即可运行。
+4. 点击 **保存**。只要 GPU 资源充足，默认配置通常即可运行。
 
 ### 部署 Llama3.2-Vision { #deploy-llama32-vision }
 
-1. 在 TokenFlash 界面中打开 `Deployments` 页面。
-2. 点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face`。
+1. 在 TokenFlash 界面中打开 **模型部署** 页面。
+2. 点击 **部署模型**，在下拉菜单中选择 `Hugging Face`。
 3. 在搜索栏中搜索 `meta-llama/Llama-3.2-11B-Vision-Instruct`。
-4. 展开配置中的 `Advanced`，滚动到 `Backend Parameters`。
-5. 多次点击 `Add Parameter`，添加以下参数：
+4. 展开配置中的 **高级**，滚动到 **后端参数**。
+5. 多次点击 **添加参数**，添加以下参数：
 
 - `--enforce-eager`
 - `--max-num-seqs=16`
 - `--max-model-len=8192`
 
-6. 点击 `Save`。
+6. 点击 **保存**。
 
 ### 部署 Pixtral { #deploy-pixtral }
 
-1. 在 TokenFlash 界面中打开 `Deployments` 页面。
-2. 点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face`。
+1. 在 TokenFlash 界面中打开 **模型部署** 页面。
+2. 点击 **部署模型**，在下拉菜单中选择 `Hugging Face`。
 3. 在搜索栏中搜索 `mistralai/Pixtral-12B-2409`。
-4. 展开配置中的 `Advanced`，滚动到 `Backend Parameters`。
-5. 多次点击 `Add Parameter`，添加以下参数：
+4. 展开配置中的 **高级**，滚动到 **后端参数**。
+5. 多次点击 **添加参数**，添加以下参数：
 
 - `--tokenizer-mode=mistral`
 - `--limit-mm-per-prompt=image=4`
 
-6. 点击 `Save`。
+6. 点击 **保存**。
 
 ### 部署 Phi3.5-Vision { #deploy-phi35-vision }
 
-1. 在 TokenFlash 界面中打开 `Deployments` 页面。
-2. 点击 `Deploy Model`，在下拉菜单中选择 `Hugging Face`。
+1. 在 TokenFlash 界面中打开 **模型部署** 页面。
+2. 点击 **部署模型**，在下拉菜单中选择 `Hugging Face`。
 3. 在搜索栏中搜索 `microsoft/Phi-3.5-vision-instruct`。
-4. 展开配置中的 `Advanced`，滚动到 `Backend Parameters`。
-5. 点击 `Add Parameter`，添加以下参数：
+4. 展开配置中的 **高级**，滚动到 **后端参数**。
+5. 点击 **添加参数**，添加以下参数：
 
 - `--trust-remote-code`
 
-6. 点击 `Save`。
+6. 点击 **保存**。
 
 ## 步骤 4：使用视觉语言模型 { #step-4-interact-with-vision-language-models }
 
-1. 在 TokenFlash 界面中打开 `Chat` 页面。
+1. 在 TokenFlash 界面中打开 **文本对话** 页面。
 2. 在右上角下拉菜单中选择已部署的模型。
-3. 点击文本输入框上方的 `Upload Image` 并上传图片。
+3. 点击文本输入框上方的 **上传图片** 并上传图片。
 4. 输入提示词，例如“Describe the image.”。
-5. 点击 `Submit` 生成结果。
+5. 点击 **提交** 生成结果。

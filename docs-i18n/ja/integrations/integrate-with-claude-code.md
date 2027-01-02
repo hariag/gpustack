@@ -4,7 +4,7 @@ translation_status: translated
 
 # Claude Code との連携 { #integrate-with-claude-code }
 
-Claude Code は Anthropic のエージェント型コーディングツールです。TokenFlash のモデルデプロイメントは Anthropic API と互換性があるため、Claude Code を簡単に接続してコード生成に利用できます。このガイドでは、TokenFlash との連携手順を説明し、Flappy Bird ゲームの作成を依頼して動作を確認します。
+Claude Code は Anthropic のコーディングエージェントです。TokenFlash の Anthropic 互換 API に対応したモデルルートに接続し、オフラインでトークン使用量を計算できるページを作成して連携を確認します。
 
 ## 前提条件 { #prerequisites }
 
@@ -18,7 +18,7 @@ Claude Code は Anthropic のエージェント型コーディングツールで
 
 ## モデルのデプロイ { #deploy-the-model }
 
-1. TokenFlash UI の **Model Catalog** ページに移動します。
+1. TokenFlash UI の 「モデルサービス → モデルカタログ」に移動します。
 
 2. `Qwen3-Coder-Next` を検索し、デフォルト設定でデプロイします。
 
@@ -26,9 +26,9 @@ Claude Code は Anthropic のエージェント型コーディングツールで
 
 ## API キーの作成 { #create-an-api-key }
 
-1. **Access Control** > **API Keys** ページで **Add API Key** をクリックします。
+1. 「アクセス制御 → API キー」で「API キーを追加」をクリックします。
 
-2. 名前を入力し、**Save** をクリックします。
+2. 名前を入力し、「保存」をクリックします。
 
 3. API キーをコピーし、後で使えるよう保存します。
 
@@ -57,24 +57,22 @@ Claude Code は Anthropic のエージェント型コーディングツールで
 1. 新しいディレクトリを作成し、Claude Code を起動します。
 
    ```bash
-   mkdir flappybird && cd flappybird
+   mkdir token-usage-demo && cd token-usage-demo
    claude
    ```
 
 2. `/status` コマンドで設定が正しいことを確認します。
 
-3. サンプルのタスクとして、Flappy Bird ゲームの作成を Claude Code に依頼します。
+3. Claude Code に、単一の HTML ファイルで動作するオフラインのトークン計算ページを作成するよう依頼します。入力、キャッシュヒット、出力の各トークン数を入力し、キャッシュされていない入力、合計、ヒット率を計算します。ヒット数は入力に含まれます。0 以上の整数のみを受け付け、ヒット数が入力を超えた場合はエラーを表示します。入力が 0 の場合はヒット率を 0% とします。
 
-   ```
-   Write a Flappy Bird game.
-   ```
+4. 作成された HTML ファイルをブラウザーで開き、次の架空のデータで計算結果を確認します。
 
-   ![Claude Code の結果](../assets/integrations/claude-code/claude.png)
-
-4. 完了したら、生成された HTML ファイルをブラウザーで開き、結果を確認します。
-
-   ![Flappy Bird ゲーム](../assets/integrations/claude-code/flappybird.gif)
+| 入力 | キャッシュヒット | 出力 | 未キャッシュ入力 | 合計 | ヒット率 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 400 | 200 | 600 | 1,200 | 40% |
+| 0 | 0 | 20 | 0 | 20 | 0% |
+| 50 | 80 | 10 | 入力エラー | — | — |
 
 ## まとめ { #conclusion }
 
-このガイドでは、Claude Code と TokenFlash を連携し、Flappy Bird ゲームを生成しました。さらに複雑なコーディングタスクを試し、TokenFlash の効率的なモデル提供機能を活用できます。
+最初の行では入力 1,000 トークンのうち 400 トークンがキャッシュにヒットするため、未キャッシュ入力は 600 です。入力に出力の 200 を加えると合計は 1,200 トークンです。ヒット率は 400 ÷ 1,000 で求めます。結果が異なる場合は、生成されたコードでヒット数が二重に計上されていないか確認してください。

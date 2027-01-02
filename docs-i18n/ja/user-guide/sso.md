@@ -12,10 +12,10 @@ SSO の有効化や切り替えの前に、別のブラウザーセッション�
 
 移行前に、グループ同期、TLS 証明書の検証のスキップ（`--external-auth-insecure-skip-tls-verify`）、独自の SAML セキュリティ設定（`--saml-security`）、またはログアウト後のリダイレクト先を指定する独自のパラメーター名（`--external-auth-post-logout-redirect-key`）を使用しているか確認してください。設定画面ではこれらのオプションを引き継げません。認証プロバイダーの URL にはクエリパラメーターのない HTTPS が必要です。これらのオプションや HTTP、クエリパラメーターが必要な場合は、引き続きデプロイ時のオプションで SSO を管理してください。
 
-読み取り専用でのアップグレード中は、認証プロバイダー、ユーザー名のマッピング、OIDC クライアント ID（`--oidc-client-id`）、UserInfo の取得をスキップする設定（`--oidc-skip-userinfo`）、SAML SP エンティティ ID（`--saml-sp-entity-id`）を変更しないでください。いずれかが記録された認証元の情報と一致しない場合、Server は起動しません。元のオプションを復元して Server を再起動してから、アップグレードを続けてください。変更が必要な場合は、先にアップグレードを完了し、読み取り専用モードを解除してください。
+読み取り専用でのアップグレード中は、認証プロバイダー、ユーザー名のマッピング、OIDC クライアント ID（`--oidc-client-id`）、UserInfo の取得をスキップする設定（`--oidc-skip-userinfo`）、SAML SP エンティティ ID（`--saml-sp-entity-id`）を変更しないでください。いずれかが記録された認証元の情報と一致しない場合、サーバーは起動しません。元のオプションを復元してサーバーを再起動してから、アップグレードを続けてください。変更が必要な場合は、先にアップグレードを完了し、読み取り専用モードを解除してください。
 
-1. **SSO オプションを削除する前に**、既存のオプションを維持したまま新しいバージョンの TokenFlash を少なくとも 1 回起動します。ローリングアップグレードの場合は、すべての Server の更新を完了し、オプションを維持したまま `TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY` を解除します。TokenFlash は有効な認証プロバイダーとユーザー名のマッピングを記録します。デプロイ時のシークレットはコピーしません。
-2. ローカル管理者としてログインします。デプロイからすべての SSO オプションを削除し、各 Server を再起動します。設定画面で SSO を有効にするまで、新たな SSO ログインはできません。
+1. **SSO オプションを削除する前に**、既存のオプションを維持したまま新しいバージョンの TokenFlash を少なくとも 1 回起動します。ローリングアップグレードの場合は、すべてのサーバーの更新を完了し、オプションを維持したまま `TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY` を解除します。TokenFlash は有効な認証プロバイダーとユーザー名のマッピングを記録します。デプロイ時のシークレットはコピーしません。
+2. ローカル管理者としてログインします。デプロイからすべての SSO オプションを削除し、各サーバーを再起動します。設定画面で SSO を有効にするまで、新たな SSO ログインはできません。
 3. **設定 > 認証と SSO** で元の設定を入力または確認し、不足している認証情報を入力して、有効にして保存します。既存のアカウントでログインを確認します。
 
 このプロトコルの既存アカウントがある場合、認証元の情報が記録と異なるか、記録がないと、TokenFlash は HTTP 409 を返します。手順 1 を省略した場合は、元のオプションを復元して再起動し、手順をやり直してください。デプロイが一時的に設定を上書きしていた場合、再度有効にするには、デプロイが最後に使用した認証元の情報と一致する必要があります。
@@ -24,7 +24,7 @@ SSO の有効化や切り替えの前に、別のブラウザーセッション�
 
 OIDC に対応する認証プロバイダーであれば構成できます。存在する場合は `email`、`name`、`picture` クレームを使用します。許可するリダイレクト URI に `<server-url>/auth/oidc/callback` を含めてください。
 
-OIDC プロバイダーがプライベート CA または企業の CA が発行した証明書を使用する場合は、TokenFlash コンテナに CA 証明書をマウントする方法について、[追加の信頼する CA](../installation/installation.md#additional-trusted-cas)を参照してください。
+OIDC プロバイダーがプライベート CA または企業の CA が発行した証明書を使用する場合は、TokenFlash コンテナに CA 証明書をマウントする方法について、[信頼する CA の追加](../installation/installation.md#additional-trusted-cas)を参照してください。
 
 OIDC の構成には、次の CLI フラグを使用できます。
 
@@ -71,7 +71,7 @@ Auth0 を OIDC プロバイダーとして TokenFlash に構成する手順：
 
 ![Auth0 アプリケーション](../assets/sso/auth0-app.png)
 
-3. Allowed Callback URLs に `<your-server-url>/auth/oidc/callback` を追加します。Server の URL に合わせて変更してください。
+3. Allowed Callback URLs に `<your-server-url>/auth/oidc/callback` を追加します。サーバーの URL に合わせて変更してください。
 
 4. Allowed Logout URLs に `<your-server-url>/`、または必要なログアウト後 URL を追加します。
 
@@ -105,7 +105,7 @@ SAML の構成には、次の CLI フラグを使用できます。
 
 | <div style="width:180px">フラグ</div> | 説明 |
 | --- | --- |
-| `--saml-idp-server-url` | SAML ID プロバイダーの Server URL。 |
+| `--saml-idp-server-url` | SAML ID プロバイダーのサーバー URL。 |
 | `--saml-idp-entity-id` | SAML ID プロバイダーのエンティティ ID。 |
 | `--saml-idp-x509-cert` | SAML ID プロバイダーの X.509 証明書。 |
 | `--saml-sp-entity-id` | SAML サービスプロバイダーのエンティティ ID。 |
@@ -153,13 +153,13 @@ Auth0 を SAML プロバイダーとして TokenFlash に構成する手順：
 
 ![SAML アプリケーションの作成](../assets/sso/create-saml-app.png)
 
-2. アプリケーション設定から `Domain` を取得し、Allowed Callback URLs に `<your-server-url>/auth/saml/callback` を追加します。Server の URL に合わせて変更してください。
+2. アプリケーション設定から `Domain` を取得し、Allowed Callback URLs に `<your-server-url>/auth/saml/callback` を追加します。サーバーの URL に合わせて変更してください。
 
 3. **Advanced Settings → Certificates** で、IdP の `X.509 Certificate` をコピーします。
 
 ![Auth0 SAML 証明書](../assets/sso/auth0-saml-cert.png)
 
-4. **Endpoints** タブで、IdP Server URL にあたる `SAML Protocol URL` を確認します。
+4. **Endpoints** タブで、IdP のサーバー URL にあたる `SAML Protocol URL` を確認します。
 
 ![Auth0 SAML URL](../assets/sso/auth0-saml-url.png)
 
@@ -211,19 +211,19 @@ sudo docker run -d --name tokenflash \
 
 !!! note
 
-    最近の Apereo CAS Server は、ネイティブな CAS プロトコルに加え、OIDC と SAML2 のモジュールを提供しています。どちらかを有効にしている場合は、上の [OIDC](#oidc) または [SAML](#saml) の手順で連携することもできます。機能は同じなので、Server が実際に公開しているものに合わせて選択してください。以下のネイティブ CAS プロトコルは、CAS だけが利用可能な場合（古い Apereo、教育機関、行政機関の環境で一般的）や、連携範囲を最小限にしたい場合に適しています。
+    最近の Apereo CAS サーバーは、ネイティブな CAS プロトコルに加え、OIDC と SAML2 のモジュールを提供しています。どちらかを有効にしている場合は、上の [OIDC](#oidc) または [SAML](#saml) の手順で連携することもできます。機能は同じなので、サーバーが実際に公開しているものに合わせて選択してください。以下のネイティブ CAS プロトコルは、CAS だけが利用可能な場合（古い Apereo、教育機関、行政機関の環境で一般的）や、連携範囲を最小限にしたい場合に適しています。
 
-TokenFlash は CAS（Central Authentication Service）プロトコルの 2.0 と 3.0 に対応しています。ログイン時はブラウザーを `<cas-server-url>/login?service=<tokenflash-callback>` にリダイレクトします。成功すると、返されたサービステケットを標準の `/serviceValidate` エンドポイントで交換し、XML 応答からユーザーを作成します。CAS Server に登録するコールバック URL は、`<server-url>/auth/cas/callback` を指す必要があります。
+TokenFlash は CAS（Central Authentication Service）プロトコルの 2.0 と 3.0 に対応しています。ログイン時はブラウザーを `<cas-server-url>/login?service=<tokenflash-callback>` にリダイレクトします。成功すると、返されたサービスチケットを指定のエンドポイント（CAS 3.0 の既定値は `/p3/serviceValidate`、これより前のバージョンでは `/serviceValidate`）で検証し、XML 応答からユーザーを作成します。CAS サーバーに登録するコールバック URL は、`<server-url>/auth/cas/callback` を指す必要があります。
 
-CAS 応答は、`cas:` XML 名前空間の有無にかかわらず解析するため、多くの Server では追加の調整なしで動作します。CAS のシングルサインアウトは `/auth/logout` に接続され、現在のセッションが CAS から開始された場合は、ブラウザーを `<cas-server-url>/logout?service=<server-external-url>` に送ります。
+CAS 応答は、`cas:` XML 名前空間の有無にかかわらず解析するため、多くのサーバーでは追加の調整なしで動作します。CAS のシングルサインアウトは `/auth/logout` に接続され、現在のセッションが CAS から開始された場合は、ブラウザーを `<cas-server-url>/logout?service=<server-external-url>` に送ります。
 
 CAS の構成には、次の CLI フラグを使用できます。
 
 | <div style="width:200px">フラグ</div> | 説明 |
 | --- | --- |
-| `--cas-server-url` | CAS Server のベース URL（`https://cas.example.com/cas` など）。設定すると CAS ログインが有効になり、`--cas-callback-url` または `--server-external-url` の設定が必要です。 |
-| `--cas-callback-url`（条件付き必須） | CAS Server に登録する CAS コールバック URL。CAS を有効にする場合、`--server-external-url` を設定していない限り必須です（`--server-external-url` を設定している場合は `<server-external-url>/auth/cas/callback` を使用します）。 |
-| `--cas-validate-endpoint`（任意） | `--cas-server-url` を基準とする、CAS チケット検証エンドポイント。既定は `/p3/serviceValidate`（CAS 3.0、ユーザー属性を返す）です。CAS 3.0 より前の Server を対象とする場合だけ、`/serviceValidate` を使用してください。 |
+| `--cas-server-url` | CAS サーバーのベース URL（`https://cas.example.com/cas` など）。設定すると CAS ログインが有効になり、`--cas-callback-url` または `--server-external-url` の設定が必要です。 |
+| `--cas-callback-url`（条件付き必須） | CAS サーバーに登録する CAS コールバック URL。CAS を有効にする場合、`--server-external-url` を設定していない限り必須です（`--server-external-url` を設定している場合は `<server-external-url>/auth/cas/callback` を使用します）。 |
+| `--cas-validate-endpoint`（任意） | `--cas-server-url` を基準とする、CAS チケット検証エンドポイント。既定は `/p3/serviceValidate`（CAS 3.0、ユーザー属性を返す）です。CAS 3.0 より前のサーバーを対象とする場合だけ、`/serviceValidate` を使用してください。 |
 | `--cas-username-attribute`（任意） | TokenFlash のユーザー名に使用する CAS XML 属性名。未設定時は CAS の `cas:user` 要素を使用します。 |
 | `--cas-full-name-attribute`（任意） | ユーザーの氏名に使用する CAS XML 属性名（`displayName` など）。その属性がない場合は、`displayName` 属性があれば使用し、なければユーザー名を使用します。 |
 | `--cas-avatar-attribute`（任意） | ユーザーのアバター URL に使用する CAS XML 属性名。 |
@@ -246,9 +246,9 @@ TOKENFLASH_EXTERNAL_AUTH_PROVIDER_NAME="Campus SSO"
 TOKENFLASH_EXTERNAL_AUTH_DEFAULT_INACTIVE="true"
 ```
 
-### 例：Apereo CAS Server との連携 { #example-integrate-with-an-apereo-cas-server }
+### 例：Apereo CAS サーバーとの連携 { #example-integrate-with-an-apereo-cas-server }
 
-1. CAS Server に TokenFlash をサービスとして登録し、`serviceId` が `<your-server-url>/auth/cas/callback` に一致するようにします。マッピングする属性（`uid`、`displayName` など）を許可してください。
+1. CAS サーバーに TokenFlash をサービスとして登録し、`serviceId` が `<your-server-url>/auth/cas/callback` に一致するようにします。マッピングする属性（`uid`、`displayName` など）を許可してください。
 
 2. CAS の構成を指定して TokenFlash を実行します。以下は CUDA 対応の Docker を使用する例です。
 
@@ -269,4 +269,4 @@ sudo docker run -d --name tokenflash \
 
 !!! note
 
-    CAS Server がプライベート CA または企業の CA が発行した証明書を使用する場合は、TokenFlash コンテナに CA 証明書をマウントする方法について、[追加の信頼する CA](../installation/installation.md#additional-trusted-cas)を参照してください。
+    CAS サーバーがプライベート CA または企業の CA が発行した証明書を使用する場合は、TokenFlash コンテナに CA 証明書をマウントする方法について、[信頼する CA の追加](../installation/installation.md#additional-trusted-cas)を参照してください。

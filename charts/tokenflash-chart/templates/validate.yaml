@@ -1,13 +1,20 @@
-{{/*
-Value guards. Renders nothing; exists only so the checks below actually run —
-a guard placed at the top level of `_helper.tpl` is never executed, because Helm
-parses that file for its `define` blocks without rendering it.
-
-Guards that reject a configuration which installs today belong in a deliberate
-separate change, not here: two such guards currently sit dead at the top of
-`_helper.tpl` (TLS cert/key pairing, and `server.replicas > 1` requiring
-`server.externalDatabaseURL`).
-*/}}
+{{/* These checks must be rendered. Helm only parses definitions in _*.tpl. */}}
+{{- if .Values.server.enabled }}
+{{- $db := .Values.server.externalDatabaseURL | default "" | toString | trim }}
+{{- if and (gt (int (.Values.server.replicas | default 1)) 1) (not $db) }}
+{{- fail "server.externalDatabaseURL is required when server.replicas > 1. Embedded databases do not share state across pods." }}
+{{- end }}
+{{- $ingress := .Values.server.ingress | default dict }}
+{{- $tls := $ingress.tls | default dict }}
+{{- $cert := $tls.cert | default "" | toString | trim }}
+{{- $key := $tls.key | default "" | toString | trim }}
+{{- if ne (empty $cert) (empty $key) }}
+{{- fail "Both server.ingress.tls.cert and server.ingress.tls.key must be set together or both be empty." }}
+{{- end }}
+{{- if and $cert $key (not ($ingress.hostname | default "" | toString | trim)) }}
+{{- fail "server.ingress.hostname is required when using an ingress TLS certificate and key." }}
+{{- end }}
+{{- end }}
 {{- if not (or .Values.server.enabled .Values.worker.enabled) }}
 {{- fail "Nothing to deploy: set server.enabled and/or worker.enabled to true." }}
 {{- end }}
@@ -35,6 +42,19 @@ the unsupported-vendor guard below.
 {{- if and .Values.worker.enabled (not (include "tokenflash.workerCPUEnabled" .)) }}
 {{- if not (include "tokenflash.sortedVendors" . | fromJsonArray) }}
 {{- fail (printf "worker.cpuEnabled is false and worker.gpuVendors names no supported GPU vendor: the release would render no worker DaemonSet at all. Name at least one of %s in worker.gpuVendors, or leave the CPU DaemonSet enabled." (include "tokenflash.canonicalVendorOrder" . | fromJsonArray | join ", ")) }}
+{{- end }}
+{{- end }}
+
+{{/* The worker Service and DaemonSet both expose these TCP ports. */}}
+{{- if .Values.worker.enabled }}
+{{- range $field := list "port" "metricsPort" }}
+{{- $value := get $.Values.worker $field | toString }}
+{{- if or (not (regexMatch "^[1-9][0-9]{0,4}$" $value)) (gt (int $value) 65535) }}
+{{- fail (printf "worker.%s must be an integer from 1 to 65535." $field) }}
+{{- end }}
+{{- end }}
+{{- if eq (int .Values.worker.port) (int .Values.worker.metricsPort) }}
+{{- fail "worker.port and worker.metricsPort must be different." }}
 {{- end }}
 {{- end }}
 

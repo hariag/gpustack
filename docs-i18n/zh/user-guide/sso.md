@@ -16,10 +16,10 @@ TokenFlash 支持 OIDC、SAML 和 CAS 等单点登录（SSO）认证方式，让
 
 迁移前，请确认是否依赖用户组同步、跳过 TLS 证书验证（`--external-auth-insecure-skip-tls-verify`）、自定义 SAML 安全设置（`--saml-security`）或自定义登出后重定向参数名（`--external-auth-post-logout-redirect-key`）。设置页面不支持这些选项，且身份提供商的地址必须使用 HTTPS，不能带查询参数。如果仍需使用这些选项、HTTP 地址或查询参数，请继续通过部署参数管理 SSO。
 
-只读升级期间，请保持身份提供商、用户名映射、OIDC 客户端 ID（`--oidc-client-id`）、是否跳过 UserInfo 查询（`--oidc-skip-userinfo`）和 SAML SP 实体 ID（`--saml-sp-entity-id`）不变。任一项与已记录的身份信息冲突，Server 都会拒绝启动。请恢复原部署参数并重启 Server，再继续升级。如确需修改，请先完成升级并解除只读模式。
+只读升级期间，请保持身份提供商、用户名映射、OIDC 客户端 ID（`--oidc-client-id`）、是否跳过 UserInfo 查询（`--oidc-skip-userinfo`）和 SAML SP 实体 ID（`--saml-sp-entity-id`）不变。任一项与已记录的身份信息冲突，服务端都会拒绝启动。请恢复原部署参数并重启服务端，再继续升级。如确需修改，请先完成升级并解除只读模式。
 
-1. **移除 SSO 参数前**，请保留原有参数，至少启动一次新版 TokenFlash。滚动升级时，先完成所有 Server 的升级，再保留原有参数并解除 `TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY` 限制。TokenFlash 会记录生效的身份提供商和用户名映射，不会复制部署中的密钥。
-2. 使用本地管理员账号登录。移除部署中的全部 SSO 参数，重启各 Server。在设置页启用 SSO 前，用户暂时无法通过 SSO 重新登录。
+1. **移除 SSO 参数前**，请保留原有参数，至少启动一次新版 TokenFlash。滚动升级时，先完成所有服务端的升级，再保留原有参数并解除 `TOKENFLASH_SYSTEM_SETTINGS_READ_ONLY` 限制。TokenFlash 会记录生效的身份提供商和用户名映射，不会复制部署中的密钥。
+2. 使用本地管理员账号登录。移除部署中的全部 SSO 参数，重启各服务端。在设置页启用 SSO 前，用户暂时无法通过 SSO 重新登录。
 3. 在**设置 > 认证与 SSO**中填写或核对原配置，补齐所需凭据，启用并保存。使用已有账号验证登录。
 
 如果该协议已有账号，身份信息不一致或缺少记录时，TokenFlash 会返回 HTTP 409。若跳过了第 1 步，请恢复原部署参数，重启后按上述步骤重试。如果部署参数曾临时接管设置页的配置，重新启用时，身份信息必须与部署最后使用的一致。
@@ -75,7 +75,7 @@ TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # e.g., for Auth0
 
 ![Auth0 应用](../assets/sso/auth0-app.png)
 
-3. 在 Allowed Callback URLs 中添加 `<your-server-url>/auth/oidc/callback`。请按 TokenFlash Server 的实际 URL 调整。
+3. 在 Allowed Callback URLs 中添加 `<your-server-url>/auth/oidc/callback`。请按 TokenFlash 服务端的实际 URL 调整。
 
 4. 在 Allowed Logout URLs 中添加 `<your-server-url>/`（或期望的注销后 URL）。
 
@@ -157,7 +157,7 @@ TOKENFLASH_EXTERNAL_AUTH_POST_LOGOUT_REDIRECT_KEY="returnTo"  # optional, adds a
 
 ![创建 SAML 应用](../assets/sso/create-saml-app.png)
 
-2. 从应用设置中获取 `Domain`，并在 Allowed Callback URLs 中添加 `<your-server-url>/auth/saml/callback`。请按 TokenFlash Server 的实际 URL 调整。
+2. 从应用设置中获取 `Domain`，并在 Allowed Callback URLs 中添加 `<your-server-url>/auth/saml/callback`。请按 TokenFlash 服务端的实际 URL 调整。
 
 3. 在 **Advanced Settings → Certificates** 中，复制 IdP 的 `X.509 Certificate`。
 
@@ -211,13 +211,13 @@ sudo docker run -d --name tokenflash \
 
 ## CAS { #cas }
 
-通过设置页配置 CAS 时，请从接收回调的 HTTPS 域名发起登录。只有配置了有效的 HTTPS Server 外部访问地址，才能留空 CAS 回调地址。否则请核对并保存页面预填的 HTTPS 回调地址，或手动填写在 CAS 服务器登记的地址。
+通过设置页配置 CAS 时，请从接收回调的 HTTPS 域名发起登录。只有配置了有效的 HTTPS 服务端外部访问地址，才能留空 CAS 回调地址。否则请核对并保存页面预填的 HTTPS 回调地址，或手动填写在 CAS 服务器登记的地址。
 
 !!! note
 
     现代 Apereo CAS 服务器在原生 CAS 协议之外还提供 OIDC 和 SAML2 模块。如果 CAS 服务器已启用其中任一模块，也可通过上方 [OIDC](#oidc) 或 [SAML](#saml) 部分进行接入，能力相同，选择与服务器实际暴露协议匹配的方式即可。如果仅有 CAS 可用（常见于较旧的 Apereo / 教育 / 政府部署），或希望集成范围最小，请使用下述原生 CAS 协议。
 
-TokenFlash 支持 CAS（Central Authentication Service）协议 2.0 和 3.0。登录流程将浏览器重定向到 `<cas-server-url>/login?service=<tokenflash-callback>`；成功后，TokenFlash 通过标准 `/serviceValidate` 端点交换返回的服务票据，并根据 XML 响应创建用户。向 CAS 服务器注册的回调 URL 应指向 `<server-url>/auth/cas/callback`。
+TokenFlash 支持 CAS（Central Authentication Service）协议 2.0 和 3.0。登录流程将浏览器重定向到 `<cas-server-url>/login?service=<tokenflash-callback>`；成功后，TokenFlash 通过配置的端点验证服务票据（CAS 3.0 默认使用 `/p3/serviceValidate`，旧版本使用 `/serviceValidate`），并根据 XML 响应创建用户。向 CAS 服务器注册的回调 URL 应指向 `<server-url>/auth/cas/callback`。
 
 无论 CAS 响应是否包含 `cas:` XML 命名空间，都能解析，因此大多数现有服务器无需额外调整。CAS 单点注销接入 `/auth/logout`；当当前会话来源于 CAS 时，会将浏览器发送到 `<cas-server-url>/logout?service=<server-external-url>`。
 

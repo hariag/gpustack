@@ -1,4 +1,4 @@
-# Usage
+# Usage and billing { #usage }
 
 The **Usage** page reports how your TokenFlash resources are consumed over time — LLM
 tokens, GPU/CPU instance runtime, and storage capacity — so you can track adoption,
@@ -6,17 +6,12 @@ attribute consumption to users, and reason about cost.
 
 ## Accessing the Usage Page
 
-1. `Usage & Billing` → `Usage`
-2. `Summary` · `Tokens` · `Media` · `GPU Instances` · `Storage` · `Resource Events`
-3. Set the `date range` (and any other filters) to scope the report.
+1. Open **Usage & Billing → Usage** and choose the workspace to review.
+2. Select **Tokens** or another available tab, then set the date range and filters.
 
-The tabs are:
+**Tokens** reports input, cache hits and output. Cached input is part of input, so add only input and output for the total. **Media** shows supported operations, with request counts separate from quantities such as images and transcribed seconds.
 
-- **Summary** — a one-glance overview of tokens, compute, and storage.
-- **Tokens** — LLM token consumption, broken down by model / user / API key.
-- **GPU Instances** — GPU/CPU instance runtime, broken down by instance type / instance / user.
-- **Storage** — storage capacity usage, broken down by storage / user.
-- **Resource Events** — the lifecycle audit log behind the compute/storage numbers.
+When the GPU service views are available, **Summary** compares usage trends, **GPU Instances** reports runtime, **Storage** reports allocated capacity over time, and **Resource Events** explains the resource state changes behind the totals.
 
 ## What gets metered
 
@@ -28,18 +23,30 @@ The tabs are:
 
 ## Visibility
 
-TokenFlash has two roles — **Admin** and **User** (see [User Management](user-management.md)):
+Usage follows the caller’s workspace and role (see [User Management](user-management.md)).
 
-- **Admin** — can view usage across all users, and narrow the view with the **Filter by user**
-  control.
-- **User** — can view only their own usage; per-user breakdowns are not available.
+- **Platform administrators** can review all organizations in the platform view. Selecting an organization narrows the scope.
+- **Organization owners** can review consumption and filter by user within the selected organization. Owning a personal workspace grants no access to other users’ data.
+- **Members** see their own consumption. **My Requests** is for callers without organization-wide usage access. Administrators and owners use **Gateway → Audit** in their permitted scope.
+
+Request details follow the consumer that paid for the request. Sharing a model does not grant its owner access to the consuming organization’s request history. Login and permission changes belong in **Access Control → Audit logs**, separately from inference requests.
+
+## Billing and exchange rates { #billing-and-exchange-rates }
+
+Open **Usage & Billing → Billing → Exchange rates** to check the rate version. The language selects the display currency. Chinese uses CNY (元), English USD, Japanese JPY (円), and Korean KRW (원). The contractual currency still determines settlement and budget debits.
+
+- Rate cards, subscription prices and estimates use the current rate. A charge locks its rate version when it settles. Changing a rate affects later settlements only. Amounts already settled keep their original equivalents.
+- The system converts each settled charge at its own rate before summing. A historical amount without a rate snapshot stays in the original currency. Never combine unlike currencies into one numeric total.
+- To publish a change, sign in as a platform administrator and select **All organizations**. Enter the CNY value of one unit of each foreign currency you want to change. Provide a reason or source, review the changes, then publish. If another administrator has published a newer version, reload the latest rates and check your entries again.
+
+For example, two CNY 56 charges settled at 7 and 8 CNY per USD display as USD 8 and USD 7. The combined amount remains USD 15 after later rate changes. This example uses illustrative rates.
 
 ## Common controls
 
-Every tab (except Resource Events, which has its own filters) shares the same controls:
+Available controls vary by tab. Resource Events and My Requests have their own filters.
 
 - **Date range** — the reporting window. Defaults to the last 30 days.
-- **Filter by user** — restrict to specific users (admins only).
+- **Filter by user** — restrict to specific users (platform administrators and organization owners in the selected scope).
   The Tokens tab additionally offers **Filter by model** and **Filter by API key**.
 - **Refresh** — re-fetch with the current filters.
 - **Metric** — which value the trend chart and KPI sort use (e.g. GPU Hours vs Instance Hours).
@@ -74,9 +81,7 @@ Every tab (except Resource Events, which has its own filters) shares the same co
 
 ![Usage Summary](../assets/usage/usage-summary.png)
 
-The Summary tab stacks three sections — **Tokens**, **Compute**, and **Storage**. Each shows a
-headline stat line, a breakdown donut (by type), and a trend chart over the selected
-range, giving you a quick read across all three resource kinds without switching tabs.
+The Summary tab compares token consumption, media usage, compute and storage over the selected period. Sections depend on the available services and records.
 
 ## Tokens
 
@@ -88,7 +93,7 @@ Token consumption from LLM inference. KPIs across the top: **Input / Output / To
 The bottom section groups the detail table three ways:
 
 - **Models** — per model: Input Tokens / Input Cached Tokens / Output Tokens / Total Tokens, API Requests, Last Active.
-- **Users** — per user (admins only).
+- **Users** — per user (platform administrators and organization owners in the selected scope).
 - **API Keys** — per API key.
 
 ## Media
@@ -109,7 +114,7 @@ The detail table groups by:
 
 - **Instance Types** — per instance type: GPU Hours, Instance Hours, Active Instances, Last Active.
 - **Instances** — per individual instance.
-- **Users** — per user (admins only).
+- **Users** — per user (platform administrators and organization owners in the selected scope).
 
 !!! note
 
@@ -127,7 +132,7 @@ or **user**.
 The detail table groups by:
 
 - **Storage** — per volume: Type, Capacity, GB-Days, GB-Hours, Last Active.
-- **Users** — per user (admins only).
+- **Users** — per user (platform administrators and organization owners in the selected scope).
 
 !!! note
 

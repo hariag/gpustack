@@ -2,9 +2,13 @@
 
 !!! note
 
-    Since v2.0.0, TokenFlash Worker officially supports only Linux. If you are using Windows or macOS, please move your data directory to a Linux system to perform the migration.
+    This page covers releases up to v0.7. If you already use PostgreSQL on `rc1`, follow `pack/UPGRADE.md` in the release source. Restore your backup into an isolated database and inject its `TOKENFLASH_DATABASE_URL`. Set `SOURCE_NAMESPACE` to the previous product prefix in lowercase and run the read-only inventory below. Exit code 1 with a JSON report means matches remain. Investigate any error before continuing.
 
-    On Windows and macOS, TokenFlash Server (without the embedded worker) can still be run using Docker Desktop.
+```bash
+python -m tokenflash.cmd.namespace --source "$SOURCE_NAMESPACE" --check
+```
+
+For Kubernetes, verify `tokenflash-data-dir` and the container path `/var/lib/tokenflash`. Check each node’s actual host mount. Copy and verify data from the previous default directory before passing `--k8s-data-ready` to the namespace migration. This flag does not copy data. Keep custom host paths intact.
 
 ## Before Migration
 
@@ -24,135 +28,54 @@
 
 ### Backup Your Data
 
-!!! warning
-
-      **Backup First:** Before starting the server migration, it’s strongly recommended to back up your database.
-
-      For default installations on v0.7 or earlier, stop the TokenFlash server and create a backup of data dir located inside the container at:
-
-      ```
-      /var/lib/tokenflash
-      ```
-
-Please go through to the [Installation Requirements](./installation/requirements.md) before starting the migration.
-
-If you used TokenFlash **without Docker** in versions prior to v0.7.1(for example, via pip install or an installation script), please install Docker by following the Docker Engine [Installation Guide](https://docs.docker.com/engine/install/) before proceeding with the migration.
-
-If you used GPU acceleration for inference in TokenFlash prior to v0.7.1, please check whether you need to install the corresponding accelerator runtime’s Container Toolkit or Container Runtime after installing Docker. You can follow the steps in the **Installation Requirements** to check and install them.
+Stop writes and back up the database, data volumes, configuration and model files. Test a restore before upgrading. Keep the original database, images and volumes together for rollback. Check the [installation requirements](./installation/requirements.md) and verify that Docker and the accelerator runtime are available on the appropriate hosts.
 
 ## Migration Steps
 
 ### Identify Your Legacy Data Directory
 
-Locate the data directory used by your previous TokenFlash installation. The default path is:
-
-```
-/var/lib/tokenflash
-```
-
-For other installation methods, refer to this [link](faq.md/#where-are-tokenflashs-data-stored) to locate the data directory. In the following steps, this path is referenced as `${your-data-dir}`.
-
-Due to architectural changes in v2.0.0, new components such as `postgres` and `s6-supervisor` may read from and write to files in `${your-data-dir}` using non-root users. Make sure that `${your-data-dir}` is accessible to all required users. You can use the following script to adjust permissions, but please be aware of the security risks and understand exactly what the script does before running it.
-
-```bash
-dir="${your-data-dir}"
-chmod a+rx "${dir}/log" || true
-chmod a+rx $dir
-while [ "$dir" != "/" ]; do
-  chmod a+x "$dir"
-  dir=$(dirname "$dir")
-done
-```
+Inspect the mounted volume and previous startup configuration. See [data locations](faq.md#where-are-tokenflashs-data-stored). Set `MIGRATION_COPY` to the absolute host path of a writable disposable copy. Grant the required service accounts access to that copy only. Do not broaden permissions on parent directories.
 
 ### Migrate Server Using Docker
 
-Since v2.0.0, you no longer need to specify the GPU computing platform or version (such as `-cpu`, `-cuda12.8`, or `-rocm`) for the server or worker images. Use the unified image instead: `tokenflash/tokenflash:latest`.
+Set `TOKENFLASH_IMAGE` to the local image reference you verified, including a fixed tag or digest. Use the same release on the server and workers.
 
 #### Embedded Database Migration (SQLite → PostgreSQL)
 
-In v0.7 and earlier, TokenFlash used an embedded SQLite database by default to store management data. Starting from v2.0.0, TokenFlash dropped SQLite support and now uses an embedded PostgreSQL database by default for improved performance and scalability.
-
-Start the TokenFlash with the `TOKENFLASH_DATA_MIGRATION=true` to enable the embedded database migration. Replace `${your-data-dir}` with your legacy data directory containing the original SQLite database and related files:
+Use this procedure only for an offline SQLite snapshot. Keep `database.db` and its WAL together. The following command starts an isolated server with a new PostgreSQL target. It requires a working copy with no previous PostgreSQL directories or completion marker.
 
 ```bash
-sudo docker run -d --name tokenflash \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --env TOKENFLASH_DATA_MIGRATION=true \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --runtime nvidia \
-  tokenflash/tokenflash:latest
+(
+  set -eu
+  test -s "$MIGRATION_COPY/database.db"
+  for path in postgresql/data postgres/data run/state_migration_done run/migration_done; do
+    test ! -e "$MIGRATION_COPY/$path" || exit 1
+  done
+  docker run -d --name tokenflash-migration-preview --network none --pull=never \
+    --mount "type=bind,src=$MIGRATION_COPY,dst=/var/lib/tokenflash" \
+    --env TOKENFLASH_DATA_MIGRATION=true \
+    "$TOKENFLASH_IMAGE" --disable-worker --gateway-mode disabled \
+    --disable-builtin-observability
+)
 ```
 
-If you are getting the error from docker `docker: Error response from daemon: unknown or invalid runtime name: nvidia`, please check [Accelerator Runtime Requirements](./installation/requirements.md#accelerator-runtime-requirements) first and following the document [Other GPU Architectures](#other-gpu-architectures) to change the `--runtime nvidia` argument with your runtime.
-
-Customizing the data directory via `--data-dir` or `TOKENFLASH_DATA_DIR` is also supported during database migration. Adjust the command as follows:
-
-```diff
-...
--  --volume ${your-data-dir}:/var/lib/tokenflash
-+  --volume ${your-data-dir}:${your-data-dir}
-...
-+   tokenflash/tokenflash:latest \
-+   --data-dir ${your-data-dir}
-```
+Inspect the container logs, verify `run/state_migration_done` in the copy and compare account, deployment and usage records. Remove `TOKENFLASH_DATA_MIGRATION` from subsequent starts. If the import failed, diagnose the error and repeat with a fresh copy. Never erase an existing database or marker to force a retry.
 
 #### External Database Migration
 
-TokenFlash supports using an external database to store the management data. If you previously deployed TokenFlash with an external database, start the server with the following command:
-
-```bash
-sudo docker run -d --name tokenflash-server \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --runtime nvidia \
-  tokenflash/tokenflash \
-  --database-url ${your-database-url}
-```
+Restore into a separate database. Pass its connection string through `TOKENFLASH_DATABASE_URL` and keep `TOKENFLASH_DATA_MIGRATION` unset. Allow the isolated server to reach only the test database. Verify the schema revision and row counts before scheduling a cutover.
 
 ### Migrate Workers Using Docker
 
-For worker nodes, replace `${your-data-dir}` with the legacy worker data directory path. Use the following command:
-
-```bash
-sudo docker run -d --name tokenflash-worker \
-  --restart=unless-stopped \
-  --privileged \
-  --network=host \
-  --volume ${your-data-dir}:/var/lib/tokenflash \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --runtime nvidia \
-  tokenflash/tokenflash \
-  --server-url ${server-url} \
-  --token ${token}
-```
-
-Please make sure both `--volume /var/run/docker.sock:/var/run/docker.sock` and `--runtime nvidia` are added to the docker command. Those are not required for previous version. For different accelerator runtime, Refer to [Other GPU Architectures](#other-gpu-architectures) to use different option from `--runtime nvidia`.
-
-This will launch the TokenFlash worker using your existing data and connect it to the specified server.
+Start with one Linux test worker. Generate the registration command for the target cluster in the upgraded console. Verify the server URL, registration credentials, volume mounts and runtime. Use a separate copy of the worker data. Confirm that the worker is online and can load a test model before moving the others.
 
 ### Other GPU Architectures
 
-For architectures other than NVIDIA (e.g., AMD, Ascend), the migration process remains the same. Please confirm your GPU architecture is supported in document [Accelerator Runtime Requirements](./installation/requirements.md#accelerator-runtime-requirements).
-
-For example, running server and worker in host with AMD GPU, modify the docker run command with:
-
-```diff
-  sudo docker run -d --name tokenflash \
-  ...
-- --runtime nvidia \
-+ --runtime amd \
-  ...
-```
+Check the [accelerator runtime requirements](./installation/requirements.md#accelerator-runtime-requirements) for each host. Use the device mappings and container runtime for the installed accelerator and driver.
 
 ### Recreating Model Instances
 
-After the upgrade is complete, existing Model Instances may remain stuck in the `Starting` state. If this happens, recreating the Model Instance will allow the model to run normally.
+If an instance remains in `Starting`, check the worker logs, model path, image availability and available memory. Once the cause is resolved, recreate one affected instance and send a test request before proceeding.
 
 ### Migration from llama-box
 

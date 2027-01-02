@@ -14,15 +14,15 @@ TokenFlash 可管理多个 Kubernetes 集群，并提供统一界面，在这些
 
 ## 浏览存储 { #browse-storage }
 
-进入 `GPU Service` > `Storage` 页面，浏览所有存储及其详情。
+进入 **GPU 服务** > **存储** 页面，浏览所有存储及其详情。
 
-可以按显示名称或名称筛选存储，即 `Name` 列可能显示的任意一个值。对 `Name` 列排序时，按实际显示的标签排序。
+可以按显示名称或名称筛选存储，即 **名称** 列可能显示的任意一个值。对 **名称** 列排序时，按实际显示的标签排序。
 
 ## 添加存储 { #adding-storage }
 
-在 `Storage` 页面，单击 `Add Storage` 打开创建表单。
+在 **存储** 页面，单击 **添加存储** 打开创建表单。
 
-填写 `Name`，选择 `Storage Type`（在 [GPU 服务存储类型](gpuservice-storage-types.md)页面定义），并设置 `Capacity (GB)`，然后单击 `Save`。
+填写 **名称**，选择 **存储类型**（在 [GPU 服务存储类型](gpuservice-storage-types.md)页面定义），并设置 **容量（GB）**，然后单击 **保存**。
 
 ## 编辑存储 { #editing-storage }
 
@@ -34,7 +34,7 @@ TokenFlash 可管理多个 Kubernetes 集群，并提供统一界面，在这些
 
 ## 删除存储 { #deleting-storage }
 
-单击存储项上的 `Delete` 并确认，该存储随即从列表中移除。
+单击存储项上的 **删除** 并确认，该存储随即从列表中移除。
 
 !!! warning
 

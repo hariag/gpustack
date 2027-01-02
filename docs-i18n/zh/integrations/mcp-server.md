@@ -10,7 +10,7 @@ TokenFlash 在 `/mcp` 路径上通过 Streamable HTTP 内置了一个无状态�
 
 - **端点**：`<tokenflash-server-url>/mcp`
 - **传输协议**：Streamable HTTP（`stateless=True`，JSON 响应）
-- **安全保证**：每个 MCP 工具均标注了 `readOnlyHint: true`、`destructiveHint: false` 和 `openWorldHint: false`。MCP 工具绝不会创建、修改、重启、扩缩容或删除任何资源。如需通过外部 Agent 执行经批准的写操作，请将 `/mcp` 与 TokenFlash REST API 及内置的 [Agent Skills](agent-skills.md) 配合使用。
+- **只读访问** — `/mcp` 下的工具均标注 `readOnlyHint: true` 和 `destructiveHint: false`，不能修改资源。表中标有**外部查询**的 10 个工具声明 `openWorldHint: true`。部署评估可能读取 Hugging Face 或 ModelScope 的模型元数据，诊断可能查询已配置的 Prometheus、Loki 或 Tempo 等监控服务。其他工具声明 `openWorldHint: false`。这些标注仅描述行为，不授予权限。执行已批准的变更需要另行授权调用 REST API，详见[智能体技能](agent-skills.md)。
 - **动态权限过滤**：`tools/list` 仅返回调用者角色与当前组织有权使用的工具。
 
 ## 认证与租户范围 { #authentication-and-tenant-scope }
@@ -21,7 +21,7 @@ TokenFlash 在 `/mcp` 路径上通过 Streamable HTTP 内置了一个无状态�
   - `Authorization: Bearer <api-key>`（推荐）
   - `X-API-Key: <api-key>`
   - HTTP Basic 认证或有效的 Web 界面会话 Cookie
-- **所需的 API 密钥范围**：`management` 或 `*`。仅有 `inference` 权限的密钥无法访问。普通 Worker 和系统账户无权访问 `/mcp`。通过旧版 HTTP Basic 认证的平台服务器令牌（server token）是例外。请为外部 Agent 使用限定权限的 API 密钥。详见[API 密钥管理](../user-guide/api-key-management.md)。
+- **所需的 API 密钥范围**：`management` 或 `*`。仅有 `inference` 权限的密钥无法访问。普通工作节点和系统账户无权访问 `/mcp`。通过旧版 HTTP Basic 认证的平台服务器令牌（server token）是例外。请为外部 Agent 使用限定权限的 API 密钥。详见[API 密钥管理](../user-guide/api-key-management.md)。
 - **组织选择**：
   - 绑定到特定组织的 API 密钥会自动在该组织内运行。
   - 未绑定固定组织的平台管理员密钥可通过传递 `X-Organization-Id: <org-id>` 请求头来指定目标组织。
@@ -77,7 +77,7 @@ bearer_token_env_var = "TOKENFLASH_API_KEY"
 
 ### Antigravity { #antigravity }
 
-将 TokenFlash 添加到 `~/.gemini/config/mcp_config.json`（或工作区级的 `.agents/mcp_config.json`，也可在界面中通过 **MCP Servers** > **Manage MCP Servers** > **View raw config** 或在 CLI 中运行 `/mcp` 打开配置文件）：
+将 TokenFlash 添加到 `~/.gemini/config/mcp_config.json`（或工作区级的 `.agents/mcp_config.json`，也可在界面中通过 **MCP 服务端** > **Manage MCP 服务端** > **View raw config** 或在 CLI 中运行 `/mcp` 打开配置文件）：
 
 ```json
 {
@@ -139,7 +139,7 @@ curl -sS https://tokenflash.example.com/mcp \
 
 | 工具 | 所需角色 | 说明 |
 | --- | --- | --- |
-| `get_resources` | 任意已认证用户 | 列出可见的集群、Worker 与 GPU 及其显存和分配详情。 |
+| `get_resources` | 任意已认证用户 | 列出可见的集群、工作节点与 GPU 及其显存和分配详情。 |
 | `inspect_cluster_context` | 任意已认证用户 | 单次调用汇总可部署集群、GPU、后端版本及可选的模型或 PD 上下文。组织成员可检索模型目录并指定可见集群，结果中不包含可部署集群或模型文件。请使用 `get_resources` 查看可见资源。 |
 | `get_deployments` | 组织所有者 / 平台管理员 | 读取已部署模型及其实例状态。 |
 | `get_model_config` | 组织所有者 / 平台管理员 | 读取模型部署的可编辑配置。 |
@@ -157,23 +157,23 @@ curl -sS https://tokenflash.example.com/mcp \
 
 | 工具 | 所需角色 | 说明 |
 | --- | --- | --- |
-| `plan_deployment` | 组织所有者 / 平台管理员 | 规划并评估常规或 PD 分离部署，返回候选规格与静态放置预览。 |
-| `evaluate_deployment` | 组织所有者 / 平台管理员 | 在目标集群上对指定部署规格执行静态兼容性与资源评估。 |
-| `propose_model_change` | 组织所有者 / 平台管理员 | 预览模型更新（`config`）、扩缩容（`replicas`）、重启、删除或版本回滚（`revision`）的参数差异与放置预览，不执行实际变更。 |
-| `get_benchmarks` | 组织所有者 / 平台管理员 | 列出性能测试、查看某次运行详情，或将某次运行与基线对比。 |
+| `plan_deployment` | 组织所有者 / 平台管理员 | **外部查询** · 规划并评估常规或 PD 分离部署，返回候选规格与静态放置预览。 |
+| `evaluate_deployment` | 组织所有者 / 平台管理员 | **外部查询** · 在目标集群上对指定部署规格执行静态兼容性与资源评估。 |
+| `propose_model_change` | 组织所有者 / 平台管理员 | **外部查询** · 预览模型更新（`config`）、扩缩容（`replicas`）、重启、删除或版本回滚（`revision`）的参数差异与放置预览，不执行实际变更。 |
+| `get_benchmarks` | 组织所有者 / 平台管理员 | **外部查询** · 列出性能测试、查看某次运行详情，或将某次运行与基线对比。 |
 | `plan_benchmark` | 组织所有者 / 平台管理员 | 校验已就绪 LLM 的性能测试计划；省略负载参数时返回偏好澄清问题。 |
 
 ### 诊断、指标与请求链路追踪 { #diagnostics-metrics-and-request-tracing }
 
 | 工具 | 所需角色 | 说明 |
 | --- | --- | --- |
-| `inspect_model_diagnostics` | 组织所有者 / 平台管理员 | 聚合模型状态、实例摘要、放置信息、有界日志、识别到的故障模式及可用指标。 |
+| `inspect_model_diagnostics` | 组织所有者 / 平台管理员 | **外部查询** · 聚合模型状态、实例摘要、放置信息、有界日志、识别到的故障模式及可用指标。 |
 | `inspect_model_instance` | 组织所有者 / 平台管理员 | 查看单个模型实例、其放置位置、所属模型及近期日志。 |
 | `get_model_instance_logs` | 组织所有者 / 平台管理员 | 读取模型实例的有界日志摘录，支持按关键词或重启轮次过滤。 |
-| `get_resource_metrics` | 任意已认证用户 | 汇总 Worker 或 GPU 设备的历史硬件指标。 |
-| `get_model_metrics` | 组织所有者 / 平台管理员 | 汇总模型的历史推理运行时指标（TTFT、TPOT、延迟分位数、队列深度、KV 缓存、抢占与前缀缓存命中）。 |
-| `lookup_request_traces` | 组织所有者 / 平台管理员 | 按完整的平台请求 ID、时间范围（默认 `24h`）、入口实例 `instance_id`、`http_status` 或 `min_duration_ms` 查找最多 10 条平台请求样本。最终执行结果请查看详情。 |
-| `inspect_request_trace` | 组织所有者 / 平台管理员 | 通过 `trace_id`、`request_id` 或 Request Tracing URL 查看单条请求链路，拆解网关、代理、PD 路由器、排队、预填充与解码各阶段耗时。 |
+| `get_resource_metrics` | 任意已认证用户 | **外部查询** · 汇总工作节点或 GPU 设备的历史硬件指标。 |
+| `get_model_metrics` | 组织所有者 / 平台管理员 | **外部查询** · 汇总模型的历史推理运行时指标（TTFT、TPOT、延迟分位数、队列深度、KV 缓存、抢占与前缀缓存命中）。 |
+| `lookup_request_traces` | 组织所有者 / 平台管理员 | **外部查询** · 按完整的平台请求 ID、时间范围（默认 `24h`）、入口实例 `instance_id`、`http_status` 或 `min_duration_ms` 查找最多 10 条平台请求样本。最终执行结果请查看详情。 |
+| `inspect_request_trace` | 组织所有者 / 平台管理员 | **外部查询** · 通过 `trace_id`、`request_id` 或 Request Tracing URL 查看单条请求链路，拆解网关、代理、PD 路由器、排队、预填充与解码各阶段耗时。 |
 
 三个读取实例日志的工具均支持 `log_round`，可选值为 `auto`（默认）、`current` 或 `previous`。
 
@@ -181,8 +181,8 @@ curl -sS https://tokenflash.example.com/mcp \
 
 | 工具 | 所需角色 | 说明 |
 | --- | --- | --- |
-| `inspect_system_health` | 平台管理员 | 检查控制面健康状态：数据库探测延迟、Event Bus 队列饱和度、异常 Worker 与模型实例，以及日志/追踪能力配置状态。 |
-| `query_system_logs` | 平台管理员 | 在配置 `TOKENFLASH_LOG_QUERY_URL` 后，通过结构化过滤条件查询导出的平台日志（`tokenflash.server`、`tokenflash.worker`、`higress`、`tokenflash.engine`）。详见[可观测性](../user-guide/observability.md#system-health-and-exported-log-queries)。 |
+| `inspect_system_health` | 平台管理员 | 检查控制面健康状态：数据库探测延迟、Event Bus 队列饱和度、异常工作节点与模型实例，以及日志/追踪能力配置状态。 |
+| `query_system_logs` | 平台管理员 | **外部查询** · 在配置 `TOKENFLASH_LOG_QUERY_URL` 后，通过结构化过滤条件查询导出的平台日志（`tokenflash.server`、`tokenflash.worker`、`higress`、`tokenflash.engine`）。详见[可观测性](../user-guide/observability.md#system-health-and-exported-log-queries)。 |
 | `inspect_tokenflash_source` | 平台管理员 | 按代码位置、报错文本或关键词查看白名单范围内 TokenFlash 安装包源码的有界片段，用于定位异常堆栈；禁止访问宿主机任意文件。 |
 
 ## 相关文档 { #related-documentation }

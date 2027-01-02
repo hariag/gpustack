@@ -181,10 +181,14 @@ def _recent(history, capacity):
 # Leave filtered searches and open-ended requests to the usual chat path.
 _GPU_TOPIC = re.compile(r"(?<![a-z])gpus?(?![a-z])|显卡|加速卡|图形处理器", re.I)
 _COUNT = re.compile(
-    r"几张|几块|几个|多少|哪些|数量|总数|型号|清单|how\s+many|count|number|list|types?|models?",
+    r"몇\s*(?:개|대|장)|목록|개수|수량|모델|종류|몇\s*가지|"
+    r"何枚|何台|一覧|枚数|台数|幾つ|几张|几块|几个|多少|哪些|数量|总数|型号|清单|how\s+many|count|number|list|types?|models?",
     re.I,
 )
 _INVENTORY_WORDS = re.compile(
+    r"몇\s*(?:개|대|장|가지)|목록|개수|수량|모델|종류|전체|현재|플랫폼|시스템|"
+    r"있나요|있습니까|인가요|입니까|알려|보여|주세요|총|만|[은는이가의을를에]|"
+    r"何枚|何台|一覧|枚数|台数|幾つ|ありますか|ですか|教えて|ください|見せて|表示して|だけ|[のはがを]|"
     r"查询|查一下|看看|告诉我|列出|显示|统计|回答|返回|给出|输出|提供|只需|"
     r"平台|系统|环境|目前|现在|当前|一共|总共|总计|所有|可见|"
     r"几张|几块|几个|多少|哪些|什么|数量|总数|型号|类型|清单|数字|"
@@ -206,41 +210,74 @@ def _inventory_query(question):
     return not _INVENTORY_WORDS.sub("", _GPU_TOPIC.sub(" ", question))
 
 
-def _gpu_inventory(question, data, secrets):
+def _gpu_model_counts(inventory, total, secrets):
+    rows = inventory.get("items") or []
+    if len(rows) != total:
+        return None
+    groups = Counter()
+    for row in rows:
+        name = redact_text(str(row.get("name") or ""), secrets)
+        # Model names are data, never markup or links.
+        label = re.sub(r"[^\w .()+/-]", " ", name)[:96].strip()
+        if not label:
+            return None
+        groups[label] += 1
+    return groups
+
+
+def _inventory_language(question):
+    if re.search(r"[가-힣]", question):
+        return "ko"
+    if re.search(r"[\u3040-\u30ff]", question):
+        return "ja"
+    if re.search(r"[\u4e00-\u9fff]", question):
+        return "zh"
+    return "en"
+
+
+def _gpu_inventory(question, data, secrets, language="auto"):
     """Summarize the full authorized page only. Never extrapolate model counts."""
     inventory = data.get("gpus") or {}
     total = inventory.get("total")
-    zh = bool(re.search(r"[\u4e00-\u9fff]", question))
+    if language == "auto":
+        language = _inventory_language(question)
+    zh = language == "zh"
+    ja = language == "ja"
+    ko = language == "ko"
     if "error" in data or type(total) is not int or total < 0:
+        if ko:
+            return "GPU 목록을 가져올 수 없습니다."
+        if ja:
+            return "GPU の一覧を取得できません。"
         return "暂时无法读取 GPU 清单。" if zh else "GPU inventory is unavailable."
     if re.search(
-        r"只(?:需|要)?(?:回答|返回|输出|给出)?(?:数量|数字|总数)|(?:number|count) only",
+        r"(?:개수|수량)만|(?:枚数|台数)だけ|只(?:需|要)?(?:回答|返回|输出|给出)?(?:数量|数字|总数)|(?:number|count) only",
         question,
         re.I,
     ):
         return str(total)
-    rows = inventory.get("items") or []
-    answer = f"当前可见 {total} 张 GPU" if zh else f"Visible GPUs: {total}"
-    names = []
-    if len(rows) == total:
-        for row in rows:
-            name = redact_text(str(row.get("name") or ""), secrets)
-            # Model names are data, never markup or links.
-            label = re.sub(r"[^\w .()+/-]", " ", name)[:96].strip()
-            if not label:
-                break
-            names.append(label)
-    if total and len(names) == total:
-        groups = Counter(names)
-        if len(groups) == 1:
-            return f"{answer}，型号为 {names[0]}。" if zh else f"{answer} ({names[0]})."
+    answer = {
+        "zh": f"当前可见 {total} 张 GPU",
+        "ja": f"表示可能な GPU は {total} 枚です",
+        "ko": f"현재 조회 가능한 GPU는 {total}개입니다",
+        "en": f"Visible GPUs: {total}",
+    }[language]
+    if groups := _gpu_model_counts(inventory, total, secrets):
         detail = " · ".join(f"{name} × {n}" for name, n in groups.items())
+        if ko:
+            return f"{answer}. 모델별 수량은 {detail}입니다."
+        if ja:
+            return f"{answer}。内訳は {detail} です。"
+        if len(groups) == 1:
+            model = next(iter(groups))
+            return f"{answer}，型号为 {model}。" if zh else f"{answer} ({model})."
         return (
-            answer
-            + ("。型号分布为 " if zh else ". Models: ")
-            + detail
-            + ("。" if zh else ".")
+            f"{answer}。型号分布为 {detail}。" if zh else f"{answer}. Models: {detail}."
         )
+    if ko:
+        return answer + (". 모델별 수량을 확인할 수 없습니다." if total else ".")
+    if ja:
+        return answer + ("。機種別の内訳を取得できません。" if total else "。")
     if total:
         return answer + (
             "，型号明细不完整。" if zh else ". Model breakdown unavailable."
@@ -284,7 +321,11 @@ async def run(owner, api, session, chat, context, history, window, emit):
             and _inventory_query(question)
         ):
             return await _reply(
-                owner, emit, _gpu_inventory(question, data, owner._secrets({}))
+                owner,
+                emit,
+                _gpu_inventory(
+                    question, data, owner._secrets({}), chat._answer_language
+                ),
             )
         evidence = _summary(selected, data, min(50, max(8, window // 180)))
     if not chat.restrict_tools and (chat.mentions or chat.context):

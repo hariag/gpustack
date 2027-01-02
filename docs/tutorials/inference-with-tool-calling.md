@@ -27,34 +27,34 @@ LLMs that support tool calling are marked with the `tools` capability in the cat
 
 When you deploy GGUF models using llama-box, tool calling is enabled by default for models that support it.
 
-1. Navigate to the `Deployments` page in the TokenFlash UI and click the `Deploy Model` button. In the dropdown, select `Hugging Face` as the source for your model.
+1. Navigate to the **Deployments** page in the TokenFlash UI and click the **Deploy Model** button. In the dropdown, select `Hugging Face` as the source for your model.
 2. Enable the `GGUF` checkbox to filter models by GGUF format.
 3. Use the search bar to find the `Qwen/Qwen2.5-7B-Instruct-GGUF` model.
-4. Click the `Save` button to deploy the model.
+4. Click the **Save** button to deploy the model.
 
 ### Example of Custom Deployment Using vLLM
 
 When you deploy models using vLLM, you need to enable tool calling with additional parameters.
 
-1. Navigate to the `Deployments` page in the TokenFlash UI and click the `Deploy Model` button. In the dropdown, select `Hugging Face` as the source for your model.
+1. Navigate to the **Deployments** page in the TokenFlash UI and click the **Deploy Model** button. In the dropdown, select `Hugging Face` as the source for your model.
 2. Use the search bar to find the `Qwen/Qwen2.5-7B-Instruct` model.
-3. Expand the `Advanced` section in configurations and scroll down to the `Backend Parameters` section.
-4. Click on the `Add Parameter` button and add the following parameters:
+3. Expand the **Advanced** section in configurations and scroll down to the **Backend Parameters** section.
+4. Click on the **Add Parameter** button and add the following parameters:
 
 - `--enable-auto-tool-choice`
 - `--tool-call-parser=hermes`
 
-5. Click the `Save` button to deploy the model.
+5. Click the **Save** button to deploy the model.
 
-After deployment, you can monitor the model's status on the `Deployments` page.
+After deployment, you can monitor the model's status on the **Deployments** page.
 
 ## Step 2: Generate an API Key
 
 We will use the TokenFlash API to interact with the model. To do this, you need to generate an API key:
 
-1. Navigate to the `Access Control` > `API Keys` page.
-2. Click the `Add API Key` button.
-3. Enter a name for the API key and click the `Save` button.
+1. Navigate to the **Access Control** > **API Keys** page.
+2. Click the **Add API Key** button.
+3. Enter a name for the API key and click the **Save** button.
 4. Copy the generated API key for later use.
 
 ## Step 3: Do Inference

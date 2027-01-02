@@ -27,7 +27,7 @@ Alternatively, you can use an external database by setting the `--database-url` 
 !!! note
 
     - openGauss is PostgreSQL-compatible and OceanBase is MySQL-compatible, so they use the `postgresql://` and `mysql://` URL schemes respectively.
-    - For openGauss, the default `sha256`-only password format (`password_encryption_type = 2`) is not supported. Before creating or updating the database role, configure `password_encryption_type = 1` (recommended) or `0` via `gs_guc reload` (for example, `gs_guc reload -D <data_dir> -c "password_encryption_type = 1"`, or `-N all -I all` for a cluster; in-session `SET` is not supported), then create the role or reset an existing role's password with `ALTER USER`.
+    - Before using openGauss, confirm that the installed database driver supports the authentication policy required by your deployment. Test a connection using the application role before migration. If the driver is incompatible, choose a supported driver or another supported database.
 
 See [Using an External Database](installation.md#using-an-external-database) for configuration examples.
 

@@ -18,16 +18,16 @@ Community backends provide the fastest way to add popular inference engines.
 
 **Steps:**
 
-1. Navigate to Inference Backend page → Click "Add Backend"
-2. Select "Community" option
-3. Browse the "Community Backend Marketplace" and enable the backends you need
+1. Navigate to **Model Service → Backends**.
+2. Click **Marketplace**.
+3. In **Community Backend Marketplace**, find the backend you need and enable it.
 
 ## Creating Custom Backends
 
 ### Core Steps
 1. Prepare the Docker image for the required inference backend
 2. Understand the image's ENTRYPOINT or CMD to determine the startup command
-3. Add configuration on the Inference Backend page
+3. Add configuration on the Backends page
 4. Deploy models and select the newly added backend
 
 ### Example: TensorRT-LLM
@@ -36,7 +36,7 @@ The following uses TensorRT-LLM as an example to illustrate how to add and use a
 
 1. Find the required image from the [release page](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tensorrt-llm/containers/release) linked from the TensorRT-LLM documentation.
 2. TensorRT-LLM images must launch the inference service using `trtllm-serve`; otherwise, they start an interactive shell session. The `run_command` supports placeholders such as `{{model_path}}` and `{{port}}` (and optionally `{{model_name}}`, `{{worker_ip}}`, `{{gpu_count}}`, `{{gpu_ids}}`), which are automatically replaced with the actual values when the deployment is scheduled to a worker. `{{gpu_count}}` and `{{gpu_ids}}` reflect the GPUs assigned on the scheduled worker.
-3. Add configuration on the Inference Backend page; YAML import is supported. Example:
+3. Add configuration on the Backends page; YAML import is supported. Example:
 ```yaml
 backend_name: TensorRT-LLM-custom
 default_version: 1.2.0rc0

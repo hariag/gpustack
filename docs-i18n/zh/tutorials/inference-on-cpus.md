@@ -15,7 +15,7 @@ TokenFlash 支持 CPU 推理，在 GPU 资源不足或模型大小超过可分�
 
     启用 CPU 卸载后，GPU 资源不足时 TokenFlash 会分配 CPU 内存。必须正确配置推理后端，以使用 CPU+GPU 混合推理或纯 CPU 推理。
 
-    强烈建议仅在 CPU Worker 上使用 CPU 推理。
+    强烈建议仅在 CPU 工作节点上使用 CPU 推理。
 
 例如，使用 [Text Embeddings Inference](https://huggingface.co/docs/text-embeddings-inference/index)部署 CPU 推理模型，可采用以下配置：
 
@@ -23,7 +23,7 @@ Source：`HuggingFace`
 
 Repo ID：`BAAI/bge-large-en-v1.5`
 
-Backend：`Custom`
+Backend：**自定义**
 
 Image Name：`ghcr.io/huggingface/text-embeddings-inference:cpu-1.8`
 
@@ -39,7 +39,7 @@ Execution Command：`--model-id BAAI/bge-large-en-v1.5 --huggingface-hub-cache /
 
     `{{port}}` 是占位符，代表 TokenFlash 自动分配的端口。
 
-在 Advanced Settings 中勾选 `Allow CPU Offloading`：
+在 Advanced Settings 中勾选 **允许 CPU 卸载**：
 
 ![允许 CPU 卸载](../assets/tutorials/inference-on-cpus/allow-cpu-offloading.png)
 

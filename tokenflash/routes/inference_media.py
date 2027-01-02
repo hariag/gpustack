@@ -231,8 +231,11 @@ async def parse_document(
     dispatch: Callable[[dict], Awaitable[tuple[int, bytes]]],
 ) -> JSONResponse:
     model = request.state.model
-    meta = model.meta or {}
-    profile = (meta.get("tokenflash") or meta.get("aistack") or {}).get("ocr_profile")
+    meta = model.meta if isinstance(model.meta, dict) else {}
+    capabilities = meta.get("tokenflash")
+    if not isinstance(capabilities, dict):
+        capabilities = {}
+    profile = capabilities.get("ocr_profile") or meta.get("ocr_profile")
     if profile != "mineru" and (profile or "mineru" not in model.name.lower()):
         _invalid("The /ocr/file_parse endpoint requires a MinerU model")
     form = await request.form()

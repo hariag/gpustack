@@ -47,7 +47,7 @@ Resource requirements are determined differently depending on the model type:
 Backend capabilities are different, so the available fallback paths are also different:
 
 - **vLLM, SGLang, MindIE:** mainly use GPU-based placements and do not use CPU-only or partial-offload fallback paths here.
-- **GGUF, custom backends, VoxBox:** Uses the GGUF parser to estimate the model's resource requirements.Support GPU offload, partial offload or CPU execution.
+- **GGUF models** — Depending on the backend and model settings, the scheduler can evaluate full GPU offload, partial offload or CPU execution.
 - **Custom backends, VoxBox:** Support GPU offload or CPU execution.
 
 Candidates are then evaluated in order, and the process stops as soon as one strategy returns runnable candidates. In general, the scheduler tries:
@@ -83,10 +83,10 @@ The total candidate score is the sum of all enabled scorers.
 The placement scorer is always enabled for scale-up.
 
 - **Binpack**
-  
+
   This strategy aims to "pack" as many model instances as possible into the fewest number of "bins" (e.g., Workers/GPUs) to optimize resource utilization. The goal is to minimize the number of bins used while maximizing resource efficiency, ensuring each bin is filled as efficiently as possible without exceeding its capacity. Model instances are placed in the bin with the least remaining space to minimize leftover capacity in each bin.
 - **Spread**
-  
+
   This strategy seeks to distribute multiple model instances across different workers as evenly as possible, improving system fault tolerance and load balancing.
 
 Additional behavior:

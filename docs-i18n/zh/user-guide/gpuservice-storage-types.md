@@ -12,19 +12,19 @@ GPU 服务存储类型用于为 GPU 服务实例定义共享文件系统存储�
 
 ## 浏览存储类型 { #browse-storage-types }
 
-进入 `GPU Service` > `Storage Types` 页面，浏览所有存储类型及其详情。
+进入 **GPU 服务** > **存储类型** 页面，浏览所有存储类型及其详情。
 
-可以按显示名称或名称筛选存储类型，即 `Name` 列可能显示的任意一个值。对 `Name` 列排序时，按实际显示的标签排序。
+可以按显示名称或名称筛选存储类型，即 **名称** 列可能显示的任意一个值。对 **名称** 列排序时，按实际显示的标签排序。
 
 ## 添加存储类型 { #adding-a-storage-type }
 
-在 `Storage Types` 页面，单击 `Add Storage Type` 打开创建表单。
+在 **存储类型** 页面，单击 **添加存储类型** 打开创建表单。
 
-填写 `Name` 和可选的 `Display Name`，然后选择 `Type`。其余字段取决于所选类型。
+填写 **名称** 和可选的 **显示名称**，然后选择 `Type`。其余字段取决于所选类型。
 
 **NFS**——挂载 NFS 服务器导出的共享目录：
 
-- **NFS Server**（必填）：NFS 服务器的主机名或 IP 地址。
+- **NFS 服务端**（必填）：NFS 服务器的主机名或 IP 地址。
 - **Share Path**（必填）：NFS 服务器上导出的共享路径。
 - **Sub Directory**：用作卷的共享目录内子目录。留空时使用共享目录的根目录。
 - **Mount Permissions**：应用于挂载目录的权限，例如 `0777`。默认为 `0`，表示遵循 NFS 服务器配置的权限。
@@ -40,7 +40,7 @@ GPU 服务存储类型用于为 GPU 服务实例定义共享文件系统存储�
 - **Insecure**：连接端点时跳过 TLS/SSL 证书验证。默认禁用。
 - **Mount Options**：底层 [GeeseFS](https://github.com/yandex-cloud/geesefs) 驱动的挂载选项，逐项添加。默认值采用**大文件密集写入**预设，适合大多数工作负载。
 
-S3 卷通过 [GeeseFS](https://github.com/yandex-cloud/geesefs) 挂载，`Mount Options` 会直接传给它。请选择符合访问模式的预设；如果端点不是 Yandex Object Storage，还应追加**非 Yandex 的兼容 S3 服务**选项。
+S3 卷通过 [GeeseFS](https://github.com/yandex-cloud/geesefs) 挂载，**挂载参数** 会直接传给它。请选择符合访问模式的预设；如果端点不是 Yandex Object Storage，还应追加**非 Yandex 的兼容 S3 服务**选项。
 
 ??? note "常用 GeeseFS 挂载选项预设"
 
@@ -52,7 +52,7 @@ S3 卷通过 [GeeseFS](https://github.com/yandex-cloud/geesefs) 挂载，`Mount 
     | 高可用写入 | `--sdk-max-retries=10` `--read-retry-attempts=5` `--fsync-on-close` `--cache=/mnt/disk-cache` |
     | 非 Yandex 的兼容 S3 服务 | `--list-type=2` `--no-specials` |
 
-填写必填字段后，单击 `Save` 创建存储类型。
+填写必填字段后，单击 **保存** 创建存储类型。
 
 ## 编辑存储类型 { #editing-a-storage-type }
 
@@ -64,7 +64,7 @@ S3 卷通过 [GeeseFS](https://github.com/yandex-cloud/geesefs) 挂载，`Mount 
 
 ## 删除存储类型 { #deleting-a-storage-type }
 
-单击存储类型上的 `Delete` 并确认，该存储类型随即从列表中移除。
+单击存储类型上的 **删除** 并确认，该存储类型随即从列表中移除。
 
 !!! warning
 

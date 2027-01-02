@@ -18,6 +18,7 @@ from tokenflash.routes import api_keys as api_key_routes
 from tokenflash.routes import billing as billing_routes
 from tokenflash.routes import rate_limits as rate_limit_routes
 from tokenflash.routes import system_ha as system_ha_routes
+from tokenflash.schemas.billing_fx import BillingExchangeRate
 from tokenflash.schemas.billing import (
     BillingPlan,
     BillingInvoice,
@@ -295,6 +296,7 @@ async def test_g5_g6_cost_center_assignment_api_key_billing_and_report():
         CostCenter.__table__,
         CostCenterAssignment.__table__,
         PricingRate.__table__,
+        BillingExchangeRate.__table__,
         BillingLineItem.__table__,
         BillingInvoice.__table__,
         ModelUsage.__table__,

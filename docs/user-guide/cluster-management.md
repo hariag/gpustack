@@ -1,78 +1,62 @@
-# Cluster Management
+# Clusters and workers { #cluster-management }
 
-TokenFlash supports cluster-based worker management and provides multiple cluster types. You can provision a cluster through a `Cloud Provider` such as `DigitalOcean`, or create a self-hosted cluster and add workers using `Docker` run commands. Alternatively, you can register all nodes in a self-hosted `Kubernetes` cluster as TokenFlash workers.
+TokenFlash supports cluster-based worker management and provides multiple cluster types. You can provision a cluster through a **Cloud Provider** such as `DigitalOcean`, or create a self-hosted cluster and add workers using `Docker` run commands. Alternatively, you can register all nodes in a self-hosted `Kubernetes` cluster as TokenFlash workers.
 
 ## Create Cluster
 
-1. Go to the `Clusters` page.
-2. Click the `Add Cluster` button.
-3. Select a cluster provider. There are `Docker` and `Kubernetes` for the `Self-Host` provider, and `DigitalOcean` and `SHUIHUA FUTURE` for the `Cloud Provider`.
-4. Depending on the provider, different options need to be set in the `Base Configuration` and `Add Worker` steps.
-5. The `Advanced` cluster settings in the Base Configuration allow you to pre-configure the worker options using the `Worker Configuration YAML`.
+1. Under **Resources**, open **Clusters** and click **Add Cluster**.
+2. Select a self-hosted environment (`Docker` or `Kubernetes`) or a cloud provider (`DigitalOcean` or `SHUIHUA FUTURE`).
+3. Enter a unique name for the cluster. In **Advanced**, check the **TokenFlash Server URL** and any worker settings that differ from the defaults.
+4. Follow the instructions for your environment below. Saving a cluster in the console does not install services on its nodes.
 
 ### Create Docker Cluster
 
-1. In the `Basic Configuration` step, the `Name` field is required and `Description` is optional.
-2. Click `Save`.
-3. In the `Add Worker` step, some options and validations are needed before adding a worker via the `docker run` command.
-4. `Select the GPU vendor`. Tested vendors include `Nvidia`, `AMD`, and `Ascend`. Experimental vendors include `Hygon`, `Moore Threads`, `Iluvatar`, `Cambricon`, and `Metax`. Click `Next` after selecting a vendor.
-5. `Check Environment`. A shell command is provided to verify your environment is ready to add a worker. Copy the script and run it in your environment. Click `Next` after the script returns OK.
-6. `Specify arguments` for the worker to be added. Provide the following arguments and click `Next`:
-   - `Specify the worker IP`, or let the worker `Auto-detect the Worker IP`. Make sure the worker IP is accessible from the server.
-   - Specify a `Additional Volume Mount` for the worker container. The mount path can be used to reuse existing model files.
+1. Select `Docker`, enter a **Name**, and click **Save**. A description is optional.
+2. In **Add Worker**, select the GPU vendor for this host and click **Next**. Check the experimental badge on the card for the current support status.
+3. Run the command from **Check Environment** on the host. Resolve any failed checks before continuing.
+4. In **Specify Arguments**, choose a **Worker IP** reachable from the server or use **Auto**. Use **Additional Volume Mount** to reuse existing model files.
+5. Copy the script from **Run Command** and run it on the worker host. If writing a `docker run` command yourself, supply the registration token using `--token` or `TOKENFLASH_TOKEN`. Keep the token private.
 
-7. In `Run command`, copy the generated command and run it on the worker node. If you write your own command, pass the cluster registration token with `--token` or set `TOKENFLASH_TOKEN` in the worker container.
-
-The worker also can be added after the cluster is created.
-
-1. Go to `Clusters` page.
-2. Find the cluster which you want to add workers.
-3. Click the ellipsis button in the operations column, then select `Add Worker`.
-4. Select the options to add worker. Following the same steps as above, from `Select the GPU vendor` to `Run command`.
+To add another host later, open **Clusters**, find the cluster, and choose **Add Worker** in the actions menu. Repeat steps 2–5.
 
 ### Register Kubernetes Cluster
 
-1. In the `Basic Configuration` step, the `Name` field is required and `Description` is optional.
-2. Click `Save`.
-3. `Select the GPU vendor`. Tested vendors include `Nvidia`, `AMD`, and `Ascend`. Experimental vendors include `Hygon`, `Moore Threads`, `Iluvatar`, `Cambricon`, and `Metax`. For `Kubernetes` clusters you can select multiple GPU vendors, or select none for CPU-only clusters — one worker DaemonSet is rendered per selected vendor, and each DaemonSet's `nodeSelector` is derived from the vendor's PCI-presence label at manifest time. Click `Next` after selecting the vendor(s).
-4. `Check environment`. A shell command is provided to verify that your environment is ready to add a worker. Copy the script and run it in your environment. Click `Next` after the script returns OK.
-5. `Run command` to apply the worker manifests. Copy the bash script and run it in an environment where `kubectl` is installed and `kubeconfig` is configured.
-
-The kubernetes can be registered after the cluster is created.
-
-1. Go to `Clusters` page.
-2. Find the cluster which you want to register the Kubernetes cluster.
-3. Click the ellipsis button in the operations column, then select `Register Cluster`.
-4. Select the options to register the cluster. Follow the same steps as above, from `Select the GPU vendor` to `Run command`.
+1. Select `Kubernetes`. In **Configure**, enter the **Name** and choose **Model Service** or **GPU Service** for this cluster.
+2. Open **Advanced**. Check the server URL, namespace, and first entry under **Volume Mounts**. The volume is `tokenflash-data-dir`. The container path and the default host path are both `/var/lib/tokenflash`. For an existing cluster, verify the actual directory on each host before you save. If the reserved entry was missing, supply the original absolute host path when prompted.
+3. Click **Save**, then **Register Cluster**. You can also choose **Skip for Now** and register from the cluster’s actions menu later.
+4. In **Select Hardware Type**, select every GPU vendor you intend to use. For CPU-only nodes, select **CPU Node**. If the whole cluster is CPU-only, deselect the default GPU vendor. Select at least one option. Each selected GPU vendor gets a separate DaemonSet with a matching `nodeSelector`. Only enable CPU workers if the nodes without GPUs should also run workers.
+5. Run the **Check Environment** command in the target environment. After all checks pass, open **Run Command**. Verify the target context in `kubeconfig` before running the generated command with `kubectl`. Confirm that the expected workers report ready in the console.
 
 #### Kubernetes Cluster Options
 
-When creating or editing a `Kubernetes` cluster, the following options are available in the `Basic Configuration` step in addition to `Name` and `Description`:
+When creating or editing a `Kubernetes` cluster, the following options are available in the **Configure** step in addition to **Name** and **Description**:
 
-- `Cluster Type` (required) — choose how the cluster is used:
-    - `Model Service` — for LLM inference and API serving, e.g. exposing model APIs and token-based services.
-    - `GPU Service` — for on-demand GPU compute, e.g. interactive development, training jobs, or custom environments.
+- **Cluster Type** (required) — choose how the cluster is used:
+    - **Model Service** — for LLM inference and API serving, e.g. exposing model APIs and token-based services.
+    - **GPU Service** — for on-demand GPU compute, e.g. interactive development, training jobs, or custom environments.
 
-The `Advanced` settings expose the following Kubernetes deployment options:
+The **Advanced** settings expose the following Kubernetes deployment options:
 
-- `Namespace` — the Kubernetes namespace the cluster's manifests render into. Leave empty to use `tokenflash-system`.
-- `Volume Mounts` — the volumes mounted into every worker pod. The first entry is reserved for the tokenflash data dir and is owned by the server; every other entry is yours, and for each of them you specify a `Volume Name`, `Container Path`, and `Read Only` flag, then choose a `Source Type`:
-    - `Host Path` — a path on the node, with a `Path Type` (e.g. `Directory`, `Directory (create if not exists)`, `File`, `Socket`, `Character Device`, `Block Device`).
-    - `Persistent Volume Claim (PVC)` — an existing `PVC Name`, optionally read-only.
-    - `ConfigMap` — a `ConfigMap Name`, optionally marked optional.
+- **Namespace** — the Kubernetes namespace the cluster's manifests render into. Leave empty to use `tokenflash-system`.
+- **Volume Mounts** — the volumes mounted into every worker pod. The first entry is reserved for the TokenFlash data directory and is owned by the server; every other entry is yours, and for each of them you specify a **Volume Name**, **Container Path**, and **Read Only** flag, then choose a **Source Type**:
+    - **Host Path** — a path on the node, with a **Path Type** (e.g. `Directory`, **Directory (create if not exists)**, `File`, `Socket`, `Character Device`, `Block Device`).
+    - **Persistent Volume Claim (PVC)** — an existing **PVC Name**, optionally read-only.
+    - `ConfigMap` — a **ConfigMap Name**, optionally marked optional.
 
-    The reserved entry is always the first one, always named `tokenflash-data-dir`, always mounted read-write at `/var/lib/tokenflash`, and always backed by a `Host Path` — the UI keeps those fields locked and leaves only the host path editable, and the server rewrites them on every save. It cannot be removed, reordered, or given another source type. A `k8s_options` sent through the API has to carry it in that slot: one that does not is refused rather than completed, because `k8s_options` replaces the stored options wholesale and a payload without the entry is usually dropping `Namespace` and `GPU Service` settings in the same breath. Omitting `k8s_options` from an update is what says "leave the stored options unchanged". A cluster whose stored options have no such entry is repaired as described in [Kubernetes Cluster Settings Cannot Be Saved](../troubleshooting.md#kubernetes-cluster-settings-cannot-be-saved).
-- `Image Credentials` — image pull secrets used to pull TokenFlash images from a private registry. For each entry, specify a `Registry`, `Username`, and `Password`.
-- `Node Selector` — confines this cluster's TokenFlash workloads to nodes whose labels match. It is passed as the chart's `global.nodeSelector`, which each component falls back to, so it reaches the worker DaemonSets and the operator, and the components the operator deploys (Kueue, Node Feature Discovery's control plane, the CSI controllers) from the operator release that honours it. Two kinds of workload are left out on purpose: the ones that have to cover the nodes they serve (Node Feature Discovery's labeller, the CSI node plugins), because confining those would leave every other node unlabelled — including with the labels the workers themselves select on — and the chart's install hooks, which run before the release exists and so cannot wait on a label the release itself applies. A worker DaemonSet keeps its GPU vendor label as well as these; a node has to match both.
-- `Default Container Registry` — the default registry used to resolve TokenFlash images for this cluster. Falls back to the server default when unset (placeholder `docker.io`).
-- `Operator Image` — override for the TokenFlash Operator container image. Leave empty to use the server default.
-- `GPU Service Static Access Address` — only shown when `Cluster Type` is `GPU Service`. The static address the operator uses to access GPU instances in this cluster (e.g. a LoadBalancer VIP). Optional.
-- `Worker Configuration YAML` — see [Worker Configuration YAML](#worker-configuration-yaml) below.
+    The reserved entry is always the first one, always named `tokenflash-data-dir`, always mounted read-write at `/var/lib/tokenflash`, and always backed by a **Host Path** — the UI keeps those fields locked and leaves only the host path editable, and the server rewrites them on every save. It cannot be removed, reordered, or given another source type. A `k8s_options` sent through the API has to carry it in that slot: one that does not is refused rather than completed, because `k8s_options` replaces the stored options wholesale and a payload without the entry is usually dropping **Namespace** and **GPU Service** settings in the same breath. Omitting `k8s_options` from an update is what says "leave the stored options unchanged". A cluster whose stored options have no such entry is repaired as described in [Kubernetes Cluster Settings Cannot Be Saved](../troubleshooting.md#kubernetes-cluster-settings-cannot-be-saved).
+- **Image Credentials** — image pull secrets used to pull TokenFlash images from a private registry. For each entry, specify a **Registry**, **Username**, and **Password**.
+- **Node Selector** — confines this cluster's TokenFlash workloads to nodes whose labels match. It is passed as the chart's `global.nodeSelector`, which each component falls back to, so it reaches the worker DaemonSets and the operator, and the components the operator deploys (Kueue, Node Feature Discovery's control plane, the CSI controllers) from the operator release that honours it. Two kinds of workload are left out on purpose: the ones that have to cover the nodes they serve (Node Feature Discovery's labeller, the CSI node plugins), because confining those would leave every other node unlabelled — including with the labels the workers themselves select on — and the chart's install hooks, which run before the release exists and so cannot wait on a label the release itself applies. A worker DaemonSet keeps its GPU vendor label as well as these; a node has to match both.
+- **Default Container Registry** — the default registry used to resolve TokenFlash images for this cluster. Falls back to the server default when unset (placeholder `docker.io`).
+- **Operator Image** — override for the TokenFlash Operator container image. Leave empty to use the server default.
+- **GPU Service Static Access Address** — only shown when **Cluster Type** is **GPU Service**. The static address the operator uses to access GPU instances in this cluster (e.g. a LoadBalancer VIP). Optional.
+- **Worker Configuration YAML** — see [Worker Configuration YAML](#worker-configuration-yaml) below.
+
+    **Before changing the host path.** New clusters also default to `/var/lib/tokenflash` on the host. On an existing cluster, check the current host directory on every worker. If you change it, migrate the data and verify the mount before restarting workloads. Saving the setting does not copy files. Keep any custom host path that still points to your data.
 
 #### Namespaces and Pod Security Admission
 
 TokenFlash creates the namespaces it owns — `tokenflash-system` (or whatever
-`Namespace` is set to) and one `tokenflash-<org>` per organization using the
+**Namespace** is set to) and one `tokenflash-<org>` per organization using the
 cluster — and labels each of them for
 [Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/)
 at the `privileged` level:
@@ -122,27 +106,29 @@ kubectl label --dry-run=server --overwrite ns <namespace> \
 The API server evaluates the namespace's existing Pods against the level and
 warns about each one that would be rejected, naming the controls it violates.
 
-#### Chart Values
+#### Helm chart values { #chart-values }
 
-Registering a `Kubernetes` cluster installs the TokenFlash Helm chart into it, and the options above are turned into values for that chart. `helmValues` reaches the same chart directly, for what those options do not cover: the keys are the chart's own, taken verbatim, so anything the chart or its sub-charts offer is configurable without waiting for an option of its own here.
+Open **Advanced** in the `Kubernetes` cluster form and enter YAML under **Helm Chart Values (YAML)**. Use the TokenFlash chart keys directly. Put Operator settings under `tokenflash-operator`. For example, the following setting skips installation of the S3 CSI driver. Only apply it if the cluster already has a suitable driver.
 
-It has no field in the UI yet, so set it through the API. `PUT` replaces the whole cluster, so read the cluster first and send it back with `helmValues` added under `k8sOptions`:
+```yaml
+tokenflash-operator:
+  csi-driver-s3:
+    enabled: false
+```
+
+The API stores these settings in `k8s_options.helmValues`. A `PUT` that includes `k8s_options` replaces that entire object. Keep all existing options, including the first entry in `volumeMounts`. The example below reads the current settings and sends only the name and the edited object. Set `TOKENFLASH_SERVER_URL`, `TOKENFLASH_API_KEY`, and `CLUSTER_ID` in your environment first. Use an account with write access to the target cluster. Save and reapply the manifest only after checking the target and the proposed change.
 
 ```bash
-# Read the cluster.
-curl -sS -H "Authorization: Bearer <api-key>" \
-  http://<server>/v2/clusters/<id> > cluster.json
-
-# Add the values. This one keeps the chart from installing the S3 CSI driver,
-# for a cluster that already provides its own storage.
-jq '.k8sOptions.helmValues = {
-      "tokenflash-operator": {"csi-driver-s3": {"enabled": false}}
-    }' cluster.json > updated.json
-
-# Send it back.
-curl -sS -X PUT -H "Authorization: Bearer <api-key>" \
-  -H "Content-Type: application/json" --data @updated.json \
-  http://<server>/v2/clusters/<id>
+set -euo pipefail
+url="$TOKENFLASH_SERVER_URL/v2/clusters/$CLUSTER_ID"
+auth="Authorization: Bearer $TOKENFLASH_API_KEY"
+payload=$(curl -fsS -H "$auth" "$url" | jq -ce '
+  select(.k8s_options.volumeMounts[0].name == "tokenflash-data-dir")
+  | {name, k8s_options}
+  | .k8s_options.helmValues["tokenflash-operator"]["csi-driver-s3"].enabled = false
+')
+curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" \
+  --data-binary @- "$url" <<< "$payload" | jq '{id, name}'
 ```
 
 The values are merged over the ones derived from the cluster, per key and depth-first; a list replaces rather than extends, as it does in Helm itself. Keys are documented by the charts: the TokenFlash chart's `values.yaml`, and for anything under `tokenflash-operator`, the TokenFlash Operator chart.
@@ -151,7 +137,7 @@ Some paths are refused rather than merged: the ones the server derives from this
 
 !!! note
 
-    Saving the cluster changes nothing in Kubernetes on its own. Re-run `Register Cluster` and apply the manifest it gives you: the in-cluster Job compares what the manifest asks for against what the release was installed from, and upgrades only when they differ.
+    Saving the cluster changes nothing in Kubernetes on its own. Re-run **Register Cluster** and apply the manifest it gives you: the in-cluster Job compares what the manifest asks for against what the release was installed from, and upgrades only when they differ.
 
 !!! note
 
@@ -164,7 +150,7 @@ Some paths are refused rather than merged: the ones the server derives from this
     kubectl delete daemonset/tokenflash-worker-<vendor> -n tokenflash-system
     ```
 
-    Keep the `Register Cluster` parameters (GPU vendors, options) identical to the last applied manifest when you only mean to upgrade the version — anything else is a configuration change, not an upgrade.
+    Keep the **Register Cluster** parameters (GPU vendors, options) identical to the last applied manifest when you only mean to upgrade the version — anything else is a configuration change, not an upgrade.
 
 !!! warning
 
@@ -257,53 +243,53 @@ The same strip applies to cluster-scoped leftovers — an `instancetype.worker.t
 
 ### Creating DigitalOcean Cluster
 
-1. In the `Basic Configuration` step, the `Name` field is required and `Description` is optional. Create or select a Cloud Credential for communicating with the DigitalOcean API. Select a Region that supports GPU Droplets. You must also configure the `TokenFlash Server URL`, which will be accessible from the newly created DigitalOcean Droplets.
-2. Click `Next`.
-3. Adding one or more `Worker Pools`. For each pool, `Name`, `Instance Type`, `OS Image`, `Replicas`, `Batch Size`, `Labels` and `Volumes` can be specified.
-4. Click `Save` after the worker pools are configured.
+1. In the **Basic Configuration** step, the **Name** field is required and **Description** is optional. Create or select a Cloud Credential for communicating with the DigitalOcean API. Select a Region that supports GPU Droplets. You must also configure the **TokenFlash Server URL**, which will be accessible from the newly created DigitalOcean Droplets.
+2. Click **Next**.
+3. Adding one or more **Worker Pools**. For each pool, **Name**, **Instance Type**, **OS Image**, **Replicas**, **Batch Size**, **Labels** and **Volumes** can be specified.
+4. Click **Save** after the worker pools are configured.
 
 Additional worker pools can be added after the cluster is created.
 
-1. Go to `Clusters` page.
+1. Go to **Clusters** page.
 2. Find the `DigitalOcean` cluster which you want to add worker pool.
-3. Click the ellipsis button in the operations column, then select `Add Worker Pool`
+3. Click the ellipsis button in the operations column, then select **Add Worker Pool**
 4. Adding new worker pool with options from Step 3 above.
 
 ### Creating SHUIHUA FUTURE Cluster
 
-1. In the `Basic Configuration` step, the `Name` field is required and `Description` is optional. Create or select a Cloud Credential for communicating with the Shuihua API. Shuihua has no regions, so there is none to select. You must also configure the `TokenFlash Server URL`, which will be accessible from the newly created instances.
-2. `Default Container Registry` is required for this provider: Shuihua instances cannot reach Docker Hub, so a registry that resolves to one is rejected. The field suggests `quay.io` and `swr.cn-south-1.myhuaweicloud.com`, and accepts any other registry you can reach, such as your own Harbor or mirror.
-3. Click `Next`.
-4. Adding one or more `Worker Pools`. For each pool, `Name`, `Instance Type`, `OS Image`, `Replicas`, `Batch Size` and `Labels` can be specified. An `Instance Type` is a Shuihua spec template, listed with its GPU model, hourly price and remaining stock; a sold-out template cannot be selected. Volumes are not offered — Shuihua has no block storage API.
-5. Click `Save` after the worker pools are configured.
+1. In the **Basic Configuration** step, the **Name** field is required and **Description** is optional. Create or select a Cloud Credential for communicating with the Shuihua API. Shuihua has no regions, so there is none to select. You must also configure the **TokenFlash Server URL**, which will be accessible from the newly created instances.
+2. **Default Container Registry** is required for this provider: Shuihua instances cannot reach Docker Hub, so a registry that resolves to one is rejected. The field suggests `quay.io` and `swr.cn-south-1.myhuaweicloud.com`, and accepts any other registry you can reach, such as your own Harbor or mirror.
+3. Click **Next**.
+4. Adding one or more **Worker Pools**. For each pool, **Name**, **Instance Type**, **OS Image**, **Replicas**, **Batch Size** and **Labels** can be specified. An **Instance Type** is a Shuihua spec template, listed with its GPU model, hourly price and remaining stock; a sold-out template cannot be selected. Volumes are not offered — Shuihua has no block storage API.
+5. Click **Save** after the worker pools are configured.
 
 Additional worker pools can be added after the cluster is created, the same way as for a DigitalOcean cluster.
 
-Shuihua instances sit behind NAT with only ports 22 and 80 mapped, so the cluster uses the `tunnel` proxy mode by default and its workers serve inference through the server's WebSocket tunnel. Their listed IP is the instance's private address; use `View SSH Access` on the worker to get the endpoint that is actually reachable. See [Adding a GPU Cluster Using Shuihua](../tutorials/adding-gpucluster-using-shuihua.md) for the full walkthrough.
+Shuihua instances sit behind NAT with only ports 22 and 80 mapped, so the cluster uses the `tunnel` proxy mode by default and its workers serve inference through the server's WebSocket tunnel. Their listed IP is the instance's private address; use **View SSH Access** on the worker to get the endpoint that is actually reachable. See [Adding a GPU Cluster Using Shuihua](../tutorials/adding-gpucluster-using-shuihua.md) for the full walkthrough.
 
 ### Operating Worker Pools
 
-You can manage worker pools for cloud provider clusters on the `Clusters` page:
+You can manage worker pools for cloud provider clusters on the **Clusters** page:
 
-1. Go to the `Clusters` page.
+1. Go to the **Clusters** page.
 2. Find the cloud provider cluster you want to manage and expand it to view its worker pools.
 3. To edit the replica count for a worker, modify it directly in the worker column.
-4. To edit a worker pool, click the `Edit` button and update the `Name`, `Replica`, `Batch Size`, and `Labels` as needed.
-5. To delete a worker pool, click the ellipsis button in the operations column for the worker pool, then select `Delete`.
+4. To edit a worker pool, click the **Edit** button and update the **Name**, `Replica`, **Batch Size**, and **Labels** as needed.
+5. To delete a worker pool, click the ellipsis button in the operations column for the worker pool, then select **Delete**.
 
 ## Update Cluster
 
-1. Go to the `Clusters` page.
+1. Go to the **Clusters** page.
 2. Find the cluster which you want to edit.
-3. Click the `Edit` button.
-4. Update the `Name`, `Description` and `Worker Configuration YAML` as needed.
-5. Click the `Save` button.
+3. Click the **Edit** button.
+4. Update the **Name**, **Description** and **Worker Configuration YAML** as needed.
+5. Click the **Save** button.
 
 ## Delete Cluster
 
-1. Go to the `Clusters` page.
+1. Go to the **Clusters** page.
 2. Find the cluster which you want to delete.
-3. Click the ellipsis button in the operations column, then select `Delete`.
+3. Click the ellipsis button in the operations column, then select **Delete**.
 4. Confirm the deletion.
 5. You cannot delete a cluster if there are any models or workers still present in it.
 
@@ -312,45 +298,29 @@ You can manage worker pools for cloud provider clusters on the `Clusters` page:
 When creating or updating a cluster, you can predefine the worker configuration using the following example YAML:
 
 ```yaml
-# ========= log level & tools ===========
 debug: false
-tools_download_base_url: https://mirror.your_company.com
-# ========= directories ===========
-pipx_path: "/usr/local/bin/pipx"
 cache_dir: "/var/lib/tokenflash/cache"
 log_dir: "/var/lib/tokenflash/log"
-bin_dir: "/var/lib/tokenflash/bin"
-# ========= container & image ===========
-container_namespace: "tokenflash"
-image_name_override: "tokenflash/tokenflash:main"
-image_repo: "tokenflash/tokenflash"
-# ========= service & networking ===========
-worker_ifname: en0
-# kv_transfer_ifname: "ens5f0"
 worker_port: 10150
 worker_metrics_port: 10151
 disable_worker_metrics: false
 service_port_range: "40000-40063"
 ray_port_range: "41000-41999"
-proxy_mode: worker
-# ========= system reserved resources ===========
 system_reserved:
   ram: 0
   vram: 0
-# ========= huggingface ===========
-huggingface_token: xxxxxx
-enable_hf_transfer: false
-# ========= TLS ===========
 insecure_tls: false
 ```
 
+The worker service uses `worker_port` (10150) and exposes metrics on `worker_metrics_port` (10151). Use different integers between 1 and 65535. On Kubernetes, check `worker.port` and `worker.metricsPort` in Helm values as well. Both ports appear on the Service even when metrics collection is disabled.
+
 `kv_transfer_ifname` sets the cluster default for KV transfer in built-in vLLM NIXL and SGLang NIXL deployments. Use **Edit Worker** to select a local device on nodes with different interface names. See [KV interface selection](pd-disaggregation.md#the-kv-transfer-interface).
 
-The above YAML lists all currently supported options for the `Worker Configuration YAML`. For the meaning of each option, refer to the full TokenFlash [config file documentation](../cli-reference/start.md#config-file). The `proxy_mode` option controls how the server reaches the worker — see [Worker Connection Modes](#worker-connection-modes).
+The above YAML shows common settings for the **Worker Configuration YAML**. For the meaning of each option, refer to the full TokenFlash [config file documentation](../cli-reference/start.md#config-file). The `proxy_mode` option controls how the server reaches the worker — see [Worker Connection Modes](#worker-connection-modes).
 
-`container_namespace` replaces the default `tokenflash` namespace for TokenFlash's default worker, runner, and runtime images. For example, with the cluster's `Default Container Registry` set to `registry.example.com` and `container_namespace: tokenflash-ai`, the default worker image resolves to `registry.example.com/tokenflash-ai/tokenflash:<version>`, while runner and runtime images resolve under `registry.example.com/tokenflash-ai/runner` and `registry.example.com/tokenflash-ai/runtime`. An explicit `image_name_override` takes precedence over this setting. An explicit cluster `image_repo` overrides it for the worker image only; runner and runtime images continue to use `container_namespace`.
+`container_namespace` replaces the default `tokenflash` namespace for TokenFlash's default worker, runner, and runtime images. For example, with the cluster's **Default Container Registry** set to `registry.example.com` and `container_namespace: tokenflash-ai`, the default worker image resolves to `registry.example.com/tokenflash-ai/tokenflash:<version>`, while runner and runtime images resolve under `registry.example.com/tokenflash-ai/runner` and `registry.example.com/tokenflash-ai/runtime`. An explicit `image_name_override` takes precedence over this setting. An explicit cluster `image_repo` overrides it for the worker image only; runner and runtime images continue to use `container_namespace`.
 
-The default container registry is not set in this YAML for either `Docker` or `Kubernetes` clusters; configure it through the cluster-level `Default Container Registry` option in the `Advanced` settings instead. For `Kubernetes` clusters, the `Namespace` option controls the Kubernetes resource namespace, not the container image namespace (see [Kubernetes Cluster Options](#kubernetes-cluster-options)).
+The default container registry is not set in this YAML for either `Docker` or `Kubernetes` clusters; configure it through the cluster-level **Default Container Registry** option in the **Advanced** settings instead. For `Kubernetes` clusters, the **Namespace** option controls the Kubernetes resource namespace, not the container image namespace (see [Kubernetes Cluster Options](#kubernetes-cluster-options)).
 
 ## Worker Connection Modes
 

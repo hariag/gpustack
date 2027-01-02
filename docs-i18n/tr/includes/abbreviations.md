@@ -1,1 +1,0 @@
-*[LLM]: Büyük Dil Modeli

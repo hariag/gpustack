@@ -27,13 +27,14 @@ nav_translations:
   Migration: 数据迁移
   User Guide: 用户指南
   Playground: 体验中心
-  Chat: 对话
-  Image: 图像
-  Video: 视频
-  Audio: 音频
-  Embedding: 向量嵌入
-  Rerank: 重排序
-  Decision: 决策
+  Chat: 文本对话
+  Image: 图像生成
+  Text recognition: 文本识别
+  Video: 视频生成
+  Audio: 语音合成
+  Embedding: 文本嵌入
+  Rerank: 文本重排
+  Decision: 决策模型
   Model Catalog: 模型目录
   Model Deployment Management: 模型部署管理
   PD Disaggregation: 预填充与解码分离
@@ -116,4 +117,3 @@ nav_translations:
   References: 参考资料
   The Impact of Quantization on vLLM Inference Performance: 量化对 vLLM 推理性能的影响
   Evaluating LMCache Prefill Acceleration in vLLM: 评估 LMCache 对 vLLM 预填充的加速效果
-  Container Image Selector: 容器镜像选择器

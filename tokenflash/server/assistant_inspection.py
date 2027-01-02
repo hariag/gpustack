@@ -86,6 +86,85 @@ _ALERTS = re.compile(
 )
 
 
+# Keep localized shortcuts exact: requests with a target, a time range or an
+# extra action must go through the usual chat path.
+_JA_CHECKS: dict[str, InspectionKind] = {
+    "自分の権限": "access",
+    "私の権限": "access",
+    "利用可能なモデル": "available_models",
+    "利用できるモデル": "available_models",
+    "システムの状態": "overview",
+    "プラットフォームの状態": "overview",
+    "GPUの空き容量": "gpu",
+    "インスタンスの状態": "instances",
+    "現在のアラート": "alerts",
+    "ストレージの使用率": "storage",
+    "CPUの使用率": "cpu",
+    "ネットワークの状態": "network",
+    "データベースの状態": "health",
+    "キャッシュサービスの状態": "cache",
+    "モデルファイルの状態": "files",
+    "モデルルートの状態": "routes",
+    "クラスターの状態": "clusters",
+    "デプロイの概要": "deployments",
+    "ベンチマークの進捗": "benchmarks",
+    "今月の請求": "billing",
+    "組織の使用量": "team_usage",
+    "自分のメディア使用量": "media",
+    "自分の使用量": "usage",
+    "私の使用量": "usage",
+}
+
+
+_KO_CHECKS: dict[str, InspectionKind] = {
+    "내 권한": "access",
+    "사용 가능한 모델": "available_models",
+    "시스템 상태": "overview",
+    "플랫폼 상태": "overview",
+    "GPU 여유 메모리": "gpu",
+    "인스턴스 상태": "instances",
+    "현재 경보": "alerts",
+    "리소스 경보": "alerts",
+    "스토리지 사용률": "storage",
+    "CPU 사용률": "cpu",
+    "네트워크 상태": "network",
+    "데이터베이스 상태": "health",
+    "캐시 서비스 상태": "cache",
+    "모델 파일 상태": "files",
+    "모델 라우트 상태": "routes",
+    "클러스터 상태": "clusters",
+    "배포 개요": "deployments",
+    "벤치마크 진행 상황": "benchmarks",
+    "이번 달 청구 내역": "billing",
+    "이번 달 요금": "billing",
+    "조직 사용량": "team_usage",
+    "내 멀티미디어 사용량": "media",
+    "내 사용량": "usage",
+}
+
+# These are the complete prompts of the console's read-only starter cards.
+_STARTER_CHECKS: dict[str, InspectionKind] = {
+    "現在のプラットフォームのノード、アラート、モデルインスタンス、GPU メモリの空き容量を点検してください。": "overview",
+    "현재 플랫폼의 노드, 경보, 모델 인스턴스, 여유 GPU 메모리를 점검해 주세요.": "overview",
+    "現在のリソースアラートを確認し、対処方法を提案してください。": "alerts",
+    "현재 리소스 경보를 조회하고 조치 방법을 알려 주세요.": "alerts",
+    "GPU メモリの空き容量が最も多いのはどの GPU ですか？物理的な空き容量とスケジューラーが割り当て可能な容量を区別してください。": "gpu",
+    "여유 메모리가 가장 많은 GPU는 무엇인가요? 물리적 여유 메모리와 스케줄러가 할당할 수 있는 메모리를 구분해 주세요.": "gpu",
+    "異常がある、または準備が完了していないモデルインスタンスを特定し、原因を調べてください。": "instances",
+    "이상이 있거나 아직 준비되지 않은 모델 인스턴스를 찾아 원인을 알려 주세요.": "instances",
+    "ストレージの使用量、空き容量、アラートを確認してください。": "storage",
+    "스토리지 사용량, 가용 용량, 경보를 확인해 주세요.": "storage",
+    "現在のネットワークのパケット損失、帯域使用率、アラートを確認してください。": "network",
+    "현재 네트워크 패킷 손실, 대역폭 사용률, 경보를 확인해 주세요.": "network",
+    "CPU 使用率、負荷、アラートを確認してください。": "cpu",
+    "CPU 사용률, 부하, 경보를 확인해 주세요.": "cpu",
+    "どのモデルインスタンスに異常がありますか？": "instances",
+    "어떤 모델 인스턴스에 이상이 있나요?": "instances",
+    "メモリに空きがある GPU はどれですか？": "gpu",
+    "메모리가 남아 있는 GPU는 무엇인가요?": "gpu",
+}
+
+
 def direct_check(text: str) -> Optional[InspectionKind]:
     text = text.strip()
     if (
@@ -95,6 +174,18 @@ def direct_check(text: str) -> Optional[InspectionKind]:
         or _NAMED_RESOURCE.search(text)
     ):
         return None
+    if text in _STARTER_CHECKS:
+        return _STARTER_CHECKS[text]
+    if re.search(r"[가-힣]", text):
+        subject = re.sub(
+            r"(?:(?:을|를)?\s*(?:보여|알려|확인해)\s*주세요)?[?？.!]*$", "", text
+        ).strip()
+        return _KO_CHECKS.get(subject)
+    if re.search(r"[\u3040-\u30ff]", text):
+        subject = re.sub(
+            r"(?:を(?:教えて|見せて|表示して)(?:ください)?|は)?[？?。!！]*$", "", text
+        )
+        return _JA_CHECKS.get(subject.replace(" ", ""))
     if skill := assistant_skills.match_skill(text):
         return skill
     if _INSTANCE.search(text):
@@ -198,14 +289,18 @@ async def _monitors(owner, api, workers, kinds):
 
 async def inspect_platform(owner, chat, kind: InspectionKind, emit):
     """Read through the normal API with the caller's credentials and organization."""
-    zh = (chat.locale or "").lower().startswith("zh") or bool(
-        re.search(r"[\u4e00-\u9fff]", chat.messages[-1].content)
-        and not (chat.locale or "").lower().startswith("ja")
-    )
+    locale = (chat.locale or "").lower()
+    message = chat.messages[-1].content
+    if re.search(r"[\u3040-\u30ff]", message):
+        locale = "ja"
+    elif re.search(r"[가-힣]", message):
+        locale = "ko"
+    elif not locale.startswith(("ja", "ko")) and re.search(r"[\u4e00-\u9fff]", message):
+        locale = "zh"
     return await run_check(
         owner,
         kind,
-        "zh" if zh else "en",
+        locale,
         Preferences(style=chat._answer_style, language=chat._answer_language),
         emit,
     )
@@ -216,12 +311,13 @@ async def run_check(
 ):
     workspace = assistant_workspace.workspace_for(owner.ctx)
     assistant_workspace.check_skill(workspace, kind)
-    zh = (
-        (pref.language if pref and pref.language != "auto" else locale)
-        .lower()
-        .startswith("zh")
+    language = (pref.language if pref and pref.language != "auto" else locale).lower()
+    out = Findings(
+        language.startswith("zh"),
+        owner._secrets({}),
+        ja=language.startswith("ja"),
+        ko=language.startswith("ko"),
     )
-    out = Findings(zh, owner._secrets({}))
     async with owner._platform_api() as api:
         if kind in ("overview", "alerts", "gpu", "instances", *_KINDS):
             await _infra(owner, api, kind, out)
@@ -230,7 +326,7 @@ async def run_check(
                 async with asyncio.timeout(8):
                     await assistant_skills.summarize(owner, api, kind, out, workspace)
             except TimeoutError:
-                out.unavailable(out.t("当前技能的", "Skill"))
+                out.unavailable(out.t("当前技能的", "Skill", "スキル", "스킬"))
     message = _present(out, pref)
     if emit:
         await emit("text", message)

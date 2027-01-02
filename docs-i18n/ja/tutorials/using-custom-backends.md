@@ -22,16 +22,16 @@ TokenFlash は、3 種類の推論バックエンドに対応します。
 
 **手順：**
 
-1. Inference Backend ページで「Add Backend」をクリックします。
-2. 「Community」を選択します。
-3. 「Community Backend Marketplace」を参照し、必要なバックエンドを有効化します。
+1. 「モデルサービス → 推論バックエンド」を開きます。
+2. 「コミュニティマーケット」をクリックします。
+3. コミュニティバックエンドのマーケットで必要なバックエンドを探し、有効にします。
 
 ## カスタムバックエンドの作成 { #creating-custom-backends }
 
 ### 基本手順 { #core-steps }
 1. 必要な推論バックエンドの Docker イメージを用意します。
 2. イメージの ENTRYPOINT または CMD を理解し、起動コマンドを決定します。
-3. Inference Backend ページで設定を追加します。
+3. 「推論バックエンド」ページで設定を追加します。
 4. モデルのデプロイ時に、新しいバックエンドを選択します。
 
 ### 例：TensorRT-LLM { #example-tensorrt-llm }
@@ -40,7 +40,7 @@ TensorRT-LLM を例に、バックエンドの追加と利用を説明します�
 
 1. TensorRT-LLM ドキュメントからリンクされた[リリースページ](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tensorrt-llm/containers/release)で、必要なイメージを探します。
 2. TensorRT-LLM イメージは、`trtllm-serve` で推論サービスを起動する必要があります。指定しないと対話シェルになります。`run_command` は `{{model_path}}`、`{{port}}`（必要に応じて `{{model_name}}`、`{{worker_ip}}`、`{{gpu_count}}`、`{{gpu_ids}}`）などのプレースホルダーに対応し、ワーカーへの配置時に実際の値へ置換されます。`{{gpu_count}}` と `{{gpu_ids}}` は配置先ワーカーに割り当てられた GPU を示します。
-3. Inference Backend ページで設定を追加します。YAML のインポートにも対応しています。例：
+3. 「推論バックエンド」ページで設定を追加します。YAML のインポートにも対応しています。例：
 ```yaml
 backend_name: TensorRT-LLM-custom
 default_version: 1.2.0rc0
@@ -51,18 +51,18 @@ version_configs:
     custom_framework: cuda
 ```
 
-4. Deployments ページで新しいバックエンドを選び、モデルをデプロイします。
+4. 「モデルのデプロイ」ページで新しいバックエンドを選び、モデルをデプロイします。
 ![カスタムバックエンドの画面](../assets/tutorials/using-custom-backend/deploy-by-custom-backend.png)
 
 **結果**
 
 推論バックエンドのサービスが起動すると、model_instance の状態が RUNNING になります。
 ![カスタムバックエンドの画面](../assets/tutorials/using-custom-backend/custom-backend-running.png)
-Playground で会話できます。
+体験センターで会話できます。
 
 ### 互換エンジンを指定したカスタムバックエンド { #custom-backends-with-a-compatible-engine }
 
-以下の YAML をそれぞれ別のカスタムバックエンドとしてインポートします。例のイメージは、参加するすべての Worker が取得できる互換イメージに置き換えてください。`version_configs` のキーはイメージ設定を識別し、`default_version` はそのキーの一つを選択します。上流エンジンのバージョンを宣言するものではありません。デプロイ時は設定した名前でバックエンドを選択します。複数の Worker を使用するには、**Allow Distributed Inference Across Workers** を有効にし、自動スケジューリングを利用するか、複数の Worker の GPU を手動で選択します。TokenFlash は選択したエンジンの起動とトポロジーに必要な引数を追加します。
+以下の YAML をそれぞれ別のカスタムバックエンドとしてインポートします。例のイメージは、参加するすべてのワーカーが取得できる互換イメージに置き換えてください。`version_configs` のキーはイメージ設定を識別し、`default_version` はそのキーの一つを選択します。上流エンジンのバージョンを宣言するものではありません。デプロイ時は設定した名前でバックエンドを選択します。複数のワーカーを使用するには、**ノード間の分散推論を許可** を有効にし、自動スケジューリングを利用するか、複数のワーカーの GPU を手動で選択します。TokenFlash は選択したエンジンの起動とトポロジーに必要な引数を追加します。
 
 [互換エンジンの要件](../user-guide/inference-backend-management.md#compatible-engine)を参照してください。
 
@@ -80,7 +80,7 @@ version_configs:
     run_command: '"{{model_path}}"'
 ```
 
-vLLM を複数の Worker にデプロイする場合、イメージがマルチノードの multiprocessing に対応していれば、**Backend Parameters** に `--distributed-executor-backend=mp` を設定できます。`--distributed-executor-backend=ray` を使用する場合は、互換性のある Ray が含まれるイメージを使用してください。
+vLLM を複数のワーカーにデプロイする場合、イメージがマルチノードの multiprocessing に対応していれば、**バックエンドパラメーター** に `--distributed-executor-backend=mp` を設定できます。`--distributed-executor-backend=ray` を使用する場合は、互換性のある Ray が含まれるイメージを使用してください。
 
 #### 例：独立した SGLang バックエンド { #example-independent-sglang-backend }
 

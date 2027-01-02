@@ -1,3 +1,4 @@
+import hashlib
 import json
 from contextlib import contextmanager
 from copy import copy
@@ -22,7 +23,6 @@ from tokenflash.third_party import (
     validate_tools,
 )
 from tokenflash.utils import platform
-from tokenflash.worker.backend_dependency_manager import BackendDependencyManager
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +74,10 @@ class ToolsManager:
         Init dependency_manager for custom backend version and dependencies.
         No need for other scenarios.
         """
+        from tokenflash.worker.backend_dependency_manager import (
+            BackendDependencyManager,
+        )
+
         self._dependency_manager = BackendDependencyManager(
             backend=backend, version=version, model_env=model_env
         )
@@ -141,6 +145,30 @@ class ToolsManager:
             return
         with self._stage_tools() as staged:
             staged.prepare_tools()
+            # A mirror carries the same release payloads as the installed package.
+            # Keep their checksums and notices when exporting the refreshed pair.
+            for name in ("tools.json", "LICENSE-fastfetch", "LICENSE-gguf-parser"):
+                source = self._release_dir / name
+                if source.is_file():
+                    shutil.copyfile(source, staged.third_party_bin_path / name)
+
+    @property
+    def _release_dir(self) -> Path:
+        if self._os not in {"linux", "windows", "darwin"} or self._arch not in {
+            "amd64",
+            "arm64",
+        }:
+            raise ValueError(f"Unsupported platform: {self._os} {self._arch}")
+        return tools_root() / "bundled" / f"{self._os}-{self._arch}"
+
+    def _verify_download(self, name: str, path: Path):
+        try:
+            metadata = json.loads((self._release_dir / "tools.json").read_bytes())
+            expected = metadata["sources"][name]["sha256"]
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Missing release checksum for {name}.") from exc
+        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            raise ValueError(f"Release checksum mismatch for {name}.")
 
     def save_archive(self, archive_path: str):
         """
@@ -215,6 +243,7 @@ class ToolsManager:
 
         logger.info(f"Downloading gguf-parser-{platform_name} '{version}'")
         self._download_file(url_path, target_file)
+        self._verify_download(file_name, target_file)
 
         if self._os != "windows":
             st = os.stat(target_file)
@@ -224,21 +253,7 @@ class ToolsManager:
         self._update_versions_file(file_name, version)
 
     def _get_gguf_parser_platform_name(self) -> str:
-        platform_name = ""
-        if self._os == "darwin":
-            platform_name = "darwin-universal"
-        elif self._os == "linux" and self._arch == "amd64":
-            platform_name = "linux-amd64"
-        elif self._os == "linux" and self._arch == "arm64":
-            platform_name = "linux-arm64"
-        elif self._os == "windows" and self._arch == "amd64":
-            platform_name = "windows-amd64"
-        elif self._os == "windows" and self._arch == "arm64":
-            platform_name = "windows-arm64"
-        else:
-            raise Exception(f"Unsupported platform: {self._os} {self._arch}")
-
-        return platform_name
+        return self._release_dir.name
 
     def download_fastfetch(self):
         version = BUILTIN_FASTFETCH_VERSION
@@ -268,23 +283,15 @@ class ToolsManager:
         url_path = f"hariag/fastfetch/releases/download/{version}-tokenflash.1/fastfetch-{platform_name}.zip"
 
         self._download_file(url_path, tmp_file)
-        self._extract_file(tmp_file, fastfetch_tmp_dir)
-
-        extracted_fastfetch = fastfetch_tmp_dir.joinpath(
-            f"fastfetch-{platform_name}",
-            "usr",
-            "bin",
-            "fastfetch",
+        self._verify_download(file_name, Path(tmp_file))
+        member = (
+            "fastfetch.exe"
+            if self._os == "windows"
+            else f"fastfetch-{platform_name}/usr/bin/fastfetch"
         )
-        if self._os == "windows":
-            extracted_fastfetch = fastfetch_tmp_dir.joinpath(
-                "fastfetch.exe",
-            )
-
-        if os.path.exists(extracted_fastfetch):
-            shutil.copy(extracted_fastfetch, target_file)
-        else:
-            raise Exception("failed to find fastfetch binary in extracted archive")
+        with zipfile.ZipFile(tmp_file) as archive:
+            with archive.open(member) as src, open(target_file, "wb") as dst:
+                shutil.copyfileobj(src, dst)
 
         if self._os != "windows":
             st = os.stat(target_file)
@@ -365,14 +372,3 @@ class ToolsManager:
                         f"Attempt {retries} failed: {e}. Retrying in 2 seconds..."
                     )
                     time.sleep(2)
-
-    @staticmethod
-    def _extract_file(file_path, target_dir):
-        """Extract a file to the target directory."""
-        try:
-            with zipfile.ZipFile(file_path, 'r') as zip_ref:
-                zip_ref.extractall(target_dir)
-        except zipfile.BadZipFile as e:
-            raise Exception(f"error extracting {file_path}: {e}")
-        except Exception as e:
-            raise Exception(f"error extracting {file_path}: {e}")

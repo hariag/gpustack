@@ -41,54 +41,54 @@ Open your browser and navigate to `http://your_host_ip` to access the TokenFlash
 
 ### Deploy Qwen3-VL
 
-1. Navigate to the `Deployments` page in the TokenFlash UI.
-2. Click on the `Deploy Model` button, then select `Hugging Face` in the dropdown.
+1. Navigate to the **Deployments** page in the TokenFlash UI.
+2. Click on the **Deploy Model** button, then select `Hugging Face` in the dropdown.
 3. Search for `Qwen/Qwen3-VL-4B-Instruct` in the search bar.
-4. Click the `Save` button. The default configurations should work as long as you have enough GPU resources.
+4. Click the **Save** button. The default configurations should work as long as you have enough GPU resources.
 
 ### Deploy Llama3.2-Vision
 
-1. Navigate to the `Deployments` page in the TokenFlash UI.
-2. Click on the `Deploy Model` button, then select `Hugging Face` in the dropdown.
+1. Navigate to the **Deployments** page in the TokenFlash UI.
+2. Click on the **Deploy Model** button, then select `Hugging Face` in the dropdown.
 3. Search for `meta-llama/Llama-3.2-11B-Vision-Instruct` in the search bar.
-4. Expand the `Advanced` section in configurations and scroll down to the `Backend Parameters` section.
-5. Click on the `Add Parameter` button multiple times and add the following parameters:
+4. Expand the **Advanced** section in configurations and scroll down to the **Backend Parameters** section.
+5. Click on the **Add Parameter** button multiple times and add the following parameters:
 
 - `--enforce-eager`
 - `--max-num-seqs=16`
 - `--max-model-len=8192`
 
-6. Click the `Save` button.
+6. Click the **Save** button.
 
 ### Deploy Pixtral
 
-1. Navigate to the `Deployments` page in the TokenFlash UI.
-2. Click on the `Deploy Model` button, then select `Hugging Face` in the dropdown.
+1. Navigate to the **Deployments** page in the TokenFlash UI.
+2. Click on the **Deploy Model** button, then select `Hugging Face` in the dropdown.
 3. Search for `mistralai/Pixtral-12B-2409` in the search bar.
-4. Expand the `Advanced` section in configurations and scroll down to the `Backend Parameters` section.
-5. Click on the `Add Parameter` button multiple times and add the following parameters:
+4. Expand the **Advanced** section in configurations and scroll down to the **Backend Parameters** section.
+5. Click on the **Add Parameter** button multiple times and add the following parameters:
 
 - `--tokenizer-mode=mistral`
 - `--limit-mm-per-prompt=image=4`
 
-6. Click the `Save` button.
+6. Click the **Save** button.
 
 ### Deploy Phi3.5-Vision
 
-1. Navigate to the `Deployments` page in the TokenFlash UI.
-2. Click on the `Deploy Model` button, then select `Hugging Face` in the dropdown.
+1. Navigate to the **Deployments** page in the TokenFlash UI.
+2. Click on the **Deploy Model** button, then select `Hugging Face` in the dropdown.
 3. Search for `microsoft/Phi-3.5-vision-instruct` in the search bar.
-4. Expand the `Advanced` section in configurations and scroll down to the `Backend Parameters` section.
-5. Click on the `Add Parameter` button and add the following parameter:
+4. Expand the **Advanced** section in configurations and scroll down to the **Backend Parameters** section.
+5. Click on the **Add Parameter** button and add the following parameter:
 
 - `--trust-remote-code`
 
-6. Click the `Save` button.
+6. Click the **Save** button.
 
 ## Step 4: Interact with Vision Language Models
 
-1. Navigate to the `Chat` page in the TokenFlash UI.
+1. Navigate to the **Chat** page in the TokenFlash UI.
 2. Select the deployed model from the top-right dropdown.
-3. Click on the `Upload Image` button above the input text area and upload an image.
+3. Click on the **Upload Image** button above the input text area and upload an image.
 4. Enter a prompt in the input text area. For example, "Describe the image."
-5. Click the `Submit` button to generate the output.
+5. Click the **Submit** button to generate the output.

@@ -28,7 +28,7 @@ sudo docker run -d --name tokenflash \
     --stop-timeout 60 \
     -p 80:80 \
     --volume tokenflash-data:/var/lib/tokenflash \
-    "$TOKENFLASH_IMAGE"
+    "${TOKENFLASH_IMAGE:?}"
 ```
 
 !!! note
@@ -74,7 +74,7 @@ sudo docker exec -it tokenflash \
 +    --volume /path/to/cert_files:/path/to/cert_files:ro \
 +    -e TOKENFLASH_SSL_KEYFILE=/path/to/cert_files/your_domain.key \
 +    -e TOKENFLASH_SSL_CERTFILE=/path/to/cert_files/your_domain.crt \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -87,7 +87,7 @@ PEM 形式の CA バンドルも追加すると、ワーカーとベンチマー
  sudo docker run -d --name tokenflash \
      ...
 +    -e TOKENFLASH_SSL_CA_CERTFILE=/path/to/cert_files/ca-bundle.crt \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -122,7 +122,7 @@ TokenFlash はデフォルトで組み込み PostgreSQL データベースを使
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    -e TOKENFLASH_DATABASE_URL="postgresql://username:password@host:port/dbname" \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -134,7 +134,7 @@ TokenFlash はデフォルトで組み込み PostgreSQL データベースを使
 sudo docker run -d --name tokenflash \
     ...
 +   -e TOKENFLASH_SERVER_EXTERNAL_URL="https://your_external_server_url" \
-    "$TOKENFLASH_IMAGE"
+    "${TOKENFLASH_IMAGE:?}"
     ...
 ```
 
@@ -147,7 +147,7 @@ TokenFlash がプライベート CA や企業内 CA の発行した証明書を�
      ...
      --volume tokenflash-data:/var/lib/tokenflash \
 +    --volume /path/to/custom-root-ca.crt:/usr/local/share/ca-certificates/custom-root-ca.crt:ro \
-     "$TOKENFLASH_IMAGE"
+     "${TOKENFLASH_IMAGE:?}"
      ...
 ```
 
@@ -176,7 +176,8 @@ cd tokenflash/docker-compose
 TokenFlash サーバーを起動します。
 
 ```bash
-sudo docker compose -f docker-compose.server.yaml up -d
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml config --images
+sudo env TOKENFLASH_IMAGE="${TOKENFLASH_IMAGE:?}" docker compose -f docker-compose.server.yaml up -d
 ```
 
 サーバーが起動したら、ブラウザーで `http://your_host_ip` を開き、TokenFlash UI にアクセスします。
@@ -187,4 +188,4 @@ sudo docker compose -f docker-compose.server.yaml up -d
 sudo docker exec -it tokenflash-server cat /var/lib/tokenflash/initial_admin_password
 ```
 
-組み込みおよび外部の監視機能については、[オブザーバビリティ](../user-guide/observability.md)をご覧ください。
+組み込みおよび外部の監視機能については、[可観測性](../user-guide/observability.md)をご覧ください。

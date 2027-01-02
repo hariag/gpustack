@@ -1,17 +1,14 @@
 # 卸载 { #uninstallation }
 
-TokenFlash 通常通过容器部署，因此卸载主要涉及移除容器及关联的数据卷。
-
-例如，TokenFlash 运行在名为 `tokenflash` 的 Docker 容器中时，执行：
+移除 Docker 部署前，请核实目标容器和实际挂载的卷，再正常停止指定容器。以下操作保留数据卷。
 
 ```bash
-docker rm -f tokenflash
-
+docker inspect tokenflash --format "{{json .Mounts}}"
+docker stop -t 60 tokenflash && docker rm tokenflash
 ```
 
-如需同时移除关联的数据卷，可以执行：
+如需另行删除数据，先检查卷的实际用途。重新安装或回滚时请保留该卷。将 `tokenflash-data` 换为实际卷名，尤其是使用 Compose 安装时。
 
 ```bash
-docker volume rm <data_volume_name>
-
+docker volume inspect tokenflash-data
 ```

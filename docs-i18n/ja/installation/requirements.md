@@ -31,7 +31,7 @@ TokenFlash サーバーは状態を SQL データベースに保存します。�
 !!! note
 
     - openGauss は PostgreSQL、OceanBase は MySQL と互換性があるため、URL スキームにはそれぞれ `postgresql://` と `mysql://` を使用します。
-    - openGauss を使用する場合、デフォルトの `sha256` 専用パスワード形式（`password_encryption_type = 2`）はサポートされていません。データベースロールを作成または更新する前に、`gs_guc reload` を使用して `password_encryption_type = 1`（推奨）または `0` を設定し（例：`gs_guc reload -D <data_dir> -c "password_encryption_type = 1"`、クラスターの場合は `-N all -I all`。セッション内の `SET` は使用できません）、ロールを作成するか `ALTER USER` で既存ロールのパスワードを再設定してください。
+    - openGauss を使用する場合は、データベースドライバーが環境の認証ポリシーに対応しているか確認し、移行前にアプリ用のロールで接続をテストします。対応していない場合は、互換性のあるドライバーか別の対応データベースを選んでください。
 
 設定例は、[外部データベースの使用](installation.md#using-an-external-database)をご覧ください。
 
@@ -62,7 +62,7 @@ TokenFlash を実行する前に、必要なドライバーとツールキット
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) で管理します。NVIDIA GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin、GPU Feature Discovery、Node Feature Discovery、MIG Manager、CDI コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/overview.html) で管理します。NVIDIA GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合するデバイスプラグイン、GPU Feature Discovery、Node Feature Discovery、MIG Manager、CDI コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -91,7 +91,7 @@ sudo docker info 2>/dev/null | grep -q "nvidia" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーをインストールするか、[AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) で管理します。AMD GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin、node labeller、同梱の Node Feature Discovery、Kernel Module Management コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーをインストールするか、[AMD GPU Operator](https://instinct.docs.amd.com/projects/gpu-operator/en/latest/index.html) で管理します。AMD GPU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合するデバイスプラグイン、node labeller、同梱の Node Feature Discovery、Kernel Module Management コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -150,7 +150,7 @@ sudo docker info 2>/dev/null | grep -q "ascend" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの DCU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[Hygon DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) で管理します。Hygon DCU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin と node labeller コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
+    Kubernetes ノードの DCU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[Hygon DCU Operator](https://developer.sourcefind.cn/document/7541efc4-54b1-11f1-8265-0242ac150003) で管理します。Hygon DCU Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合するデバイスプラグインと node labeller コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -195,7 +195,7 @@ sudo ppu-smi
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーと SDK をインストールするか、[MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) で管理します。MetaX GPU Operator の device plugin は無効化できません。Operator がすでにある場合は、ノード上のドライバーと SDK を残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細はベンダー別の前提条件をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーと SDK をインストールするか、[MetaX GPU Operator](https://developer.metax-tech.com/api/client/document/preview/1411/k8s/00_overview.html) で管理します。MetaX GPU Operator のデバイスプラグインは無効化できません。Operator がすでにある場合は、ノード上のドライバーと SDK を残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -218,7 +218,7 @@ sudo mx-smi
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) で管理します。MT GPU Operator の device plugin はデフォルトの `full` モードでは無効化できません。すでにインストールされている場合は、device plugin のない `core` モードに切り替えるか、ノード上のドライバーとツールキットを残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細はベンダー別の前提条件をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[MT GPU Operator](https://docs.mthreads.com/cloud-native/cloud-native-doc-online/introduction/) で管理します。MT GPU Operator のデバイスプラグインはデフォルトの `full` モードでは無効化できません。すでにインストールされている場合は、デバイスプラグインのない `core` モードに切り替えるか、ノード上のドライバーとツールキットを残してアンインストールしてから、ノードを TokenFlash に追加してください。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -246,7 +246,7 @@ sudo docker info 2>/dev/null | grep -q "mthreads" \
 
 !!! note "Kubernetes の GPU ノード"
 
-    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) で管理します。ix-GPU-Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合する device plugin と feature discovery コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
+    Kubernetes ノードの GPU を使用する場合は、上記のとおり各ノードにドライバーとツールキットをインストールするか、[ix-GPU-Operator](https://developer.iluvatar.com/docs/generaldocs_ix_gpu_operator) で管理します。ix-GPU-Operator がすでにインストールされている場合は、TokenFlash のデバイス管理と競合するデバイスプラグインと機能検出コンポーネントを無効にします。詳細はベンダー別の前提条件をご覧ください。
 
 次のコマンドで確認します。
 
@@ -381,7 +381,7 @@ TokenFlash は通信に次のポートを使用します。
 | TCP 443   | TokenFlash UI と API エンドポイントのデフォルトポート（TLS 有効時） |
 | TCP 10161 | サーバーメトリクスのエンドポイントのデフォルトポート |
 | TCP 30080 | TokenFlash サーバー内部 API のデフォルトポート |
-| TCP 30082 | Worker のトレース受信用の内部ポートです。外部には公開しないでください。 |
+| TCP 30082 | ワーカーのトレース受信用の内部ポートです。外部には公開しないでください。 |
 | TCP 5432  | 組み込み Postgres データベースのデフォルトポート |
 
 #### ワーカーのポート { #worker-ports }
@@ -399,11 +399,11 @@ TokenFlash は通信に次のポートを使用します。
 次の順序で割り当てます。
 
 1. GCS サーバーポート（範囲の最初のポート）
-2. Client Server ポート（互換性のために予約、現在は未使用。#4171 を参照）
-3. Dashboard ポート
-4. Dashboard gRPC ポート（Ray 2.45.0 以降は未使用、後方互換性のために維持）
-5. Dashboard agent gRPC ポート
-6. Dashboard agent 待受ポート
+2. クライアントサーバーのポート（互換性のために予約、現在は未使用。#4171 を参照）
+3. ダッシュボードのポート
+4. ダッシュボードの gRPC ポート（Ray 2.45.0 以降は未使用、後方互換性のために維持）
+5. ダッシュボードエージェントの gRPC ポート
+6. ダッシュボードエージェントの待ち受けポート
 7. メトリクスエクスポート用ポート
 8. Node Manager ポート
 9. Object Manager ポート

@@ -13,7 +13,7 @@ TokenFlash 支持 **AMD64** 和 **ARM64** 架构上的大多数现代 Linux 发�
 
 ## 数据库要求 { #database-requirements }
 
-TokenFlash Server 将状态存储在 SQL 数据库中。TokenFlash Server 容器镜像包含内嵌 PostgreSQL 数据库，无需任何配置即可使用。
+TokenFlash 服务端将状态存储在 SQL 数据库中。TokenFlash 服务端容器镜像包含内嵌 PostgreSQL 数据库，无需任何配置即可使用。
 
 也可以通过 `--database-url` 参数或 `TOKENFLASH_DATABASE_URL` 环境变量使用外部数据库。兼容以下数据库：
 
@@ -27,7 +27,7 @@ TokenFlash Server 将状态存储在 SQL 数据库中。TokenFlash Server 容器
 !!! note
 
     - openGauss 兼容 PostgreSQL，OceanBase 兼容 MySQL，因此分别使用 `postgresql://` 和 `mysql://` URL 格式。
-    - 使用 openGauss 时，不支持默认的仅 `sha256` 密码格式（`password_encryption_type = 2`）。请在创建或更新数据库角色前，通过 `gs_guc reload` 将 `password_encryption_type` 设置为 `1`（推荐）或 `0`（例如 `gs_guc reload -D <data_dir> -c "password_encryption_type = 1"`，集群环境可使用 `-N all -I all`；不支持在会话中执行 `SET`），然后创建角色或使用 `ALTER USER` 重置已有角色的密码。
+    - 使用 openGauss 前，请确认数据库驱动兼容当前环境要求的认证策略，并在迁移前用应用角色验证连接。驱动不兼容时请选择兼容的驱动或其他受支持的数据库。
 
 配置示例见[使用外部数据库](installation.md#using-an-external-database)。
 
@@ -284,14 +284,14 @@ sudo cnmon
 #### 要求 { #requirements_9 }
 
 - 暴露 `/dev/dri/card*` 和 `/dev/dri/renderD*` 的 [Intel GPU 内核驱动](https://dgpu-docs.intel.com/driver/installation.html)（`i915` 或 `xe`）。
-- **Docker**：已启用 [CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) 的 Docker（Docker < 28 需在 `/etc/docker/daemon.json` 中配置 `"features": {"cdi": true}`）。Intel 不提供专用容器运行时，设备通过 CDI（`intel.com/gpu`）注入。请传递 `-e TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI`，并将 CDI 规范目录绑定挂载到 Worker 容器中（默认 `/var/run/cdi:/var/run/cdi`）。Worker 使用与 Intel 官方 `intel-cdi-specs-generator` 相同的设备命名方式（`0000-2b-00-0-0xe211`）并写入同名文件（`intel.com-gpu.yaml`），因此二者会相互覆盖而不会冲突。
-- **Kubernetes**：无需容器 `RuntimeClass`。Worker 通过按类别限定的 NFD `NodeFeatureRule`（`feature.node.kubernetes.io/pci-03_8086.present=true`）调度到 Intel GPU 节点。如果集群已经发布 Intel 自身的 NFD 标签（例如 `intel.feature.node.kubernetes.io/gpu=true`），可通过 `worker.intel.nodeSelector` 固定调度目标。
+- **Docker**：已启用 [CDI](https://docs.docker.com/reference/cli/dockerd/#enable-cdi-devices) 的 Docker（Docker < 28 需在 `/etc/docker/daemon.json` 中配置 `"features": {"cdi": true}`）。Intel 不提供专用容器运行时，设备通过 CDI（`intel.com/gpu`）注入。请传递 `-e TOKENFLASH_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY=CDI`，并将 CDI 规范目录绑定挂载到工作节点容器中（默认 `/var/run/cdi:/var/run/cdi`）。工作节点使用与 Intel 官方 `intel-cdi-specs-generator` 相同的设备命名方式（`0000-2b-00-0-0xe211`）并写入同名文件（`intel.com-gpu.yaml`），因此二者会相互覆盖而不会冲突。
+- **Kubernetes**：无需容器 `RuntimeClass`。工作节点通过按类别限定的 NFD `NodeFeatureRule`（`feature.node.kubernetes.io/pci-03_8086.present=true`）调度到 Intel GPU 节点。如果集群已经发布 Intel 自身的 NFD 标签（例如 `intel.feature.node.kubernetes.io/gpu=true`），可通过 `worker.intel.nodeSelector` 固定调度目标。
 
 !!! note "Kubernetes 隔离说明"
 
     默认情况下 `worker.intel.injectionPolicy` 留空，由运行时按 `Auto` 自动选择：当集群的 Operator 管理 Intel 显卡（v0.13.0+）时通过设备插件（`KDP`）注入显卡，否则回退到 `Env`。在 `Env` 模式下，模型 Pod 以特权模式运行，并通过 `ZE_AFFINITY_MASK` 和 `ZE_ENABLE_PCI_ID_DEVICE_ORDER=1` 选择显卡，Kubernetes 调度器并不知道 Pod 使用了哪张卡，因此不要与通过设备插件或 DRA 申请显卡的工作负载共享这些卡。如需覆盖默认行为，可将 `worker.intel.injectionPolicy` 显式设为 `Auto`、`KDP` 或 `Env`。
 
-Level Zero 加载器和 Intel GPU 用户态驱动已内置在 TokenFlash Worker 镜像中，因此宿主机无需安装用户态驱动即可完成设备检测；推理后端镜像自带各自的用户态驱动副本。
+Level Zero 加载器和 Intel GPU 用户态驱动已内置在 TokenFlash 工作节点镜像中，因此宿主机无需安装用户态驱动即可完成设备检测；推理后端镜像自带各自的用户态驱动副本。
 
 运行以下命令验证：
 
@@ -299,9 +299,9 @@ Level Zero 加载器和 Intel GPU 用户态驱动已内置在 TokenFlash Worker 
 ls /dev/dri/card* /dev/dri/renderD*
 ```
 
-!!! note "不使用 `--privileged` 运行 Worker"
+!!! note "不使用 `--privileged` 运行工作节点"
 
-    通过 CDI 按显卡 UUID 传入设备，并添加 `PERFMON` 权限，使 Worker 能够读取显存占用和利用率：
+    通过 CDI 按显卡 UUID 传入设备，并添加 `PERFMON` 权限，使工作节点能够读取显存占用和利用率：
 
     ```bash
     docker run ... \
@@ -310,7 +310,7 @@ ls /dev/dri/card* /dev/dri/renderD*
         ...
     ```
 
-    如果没有 `PERFMON`（或 `CAP_SYS_ADMIN`），Xe 驱动会隐藏已用显存和引擎活动信息，导致每张卡都被上报为完全空闲、利用率不可用，同时 Worker 会输出警告日志。利用率和功耗还依赖平台暴露引擎和功耗计数器，部分虚拟机可能不支持。Worker 只会列出分配给它的显卡，因此请将需要其管理的显卡一并传入。
+    如果没有 `PERFMON`（或 `CAP_SYS_ADMIN`），Xe 驱动会隐藏已用显存和引擎活动信息，导致每张卡都被上报为完全空闲、利用率不可用，同时工作节点会输出警告日志。利用率和功耗还依赖平台暴露引擎和功耗计数器，部分虚拟机可能不支持。工作节点只会列出分配给它的显卡，因此请将需要其管理的显卡一并传入。
 
 !!! note "改用挂载宿主机 Level Zero 库"
 
@@ -327,8 +327,8 @@ ls /dev/dri/card* /dev/dri/renderD*
 
 - 登临宿主机驱动套件，包括 DL-SMI（`dlsmi`）和 DLML（`libdlml.so`）。
 - 登临容器运行时（DLRT），在 Docker 或 containerd 中注册为 OCI 运行时 `dlrt`。
-- **Docker**：使用 `--runtime dlrt` 启动 Worker。TokenFlash Worker 镜像声明了 `DENGLIN_DEVICES=all`，使 DLRT 能注入 DLML 和全部设备用于检测。模型容器仅获得其授权的设备。
-- **Kubernetes**：在每个登临节点的 containerd 中注册 `dlrt` 处理器。TokenFlash Operator 发布 `dlrt` RuntimeClass，当 `worker.gpuVendors` 包含 `denglin` 时，Worker DaemonSet 会使用该 RuntimeClass。安装和冲突检查请参阅登临厂商前提条件。
+- **Docker**：使用 `--runtime dlrt` 启动工作节点。TokenFlash 工作节点镜像声明了 `DENGLIN_DEVICES=all`，使 DLRT 能注入 DLML 和全部设备用于检测。模型容器仅获得其授权的设备。
+- **Kubernetes**：在每个登临节点的 containerd 中注册 `dlrt` 处理器。TokenFlash Operator 发布 `dlrt` RuntimeClass，当 `worker.gpuVendors` 包含 `denglin` 时，工作节点 DaemonSet 会使用该 RuntimeClass。安装和冲突检查请参阅登临厂商前提条件。
 
 宿主机驱动和 DLRT 是厂商提供的前置组件，TokenFlash 不会将它们打包到镜像中。
 
@@ -359,33 +359,33 @@ kubectl get runtimeclass dlrt
 
 TokenFlash 正常运行需要以下网络连通性：
 
-**TokenFlash Server 到 Worker：** TokenFlash Server 必须能够访问 Worker，以代理推理请求。
+**TokenFlash 服务端到工作节点：** TokenFlash 服务端必须能够访问工作节点，以代理推理请求。
 
-**Worker 到 TokenFlash Server：** Worker 必须能够访问 TokenFlash Server，以注册和发送更新。
+**工作节点到 TokenFlash 服务端：** 工作节点必须能够访问 TokenFlash 服务端，以注册和发送更新。
 
-**Worker 到 Worker：** 跨多个 Worker 进行分布式推理时需要。
+**工作节点到工作节点：** 跨多个工作节点进行分布式推理时需要。
 
 ### 端口要求 { #port-requirements }
 
 TokenFlash 使用以下端口进行通信：
 
-#### TokenFlash Server 端口 { #server-ports }
+#### TokenFlash 服务监听端口 { #server-ports }
 
 | 端口 | 说明 |
 | --------- | ------------------------------------------------------------ |
 | TCP 80 | TokenFlash UI 和 API 端点的默认端口 |
 | TCP 443 | 启用 TLS 时，TokenFlash UI 和 API 端点的默认端口 |
-| TCP 10161 | TokenFlash Server 指标端点的默认端口 |
-| TCP 30080 | TokenFlash Server 内部 API 的默认端口 |
-| TCP 30082 | Worker 追踪上报的内部接收端口，请勿对外开放。 |
+| TCP 10161 | TokenFlash 服务端指标端点的默认端口 |
+| TCP 30080 | TokenFlash 服务端内部 API 的默认端口 |
+| TCP 30082 | 工作节点追踪上报的内部接收端口，请勿对外开放。 |
 | TCP 5432 | 内嵌 Postgres 数据库的默认端口 |
 
-#### Worker 端口 { #worker-ports }
+#### 工作节点端口 { #worker-ports }
 
 | 端口 | 说明 |
 | --------------- | -------------------------------------------------------------- |
-| TCP 10150 | TokenFlash Worker 的默认端口 |
-| TCP 10151 | Worker 指标端点的默认端口 |
+| TCP 10150 | TokenFlash 工作节点的默认端口 |
+| TCP 10151 | 工作节点指标端点的默认端口 |
 | TCP 40000-40063 | 推理服务端口范围 |
 | TCP 41000-41999 | Ray 服务端口范围，用于 vLLM 分布式部署 |
 
@@ -393,8 +393,8 @@ TokenFlash 使用以下端口进行通信：
 
 使用分布式 vLLM 时，TokenFlash 会解析上述 Ray 服务端口范围，并按以下顺序分配：
 
-1. GCS Server 端口，范围内第一个端口
-2. Client Server 端口，保留以兼容旧版，已不再使用，见 #4171
+1. GCS 服务监听端口，范围内第一个端口
+2. Client 服务监听端口，保留以兼容旧版，已不再使用，见 #4171
 3. Dashboard 端口
 4. Dashboard gRPC 端口，从 Ray 2.45.0 起不再使用，保留以兼容旧版
 5. Dashboard agent gRPC 端口
@@ -403,14 +403,14 @@ TokenFlash 使用以下端口进行通信：
 8. Node Manager 端口
 9. Object Manager 端口
 10. Raylet runtime env agent 端口
-11. Worker 的最小端口号
-12. Worker 的最大端口号，即范围内最后一个端口
+11. 工作节点的最小端口号
+12. 工作节点的最大端口号，即范围内最后一个端口
 
 Ray 端口详情见 [Ray 文档](https://docs.ray.io/en/latest/ray-core/configure.html#ports-configurations)。
 
 #### 内嵌网关端口 { #embedded-gateway-ports }
 
-TokenFlash Server 和 Worker 的内嵌网关均使用以下端口进行内部通信。
+TokenFlash 服务端和工作节点的内嵌网关均使用以下端口进行内部通信。
 
 | 端口 | 主机 | 说明 |
 | --------- | --------- | ---------------------------------------------------- |

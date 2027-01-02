@@ -42,7 +42,7 @@ class Workspace(BaseModel):
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     style: Literal["default", "brief", "steps"] = "default"
-    language: Literal["auto", "zh", "en"] = "auto"
+    language: Literal["auto", "zh", "ja", "ko", "en"] = "auto"
     favorites: List[InspectionKind] = Field(default_factory=list, max_length=3)
     paused: bool = False
 

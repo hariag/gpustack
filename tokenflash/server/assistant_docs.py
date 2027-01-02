@@ -15,8 +15,10 @@ from starlette.concurrency import run_in_threadpool
 
 _HELP_DIR = Path(__file__).resolve().parents[1] / "help"
 _MISSING = "Offline documentation index is not installed in this server build."
-_PREFIXES = {"en": "/help/", "zh": "/help/zh/"}
-_CJK_CHARS = r"\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+_PREFIXES = {"en": "/help/", "zh": "/help/zh/", "ja": "/help/ja/", "ko": "/help/ko/"}
+_KANA = re.compile(r"[\u3040-\u30ff]")
+_HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]")
+_CJK_CHARS = r"\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
 _CJK = re.compile(f"[{_CJK_CHARS}]")
 _TOKEN = re.compile(
     rf"(?P<cjk>[{_CJK_CHARS}]+)|"
@@ -154,7 +156,7 @@ def _build_index(sections: dict[str, _Section]) -> _Index:
 
 def _load_index(help_dir: Path, lang: str) -> Optional[_Index]:
     key = help_dir, lang
-    root = help_dir / "zh" if lang == "zh" else help_dir
+    root = help_dir if lang == "en" else help_dir / lang
     path = root / "search" / "search_index.json"
     with _CACHE_LOCK:
         try:
@@ -281,7 +283,13 @@ def search_docs(
 ) -> dict:
     """Rank matching sections and return a bounded UTF-8 JSON result."""
     help_dir = (help_dir or _HELP_DIR).resolve()
-    lang = lang or ("zh" if _CJK.search(query) else "en")
+    if not lang:
+        if _HANGUL.search(query):
+            lang = "ko"
+        elif _KANA.search(query):
+            lang = "ja"
+        else:
+            lang = "zh" if _CJK.search(query) else "en"
     category = category.strip().lower() if category else None
     terms = {token for token, _, _ in _tokens(query)}
     indexes = []
@@ -290,7 +298,9 @@ def search_docs(
     if index is not None:
         indexes.append(index)
         hits.extend((*hit, index) for hit in _rank(index, terms, category))
-    if lang == "zh" and (index is None or _low_relevance(index, hits, terms)):
+    if lang in ("zh", "ja", "ko") and (
+        index is None or _low_relevance(index, hits, terms)
+    ):
         if english := _load_index(help_dir, "en"):
             indexes.append(english)
             hits.extend((*hit, english) for hit in _rank(english, terms, category))
@@ -324,7 +334,7 @@ def read_doc(
     location = location.lstrip("/")
     help_dir = (help_dir or _HELP_DIR).resolve()
     available = False
-    for language in (lang,) if lang else ("en", "zh"):
+    for language in (lang,) if lang else _PREFIXES:
         if (
             language not in _PREFIXES
             or (index := _load_index(help_dir, language)) is None

@@ -186,13 +186,13 @@ class _DeploymentGuide(_Arguments):
 class _DocsSearch(_Arguments):
     query: str = Field(min_length=1, max_length=512)
     category: Optional[str] = Field(default=None, max_length=80)
-    lang: Optional[Literal["en", "zh"]] = None
+    lang: Optional[Literal["en", "zh", "ja", "ko"]] = None
     limit: int = 5
 
 
 class _DocRead(_Arguments):
     location: str = Field(max_length=512)
-    lang: Optional[Literal["en", "zh"]] = None
+    lang: Optional[Literal["en", "zh", "ja", "ko"]] = None
 
 
 class _ClusterContext(_ClusterFilter):
@@ -573,10 +573,10 @@ OPEN_WORLD_TOOLS = frozenset(
 
 _TOOLS = {
     "search_docs": (
-        "Offline EN/ZH docs. Always use concise English technical terms.",
+        "Offline EN/ZH/JA/KO docs. Use concise technical terms.",
         _DocsSearch,
     ),
-    "read_doc": ("Read a section by location or /help/ URL.", _DocRead),
+    "read_doc": ("Read by path or /help/ URL.", _DocRead),
     "lookup_runtime_config": (
         "Look up static runtime config, environment variables, and CLI definitions.",
         _RuntimeConfigLookup,
@@ -1048,6 +1048,9 @@ class AssistantTools:
         # Only interpolate locale tags into system instructions.
         if not re.fullmatch(r"[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*", locale):
             locale = "en-US"
+        locale = {"zh": "zh-CN", "ja": "ja-JP", "ko": "ko-KR", "en": "en-US"}.get(
+            locale.split("-", 1)[0].lower(), "en-US"
+        )
         return assistant_router.compose_system_prompt(
             domains,
             can_propose=_can_use_provider(self.ctx),

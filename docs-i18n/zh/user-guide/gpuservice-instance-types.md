@@ -10,7 +10,7 @@ TokenFlash Operator 支持多个厂商的加速器，包括 AMD、昇腾、寒�
 
 ## 浏览实例类型 { #browsing-instance-types }
 
-打开 `GPU Service` > `Instance Types`。页面列出你有权查看的所有 GPU 服务集群的实例类型，每一行都会标明所属集群：
+打开 **GPU 服务** > **实例类型**。页面列出你有权查看的所有 GPU 服务集群的实例类型，每一行都会标明所属集群：
 
 - **Name / Flavor**：类型名称（或其显示名称）及所属设备规格，例如 `NVIDIA-H100-80GB-HBM3` 或 `CPU-only`。
 - **Unit CPU / Unit RAM / Storage**：该类型每单位分配的主机资源。对于加速器规格，一单位指一块完整设备；创建逻辑切片和物理分区时，会以此为基础计算资源。
@@ -18,7 +18,7 @@ TokenFlash Operator 支持多个厂商的加速器，包括 AMD、昇腾、寒�
 - **Cluster**：该类型所属的集群。
 - **Status**：`Active` 类型可在 *Add GPU Instance* 表单中选择；`Inactive` 类型不可选择。
 
-使用工具栏中的 `Filter by cluster` 选择器可将列表限制为单个集群；使用搜索框可按显示名称或名称匹配类型，即 `Name` 列可能显示的任意一个值。筛选、排序和分页都在 TokenFlash Server 端执行；对 `Name` 列排序时，按实际显示的标签排序。停用、启用、删除等行操作始终作用于该行 Cluster 列所指明的集群。
+使用工具栏中的 **按集群过滤** 选择器可将列表限制为单个集群；使用搜索框可按显示名称或名称匹配类型，即 **名称** 列可能显示的任意一个值。筛选、排序和分页都在 TokenFlash 服务端执行；对 **名称** 列排序时，按实际显示的标签排序。停用、启用、删除等行操作始终作用于该行 Cluster 列所指明的集群。
 
 此列表是控制平面中的记录，并非每次都从各集群实时读取；集群不可达时，行中显示的是最后一次观测到的状态。以下实时容量视图仍是判断当前剩余容量的依据。
 
@@ -39,21 +39,21 @@ tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fc
 
 ## 派生实例类型 { #derived-instance-types }
 
-当 GPU 服务集群上的 `Derive Instance Types from Nodes` 为 **Enabled**（默认值）时，Operator 会发现各节点的设备并自动创建匹配的实例类型：每种加速器型号对应一个类型，另加一个纯 CPU 类型。上面的列表就是这样的派生集合。
+当 GPU 服务集群上的 **从节点自动推导实例类型** 为 **Enabled**（默认值）时，Operator 会发现各节点的设备并自动创建匹配的实例类型：每种加速器型号对应一个类型，另加一个纯 CPU 类型。上面的列表就是这样的派生集合。
 
 派生类型的每单位 CPU/RAM 来自 Operator 维护的各产品预设，详见实例类型单位资源参考。存储容量始终为 100 GiB，派生纯 CPU 类型始终为 1 CPU / 2 GiB RAM。
 
 派生类型由 Operator 管理：
 
-- **不能通过 UI 删除**，其 `Delete` 操作会被禁用：
+- **不能通过 UI 删除**，其 **删除** 操作会被禁用：
 
 - 使用 `kubectl` 删除同样无法持久生效：Operator 会在下一次协调同步时重新创建它。（实际上，按这种方式重新创建派生类型，是 Operator 升级后调整其资源大小的受支持方式，因为单位资源只在创建时写入。）
 
-要永久移除派生类型，请先在集群上将 `Derive Instance Types from Nodes` 设置为 **Disabled**（参见集群的[高级选项](gpuservice-instances.md#advanced-options)）；Operator 随后会停止创建类型，已有派生类型便可删除。
+要永久移除派生类型，请先在集群上将 **从节点自动推导实例类型** 设置为 **Disabled**（参见集群的[高级选项](gpuservice-instances.md#advanced-options)）；Operator 随后会停止创建类型，已有派生类型便可删除。
 
 ## 添加实例类型 { #adding-an-instance-type }
 
-派生类型不满足需求时，可以添加自定义实例类型，例如资源更大的纯 CPU 规格。单击 `Add Instance Type` 并填写表单：
+派生类型不满足需求时，可以添加自定义实例类型，例如资源更大的纯 CPU 规格。单击 **添加实例类型** 并填写表单：
 
 - **Cluster**：创建该类型的集群。
 - **Name**：类型名称。由于会成为底层资源名称的一部分，必须为小写且符合 Kubernetes 命名规则。它在集群内必须唯一；重复使用已有类型（包括派生类型）的名称会被拒绝，不会覆盖已有类型。
@@ -62,7 +62,7 @@ tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fc
 - **OS / Arch**：该类型面向的平台。
 - **Unit CPU / Unit RAM / Storage**：每单位分配的主机资源。
 
-单击 `Save`。新类型会显示在列表和 *Add GPU Instance* 表单中：
+单击 **保存**。新类型会显示在列表和 *Add GPU Instance* 表单中：
 
 !!! note
 
@@ -78,7 +78,7 @@ tokenflash--nvidia-l40s-linux-amd64             tokenflash-fnv64-a730f1dca9e26fc
 
 ## 删除实例类型 { #deleting-an-instance-type }
 
-打开类型所在行的操作菜单，单击 `Delete`：
+打开类型所在行的操作菜单，单击 **删除**：
 
 确认删除：
 

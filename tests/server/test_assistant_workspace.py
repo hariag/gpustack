@@ -25,6 +25,7 @@ from tokenflash.schemas.principals import OrgRole, PrincipalType
 from tokenflash.security import JWTManager
 from tokenflash.server import assistant_workspace as aw
 from tokenflash.server.assistant import Assistant
+from tokenflash.server.assistant_compact import _gpu_inventory, _inventory_query
 from tokenflash.server.assistant_findings import Findings
 from tokenflash.server.assistant_inspection import _present, direct_check, run_check
 from tokenflash.server.assistant_router import _DomainStickinessCache
@@ -423,6 +424,12 @@ async def test_preferences_never_reach_external_models_or_private_turns(monkeypa
 @pytest.mark.parametrize(
     "text,skill",
     [
+        ("自分の権限を教えてください。", "access"),
+        ("GPU の空き容量は？", "gpu"),
+        ("モデルルートの状態", "routes"),
+        ("先月の私の使用量", None),
+        ("GPUの空き容量を増やす方法", None),
+        ("キャッシュサービスの状態を確認して再起動", None),
         ("我有哪些权限？", "access"),
         ("我能调用哪些模型？", "available_models"),
         ("查一下我的用量", "usage"),
@@ -507,3 +514,126 @@ async def test_server_owned_queries_project_values_and_ignore_raw_fields():
         if kind == "deployments":
             assert "2/104" in answer.message and "已缩至零副本 1" in answer.message
     assert seen == ["models", "model-routes", "self", "all"]
+
+
+@pytest.mark.asyncio
+async def test_japanese_skill_pref_is_scoped_and_overrides_the_locale():
+    ctx = _ctx()
+    owner = Assistant(_request(ctx, FastAPI()), ctx)
+    pref = Preferences(language="ja")
+    chat = _chat(ctx)
+    chat._answer_language = pref.language
+    assert "Japanese" in aw.answer_instruction(chat)
+    answer = await run_check(owner, "access", "en-US", pref)
+    assert "組織メンバー" in answer.message and not answer.actions
+    assert "組織メンバー" in (await run_check(owner, "access", "ja-JP", None)).message
+    with pytest.raises(ForbiddenException):
+        await run_check(owner, "overview", "ja-JP", pref)
+    with pytest.raises(ValidationError):
+        Preferences(language="es")
+
+
+def test_inventory_japanese_only_handles_unfiltered_counts():
+    data = {"gpus": {"total": 2, "items": [{"name": "A"}, {"name": "B"}]}}
+    assert _inventory_query("GPUは何枚ありますか？")
+    assert _inventory_query("GPU の一覧を教えてください")
+    assert not _inventory_query("利用可能な GPU は何枚ありますか？")
+    assert "2 枚" in _gpu_inventory("GPUの一覧", data, ())
+    assert "2 枚" in _gpu_inventory("List GPUs", data, (), "ja")
+    assert _gpu_inventory("GPUの枚数だけ", data, ()) == "2"
+    assert _gpu_inventory("GPUの一覧", data, (), "en").startswith("Visible GPUs: 2")
+    assert "取得できません" in _gpu_inventory("GPUの一覧", {}, ())
+
+
+@pytest.mark.asyncio
+async def test_korean_answer_preference_and_skill_authorization_are_independent():
+    ctx = _ctx()
+    owner = Assistant(_request(ctx, FastAPI()), ctx)
+    pref = Preferences(language="ko")
+    chat = _chat(ctx)
+    chat._answer_language = pref.language
+    assert "Korean" in aw.answer_instruction(chat)
+    answer = await run_check(owner, "access", "ja-JP", pref)
+    assert "조직 구성원" in answer.message and not answer.actions
+    assert "조직 구성원" in (await run_check(owner, "access", "ko-KR", None)).message
+    with pytest.raises(ForbiddenException):
+        await run_check(owner, "overview", "ko-KR", pref)
+
+
+@pytest.mark.parametrize(
+    "text, kind",
+    [
+        ("내 권한을 알려 주세요.", "access"),
+        ("모델 라우트 상태", "routes"),
+        ("이번 달 요금", "billing"),
+        ("지금 모델을 삭제해 주세요", None),
+        ("지난주 GPU 여유 메모리", None),
+        ("내 권한을 알려 주세요. 배포를 변경해 주세요.", None),
+        (
+            "GPU メモリの空き容量が最も多いのはどの GPU ですか？物理的な空き容量とスケジューラーが割り当て可能な容量を区別してください。",
+            "gpu",
+        ),
+        ("현재 리소스 경보를 조회하고 조치 방법을 알려 주세요.", "alerts"),
+        (
+            "여유 메모리가 가장 많은 GPU는 무엇인가요? 물리적 여유 메모리와 스케줄러가 할당할 수 있는 메모리를 구분해 주세요.",
+            "gpu",
+        ),
+        ("ストレージの使用量、空き容量、アラートを確認してください。", "storage"),
+        ("先週のストレージの使用量、空き容量、アラートを確認してください。", None),
+    ],
+)
+def test_localized_shortcuts_require_exact_read_only_prompts(text, kind):
+    assert direct_check(text) == kind
+
+
+def test_inventory_korean_is_limited_to_unfiltered_authorized_totals():
+    data = {"gpus": {"total": 2, "items": [{"name": "A"}, {"name": "B"}]}}
+    assert _inventory_query("GPU가 몇 개 있나요?")
+    assert _inventory_query("GPU 목록을 보여 주세요.")
+    assert not _inventory_query("사용 가능한 GPU가 몇 개 있나요?")
+    assert not _inventory_query("GPU 3번의 메모리 목록을 보여 주세요")
+    assert "2개" in _gpu_inventory("GPU 목록", data, ())
+    assert "2개" in _gpu_inventory("List GPUs", data, (), "ko")
+    assert _gpu_inventory("GPU 개수만", data, ()) == "2"
+    assert _gpu_inventory("GPU 목록", data, (), "en").startswith("Visible GPUs: 2")
+    assert "가져올 수 없습니다" in _gpu_inventory("GPU 목록", {}, ())
+
+
+@pytest.mark.parametrize(
+    "locale,display",
+    [("zh", "112.00元"), ("en", "USD 15.00"), ("ja", "2,240円"), ("ko", "22,400원")],
+)
+def test_billing_skill_uses_the_posted_total_even_with_multiple_rate_versions(
+    locale, display
+):
+    from tokenflash.server.assistant_skills import _billing
+
+    out = Findings(locale == "zh", (), ja=locale == "ja", ko=locale == "ko")
+    _billing(
+        out,
+        {
+            "line_item_count": 2,
+            "by_currency": {"CNY": "112.00"},
+            "fx_snapshot": {
+                "amounts": {"CNY": "112", "JPY": "2240", "KRW": "22400", "USD": "15"},
+                "versions": [2, 3],
+                "without_fx": 0,
+            },
+        },
+        SimpleNamespace(role="owner"),
+    )
+    assert display in out.sections[0]
+    assert out.destinations == ["billing"]
+
+
+def test_billing_skill_does_not_estimate_missing_historical_rates_or_round_small_charges_to_zero():
+    from tokenflash.server.assistant_skills import _billing
+
+    out = Findings(False, (), ko=True)
+    _billing(
+        out,
+        {"line_item_count": 2, "by_currency": {"CNY": "0.00000001", "USD": "1.2"}},
+        SimpleNamespace(role="owner"),
+    )
+    assert "CNY 0.00000001" in out.sections[0] and "USD 1.20" in out.sections[0]
+    assert "원" not in out.sections[0]

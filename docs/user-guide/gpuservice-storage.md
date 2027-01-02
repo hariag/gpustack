@@ -10,15 +10,15 @@ Under the hood, each storage item is realized as a Kubernetes `PersistentVolumeC
 
 ## Browse Storage
 
-Navigate to the `GPU Service` > `Storage` page to browse all storage and its details.
+Navigate to the **GPU Service** > **Storage** page to browse all storage and its details.
 
-You can filter storage by display name or name — either value the `Name` column may show. Sorting the `Name` column orders by the label it displays.
+You can filter storage by display name or name — either value the **Name** column may show. Sorting the **Name** column orders by the label it displays.
 
 ## Adding Storage
 
-On the `Storage` page, click `Add Storage` to open the creation form.
+On the **Storage** page, click **Add Storage** to open the creation form.
 
-Fill in a `Name`, select a `Storage Type` (defined on the [GPU Service Storage Types](gpuservice-storage-types.md) page), and set the `Capacity (GB)`. Then click `Save`.
+Fill in a **Name**, select a **Storage Type** (defined on the [GPU Service Storage Types](gpuservice-storage-types.md) page), and set the **Capacity (GB)**. Then click **Save**.
 
 ## Editing Storage
 
@@ -30,7 +30,7 @@ After creation, only the display name can be changed.
 
 ## Deleting Storage
 
-Click `Delete` on a storage item and confirm. The storage is then removed from the list.
+Click **Delete** on a storage item and confirm. The storage is then removed from the list.
 
 !!! warning
 

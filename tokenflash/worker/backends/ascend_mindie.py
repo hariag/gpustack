@@ -1229,7 +1229,7 @@ class AscendMindIEServer(InferenceServer):
         deployment_metadata = self._get_deployment_metadata()
 
         # Root path is defined by in Dockerfile ENV
-        # https://github.com/tokenflash/runner/blob/main/pack/cann/Dockerfile#L273
+        # Ascend runtime image packaging in the Runner build.
         root_path = Path("/usr/local/Ascend")
         install_path = root_path.joinpath("mindie", "latest", "mindie-service")
 
